@@ -216,6 +216,9 @@ func (s *Server) metadatenNachholen(ctx context.Context, lib string, grenze int)
 	// Mit den Metadaten kommen die TMDb-Reihen; die selbst erkannten
 	// rücken danach zurecht.
 	s.Nacheinander(ctx, s.ReihenBilden)
+	// Neue TMDb-Reihen mit einem Film: ihre Sammlung vorab holen, damit
+	// sie sich zeigen können (reihe_einzeln.go). Läuft für sich weiter.
+	s.ReihenEinzelnVorholen(ctx)
 	// Mit den Kennungen erfüllen sich Wünsche (store/wunsch_kennung.go).
 	if n, err := s.st.WuenscheErfuellenFuer(ctx, s.wunschSicht); err == nil && n > 0 {
 		s.st.Log(ctx, "info", "wuensche", fmt.Sprintf("%d Wunsch/Wünsche von selbst erfüllt", n))
@@ -335,7 +338,7 @@ func (s *Server) reihenBild(w http.ResponseWriter, r *http.Request) {
 	// für die Reihe selbst.
 	if !accountOf(r).IsAdmin {
 		items, err := s.sichtbar(r, x.ItemIDs)
-		if x.Hidden || err != nil || len(items) < reiheMindestensFuer(x.Source) {
+		if x.Hidden || err != nil || !s.reihenSicht(r).zeigt(x, len(items)) {
 			fail(w, http.StatusNotFound, "kein bild")
 			return
 		}

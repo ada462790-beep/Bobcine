@@ -125,14 +125,16 @@ func reiheBilder(x *store.Reihe, a *reiheAntwort) {
 // Eine Reihe zeigt sich nur, wenn die Person mindestens zwei Filme
 // daraus sehen darf. Ein einzelner Film ist keine Reihe — und einem
 // Kind soll keine Reihe mit Lücken angeboten werden, die es nie füllen
-// darf.
+// darf. Ausnahme: eine TMDb-Reihe, deren Sammlung dem Profil weitere
+// Filme als fehlend zeigt (reihe_einzeln.go, reihenSicht).
 const reiheMindestens = 2
 
 // reiheMindestensFuer: Eine Reihe aus einer NFO-Datei (<set> aus Emby,
 // Kodi, Jellyfin) hat jemand selbst angelegt — sie zeigt sich wie bei
 // Emby auch mit nur einem vorhandenen Film. Vorher fehlten solche Reihen
 // in Lumen (Emby 239 Reihen, Lumen 233). Selbst erkannte und TMDb-Reihen
-// brauchen weiter zwei Filme.
+// brauchen zwei Filme — TMDb-Reihen mit einem Film zeigen sich, wenn die
+// Sammlung mehr hat (reihenSicht.zeigt; alle Stellen fragen dort).
 func reiheMindestensFuer(source string) int {
 	// Reihen, die der Besitzer selbst gepflegt hat (NFO-Sets, aus Emby
 	// übernommen), zeigt Lumen wie Emby schon ab einem Film.
@@ -145,7 +147,7 @@ func reiheMindestensFuer(source string) int {
 // reihen liefert die Filmreihen, die die Person sieht.
 //
 // ?limit= und ?offset= zählen nur die Reihen, die tatsächlich gezeigt
-// werden (mit ?limit= mindestens zwei sichtbare Filme). Die Startseite zeigt zwölf;
+// werden (mit ?limit= mindestens zwei sichtbare vorhandene Filme). Die Startseite zeigt zwölf;
 // vorher kamen bei ihr alle Reihen samt allen Filmen über die Leitung —
 // bei 900 Reihen fast 5 MB, auf jedem Gerät, bei jedem Öffnen. Ohne
 // limit kommt wie bisher alles (Seite „Filmreihen").
@@ -175,6 +177,9 @@ func (s *Server) reihen(w http.ResponseWriter, r *http.Request) {
 		stueck = max(2*(offset+limit), 16)
 	}
 	uebersprungen := 0
+	// Eine TMDb-Reihe mit einem Film zeigt sich, wenn ihre Sammlung mehr
+	// hat (reihe_einzeln.go) — nachgeschlagen für alle Reihen auf einmal.
+	sicht := s.reihenSicht(r, alle...)
 	for ab := 0; ab < len(alle); ab += stueck {
 		teil := alle[ab:min(ab+stueck, len(alle))]
 		var ids []string
@@ -200,7 +205,7 @@ func (s *Server) reihen(w http.ResponseWriter, r *http.Request) {
 				}
 			}
 			a.ZuletztNeu = zuletztNeu(a.Items)
-			if a.Anzahl = len(a.Items); a.Anzahl < max(reiheMindestensFuer(x.Source), mindestens) {
+			if a.Anzahl = len(a.Items); a.Anzahl < mindestens || !sicht.zeigt(&teil[i], a.Anzahl) {
 				continue
 			}
 			if uebersprungen < offset {
@@ -236,7 +241,7 @@ func (s *Server) reiheZumTitel(r *http.Request, itemID string) *reiheAntwort {
 		return nil
 	}
 	items, err := s.sichtbar(r, x.ItemIDs)
-	if err != nil || len(items) < reiheMindestensFuer(x.Source) {
+	if err != nil || !s.reihenSicht(r).zeigt(x, len(items)) {
 		return nil
 	}
 	a := &reiheAntwort{ID: x.ID, Name: x.Name, Source: x.Source,

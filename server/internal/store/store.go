@@ -24,6 +24,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"time"
 
 	_ "github.com/mattn/go-sqlite3"
@@ -67,6 +69,13 @@ type Store struct {
 	zahlMerk         merkSpeicher[[2]int]
 	filmDateienMerk  merkSpeicher[[]FilmDatei]
 	fassungMerk      merkSpeicher[[][2]FassungSeite]
+	// reiheTMDbStand zählt jedes Schreiben in reihe_tmdb
+	// (ReiheTMDbSchreiben), reiheTMDbNeu nennt zu jeder Sammlung den Stand
+	// nach ihrem letzten Schreiben — danach richtet sich, was die API daraus
+	// im Speicher behält (api/reihe_einzeln.go).
+	reiheTMDbMu    sync.Mutex
+	reiheTMDbStand atomic.Int64
+	reiheTMDbNeu   map[string]int64
 }
 
 // Open legt die Datenbank an oder öffnet sie und bringt das Schema auf Stand.

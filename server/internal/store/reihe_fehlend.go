@@ -63,14 +63,93 @@ func (s *Store) ReiheTMDbLesen(ctx context.Context, tmdbID string) (*ReiheTMDb, 
 }
 
 // ReiheTMDbSchreiben legt ab, was TMDb gerade über eine Sammlung gesagt
-// hat.
+// hat. Das rückt Stand nicht weiter (OhneStand): Sonst rechnete nach jeder
+// geholten Sammlung jede gemerkte Antwort neu, obwohl nur die Seite einer
+// Reihe und die Liste der Reihen davon abhängen. Die Seite rechnet ohnehin
+// bei jedem Aufruf frisch; für die Liste wirft die API ihre gemerkten
+// Antworten gezielt weg und richtet sich nach ReiheTMDbStand
+// (api/reihe_einzeln.go).
 func (s *Store) ReiheTMDbSchreiben(ctx context.Context, tmdbID, sprache, daten string, geholt time.Time) error {
-	_, err := s.db.ExecContext(ctx,
+	_, err := s.db.ExecContext(OhneStand(ctx),
 		`INSERT INTO reihe_tmdb (tmdb_id, sprache, geholt, daten) VALUES (?, ?, ?, ?)
 		 ON CONFLICT (tmdb_id) DO UPDATE SET sprache = excluded.sprache, geholt = excluded.geholt,
 		                                      daten = excluded.daten`,
 		tmdbID, sprache, geholt.Unix(), daten)
+	if err == nil {
+		s.reiheTMDbMu.Lock()
+		if s.reiheTMDbNeu == nil {
+			s.reiheTMDbNeu = map[string]int64{}
+		}
+		s.reiheTMDbNeu[tmdbID] = s.reiheTMDbStand.Add(1)
+		s.reiheTMDbMu.Unlock()
+	}
 	return err
+}
+
+// ReiheTMDbStand: wie oft seit dem Start in reihe_tmdb geschrieben wurde.
+// Bleibt er gleich, gilt, was jemand daraus gelesen und sich gemerkt hat.
+func (s *Store) ReiheTMDbStand() int64 { return s.reiheTMDbStand.Load() }
+
+// ReiheTMDbGeaendertSeit: die Sammlungen, die nach dem Stand seit
+// geschrieben wurden, und der Stand jetzt.
+func (s *Store) ReiheTMDbGeaendertSeit(seit int64) ([]string, int64) {
+	s.reiheTMDbMu.Lock()
+	defer s.reiheTMDbMu.Unlock()
+	var ids []string
+	for id, n := range s.reiheTMDbNeu {
+		if n > seit {
+			ids = append(ids, id)
+		}
+	}
+	return ids, s.reiheTMDbStand.Load()
+}
+
+// ReihenTMDbAlle: der ganze Zwischenspeicher, Sammlung → Teile als JSON.
+// Nur zum ersten Füllen eines Speichers (api/reihe_einzeln.go).
+func (s *Store) ReihenTMDbAlle(ctx context.Context) (map[string]string, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT tmdb_id, daten FROM reihe_tmdb`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[string]string{}
+	for rows.Next() {
+		var id, daten string
+		if err := rows.Scan(&id, &daten); err != nil {
+			return nil, err
+		}
+		out[id] = daten
+	}
+	return out, rows.Err()
+}
+
+// ReiheTMDbKopf: wann und in welcher Sprache eine Sammlung zuletzt geholt
+// wurde — ohne die Teile selbst.
+type ReiheTMDbKopf struct {
+	Sprache string
+	Geholt  time.Time
+}
+
+// ReihenTMDbKoepfe: zu jeder Sammlung im Zwischenspeicher Sprache und
+// Zeitpunkt. Liest nur zwei kleine Spalten, nicht die Teile.
+func (s *Store) ReihenTMDbKoepfe(ctx context.Context) (map[string]ReiheTMDbKopf, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT tmdb_id, sprache, geholt FROM reihe_tmdb`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[string]ReiheTMDbKopf{}
+	for rows.Next() {
+		var id string
+		var k ReiheTMDbKopf
+		var geholt int64
+		if err := rows.Scan(&id, &k.Sprache, &geholt); err != nil {
+			return nil, err
+		}
+		k.Geholt = time.Unix(geholt, 0)
+		out[id] = k
+	}
+	return out, rows.Err()
 }
 
 // FilmeMitTMDb: zu jeder TMDb-Kennung die Filme der Mediathek, die sie

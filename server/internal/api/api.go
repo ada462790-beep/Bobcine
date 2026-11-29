@@ -77,6 +77,10 @@ type Server struct {
 	wuensche wunschSpeicher
 	// Laufende Abfragen der TMDb-Sammlungen (reihe_fehlend.go).
 	reihenTMDb reihenTMDbHolen
+	// Die Teile der Sammlungen im Speicher und das Vorabholen für Reihen
+	// mit einem Film (reihe_einzeln.go).
+	reihenKurz     reihenTMDbKurz
+	reihenVorholen reihenVorholen
 }
 
 // SetzeGrund gibt den Kontext, der beim Herunterfahren endet.

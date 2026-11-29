@@ -136,6 +136,14 @@ func (s *Server) reiheTeileLesen(ctx context.Context, tmdbID string) []meta.Reih
 // kommt ein Kanal, der sich schliesst, wenn es fertig ist (nil = es wird
 // gerade nicht gefragt).
 func (s *Server) reiheTeileHolen(tmdbID, sprache string) chan struct{} {
+	return s.reiheTeileHolenMit(tmdbID, sprache, true)
+}
+
+// reiheTeileHolenMit: wie reiheTeileHolen. Mit listeVergessen rechnet die
+// Liste der Reihen danach neu — eine Reihe mit einem Film kann dadurch
+// sichtbar werden (reihe_einzeln.go). Das Vorabholen lässt es weg und tut
+// es einmal am Ende.
+func (s *Server) reiheTeileHolenMit(tmdbID, sprache string, listeVergessen bool) chan struct{} {
 	h := &s.reihenTMDb
 	h.mu.Lock()
 	defer h.mu.Unlock()
@@ -182,6 +190,9 @@ func (s *Server) reiheTeileHolen(tmdbID, sprache string) chan struct{} {
 			return
 		}
 		ok = s.st.ReiheTMDbSchreiben(ctx, tmdbID, sprache, string(roh), time.Now()) == nil
+		if ok && listeVergessen {
+			s.antworten.vergessen("/api/v1/collections")
+		}
 	})
 	return c
 }
@@ -380,7 +391,7 @@ func (s *Server) reiheFuer(r *http.Request) (*store.Reihe, *reiheAntwort, error)
 	if err != nil {
 		return nil, nil, err
 	}
-	if len(items) < reiheMindestensFuer(x.Source) && !accountOf(r).IsAdmin {
+	if !accountOf(r).IsAdmin && !s.reihenSicht(r).zeigt(x, len(items)) {
 		return nil, nil, store.ErrNotFound
 	}
 	a := &reiheAntwort{ID: x.ID, Name: x.Name, Overview: x.Overview, Source: x.Source,

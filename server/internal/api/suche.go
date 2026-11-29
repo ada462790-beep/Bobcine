@@ -169,7 +169,8 @@ func suchPasst(name, eingabe string) bool {
 
 // reihenUndSammlungenSuchen: Filmreihen und eigene Sammlungen, deren Name
 // zur Eingabe passt — mit denselben Sichtbarkeitsregeln wie ihre Seiten
-// (eine Reihe ab zwei sichtbaren Filmen, eine Sammlung nicht leer).
+// (eine Reihe ab zwei sichtbaren Filmen oder wie in reihenSicht.zeigt,
+// eine Sammlung nicht leer).
 func (s *Server) reihenUndSammlungenSuchen(r *http.Request, eingabe string) ([]reiheAntwort, []sammlungAntwort) {
 	const hoechstens = 12
 	reihen := []reiheAntwort{}
@@ -179,13 +180,14 @@ func (s *Server) reihenUndSammlungenSuchen(r *http.Request, eingabe string) ([]r
 		return reihen, []sammlungAntwort{}
 	}
 	if alle, err := s.st.Reihen(r.Context(), false); err == nil {
+		sicht := s.reihenSicht(r) // schlägt Reihe für Reihe nach, nur bei Treffern
 		for i := range alle {
 			x := &alle[i]
 			if !suchPasst(x.Name, eingabe) {
 				continue
 			}
 			items, err := s.sichtbar(r, x.ItemIDs)
-			if err != nil || len(items) < reiheMindestensFuer(x.Source) {
+			if err != nil || !sicht.zeigt(x, len(items)) {
 				continue
 			}
 			a := reiheAntwort{ID: x.ID, Name: x.Name, Overview: x.Overview, Source: x.Source,

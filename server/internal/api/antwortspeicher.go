@@ -69,6 +69,9 @@ type antwortSpeicher struct {
 	m       map[string]*antwortEintrag
 	groesse int
 	neu     map[string]bool // wird gerade im Hintergrund neu gerechnet
+	// vergessenNr zählt vergessen: Eine Antwort, die vorher zu rechnen
+	// begann, wird nicht mehr abgelegt — sie kennt den Grund noch nicht.
+	vergessenNr int64
 }
 
 func (a *antwortSpeicher) holen(k string) *antwortEintrag {
@@ -80,6 +83,10 @@ func (a *antwortSpeicher) holen(k string) *antwortEintrag {
 func (a *antwortSpeicher) ablegen(k string, e *antwortEintrag) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
+	a.ablegenGesperrt(k, e)
+}
+
+func (a *antwortSpeicher) ablegenGesperrt(k string, e *antwortEintrag) {
 	if a.m == nil {
 		a.m = map[string]*antwortEintrag{}
 	}
@@ -99,6 +106,38 @@ func (a *antwortSpeicher) ablegen(k string, e *antwortEintrag) {
 		}
 		a.groesse -= len(a.m[aeltester].inhalt)
 		delete(a.m, aeltester)
+	}
+}
+
+// vergessen wirft die gemerkten Antworten eines Weges weg (alle Profile,
+// Geräte und Parameter). Für Änderungen, die Stand nicht weiterrücken,
+// weil sie nur diesen einen Weg betreffen — etwa der Zwischenspeicher der
+// TMDb-Sammlungen für die Liste der Reihen (reihe_einzeln.go).
+func (a *antwortSpeicher) vergessen(pfad string) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.vergessenNr++
+	teil := "\x00" + pfad + "?"
+	for k, e := range a.m {
+		if strings.Contains(k, teil) {
+			a.groesse -= len(e.inhalt)
+			delete(a.m, k)
+		}
+	}
+}
+
+func (a *antwortSpeicher) nummer() int64 {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return a.vergessenNr
+}
+
+// ablegenSeit legt ab, wenn seit nr nichts vergessen wurde.
+func (a *antwortSpeicher) ablegenSeit(k string, e *antwortEintrag, nr int64) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.vergessenNr == nr {
+		a.ablegenGesperrt(k, e)
 	}
 }
 
@@ -167,6 +206,7 @@ func (s *Server) gemerkt(h http.HandlerFunc) http.HandlerFunc {
 // und sich während des Rechnens nichts geändert hat.
 func (s *Server) antwortRechnen(h http.HandlerFunc, kopf http.Header, r *http.Request, k string) *antwortEintrag {
 	vorher, hart := store.Stand(), store.StandHart()
+	nr := s.antworten.nummer()
 	rec := &antwortAufnahme{kopf: kopf, status: http.StatusOK}
 	h(rec, r)
 	e := &antwortEintrag{stand: vorher, hart: hart, zeit: time.Now(), kopf: rec.kopf, inhalt: rec.inhalt.Bytes()}
@@ -179,7 +219,7 @@ func (s *Server) antwortRechnen(h http.HandlerFunc, kopf http.Header, r *http.Re
 	// Antwort trotzdem (mit dem Stand von vorher — die nächste Anfrage
 	// rechnet sie dann im Hintergrund nach).
 	if store.StandHart() == hart {
-		s.antworten.ablegen(k, e)
+		s.antworten.ablegenSeit(k, e, nr)
 	}
 	return e
 }
