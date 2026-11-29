@@ -95,6 +95,11 @@ type reiheAntwort struct {
 	// ZuletztNeu: wann zuletzt ein Titel dazukam (Unix-Sekunden) — zum
 	// Sortieren nach „Zuletzt hinzugefügt".
 	ZuletztNeu int64 `json:"zuletztNeu,omitempty"`
+	// Nur bei einer einzelnen Reihe mit TMDb-Sammlung (reihe_fehlend.go):
+	// alle Filme in der Reihenfolge von TMDb — vorhandene als Kennung,
+	// fehlende als „tmdb:<id>" — und die fehlenden selbst.
+	Reihenfolge []string       `json:"reihenfolge,omitempty"`
+	Fehlend     []reiheFehlend `json:"fehlend,omitempty"`
 }
 
 // zuletztNeu: das jüngste Hinzufügen unter den Titeln.
@@ -213,29 +218,13 @@ func (s *Server) reihen(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) reihe(w http.ResponseWriter, r *http.Request) {
-	x, err := s.st.Reihe(r.Context(), r.PathValue("id"))
+	x, a, err := s.reiheFuer(r)
 	if err != nil {
 		failErr(w, err)
 		return
 	}
-	// Eine aufgelöste Reihe sieht nur noch der Besitzer — damit er sie
-	// wiederherstellen kann.
-	if x.Hidden && !accountOf(r).IsAdmin {
-		failErr(w, store.ErrNotFound)
-		return
-	}
-	items, err := s.sichtbar(r, x.ItemIDs)
-	if err != nil {
-		failErr(w, err)
-		return
-	}
-	if len(items) < reiheMindestensFuer(x.Source) && !accountOf(r).IsAdmin {
-		failErr(w, store.ErrNotFound)
-		return
-	}
-	a := reiheAntwort{ID: x.ID, Name: x.Name, Overview: x.Overview, Source: x.Source,
-		Hidden: x.Hidden, Anzahl: len(items), Items: items, ZuletztNeu: zuletztNeu(items)}
-	reiheBilder(x, &a)
+	// Alle Filme der TMDb-Sammlung, auch die fehlenden (reihe_fehlend.go).
+	s.reiheFehlendErgaenzen(r, x, a)
 	ok(w, a)
 }
 

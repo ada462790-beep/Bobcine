@@ -180,7 +180,10 @@ func Open(path string) (*Store, error) {
 // Stand 18: schmale Indizes (schmal.go, schmalNachruesten) und
 // media_file.ton_kanaele/ton_sprache, einmal aus den Spuren gefüllt
 // (tonFuellen).
-const SchemaStand = 18
+// Stand 19: Tabelle reihe_tmdb, der Zwischenspeicher der TMDb-Sammlungen
+// für fehlende Filme einer Reihe (reihe_fehlend.go, reiheTMDbNachruesten)
+// — neu angelegt, nichts umzurechnen.
+const SchemaStand = 19
 
 // umbauOffenEndung: die Marke neben der Datenbank, solange ein Umbau
 // nicht ganz durch ist (vorDemNachruesten).
@@ -351,7 +354,12 @@ func umbauen(db *sql.DB) error {
 			return fmt.Errorf("tonspuren nachtragen: %w", err)
 		}
 	}
-	return erreicht(18)
+	if err := erreicht(18); err != nil {
+		return err
+	}
+	// Stand 19: Zwischenspeicher der TMDb-Sammlungen (reiheTMDbNachruesten),
+	// nichts umzurechnen.
+	return erreicht(19)
 }
 
 // Optimieren bringt die Statistik für den Abfrageplaner auf Stand — nach
@@ -836,6 +844,11 @@ func nachruesten(db *sql.DB) error {
 	}
 	// Schmale Indizes, Tonspuren an der Datei (schmal.go, Stand 18).
 	if err := schmalNachruesten(db); err != nil {
+		return err
+	}
+	// Fehlende Filme einer Reihe: Zwischenspeicher der TMDb-Sammlungen
+	// (reihe_fehlend.go, Stand 19).
+	if err := reiheTMDbNachruesten(db); err != nil {
 		return err
 	}
 	// Handbearbeitung, eigene Sammlungen, Untertitel (funktionen_schema.go).

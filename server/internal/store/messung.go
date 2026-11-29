@@ -176,9 +176,12 @@ var privateTabellen = map[string]bool{
 // Mitteilungen, Angaben zu Personen. Die Erkennung im Hintergrund schreibt
 // laufend in vorspann_erkannt; StandMediathek bleibt davon stehen, damit
 // das Gemerkte (mediathek_merken.go) nicht bei jeder Folge verfällt.
+// reihe_tmdb (fehlende Filme einer Reihe) zeigt nur die Seite einer Reihe,
+// und die rechnet sie bei jedem Aufruf frisch aus.
 var nebenTabellen = map[string]bool{
 	"vorspann_erkannt": true, "untertitel_versuch": true, "setting": true,
 	"wish": true, "wish_dabei": true, "notice": true, "person_info": true, "log_line": true,
+	"reihe_tmdb": true,
 }
 
 // zielTabelle: die Tabelle, in die eine schreibende Anweisung schreibt

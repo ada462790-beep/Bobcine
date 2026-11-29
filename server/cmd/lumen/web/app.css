@@ -1341,3 +1341,42 @@ html.mpv-spielt, html.mpv-spielt body, html.mpv-spielt .lumen, html.mpv-spielt .
 .player.pl-mpv, .player.pl-mpv .pl-video, .player.pl-mpv:fullscreen { background:transparent !important }
 .player.pl-mpv::backdrop, html.mpv-spielt ::backdrop { background:transparent !important }
 .wunsch-extern { text-decoration:none }
+
+/* Fehlende Filme einer Reihe (Issue #3): blasser, nicht abspielbar; ein
+   Klick zeigt eine kleine Info. Knopf „Wünschen" und die Pille danach sind
+   gleich hoch — nach dem Wünschen springt nichts. */
+.poster--fehlend { cursor:default }
+.grid > .poster--fehlend { contain-intrinsic-size:auto 168px auto 352px }
+.fehlend-info { display:block; width:100%; padding:0; border:0; background:none; color:inherit; font:inherit; text-align:left; cursor:pointer; border-radius:12px }
+.fehlend-info:focus-visible { outline:none }
+.fehlend-info:hover .thumb, .fehlend-info:focus-visible .thumb { transform:translateY(-4px); box-shadow:0 14px 30px rgba(0,0,0,.35) }
+.fehlend-info:focus-visible .thumb { box-shadow:0 0 0 3px var(--fokus, #fff), 0 14px 30px rgba(0,0,0,.35) }
+.poster--fehlend .thumb { background:var(--fill); box-shadow:inset 0 0 0 1px var(--hair) }
+/* Blasser über einen Schleier in der Farbe des Hintergrunds — nicht über
+   die Deckkraft des Bildes, sonst schiene der Titel darunter durch. */
+.poster--fehlend .thumb .art-img,
+.poster--fehlend:hover .thumb .art-img, .poster--fehlend:hover .thumb .art-none { filter:grayscale(.6); transform:none }
+.poster--fehlend .thumb::after { content:""; position:absolute; inset:0; background:var(--bg, #000); opacity:.5; pointer-events:none }
+.poster--fehlend .abzeichen { z-index:1 }
+.abz--fehlend { background:rgba(0,0,0,.62); color:#fff; box-shadow:inset 0 0 0 1px rgba(255,255,255,.3); letter-spacing:.01em }
+.fehlend-aktion { margin-top:8px; min-height:32px; display:flex; align-items:center }
+.fehlend-aktion .btn-pill { height:32px; padding:0 14px; display:inline-flex; align-items:center; gap:6px; font-size:.8125rem }
+.fehlend-aktion .btn-pill[aria-busy=true] { opacity:.6; cursor:progress }
+.fehlend-pille { display:inline-flex; align-items:center; gap:6px; height:32px; padding:0 13px; border-radius:999px; font-size:.8125rem; font-weight:600;
+  background:var(--fill-2); color:var(--label); outline:none }
+.fehlend-pille:focus-visible { box-shadow:0 0 0 3px var(--fokus, #fff) }
+.fehlend-pille--blau { background:var(--tint-blau); color:var(--text-blau) }
+.fehlend-pille--gruen { background:var(--tint-gruen); color:var(--text-gruen) }
+.fehlend-pille--rot { background:var(--tint-rot); color:var(--text-rot) }
+@media (pointer: coarse) {
+  .fehlend-aktion { min-height:44px }
+  .fehlend-aktion .btn-pill, .fehlend-pille { height:44px }
+}
+@media (prefers-reduced-motion: reduce) { .fehlend-info .thumb { transition:none } .fehlend-info:hover .thumb, .fehlend-info:focus-visible .thumb { transform:none } }
+.fehlend-fenster { display:flex; gap:18px; align-items:flex-start }
+.fehlend-fenster-bild { position:relative; flex:none; width:120px; height:180px; border-radius:10px; overflow:hidden; background:var(--fill) }
+.fehlend-fenster-text { flex:1; min-width:0 }
+.fehlend-beschreibung { line-height:1.55; margin:12px 0 0 }
+.fehlend-verweise { margin-top:12px }
+.fehlend-fenster .fehlend-aktion { margin-top:16px }
+@media (max-width: 600px) { .fehlend-fenster { flex-direction:column } }

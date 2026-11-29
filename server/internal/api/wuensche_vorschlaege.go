@@ -32,6 +32,7 @@ package api
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"os"
@@ -455,15 +456,27 @@ func (s *Server) wunschDetailsFuer(ctx context.Context, konto string, liste []me
 // schickt, gilt nur, wenn TMDb gerade nicht antwortet.
 func (s *Server) wunschAnlegen(w http.ResponseWriter, r *http.Request) {
 	var in struct {
-		Title         string `json:"title"`
-		Year          int    `json:"year"`
-		Art           string `json:"art"`
-		TMDbID        string `json:"tmdbId"`
-		IMDbID        string `json:"imdbId"`
-		Originaltitel string `json:"originaltitel"`
+		Title string `json:"title"`
+		Year  int    `json:"year"`
+		Art   string `json:"art"`
+		// Als Text („438631") oder als Zahl — die Reihe nennt fehlende
+		// Filme mit Zahl (reihe_fehlend.go).
+		TMDbID        textOderZahl `json:"tmdbId"`
+		IMDbID        string       `json:"imdbId"`
+		Originaltitel string       `json:"originaltitel"`
+		// titel und jahr: dasselbe wie title und year, so wie die Reihe
+		// (reihe_fehlend.go) ihre Felder nennt. title/year gehen vor.
+		Titel string `json:"titel"`
+		Jahr  int    `json:"jahr"`
 	}
 	if !readJSON(w, r, &in) {
 		return
+	}
+	if strings.TrimSpace(in.Title) == "" {
+		in.Title = in.Titel
+	}
+	if in.Year == 0 {
+		in.Year = in.Jahr
 	}
 	ctx := r.Context()
 	acc := accountOf(r)
@@ -472,7 +485,7 @@ func (s *Server) wunschAnlegen(w http.ResponseWriter, r *http.Request) {
 		d.Jahr = 0
 	}
 	art := map[string]string{"movie": "movie", "series": "series", "tv": "series"}[in.Art]
-	tmdb := strings.TrimSpace(in.TMDbID)
+	tmdb := strings.TrimSpace(string(in.TMDbID))
 	if !nurZiffern(tmdb, 12) {
 		tmdb = ""
 	}
@@ -555,6 +568,34 @@ func (s *Server) wunschAnlegen(w http.ResponseWriter, r *http.Request) {
 	liste := []store.Wish{*wish}
 	s.wuenscheAufbereiten(r, liste)
 	ok(w, liste[0])
+}
+
+// textOderZahl nimmt eine Kennung als JSON-Text oder als ganze Zahl an.
+type textOderZahl string
+
+func (t *textOderZahl) UnmarshalJSON(b []byte) error {
+	roh := strings.TrimSpace(string(b))
+	if roh == "null" {
+		*t = ""
+		return nil
+	}
+	if strings.HasPrefix(roh, `"`) {
+		var s string
+		if err := json.Unmarshal(b, &s); err != nil {
+			return err
+		}
+		*t = textOderZahl(s)
+		return nil
+	}
+	var n json.Number
+	if err := json.Unmarshal(b, &n); err != nil {
+		return err
+	}
+	if _, err := n.Int64(); err != nil {
+		return err
+	}
+	*t = textOderZahl(n.String())
+	return nil
 }
 
 // wunschPosterWG: Tests warten damit, bis das Poster eines neuen Wunschs

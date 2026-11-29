@@ -30,7 +30,7 @@ import { bzKontoText, bzBearbeiten, bzLaden, bzStand, bzIchZeile, bzBeimSchauen,
 import { sammlungKarte } from './sammlungen.js';
 import { tastaturEinrichten } from './tastatur.js';
 // Eigene Bedienelemente (Uhrzeit, Zahl) statt der Systemoptik.
-import { zeitWahl, zahlFeld } from './fenster.js';
+import { zeitWahl, zahlFeld, fenster } from './fenster.js';
 import { wunschFeld, wunschFeldEinrichten, wunschBild, wunschZusatz, wunschVerweise, wunschImdbKnopf } from './wuensche.js';
 // Lautsprecher wählen — nur in Lumen für Windows.
 import { tonausgabeAngeboten, tonausgabeStand, tonausgabeGewaehlt, tonausgabeLaden, tonausgabeWaehlen,
@@ -350,8 +350,10 @@ function bildMitBreite(url, b) {
   const u = `${url}${url.includes('?') ? '&' : '?'}w=${b}`;
   return u + tokenSuffix(u);
 }
+// Poster fehlender Filme einer Reihe kommen über denselben Bilderweg.
+const IST_FEHLEND_POSTER = /^\/api\/v1\/collections\/[^/?]+\/fehlend\/\d+\/poster/;
 function bildQuellen(url, hoch, sizes) {
-  if (!url.startsWith('/api/v1/art/')) return `src="${esc(url)}${tokenSuffix(url)}"`;
+  if (!url.startsWith('/api/v1/art/') && !IST_FEHLEND_POSTER.test(url)) return `src="${esc(url)}${tokenSuffix(url)}"`;
   const breiten = hoch ? BREITEN_HOCH : BREITEN_QUER;
   return `src="${esc(bildMitBreite(url, hoch ? 342 : 780))}" srcset="${breiten.map(b => `${esc(bildMitBreite(url, b))} ${b}w`).join(', ')}" sizes="${sizes}"`;
 }
@@ -4636,10 +4638,130 @@ function viewCollection() {
   return shell(`<div class="wrap${r.backdrop ? '' : ' wrap--flat'}">
     ${kopfbild || kopf(titel, esc(unter), aktionen)}
     ${r.overview ? `<p class="t-body c-2" style="max-width:640px;line-height:1.6;margin-top:${r.backdrop ? 26 : 18}px">${esc(r.overview)}</p>` : ''}
-    <div class="grid" style="margin-top:30px">${r.items.map(x => posterCard(x)).join('')}</div>
+    <div class="grid" style="margin-top:30px">${reiheKarten(r)}</div>
     ${besitzer ? `<p class="t-caption c-2" style="margin-top:26px;max-width:640px">
       ${tr('Auflösen nimmt nur die Reihe weg, keinen Film. Lumen bildet sie danach nicht wieder — unter „Aufräumen“ kannst du sie zurückholen.')}</p>` : ''}
     <div style="height:40px"></div></div>`);
+}
+
+/* Fehlende Filme einer Reihe (Issue #3). Mit einer TMDb-Sammlung schickt
+   der Server reihenfolge (vorhandene als Kennung, fehlende als
+   „tmdb:<id>") und fehlend. Ältere Server schicken beides nicht: dann wie
+   bisher nur die vorhandenen Filme. Fehlende stehen blasser da, lassen
+   sich nicht abspielen; ein Klick zeigt eine kleine Info, darunter steht
+   „Wünschen" oder der Stand des eigenen Wunschs. */
+function reiheKarten(r) {
+  if (!Array.isArray(r.reihenfolge) || !r.reihenfolge.length) return r.items.map(x => posterCard(x)).join('');
+  const items = new Map(r.items.map(x => [x.id, x]));
+  const fehlend = new Map((r.fehlend || []).map(f => [`tmdb:${f.tmdbId}`, f]));
+  const gezeigt = new Set();
+  const out = [];
+  for (const k of r.reihenfolge) {
+    if (items.has(k) && !gezeigt.has(k)) { out.push(posterCard(items.get(k))); gezeigt.add(k); }
+    else if (fehlend.has(k)) out.push(fehlendKarte(fehlend.get(k)));
+  }
+  // Was die Reihenfolge nicht nennt, kommt hinten dran — verloren geht nichts.
+  for (const x of r.items) if (!gezeigt.has(x.id)) out.push(posterCard(x));
+  return out.join('');
+}
+
+// Das Poster eines fehlenden Films über seinem Titel: Lädt es nicht, bleibt
+// der Titel stehen (data-weg) statt eines kaputten Bildes.
+function fehlendBild(f, sizes = '') {
+  const titel = `<div class="art-none"><span>${esc(f.titel)}</span></div>`;
+  if (!f.poster) return titel;
+  return titel + artOf({ poster: f.poster, title: f.titel }, 'poster', sizes).replace('<img ', '<img data-weg ');
+}
+
+const langesDatum = iso => datum(`${iso}T12:00:00`, { day: 'numeric', month: 'long', year: 'numeric' });
+
+// Wie es um einen fehlenden Film steht: „Nicht vorhanden" oder „Erscheint am …".
+function fehlendStand(f) {
+  if (f.erschienen) return tr('Nicht vorhanden');
+  return f.erscheint ? tr('Erscheint am {datum}', { datum: langesDatum(f.erscheint) }) : tr('Noch nicht erschienen');
+}
+
+// Der Knopf „Wünschen" oder — gibt es den Wunsch schon — sein Stand.
+// Knopf und Pille sind gleich hoch: Nach dem Wünschen springt nichts.
+function fehlendAktion(f) {
+  const w = f.wunsch;
+  if (w) {
+    const [text, farbe] = w.state === 'declined' ? [tr('Abgelehnt'), 'rot']
+      : w.state === 'done' ? [tr('Erfüllt'), 'gruen']
+      : w.state === 'working' ? [tr('In Arbeit'), 'blau'] : [tr('Gewünscht'), 'grau'];
+    return `<span class="fehlend-pille fehlend-pille--${farbe}" tabindex="-1">${w.state === 'declined' ? '' : svg(I.check, 14, 2.6)}${esc(text)}</span>`;
+  }
+  return `<button type="button" class="btn btn-pill btn-pill--fill" data-fehlend-wunsch="${f.tmdbId}"
+    aria-label="${esc(tr('{titel} wünschen', { titel: f.titel }))}">${svg(I.plus, 14, 2.4)}${tr('Wünschen')}</button>`;
+}
+
+function fehlendKarte(f) {
+  const stand = fehlendStand(f);
+  const unter = [f.jahr || '', stand].filter(Boolean).join(' · ');
+  return `<div class="card poster poster--fehlend">
+    <button type="button" class="fehlend-info" data-fehlend-info="${f.tmdbId}" aria-haspopup="dialog"
+      aria-label="${esc(`${f.titel}, ${stand}`)}">
+      <div class="thumb thumb--poster" style="position:relative;width:168px;height:252px;border-radius:12px;overflow:hidden">
+        ${fehlendBild(f)}
+        <div class="abzeichen" aria-hidden="true"><span class="abz abz--fehlend">${esc(f.erschienen ? tr('Nicht vorhanden') : tr('Bald'))}</span></div>
+      </div>
+      <div class="t-body clamp-1" style="margin-top:10px">${esc(f.titel)}</div>
+      <div class="t-sub c-2 clamp-1">${esc(unter)}</div>
+    </button>
+    <div class="fehlend-aktion" data-fehlend-aktion="${f.tmdbId}" aria-live="polite">${fehlendAktion(f)}</div>
+  </div>`;
+}
+
+// Die kleine Info zu einem fehlenden Film: Beschreibung, IMDb und TMDb.
+function fehlendInfo(id) {
+  const f = (S.data?.fehlend || []).find(x => x.tmdbId === id);
+  if (!f) return;
+  const verweise = [
+    f.imdbId && /^tt\d+$/.test(f.imdbId) ? `<a class="wunsch-link" href="https://www.imdb.com/title/${esc(f.imdbId)}/" target="_blank" rel="noopener noreferrer">IMDb ↗</a>` : '', // sprache: fest – Name
+    `<a class="wunsch-link" href="https://www.themoviedb.org/movie/${Number(f.tmdbId)}" target="_blank" rel="noopener noreferrer">TMDb ↗</a>`, // sprache: fest – Name
+  ].filter(Boolean).join('');
+  const d = fenster({ titel: f.titel, klasse: 'fenster--fehlend' });
+  d.inhalt.innerHTML = `<div class="fehlend-fenster">
+      <div class="thumb thumb--poster fehlend-fenster-bild">${fehlendBild(f, '120px')}</div>
+      <div class="fehlend-fenster-text">
+        ${f.originaltitel && f.originaltitel !== f.titel ? `<div class="t-sub c-2">${esc(f.originaltitel)}</div>` : ''}
+        <div class="t-sub c-2">${esc([f.jahr || '', fehlendStand(f)].filter(Boolean).join(' · '))}</div>
+        ${f.beschreibung ? `<p class="t-body fehlend-beschreibung">${esc(f.beschreibung)}</p>` : ''}
+        <div class="wunsch-verweise fehlend-verweise">${verweise}</div>
+        <div class="fehlend-aktion" data-fehlend-aktion="${f.tmdbId}" aria-live="polite">${fehlendAktion(f)}</div>
+      </div></div>`;
+  d.addEventListener('click', e => {
+    const b = e.target.closest('[data-fehlend-wunsch]');
+    if (b) fehlendWuenschen(b);
+  });
+}
+
+// Wünschen über den gewöhnlichen Wunsch-Aufruf. Danach steht sofort
+// „Gewünscht" da — auf der Karte und in einer offenen Info —, ohne die
+// Seite neu zu laden.
+async function fehlendWuenschen(knopf) {
+  const id = Number(knopf.dataset.fehlendWunsch);
+  const f = (S.data?.fehlend || []).find(x => x.tmdbId === id);
+  if (!f || knopf.getAttribute('aria-busy')) return;
+  // Vor dem Sperren merken: Ein gesperrter Knopf verliert den Fokus.
+  const hatteFokus = document.activeElement === knopf;
+  const wurzel = knopf.closest('dialog') || document;
+  knopf.setAttribute('aria-busy', 'true');
+  knopf.disabled = true;
+  try {
+    const w = await api.wish(f.titel, f.jahr || 0, { art: 'movie', tmdbId: String(f.tmdbId),
+      originaltitel: f.originaltitel && f.originaltitel !== f.titel ? f.originaltitel : '' });
+    f.wunsch = { id: w?.id || '', state: w?.state || 'open' };
+  } catch (err) {
+    knopf.disabled = false;
+    knopf.removeAttribute('aria-busy');
+    if (hatteFokus) knopf.focus();
+    if (err.schonDa?.itemId) { toast(tr('Schon da: {titel}', { titel: err.schonDa.titel || f.titel })); return load(); }
+    return toast(err.message);
+  }
+  document.querySelectorAll(`[data-fehlend-aktion="${id}"]`).forEach(el => { el.innerHTML = fehlendAktion(f); });
+  // Der Knopf ist weg; der Fokus bleibt an derselben Stelle.
+  if (hatteFokus) wurzel.querySelector(`[data-fehlend-aktion="${id}"] .fehlend-pille`)?.focus();
 }
 
 /* ---------------------------------------------------------------- Listen */
@@ -7239,6 +7361,8 @@ app.addEventListener('click', async e => {
     if (feld && S.view === 'search') { feld.value = ''; feld.focus(); return sucheEingabe(''); }
     S.query = ''; return load();
   }
+  if ((n = hit('data-fehlend-wunsch'))) return fehlendWuenschen(n);
+  if ((n = hit('data-fehlend-info'))) return fehlendInfo(Number(n.dataset.fehlendInfo));
   if ((n = hit('data-wish'))) {
     // Statt gleich zu wünschen: das Wunschfeld mit dem Suchwort und den
     // Treffern von TMDb darunter (wuensche.js).

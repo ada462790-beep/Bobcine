@@ -329,6 +329,10 @@ func (s *Server) verwaisteKleineWeg() int {
 	for _, e := range originale {
 		da[strings.TrimSuffix(e.Name(), filepath.Ext(e.Name()))] = true
 	}
+	// Poster fehlender Filme einer Reihe liegen in einem eigenen Ordner.
+	for _, n := range s.reiheFehlendOriginale() {
+		da[n] = true
+	}
 	n := 0
 	breiten, _ := os.ReadDir(filepath.Join(s.dataDir, kleinOrdner))
 	for _, b := range breiten {

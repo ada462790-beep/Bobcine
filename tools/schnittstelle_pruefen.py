@@ -206,6 +206,12 @@ PAARE = {
     "Item": ["Item", "view", "listenEintrag"],
     # Filmreihen und Listen
     "Reihe": "reiheAntwort",
+    # Fehlende Filme einer Reihe (Issue #3): ein Eintrag aus „fehlend" und
+    # der Wunsch daran. Die Apps dürfen ihr Modell so oder so nennen.
+    "FehlenderFilm": "reiheFehlend",
+    "ReiheFehlend": "reiheFehlend",
+    "FehlendWunsch": "WunschStand",
+    "WunschStand": "WunschStand",
     "Liste": ["Liste", "listeAntwort"],
     "ListenPerson": "ListenPerson",
     "MediaFile": "MediaFile",

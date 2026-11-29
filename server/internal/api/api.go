@@ -75,6 +75,8 @@ type Server struct {
 	begleiter begleitZaehler
 	// Zwischenspeicher und Bremse der Wunsch-Vorschläge (wuensche_vorschlaege.go).
 	wuensche wunschSpeicher
+	// Laufende Abfragen der TMDb-Sammlungen (reihe_fehlend.go).
+	reihenTMDb reihenTMDbHolen
 }
 
 // SetzeGrund gibt den Kontext, der beim Herunterfahren endet.
@@ -373,6 +375,8 @@ func (s *Server) Handler() http.Handler {
 	// sehen darf; umbenennen und auflösen nur der Besitzer.
 	mux.Handle("GET /api/v1/collections", auth(s.gemerkt(s.reihen)))
 	mux.Handle("GET /api/v1/collections/{id}", auth(s.reihe))
+	// Poster eines fehlenden Films der Reihe (reihe_fehlend.go).
+	mux.Handle("GET /api/v1/collections/{id}/fehlend/{tmdbId}/poster", auth(s.reiheFehlendPoster))
 	mux.Handle("GET /api/v1/admin/collections", admin(s.adminReihen))
 	mux.Handle("POST /api/v1/admin/collections/{id}", admin(s.adminReiheAendern))
 

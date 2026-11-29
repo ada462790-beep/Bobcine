@@ -91,7 +91,8 @@ export const api = {
     return k ? 'key=' + encodeURIComponent(k) : '';
   },
   istBild(url) {
-    return /^\/api\/v1\/(art|avatar)\//.test(url) || /^\/api\/v1\/persons\/[^?]*\/bild/.test(url);
+    return /^\/api\/v1\/(art|avatar)\//.test(url) || /^\/api\/v1\/persons\/[^?]*\/bild/.test(url)
+      || /^\/api\/v1\/collections\/[^/?]+\/fehlend\/\d+\/poster/.test(url);
   },
 
   /* ---------------------------------------------------------- Grundlage */
