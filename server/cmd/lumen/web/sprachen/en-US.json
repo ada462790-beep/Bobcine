@@ -1787,5 +1787,15 @@
  "Gewünscht": "Requested",
  "Nicht vorhanden": "Not in library",
  "Noch nicht erschienen": "Not released yet",
- "{titel} wünschen": "Request {titel}"
+ "{titel} wünschen": "Request {titel}",
+ "Adresse von LibreTranslate": "LibreTranslate address",
+ "Beschreibungen in der eingestellten Sprache": "Descriptions in the chosen language",
+ "Beschreibungen werden nachgeholt: {fertig} von {gesamt}": "Fetching descriptions: {fertig} of {gesamt}",
+ "DeepL-Schlüssel": "DeepL key",
+ "Fehlt eine Beschreibung für die eigene Region, nimmt Lumen dieselbe Sprache aus einer anderen (etwa Deutsch aus Deutschland für die Schweiz) und erst dann Englisch.": "If there’s no description for your own region, Lumen takes the same language from another region (for example German from Germany for Switzerland) and only then English.",
+ "LibreTranslate (eigene Adresse)": "LibreTranslate (your own address)",
+ "Maschinelle Übersetzung": "Machine translation",
+ "Nur für Beschreibungen, die es in keiner Quelle in der eingestellten Sprache gibt. Ist ein Dienst eingetragen, gehen diese Beschreibungstexte an ihn – nur der Text und die Zielsprache, nichts über Profile oder wer was schaut. Übersetzte Texte tragen den Hinweis „maschinell übersetzt“.": "Only for descriptions that no source has in the chosen language. With a service set up, these description texts are sent to it – only the text and the target language, nothing about profiles or who watches what. Translated texts are marked “machine-translated”.",
+ "Schlüssel für LibreTranslate": "LibreTranslate key",
+ "maschinell übersetzt": "machine-translated"
 }

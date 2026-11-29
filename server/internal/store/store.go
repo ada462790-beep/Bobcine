@@ -831,6 +831,10 @@ func nachruesten(db *sql.DB) error {
 	if _, err := db.Exec(abspannTabelle); err != nil {
 		return err
 	}
+	// Beschreibungen in der eingestellten Sprache (texte_sprache.go).
+	if err := texteSpracheNachruesten(db); err != nil {
+		return err
+	}
 	// Bildschirmzeit (bildschirmzeit.go, Stand 12).
 	if err := bildschirmzeitNachruesten(db); err != nil {
 		return err

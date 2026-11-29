@@ -229,6 +229,8 @@ func run(o Optionen, log *slog.Logger) error {
 		srv.Nacheinander(grund, srv.ReihenBilden)
 		st.Vorwaermen(grund)
 		srv.ReihenEinzelnVorholen(grund)
+		// Beschreibungen in falscher Sprache nachholen (texte_sprache.go).
+		srv.TexteSpracheNachholen(grund)
 	}()
 	// Und ab dann hält der Hausmeister die Bibliotheken aktuell.
 	go srv.Hausmeister(grund)

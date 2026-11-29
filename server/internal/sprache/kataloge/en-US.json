@@ -360,5 +360,7 @@
   "entweder dateien, ein titel oder alle": "Either files, one title or all.",
   "hier ist nichts mehr umzuwandeln": "There’s nothing left to convert here.",
   "in der datei ist kein bild zu finden": "There’s no video in the file.",
-  "original: loeschen oder behalten": "original: loeschen or behalten"
+  "original: loeschen oder behalten": "original: loeschen or behalten",
+  "Unbekannter Übersetzungsdienst.": "Unknown translation service.",
+  "Die Adresse von LibreTranslate muss mit http:// oder https:// beginnen.": "The LibreTranslate address must start with http:// or https://."
 }

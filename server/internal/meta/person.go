@@ -79,12 +79,20 @@ func (r *Resolver) PersonHolen(ctx context.Context, name string) (*Person, error
 			Birthday     string `json:"birthday"`
 			Deathday     string `json:"deathday"`
 			PlaceOfBirth string `json:"place_of_birth"`
+			// Die Sprachkette (sprachkette.go): de-DE, wenn de-CH leer ist.
+			Translations tmdbUebersetzungen `json:"translations"`
 		}
-		if err := r.tmdb.get(ctx, fmt.Sprintf("/person/%d", id), url.Values{"language": {r.tmdb.Language}}, &d); err == nil {
-			p.Bio, p.Geboren, p.Gestorben, p.Geburtsort = strings.TrimSpace(d.Biography), d.Birthday, d.Deathday, d.PlaceOfBirth
-			p.BioSprache = sprache(r.tmdb.Language)
+		uebersetzt := false
+		if err := r.tmdb.get(ctx, fmt.Sprintf("/person/%d", id),
+			url.Values{"language": {r.tmdb.Language}, "append_to_response": {"translations"}}, &d); err == nil {
+			p.Geboren, p.Gestorben, p.Geburtsort = d.Birthday, d.Deathday, d.PlaceOfBirth
+			bio, tag, _ := inhaltWaehlen(r.tmdb.Language, d.Biography, "", d.Translations.Translations, uebersetzungBio)
+			if bio != "" {
+				p.Bio, p.BioSprache = bio, sprache(tag)
+			}
+			uebersetzt = len(d.Translations.Translations) > 0
 		}
-		if p.Bio == "" && sprache(r.tmdb.Language) != "en" {
+		if p.Bio == "" && sprache(r.tmdb.Language) != "en" && !uebersetzt {
 			var en struct {
 				Biography string `json:"biography"`
 			}

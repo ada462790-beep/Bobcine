@@ -134,9 +134,12 @@ func (t *TMDb) seriesDetailsAbfragen(ctx context.Context, seriesID string) (*Can
 				Rating  string `json:"rating"`
 			} `json:"results"`
 		} `json:"content_ratings"`
+		// Die Übersetzungen für die Sprachkette (sprachkette.go) —
+		// in derselben Anfrage.
+		Translations tmdbUebersetzungen `json:"translations"`
 	}
 	err := t.get(ctx, "/tv/"+seriesID,
-		url.Values{"language": {t.Language}, "append_to_response": {"credits,external_ids,content_ratings"}}, &d)
+		url.Values{"language": {t.Language}, "append_to_response": {"credits,external_ids,content_ratings,translations"}}, &d)
 	if err != nil {
 		return nil, err
 	}
@@ -151,6 +154,7 @@ func (t *TMDb) seriesDetailsAbfragen(ctx context.Context, seriesID string) (*Can
 		Laender:     d.OriginCountry,
 		TMDbNote:    d.VoteAverage, TMDbStimmen: d.VoteCount,
 	}
+	t.spracheAnwenden(&c, d.Translations.Translations)
 	if d.ExternalIDs.TVDBID > 0 {
 		c.TVDBID = strconv.Itoa(d.ExternalIDs.TVDBID)
 	}
@@ -233,17 +237,22 @@ func (t *TMDb) Episode(ctx context.Context, seriesID string, season, episode int
 		Runtime   int     `json:"runtime"`
 		StillPath string  `json:"still_path"`
 		Rating    float64 `json:"vote_average"`
+		// Folgen haben besonders oft keinen deutschen Text für die
+		// eigene Region — die Kette braucht die Übersetzungen.
+		Translations tmdbUebersetzungen `json:"translations"`
 	}
 	path := fmt.Sprintf("/tv/%s/season/%d/episode/%d", seriesID, season, episode)
-	if err := t.get(ctx, path, url.Values{"language": {t.Language}}, &e); err != nil {
+	if err := t.get(ctx, path, url.Values{"language": {t.Language}, "append_to_response": {"translations"}}, &e); err != nil {
 		return nil, err
 	}
-	return &Candidate{
+	c := &Candidate{
 		Source: "tmdb", Title: e.Name, Overview: e.Overview,
 		Premiered: e.AirDate, Year: yearOf(e.AirDate),
 		RuntimeMS: int64(e.Runtime) * 60_000,
 		PosterURL: t.image(e.StillPath, "w780"),
-	}, nil
+	}
+	t.spracheAnwenden(c, e.Translations.Translations)
+	return c, nil
 }
 
 // Details holt nach, was die Suche nicht mitliefert: Laufzeit, Genres und
@@ -274,13 +283,15 @@ func (t *TMDb) Details(ctx context.Context, movieID string) (*Candidate, error) 
 				Cert    string `json:"certification"`
 			} `json:"countries"`
 		} `json:"releases"`
+		Translations tmdbUebersetzungen `json:"translations"`
 	}
 	err := t.get(ctx, "/movie/"+movieID,
-		url.Values{"language": {t.Language}, "append_to_response": {"releases,credits"}}, &d)
+		url.Values{"language": {t.Language}, "append_to_response": {"releases,credits,translations"}}, &d)
 	if err != nil {
 		return nil, err
 	}
 	c := t.movie(d.tmdbMovie)
+	t.spracheAnwenden(&c, d.Translations.Translations)
 	c.RuntimeMS = int64(d.Runtime) * 60_000
 	c.IMDbID = d.IMDbID
 	c.Cast = t.cast(d.Credits.Cast)
@@ -326,6 +337,17 @@ func (t *TMDb) Reihe(ctx context.Context, collectionID string) (*ReiheDetails, e
 	}
 	if err := t.get(ctx, "/collection/"+collectionID, url.Values{"language": {t.Language}}, &d); err != nil {
 		return nil, err
+	}
+	// Ohne Beschreibung in der eigenen Region: die Übersetzungen der Reihe
+	// fragen (eine Anfrage mehr, nur dann) und die Sprachkette nehmen.
+	if strings.TrimSpace(d.Overview) == "" {
+		var u tmdbUebersetzungen
+		if err := t.get(ctx, "/collection/"+collectionID+"/translations", url.Values{}, &u); err == nil {
+			d.Name = titelWaehlen(t.Language, d.Name, u.Translations)
+			d.Overview, _, _ = inhaltWaehlen(t.Language, "", "", u.Translations, uebersetzungInhalt)
+		} else if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
 	}
 	return &ReiheDetails{
 		Name: reihenName(d.Name), Overview: d.Overview,
@@ -399,6 +421,13 @@ func (t *TMDb) movie(m tmdbMovie) Candidate {
 		PosterURL:   t.image(m.PosterPath, "w500"),
 		BackdropURL: t.image(m.BackdropPath, "w1280"),
 	}
+}
+
+// spracheAnwenden setzt Titel und Beschreibung eines Treffers nach der
+// Sprachkette (sprachkette.go). c.Sprache ist die Originalsprache.
+func (t *TMDb) spracheAnwenden(c *Candidate, liste []tmdbUebersetzung) {
+	c.Title = titelWaehlen(t.Language, c.Title, liste)
+	c.Overview, c.InhaltSprache, c.InhaltFremd = inhaltWaehlen(t.Language, c.Overview, c.Sprache, liste, uebersetzungInhalt)
 }
 
 func (t *TMDb) image(path, size string) string {

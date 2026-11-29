@@ -64,7 +64,11 @@ func (s *Server) adminMetaSources(w http.ResponseWriter, r *http.Request) {
 		"titel":      titel,
 		"mitPoster":  mitPoster,
 		"vorgemerkt": meta.VorgemerktZahl(ctx, s.st),
-		"note":       tr(w, "Gilt für alle Profile. Niemand braucht dafür ein eigenes Konto."),
+		// Beschreibungen in der eingestellten Sprache: der Nachhol-Lauf
+		// und die freiwillige maschinelle Übersetzung (texte_sprache.go).
+		"texte":       s.texte.stand(),
+		"uebersetzen": s.uebersetzenStand(ctx),
+		"note":        tr(w, "Gilt für alle Profile. Niemand braucht dafür ein eigenes Konto."),
 	})
 }
 
@@ -77,11 +81,16 @@ func (s *Server) adminSetMetaSources(w http.ResponseWriter, r *http.Request) {
 		UseIMDb  *bool   `json:"useImdb"`
 		// NFOBevorzugen: „Lokale Metadaten (NFO) bevorzugen".
 		NFOBevorzugen *bool `json:"nfoBevorzugen"`
+		// Uebersetzen: maschinelle Übersetzung (texte_sprache.go).
+		Uebersetzen *uebersetzenEingabe `json:"uebersetzen"`
 	}
 	if !readJSON(w, r, &in) {
 		return
 	}
 	ctx := r.Context()
+	if !uebersetzenPruefen(w, in.Uebersetzen) {
+		return
+	}
 	// Ein neuer TMDb-Schlüssel wird einmal ausprobiert, bevor er gilt.
 	// Sonst merkte man einen falsch kopierten Schlüssel (die kurze
 	// API-Kennung statt des langen Tokens) erst daran, dass nach dem
@@ -129,6 +138,8 @@ func (s *Server) adminSetMetaSources(w http.ResponseWriter, r *http.Request) {
 		_ = s.st.SetSetting(ctx, meta.EinstellungNFOBevorzugen, v)
 	}
 
+	uebersetzenNeu := s.uebersetzenSetzen(ctx, in.Uebersetzen)
+
 	// Neu aufbauen, damit die Änderung sofort gilt.
 	res, err := meta.NewResolver(s.st, s.dataDir, s.metaConfig(r))
 	if err != nil {
@@ -136,6 +147,11 @@ func (s *Server) adminSetMetaSources(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.SetResolver(res)
+	// Andere Sprache oder ein neuer Übersetzungsdienst: die Beschreibungen
+	// gedrosselt nachholen (texte_sprache.go).
+	if uebersetzenNeu || in.Language != nil || in.NFOBevorzugen != nil {
+		s.TexteSpracheNachholen(s.hintergrund())
+	}
 	s.st.Log(ctx, "info", "metadaten", "Quellen geändert")
 	s.adminMetaSources(w, r)
 }
@@ -219,6 +235,9 @@ func (s *Server) metadatenNachholen(ctx context.Context, lib string, grenze int)
 	// Neue TMDb-Reihen mit einem Film: ihre Sammlung vorab holen, damit
 	// sie sich zeigen können (reihe_einzeln.go). Läuft für sich weiter.
 	s.ReihenEinzelnVorholen(ctx)
+	// Beschreibungen in falscher Sprache oder leer: gedrosselt nachholen
+	// (texte_sprache.go). Läuft für sich weiter.
+	s.TexteSpracheNachholen(ctx)
 	// Mit den Kennungen erfüllen sich Wünsche (store/wunsch_kennung.go).
 	if n, err := s.st.WuenscheErfuellenFuer(ctx, s.wunschSicht); err == nil && n > 0 {
 		s.st.Log(ctx, "info", "wuensche", fmt.Sprintf("%d Wunsch/Wünsche von selbst erfüllt", n))
