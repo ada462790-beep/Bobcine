@@ -10,7 +10,7 @@ package scan
 // Was der letzte Durchlauf mit Absicht ausgelassen hat — damit sich in der
 // Verwaltung nachsehen lässt, warum ein Film fehlt: Er heisst wie ein
 // Trailer („…-trailer.mkv"), liegt in einem Extras-Ordner, hat eine
-// Endung, die Lumen nicht abspielt (.iso, .rmvb), oder liess sich nicht
+// Endung, die Lumen nicht abspielt (.iso, .img, .strm), oder liess sich nicht
 // lesen.
 //
 // Die Liste liegt nur im Arbeitsspeicher, je Bibliothek, und wird bei
@@ -96,9 +96,7 @@ func NurNullen(pfad string, groesse int64) bool {
 // (siehe VideoExt) oder nicht kennt. Andere Dateien (Bilder, Untertitel,
 // NFO) sind kein Fall für die Liste.
 var unbekannteEndungen = map[string]bool{
-	".iso": true, ".img": true, ".strm": true, ".rmvb": true, ".rm": true, ".3gp": true,
-	".divx": true, ".ogm": true, ".ogv": true, ".asf": true, ".f4v": true, ".mts": true,
-	".mxf": true, ".wtv": true, ".dvr-ms": true, ".m2v": true, ".mod": true, ".tod": true,
+	".iso": true, ".img": true, ".strm": true,
 }
 
 type auslassLauf struct {

@@ -1295,6 +1295,12 @@ var VideoExt = map[string]bool{
 	// .divx/.xvid sind AVI unter anderem Namen, .ogm Ogg mit Video, .mts
 	// die Endung von Camcordern (MPEG-TS) — FFmpeg liest alle.
 	".divx": true, ".xvid": true, ".ogm": true, ".mts": true, ".asf": true, ".3gp": true,
+	// Seltener, aber in alten Sammlungen häufig: RealMedia (.rm/.rmvb),
+	// Ogg-Theora (.ogv), Flash-MP4 (.f4v), Windows-Aufnahmen (.wtv,
+	// .dvr-ms), MPEG-2 roh oder vom Camcorder (.m2v, .mod, .tod) und MXF.
+	// FFmpeg liest alle; wo ein Gerät es nicht kann, wandelt der Server um.
+	".rm": true, ".rmvb": true, ".ogv": true, ".f4v": true, ".wtv": true, ".dvr-ms": true,
+	".m2v": true, ".mod": true, ".tod": true, ".mxf": true,
 	// ISO-Abbilder liest FFmpeg nicht; .strm-Dateien (eine Adresse statt
 	// eines Films) liesse Lumen auf beliebige Adressen zugreifen — beides
 	// bleibt bewusst draussen.

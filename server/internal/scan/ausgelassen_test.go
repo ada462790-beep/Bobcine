@@ -28,7 +28,8 @@ func TestAusgelassen(t *testing.T) {
 		"Die Bucht (2019)/Extras/Interview.mkv",
 		"Die Bucht (2019)/Featurettes/Making of.mkv",
 		"Heidi (2015)/Heidi.iso",
-		"Alt/Film.rmvb",
+		"Alt/Film.rmvb", // RealMedia: seit 0.1.36 ein Film, kein Fall mehr
+		"Alt/Bild.img",
 		"Die Bucht (2019)/._Die Bucht (2019).mkv", // macOS — kein Fall
 		"Die Bucht (2019)/poster.jpg",             // kein Video — kein Fall
 		"@eaDir/Die Bucht (2019).mkv",             // Synology — kein Fall

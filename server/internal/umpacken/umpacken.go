@@ -52,6 +52,12 @@ var Endungen = map[string]bool{
 	".mpg": true, ".mpeg": true, ".vob": true, ".flv": true, ".mov": true,
 	".mp4": true, ".m4v": true, ".ogm": true, ".3gp": true,
 	".ts": true, ".m2ts": true, ".mts": true,
+	".ogv": true, ".f4v": true, ".wtv": true, ".dvr-ms": true,
+	".m2v": true, ".mod": true, ".tod": true, ".mxf": true,
+	// RealMedia (.rm/.rmvb) fehlt bewusst: Matroska nimmt RealVideo in
+	// FFmpeg nicht auf („does not yet support muxing rv20/rv40"), umpacken
+	// ginge nur mit Neurechnen. Abspielen geht trotzdem (der Server wandelt
+	// beim Schauen um).
 }
 
 // Endung: die Endung in Kleinbuchstaben, wenn die Datei umgepackt werden
