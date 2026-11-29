@@ -982,6 +982,13 @@ public struct Reihe: Codable, Identifiable, Hashable, Sendable {
     public let poster: String?
     public let backdrop: String?
     public let items: [Item]
+    /// Die Reihenfolge der ganzen Reihe laut TMDb: vorhandene Filme mit
+    /// ihrer Kennung, fehlende als „tmdb:<id>". Ein älterer Server (oder
+    /// eine Reihe ohne TMDb-Sammlung) schickt das Feld nicht — dann zählt
+    /// `items`, wie bisher. Zusammengeführt wird in `alleFilme`.
+    public let reihenfolge: [String]?
+    /// Filme der TMDb-Sammlung, die nicht in der Mediathek liegen (Issue #3).
+    public let fehlend: [FehlenderFilm]?
 
     public var isHidden: Bool { hidden == true }
 
@@ -989,6 +996,32 @@ public struct Reihe: Codable, Identifiable, Hashable, Sendable {
     public var anzahlText: String {
         anzahl == 1 ? String(localized: "1 Film", bundle: .lumenKit, locale: .lumen)
             : String(localized: "\(anzahl) Filme", bundle: .lumenKit, locale: .lumen)
+    }
+}
+
+extension Reihe {
+    private enum CodingKeys: String, CodingKey {
+        case id, name, overview, source, hidden, anzahl, poster, backdrop, items, reihenfolge, fehlend
+    }
+
+    /// Eigens geschrieben, damit die neuen Felder nie die ganze Reihe
+    /// kosten: passt `reihenfolge` oder `fehlend` nicht, bleibt es bei den
+    /// vorhandenen Filmen. Ein einzelner unlesbarer fehlender Film fällt
+    /// allein weg.
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(String.self, forKey: .id)
+        name = try c.decode(String.self, forKey: .name)
+        overview = try c.decodeIfPresent(String.self, forKey: .overview)
+        source = try c.decode(String.self, forKey: .source)
+        hidden = try c.decodeIfPresent(Bool.self, forKey: .hidden)
+        anzahl = try c.decode(Int.self, forKey: .anzahl)
+        poster = try c.decodeIfPresent(String.self, forKey: .poster)
+        backdrop = try c.decodeIfPresent(String.self, forKey: .backdrop)
+        items = try c.decode([Item].self, forKey: .items)
+        reihenfolge = (try? c.decodeIfPresent([String].self, forKey: .reihenfolge)) ?? nil
+        let roh = (try? c.decodeIfPresent([Nachsichtig<FehlenderFilm>].self, forKey: .fehlend)) ?? nil
+        fehlend = roh.map { $0.compactMap(\.wert) }
     }
 }
 

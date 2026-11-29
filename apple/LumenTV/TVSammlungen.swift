@@ -241,8 +241,11 @@ struct TVCollectionView: View {
 
     @State private var reihe: Reihe?
     @State private var focused: Item?
+    /// Ein fehlender Film hat den Fokus: dann steht oben seine Zeile.
+    @State private var fokusFehlend: FehlenderFilm?
     @State private var playing: Abspielstart?
     @State private var error: String?
+    @State private var wuensche = FehlendWuensche()
 
     var body: some View {
         ZStack(alignment: .topLeading) {
@@ -260,9 +263,17 @@ struct TVCollectionView: View {
                             Text(overview).font(.body).foregroundStyle(Theme.label2)
                                 .lineLimit(4).frame(maxWidth: 900, alignment: .leading)
                         }
-                        if let focused {
+                        if let fokusFehlend {
+                            Text(zeile(fokusFehlend)).font(.title3).foregroundStyle(Theme.label2)
+                                .lineLimit(1)
+                        } else if let focused {
                             Text(zeile(focused)).font(.title3).foregroundStyle(Theme.label2)
                                 .lineLimit(1)
+                        }
+                        if let schonDa = wuensche.schonDa {
+                            TVSchonDaHinweis(itemId: schonDa.itemId, meldung: schonDa.meldung)
+                        } else if let fehler = wuensche.fehler {
+                            Text(fehler).foregroundStyle(Theme.bad)
                         }
                         if let error {
                             TVFehler(text: error) { await load() }
@@ -282,10 +293,14 @@ struct TVCollectionView: View {
                         }
                     }
 
-                    if let reihe, !reihe.items.isEmpty {
-                        TVRail(title: String(localized: "Filme", bundle: .lumen, locale: .lumen), items: reihe.items, focused: $focused, menu: { film in
+                    // Alle Filme der Reihe, auch die fehlenden (blass, zu
+                    // wünschen). Ein älterer Server schickt nur die vorhandenen.
+                    if let reihe, !reihe.items.isEmpty || reihe.hatFehlende {
+                        TVReiheFilme(eintraege: reihe.alleFilme(gewuenscht: wuensche.gewuenscht),
+                                     wuensche: wuensche, focused: $focused,
+                                     fokusFehlend: $fokusFehlend) { film in
                             tvKartenMenue(film, session: session) { playing = $0 }
-                        })
+                        }
                     }
                 }
                 .padding(.horizontal, 60)
@@ -308,10 +323,114 @@ struct TVCollectionView: View {
         [item.title, item.subtitleLine].filter { !$0.isEmpty }.joined(separator: " · ")
     }
 
+    /// „47 Ronin 2 · 2022 · Nicht vorhanden"
+    private func zeile(_ film: FehlenderFilm) -> String {
+        [film.titel, film.jahrText, film.hinweis].filter { !$0.isEmpty }.joined(separator: " · ")
+    }
+
     private func load() async {
         error = nil
         do { reihe = try await session.client.collection(reiheId) }
         catch { self.error = Session.text(error) }
+    }
+}
+
+/// Die Filme einer Reihe auf dem Fernseher: vorhandene wie in jeder
+/// Reihe, fehlende blass dazwischen — an ihrem Platz in der Reihenfolge.
+/// Auch ein fehlender Film nimmt den Fokus an, damit man beim Durchblättern
+/// nichts überspringt und oben liest, was mit ihm ist. Ein Klick wünscht
+/// ihn; ist er schon gewünscht, tut der Klick nichts.
+struct TVReiheFilme<Menu: View>: View {
+    let eintraege: [ReihenEintrag]
+    let wuensche: FehlendWuensche
+    @Binding var focused: Item?
+    @Binding var fokusFehlend: FehlenderFilm?
+    @ViewBuilder var menu: (Item) -> Menu
+    @Environment(Session.self) private var session
+    @State private var fokusId: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            Text("Filme").font(.title2.weight(.semibold))
+            ScrollView(.horizontal, showsIndicators: false) {
+                LazyHStack(alignment: .top, spacing: 40) {
+                    ForEach(eintraege) { eintrag in
+                        karte(eintrag)
+                            .onFocusChangeCompat { jetzt in
+                                if jetzt {
+                                    fokusId = eintrag.id
+                                    switch eintrag {
+                                    case .vorhanden(let item):
+                                        focused = item
+                                        fokusFehlend = nil
+                                    case .fehlend(let film):
+                                        fokusFehlend = film
+                                    }
+                                } else if fokusId == eintrag.id {
+                                    fokusId = nil
+                                    if fokusFehlend?.id == eintrag.id { fokusFehlend = nil }
+                                }
+                            }
+                    }
+                }
+                .padding(.vertical, 24)
+            }
+        }
+        .focusSection()
+    }
+
+    @ViewBuilder
+    private func karte(_ eintrag: ReihenEintrag) -> some View {
+        switch eintrag {
+        case .vorhanden(let item):
+            TVCard(item: item, vorschauAn: fokusId == item.id, menu: { menu(item) })
+        case .fehlend(let film):
+            Button {
+                guard film.wunsch == nil else { return }
+                Task { await wuensche.wuenschen(film, session: session) }
+            } label: {
+                TVFehlendLabel(film: film, laeuft: wuensche.laeuft.contains(film.tmdbId))
+            }
+            .buttonStyle(.card)
+            .contextMenu {
+                if film.wunsch == nil {
+                    Button {
+                        Task { await wuensche.wuenschen(film, session: session) }
+                    } label: {
+                        Label("Wünschen", systemImage: "plus")
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// Die Karte eines fehlenden Films: blasses Poster mit Hinweis, Titel und
+/// darunter, was ein Klick tut („Wünschen") oder wie es um den Wunsch steht.
+struct TVFehlendLabel: View {
+    let film: FehlenderFilm
+    let laeuft: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            FehlendPoster(film: film, breite: 260, hoehe: 390, corner: 10)
+            Text(film.titel).font(.body).foregroundStyle(Theme.label2).lineLimit(1)
+                .frame(width: 260, alignment: .leading)
+            Group {
+                if let wunsch = film.wunsch {
+                    Label(wunsch.text, systemImage: wunsch.abgelehnt ? "xmark.circle" : "checkmark.circle.fill")
+                        .foregroundStyle(wunsch.abgelehnt ? Theme.label2 : Theme.good)
+                } else if laeuft {
+                    ProgressView()
+                } else {
+                    Label("Wünschen", systemImage: "plus.circle")
+                        .foregroundStyle(Theme.label2)
+                }
+            }
+            .font(.caption.weight(.medium))
+            .lineLimit(1)
+            .frame(width: 260, alignment: .leading)
+        }
     }
 }
 

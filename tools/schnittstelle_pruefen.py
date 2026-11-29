@@ -105,6 +105,9 @@ ANGEKUENDIGT_FELDER = {
     # Folge 1000 (store.SpecialOhneNummer); ein Feld „special" am Titel
     # werten sie aus, sobald der Server es schickt.
     ("Item", "special"),
+    # Filmreihen vollständig (Issue #3): Reihenfolge laut TMDb und die
+    # fehlenden Filme; ohne die Felder zeigen die Apps nur `items`.
+    ("Reihe", "reihenfolge"), ("Reihe", "fehlend"),
 }
 
 
