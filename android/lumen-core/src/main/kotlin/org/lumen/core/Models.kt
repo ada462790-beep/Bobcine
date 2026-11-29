@@ -832,7 +832,24 @@ data class Reihe(
     val backdrop: String? = null,
     // Wann zuletzt ein Film dazukam (Unix-Sekunden) — für „Zuletzt hinzugefügt".
     val zuletztNeu: Long = 0,
+    // Issue #3: Filme der TMDb-Sammlung, die in der Mediathek fehlen, und
+    // die Reihenfolge aller Filme („<itemId>" oder „tmdb:<id>"). Ältere
+    // Server und Reihen ohne TMDb-Sammlung schicken beides nicht — dann
+    // bleibt es bei [items].
+    val fehlend: List<FehlenderFilm> = emptyList(),
+    val reihenfolge: List<String>? = null,
 ) {
+    /**
+     * Alle Filme der Reihe in der Reihenfolge des Servers: vorhandene und
+     * fehlende gemischt. Ohne [reihenfolge] nur die vorhandenen, wie
+     * bisher. Was die Reihenfolge nicht nennt, hängt hinten an (erst
+     * vorhandene, dann fehlende) — so geht nie ein Film verloren; was sie
+     * nennt, aber nicht mitkam (etwa für dieses Profil nicht sichtbar),
+     * fällt weg.
+     */
+    val eintraege: List<ReihenEintrag> get() = ReihenEintrag.zusammenfuehren(items, fehlend, reihenfolge)
+
+
     /** „1 Film" oder „3 Filme" */
     val anzahlText: String get() = Texte.n(TxN.FILME_ANZAHL, anzahl)
 
@@ -875,7 +892,125 @@ data class Reihe(
             poster = j["poster"].text?.takeIf { it.isNotBlank() },
             backdrop = j["backdrop"].text?.takeIf { it.isNotBlank() },
             zuletztNeu = j["zuletztNeu"].long ?: 0,
+            // Beiwerk: ein unlesbarer fehlender Film soll nicht die ganze
+            // Reihe kosten.
+            fehlend = j["fehlend"].list.mapNotNull { f -> oderNullJson { FehlenderFilm.from(f) } },
+            reihenfolge = (j["reihenfolge"] as? JsonValue.Arr)?.let { a -> a.items.mapNotNull { it.text } },
         )
+    }
+}
+
+/** Ein Platz in einer Reihe: ein Film aus der Mediathek oder einer, der fehlt. */
+sealed interface ReihenEintrag {
+    /** Eindeutig innerhalb der Reihe — für die Schlüssel der Listen. */
+    val schluessel: String
+
+    data class Vorhanden(val item: Item) : ReihenEintrag {
+        override val schluessel: String get() = item.id
+    }
+
+    data class Fehlt(val film: FehlenderFilm) : ReihenEintrag {
+        override val schluessel: String get() = film.schluessel
+    }
+
+    companion object {
+        fun zusammenfuehren(items: List<Item>, fehlend: List<FehlenderFilm>, reihenfolge: List<String>?): List<ReihenEintrag> {
+            if (reihenfolge.isNullOrEmpty()) {
+                return items.distinctBy { it.id }.map { Vorhanden(it) } +
+                    fehlend.distinctBy { it.tmdbId }.map { Fehlt(it) }
+            }
+            val vorhanden = items.associateBy { it.id }
+            val fehlt = fehlend.associateBy { it.schluessel }
+            val gesetzt = HashSet<String>()
+            val aus = ArrayList<ReihenEintrag>(items.size + fehlend.size)
+            for (k in reihenfolge) {
+                if (!gesetzt.add(k)) continue
+                val v = vorhanden[k]
+                if (v != null) aus.add(Vorhanden(v)) else fehlt[k]?.let { aus.add(Fehlt(it)) }
+            }
+            items.forEach { if (gesetzt.add(it.id)) aus.add(Vorhanden(it)) }
+            fehlend.forEach { if (gesetzt.add(it.schluessel)) aus.add(Fehlt(it)) }
+            return aus
+        }
+    }
+}
+
+/**
+ * Ein Film der TMDb-Sammlung, der in der Mediathek fehlt (GET
+ * /collections/{id}, Feld `fehlend`). Nicht abspielbar; wünschen lässt er
+ * sich über POST /wishes mit Art und TMDb-Kennung.
+ */
+data class FehlenderFilm(
+    val tmdbId: Long,
+    val titel: String,
+    val originaltitel: String = "",
+    val jahr: Int = 0,
+    // „2022-10-25" oder leer.
+    val erscheint: String = "",
+    val erschienen: Boolean = true,
+    // Pfad beim Server (Auth wie andere Bilder) — oder null.
+    val poster: String? = null,
+    val beschreibung: String = "",
+    val wunsch: WunschStand? = null,
+) {
+    /** So steht er in [Reihe.reihenfolge]. */
+    val schluessel: String get() = "tmdb:$tmdbId"
+
+    /** „Nicht vorhanden" — oder „Erscheint am 25.10.2026", wenn er noch nicht erschienen ist. */
+    val hinweis: String
+        get() {
+            if (erschienen) return Texte.t(Tx.REIHE_NICHT_VORHANDEN)
+            val datum = Titelseite.datum(erscheint) ?: return Texte.t(Tx.REIHE_NOCH_NICHT_ERSCHIENEN)
+            return Texte.t(Tx.REIHE_ERSCHEINT_AM, datum)
+        }
+
+    /** „Dune (2021)" */
+    val titelZeile: String get() = titel + (jahr.takeIf { it > 0 }?.let { " ($it)" } ?: "")
+
+    /** Mit Wunsch: „Gewünscht", sonst null. Der Stand dazu, wenn er nicht mehr offen ist. */
+    val wunschText: String? get() = wunsch?.text
+
+    companion object {
+        fun from(j: JsonValue?): FehlenderFilm {
+            // Die Kennung als Zahl, zur Not als Text („1234").
+            val kennung = j.required("tmdbId")
+            val id = kennung.long ?: kennung.text?.trim()?.toLongOrNull()
+                ?: throw JsonException("Feld 'tmdbId' ist keine Zahl") // sprache: fest
+            // Ohne Titel zur Not der Originaltitel; fehlt auch der, ist es ein Fehler.
+            val titel = j["titel"].text?.takeIf { it.isNotBlank() } ?: j.requiredText("originaltitel")
+            return FehlenderFilm(
+                tmdbId = id,
+                titel = titel,
+                originaltitel = j["originaltitel"].text ?: "",
+                jahr = j["jahr"].int ?: 0,
+                erscheint = j["erscheint"].text ?: "",
+                erschienen = j["erschienen"].bool ?: true,
+                poster = j["poster"].text?.takeIf { it.isNotBlank() },
+                beschreibung = j["beschreibung"].text ?: "",
+                wunsch = j["wunsch"]?.let { w -> oderNullJson { WunschStand.from(w) } },
+            )
+        }
+    }
+}
+
+/** Der Wunsch zu einem fehlenden Film: Kennung und Stand (open, working, done, declined/rejected). */
+data class WunschStand(val id: String, val state: String) {
+    /** „Gewünscht", bei einem Wunsch, der nicht mehr offen ist, mit dem Stand: „Gewünscht · in Arbeit". */
+    val text: String
+        get() {
+            val stand = when (state) {
+                "working" -> Texte.t(Tx.WUNSCH_IN_ARBEIT)
+                "done" -> Texte.t(Tx.WUNSCH_ERFUELLT)
+                "declined", "rejected" -> Texte.t(Tx.WUNSCH_ABGELEHNT)
+                else -> null
+            }
+            val g = Texte.t(Tx.WUNSCH_GEWUENSCHT)
+            return if (stand == null) g else "$g · $stand"
+        }
+
+    companion object {
+        fun from(j: JsonValue?) = WunschStand(id = j["id"].text ?: "", state = j["state"].text ?: "open")
+        fun aus(w: Wish) = WunschStand(id = w.id, state = w.state)
     }
 }
 

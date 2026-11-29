@@ -203,6 +203,12 @@ enum class Tx(val vorgabe: String) {
     SORT_ANZAHL_FILME("Anzahl Filme"),
     NICHTS_PASST("Nichts passt zu „%1\$s“."),
     DATEI_DEFEKT_SATZ("Die Datei ist defekt und lässt sich nicht abspielen."),
+
+    // Fehlende Filme einer Reihe (Issue #3)
+    REIHE_NICHT_VORHANDEN("Nicht vorhanden"),
+    REIHE_ERSCHEINT_AM("Erscheint am %1\$s"),
+    REIHE_NOCH_NICHT_ERSCHIENEN("Noch nicht erschienen"),
+    WUNSCH_GEWUENSCHT("Gewünscht"),
 }
 
 /** Sätze mit Mehrzahl: [eins] für genau eins, [mehr] sonst — wie `<plurals>` in Android. */

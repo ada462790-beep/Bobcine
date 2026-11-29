@@ -66,6 +66,7 @@ fun main(args: Array<String>) {
     neuigkeitenTests()
     titelseiteTests()
     wunschTests()
+    reiheFehlendTests()
     qualitaetTests()
     specialTests()
     fassungenTests()
@@ -1333,6 +1334,117 @@ private fun wunschTests() {
     gleich("eigener in Arbeit: nichts", null, w("""{"id":"w","title":"D","state":"working","mine":true}""").wegArt)
     gleich("angeschlossen: austreten", WunschWeg.AUSTRETEN, w("""{"id":"w","title":"D","state":"working","dabei":true}""").wegArt)
     gleich("fremder: nichts", null, w("""{"id":"w","title":"D","state":"open"}""").wegArt)
+}
+
+/** Issue #3: fehlende Filme einer Reihe — tolerant lesen, Reihenfolge, Hinweis, Wunsch, Poster. */
+private fun reiheFehlendTests() {
+    // Alter Server: keine Felder — es bleibt bei den vorhandenen Filmen.
+    val alt = Reihe.from(Json.parse("""{"id":"r","name":"R","anzahl":2,
+        "items":[{"id":"a","title":"A"},{"id":"b","title":"B"}]}"""))
+    gleich("alt: keine fehlenden", 0, alt.fehlend.size)
+    gleich("alt: keine Reihenfolge", null, alt.reihenfolge)
+    gleich("alt: Einträge wie items", listOf("a", "b"), alt.eintraege.map { it.schluessel })
+    pruefe("alt: alle vorhanden", alt.eintraege.all { it is ReihenEintrag.Vorhanden })
+
+    val r = Reihe.from(Json.parse("""{"id":"col_1","name":"47 Ronin","source":"tmdb","anzahl":2,
+        "items":[{"id":"it_1","title":"47 Ronin"},{"id":"it_3","title":"Eigener"},{"id":"it_2","title":"Teil 3"}],
+        "reihenfolge":["it_1","tmdb:1234","it_2","tmdb:5678","tmdb:999","it_weg"],
+        "fehlend":[
+          {"tmdbId":1234,"titel":"47 Ronin 2","originaltitel":"Blade of the 47 Ronin","jahr":2022,
+           "erscheint":"2022-10-25","erschienen":true,"poster":"/api/v1/collections/col_1/fehlend/1234/poster",
+           "beschreibung":"","wunsch":null},
+          {"tmdbId":5678,"titel":"47 Ronin 4","jahr":0,"erscheint":"2027-03-05","erschienen":false,
+           "poster":"","wunsch":{"id":"w_abc","state":"working"}},
+          {"titel":"ohne Kennung"},
+          {"tmdbId":"999","titel":"","originaltitel":"Nur Original","erschienen":false,"erscheint":""}
+        ]}"""))
+    gleich("anzahl bleibt", 2, r.anzahl)
+    gleich("unlesbarer fehlender fällt weg", 3, r.fehlend.size)
+    gleich("Reihenfolge zusammengeführt", listOf("it_1", "tmdb:1234", "it_2", "tmdb:5678", "tmdb:999", "it_3"),
+        r.eintraege.map { it.schluessel })
+    val f1 = r.fehlend[0]
+    gleich("fehlend: Titel", "47 Ronin 2", f1.titel)
+    gleich("fehlend: Titelzeile", "47 Ronin 2 (2022)", f1.titelZeile)
+    gleich("fehlend: Hinweis erschienen", "Nicht vorhanden", f1.hinweis)
+    gleich("fehlend: ohne Wunsch", null, f1.wunschText)
+    gleich("fehlend: kein Poster bei leer", null, r.fehlend[1].poster)
+    gleich("fehlend: Erscheint am", "Erscheint am 5.3.2027", r.fehlend[1].hinweis)
+    gleich("fehlend: Wunsch in Arbeit", "Gewünscht · in Arbeit", r.fehlend[1].wunschText)
+    gleich("fehlend: Titelzeile ohne Jahr", "47 Ronin 4", r.fehlend[1].titelZeile)
+    gleich("fehlend: Kennung als Text", 999L, r.fehlend[2].tmdbId)
+    gleich("fehlend: Originaltitel statt leerem Titel", "Nur Original", r.fehlend[2].titel)
+    gleich("fehlend: ohne Datum", "Noch nicht erschienen", r.fehlend[2].hinweis)
+    gleich("Wunsch offen", "Gewünscht", WunschStand("w", "open").text)
+    gleich("Wunsch abgelehnt (declined)", "Gewünscht · abgelehnt", WunschStand("w", "declined").text)
+    gleich("Wunsch abgelehnt (rejected)", "Gewünscht · abgelehnt", WunschStand("w", "rejected").text)
+    gleich("Wunsch erfüllt", "Gewünscht · erfüllt", WunschStand("w", "done").text)
+    gleich("Wunsch aus Antwort", WunschStand("w_1", "open"),
+        WunschStand.aus(Wish.from(Json.parse("""{"id":"w_1","title":"X","state":"open","mine":true}"""))))
+    // Doppelte Schlüssel in der Reihenfolge: nur einmal.
+    gleich("doppelt nur einmal", listOf("a", "b"),
+        ReihenEintrag.zusammenfuehren(alt.items, emptyList(), listOf("a", "a", "b")).map { it.schluessel })
+    // Fehlende ohne Reihenfolge (eigenwilliger Server): hinten an, nichts geht verloren.
+    gleich("fehlend ohne Reihenfolge hinten", listOf("a", "b", "tmdb:1234"),
+        ReihenEintrag.zusammenfuehren(alt.items, listOf(f1), null).map { it.schluessel })
+    // Leere Reihenfolge wie fehlende.
+    gleich("leere Reihenfolge", listOf("a", "b"),
+        Reihe.from(Json.parse("""{"id":"r","name":"R","items":[{"id":"a","title":"A"},{"id":"b","title":"B"}],
+            "reihenfolge":[]}""")).eintraege.map { it.schluessel })
+
+    // Datum in der Sprache der Oberfläche.
+    val vorher = Texte.sprache
+    try {
+        Texte.uebersetzer = object : Uebersetzer {
+            override fun text(k: Tx, args: Array<out Any?>) = when (k) {
+                Tx.MUSTER_DATUM -> "M/d/yyyy"
+                Tx.REIHE_ERSCHEINT_AM -> "Coming %1\$s"
+                else -> k.vorgabe
+            }.let { Texte.formatieren(it, args) }
+            override fun mehrzahl(k: TxN, anzahl: Int, args: Array<out Any?>) = k.mehr
+        }
+        Texte.sprache = "en-US"
+        gleich("Erscheint en-US", "Coming 3/5/2027", r.fehlend[1].hinweis)
+    } finally {
+        Texte.uebersetzer = null
+        Texte.sprache = vorher
+    }
+
+    // Poster: Server-Adresse, Schlüssel, Breite.
+    val c = ApiClient("http://nas:8097", "tok")
+    c.medienSchluesselSetzen("k")
+    gleich("fehlend: Poster ohne Breite", "http://nas:8097/api/v1/collections/col_1/fehlend/1234/poster?key=k",
+        c.fehlendPosterUrl(f1, breite = null))
+    gleich("fehlend: Poster mit Breite", "http://nas:8097/api/v1/collections/col_1/fehlend/1234/poster?key=k&w=342",
+        c.fehlendPosterUrl(f1, breite = 300))
+    gleich("fehlend: ohne Poster keine Adresse", null, c.fehlendPosterUrl(r.fehlend[1]))
+
+    // Wünschen gegen einen kleinen Testserver: Felder, und 409 „schon da".
+    val server = com.sun.net.httpserver.HttpServer.create(java.net.InetSocketAddress("127.0.0.1", 0), 0)
+    val koerper = mutableListOf<String>()
+    server.createContext("/api/v1/wishes") { ex ->
+        val k = ex.requestBody.readBytes().toString(Charsets.UTF_8)
+        synchronized(koerper) { koerper.add(k) }
+        if ("\"9999\"" in k) fakeAntwort(ex, 409, """{"error":"Steht schon in der Bibliothek.","code":"schon_da","itemId":"it_9"}""")
+        else fakeAntwort(ex, 200, """{"id":"w_neu","title":"47 Ronin 2","state":"open","mine":true}""")
+    }
+    server.start()
+    try {
+        val api = ApiClient("http://127.0.0.1:${server.address.port}", "TOKEN")
+        val a = api.wuenschen(f1.titel, f1.jahr, art = "movie", tmdbId = f1.tmdbId, originaltitel = f1.originaltitel)
+        gleich("gewünscht: Kennung", "w_neu", a.wunsch?.id)
+        val body = Json.parse(koerper.last())
+        gleich("Wunsch: Titel", "47 Ronin 2", body["title"].text)
+        gleich("Wunsch: Jahr", 2022, body["year"].int)
+        gleich("Wunsch: Art", "movie", body["art"].text)
+        gleich("Wunsch: TMDb als Text", "1234", body["tmdbId"].text)
+        gleich("Wunsch: Originaltitel", "Blade of the 47 Ronin", body["originaltitel"].text)
+        val da = api.wuenschen("X", art = "movie", tmdbId = 9999)
+        gleich("409 schon da: Titel", "it_9", da.schonDa?.itemId)
+        api.wuenschen("Nur Name")
+        gleich("ohne Kennung: keine TMDb-Felder", null, Json.parse(koerper.last())["tmdbId"])
+    } finally {
+        server.stop(0)
+    }
 }
 
 private fun specialTests() {

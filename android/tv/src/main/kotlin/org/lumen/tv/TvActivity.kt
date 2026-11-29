@@ -1251,8 +1251,19 @@ private fun TvReihe(client: ApiClient, reiheId: String, onOpen: (Item) -> Unit, 
     var reihe by remember(reiheId) { mutableStateOf<Reihe?>(null) }
     var fehler by remember(reiheId) { mutableStateOf<String?>(null) }
     var fokus by remember(reiheId) { mutableStateOf<Item?>(null) }
+    // Ein fehlender Film unter dem Fokus: seine Zeile statt der Beschreibung der Reihe.
+    var fokusFehlt by remember(reiheId) { mutableStateOf<FehlenderFilm?>(null) }
     var versuch by remember(reiheId) { mutableStateOf(0) }
     val anfang = remember { FocusRequester() }
+    val scope = rememberCoroutineScope()
+
+    // Fehlende Filme wünschen (Issue #3) — je TMDb-Kennung: was gerade
+    // geschickt wird, was gewünscht ist (sofort „Gewünscht"), was schon da
+    // ist (409) und was nicht klappte.
+    var laeuft by remember(reiheId) { mutableStateOf(setOf<Long>()) }
+    var gewuenscht by remember(reiheId) { mutableStateOf(mapOf<Long, WunschStand>()) }
+    var schonDa by remember(reiheId) { mutableStateOf(mapOf<Long, SchonDa>()) }
+    var meldung by remember(reiheId) { mutableStateOf(mapOf<Long, String>()) }
 
     LaunchedEffect(reiheId, versuch) {
         try {
@@ -1262,14 +1273,48 @@ private fun TvReihe(client: ApiClient, reiheId: String, onOpen: (Item) -> Unit, 
         }
     }
 
+    fun wuenschen(f: FehlenderFilm) {
+        if (f.tmdbId in laeuft) return
+        laeuft = laeuft + f.tmdbId
+        meldung = meldung - f.tmdbId
+        scope.launch {
+            try {
+                val a = withContext(Dispatchers.IO) {
+                    client.wuenschen(f.titel, f.jahr, art = "movie", tmdbId = f.tmdbId, originaltitel = f.originaltitel)
+                }
+                a.wunsch?.let { w ->
+                    gewuenscht = gewuenscht + (f.tmdbId to WunschStand.aus(w))
+                    meldung = meldung + (f.tmdbId to w.rueckmeldung)
+                }
+                a.schonDa?.let { schonDa = schonDa + (f.tmdbId to it) }
+            } catch (e: LumenException) {
+                meldung = meldung + (f.tmdbId to (e.message ?: Texte.t(Tx.FEHLER_ALLGEMEIN)))
+            } finally {
+                laeuft = laeuft - f.tmdbId
+            }
+        }
+    }
+
+    fun ansehen(itemId: String) {
+        scope.launch {
+            try {
+                onOpen(withContext(Dispatchers.IO) { client.item(itemId) }.item)
+            } catch (e: LumenException) {
+                fehler = e.message
+            }
+        }
+    }
+
     val r = reihe
     if (r == null) {
         TvLaden(fehler) { fehler = null; versuch++ }
         return
     }
+    val eintraege = remember(r) { r.eintraege }
 
     // Gleich auf „Ansehen" stehen, damit niemand erst suchen muss, wo der
-    // Fokus ist. Klappt das nicht, holt ihn der erste Tastendruck.
+    // Fokus ist — gibt es keinen Film zum Ansehen, auf dem ersten der
+    // Reihe. Klappt das nicht, holt ihn der erste Tastendruck.
     LaunchedEffect(r.id) {
         kotlinx.coroutines.delay(100)
         runCatching { anfang.requestFocus() }
@@ -1291,24 +1336,56 @@ private fun TvReihe(client: ApiClient, reiheId: String, onOpen: (Item) -> Unit, 
                  maxLines = 2, overflow = TextOverflow.Ellipsis)
             Spacer(Modifier.height(8.dp))
             Text(r.unterzeile, color = Tv.label2, fontSize = 18.sp)
-            r.overview?.takeIf { it.isNotBlank() }?.let {
+            val ff = fokusFehlt
+            if (ff != null) {
+                Spacer(Modifier.height(10.dp))
+                Text(ff.titelZeile + " · " + ff.hinweis, color = Color.White, fontSize = 18.sp,
+                     fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                     modifier = Modifier.widthIn(max = 860.dp))
+                ff.beschreibung.takeIf { it.isNotBlank() }?.let {
+                    Text(it, color = Tv.label2, fontSize = 16.sp, maxLines = 2,
+                         overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 860.dp))
+                }
+            } else r.overview?.takeIf { it.isNotBlank() }?.let {
                 Spacer(Modifier.height(10.dp))
                 Text(it, color = Tv.label2, fontSize = 16.sp, maxLines = 3,
                      overflow = TextOverflow.Ellipsis,
                      modifier = Modifier.widthIn(max = 860.dp))
             }
-            r.naechster?.let { n ->
+            val n = r.naechster
+            if (n != null) {
                 Spacer(Modifier.height(24.dp))
                 TvButton(r.abspielText, gross = true, modifier = Modifier.focusRequester(anfang)) { onPlay(n) }
             }
             Spacer(Modifier.height(24.dp))
             LazyRow(horizontalArrangement = Arrangement.spacedBy(28.dp),
                     contentPadding = PaddingValues(vertical = 16.dp, horizontal = 4.dp)) {
-                items(r.items.size, key = { r.items[it].id }) { i ->
-                    val film = r.items[i]
-                    TvCard(client, film,
-                        onFocus = { fokus = film },
-                        onClick = { onOpen(film) })
+                items(eintraege.size, key = { eintraege[it].schluessel }) { i ->
+                    val start = if (n == null && i == 0) Modifier.focusRequester(anfang) else Modifier
+                    when (val e = eintraege[i]) {
+                        is ReihenEintrag.Vorhanden -> TvCard(client, e.item,
+                            modifier = start,
+                            onFocus = { fokus = e.item; fokusFehlt = null },
+                            onClick = { onOpen(e.item) })
+                        is ReihenEintrag.Fehlt -> {
+                            val f = e.film
+                            val da = schonDa[f.tmdbId]
+                            val wunsch = gewuenscht[f.tmdbId] ?: f.wunsch
+                            TvFehlendKarte(client, f,
+                                wunsch = wunsch,
+                                schonDa = da,
+                                laeuft = f.tmdbId in laeuft,
+                                meldung = meldung[f.tmdbId],
+                                modifier = start,
+                                onFocus = { fokusFehlt = f },
+                                onClick = {
+                                    when {
+                                        da != null -> ansehen(da.itemId)
+                                        wunsch == null -> wuenschen(f)
+                                    }
+                                })
+                        }
+                    }
                 }
             }
         }
