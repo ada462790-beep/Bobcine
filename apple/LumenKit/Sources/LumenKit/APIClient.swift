@@ -240,6 +240,7 @@ public actor APIClient {
     static func istBildWeg(_ pfad: String) -> Bool {
         pfad.contains("/api/v1/art/") || pfad.contains("/api/v1/avatar/")
             || pfad.contains("/api/v1/wishes/poster/")
+            || (pfad.contains("/api/v1/collections/") && pfad.contains("/fehlend/") && pfad.hasSuffix("/poster"))
             || (pfad.contains("/api/v1/persons/") && pfad.hasSuffix("/bild"))
     }
 
@@ -962,6 +963,29 @@ public actor APIClient {
         return try await send("POST", "/wishes", body: Body(
             title: v.titel, year: v.jahr ?? 0, art: v.art, tmdbId: v.tmdbId,
             imdbId: v.imdbId ?? "", originaltitel: v.originaltitel ?? ""))
+    }
+
+    /// Einen fehlenden Film einer Filmreihe wünschen (Issue #3) — derselbe
+    /// Aufruf wie für einen Vorschlag, mit der TMDb-Kennung als Film. Liegt
+    /// er inzwischen doch in der Mediathek, kommt `LumenError.schonDa`.
+    public func wish(fehlend f: FehlenderFilm) async throws -> Wish {
+        struct Body: Encodable {
+            let title: String, year: Int, art: String, tmdbId: String, imdbId: String, originaltitel: String
+        }
+        return try await send("POST", "/wishes", body: Body(
+            title: f.titel, year: f.wunschJahr, art: "movie", tmdbId: String(f.tmdbId),
+            imdbId: "", originaltitel: f.originaltitel ?? ""))
+    }
+
+    /// Das Poster eines fehlenden Films über Lumen (der Server holt es von
+    /// TMDb und bewahrt es auf), mit dem Bildschlüssel und `?w=` wie die
+    /// anderen Bilder. Ohne Poster nil.
+    public func fehlendPosterURL(_ f: FehlenderFilm, breite: Int? = nil) -> URL? {
+        guard let pfad = f.poster, pfad.hasPrefix("/api/v1/"), token != nil else { return nil }
+        var q: [String: String] = [:]
+        if let breite, breite > 0 { q["w"] = String(breite) }
+        guard let mit = mitBildSchluessel(q) else { return nil }
+        return url(String(pfad.dropFirst("/api/v1".count)), mit)
     }
 
     /// Das Poster eines Vorschlags über Lumen (der Server holt es von TMDb

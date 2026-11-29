@@ -105,9 +105,6 @@ ANGEKUENDIGT_FELDER = {
     # Folge 1000 (store.SpecialOhneNummer); ein Feld „special" am Titel
     # werten sie aus, sobald der Server es schickt.
     ("Item", "special"),
-    # Issue #3: fehlende Filme einer Filmreihe und die Reihenfolge aller
-    # Filme (GET /collections/{id}); die Apps lesen beides tolerant.
-    ("Reihe", "fehlend"), ("Reihe", "reihenfolge"),
 }
 
 

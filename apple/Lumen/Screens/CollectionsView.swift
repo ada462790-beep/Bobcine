@@ -106,6 +106,50 @@ struct CollectionCard: View {
     }
 }
 
+// MARK: - Ein fehlender Film
+
+/// Ein Film der Reihe, der nicht in der Mediathek liegt: blasses Poster
+/// mit Hinweis, Titel und Jahr, darunter „Wünschen" — oder, wenn schon
+/// gewünscht, wie es um den Wunsch steht. Abspielen lässt er sich nicht,
+/// und eine Titelseite hat er nicht.
+struct FehlendKarte: View {
+    let film: FehlenderFilm
+    let wuensche: FehlendWuensche
+    @Environment(Session.self) private var session
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 9) {
+            FehlendPoster(film: film, breite: Theme.posterWidth,
+                          hoehe: Theme.posterWidth / Theme.posterRatio)
+            Text(film.titel).font(.subheadline).foregroundStyle(Theme.label2).lineLimit(1)
+            if !film.jahrText.isEmpty {
+                Text(film.jahrText).font(.caption).foregroundStyle(Theme.label3).lineLimit(1)
+            }
+            if let wunsch = film.wunsch {
+                Label(wunsch.text, systemImage: wunsch.abgelehnt ? "xmark.circle" : "checkmark.circle.fill")
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(wunsch.abgelehnt ? Theme.label2 : Theme.good)
+                    .lineLimit(1)
+            } else {
+                Button {
+                    Task { await wuensche.wuenschen(film, session: session) }
+                } label: {
+                    if wuensche.laeuft.contains(film.tmdbId) {
+                        ProgressView().controlSize(.small)
+                    } else {
+                        Label("Wünschen", systemImage: "plus")
+                    }
+                }
+                .buttonStyle(QuietButtonStyle())
+                .disabled(wuensche.laeuft.contains(film.tmdbId))
+            }
+        }
+        .frame(width: Theme.posterWidth, alignment: .leading)
+        .help(film.beschreibung ?? "")
+        .accessibilityElement(children: .contain)
+    }
+}
+
 // MARK: - Eine Filmreihe
 
 /// Die Filme einer Reihe, in ihrer Reihenfolge. Ein Tipp öffnet die
@@ -123,9 +167,27 @@ struct CollectionView: View {
     @State private var loading = true
     @State private var error: String?
     @State private var confirmDissolve = false
+    @State private var wuensche = FehlendWuensche()
 
     private var columns: [GridItem] {
         [GridItem(.adaptive(minimum: Theme.posterWidth, maximum: 220), spacing: 18)]
+    }
+
+    /// Nach einem Wunsch: „schon da" mit „Ansehen" oder ein Fehler.
+    @ViewBuilder
+    private var wunschMeldung: some View {
+        if let schonDa = wuensche.schonDa {
+            NavigationLink { DetailView(itemId: schonDa.itemId) } label: {
+                HStack(spacing: 12) {
+                    Label(schonDa.meldung, systemImage: "checkmark.circle.fill")
+                        .font(.callout).foregroundStyle(Theme.good)
+                    Text("Ansehen").font(.callout.weight(.medium)).foregroundStyle(Theme.accent)
+                }
+            }
+            .buttonStyle(.plain)
+        } else if let fehler = wuensche.fehler {
+            Text(fehler).font(.callout).foregroundStyle(Theme.bad)
+        }
     }
 
     var body: some View {
@@ -147,7 +209,23 @@ struct CollectionView: View {
                         Text(overview).font(.body).lineSpacing(3)
                             .frame(maxWidth: 680, alignment: .leading)
                     }
-                    PosterRaster(items: reihe.items)
+                    wunschMeldung
+                    // Alle Filme der Reihe in der Reihenfolge von TMDb —
+                    // auch die, die nicht in der Mediathek liegen (blass,
+                    // nicht abspielbar, aber zu wünschen). Ein älterer
+                    // Server schickt nur die vorhandenen.
+                    LazyVGrid(columns: columns, spacing: 24) {
+                        ForEach(reihe.alleFilme(gewuenscht: wuensche.gewuenscht)) { eintrag in
+                            switch eintrag {
+                            case .vorhanden(let item):
+                                NavigationLink { DetailView(itemId: item.id) } label: { PosterCard(item: item) }
+                                    .buttonStyle(.plain)
+                                    .titelMenue(item)
+                            case .fehlend(let film):
+                                FehlendKarte(film: film, wuensche: wuensche)
+                            }
+                        }
+                    }
                 }
                 .padding(20)
             }
