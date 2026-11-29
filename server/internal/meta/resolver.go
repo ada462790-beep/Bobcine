@@ -340,6 +340,7 @@ func (r *Resolver) resolveMovie(ctx context.Context, it *store.Item) error {
 	}
 
 	r.lokalUeberlagern(ctx, it)
+	r.uebersetzungAusSpeicher(ctx, it)
 	it.MatchState = "matched"
 	if err := r.st.UpsertItem(ctx, it); err != nil {
 		return err
@@ -392,6 +393,7 @@ func (r *Resolver) resolveSeries(ctx context.Context, it *store.Item) error {
 	r.apply(it, full)
 	tomaten := r.wertungenHolen(ctx, it, full.IMDbID)
 	r.lokalUeberlagern(ctx, it)
+	r.uebersetzungAusSpeicher(ctx, it)
 	it.MatchState = "matched"
 	if err := r.st.UpsertItem(ctx, it); err != nil {
 		return err
@@ -466,6 +468,7 @@ func (r *Resolver) resolveEpisode(ctx context.Context, it *store.Item) error {
 		it.RuntimeMS = e.RuntimeMS
 	}
 	r.lokalUeberlagern(ctx, it)
+	r.uebersetzungAusSpeicher(ctx, it)
 	it.MatchState = "matched"
 	if err := r.st.UpsertItem(ctx, it); err != nil {
 		return err
@@ -808,6 +811,7 @@ func (r *Resolver) zuweisen(ctx context.Context, it *store.Item, sourceID string
 			return err
 		}
 		r.apply(it, full)
+		r.uebersetzungAusSpeicher(ctx, it)
 		tomaten := -2
 		if r.useIMDb && r.omdb != nil && full.IMDbID != "" {
 			if w, err := r.omdb.Wertungen(ctx, full.IMDbID); err == nil {
@@ -840,6 +844,7 @@ func (r *Resolver) zuweisen(ctx context.Context, it *store.Item, sourceID string
 			return err
 		}
 		r.apply(it, gewaehlt)
+		r.uebersetzungAusSpeicher(ctx, it)
 		tomaten := r.wertungenHolen(ctx, it, gewaehlt.IMDbID)
 		it.MatchState = "manual"
 		if err := r.st.UpsertItem(ctx, it); err != nil {

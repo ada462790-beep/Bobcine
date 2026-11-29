@@ -33,15 +33,20 @@ type Candidate struct {
 	Original string
 	// Sprache: die Originalsprache („en", „fr" …) — nach ihr wird
 	// sortiert, wenn der Titel der Originaltitel ist.
-	Sprache   string
-	Year      int
-	Overview  string
-	Premiered string
-	RuntimeMS int64
-	Genres    []string
-	AgeRating string
-	AgeYears  *int
-	IMDbID    string
+	Sprache  string
+	Year     int
+	Overview string
+	// InhaltSprache: aus welcher Übersetzung die Beschreibung stammt
+	// („de-DE", wenn de-CH leer war); InhaltFremd: Sie ist nicht in der
+	// eingestellten Sprache, weil es keine gab (sprachkette.go).
+	InhaltSprache string
+	InhaltFremd   bool
+	Premiered     string
+	RuntimeMS     int64
+	Genres        []string
+	AgeRating     string
+	AgeYears      *int
+	IMDbID        string
 	// TVDBID: Kennung bei TheTVDB (nur Serien, kommt über TMDb) — für den
 	// Link auf der Titelseite.
 	TVDBID     string

@@ -155,8 +155,26 @@ func (r *Resolver) lokalUeberlagern(ctx context.Context, it *store.Item) {
 		return
 	}
 	if n := r.nfoZu(ctx, it.ID); n != nil {
+		vorher := it.Overview
 		n.Anwenden(it, AgeYears)
+		it.Overview = inhaltNachSprache(n.Inhalt, vorher, r.MetaSprache(), it.Overview)
 	}
+}
+
+// inhaltNachSprache: Die Beschreibung aus der NFO (nfo) gilt vor der von
+// TMDb (tmdb) — ausser sie ist sicher in einer anderen Sprache als der
+// eingestellten, und die von TMDb ist es nicht. Emby mit englischer
+// Metadaten-Sprache schreibt eine englische <plot>; die soll keine
+// deutsche Beschreibung verdrängen. Titel bleiben, wie die NFO sie nennt.
+// sonst ist, was ohne diese Prüfung gälte.
+func inhaltNachSprache(nfo, tmdb, ziel, sonst string) string {
+	if nfo == "" || tmdb == "" || ziel == "" || sonst != nfo {
+		return sonst
+	}
+	if textFremd(nfo, ziel) && !textFremd(tmdb, ziel) {
+		return tmdb
+	}
+	return sonst
 }
 
 // nachLand behält von den Kandidaten die aus dem Land, das am Ordner

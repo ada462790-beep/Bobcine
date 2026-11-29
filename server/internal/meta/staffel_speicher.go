@@ -105,18 +105,8 @@ func (t *TMDb) staffelAbfragen(ctx context.Context, seriesID string, staffel int
 	if err := tmdbKennung(seriesID); err != nil {
 		return nil, err
 	}
-	var d struct {
-		Episodes []struct {
-			Number    int    `json:"episode_number"`
-			Name      string `json:"name"`
-			Overview  string `json:"overview"`
-			AirDate   string `json:"air_date"`
-			Runtime   int    `json:"runtime"`
-			StillPath string `json:"still_path"`
-		} `json:"episodes"`
-	}
-	path := fmt.Sprintf("/tv/%s/season/%d", url.PathEscape(seriesID), staffel)
-	if err := t.get(ctx, path, url.Values{"language": {t.Language}}, &d); err != nil {
+	d, err := t.staffelInSprache(ctx, seriesID, staffel, t.Language)
+	if err != nil {
 		return nil, err
 	}
 	out := make(map[int]*Candidate, len(d.Episodes))
@@ -127,8 +117,89 @@ func (t *TMDb) staffelAbfragen(ctx context.Context, seriesID string, staffel int
 			RuntimeMS: int64(e.Runtime) * 60_000,
 			PosterURL: t.image(e.StillPath, "w780"),
 		}
+		if e.Overview != "" {
+			out[e.Number].InhaltSprache = t.Language
+		}
 	}
+	t.staffelErgaenzen(ctx, seriesID, staffel, out)
 	return out, nil
+}
+
+type staffelAntwort struct {
+	Episodes []struct {
+		Number    int    `json:"episode_number"`
+		Name      string `json:"name"`
+		Overview  string `json:"overview"`
+		AirDate   string `json:"air_date"`
+		Runtime   int    `json:"runtime"`
+		StillPath string `json:"still_path"`
+	} `json:"episodes"`
+}
+
+func (t *TMDb) staffelInSprache(ctx context.Context, seriesID string, staffel int, sprache string) (*staffelAntwort, error) {
+	var d staffelAntwort
+	path := fmt.Sprintf("/tv/%s/season/%d", url.PathEscape(seriesID), staffel)
+	if err := t.get(ctx, path, url.Values{"language": {sprache}}, &d); err != nil {
+		return nil, err
+	}
+	return &d, nil
+}
+
+// staffelErgaenzen ist die Sprachkette (sprachkette.go) für die Folgen
+// einer Staffel. Folgen haben bei TMDb besonders oft keinen Text für die
+// eigene Region. Die Übersetzungen kämen nur je Folge (eine Anfrage je
+// Folge); stattdessen fragt Lumen die ganze Staffel in der nächsten
+// Sprache der Kette — und nur, solange einer Folge noch etwas fehlt:
+// erst dieselbe Sprache aus anderen Regionen (de-DE, de-AT), dann
+// Englisch. Ein englischer Text ersetzt nur eine fehlende Beschreibung,
+// nie einen Titel.
+func (t *TMDb) staffelErgaenzen(ctx context.Context, seriesID string, staffel int, folgen map[int]*Candidate) {
+	// Noch nicht gesendete Folgen haben meist in keiner Sprache einen
+	// Text; ihretwegen fragt Lumen nicht die ganze Kette ab.
+	heute := time.Now().Format("2006-01-02")
+	fehlt := func(fremdOk bool) bool {
+		for _, c := range folgen {
+			if c.Premiered == "" || c.Premiered > heute {
+				continue
+			}
+			if c.Overview == "" || (!fremdOk && generischerFolgenname(c.Title)) {
+				return true
+			}
+		}
+		return false
+	}
+	sp, _ := sprachTeile(t.Language)
+	kette := NachbarSprachen(t.Language)
+	if len(kette) > 2 {
+		kette = kette[:2]
+	}
+	if sp != "en" {
+		kette = append(kette, "en-US")
+	}
+	for _, sprache := range kette {
+		ersatzSp, _ := sprachTeile(sprache)
+		fremd := ersatzSp != sp
+		if !fehlt(fremd) || ctx.Err() != nil {
+			return
+		}
+		d, err := t.staffelInSprache(ctx, seriesID, staffel, sprache)
+		if err != nil {
+			// Eine fehlende Ergänzung ist kein Fehler der Staffel.
+			return
+		}
+		for _, e := range d.Episodes {
+			c, ok := folgen[e.Number]
+			if !ok {
+				continue
+			}
+			if !fremd && generischerFolgenname(c.Title) && e.Name != "" && !generischerFolgenname(e.Name) {
+				c.Title = e.Name
+			}
+			if c.Overview == "" && strings.TrimSpace(e.Overview) != "" {
+				c.Overview, c.InhaltSprache, c.InhaltFremd = strings.TrimSpace(e.Overview), sprache, fremd
+			}
+		}
+	}
 }
 
 // FolgeAusStaffel holt eine Folge über die Daten ihrer Staffel — und nur

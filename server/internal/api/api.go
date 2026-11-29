@@ -71,6 +71,8 @@ type Server struct {
 	bz bzWaechter
 	// jetzt: die Uhr für Bildschirmzeit-Fenster; nil = time.Now (Tests stellen sie).
 	jetzt func() time.Time
+	// Beschreibungen in der eingestellten Sprache nachholen (texte_sprache.go).
+	texte texteNachholen
 	// begleiter: Goroutinen, auf die das Herunterfahren wartet (begleitet.go).
 	begleiter begleitZaehler
 	// Zwischenspeicher und Bremse der Wunsch-Vorschläge (wuensche_vorschlaege.go).

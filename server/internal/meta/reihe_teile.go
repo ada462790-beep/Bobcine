@@ -87,10 +87,15 @@ func (t *TMDb) ReiheTeile(ctx context.Context, collectionID string) ([]ReihenTei
 	regionen := []string{t.Region, "DE", "US"}
 	for i := range teile {
 		var m struct {
-			Status      string `json:"status"`
-			ReleaseDate string `json:"release_date"`
-			IMDbID      string `json:"imdb_id"`
-			Releases    struct {
+			Status       string `json:"status"`
+			ReleaseDate  string `json:"release_date"`
+			IMDbID       string `json:"imdb_id"`
+			Title        string `json:"title"`
+			Overview     string `json:"overview"`
+			OriginalLang string `json:"original_language"`
+			// Für die Sprachkette (sprachkette.go): in derselben Anfrage.
+			Translations tmdbUebersetzungen `json:"translations"`
+			Releases     struct {
 				Countries []struct {
 					ISO3166 string `json:"iso_3166_1"`
 					Cert    string `json:"certification"`
@@ -98,7 +103,7 @@ func (t *TMDb) ReiheTeile(ctx context.Context, collectionID string) ([]ReihenTei
 			} `json:"releases"`
 		}
 		err := t.get(ctx, "/movie/"+strconv.Itoa(teile[i].TMDbID),
-			url.Values{"language": {t.Language}, "append_to_response": {"releases"}}, &m)
+			url.Values{"language": {t.Language}, "append_to_response": {"releases,translations"}}, &m)
 		if err != nil {
 			if ctx.Err() != nil {
 				return nil, ctx.Err()
@@ -109,6 +114,15 @@ func (t *TMDb) ReiheTeile(ctx context.Context, collectionID string) ([]ReihenTei
 		tl.Details, tl.Status, tl.IMDbID = true, m.Status, imdbKennung(m.IMDbID)
 		if tl.Erscheint == "" {
 			tl.Erscheint = datumOderLeer(m.ReleaseDate)
+		}
+		// Titel und Beschreibung nach der Sprachkette: Bei language=de-CH
+		// kam sonst die Beschreibung leer und der Titel englisch.
+		if titel := strings.TrimSpace(titelWaehlen(t.Language, primaerOder(m.Title, tl.Titel), m.Translations.Translations)); titel != "" {
+			tl.Titel = titel
+		}
+		if text, _, _ := inhaltWaehlen(t.Language, primaerOder(m.Overview, tl.Beschreibung), m.OriginalLang,
+			m.Translations.Translations, uebersetzungInhalt); text != "" {
+			tl.Beschreibung = kurzeBeschreibung(text)
 		}
 	suche:
 		for _, want := range regionen {
@@ -130,6 +144,14 @@ func (t *TMDb) ReiheTeile(ctx context.Context, collectionID string) ([]ReihenTei
 		return da < db
 	})
 	return teile, nil
+}
+
+// primaerOder: a, wenn gesetzt, sonst b.
+func primaerOder(a, b string) string {
+	if strings.TrimSpace(a) != "" {
+		return a
+	}
+	return b
 }
 
 // datumOderLeer: nur ein Datum der Form YYYY-MM-DD, sonst "".

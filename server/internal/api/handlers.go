@@ -903,6 +903,11 @@ func (s *Server) item(w http.ResponseWriter, r *http.Request) {
 		}
 		body["cast"] = cast
 	}
+	// Eine maschinell übersetzte Beschreibung trägt einen Hinweis
+	// (texte_sprache.go): welcher Dienst sie übersetzt hat.
+	if dienst := s.st.MaschinellUebersetzt(r.Context(), it.ID); dienst != "" {
+		body["overviewMaschinell"] = dienst
+	}
 	s.nfoZusatz(r.Context(), it, body)
 	s.extrasZusatz(r, it, body)
 	if it.Kind == "series" {

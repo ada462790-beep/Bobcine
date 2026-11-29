@@ -2206,6 +2206,7 @@ function viewDetail() {
     <div class="detail-spalten${it.overview || (d.cast || []).length || seasons ? '' : ' detail-spalten--schmal'}" style="margin-top:34px">
       <div>
         ${it.overview ? `<p class="t-body" style="max-width:640px;line-height:1.6">${esc(it.overview)}</p>` : ''}
+        ${it.overview && d.overviewMaschinell ? `<p class="t-caption c-2" style="margin-top:6px">${tr('maschinell übersetzt')}</p>` : ''}
         ${nfoAngaben(d.nfo)}
         ${(d.cast || []).length ? `<section style="margin-top:26px"><div class="section-h" style="padding-left:0">${tr('Besetzung')}</div>
           <div class="rail" style="gap:14px">${d.cast.map(p => `
@@ -6948,6 +6949,8 @@ function viewMetadata() {
           <span><span class="t-body">${tr('Lokale Metadaten (NFO) bevorzugen')}</span>
             <span class="t-caption c-2" style="display:block;margin-top:2px">${tr('Liegen neben den Dateien NFO-Dateien (Kodi, Emby, Jellyfin, tinyMediaManager), gelten Titel, Beschreibung, Genres und Freigabe daraus vor denen von TMDb. Eine Kennung in der NFO wird immer genutzt.')}</span></span></label>`,
         tr('Poster, Hintergründe und Logos neben den Dateien (poster.jpg, fanart.jpg …) gehen immer vor.'))}
+      ${grp(tr('Beschreibungen in der eingestellten Sprache'), metadatenUebersetzen(d),
+        tr('Fehlt eine Beschreibung für die eigene Region, nimmt Lumen dieselbe Sprache aus einer anderen (etwa Deutsch aus Deutschland für die Schweiz) und erst dann Englisch.'))}
       <div class="form-fuss"><button class="btn btn-primary" type="submit">${tr('Speichern')}</button></div>
     </form>
     ${d.ready ? `<button class="btn btn-pill btn-pill--fill" style="margin-top:18px" data-resolve>
@@ -6955,6 +6958,30 @@ function viewMetadata() {
     ${metadatenUntertitel() ? `<div style="margin-top:26px">${grp(tr('Untertitel'), metadatenUntertitel(),
       tr('Damit alle im Player und auf der Titelseite Untertitel suchen können.'))}</div>` : ''}
     <div style="height:40px"></div></div>`);
+}
+
+/* Maschinelle Übersetzung (Vorgabe aus) und der Stand des Nachhol-Laufs
+   (server: api/texte_sprache.go). Schlüssel kommen nie zurück, nur ob
+   einer hinterlegt ist. */
+function metadatenUebersetzen(d) {
+  const u = d.uebersetzen || {};
+  const t = d.texte || {};
+  return `<div style="padding:16px;display:grid;grid-template-columns:minmax(0,1fr);gap:14px">
+    ${t.laeuft && t.gesamt ? `<p class="t-caption c-2" role="status" style="margin:0">${tr('Beschreibungen werden nachgeholt: {fertig} von {gesamt}', { fertig: t.fertig, gesamt: t.gesamt })}</p>` : ''}
+    <div class="field"><label for="uebersetzen">${tr('Maschinelle Übersetzung')}</label>
+      <select id="uebersetzen" name="uebersetzenDienst">
+        <option value=""${!u.dienst ? ' selected' : ''}>${tr('Aus')}</option>
+        <option value="deepl"${u.dienst === 'deepl' ? ' selected' : ''}>DeepL</option>
+        <option value="libretranslate"${u.dienst === 'libretranslate' ? ' selected' : ''}>${tr('LibreTranslate (eigene Adresse)')}</option>
+      </select>
+      <span class="hint">${tr('Nur für Beschreibungen, die es in keiner Quelle in der eingestellten Sprache gibt. Ist ein Dienst eingetragen, gehen diese Beschreibungstexte an ihn – nur der Text und die Zielsprache, nichts über Profile oder wer was schaut. Übersetzte Texte tragen den Hinweis „maschinell übersetzt“.')}</span></div>
+    <div class="field"><label for="deepl">${tr('DeepL-Schlüssel')}</label>
+      <input id="deepl" name="deeplKey" class="mono" autocomplete="off" placeholder="${u.deeplHinterlegt ? tr('•••••••• — hinterlegt') : tr('optional')}"></div>
+    <div class="field"><label for="libre">${tr('Adresse von LibreTranslate')}</label>
+      <input id="libre" name="libreUrl" class="mono" autocomplete="off" value="${esc(u.libreUrl || '')}" placeholder="https://libretranslate.example"></div>
+    <div class="field"><label for="librekey">${tr('Schlüssel für LibreTranslate')}</label>
+      <input id="librekey" name="libreKey" class="mono" autocomplete="off" placeholder="${u.libreHinterlegt ? tr('•••••••• — hinterlegt') : tr('optional')}"></div>
+  </div>`;
 }
 
 /* ---------------------------------------------------------------- Klicks */
@@ -8081,6 +8108,9 @@ async function formularAbschicken(e) {
     const patch = { language: f.language.value, region: f.region.value, nfoBevorzugen: f.nfoBevorzugen.checked };
     if (f.tmdbKey.value.trim()) patch.tmdbKey = f.tmdbKey.value.trim();
     if (f.omdbKey.value.trim()) patch.omdbKey = f.omdbKey.value.trim();
+    patch.uebersetzen = { dienst: f.uebersetzenDienst.value, libreUrl: f.libreUrl.value.trim() };
+    if (f.deeplKey.value.trim()) patch.uebersetzen.deeplKey = f.deeplKey.value.trim();
+    if (f.libreKey.value.trim()) patch.uebersetzen.libreKey = f.libreKey.value.trim();
     try { await api.adminSetMetadata(patch); toast(tr('Gespeichert')); return load(); }
     catch (err) { return toast(err.message); }
   }
