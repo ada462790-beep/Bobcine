@@ -2192,7 +2192,7 @@ function viewDetail() {
           <div class="mehr-menue popover glass" id="titel-mehr" role="menu" aria-label="${tr('Verwaltung')}" hidden>
             <button role="menuitem" tabindex="-1" class="mehr-eintrag" data-titelneu="${esc(it.id)}">${tr('Metadaten neu laden')}</button>
             <button role="menuitem" tabindex="-1" class="mehr-eintrag" data-zuweisen="${esc(it.id)}">${tr('Anderen Titel zuweisen')}</button>
-            ${voll() && (it.kind === 'series' || files.some(f => !f.missing && /\.(avi|divx|xvid|wmv|asf|mpe?g|vob|flv|mov|mp4|m4v|ogm|3gp|ts|m2ts|mts)$/i.test(f.path || '')))
+            ${voll() && (it.kind === 'series' || files.some(f => !f.missing && /\.(avi|divx|xvid|wmv|asf|mpe?g|vob|flv|mov|mp4|m4v|ogm|3gp|ts|m2ts|mts)$/i.test(f.path || '') && !/\/(VIDEO_TS|BDMV)\//i.test(f.path || '')))
               ? `<button role="menuitem" tabindex="-1" class="mehr-eintrag" data-mkv-titel="${esc(it.id)}">${it.kind === 'series' ? tr('Folgen in MKV umwandeln …') : tr('In MKV umwandeln …')}</button>` : ''}
             ${detailVerwaltung(it, true)}
           </div></div>
@@ -6158,6 +6158,16 @@ function viewAdminUmwandlung() {
             <span class="t-caption c-2" style="display:block">${esc(tr('Die Erkennung liest jede Folge an. Sie wartet ausserdem, solange etwas abgespielt wird.'))}</span></span>
           <button type="button" class="switch" role="switch" aria-checked="${erkennung.nurNachts !== false}" data-sw="1" data-feld="vorspann-nachts" aria-labelledby="uw-vorspann-nachts"><i></i></button></div>
       </div></section>
+      <section style="margin-top:20px"><div class="group group--inset">
+        <div class="row" style="min-height:52px;gap:12px">
+          <span style="flex:1"><span class="t-body" id="uw-vob">${tr('VOB-Dateien automatisch in MKV umpacken')}</span>
+            <span class="t-caption c-2" style="display:block">${esc(tr('Nach jedem Einlesen werden einzelne VOB-Dateien mit einem ganzen Film ohne Neurechnen zu MKV – eine nach der anderen, mit niedriger Priorität. DVD-Ordner (VIDEO_TS) bleiben, wie sie sind.'))}</span></span>
+          <button type="button" class="switch" role="switch" aria-checked="${!!d.vobAutoUmpacken}" data-sw="1" data-feld="vob" aria-labelledby="uw-vob"><i></i></button></div>
+        <div class="row" style="min-height:52px;gap:12px">
+          <span style="flex:1"><span class="t-body" id="uw-vob-original">${tr('Original aufbewahren')}</span>
+            <span class="t-caption c-2" style="display:block">${esc(tr('Das Original kommt in den versteckten Ordner „.lumen-original“ neben der Datei. Aus: Es wird gelöscht, sobald die MKV geprüft ist.'))}</span></span>
+          <button type="button" class="switch" role="switch" aria-checked="${d.vobOriginalBehalten !== false}" data-sw="1" data-feld="vob-original" aria-labelledby="uw-vob-original"><i></i></button></div>
+      </div></section>
       <p class="t-sub c-2" style="margin:16px 2px 0;max-width:760px">${esc(tonemap)}
         ${esc(tr('Höchstens {n} Umwandlungen laufen gleichzeitig.', { n: d.maxUmwandlungen || 2 }))}
         ${esc(tr('Vorbereitet wird mit niedrigster Priorität und nur, wenn gerade nichts umgewandelt wird.'))}</p>
@@ -6578,6 +6588,7 @@ function viewCleanup() {
     defekt_leer: [tr('Leere Datei'), tr('Die Datei hat 0 Byte – vielleicht wird sie noch kopiert. Ist sie fertig, liest Lumen sie beim nächsten Durchlauf ein.')],
     defekt_gesperrt: [tr('Keine Leserechte'), tr('Lumen darf die Datei nicht öffnen (Rechte auf dem NAS prüfen). Sie wird nicht angeboten, bis sie lesbar ist.')],
     defekt_kaputt: [tr('Defekte Datei'), tr('FFmpeg erkennt darin auch beim zweiten, gründlicheren Versuch kein Video (abgebrochener Download, beschädigte Datei). Sie wird nicht angeboten. „Trotzdem anspielen“ zeigt, was sich davon noch lesen lässt.')],
+    vob_teil: [tr('VOB-Dateien'), tr('Stücke einer DVD ohne den Ordner VIDEO_TS darüber (VTS_01_1.VOB, VIDEO_TS.VOB oder neben VIDEO_TS.IFO) – allein kein ganzer Film. In einen Ordner VIDEO_TS legen, dann lassen sie sich in MKV umwandeln. Eine VOB-Datei mit eigenem Namen liest Lumen als Film ein.')],
     scheibe: [tr('DVD- und Blu-ray-Ordner'), tr('Davon spielt Lumen nur einen Titel direkt ab – ohne Menü, Kapitel und Sprachangaben. „In MKV umwandeln“ legt den Hauptfilm als eine Datei in den Ordner.')],
   };
   // Jede Zeile klappt auf und nennt die Dateien (oder Ordner): der Name
@@ -7751,7 +7762,7 @@ async function formularAbschicken(e) {
   if (f.id === 'umwandlungform') {
     const an = name => f.querySelector(`[data-feld="${name}"]`)?.getAttribute('aria-checked') === 'true';
     const e = { trickplay: an('trickplay'), untertitelVorbereiten: an('untertitel'), vorspannErkennen: an('vorspann'),
-      vorspannNurNachts: an('vorspann-nachts') };
+      vorspannNurNachts: an('vorspann-nachts'), vobAutoUmpacken: an('vob'), vobOriginalBehalten: an('vob-original') };
     if (!f.hardware.disabled) e.hardware = f.hardware.value;
     try { S.data = await api.adminUmwandlungSetzen(e); toast(tr('Gespeichert')); return render(); }
     catch (err) { return toast(err.message); }

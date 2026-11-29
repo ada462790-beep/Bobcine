@@ -111,13 +111,24 @@ type Bestand struct {
 	Spuren  []Spur
 }
 
-// schwerZuFinden: In MPEG-Programm- und Transportströmen tauchen
-// Untertitel und zweite Tonspuren oft erst nach Minuten auf. Dort schauen
-// ffprobe und FFmpeg weiter hinein — beide gleich weit, damit FFmpeg genau
-// die Spuren findet, die der Plan nennt.
-func suchweite(pfad string) []string {
+// SpurenSpaet: In MPEG-Programm- und Transportströmen (MPG, VOB, TS,
+// M2TS) tauchen Untertitel und zweite Tonspuren oft erst nach Minuten
+// auf — ein Strom meldet sich dort erst mit seinem ersten Paket, einen
+// Kopf mit allen Spuren gibt es nicht.
+func SpurenSpaet(pfad string) bool {
 	switch strings.ToLower(filepath.Ext(pfad)) {
 	case ".mpg", ".mpeg", ".vob", ".ts", ".m2ts", ".mts":
+		return true
+	}
+	return false
+}
+
+// Suchweite: so weit schauen ffprobe und FFmpeg in die Datei, bevor sie
+// die Spuren festlegen (vor „-i"). Bei SpurenSpaet 400 MB bzw. 600 s,
+// sonst 50 MB bzw. 100 s — beide gleich weit, damit FFmpeg genau die
+// Spuren findet, die ffprobe gemeldet hat.
+func Suchweite(pfad string) []string {
+	if SpurenSpaet(pfad) {
 		return []string{"-probesize", "400M", "-analyzeduration", "600M"}
 	}
 	return []string{"-probesize", "50M", "-analyzeduration", "100M"}
@@ -127,7 +138,7 @@ func suchweite(pfad string) []string {
 // Angaben vor „-i" (stream.Eingang: Dateien mit Müll am Anfang).
 func Lesen(ctx context.Context, ffprobe, pfad string, eingang []string) (*Bestand, error) {
 	args := []string{"-v", "error"}
-	args = append(args, suchweite(pfad)...)
+	args = append(args, Suchweite(pfad)...)
 	args = append(args, eingang...)
 	args = append(args, "-show_entries",
 		"format=format_name,duration:stream=index,codec_type,codec_name:stream_disposition=attached_pic",
@@ -298,7 +309,7 @@ func Argumente(p *Plan, eingang []string, ziel string) []string {
 		// Alte AVI (XviD mit „packed bitstream", kaputter Index) und MPG
 		// haben oft Pakete ohne Zeitstempel; Matroska verlangt welche.
 		"-fflags", "+genpts"}
-	a = append(a, suchweite(p.Quelle)...)
+	a = append(a, Suchweite(p.Quelle)...)
 	a = append(a, eingang...)
 	a = append(a, "-i", p.Quelle)
 	for _, s := range p.Spuren {

@@ -110,7 +110,7 @@ func (l *lokalLauf) eigenerOrdner(video string, dirs []string, titel string) boo
 	// einmal gelesen.
 	eigen := true
 	for _, n := range l.dir(dir).Namen() {
-		if !IsVideo(n) || IsJunkFile(n) {
+		if !IsVideo(n) || IsJunkFile(n) || VOBNameDVD(n) {
 			continue
 		}
 		g := teileKlaeren(ParseFuer(filepath.Join(dir, n), dirs, l.lib.Kind), filepath.Join(dir, n), dirs, l.lib.Kind, nil)

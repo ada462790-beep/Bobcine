@@ -8,7 +8,8 @@
 package api
 
 // Einstellungen rund ums Umwandeln: Hardware-Beschleunigung, Vorschau-
-// bilder beim Spulen, Untertitel vorbereiten, Vorspann erkennen. Nur der Besitzer, nur in der
+// bilder beim Spulen, Untertitel vorbereiten, Vorspann erkennen, VOB-Dateien
+// automatisch in MKV umpacken (vob_auto.go). Nur der Besitzer, nur in der
 // Verwaltung (Desktop-Browser und Mac-App).
 
 import (
@@ -113,6 +114,8 @@ func (s *Server) adminUmwandlung(w http.ResponseWriter, r *http.Request) {
 		"untertitelVorbereiten": s.untertitelVorbereitenAn(r.Context()),
 		"vorrat":                s.vorratZaehlen(),
 		"vorspannErkennung":     s.erkennungZustand(r.Context()),
+		"vobAutoUmpacken":       s.vobAutoAn(r.Context()),
+		"vobOriginalBehalten":   s.vobOriginalBehalten(r.Context()),
 	})
 }
 
@@ -124,6 +127,8 @@ func (s *Server) adminUmwandlungSetzen(w http.ResponseWriter, r *http.Request) {
 		UntertitelVorbereiten *bool   `json:"untertitelVorbereiten"`
 		VorspannErkennen      *bool   `json:"vorspannErkennen"`
 		VorspannNurNachts     *bool   `json:"vorspannNurNachts"`
+		VOBAutoUmpacken       *bool   `json:"vobAutoUmpacken"`
+		VOBOriginalBehalten   *bool   `json:"vobOriginalBehalten"`
 	}
 	if !readJSON(w, r, &in) {
 		return
@@ -173,6 +178,23 @@ func (s *Server) adminUmwandlungSetzen(w http.ResponseWriter, r *http.Request) {
 		if err := s.st.SetSetting(ctx, einstErkennungNachts, janein(*in.VorspannNurNachts)); err != nil {
 			failErr(w, err)
 			return
+		}
+	}
+	if in.VOBOriginalBehalten != nil {
+		if err := s.st.SetSetting(ctx, einstVOBBehalten, janein(*in.VOBOriginalBehalten)); err != nil {
+			failErr(w, err)
+			return
+		}
+	}
+	if in.VOBAutoUmpacken != nil {
+		vorher := s.vobAutoAn(ctx)
+		if err := s.st.SetSetting(ctx, einstVOBAuto, janein(*in.VOBAutoUmpacken)); err != nil {
+			failErr(w, err)
+			return
+		}
+		// Eben eingeschaltet: nicht bis zum nächsten Durchlauf warten.
+		if !vorher && *in.VOBAutoUmpacken {
+			s.vobAutoEinreihen(s.hintergrund(), "")
 		}
 	}
 	if (in.Trickplay != nil && *in.Trickplay) || (in.UntertitelVorbereiten != nil && *in.UntertitelVorbereiten) ||

@@ -708,6 +708,9 @@ func (t *Transcoder) args(j Job, grenzen []float64, von, bis int, dir string, st
 		a = append(a, "-t", strconv.FormatFloat(dauer, 'f', 3, 64))
 	}
 	a = append(a, Eingang(j.SourcePath)...)
+	// Spät beginnende Ton- oder Untertitelspur (VOB, MPG, TS): weiter
+	// hineinschauen, sonst kennt FFmpeg die Spurnummer nicht (suchweite.go).
+	a = append(a, t.ff.EingangWeite(j.SourcePath, j.AudioIndex, einbrennenIndex(j.MitEinbrennen, j.Einbrennen))...)
 	a = append(a, "-i", j.SourcePath)
 
 	if j.Kopie() {

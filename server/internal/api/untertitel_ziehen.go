@@ -61,8 +61,15 @@ func (s *Server) textUntertitelZiehen(ctx context.Context, f *store.MediaFile, s
 
 	ctx, cancel := context.WithTimeout(ctx, 45*time.Minute)
 	defer cancel()
+	var indizes []int
+	for _, t := range spuren {
+		indizes = append(indizes, t.Index)
+	}
 	args := []string{"-hide_banner", "-loglevel", "error", "-nostdin", "-y",
-		"-discard:v", "all", "-discard:a", "all", "-i", f.Path}
+		"-discard:v", "all", "-discard:a", "all"}
+	// Spät beginnende Spuren (TS, VOB): weit genug hineinschauen.
+	args = append(args, s.ff.EingangWeite(f.Path, indizes...)...)
+	args = append(args, "-i", f.Path)
 	for _, t := range spuren {
 		args = append(args, "-map", fmt.Sprintf("0:%d", t.Index), "-c:s", "webvtt", "-f", "webvtt",
 			filepath.Join(tmp, strconv.Itoa(t.Index)+".vtt"))

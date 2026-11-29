@@ -132,7 +132,7 @@ func teileKlaeren(g Guess, path string, dirs []string, art string, cache teilOrd
 		zahl = map[string]map[int]bool{}
 		if eintraege, err := os.ReadDir(dir); err == nil {
 			for _, e := range eintraege {
-				if !e.Type().IsRegular() || !IsVideo(e.Name()) || IsJunkFile(e.Name()) {
+				if !e.Type().IsRegular() || !IsVideo(e.Name()) || IsJunkFile(e.Name()) || VOBNameDVD(e.Name()) {
 					continue
 				}
 				x := ParseFuer(filepath.Join(dir, e.Name()), dirs, art)
@@ -164,8 +164,12 @@ func teilBasis(g Guess) string {
 // ---------------------------------------------------------------- BluRay und DVD
 
 // discWahl merkt sich je Ordner, welche Datei einer BluRay- oder
-// DVD-Struktur der Film ist.
-type discWahl map[string]map[string]bool // Ordner → Dateiname → nehmen
+// DVD-Struktur der Film ist — und für lose .vob-Dateien, ob daneben die
+// Steuerdateien einer DVD liegen.
+type discWahl struct {
+	wahl map[string]map[string]bool // Ordner → Dateiname → nehmen
+	ifo  map[string]bool            // Ordner → VIDEO_TS.IFO oder VTS_*.IFO darin
+}
 
 // nimmt sagt, ob eine Datei unter BDMV oder VIDEO_TS eingelesen wird:
 //
@@ -176,21 +180,104 @@ type discWahl map[string]map[string]bool // Ordner → Dateiname → nehmen
 //     Films (je höchstens 1 GB) und lassen sich in der Verwaltung zu einer
 //     Datei zusammenführen. „VIDEO_TS.VOB" ist das Hauptmenü.
 //
+// Eine .vob ausserhalb von VIDEO_TS ist ein gewöhnlicher Film, wenn sie
+// nicht nach DVD aussieht (DVDTeil): „Zimmer 1408 (2007).vob" enthält
+// den ganzen Film, „VTS_01_1.VOB" ohne seinen Ordner nur ein Stück.
+//
 // FFmpeg liest beides direkt. ISO-Abbilder dagegen nicht — die bleiben
 // draussen (siehe VideoExt).
-func (w discWahl) nimmt(path string, dirs []string) bool {
+func (w *discWahl) nimmt(path string, dirs []string) bool {
 	k := discOrdner(dirs)
 	if k < 0 {
-		// Ein VOB ausserhalb von VIDEO_TS ist ein Bruchstück, kein Film.
-		return !strings.EqualFold(filepath.Ext(path), ".vob")
+		return !strings.EqualFold(filepath.Ext(path), ".vob") || !w.dvdTeil(path)
 	}
 	dir := filepath.Dir(path)
-	wahl, ok := w[dir]
+	if w.wahl == nil {
+		w.wahl = map[string]map[string]bool{}
+	}
+	wahl, ok := w.wahl[dir]
 	if !ok {
 		wahl = discAuswahl(dir, strings.EqualFold(dirs[k], "VIDEO_TS"))
-		w[dir] = wahl
+		w.wahl[dir] = wahl
 	}
 	return wahl[filepath.Base(path)]
+}
+
+// dvdTeil: DVDTeil für eine .vob ausserhalb von VIDEO_TS, mit dem Blick in
+// den Ordner einmal je Ordner.
+func (w *discWahl) dvdTeil(path string) bool {
+	if VOBNameDVD(filepath.Base(path)) {
+		return true
+	}
+	dir := filepath.Dir(path)
+	if w.ifo == nil {
+		w.ifo = map[string]bool{}
+	}
+	ja, ok := w.ifo[dir]
+	if !ok {
+		ja = dvdSteuerdateien(dir)
+		w.ifo[dir] = ja
+	}
+	return ja
+}
+
+// VOBNameDVD: Heisst die Datei wie ein Stück einer DVD — „VTS_01_1.VOB"
+// (Titelsatz 1, Teil 1) oder „VIDEO_TS.VOB" (das Hauptmenü)?
+func VOBNameDVD(name string) bool {
+	if !strings.EqualFold(filepath.Ext(name), ".vob") {
+		return false
+	}
+	stamm := strings.TrimSuffix(name, filepath.Ext(name))
+	return reVTS.MatchString(stamm) || strings.EqualFold(stamm, "VIDEO_TS")
+}
+
+// dvdSteuerdateien: Liegen im Ordner VIDEO_TS.IFO oder VTS_*.IFO? Dann ist
+// es der Inhalt einer DVD ohne den Ordner VIDEO_TS darüber — jede .vob
+// darin ist ein Stück davon, kein eigener Film.
+func dvdSteuerdateien(dir string) bool {
+	eintraege, err := os.ReadDir(dir)
+	if err != nil {
+		return false
+	}
+	for _, e := range eintraege {
+		n := e.Name()
+		if !strings.EqualFold(filepath.Ext(n), ".ifo") {
+			continue
+		}
+		stamm := strings.TrimSuffix(n, filepath.Ext(n))
+		if strings.EqualFold(stamm, "VIDEO_TS") || reVTS.MatchString(stamm) {
+			return true
+		}
+	}
+	return false
+}
+
+// DVDTeil: Gehört die .vob zu einer DVD-Struktur — in einem Ordner
+// VIDEO_TS (oder BDMV), mit einem Namen wie „VTS_01_1.VOB" oder
+// „VIDEO_TS.VOB", oder neben VIDEO_TS.IFO bzw. VTS_*.IFO? Solche Dateien
+// sind Sache von „In MKV umwandeln" für Scheiben, nicht des Umpackens
+// einzelner Dateien. Andere Dateien als .vob: false.
+func DVDTeil(pfad string) bool {
+	if !strings.EqualFold(filepath.Ext(pfad), ".vob") {
+		return false
+	}
+	return ScheibenOrdner(pfad) || VOBNameDVD(filepath.Base(pfad)) || dvdSteuerdateien(filepath.Dir(pfad))
+}
+
+// ScheibenOrdner: Liegt die Datei in einem Ordner VIDEO_TS oder BDMV (oder
+// darunter)?
+func ScheibenOrdner(pfad string) bool {
+	for d := filepath.Dir(pfad); ; {
+		b := filepath.Base(d)
+		if discOrdner([]string{b}) == 0 {
+			return true
+		}
+		hoch := filepath.Dir(d)
+		if hoch == d {
+			return false
+		}
+		d = hoch
+	}
 }
 
 func discAuswahl(dir string, dvd bool) map[string]bool {

@@ -19,6 +19,7 @@ import (
 	"strings"
 
 	"lumen/internal/scan"
+	"lumen/internal/umpacken"
 )
 
 // FFmpeg kapselt die beiden Programme. Beide Pfade sind einstellbar, weil
@@ -93,6 +94,18 @@ type probeJSON struct {
 // eigentlichen Anfang überspringen (Eingang). Erst wenn auch der kein
 // Bild findet, gilt die Datei als defekt.
 func (f *FFmpeg) Probe(ctx context.Context, path string) (*scan.Probe, error) {
+	// VOB, MPG, TS: Ton und Untertitel beginnen oft erst nach Minuten
+	// (suchweite.go). Dort zuerst weit hineinschauen; dauert das zu lange
+	// (langsame Freigabe), folgt der gewöhnliche Versuch — lieber eine
+	// Spur zu wenig als gar keine Messung.
+	if umpacken.SpurenSpaet(path) {
+		wctx, ab := context.WithTimeout(ctx, weitMessen(ctx))
+		p, err := f.probeMit(wctx, path, append(umpacken.Suchweite(path), Eingang(path)...))
+		ab()
+		if (err == nil && p.VideoCodec != "" && p.DurationMS > 0) || ctx.Err() != nil {
+			return p, err
+		}
+	}
 	p, err := f.probeMit(ctx, path, nil)
 	// Gelesen, aber kein Bild oder keine Laufzeit gefunden, ist bei einer
 	// Videodatei genauso verdächtig: Müll vorne sieht für FFmpeg aus wie

@@ -104,7 +104,7 @@ func zaehlenSchnell(wurzel string) int { return zaehlenFuer(wurzel, "") }
 // werden, hängt von der Art der Bibliothek ab (Specials bei Serien).
 func zaehlenFuer(wurzel, art string) int {
 	n := 0
-	disc := discWahl{}
+	disc := &discWahl{}
 	_ = filepath.WalkDir(wurzel, func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return nil
@@ -247,7 +247,7 @@ func (s *Scanner) Scan(ctx context.Context, lib store.Library) (*Result, error) 
 	// Bilder), welche Datei einer BluRay der Film ist, ob „Film - Teil 2"
 	// ein Dateiteil ist.
 	lauf := s.lokalLauf(ctx, lib)
-	disc, teile := discWahl{}, teilOrdner{}
+	disc, teile := &discWahl{}, teilOrdner{}
 	aus := neuerAuslassLauf()
 	unlesbar := 0
 	// Wo das Lesen scheiterte: Darunter wird nichts als fehlend vermerkt.
@@ -313,6 +313,11 @@ func (s *Scanner) Scan(ctx context.Context, lib store.Library) (*Result, error) 
 			aus.scheibe(w)
 		}
 		if !disc.nimmt(path, dirs) {
+			// Ein Stück einer DVD ohne den Ordner VIDEO_TS darüber: unter
+			// Aufräumen nennen, sonst fehlt es still.
+			if discOrdner(dirs) < 0 {
+				aus.merken(AuslassDVDTeil, path)
+			}
 			return nil
 		}
 
@@ -918,7 +923,7 @@ func (s *Scanner) teilEintrag(ctx context.Context, lib store.Library, path strin
 	schluessel := titelSchluessel(g.Title)
 	for _, e := range eintraege {
 		p := filepath.Join(filepath.Dir(path), e.Name())
-		if p == path || !e.Type().IsRegular() || !IsVideo(e.Name()) || IsJunkFile(e.Name()) {
+		if p == path || !e.Type().IsRegular() || !IsVideo(e.Name()) || IsJunkFile(e.Name()) || VOBNameDVD(e.Name()) {
 			continue
 		}
 		x := teileKlaeren(ParseFuer(p, dirs, lib.Kind), p, dirs, lib.Kind, nil)

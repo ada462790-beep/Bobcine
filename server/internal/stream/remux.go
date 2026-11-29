@@ -138,6 +138,9 @@ func (f *FFmpeg) Remux(ctx context.Context, j RemuxJob) (io.ReadCloser, func(), 
 	}
 	// Müll vor dem Anfang einer alten Datei: ab wo und als was (eingang.go).
 	args = append(args, Eingang(j.SourcePath)...)
+	// Spät beginnende Ton- oder Untertitelspur (VOB, MPG, TS): weiter
+	// hineinschauen, sonst kennt FFmpeg die Spurnummer nicht (suchweite.go).
+	args = append(args, f.EingangWeite(j.SourcePath, j.AudioIndex, einbrennenIndex(j.MitEinbrennen, j.Einbrennen))...)
 	args = append(args, "-i", j.SourcePath)
 	// Der Strom selbst beginnt immer bei null — ein fragmentiertes MP4
 	// führt keine Lage im Film mit sich. Wo er im Film steht, steht in der

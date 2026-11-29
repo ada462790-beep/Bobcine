@@ -37,6 +37,11 @@ const (
 	// Titel, ohne Menü, Kapitel und Sprachen. Gemerkt wird der Filmordner
 	// (der über VIDEO_TS bzw. BDMV) — für „In MKV umwandeln".
 	AuslassScheibe = "scheibe"
+	// Eine .vob ausserhalb von VIDEO_TS, die wie ein Stück einer DVD
+	// aussieht („VTS_01_1.VOB", „VIDEO_TS.VOB", oder neben VIDEO_TS.IFO):
+	// allein kein ganzer Film. Eine .vob mit eigenem Namen („Zimmer 1408
+	// (2007).vob") liest der Durchlauf dagegen als Film ein.
+	AuslassDVDTeil = "vob_teil"
 )
 
 // maxAuslassPfade: so viele Pfade je Grund werden gezeigt; gezählt wird

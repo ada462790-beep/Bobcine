@@ -76,6 +76,7 @@ type mkvAuftrag struct {
 	pfad     string
 	Name     string `json:"name"` // Dateiname, ohne Ordner
 	behalten bool
+	auto     bool // von „VOB-Dateien automatisch umpacken" eingereiht
 }
 
 // mkvErgebnis: wie es für eine Datei ausging.
@@ -201,7 +202,12 @@ func (s *Server) mkvDateien(r *http.Request, itemID string) ([]store.EndungDatei
 	}
 	out := alle[:0]
 	for _, d := range alle {
-		if s.darfMediathek(r, d.LibraryID) && !scan.InDatenordner(d.Pfad) {
+		// Stücke einer DVD (VIDEO_TS/VTS_01_1.VOB) und Dateien einer
+		// Blu-ray (BDMV/STREAM) sind Sache von „In MKV umwandeln" für
+		// Scheiben (scheiben.go): einzeln umgepackt, fehlte der Rest des
+		// Films, und die Scheibe wäre zerrissen.
+		if s.darfMediathek(r, d.LibraryID) && !scan.InDatenordner(d.Pfad) &&
+			!scan.DVDTeil(d.Pfad) && !scan.ScheibenOrdner(d.Pfad) {
 			out = append(out, d)
 		}
 	}
@@ -361,6 +367,15 @@ func (s *Server) adminMkvUmwandeln(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	neu := s.mkvEinreihen(dateien, behalten, false)
+	writeJSON(w, http.StatusAccepted, map[string]any{"anzahl": neu,
+		"status": tr(w, "Läuft – das kann je nach Film eine Weile dauern.")})
+}
+
+// mkvEinreihen hängt Dateien an die Warteschlange (keine doppelt) und
+// startet den Arbeiter, wenn er nicht schon läuft. auto: von „VOB-Dateien
+// automatisch umpacken" (vob_auto.go). Zurück kommt, wie viele neu dazukamen.
+func (s *Server) mkvEinreihen(dateien []store.EndungDatei, behalten, auto bool) int {
 	l := &mkvAuftraege
 	l.mu.Lock()
 	drin := map[string]bool{}
@@ -383,7 +398,7 @@ func (s *Server) adminMkvUmwandeln(w http.ResponseWriter, r *http.Request) {
 		drin[d.FileID] = true
 		delete(l.ergebnis, d.FileID)
 		l.schlange = append(l.schlange, mkvAuftrag{FileID: d.FileID, libID: d.LibraryID, pfad: d.Pfad,
-			Name: filepath.Base(d.Pfad), behalten: behalten})
+			Name: filepath.Base(d.Pfad), behalten: behalten, auto: auto})
 		neu++
 	}
 	starten := !l.laeuft && len(l.schlange) > 0
@@ -394,8 +409,7 @@ func (s *Server) adminMkvUmwandeln(w http.ResponseWriter, r *http.Request) {
 	if starten {
 		s.begleitet(s.mkvArbeiter)
 	}
-	writeJSON(w, http.StatusAccepted, map[string]any{"anzahl": neu,
-		"status": tr(w, "Läuft – das kann je nach Film eine Weile dauern.")})
+	return neu
 }
 
 // mkvArbeiter arbeitet die Warteschlange ab, eine Datei nach der anderen.
@@ -433,6 +447,10 @@ func (s *Server) mkvArbeiter(ctx context.Context) {
 					werte: []any{"grund", stream.Bereinigt(err.Error())}}
 			}
 			erg.fehler = af
+		}
+		if a.auto && erg.ergebnis != "fertig" {
+			// Nicht nach jedem Durchlauf wieder versuchen (vob_auto.go).
+			vobAutoNichtMehr(a.FileID, a.pfad)
 		}
 		l.setzen(func(l *mkvLauf) {
 			l.ergebnis[a.FileID] = erg

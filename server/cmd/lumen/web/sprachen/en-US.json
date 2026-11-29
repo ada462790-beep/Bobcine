@@ -1774,5 +1774,11 @@
  },
  "{n} gescheitert": "{n} failed",
  "Ältere Dateiformate · {n}": "Older File Formats · {n}",
- "„{name}“ wird ohne Qualitätsverlust in eine MKV mit gleichem Namen umgepackt. Die MKV ersetzt die Original-Datei in der Mediathek.": "“{name}” will be repackaged into an MKV with the same name without quality loss. The MKV replaces the original file in the library."
+ "„{name}“ wird ohne Qualitätsverlust in eine MKV mit gleichem Namen umgepackt. Die MKV ersetzt die Original-Datei in der Mediathek.": "“{name}” will be repackaged into an MKV with the same name without quality loss. The MKV replaces the original file in the library.",
+ "VOB-Dateien automatisch in MKV umpacken": "Automatically repackage VOB files into MKV",
+ "Nach jedem Einlesen werden einzelne VOB-Dateien mit einem ganzen Film ohne Neurechnen zu MKV – eine nach der anderen, mit niedriger Priorität. DVD-Ordner (VIDEO_TS) bleiben, wie sie sind.": "After every scan, single VOB files containing a whole movie are repackaged into MKV without re-encoding – one after another, at low priority. DVD folders (VIDEO_TS) stay as they are.",
+ "Original aufbewahren": "Keep original",
+ "Das Original kommt in den versteckten Ordner „.lumen-original“ neben der Datei. Aus: Es wird gelöscht, sobald die MKV geprüft ist.": "The original goes into the hidden folder “.lumen-original” next to the file. Off: it is deleted as soon as the MKV has been checked.",
+ "VOB-Dateien": "VOB files",
+ "Stücke einer DVD ohne den Ordner VIDEO_TS darüber (VTS_01_1.VOB, VIDEO_TS.VOB oder neben VIDEO_TS.IFO) – allein kein ganzer Film. In einen Ordner VIDEO_TS legen, dann lassen sie sich in MKV umwandeln. Eine VOB-Datei mit eigenem Namen liest Lumen als Film ein.": "Pieces of a DVD without the VIDEO_TS folder above them (VTS_01_1.VOB, VIDEO_TS.VOB or next to VIDEO_TS.IFO) – not a whole movie on their own. Put them into a VIDEO_TS folder, then they can be converted to MKV. Lumen reads a VOB file with its own name as a movie."
 }

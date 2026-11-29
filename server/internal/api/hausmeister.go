@@ -256,6 +256,9 @@ func (s *Server) durchlaufGesperrt(ctx context.Context, lib store.Library, vonSe
 	if n, err := s.st.WuenscheErfuellenFuer(ctx, s.wunschSicht); err == nil && n > 0 {
 		s.st.Log(ctx, "info", "wuensche", fmt.Sprintf("%d Wunsch/Wünsche von selbst erfüllt", n))
 	}
+	// „VOB-Dateien automatisch in MKV umpacken" (vob_auto.go): nur
+	// einreihen — umgepackt wird im Hintergrund, nach diesem Durchlauf.
+	s.vobAutoEinreihen(ctx, lib.ID)
 }
 
 // Hausmeister läuft, bis der Zusammenhang endet.

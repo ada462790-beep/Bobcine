@@ -205,13 +205,16 @@ func (s *Server) vttSchreiben(ctx context.Context, video string, t *store.Track,
 		return fmt.Errorf("ohne FFmpeg nur .srt-Dateien")
 	}
 	quelle, mapping := video, fmt.Sprintf("0:%d", t.Index)
+	// Spät beginnende Spuren (TS, VOB): weit genug hineinschauen.
+	weite := s.ff.EingangWeite(video, t.Index)
 	if t.ExternalPath != "" {
-		quelle, mapping = t.ExternalPath, "0:s:0"
+		quelle, mapping, weite = t.ExternalPath, "0:s:0", nil
 	}
 	ctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, s.ff.FFmpegPath, "-hide_banner", "-loglevel", "error", "-nostdin",
-		"-y", "-i", quelle, "-map", mapping, "-f", "webvtt", tmp)
+	args := append([]string{"-hide_banner", "-loglevel", "error", "-nostdin", "-y"}, weite...)
+	args = append(args, "-i", quelle, "-map", mapping, "-f", "webvtt", tmp)
+	cmd := exec.CommandContext(ctx, s.ff.FFmpegPath, args...)
 	if out, err := cmd.CombinedOutput(); err != nil {
 		return fmt.Errorf("ffmpeg: %s", strings.TrimSpace(string(out)))
 	}
