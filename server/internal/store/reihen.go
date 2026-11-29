@@ -48,6 +48,18 @@ type Reihe struct {
 	PosterDatei   string `json:"-"`
 	BackdropDatei string `json:"-"`
 	TMDbID        string `json:"-"`
+	// SammlungTMDb: bei einer Reihe ohne eigene Kennung die Sammlung, die
+	// ihre Filme nennen (film_sammlung.go) — sonst leer.
+	SammlungTMDb string `json:"-"`
+}
+
+// TMDbSammlung: die TMDb-Sammlung, nach der die Reihe fehlende Filme
+// zeigt — die eigene Kennung oder die aus ihren Filmen hergeleitete.
+func (r *Reihe) TMDbSammlung() string {
+	if r.TMDbID != "" {
+		return r.TMDbID
+	}
+	return r.SammlungTMDb
 }
 
 // TMDbReiheZuordnen hängt einen Film an die Reihe, die TMDb nennt. Steht
@@ -254,10 +266,10 @@ func scanReihe(sc interface{ Scan(...any) error }) (*Reihe, error) {
 // 2,6 s); jetzt eine für alle Filme aller Reihen, und das Ergebnis bleibt
 // im Speicher, bis sich die Mediathek ändert (StandMediathek).
 func (s *Store) Reihen(ctx context.Context, auchAufgeloeste bool) ([]Reihe, error) {
-	stand := StandMediathek()
+	stand, fsStand := StandMediathek(), s.FilmSammlungStand()
 	m := &s.reihenMerk
 	m.mu.Lock()
-	if m.stand == stand && m.alle != nil {
+	if m.stand == stand && m.fsStand == fsStand && m.alle != nil {
 		out := m.kopie(auchAufgeloeste)
 		m.mu.Unlock()
 		return out, nil
@@ -307,9 +319,12 @@ func (s *Store) Reihen(ctx context.Context, auchAufgeloeste bool) ([]Reihe, erro
 			alle[i].ItemIDs = []string{}
 		}
 	}
+	if err := s.sammlungenHerleiten(ctx, alle, ""); err != nil {
+		return nil, err
+	}
 	m.mu.Lock()
-	if StandMediathek() == stand {
-		m.stand, m.alle = stand, alle
+	if StandMediathek() == stand && s.FilmSammlungStand() == fsStand {
+		m.stand, m.fsStand, m.alle = stand, fsStand, alle
 	}
 	m.mu.Unlock()
 	r := &reihenSpeicher{alle: alle}
@@ -317,11 +332,12 @@ func (s *Store) Reihen(ctx context.Context, auchAufgeloeste bool) ([]Reihe, erro
 }
 
 // reihenSpeicher: alle Reihen (auch aufgelöste) samt Filmen, gültig für
-// einen StandMediathek.
+// einen StandMediathek und einen FilmSammlungStand.
 type reihenSpeicher struct {
-	mu    sync.Mutex
-	stand int64
-	alle  []Reihe
+	mu      sync.Mutex
+	stand   int64
+	fsStand int64
+	alle    []Reihe
 }
 
 // kopie: die Reihen für einen Aufrufer, der sie verändern darf.
@@ -368,6 +384,13 @@ func (s *Store) Reihe(ctx context.Context, id string) (*Reihe, error) {
 	}
 	if r.ItemIDs, err = s.reiheFilme(ctx, r.ID); err != nil {
 		return nil, err
+	}
+	if r.TMDbID == "" {
+		eine := []Reihe{*r}
+		if err := s.sammlungenHerleiten(ctx, eine, r.ID); err != nil {
+			return nil, err
+		}
+		r.SammlungTMDb = eine[0].SammlungTMDb
 	}
 	return r, nil
 }

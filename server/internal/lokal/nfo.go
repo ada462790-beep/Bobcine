@@ -195,11 +195,13 @@ type roh struct {
 	Tagline  string   `xml:"tagline"`
 	Country  []string `xml:"country"`
 	// <set tmdbcolid="2344">Matrix Collection</set> (Emby, Jellyfin) oder
-	// <set><name>Matrix Collection</name></set> (Kodi).
+	// <set><name>Matrix Collection</name></set> (Kodi), auch mit
+	// <tmdbcolid>2344</tmdbcolid> im <set>.
 	Set struct {
-		Text  string `xml:",chardata"`
-		Name  string `xml:"name"`
-		ColID string `xml:"tmdbcolid,attr"`
+		Text      string `xml:",chardata"`
+		Name      string `xml:"name"`
+		ColID     string `xml:"tmdbcolid,attr"`
+		ColIDKind string `xml:"tmdbcolid"`
 	} `xml:"set"`
 	Collection string `xml:"collection"`
 	TMDbColID  string `xml:"tmdbcolid"`
@@ -406,6 +408,9 @@ func (n *NFO) zusatzLesen(r *roh) {
 		n.Reihe = strings.TrimSpace(r.Collection)
 	}
 	n.ReiheTMDb = nurZahl(r.Set.ColID)
+	if n.ReiheTMDb == "" {
+		n.ReiheTMDb = nurZahl(r.Set.ColIDKind)
+	}
 	if n.ReiheTMDb == "" {
 		n.ReiheTMDb = nurZahl(r.TMDbColID)
 	}

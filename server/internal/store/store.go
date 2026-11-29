@@ -76,6 +76,9 @@ type Store struct {
 	reiheTMDbMu    sync.Mutex
 	reiheTMDbStand atomic.Int64
 	reiheTMDbNeu   map[string]int64
+	// filmSammlungStand zählt jedes Merken einer Sammlung je Film
+	// (film_sammlung.go); die Reihen im Speicher richten sich danach.
+	filmSammlungStand atomic.Int64
 }
 
 // Open legt die Datenbank an oder öffnet sie und bringt das Schema auf Stand.
@@ -192,7 +195,11 @@ func Open(path string) (*Store, error) {
 // Stand 19: Tabelle reihe_tmdb, der Zwischenspeicher der TMDb-Sammlungen
 // für fehlende Filme einer Reihe (reihe_fehlend.go, reiheTMDbNachruesten)
 // — neu angelegt, nichts umzurechnen.
-const SchemaStand = 19
+// Stand 20: Tabelle film_sammlung, die TMDb-Sammlung je Film — damit auch
+// NFO- und Emby-Reihen ohne eigene Kennung fehlende Filme zeigen
+// (film_sammlung.go, filmSammlungNachruesten); neu angelegt, nichts
+// umzurechnen.
+const SchemaStand = 20
 
 // umbauOffenEndung: die Marke neben der Datenbank, solange ein Umbau
 // nicht ganz durch ist (vorDemNachruesten).
@@ -368,7 +375,12 @@ func umbauen(db *sql.DB) error {
 	}
 	// Stand 19: Zwischenspeicher der TMDb-Sammlungen (reiheTMDbNachruesten),
 	// nichts umzurechnen.
-	return erreicht(19)
+	if err := erreicht(19); err != nil {
+		return err
+	}
+	// Stand 20: TMDb-Sammlung je Film (filmSammlungNachruesten), nichts
+	// umzurechnen — gefüllt im Hintergrund.
+	return erreicht(20)
 }
 
 // Optimieren bringt die Statistik für den Abfrageplaner auf Stand — nach
@@ -858,6 +870,10 @@ func nachruesten(db *sql.DB) error {
 	// Fehlende Filme einer Reihe: Zwischenspeicher der TMDb-Sammlungen
 	// (reihe_fehlend.go, Stand 19).
 	if err := reiheTMDbNachruesten(db); err != nil {
+		return err
+	}
+	// TMDb-Sammlung je Film (film_sammlung.go, Stand 20).
+	if err := filmSammlungNachruesten(db); err != nil {
 		return err
 	}
 	// Handbearbeitung, eigene Sammlungen, Untertitel (funktionen_schema.go).

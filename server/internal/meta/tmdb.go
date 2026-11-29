@@ -284,6 +284,7 @@ func (t *TMDb) Details(ctx context.Context, movieID string) (*Candidate, error) 
 	c.RuntimeMS = int64(d.Runtime) * 60_000
 	c.IMDbID = d.IMDbID
 	c.Cast = t.cast(d.Credits.Cast)
+	c.ReiheBekannt = true
 	if d.Reihe != nil && d.Reihe.ID > 0 && d.Reihe.Name != "" {
 		c.ReiheID = strconv.Itoa(d.Reihe.ID)
 		c.ReiheName = reihenName(d.Reihe.Name)

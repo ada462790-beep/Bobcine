@@ -357,6 +357,7 @@ func (r *Resolver) resolveMovie(ctx context.Context, it *store.Item) error {
 	if full.ReiheID != "" {
 		_ = r.st.TMDbReiheZuordnen(ctx, full.ReiheID, full.ReiheName, it.ID, it.Year)
 	}
+	r.sammlungMerken(ctx, it.ID, full)
 	return r.saveArtwork(ctx, it.ID, full)
 }
 
@@ -830,6 +831,7 @@ func (r *Resolver) zuweisen(ctx context.Context, it *store.Item, sourceID string
 			// Alien-Reihe, nur weil vorher „Alien 3" zugeordnet war.
 			_ = r.st.TMDbReiheLoesen(ctx, it.ID)
 		}
+		r.sammlungMerken(ctx, it.ID, full)
 		r.besetzungLeeren(ctx, it.ID, full)
 		return r.saveArtwork(ctx, it.ID, full)
 	case "series":
@@ -1205,4 +1207,29 @@ func (f fehlerSammler) zusammenfassen(ctx context.Context, st *store.Store) {
 			st.Log(ctx, "warn", "metadaten", fmt.Sprintf("%d weitere Titel: %s", n-1, k))
 		}
 	}
+}
+
+// sammlungMerken legt die TMDb-Sammlung des Films ab — immer, auch wenn
+// er in einer NFO- oder Emby-Reihe steht (TMDbReiheZuordnen lässt ihn dort
+// stehen). Daraus leitet eine solche Reihe ohne eigene Kennung ab, welche
+// Filme ihr fehlen (store/film_sammlung.go).
+func (r *Resolver) sammlungMerken(ctx context.Context, itemID string, full *Candidate) {
+	if full == nil || !full.ReiheBekannt {
+		return
+	}
+	_ = r.st.FilmSammlungMerken(ctx, itemID, full.ReiheID, "tmdb")
+}
+
+// FilmSammlung fragt TMDb, zu welcher Sammlung ein Film gehört ("" =
+// keiner) — über dieselben Einzelheiten und dieselbe Bremse wie beim
+// Zuordnen.
+func (r *Resolver) FilmSammlung(ctx context.Context, movieID string) (string, error) {
+	if r == nil || r.tmdb == nil {
+		return "", ErrOhneTMDb
+	}
+	c, err := r.tmdb.Details(ctx, movieID)
+	if err != nil {
+		return "", err
+	}
+	return c.ReiheID, nil
 }

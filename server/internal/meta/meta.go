@@ -56,6 +56,9 @@ type Candidate struct {
 	// Die Filmreihe, zu der TMDb den Film zählt — leer, wenn keine.
 	ReiheID   string
 	ReiheName string
+	// ReiheBekannt: kommt aus den Einzelheiten — ReiheID leer heisst dann
+	// sicher „keine Reihe", nicht bloss „nicht gefragt".
+	ReiheBekannt bool
 	// Die Besetzung, die wichtigsten zuerst.
 	Cast []CastEintrag
 	// Serien: Jahr der letzten Folge und ob noch neue kommen. Nur aus den

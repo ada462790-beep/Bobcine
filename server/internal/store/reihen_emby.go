@@ -49,10 +49,27 @@ func (s *Store) EmbyReiheAnlegen(ctx context.Context, name, tmdbColID string, it
 			}
 		case err != nil:
 			return err
+		default:
+			if err := reiheKennungNachtragen(ctx, t, id, tmdbColID); err != nil {
+				return err
+			}
 		}
 		return reiheFilmeDazu(ctx, t, id, itemIDs)
 	})
 	return id, err
+}
+
+// reiheKennungNachtragen gibt einer NFO- oder Emby-Reihe ohne eigene
+// TMDb-Kennung die aus Emby — dann zeigt sie fehlende Filme
+// (api/reihe_fehlend.go). Eine Kennung, die sie schon hat, bleibt.
+func reiheKennungNachtragen(ctx context.Context, t *sql.Tx, id, tmdbColID string) error {
+	if tmdbColID = strings.TrimSpace(tmdbColID); tmdbColID == "" {
+		return nil
+	}
+	_, err := t.ExecContext(ctx,
+		`UPDATE collection SET tmdb_id = ? WHERE id = ? AND source IN ('nfo', 'emby')
+		    AND COALESCE(tmdb_id, '') = ''`, tmdbColID, id)
+	return err
 }
 
 // ReiheErgaenzen hängt Filme an eine bestehende Reihe. Eine Reihe, die
@@ -60,14 +77,17 @@ func (s *Store) EmbyReiheAnlegen(ctx context.Context, name, tmdbColID string, it
 // Filme kämen dort wieder heraus. Darum nimmt das Ergänzen sie als
 // übernommene Reihe auf (mit ihren bisherigen Filmen); die erratene
 // verschwindet dann beim nächsten Neubilden von selbst.
-func (s *Store) ReiheErgaenzen(ctx context.Context, id string, itemIDs []string) (string, error) {
+//
+// tmdbColID: die TMDb-Kennung der Sammlung aus Emby, wenn sie eine hat;
+// eine Reihe ohne eigene Kennung bekommt sie.
+func (s *Store) ReiheErgaenzen(ctx context.Context, id, tmdbColID string, itemIDs []string) (string, error) {
 	r, err := s.Reihe(ctx, id)
 	if err != nil {
 		return "", err
 	}
 	if r.Source == "auto" {
 		alle := append(append([]string{}, r.ItemIDs...), itemIDs...)
-		neu, err := s.EmbyReiheAnlegen(ctx, r.Name, "", alle)
+		neu, err := s.EmbyReiheAnlegen(ctx, r.Name, tmdbColID, alle)
 		if err != nil {
 			return "", err
 		}
@@ -82,7 +102,12 @@ func (s *Store) ReiheErgaenzen(ctx context.Context, id string, itemIDs []string)
 		_, err = s.db.ExecContext(ctx, `DELETE FROM collection_item WHERE collection_id = ?`, id)
 		return neu, err
 	}
-	return id, s.tx(ctx, func(t *sql.Tx) error { return reiheFilmeDazu(ctx, t, id, itemIDs) })
+	return id, s.tx(ctx, func(t *sql.Tx) error {
+		if err := reiheKennungNachtragen(ctx, t, id, tmdbColID); err != nil {
+			return err
+		}
+		return reiheFilmeDazu(ctx, t, id, itemIDs)
+	})
 }
 
 // reiheFilmeDazu hängt Filme an eine Reihe; nur Filme, die es gibt.

@@ -70,6 +70,11 @@ func TestNFOZusatz(t *testing.T) {
 	if e.Reihe != "Hulk Filmreihe" || e.ReiheTMDb != "1059" {
 		t.Errorf("Emby-Set %q/%q", e.Reihe, e.ReiheTMDb)
 	}
+	// Die Kennung als Element im <set>.
+	g, _ := NFOAus([]byte(`<movie><title>Hulk</title><set><name>Hulk Filmreihe</name><tmdbcolid>1059</tmdbcolid></set></movie>`))
+	if g.Reihe != "Hulk Filmreihe" || g.ReiheTMDb != "1059" {
+		t.Errorf("Set mit Kennung %q/%q", g.Reihe, g.ReiheTMDb)
+	}
 	f, _ := NFOAus([]byte(`<episodedetails><title>Pilot</title><season>1</season><episode>1</episode><episodenumberend>2</episodenumberend></episodedetails>`))
 	if f.BisFolge != 2 {
 		t.Errorf("BisFolge %d", f.BisFolge)

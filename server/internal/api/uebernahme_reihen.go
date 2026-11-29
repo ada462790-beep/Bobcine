@@ -112,7 +112,7 @@ func (s *Server) reihenAnwenden(ctx context.Context, p *uebernahme.ReihenPlan, d
 		if len(neu) == 0 {
 			continue
 		}
-		if _, err := s.st.ReiheErgaenzen(ctx, v.LumenID, neu); err != nil {
+		if _, err := s.st.ReiheErgaenzen(ctx, v.LumenID, v.TMDb, neu); err != nil {
 			if err == store.ErrNotFound {
 				continue // inzwischen gelöscht
 			}

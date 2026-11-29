@@ -223,11 +223,17 @@ func teilFuerProfil(q store.Query, t meta.ReihenTeil) bool {
 
 // reiheFehlendErgaenzen setzt reihenfolge und fehlend in die Antwort einer
 // Reihe. Ohne TMDb-Sammlung oder ohne Schlüssel bleibt sie, wie sie ist.
+//
+// Die Sammlung ist die eigene Kennung der Reihe oder — bei NFO-, Emby-
+// und erkannten Reihen ohne eine — die aus ihren Filmen hergeleitete
+// (store.Reihe.TMDbSammlung, reihe_sammlung.go). Name, Bild und Filme der
+// Reihe bleiben dabei, wie sie sind; nur die fehlenden kommen dazu.
 func (s *Server) reiheFehlendErgaenzen(r *http.Request, x *store.Reihe, a *reiheAntwort) {
-	if x.TMDbID == "" {
+	sammlung := x.TMDbSammlung()
+	if sammlung == "" {
 		return
 	}
-	teile := s.reiheTeileLesen(r.Context(), x.TMDbID)
+	teile := s.reiheTeileLesen(r.Context(), sammlung)
 	if teile == nil {
 		return
 	}
@@ -339,7 +345,7 @@ func (s *Server) reiheFehlendPoster(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var datei string
-	for _, t := range s.reiheTeileLesen(r.Context(), x.TMDbID) {
+	for _, t := range s.reiheTeileLesen(r.Context(), x.TMDbSammlung()) {
 		if strconv.Itoa(t.TMDbID) == kennung {
 			datei = strings.TrimPrefix(t.PosterPfad, "/")
 		}

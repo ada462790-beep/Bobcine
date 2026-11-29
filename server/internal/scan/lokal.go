@@ -311,6 +311,10 @@ func (l *lokalLauf) nfo(ctx context.Context, id, pfad string) {
 		// Reihe; ohne <set> fällt der Film aus einer früheren NFO-Reihe.
 		if n.Reihe != "" {
 			_ = st.NFOReiheZuordnen(ctx, n.Reihe, n.ReiheTMDb, it.ID, it.Year)
+			// Die Sammlung je Film: Damit zeigt auch eine Reihe ohne
+			// eigene Kennung fehlende Filme (store/film_sammlung.go).
+			// Was TMDb selbst sagt, geht vor.
+			_ = st.FilmSammlungMerken(ctx, it.ID, n.ReiheTMDb, "nfo")
 		} else {
 			_ = st.NFOReiheLoesen(ctx, it.ID)
 		}

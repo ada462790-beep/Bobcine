@@ -152,7 +152,14 @@ func ReihenPlanen(emby []EmbyReihe, ix *Index, lumen []LumenReihe) ReihenPlan {
 	for _, e := range emby {
 		gesehen := map[string]bool{}
 		var filme []string
+		// Die Sammlung, die Emby bei den Filmen selbst nennt
+		// (ProviderIds.TmdbCollection) — für eine Sammlung ohne eigene
+		// Kennung.
+		sammlungen := map[string]int{}
 		for _, f := range e.Filme {
+			if k := f.Kennungen["tmdbcollection"]; k != "" {
+				sammlungen[k]++
+			}
 			id, _ := ix.Zuordnen(f, nil)
 			if id == "" || gesehen[id] {
 				continue
@@ -241,10 +248,35 @@ func ReihenPlanen(emby []EmbyReihe, ix *Index, lumen []LumenReihe) ReihenPlan {
 		if name == "" {
 			name = "Sammlung"
 		}
+		if tmdb == "" {
+			// Nur zum Speichern, nicht zum Zuordnen oben: Eine eigene
+			// Sammlung soll eine eigene Reihe bleiben.
+			tmdb = sammlungAusFilmen(sammlungen, len(e.Filme))
+		}
 		p.Fehlen = append(p.Fehlen, ReihenVorhaben{Name: name, TMDb: tmdb, Filme: filme, Neu: filme,
 			Anzahl: len(filme), Dazu: len(filme)})
 	}
 	sort.SliceStable(p.Fehlen, func(i, j int) bool { return normal(p.Fehlen[i].Name) < normal(p.Fehlen[j].Name) })
 	sort.SliceStable(p.Ergaenzen, func(i, j int) bool { return normal(p.Ergaenzen[i].Name) < normal(p.Ergaenzen[j].Name) })
 	return p
+}
+
+// sammlungAusFilmen: die TMDb-Sammlung, die mindestens die Hälfte der
+// Filme einer Emby-Sammlung nennt und mehr als jede andere — sonst keine
+// (dieselbe Regel wie store.SammlungHerleiten). Fasst die Sammlung
+// mehrere zusammen (eine eigene „Marvel"-Sammlung), gibt es keine.
+func sammlungAusFilmen(stimmen map[string]int, n int) string {
+	best, bestN, zweit := "", 0, 0
+	for id, c := range stimmen {
+		switch {
+		case c > bestN:
+			zweit, best, bestN = bestN, id, c
+		case c > zweit:
+			zweit = c
+		}
+	}
+	if best == "" || bestN*2 < n || bestN == zweit {
+		return ""
+	}
+	return best
 }

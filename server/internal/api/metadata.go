@@ -217,7 +217,9 @@ func (s *Server) metadatenNachholen(ctx context.Context, lib string, grenze int)
 	// rücken danach zurecht.
 	s.Nacheinander(ctx, s.ReihenBilden)
 	// Neue TMDb-Reihen mit einem Film: ihre Sammlung vorab holen, damit
-	// sie sich zeigen können (reihe_einzeln.go). Läuft für sich weiter.
+	// sie sich zeigen können (reihe_einzeln.go); vorher die Sammlungen der
+	// NFO- und Emby-Reihen herleiten (reihe_sammlung.go). Läuft für sich
+	// weiter.
 	s.ReihenEinzelnVorholen(ctx)
 	// Mit den Kennungen erfüllen sich Wünsche (store/wunsch_kennung.go).
 	if n, err := s.st.WuenscheErfuellenFuer(ctx, s.wunschSicht); err == nil && n > 0 {

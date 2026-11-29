@@ -398,3 +398,41 @@ func TestZuweisenErsetztReiheUndBesetzung(t *testing.T) {
 		t.Errorf("Besetzung des falschen Films blieb stehen: %+v", leute)
 	}
 }
+
+// Steht ein Film in einer Emby-Reihe, bleibt er dort — die Sammlung, die
+// TMDb nennt, merkt sich Lumen trotzdem (Issue #3); nach dem Zuweisen
+// eines Films ohne Reihe: keine.
+func TestSammlungJeFilmAuchInEmbyReihe(t *testing.T) {
+	srv := fakeSources(t)
+	st := testStore(t)
+	r := resolverFor(t, st, srv)
+	ctx := context.Background()
+	lib, _ := st.CreateLibrary(ctx, "Filme", "movie", t.TempDir(), "de")
+	it := &store.Item{LibraryID: lib.ID, Kind: "movie", Title: "Die Bucht", Year: 2019, MatchState: "pending"}
+	if err := st.UpsertItem(ctx, it); err != nil {
+		t.Fatal(err)
+	}
+	emby, err := st.EmbyReiheAnlegen(ctx, "Meine Buchten", "", []string{it.ID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := r.ResolvePending(ctx, lib.ID, 10); err != nil {
+		t.Fatal(err)
+	}
+	if reihe, _ := st.ReiheVon(ctx, it.ID); reihe == nil || reihe.ID != emby || reihe.TMDbSammlung() != "777" {
+		t.Fatalf("Reihe nach dem Zuordnen: %+v", reihe)
+	}
+	if s, q, da, _ := st.FilmSammlung(ctx, it.ID); !da || s != "777" || q != "tmdb" {
+		t.Fatalf("Sammlung je Film: %q %q %v", s, q, da)
+	}
+	got, _ := st.Item(ctx, it.ID)
+	if err := r.Zuweisen(ctx, got, "44"); err != nil {
+		t.Fatal(err)
+	}
+	if s, _, da, _ := st.FilmSammlung(ctx, it.ID); !da || s != "" {
+		t.Fatalf("nach dem Zuweisen: %q %v", s, da)
+	}
+	if reihe, _ := st.ReiheVon(ctx, it.ID); reihe == nil || reihe.TMDbSammlung() != "" {
+		t.Fatalf("Reihe nach dem Zuweisen: %+v", reihe)
+	}
+}

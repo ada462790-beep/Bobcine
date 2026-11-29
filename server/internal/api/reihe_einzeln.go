@@ -142,11 +142,12 @@ func (s *Server) reihenSicht(r *http.Request, vorab ...store.Reihe) *reihenSicht
 	return &reihenSicht{s: s, r: r, vorab: vorab}
 }
 
-// reiheEinzelnMoeglich: Nur TMDb-Reihen mit Sammlung können sich mit einem
-// Film zeigen — NFO und Emby tun es ohnehin, selbst erkannte haben keine
-// Sammlung.
+// reiheEinzelnMoeglich: Nur Reihen mit einer TMDb-Sammlung (eigener oder
+// hergeleiteter, store.Reihe.TMDbSammlung) können sich wegen fehlender
+// Filme mit einem Film zeigen. NFO- und Emby-Reihen zeigen sich ohnehin
+// ab einem Film (reiheMindestensFuer).
 func reiheEinzelnMoeglich(x *store.Reihe) bool {
-	return x.Source == "tmdb" && x.TMDbID != ""
+	return x.TMDbSammlung() != ""
 }
 
 // zeigt: ob sich die Reihe x mit vorhanden sichtbaren Filmen diesem Profil
@@ -159,7 +160,7 @@ func (v *reihenSicht) zeigt(x *store.Reihe, vorhanden int) bool {
 		return false
 	}
 	v.laden(x)
-	teile := v.teile[x.TMDbID]
+	teile := v.teile[x.TMDbSammlung()]
 	if !v.ok || len(teile) < reiheMindestens {
 		return false
 	}
@@ -192,7 +193,7 @@ func (v *reihenSicht) laden(x *store.Reihe) {
 		v.nachschlagen(append([]store.Reihe{*x}, v.vorab...))
 		return
 	}
-	if v.ok && !v.gefragt[x.TMDbID] {
+	if v.ok && !v.gefragt[x.TMDbSammlung()] {
 		v.nachschlagen([]store.Reihe{*x})
 	}
 }
@@ -203,11 +204,12 @@ func (v *reihenSicht) nachschlagen(reihen []store.Reihe) {
 	var kennungen []string
 	for i := range reihen {
 		x := &reihen[i]
-		if !reiheEinzelnMoeglich(x) || v.gefragt[x.TMDbID] {
+		sammlung := x.TMDbSammlung()
+		if sammlung == "" || v.gefragt[sammlung] {
 			continue
 		}
-		v.gefragt[x.TMDbID] = true
-		if teile := v.teile[x.TMDbID]; len(teile) >= reiheMindestens {
+		v.gefragt[sammlung] = true
+		if teile := v.teile[sammlung]; len(teile) >= reiheMindestens {
 			for _, t := range teile {
 				kennungen = append(kennungen, strconv.Itoa(t.TMDbID))
 			}
@@ -257,6 +259,9 @@ const reiheVorholenFehlerHoechstens = 3
 // mit Pause dazwischen. Ohne das erschiene so eine Reihe nie: Der
 // Zwischenspeicher entstand bisher erst beim Öffnen der Reihe.
 //
+// Davor leitet es die Sammlungen der NFO- und Emby-Reihen ohne eigene
+// Kennung her (sammlungenNachholenLauf, reihe_sammlung.go).
+//
 // Läuft nur, wenn es angestossen wird (beim Start, nach den Metadaten),
 // nie in Abständen — im Leerlauf sollen die Platten schlafen. Kommt ein
 // Anstoss, während es läuft, läuft es danach noch einmal.
@@ -269,13 +274,20 @@ func (s *Server) ReihenEinzelnVorholen(ctx context.Context) {
 	s.begleitetMit(ctx, func(ctx context.Context) {
 		defer v.laeuft.Store(false)
 		for v.nochmal.Swap(false) && ctx.Err() == nil {
+			// Erst die Sammlungen der NFO- und Emby-Reihen herleiten
+			// (reihe_sammlung.go), dann deren Teile holen.
+			s.sammlungenNachholenLauf(ctx)
 			s.reihenEinzelnVorholenLauf(ctx)
 		}
 		v.gelaufen.Add(1)
 	})
 }
 
-// reiheVorholenKandidaten: die Sammlungen, die vorab zu holen sind.
+// reiheVorholenKandidaten: die Sammlungen, die vorab zu holen sind — die
+// der Reihen mit einem Film ohne frischen Zwischenspeicher, und die der
+// NFO- und Emby-Reihen, für die es noch gar keinen gibt (etwa weil die
+// Sammlung eben erst hergeleitet wurde, reihe_sammlung.go). Veraltete
+// Zwischenspeicher mehrerer Filme frischt das Öffnen der Reihe auf.
 func (s *Server) reiheVorholenKandidaten(ctx context.Context, sprache string) ([]string, error) {
 	alle, err := s.st.Reihen(ctx, false)
 	if err != nil {
@@ -289,14 +301,21 @@ func (s *Server) reiheVorholenKandidaten(ctx context.Context, sprache string) ([
 	gesehen := map[string]bool{}
 	for i := range alle {
 		x := &alle[i]
-		if !reiheEinzelnMoeglich(x) || len(x.ItemIDs) != 1 || gesehen[x.TMDbID] {
+		sammlung := x.TMDbSammlung()
+		if sammlung == "" || gesehen[sammlung] {
 			continue
 		}
-		gesehen[x.TMDbID] = true
-		if k, da := koepfe[x.TMDbID]; da && k.Sprache == sprache && time.Since(k.Geholt) < reiheTMDbAlter {
+		k, da := koepfe[sammlung]
+		if da && k.Sprache == sprache && time.Since(k.Geholt) < reiheTMDbAlter {
+			gesehen[sammlung] = true
 			continue
 		}
-		out = append(out, x.TMDbID)
+		eigen := x.Source == "nfo" || x.Source == "emby"
+		if len(x.ItemIDs) != 1 && !(eigen && !da) {
+			continue
+		}
+		gesehen[sammlung] = true
+		out = append(out, sammlung)
 	}
 	return out, nil
 }

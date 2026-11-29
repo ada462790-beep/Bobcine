@@ -223,8 +223,10 @@ func run(o Optionen, log *slog.Logger) error {
 	// lesen — nur jetzt und nach langer Ruhe, nie in Abständen
 	// (store/vorwaermen.go). Erst nach den Reihen: Deren Schreiben machte
 	// das Vorgewärmte sonst gleich wieder ungültig.
-	// Zum Schluss, im Hintergrund und gedrosselt: was TMDb über die
-	// Sammlungen der Reihen mit nur einem Film weiss (reihe_einzeln.go).
+	// Zum Schluss, im Hintergrund und gedrosselt: die TMDb-Sammlungen der
+	// NFO- und Emby-Reihen ohne Kennung (reihe_sammlung.go) und was TMDb
+	// über die Sammlungen der Reihen mit nur einem Film weiss
+	// (reihe_einzeln.go).
 	go func() {
 		srv.Nacheinander(grund, srv.ReihenBilden)
 		st.Vorwaermen(grund)
