@@ -7,7 +7,10 @@
 
 package org.lumen.app
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
@@ -25,7 +28,16 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ColorMatrix
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import coil.compose.AsyncImage
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -231,6 +243,40 @@ fun ReiheScreen(
         loading = false
     }
 
+    // Fehlende Filme wünschen: was gerade geschickt wird, was gewünscht
+    // ist (sofort „Gewünscht", ohne die Reihe neu zu laden), was schon da
+    // ist (409) und was nicht klappte — je TMDb-Kennung.
+    val scope = rememberCoroutineScope()
+    var laeuft by remember(reiheId) { mutableStateOf(setOf<Long>()) }
+    var gewuenscht by remember(reiheId) { mutableStateOf(mapOf<Long, WunschStand>()) }
+    var schonDa by remember(reiheId) { mutableStateOf(mapOf<Long, SchonDa>()) }
+    var meldung by remember(reiheId) { mutableStateOf(mapOf<Long, String>()) }
+
+    fun wuenschen(f: FehlenderFilm) {
+        if (f.tmdbId in laeuft) return
+        laeuft = laeuft + f.tmdbId
+        meldung = meldung - f.tmdbId
+        scope.launch {
+            try {
+                val a = withContext(Dispatchers.IO) {
+                    model.client.wuenschen(f.titel, f.jahr, art = "movie", tmdbId = f.tmdbId,
+                                           originaltitel = f.originaltitel)
+                }
+                a.wunsch?.let { w ->
+                    gewuenscht = gewuenscht + (f.tmdbId to WunschStand.aus(w))
+                    meldung = meldung + (f.tmdbId to w.rueckmeldung)
+                }
+                a.schonDa?.let { schonDa = schonDa + (f.tmdbId to it) }
+            } catch (e: LumenException.SignedOut) {
+                model.fetch<Unit> { throw e }
+            } catch (e: LumenException) {
+                meldung = meldung + (f.tmdbId to (e.message ?: Texte.t(Tx.FEHLER_ALLGEMEIN)))
+            } finally {
+                laeuft = laeuft - f.tmdbId
+            }
+        }
+    }
+
     val r = reihe
     if (r == null) {
         Column(Modifier.fillMaxSize()) {
@@ -274,7 +320,89 @@ fun ReiheScreen(
                 }
             }
             // In der Reihenfolge, die der Server vorgibt — die der Reihe.
-            items(r.items, key = { it.id }) { film -> PosterCard(model, film, onOpen) }
+            // Dazwischen, was der TMDb-Sammlung nach fehlt (Issue #3).
+            items(r.eintraege, key = { it.schluessel }) { eintrag ->
+                when (eintrag) {
+                    is ReihenEintrag.Vorhanden -> PosterCard(model, eintrag.item, onOpen)
+                    is ReihenEintrag.Fehlt -> {
+                        val f = eintrag.film
+                        FehlendKarte(
+                            model, f,
+                            wunsch = gewuenscht[f.tmdbId] ?: f.wunsch,
+                            schonDa = schonDa[f.tmdbId],
+                            laeuft = f.tmdbId in laeuft,
+                            meldung = meldung[f.tmdbId],
+                            onWuenschen = { wuenschen(f) },
+                            onAnsehen = { id ->
+                                scope.launch { model.fetch { it.item(id) }?.item?.let(onOpen) }
+                            },
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Ein Film der Reihe, der in der Mediathek fehlt: blasser und ohne Farbe,
+ * darunter „Nicht vorhanden" oder „Erscheint am …" und „Wünschen" — oder,
+ * ist er schon gewünscht, der Stand. Abspielen lässt er sich nicht.
+ */
+@Composable
+private fun FehlendKarte(
+    model: LumenViewModel,
+    film: FehlenderFilm,
+    wunsch: WunschStand?,
+    schonDa: SchonDa?,
+    laeuft: Boolean,
+    meldung: String?,
+    onWuenschen: () -> Unit,
+    onAnsehen: (String) -> Unit,
+) {
+    val beschreibung = film.titelZeile + ", " + film.hinweis
+    Column(Modifier.width(Lumen.posterWidth)
+        .semantics(mergeDescendants = true) { contentDescription = beschreibung }) {
+        Box(
+            Modifier.width(Lumen.posterWidth).height(Lumen.posterHeight)
+                .clip(RoundedCornerShape(Lumen.corner))
+                .background(Brush.linearGradient(listOf(Color(0xFF1C1C21), Color(0xFF0D0D10))))
+                .border(1.dp, Lumen.label3.copy(alpha = 0.25f), RoundedCornerShape(Lumen.corner)),
+            contentAlignment = Alignment.Center,
+        ) {
+            val url = model.client.fehlendPosterUrl(film)
+            if (url == null) {
+                Text(film.titel, color = Lumen.label3, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+                     textAlign = TextAlign.Center, maxLines = 4, overflow = TextOverflow.Ellipsis,
+                     modifier = Modifier.padding(8.dp))
+            } else {
+                AsyncImage(
+                    model = url, contentDescription = null, contentScale = ContentScale.Crop,
+                    // Ohne Farbe und blasser: auf einen Blick „nicht da".
+                    colorFilter = ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0f) }),
+                    alpha = 0.45f,
+                    modifier = Modifier.fillMaxSize())
+            }
+        }
+        Spacer(Modifier.height(7.dp))
+        Text(film.titel, fontSize = 14.sp, color = Lumen.label2, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(film.hinweis, fontSize = 12.sp, color = Lumen.label3, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Spacer(Modifier.height(6.dp))
+        when {
+            schonDa != null -> {
+                Text(schonDa.satz, fontSize = 12.sp, color = Lumen.label2, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                Spacer(Modifier.height(4.dp))
+                QuietButton(Texte.t(Tx.ANSEHEN)) { onAnsehen(schonDa.itemId) }
+            }
+            wunsch != null -> {
+                Text("✓ " + wunsch.text, fontSize = 13.sp, color = Lumen.good, fontWeight = FontWeight.SemiBold,
+                     maxLines = 2, overflow = TextOverflow.Ellipsis)
+                meldung?.let { Text(it, fontSize = 12.sp, color = Lumen.label2, maxLines = 2) }
+            }
+            else -> {
+                QuietButton(tx(R.string.wuenschen), enabled = !laeuft) { onWuenschen() }
+                meldung?.let { Text(it, fontSize = 12.sp, color = Lumen.bad, maxLines = 3) }
+            }
         }
     }
 }

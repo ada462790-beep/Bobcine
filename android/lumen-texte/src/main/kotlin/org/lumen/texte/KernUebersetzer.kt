@@ -184,6 +184,10 @@ internal object KernUebersetzer : Uebersetzer {
         Tx.NICHTS_PASST -> R.string.kern_nichts_passt
         Tx.DATEI_DEFEKT -> R.string.kern_datei_defekt
         Tx.DATEI_DEFEKT_SATZ -> R.string.kern_datei_defekt_satz
+        Tx.REIHE_NICHT_VORHANDEN -> R.string.kern_reihe_nicht_vorhanden
+        Tx.REIHE_ERSCHEINT_AM -> R.string.kern_reihe_erscheint_am
+        Tx.REIHE_NOCH_NICHT_ERSCHIENEN -> R.string.kern_reihe_noch_nicht_erschienen
+        Tx.WUNSCH_GEWUENSCHT -> R.string.kern_wunsch_gewuenscht
     }
 
     private fun id(k: TxN): Int = when (k) {

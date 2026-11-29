@@ -1087,19 +1087,37 @@ class ApiClient(
 
     fun wishes(): List<Wish> = getJson("/wishes").list.map { Wish.from(it) }
 
-    fun wish(title: String, year: Int = 0): Wish =
-        Wish.from(parseOrThrow(
-            send("POST", "/wishes", body = JsonWriter.obj("title" to title, "year" to year)),
+    /**
+     * Einen Titel wünschen. Mit [tmdbId] (und [art] „movie" oder „series")
+     * weiss der Server genau, was gemeint ist — so wie bei einem Vorschlag
+     * von TMDb; ohne gilt der Name allein. Die Kennung geht als Text an
+     * den Server (wunschAnlegen liest `tmdbId` als Zeichenkette).
+     */
+    fun wish(title: String, year: Int = 0, art: String? = null, tmdbId: Long? = null,
+             originaltitel: String? = null): Wish {
+        val felder = buildList<Pair<String, Any?>> {
+            add("title" to title)
+            add("year" to year)
+            if (art != null && tmdbId != null) {
+                add("art" to art)
+                add("tmdbId" to tmdbId.toString())
+                originaltitel?.takeIf { it.isNotBlank() }?.let { add("originaltitel" to it) }
+            }
+        }
+        return Wish.from(parseOrThrow(
+            send("POST", "/wishes", body = JsonWriter.obj(*felder.toTypedArray())),
             "/wishes"))
+    }
 
     /**
      * Wünschen — und wenn der Titel schon in der Bibliothek steht (409
      * „schon_da"), statt eines Fehlers den Satz des Servers und den Titel,
      * damit die App „Ansehen" daneben stellen kann, wie der Browser.
      */
-    fun wuenschen(title: String, year: Int = 0): WunschAntwort =
+    fun wuenschen(title: String, year: Int = 0, art: String? = null, tmdbId: Long? = null,
+                  originaltitel: String? = null): WunschAntwort =
         try {
-            WunschAntwort(wunsch = wish(title, year))
+            WunschAntwort(wunsch = wish(title, year, art, tmdbId, originaltitel))
         } catch (e: LumenException.Server) {
             val id = e.itemId?.takeIf { it.isNotBlank() }
             if (e.status == 409 && e.code == "schon_da" && id != null)
@@ -1379,6 +1397,17 @@ class ApiClient(
 
     /** Das Foto einer Person — mit Medienschlüssel, nie mit dem Token. */
     fun personBildUrl(person: PersonInfo): String? = bildUrl(person.bild)
+
+    /**
+     * Das Poster eines fehlenden Films einer Reihe: der Server holt und
+     * speichert es selbst (`/api/v1/collections/{id}/fehlend/{tmdb}/poster`),
+     * mit Schlüssel wie andere Bilder und `?w=` für die Breite. Null ohne Poster.
+     */
+    fun fehlendPosterUrl(film: FehlenderFilm, breite: Int? = Bildgroesse.posterBildpunkte): String? {
+        val url = bildUrl(film.poster) ?: return null
+        val w = Bildgroesse.breite("poster", breite) ?: return url
+        return url + (if ('?' in url) '&' else '?') + "w=$w"
+    }
 
     /**
      * Das Bild einer Filmreihe: ihr eigenes Poster (oder mit [breit] ihr

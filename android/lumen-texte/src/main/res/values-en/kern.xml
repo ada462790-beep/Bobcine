@@ -188,4 +188,8 @@
     <string name="kern_sort_zuletzt_neu">Recently Added</string>
     <string name="kern_sort_anzahl_filme">Number of Movies</string>
     <string name="kern_nichts_passt">Nothing matches “%1$s”.</string>
+    <string name="kern_reihe_nicht_vorhanden">Not in your library</string>
+    <string name="kern_reihe_erscheint_am">Coming %1$s</string>
+    <string name="kern_reihe_noch_nicht_erschienen">Not released yet</string>
+    <string name="kern_wunsch_gewuenscht">Requested</string>
 </resources>
