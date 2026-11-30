@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Bobine – erzeugt von logo_bauen.py, nicht von Hand ändern. -->
+<!-- Benachrichtigungs-Symbol: weiss, Android färbt selbst. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="24" android:viewportHeight="24">
+    <path
+        android:fillType="evenOdd"
+        android:pathData="M22.5 12A10.5 10.5 0 1 0 1.5 12A10.5 10.5 0 1 0 22.5 12ZM14.57 6.17A2.57 2.57 0 1 0 9.43 6.17A2.57 2.57 0 1 0 14.57 6.17ZM20.11 10.2A2.57 2.57 0 1 0 14.97 10.2A2.57 2.57 0 1 0 20.11 10.2ZM18 16.71A2.57 2.57 0 1 0 12.85 16.71A2.57 2.57 0 1 0 18 16.71ZM11.15 16.71A2.57 2.57 0 1 0 6 16.71A2.57 2.57 0 1 0 11.15 16.71ZM9.03 10.2A2.57 2.57 0 1 0 3.89 10.2A2.57 2.57 0 1 0 9.03 10.2ZM13.43 12.32L11.78 13.27A0.37 0.37 0 0 1 11.23 12.95L11.23 11.05A0.37 0.37 0 0 1 11.78 10.73L13.43 11.68A0.37 0.37 0 0 1 13.43 12.32Z"
+        android:fillColor="#FFFFFFFF" />
+</vector>

@@ -237,7 +237,7 @@ class DownloadArbeiter(context: Context, params: WorkerParameters) : CoroutineWo
             Intent(applicationContext, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
             PendingIntent.FLAG_IMMUTABLE)
         val n = NotificationCompat.Builder(applicationContext, KANAL)
-            .setSmallIcon(android.R.drawable.stat_sys_download)
+            .setSmallIcon(R.drawable.ic_stat_bobine)
             .setContentTitle(d.titel)
             .setContentText(if (d.groesse > 0) tx(R.string.x_von_x, d.prozent, Herunterladen.groesse(d.groesse))
                             else tx(R.string.wird_heruntergeladen))

@@ -73,8 +73,10 @@ Die naheliegende Lösung, nur private Adressbereiche freizugeben, geht nicht:
 `<domain>` vergleicht Rechnernamen, keine Adressbereiche. Wer Bobine von
 aussen erreichbar macht, sollte HTTPS davorsetzen.
 
-**Die Symbole sind Platzhalter.** `ic_launcher` und das TV-Kästchen sind
-schlichte Formen. Vor einer Veröffentlichung ersetzen.
+**Die Symbole.** Launcher-Symbol (adaptiv als Vektor, mit Monochrom-Ebene
+für Android 13), TV-Kästchen, Benachrichtigungssymbol `ic_stat_bobine` und
+`symbol-512.png` stammen aus dem Bobine-Logo („runde Filmspule"), erzeugt
+mit `logo_bauen.py`.
 
 ---
 
