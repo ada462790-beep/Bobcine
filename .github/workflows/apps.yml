@@ -271,10 +271,10 @@ jobs:
       - name: Xcode-Fassung zeigen
         run: xcodebuild -version
 
-      # LumenKit zuerst: das ist der Teil ohne Oberfläche, und wenn dort
+      # BobineKit zuerst: das ist der Teil ohne Oberfläche, und wenn dort
       # etwas nicht stimmt, lohnt sich der Rest nicht.
-      - name: LumenKit prüfen
-        working-directory: apple/LumenKit
+      - name: BobineKit prüfen
+        working-directory: apple/BobineKit
         run: set -o pipefail; swift test 2>&1 | tee -a "$GITHUB_WORKSPACE/bau.log"
 
       - name: XcodeGen
@@ -292,8 +292,8 @@ jobs:
         run: |
           set -o pipefail
           xcodebuild build \
-            -project Lumen.xcodeproj \
-            -scheme Lumen \
+            -project Bobine.xcodeproj \
+            -scheme Bobine \
             -destination 'generic/platform=iOS Simulator' \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO -quiet \
             2>&1 | tee -a "$GITHUB_WORKSPACE/bau.log"
@@ -303,8 +303,8 @@ jobs:
         run: |
           set -o pipefail
           xcodebuild build \
-            -project Lumen.xcodeproj \
-            -scheme Lumen \
+            -project Bobine.xcodeproj \
+            -scheme Bobine \
             -destination 'platform=macOS' \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO -quiet \
             2>&1 | tee -a "$GITHUB_WORKSPACE/bau.log"
@@ -314,8 +314,8 @@ jobs:
         run: |
           set -o pipefail
           xcodebuild build \
-            -project Lumen.xcodeproj \
-            -scheme LumenTV \
+            -project Bobine.xcodeproj \
+            -scheme BobineTV \
             -destination 'generic/platform=tvOS Simulator' \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO -quiet \
             2>&1 | tee -a "$GITHUB_WORKSPACE/bau.log"

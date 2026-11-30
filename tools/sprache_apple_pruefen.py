@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-# Lumen — eigener Streaming-Server fürs Heimnetz.
-# Copyright (C) 2026 Die Lumen-Autoren
+# Bobine — eigener Streaming-Server fürs Heimnetz.
+# Copyright (C) 2026 Die Bobine-Autoren
 #
 # Veröffentlicht unter der GNU Affero General Public License v3.0.
 # Der vollständige Text steht in der Datei LICENSE.
@@ -15,8 +15,8 @@ die App auf Englisch öffnet. Dieses Skript prüft ohne Übersetzer:
   1. Jeder Text, den Swift übersetzen lässt (Text("…"), Button("…"),
      String(localized: …) …), steht im passenden Katalog —
      apple/Sprache/Localizable.xcstrings für die Apps,
-     apple/LumenKit/Sources/LumenKit/Resources/Localizable.xcstrings
-     für LumenKit — und ist in allen fünf Sprachen übersetzt.
+     apple/BobineKit/Sources/BobineKit/Resources/Localizable.xcstrings
+     für BobineKit — und ist in allen fünf Sprachen übersetzt.
   2. Kein deutscher Satz steht fest verdrahtet ausserhalb davon (etwa
      als gewöhnlicher String, den Text(…) dann wörtlich zeigt).
   3. Die Kataloge sind gültiges JSON, und Platzhalter wie %@ und %lld
@@ -53,12 +53,12 @@ KATALOG_QUELLE = "en"
 # Wo die Texte liegen und in welchen Katalog sie gehören.
 BEREICHE = {
     "App": {
-        "ordner": [APPLE / "Lumen", APPLE / "LumenTV"],
+        "ordner": [APPLE / "Bobine", APPLE / "BobineTV"],
         "katalog": APPLE / "Sprache/Localizable.xcstrings",
     },
-    "LumenKit": {
-        "ordner": [APPLE / "LumenKit/Sources/LumenKit"],
-        "katalog": APPLE / "LumenKit/Sources/LumenKit/Resources/Localizable.xcstrings",
+    "BobineKit": {
+        "ordner": [APPLE / "BobineKit/Sources/BobineKit"],
+        "katalog": APPLE / "BobineKit/Sources/BobineKit/Resources/Localizable.xcstrings",
     },
 }
 
@@ -526,7 +526,7 @@ def sieht_sichtbar_aus(text: str, klein_als_wert: bool = False) -> bool:
     t = text.strip()
     if len(t) < 2 or not re.search(r"[A-Za-zÄÖÜäöü]{2}", t):
         return False
-    if t.startswith(("/", "http", "#", "lumen", "org.", "com.", "application/",
+    if t.startswith(("/", "http", "#", "bobine", "org.", "com.", "application/",
                      "image/", "video/", "text/", "audio/", "%")):
         return False
     if klein_als_wert and re.fullmatch(r"[a-zäöüß]{2,}", t) and t not in KENNUNGEN:
@@ -573,10 +573,10 @@ WERT_STELLE = re.compile(r"(\breturn|\?|\s:|\bcase\b[^\n]*:|\bdefault:|[^=!<>]=|
 
 # Literale, die absichtlich nicht übersetzt werden: Eigennamen, Formate.
 ABSICHTLICH = {
-    "Lumen", "Lumen TV", "AGPL-3.0", "GNU AGPL v3", "Apple TV", "SharePlay",
+    "Bobine", "Bobine TV", "AGPL-3.0", "GNU AGPL v3", "Apple TV", "SharePlay",
     "TMDb", "OMDb", "TVmaze", "OpenSubtitles", "Rotten Tomatoes", "IMDb",
     "Emby", "Jellyfin", "Plex", "HDR", "Dolby Vision", "HLS", "ffmpeg",
-    "Authenticator", "Lumen auf dem Mac",
+    "Authenticator", "Bobine auf dem Mac",
 }
 
 # Zusammenhänge, in denen ein Literal nie sichtbar ist.

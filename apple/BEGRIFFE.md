@@ -1,15 +1,15 @@
 # Begriffe der Apple-Apps
 
 Dieselben Wörter wie im Browser — die Liste dort ist
-`server/cmd/lumen/web/sprachen/BEGRIFFE.md`, die Texte stehen in
+`server/cmd/bobine/web/sprachen/BEGRIFFE.md`, die Texte stehen in
 `sprachen/en-US.json` und `en-GB.json`. Wer hier etwas ändert, ändert es
 dort mit — sonst heisst dieselbe Sache am iPhone anders als im Browser.
 
 Die Texte stehen in zwei String-Katalogen:
 
 - `apple/Sprache/Localizable.xcstrings` — iPhone, iPad, Mac und Apple TV
-- `apple/LumenKit/Sources/LumenKit/Resources/Localizable.xcstrings` — was
-  LumenKit selbst sagt (Fehler, „3 neue Folgen", „1 Std. 58 Min.")
+- `apple/BobineKit/Sources/BobineKit/Resources/Localizable.xcstrings` — was
+  BobineKit selbst sagt (Fehler, „3 neue Folgen", „1 Std. 58 Min.")
 
 Prüfen: `python3 tools/sprache_apple_pruefen.py`.
 
@@ -31,7 +31,7 @@ schliessen → schließen.
 
 ## Zahlen, Daten, Grössen
 
-Nie fest „de_CH": immer `Locale.lumen` (die Sprache des Profils).
+Nie fest „de_CH": immer `Locale.bobine` (die Sprache des Profils).
 
 | | de-CH | de-DE / de-AT | en-US | en-GB |
 |---|---|---|---|---|

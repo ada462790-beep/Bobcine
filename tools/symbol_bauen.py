@@ -280,16 +280,16 @@ def android():
 
 def apple():
     print("Apple")
-    a = WURZEL / "apple/Lumen/Assets.xcassets/AppIcon.appiconset"
+    a = WURZEL / "apple/Bobine/Assets.xcassets/AppIcon.appiconset"
     # Seit Xcode 14 genügt ein einziges Bild für iOS; macOS will weiterhin
     # seine Grössen einzeln.
-    schreibe(symbol(1024), a / "lumen-1024.png", "RGB")
+    schreibe(symbol(1024), a / "bobine-1024.png", "RGB")
     for px in (16, 32, 64, 128, 256, 512, 1024):
         schreibe(symbol(px), a / f"mac-{px}.png", "RGB")
 
     # Apple TV: das Symbol besteht aus Ebenen, die sich beim Darüberfahren
     # gegeneinander verschieben. Hier sind es zwei — Grund und Strahl.
-    tv = WURZEL / "apple/LumenTV/Assets.xcassets"
+    tv = WURZEL / "apple/BobineTV/Assets.xcassets"
     for name, (b, h) in (("App Icon - App Store", (1280, 768)),
                          ("App Icon", (400, 240))):
         ordner = tv / f"{name}.imagestack"

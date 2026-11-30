@@ -12,8 +12,8 @@
 #   2. startet Emulatoren für Android-Handy und Android TV und geht mit
 #      tools/simulator/android_rundgang.py durch die App, wie ein Mensch:
 #      tippen bzw. Fernbedienung, Foto nach jedem Schritt;
-#   3. lässt auf dem Mac die UI-Tests LumenUITests (iPhone, iPad, Mac) und
-#      LumenTVUITests (Apple TV) dasselbe tun;
+#   3. lässt auf dem Mac die UI-Tests BobineUITests (iPhone, iPad, Mac) und
+#      BobineTVUITests (Apple TV) dasselbe tun;
 #   4. legt alle Fotos, Elementbäume und Protokolle als Artefakt ab und
 #      schreibt eine Übersicht in die Zusammenfassung.
 #
@@ -206,9 +206,9 @@ jobs:
     env:
       # xcodebuild reicht TEST_RUNNER_… ohne den Vorsatz an die UI-Tests
       # weiter; die geben es der App beim Start mit (TestAnmeldung.swift).
-      TEST_RUNNER_LUMEN_TEST_SERVER: http://127.0.0.1:8097
-      TEST_RUNNER_LUMEN_TEST_NAME: Admin
-      TEST_RUNNER_LUMEN_TEST_PASSWORT: lumen-sim-2026
+      TEST_RUNNER_BOBINE_TEST_SERVER: http://127.0.0.1:8097
+      TEST_RUNNER_BOBINE_TEST_NAME: Admin
+      TEST_RUNNER_BOBINE_TEST_PASSWORT: lumen-sim-2026
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
@@ -273,7 +273,7 @@ jobs:
         timeout-minutes: 30
         run: |
           set -o pipefail
-          xcodebuild build-for-testing -project Lumen.xcodeproj -scheme Lumen \
+          xcodebuild build-for-testing -project Bobine.xcodeproj -scheme Bobine \
             -destination "id=$IPHONE" -derivedDataPath "$RUNNER_TEMP/dd-ios" \
             CODE_SIGNING_ALLOWED=NO -quiet 2>&1 | tail -50
 
@@ -286,12 +286,12 @@ jobs:
           # Hängt die App („main thread busy"), zeigen Stichproben, woran:
           # jede Minute eine, solange der Rundgang läuft (höchstens zwölf).
           ( for i in $(seq -w 12); do sleep 60
-              p=$(pgrep -f '/Lumen.app/Lumen$' | head -1)
+              p=$(pgrep -f '/Bobine.app/Bobine$' | head -1)
               [ -n "$p" ] && sample "$p" 1 -file "$GITHUB_WORKSPACE/fotos/iphone/stichprobe-$i.txt" >/dev/null 2>&1
             done ) &
           waechter=$!
           TEST_RUNNER_SIM_FOTOS="$GITHUB_WORKSPACE/fotos/iphone" \
-          xcodebuild test-without-building -project Lumen.xcodeproj -scheme Lumen \
+          xcodebuild test-without-building -project Bobine.xcodeproj -scheme Bobine \
             -destination "id=$IPHONE" -derivedDataPath "$RUNNER_TEMP/dd-ios" \
             -resultBundlePath "$RUNNER_TEMP/iphone.xcresult" 2>&1 | tail -60
           kill $waechter 2>/dev/null || true
@@ -305,12 +305,12 @@ jobs:
           # Hängt die App („main thread busy"), zeigen Stichproben, woran:
           # jede Minute eine, solange der Rundgang läuft (höchstens zwölf).
           ( for i in $(seq -w 12); do sleep 60
-              p=$(pgrep -f '/Lumen.app/Lumen$' | head -1)
+              p=$(pgrep -f '/Bobine.app/Bobine$' | head -1)
               [ -n "$p" ] && sample "$p" 1 -file "$GITHUB_WORKSPACE/fotos/ipad/stichprobe-$i.txt" >/dev/null 2>&1
             done ) &
           waechter=$!
           TEST_RUNNER_SIM_FOTOS="$GITHUB_WORKSPACE/fotos/ipad" \
-          xcodebuild test-without-building -project Lumen.xcodeproj -scheme Lumen \
+          xcodebuild test-without-building -project Bobine.xcodeproj -scheme Bobine \
             -destination "id=$IPAD" -derivedDataPath "$RUNNER_TEMP/dd-ios" \
             -resultBundlePath "$RUNNER_TEMP/ipad.xcresult" 2>&1 | tail -60
           kill $waechter 2>/dev/null || true
@@ -323,7 +323,7 @@ jobs:
           set -o pipefail
           mkdir -p "$GITHUB_WORKSPACE/fotos/appletv"
           TEST_RUNNER_SIM_FOTOS="$GITHUB_WORKSPACE/fotos/appletv" \
-          xcodebuild test -project Lumen.xcodeproj -scheme LumenTV \
+          xcodebuild test -project Bobine.xcodeproj -scheme BobineTV \
             -destination "id=$APPLETV" -derivedDataPath "$RUNNER_TEMP/dd-tv" \
             -resultBundlePath "$RUNNER_TEMP/appletv.xcresult" \
             CODE_SIGNING_ALLOWED=NO 2>&1 | grep -v '^\s*$' | tail -80
@@ -338,7 +338,7 @@ jobs:
           mkdir -p "$GITHUB_WORKSPACE/fotos/mac"
           sudo automationmodetool enable-automationmode-without-authentication || true
           TEST_RUNNER_SIM_FOTOS="$GITHUB_WORKSPACE/fotos/mac" \
-          xcodebuild test -project Lumen.xcodeproj -scheme Lumen \
+          xcodebuild test -project Bobine.xcodeproj -scheme Bobine \
             -destination 'platform=macOS' -derivedDataPath "$RUNNER_TEMP/dd-mac" \
             -resultBundlePath "$RUNNER_TEMP/mac.xcresult" \
             CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= 2>&1 | grep -v '^\s*$' | tail -80
@@ -350,11 +350,11 @@ jobs:
         continue-on-error: true
         run: |
           ls "$GITHUB_WORKSPACE/fotos/mac"/*.png >/dev/null 2>&1 && exit 0
-          app=$(find "$RUNNER_TEMP/dd-mac" -path '*Debug/Lumen.app' -maxdepth 5 | head -1)
+          app=$(find "$RUNNER_TEMP/dd-mac" -path '*Debug/Bobine.app' -maxdepth 5 | head -1)
           echo "App: $app"
           [ -n "$app" ] || exit 0
-          LUMEN_TEST_SERVER=http://127.0.0.1:8097 LUMEN_TEST_NAME=Admin LUMEN_TEST_PASSWORT=lumen-sim-2026 \
-            "$app/Contents/MacOS/Lumen" > "$GITHUB_WORKSPACE/fotos/mac/app.log" 2>&1 &
+          BOBINE_TEST_SERVER=http://127.0.0.1:8097 BOBINE_TEST_NAME=Admin BOBINE_TEST_PASSWORT=lumen-sim-2026 \
+            "$app/Contents/MacOS/Bobine" > "$GITHUB_WORKSPACE/fotos/mac/app.log" 2>&1 &
           sleep 25
           screencapture -x "$GITHUB_WORKSPACE/fotos/mac/01-mac-start-ohne-uitest.png" || true
           kill %1 || true
@@ -396,7 +396,7 @@ jobs:
           cp "$SIM/server.log" fotos/server-mac.log 2>/dev/null || true
           # Absturzberichte — von der Mac-App und aus den Simulatoren.
           mkdir -p fotos/abstuerze
-          find ~/Library/Logs/DiagnosticReports -iname '*Lumen*' -newer bibliothek.tgz \
+          find ~/Library/Logs/DiagnosticReports -iname '*Bobine*' -newer bibliothek.tgz \
             -exec cp {} fotos/abstuerze/ \; 2>/dev/null || true
           ls fotos/abstuerze
           find fotos -name '*.png' | wc -l
