@@ -149,7 +149,6 @@ public struct Hello: Codable, Sendable {
     /// „Bobine" bei Servern nach der Umbenennung, sonst nicht da.
     public let produkt: String?
     public let version: String
-    public let version: String
     public let setUp: Bool
     public let ffmpeg: Bool
     public let uptimeMs: Int64

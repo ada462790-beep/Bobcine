@@ -58,9 +58,10 @@ targets:
     settings:
       base:
         PRODUCT_NAME: Bobine
-        # Die Symbole liegen in Bobine/Assets.xcassets und entstehen aus
-        # tools/symbol_bauen.py — nicht von Hand bearbeiten, sondern das
-        # Programm ändern und neu laufen lassen.
+        # Die Symbole liegen in Bobine/Assets.xcassets: die runde Filmspule
+        # des Bobine-Logos (macOS-Grössen gerundet mit Schatten, iOS randlos).
+        # tools/symbol_bauen.py zeichnet noch das alte Lumen-Symbol — nicht
+        # für Apple laufen lassen, bis es auf das neue Logo umgestellt ist.
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         PRODUCT_BUNDLE_IDENTIFIER: org.bobine.app
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
