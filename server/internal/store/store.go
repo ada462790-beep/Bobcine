@@ -79,6 +79,9 @@ type Store struct {
 	// filmSammlungStand zählt jedes Merken einer Sammlung je Film
 	// (film_sammlung.go); die Reihen im Speicher richten sich danach.
 	filmSammlungStand atomic.Int64
+	// pfad: die Datenbankdatei — fürs Vorladen und Im-Speicher-Halten
+	// (seiten_halten.go).
+	pfad string
 }
 
 // Open legt die Datenbank an oder öffnet sie und bringt das Schema auf Stand.
@@ -158,7 +161,7 @@ func Open(path string) (*Store, error) {
 			_ = os.Remove(vorher + e)
 		}
 	}
-	return &Store{db: db}, nil
+	return &Store{db: db, pfad: path}, nil
 }
 
 // SchemaStand zählt die Änderungen am Aufbau der Datenbank. Wer

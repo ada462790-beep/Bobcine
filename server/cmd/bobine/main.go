@@ -242,6 +242,9 @@ func run(o Optionen, log *slog.Logger) error {
 		// Beschreibungen in falscher Sprache nachholen (texte_sprache.go).
 		srv.TexteSpracheNachholen(grund)
 	}()
+	// Die Datenbank im Arbeitsspeicher halten, ohne die schlafenden
+	// Platten zu wecken (store/seiten_halten.go).
+	go st.SeitenHalten(grund)
 	// Und ab dann hält der Hausmeister die Bibliotheken aktuell.
 	go srv.Hausmeister(grund)
 	// Fehlende Untertitel holen, wenn die Verwaltung es eingeschaltet hat.

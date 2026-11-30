@@ -14,7 +14,8 @@ package store
 // Ruhe oft auch nicht mehr (die NAS braucht ihn für anderes). Dann liest
 // die erste Seite jeden Indexblock einzeln von der Platte. Vorgewärmt wird
 // nur beim Start und beim ersten Zugriff nach langer Ruhe, nie von selbst
-// in Abständen: Im Leerlauf sollen die Platten schlafen dürfen.
+// in Abständen: Im Leerlauf sollen die Platten schlafen dürfen. Was im
+// Speicher liegt, hält seiten_halten.go dort — ohne je die Platte zu lesen.
 
 import (
 	"context"
@@ -67,6 +68,11 @@ func (s *Store) vorwaermen(ctx context.Context, mitSpeicher bool) {
 		return
 	}
 	defer waermtGerade.Store(false)
+	// Erst die ganze Datei am Stück (seiten_halten.go): Danach kommen die
+	// Abfragen unten und die der ersten Anfragen aus dem Speicher statt
+	// Seite für Seite von der Platte. Nach langer Ruhe nur, wenn ein guter
+	// Teil verdrängt wurde.
+	s.vorladen(ctx, mitSpeicher)
 	for _, x := range vorwaermIndizes {
 		if ctx.Err() != nil {
 			return
