@@ -177,7 +177,7 @@ func (s *Server) reiheTeileHolenMit(tmdbID, sprache string, listeVergessen bool)
 		if mt == nil {
 			return
 		}
-		teile, err := mt.ReiheTeile(tctx, tmdbID)
+		name, teile, err := mt.ReiheTeileUndName(tctx, tmdbID)
 		if err != nil {
 			s.log.Warn("filmreihe bei tmdb", "sammlung", tmdbID, "err", err)
 			return
@@ -189,7 +189,7 @@ func (s *Server) reiheTeileHolenMit(tmdbID, sprache string, listeVergessen bool)
 		if err != nil {
 			return
 		}
-		ok = s.st.ReiheTMDbSchreiben(ctx, tmdbID, sprache, string(roh), time.Now()) == nil
+		ok = s.st.ReiheTMDbSchreibenMitName(ctx, tmdbID, sprache, name, string(roh), time.Now()) == nil
 		if ok && listeVergessen {
 			s.antworten.vergessen("/api/v1/collections")
 		}

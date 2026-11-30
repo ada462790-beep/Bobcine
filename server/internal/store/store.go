@@ -199,7 +199,11 @@ func Open(path string) (*Store, error) {
 // NFO- und Emby-Reihen ohne eigene Kennung fehlende Filme zeigen
 // (film_sammlung.go, filmSammlungNachruesten); neu angelegt, nichts
 // umzurechnen.
-const SchemaStand = 20
+// Stand 21: reihe_tmdb.name, der Name der Sammlung in der eingestellten
+// Sprache (reihe_fehlend.go, reiheTMDbNachruesten) — gefüllt beim
+// nächsten Holen; die Filmreihen zeigen ihn einheitlich statt der Namen
+// aus NFO oder Emby (reihen_gruppen.go). Nichts umzurechnen.
+const SchemaStand = 21
 
 // umbauOffenEndung: die Marke neben der Datenbank, solange ein Umbau
 // nicht ganz durch ist (vorDemNachruesten).
@@ -380,7 +384,12 @@ func umbauen(db *sql.DB) error {
 	}
 	// Stand 20: TMDb-Sammlung je Film (filmSammlungNachruesten), nichts
 	// umzurechnen — gefüllt im Hintergrund.
-	return erreicht(20)
+	if err := erreicht(20); err != nil {
+		return err
+	}
+	// Stand 21: Name der Sammlung im Zwischenspeicher (reiheTMDbNachruesten),
+	// nichts umzurechnen — gefüllt beim nächsten Holen.
+	return erreicht(21)
 }
 
 // Optimieren bringt die Statistik für den Abfrageplaner auf Stand — nach

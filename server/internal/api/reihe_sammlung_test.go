@@ -319,15 +319,18 @@ func TestReiheSammlungNachholen(t *testing.T) {
 		t.Fatalf("Sammlung %d-mal geholt", n)
 	}
 
-	// 2004 liegt in der Mediathek (Kinder-Ronin): Er fehlt nicht. Der
-	// Film ohne Sammlung hängt hinten an.
+	// Beide Emby-Reihen tragen jetzt die Sammlung 1001 — sie sind eine
+	// Reihe (store/reihen_gruppen.go), geführt von der grösseren. 2004
+	// liegt in der Mediathek: Er fehlt nicht. Der Film ohne Sammlung hängt
+	// hinten an.
 	r, raw := h.reiheLesen(mara, gross)
-	if fehlendeKennungen(r) != "2002" || strings.Join(r.Reihenfolge, ",") != a+",tmdb:2002,"+c ||
-		!strings.Contains(raw, `"name":"Samurai-Abend"`) {
+	if fehlendeKennungen(r) != "2002" || strings.Join(r.Reihenfolge, ",") != a+","+d+",tmdb:2002,"+c ||
+		!strings.Contains(raw, `"name":"Samurai-Abend"`) || !strings.Contains(raw, `"teileGesamt":4`) {
 		t.Fatalf("Samurai-Abend: %s", raw)
 	}
+	// Die ID der anderen führt zur selben Reihe.
 	r, raw = h.reiheLesen(mara, einzeln)
-	if fehlendeKennungen(r) != "2002" || strings.Join(r.Reihenfolge, ",") != d+",tmdb:2002" {
+	if r.ID != gross || strings.Join(r.Reihenfolge, ",") != a+","+d+",tmdb:2002,"+c {
 		t.Fatalf("Kinder-Ronin: %s", raw)
 	}
 

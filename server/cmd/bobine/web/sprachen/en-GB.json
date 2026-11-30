@@ -48,10 +48,6 @@
  "nicht erkannt — Bobine war sich nicht sicher": "not recognised — Bobine wasn’t sure",
  "von Bobine am Titel erkannt": "recognised by Bobine from the title",
  "z. B. Weihnachtsfilme": "e.g. Christmas Films",
- "{name}, {n} Filme": {
-  "one": "{name}, {n} film",
-  "other": "{name}, {n} films"
- },
  "{n} Favoriten": {
   "one": "{n} favourite",
   "other": "{n} favourites"
@@ -90,5 +86,14 @@
  "und {n} weitere — alle unter „Filme“ und „Serien“, sortiert nach „Hinzugefügt“.": "and {n} more — see all under “Films” and “TV Programmes”, sorted by “Date Added”.",
  "Genre|Kinder": "Children",
  "Genre|Kriegsfilm": "War",
- "Genre|TV-Film": "TV Film"
+ "Genre|TV-Film": "TV Film",
+ "{n} von {gesamt} Filmen": {
+  "zahl": "gesamt",
+  "one": "{n} of {gesamt} film",
+  "other": "{n} of {gesamt} films"
+ },
+ "{n} Filme · vollständig": {
+  "one": "{n} film · complete",
+  "other": "{n} films · complete"
+ }
 }

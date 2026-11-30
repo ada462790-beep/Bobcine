@@ -11,10 +11,6 @@
   "one": "Höchstens {n} Umwandlung läuft gleichzeitig.",
   "other": "Höchstens {n} Umwandlungen laufen gleichzeitig."
  },
- "{name}, {n} Filme": {
-  "one": "{name}, {n} Film",
-  "other": "{name}, {n} Filme"
- },
  "{n} Bewertungen": {
   "one": "{n} Bewertung",
   "other": "{n} Bewertungen"
@@ -225,5 +221,14 @@
  "{n} Dateien werden nacheinander ohne Qualitätsverlust in MKV umgepackt. Jede MKV ersetzt ihre Original-Datei in der Mediathek. Den Fortschritt zeigt Verwaltung › Aufräumen.": {
   "one": "{n} Datei wird ohne Qualitätsverlust in MKV umgepackt. Die MKV ersetzt ihre Original-Datei in der Mediathek. Den Fortschritt zeigt Verwaltung › Aufräumen.",
   "other": "{n} Dateien werden nacheinander ohne Qualitätsverlust in MKV umgepackt. Jede MKV ersetzt ihre Original-Datei in der Mediathek. Den Fortschritt zeigt Verwaltung › Aufräumen."
+ },
+ "{n} von {gesamt} Filmen": {
+  "zahl": "gesamt",
+  "one": "{n} von {gesamt} Film",
+  "other": "{n} von {gesamt} Filmen"
+ },
+ "{n} Filme · vollständig": {
+  "one": "{n} Film · vollständig",
+  "other": "{n} Filme · vollständig"
  }
 }

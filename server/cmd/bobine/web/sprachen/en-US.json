@@ -991,10 +991,6 @@
  "{min} Min.": "{min} min",
  "{name} abmelden": "Sign out {name}",
  "{name} entfernen": "Remove {name}",
- "{name}, {n} Filme": {
-  "one": "{name}, {n} movie",
-  "other": "{name}, {n} movies"
- },
  "{n} Bewertungen": {
   "one": "{n} rating",
   "other": "{n} ratings"
@@ -1799,5 +1795,20 @@
  "Schlüssel für LibreTranslate": "LibreTranslate key",
  "maschinell übersetzt": "machine-translated",
  "Neuer Name des Abbilds": "New image name",
- "Dieser Container läuft noch unter dem früheren Abbild {alt}. Updates kommen dort weiter an. Zum Umstellen in der docker-compose.yml bei „image:“ {neu} eintragen und das Projekt neu erstellen (Container Manager: Projekt › Aktion › Erstellen) — Daten und Einstellungen bleiben.": "This container still runs the former image {alt}. Updates keep arriving there. To switch, put {neu} under “image:” in docker-compose.yml and rebuild the project (Container Manager: Project › Action › Build) — data and settings stay."
+ "Dieser Container läuft noch unter dem früheren Abbild {alt}. Updates kommen dort weiter an. Zum Umstellen in der docker-compose.yml bei „image:“ {neu} eintragen und das Projekt neu erstellen (Container Manager: Projekt › Aktion › Erstellen) — Daten und Einstellungen bleiben.": "This container still runs the former image {alt}. Updates keep arriving there. To switch, put {neu} under “image:” in docker-compose.yml and rebuild the project (Container Manager: Project › Action › Build) — data and settings stay.",
+ "{n} von {gesamt} Filmen": {
+  "zahl": "gesamt",
+  "one": "{n} of {gesamt} movie",
+  "other": "{n} of {gesamt} movies"
+ },
+ "{n} Filme · vollständig": {
+  "one": "{n} movie · complete",
+  "other": "{n} movies · complete"
+ },
+ "Unvollständig zuerst": "Incomplete First",
+ "Unvollständig": "Incomplete",
+ "Vollständig": "Complete",
+ "Filmreihen filtern": "Filter collections",
+ "Keine unvollständigen Reihen.": "No incomplete collections.",
+ "Keine vollständigen Reihen.": "No complete collections."
 }

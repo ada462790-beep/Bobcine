@@ -34,7 +34,17 @@ func reiheTMDbNachruesten(db *sql.DB) error {
 	   sprache TEXT NOT NULL DEFAULT '', -- in welcher Sprache geholt
 	   geholt  INTEGER NOT NULL,         -- Unix-Sekunden
 	   daten   TEXT NOT NULL)            -- die Teile als JSON (api)`)
-	return err
+	if err != nil {
+		return err
+	}
+	// Stand 21: der Name der Sammlung in der Sprache, in der sie geholt
+	// wurde (reihen_gruppen.go). NULL bei allem, was vorher geholt wurde
+	// (ReihenTMDbKoepfe, MitName); '' heisst: geholt, TMDb nannte keinen.
+	if _, err := db.Exec(`ALTER TABLE reihe_tmdb ADD COLUMN name TEXT`); err != nil &&
+		!strings.Contains(err.Error(), "duplicate column") {
+		return err
+	}
+	return nil
 }
 
 // ReiheTMDb: der Zwischenspeicher einer TMDb-Sammlung.
@@ -70,11 +80,19 @@ func (s *Store) ReiheTMDbLesen(ctx context.Context, tmdbID string) (*ReiheTMDb, 
 // Antworten gezielt weg und richtet sich nach ReiheTMDbStand
 // (api/reihe_einzeln.go).
 func (s *Store) ReiheTMDbSchreiben(ctx context.Context, tmdbID, sprache, daten string, geholt time.Time) error {
+	return s.ReiheTMDbSchreibenMitName(ctx, tmdbID, sprache, "", daten, geholt)
+}
+
+// ReiheTMDbSchreibenMitName: wie ReiheTMDbSchreiben, dazu der Name der
+// Sammlung. Ein leerer Name lässt den bisherigen stehen.
+func (s *Store) ReiheTMDbSchreibenMitName(ctx context.Context, tmdbID, sprache, name, daten string, geholt time.Time) error {
 	_, err := s.db.ExecContext(OhneStand(ctx),
-		`INSERT INTO reihe_tmdb (tmdb_id, sprache, geholt, daten) VALUES (?, ?, ?, ?)
+		`INSERT INTO reihe_tmdb (tmdb_id, sprache, geholt, daten, name) VALUES (?, ?, ?, ?, ?)
 		 ON CONFLICT (tmdb_id) DO UPDATE SET sprache = excluded.sprache, geholt = excluded.geholt,
-		                                      daten = excluded.daten`,
-		tmdbID, sprache, geholt.Unix(), daten)
+		                                      daten = excluded.daten,
+		                                      name = CASE WHEN excluded.name != '' THEN excluded.name
+		                                                  ELSE COALESCE(reihe_tmdb.name, '') END`,
+		tmdbID, sprache, geholt.Unix(), daten, strings.TrimSpace(name))
 	if err == nil {
 		s.reiheTMDbMu.Lock()
 		if s.reiheTMDbNeu == nil {
@@ -123,17 +141,39 @@ func (s *Store) ReihenTMDbAlle(ctx context.Context) (map[string]string, error) {
 	return out, rows.Err()
 }
 
+// reiheTMDbNamen: zu jeder Sammlung im Zwischenspeicher ihr Name (nur
+// die, für die einer bekannt ist).
+func (s *Store) reiheTMDbNamen(ctx context.Context) (map[string]string, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT tmdb_id, name FROM reihe_tmdb WHERE COALESCE(name, '') != ''`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[string]string{}
+	for rows.Next() {
+		var id, name string
+		if err := rows.Scan(&id, &name); err != nil {
+			return nil, err
+		}
+		out[id] = name
+	}
+	return out, rows.Err()
+}
+
 // ReiheTMDbKopf: wann und in welcher Sprache eine Sammlung zuletzt geholt
 // wurde — ohne die Teile selbst.
 type ReiheTMDbKopf struct {
 	Sprache string
 	Geholt  time.Time
+	// MitName: geholt, seit der Zwischenspeicher den Namen der Sammlung
+	// mitführt (Stand 21) — auch wenn TMDb keinen nannte.
+	MitName bool
 }
 
 // ReihenTMDbKoepfe: zu jeder Sammlung im Zwischenspeicher Sprache und
 // Zeitpunkt. Liest nur zwei kleine Spalten, nicht die Teile.
 func (s *Store) ReihenTMDbKoepfe(ctx context.Context) (map[string]ReiheTMDbKopf, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT tmdb_id, sprache, geholt FROM reihe_tmdb`)
+	rows, err := s.db.QueryContext(ctx, `SELECT tmdb_id, sprache, geholt, name IS NOT NULL FROM reihe_tmdb`)
 	if err != nil {
 		return nil, err
 	}
@@ -143,7 +183,7 @@ func (s *Store) ReihenTMDbKoepfe(ctx context.Context) (map[string]ReiheTMDbKopf,
 		var id string
 		var k ReiheTMDbKopf
 		var geholt int64
-		if err := rows.Scan(&id, &k.Sprache, &geholt); err != nil {
+		if err := rows.Scan(&id, &k.Sprache, &geholt, &k.MitName); err != nil {
 			return nil, err
 		}
 		k.Geholt = time.Unix(geholt, 0)

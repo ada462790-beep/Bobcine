@@ -493,3 +493,21 @@ func TestGenerischerFolgenname(t *testing.T) {
 		}
 	}
 }
+
+// Der Name der Sammlung kommt mit den Teilen — nach der Sprachkette (für
+// de-CH der deutsche aus de-DE) und ohne „Filmreihe" am Ende, wie bei
+// reihenName. Die Übersetzungen fragt es nur, weil die Beschreibung fehlt.
+func TestReiheTeileUndNameSprachkette(t *testing.T) {
+	srv, gefragt := sprachQuelle(t)
+	r := sprachResolver(t, testStore(t), srv, "de-CH")
+	name, teile, err := r.ReiheTeileUndName(context.Background(), "400")
+	if err != nil || len(teile) != 1 {
+		t.Fatalf("%v %v", teile, err)
+	}
+	if name != "Geister" {
+		t.Errorf("Name %q", name)
+	}
+	if gefragt("/collection/400/translations") != 1 {
+		t.Error("Übersetzungen der Reihe nicht gefragt")
+	}
+}

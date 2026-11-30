@@ -59,7 +59,9 @@ func reihenIndex(katalog []store.KatalogTitel, dateien []store.KatalogDatei, dar
 func (s *Server) reihenPlanen(ctx context.Context, emby []uebernahme.EmbyReihe, katalog []store.KatalogTitel,
 	dateien []store.KatalogDatei, darf map[string]bool) (*uebernahme.ReihenPlan, error) {
 	ix, _ := reihenIndex(katalog, dateien, darf)
-	alle, err := s.st.Reihen(ctx, true)
+	// Die Reihen einzeln, nicht zusammengefasst: Ergänzt wird eine Reihe
+	// in der Datenbank (ReiheErgaenzen).
+	alle, err := s.st.ReihenRoh(ctx, true)
 	if err != nil {
 		return nil, err
 	}

@@ -23,7 +23,8 @@ import { T, altersOptionen, schutzText, falschMeldung, frage, schutzDialog, mitt
 import { U as FU, funktionenKlick, detailVerwaltung, detailUntertitel, staffelBearbeiten, folgeBearbeiten,
   einstellungenUmzug, metadatenUntertitel, playerUntertitelEintrag, utStand, utStandLaden,
   sammlungenLaden, sammlungLaden, sammlungenSeite, sammlungSeite, reihenReiter,
-  reihenWerkzeug, reihenGitter, reihenGitterZeichnen, reihenSucheSetzen, reihenSortierungSetzen } from './funktionen.js';
+  reihenWerkzeug, reihenGitter, reihenGitterZeichnen, reihenSucheSetzen, reihenSortierungSetzen,
+  reihenFilterSetzen, reiheStand } from './funktionen.js';
 // Bildschirmzeit der Kinderprofile (durchgesetzt vom Server).
 import { grenzenBearbeiten } from './konto.js';
 import { bzKontoText, bzBearbeiten, bzLaden, bzStand, bzIchZeile, bzBeimSchauen, bzSchluss, bzBand, bzTagText } from './bildschirmzeit.js';
@@ -4558,18 +4559,37 @@ async function stopPlayer() {
 /* ---------------------------------------------------------------- Filmreihen */
 
 /* Eine Reihe als Stapel ihrer Poster — der erste Film vorn. */
+// Wie viele Filme: „3 Filme", mit bekannten Teilen „1 von 3 Filmen" oder
+// „3 Filme · vollständig" (teileGesamt vom Server; ältere Server schicken es nicht).
+function reiheAnzahlText(r) {
+  const st = reiheStand(r);
+  if (!st.bekannt) return tr('{n} Filme', { n: r.anzahl });
+  return st.fehlt ? tr('{n} von {gesamt} Filmen', { n: st.n, gesamt: st.gesamt }) : tr('{n} Filme · vollständig', { n: st.n });
+}
 function reiheKarte(r) {
   // Hat die Reihe ein eigenes Poster (von TMDb), steht es vorn; die Filme
   // dahinter bleiben als Stapel sichtbar.
+  const st = reiheStand(r);
   const blaetter = (r.items || []).slice(0, r.poster ? 2 : 3);
   const vorn = r.poster ? `<div class="reihe-blatt reihe-blatt--0">${artOf({ poster: r.poster, title: r.name })}</div>` : '';
+  const belegt = blaetter.length + (r.poster ? 1 : 0);
+  // Fehlt ein Film und ist im Stapel noch Platz, steht hinten ein leeres
+  // Blatt: Man sieht, dass die Reihe weitergeht.
+  const leer = st.fehlt && belegt < 3 ? `<div class="reihe-blatt reihe-blatt--${belegt} reihe-blatt--fehlt"></div>` : '';
   const hinten = blaetter.map((it, i) =>
     `<div class="reihe-blatt reihe-blatt--${i + (r.poster ? 1 : 0)}">${artOf(it)}</div>`).reverse().join('');
+  const anzahl = reiheAnzahlText(r);
+  // Die feine Linie steht immer da (leer unsichtbar) — so sind alle Karten
+  // gleich hoch, ob der Server die Teile kennt oder nicht.
+  const anteil = st.bekannt ? Math.round(100 * st.n / Math.max(st.gesamt, 1)) : 0;
+  const linie = `<div class="reihe-fortschritt${st.bekannt && st.fehlt ? '' : ' reihe-fortschritt--aus'}" aria-hidden="true">
+      <span style="width:${anteil}%"></span></div>`;
   return `<button class="card reihe-karte" data-go="collection" data-id="${esc(r.id)}"
-      aria-label="${tr('{name}, {n} Filme', { name: esc(r.name), n: r.anzahl })}">
-    <div class="reihe-stapel" aria-hidden="true">${hinten}${vorn}</div>
-    <div class="t-body clamp-1" style="margin-top:10px">${esc(r.name)}</div>
-    <div class="t-sub c-2">${tr('{n} Filme', { n: r.anzahl })}</div>
+      aria-label="${esc(r.name)}, ${esc(anzahl)}">
+    <div class="reihe-stapel" aria-hidden="true">${leer}${hinten}${vorn}</div>
+    ${linie}
+    <div class="t-body clamp-1 reihe-karte-name">${esc(r.name)}</div>
+    <div class="t-sub c-2${st.bekannt && !st.fehlt ? ' reihe-vollstaendig' : ''}">${esc(anzahl)}</div>
   </button>`;
 }
 
@@ -4589,7 +4609,7 @@ function viewCollections() {
     ${reihenReiter('collections')}
     <div class="t-sub c-2" style="margin:4px 0 26px">
       ${rs.length ? tr('{n} Reihen · Bobine stellt sie selbst zusammen', { n: rs.length }) : ''}</div>
-    ${reihenWerkzeug('collections', rs.length)}
+    ${reihenWerkzeug('collections', rs)}
     ${rs.length ? `<div id="reihen-gitter">${reihenGitter(rs, 'collections', reiheKarte)}</div>`
       : `<div class="group group--inset" style="max-width:620px"><p class="hint" style="padding:18px 16px;margin:0">
           ${tr('Noch keine Reihen. Bobine erkennt sie von selbst, sobald zwei Filme einer Reihe da sind — am Titel („Teil 2“, „II“, „Der Herr der Ringe: …“) oder, mit TMDb-Schlüssel, sicher über TMDb.')}</p></div>`}
@@ -8206,6 +8226,15 @@ function reihenNeuZeichnen() {
   if (S.view === 'collections') reihenGitterZeichnen(S.data?.collections || [], 'collections', reiheKarte);
   else if (S.view === 'sammlungen') reihenGitterZeichnen(S.data?.sammlungen || [], 'sammlungen', sammlungKarte);
 }
+// Filter „Alle / Unvollständig / Vollständig": nur die Knöpfe umschalten
+// und das Raster neu — der Fokus bleibt auf dem Knopf.
+app.addEventListener('click', e => {
+  const b = e.target instanceof Element ? e.target.closest('[data-reihen-filter]') : null;
+  if (!b || S.view !== 'collections') return;
+  reihenFilterSetzen('collections', b.dataset.reihenFilter);
+  for (const k of b.parentElement.querySelectorAll('[data-reihen-filter]')) k.setAttribute('aria-pressed', String(k === b));
+  reihenNeuZeichnen();
+});
 app.addEventListener('input', e => {
   const z = e.target;
   if (!(z instanceof HTMLInputElement) || !z.dataset.reihenSuche) return;

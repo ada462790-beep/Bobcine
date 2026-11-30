@@ -176,6 +176,29 @@ func (v *reihenSicht) zeigt(x *store.Reihe, vorhanden int) bool {
 	return false
 }
 
+// fehlendAnzahl: wie viele Teile der Sammlung von x dieses Profil beim
+// Öffnen als fehlend sähe — nach denselben Regeln wie fehlend
+// (reiheFehlendErgaenzen): nicht irgendwo in der Mediathek, für ein
+// Kinderprofil nur innerhalb seiner Grenze. da: die Teile sind bekannt
+// (Zwischenspeicher); sonst lässt sich nichts sagen.
+func (v *reihenSicht) fehlendAnzahl(x *store.Reihe) (n int, da bool) {
+	if !reiheEinzelnMoeglich(x) {
+		return 0, false
+	}
+	v.laden(x)
+	teile := v.teile[x.TMDbSammlung()]
+	if !v.ok || len(teile) == 0 {
+		return 0, false
+	}
+	for _, t := range teile {
+		if v.inMediathek[strconv.Itoa(t.TMDbID)] || !teilFuerProfil(v.q, t) {
+			continue
+		}
+		n++
+	}
+	return n, true
+}
+
 func (v *reihenSicht) laden(x *store.Reihe) {
 	if !v.geladen {
 		v.geladen = true
@@ -209,7 +232,7 @@ func (v *reihenSicht) nachschlagen(reihen []store.Reihe) {
 			continue
 		}
 		v.gefragt[sammlung] = true
-		if teile := v.teile[sammlung]; len(teile) >= reiheMindestens {
+		if teile := v.teile[sammlung]; len(teile) > 0 {
 			for _, t := range teile {
 				kennungen = append(kennungen, strconv.Itoa(t.TMDbID))
 			}
@@ -306,12 +329,16 @@ func (s *Server) reiheVorholenKandidaten(ctx context.Context, sprache string) ([
 			continue
 		}
 		k, da := koepfe[sammlung]
-		if da && k.Sprache == sprache && time.Since(k.Geholt) < reiheTMDbAlter {
+		eigen := x.Source == "nfo" || x.Source == "emby"
+		// Eine NFO- oder Emby-Reihe zeigt den Namen der Sammlung, sobald er
+		// bekannt ist (store/reihen_gruppen.go) — darum auch holen, wenn ein
+		// älterer Zwischenspeicher ihn noch nicht hat.
+		ohneName := eigen && da && !k.MitName
+		if da && k.Sprache == sprache && time.Since(k.Geholt) < reiheTMDbAlter && !ohneName {
 			gesehen[sammlung] = true
 			continue
 		}
-		eigen := x.Source == "nfo" || x.Source == "emby"
-		if len(x.ItemIDs) != 1 && !(eigen && !da) {
+		if len(x.ItemIDs) != 1 && !(eigen && !da) && !ohneName {
 			continue
 		}
 		gesehen[sammlung] = true

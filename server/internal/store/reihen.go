@@ -51,6 +51,11 @@ type Reihe struct {
 	// SammlungTMDb: bei einer Reihe ohne eigene Kennung die Sammlung, die
 	// ihre Filme nennen (film_sammlung.go) — sonst leer.
 	SammlungTMDb string `json:"-"`
+	// EigenerName: vom Besitzer in Bobine umbenannt.
+	EigenerName bool `json:"-"`
+	// Mitglieder: die Reihen in der Datenbank, die hier zu einer
+	// zusammengefasst sind (reihen_gruppen.go) — die eigene ID zuerst.
+	Mitglieder []string `json:"-"`
 }
 
 // TMDbSammlung: die TMDb-Sammlung, nach der die Reihe fehlende Filme
@@ -245,34 +250,55 @@ func (s *Store) ReihenNeuBilden(ctx context.Context) (int, error) {
 }
 
 const reiheCols = `c.id, c.name, COALESCE(c.overview, ''), c.source, c.hidden,
-	COALESCE(c.poster, ''), COALESCE(c.backdrop, ''), COALESCE(c.tmdb_id, '')`
+	COALESCE(c.poster, ''), COALESCE(c.backdrop, ''), COALESCE(c.tmdb_id, ''), c.eigener_name`
 
 func scanReihe(sc interface{ Scan(...any) error }) (*Reihe, error) {
 	var r Reihe
-	var hidden int
+	var hidden, eigener int
 	if err := sc.Scan(&r.ID, &r.Name, &r.Overview, &r.Source, &hidden,
-		&r.PosterDatei, &r.BackdropDatei, &r.TMDbID); err != nil {
+		&r.PosterDatei, &r.BackdropDatei, &r.TMDbID, &eigener); err != nil {
 		return nil, err
 	}
 	r.Hidden = hidden == 1
+	r.EigenerName = eigener == 1
 	return &r, nil
 }
 
 // Reihen gibt alle Reihen mit ihren Filmen in Reihenfolge — aufgelöste
-// nur, wenn danach gefragt wird.
+// nur, wenn danach gefragt wird. Reihen derselben TMDb-Sammlung aus
+// verschiedenen Quellen stehen darin als eine (reihen_gruppen.go).
 //
 // Die Startseite fragt das bei jedem Öffnen. Früher war das eine Abfrage
 // je Reihe (bei 240 Reihen 241 Abfragen, auf einem NAS mit kalter Platte
 // 2,6 s); jetzt eine für alle Filme aller Reihen, und das Ergebnis bleibt
 // im Speicher, bis sich die Mediathek ändert (StandMediathek).
 func (s *Store) Reihen(ctx context.Context, auchAufgeloeste bool) ([]Reihe, error) {
-	stand, fsStand := StandMediathek(), s.FilmSammlungStand()
+	m, err := s.reihenLaden(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return kopieVon(m.gruppen, auchAufgeloeste), nil
+}
+
+// ReihenRoh: die Reihen, wie sie in der Datenbank stehen — ohne
+// Zusammenfassen. Für die Übernahme aus Emby, die einzelne Reihen ergänzt.
+func (s *Store) ReihenRoh(ctx context.Context, auchAufgeloeste bool) ([]Reihe, error) {
+	m, err := s.reihenLaden(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return kopieVon(m.roh, auchAufgeloeste), nil
+}
+
+// reihenLaden: der Speicher der Reihen, wenn nötig neu gelesen. Was
+// zurückkommt, wird nicht mehr verändert.
+func (s *Store) reihenLaden(ctx context.Context) (*reihenStand, error) {
+	stand, fsStand, rtStand := StandMediathek(), s.FilmSammlungStand(), s.ReiheTMDbStand()
 	m := &s.reihenMerk
 	m.mu.Lock()
-	if m.stand == stand && m.fsStand == fsStand && m.alle != nil {
-		out := m.kopie(auchAufgeloeste)
+	if v := m.v; v != nil && v.stand == stand && v.fsStand == fsStand && v.rtStand == rtStand {
 		m.mu.Unlock()
-		return out, nil
+		return v, nil
 	}
 	m.mu.Unlock()
 
@@ -294,10 +320,13 @@ func (s *Store) Reihen(ctx context.Context, auchAufgeloeste bool) ([]Reihe, erro
 		return nil, err
 	}
 	nachNamenSortieren(alle, func(r *Reihe) string { return r.Name }, func(r *Reihe) string { return r.ID }, nil)
+	// Alle Filme aller Reihen in einer Reihenfolge (nach Erscheinen): Die
+	// Stelle darin ordnet auch die Filme zusammengefasster Reihen.
 	filme := map[string][]string{}
+	rang := map[string]int{}
 	frows, err := s.db.QueryContext(ctx,
 		`SELECT ci.collection_id, ci.item_id FROM collection_item ci JOIN item i ON i.id = ci.item_id
-		  ORDER BY ci.collection_id, `+reihenOrdnung)
+		  ORDER BY `+reihenOrdnung+`, ci.collection_id`)
 	if err != nil {
 		return nil, err
 	}
@@ -308,6 +337,9 @@ func (s *Store) Reihen(ctx context.Context, auchAufgeloeste bool) ([]Reihe, erro
 			return nil, err
 		}
 		filme[c] = append(filme[c], id)
+		if _, da := rang[id]; !da {
+			rang[id] = len(rang)
+		}
 	}
 	frows.Close()
 	if err := frows.Err(); err != nil {
@@ -318,62 +350,66 @@ func (s *Store) Reihen(ctx context.Context, auchAufgeloeste bool) ([]Reihe, erro
 		if alle[i].ItemIDs == nil {
 			alle[i].ItemIDs = []string{}
 		}
+		alle[i].Mitglieder = []string{alle[i].ID}
 	}
 	if err := s.sammlungenHerleiten(ctx, alle, ""); err != nil {
 		return nil, err
 	}
+	namen, err := s.reiheTMDbNamen(ctx)
+	if err != nil {
+		return nil, err
+	}
+	v := &reihenStand{stand: stand, fsStand: fsStand, rtStand: rtStand, roh: alle}
+	v.gruppen = ReihenZusammenfassen(alle, namen, rang)
+	v.mitglied = make(map[string]int, len(alle))
+	for i, g := range v.gruppen {
+		for _, id := range g.Mitglieder {
+			v.mitglied[id] = i
+		}
+	}
 	m.mu.Lock()
-	if StandMediathek() == stand && s.FilmSammlungStand() == fsStand {
-		m.stand, m.fsStand, m.alle = stand, fsStand, alle
+	if StandMediathek() == stand && s.FilmSammlungStand() == fsStand && s.ReiheTMDbStand() == rtStand {
+		m.v = v
 	}
 	m.mu.Unlock()
-	r := &reihenSpeicher{alle: alle}
-	return r.kopie(auchAufgeloeste), nil
+	return v, nil
 }
 
-// reihenSpeicher: alle Reihen (auch aufgelöste) samt Filmen, gültig für
-// einen StandMediathek und einen FilmSammlungStand.
+// reihenSpeicher: der zuletzt gelesene Stand der Reihen.
 type reihenSpeicher struct {
-	mu      sync.Mutex
-	stand   int64
-	fsStand int64
-	alle    []Reihe
+	mu sync.Mutex
+	v  *reihenStand
 }
 
-// kopie: die Reihen für einen Aufrufer, der sie verändern darf.
-func (m *reihenSpeicher) kopie(auchAufgeloeste bool) []Reihe {
+// reihenStand: alle Reihen (auch aufgelöste) samt Filmen, gültig für einen
+// StandMediathek, FilmSammlungStand und ReiheTMDbStand.
+type reihenStand struct {
+	stand, fsStand, rtStand int64
+	roh                     []Reihe        // wie in der Datenbank
+	gruppen                 []Reihe        // zusammengefasst (reihen_gruppen.go)
+	mitglied                map[string]int // Reihe in der Datenbank → Stelle in gruppen
+}
+
+// kopieVon: die Reihen für einen Aufrufer, der sie verändern darf.
+func kopieVon(liste []Reihe, auchAufgeloeste bool) []Reihe {
 	var out []Reihe
-	for _, r := range m.alle {
+	for _, r := range liste {
 		if r.Hidden && !auchAufgeloeste {
 			continue
 		}
-		r.ItemIDs = append([]string(nil), r.ItemIDs...)
-		out = append(out, r)
+		out = append(out, r.kopie())
 	}
 	return out
 }
 
-func (s *Store) reiheFilme(ctx context.Context, id string) ([]string, error) {
-	rows, err := s.db.QueryContext(ctx,
-		`SELECT ci.item_id FROM collection_item ci JOIN item i ON i.id = ci.item_id
-		  WHERE ci.collection_id = ? ORDER BY `+reihenOrdnung, id)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	ids := []string{}
-	for rows.Next() {
-		var id string
-		if err := rows.Scan(&id); err != nil {
-			return nil, err
-		}
-		ids = append(ids, id)
-	}
-	return ids, rows.Err()
+func (r Reihe) kopie() Reihe {
+	r.ItemIDs = append([]string(nil), r.ItemIDs...)
+	r.Mitglieder = append([]string(nil), r.Mitglieder...)
+	return r
 }
 
-// Reihe holt eine einzelne Reihe samt Filmen.
-func (s *Store) Reihe(ctx context.Context, id string) (*Reihe, error) {
+// reiheRoh holt eine einzelne Reihe so, wie sie in der Datenbank steht.
+func (s *Store) reiheRoh(ctx context.Context, id string) (*Reihe, error) {
 	r, err := scanReihe(s.db.QueryRowContext(ctx,
 		`SELECT `+reiheCols+` FROM collection c WHERE c.id = ?`, id))
 	if errors.Is(err, sql.ErrNoRows) {
@@ -382,38 +418,86 @@ func (s *Store) Reihe(ctx context.Context, id string) (*Reihe, error) {
 	if err != nil {
 		return nil, err
 	}
-	if r.ItemIDs, err = s.reiheFilme(ctx, r.ID); err != nil {
-		return nil, err
-	}
-	if r.TMDbID == "" {
-		eine := []Reihe{*r}
-		if err := s.sammlungenHerleiten(ctx, eine, r.ID); err != nil {
-			return nil, err
-		}
-		r.SammlungTMDb = eine[0].SammlungTMDb
-	}
-	return r, nil
-}
-
-// ReiheVon nennt die Reihe, in der ein Film steht — oder nil.
-func (s *Store) ReiheVon(ctx context.Context, itemID string) (*Reihe, error) {
-	var id string
-	err := s.db.QueryRowContext(ctx,
-		`SELECT c.id FROM collection_item ci JOIN collection c ON c.id = ci.collection_id
-		  WHERE ci.item_id = ? AND c.hidden = 0
-		  ORDER BY CASE c.source WHEN 'nfo' THEN 0 WHEN 'emby' THEN 0 WHEN 'tmdb' THEN 1 ELSE 2 END LIMIT 1`, itemID).Scan(&id)
-	if errors.Is(err, sql.ErrNoRows) {
-		return nil, nil
-	}
+	rows, err := s.db.QueryContext(ctx,
+		`SELECT ci.item_id FROM collection_item ci JOIN item i ON i.id = ci.item_id
+		  WHERE ci.collection_id = ? ORDER BY `+reihenOrdnung, id)
 	if err != nil {
 		return nil, err
 	}
-	return s.Reihe(ctx, id)
+	defer rows.Close()
+	r.ItemIDs = []string{}
+	for rows.Next() {
+		var item string
+		if err := rows.Scan(&item); err != nil {
+			return nil, err
+		}
+		r.ItemIDs = append(r.ItemIDs, item)
+	}
+	r.Mitglieder = []string{r.ID}
+	return r, rows.Err()
+}
+
+// Reihe holt eine einzelne Reihe samt Filmen — zusammengefasst wie in
+// Reihen. Jede ID einer zusammengefassten Reihe führt zur ganzen; die
+// Antwort trägt die ID der führenden (reihen_gruppen.go). So bleiben alte
+// Verweise (Lesezeichen, Apps) gültig.
+func (s *Store) Reihe(ctx context.Context, id string) (*Reihe, error) {
+	m, err := s.reihenLaden(ctx)
+	if err != nil {
+		return nil, err
+	}
+	i, da := m.mitglied[id]
+	if !da {
+		return nil, ErrNotFound
+	}
+	r := m.gruppen[i].kopie()
+	return &r, nil
+}
+
+// ReiheVon nennt die Reihe, in der ein Film steht — oder nil. Steht er in
+// mehreren, gilt die aus einer NFO oder aus Emby vor der von TMDb vor der
+// selbst erkannten.
+func (s *Store) ReiheVon(ctx context.Context, itemID string) (*Reihe, error) {
+	m, err := s.reihenLaden(ctx)
+	if err != nil {
+		return nil, err
+	}
+	rang := func(src string) int {
+		switch src {
+		case "nfo", "emby":
+			return 0
+		case "tmdb":
+			return 1
+		}
+		return 2
+	}
+	var best *Reihe
+	for i := range m.gruppen {
+		g := &m.gruppen[i]
+		if g.Hidden || (best != nil && rang(g.Source) >= rang(best.Source)) {
+			continue
+		}
+		for _, id := range g.ItemIDs {
+			if id == itemID {
+				best = g
+				break
+			}
+		}
+	}
+	if best == nil {
+		return nil, nil
+	}
+	r := best.kopie()
+	return &r, nil
 }
 
 // ReiheAendern benennt eine Reihe um oder löst sie auf (und wieder ein).
+// Bei einer zusammengefassten Reihe bekommt die führende den Namen, und
+// auflösen oder wiederherstellen gilt für alle ihre Teile — sonst käme
+// nach dem Auflösen eine der anderen als eigene Reihe zum Vorschein.
 func (s *Store) ReiheAendern(ctx context.Context, id string, name *string, aufgeloest *bool) error {
-	if _, err := s.Reihe(ctx, id); err != nil {
+	r, err := s.Reihe(ctx, id)
+	if err != nil {
 		return err
 	}
 	if name != nil {
@@ -425,14 +509,16 @@ func (s *Store) ReiheAendern(ctx context.Context, id string, name *string, aufge
 			return errors.New("der name ist zu lang")
 		}
 		if _, err := s.db.ExecContext(ctx,
-			`UPDATE collection SET name = ?, eigener_name = 1 WHERE id = ?`, n, id); err != nil {
+			`UPDATE collection SET name = ?, eigener_name = 1 WHERE id = ?`, n, r.ID); err != nil {
 			return err
 		}
 	}
 	if aufgeloest != nil {
-		if _, err := s.db.ExecContext(ctx,
-			`UPDATE collection SET hidden = ? WHERE id = ?`, b2i(*aufgeloest), id); err != nil {
-			return err
+		for _, m := range r.Mitglieder {
+			if _, err := s.db.ExecContext(ctx,
+				`UPDATE collection SET hidden = ? WHERE id = ?`, b2i(*aufgeloest), m); err != nil {
+				return err
+			}
 		}
 	}
 	return nil

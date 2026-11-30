@@ -51,11 +51,25 @@ const maxReihenTeile = 40
 // ReiheTeile holt alle Filme einer Sammlung, nach Erscheinungsdatum
 // geordnet (unbekannte zuletzt), samt Freigabe und Stand.
 func (t *TMDb) ReiheTeile(ctx context.Context, collectionID string) ([]ReihenTeil, error) {
+	_, teile, err := t.ReiheTeileUndName(ctx, collectionID)
+	return teile, err
+}
+
+// ReiheTeileUndName: wie ReiheTeile, dazu der Name der Sammlung in der
+// eingestellten Sprache (Sprachkette, ohne „Filmreihe"/„Collection" am
+// Ende, wie reihenName). Er kommt mit derselben Anfrage; nur wenn die
+// eigene Region keine Beschreibung hat — dann fehlt meist auch der
+// übersetzte Name —, fragt es einmal die Übersetzungen der Sammlung.
+// Die Filmreihen zeigen ihn statt des Namens aus einer NFO oder aus
+// Emby (store/reihen_gruppen.go).
+func (t *TMDb) ReiheTeileUndName(ctx context.Context, collectionID string) (string, []ReihenTeil, error) {
 	if err := tmdbKennung(collectionID); err != nil {
-		return nil, err
+		return "", nil, err
 	}
 	var d struct {
-		Parts []struct {
+		Name     string `json:"name"`
+		Overview string `json:"overview"`
+		Parts    []struct {
 			ID            int    `json:"id"`
 			Title         string `json:"title"`
 			OriginalTitle string `json:"original_title"`
@@ -66,8 +80,18 @@ func (t *TMDb) ReiheTeile(ctx context.Context, collectionID string) ([]ReihenTei
 		} `json:"parts"`
 	}
 	if err := t.get(ctx, "/collection/"+collectionID, url.Values{"language": {t.Language}}, &d); err != nil {
-		return nil, err
+		return "", nil, err
 	}
+	name := strings.TrimSpace(d.Name)
+	if strings.TrimSpace(d.Overview) == "" {
+		var u tmdbUebersetzungen
+		if err := t.get(ctx, "/collection/"+collectionID+"/translations", url.Values{}, &u); err == nil {
+			name = strings.TrimSpace(titelWaehlen(t.Language, name, u.Translations))
+		} else if ctx.Err() != nil {
+			return "", nil, ctx.Err()
+		}
+	}
+	name = reihenName(name)
 	var teile []ReihenTeil
 	gesehen := map[int]bool{}
 	for _, p := range d.Parts {
@@ -106,7 +130,7 @@ func (t *TMDb) ReiheTeile(ctx context.Context, collectionID string) ([]ReihenTei
 			url.Values{"language": {t.Language}, "append_to_response": {"releases,translations"}}, &m)
 		if err != nil {
 			if ctx.Err() != nil {
-				return nil, ctx.Err()
+				return "", nil, ctx.Err()
 			}
 			continue // dieser Teil bleibt ohne Freigabe
 		}
@@ -143,7 +167,7 @@ func (t *TMDb) ReiheTeile(ctx context.Context, collectionID string) ([]ReihenTei
 		}
 		return da < db
 	})
-	return teile, nil
+	return name, teile, nil
 }
 
 // primaerOder: a, wenn gesetzt, sonst b.
@@ -183,6 +207,14 @@ func (r *Resolver) ReiheTeile(ctx context.Context, collectionID string) ([]Reihe
 		return nil, ErrOhneTMDb
 	}
 	return r.tmdb.ReiheTeile(ctx, collectionID)
+}
+
+// ReiheTeileUndName: wie TMDb.ReiheTeileUndName, wenn TMDb eingerichtet ist.
+func (r *Resolver) ReiheTeileUndName(ctx context.Context, collectionID string) (string, []ReihenTeil, error) {
+	if r == nil || r.tmdb == nil {
+		return "", nil, ErrOhneTMDb
+	}
+	return r.tmdb.ReiheTeileUndName(ctx, collectionID)
 }
 
 // maxReihenPoster: ein Poster in w500 hat selten mehr als 150 KB.

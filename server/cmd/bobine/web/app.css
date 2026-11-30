@@ -279,6 +279,15 @@ button.row:hover, .orow-link:focus-visible { background:rgba(255,255,255,.05) }
 .reihe-karte:hover .reihe-blatt--1, .reihe-karte:focus-visible .reihe-blatt--1 { transform:translateX(6%) scale(.94) }
 .reihe-karte:hover .reihe-blatt--2, .reihe-karte:focus-visible .reihe-blatt--2 { transform:translateX(12%) scale(.88) }
 .reihe-karte:focus-visible .reihe-blatt--0 { box-shadow:0 0 0 3px #fff, 0 10px 26px rgba(0,0,0,.45) }
+/* Ein Film fehlt: ein leeres Blatt hinten im Stapel, nur angedeutet. */
+.reihe-blatt--fehlt { background:var(--fill); box-shadow:inset 0 0 0 1.5px var(--hair); filter:none }
+/* Wie weit die Reihe da ist — eine feine Linie unter dem Stapel. Sie steht
+   immer da (leer unsichtbar), damit alle Karten gleich hoch sind. */
+.reihe-fortschritt { height:3px; margin:10px 0 0; width:72%; border-radius:2px; background:var(--fill-2); overflow:hidden }
+.reihe-fortschritt > span { display:block; height:100%; border-radius:inherit; background:var(--label-2) }
+.reihe-fortschritt--aus { visibility:hidden }
+.reihe-karte-name { margin-top:7px }
+.reihen-filter { margin:0 }
 
 /* ---- Filme und Serien: dieselbe ruhige Bewegung wie bei den Filmreihen ---
    Das Plakat hebt sich ein wenig, der Schatten wird tiefer, und das Bild
@@ -1298,6 +1307,7 @@ span.konto-rolle { display:inline-block; padding-left:12px }
   .reihen-grid .reihe-blatt { width:80% }
   .reihen-grid .reihe-blatt--1 { left:10% }
   .reihen-grid .reihe-blatt--2 { left:20% }
+  .reihen-grid .reihe-fortschritt { width:80% }
 }
 /* Kopf von Reihe, Liste, Sammlung: alle Aktionen gleich hoch. */
 .kopf-aktionen { display:flex; gap:10px; flex-wrap:wrap; margin-top:18px }

@@ -100,6 +100,12 @@ type reiheAntwort struct {
 	// fehlende als „tmdb:<id>" — und die fehlenden selbst.
 	Reihenfolge []string       `json:"reihenfolge,omitempty"`
 	Fehlend     []reiheFehlend `json:"fehlend,omitempty"`
+	// TeileGesamt: vorhandene und fehlende Filme zusammen, wenn die Teile
+	// der TMDb-Sammlung bekannt sind (reihe_einzeln.go, fehlendAnzahl) —
+	// „1 von 3 Filmen". Gleich anzahl: vollständig. Fehlt ohne Sammlung
+	// oder solange TMDb nicht gefragt ist. Fehlend zählt nach denselben
+	// Regeln wie fehlend (Kinderprofile nur, was sie sehen dürften).
+	TeileGesamt int `json:"teileGesamt,omitempty"`
 }
 
 // zuletztNeu: das jüngste Hinzufügen unter den Titeln.
@@ -208,6 +214,9 @@ func (s *Server) reihen(w http.ResponseWriter, r *http.Request) {
 			if a.Anzahl = len(a.Items); a.Anzahl < mindestens || !sicht.zeigt(&teil[i], a.Anzahl) {
 				continue
 			}
+			if n, da := sicht.fehlendAnzahl(&teil[i]); da {
+				a.TeileGesamt = a.Anzahl + n
+			}
 			if uebersprungen < offset {
 				uebersprungen++
 				continue
@@ -230,6 +239,9 @@ func (s *Server) reihe(w http.ResponseWriter, r *http.Request) {
 	}
 	// Alle Filme der TMDb-Sammlung, auch die fehlenden (reihe_fehlend.go).
 	s.reiheFehlendErgaenzen(r, x, a)
+	if a.Reihenfolge != nil {
+		a.TeileGesamt = a.Anzahl + len(a.Fehlend)
+	}
 	ok(w, a)
 }
 

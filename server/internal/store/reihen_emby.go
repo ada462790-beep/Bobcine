@@ -81,7 +81,7 @@ func reiheKennungNachtragen(ctx context.Context, t *sql.Tx, id, tmdbColID string
 // tmdbColID: die TMDb-Kennung der Sammlung aus Emby, wenn sie eine hat;
 // eine Reihe ohne eigene Kennung bekommt sie.
 func (s *Store) ReiheErgaenzen(ctx context.Context, id, tmdbColID string, itemIDs []string) (string, error) {
-	r, err := s.Reihe(ctx, id)
+	r, err := s.reiheRoh(ctx, id)
 	if err != nil {
 		return "", err
 	}

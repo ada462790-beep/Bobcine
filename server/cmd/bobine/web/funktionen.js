@@ -18,7 +18,8 @@ import { tr } from './sprache.js';
 
 export { U } from './fenster.js';
 export { sammlungenLaden, sammlungLaden, sammlungenSeite, sammlungSeite, reiter as reihenReiter,
-  reihenWerkzeug, reihenGitter, reihenGitterZeichnen, reihenSucheSetzen, reihenSortierungSetzen } from './sammlungen.js';
+  reihenWerkzeug, reihenGitter, reihenGitterZeichnen, reihenSucheSetzen, reihenSortierungSetzen,
+  reihenFilterSetzen, reiheStand } from './sammlungen.js';
 export { utStand, utStandLaden } from './untertitel.js';
 
 const verwalten = () => !!U.S?.me?.account?.isAdmin && amSchreibtisch();

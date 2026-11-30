@@ -258,6 +258,9 @@ func TestReiheVorabholenGedrosselt(t *testing.T) {
 		switch {
 		case r.URL.Path == "/authentication":
 			_, _ = w.Write([]byte(`{"success":true}`))
+		case strings.HasSuffix(r.URL.Path, "/translations"):
+			// Der Name der Sammlung in der eigenen Sprache — hier keiner.
+			http.NotFound(w, r)
 		case strings.HasPrefix(r.URL.Path, "/collection/"):
 			id := strings.TrimPrefix(r.URL.Path, "/collection/")
 			n := gleichzeitig.Add(1)

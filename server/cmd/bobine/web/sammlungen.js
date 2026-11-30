@@ -40,15 +40,42 @@ function titelAnzahl(n) { return tr('{n} Titel', { n }); }
  * reihenGitterZeichnen nur das Raster darunter, damit Fokus und Cursor
  * bleiben. Die Sortierung gilt je Gerät. */
 const SORT_KEY = 'lumen.reihenSort';
-const REIHEN_SORT = () => [['name', tr('A–Z')], ['neu', tr('Zuletzt hinzugefügt')], ['anzahl', tr('Anzahl Filme')]];
-export function reihenSortierung() {
-  try { const v = localStorage.getItem(SORT_KEY); if (['name', 'neu', 'anzahl'].includes(v)) return v; } catch {}
+const SORT_WERTE = ['name', 'neu', 'anzahl', 'offen'];
+// „Unvollständig zuerst" nur bei den Filmreihen — Sammlungen haben keine
+// fehlenden Filme.
+const REIHEN_SORT = art => [['name', tr('A–Z')], ['neu', tr('Zuletzt hinzugefügt')], ['anzahl', tr('Anzahl Filme')],
+  ...(art === 'collections' ? [['offen', tr('Unvollständig zuerst')]] : [])];
+export function reihenSortierung(art) {
+  try {
+    const v = localStorage.getItem(SORT_KEY);
+    if (SORT_WERTE.includes(v) && (v !== 'offen' || art === 'collections')) return v;
+  } catch {}
   return 'name';
 }
 export function reihenSortierungSetzen(v) { try { localStorage.setItem(SORT_KEY, v); } catch {} }
 const klein = t => String(t || '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 export function reihenSuche(art) { return (U.S?.reihenSuche || {})[art] || ''; }
 export function reihenSucheSetzen(art, text) { U.S.reihenSuche = { ...(U.S.reihenSuche || {}), [art]: text }; }
+
+/* Wie vollständig eine Filmreihe ist. Der Server schickt teileGesamt
+ * (vorhandene + für das Profil fehlende Filme), sobald TMDb die Teile
+ * genannt hat; ältere Server und Reihen ohne TMDb-Sammlung schicken es
+ * nicht — dann „unbekannt". */
+export function reiheStand(x) {
+  const n = x.anzahl || 0, g = x.teileGesamt || 0;
+  if (!g) return { bekannt: false, fehlt: 0, n, gesamt: n };
+  return { bekannt: true, fehlt: Math.max(g - n, 0), n, gesamt: Math.max(g, n) };
+}
+// Filter „Alle / Unvollständig / Vollständig" — je Sitzung, nur Filmreihen.
+const FILTER_WERTE = ['alle', 'offen', 'voll'];
+export function reihenFilter(art) {
+  const v = (U.S?.reihenFilter || {})[art];
+  return art === 'collections' && FILTER_WERTE.includes(v) ? v : 'alle';
+}
+export function reihenFilterSetzen(art, v) {
+  U.S.reihenFilter = { ...(U.S.reihenFilter || {}), [art]: FILTER_WERTE.includes(v) ? v : 'alle' };
+}
+
 // Gefiltert und sortiert: Der Name zählt, aber auch die Titel darin —
 // „Neo" findet die Matrix-Reihe nicht, „Matrix Reloaded" schon.
 export function reihenAuswahl(liste, art) {
@@ -58,31 +85,53 @@ export function reihenAuswahl(liste, art) {
     const heu = klein([x.name, ...(x.items || []).map(i => i.title)].join(' '));
     return worte.every(w => heu.includes(w));
   };
-  const sort = reihenSortierung();
+  const filter = reihenFilter(art);
+  const imFilter = x => {
+    if (filter === 'alle') return true;
+    const st = reiheStand(x);
+    return st.bekannt && (filter === 'offen' ? st.fehlt > 0 : st.fehlt === 0);
+  };
+  const sort = reihenSortierung(art);
   const name = (a, b) => String(a.name).localeCompare(String(b.name), undefined, { sensitivity: 'base', numeric: true });
-  return liste.filter(passt).sort(sort === 'neu' ? (a, b) => (b.zuletztNeu || 0) - (a.zuletztNeu || 0) || name(a, b)
-    : sort === 'anzahl' ? (a, b) => (b.anzahl || 0) - (a.anzahl || 0) || name(a, b) : name);
+  const offen = x => (reiheStand(x).fehlt > 0 ? 0 : 1);
+  return liste.filter(x => passt(x) && imFilter(x)).sort(
+    sort === 'neu' ? (a, b) => (b.zuletztNeu || 0) - (a.zuletztNeu || 0) || name(a, b)
+      : sort === 'anzahl' ? (a, b) => (b.anzahl || 0) - (a.anzahl || 0) || name(a, b)
+      : sort === 'offen' ? (a, b) => offen(a) - offen(b) || name(a, b) : name);
 }
-export function reihenWerkzeug(art, anzahl) {
+export function reihenWerkzeug(art, liste) {
+  const anzahl = Array.isArray(liste) ? liste.length : liste;
   if (anzahl < 2) return '';
-  const sort = reihenSortierung();
+  const sort = reihenSortierung(art);
   const q = reihenSuche(art);
   const was = art === 'collections' ? tr('Filmreihen durchsuchen') : tr('Sammlungen durchsuchen');
+  // Den Filter gibt es nur, wenn der Server für mindestens eine Reihe
+  // sagen kann, ob sie vollständig ist.
+  const mitStand = art === 'collections' && Array.isArray(liste) && liste.some(x => reiheStand(x).bekannt);
+  const filter = reihenFilter(art);
+  const filterKnoepfe = mitStand ? `<div class="segment reihen-filter" role="group" aria-label="${escH(tr('Filmreihen filtern'))}">${
+    [['alle', tr('Alle')], ['offen', tr('Unvollständig')], ['voll', tr('Vollständig')]].map(([k, n]) =>
+      `<button type="button" class="segment-knopf" data-reihen-filter="${k}" aria-pressed="${k === filter}">${n}</button>`).join('')}</div>` : '';
   return `<div class="reihen-werkzeug" role="search">
     <label class="sfield reihen-suche">${U.svg(U.I.search, 17, 2)}
       <input type="search" data-reihen-suche="${art}" value="${escH(q)}" placeholder="${escH(was)}" aria-label="${escH(was)}"
         autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" aria-controls="reihen-grid"></label>
+    ${filterKnoepfe}
     <label class="reihen-sort"><span class="t-sub c-2">${tr('Sortieren')}</span>
-      <select data-reihen-sort>${REIHEN_SORT().map(([k, n]) => `<option value="${k}"${k === sort ? ' selected' : ''}>${n}</option>`).join('')}</select></label>
+      <select data-reihen-sort>${REIHEN_SORT(art).map(([k, n]) => `<option value="${k}"${k === sort ? ' selected' : ''}>${n}</option>`).join('')}</select></label>
   </div>`;
 }
 // Das Raster samt Zahl und Hinweis, wenn nichts passt.
 export function reihenGitter(liste, art, karte) {
   const auswahl = reihenAuswahl(liste, art);
   const q = reihenSuche(art).trim();
+  const filter = reihenFilter(art);
+  const nichts = !auswahl.length && (q
+    ? tr('Nichts passt zu „{q}“.', { q: escH(q) })
+    : filter === 'offen' ? tr('Keine unvollständigen Reihen.') : filter === 'voll' ? tr('Keine vollständigen Reihen.') : '');
   return `<div class="reihen-grid" id="reihen-grid" aria-live="polite">${auswahl.map(karte).join('')}</div>
-    ${q && !auswahl.length ? `<p class="hint reihen-nichts">${tr('Nichts passt zu „{q}“.', { q: escH(q) })}</p>` : ''}
-    ${q && auswahl.length ? `<p class="sr-only">${tr('{n} Treffer', { n: auswahl.length })}</p>` : ''}`;
+    ${nichts ? `<p class="hint reihen-nichts">${nichts}</p>` : ''}
+    ${(q || filter !== 'alle') && auswahl.length ? `<p class="sr-only">${tr('{n} Treffer', { n: auswahl.length })}</p>` : ''}`;
 }
 export function reihenGitterZeichnen(liste, art, karte) {
   const ort = document.getElementById('reihen-gitter');
@@ -111,7 +160,7 @@ export function sammlungenSeite() {
     <div class="t-sub c-2" style="margin:4px 0 22px">
       ${liste.length ? `${tr('{n} Sammlungen', { n: liste.length })} · ${tr('von Hand zusammengestellt')}` : ''}</div>
     ${verwalten() ? `<div style="margin:-6px 0 24px"><button class="btn btn-pill btn-pill--fill" data-sam-neu>${tr('+ Neue Sammlung')}</button></div>` : ''}
-    ${reihenWerkzeug('sammlungen', liste.length)}
+    ${reihenWerkzeug('sammlungen', liste)}
     ${liste.length ? `<div id="reihen-gitter">${reihenGitter(liste, 'sammlungen', sammlungKarte)}</div>`
       : U.leer({ symbol: U.I.reihe, titel: tr('Noch keine Sammlungen.'), text: escH(S.me?.account?.isAdmin
             ? tr('Leg eine an — etwa „Weihnachtsfilme“ oder „Marvel in Reihenfolge“ — und füge Filme auf ihrer Seite unter „Zur Liste“ → „Zu Sammlung hinzufügen“ dazu.')
