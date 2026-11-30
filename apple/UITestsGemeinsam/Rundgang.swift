@@ -1,5 +1,5 @@
-// Lumen — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Lumen-Autoren
+// Bobine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -33,18 +33,18 @@ class Rundgang: XCTestCase {
     }
 
     /// Server, Name und Passwort kommen über die Umgebung des Testlaufs
-    /// (TEST_RUNNER_LUMEN_TEST_SERVER usw., siehe simulator.yml) und gehen
+    /// (TEST_RUNNER_BOBINE_TEST_SERVER usw., siehe simulator.yml) und gehen
     /// an die App weiter — die meldet sich damit selbst an (TestAnmeldung).
     func starten() {
         let umgebung = ProcessInfo.processInfo.environment
-        for schluessel in ["LUMEN_TEST_SERVER", "LUMEN_TEST_NAME", "LUMEN_TEST_PASSWORT"] {
+        for schluessel in ["BOBINE_TEST_SERVER", "BOBINE_TEST_NAME", "BOBINE_TEST_PASSWORT"] {
             if let wert = umgebung[schluessel] { app.launchEnvironment[schluessel] = wert }
         }
-        if app.launchEnvironment["LUMEN_TEST_SERVER"] == nil {
-            app.launchEnvironment["LUMEN_TEST_SERVER"] = "http://127.0.0.1:8097"
+        if app.launchEnvironment["BOBINE_TEST_SERVER"] == nil {
+            app.launchEnvironment["BOBINE_TEST_SERVER"] = "http://127.0.0.1:8097"
         }
         // Das Gerät spricht Schweizer Hochdeutsch, wie bei den meisten, die
-        // Lumen nutzen — sonst stünden die Teile, die das System selbst
+        // Bobine nutzen — sonst stünden die Teile, die das System selbst
         // beschriftet (Suchfeld: „Cancel", „Clear text"), auf Englisch da.
         app.launchArguments += ["-AppleLanguages", "(de-CH)", "-AppleLocale", "de_CH"]
         app.launch()

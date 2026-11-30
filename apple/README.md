@@ -1,14 +1,14 @@
-# Lumen für iPhone, iPad, Mac und Apple TV
+# Bobine für iPhone, iPad, Mac und Apple TV
 
-Ein Projekt, vier Geräte. Die Logik steckt in `LumenKit` und ist auf allen
+Ein Projekt, vier Geräte. Die Logik steckt in `BobineKit` und ist auf allen
 gleich; nur die Oberfläche unterscheidet sich — und das zu Recht: auf dem
 Fernseher gibt es keinen Zeiger, sondern einen Fokus, der springt, und man
 sitzt drei Meter entfernt.
 
 ```
-LumenKit/     Verbindung zum Server, Modelle, Anmeldung, Wiedergabe
-Lumen/        Oberfläche für iPhone, iPad und Mac
-LumenTV/      Oberfläche für Apple TV
+BobineKit/     Verbindung zum Server, Modelle, Anmeldung, Wiedergabe
+Bobine/        Oberfläche für iPhone, iPad und Mac
+BobineTV/      Oberfläche für Apple TV
 project.yml   erzeugt daraus das Xcode-Projekt
 ```
 
@@ -16,23 +16,23 @@ project.yml   erzeugt daraus das Xcode-Projekt
 
 ```bash
 brew install xcodegen
-cd apple && xcodegen && open Lumen.xcodeproj
+cd apple && xcodegen && open Bobine.xcodeproj
 ```
 
 Dann in Xcode unter *Signing & Capabilities* die eigene Team-Kennung
 eintragen und auf ein Gerät schieben.
 
 Ohne XcodeGen geht es auch von Hand: in Xcode ein neues Multiplatform-App-
-Projekt anlegen, `LumenKit` über *File → Add Package Dependencies → Add
-Local* hinzufügen und die Ordner `Lumen` beziehungsweise `LumenTV` in die
+Projekt anlegen, `BobineKit` über *File → Add Package Dependencies → Add
+Local* hinzufügen und die Ordner `Bobine` beziehungsweise `BobineTV` in die
 jeweiligen Ziele ziehen.
 
 ## Prüfen, ohne zu bauen
 
-`LumenKit` lässt sich ohne Xcode testen:
+`BobineKit` lässt sich ohne Xcode testen:
 
 ```bash
-cd apple/LumenKit && swift test
+cd apple/BobineKit && swift test
 ```
 
 Und vom Projektstamm aus hält ein Skript App und Server gegeneinander —
@@ -62,14 +62,14 @@ Vorgabe des Servers stellt der Besitzer am Mac unter Verwaltung › „Name, Spr
 Metadaten, Fernzugriff“ ein.
 
 - Der Code ist Schweizer Hochdeutsch; die Kataloge `Sprache/Localizable.xcstrings`
-  (Apps) und `LumenKit/Sources/LumenKit/Resources/Localizable.xcstrings`
+  (Apps) und `BobineKit/Sources/BobineKit/Resources/Localizable.xcstrings`
   enthalten die übrigen vier Sprachen. Neue Texte legt Xcode beim Bauen
   selbst an; übersetzen im Katalog-Editor, Begriffe nach `BEGRIFFE.md`.
 - `Text("…")` folgt `.environment(\.locale, …)`. Was ausserhalb einer
   Ansicht zu Text wird, schreibt man
-  `String(localized: "…", bundle: .lumen, locale: .lumen)` (in LumenKit
-  `bundle: .lumenKit`) — `Bundle.main` allein spräche die Sprache des Geräts.
-- Zahlen und Daten mit `.locale(.lumen)`, nie fest „de_CH".
+  `String(localized: "…", bundle: .bobine, locale: .bobine)` (in BobineKit
+  `bundle: .bobineKit`) — `Bundle.main` allein spräche die Sprache des Geräts.
+- Zahlen und Daten mit `.locale(.bobine)`, nie fest „de_CH".
 - Nach einem Wechsel baut sich die App neu auf; beim nächsten Start
   beschriftet auch das System (Menüleiste am Mac, Dialoge) in der Sprache
   des Profils.
@@ -104,7 +104,7 @@ Dieselben Funktionen wie im Browser, auf jedem Gerät so, wie es dort
   merkt sich die App die Stelle und reicht sie nach, sobald der Server
   wieder erreichbar ist.
 - **Filme und Serien:** die Genres des Servers als Filter, das Raster lädt
-  beim Scrollen seitenweise nach (`Raster` in LumenKit).
+  beim Scrollen seitenweise nach (`Raster` in BobineKit).
 - **Suche:** Personen, Genres, die Deutung der Eingabe, Treffer — und wenn
   nichts passt, gleich wünschen.
 - **Titelseite:** Bild, Technik-Zeile, Abspielen/Weiter bei, Von vorn,
