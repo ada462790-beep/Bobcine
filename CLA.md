@@ -1,14 +1,14 @@
-# Lumen – Beitragsvereinbarung (CLA)
+# Bobine – Beitragsvereinbarung (CLA)
 
-*Fassung 1.0 vom 9. November 2026 · [English version below](#lumen--contributor-license-agreement-cla)*
+*Fassung 1.0 vom 9. November 2026 · [English version below](#bobine--contributor-license-agreement-cla)*
 
-Lumen steht unter der GNU Affero General Public License v3.0 (nur diese
+Bobine steht unter der GNU Affero General Public License v3.0 (nur diese
 Fassung, `AGPL-3.0-only`). Damit das Projekt seine Lizenzierung auch künftig
-selbst bestimmen kann – etwa um Lumen zusätzlich unter einer anderen Lizenz
+selbst bestimmen kann – etwa um Bobine zusätzlich unter einer anderen Lizenz
 anzubieten –, bitten wir alle, die etwas beitragen, dieser Vereinbarung
 zuzustimmen. Sie lehnt sich an die *Apache Individual Contributor License
 Agreement* an. **Du behältst das Urheberrecht an deinem Beitrag**; du räumst
-den Lumen-Autoren nur Nutzungsrechte daran ein.
+den Bobine-Autoren nur Nutzungsrechte daran ein.
 
 Du stimmst zu, indem du im Pull-Request das Häkchen
 „Ich habe die CLA gelesen und stimme zu" setzt. Die Zustimmung gilt für
@@ -20,12 +20,14 @@ deutschen und der englischen Fassung gilt die deutsche.
 
 - **„Du"** ist die natürliche Person, die einen Beitrag einreicht und
   dieser Vereinbarung zustimmt.
-- **„Die Lumen-Autoren"** sind die Personen, die das Projekt Lumen
-  betreuen und das Repository `github.com/ada462790-beep/lumen-media`
-  verwalten, sowie ihre Rechtsnachfolger.
+- **„Die Bobine-Autoren"** sind die Personen, die das Projekt Bobine
+  betreuen und das Repository `github.com/ada462790-beep/bobine`
+  verwalten, sowie ihre Rechtsnachfolger. Das Projekt hiess bis Ende 2026
+  „Lumen" (Repository `lumen-media`), die Autoren „die Lumen-Autoren";
+  eine damals erteilte Zustimmung gilt unverändert für Bobine.
 - **„Beitrag"** ist jedes urheberrechtlich geschützte Werk – Quelltext,
   Übersetzung, Text, Grafik oder anderes –, das du absichtlich zur Aufnahme
-  in Lumen einreichst, insbesondere über einen Pull-Request, ein Issue oder
+  in Bobine einreichst, insbesondere über einen Pull-Request, ein Issue oder
   einen Kommentar im Repository. Nicht als Beitrag gilt, was du
   ausdrücklich als „kein Beitrag" kennzeichnest.
 
@@ -36,8 +38,8 @@ uneingeschränkt selbst nutzen, auch unter anderen Lizenzen.
 
 ## 3. Einräumung von Nutzungsrechten
 
-Du räumst den Lumen-Autoren und den Empfängern von Software, die die
-Lumen-Autoren verbreiten, ein weltweites, zeitlich unbegrenztes, nicht
+Du räumst den Bobine-Autoren und den Empfängern von Software, die die
+Bobine-Autoren verbreiten, ein weltweites, zeitlich unbegrenztes, nicht
 ausschliessliches, unentgeltliches, gebührenfreies und unwiderrufliches
 Recht ein, deinen Beitrag und davon abgeleitete Werke zu vervielfältigen,
 zu bearbeiten, öffentlich zugänglich zu machen, öffentlich vorzuführen, zu
@@ -48,16 +50,16 @@ Nutzungsarten.
 
 ## 4. Patente
 
-Du räumst den Lumen-Autoren und den Empfängern von Software, die die
-Lumen-Autoren verbreiten, eine weltweite, zeitlich unbegrenzte, nicht
+Du räumst den Bobine-Autoren und den Empfängern von Software, die die
+Bobine-Autoren verbreiten, eine weltweite, zeitlich unbegrenzte, nicht
 ausschliessliche, unentgeltliche, gebührenfreie und unwiderrufliche (ausser
 wie in diesem Abschnitt beschrieben) Patentlizenz ein, deinen Beitrag
 herzustellen, herstellen zu lassen, zu benutzen, anzubieten, zu verkaufen,
 einzuführen und anderweitig zu übertragen. Sie gilt nur für die Ansprüche
 aus Patenten, die du lizenzieren kannst und die allein durch deinen
-Beitrag oder durch die Verbindung deines Beitrags mit Lumen verletzt
+Beitrag oder durch die Verbindung deines Beitrags mit Bobine verletzt
 würden. Erhebt jemand gegen dich oder andere eine Patentklage mit der
-Behauptung, dein Beitrag oder Lumen verletze ein Patent, so enden die
+Behauptung, dein Beitrag oder Bobine verletze ein Patent, so enden die
 Patentlizenzen, die diese Person aus dieser Vereinbarung erhalten hat, mit
 Einreichung der Klage.
 
@@ -80,7 +82,7 @@ Du sicherst zu, dass
 
 Du musst deinen Beitrag nicht pflegen oder unterstützen. Soweit gesetzlich
 zulässig, stellst du ihn „wie er ist" zur Verfügung, ohne Gewährleistung
-jeglicher Art. Die Lumen-Autoren müssen einen Beitrag nicht aufnehmen.
+jeglicher Art. Die Bobine-Autoren müssen einen Beitrag nicht aufnehmen.
 
 ## 7. Werke Dritter
 
@@ -91,7 +93,7 @@ als „eingereicht im Auftrag von [Name]" bzw. „Werk eines Dritten".
 
 ## 8. Mitteilung von Änderungen
 
-Du teilst den Lumen-Autoren mit, wenn dir Umstände bekannt werden, durch
+Du teilst den Bobine-Autoren mit, wenn dir Umstände bekannt werden, durch
 die eine Zusicherung aus dieser Vereinbarung nicht mehr zutrifft.
 
 ## 9. Teilunwirksamkeit
@@ -102,16 +104,16 @@ Zweck am nächsten kommt.
 
 ---
 
-# Lumen – Contributor License Agreement (CLA)
+# Bobine – Contributor License Agreement (CLA)
 
-*Version 1.0, 9 November 2026 · [Deutsche Fassung oben](#lumen--beitragsvereinbarung-cla)*
+*Version 1.0, 9 November 2026 · [Deutsche Fassung oben](#bobine--beitragsvereinbarung-cla)*
 
-Lumen is licensed under the GNU Affero General Public License v3.0 (this
+Bobine is licensed under the GNU Affero General Public License v3.0 (this
 version only, `AGPL-3.0-only`). So that the project can decide its own
-licensing in the future – for example to also offer Lumen under a different
+licensing in the future – for example to also offer Bobine under a different
 license – we ask everyone who contributes to agree to this agreement. It is
 modelled on the *Apache Individual Contributor License Agreement*. **You
-keep the copyright in your contribution**; you only grant the Lumen authors
+keep the copyright in your contribution**; you only grant the Bobine authors
 rights to use it.
 
 You agree by ticking the box "I have read and agree to the CLA" in your
@@ -124,12 +126,15 @@ prevails.
 
 - **"You"** means the individual who submits a contribution and agrees to
   this agreement.
-- **"The Lumen authors"** ("Die Lumen-Autoren") means the people who
-  maintain the Lumen project and administer the repository
-  `github.com/ada462790-beep/lumen-media`, and their legal successors.
+- **"The Bobine authors"** ("Die Bobine-Autoren") means the people who
+  maintain the Bobine project and administer the repository
+  `github.com/ada462790-beep/bobine`, and their legal successors. The
+  project was called "Lumen" until late 2026 (repository `lumen-media`),
+  its authors "the Lumen authors"; consent given back then continues to
+  apply to Bobine unchanged.
 - **"Contribution"** means any work protected by copyright – source code,
   translation, text, graphics or anything else – that you intentionally
-  submit for inclusion in Lumen, in particular through a pull request, an
+  submit for inclusion in Bobine, in particular through a pull request, an
   issue or a comment in the repository. Anything you explicitly mark as
   "not a contribution" is excluded.
 
@@ -140,8 +145,8 @@ yourself without restriction, including under other licenses.
 
 ## 3. Grant of copyright license
 
-You grant the Lumen authors and recipients of software distributed by the
-Lumen authors a worldwide, perpetual, non-exclusive, no-charge,
+You grant the Bobine authors and recipients of software distributed by the
+Bobine authors a worldwide, perpetual, non-exclusive, no-charge,
 royalty-free, irrevocable license to reproduce, prepare derivative works
 of, publicly display, publicly perform, make available, distribute and
 **sublicense your contribution and such derivative works – under the
@@ -151,15 +156,15 @@ use that are not yet known.
 
 ## 4. Grant of patent license
 
-You grant the Lumen authors and recipients of software distributed by the
-Lumen authors a worldwide, perpetual, non-exclusive, no-charge,
+You grant the Bobine authors and recipients of software distributed by the
+Bobine authors a worldwide, perpetual, non-exclusive, no-charge,
 royalty-free, irrevocable (except as stated in this section) patent license
 to make, have made, use, offer to sell, sell, import and otherwise transfer
 your contribution. It applies only to those patent claims licensable by you
 that are necessarily infringed by your contribution alone or by the
-combination of your contribution with Lumen. If anyone institutes patent
+combination of your contribution with Bobine. If anyone institutes patent
 litigation against you or any other entity alleging that your contribution
-or Lumen infringes a patent, any patent licenses granted to that person
+or Bobine infringes a patent, any patent licenses granted to that person
 under this agreement terminate as of the date the litigation is filed.
 
 ## 5. Your representations
@@ -180,7 +185,7 @@ You represent that
 
 You are not expected to maintain or support your contribution. To the
 extent permitted by law, you provide it "as is", without warranties of any
-kind. The Lumen authors are not obliged to include any contribution.
+kind. The Bobine authors are not obliged to include any contribution.
 
 ## 7. Third-party works
 
@@ -191,7 +196,7 @@ behalf of [name]" or "third-party work".
 
 ## 8. Notification
 
-You agree to notify the Lumen authors if you become aware of any facts or
+You agree to notify the Bobine authors if you become aware of any facts or
 circumstances that would make any of these representations inaccurate.
 
 ## 9. Severability

@@ -1,5 +1,5 @@
-// Lumen — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Lumen-Autoren
+// Bobine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -11,8 +11,10 @@
 // ins Fenster (App.Wohin), also auch nicht an die Brücke.
 //
 // Die Web-App erkennt die Hülle an window.lumenDesktop (und am Zusatz
-// „LumenDesktop/<Fassung>" im User-Agent) und zeigt dann „Server
-// wechseln". Mehr braucht sie nicht zu wissen.
+// „BobineDesktop/<Fassung>" im User-Agent) und zeigt dann „Server
+// wechseln". Mehr braucht sie nicht zu wissen. Der Name lumenDesktop
+// bleibt aus der Zeit, als Bobine Lumen hiess: Server mit einer
+// Lumen-Fassung suchen genau ihn.
 
 (() => {
   'use strict';
@@ -44,12 +46,12 @@
   // Im Schatten-DOM, damit sich Seite und Pille nicht in die Quere kommen.
   const DE = (navigator.language || 'de').toLowerCase().startsWith('de');
   const T = DE ? {
-    da: 'Lumen {v} ist da.', laden: 'Laden', laedt: 'Lumen {v} wird geladen …',
-    bereit: 'Lumen {v} ist bereit.', installieren: 'Installieren', fehler: 'Das Laden hat nicht geklappt.',
+    da: 'Bobine {v} ist da.', laden: 'Laden', laedt: 'Bobine {v} wird geladen …',
+    bereit: 'Bobine {v} ist bereit.', installieren: 'Installieren', fehler: 'Das Laden hat nicht geklappt.',
     erneut: 'Erneut', seite: 'Auf GitHub', spaeter: 'Später',
   } : {
-    da: 'Lumen {v} is available.', laden: 'Download', laedt: 'Downloading Lumen {v} …',
-    bereit: 'Lumen {v} is ready.', installieren: 'Install', fehler: 'The download didn’t work.',
+    da: 'Bobine {v} is available.', laden: 'Download', laedt: 'Downloading Bobine {v} …',
+    bereit: 'Bobine {v} is ready.', installieren: 'Install', fehler: 'The download didn’t work.',
     erneut: 'Retry', seite: 'On GitHub', spaeter: 'Later',
   };
   let pille = null;
@@ -60,7 +62,7 @@
     if (!document.documentElement) return;
     if (!s || !s.verfuegbar) { if (pille) { pille.remove(); pille = null; } return; }
     if (!pille) {
-      pille = document.createElement('lumen-desktop-update');
+      pille = document.createElement('bobine-desktop-update');
       const wurzel = pille.attachShadow({ mode: 'closed' });
       pille._wurzel = wurzel;
       document.documentElement.appendChild(pille);
@@ -117,13 +119,13 @@
   // Web-App übergibt mit abspielen(), was sie sonst in ihr <video> legte,
   // und zeichnet darüber weiter ihre Bedienelemente. Was mpv meldet
   // (Zeit, Pause, Ende …), kommt über _player an die Hörer zurück
-  // (server/cmd/lumen/web/desktopplayer.js).
-  const PLAYER = '__LUMEN_PLAYER__';
+  // (server/cmd/bobine/web/desktopplayer.js).
+  const PLAYER = '__BOBINE_PLAYER__';
   const hoerer = new Set();
   const player = PLAYER ? Object.freeze({
     art: PLAYER,
     // Was mpv dem Server als abspielbar meldet (für /plan und den Strom).
-    faehigkeiten: '__LUMEN_FAEHIGKEITEN__',
+    faehigkeiten: '__BOBINE_FAEHIGKEITEN__',
     abspielen: auftrag => frage('playerAbspielen', auftrag),
     befehl: (art, wert, mehr) => frage('playerBefehl', Object.assign({ art, wert }, mehr || {})),
     beiEreignis: fn => { hoerer.add(fn); return () => hoerer.delete(fn); },
@@ -131,7 +133,7 @@
 
   Object.defineProperty(window, 'lumenDesktop', {
     value: Object.freeze({
-      version: '__LUMEN_VERSION__',
+      version: '__BOBINE_VERSION__',
       plattform: 'windows',
       // Was die Hülle kann: player 'mpv' — Filme spielt die App selbst.
       faehigkeiten: Object.freeze({ player: PLAYER || null }),
@@ -140,7 +142,7 @@
       _player: e => { for (const fn of hoerer) { try { fn(e); } catch { /* ein Hörer bricht die anderen nicht */ } } },
       // Zeigt die Serverauswahl der App (wie Strg+Umschalt+S).
       serverWechseln: () => frage('serverWechseln'),
-      // Tonausgabe (server/cmd/lumen/web/tonausgabe.js): Die App erlaubt
+      // Tonausgabe (server/cmd/bobine/web/tonausgabe.js): Die App erlaubt
       // dem Server still, die Lautsprecher zu sehen und zu wählen — nur
       // seinem eigenen Ursprung, und nur, solange ein Gerät gewählt ist.
       tonausgabe: Object.freeze({
@@ -153,14 +155,14 @@
     }),
   });
 
-  // Lumen nimmt nie etwas auf. Die Erlaubnis, mit der die Tonausgabe die
+  // Bobine nimmt nie etwas auf. Die Erlaubnis, mit der die Tonausgabe die
   // Geräte sieht, soll kein Mikrofon öffnen können — die App lehnt solche
   // Anfragen ausserdem selbst ab (berechtigungGefragt in ton_windows.go).
   const md = navigator.mediaDevices;
   if (md && typeof md.getUserMedia === 'function') {
     try {
       Object.defineProperty(md, 'getUserMedia', {
-        value: () => Promise.reject(new DOMException('Lumen does not record.', 'NotAllowedError')),
+        value: () => Promise.reject(new DOMException('Bobine does not record.', 'NotAllowedError')),
       });
     } catch { /* bleibt die Ablehnung in der App */ }
   }

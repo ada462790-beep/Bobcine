@@ -1,5 +1,5 @@
-// Lumen — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Lumen-Autoren
+// Bobine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -228,7 +228,7 @@ func gop(fps float64) int {
 	return int(math.Ceil(fps * SegmentSeconds * 2))
 }
 
-// H264Level ist das Level, mit dem Lumen ein Bild dieser Grösse codiert.
+// H264Level ist das Level, mit dem Bobine ein Bild dieser Grösse codiert.
 func H264Level(hoehe int, fps float64) int {
 	switch {
 	case hoehe > 1088:

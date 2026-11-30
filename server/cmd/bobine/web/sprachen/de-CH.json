@@ -1,0 +1,229 @@
+{
+ "Für {n} Dateien vorbereitet.": {
+  "one": "Für {n} Datei vorbereitet.",
+  "other": "Für {n} Dateien vorbereitet."
+ },
+ "Hier und in den Unterordnern liegen {n} Videodateien.": {
+  "one": "Hier und in den Unterordnern liegt eine Videodatei.",
+  "other": "Hier und in den Unterordnern liegen {n} Videodateien."
+ },
+ "Höchstens {n} Umwandlungen laufen gleichzeitig.": {
+  "one": "Höchstens {n} Umwandlung läuft gleichzeitig.",
+  "other": "Höchstens {n} Umwandlungen laufen gleichzeitig."
+ },
+ "{name}, {n} Filme": {
+  "one": "{name}, {n} Film",
+  "other": "{name}, {n} Filme"
+ },
+ "{n} Bewertungen": {
+  "one": "{n} Bewertung",
+  "other": "{n} Bewertungen"
+ },
+ "{n} Bibliotheken": {
+  "one": "{n} Bibliothek",
+  "other": "{n} Bibliotheken"
+ },
+ "{n} Downloads": {
+  "one": "{n} Download",
+  "other": "{n} Downloads"
+ },
+ "{n} Einträge sind schon so in Bobine.": {
+  "one": "{n} Eintrag ist schon so in Bobine.",
+  "other": "{n} Einträge sind schon so in Bobine."
+ },
+ "{n} Favoriten": {
+  "one": "{n} Favorit",
+  "other": "{n} Favoriten"
+ },
+ "{n} Filme": {
+  "one": "{n} Film",
+  "other": "{n} Filme"
+ },
+ "{n} Geräte": {
+  "one": "{n} Gerät",
+  "other": "{n} Geräte"
+ },
+ "{n} Gruppen": {
+  "one": "{n} Gruppe",
+  "other": "{n} Gruppen"
+ },
+ "{n} Kanäle": {
+  "one": "{n} Kanal",
+  "other": "{n} Kanäle"
+ },
+ "{n} Personen": {
+  "one": "{n} Person",
+  "other": "{n} Personen"
+ },
+ "{n} Reihen · Bobine stellt sie selbst zusammen": {
+  "one": "{n} Reihe · Bobine stellt sie selbst zusammen",
+  "other": "{n} Reihen · Bobine stellt sie selbst zusammen"
+ },
+ "{n} Sammlungen": {
+  "one": "{n} Sammlung",
+  "other": "{n} Sammlungen"
+ },
+ "{n} Untertitelspuren liegen bereit.": {
+  "one": "{n} Untertitelspur liegt bereit.",
+  "other": "{n} Untertitelspuren liegen bereit."
+ },
+ "{n} Videos": {
+  "one": "{n} Video",
+  "other": "{n} Videos"
+ },
+ "{n} Wiedergaben": {
+  "one": "{n} Wiedergabe",
+  "other": "{n} Wiedergaben"
+ },
+ "{n} Wiedergaben laufen": {
+  "one": "{n} Wiedergabe läuft",
+  "other": "{n} Wiedergaben laufen"
+ },
+ "{n} Wiedergaben laufen gerade": {
+  "one": "{n} Wiedergabe läuft gerade",
+  "other": "{n} Wiedergaben laufen gerade"
+ },
+ "{n} fehlen": {
+  "one": "{n} fehlt",
+  "other": "{n} fehlen"
+ },
+ "{n} laufen": {
+  "one": "{n} läuft",
+  "other": "{n} laufen"
+ },
+ "{n} neue Folgen": {
+  "one": "Neue Folge",
+  "other": "{n} neue Folgen"
+ },
+ "{n} Änderungen speichern": {
+  "one": "{n} Änderung speichern",
+  "other": "{n} Änderungen speichern"
+ },
+ "· {n} Fassungen": {
+  "one": "· {n} Fassung",
+  "other": "· {n} Fassungen"
+ },
+ "· {n} Qualitäten": {
+  "one": "· {n} Qualität",
+  "other": "· {n} Qualitäten"
+ },
+ "{folgen} Folgen": {
+  "one": "{folgen} Folge",
+  "other": "{folgen} Folgen"
+ },
+ ", {gesehen} von {folgen} Folgen gesehen": {
+  "zahl": "folgen",
+  "one": ", {gesehen} von {folgen} Folge gesehen",
+  "other": ", {gesehen} von {folgen} Folgen gesehen"
+ },
+ "alle {folgen} Folgen gesehen": {
+  "one": "die einzige Folge gesehen",
+  "other": "alle {folgen} Folgen gesehen"
+ },
+ "{gesehen} von {folgen} Folgen": {
+  "zahl": "folgen",
+  "one": "{gesehen} von {folgen} Folge",
+  "other": "{gesehen} von {folgen} Folgen"
+ },
+ "läuft seit {min} Minuten": {
+  "one": "läuft seit {min} Minute",
+  "other": "läuft seit {min} Minuten"
+ },
+ "läuft seit {std} Stunden": {
+  "one": "läuft seit {std} Stunde",
+  "other": "läuft seit {std} Stunden"
+ },
+ "läuft seit {tage} Tagen": {
+  "one": "läuft seit {tage} Tag",
+  "other": "läuft seit {tage} Tagen"
+ },
+ "Heute noch {rest} Downloads bei OpenSubtitles.": {
+  "one": "Heute noch {rest} Download bei OpenSubtitles.",
+  "other": "Heute noch {rest} Downloads bei OpenSubtitles."
+ },
+ "Gespeichert. OpenSubtitles antwortet — heute noch {rest} Downloads.": {
+  "one": "Gespeichert. OpenSubtitles antwortet — heute noch {rest} Download.",
+  "other": "Gespeichert. OpenSubtitles antwortet — heute noch {rest} Downloads."
+ },
+ "{doppel} in Teilen · {fehlen} fehlen": {
+  "zahl": "fehlen",
+  "one": "{doppel} in Teilen · {fehlen} fehlt",
+  "other": "{doppel} in Teilen · {fehlen} fehlen"
+ },
+ "{n} Folgen untersucht.": {
+  "one": "{n} Folge untersucht.",
+  "other": "{n} Folgen untersucht."
+ },
+ "Vorspann in {n} erkannt.": {
+  "one": "Vorspann in {n} erkannt.",
+  "other": "Vorspann in {n} erkannt."
+ },
+ "Noch {n} Minuten Bildschirmzeit.": {
+  "one": "Noch {n} Minute Bildschirmzeit.",
+  "other": "Noch {n} Minuten Bildschirmzeit."
+ },
+ "{n} Einträge": {
+  "one": "{n} Eintrag",
+  "other": "{n} Einträge"
+ },
+ "{n} Titel haben in {art} keine Kennung.": {
+  "one": "{n} Titel hat in {art} keine Kennung.",
+  "other": "{n} Titel haben in {art} keine Kennung."
+ },
+ "{n} laufen · Last {last} — beenden, wenn der Server zu viel rechnet": {
+  "one": "{n} läuft · Last {last} — beenden, wenn der Server zu viel rechnet",
+  "other": "{n} laufen · Last {last} — beenden, wenn der Server zu viel rechnet"
+ },
+ "{n} gespeicherte Kennungen warten auf den Schlüssel.": {
+  "one": "{n} gespeicherte Kennung wartet auf den Schlüssel.",
+  "other": "{n} gespeicherte Kennungen warten auf den Schlüssel."
+ },
+ "{n} Kennungen gespeichert — Poster und Beschreibungen kommen, sobald ein TMDb-Schlüssel eingetragen ist.": {
+  "one": "{n} Kennung gespeichert — Poster und Beschreibungen kommen, sobald ein TMDb-Schlüssel eingetragen ist.",
+  "other": "{n} Kennungen gespeichert — Poster und Beschreibungen kommen, sobald ein TMDb-Schlüssel eingetragen ist."
+ },
+ "{n} Kennungen gespeichert — TMDb lehnt den Schlüssel ab; Poster und Beschreibungen kommen mit einem gültigen.": {
+  "one": "{n} Kennung gespeichert — TMDb lehnt den Schlüssel ab; Poster und Beschreibungen kommen mit einem gültigen.",
+  "other": "{n} Kennungen gespeichert — TMDb lehnt den Schlüssel ab; Poster und Beschreibungen kommen mit einem gültigen."
+ },
+ "{n} Reihen fehlen in Bobine": {
+  "one": "{n} Reihe fehlt in Bobine",
+  "other": "{n} Reihen fehlen in Bobine"
+ },
+ "{n} Sammlungen in {art}": {
+  "one": "{n} Sammlung in {art}",
+  "other": "{n} Sammlungen in {art}"
+ },
+ "{n} werden ergänzt": {
+  "one": "{n} wird ergänzt",
+  "other": "{n} werden ergänzt"
+ },
+ "+{n} Filme": {
+  "one": "+{n} Film",
+  "other": "+{n} Filme"
+ },
+ "{n} doppelte Wünsche zusammengeführt": {
+  "one": "{n} doppelter Wunsch zusammengeführt",
+  "other": "{n} doppelte Wünsche zusammengeführt"
+ },
+ "mindestens {n} Videos": {
+  "one": "mindestens {n} Video",
+  "other": "mindestens {n} Videos"
+ },
+ "Hier und in den Unterordnern liegen mindestens {n} Videodateien.": {
+  "one": "Hier und in den Unterordnern liegt mindestens eine Videodatei.",
+  "other": "Hier und in den Unterordnern liegen mindestens {n} Videodateien."
+ },
+ "Alle {n} Dateien in MKV umwandeln?": {
+  "one": "{n} Datei in MKV umwandeln?",
+  "other": "Alle {n} Dateien in MKV umwandeln?"
+ },
+ "Umwandeln beendet – {n} Dateien gescheitert.": {
+  "one": "Umwandeln beendet – {n} Datei gescheitert.",
+  "other": "Umwandeln beendet – {n} Dateien gescheitert."
+ },
+ "{n} Dateien werden nacheinander ohne Qualitätsverlust in MKV umgepackt. Jede MKV ersetzt ihre Original-Datei in der Mediathek. Den Fortschritt zeigt Verwaltung › Aufräumen.": {
+  "one": "{n} Datei wird ohne Qualitätsverlust in MKV umgepackt. Die MKV ersetzt ihre Original-Datei in der Mediathek. Den Fortschritt zeigt Verwaltung › Aufräumen.",
+  "other": "{n} Dateien werden nacheinander ohne Qualitätsverlust in MKV umgepackt. Jede MKV ersetzt ihre Original-Datei in der Mediathek. Den Fortschritt zeigt Verwaltung › Aufräumen."
+ }
+}

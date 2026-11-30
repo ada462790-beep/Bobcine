@@ -1,5 +1,5 @@
-// Lumen — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Lumen-Autoren
+// Bobine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -14,10 +14,10 @@ package stream
 // Sekunden, wie beim Umwandeln. Die Abspielliste muss aber vorher
 // vollständig dastehen, und nach einem Sprung muss ein neu gestarteter
 // FFmpeg genau dieselben Segmentgrenzen treffen wie der alte. Beides geht
-// nur, wenn Lumen die Schlüsselbilder vorher kennt.
+// nur, wenn Bobine die Schlüsselbilder vorher kennt.
 //
 // MKV — der Normalfall für alles, was über HLS läuft — führt sie am Ende
-// der Datei in einem Verzeichnis (Cues). Das liest Lumen selbst: wenige
+// der Datei in einem Verzeichnis (Cues). Das liest Bobine selbst: wenige
 // Kilobyte statt der ganzen Datei, auch bei einem 60-GB-Remux in einem
 // Augenblick. Fehlt das Verzeichnis oder ist es unbrauchbar, gibt es keine
 // Grenzen — und die Wiedergabe rechnet das Bild neu, wie bisher.

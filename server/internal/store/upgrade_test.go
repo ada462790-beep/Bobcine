@@ -1,5 +1,5 @@
-// Lumen — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Lumen-Autoren
+// Bobine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -17,7 +17,7 @@ import (
 
 // Datenbanken älterer Fassungen, so wie diese sie angelegt haben
 // (testdata/alt_*.sql: schema.sql und nachruesten() aus dem git-Verlauf,
-// dazu ein paar Zeilen Inhalt). Lumen muss mit jeder davon starten, und
+// dazu ein paar Zeilen Inhalt). Bobine muss mit jeder davon starten, und
 // danach muss alles da sein: Fortschritt in der alten Reihenfolge,
 // Merkliste, Titel — und die neuen Spalten gefüllt.
 func TestUpgradeAlterDatenbanken(t *testing.T) {
@@ -44,7 +44,7 @@ func upgradePruefen(t *testing.T, dump string, vorher []string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	pfad := filepath.Join(t.TempDir(), "lumen.db")
+	pfad := filepath.Join(t.TempDir(), "bobine.db")
 	db, err := sql.Open("sqlite3", pfad)
 	if err != nil {
 		t.Fatal(err)
@@ -61,7 +61,7 @@ func upgradePruefen(t *testing.T, dump string, vorher []string) {
 
 	st, err := Open(pfad)
 	if err != nil {
-		t.Fatalf("Lumen startet nicht mit dieser Datenbank: %v", err)
+		t.Fatalf("Bobine startet nicht mit dieser Datenbank: %v", err)
 	}
 	defer st.Close()
 	ctx := t.Context()

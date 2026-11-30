@@ -1,5 +1,5 @@
-// Lumen — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Lumen-Autoren
+// Bobine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -51,7 +51,7 @@ type Chapter struct {
 // Film, damit sie den eingebetteten Spuren nicht in die Quere kommen.
 const ExterneSpurAb = 1000
 
-// GeholtSpurAb ist der erste Index für Untertitel, die Lumen von
+// GeholtSpurAb ist der erste Index für Untertitel, die Bobine von
 // OpenSubtitles geholt und im Datenverzeichnis abgelegt hat.
 const GeholtSpurAb = 2000
 
@@ -116,7 +116,7 @@ var bitmapCodecs = map[string]bool{
 // textCodecs: Untertitel, die FFmpeg als WebVTT ausgeben kann. Alles andere
 // in der Datei — Teletext, Closed Captions (eia_608), unbekannte Spuren, die
 // ffprobe als „none" meldet — lässt sich nicht als Text liefern. Ohne diese
-// Liste versuchte Lumen täglich, sie umzuwandeln, und scheiterte mit
+// Liste versuchte Bobine täglich, sie umzuwandeln, und scheiterte mit
 // „Error opening output file … Invalid argument".
 var textCodecs = map[string]bool{
 	"subrip": true, "srt": true, "ass": true, "ssa": true, "webvtt": true, "mov_text": true,
@@ -348,7 +348,7 @@ type Gemessen struct {
 }
 
 // GemessenZuPfad liefert die letzte Messung einer Datei, oder nil, wenn
-// Lumen die Datei noch nicht kennt.
+// Bobine die Datei noch nicht kennt.
 func (s *Store) GemessenZuPfad(ctx context.Context, path string) *Gemessen {
 	var g Gemessen
 	var gelesen int

@@ -1,11 +1,11 @@
-// Lumen — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Lumen-Autoren
+// Bobine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
 // SPDX-License-Identifier: AGPL-3.0-only
 
-// Package update hält Lumen auf dem neuesten Stand: nachsehen, ob es auf
+// Package update hält Bobine auf dem neuesten Stand: nachsehen, ob es auf
 // GitHub eine neuere Fassung gibt, und sie einsetzen.
 //
 // Einsetzen heisst: die Unterschrift unter pruefsummen.txt prüfen, das
@@ -19,11 +19,11 @@
 // Prüfsumme gleich mit. Die Unterschrift dagegen entsteht mit einem
 // Schlüssel, der nur im Veröffentlichungs-Ablauf liegt; der öffentliche
 // Gegenpart steht unten fest im Code. Ohne gültige Unterschrift setzt
-// Lumen nichts ein. Geht irgendwo etwas schief, bleibt die alte
-// Datei unberührt — ein halb geschriebenes Lumen gibt es nicht.
+// Bobine nichts ein. Geht irgendwo etwas schief, bleibt die alte
+// Datei unberührt — ein halb geschriebenes Bobine gibt es nicht.
 //
 // Im Container geht das nicht: dort ist die Binärdatei Teil des Abbilds,
-// und das Abbild tauscht man als Ganzes. Lumen sagt dann, dass es eine
+// und das Abbild tauscht man als Ganzes. Bobine sagt dann, dass es eine
 // neue Fassung gibt, und wie man sie holt.
 package update
 
@@ -94,7 +94,7 @@ func (p *Pruefer) anfrage(ctx context.Context, url, accept string) (*http.Respon
 		return nil, err
 	}
 	req.Header.Set("Accept", accept)
-	req.Header.Set("User-Agent", "Lumen/"+p.Version)
+	req.Header.Set("User-Agent", "Bobine/"+p.Version)
 	if p.Token != "" {
 		req.Header.Set("Authorization", "Bearer "+p.Token)
 	}
@@ -107,7 +107,7 @@ func (p *Pruefer) anfrage(ctx context.Context, url, accept string) (*http.Respon
 		// Ein öffentliches Repository braucht kein Token. 404 heisst dann:
 		// noch keine Veröffentlichung — oder doch ein privates (Fork).
 		return nil, errors.New("Auf GitHub gibt es zu " + p.Repo + " noch keine Veröffentlichung. " +
-			"Ist das Repository privat (etwa ein eigener Fork), braucht Lumen ein Token (LUMEN_GITHUB_TOKEN)")
+			"Ist das Repository privat (etwa ein eigener Fork), braucht Bobine ein Token (BOBINE_GITHUB_TOKEN)")
 	}
 	// 403 mit aufgebrauchtem Kontingent ist kein kaputtes Token, sondern
 	// „zu oft gefragt" — das soll nicht als „Token ungültig" erscheinen.
@@ -210,7 +210,15 @@ func Paketname() string {
 	if runtime.GOOS == "windows" {
 		ext = ".zip"
 	}
-	return "lumen-" + runtime.GOOS + "-" + runtime.GOARCH + ext
+	return "bobine-" + runtime.GOOS + "-" + runtime.GOARCH + ext
+}
+
+// AltPaketname: so hiess das Paket, als Bobine noch Lumen hiess. Die
+// Veröffentlichungen hängen es eine Weile zusätzlich an, damit Server mit
+// einer Lumen-Fassung ihr Update noch finden; Bobine nimmt es nur, wenn das
+// neue fehlt.
+func AltPaketname() string {
+	return "lumen" + strings.TrimPrefix(Paketname(), "bobine")
 }
 
 // Herunterladen holt das Paket für diese Plattform in den Ordner dir,
@@ -218,6 +226,9 @@ func Paketname() string {
 // Pfad der ausgepackten Datei.
 func (p *Pruefer) Herunterladen(ctx context.Context, r *Release, dir string) (string, error) {
 	a, ok := r.assets[Paketname()]
+	if !ok {
+		a, ok = r.assets[AltPaketname()]
+	}
 	if !ok {
 		return "", fmt.Errorf("für %s/%s gibt es in %s kein Paket", runtime.GOOS, runtime.GOARCH, r.Tag)
 	}
@@ -249,9 +260,13 @@ func (p *Pruefer) Herunterladen(ctx context.Context, r *Release, dir string) (st
 		return "", errors.New("die Prüfsumme des Pakets stimmt nicht — es wird nicht eingesetzt")
 	}
 
-	bin := filepath.Join(dir, "lumen-neu"+exeExt())
-	if err := auspacken(paket, "lumen"+exeExt(), bin); err != nil {
-		return "", err
+	bin := filepath.Join(dir, "bobine-neu"+exeExt())
+	// Im Paket heisst die Binärdatei bobine; in einem Paket unter dem alten
+	// Namen (siehe AltPaketname) lumen.
+	if err := auspacken(paket, "bobine"+exeExt(), bin); err != nil {
+		if err2 := auspacken(paket, "lumen"+exeExt(), bin); err2 != nil {
+			return "", err
+		}
 	}
 	_ = os.Remove(paket)
 	return bin, nil
@@ -300,7 +315,7 @@ func (p *Pruefer) laden(ctx context.Context, a asset, ziel string) error {
 	if err != nil {
 		return err
 	}
-	// Ein Lumen-Paket ist ein paar Dutzend MB gross; mehr als 300 MB ist
+	// Ein Bobine-Paket ist ein paar Dutzend MB gross; mehr als 300 MB ist
 	// kein Paket, sondern ein Versuch, die Platte zu füllen.
 	n, err := io.Copy(f, io.LimitReader(resp.Body, maxPaket+1))
 	if err == nil && n > maxPaket {
@@ -332,13 +347,14 @@ func (p *Pruefer) ladenKlein(ctx context.Context, a asset) ([]byte, error) {
 }
 
 // signierSchluessel ist der öffentliche Teil des Schlüssels, mit dem jede
-// Veröffentlichung unterschrieben wird (cmd/lumen-signieren).
+// Veröffentlichung unterschrieben wird (cmd/bobine-signieren).
 // (Eine Variable nur, damit Tests einen eigenen Schlüssel einsetzen können.)
 var signierSchluessel = "YqAofSZ1cBwbDGujXUZ4I7ufwml5UKphGbgawreXiHM="
 
 // FassungsPraefix leitet die Zeile in pruefsummen.txt ein, die sagt, zu
 // welcher Fassung die Datei gehört:
 //
+//	# bobine-version: v0.1.20
 //	# lumen-version: v0.1.20
 //
 // Warum: Die Unterschrift deckt pruefsummen.txt. Stünde die Fassung nicht
@@ -348,23 +364,44 @@ var signierSchluessel = "YqAofSZ1cBwbDGujXUZ4I7ufwml5UKphGbgawreXiHM="
 // „Update" ein. Mit der Zeile gehört die Unterschrift zu genau einer
 // Fassung.
 //
-// Ältere Lumen-Fassungen lesen pruefsummen.txt Zeile für Zeile und nehmen
+// Die zweite Zeile mit dem alten Namen steht für Server, die noch eine
+// Lumen-Fassung haben: Sie suchen genau „# lumen-version:" und setzen ohne
+// diese Zeile nichts ein. Stehen beide da, müssen sie dieselbe Fassung
+// nennen.
+//
+// Noch ältere Lumen-Fassungen lesen pruefsummen.txt Zeile für Zeile und nehmen
 // nur Zeilen mit genau zwei Feldern, deren zweites der Paketname ist. Die
 // Kommentarzeile hat drei Felder und fällt dort durch — sie prüfen die
 // Unterschrift (über die ganze Datei, Zeile eingeschlossen) und setzen
 // neue Veröffentlichungen weiter ein.
-const FassungsPraefix = "# lumen-version:"
+const FassungsPraefix = "# bobine-version:"
+
+// AltFassungsPraefix: dieselbe Zeile mit dem Namen von früher.
+const AltFassungsPraefix = "# lumen-version:"
 
 // SignierteFassung liest die Fassung aus pruefsummen.txt — leer, wenn
 // keine Zeile sie nennt (Veröffentlichungen vor dieser Regel).
+//
+// Gelesen werden beide Schreibweisen (FassungsPraefix und
+// AltFassungsPraefix). Nennen sie verschiedene Fassungen, gilt die Datei als
+// ohne Fassung — es wird dann nichts eingesetzt.
 func SignierteFassung(summen []byte) string {
+	gefunden := ""
 	for _, zeile := range strings.Split(string(summen), "\n") {
 		zeile = strings.TrimSpace(zeile)
-		if v, ok := strings.CutPrefix(zeile, FassungsPraefix); ok {
-			return strings.TrimSpace(v)
+		for _, p := range []string{FassungsPraefix, AltFassungsPraefix} {
+			v, ok := strings.CutPrefix(zeile, p)
+			if !ok {
+				continue
+			}
+			v = strings.TrimSpace(v)
+			if gefunden != "" && v != gefunden {
+				return ""
+			}
+			gefunden = v
 		}
 	}
-	return ""
+	return gefunden
 }
 
 // PruefeSummen prüft pruefsummen.txt einer Veröffentlichung: Die
@@ -433,7 +470,7 @@ func auspacken(paket, gesucht, ziel string) error {
 			return err
 		}
 		// Auch ausgepackt höchstens 300 MB — ein Paket, das beim Auspacken
-		// wächst und wächst, ist kein Lumen.
+		// wächst und wächst, ist kein Bobine.
 		n, err := io.Copy(f, io.LimitReader(r, maxPaket+1))
 		if err == nil && n > maxPaket {
 			err = errors.New("die ausgepackte datei ist unerwartet gross")
@@ -495,7 +532,7 @@ func auspacken(paket, gesucht, ziel string) error {
 var eigenerPfad, _ = os.Executable()
 
 // Einsetzen ersetzt die laufende Binärdatei durch die neue. Die alte
-// bleibt als lumen.alt liegen — für den Fall, dass die neue nicht
+// bleibt als bobine.alt (bzw. <name>.alt) liegen — für den Fall, dass die neue nicht
 // startet.
 func Einsetzen(neu string) (alt string, err error) {
 	self := eigenerPfad
@@ -541,7 +578,7 @@ func kopieren(von, nach string) error {
 	return out.Close()
 }
 
-// Neustart startet Lumen neu — mit denselben Argumenten. Auf Unix wird
+// Neustart startet Bobine neu — mit denselben Argumenten. Auf Unix wird
 // der laufende Prozess ersetzt; auf Windows startet ein neuer, und dieser
 // hier geht.
 func Neustart() error {

@@ -1,5 +1,5 @@
-// Lumen — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Lumen-Autoren
+// Bobine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -9,8 +9,8 @@ package main
 
 // Selbsttest des eigenen Players (player_windows.go): Der Schein-Server
 // liefert einen kleinen Testfilm (MKV mit HEVC 10 Bit, AC3 5.1 und Stereo,
-// zwei ASS-Untertiteln — im CI von FFmpeg erzeugt) wie Lumen aus; die echte
-// Web-App startet ihn, mpv spielt ihn im Lumen-Fenster. Geprüft wird, was
+// zwei ASS-Untertiteln — im CI von FFmpeg erzeugt) wie Bobine aus; die echte
+// Web-App startet ihn, mpv spielt ihn im Bobine-Fenster. Geprüft wird, was
 // der Besitzer sieht und hört: Bild unter den Bedienelementen, laufende
 // Zeit, Spurwechsel, Fortschritt beim Server, Esc zurück, „gesehen" am Ende
 // — und welchem Prozess die Audio-Sitzung gehört.
@@ -255,7 +255,7 @@ func (t *selbsttest) eigenerPlayer(server string) {
 		return
 	}
 
-	// Eingebettet: Im Videofenster (Kind des Lumen-Fensters) liegt das
+	// Eingebettet: Im Videofenster (Kind des Bobine-Fensters) liegt das
 	// Fenster von mpv.
 	var kind, sichtbar uintptr
 	var klasse string
@@ -268,7 +268,7 @@ func (t *selbsttest) eigenerPlayer(server string) {
 			klasse = windowsText(buf)
 		}
 	})
-	t.notiz(kind != 0 && sichtbar != 0, "mpv zeichnet im Lumen-Fenster (Videofenster sichtbar, darin %q)", klasse)
+	t.notiz(kind != 0 && sichtbar != 0, "mpv zeichnet im Bobine-Fenster (Videofenster sichtbar, darin %q)", klasse)
 
 	// Zum Nachsehen im Protokoll: Hintergründe der Seite im Player.
 	log.Printf("Selbsttest: Hintergründe %s", t.frage(`['html','body','#app','.player','#v'].map(s=>{const e=document.querySelector(s);return s+'='+(e?getComputedStyle(e).backgroundColor:'-')}).join(' ')+' mpv-spielt='+document.documentElement.classList.contains('mpv-spielt')`))
@@ -359,7 +359,7 @@ func (t *selbsttest) eigenerPlayer(server string) {
 	t.bildschirmWarte("12-mpv-tonausgabe.png")
 	t.skript(`document.querySelector('[data-spuren="qualitaet"]')?.click()`)
 
-	// Weiter abspielen — mit der Medientaste, wie sie ankommt, wenn Lumen
+	// Weiter abspielen — mit der Medientaste, wie sie ankommt, wenn Bobine
 	// vorn ist (WM_APPCOMMAND, APPCOMMAND_MEDIA_PLAY_PAUSE).
 	t.ui(func() { pPostMessageW.Call(t.f.hwnd, wmAppCommand, t.f.hwnd, 14<<16) })
 	t.notiz(t.warte(5*time.Second, func() bool { return !w.stand().Pausiert }), "Medientaste Abspielen/Pause setzt fort")
@@ -467,10 +467,10 @@ func (t *selbsttest) tonsitzungPruefen() {
 		}
 	}
 	if len(liste) == 0 {
-		t.notiz(true, "Audiogerät da, aber keine Sitzungen — mpv hat das Gerät nicht geöffnet (siehe lumen.log)")
+		t.notiz(true, "Audiogerät da, aber keine Sitzungen — mpv hat das Gerät nicht geöffnet (siehe bobine.log)")
 		return
 	}
-	t.notiz(len(meine) > 0 && len(fremd) == 0, "Ton gehört Lumen.exe: %s; aktive fremde: %v", strings.Join(meine, "; "), fremd)
+	t.notiz(len(meine) > 0 && len(fremd) == 0, "Ton gehört Bobine.exe: %s; aktive fremde: %v", strings.Join(meine, "; "), fremd)
 }
 
 // bildschirmBild macht ein Bildschirmfoto, speichert es und gibt es zurück.
@@ -492,8 +492,8 @@ func (t *selbsttest) bildschirmBild(name string) image.Image {
 }
 
 // bunterAnteil: Anteil kräftig farbiger Punkte im mittleren Band des
-// Lumen-Fensters. Das Testbild (testsrc2) ist bunt; die Oberfläche von
-// Lumen ist dunkelgrau mit weisser Schrift. Ist die Seite nicht
+// Bobine-Fensters. Das Testbild (testsrc2) ist bunt; die Oberfläche von
+// Bobine ist dunkelgrau mit weisser Schrift. Ist die Seite nicht
 // durchsichtig, bleibt der Anteil nahe null.
 func (t *selbsttest) bunterAnteil(img image.Image) float64 {
 	var r rechteck

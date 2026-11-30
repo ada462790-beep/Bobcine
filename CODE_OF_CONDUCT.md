@@ -2,7 +2,7 @@
 
 *[English below](#code-of-conduct)*
 
-Für Lumen gilt der
+Für Bobine gilt der
 [Contributor Covenant, Fassung 2.1](https://www.contributor-covenant.org/de/version/2/1/code_of_conduct/)
 ([englisch](https://www.contributor-covenant.org/version/2/1/code_of_conduct/)).
 Kurz gesagt:
@@ -31,7 +31,7 @@ Richtlinien zur Durchsetzung des Contributor Covenant 2.1.
 
 # Code of Conduct
 
-Lumen follows the
+Bobine follows the
 [Contributor Covenant, version 2.1](https://www.contributor-covenant.org/version/2/1/code_of_conduct/).
 Be respectful and constructive; harassment, insults, sexualized language,
 personal or political attacks, threats and publishing others' private

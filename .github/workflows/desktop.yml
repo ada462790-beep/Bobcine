@@ -1,4 +1,4 @@
-# Lumen für Windows bauen: Programm, Selbsttest, Installer.
+# Bobine für Windows bauen: Programm, Selbsttest, Installer.
 #
 # Läuft bei jeder Änderung unter desktop/windows/ (auch auf Arbeitszweigen:
 # Ohne Windows-Rechner ist das hier die einzige Stelle, an der die App
@@ -9,7 +9,7 @@
 # den Installer an die Veröffentlichung (workflow_call).
 #
 # Was entsteht:
-#   Lumen-Setup-<fassung>-windows-x64.exe   Installer (NSIS) mit libmpv, Artefakt lumen-windows-app
+#   Bobine-Setup-<fassung>-windows-x64.exe   Installer (NSIS) mit libmpv, Artefakt bobine-windows-app
 #   selbsttest-windows                      Bilder und Protokoll des Selbsttests
 #
 # Der eigene Player braucht libmpv-2.dll (mpv, GPL-3.0-or-later). Sie ist
@@ -28,14 +28,14 @@ on:
     paths:
       - 'desktop/windows/**'
       - '!desktop/windows/mpv/bau/**'
-      - 'server/cmd/lumen/web/**'
+      - 'server/cmd/bobine/web/**'
       - '.github/workflows/desktop.yml'
       - 'DRITTSOFTWARE.md'
       - 'THIRD_PARTY.md'
   pull_request:
     paths:
       - 'desktop/windows/**'
-      - 'server/cmd/lumen/web/**'
+      - 'server/cmd/bobine/web/**'
       - '.github/workflows/desktop.yml'
   workflow_dispatch:
     inputs:
@@ -88,7 +88,7 @@ jobs:
           if [ -z "$V" ]; then
             echo "FASSUNG=dev" >> "$GITHUB_ENV"
             echo "ZAHL=0.0.0" >> "$GITHUB_ENV"
-            echo "DATEI=Lumen-Setup-dev-windows-x64.exe" >> "$GITHUB_ENV"
+            echo "DATEI=Bobine-Setup-dev-windows-x64.exe" >> "$GITHUB_ENV"
             exit 0
           fi
           if ! printf '%s' "$V" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$'; then
@@ -97,7 +97,7 @@ jobs:
           fi
           echo "FASSUNG=${V#v}" >> "$GITHUB_ENV"
           echo "ZAHL=${V#v}" >> "$GITHUB_ENV"
-          echo "DATEI=Lumen-Setup-${V#v}-windows-x64.exe" >> "$GITHUB_ENV"
+          echo "DATEI=Bobine-Setup-${V#v}-windows-x64.exe" >> "$GITHUB_ENV"
 
       - name: Formatierung
         run: |
@@ -117,10 +117,10 @@ jobs:
       - name: Bauen
         run: |
           mkdir -p dist
-          go build -trimpath -ldflags "-s -w -H windowsgui -X main.version=$FASSUNG" -o dist/Lumen.exe .
+          go build -trimpath -ldflags "-s -w -H windowsgui -X main.version=$FASSUNG" -o dist/Bobine.exe .
           ls -l dist
 
-      # Der eigene Player (player_windows.go): libmpv-2.dll neben Lumen.exe.
+      # Der eigene Player (player_windows.go): libmpv-2.dll neben Bobine.exe.
       # Für eine Veröffentlichung muss sie als eigene Vorab-Veröffentlichung
       # libmpv-* gepinnt sein (STRENG).
       - name: libmpv
@@ -192,7 +192,7 @@ jobs:
 
       # Die App wirklich starten: Fenster, WebView2, eingebaute Seite,
       # Server hinzufügen, die echte Web-App (von einem Schein-Server, der
-      # server/cmd/lumen/web ausliefert) mit „Server wechseln", Brücke,
+      # server/cmd/bobine/web ausliefert) mit „Server wechseln", Brücke,
       # externe Links, F11 und Player-Vollbild, der eigene Player (mpv mit
       # dem Testfilm: Bild, Zeit, Spuren, Fortschritt, Esc, Audio-Sitzung,
       # Mediensteuerung von Windows, Hardware-Beschleunigung),
@@ -201,12 +201,12 @@ jobs:
         timeout-minutes: 10
         shell: pwsh
         run: |
-          $web = (Resolve-Path ..\..\server\cmd\lumen\web).Path
+          $web = (Resolve-Path ..\..\server\cmd\bobine\web).Path
           $film = (Resolve-Path testfilm\testfilm.mkv).Path
-          $p = Start-Process -FilePath dist\Lumen.exe -ArgumentList '--selbsttest', "$PWD\selbsttest", '--selbsttest-web', $web, '--selbsttest-film', $film -PassThru -Wait
+          $p = Start-Process -FilePath dist\Bobine.exe -ArgumentList '--selbsttest', "$PWD\selbsttest", '--selbsttest-web', $web, '--selbsttest-film', $film -PassThru -Wait
           Get-Content selbsttest\protokoll.txt -ErrorAction SilentlyContinue
           if ($p.ExitCode -ne 0) {
-            Get-Content selbsttest\lumen.log -ErrorAction SilentlyContinue
+            Get-Content selbsttest\bobine.log -ErrorAction SilentlyContinue
             Write-Error "Selbsttest gescheitert ($($p.ExitCode))"
             exit 1
           }
@@ -249,39 +249,78 @@ jobs:
         shell: pwsh
         working-directory: desktop/windows/installer
         run: |
-          & $env:NSIS /V3 "/DVERSION=$env:ZAHL" "/DEXE=..\dist\Lumen.exe" "/DAUSGABE=..\dist\$env:DATEI" `
-            "/DWEBVIEW2_SETUP=MicrosoftEdgeWebview2Setup.exe" "/DLIBMPV=..\dist\libmpv-2.dll" "/DDOKU=..\..\.." lumen.nsi
+          & $env:NSIS /V3 "/DVERSION=$env:ZAHL" "/DEXE=..\dist\Bobine.exe" "/DAUSGABE=..\dist\$env:DATEI" `
+            "/DWEBVIEW2_SETUP=MicrosoftEdgeWebview2Setup.exe" "/DLIBMPV=..\dist\libmpv-2.dll" "/DDOKU=..\..\.." bobine.nsi
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           Get-Item "..\dist\$env:DATEI" | Format-List Name, Length
           $mb = [math]::Round((Get-Item "..\dist\$env:DATEI").Length / 1MB, 1)
           $dll = [math]::Round((Get-Item "..\dist\libmpv-2.dll").Length / 1MB, 1)
           "Installer: $mb MB (libmpv-2.dll ausgepackt: $dll MB)" | Tee-Object -FilePath $env:GITHUB_STEP_SUMMARY -Append
 
+      # Bobine hiess früher Lumen. Eine Lumen-Installation, wie ihr
+      # Installer sie hinterliess (Programmordner, Verknüpfungen, Eintrag
+      # unter „Apps", Serverliste, WebView2-Profil), hinlegen — der Bobine-
+      # Installer im nächsten Schritt muss sie übernehmen und entfernen.
+      - name: Lumen-Installation von früher hinlegen
+        shell: pwsh
+        run: |
+          $alt = "$env:LOCALAPPDATA\Programs\Lumen"
+          New-Item -ItemType Directory -Force $alt | Out-Null
+          Copy-Item dist\Bobine.exe "$alt\Lumen.exe"
+          Set-Content "$alt\Deinstallieren.exe" 'alt'
+          Set-Content "$alt\LICENSE.txt" 'alt'
+          $sh = New-Object -ComObject WScript.Shell
+          foreach ($l in "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Lumen.lnk", "$([Environment]::GetFolderPath('Desktop'))\Lumen.lnk") {
+            $k = $sh.CreateShortcut($l); $k.TargetPath = "$alt\Lumen.exe"; $k.Save()
+          }
+          $key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Lumen'
+          New-Item -Force $key | Out-Null
+          Set-ItemProperty $key DisplayName 'Lumen'
+          Set-ItemProperty $key InstallLocation $alt
+          New-Item -Force 'HKCU:\Software\Lumen' | Out-Null
+          Set-ItemProperty 'HKCU:\Software\Lumen' Pfad $alt
+          New-Item -ItemType Directory -Force "$env:APPDATA\Lumen", "$env:LOCALAPPDATA\Lumen\EBWebView\Default" | Out-Null
+          Set-Content "$env:APPDATA\Lumen\server.json" '[{"adresse":"http://nas-von-frueher:8097","name":"NAS von früher"}]'
+          Set-Content "$env:LOCALAPPDATA\Lumen\EBWebView\Default\Cookies" 'anmeldung'
+
       # Einmal still installieren und wieder entfernen: Liegen Programm,
-      # Startmenü-Eintrag und Deinstallation da, wo sie sollen?
+      # Startmenü-Eintrag und Deinstallation da, wo sie sollen? Und ist die
+      # Lumen-Installation übernommen und weg?
       - name: Installer ausprobieren
         shell: pwsh
         run: |
           $p = Start-Process -FilePath "dist\$env:DATEI" -ArgumentList '/S' -PassThru -Wait
           if ($p.ExitCode -ne 0) { Write-Error "Installer: $($p.ExitCode)"; exit 1 }
-          $ziel = "$env:LOCALAPPDATA\Programs\Lumen"
-          foreach ($d in "$ziel\Lumen.exe", "$ziel\libmpv-2.dll", "$ziel\Deinstallieren.exe", "$ziel\LICENSE.txt", "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Lumen.lnk") {
+          $ziel = "$env:LOCALAPPDATA\Programs\Bobine"
+          foreach ($d in "$ziel\Bobine.exe", "$ziel\libmpv-2.dll", "$ziel\Deinstallieren.exe", "$ziel\LICENSE.txt", "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Bobine.lnk") {
             if (-not (Test-Path $d)) { Write-Error "fehlt: $d"; exit 1 }
           }
-          $reg = Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Lumen'
+          $reg = Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Bobine'
           "$($reg.DisplayName) $($reg.DisplayVersion)"
-          & "$ziel\Lumen.exe" --version | Out-Host
+          & "$ziel\Bobine.exe" --version | Out-Host
+          # Lumen: übernommen und entfernt.
+          $desktop = [Environment]::GetFolderPath('Desktop')
+          foreach ($weg in "$env:LOCALAPPDATA\Programs\Lumen\Lumen.exe", "$env:LOCALAPPDATA\Programs\Lumen", "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Lumen.lnk", "$desktop\Lumen.lnk", 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Lumen', 'HKCU:\Software\Lumen', "$env:APPDATA\Lumen", "$env:LOCALAPPDATA\Lumen") {
+            if (Test-Path $weg) { Write-Error "Lumen: liegt noch da: $weg"; exit 1 }
+          }
+          if (-not (Select-String -Quiet -Path "$env:APPDATA\Bobine\server.json" -Pattern 'nas-von-frueher')) { Write-Error "Lumen: Serverliste nicht übernommen"; exit 1 }
+          if (-not (Test-Path "$env:LOCALAPPDATA\Bobine\EBWebView\Default\Cookies")) { Write-Error "Lumen: WebView2-Profil nicht übernommen"; exit 1 }
+          if (-not (Test-Path "$desktop\Bobine.lnk")) { Write-Error "Lumen hatte ein Desktop-Symbol, Bobine bekam keines"; exit 1 }
+          "Lumen übernommen: Serverliste, WebView2-Profil, Desktop-Symbol; alte Installation entfernt."
           # Der Deinstaller kopiert sich nach %TEMP% und kehrt sofort zurück.
           Start-Process -FilePath "$ziel\Deinstallieren.exe" -ArgumentList '/S' -Wait
-          for ($i = 0; $i -lt 30 -and (Test-Path "$ziel\Lumen.exe"); $i++) { Start-Sleep -Milliseconds 500 }
-          if (Test-Path "$ziel\Lumen.exe") { Write-Error "Deinstallation liess Lumen.exe zurück"; exit 1 }
+          for ($i = 0; $i -lt 30 -and (Test-Path "$ziel\Bobine.exe"); $i++) { Start-Sleep -Milliseconds 500 }
+          if (Test-Path "$ziel\Bobine.exe") { Write-Error "Deinstallation liess Bobine.exe zurück"; exit 1 }
           if (Test-Path "$ziel\libmpv-2.dll") { Write-Error "Deinstallation liess libmpv-2.dll zurück"; exit 1 }
-          if (Test-Path "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Lumen.lnk") { Write-Error "Startmenü-Eintrag blieb"; exit 1 }
+          if (Test-Path "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Bobine.lnk") { Write-Error "Startmenü-Eintrag blieb"; exit 1 }
+          if (Test-Path "$desktop\Bobine.lnk") { Write-Error "Desktop-Symbol blieb"; exit 1 }
+          # Ohne Rückfrage (/S) bleiben die Daten.
+          if (-not (Test-Path "$env:APPDATA\Bobine\server.json")) { Write-Error "Deinstallation löschte die Serverliste"; exit 1 }
           "Installieren und Entfernen in Ordnung."
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: lumen-windows-app
+          name: bobine-windows-app
           path: desktop/windows/dist/${{ env.DATEI }}
           if-no-files-found: error
           retention-days: 7

@@ -1,5 +1,5 @@
-// Lumen — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Lumen-Autoren
+// Bobine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -58,7 +58,7 @@ func TestErbenUndMehrzahl(t *testing.T) {
 	if got := T("en-GB", "nicht gefunden"); got != "Not found." {
 		t.Errorf("en-GB geerbt: %q", got)
 	}
-	if got := T("en-GB", "Diese Altersfreigabe kennt Lumen nicht. Möglich sind etwa 0, 6, 12, 16, 18, FSK 12 oder PG-13."); !strings.Contains(got, "recognise") {
+	if got := T("en-GB", "Diese Altersfreigabe kennt Bobine nicht. Möglich sind etwa 0, 6, 12, 16, 18, FSK 12 oder PG-13."); !strings.Contains(got, "recognise") {
 		t.Errorf("en-GB eigene Schreibweise: %q", got)
 	}
 	// Mehrzahl, auch im Schweizer Katalog.

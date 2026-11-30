@@ -1,5 +1,5 @@
-// Lumen — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Lumen-Autoren
+// Bobine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -8,9 +8,9 @@
 // Package uebernahme holt den eigenen Stand aus Emby oder Jellyfin:
 // was gesehen ist, wo man stehen geblieben ist, Favoriten, Bewertungen.
 //
-// Wer von Emby zu Lumen wechselt, soll nicht bei null anfangen. Jedes
+// Wer von Emby zu Bobine wechselt, soll nicht bei null anfangen. Jedes
 // Profil holt dabei nur seine eigenen Daten — mit dem eigenen Emby-
-// Benutzernamen und Passwort. Lumen merkt sich davon nichts: Das Passwort
+// Benutzernamen und Passwort. Bobine merkt sich davon nichts: Das Passwort
 // wird nur für die Anmeldung gebraucht, das Token von Emby lebt nur im
 // Arbeitsspeicher, bis die Daten geholt sind, und wird danach bei Emby
 // abgemeldet.
@@ -18,7 +18,7 @@
 // Emby und Jellyfin sprechen fast dieselbe Sprache (Jellyfin ist aus Emby
 // hervorgegangen). Unterschiede, die hier zählen: Jellyfin verlangt die
 // Angaben zum Gerät im Kopf „Authorization", ältere Emby-Fassungen nur in
-// „X-Emby-Authorization". Lumen schickt beide.
+// „X-Emby-Authorization". Bobine schickt beide.
 package uebernahme
 
 import (
@@ -35,10 +35,10 @@ import (
 	"strings"
 	"time"
 
-	"lumen/internal/netz"
+	"bobine/internal/netz"
 )
 
-// Grenzen gegen einen Server, der den Speicher von Lumen füllen will —
+// Grenzen gegen einen Server, der den Speicher von Bobine füllen will —
 // die Adresse tippt jemand ein, und was dort antwortet, muss nicht Emby
 // sein. Eine Seite mit 500 Titeln samt Pfaden und Kennungen ist ein paar
 // hundert Kilobyte gross; die Grenzen lassen echten Mediatheken viel Luft.
@@ -48,7 +48,7 @@ const (
 	// gesamtHoechstens: alle Antworten eines Laufs zusammen. Ohne diese
 	// Grenze könnte ein Server 100 Seiten zu je 4 MB schicken.
 	gesamtHoechstens = 64 << 20
-	// eintraegeJeSeite: mehr als verlangt (seite) nimmt Lumen hin, aber
+	// eintraegeJeSeite: mehr als verlangt (seite) nimmt Bobine hin, aber
 	// nicht beliebig viel mehr.
 	eintraegeJeSeite = 2 * seite
 	// EintraegeHoechstens: alle Titel eines Laufs zusammen.
@@ -60,7 +60,7 @@ const (
 // seite: so viele Titel je Abfrage.
 const seite = 500
 
-// ErrZuViel: Der Server hat mehr Titel geschickt, als Lumen annimmt.
+// ErrZuViel: Der Server hat mehr Titel geschickt, als Bobine annimmt.
 var ErrZuViel = errors.New("der Server hat zu viele Einträge geschickt")
 
 // ErrAnmeldung: Benutzername oder Passwort stimmen nicht.
@@ -138,17 +138,17 @@ func Verbinden(adresse string, client *http.Client) (*Server, error) {
 	u.RawQuery, u.Fragment = "", ""
 	if client == nil {
 		// Nur das Heimnetz: Emby und Jellyfin laufen dort. Eine Adresse
-		// im Internet hiesse, dass jemand Lumen als Werkzeug benutzt, um
+		// im Internet hiesse, dass jemand Bobine als Werkzeug benutzt, um
 		// fremde Rechner abzutasten oder Passwörter durchzuprobieren.
 		client = netz.Client(netz.Regeln{NurHeimnetz: true, GleicherHost: true, Zeitlimit: 30 * time.Second})
 	}
 	var g [8]byte
 	_, _ = rand.Read(g[:])
-	return &Server{basis: u, http: client, geraet: "lumen-" + hex.EncodeToString(g[:]), Art: "Emby"}, nil
+	return &Server{basis: u, http: client, geraet: "lumen-" /* bleibt: Emby kennt das Gerät unter dieser Kennung */ + hex.EncodeToString(g[:]), Art: "Emby"}, nil
 }
 
 func (s *Server) kopf() string {
-	k := fmt.Sprintf(`MediaBrowser Client="Lumen", Device="Lumen", DeviceId="%s", Version="1.0"`, s.geraet)
+	k := fmt.Sprintf(`MediaBrowser Client="Bobine", Device="Bobine", DeviceId="%s", Version="1.0"`, s.geraet)
 	if s.token != "" {
 		k += fmt.Sprintf(`, Token="%s"`, s.token)
 	}
@@ -294,7 +294,7 @@ func (s *Server) Anmelden(ctx context.Context, name, passwort string) error {
 }
 
 // Abmelden macht das Token bei Emby ungültig und vergisst es. Fehler
-// zählen nicht: Das Token ist danach auf jeden Fall aus Lumen weg.
+// zählen nicht: Das Token ist danach auf jeden Fall aus Bobine weg.
 func (s *Server) Abmelden(ctx context.Context) {
 	if s.token != "" {
 		ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
@@ -327,7 +327,7 @@ type Eintrag struct {
 	// Sterne 1–5, 0 = keine Bewertung.
 	Sterne int
 	// Zuletzt: wann Emby es zuletzt abgespielt hat. Nur, um die
-	// Reihenfolge von „Weiterschauen" zu übernehmen — Lumen speichert
+	// Reihenfolge von „Weiterschauen" zu übernehmen — Bobine speichert
 	// den Zeitpunkt nicht.
 	Zuletzt time.Time
 }
@@ -427,7 +427,7 @@ func (s *Server) titelHolenMit(ctx context.Context, typen, filter string, extra 
 
 // titelSeite ist eine Antwort von /Users/{id}/Items. Sie wird gelesen,
 // während sie ankommt, und die Titel werden dabei gezählt: Bei mehr als
-// eintraegeJeSeite bricht Lumen ab, statt erst alles in den Speicher zu
+// eintraegeJeSeite bricht Bobine ab, statt erst alles in den Speicher zu
 // holen und dann nachzuzählen.
 type titelSeite struct {
 	Items            []rohTitel
@@ -536,7 +536,7 @@ func (s *Server) FilmeUndSerien(ctx context.Context, fertig func(int)) ([]Eintra
 	return s.titelHolen(ctx, "Movie,Series", "", fertig)
 }
 
-// sterne rechnet die Bewertung um. Emby bewertet von 0 bis 10, Lumen mit
+// sterne rechnet die Bewertung um. Emby bewertet von 0 bis 10, Bobine mit
 // 1 bis 5 Sternen. Ein „Daumen hoch" ohne eigene Note gilt als vier
 // Sterne. Jellyfin schreibt beim „Gefällt mir" aber zugleich Rating 10 —
 // das ist kein „volle Punktzahl", sondern derselbe Daumen. Ein „Gefällt

@@ -1,5 +1,5 @@
-// Lumen — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Lumen-Autoren
+// Bobine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -19,8 +19,8 @@ import (
 	"testing"
 	"time"
 
-	"lumen/internal/store"
-	"lumen/internal/stream"
+	"bobine/internal/store"
+	"bobine/internal/stream"
 )
 
 // PIN ändern: mit dem alten Code, sonst 403 „falsch".
@@ -387,7 +387,7 @@ func TestPinZuruecksetzenVergisstVerlauf(t *testing.T) {
 
 	beendenVerzug = func() time.Duration { return 0 }
 	defer func() { beendenVerzug = func() time.Duration { return 20 * time.Second } }()
-	// Die Verwaltung wählt keine PIN: Lumen vergibt einen Einmal-Code.
+	// Die Verwaltung wählt keine PIN: Bobine vergibt einen Einmal-Code.
 	resp, raw := h.do("PUT", "/api/v1/admin/accounts/"+lea.ID+"/sperre", `{"art":"pin"}`, h.tok)
 	var zurueck struct{ EinmalCode string }
 	_ = json.Unmarshal(raw, &zurueck)
@@ -603,7 +603,7 @@ func TestBremseUnterwegsGetrenntVonZuHause(t *testing.T) {
 	}
 }
 
-// Nach einem Zurücksetzen mit Passwort (lumen zuruecksetzen --art password)
+// Nach einem Zurücksetzen mit Passwort (bobine zuruecksetzen --art password)
 // nennt die Antwort die Art; ohne neuArt gilt sie, und eine zu kurze
 // Eingabe kommt mit eigener Meldung zurück, statt als PIN zu gelten.
 func TestEinmalCodeNenntArt(t *testing.T) {
@@ -637,7 +637,7 @@ func TestEinmalCodeNenntArt(t *testing.T) {
 	}
 }
 
-// Ein Einmal-Code gilt 72 Stunden; danach sagt Lumen (nur wer den Code
+// Ein Einmal-Code gilt 72 Stunden; danach sagt Bobine (nur wer den Code
 // kennt), dass die Verwaltung einen neuen vergeben muss.
 func TestEinmalCodeLaeuftAb(t *testing.T) {
 	h := newHarness(t)

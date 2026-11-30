@@ -1,5 +1,5 @@
-// Lumen — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Lumen-Autoren
+// Bobine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -44,8 +44,8 @@ import (
 	"os"
 	"time"
 
-	"lumen/internal/store"
-	"lumen/internal/vorspann"
+	"bobine/internal/store"
+	"bobine/internal/vorspann"
 )
 
 const (
@@ -149,7 +149,7 @@ func (s *Server) erkennungDurchgang(ctx context.Context, hoechstens time.Duratio
 
 // erkennungWarten: Wiedergabe hat Vorrang — jede, nicht nur Umwandlungen:
 // Auch eine direkte Wiedergabe liest von derselben Platte. false, wenn
-// Lumen herunterfährt oder das Nachtfenster vorbei ist (dann geht es in
+// Bobine herunterfährt oder das Nachtfenster vorbei ist (dann geht es in
 // der nächsten Nacht weiter).
 func (s *Server) erkennungWarten(ctx context.Context) bool {
 	for s.live != nil && s.live.Load().Total > 0 {
@@ -176,7 +176,7 @@ type abdruecke struct {
 }
 
 // erkennungSerie untersucht die offenen Folgen einer Serie. Gibt zurück,
-// wie viele es waren, und ob weitergemacht werden soll (false: Lumen
+// wie viele es waren, und ob weitergemacht werden soll (false: Bobine
 // fährt herunter oder die Zeit bis „bis" ist um).
 func (s *Server) erkennungSerie(ctx context.Context, serieID string, bis time.Time, lauf *erkennungLauf) (int, bool) {
 	dateien, err := s.st.ErkennungSerie(ctx, serieID, vorspann.Fassung)

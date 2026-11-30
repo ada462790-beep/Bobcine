@@ -1,5 +1,5 @@
-// Lumen — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Lumen-Autoren
+// Bobine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -505,7 +505,7 @@ func hashSecret(secret string) (salt, hash []byte, err error) {
 // nichts. Für Anfragen ohne Profil oder ohne Sperre: Sonst verriete die
 // kürzere Antwortzeit, welche Profilnamen es gibt und welche einen PIN haben.
 func Blindrechnen(secret string) {
-	_, _ = pbkdf2.Key(sha256.New, secret, []byte("lumen-blind-salz"), pbkdf2Rounds, 32)
+	_, _ = pbkdf2.Key(sha256.New, secret, []byte("bobine-blind-salz"), pbkdf2Rounds, 32)
 }
 
 // CheckSecret prüft PIN oder Passwort in gleichbleibender Zeit.
@@ -716,7 +716,7 @@ func (s *Store) RevokeToken(ctx context.Context, tokenHash []byte) error {
 // aber nicht der Prüfwert selbst: mit dem lässt sich ein Medienschlüssel
 // nachprüfen, und er soll den Server nicht verlassen.
 func GeraeteKennung(tokenHash []byte) string {
-	sum := sha256.Sum256(append([]byte("lumen-geraet:"), tokenHash...))
+	sum := sha256.Sum256(append([]byte("lumen-geraet:") /* bleibt: Gerätekennungen */, tokenHash...))
 	return hex.EncodeToString(sum[:12])
 }
 

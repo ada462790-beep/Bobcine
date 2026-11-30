@@ -1,5 +1,5 @@
-// Lumen — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Lumen-Autoren
+// Bobine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -56,8 +56,8 @@ import (
 	"sync"
 	"time"
 
-	"lumen/internal/store"
-	"lumen/internal/stream"
+	"bobine/internal/store"
+	"bobine/internal/stream"
 )
 
 type hintergrundZustand struct {
@@ -199,7 +199,7 @@ const (
 const vorbereitenPause = 24 * time.Hour
 
 // formatFehler: Meldungen von FFmpeg, die sagen, dass die Datei selbst
-// kaputt oder unlesbar ist. Nur dann merkt Lumen sich das dauerhaft (bis
+// kaputt oder unlesbar ist. Nur dann merkt Bobine sich das dauerhaft (bis
 // sich die Datei ändert). Alles andere — „No space left on device",
 // „Killed", ein verschwundenes Laufwerk — kann morgen schon gehen.
 var formatFehler = []string{
@@ -230,7 +230,7 @@ func (s *Server) dateiVorbereiten(ctx context.Context, fileID string) {
 	if err != nil || f.Missing || f.DurationMS <= 0 || f.Defekt != "" {
 		return
 	}
-	// Schon in diesem Lauf von Lumen fertig vorbereitet, und die Datei ist
+	// Schon in diesem Lauf von Bobine fertig vorbereitet, und die Datei ist
 	// dieselbe: nichts anfassen. Der Durchgang alle sechs Stunden sah sonst
 	// jede Datei in der Mediathek an (os.Stat) und las für jede die
 	// Vorschaubilder-, Untertitel- und Fehlerordner — das weckte die
@@ -354,7 +354,7 @@ func (s *Server) trickplayOrdner(fileID string) string {
 }
 
 // trickplayFertig: Gibt es Vorschaubilder, und gehören sie zu dieser
-// Fassung der Datei? Ordner älterer Fassungen von Lumen tragen keine
+// Fassung der Datei? Ordner älterer Fassungen von Bobine tragen keine
 // Kennung; bei ihnen muss wenigstens die Laufzeit passen (sonst wäre die
 // ganze Mediathek nach dem Update noch einmal zu lesen).
 func trickplayFertig(ordner string, f *store.MediaFile) bool {
@@ -472,7 +472,7 @@ func (s *Server) vorratVermerk(fileID string) string {
 
 // vorratPruefen wirft den Untertitel-Vorrat einer Datei weg, wenn er zu
 // einer früheren Fassung gehört (Datei am selben Pfad ersetzt). Vorrat
-// älterer Fassungen von Lumen hat keinen Vermerk und bleibt.
+// älterer Fassungen von Bobine hat keinen Vermerk und bleibt.
 func (s *Server) vorratPruefen(f *store.MediaFile) {
 	if !gueltigeKennung(f.ID) {
 		return

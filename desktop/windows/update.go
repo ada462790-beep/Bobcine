@@ -1,5 +1,5 @@
-// Lumen — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Lumen-Autoren
+// Bobine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -7,10 +7,10 @@
 
 package main
 
-// Der Update-Hinweis. Lumen für Windows aktualisiert sich nicht selbst:
+// Der Update-Hinweis. Bobine für Windows aktualisiert sich nicht selbst:
 // Es fragt höchstens einmal am Tag bei GitHub, ob es eine neuere Fassung
 // gibt, und bietet sie dezent an. Lädt jemand sie, prüft die App sie wie
-// ein Lumen-Server sein eigenes Update (server/internal/update):
+// ein Bobine-Server sein eigenes Update (server/internal/update):
 //
 //  1. Die Unterschrift unter pruefsummen.txt muss vom Schlüssel der
 //     Veröffentlichungen stammen (der öffentliche Teil steht unten).
@@ -44,15 +44,40 @@ import (
 // Variable nur, damit Tests einen eigenen einsetzen können.
 var signierSchluessel = "YqAofSZ1cBwbDGujXUZ4I7ufwml5UKphGbgawreXiHM="
 
-const fassungsPraefix = "# lumen-version:"
+// Die Fassungszeile in pruefsummen.txt — unter dem heutigen Namen und unter
+// dem von früher (Bobine hiess Lumen). Gelesen werden beide; nennen sie
+// verschiedene Fassungen, wird nichts angeboten.
+const (
+	fassungsPraefix    = "# bobine-version:"
+	altFassungsPraefix = "# lumen-version:"
+)
 
 // Installer, die grösser sind, sind keine.
 const maxInstaller = 200 << 20
 
 // InstallerName ist der Name, unter dem release.yml den Installer
-// anhängt: Lumen-Setup-0.4.0-windows-x64.exe.
+// anhängt: Bobine-Setup-0.4.0-windows-x64.exe.
 func InstallerName(v string) string {
+	return "Bobine-Setup-" + strings.TrimPrefix(v, "v") + "-windows-x64.exe"
+}
+
+// AltInstallerName: so hiess der Installer, als Bobine noch Lumen hiess.
+// Die Veröffentlichungen hängen ihn eine Weile zusätzlich an (für die
+// Windows-App einer Lumen-Fassung); genommen wird er nur, wenn der neue
+// fehlt.
+func AltInstallerName(v string) string {
 	return "Lumen-Setup-" + strings.TrimPrefix(v, "v") + "-windows-x64.exe"
+}
+
+// installerName: der Installer, den diese Veröffentlichung hat — leer, wenn
+// keiner.
+func (v *Veroeffentlichung) installerName() string {
+	for _, n := range []string{InstallerName(v.Version), AltInstallerName(v.Version)} {
+		if _, ok := v.dateien[n]; ok {
+			return n
+		}
+	}
+	return ""
 }
 
 type Aktualisierer struct {
@@ -83,7 +108,7 @@ func (u *Aktualisierer) holen(ctx context.Context, adresse, accept string) (*htt
 		return nil, err
 	}
 	req.Header.Set("Accept", accept)
-	req.Header.Set("User-Agent", "LumenDesktop/"+u.Version)
+	req.Header.Set("User-Agent", "BobineDesktop/"+u.Version)
 	resp, err := u.client().Do(req)
 	if err != nil {
 		return nil, err
@@ -128,16 +153,15 @@ func (u *Aktualisierer) Neueste(ctx context.Context) (*Veroeffentlichung, error)
 // HatInstaller sagt, ob die Veröffentlichung einen Windows-Installer hat.
 // Ältere haben keinen; dann gibt es auch nichts anzubieten.
 func (v *Veroeffentlichung) HatInstaller() bool {
-	_, ok := v.dateien[InstallerName(v.Version)]
-	return ok
+	return v.installerName() != ""
 }
 
 // InstallerLaden holt den Installer in den Ordner und prüft ihn. Zurück
 // kommt der Pfad der geprüften Datei.
 func (u *Aktualisierer) InstallerLaden(ctx context.Context, v *Veroeffentlichung, ordner string) (string, error) {
-	name := InstallerName(v.Version)
+	name := v.installerName()
 	adresse, ok := v.dateien[name]
-	if !ok {
+	if name == "" || !ok {
 		return "", fmt.Errorf("%s hat keinen Windows-Installer", v.Tag)
 	}
 	summenAdr, ok1 := v.dateien["pruefsummen.txt"]
@@ -212,12 +236,20 @@ func pruefeSummen(summen, sigB64 []byte, tag string) error {
 	if !unterschrieben(summen, sigB64) {
 		return errors.New("die Unterschrift der Veröffentlichung stimmt nicht")
 	}
-	v := ""
+	v, widerspruch := "", false
 	for _, z := range strings.Split(string(summen), "\n") {
-		if rest, ok := strings.CutPrefix(strings.TrimSpace(z), fassungsPraefix); ok {
-			v = strings.TrimSpace(rest)
-			break
+		for _, p := range []string{fassungsPraefix, altFassungsPraefix} {
+			if rest, ok := strings.CutPrefix(strings.TrimSpace(z), p); ok {
+				rest = strings.TrimSpace(rest)
+				if v != "" && rest != v {
+					widerspruch = true
+				}
+				v = rest
+			}
 		}
+	}
+	if widerspruch {
+		v = ""
 	}
 	ohneV := func(s string) string { return strings.TrimPrefix(strings.TrimSpace(s), "v") }
 	if v == "" || ohneV(tag) == "" || ohneV(v) != ohneV(tag) {
@@ -278,7 +310,7 @@ func fassungsTeile(v string) [3]int {
 // ---------------------------------------------------------------- Stand
 
 // updateDatei merkt sich, wann zuletzt gefragt wurde und was es gab —
-// so fragt Lumen höchstens einmal am Tag.
+// so fragt Bobine höchstens einmal am Tag.
 type updateDatei struct {
 	Geprueft        time.Time `json:"geprueft"`
 	Neueste         string    `json:"neueste,omitempty"`

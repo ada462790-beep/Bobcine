@@ -1,5 +1,5 @@
-// Lumen — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Lumen-Autoren
+// Bobine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -11,13 +11,13 @@ import (
 	"context"
 	"testing"
 
-	"lumen/internal/uebernahme/nachbau"
+	"bobine/internal/uebernahme/nachbau"
 )
 
-// Lumen auf dem NAS unter /volume1/video, Emby im Docker-Behälter unter
+// Bobine auf dem NAS unter /volume1/video, Emby im Docker-Behälter unter
 // /media — oder unter Windows mit Laufwerksbuchstaben.
-func lumenOrte() []LumenOrt {
-	return []LumenOrt{
+func eigeneOrte() []BobineOrt {
+	return []BobineOrt{
 		{ItemID: "matrix", Kind: "movie", Pfade: []string{"/volume1/video/_filme/Matrix (1999)/Matrix (1999).mkv"}, Groessen: []int64{1000}},
 		{ItemID: "heidi", Kind: "movie", Pfade: []string{"/volume1/video/_filme/Heidi (2015)/BDMV/STREAM/00001.m2ts"}},
 		// Zwei Filme mit demselben Dateinamen — nur die Grösse trennt.
@@ -53,7 +53,7 @@ func TestZuordnungenPlanen(t *testing.T) {
 		{Typ: "Movie", Name: "Kaputt", Pfad: "/media/_filme/Matrix (1999)/Matrix (1999).mkv",
 			Kennungen: map[string]string{"tmdb": "../account", "imdb": "nm123"}},
 	}
-	plan := ZuordnungenPlanen(emby, lumenOrte())
+	plan := ZuordnungenPlanen(emby, eigeneOrte())
 	je := map[string]Zuordnung{}
 	for _, z := range plan.Zuordnungen {
 		je[z.ItemID] = z
@@ -119,7 +119,7 @@ func TestFilmeUndSerienHolen(t *testing.T) {
 		if err != nil || len(liste) != 2 {
 			t.Fatalf("%s: %v %+v", art, err, liste)
 		}
-		plan := ZuordnungenPlanen(liste, lumenOrte())
+		plan := ZuordnungenPlanen(liste, eigeneOrte())
 		if len(plan.Zuordnungen) != 2 {
 			t.Errorf("%s: %+v", art, plan)
 		}

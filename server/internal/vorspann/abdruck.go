@@ -1,5 +1,5 @@
-// Lumen — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Lumen-Autoren
+// Bobine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -39,7 +39,7 @@ import (
 )
 
 // Die Masse des Abdrucks. Wer hier etwas ändert, erhöht Fassung — sonst
-// vergliche Lumen Abdrücke, die nicht zusammenpassen, und die
+// vergliche Bobine Abdrücke, die nicht zusammenpassen, und die
 // gespeicherten Ergebnisse würden nie neu gerechnet.
 const (
 	Abtastrate = 5512

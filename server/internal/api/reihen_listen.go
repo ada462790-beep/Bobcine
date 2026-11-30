@@ -1,5 +1,5 @@
-// Lumen — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Lumen-Autoren
+// Bobine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -12,10 +12,10 @@ import (
 	"net/http"
 	"sync"
 
-	"lumen/internal/store"
+	"bobine/internal/store"
 )
 
-// ReihenBilden lässt Lumen die Filmreihen neu erkennen. Läuft nach jedem
+// ReihenBilden lässt Bobine die Filmreihen neu erkennen. Läuft nach jedem
 // Durchlauf, nach dem Holen der Metadaten und einmal beim Start.
 // Nie zweimal gleichzeitig: beim Start, nach dem Prüfen zweier
 // Bibliotheken und nach den Metadaten kann es sich überschneiden.
@@ -132,12 +132,12 @@ const reiheMindestens = 2
 // reiheMindestensFuer: Eine Reihe aus einer NFO-Datei (<set> aus Emby,
 // Kodi, Jellyfin) hat jemand selbst angelegt — sie zeigt sich wie bei
 // Emby auch mit nur einem vorhandenen Film. Vorher fehlten solche Reihen
-// in Lumen (Emby 239 Reihen, Lumen 233). Selbst erkannte und TMDb-Reihen
+// in Bobine (Emby 239 Reihen, Bobine 233). Selbst erkannte und TMDb-Reihen
 // brauchen zwei Filme — TMDb-Reihen mit einem Film zeigen sich, wenn die
 // Sammlung mehr hat (reihenSicht.zeigt; alle Stellen fragen dort).
 func reiheMindestensFuer(source string) int {
 	// Reihen, die der Besitzer selbst gepflegt hat (NFO-Sets, aus Emby
-	// übernommen), zeigt Lumen wie Emby schon ab einem Film.
+	// übernommen), zeigt Bobine wie Emby schon ab einem Film.
 	if source == "nfo" || source == "emby" {
 		return 1
 	}

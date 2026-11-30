@@ -1,5 +1,5 @@
-// Lumen — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Lumen-Autoren
+// Bobine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -17,7 +17,7 @@ import (
 	"strconv"
 	"time"
 
-	"lumen/internal/store"
+	"bobine/internal/store"
 )
 
 func (s *Server) sicherungsOrdner() string { return filepath.Join(s.dataDir, "sicherungen") }
@@ -68,7 +68,7 @@ func (s *Server) adminSicherungen(w http.ResponseWriter, r *http.Request) {
 		"zuletzt":      s.st.Setting(r.Context(), "sicherung.zuletzt", ""),
 		"fehler":       s.st.Setting(r.Context(), "sicherung.fehler", ""),
 		"generationen": store.SicherungsGenerationen,
-		"hinweis": tr(w, "Lumen behält genau zwei Sicherungen, die neueste und die davor. Mehr wären ein "+
+		"hinweis": tr(w, "Bobine behält genau zwei Sicherungen, die neueste und die davor. Mehr wären ein "+
 			"Tagebuch darüber, wer wann wo im Film stand."),
 	})
 }
@@ -88,12 +88,12 @@ func (s *Server) adminWiederherstellen(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusNotFound, "diese sicherung gibt es nicht")
 		return
 	}
-	if err := store.Wiederherstellen(s.sicherungsOrdner(), nr, filepath.Join(s.dataDir, "lumen.db")); err != nil {
+	if err := store.Wiederherstellen(s.sicherungsOrdner(), nr, filepath.Join(s.dataDir, store.DateiName)); err != nil {
 		fail(w, http.StatusConflict, err.Error())
 		return
 	}
-	s.st.Log(r.Context(), "warn", "sicherung", "Wiederherstellen gewählt — Lumen startet neu")
-	ok(w, map[string]string{"status": tr(w, "Lumen startet neu und nimmt die Sicherung.")})
+	s.st.Log(r.Context(), "warn", "sicherung", "Wiederherstellen gewählt — Bobine startet neu")
+	ok(w, map[string]string{"status": tr(w, "Bobine startet neu und nimmt die Sicherung.")})
 	go func() {
 		time.Sleep(time.Second)
 		if err := s.neustarten(); err != nil {

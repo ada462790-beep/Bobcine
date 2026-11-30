@@ -1,5 +1,5 @@
-// Lumen — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Lumen-Autoren
+// Bobine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -10,7 +10,7 @@
 //
 // Wer seine Sammlung über Jahre mit einem dieser Programme gepflegt hat,
 // hat Titel, Beschreibungen, Kennungen und Poster schon auf der Platte —
-// oft von Hand berichtigt. Das soll Lumen nicht überschreiben, sondern
+// oft von Hand berichtigt. Das soll Bobine nicht überschreiben, sondern
 // übernehmen: Eine Kennung in der NFO spart die unsichere Suche nach dem
 // Titel, und ein selbst gewähltes Poster ist besser als das, was TMDb
 // gerade vorne hat.
@@ -27,10 +27,10 @@ import (
 	"strconv"
 	"strings"
 
-	"lumen/internal/store"
+	"bobine/internal/store"
 )
 
-// NFO ist, was Lumen aus einer NFO-Datei braucht.
+// NFO ist, was Bobine aus einer NFO-Datei braucht.
 type NFO struct {
 	Art           string `json:"art"` // movie | tvshow | episodedetails | season
 	Titel         string `json:"titel,omitempty"`
@@ -57,7 +57,7 @@ type NFO struct {
 	IMDb            string `json:"imdb,omitempty"`
 	TVDb            string `json:"tvdb,omitempty"`
 
-	// Was Emby, Jellyfin und Kodi ausserdem schreiben. Lumen zeigt es auf
+	// Was Emby, Jellyfin und Kodi ausserdem schreiben. Bobine zeigt es auf
 	// der Titelseite wie die Angaben von TMDb.
 	Besetzung []NFOPerson `json:"besetzung,omitempty"`
 	Regie     []string    `json:"regie,omitempty"`
@@ -221,7 +221,7 @@ var (
 
 // LeseNFO liest eine NFO-Datei. Neben XML kennt Kodi die „Link-NFO": eine
 // Datei, in der nur die Adresse bei IMDb oder TMDb steht — auch die gilt.
-// Grosse Dateien sind keine NFO; mehr als ein MiB liest Lumen nicht.
+// Grosse Dateien sind keine NFO; mehr als ein MiB liest Bobine nicht.
 func LeseNFO(pfad string) (*NFO, error) {
 	f, err := os.Open(pfad)
 	if err != nil {

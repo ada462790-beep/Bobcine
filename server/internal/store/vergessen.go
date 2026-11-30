@@ -1,5 +1,5 @@
-// Lumen — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Lumen-Autoren
+// Bobine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -247,8 +247,8 @@ func (s *Store) PrefLoeschen(ctx context.Context, accountID, key string) error {
 
 // SicherungenVergessen löscht den privaten Stand eines Profils auch aus
 // den Sicherungen im Ordner. Sonst stünde nach einem Zurücksetzen alles
-// Gelöschte in lumen-1.db weiter — lesbar für jeden mit Zugriff auf die
-// Dateien, und mit „Wiederherstellen" sogar wieder in Lumen. Danach wird
+// Gelöschte in bobine-1.db weiter — lesbar für jeden mit Zugriff auf die
+// Dateien, und mit „Wiederherstellen" sogar wieder in Bobine. Danach wird
 // jede Sicherung neu geschrieben (VACUUM), damit auch freie Seiten leer
 // sind, und geprüft.
 //

@@ -1,5 +1,5 @@
-// Lumen — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Lumen-Autoren
+// Bobine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -32,7 +32,7 @@ func init() {
 }
 
 const (
-	fensterKlasse = "LumenDesktopFenster"
+	fensterKlasse = "BobineDesktopFenster"
 	wmAuftrag     = wmApp + 1
 
 	// Einträge im Systemmenü (Alt+Leertaste). Unter 0xF000 und durch 16
@@ -80,17 +80,21 @@ func starten(opt optionen) int {
 			opt.selbsttest = abs
 		}
 		os.MkdirAll(opt.selbsttest, 0o755)
-		os.Setenv("LUMEN_DESKTOP_DATEN", filepath.Join(opt.selbsttest, "daten"))
+		os.Setenv("BOBINE_DESKTOP_DATEN", filepath.Join(opt.selbsttest, "daten"))
 	}
+	uebernahme := datenUebernehmen()
 	ordner, lokal := einstellungsOrdner(), lokalerOrdner()
 	os.MkdirAll(ordner, 0o700)
 	os.MkdirAll(lokal, 0o700)
 	logEinrichten(lokal, opt.selbsttest)
-	log.Printf("Lumen für Windows %s startet", version)
+	log.Printf("Bobine für Windows %s startet", version)
+	for _, m := range uebernahme {
+		log.Printf("Daten von Lumen: %s", m)
+	}
 
 	// Nur ein Fenster: Ein zweiter Start holt das erste nach vorn.
 	if opt.selbsttest == "" {
-		name, _ := windows.UTF16PtrFromString("Local\\LumenDesktopEinzeln")
+		name, _ := windows.UTF16PtrFromString("Local\\BobineDesktopEinzeln")
 		h, err := windows.CreateMutex(nil, false, name)
 		if errors.Is(err, windows.ERROR_ALREADY_EXISTS) {
 			if hwnd, _, _ := pFindWindowW.Call(uintptr(unsafe.Pointer(utf16(fensterKlasse))), 0); hwnd != 0 {
@@ -106,15 +110,15 @@ func starten(opt optionen) int {
 
 	// Ohne WebView2 geht nichts. Auf Windows 11 ist es immer da, auf
 	// Windows 10 fast immer; sonst bringt es der Installer mit. Fehlt es
-	// trotzdem (etwa nach einer Bereinigung), sagt Lumen es klar.
+	// trotzdem (etwa nach einer Bereinigung), sagt Bobine es klar.
 	laufzeit, err := webviewloader.GetAvailableCoreWebView2BrowserVersionString("")
 	if err != nil || laufzeit == "" {
 		log.Printf("WebView2 fehlt: %v", err)
-		text := "Lumen needs the Microsoft Edge WebView2 Runtime, which isn't installed on this computer.\n\nDownload it now from Microsoft?"
+		text := "Bobine needs the Microsoft Edge WebView2 Runtime, which isn't installed on this computer.\n\nDownload it now from Microsoft?"
 		if deutsch() {
-			text = "Lumen braucht die Microsoft-Edge-WebView2-Laufzeit, und die fehlt auf diesem Rechner.\n\nJetzt bei Microsoft herunterladen?"
+			text = "Bobine braucht die Microsoft-Edge-WebView2-Laufzeit, und die fehlt auf diesem Rechner.\n\nJetzt bei Microsoft herunterladen?"
 		}
-		if meldungsfenster(0, text, "Lumen", mbYesNo|mbIconWarning) == idYes {
+		if meldungsfenster(0, text, "Bobine", mbYesNo|mbIconWarning) == idYes {
 			shellOeffnen(webview2Download, "")
 		}
 		return 1
@@ -164,13 +168,16 @@ func starten(opt optionen) int {
 	return 0
 }
 
-// logEinrichten schreibt das Protokoll nach %LOCALAPPDATA%\Lumen\lumen.log
+// logEinrichten schreibt das Protokoll nach %LOCALAPPDATA%\Bobine\bobine.log
 // (ein Fensterprogramm hat keine Konsole). Wird es zu gross, beginnt es neu.
 func logEinrichten(lokal, selbsttest string) {
-	pfad := filepath.Join(lokal, "lumen.log")
+	pfad := filepath.Join(lokal, "bobine.log")
 	if selbsttest != "" {
-		pfad = filepath.Join(selbsttest, "lumen.log")
+		pfad = filepath.Join(selbsttest, "bobine.log")
 	}
+	// Das Protokoll aus der Zeit, als Bobine Lumen hiess, zog mit dem
+	// Ordner um; es wird nicht mehr gebraucht.
+	_ = os.Remove(filepath.Join(lokal, "lumen.log"))
 	if st, err := os.Stat(pfad); err == nil && st.Size() > 1<<20 {
 		os.Remove(pfad)
 	}
@@ -216,7 +223,7 @@ func (f *fenster) erstellen() error {
 	breite, hoehe := uintptr(1280*dpi/96), uintptr(800*dpi/96)
 	hwnd, _, err := pCreateWindowExW.Call(0,
 		uintptr(unsafe.Pointer(utf16(fensterKlasse))),
-		uintptr(unsafe.Pointer(utf16("Lumen"))),
+		uintptr(unsafe.Pointer(utf16("Bobine"))),
 		wsOverlappedWindow|wsClipChildren,
 		0x80000000, 0x80000000, breite, hoehe, // CW_USEDEFAULT
 		0, 0, inst, 0)
@@ -252,9 +259,9 @@ func (f *fenster) systemmenue() {
 	if m == 0 {
 		return
 	}
-	wechseln, vollbild, ueber := "Switch Server…\tCtrl+Shift+S", "Full Screen\tF11", "About Lumen"
+	wechseln, vollbild, ueber := "Switch Server…\tCtrl+Shift+S", "Full Screen\tF11", "About Bobine"
 	if deutsch() {
-		wechseln, vollbild, ueber = "Server wechseln …\tStrg+Umschalt+S", "Vollbild\tF11", "Über Lumen"
+		wechseln, vollbild, ueber = "Server wechseln …\tStrg+Umschalt+S", "Vollbild\tF11", "Über Bobine"
 	}
 	pAppendMenuW.Call(m, mfSeparator, 0, 0)
 	pAppendMenuW.Call(m, mfString, idWechseln, uintptr(unsafe.Pointer(utf16(wechseln))))
@@ -264,11 +271,11 @@ func (f *fenster) systemmenue() {
 
 func (f *fenster) ueber() {
 	laufzeit, _ := webviewloader.GetAvailableCoreWebView2BrowserVersionString("")
-	text := fmt.Sprintf("Lumen for Windows %s\nWebView2 %s\n\nFree software under the GNU Affero General Public License v3.\nSource code: https://github.com/%s", version, laufzeit, repository)
-	titel := "About Lumen"
+	text := fmt.Sprintf("Bobine for Windows %s\nWebView2 %s\n\nFree software under the GNU Affero General Public License v3.\nSource code: https://github.com/%s", version, laufzeit, repository)
+	titel := "About Bobine"
 	if deutsch() {
-		text = fmt.Sprintf("Lumen für Windows %s\nWebView2 %s\n\nFreie Software unter der GNU Affero General Public License v3.\nQuelltext: https://github.com/%s", version, laufzeit, repository)
-		titel = "Über Lumen"
+		text = fmt.Sprintf("Bobine für Windows %s\nWebView2 %s\n\nFreie Software unter der GNU Affero General Public License v3.\nQuelltext: https://github.com/%s", version, laufzeit, repository)
+		titel = "Über Bobine"
 	}
 	meldungsfenster(f.hwnd, text, titel, mbOK|mbIconInfo)
 }
@@ -495,8 +502,8 @@ func (f *fenster) webviewEinrichten(lokal string) error {
 		if s2 := s.GetICoreWebView2Settings2(); s2 != nil {
 			o := com(unsafe.Pointer(s2))
 			ua, ok := comText(o, settingsGetUserAgent)
-			if ok && !strings.Contains(ua, "LumenDesktop/") {
-				neu, _ := windows.UTF16PtrFromString(ua + " LumenDesktop/" + version)
+			if ok && !strings.Contains(ua, "BobineDesktop/") {
+				neu, _ := windows.UTF16PtrFromString(ua + " BobineDesktop/" + version)
 				if hr := comAufruf(o, settingsPutUserAgent, uintptr(unsafe.Pointer(neu))); hr != 0 {
 					log.Printf("User-Agent: %#x", hr)
 				}
@@ -537,7 +544,9 @@ func (f *fenster) webviewEinrichten(lokal string) error {
 	return nil
 }
 
-// eingebauteSeite beantwortet http://lumen.localhost/… aus der .exe.
+// eingebauteSeite beantwortet http://lumen.localhost/… aus der .exe (der
+// Name bleibt aus der Zeit, als Bobine Lumen hiess: er ist der Ursprung
+// der eingebauten Seite im WebView2-Profil).
 func (f *fenster) eingebauteSeite(req *edge.ICoreWebView2WebResourceRequest, args *edge.ICoreWebView2WebResourceRequestedEventArgs) {
 	adresse, err := req.GetUri()
 	if err != nil {

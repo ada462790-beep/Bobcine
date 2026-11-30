@@ -1,5 +1,5 @@
-// Lumen — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Lumen-Autoren
+// Bobine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -16,7 +16,7 @@ package api
 // abgelaufenen Strom (lange Pause) für das Ende des Films und meldete ihn
 // als gesehen.
 //
-// Darum gibt die App jedem Player eine Zufallskennung mit (?lauf=). Lumen
+// Darum gibt die App jedem Player eine Zufallskennung mit (?lauf=). Bobine
 // merkt sich dazu die jüngste Wiedergabe oder den Fehler, an dem sie
 // scheiterte — und unter /browser/grund fragt die App danach. Gemerkt
 // werden nur Konto, Zufallskennung, Sitzungskennung und der Fehlertext:
@@ -28,7 +28,7 @@ import (
 	"sync"
 	"time"
 
-	"lumen/internal/stream"
+	"bobine/internal/stream"
 )
 
 type laufEintrag struct {

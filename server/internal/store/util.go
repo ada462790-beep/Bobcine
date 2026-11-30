@@ -1,5 +1,5 @@
-// Lumen — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Lumen-Autoren
+// Bobine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -41,7 +41,7 @@ func collectStrings(rows *sql.Rows) ([]string, error) {
 	return out, rows.Err()
 }
 
-// heute ist Mitternacht (UTC) des heutigen Tages. Wo Lumen ein Datum
+// heute ist Mitternacht (UTC) des heutigen Tages. Wo Bobine ein Datum
 // braucht, das mit Schauen zusammenhängt, genügt der Tag — eine Uhrzeit
 // wäre schon ein Stück Verlauf.
 func heute() int64 {

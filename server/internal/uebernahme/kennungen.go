@@ -1,5 +1,5 @@
-// Lumen — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Lumen-Autoren
+// Bobine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -11,32 +11,32 @@ package uebernahme
 // gehört zu welchem Film und welcher Serie?
 //
 // Wer jahrelang in Emby von Hand „Identifizieren" gewählt hat, soll das in
-// Lumen nicht wiederholen müssen. Zugeordnet wird über die Datei, nicht
-// über den Titel — der Titel ist ja gerade das, was in Lumen vielleicht
+// Bobine nicht wiederholen müssen. Zugeordnet wird über die Datei, nicht
+// über den Titel — der Titel ist ja gerade das, was in Bobine vielleicht
 // noch falsch ist.
 //
-// Emby und Lumen sehen dieselbe Platte unter verschiedenen Pfaden
+// Emby und Bobine sehen dieselbe Platte unter verschiedenen Pfaden
 // („/media/Filme/Matrix (1999)/Matrix.mkv" gegen „/volume1/video/Filme/
 // Matrix (1999)/Matrix.mkv"). Darum zählt das längste gemeinsame Ende des
 // Pfads: Dateiname und bis zu zwei Ordner darüber. Passt ein Ende auf
-// mehrere Lumen-Titel, entscheidet die Dateigrösse; sonst gilt der Titel
+// mehrere Bobine-Titel, entscheidet die Dateigrösse; sonst gilt der Titel
 // als nicht gefunden, statt zu raten. Serien: Emby nennt den Ordner der
-// Serie, Lumen kennt die Ordner über den Folgen.
+// Serie, Bobine kennt die Ordner über den Folgen.
 
 import (
 	"strings"
 )
 
-// LumenOrt sind die Dateien eines Lumen-Films oder die Dateien der Folgen
-// einer Lumen-Serie.
-type LumenOrt struct {
+// BobineOrt sind die Dateien eines Bobine-Films oder die Dateien der Folgen
+// einer Bobine-Serie.
+type BobineOrt struct {
 	ItemID   string
 	Kind     string // movie | series
 	Pfade    []string
 	Groessen []int64 // je Pfad, 0 = unbekannt
 }
 
-// Zuordnung ist ein Lumen-Titel mit den Kennungen, die Emby für ihn kennt.
+// Zuordnung ist ein Bobine-Titel mit den Kennungen, die Emby für ihn kennt.
 type Zuordnung struct {
 	ItemID string
 	Kind   string
@@ -48,7 +48,7 @@ type Zuordnung struct {
 // ZuordnungsPlan ist das Ergebnis des Abgleichs.
 type ZuordnungsPlan struct {
 	Zuordnungen []Zuordnung
-	// NichtGefunden: Emby-Titel mit Kennung, zu denen es in Lumen keinen
+	// NichtGefunden: Emby-Titel mit Kennung, zu denen es in Bobine keinen
 	// (eindeutigen) Titel gibt. Fehlend nennt bis zu 200 davon.
 	NichtGefunden int
 	Fehlend       []string
@@ -61,7 +61,7 @@ type ZuordnungsPlan struct {
 const tiefe = 3
 
 type ortsIndex struct {
-	// je Art: Pfadende → Lumen-Titel
+	// je Art: Pfadende → Bobine-Titel
 	enden map[string]map[string][]string
 	// Grössen je Titel
 	groessen map[string]map[int64]bool
@@ -87,7 +87,7 @@ func enden(teile []string) []string {
 	return out
 }
 
-func neuerOrtsIndex(orte []LumenOrt) *ortsIndex {
+func neuerOrtsIndex(orte []BobineOrt) *ortsIndex {
 	ix := &ortsIndex{enden: map[string]map[string][]string{"movie": {}, "series": {}},
 		groessen: map[string]map[int64]bool{}}
 	dazu := func(kind, ende, id string) {
@@ -133,7 +133,7 @@ func neuerOrtsIndex(orte []LumenOrt) *ortsIndex {
 	return ix
 }
 
-// finden sucht den Lumen-Titel zu einem Emby-Pfad: das längste Ende, das
+// finden sucht den Bobine-Titel zu einem Emby-Pfad: das längste Ende, das
 // genau einen Titel trifft — bei mehreren entscheidet die Grösse.
 func (ix *ortsIndex) finden(kind, pfad string, groesse int64) string {
 	teile := pfadTeile(pfad)
@@ -163,8 +163,8 @@ func (ix *ortsIndex) finden(kind, pfad string, groesse int64) string {
 }
 
 // ZuordnungenPlanen gleicht die Filme und Serien aus Emby mit den Orten in
-// Lumen ab. Folgen zählen nicht: Ihre Zuordnung folgt der Serie.
-func ZuordnungenPlanen(emby []Eintrag, orte []LumenOrt) ZuordnungsPlan {
+// Bobine ab. Folgen zählen nicht: Ihre Zuordnung folgt der Serie.
+func ZuordnungenPlanen(emby []Eintrag, orte []BobineOrt) ZuordnungsPlan {
 	ix := neuerOrtsIndex(orte)
 	var plan ZuordnungsPlan
 	schon := map[string]bool{}
@@ -184,7 +184,7 @@ func ZuordnungenPlanen(emby []Eintrag, orte []LumenOrt) ZuordnungsPlan {
 			id = ix.finden(kind, e.Pfad, e.Groesse)
 		}
 		if id == "" || schon[id] {
-			// Zwei Emby-Einträge für denselben Lumen-Titel (etwa eine
+			// Zwei Emby-Einträge für denselben Bobine-Titel (etwa eine
 			// Fassung doppelt): der erste gilt.
 			if id == "" {
 				plan.NichtGefunden++

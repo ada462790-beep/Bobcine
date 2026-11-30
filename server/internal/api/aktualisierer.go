@@ -1,5 +1,5 @@
-// Lumen — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Lumen-Autoren
+// Bobine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -9,16 +9,16 @@ package api
 
 // Updates im Container per Knopfdruck.
 //
-// Im Container kann sich Lumen nicht selbst ersetzen — das Abbild wird als
+// Im Container kann sich Bobine nicht selbst ersetzen — das Abbild wird als
 // Ganzes getauscht. Das übernimmt ein kleiner Begleiter, der „Aktualisierer"
 // (Watchtower, siehe docker-compose.yml): Er allein hat Zugriff auf Docker,
-// holt das neue Abbild und startet Lumen damit neu. Lumen selbst bekommt
+// holt das neue Abbild und startet Bobine damit neu. Bobine selbst bekommt
 // keinen Docker-Zugriff; es kann dem Begleiter nur sagen „jetzt bitte" —
 // über dessen HTTP-Schnittstelle, geschützt mit einem geheimen Token.
 //
-// Adresse und Token kommen nur aus der Umgebung (LUMEN_AKTUALISIERER_URL,
-// LUMEN_AKTUALISIERER_TOKEN). Über die Oberfläche lässt sich keine Adresse
-// eintragen — sonst könnte, wer die Verwaltung offen vorfindet, Lumen
+// Adresse und Token kommen nur aus der Umgebung (BOBINE_AKTUALISIERER_URL,
+// BOBINE_AKTUALISIERER_TOKEN). Über die Oberfläche lässt sich keine Adresse
+// eintragen — sonst könnte, wer die Verwaltung offen vorfindet, Bobine
 // Anfragen an beliebige Rechner im Heimnetz schicken lassen. Das Token
 // steht in keiner Antwort, keinem Protokoll und keiner Fehlermeldung.
 
@@ -31,17 +31,17 @@ import (
 	"net"
 	"net/http"
 	"net/url"
-	"os"
 	"strings"
 	"time"
 
-	"lumen/internal/update"
+	"bobine/internal/umgebung"
+	"bobine/internal/update"
 )
 
 // Kennungen für den Ausgang einer Anfrage an den Aktualisierer. Die
 // Oberfläche macht daraus den Satz in der Sprache des Profils.
 const (
-	aktOk             = "ok"               // angenommen, Lumen startet gleich neu
+	aktOk             = "ok"               // angenommen, Bobine startet gleich neu
 	aktTokenFalsch    = "token_falsch"     // 401/403: Token passt nicht
 	aktNichtErreicht  = "nicht_erreichbar" // Name unbekannt, Verbindung abgelehnt
 	aktBeschaeftigt   = "beschaeftigt"     // 429: ein anderes Update läuft schon
@@ -53,11 +53,11 @@ const (
 
 // aktualisiererFrist: So lange darf das Holen des Abbilds dauern. Watchtower
 // hält die Antwort, bis alles getauscht ist (Vorgabe dort: 10 Minuten).
-// Läuft das Update, beendet Watchtower Lumen mittendrin — die Antwort
+// Läuft das Update, beendet Watchtower Bobine mittendrin — die Antwort
 // kommt dann nie an, und das ist der gute Fall.
 var aktualisiererFrist = 12 * time.Minute
 
-// aktualisiererNachfrist: Meldet der Aktualisierer Erfolg und Lumen läuft
+// aktualisiererNachfrist: Meldet der Aktualisierer Erfolg und Bobine läuft
 // danach noch so lange, ist etwas faul.
 var aktualisiererNachfrist = 10 * time.Minute
 
@@ -68,18 +68,18 @@ type aktStand struct {
 	Code string    `json:"code,omitempty"` // leer, solange die Antwort aussteht
 }
 
-// updateImContainer: läuft Lumen in einem Container? Wie imContainer();
-// LUMEN_UPDATE_ALS_CONTAINER=1 tut nur für diese Seite so — zum Ausprobieren
-// des ganzen Ablaufs ohne Docker, wie LUMEN_UPDATE_API ohne GitHub. Im
+// updateImContainer: läuft Bobine in einem Container? Wie imContainer();
+// BOBINE_UPDATE_ALS_CONTAINER=1 tut nur für diese Seite so — zum Ausprobieren
+// des ganzen Ablaufs ohne Docker, wie BOBINE_UPDATE_API ohne GitHub. Im
 // Betrieb setzt das niemand, und die Erkennung selbst bleibt unverändert.
 var updateImContainer = func() bool {
-	return imContainer() || os.Getenv("LUMEN_UPDATE_ALS_CONTAINER") == "1"
+	return imContainer() || umgebung.Wert("BOBINE_UPDATE_ALS_CONTAINER") == "1"
 }
 
-// aktualisiererAdresse liest LUMEN_AKTUALISIERER_URL. Nur http(s) mit
+// aktualisiererAdresse liest BOBINE_AKTUALISIERER_URL. Nur http(s) mit
 // Rechnername, ohne Zugangsdaten in der Adresse; sonst leer.
 func aktualisiererAdresse() string {
-	roh := strings.TrimSpace(os.Getenv("LUMEN_AKTUALISIERER_URL"))
+	roh := strings.TrimSpace(umgebung.Wert("BOBINE_AKTUALISIERER_URL"))
 	if roh == "" {
 		return ""
 	}
@@ -91,7 +91,7 @@ func aktualisiererAdresse() string {
 }
 
 func aktualisiererToken() string {
-	return strings.TrimSpace(os.Getenv("LUMEN_AKTUALISIERER_TOKEN"))
+	return strings.TrimSpace(umgebung.Wert("BOBINE_AKTUALISIERER_TOKEN"))
 }
 
 // aktualisiererBereit: Der Knopf erscheint nur im Container und nur, wenn
@@ -182,26 +182,26 @@ func aktualisiererRufen(ctx context.Context) (string, error) {
 func aktualisiererNotiz(code string) string {
 	switch code {
 	case aktTokenFalsch:
-		return "Der Aktualisierer lehnt das Token ab — LUMEN_AKTUALISIERER_TOKEN und WATCHTOWER_HTTP_API_TOKEN müssen gleich sein."
+		return "Der Aktualisierer lehnt das Token ab — BOBINE_AKTUALISIERER_TOKEN und WATCHTOWER_HTTP_API_TOKEN müssen gleich sein."
 	case aktNichtErreicht:
-		return "Der Aktualisierer ist nicht erreichbar — läuft er, und stimmt LUMEN_AKTUALISIERER_URL?"
+		return "Der Aktualisierer ist nicht erreichbar — läuft er, und stimmt BOBINE_AKTUALISIERER_URL?"
 	case aktBeschaeftigt:
 		return "Der Aktualisierer ist schon mit einem Update beschäftigt."
 	case aktZeitUm:
 		return "Der Aktualisierer hat nicht rechtzeitig geantwortet."
 	case aktNichtsNeues:
-		return "Der Aktualisierer fand kein neueres Abbild — vielleicht ist es noch nicht fertig gebaut, oder Lumen trägt das Label nicht."
+		return "Der Aktualisierer fand kein neueres Abbild — vielleicht ist es noch nicht fertig gebaut, oder Bobine trägt das Label nicht."
 	case aktFehlgeschlagen:
 		return "Der Aktualisierer konnte das Abbild nicht tauschen — Näheres in seinem Protokoll im Container Manager."
 	case aktAntwortFalsch:
-		return "Der Aktualisierer antwortet unerwartet — zeigt LUMEN_AKTUALISIERER_URL auf Watchtower?"
+		return "Der Aktualisierer antwortet unerwartet — zeigt BOBINE_AKTUALISIERER_URL auf Watchtower?"
 	}
 	return ""
 }
 
 // aktualisiererAnstossen bittet den Begleiter um das Update. Vorher wird die
 // Datenbank ausgeschrieben (WAL zurück in die Datei): Watchtower beendet
-// Lumen gleich darauf mit SIGTERM und gibt ihm 30 Sekunden — Lumen fährt
+// Bobine gleich darauf mit SIGTERM und gibt ihm 30 Sekunden — Bobine fährt
 // zwar sauber herunter, aber so ist der Stand schon vorher auf der Platte.
 //
 // Läuft synchron; der Aufrufer entscheidet, ob im Hintergrund.
@@ -220,7 +220,7 @@ func (s *Server) aktualisiererAnstossen(ctx context.Context, rel *update.Release
 	}
 	s.log.Info("update über den aktualisierer", "von", s.version, "nach", rel.Version, "auto", auto)
 	s.updateProtokollieren(ctx, updateEintrag{Von: s.version, Nach: rel.Version, Auto: auto,
-		Ergebnis: "angestossen", Notiz: "Der Aktualisierer holt das neue Abbild und startet Lumen neu."})
+		Ergebnis: "angestossen", Notiz: "Der Aktualisierer holt das neue Abbild und startet Bobine neu."})
 
 	code, err := aktualisiererRufen(ctx)
 	if err != nil {
@@ -233,7 +233,7 @@ func (s *Server) aktualisiererAnstossen(ctx context.Context, rel *update.Release
 	}
 	updStand.mu.Unlock()
 	if code == aktOk {
-		// Eigentlich ist Lumen jetzt schon beendet. Läuft es nach der Frist
+		// Eigentlich ist Bobine jetzt schon beendet. Läuft es nach der Frist
 		// immer noch, hat der Aktualisierer etwas anderes getauscht (oder
 		// nichts) — dann den Knopf wieder freigeben und es sagen.
 		seit := updStand.akt.Seit
@@ -247,7 +247,7 @@ func (s *Server) aktualisiererAnstossen(ctx context.Context, rel *update.Release
 			updStand.mu.Unlock()
 			if haengt {
 				s.updateProtokollieren(context.Background(), updateEintrag{Von: s.version, Nach: rel.Version, Auto: auto,
-					Ergebnis: "fehler", Notiz: "Der Aktualisierer hat angenommen, aber Lumen läuft noch mit der alten Fassung — trägt Lumen das Label com.centurylinklabs.watchtower.enable=true?"})
+					Ergebnis: "fehler", Notiz: "Der Aktualisierer hat angenommen, aber Bobine läuft noch mit der alten Fassung — trägt Bobine das Label com.centurylinklabs.watchtower.enable=true?"})
 			}
 		})
 	}
@@ -270,9 +270,9 @@ func (s *Server) aktualisiererNachStart(ctx context.Context) {
 	if alt.Von == s.version {
 		// Gleiche Fassung wie vorher: Neu gestartet ohne neues Abbild, oder
 		// der Aufruf ist gar nicht angekommen. Dann steht dazu schon ein
-		// Fehler — oder eben keiner, weil Lumen mittendrin beendet wurde.
+		// Fehler — oder eben keiner, weil Bobine mittendrin beendet wurde.
 		s.updateProtokollieren(ctx, updateEintrag{Von: alt.Von, Nach: alt.Nach, Auto: alt.Auto,
-			Ergebnis: "fehler", Notiz: "Lumen wurde neu gestartet, läuft aber weiter mit der alten Fassung."})
+			Ergebnis: "fehler", Notiz: "Bobine wurde neu gestartet, läuft aber weiter mit der alten Fassung."})
 		return
 	}
 	s.updateProtokollieren(ctx, updateEintrag{Von: alt.Von, Nach: s.version, Auto: alt.Auto,
@@ -318,7 +318,7 @@ func (s *Server) adminUpdateContainerLos(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	// Im Hintergrund: Watchtower hält die Antwort, bis das Abbild geholt
-	// ist, und beendet Lumen dabei. Die Oberfläche fragt derweil nach.
+	// ist, und beendet Bobine dabei. Die Oberfläche fragt derweil nach.
 	go s.aktualisiererAnstossen(detach(r), rel, false)
 	writeJSON(w, http.StatusAccepted, map[string]any{"status": "angestossen", "nach": rel.Version})
 }

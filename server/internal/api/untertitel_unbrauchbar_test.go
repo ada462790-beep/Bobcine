@@ -1,5 +1,5 @@
-// Lumen — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Lumen-Autoren
+// Bobine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -10,11 +10,11 @@ package api
 import (
 	"testing"
 
-	"lumen/internal/store"
+	"bobine/internal/store"
 )
 
 // Spuren, die FFmpeg weder als Text noch als Bild liefern kann (Teletext,
-// Closed Captions, unbekannte „none"-Spuren), bietet Lumen nicht an — und
+// Closed Captions, unbekannte „none"-Spuren), bietet Bobine nicht an — und
 // versucht auch nicht täglich, sie umzuwandeln.
 func TestUnbrauchbareUntertitelWerdenNichtAngeboten(t *testing.T) {
 	h := newHarness(t)

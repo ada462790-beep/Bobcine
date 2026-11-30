@@ -1,5 +1,5 @@
-// Lumen — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Lumen-Autoren
+// Bobine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -43,7 +43,7 @@ func (h *harness) sperreHalten() func() {
 // Der erste Aufruf des Tages schrieb „zuletzt gesehen" in der Anfrage
 // selbst — hielt gerade eine Arbeit im Hintergrund die Schreibsperre,
 // wartete jede Anfrage bis zu fünf Sekunden (busy_timeout). Jetzt
-// schreibt Lumen das nebenbei, und die Seite kommt sofort.
+// schreibt Bobine das nebenbei, und die Seite kommt sofort.
 func TestErsterAufrufWartetNichtAufSchreibsperre(t *testing.T) {
 	h := newHarness(t)
 	h.film("Ein Film", 1)

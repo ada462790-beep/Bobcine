@@ -1,5 +1,5 @@
-// Lumen — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Lumen-Autoren
+// Bobine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -23,8 +23,8 @@ import (
 	"sync"
 	"time"
 
-	"lumen/internal/ablage"
-	"lumen/internal/store"
+	"bobine/internal/ablage"
+	"bobine/internal/store"
 )
 
 // Resolver bringt die Treffer in die Mediathek.
@@ -111,7 +111,7 @@ func (r *Resolver) TMDbPruefen(ctx context.Context) error {
 	return nil
 }
 
-// Ready sagt, ob überhaupt eine Quelle eingerichtet ist. Ohne läuft Lumen
+// Ready sagt, ob überhaupt eine Quelle eingerichtet ist. Ohne läuft Bobine
 // weiter — nur eben mit Dateinamen statt mit Beschreibungen.
 func (r *Resolver) Ready() bool { return r.tmdb != nil }
 
@@ -889,7 +889,7 @@ func (r *Resolver) zuweisen(ctx context.Context, it *store.Item, sourceID string
 //
 // Ein von Hand zugewiesener (oder aus Emby/Jellyfin übernommener) Titel
 // bleibt bei seinem Eintrag: Neu geholt werden nur dessen Angaben. Sonst
-// suchte Lumen neu und konnte die Wahl des Besitzers umwerfen.
+// suchte Bobine neu und konnte die Wahl des Besitzers umwerfen.
 func (r *Resolver) NeuLaden(ctx context.Context, it *store.Item) error {
 	if it.MatchState == "manual" && (it.Kind == "movie" || it.Kind == "series") {
 		if id, _ := r.st.SourceID(ctx, it.ID, "tmdb"); id != "" {
@@ -970,7 +970,7 @@ func (r *Resolver) SerienZeitraeumeNachholen(ctx context.Context, n int) int {
 // einstellungFreigabeVersucht: Serien, für die TMDb schon gefragt wurde
 // und keine Freigabe kannte (Kennung → Tag der Anfrage). Früher stand das
 // nur im Speicher: Nach jedem Neustart (also nach jedem Update) fragte
-// Lumen für all diese Serien wieder bei TMDb nach. Jetzt erst nach
+// Bobine für all diese Serien wieder bei TMDb nach. Jetzt erst nach
 // freigabeWieder.
 const (
 	einstellungFreigabeVersucht = "meta.freigabe_versucht"

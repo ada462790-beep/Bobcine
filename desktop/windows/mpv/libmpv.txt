@@ -1,15 +1,15 @@
-# Lumen — eigener Streaming-Server fürs Heimnetz.
-# Copyright (C) 2026 Die Lumen-Autoren
+# Bobine — eigener Streaming-Server fürs Heimnetz.
+# Copyright (C) 2026 Die Bobine-Autoren
 # SPDX-License-Identifier: AGPL-3.0-only
 #
-# Welche libmpv in den Installer von Lumen für Windows kommt (laden.sh)
+# Welche libmpv in den Installer von Bobine für Windows kommt (laden.sh)
 # und welches Quellenarchiv dazugehört (tools/mpv_quellen.sh).
 #
 # Die DLL ist selbst gebaut: Ablauf libmpv.yml aus den festen Quellen in
 # desktop/windows/mpv/bau/pakete.txt. Die Dateien liegen nie im Repository,
 # sondern
 #   TAG   an der eigenen Vorab-Veröffentlichung libmpv-JJJJMMTT (dauerhaft;
-#         Pflicht für jede Lumen-Veröffentlichung), oder
+#         Pflicht für jede Bobine-Veröffentlichung), oder
 #   LAUF  als Artefakt „libmpv" eines Laufs von libmpv.yml (90 Tage; nur
 #         für Arbeitszweige, solange es noch keine Veröffentlichung gibt).
 # Steht TAG, gilt TAG.
@@ -19,7 +19,7 @@
 #
 # Neue libmpv: pakete.txt ändern, auf einem Arbeitszweig pushen (libmpv.yml
 # baut), hier LAUF und die Prüfsummen eintragen und TAG leeren; die
-# Windows-App prüft sie mit dem Selbsttest. Vor einer Lumen-Veröffentlichung
+# Windows-App prüft sie mit dem Selbsttest. Vor einer Bobine-Veröffentlichung
 # libmpv.yml auf main mit „veroeffentlichen" und „lauf" = diesem LAUF
 # starten: Das veröffentlicht genau die geprüfte DLL. Dann TAG eintragen und
 # LAUF leeren; die Prüfsummen bleiben dieselben.

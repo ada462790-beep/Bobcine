@@ -1,5 +1,5 @@
-// Lumen — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Lumen-Autoren
+// Bobine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -9,7 +9,7 @@ package store
 
 // Vielleicht Fassungen desselben Films: „Das Boot (1981)" auf Deutsch und
 // „The Boat (1981)" auf Englisch, im selben Ordner, gleich lang — ohne
-// TMDb oder NFO weiss Lumen nicht, dass das ein Film ist, und legt zwei
+// TMDb oder NFO weiss Bobine nicht, dass das ein Film ist, und legt zwei
 // Einträge an. Aufräumen schlägt solche Paare vor; zusammengelegt wird
 // nur von Hand. Von selbst nicht: In einem Sammelordner („_James Bond
 // 007") stehen auch zwei verschiedene Filme desselben Jahres in

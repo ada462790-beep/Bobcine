@@ -1,5 +1,5 @@
-// Lumen — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Lumen-Autoren
+// Bobine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -12,11 +12,11 @@ import (
 	"path/filepath"
 	"testing"
 
-	"lumen/internal/store"
+	"bobine/internal/store"
 )
 
 // Die Reste von Musik und Fotos verschwinden genau einmal nach dem Umbau
-// auf Stand 10 — und nur, was Lumen selbst angelegt hat.
+// auf Stand 10 — und nur, was Bobine selbst angelegt hat.
 func TestMediathekResteNurEinmalUndNurEigenes(t *testing.T) {
 	h := newHarness(t)
 	ctx := t.Context()
@@ -47,7 +47,7 @@ func TestMediathekResteNurEinmalUndNurEigenes(t *testing.T) {
 		}
 	}
 
-	// Nach dem Umbau: Lumens eigene Dateien weg, fremde bleiben.
+	// Nach dem Umbau: Bobines eigene Dateien weg, fremde bleiben.
 	_ = h.st.SetSetting(ctx, store.MediathekResteEinst, "1")
 	h.api.MediathekResteWeg()
 	for _, p := range []string{cover, umgewandelt} {

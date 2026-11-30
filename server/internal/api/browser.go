@@ -1,5 +1,5 @@
-// Lumen — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Lumen-Autoren
+// Bobine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -14,8 +14,8 @@ import (
 	"strconv"
 	"time"
 
-	"lumen/internal/store"
-	"lumen/internal/stream"
+	"bobine/internal/store"
+	"bobine/internal/stream"
 )
 
 // browserStream ist der Weg für die Web-App: ein Strom, den jeder Browser
@@ -27,7 +27,7 @@ import (
 func (s *Server) browserStream(w http.ResponseWriter, r *http.Request) {
 	acc, dev := accountOf(r), deviceOf(r)
 	// Scheitert der Strom, sieht das <video> nur „error". Den Text merkt
-	// sich Lumen zur Kennung des Players, damit die App ihn zeigen kann
+	// sich Bobine zur Kennung des Players, damit die App ihn zeigen kann
 	// (laeufe.go).
 	lauf := laufVon(r)
 	scheitern := func(w http.ResponseWriter, status int, msg string, werte ...any) {

@@ -1,5 +1,5 @@
-// Lumen — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Lumen-Autoren
+// Bobine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -34,8 +34,8 @@ import (
 	"sync/atomic"
 	"time"
 
-	"lumen/internal/meta"
-	"lumen/internal/store"
+	"bobine/internal/meta"
+	"bobine/internal/store"
 )
 
 // texteNachholen: läuft der Lauf gerade, soll er danach noch einmal

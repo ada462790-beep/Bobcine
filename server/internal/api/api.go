@@ -1,5 +1,5 @@
-// Lumen — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Lumen-Autoren
+// Bobine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -25,11 +25,12 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"lumen/internal/meta"
-	"lumen/internal/scan"
-	"lumen/internal/store"
-	"lumen/internal/stream"
-	"lumen/internal/update"
+	"bobine/internal/meta"
+	"bobine/internal/scan"
+	"bobine/internal/store"
+	"bobine/internal/stream"
+	"bobine/internal/umgebung"
+	"bobine/internal/update"
 )
 
 type Server struct {
@@ -52,13 +53,13 @@ type Server struct {
 	// Zuletzt gelieferte Antworten (antwortspeicher.go).
 	antworten antwortSpeicher
 
-	// Weitere Namen, unter denen Lumen erreichbar ist (siehe herkunft.go).
+	// Weitere Namen, unter denen Bobine erreichbar ist (siehe herkunft.go).
 	erlaubteHosts []string
 	// Gegen Durchprobieren von PIN, Passwort, Codes (siehe bremse.go).
 	bremse *bremse
 	// Wo die Zwischendateien beim Umwandeln liegen (für die Übersicht).
 	umwandlungDir string
-	// grund endet, wenn Lumen herunterfährt. Arbeit im Hintergrund
+	// grund endet, wenn Bobine herunterfährt. Arbeit im Hintergrund
 	// (Durchläufe, Metadaten) hängt daran statt an der Anfrage, die sie
 	// angestossen hat — siehe hintergrund().
 	grund        context.Context
@@ -93,7 +94,7 @@ func (s *Server) SetzeGrund(ctx context.Context) { s.grund = store.Hintergrund(c
 // ruft sie vor dem Neustart auf.
 func (s *Server) SetzeBeenden(f func()) { s.grundBeenden = f }
 
-// neustarten startet Lumen neu — aber erst, nachdem Umwandlungen und Arbeit
+// neustarten startet Bobine neu — aber erst, nachdem Umwandlungen und Arbeit
 // im Hintergrund beendet sind. Vorher liefen FFmpeg-Prozesse über den
 // Neustart hinaus weiter und blieben im Container als Zombies liegen.
 func (s *Server) neustarten() error {
@@ -109,9 +110,9 @@ func (s *Server) neustarten() error {
 	err := update.Neustart()
 	if err != nil {
 		// Die Arbeit im Hintergrund ist schon beendet. Im Container startet
-		// Docker Lumen neu, wenn es endet — das ist besser als ein Lumen,
+		// Docker Bobine neu, wenn es endet — das ist besser als ein Bobine,
 		// das weiterläuft, aber nie mehr prüft, lädt oder sichert.
-		s.log.Error("Neustart gescheitert — Lumen bitte von Hand neu starten", "err", err)
+		s.log.Error("Neustart gescheitert — Bobine bitte von Hand neu starten", "err", err)
 		if imContainer() {
 			os.Exit(1)
 		}
@@ -121,7 +122,7 @@ func (s *Server) neustarten() error {
 
 // hintergrund ist der Kontext für Arbeit, die eine Anfrage anstösst, die
 // aber länger läuft als diese: Sie endet nicht mit der Anfrage, wohl aber,
-// wenn Lumen herunterfährt. Früher hing sie an context.WithoutCancel der
+// wenn Bobine herunterfährt. Früher hing sie an context.WithoutCancel der
 // Anfrage und lief beim Herunterfahren einfach weiter — in eine
 // Datenbank, die main gerade schloss.
 func (s *Server) hintergrund() context.Context {
@@ -146,7 +147,7 @@ func New(st *store.Store, sc *scan.Scanner, ff *stream.FFmpeg, tr *stream.Transc
 		sc.Bremse = func() bool { return live.Load().Transcodes > 0 }
 	}
 	// Wer den Quelltext anderswo liegen hat — etwa weil er etwas geändert
-	// hat —, trägt die Stelle über LUMEN_SOURCE_URL ein. Das ist keine
+	// hat —, trägt die Stelle über BOBINE_SOURCE_URL ein. Das ist keine
 	// Höflichkeit, sondern was §13 der AGPL verlangt.
 	// Frühere Fassungen legten gewandelte Untertitel als Datei ab — mit
 	// Zeitstempel des ersten Abspielens. Weg damit, samt Resten.
@@ -165,7 +166,7 @@ func New(st *store.Store, sc *scan.Scanner, ff *stream.FFmpeg, tr *stream.Transc
 	if dataDir != "" && st != nil {
 		st.SetGeholteUntertitel(filepath.Join(dataDir, "untertitel-geholt"))
 	}
-	srv.sourceURL = os.Getenv("LUMEN_SOURCE_URL")
+	srv.sourceURL = umgebung.Wert("BOBINE_SOURCE_URL")
 	if srv.sourceURL == "" {
 		srv.sourceURL = defaultSourceURL
 	}
@@ -197,8 +198,8 @@ func (s *Server) SourceURLIstEigen() bool {
 
 // defaultSourceURL ist, wo der unveränderte Quelltext liegt. Wer etwas
 // ändert, muss seine eigene Fassung erreichbar machen — über
-// LUMEN_SOURCE_URL. Das verlangt §13 der AGPL.
-const defaultSourceURL = "https://github.com/ada462790-beep/lumen-media"
+// BOBINE_SOURCE_URL. Das verlangt §13 der AGPL.
+const defaultSourceURL = "https://github.com/ada462790-beep/bobine"
 
 // ---------------------------------------------------------------- Routen
 
@@ -302,7 +303,7 @@ func (s *Server) Handler() http.Handler {
 	owner := s.requireOwner
 	mux.Handle("GET /api/v1/admin/overview", admin(s.adminOverview))
 	mux.Handle("GET /api/v1/admin/remote", admin(s.adminRemote))
-	// So sieht Lumen dieses Gerät: zu Hause oder unterwegs (netzwerk.go).
+	// So sieht Bobine dieses Gerät: zu Hause oder unterwegs (netzwerk.go).
 	mux.Handle("GET /api/v1/admin/netz", admin(s.adminNetz))
 	mux.Handle("GET /api/v1/admin/libraries", admin(s.adminLibraries))
 	// Bibliotheken anlegen und entfernen und dabei Ordner auf dem NAS
@@ -310,7 +311,7 @@ func (s *Server) Handler() http.Handler {
 	// Ordner des Rechners einbinden.
 	mux.Handle("POST /api/v1/admin/libraries", owner(s.adminCreateLibrary))
 	mux.Handle("DELETE /api/v1/admin/libraries/{id}", owner(s.adminDeleteLibrary))
-	// Alle wie viele Minuten Lumen von selbst nachsieht.
+	// Alle wie viele Minuten Bobine von selbst nachsieht.
 	mux.Handle("POST /api/v1/admin/libraries/{id}", admin(s.adminLibrarySetzen))
 	// Metadaten neu holen: alle, eine Bibliothek, ein Titel — oder einen
 	// Titel von Hand dem richtigen Eintrag zuweisen.
@@ -377,7 +378,7 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("PUT /api/v1/admin/umwandlung", owner(s.adminUmwandlungSetzen))
 	mux.Handle("POST /api/v1/admin/umwandlung/pruefen", owner(s.adminUmwandlungPruefen))
 
-	// Filmreihen — von Lumen selbst gebildet. Lesen darf jeder, was er
+	// Filmreihen — von Bobine selbst gebildet. Lesen darf jeder, was er
 	// sehen darf; umbenennen und auflösen nur der Besitzer.
 	mux.Handle("GET /api/v1/collections", auth(s.gemerkt(s.reihen)))
 	mux.Handle("GET /api/v1/collections/{id}", auth(s.reihe))
@@ -521,7 +522,7 @@ func (s *Server) withCommonHeaders(next http.Handler) http.Handler {
 		// Kein CORS: Die Oberfläche kommt vom selben Ursprung, die Apps
 		// sind keine Webseiten und brauchen es nicht. Früher bekam jeder
 		// Ursprung die Erlaubnis — damit hätte jede fremde Webseite, die
-		// jemand im Heimnetz öffnet, Antworten von Lumen lesen können.
+		// jemand im Heimnetz öffnet, Antworten von Bobine lesen können.
 		//
 		// Ausnahme: Ströme mit Medienschlüssel in der Adresse. Ein Chromecast
 		// spielt sie in einer Seite von Google ab und braucht dafür CORS. Der

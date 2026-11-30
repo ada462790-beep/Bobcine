@@ -18,8 +18,8 @@ body:
   - type: input
     id: fassung
     attributes:
-      label: Lumen-Fassung
-      description: Steht in den Einstellungen unter „Über Lumen" (etwa 0.1.20).
+      label: Bobine-Fassung
+      description: Steht in den Einstellungen unter „Über Bobine" (etwa 0.1.20).
     validations:
       required: true
   - type: dropdown
@@ -48,5 +48,5 @@ body:
     id: protokoll
     attributes:
       label: Protokoll
-      description: Auszug aus Verwaltung › Protokoll oder `docker logs lumen`. Bitte Namen und Adressen unkenntlich machen.
+      description: Auszug aus Verwaltung › Protokoll oder `docker logs bobine`. Bitte Namen und Adressen unkenntlich machen.
       render: text

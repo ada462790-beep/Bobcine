@@ -1,5 +1,5 @@
-// Lumen — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Lumen-Autoren
+// Bobine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -20,7 +20,7 @@ import (
 	"sync"
 	"time"
 
-	"lumen/internal/store"
+	"bobine/internal/store"
 )
 
 // Prober misst eine Datei aus. Der Scanner braucht nur diese eine Fähigkeit,
@@ -136,7 +136,7 @@ type Scanner struct {
 	mu     sync.Mutex
 	active map[string]bool // läuft gerade für diese Bibliothek
 	stand  map[string]*Fortschritt
-	// BilderOrdner ist der Ordner, in dem Lumen Poster ablegt (der der
+	// BilderOrdner ist der Ordner, in dem Bobine Poster ablegt (der der
 	// Metadaten). Lokale Bilder neben den Dateien („poster.jpg") werden
 	// dorthin übernommen; leer heisst: keine lokalen Bilder.
 	BilderOrdner string
@@ -223,7 +223,7 @@ func (s *Scanner) Scan(ctx context.Context, lib store.Library) (*Result, error) 
 		return nil, fmt.Errorf("%s: %q ist kein Ordner", lib.Name, lib.Path)
 	}
 
-	// Lumen kennt nur Filme und Serien. Eine Bibliothek anderer Art (aus
+	// Bobine kennt nur Filme und Serien. Eine Bibliothek anderer Art (aus
 	// einer früheren Fassung) liest der Durchlauf nicht als Serien.
 	if lib.Kind != "movie" && lib.Kind != "series" {
 		return nil, fmt.Errorf("%s: unbekannte Art %q", lib.Name, lib.Kind)
@@ -258,7 +258,7 @@ func (s *Scanner) Scan(ctx context.Context, lib store.Library) (*Result, error) 
 	var filme []filmAuftrag
 
 	// Verweise auf Ordner (Symlinks) folgt der Durchlauf — jedem Ziel nur
-	// einmal, nie in Lumens Datenordner und nie zurück in die Bibliothek
+	// einmal, nie in Bobines Datenordner und nie zurück in die Bibliothek
 	// selbst (das wäre eine Schleife oder doppelt). WalkDir allein folgt
 	// keinem Verweis, und ein verlinkter Filmordner fehlte still.
 	wurzelEcht, _ := filepath.EvalSymlinks(lib.Path)
@@ -364,7 +364,7 @@ func (s *Scanner) Scan(ctx context.Context, lib store.Library) (*Result, error) 
 	if walkErr != nil && ctx.Err() == nil {
 		return nil, walkErr
 	}
-	// Abgebrochen (Lumen fährt herunter): Was bis hierher gesehen wurde,
+	// Abgebrochen (Bobine fährt herunter): Was bis hierher gesehen wurde,
 	// ist nur ein Teil der Sammlung. Damit weiterzumachen hiesse, alles
 	// Übrige als verschwunden zu vermerken.
 	if err := ctx.Err(); err != nil {
@@ -624,7 +624,7 @@ func (s *Scanner) ergebnisSetzen(ctx context.Context, lib store.Library, e store
 		"%s: Ergebnis des Durchlaufs liess sich nicht speichern (%v)", lib.Name, err))
 }
 
-// unveraendert: Diese Datei kennt Lumen schon, mit derselben Grösse und
+// unveraendert: Diese Datei kennt Bobine schon, mit derselben Grösse und
 // demselben Änderungsdatum, und sie fehlte nicht. Sie zählt dann nicht als
 // „geändert" — vorher meldete jedes „Prüfen" alle Filme als geändert, auch
 // wenn nichts war. Eine wieder aufgetauchte Datei zählt als geändert.
@@ -750,7 +750,7 @@ func (s *Scanner) upsertMovieGemessen(ctx context.Context, lib store.Library, g 
 		}
 	}
 
-	// Kennt Lumen die Datei schon, bleibt sie bei ihrem Titel. Hat sich nur
+	// Kennt Bobine die Datei schon, bleibt sie bei ihrem Titel. Hat sich nur
 	// die Lesart des Namens geändert — etwa „ - " jetzt als Doppelpunkt —,
 	// wird der Titel nachgeführt, solange er nicht von TMDb stammt.
 	if id := bekannt; id != "" {
@@ -1080,7 +1080,7 @@ func (s *Scanner) upsertSeries(ctx context.Context, lib store.Library,
 	title = huebsch(title)
 	land := hits[0].guess.Land
 
-	// Zuerst: Kennt Lumen eine dieser Dateien schon, gehört sie zu einer
+	// Zuerst: Kennt Bobine eine dieser Dateien schon, gehört sie zu einer
 	// Serie — und dabei bleibt es. Nur nach dem Titel zu suchen ging
 	// schief, sobald die Metadaten den Titel geändert hatten („9-1-1" im
 	// Ordner, „9-1-1 Notruf L.A." von TMDb): Jeder Durchlauf fand die
@@ -1180,7 +1180,7 @@ func (s *Scanner) upsertSeries(ctx context.Context, lib store.Library,
 			}
 		}
 	}
-	// Kennt Lumen eine Datei ohne Nummer schon, behält sie ihre Folge.
+	// Kennt Bobine eine Datei ohne Nummer schon, behält sie ihre Folge.
 	// Vorher wurde bei jedem Durchlauf ab der höchsten Nummer in der
 	// Datenbank weitergezählt — und die gehörte schon der Datei selbst:
 	// Aus drei Folgen wurden nach sieben Durchläufen 21, 18 davon leer,
@@ -1823,7 +1823,7 @@ func alleNurNummer(hits []episodeHit) bool {
 // entschied die erste Datei, und eine einzelne falsch zugeordnete Folge
 // zog alle anderen mit. Eine Serie, die nie erkannt wurde und anders
 // heisst als jetzt geraten, ist ein alter Fehlgriff (aus „The German"
-// wurde einmal „The") — an ihr hält Lumen nicht fest. Erkannte Serien
+// wurde einmal „The") — an ihr hält Bobine nicht fest. Erkannte Serien
 // dagegen dürfen anders heissen: TMDb hat sie umbenannt.
 func (s *Scanner) serieZuDateien(ctx context.Context, libID string, hits []episodeHit, titel string, jahr int, land string) *store.Item {
 	zaehler := map[string]int{}
@@ -1897,7 +1897,7 @@ func mustChildren(ctx context.Context, st *store.Store, id string) []store.Item 
 //
 // Eine Datei, die sich seit dem letzten Mal nicht verändert hat (gleiche
 // Grösse, gleiche Änderungszeit, schon ausgemessen, dieselben Untertitel
-// daneben), liest Lumen nicht noch einmal: Die alten Werte bleiben, und
+// daneben), liest Bobine nicht noch einmal: Die alten Werte bleiben, und
 // die Platte darf weiterschlafen. Scheitert eine Messung, bleiben die
 // alten Werte ebenso stehen — sonst stünde die Laufzeit auf 0, und der
 // Film liesse sich nicht mehr abspielen.
@@ -1954,7 +1954,7 @@ func (s *Scanner) fillFromProbe(ctx context.Context, f *store.MediaFile) {
 	p, err := s.probe.Probe(ctx, f.Path)
 	if err != nil {
 		if ctx.Err() != nil {
-			// Abgebrochen (Lumen fährt herunter, Zeit um): kein Urteil
+			// Abgebrochen (Bobine fährt herunter, Zeit um): kein Urteil
 			// über die Datei.
 			if alt != nil {
 				altBehalten(f, &alt.Datei)
@@ -2025,7 +2025,7 @@ func defektGrund(f *store.MediaFile) string {
 	return DefektKaputt
 }
 
-// lesbar: Lumen darf die Datei öffnen. (Ein lstat beim Durchlaufen gelingt
+// lesbar: Bobine darf die Datei öffnen. (Ein lstat beim Durchlaufen gelingt
 // auch ohne Leserecht — darum zählte eine Datei mit chmod 000 früher
 // nicht als unlesbar.)
 func lesbar(pfad string) bool {
@@ -2126,7 +2126,7 @@ func sidecarAus(videoPath string, entries []os.DirEntry) []Track {
 	out := []Track{}
 	for _, e := range entries {
 		// Nur gewöhnliche Dateien: Ein Verweis (Symlink) als „Untertitel"
-		// könnte auf jede Datei des Rechners zeigen, und Lumen lieferte
+		// könnte auf jede Datei des Rechners zeigen, und Bobine lieferte
 		// sie aus.
 		if !e.Type().IsRegular() {
 			continue

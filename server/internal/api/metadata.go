@@ -1,5 +1,5 @@
-// Lumen — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Lumen-Autoren
+// Bobine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -12,14 +12,14 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
-	"os"
 	"strconv"
 	"strings"
 	"sync/atomic"
 	"time"
 
-	"lumen/internal/meta"
-	"lumen/internal/store"
+	"bobine/internal/meta"
+	"bobine/internal/store"
+	"bobine/internal/umgebung"
 )
 
 // Die Metadaten-Quellen richtet der Besitzer einmal ein — dann gelten sie
@@ -165,9 +165,9 @@ func (s *Server) metaConfig(r *http.Request) meta.Config {
 		Region:   s.st.Setting(ctx, keyRegion, "CH"),
 		UseIMDb:  s.st.Setting(ctx, keyUseIMDb, "1") == "1",
 
-		TMDbURL:    os.Getenv("LUMEN_TMDB_URL"),
-		TMDbImgURL: os.Getenv("LUMEN_TMDB_IMG_URL"),
-		OMDbURL:    os.Getenv("LUMEN_OMDB_URL"),
+		TMDbURL:    umgebung.Wert("BOBINE_TMDB_URL"),
+		TMDbImgURL: umgebung.Wert("BOBINE_TMDB_IMG_URL"),
+		OMDbURL:    umgebung.Wert("BOBINE_OMDB_URL"),
 	}
 }
 

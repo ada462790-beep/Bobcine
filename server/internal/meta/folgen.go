@@ -1,5 +1,5 @@
-// Lumen — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Lumen-Autoren
+// Bobine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -203,7 +203,7 @@ func (r *Resolver) datumAufloesen(ctx context.Context, src, datum string) (*Cand
 }
 
 // specialAufloesen sucht ein Special („S08E00 - The Last Watch") in
-// Staffel 0 bei TMDb — nach dem Titel, denn die Nummer in Lumen hat der
+// Staffel 0 bei TMDb — nach dem Titel, denn die Nummer in Bobine hat der
 // Scanner vergeben. Ohne brauchbaren Titel („Special", leer) oder ohne
 // eindeutigen Treffer bleibt es beim Namen aus der Datei: lieber kein
 // Treffer als die Beschreibung einer anderen Sonderfolge.

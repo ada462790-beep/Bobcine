@@ -1,5 +1,5 @@
-// Lumen — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Lumen-Autoren
+// Bobine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -31,7 +31,7 @@ import (
 )
 
 // Vorgabe gilt, wo nichts anderes eingestellt ist — auch für alle
-// Installationen, die es schon vor der Sprachwahl gab: Lumen sprach bis
+// Installationen, die es schon vor der Sprachwahl gab: Bobine sprach bis
 // dahin Schweizer Deutsch.
 const Vorgabe = "de-CH"
 
@@ -124,8 +124,8 @@ func Normalisieren(s string) string {
 }
 
 // AusAcceptLanguage wählt aus dem Kopf des Browsers die erste Sprache,
-// die Lumen spricht. Gewichte (q=…) stehen in der Praxis schon in
-// absteigender Reihenfolge; Lumen nimmt die Reihenfolge, wie sie kommt.
+// die Bobine spricht. Gewichte (q=…) stehen in der Praxis schon in
+// absteigender Reihenfolge; Bobine nimmt die Reihenfolge, wie sie kommt.
 func AusAcceptLanguage(kopf string) string {
 	for _, teil := range strings.Split(kopf, ",") {
 		tag, _, _ := strings.Cut(teil, ";")

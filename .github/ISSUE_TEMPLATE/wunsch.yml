@@ -1,11 +1,11 @@
 name: Wunsch / Feature request
-description: Eine Idee, was Lumen können sollte.
+description: Eine Idee, was Bobine können sollte.
 labels: ["enhancement"]
 body:
   - type: markdown
     attributes:
       value: |
-        Danke für die Idee! Englisch geht auch. Lumen bleibt aufgeräumt und verrät der Verwaltung nie, wer was schaut — Wünsche, die dem widersprechen, können wir nicht umsetzen.
+        Danke für die Idee! Englisch geht auch. Bobine bleibt aufgeräumt und verrät der Verwaltung nie, wer was schaut — Wünsche, die dem widersprechen, können wir nicht umsetzen.
   - type: textarea
     id: problem
     attributes:

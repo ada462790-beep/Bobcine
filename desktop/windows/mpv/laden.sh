@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Lumen — eigener Streaming-Server fürs Heimnetz.
-# Copyright (C) 2026 Die Lumen-Autoren
+# Bobine — eigener Streaming-Server fürs Heimnetz.
+# Copyright (C) 2026 Die Bobine-Autoren
 # SPDX-License-Identifier: AGPL-3.0-only
 #
 # Holt die gepinnte, selbst gebaute libmpv-2.dll (libmpv.txt), prüft die
-# SHA-256 und legt sie in den Zielordner — neben Lumen.exe. Läuft im Ablauf
+# SHA-256 und legt sie in den Zielordner — neben Bobine.exe. Läuft im Ablauf
 # „Windows-App" (Git Bash auf windows-latest; braucht sha256sum und gh).
 #
 #   bash mpv/laden.sh dist
@@ -22,7 +22,7 @@ hier=$(cd "$(dirname "$0")" && pwd)
 TAG='' LAUF='' SHA256='' QUELLEN_SHA256=''
 # shellcheck source=/dev/null
 . <(grep -E '^(TAG|LAUF|SHA256|QUELLEN_SHA256)=[A-Za-z0-9._-]*$' "$hier/libmpv.txt")
-repo=${GITHUB_REPOSITORY:-ada462790-beep/lumen-media}
+repo=${GITHUB_REPOSITORY:-ada462790-beep/bobine}
 arb=$(mktemp -d)
 trap 'rm -rf "$arb"' EXIT
 

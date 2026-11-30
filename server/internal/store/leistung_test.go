@@ -1,5 +1,5 @@
-// Lumen — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Lumen-Autoren
+// Bobine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -126,7 +126,7 @@ func TestDoppelUndFehlendZahl(t *testing.T) {
 	}
 }
 
-// Die feste Uhrzeit gilt in der Zeitzone, die Lumen hat (time.Local aus
+// Die feste Uhrzeit gilt in der Zeitzone, die Bobine hat (time.Local aus
 // TZ) — nicht in UTC. Um 04:30 in Zürich ist es erst 03:30 UTC, und der
 // Durchlauf „um 4 Uhr" ist trotzdem fällig; um 03:30 Zürcher Zeit
 // (02:30 UTC, im Sommer 01:30 UTC) nicht. Auch am Tag der Zeitumstellung.
@@ -247,7 +247,7 @@ func TestStapel(t *testing.T) {
 // Statistik — ohne sie wählte er für „neue Folgen dieser Serien" den
 // Index über kind und las alle Folgen.
 func TestStatistikFuerDenPlaner(t *testing.T) {
-	pfad := filepath.Join(t.TempDir(), "lumen.db")
+	pfad := filepath.Join(t.TempDir(), "bobine.db")
 	st, err := Open(pfad)
 	if err != nil {
 		t.Fatal(err)

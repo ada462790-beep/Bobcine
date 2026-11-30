@@ -1,5 +1,5 @@
-// Lumen — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Lumen-Autoren
+// Bobine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -9,7 +9,7 @@ package api
 
 // Eigene Bilder: Poster und Hintergründe von Hand, Bilder für Sammlungen.
 //
-// Ein hochgeladenes Bild wird nie so abgelegt, wie es kommt. Lumen liest
+// Ein hochgeladenes Bild wird nie so abgelegt, wie es kommt. Bobine liest
 // es, prüft Art und Grösse, rechnet es auf ein vernünftiges Mass herunter
 // und schreibt es als frisches JPEG. So landet keine Datei im
 // Bilderordner, die sich nur als Bild ausgibt (etwa ein Skript mit
@@ -37,10 +37,10 @@ import (
 	"strings"
 	"time"
 
-	"lumen/internal/netz"
+	"bobine/internal/netz"
 )
 
-// bildHoechstens: grösser nimmt Lumen kein Bild an.
+// bildHoechstens: grösser nimmt Bobine kein Bild an.
 const bildHoechstens = 20 << 20
 
 // bildClient holt Bilder von einer Adresse. Nur aus dem Internet — ein
@@ -98,7 +98,7 @@ func bildHolen(ctx context.Context, adresse string) ([]byte, error) {
 		return nil, &apiFehler{status: http.StatusBadRequest, text: "keine gültige Adresse"}
 	}
 	req.Header.Set("Accept", "image/*")
-	req.Header.Set("User-Agent", "Lumen")
+	req.Header.Set("User-Agent", "Bobine")
 	resp, err := bildClient.Do(req)
 	if err != nil {
 		if errors.Is(err, netz.ErrAdresse) {

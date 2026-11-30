@@ -1,5 +1,5 @@
-// Lumen — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Lumen-Autoren
+// Bobine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -13,7 +13,7 @@ package stream
 // sich eine Spur erst mit ihrem ersten Paket. Eine zweite Tonspur oder
 // DVD-Untertitel beginnen oft erst nach Minuten; ffprobe und FFmpeg
 // schauen von sich aus nur 5 s bzw. 5 MB weit und übersehen sie. Beim
-// Ausmessen schaut Lumen deshalb weiter hinein (umpacken.Suchweite,
+// Ausmessen schaut Bobine deshalb weiter hinein (umpacken.Suchweite,
 // 400 MB bzw. 600 s) — Spurnummern, die FFmpeg beim Abspielen dann ohne
 // dieselbe Suchweite nicht kennt („Stream map '0:3' matches no streams").
 //
@@ -33,7 +33,7 @@ import (
 	"sync"
 	"time"
 
-	"lumen/internal/umpacken"
+	"bobine/internal/umpacken"
 )
 
 type weiteEintrag struct {

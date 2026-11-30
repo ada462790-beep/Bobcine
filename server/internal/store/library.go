@@ -1,5 +1,5 @@
-// Lumen — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Lumen-Autoren
+// Bobine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -28,7 +28,7 @@ type Library struct {
 	Language  string     `json:"language"`
 	ScannedAt *time.Time `json:"scannedAt,omitempty"`
 	Count     int        `json:"count"`
-	// Alle wie viele Minuten Lumen von selbst nachsieht; 0 = nie.
+	// Alle wie viele Minuten Bobine von selbst nachsieht; 0 = nie.
 	IntervalMin int `json:"intervalMin"`
 	// Oder zu einer festen Uhrzeit täglich, „HH:MM"; leer = nach Takt.
 	ScanAt string `json:"scanAt"`
@@ -168,7 +168,7 @@ func (s *Store) ScanErgebnisSetzen(ctx context.Context, libraryID string, e Scan
 // Einstellung nachsieht.
 const StandardScanZeit = "04:00"
 
-// SetScanInterval stellt ein, wann Lumen von selbst nachsieht: alle so
+// SetScanInterval stellt ein, wann Bobine von selbst nachsieht: alle so
 // viele Minuten (0 = nur auf Knopfdruck), oder — wenn scanAt „HH:MM"
 // ist — täglich zu dieser Uhrzeit; dann zählt der Takt nicht.
 func (s *Store) SetScanInterval(ctx context.Context, libraryID string, minuten int, scanAt string) error {
@@ -1483,7 +1483,7 @@ func (s *Store) UnmatchedItems(ctx context.Context, limit int) ([]Item, error) {
 }
 
 // ItemZuPfad nennt den Titel, an dem eine Datei schon hängt — oder "".
-// Der Scanner fragt das zuerst: eine Datei, die Lumen kennt, gehört zu
+// Der Scanner fragt das zuerst: eine Datei, die Bobine kennt, gehört zu
 // ihrem Titel, auch wenn eine neuere Fassung den Dateinamen etwas
 // anders liest. Sonst entstünde ein zweiter Titel, und am alten blieben
 // Merkliste, Stand und Listeneinträge ohne Datei zurück.
@@ -1863,7 +1863,7 @@ func (s *Store) SerienOhneZeitraum(ctx context.Context, limit int) ([]Item, erro
 }
 
 // SerienOhneFreigabe: zugeordnete Serien ohne Altersfreigabe, deren
-// Freigabe niemand von Hand gesetzt hat. Lumen holte die Freigabe von
+// Freigabe niemand von Hand gesetzt hat. Bobine holte die Freigabe von
 // Serien früher gar nicht — ein Kinderprofil sah darum keine einzige.
 func (s *Store) SerienOhneFreigabe(ctx context.Context, limit int) ([]Item, error) {
 	rows, err := s.db.QueryContext(ctx,

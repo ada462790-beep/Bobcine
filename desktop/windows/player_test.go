@@ -1,5 +1,5 @@
-// Lumen — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Lumen-Autoren
+// Bobine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -76,7 +76,7 @@ func TestPlayerBereinigen(t *testing.T) {
 
 func TestPlayerSpuren(t *testing.T) {
 	// So sieht track-list von mpv aus (gekürzt): Kennungen je Typ ab 1,
-	// ff-index ist der Stream-Index der Datei — wie in den Spuren von Lumen.
+	// ff-index ist der Stream-Index der Datei — wie in den Spuren von Bobine.
 	text := `[{"id":1,"type":"video","ff-index":0,"selected":true},
 	{"id":1,"type":"audio","ff-index":1,"lang":"ger","selected":false},
 	{"id":2,"type":"audio","ff-index":2,"lang":"eng","selected":true},
@@ -134,7 +134,7 @@ func TestBrueckePlayer(t *testing.T) {
 	if !strings.Contains(mit, "const PLAYER = 'mpv'") || !strings.Contains(ohne, "const PLAYER = ''") {
 		t.Error("Player-Fähigkeit fehlt in der Brücke")
 	}
-	if strings.Contains(mit, "__LUMEN_") {
+	if strings.Contains(mit, "__BOBINE_") {
 		t.Error("Platzhalter übrig")
 	}
 }

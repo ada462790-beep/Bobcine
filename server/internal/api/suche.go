@@ -1,5 +1,5 @@
-// Lumen — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Lumen-Autoren
+// Bobine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -13,7 +13,7 @@ import (
 	"sort"
 	"strings"
 
-	"lumen/internal/store"
+	"bobine/internal/store"
 )
 
 // suche beantwortet eine Eingabe mit Titeln, Personen und Genres — und
@@ -50,7 +50,7 @@ func (s *Server) suche(w http.ResponseWriter, r *http.Request) {
 		failErr(w, err)
 		return
 	}
-	// Nichts gefunden: vielleicht ein Tippfehler. Lumen sucht dann mit der
+	// Nichts gefunden: vielleicht ein Tippfehler. Bobine sucht dann mit der
 	// nächsten Schreibweise aus den Titeln, die dieses Profil sehen darf,
 	// und sagt dazu, wonach („Meintest du …?").
 	meintest := ""

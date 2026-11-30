@@ -1,5 +1,5 @@
-// Lumen — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Lumen-Autoren
+// Bobine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -25,7 +25,7 @@ package api
 //
 // TMDb wird sparsam gefragt: gleiche Suchen kommen eine Weile aus dem
 // Speicher, die Einzelheiten eines Eintrags (IMDb, Freigabe) einen Tag,
-// und je Profil gibt es eine Bremse. Die Poster laufen über Lumen
+// und je Profil gibt es eine Bremse. Die Poster laufen über Bobine
 // (GET /api/v1/wishes/poster/w92/abc.jpg) — der Browser fragt TMDb nie
 // selbst, und Poster von Wünschen bleiben auf der Platte.
 
@@ -44,10 +44,10 @@ import (
 	"sync"
 	"time"
 
-	"lumen/internal/ablage"
-	"lumen/internal/meta"
-	"lumen/internal/sprache"
-	"lumen/internal/store"
+	"bobine/internal/ablage"
+	"bobine/internal/meta"
+	"bobine/internal/sprache"
+	"bobine/internal/store"
 )
 
 const (
@@ -247,7 +247,7 @@ type wunschVorschlag struct {
 	SchonGewuenscht bool   `json:"schonGewuenscht"`
 }
 
-// wunschPosterAdresse: die Adresse eines Posters bei Lumen.
+// wunschPosterAdresse: die Adresse eines Posters bei Bobine.
 func wunschPosterAdresse(pfad, groesse string) string {
 	datei := strings.TrimPrefix(pfad, "/")
 	if !meta.PosterDatei.MatchString(datei) {
@@ -451,7 +451,7 @@ func (s *Server) wunschDetailsFuer(ctx context.Context, konto string, liste []me
 
 // wunschAnlegen: POST /api/v1/wishes. Der alte Aufbau {title, year} gilt
 // weiter (die Apps schicken ihn); neu und freiwillig sind art, tmdbId,
-// imdbId und originaltitel aus einem Vorschlag. Mit tmdbId holt Lumen
+// imdbId und originaltitel aus einem Vorschlag. Mit tmdbId holt Bobine
 // Titel, Jahr, Poster und IMDb-Kennung selbst bei TMDb — was die App
 // schickt, gilt nur, wenn TMDb gerade nicht antwortet.
 func (s *Server) wunschAnlegen(w http.ResponseWriter, r *http.Request) {

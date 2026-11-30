@@ -1,5 +1,5 @@
-// Lumen — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Lumen-Autoren
+// Bobine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -19,7 +19,7 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"lumen/internal/store"
+	"bobine/internal/store"
 )
 
 // falschesTMDb spielt TMDb für die Wunsch-Vorschläge: drei Treffer zu
@@ -82,8 +82,8 @@ func falschesTMDb(t *testing.T) (*httptest.Server, *atomic.Int32) {
 func mitTMDb(t *testing.T) (*harness, *atomic.Int32) {
 	t.Helper()
 	tmdb, anfragen := falschesTMDb(t)
-	t.Setenv("LUMEN_TMDB_URL", tmdb.URL)
-	t.Setenv("LUMEN_TMDB_IMG_URL", tmdb.URL+"/bilder")
+	t.Setenv("BOBINE_TMDB_URL", tmdb.URL)
+	t.Setenv("BOBINE_TMDB_IMG_URL", tmdb.URL+"/bilder")
 	h := newHarness(t)
 	// Zuletzt aufgeräumt wird, was zuerst angemeldet ist: Erst warten, bis
 	// Wunsch-Poster im Hintergrund fertig geschrieben sind, dann den Ordner
@@ -176,7 +176,7 @@ func TestWunschVorschlaegeOhneSchluessel(t *testing.T) {
 }
 
 // Filme und Serien, keine Personen; das Jahr in der Suche zieht den
-// passenden Treffer nach vorn; das Poster kommt über Lumen.
+// passenden Treffer nach vorn; das Poster kommt über Bobine.
 func TestWunschVorschlaege(t *testing.T) {
 	h, _ := mitTMDb(t)
 	code, v := h.vorschlaege(h.tok, "Dune 2021")
@@ -197,7 +197,7 @@ func TestWunschVorschlaege(t *testing.T) {
 		}
 	}
 
-	// Das Poster: über Lumen, auch mit dem Medienschlüssel in der Adresse.
+	// Das Poster: über Bobine, auch mit dem Medienschlüssel in der Adresse.
 	resp, raw := h.do("GET", erster.Poster, "", h.tok)
 	if resp.StatusCode != 200 || resp.Header.Get("Content-Type") != "image/jpeg" || !strings.Contains(string(raw), "kleines poster") {
 		t.Fatalf("poster: %d %q %s", resp.StatusCode, resp.Header.Get("Content-Type"), raw)
@@ -298,7 +298,7 @@ func TestWunschMitKennungOhneDoppel(t *testing.T) {
 		a.Poster != "/api/v1/wishes/poster/w185/dune.jpg" {
 		t.Fatalf("%d %+v", code, a)
 	}
-	// Ohne IMDb geschickt — Lumen holt sie selbst; anderer Titel getippt — gilt TMDb.
+	// Ohne IMDb geschickt — Bobine holt sie selbst; anderer Titel getippt — gilt TMDb.
 	_, b := h.wuenschen(lea, `{"title":"dune teil eins","art":"movie","tmdbId":"438631"}`)
 	if b.ID != a.ID {
 		t.Errorf("zweiter eigener Wunsch: %s / %s", a.ID, b.ID)

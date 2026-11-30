@@ -1,5 +1,5 @@
-// Lumen — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Lumen-Autoren
+// Bobine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -15,7 +15,7 @@ package scheibe
 // scheitern sie. 7-Zip liest beides, ist 1,7 MB gross und hängt nur an
 // musl und libstdc++. Alpine baut es ohne den unfreien RAR-Teil.
 //
-// Ausgepackt wird in einen Arbeitsordner unter Lumens Datenordner, nie in
+// Ausgepackt wird in einen Arbeitsordner unter Bobines Datenordner, nie in
 // den Medienordner: erst die kleinen Steuerdateien (IFO, Playlists), dann
 // nur die Dateien des Hauptfilms.
 

@@ -1,5 +1,5 @@
-// Lumen — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Lumen-Autoren
+// Bobine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -24,7 +24,7 @@ package meta
 // IMDb- und TVDb-Kennungen löst TMDb selbst auf (/find/{kennung}) — für
 // TheTVDB braucht es keinen eigenen Schlüssel. Ein TVDb-Link mit Namen
 // statt Nummer („thetvdb.com/series/game-of-thrones") lässt sich so nicht
-// auflösen: Dann sagt Lumen, wo die Nummer steht.
+// auflösen: Dann sagt Bobine, wo die Nummer steht.
 
 import (
 	"context"

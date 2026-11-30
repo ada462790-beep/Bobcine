@@ -1,5 +1,5 @@
-// Lumen — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Lumen-Autoren
+// Bobine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -22,16 +22,16 @@ import (
 
 // Filmreihen.
 //
-// Lumen bildet sie selbst — niemand soll „Herr der Ringe" von Hand
+// Bobine bildet sie selbst — niemand soll „Herr der Ringe" von Hand
 // zusammenklicken müssen. Zwei Wege:
 //
 //   - Mit TMDb-Schlüssel sagt TMDb, welche Filme zusammengehören. Das ist
 //     verlässlich und geht vor.
-//   - Ohne Schlüssel liest Lumen es aus den Titeln: „Alien 3", „Rocky II",
+//   - Ohne Schlüssel liest Bobine es aus den Titeln: „Alien 3", „Rocky II",
 //     „Der Herr der Ringe: Die zwei Türme", „Harry Potter und …".
 //
 // Der Besitzer kann eine Reihe umbenennen oder auflösen. Beides bleibt,
-// auch wenn Lumen die Reihen später neu bildet.
+// auch wenn Bobine die Reihen später neu bildet.
 //
 // Reihen gehören niemandem: sie beschreiben die Mediathek, nicht wer was
 // schaut. Wer welche Filme einer Reihe sehen darf, entscheidet wie überall
@@ -698,7 +698,7 @@ func behaltenListe(m map[string]bool) []any {
 }
 
 // TMDbReihenOhneBilder nennt die TMDb-Reihen, für die noch keine Bilder
-// geholt wurden — Kennung bei Lumen und bei TMDb.
+// geholt wurden — Kennung bei Bobine und bei TMDb.
 func (s *Store) TMDbReihenOhneBilder(ctx context.Context) (map[string]string, error) {
 	rows, err := s.db.QueryContext(ctx,
 		`SELECT id, tmdb_id FROM collection WHERE source = 'tmdb' AND bilder_geholt = 0 AND tmdb_id IS NOT NULL`)

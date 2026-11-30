@@ -1,5 +1,5 @@
-// Lumen — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Lumen-Autoren
+// Bobine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -24,7 +24,7 @@ import (
 	"time"
 )
 
-// Server ist ein gemerkter Lumen-Server.
+// Server ist ein gemerkter Bobine-Server.
 type Server struct {
 	ID string `json:"id"`
 	// Adresse: Schema, Host und Anschluss, ohne Pfad —
@@ -36,7 +36,7 @@ type Server struct {
 }
 
 // Serverliste hält die gemerkten Server und welcher gerade gilt — wie in
-// Emby und in den Lumen-Apps für Apple und Android.
+// Emby und in den Bobine-Apps für Apple und Android.
 type Serverliste struct {
 	mu     sync.Mutex
 	pfad   string
@@ -179,11 +179,18 @@ func neueKennung() string {
 const (
 	fehlerAdresse     = "adresse_ungueltig"
 	fehlerErreichbar  = "nicht_erreichbar"
-	fehlerKeinLumen   = "kein_lumen"
+	fehlerKeinBobine  = "kein_bobine"
 	fehlerZertifikat  = "zertifikat"
 	fehlerUnbekannt   = "unbekannt"
 	fehlerNichtErlaub = "nicht_erlaubt"
 )
+
+// istBobine: Antwortet dort ein Bobine-Server? Bobine nennt sich in /hello
+// unter „server" weiter „Lumen" (für Apps einer Lumen-Fassung) und unter
+// „produkt" „Bobine"; Server einer Lumen-Fassung kennen nur „server":"Lumen".
+func istBobine(server, produkt string) bool {
+	return server == "Lumen" || server == "Bobine" || produkt == "Bobine"
+}
 
 type codeFehler struct{ code string }
 
@@ -198,11 +205,11 @@ func fehlerCode(err error) string {
 }
 
 // Kandidaten macht aus dem, was jemand eintippt, die Adressen, unter denen
-// Lumen nachsehen soll — in dieser Reihenfolge:
+// Bobine nachsehen soll — in dieser Reihenfolge:
 //
 //	192.168.10.10           → http://192.168.10.10:8097, https://192.168.10.10
 //	192.168.10.10:8097      → http://192.168.10.10:8097
-//	https://lumen.example   → https://lumen.example, (kein zweiter Versuch)
+//	https://bobine.example   → https://bobine.example, (kein zweiter Versuch)
 //	http://nas              → http://nas, http://nas:8097
 //
 // Pfad, Suche und Anker fallen weg: Die Web-App liegt immer unter „/".
@@ -251,7 +258,7 @@ func bracket(host string) string {
 	return host
 }
 
-// Gefunden ist die Antwort eines Lumen-Servers auf /api/v1/hello.
+// Gefunden ist die Antwort eines Bobine-Servers auf /api/v1/hello.
 type Gefunden struct {
 	Adresse      string `json:"adresse"`
 	Name         string `json:"name"`
@@ -261,7 +268,7 @@ type Gefunden struct {
 
 // Pruefen fragt jede Kandidaten-Adresse nach /api/v1/hello — der Weg, den
 // auch die Apps beim Verbinden nehmen. Er ist ohne Anmeldung offen und
-// verrät nur, dass hier ein Lumen läuft, wie er heisst und welche Fassung.
+// verrät nur, dass hier ein Bobine läuft, wie er heisst und welche Fassung.
 func Pruefen(ctx context.Context, client *http.Client, eingabe string) (Gefunden, error) {
 	kandidaten, err := Kandidaten(eingabe)
 	if err != nil {
@@ -273,9 +280,9 @@ func Pruefen(ctx context.Context, client *http.Client, eingabe string) (Gefunden
 		if err == nil {
 			return g, nil
 		}
-		// „Kein Lumen" und „Zertifikat" sagen mehr als „nicht erreichbar" —
+		// „Kein Bobine" und „Zertifikat" sagen mehr als „nicht erreichbar" —
 		// sie sollen nicht vom nächsten Versuch überschrieben werden.
-		if c := fehlerCode(err); c == fehlerKeinLumen || c == fehlerZertifikat || fehlerCode(letzter) == fehlerErreichbar {
+		if c := fehlerCode(err); c == fehlerKeinBobine || c == fehlerZertifikat || fehlerCode(letzter) == fehlerErreichbar {
 			letzter = err
 		}
 		if ctx.Err() != nil {
@@ -293,7 +300,7 @@ func hallo(ctx context.Context, client *http.Client, basis string) (Gefunden, er
 		return Gefunden{}, codeFehler{fehlerAdresse}
 	}
 	req.Header.Set("Accept", "application/json")
-	req.Header.Set("User-Agent", "LumenDesktop/"+version)
+	req.Header.Set("User-Agent", "BobineDesktop/"+version)
 	resp, err := client.Do(req)
 	if err != nil {
 		var zert *tls.CertificateVerificationError
@@ -306,16 +313,17 @@ func hallo(ctx context.Context, client *http.Client, basis string) (Gefunden, er
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
-		return Gefunden{}, codeFehler{fehlerKeinLumen}
+		return Gefunden{}, codeFehler{fehlerKeinBobine}
 	}
 	var h struct {
 		Server  string `json:"server"`
+		Produkt string `json:"produkt"`
 		Name    string `json:"name"`
 		Version string `json:"version"`
 		SetUp   bool   `json:"setUp"`
 	}
-	if err := json.NewDecoder(io.LimitReader(resp.Body, 64<<10)).Decode(&h); err != nil || h.Server != "Lumen" {
-		return Gefunden{}, codeFehler{fehlerKeinLumen}
+	if err := json.NewDecoder(io.LimitReader(resp.Body, 64<<10)).Decode(&h); err != nil || !istBobine(h.Server, h.Produkt) {
+		return Gefunden{}, codeFehler{fehlerKeinBobine}
 	}
 	// Hat der Besitzer keinen Namen vergeben, steht der Host da — so sieht
 	// man in der Liste wenigstens, welcher Rechner es ist.

@@ -1,5 +1,5 @@
-// Lumen — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Lumen-Autoren
+// Bobine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -13,7 +13,7 @@ package api
 //	DELETE /api/v1/admin/wishes/{id}                 die Verwaltung: jeden aus ihrem Bereich
 //	POST   /api/v1/admin/wishes/{id}/zusammenfuehren {"ids":[…]} Doppel in diesen legen
 //
-// Dazu trägt Lumen alten Wünschen ohne Kennung TMDb- und IMDb-Kennung und
+// Dazu trägt Bobine alten Wünschen ohne Kennung TMDb- und IMDb-Kennung und
 // Poster nach, wenn TMDb zu Titel (und Jahr) genau einen Treffer kennt —
 // angestossen, wenn die Verwaltung die Wünsche öffnet, sparsam: höchstens
 // alle zehn Minuten ein paar, jeder Wunsch höchstens einmal am Tag.
@@ -25,8 +25,8 @@ import (
 	"sync"
 	"time"
 
-	"lumen/internal/meta"
-	"lumen/internal/store"
+	"bobine/internal/meta"
+	"bobine/internal/store"
 )
 
 // wunschLoeschen: Wer den Wunsch hat, löscht ihn, solange er offen ist;

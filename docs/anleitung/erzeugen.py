@@ -1,11 +1,11 @@
-# Lumen — eigener Streaming-Server fürs Heimnetz.
-# Copyright (C) 2026 Die Lumen-Autoren
+# Bobine — eigener Streaming-Server fürs Heimnetz.
+# Copyright (C) 2026 Die Bobine-Autoren
 #
 # Veröffentlicht unter der GNU Affero General Public License v3.0.
 # Der vollständige Text steht in der Datei LICENSE.
 # SPDX-License-Identifier: AGPL-3.0-only
 
-"""Erzeugt docs/Lumen-Installationsanleitung.pdf.
+"""Erzeugt docs/Bobine-Installationsanleitung.pdf.
 
 Aufruf (aus dem Repository):  python3 docs/anleitung/erzeugen.py
 Braucht reportlab (pip install reportlab). Die Schrift DejaVu wird
@@ -22,12 +22,16 @@ from reportlab.lib.styles import ParagraphStyle
 from reportlab.lib.units import mm
 from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
-from reportlab.platypus import (KeepTogether, PageBreak, Paragraph, Preformatted,
+from reportlab.platypus import (Image, KeepTogether, PageBreak, Paragraph, Preformatted,
                                 SimpleDocTemplate, Spacer, Table, TableStyle)
 
 HIER = os.path.dirname(os.path.abspath(__file__))
-ZIEL = os.path.join(HIER, "..", "Lumen-Installationsanleitung.pdf")
-REPO = "https://github.com/ada462790-beep/lumen-media"
+ZIEL = os.path.join(HIER, "..", "Bobine-Installationsanleitung.pdf")
+REPO = "https://github.com/ada462790-beep/bobine"
+# Die Wortmarke (Spule + „Bobine") für helle Flächen, aus
+# docs/bobine-wortmarke.svg gerendert:
+#   rsvg-convert -h 240 docs/bobine-wortmarke.svg -o docs/anleitung/bobine-wortmarke.png
+WORTMARKE = os.path.join(HIER, "bobine-wortmarke.png")
 
 # ------------------------------------------------------------------ Schriften
 SCHRIFT, FETT, MONO = "Helvetica", "Helvetica-Bold", "Courier"
@@ -109,27 +113,27 @@ def fusszeile(c, doc):
     c.saveState()
     c.setFont(SCHRIFT, 8)
     c.setFillColor(GRAU)
-    c.drawString(20 * mm, 12 * mm, "Lumen – Installationsanleitung für Synology")
+    c.drawString(20 * mm, 12 * mm, "Bobine – Installationsanleitung für Synology")
     c.drawRightString(190 * mm, 12 * mm, f"Seite {doc.page}")
     c.restoreState()
 
 
 COMPOSE = """
 services:
-  lumen:
-    image: ghcr.io/ada462790-beep/lumen-media:latest
+  bobine:
+    image: ghcr.io/ada462790-beep/bobine:latest
     pull_policy: always
-    container_name: lumen
+    container_name: bobine
     restart: unless-stopped
     labels:
       - com.centurylinklabs.watchtower.enable=true
     stop_grace_period: 30s
     init: true
-    # Im Netz des NAS: nur so sieht Lumen, wer zu Hause ist.
+    # Im Netz des NAS: nur so sieht Bobine, wer zu Hause ist.
     network_mode: host
     volumes:
       - type: bind
-        source: /volume1/docker/lumen/daten
+        source: /volume1/docker/bobine/daten
         target: /data
         bind:
           create_host_path: false
@@ -138,16 +142,16 @@ services:
       - TZ=Europe/Zurich
       - PUID=1026
       - PGID=100
-      - LUMEN_ADDR=:8097
-      - LUMEN_AKTUALISIERER_URL=http://127.0.0.1:8080
-      - LUMEN_AKTUALISIERER_TOKEN=${LUMEN_AKTUALISIERER_TOKEN:-}
+      - BOBINE_ADDR=:8097
+      - BOBINE_AKTUALISIERER_URL=http://127.0.0.1:8080
+      - BOBINE_AKTUALISIERER_TOKEN=${BOBINE_AKTUALISIERER_TOKEN:-}
 
   # Optional: der Aktualisierer für den Knopf "Jetzt aktualisieren"
   # (Watchtower von Nick Fedor, Apache-2.0, eigenes Abbild vom Docker Hub
-  # des Herausgebers - nicht Teil von Lumen). Ohne ihn diesen Block weglassen.
-  aktualisierer:
+  # des Herausgebers - nicht Teil von Bobine). Ohne ihn diesen Block weglassen.
+  bobine-aktualisierer:
     image: nickfedor/watchtower:1.24.0
-    container_name: lumen-aktualisierer
+    container_name: bobine-aktualisierer
     restart: unless-stopped
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
@@ -156,7 +160,7 @@ services:
     environment:
       - TZ=Europe/Zurich
       - WATCHTOWER_HTTP_API_ENDPOINTS=update
-      - WATCHTOWER_HTTP_API_TOKEN=${LUMEN_AKTUALISIERER_TOKEN:-}
+      - WATCHTOWER_HTTP_API_TOKEN=${BOBINE_AKTUALISIERER_TOKEN:-}
       - WATCHTOWER_LABEL_ENABLE=true
       - WATCHTOWER_CLEANUP=true
       - WATCHTOWER_TIMEOUT=30s
@@ -167,18 +171,31 @@ services:
 def inhalt():
     s = []
     # ---------------------------------------------------------- Titelseite
-    s += [Spacer(1, 60 * mm), P("Lumen", "titel"),
+    if os.path.exists(WORTMARKE):
+        # 773 × 240 Pixel → 18 mm hoch.
+        marke = Image(WORTMARKE, width=18 * mm * 773 / 240, height=18 * mm)
+        marke.hAlign = "LEFT"
+        kopf = [Spacer(1, 56 * mm), marke, Spacer(1, 4 * mm)]
+    else:
+        kopf = [Spacer(1, 60 * mm), P("Bobine", "titel")]
+    s += kopf + [
           P("Installationsanleitung für Synology (DSM 7.2, Container Manager)", "unter"),
           Spacer(1, 10 * mm),
-          P("Lumen ist ein eigener Streaming-Server für Filme und Serien im Heimnetz – "
+          P("Bobine ist ein eigener Streaming-Server für Filme und Serien im Heimnetz – "
             "ohne Konto bei einem Anbieter, ohne Werbung, mit Profilen für die ganze "
             "Familie. Diese Anleitung führt Schritt für Schritt durch die Einrichtung "
             "auf einem Synology-NAS, ganz ohne Terminal."),
           Spacer(1, 6 * mm),
           P(f"Quellcode, Fragen und die neueste Fassung dieser Anleitung: "
             f"<link href='{REPO}' color='#0a84ff'>{REPO}</link>"),
-          Spacer(1, 50 * mm),
-          P(f"Stand: {date.today().strftime('%d.%m.%Y')} · Lumen ist freie Software unter der "
+          Spacer(1, 8 * mm),
+          hinweis("<font face='%s'>Schon Lumen installiert?</font> Bobine hiess früher Lumen. Eine bestehende "
+                  "Installation läuft weiter und bekommt Updates wie bisher – nichts neu "
+                  "einrichten. Wer umstellen will, trägt in der bestehenden docker-compose.yml "
+                  "bei „image:“ <font face='%s'>ghcr.io/ada462790-beep/bobine:latest</font> ein "
+                  "und erstellt das Projekt neu; Ordner, Daten und Einstellungen bleiben." % (FETT, MONO)),
+          Spacer(1, 30 * mm),
+          P(f"Stand: {date.today().strftime('%d.%m.%Y')} · Bobine ist freie Software unter der "
             f"GNU AGPL-3.0.", "klein"),
           PageBreak()]
 
@@ -186,7 +203,7 @@ def inhalt():
     s += [P("Überblick", "h1"),
           P("Die Einrichtung dauert etwa 20 Minuten. In dieser Reihenfolge:")]
     s += [tabelle(["Schritt", "Was", "Wo"], [
-        ["1", "Ordner für Lumen anlegen", "File Station"],
+        ["1", "Ordner für Bobine anlegen", "File Station"],
         ["2", "Benutzernummer herausfinden (PUID/PGID)", "Aufgabenplaner"],
         ["3", "Schlüssel für Updates per Knopfdruck anlegen (optional)", "Aufgabenplaner"],
         ["4", "Projekt im Container Manager erstellen", "Container Manager"],
@@ -203,27 +220,27 @@ def inhalt():
         "Deine Filme und Serien in einem freigegebenen Ordner, zum Beispiel <b>video</b> "
         "(<font face='%s'>/volume1/video</font>)." % MONO,
         "Einen Browser im Heimnetz. Für die Verwaltung braucht es einen Computer; "
-        "auf Handy und Tablet ist Lumen zum Schauen da.")
+        "auf Handy und Tablet ist Bobine zum Schauen da.")
     s += [hinweis("Tipp zur Ordnung: Filme in einen Ordner (etwa <b>_filme</b>), Serien in einen "
                   "anderen (<b>_serien</b>), jede Serie in einem eigenen Ordner mit Unterordnern "
-                  "<b>Staffel 1</b>, <b>Staffel 2</b>. Lumen erkennt auch andere Schemata, aber so "
+                  "<b>Staffel 1</b>, <b>Staffel 2</b>. Bobine erkennt auch andere Schemata, aber so "
                   "klappt es am zuverlässigsten.")]
 
     # ---------------------------------------------------------- 1 Ordner
     s += [P("1. Ordner anlegen", "h1"),
           P("In der <b>File Station</b> im freigegebenen Ordner <b>docker</b> den Ordner "
-            "<b>lumen</b> anlegen und darin <b>daten</b>. Gibt es den Ordner <b>docker</b> "
+            "<b>bobine</b> anlegen und darin <b>daten</b>. Gibt es den Ordner <b>docker</b> "
             "noch nicht, legst du ihn unter <i>Systemsteuerung › Freigegebener Ordner</i> an."),
           code("""
-/volume1/docker/lumen          hier liegt die Projektdatei (docker-compose.yml)
-/volume1/docker/lumen/daten    Datenbank, Poster, tägliche Sicherung
+/volume1/docker/bobine          hier liegt die Projektdatei (docker-compose.yml)
+/volume1/docker/bobine/daten    Datenbank, Poster, tägliche Sicherung
 """)]
 
     # ---------------------------------------------------------- 2 PUID
     s += [P("2. Benutzernummer herausfinden (PUID und PGID)", "h1"),
-          P("Lumen läuft im Container nie als Administrator, sondern als ein normaler "
+          P("Bobine läuft im Container nie als Administrator, sondern als ein normaler "
             "Benutzer deines NAS. Dieser Benutzer braucht im Ordner mit den Filmen "
-            "<b>Lesen/Schreiben</b> (Schreiben nur, damit Lumen Filme in Teilen – CD1/CD2 – "
+            "<b>Lesen/Schreiben</b> (Schreiben nur, damit Bobine Filme in Teilen – CD1/CD2 – "
             "auf Wunsch zu einer Datei zusammenfügen kann; sonst schreibt es dort nichts)."),
           P("Auf einem Synology hat der erste selbst angelegte Benutzer meist die Nummer "
             "<b>1026</b>, die Gruppe <i>users</i> ist <b>100</b>. So findest du es sicher heraus:")]
@@ -232,10 +249,10 @@ def inhalt():
         "Benutzerdefiniertes Skript</i>, Name beliebig, Benutzer <b>root</b>.",
         "Unter <i>Aufgabeneinstellungen</i> dieses Skript eintragen (deinen NAS-Benutzernamen "
         "einsetzen):")
-    s += [code("id DEIN_NAS_BENUTZER > /volume1/docker/lumen/id.txt")]
+    s += [code("id DEIN_NAS_BENUTZER > /volume1/docker/bobine/id.txt")]
     s += punkte(
         "Speichern, die Aufgabe markieren, <i>Ausführen</i>. In der File Station "
-        "<font face='%s'>docker/lumen/id.txt</font> öffnen: dort steht etwa "
+        "<font face='%s'>docker/bobine/id.txt</font> öffnen: dort steht etwa "
         "<font face='%s'>uid=1026(...) gid=100(users)</font>." % (MONO, MONO),
         "Danach Aufgabe und Datei löschen.",
         "Rechte prüfen: <i>Systemsteuerung › Freigegebener Ordner › video › Bearbeiten › "
@@ -243,34 +260,34 @@ def inhalt():
 
     # ---------------------------------------------------------- 3 Token
     s += [P("3. Schlüssel für Updates per Knopfdruck (optional)", "h1"),
-          P("Im Container kann sich Lumen nicht selbst austauschen. Wer Updates später mit "
+          P("Im Container kann sich Bobine nicht selbst austauschen. Wer Updates später mit "
             "einem Knopf in der Verwaltung (oder nachts von selbst) machen will, braucht einen "
             "kleinen Begleiter, den <b>Aktualisierer</b>, und einen geheimen Schlüssel, mit dem "
-            "Lumen ihm Bescheid gibt. Ohne ihn geht alles genauso – Updates machst du dann im "
+            "Bobine ihm Bescheid gibt. Ohne ihn geht alles genauso – Updates machst du dann im "
             "Container Manager (Abschnitt 9)."),
           P("Den Schlüssel legt wieder eine Aufgabe im Aufgabenplaner an (Benutzer <b>root</b>), "
             "mit diesem Skript:"),
           code("""
-grep -qs LUMEN_AKTUALISIERER_TOKEN /volume1/docker/lumen/.env || \\
-  echo "LUMEN_AKTUALISIERER_TOKEN=$(openssl rand -hex 32)" >> /volume1/docker/lumen/.env
+grep -qs BOBINE_AKTUALISIERER_TOKEN /volume1/docker/bobine/.env || \\
+  echo "BOBINE_AKTUALISIERER_TOKEN=$(openssl rand -hex 32)" >> /volume1/docker/bobine/.env
 """),
           P("Einmal <i>Ausführen</i>, danach kann die Aufgabe weg. In "
-            "<font face='%s'>/volume1/docker/lumen/.env</font> steht jetzt eine zufällige, "
+            "<font face='%s'>/volume1/docker/bobine/.env</font> steht jetzt eine zufällige, "
             "64-stellige Zeichenfolge. Diese Datei niemandem geben." % MONO),
-          hinweis("<b>Fremde Software:</b> Der Aktualisierer ist <b>nicht Teil von Lumen</b>. Es ist "
+          hinweis("<b>Fremde Software:</b> Der Aktualisierer ist <b>nicht Teil von Bobine</b>. Es ist "
                   "<b>Watchtower</b> in der gepflegten Fassung von Nick Fedor, veröffentlicht unter "
                   "der Apache-Lizenz 2.0. Der Container Manager lädt ihn direkt vom Herausgeber "
                   "(Docker Hub <font face='%s'>nickfedor/watchtower</font>, Quelle: "
                   "<link href='https://github.com/nicholas-fedor/watchtower' color='#0a84ff'>"
                   "github.com/nicholas-fedor/watchtower</link>). Nur er bekommt Zugriff auf Docker; "
-                  "Lumen kann ihm mit dem Schlüssel genau eines sagen: „aktualisiere jetzt“. "
-                  "Er tauscht nur Container mit dem Lumen-Etikett aus." % MONO)]
+                  "Bobine kann ihm mit dem Schlüssel genau eines sagen: „aktualisiere jetzt“. "
+                  "Er tauscht nur Container mit dem Bobine-Etikett aus." % MONO)]
 
     # ---------------------------------------------------------- 4 Projekt
     s += [PageBreak(), P("4. Projekt im Container Manager erstellen", "h1")]
     s += punkte(
         "<i>Container Manager › Projekt › Erstellen</i>.",
-        "Projektname <b>lumen</b>, Pfad <b>/docker/lumen</b>, Quelle "
+        "Projektname <b>bobine</b>, Pfad <b>/docker/bobine</b>, Quelle "
         "<i>docker-compose.yml erstellen</i>.",
         "Diesen Inhalt hineinkopieren und die markierten Stellen anpassen:")
     s += [code(COMPOSE)]
@@ -280,18 +297,18 @@ grep -qs LUMEN_AKTUALISIERER_TOKEN /volume1/docker/lumen/.env || \\
          "Weitere Ordner als weitere Zeilen darunter (gleich eingerückt)."],
         ["PUID / PGID", "Die Nummern aus Schritt 2."],
         ["TZ", "Deine Zeitzone. Wichtig für Bildschirmzeit und Zeitpläne."],
-        ["network_mode: host", "So stehen lassen. Lumen läuft damit im Netz des NAS und "
+        ["network_mode: host", "So stehen lassen. Bobine läuft damit im Netz des NAS und "
          "sieht die echten Adressen der Geräte – nur so weiss es, wer zu Hause ist (Profilauswahl, "
          "Übernahme aus Emby). Einen Block „ports:“ gibt es darum nicht."],
-        ["aktualisierer: …", "Nur mit Schritt 3. Ohne Aktualisierer den ganzen Block ab "
+        ["bobine-aktualisierer: …", "Nur mit Schritt 3. Ohne Aktualisierer den ganzen Block ab "
          "„# Optional“ weglassen. Ist Port 8080 auf dem NAS belegt: links eine andere Zahl "
-         "(etwa 127.0.0.1:18080:8080) und bei Lumen http://127.0.0.1:18080."],
+         "(etwa 127.0.0.1:18080:8080) und bei Bobine http://127.0.0.1:18080."],
     ], [62, 108])]
     s += punkte(
         "Ein Webportal über Web Station braucht es nicht. <i>Weiter › Fertig</i> – der "
-        "Container Manager lädt das Abbild und startet Lumen.")
+        "Container Manager lädt das Abbild und startet Bobine.")
     s += [hinweis("Es lädt nicht? Prüfe den Namen <font face='%s'>ghcr.io/ada462790-beep/"
-                  "lumen-media:latest</font> (mit <b>-media</b>). Steht unter <i>Container Manager › "
+                  "bobine:latest</font>. Steht unter <i>Container Manager › "
                   "Registry</i> eine alte Anmeldung für ghcr.io, entfernen und neu <i>Erstellen</i>. "
                   "Das Abbild ist öffentlich, es braucht keine Anmeldung." % MONO, warnung=True)]
 
@@ -300,9 +317,9 @@ grep -qs LUMEN_AKTUALISIERER_TOKEN /volume1/docker/lumen/.env || \\
           P("Ist die Firewall des NAS eingeschaltet (<i>Systemsteuerung › Sicherheit › Firewall</i>), "
             "unter <i>Regeln bearbeiten</i> eine Regel anlegen: Port <b>8097/TCP</b>, Quelle "
             "<b>nur dein Heimnetz</b> (zum Beispiel <font face='%s'>192.168.1.0/24</font>), "
-            "<i>Zulassen</i>. Weil Lumen im Netz des NAS läuft (<font face='%s'>network_mode: "
-            "host</font>), gilt die Firewall für Lumen wie für jeden anderen Dienst – ohne diese "
-            "Regel kommt bei eingeschalteter Firewall niemand an Lumen heran. Lumen nie "
+            "<i>Zulassen</i>. Weil Bobine im Netz des NAS läuft (<font face='%s'>network_mode: "
+            "host</font>), gilt die Firewall für Bobine wie für jeden anderen Dienst – ohne diese "
+            "Regel kommt bei eingeschalteter Firewall niemand an Bobine heran. Bobine nie "
             "ungeschützt ins Internet stellen und Port 8097 nicht im Router freigeben – für "
             "unterwegs gibt es einen eigenen, sicheren Weg (siehe README, „Von unterwegs "
             "schauen“)." % (MONO, MONO))]
@@ -316,7 +333,7 @@ grep -qs LUMEN_AKTUALISIERER_TOKEN /volume1/docker/lumen/.env || \\
         "Dich als <b>Besitzer</b> anlegen, mit PIN oder Passwort. Der Besitzer verwaltet alles.",
         "<b>Bibliothek hinzufügen:</b> <i>Durchsuchen</i> zeigt oben die Ordner, die du in der "
         "Projektdatei freigegeben hast. Eine Bibliothek für Filme, eine für Serien – je mit "
-        "dem passenden Ordner. Lumen prüft die Ordner sofort; bei grossen Sammlungen dauert der "
+        "dem passenden Ordner. Bobine prüft die Ordner sofort; bei grossen Sammlungen dauert der "
         "erste Durchlauf eine Weile.",
         "Nicht erkannte Titel stehen danach unter <i>Verwaltung › Aufräumen</i>, mit dem Grund. "
         "Dort lässt sich jeder Titel über <b>ID eingeben</b> von Hand zuordnen: IMDb-, TMDb- oder "
@@ -332,9 +349,9 @@ grep -qs LUMEN_AKTUALISIERER_TOKEN /volume1/docker/lumen/.env || \\
         "<i>Einstellungen › API</i> – einen API-Zugang beantragen (private Nutzung).",
         "Den langen <b>API-Lesezugriffstoken</b> (API Read Access Token) kopieren – nicht den "
         "kurzen API-Schlüssel.",
-        "In Lumen unter <i>Verwaltung › Metadaten</i> einfügen. Lumen prüft ihn beim Speichern.")
+        "In Bobine unter <i>Verwaltung › Metadaten</i> einfügen. Bobine prüft ihn beim Speichern.")
     s += [P("Ohne Schlüssel geht es auch: Liegen von Emby, Jellyfin oder Kodi NFO-Dateien und "
-            "Poster neben den Filmen, liest Lumen Titel, Beschreibung, Altersfreigabe, Besetzung "
+            "Poster neben den Filmen, liest Bobine Titel, Beschreibung, Altersfreigabe, Besetzung "
             "und Sammlungen daraus.", "klein"),
           P("Dieses Produkt nutzt die TMDb-API, ist aber nicht von TMDb unterstützt oder "
             "zertifiziert.", "klein")]
@@ -346,13 +363,13 @@ grep -qs LUMEN_AKTUALISIERER_TOKEN /volume1/docker/lumen/.env || \\
         "Kinderprofil, Altersgrenze und Bibliotheken. Offene Einladungen lassen sich dort sehen "
         "und zurückziehen.",
         "<b>Bildschirmzeit</b> für Kinder: erlaubte Zeiten an Schultagen und am Wochenende, "
-        "Höchstdauer pro Tag, „heute einmalig mehr“. Lumen setzt sie selbst durch.",
+        "Höchstdauer pro Tag, „heute einmalig mehr“. Bobine setzt sie selbst durch.",
         "<b>Privatsphäre:</b> Niemand – auch der Besitzer nicht – sieht, wer was wann schaut. "
         "Bei Kindern sieht die Verwaltung nur ungefähr, wie viel heute geschaut wurde.",
         "<b>Apps:</b> iPhone, iPad, Mac, Apple TV, Android und Android TV verbinden sich mit der "
         "Adresse deines NAS. Am Fernseher meldet man sich mit einem 6-stelligen Code an, den man "
         "auf dem Handy oder im Browser bestätigt.",
-        "<b>Windows:</b> <i>Lumen-Setup-…-windows-x64.exe</i> von der Release-Seite installieren "
+        "<b>Windows:</b> <i>Bobine-Setup-…-windows-x64.exe</i> von der Release-Seite installieren "
         "(ohne Administratorrechte) und beim ersten Start die Adresse eingeben, etwa "
         "<font face='%s'>192.168.10.10:8097</font>. Warnt Windows („Der Computer wurde durch "
         "Windows geschützt“), auf <b>Weitere Informationen › Trotzdem ausführen</b> klicken – "
@@ -361,19 +378,19 @@ grep -qs LUMEN_AKTUALISIERER_TOKEN /volume1/docker/lumen/.env || \\
     # ---------------------------------------------------------- 9 Updates
     s += [P("9. Updates", "h1"),
           P("<b>Mit Aktualisierer (Schritt 3):</b> <i>Verwaltung › Updates</i> zeigt, wenn eine "
-            "neue Fassung da ist, den Knopf <b>Jetzt aktualisieren</b>. Lumen fragt nach, falls "
+            "neue Fassung da ist, den Knopf <b>Jetzt aktualisieren</b>. Bobine fragt nach, falls "
             "gerade jemand schaut, sichert die Datenbank und startet mit der neuen Fassung neu. "
             "Unter <i>Von selbst aktualisieren</i> lässt sich ein Zeitfenster in der Nacht "
             "einstellen – dann nur, wenn niemand schaut."),
-          P("<b>Ohne Aktualisierer:</b> <i>Container Manager › Projekt › lumen › Aktion › "
+          P("<b>Ohne Aktualisierer:</b> <i>Container Manager › Projekt › bobine › Aktion › "
             "Erstellen</i>. Weil <font face='%s'>pull_policy: always</font> in der Datei steht, "
             "holt er dabei das neue Abbild; deine Daten bleiben." % MONO),
-          P("Vor jedem Umbau der Datenbank legt Lumen selbst eine Sicherung an.", "klein")]
+          P("Vor jedem Umbau der Datenbank legt Bobine selbst eine Sicherung an.", "klein")]
 
     # ---------------------------------------------------------- 10 Sicherung
     s += [P("10. Sichern und PIN vergessen", "h1")]
     s += punkte(
-        "<b>Sicherung:</b> Lumen sichert die Datenbank täglich in "
+        "<b>Sicherung:</b> Bobine sichert die Datenbank täglich in "
         "<font face='%s'>daten/sicherungen</font> (zwei Generationen). Wichtig zum Mitsichern, "
         "etwa mit Hyper Backup: der ganze Ordner <font face='%s'>daten</font> – vor allem "
         "<font face='%s'>lumen.db</font>, <font face='%s'>sicherungen/</font> und, wenn du "
@@ -381,15 +398,15 @@ grep -qs LUMEN_AKTUALISIERER_TOKEN /volume1/docker/lumen/.env || \\
         "<b>Wiederherstellen:</b> <i>Verwaltung › Sicherung</i> zeigt jede Sicherung mit Datum und "
         "Uhrzeit.",
         "<b>PIN eines Familienmitglieds vergessen:</b> <i>Verwaltung › Konten › PIN zurücksetzen</i>. "
-        "Lumen zeigt einmal einen 6-stelligen Einmal-Code; damit legt die Person ihre neue PIN "
+        "Bobine zeigt einmal einen 6-stelligen Einmal-Code; damit legt die Person ihre neue PIN "
         "selbst fest. Dabei wird ihr Verlauf gelöscht.",
         "<b>Eigene Besitzer-PIN vergessen:</b> geht absichtlich nur auf dem NAS selbst – ohne SSH "
         "mit einer Aufgabe im Aufgabenplaner (Benutzer root):")
-    s += [code("printf '2580\\n2580\\n' | /usr/local/bin/docker exec -i lumen lumen zuruecksetzen "
-               "--konto DEIN_NAME --verwaltung \\\n  > /volume1/docker/lumen/zuruecksetzen.txt 2>&1"),
+    s += [code("printf '2580\\n2580\\n' | /usr/local/bin/docker exec -i bobine bobine zuruecksetzen "
+               "--konto DEIN_NAME --verwaltung \\\n  > /volume1/docker/bobine/zuruecksetzen.txt 2>&1"),
           P("Die neue PIN steht zweimal im Skript. Einmal ausführen, "
             "<font face='%s'>zuruecksetzen.txt</font> prüfen (dort steht „Erledigt“), dann Aufgabe "
-            "und Datei löschen und in Lumen gleich eine eigene PIN wählen." % MONO, "klein")]
+            "und Datei löschen und in Bobine gleich eine eigene PIN wählen." % MONO, "klein")]
 
     # ---------------------------------------------------------- 11 Probleme
     s += [P("11. Wenn etwas nicht klappt", "h1")]
@@ -397,12 +414,12 @@ grep -qs LUMEN_AKTUALISIERER_TOKEN /volume1/docker/lumen/.env || \\
         ["Seite lädt nicht", "Läuft der Container (Container Manager › Container)? Firewall-Regel "
          "für 8097? Richtige Adresse und Port?"],
         ["„Geht nur zu Hause im Heimnetz“, obwohl du zu Hause bist",
-         "<i>Verwaltung › Dieses Gerät</i> zeigt, welche Adresse Lumen sieht und warum. Steht dort "
+         "<i>Verwaltung › Dieses Gerät</i> zeigt, welche Adresse Bobine sieht und warum. Steht dort "
          "ein Gateway wie 172.17.0.1, fehlt <font face='%s'>network_mode: host</font> in der "
          "Projektdatei (alte Fassung mit „ports:“): Projekt stoppen, den Block „ports:“ durch "
          "„network_mode: host“ ersetzen wie in Schritt 4, dann Aktion › Erstellen." % MONO],
         ["Bibliothek bleibt leer", "Darf der Benutzer aus PUID/PGID den Ordner lesen? Ist der "
-         "Ordner unter volumes freigegeben? Lumen sagt es beim „Durchsuchen“."],
+         "Ordner unter volumes freigegeben? Bobine sagt es beim „Durchsuchen“."],
         ["Keine Poster, Titel wie Dateinamen", "TMDb-Schlüssel fehlt oder ist der kurze statt des "
          "langen. Aufräumen zeigt oben einen Hinweis."],
         ["Film steht doppelt oder falsch", "Aufräumen › ID eingeben, oder in den Dateinamen die "
@@ -415,13 +432,13 @@ grep -qs LUMEN_AKTUALISIERER_TOKEN /volume1/docker/lumen/.env || \\
 
     # ---------------------------------------------------------- Lizenzen
     s += [P("Lizenzen und fremde Software", "h1"),
-          P("<b>Lumen</b> ist freie Software unter der GNU Affero General Public License v3.0 – "
+          P("<b>Bobine</b> ist freie Software unter der GNU Affero General Public License v3.0 – "
             "du darfst es benutzen, weitergeben und verändern; wer eine veränderte Fassung anderen "
             "anbietet, muss deren Quellcode ebenfalls offenlegen."),
-          P("Lumen nutzt Software von anderen. Das Docker-Abbild enthält unter anderem "
+          P("Bobine nutzt Software von anderen. Das Docker-Abbild enthält unter anderem "
             "<b>FFmpeg</b> und weitere Pakete aus Alpine Linux, jeweils unter ihren eigenen "
             "Lizenzen. Der optionale <b>Aktualisierer</b> (Watchtower, Apache-2.0) ist nicht Teil "
-            "von Lumen und wird separat vom Herausgeber geladen. Die vollständige Liste mit "
+            "von Bobine und wird separat vom Herausgeber geladen. Die vollständige Liste mit "
             "Lizenzen und Quellen steht im Repository in <b>DRITTSOFTWARE.md</b>.")]
     return s
 
@@ -429,8 +446,8 @@ grep -qs LUMEN_AKTUALISIERER_TOKEN /volume1/docker/lumen/.env || \\
 def main():
     doc = SimpleDocTemplate(ZIEL, pagesize=A4, leftMargin=20 * mm, rightMargin=20 * mm,
                             topMargin=18 * mm, bottomMargin=20 * mm,
-                            title="Lumen – Installationsanleitung", author="Die Lumen-Autoren",
-                            subject="Lumen auf einem Synology-NAS einrichten")
+                            title="Bobine – Installationsanleitung", author="Die Bobine-Autoren",
+                            subject="Bobine auf einem Synology-NAS einrichten")
     doc.build(inhalt(), onFirstPage=lambda c, d: None, onLaterPages=fusszeile)
     print("geschrieben:", os.path.normpath(ZIEL))
 

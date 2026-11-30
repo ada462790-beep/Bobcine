@@ -1,5 +1,5 @@
-// Lumen — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Lumen-Autoren
+// Bobine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -82,9 +82,11 @@ func TestServernameUndGeraetAbmelden(t *testing.T) {
 		t.Fatalf("Name setzen: %d", resp.StatusCode)
 	}
 	_, raw := h.do("GET", "/api/v1/hello", "", "")
-	var hello struct{ Server, Name string }
+	var hello struct{ Server, Produkt, Name string }
 	_ = json.Unmarshal(raw, &hello)
-	if hello.Server != "Lumen" || hello.Name != "Mein NAS" {
+	// „server" bleibt „Lumen" für Apps einer Lumen-Fassung, „produkt" ist
+	// der heutige Name (handlers.go, helloBody).
+	if hello.Server != "Lumen" || hello.Produkt != "Bobine" || hello.Name != "Mein NAS" {
 		t.Fatalf("hello: %s", raw)
 	}
 	// Ein zweites Gerät, dann dieses abmelden: das erste bleibt angemeldet.

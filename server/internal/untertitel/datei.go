@@ -1,5 +1,5 @@
-// Lumen — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Lumen-Autoren
+// Bobine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -22,7 +22,7 @@ import (
 // Hash berechnet den OpenSubtitles-Moviehash: die Dateigrösse plus die
 // Summe der ersten und der letzten 64 KiB, gelesen als 64-Bit-Zahlen
 // (little-endian), mit Überlauf. So erkennt OpenSubtitles genau diese
-// Datei — ohne dass Lumen sie hochladen müsste. Gelesen werden nur
+// Datei — ohne dass Bobine sie hochladen müsste. Gelesen werden nur
 // 128 KiB, auch bei einem 50-GB-Film.
 func Hash(pfad string) (string, error) {
 	f, err := os.Open(pfad)
@@ -58,7 +58,7 @@ var reSprache = regexp.MustCompile(`^[a-z]{2,3}(-[a-z]{2})?$`)
 // käme sonst in einen Dateinamen.
 func SpracheGueltig(s string) bool { return reSprache.MatchString(strings.ToLower(s)) }
 
-// GeholtJeSprache: so viele geholte Untertitel nimmt Lumen je Datei,
+// GeholtJeSprache: so viele geholte Untertitel nimmt Bobine je Datei,
 // Sprache und Art (normal, SDH, erzwungen) höchstens an.
 const GeholtJeSprache = 3
 

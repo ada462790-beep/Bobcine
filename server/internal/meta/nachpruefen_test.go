@@ -1,5 +1,5 @@
-// Lumen — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Lumen-Autoren
+// Bobine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -13,7 +13,7 @@ import (
 	"strings"
 	"testing"
 
-	"lumen/internal/store"
+	"bobine/internal/store"
 )
 
 // Die Antworten von TMDb zu „The Animatrix", wie sie die Suche (de-DE)
@@ -78,7 +78,7 @@ func TestEinZeichenTitel(t *testing.T) {
 }
 
 // falschZugeordnet legt den Befund vom NAS an: „The Animatrix - a/b.m2ts"
-// als ein Film in Teilen, von Lumen selbst (match_state „matched") dem
+// als ein Film in Teilen, von Bobine selbst (match_state „matched") dem
 // Kurzfilm 24357 zugeordnet — mit dessen Titel.
 func falschZugeordnet(t *testing.T, st *store.Store, zustand string) (*store.Library, *store.Item) {
 	t.Helper()
@@ -131,7 +131,7 @@ func tmdbVon(t *testing.T, st *store.Store, id string) (string, *store.Item) {
 
 // Der Befund: Ein einmal falscher Treffer bestätigte sich beim Neuladen
 // selbst — gesucht wurde mit dem Titel des falschen Treffers. Jetzt sucht
-// Lumen mit dem Namen der Dateien und kommt zur Sammlung.
+// Bobine mit dem Namen der Dateien und kommt zur Sammlung.
 func TestNeuladenKorrigiertEigenenFalschenTreffer(t *testing.T) {
 	n := &tmdbNachbau{filme: animatrixKatalog}
 	srv := n.server(t)

@@ -1,5 +1,5 @@
-// Lumen — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Lumen-Autoren
+// Bobine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -19,8 +19,9 @@ import (
 	"strings"
 	"sync"
 
-	"lumen/internal/store"
-	"lumen/internal/stream"
+	"bobine/internal/store"
+	"bobine/internal/stream"
+	"bobine/internal/umgebung"
 )
 
 // Der Weg einer umgewandelten Wiedergabe:
@@ -352,7 +353,7 @@ func (s *Server) hlsStop(w http.ResponseWriter, r *http.Request) {
 }
 
 // umwandlungVoll: Wie viele Filme der Server gleichzeitig umwandelt, ist
-// begrenzt (LUMEN_MAX_UMWANDLUNGEN). Ein NAS mit vier schwachen Kernen
+// begrenzt (BOBINE_MAX_UMWANDLUNGEN). Ein NAS mit vier schwachen Kernen
 // schafft in Software selten mehr als zwei, und eine dritte Umwandlung
 // liesse alle drei ruckeln.
 //
@@ -371,7 +372,7 @@ const umwandlungVollText = "der server wandelt gerade schon {n} filme um — meh
 // maxUmwandlungen ist die Grenze für gleichzeitige Umwandlungen. Ohne
 // Angabe richtet sie sich nach dem Rechner (umwandlungenVorgabe).
 func (s *Server) maxUmwandlungen() int {
-	if v, err := strconv.Atoi(os.Getenv("LUMEN_MAX_UMWANDLUNGEN")); err == nil && v > 0 {
+	if v, err := strconv.Atoi(umgebung.Wert("BOBINE_MAX_UMWANDLUNGEN")); err == nil && v > 0 {
 		return v
 	}
 	return umwandlungenVorgabe(runtime.NumCPU(), s.ff != nil && s.ff.HW.Aktiv() != "")

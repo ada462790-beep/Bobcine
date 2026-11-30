@@ -1,5 +1,5 @@
-// Lumen — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Lumen-Autoren
+// Bobine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -26,9 +26,9 @@ var brueckeQuelle string
 // Server als abspielbar meldet (mpvFaehigkeiten).
 func brueckeSkript(player string) string {
 	ersatz := strings.NewReplacer(
-		"__LUMEN_VERSION__", strings.ReplaceAll(version, "'", ""),
-		"__LUMEN_PLAYER__", map[bool]string{true: "mpv", false: ""}[player == "mpv"],
-		"__LUMEN_FAEHIGKEITEN__", strings.ReplaceAll(mpvFaehigkeiten(), "'", ""),
+		"__BOBINE_VERSION__", strings.ReplaceAll(version, "'", ""),
+		"__BOBINE_PLAYER__", map[bool]string{true: "mpv", false: ""}[player == "mpv"],
+		"__BOBINE_FAEHIGKEITEN__", strings.ReplaceAll(mpvFaehigkeiten(), "'", ""),
 	)
 	return ersatz.Replace(brueckeQuelle)
 }

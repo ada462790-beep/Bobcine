@@ -1,5 +1,5 @@
-// Lumen — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Lumen-Autoren
+// Bobine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -19,6 +19,7 @@ package api
 // heisst: der Zeitpunkt des letzten Öffnens steht als Pref am Konto.
 
 import (
+	"bobine/internal/stream"
 	"bytes"
 	"context"
 	"fmt"
@@ -28,7 +29,6 @@ import (
 	"image/jpeg"
 	_ "image/png"
 	"io"
-	"lumen/internal/stream"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -36,7 +36,7 @@ import (
 	"strings"
 	"time"
 
-	"lumen/internal/store"
+	"bobine/internal/store"
 )
 
 const avatarKante = 256
@@ -147,7 +147,7 @@ func (s *Server) avatarBild(w http.ResponseWriter, r *http.Request) {
 
 // quadratVerkleinern schneidet die Mitte quadratisch aus und rechnet auf
 // kante × kante herunter — mit Mittelwert über das Quellgebiet, damit
-// nichts flimmert. Ohne Fremdbibliothek: Lumen hat keine für Bilder,
+// nichts flimmert. Ohne Fremdbibliothek: Bobine hat keine für Bilder,
 // und für ein Profilbild braucht es keine.
 func quadratVerkleinern(src image.Image, kante int) *image.RGBA {
 	b := src.Bounds()
@@ -217,7 +217,7 @@ func (s *Server) neuigkeiten(w http.ResponseWriter, r *http.Request) {
 			werte := v.Werte
 			if liste[i].Art == "server" {
 				// Bei Meldungen des Servers sind auch die Werte Wörter
-				// von Lumen („Datenbank"), keine Titel aus der Mediathek.
+				// von Bobine („Datenbank"), keine Titel aus der Mediathek.
 				werte = append([]any(nil), werte...)
 				for j := 1; j < len(werte); j += 2 {
 					if s, ok := werte[j].(string); ok {

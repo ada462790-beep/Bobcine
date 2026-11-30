@@ -1,5 +1,5 @@
-// Lumen — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Lumen-Autoren
+// Bobine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -9,19 +9,19 @@ package main
 
 // Tonausgabe: über welches Gerät der Player spielt.
 //
-// Seit es den eigenen Player gibt (player_windows.go), spielt Lumen.exe den
+// Seit es den eigenen Player gibt (player_windows.go), spielt Bobine.exe den
 // Ton von Filmen selbst, und die Geräte nennt mpv. Was hier steht, gilt
 // noch für alles, was die Web-App selbst abspielt — Trailer und Extras, und
 // Filme, wenn libmpv fehlt.
 //
-// Warum: Den Ton einer WebView2-App spielt nicht Lumen.exe, sondern ein
+// Warum: Den Ton einer WebView2-App spielt nicht Bobine.exe, sondern ein
 // Hilfsprozess von WebView2 (msedgewebview2.exe), und Windows führt ihn als
-// „Microsoft Edge WebView2" — nicht als Lumen. Programme, die den Ton nach
+// „Microsoft Edge WebView2" — nicht als Bobine. Programme, die den Ton nach
 // Programm verteilen oder abgreifen (Logi MIXLINE, Game Bar, Discord, OBS),
 // bekommen ihn deshalb oft nicht (WebView2Feedback #2236, offen). Chrome ist
 // selbst das Programm, darum geht es dort. Logitech rät für solche Fälle,
 // MIXLINE in der App selbst als Ausgabe zu wählen — genau das bietet die
-// Web-App jetzt an (server/cmd/lumen/web/tonausgabe.js, HTMLMediaElement.
+// Web-App jetzt an (server/cmd/bobine/web/tonausgabe.js, HTMLMediaElement.
 // setSinkId): Der Player öffnet dann ausdrücklich dieses Gerät.
 //
 // Was die App dafür tut:
@@ -34,10 +34,10 @@ package main
 //     (ICoreWebView2Profile4::SetPermissionState). Ein Mikrofon öffnet
 //     dabei niemand. Fragt eine Seite trotzdem nach Mikrofon oder Kamera
 //     (getUserMedia), lehnt die App ab, ohne das zu speichern
-//     (berechtigungGefragt) — Lumen nimmt nie etwas auf.
+//     (berechtigungGefragt) — Bobine nimmt nie etwas auf.
 //
 //  2. Geräteliste und setSinkId gibt es nur in einem sicheren Kontext.
-//     Lumen läuft im Heimnetz meist über http://<Adresse>:8097 — das ist
+//     Bobine läuft im Heimnetz meist über http://<Adresse>:8097 — das ist
 //     für Chromium nicht sicher. Die App startet WebView2 darum mit
 //     --unsafely-treat-insecure-origin-as-secure für die gemerkten
 //     http-Server (Liste der Flags von WebView2). Das gilt erst ab dem

@@ -1,9 +1,9 @@
-# Lumen — Bauen und Ausliefern
+# Bobine — Bauen und Ausliefern
 #
-# make            baut Lumen für diesen Rechner
+# make            baut Bobine für diesen Rechner
 # make relay      baut den Vermittler für den Fernzugriff
 # make test       alle Tests
-# make run        startet Lumen mit einem Datenordner im Projekt
+# make run        startet Bobine mit einem Datenordner im Projekt
 # make docker     baut die Docker-Abbilder
 # make release    baut für alle Plattformen (braucht Cross-Compiler, s.u.)
 
@@ -11,8 +11,8 @@ VERSION ?= 0.1.0
 LDFLAGS  = -s -w -X main.version=$(VERSION)
 GOFLAGS  = -mod=vendor -trimpath
 
-BIN     = lumen
-RELAY   = lumen-relay
+BIN     = bobine
+RELAY   = bobine-relay
 DIST    = dist
 
 .PHONY: all relay test run tidy clean docker release help
@@ -20,7 +20,7 @@ DIST    = dist
 all: $(BIN)
 
 $(BIN):
-	CGO_ENABLED=1 go build $(GOFLAGS) -ldflags "$(LDFLAGS)" -o $(BIN) ./cmd/lumen
+	CGO_ENABLED=1 go build $(GOFLAGS) -ldflags "$(LDFLAGS)" -o $(BIN) ./cmd/bobine
 	@echo "Fertig: ./$(BIN) ($$(du -h $(BIN) | cut -f1)) — Oberfläche ist mit drin."
 
 # Der Vermittler braucht weder SQLite noch FFmpeg — darum ohne cgo, und
@@ -29,30 +29,30 @@ $(BIN):
 relay: $(RELAY)
 
 $(RELAY):
-	CGO_ENABLED=0 go build $(GOFLAGS) -ldflags "$(LDFLAGS)" -o $(RELAY) ./cmd/lumen-relay
+	CGO_ENABLED=0 go build $(GOFLAGS) -ldflags "$(LDFLAGS)" -o $(RELAY) ./cmd/bobine-relay
 	@echo "Fertig: ./$(RELAY) ($$(du -h $(RELAY) | cut -f1)) — läuft auf dem Mietserver."
 
 test:
 	go test $(GOFLAGS) ./...
 
 run: $(BIN)
-	./$(BIN) --data ./lumen-data --addr :8097 -v
+	./$(BIN) --data ./bobine-data --addr :8097 -v
 
 tidy:
 	go mod tidy && go mod vendor
 
 clean:
-	rm -rf $(BIN) $(RELAY) $(DIST) lumen-data
+	rm -rf $(BIN) $(RELAY) $(DIST) bobine-data
 
 # Vom Wurzelverzeichnis aus bauen, damit LICENSE mit ins Abbild kommt —
 # die AGPL verlangt, dass der Lizenztext jede Kopie begleitet.
 docker:
-	docker build -f Dockerfile -t lumen:$(VERSION) -t lumen:latest ..
-	docker build -f Dockerfile.relay -t lumen-relay:$(VERSION) -t lumen-relay:latest ..
+	docker build -f Dockerfile -t bobine:$(VERSION) -t bobine:latest ..
+	docker build -f Dockerfile.relay -t bobine-relay:$(VERSION) -t bobine-relay:latest ..
 
 # ---------------------------------------------------------------- Ausliefern
 #
-# Lumen bindet SQLite über C ein. Das macht den Server schnell und sparsam,
+# Bobine bindet SQLite über C ein. Das macht den Server schnell und sparsam,
 # heisst aber: für eine andere Plattform braucht es deren C-Übersetzer.
 #
 # Der bequemste Weg ist Zig — ein Programm, das für alle Ziele übersetzen
@@ -72,9 +72,9 @@ define build_target
 	@echo "→ $(1)/$(2)"
 	@mkdir -p $(DIST)/$(BIN)-$(1)-$(2)
 	@GOOS=$(1) GOARCH=$(2) CGO_ENABLED=1 CC="$(3)" \
-		go build $(GOFLAGS) -ldflags "$(LDFLAGS)" -o $(DIST)/$(BIN)-$(1)-$(2)/$(BIN)$(4) ./cmd/lumen
+		go build $(GOFLAGS) -ldflags "$(LDFLAGS)" -o $(DIST)/$(BIN)-$(1)-$(2)/$(BIN)$(4) ./cmd/bobine
 	@GOOS=$(1) GOARCH=$(2) CGO_ENABLED=0 \
-		go build $(GOFLAGS) -ldflags "$(LDFLAGS)" -o $(DIST)/$(BIN)-$(1)-$(2)/$(RELAY)$(4) ./cmd/lumen-relay
+		go build $(GOFLAGS) -ldflags "$(LDFLAGS)" -o $(DIST)/$(BIN)-$(1)-$(2)/$(RELAY)$(4) ./cmd/bobine-relay
 	@cp ../LICENSE ../README.md $(DIST)/$(BIN)-$(1)-$(2)/
 	@cd $(DIST) && tar czf $(BIN)-$(1)-$(2).tar.gz $(BIN)-$(1)-$(2) && rm -rf $(BIN)-$(1)-$(2)
 endef

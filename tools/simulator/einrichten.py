@@ -1,17 +1,17 @@
 #!/usr/bin/env python3
-# Lumen — eigener Streaming-Server fürs Heimnetz.
-# Copyright (C) 2026 Die Lumen-Autoren
+# Bobine — eigener Streaming-Server fürs Heimnetz.
+# Copyright (C) 2026 Die Bobine-Autoren
 #
 # Veröffentlicht unter der GNU Affero General Public License v3.0.
 # Der vollständige Text steht in der Datei LICENSE.
 # SPDX-License-Identifier: AGPL-3.0-only
 
-"""Richtet einen frisch gestarteten Lumen-Server für den Simulator-Ablauf ein.
+"""Richtet einen frisch gestarteten Bobine-Server für den Simulator-Ablauf ein.
 
-    python3 tools/simulator/einrichten.py http://127.0.0.1:8097 /tmp/lumen-sim/medien
+    python3 tools/simulator/einrichten.py http://127.0.0.1:8097 /tmp/bobine-sim/medien
 
 Legt über die Schnittstelle an, was die Apps danach vorfinden sollen:
-den Besitzer (Name und Passwort aus LUMEN_TEST_NAME/LUMEN_TEST_PASSWORT),
+den Besitzer (Name und Passwort aus BOBINE_TEST_NAME/BOBINE_TEST_PASSWORT),
 die Bibliotheken „Filme" und „Serien" aus bibliothek.sh, wartet, bis der
 Durchlauf fertig ist, und setzt Fortschritt für einen Film und eine Folge,
 damit „Weiterschauen" etwas zeigt.
@@ -33,9 +33,12 @@ import urllib.error
 import urllib.request
 
 BASIS = sys.argv[1].rstrip("/") if len(sys.argv) > 1 else "http://127.0.0.1:8097"
-MEDIEN = sys.argv[2] if len(sys.argv) > 2 else "/tmp/lumen-sim/medien"
-NAME = os.environ.get("LUMEN_TEST_NAME", "Admin")
-PASSWORT = os.environ.get("LUMEN_TEST_PASSWORT", "lumen-test-2026")
+MEDIEN = sys.argv[2] if len(sys.argv) > 2 else "/tmp/bobine-sim/medien"
+# BOBINE_TEST_…, sonst die Namen von früher (LUMEN_TEST_…), die die
+# UI-Tests der Apps und simulator.yml noch setzen können. Die Vorgabe passt
+# zu tools/simulator/android_rundgang.py.
+NAME = os.environ.get("BOBINE_TEST_NAME") or os.environ.get("LUMEN_TEST_NAME") or "Admin"
+PASSWORT = os.environ.get("BOBINE_TEST_PASSWORT") or os.environ.get("LUMEN_TEST_PASSWORT") or "lumen-test-2026"
 TOKEN = ""
 
 

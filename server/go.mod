@@ -1,4 +1,4 @@
-module lumen
+module bobine
 
 go 1.24
 

@@ -1,5 +1,5 @@
-// Lumen — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Lumen-Autoren
+// Bobine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -30,8 +30,8 @@ import (
 	"sync"
 	"time"
 
-	"lumen/internal/store"
-	"lumen/internal/stream"
+	"bobine/internal/store"
+	"bobine/internal/stream"
 )
 
 // downloadFenster: über diesen Zeitraum gilt maxDownloads.
@@ -152,7 +152,7 @@ func (s *Server) download(w http.ResponseWriter, r *http.Request) {
 	}
 	if s.bzOhneDownload(r, acc) {
 		streamFehler(w, http.StatusForbidden, stream.GrundBildschirmzeit,
-			"Mit einer Tagesgrenze für die Bildschirmzeit lässt sich nichts herunterladen — was so läuft, könnte Lumen nicht zählen.")
+			"Mit einer Tagesgrenze für die Bildschirmzeit lässt sich nichts herunterladen — was so läuft, könnte Bobine nicht zählen.")
 		return
 	}
 	// Ausserhalb der Bildschirmzeit beginnt auch kein Download, und

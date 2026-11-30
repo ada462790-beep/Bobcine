@@ -1,5 +1,5 @@
-// Lumen — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Lumen-Autoren
+// Bobine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -22,7 +22,7 @@ package store
 //   - Die Dateien sind nur für den Besitzer lesbar (0600): Darin stehen
 //     die Prüfwerte der PINs und das Geheimnis der Authenticator-App.
 //   - Wiederherstellen geht beim nächsten Start (siehe Open): Die
-//     gewählte Sicherung liegt dann als lumen.db.wiederherstellen bereit.
+//     gewählte Sicherung liegt dann als bobine.db.wiederherstellen bereit.
 
 import (
 	"context"
@@ -50,7 +50,7 @@ type Sicherung struct {
 }
 
 func sicherungsPfad(ordner string, nr int) string {
-	return filepath.Join(ordner, fmt.Sprintf("lumen-%d.db", nr))
+	return filepath.Join(ordner, fmt.Sprintf("bobine-%d.db", nr))
 }
 
 // Sichern legt eine neue Sicherung an und schiebt die älteren eins weiter.
@@ -71,7 +71,7 @@ func (s *Store) Sichern(ctx context.Context, ordner string) error {
 	}
 	defer frei()
 
-	neu := filepath.Join(ordner, "lumen-neu.db")
+	neu := filepath.Join(ordner, "bobine-neu.db")
 	_ = os.Remove(neu)
 	if _, err := s.db.ExecContext(ctx, `VACUUM INTO ?`, neu); err != nil {
 		_ = os.Remove(neu)
@@ -117,7 +117,7 @@ func Sicherungen(ordner string) []Sicherung {
 	return out
 }
 
-// Wiederherstellen legt Sicherung nr als lumen.db.wiederherstellen neben
+// Wiederherstellen legt Sicherung nr als bobine.db.wiederherstellen neben
 // die Datenbank. Beim nächsten Start nimmt Open sie.
 func Wiederherstellen(ordner string, nr int, dbPfad string) error {
 	if nr < 1 || nr > SicherungsGenerationen {

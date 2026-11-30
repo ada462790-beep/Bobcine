@@ -1,5 +1,5 @@
-// Lumen — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Lumen-Autoren
+// Bobine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -46,7 +46,7 @@ var (
 )
 
 // Zugriff meldet eine Anfrage (api/messen.go). War vorher lange Ruhe,
-// wärmt Lumen einmal im Hintergrund vor.
+// wärmt Bobine einmal im Hintergrund vor.
 func (s *Store) Zugriff() {
 	jetzt := time.Now().Unix()
 	vorher := letzterZugriff.Swap(jetzt)

@@ -1,5 +1,5 @@
-// Lumen — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Lumen-Autoren
+// Bobine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -13,7 +13,7 @@ import (
 	"strings"
 	"testing"
 
-	"lumen/internal/store"
+	"bobine/internal/store"
 )
 
 func (h *harness) gast(name string, kind bool, libs ...string) string {
@@ -33,7 +33,7 @@ func (h *harness) gast(name string, kind bool, libs ...string) string {
 	return tok
 }
 
-// Lumen bildet die Reihen selbst, und die Detailseite eines Films nennt
+// Bobine bildet die Reihen selbst, und die Detailseite eines Films nennt
 // seine Reihe samt der übrigen Teile.
 func TestReihenUeberDieSchnittstelle(t *testing.T) {
 	h := newHarness(t)

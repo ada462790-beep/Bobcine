@@ -1,5 +1,5 @@
-// Lumen — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Lumen-Autoren
+// Bobine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -18,8 +18,8 @@
 //   - Daten- und Zeitcode-Spuren (tmcd, DVD-Navigation), Teletext,
 //     Closed Captions und eingebettete Titelbilder fallen weg: Matroska
 //     kennt sie nicht (Titelbilder würden eine zweite Bildspur), und
-//     Lumen kann sie ohnehin nicht zeigen.
-//   - Eine Untertitelspur, die Lumen zeigen könnte, die aber nicht in MKV
+//     Bobine kann sie ohnehin nicht zeigen.
+//   - Eine Untertitelspur, die Bobine zeigen könnte, die aber nicht in MKV
 //     passt (XSUB aus DivX-Dateien), hält das Umpacken auf: Die Datei
 //     bleibt dann, wie sie ist.
 //
@@ -72,7 +72,7 @@ func Endung(pfad string) string {
 
 // InAllen: Gehört die Endung zu „Alle umwandeln"? MP4 und M4V nicht: Sie
 // laufen in jedem Browser und auf jedem Apple-Gerät direkt, MKV dagegen
-// muss Lumen für Safari und iOS erst umpacken — „Alle" würde dort nichts
+// muss Bobine für Safari und iOS erst umpacken — „Alle" würde dort nichts
 // besser und manches langsamer machen. Einzeln lassen sie sich trotzdem
 // umwandeln (etwa wegen mov_text-Untertiteln).
 func InAllen(endung string) bool {
@@ -87,7 +87,12 @@ func Ziel(pfad string) string {
 
 // TempEndung kennzeichnet die halbfertige MKV. Der Punkt vorne versteckt
 // sie vor dem Scanner (versteckte Dateien liest er nicht).
-const TempEndung = ".lumen-tmp.mkv"
+const TempEndung = ".bobine-tmp.mkv"
+
+// AltTempEndung: so hiess die Endung, als Bobine noch Lumen hiess. Reste von
+// damals gelten weiter als vorläufig (IstTemp), damit sie nicht als Film
+// erscheinen und aufgeräumt werden.
+const AltTempEndung = ".lumen-tmp.mkv"
 
 // Temp: die vorläufige Datei im selben Ordner wie das Original — damit
 // das Umbenennen am Ende auf demselben Dateisystem bleibt (atomar).
@@ -99,7 +104,7 @@ func Temp(pfad string) string {
 // IstTemp: ist das eine vorläufige Datei dieses Pakets?
 func IstTemp(pfad string) bool {
 	b := filepath.Base(pfad)
-	return strings.HasPrefix(b, ".") && strings.HasSuffix(b, TempEndung)
+	return strings.HasPrefix(b, ".") && (strings.HasSuffix(b, TempEndung) || strings.HasSuffix(b, AltTempEndung))
 }
 
 // Spur ist ein Strom der Quelle, wie ffprobe ihn sieht.
@@ -204,7 +209,7 @@ var textUntertitel = map[string]bool{
 	"realtext": true, "mpl2": true, "pjs": true, "vplayer": true, "jacosub": true, "stl": true,
 }
 
-// Untertitel, die Lumen zeigen könnte, die aber in kein MKV passen. Dann
+// Untertitel, die Bobine zeigen könnte, die aber in kein MKV passen. Dann
 // lieber gar nicht umpacken als die Spur verlieren.
 var unpassendeUntertitel = map[string]bool{"xsub": true}
 
@@ -243,7 +248,7 @@ type Plan struct {
 	Gewandelt []string
 }
 
-// SpurPasstNicht: Die Datei hat eine Spur, die Lumen zeigen kann, die
+// SpurPasstNicht: Die Datei hat eine Spur, die Bobine zeigen kann, die
 // aber nicht in eine MKV passt.
 type SpurPasstNicht struct{ Codec string }
 
@@ -281,7 +286,7 @@ func Planen(quelle string, b *Bestand) (*Plan, error) {
 			case unpassendeUntertitel[s.Codec]:
 				return nil, &SpurPasstNicht{Codec: s.Codec}
 			default:
-				// Teletext, Closed Captions, Unbekanntes: Lumen bietet
+				// Teletext, Closed Captions, Unbekanntes: Bobine bietet
 				// solche Spuren auch heute nicht an (store: unbrauchbar).
 				name := s.Codec
 				if name == "" {
@@ -339,7 +344,7 @@ func Argumente(p *Plan, eingang []string, ziel string) []string {
 }
 
 // Umpacken führt FFmpeg aus. ausfuehren startet den Befehl und wartet
-// (nil: CombinedOutput; Lumen senkt dort die Priorität). melden bekommt
+// (nil: CombinedOutput; Bobine senkt dort die Priorität). melden bekommt
 // etwa jede Sekunde die Grösse der neuen Datei.
 func Umpacken(ctx context.Context, ffmpeg string, p *Plan, eingang []string, ziel string,
 	ausfuehren func(*exec.Cmd) ([]byte, error), melden func(geschrieben int64)) error {

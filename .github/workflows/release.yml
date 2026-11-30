@@ -1,9 +1,19 @@
-# Baut Lumen für alle Plattformen und hängt die Dateien an eine
+# Baut Bobine für alle Plattformen und hängt die Dateien an eine
 # Veröffentlichung. Ausgelöst durch einen Versions-Tag:
 #
 #     git tag v0.1.0 && git push --tags
 #
-# Warum hier und nicht auf dem eigenen Rechner: Lumen bindet SQLite über C
+# Bobine hiess früher Lumen. Für eine Übergangszeit hängt die
+# Veröffentlichung darum einiges zusätzlich unter dem alten Namen an —
+# bestehende Installationen suchen genau danach:
+#   - lumen-<ziel>.tar.gz/.zip (Binärdatei „lumen" darin): das Selbst-Update
+#     von Servern mit einer Lumen-Fassung (server/internal/update);
+#   - Lumen-Setup-<fassung>-windows-x64.exe: der Update-Hinweis der
+#     Windows-App einer Lumen-Fassung (dasselbe Setup wie Bobine-Setup-…;
+#     es übernimmt die Daten und entfernt die alte App);
+#   - die Zeile „# lumen-version:" in pruefsummen.txt (neben
+#     „# bobine-version:"): ohne sie setzen beide nichts ein.
+# Warum hier und nicht auf dem eigenen Rechner: Bobine bindet SQLite über C
 # ein. Für jede Zielplattform braucht es darum deren C-Übersetzer — und die
 # stehen auf den Maschinen von GitHub ohnehin bereit.
 
@@ -164,12 +174,12 @@ jobs:
           VERSION="${FASSUNG#v}"
           go build -mod=vendor -trimpath \
             -ldflags "-s -w -X main.version=${VERSION:-dev}" \
-            -o "lumen${ENDUNG}" ./cmd/lumen
+            -o "bobine${ENDUNG}" ./cmd/bobine
           # Der Vermittler für den Fernzugriff. Ohne cgo, weil er weder
           # SQLite noch FFmpeg braucht.
           CGO_ENABLED=0 go build -mod=vendor -trimpath \
             -ldflags "-s -w -X main.version=${VERSION:-dev}" \
-            -o "lumen-relay${ENDUNG}" ./cmd/lumen-relay
+            -o "bobine-relay${ENDUNG}" ./cmd/bobine-relay
 
       # Nicht die nackte Binärdatei hochladen: die AGPL verlangt, dass der
       # Lizenztext jede Kopie begleitet. Wer hier etwas herunterlädt, soll
@@ -178,23 +188,35 @@ jobs:
         if: env.AUSLASSEN != '1'
         shell: bash
         run: |
-          PAKET="lumen-${ZIEL}"
+          PAKET="bobine-${ZIEL}"
           mkdir "$PAKET"
-          mv "server/lumen${ENDUNG}" "$PAKET/"
-          mv "server/lumen-relay${ENDUNG}" "$PAKET/"
+          mv "server/bobine${ENDUNG}" "$PAKET/"
+          mv "server/bobine-relay${ENDUNG}" "$PAKET/"
           cp LICENSE LICENSE-EXCEPTIONS README.md THIRD_PARTY.md DRITTSOFTWARE.md "$PAKET/"
-          if [ "$ENDUNG" = ".exe" ]; then
-            7z a -tzip "$PAKET.zip" "$PAKET" > /dev/null
-          else
-            tar czf "$PAKET.tar.gz" "$PAKET"
-          fi
-          ls -lh "$PAKET".*
+          # Dasselbe noch einmal unter dem alten Namen (siehe oben): Ein
+          # Server mit einer Lumen-Fassung sucht lumen-<ziel> und darin die
+          # Datei „lumen". Es ist dieselbe Binärdatei.
+          ALT="lumen-${ZIEL}"
+          mkdir "$ALT"
+          cp "$PAKET/bobine${ENDUNG}" "$ALT/lumen${ENDUNG}"
+          cp "$PAKET/bobine-relay${ENDUNG}" "$ALT/lumen-relay${ENDUNG}"
+          cp LICENSE LICENSE-EXCEPTIONS README.md THIRD_PARTY.md DRITTSOFTWARE.md "$ALT/"
+          for P in "$PAKET" "$ALT"; do
+            if [ "$ENDUNG" = ".exe" ]; then
+              7z a -tzip "$P.zip" "$P" > /dev/null
+            else
+              tar czf "$P.tar.gz" "$P"
+            fi
+          done
+          ls -lh "$PAKET".* "$ALT".*
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: env.AUSLASSEN != '1'
         with:
-          name: lumen-${{ matrix.ziel }}
+          name: bobine-${{ matrix.ziel }}
           path: |
+            bobine-${{ matrix.ziel }}.tar.gz
+            bobine-${{ matrix.ziel }}.zip
             lumen-${{ matrix.ziel }}.tar.gz
             lumen-${{ matrix.ziel }}.zip
           if-no-files-found: error
@@ -243,20 +265,20 @@ jobs:
       - name: Umbenennen
         run: |
           mkdir -p dateien
-          cp android/app/build/outputs/apk/debug/*.apk dateien/lumen-handy.apk
-          cp android/tv/build/outputs/apk/debug/*.apk dateien/lumen-fernseher.apk
+          cp android/app/build/outputs/apk/debug/*.apk dateien/bobine-handy.apk
+          cp android/tv/build/outputs/apk/debug/*.apk dateien/bobine-fernseher.apk
           ls -lh dateien
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: lumen-android
+          name: bobine-android
           path: dateien/*.apk
           if-no-files-found: error
           retention-days: 3
 
-  # Lumen für Windows: Programm, Selbsttest und Installer — derselbe
+  # Bobine für Windows: Programm, Selbsttest und Installer — derselbe
   # Ablauf wie bei jeder Änderung an der App (desktop.yml), hier mit der
-  # Fassungsnummer. Der Installer kommt als Artefakt lumen-windows-app
+  # Fassungsnummer. Der Installer kommt als Artefakt bobine-windows-app
   # zurück und landet unten mit allen anderen Dateien in pruefsummen.txt.
   windows-app:
     name: Windows-App
@@ -298,37 +320,51 @@ jobs:
       - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
         with:
           go-version: '1.25'
-      # Nur die Pakete (lumen-*), nicht die Bilder des Windows-Selbsttests.
+      # Nur die Pakete (bobine-*), nicht die Bilder des Windows-Selbsttests.
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
-        with: { path: dateien, pattern: 'lumen-*', merge-multiple: true }
-      # Die erste Zeile nennt die Fassung. Sie steht damit unter der
+        with: { path: dateien, pattern: 'bobine-*', merge-multiple: true }
+      # Das Windows-Setup zusätzlich unter dem alten Namen: Die Windows-App
+      # einer Lumen-Fassung sucht Lumen-Setup-<fassung>-windows-x64.exe. Es
+      # ist dasselbe Setup; es übernimmt Serverliste und Anmeldung und
+      # entfernt die alte App.
+      - name: Windows-Setup unter dem alten Namen
+        run: |
+          cd dateien
+          NEU="Bobine-Setup-${FASSUNG#v}-windows-x64.exe"
+          test -f "$NEU" || { echo "::error::$NEU fehlt"; ls -l; exit 1; }
+          cp -- "$NEU" "Lumen-Setup-${FASSUNG#v}-windows-x64.exe"
+      # Die ersten Zeilen nennen die Fassung. Sie stehen damit unter der
       # Unterschrift: eine ältere Veröffentlichung lässt sich nicht unter
-      # neuem Tag wieder einspielen (internal/update, PruefeSummen).
-      # Ältere Lumen-Fassungen überlesen die Zeile.
+      # neuem Tag wieder einspielen (internal/update, PruefeSummen). Die
+      # zweite Zeile mit dem alten Namen lesen Server und Windows-Apps mit
+      # einer Lumen-Fassung; noch ältere überlesen beide Zeilen.
       - name: Prüfsummen
         run: |
           cd dateien
           sha256sum -- * > "$RUNNER_TEMP/summen.txt"
-          { echo "# lumen-version: $FASSUNG"; cat "$RUNNER_TEMP/summen.txt"; } > pruefsummen.txt
+          { echo "# bobine-version: $FASSUNG"; echo "# lumen-version: $FASSUNG"; cat "$RUNNER_TEMP/summen.txt"; } > pruefsummen.txt
           cat pruefsummen.txt && ls -lh
-      # Die Unterschrift ist, woran ein Lumen-Server beim Selbst-Update
+      # Die Unterschrift ist, woran ein Bobine-Server beim Selbst-Update
       # erkennt, dass das Paket von hier stammt. Ohne Schlüssel keine
       # Veröffentlichung — ein Server würde sie ohnehin nicht einsetzen.
+      # Das Geheimnis heisst neu BOBINE_SIGNIER_SCHLUESSEL; solange es nicht
+      # angelegt ist, gilt das alte LUMEN_SIGNIER_SCHLUESSEL (derselbe
+      # Schlüssel — der öffentliche Teil ist in internal/update eingebaut).
       - name: Unterschreiben
         env:
-          LUMEN_SIGNIER_SCHLUESSEL: ${{ secrets.LUMEN_SIGNIER_SCHLUESSEL }}
+          BOBINE_SIGNIER_SCHLUESSEL: ${{ secrets.BOBINE_SIGNIER_SCHLUESSEL || secrets.LUMEN_SIGNIER_SCHLUESSEL }}
         run: |
-          if [ -z "$LUMEN_SIGNIER_SCHLUESSEL" ]; then
-            echo "::error::Das Geheimnis LUMEN_SIGNIER_SCHLUESSEL fehlt (Settings → Secrets → Actions)."
+          if [ -z "$BOBINE_SIGNIER_SCHLUESSEL" ]; then
+            echo "::error::Das Geheimnis BOBINE_SIGNIER_SCHLUESSEL (oder LUMEN_SIGNIER_SCHLUESSEL) fehlt (Settings → Secrets → Actions)."
             exit 1
           fi
-          cd server && go run -mod=vendor ./cmd/lumen-signieren ../dateien/pruefsummen.txt
+          cd server && go run -mod=vendor ./cmd/bobine-signieren ../dateien/pruefsummen.txt
       # Gegenprobe wie ein Server: mit dem öffentlichen Schlüssel, der in
       # internal/update eingebaut ist, und mit der Fassung. Passt das
       # Geheimnis nicht zum eingebauten Schlüssel, endet es hier — und
       # nicht still auf jedem Server, der das Update ablehnt.
       - name: Unterschrift prüfen
-        run: cd server && go run -mod=vendor ./cmd/lumen-signieren -pruefen ../dateien/pruefsummen.txt "$FASSUNG"
+        run: cd server && go run -mod=vendor ./cmd/bobine-signieren -pruefen ../dateien/pruefsummen.txt "$FASSUNG"
       - uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2.6.2
         with:
           # Beim Tag-Weg steht die Fassung schon im Tag; beim Weg von

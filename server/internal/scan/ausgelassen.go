@@ -1,5 +1,5 @@
-// Lumen — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Lumen-Autoren
+// Bobine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -10,7 +10,7 @@ package scan
 // Was der letzte Durchlauf mit Absicht ausgelassen hat — damit sich in der
 // Verwaltung nachsehen lässt, warum ein Film fehlt: Er heisst wie ein
 // Trailer („…-trailer.mkv"), liegt in einem Extras-Ordner, hat eine
-// Endung, die Lumen nicht abspielt (.iso, .img, .strm), oder liess sich nicht
+// Endung, die Bobine nicht abspielt (.iso, .img, .strm), oder liess sich nicht
 // lesen.
 //
 // Die Liste liegt nur im Arbeitsspeicher, je Bibliothek, und wird bei
@@ -28,12 +28,12 @@ import (
 const (
 	AuslassBeiwerk = "beiwerk"        // Name wie ein Trailer, Sample, Extra
 	AuslassOrdner  = "beiwerk_ordner" // Extras-, Trailer-, Featurettes-Ordner
-	AuslassEndung  = "endung"         // ein Video, das Lumen nicht abspielt
+	AuslassEndung  = "endung"         // ein Video, das Bobine nicht abspielt
 	AuslassFehler  = "unlesbar"       // Ordner oder Datei liess sich nicht lesen
 	// Ein Verweis auf einen Ordner, dem der Durchlauf nicht folgt: zurück
-	// in die Bibliothek (Schleife), in Lumens Datenordner, schon gelesen.
+	// in die Bibliothek (Schleife), in Bobines Datenordner, schon gelesen.
 	AuslassVerweis = "verweis"
-	// Ein DVD- oder Blu-ray-Ordner: Lumen spielt davon nur den grössten
+	// Ein DVD- oder Blu-ray-Ordner: Bobine spielt davon nur den grössten
 	// Titel, ohne Menü, Kapitel und Sprachen. Gemerkt wird der Filmordner
 	// (der über VIDEO_TS bzw. BDMV) — für „In MKV umwandeln".
 	AuslassScheibe = "scheibe"

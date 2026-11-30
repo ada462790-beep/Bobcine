@@ -1,5 +1,5 @@
-// Lumen — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Lumen-Autoren
+// Bobine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -15,10 +15,10 @@ package store
 // ein volles Protokoll. Nur für Messungen, nicht für die gewöhnlichen
 // Tests:
 //
-//	LUMEN_MESSDB=/tmp/mess/lumen.db go test -mod=vendor -tags messdb -run TestMessDB ./internal/store/
+//	BOBINE_MESSDB=/tmp/mess/bobine.db go test -mod=vendor -tags messdb -run TestMessDB ./internal/store/
 //
-// Daneben landet lumen.db.token mit einem Anmeldeschlüssel des Besitzers
-// und lumen.db.kind mit einem des Kinderprofils.
+// Daneben landet bobine.db.token mit einem Anmeldeschlüssel des Besitzers
+// und bobine.db.kind mit einem des Kinderprofils.
 
 import (
 	"context"
@@ -44,9 +44,9 @@ func messText(r *rand.Rand, n int) string {
 }
 
 func TestMessDB(t *testing.T) {
-	pfad := os.Getenv("LUMEN_MESSDB")
+	pfad := os.Getenv("BOBINE_MESSDB")
 	if pfad == "" {
-		t.Skip("LUMEN_MESSDB fehlt")
+		t.Skip("BOBINE_MESSDB fehlt")
 	}
 	st, err := Open(pfad)
 	if err != nil {

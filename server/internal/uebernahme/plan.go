@@ -1,5 +1,5 @@
-// Lumen — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Lumen-Autoren
+// Bobine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -13,7 +13,7 @@ import (
 	"time"
 )
 
-// Uebernahme ist, was für einen Lumen-Titel übernommen werden soll.
+// Uebernahme ist, was für einen Bobine-Titel übernommen werden soll.
 type Uebernahme struct {
 	ItemID     string
 	Gesehen    bool
@@ -40,7 +40,7 @@ type Plan struct {
 }
 
 // Planen ordnet alle Einträge zu und fasst zusammen. Mehrere Emby-Einträge
-// für denselben Lumen-Titel (zwei Fassungen eines Films) werden eins: Was
+// für denselben Bobine-Titel (zwei Fassungen eines Films) werden eins: Was
 // in einer gesehen ist, gilt als gesehen; die weiteste Stelle gewinnt.
 func Planen(titel []Eintrag, serien map[string]Eintrag, ix *Index) Plan {
 	p := Plan{Wie: map[string]int{}}
@@ -108,7 +108,7 @@ func Planen(titel []Eintrag, serien map[string]Eintrag, ix *Index) Plan {
 		}
 		p.Eintraege = append(p.Eintraege, *u)
 	}
-	// Das zuletzt Gesehene zuletzt: So steht es in Lumens „Weiterschauen"
+	// Das zuletzt Gesehene zuletzt: So steht es in Bobines „Weiterschauen"
 	// vorn, wie in Emby.
 	sort.SliceStable(p.Eintraege, func(i, j int) bool {
 		return p.Eintraege[i].zuletzt.Before(p.Eintraege[j].zuletzt)

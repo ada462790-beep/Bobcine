@@ -1,5 +1,5 @@
-// Lumen — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Lumen-Autoren
+// Bobine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -7,12 +7,12 @@
 
 package scan_test
 
-// Messung an einer grossen Sammlung — nur, wenn LUMEN_GROSS auf einen
+// Messung an einer grossen Sammlung — nur, wenn BOBINE_GROSS auf einen
 // Ordner mit den Unterordnern filme/ und serien/ zeigt. Im gewöhnlichen
 // Testlauf wird sie übersprungen: Sie dauert Minuten und braucht eine
 // Sammlung von zehntausenden (leeren) Dateien.
 //
-//	LUMEN_GROSS=/pfad/zur/sammlung LUMEN_GROSS_FFPROBE=/pfad/zu/ffprobe \
+//	BOBINE_GROSS=/pfad/zur/sammlung BOBINE_GROSS_FFPROBE=/pfad/zu/ffprobe \
 //	  go test -mod=vendor -run TestGrosseSammlung -v -timeout 2h ./internal/scan/
 //
 // Gemessen wird, was auf einem NAS weh tut: Dauer des ersten Durchlaufs,
@@ -29,9 +29,9 @@ import (
 	"testing"
 	"time"
 
-	"lumen/internal/scan"
-	"lumen/internal/store"
-	"lumen/internal/stream"
+	"bobine/internal/scan"
+	"bobine/internal/store"
+	"bobine/internal/stream"
 )
 
 func geschrieben() (wchar, syscw int64) {
@@ -55,13 +55,13 @@ func geschrieben() (wchar, syscw int64) {
 }
 
 func TestGrosseSammlung(t *testing.T) {
-	wurzel := os.Getenv("LUMEN_GROSS")
+	wurzel := os.Getenv("BOBINE_GROSS")
 	if wurzel == "" {
-		t.Skip("LUMEN_GROSS nicht gesetzt")
+		t.Skip("BOBINE_GROSS nicht gesetzt")
 	}
-	dbPfad := os.Getenv("LUMEN_GROSS_DB")
+	dbPfad := os.Getenv("BOBINE_GROSS_DB")
 	if dbPfad == "" {
-		dbPfad = filepath.Join(t.TempDir(), "lumen.db")
+		dbPfad = filepath.Join(t.TempDir(), "bobine.db")
 	}
 	st, err := store.Open(dbPfad)
 	if err != nil {
@@ -70,7 +70,7 @@ func TestGrosseSammlung(t *testing.T) {
 	defer st.Close()
 	ctx := context.Background()
 	var prober scan.Prober
-	if p := os.Getenv("LUMEN_GROSS_FFPROBE"); p != "" {
+	if p := os.Getenv("BOBINE_GROSS_FFPROBE"); p != "" {
 		prober = stream.NewFFmpeg("", p)
 	}
 	sc := scan.New(st, prober)
@@ -99,7 +99,7 @@ func TestGrosseSammlung(t *testing.T) {
 	if serien == nil {
 		serien, _ = st.CreateLibrary(ctx, "Serien", "series", filepath.Join(wurzel, "serien"), "de")
 	}
-	nur := os.Getenv("LUMEN_GROSS_NUR") // „rescan": nur die Durchläufe ohne Änderung
+	nur := os.Getenv("BOBINE_GROSS_NUR") // „rescan": nur die Durchläufe ohne Änderung
 	for _, lib := range []*store.Library{filme, serien} {
 		if nur != "rescan" {
 			messen("erster Durchlauf "+lib.Kind, func() {

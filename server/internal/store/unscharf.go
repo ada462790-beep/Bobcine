@@ -1,5 +1,5 @@
-// Lumen — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Lumen-Autoren
+// Bobine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -9,7 +9,7 @@ package store
 
 // Unscharfe Suche: Wer „Sone" tippt, meint fast immer „Sonne", und wer
 // „Apokalypse" schreibt, sucht „Apocalypse Now". Findet die genaue Suche
-// nichts, vergleicht Lumen jedes Wort der Eingabe mit den Wörtern aus den
+// nichts, vergleicht Bobine jedes Wort der Eingabe mit den Wörtern aus den
 // Titeln, die das Profil ohnehin sehen darf, und schlägt die nächste
 // Schreibweise vor („Meintest du …?").
 //

@@ -1,5 +1,5 @@
-// Lumen — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Lumen-Autoren
+// Bobine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -23,7 +23,7 @@ func TestReihenName(t *testing.T) {
 // Eine Reihe, die der Besitzer aufgelöst hat, kommt nicht zurück; eine
 // mit denselben Filmen unter anderem Namen gilt als schon da.
 func TestReihenPlanenAufgeloestUndGleicheFilme(t *testing.T) {
-	ix := NeuerIndex([]LumenTitel{
+	ix := NeuerIndex([]BobineTitel{
 		{ID: "a", Kind: "movie", Titel: "A", TMDb: "1"},
 		{ID: "b", Kind: "movie", Titel: "B", TMDb: "2"},
 		{ID: "c", Kind: "movie", Titel: "C", TMDb: "3"},
@@ -33,9 +33,9 @@ func TestReihenPlanenAufgeloestUndGleicheFilme(t *testing.T) {
 	p := ReihenPlanen([]EmbyReihe{
 		{Name: "Weg", Filme: []Eintrag{film("1"), film("2")}},
 		{Name: "Anders benannt", Filme: []Eintrag{film("3"), film("4")}},
-	}, ix, []LumenReihe{
+	}, ix, []BobineReihe{
 		{ID: "r1", Name: "Weg", Hidden: true, ItemIDs: []string{"a"}},
-		{ID: "r2", Name: "Lumen-Name", ItemIDs: []string{"c", "d"}},
+		{ID: "r2", Name: "Bobine-Name", ItemIDs: []string{"c", "d"}},
 	})
 	if p.Aufgeloest != 1 || p.SchonDa != 1 || len(p.Fehlen) != 0 || len(p.Ergaenzen) != 0 {
 		t.Fatalf("%+v", p)
@@ -46,7 +46,7 @@ func TestReihenPlanenAufgeloestUndGleicheFilme(t *testing.T) {
 // nennen (ProviderIds.TmdbCollection) — nicht, wenn sie mehrere
 // zusammenfasst. Zum Zuordnen an eine bestehende Reihe zählt sie nicht.
 func TestReihenPlanenSammlungAusFilmen(t *testing.T) {
-	ix := NeuerIndex([]LumenTitel{
+	ix := NeuerIndex([]BobineTitel{
 		{ID: "a", Kind: "movie", Titel: "A", TMDb: "1"},
 		{ID: "b", Kind: "movie", Titel: "B", TMDb: "2"},
 		{ID: "c", Kind: "movie", Titel: "C", TMDb: "3"},
@@ -62,7 +62,7 @@ func TestReihenPlanenSammlungAusFilmen(t *testing.T) {
 	p := ReihenPlanen([]EmbyReihe{
 		{Name: "Eigene Matrix", Filme: []Eintrag{film("1", "2344"), film("2", "")}},
 		{Name: "Marvel", Filme: []Eintrag{film("3", "131292"), film("4", "131296")}},
-	}, ix, []LumenReihe{{ID: "t", Name: "Matrix TMDb", TMDb: "2344", Quelle: "tmdb"}})
+	}, ix, []BobineReihe{{ID: "t", Name: "Matrix TMDb", TMDb: "2344", Quelle: "tmdb"}})
 	if len(p.Fehlen) != 2 || len(p.Ergaenzen) != 0 {
 		t.Fatalf("%+v", p)
 	}

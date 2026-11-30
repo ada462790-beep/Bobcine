@@ -1,5 +1,5 @@
-// Lumen — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Lumen-Autoren
+// Bobine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -16,7 +16,7 @@ import (
 	"strings"
 	"testing"
 
-	"lumen/internal/store"
+	"bobine/internal/store"
 )
 
 // Ohne Poster soll ein Bild aus dem Film selbst kommen — sonst sieht
@@ -95,7 +95,7 @@ func TestStandbildAusKaputterDatei(t *testing.T) {
 	}
 }
 
-// Folgen: Das Standbild von TMDb liegt als „Poster" da. Dann bietet Lumen
+// Folgen: Das Standbild von TMDb liegt als „Poster" da. Dann bietet Bobine
 // kein Bild aus der Datei an — vorher bekam jede Folge eins, und die Web-App
 // zeigte es statt des richtigen.
 func TestFolgeMitTMDbBildOhneStandbildAusDerDatei(t *testing.T) {

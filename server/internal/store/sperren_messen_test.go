@@ -1,5 +1,5 @@
-// Lumen — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Lumen-Autoren
+// Bobine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -18,10 +18,10 @@ import (
 
 // TestSperrenGrosseMediathek misst, wie lange Wartungsarbeiten an einer
 // grossen Mediathek (100 000 Folgen) die Schreibsperre halten. Nur mit
-// LUMEN_LEISTUNG=1 — es dauert.
+// BOBINE_LEISTUNG=1 — es dauert.
 func TestSperrenGrosseMediathek(t *testing.T) {
-	if os.Getenv("LUMEN_LEISTUNG") == "" {
-		t.Skip("nur mit LUMEN_LEISTUNG=1")
+	if os.Getenv("BOBINE_LEISTUNG") == "" {
+		t.Skip("nur mit BOBINE_LEISTUNG=1")
 	}
 	st := testStore(t)
 	ctx := t.Context()

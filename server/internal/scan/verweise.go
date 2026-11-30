@@ -1,5 +1,5 @@
-// Lumen — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Lumen-Autoren
+// Bobine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -14,7 +14,7 @@ import (
 	"sync/atomic"
 )
 
-// geschuetzt ist Lumens Datenordner (Datenbank, Schlüssel, Sicherungen).
+// geschuetzt ist Bobines Datenordner (Datenbank, Schlüssel, Sicherungen).
 var geschuetzt atomic.Pointer[string]
 
 // DatenordnerSchuetzen nennt den Ordner, in den kein Verweis aus einer
@@ -32,9 +32,9 @@ func DatenordnerSchuetzen(ordner string) {
 	geschuetzt.Store(&ordner)
 }
 
-// VerweisInDatenordner meldet einen symbolischen Verweis, der in Lumens
-// Datenordner zeigt. Solche Dateien nimmt Lumen nicht auf: Ein „Film" als
-// Verweis auf /data/lumen.db hätte jedem Profil die ganze Datenbank zum
+// VerweisInDatenordner meldet einen symbolischen Verweis, der in Bobines
+// Datenordner zeigt. Solche Dateien nimmt Bobine nicht auf: Ein „Film" als
+// Verweis auf /data/bobine.db hätte jedem Profil die ganze Datenbank zum
 // Herunterladen gegeben. Verweise anderswohin (auf eine zweite Freigabe,
 // ein anderes Volume) sind auf einem NAS üblich und bleiben erlaubt.
 func VerweisInDatenordner(pfad string, d fs.DirEntry) bool {

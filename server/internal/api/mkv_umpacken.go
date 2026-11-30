@@ -1,5 +1,5 @@
-// Lumen — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Lumen-Autoren
+// Bobine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -25,9 +25,9 @@ package api
 //
 //  1. Prüfen: FFmpeg da, Ordner beschreibbar, MKV gibt es noch nicht,
 //     genug Platz (Grösse des Originals und ein Rand).
-//  2. Mit ffmpeg -c copy in „.Name.lumen-tmp.mkv" im selben Ordner
+//  2. Mit ffmpeg -c copy in „.Name.bobine-tmp.mkv" im selben Ordner
 //     schreiben (versteckt: Der Scanner sieht sie nicht). Die Datei steht
-//     in einem Vermerk im Datenordner; läuft Lumen neu an, räumt
+//     in einem Vermerk im Datenordner; läuft Bobine neu an, räumt
 //     mkvVerwaisteAufraeumen sie weg.
 //  3. Die fertige Datei mit ffprobe prüfen (umpacken.Pruefen): dieselben
 //     Spuren, dieselbe Laufzeit ±1 s, plausible Grösse. Sonst weg damit —
@@ -52,10 +52,10 @@ import (
 	"sync"
 	"time"
 
-	"lumen/internal/scan"
-	"lumen/internal/store"
-	"lumen/internal/stream"
-	"lumen/internal/umpacken"
+	"bobine/internal/scan"
+	"bobine/internal/store"
+	"bobine/internal/stream"
+	"bobine/internal/umpacken"
 )
 
 // schwerMu: Umwandeln von Scheiben und Umpacken in MKV lesen und schreiben
@@ -413,7 +413,7 @@ func (s *Server) mkvEinreihen(dateien []store.EndungDatei, behalten, auto bool) 
 }
 
 // mkvArbeiter arbeitet die Warteschlange ab, eine Datei nach der anderen.
-// Er endet, wenn sie leer ist oder Lumen herunterfährt.
+// Er endet, wenn sie leer ist oder Bobine herunterfährt.
 func (s *Server) mkvArbeiter(ctx context.Context) {
 	l := &mkvAuftraege
 	for {
@@ -500,7 +500,7 @@ func (s *Server) mkvVermerk() string {
 	return filepath.Join(basis, "mkv-umpacken.offen")
 }
 
-// mkvVerwaisteAufraeumen: Brach Lumen mitten im Umpacken ab (Absturz,
+// mkvVerwaisteAufraeumen: Brach Bobine mitten im Umpacken ab (Absturz,
 // Stromausfall, Neustart), liegt die halbfertige MKV noch im Medienordner.
 // Beim Start weg damit — es ist nur die vorläufige Datei, nie das Original.
 func (s *Server) mkvVerwaisteAufraeumen() {
@@ -622,7 +622,7 @@ func (s *Server) mkvEineDatei(ctx context.Context, a mkvAuftrag) error {
 	if err != nil {
 		return err
 	}
-	if beiseite == "" { // Lumen fährt herunter: nichts verändert
+	if beiseite == "" { // Bobine fährt herunter: nichts verändert
 		return context.Canceled
 	}
 	hinweis := ""

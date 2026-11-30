@@ -1,5 +1,5 @@
-// Lumen — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Lumen-Autoren
+// Bobine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -15,7 +15,7 @@ import (
 )
 
 // Hilfen, die IFO-Dateien nach der DVD-Spezifikation bauen — so, wie ein
-// Autorenprogramm sie schreibt (nur die Felder, die Lumen liest).
+// Autorenprogramm sie schreibt (nur die Felder, die Bobine liest).
 
 type testZelle struct {
 	von, bis int64 // Sektoren

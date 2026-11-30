@@ -1,5 +1,5 @@
-// Lumen — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Lumen-Autoren
+// Bobine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -14,7 +14,7 @@ package store
 // ein anderes Gerät weitergeschaut, oder jemand hat „Verlauf löschen"
 // gedrückt. Mit einer Uhrzeit liesse sich das leicht entscheiden — aber
 // eine Uhrzeit am Fortschritt sagte, wann jemand geschaut hat, und die
-// speichert Lumen nicht. Eine Zahl, die bei jeder Meldung hochzählt, sagte
+// speichert Bobine nicht. Eine Zahl, die bei jeder Meldung hochzählt, sagte
 // wiederum, wie lange (so viele Meldungen, so viele Minuten).
 //
 // Darum ein zufälliger Marker: Jede Änderung an einer Zeile von progress

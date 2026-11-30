@@ -36,15 +36,15 @@ jobs:
         run: echo "$V" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$'
       - name: Quellen sammeln
         run: |
-          tools/gpl_quellen.sh "ghcr.io/${GITHUB_REPOSITORY}:${V}" "$V" "lumen-media-${V}-gpl-quellen.tar"
+          tools/gpl_quellen.sh "ghcr.io/${GITHUB_REPOSITORY_OWNER}/bobine:${V}" "$V" "bobine-${V}-gpl-quellen.tar"
       # Die libmpv-2.dll im Installer der Windows-App (GPL-3.0-or-later):
       # genau die Quellen, aus denen libmpv.yml sie gebaut hat (Archiv aus
       # demselben Lauf, Prüfsumme in desktop/windows/mpv/libmpv.txt).
       - name: libmpv-Quellen (Windows-App)
         env:
           GH_TOKEN: ${{ github.token }}
-        run: tools/mpv_quellen.sh "$V" "lumen-media-${V}-libmpv-quellen.tar.xz"
+        run: tools/mpv_quellen.sh "$V" "bobine-${V}-libmpv-quellen.tar.xz"
       - name: An die Veröffentlichung hängen
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release upload "$V" "lumen-media-${V}-gpl-quellen.tar" "lumen-media-${V}-libmpv-quellen.tar.xz" --clobber -R "$GITHUB_REPOSITORY"
+        run: gh release upload "$V" "bobine-${V}-gpl-quellen.tar" "bobine-${V}-libmpv-quellen.tar.xz" --clobber -R "$GITHUB_REPOSITORY"

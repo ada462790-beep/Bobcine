@@ -1,5 +1,5 @@
-// Lumen — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Lumen-Autoren
+// Bobine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -24,7 +24,7 @@ package api
 //
 // Zurücksetzen durch die Verwaltung leert das Profil (store/vergessen.go):
 // Sonst könnte die Verwaltung eine neue PIN setzen, sich als das Profil
-// anmelden und dessen Verlauf lesen — genau das, was Lumen nie zeigen
+// anmelden und dessen Verlauf lesen — genau das, was Bobine nie zeigen
 // soll. Die Person erfährt es beim nächsten Anmelden (pinHinweis).
 
 import (
@@ -38,7 +38,7 @@ import (
 	"sync"
 	"time"
 
-	"lumen/internal/store"
+	"bobine/internal/store"
 )
 
 // failCode antwortet mit Text und einem festen Code, an dem die Apps die
@@ -145,7 +145,7 @@ func (s *Server) adminKontoSperre(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusForbidden, err.Error())
 		return
 	}
-	// Die Verwaltung wählt keine PIN mehr: Lumen vergibt einen Einmal-Code,
+	// Die Verwaltung wählt keine PIN mehr: Bobine vergibt einen Einmal-Code,
 	// mit dem sich die Person einmal anmeldet und dabei ihre eigene PIN
 	// festlegen muss (unlock, „neue_pin_noetig"). Ältere Apps schicken
 	// noch eine selbst gewählte PIN — sie gilt dann genauso nur einmal.

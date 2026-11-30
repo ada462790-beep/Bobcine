@@ -1,5 +1,5 @@
-// Lumen — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Lumen-Autoren
+// Bobine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -9,15 +9,15 @@ package api
 
 // „ID eingeben" ohne TMDb-Schlüssel. Wer von Emby kommt, hat oft keinen
 // Schlüssel — aber eine IMDb- oder TMDb-Kennung kennt er. Die speichert
-// Lumen auch ohne TMDb: Die Links auf der Titelseite und der Abgleich beim
+// Bobine auch ohne TMDb: Die Links auf der Titelseite und der Abgleich beim
 // Umzug gehen sofort, Poster und Beschreibungen kommen, sobald ein
 // gültiger Schlüssel eingetragen ist (meta.KennungenVormerken).
 
 import (
 	"net/http"
 
-	"lumen/internal/lokal"
-	"lumen/internal/meta"
+	"bobine/internal/lokal"
+	"bobine/internal/meta"
 )
 
 // adminKennungVormerken: POST /admin/items/{id}/metadata/kennung

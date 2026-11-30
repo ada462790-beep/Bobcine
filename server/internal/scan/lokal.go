@@ -1,5 +1,5 @@
-// Lumen — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Lumen-Autoren
+// Bobine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -33,10 +33,10 @@ import (
 	"path/filepath"
 	"strings"
 
-	"lumen/internal/ablage"
-	"lumen/internal/lokal"
-	"lumen/internal/meta"
-	"lumen/internal/store"
+	"bobine/internal/ablage"
+	"bobine/internal/lokal"
+	"bobine/internal/meta"
+	"bobine/internal/store"
 )
 
 // freigabenStand zählt die Fassungen, in denen meta.AgeYears mehr
@@ -190,7 +190,7 @@ func (l *lokalLauf) staffel(ctx context.Context, id string, nr int, serienOrdner
 }
 
 // folge liest „<Folge>.nfo" und „<Folge>-thumb.jpg". Das Vorschaubild
-// einer Folge führt Lumen wie TMDb als ihr „poster".
+// einer Folge führt Bobine wie TMDb als ihr „poster".
 func (l *lokalLauf) folge(ctx context.Context, id, video string) {
 	o := l.dir(filepath.Dir(video))
 	stamm := strings.TrimSuffix(filepath.Base(video), filepath.Ext(video))
@@ -426,7 +426,7 @@ func (l *lokalLauf) bilder(ctx context.Context, id string, bilder map[string]str
 		return
 	}
 	for art, pfad := range bilder {
-		// Ein Verweis in den Datenordner („poster.jpg" → /data/lumen.db)
+		// Ein Verweis in den Datenordner („poster.jpg" → /data/bobine.db)
 		// wird nicht kopiert und dann als Bild ausgeliefert.
 		if InDatenordner(pfad) {
 			continue

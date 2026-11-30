@@ -1,5 +1,5 @@
-// Lumen — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Lumen-Autoren
+// Bobine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -25,9 +25,9 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"lumen/internal/scan"
-	"lumen/internal/store"
-	"lumen/internal/stream"
+	"bobine/internal/scan"
+	"bobine/internal/store"
+	"bobine/internal/stream"
 )
 
 // adminFassungWaehlen: PUT /admin/items/{id}/fassung {"fileId": "..."}
@@ -98,7 +98,7 @@ var zusammenfuehrenLaeuft sync.Map // item-Kennung → true
 //
 // „Apocalypse Now 1979a.avi", „…b.avi", „…c.avi" werden zu einer MKV-Datei
 // im selben Ordner, ohne neu zu rechnen (FFmpeg hängt die Teile nur
-// aneinander). Die Teile selbst löscht Lumen nicht — sie wandern in einen
+// aneinander). Die Teile selbst löscht Bobine nicht — sie wandern in einen
 // Unterordner „.lumen-teile", den der Scan nicht ansieht. Wer sicher ist,
 // löscht ihn von Hand.
 func (s *Server) adminTeileZusammenfuehren(w http.ResponseWriter, r *http.Request) {
@@ -150,9 +150,9 @@ func (s *Server) adminTeileZusammenfuehren(w http.ResponseWriter, r *http.Reques
 		return
 	}
 	// Schreiben dürfen? Lieber jetzt merken als nach einer halben Stunde.
-	probe, err := os.CreateTemp(ordner, ".lumen-probe-*")
+	probe, err := os.CreateTemp(ordner, ".bobine-probe-*")
 	if err != nil {
-		fail(w, http.StatusForbidden, "lumen darf in diesen ordner nicht schreiben (die medien sind schreibgeschützt eingebunden)")
+		fail(w, http.StatusForbidden, "bobine darf in diesen ordner nicht schreiben (die medien sind schreibgeschützt eingebunden)")
 		return
 	}
 	probe.Close()
@@ -162,7 +162,7 @@ func (s *Server) adminTeileZusammenfuehren(w http.ResponseWriter, r *http.Reques
 		fail(w, http.StatusConflict, "läuft schon")
 		return
 	}
-	// Am Hintergrund-Kontext, nicht an context.Background(): Fährt Lumen
+	// Am Hintergrund-Kontext, nicht an context.Background(): Fährt Bobine
 	// herunter, hört auch das Zusammenführen auf, und das Herunterfahren
 	// wartet darauf, bevor die Datenbank schliesst (begleitet).
 	s.begleitet(func(ctx context.Context) {
@@ -180,7 +180,7 @@ func (s *Server) adminTeileZusammenfuehren(w http.ResponseWriter, r *http.Reques
 }
 
 func (s *Server) teileZusammenfuehren(ctx context.Context, it *store.Item, teile []store.MediaFile, ziel string) error {
-	liste, err := os.CreateTemp("", "lumen-teile-*.txt")
+	liste, err := os.CreateTemp("", "bobine-teile-*.txt")
 	if err != nil {
 		return err
 	}

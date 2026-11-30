@@ -1,5 +1,5 @@
-// Lumen — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Lumen-Autoren
+// Bobine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -16,9 +16,9 @@ import (
 	"testing"
 	"time"
 
-	"lumen/internal/meta"
-	"lumen/internal/store"
-	"lumen/internal/uebernahme/nachbau"
+	"bobine/internal/meta"
+	"bobine/internal/store"
+	"bobine/internal/uebernahme/nachbau"
 )
 
 // zuordnungsTMDb stellt TMDb nach: zwei Filme und eine Serie, auffindbar
@@ -66,7 +66,7 @@ func TestUmzugUebernimmtZuordnungen(t *testing.T) {
 	zuordnungsTMDb(t, h)
 	ctx := t.Context()
 
-	// Lumen: zwei Filme, nicht erkannt bzw. falsch, ein von Hand
+	// Bobine: zwei Filme, nicht erkannt bzw. falsch, ein von Hand
 	// zugewiesener, eine Serie.
 	matrix, _ := h.film("Matrix (1999)", 1)
 	ringe, _ := h.film("Herr der Ringe", 1)

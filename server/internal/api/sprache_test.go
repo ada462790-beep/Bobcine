@@ -1,5 +1,5 @@
-// Lumen — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Lumen-Autoren
+// Bobine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -23,9 +23,9 @@ import (
 	"strings"
 	"testing"
 
-	"lumen/internal/sprache"
-	"lumen/internal/store"
-	"lumen/internal/stream"
+	"bobine/internal/sprache"
+	"bobine/internal/store"
+	"bobine/internal/stream"
 )
 
 // meldungsTexte sucht im Quelltext alle Texte, die als Meldung an ein
@@ -135,7 +135,7 @@ func meldungsTexte(t *testing.T, ordner ...string) map[string]string {
 
 // TestKatalogVollstaendig: Jede Meldung, die ein Gerät zu sehen bekommen
 // kann, steht im englischen Katalog. Fehlt eine, sähe ein Profil auf
-// Englisch plötzlich einen deutschen Satz. LUMEN_KATALOG_FEHLEND=1 gibt
+// Englisch plötzlich einen deutschen Satz. BOBINE_KATALOG_FEHLEND=1 gibt
 // die fehlenden als JSON aus, als Vorlage zum Übersetzen.
 func TestKatalogVollstaendig(t *testing.T) {
 	if err := sprache.Fehler(); err != nil {
@@ -149,7 +149,7 @@ func TestKatalogVollstaendig(t *testing.T) {
 		}
 	}
 	sort.Strings(fehlend)
-	if os.Getenv("LUMEN_KATALOG_FEHLEND") == "1" {
+	if os.Getenv("BOBINE_KATALOG_FEHLEND") == "1" {
 		m := map[string]string{}
 		for _, k := range fehlend {
 			m[k] = ""

@@ -1,5 +1,5 @@
-// Lumen — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Lumen-Autoren
+// Bobine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -37,7 +37,7 @@ type Wish struct {
 	IMDbID        string `json:"imdbId,omitempty"`
 	Originaltitel string `json:"originaltitel,omitempty"`
 	PosterPfad    string `json:"-"`
-	Poster        string `json:"poster,omitempty"` // Adresse bei Lumen, setzt die API
+	Poster        string `json:"poster,omitempty"` // Adresse bei Bobine, setzt die API
 	// ItemID: der Titel, der den Wunsch erfüllt hat (nur wenn sichtbar).
 	ItemID string `json:"itemId,omitempty"`
 	// Dabei: jemand anders hatte den Wunsch schon, dieses Profil hat sich
@@ -156,7 +156,7 @@ func (s *Store) SetWishState(ctx context.Context, id, state, note string) error 
 	return err
 }
 
-// WunschNotizErfuellt: die Notiz, die Lumen selbst an einen erfüllten
+// WunschNotizErfuellt: die Notiz, die Bobine selbst an einen erfüllten
 // Wunsch schreibt — ein allgemeiner Stand, keine Nachricht der Verwaltung.
 const WunschNotizErfuellt = "Ist jetzt in der Bibliothek"
 

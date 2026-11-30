@@ -1,5 +1,5 @@
-// Lumen — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Lumen-Autoren
+// Bobine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -9,7 +9,7 @@ package store
 
 // Filmreihen aus der Übernahme aus Emby oder Jellyfin (source 'emby').
 //
-// Wie die Reihen aus NFO-Dateien gehen sie vor der Reihe, die Lumen aus
+// Wie die Reihen aus NFO-Dateien gehen sie vor der Reihe, die Bobine aus
 // den Titeln errät, und vor der von TMDb: Wer seine Sammlungen in Emby
 // gepflegt hat, will sie so wiederfinden. Anders als NFO-Reihen hängen
 // sie an keiner Datei — kein Durchlauf nimmt einen Film wieder heraus.
@@ -73,7 +73,7 @@ func reiheKennungNachtragen(ctx context.Context, t *sql.Tx, id, tmdbColID string
 }
 
 // ReiheErgaenzen hängt Filme an eine bestehende Reihe. Eine Reihe, die
-// Lumen selbst erkannt hat, wird bei jedem Durchlauf neu gebildet — die
+// Bobine selbst erkannt hat, wird bei jedem Durchlauf neu gebildet — die
 // Filme kämen dort wieder heraus. Darum nimmt das Ergänzen sie als
 // übernommene Reihe auf (mit ihren bisherigen Filmen); die erratene
 // verschwindet dann beim nächsten Neubilden von selbst.

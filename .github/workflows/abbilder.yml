@@ -119,12 +119,12 @@ jobs:
       # Bevor irgendetwas veröffentlicht wird: das Abbild wirklich starten.
       # So, wie es bei den Leuten läuft — mit einem benannten Volume, und
       # mit einem Ordner, der jemand anderem gehört, wie auf einem NAS.
-      # Vorher wurde das Abbild nur gebaut, nie gestartet; dass Lumen darin
+      # Vorher wurde das Abbild nur gebaut, nie gestartet; dass Bobine darin
       # seine Datenbank nicht anlegen durfte, fiel niemandem auf.
       - name: Probelauf
         run: |
           set -u
-          docker build -f server/Dockerfile -t lumen-probe \
+          docker build -f server/Dockerfile -t bobine-probe \
             --build-arg "VERSION=$OHNE" . > probe.log 2>&1 || { cat probe.log; exit 1; }
 
           warte() {
@@ -136,24 +136,24 @@ jobs:
           }
           fehler() {
             { echo "## Probelauf: $1"; echo; echo '```';
-              for c in p1 p2 p3 r1; do echo "--- $c"; docker logs "$c" 2>&1 | tail -40; done
+              for c in p1 p2 p3 m1 r1; do echo "--- $c"; docker logs "$c" 2>&1 | tail -40; done
               echo '```'; } | tee -a probe.log > kommentar.md
             exit 1
           }
 
           # 1) Benanntes Volume, ohne weitere Angaben.
-          docker run -d --name p1 -v probe-daten:/data -p 18096:8097 lumen-probe
+          docker run -d --name p1 -v probe-daten:/data -p 18096:8097 bobine-probe
           warte 18096 || fehler "benanntes Volume"
 
-          # 2) Ein Ordner, der root gehört — Lumen soll als 1026:100 laufen,
+          # 2) Ein Ordner, der root gehört — Bobine soll als 1026:100 laufen,
           #    wie ein Benutzer auf einem Synology.
           mkdir -p "$RUNNER_TEMP/d2" && sudo chown 0:0 "$RUNNER_TEMP/d2"
           docker run -d --name p2 -e PUID=1026 -e PGID=100 \
-            -v "$RUNNER_TEMP/d2:/data" -p 18097:8097 lumen-probe
+            -v "$RUNNER_TEMP/d2:/data" -p 18097:8097 bobine-probe
           warte 18097 || fehler "fremder Ordner mit PUID/PGID"
-          UID_LUMEN=$(docker exec p2 awk '/^Uid:/ { print $2 }' /proc/1/status)
-          [ "$UID_LUMEN" = "1026" ] || fehler "Lumen läuft als $UID_LUMEN statt 1026"
-          [ "$(stat -c %u "$RUNNER_TEMP/d2/lumen.db")" = "1026" ] || fehler "Datenbank gehört nicht 1026"
+          UID_BOBINE=$(docker exec p2 awk '/^Uid:/ { print $2 }' /proc/1/status)
+          [ "$UID_BOBINE" = "1026" ] || fehler "Bobine läuft als $UID_BOBINE statt 1026"
+          [ "$(stat -c %u "$RUNNER_TEMP/d2/bobine.db")" = "1026" ] || fehler "Datenbank gehört nicht 1026"
 
           # 3) Neustart mit denselben Daten — die Datenbank muss bleiben.
           docker restart p1 > /dev/null
@@ -162,15 +162,32 @@ jobs:
 
           # 4) Wer selbst einen Benutzer vorgibt, bekommt genau den.
           mkdir -p "$RUNNER_TEMP/d3" && sudo chown 1000:1000 "$RUNNER_TEMP/d3"
-          docker run -d --name p3 --user 1000:1000 -v "$RUNNER_TEMP/d3:/data" -p 18098:8097 lumen-probe
+          docker run -d --name p3 --user 1000:1000 -v "$RUNNER_TEMP/d3:/data" -p 18098:8097 bobine-probe
           warte 18098 || fehler "mit --user"
 
           # 5) Der Vermittler: er muss sein Zertifikat ablegen dürfen.
           docker build -f server/Dockerfile.relay -t relay-probe . >> probe.log 2>&1 || fehler "Vermittler bauen"
-          docker run -d --name r1 -e LUMEN_RELAY_SECRET=probe-geheimnis-probe-geheimnis \
+          docker run -d --name r1 -e BOBINE_RELAY_SECRET=probe-geheimnis-probe-geheimnis \
             -v relay-daten:/daten relay-probe
           sleep 5
           [ "$(docker inspect -f '{{.State.Running}}' r1)" = "true" ] || { docker logs r1 >> probe.log 2>&1; fehler "Vermittler läuft nicht"; }
+
+          # 6) Ein Datenordner von früher, als Bobine Lumen hiess: lumen.db
+          #    wird zu bobine.db, und LUMEN_ADDR aus einer alten
+          #    docker-compose.yml gilt weiter.
+          mkdir -p "$RUNNER_TEMP/d4" && sudo chown 1000:1000 "$RUNNER_TEMP/d4"
+          #    Die Datenbank kommt aus Probe 3 (sauber beendet, unter dem
+          #    alten Namen hingelegt).
+          docker stop p3 > /dev/null
+          sudo cp "$RUNNER_TEMP/d3/bobine.db" "$RUNNER_TEMP/d4/lumen.db" && sudo chown 1000:1000 "$RUNNER_TEMP/d4/lumen.db"
+          docker run -d --name m1 -e LUMEN_ADDR=:8099 -v "$RUNNER_TEMP/d4:/data" -p 18099:8099 bobine-probe
+          warte 18099 || fehler "Datenordner von Lumen mit LUMEN_ADDR"
+          [ -f "$RUNNER_TEMP/d4/bobine.db" ] || fehler "lumen.db wurde nicht zu bobine.db"
+          [ ! -e "$RUNNER_TEMP/d4/lumen.db" ] || fehler "lumen.db liegt nach der Übernahme noch da"
+          curl -fsS http://127.0.0.1:18099/api/v1/hello | grep -q '"server":"Lumen"' || fehler "/hello nennt sich nicht mehr Lumen (alte Apps)"
+          curl -fsS http://127.0.0.1:18099/api/v1/hello | grep -q '"produkt":"Bobine"' || fehler "/hello ohne produkt Bobine"
+          # Alte Anleitungen: docker exec … lumen zuruecksetzen.
+          docker exec m1 test -x /usr/local/bin/lumen || fehler "/usr/local/bin/lumen fehlt"
 
           echo "Alle Probeläufe bestanden."
 
@@ -190,7 +207,13 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Lumen
+      # Bobine hiess früher Lumen, das Repository lumen-media. Das Abbild
+      # erscheint darum unter beiden Namen: ghcr.io/<besitzer>/bobine (neu)
+      # und ghcr.io/<besitzer>/lumen-media (alt) — sonst fänden der
+      # Aktualisierer und „pull_policy: always" bestehender Installationen
+      # kein Update mehr. Fest verdrahtet statt github.repository, das nach
+      # dem Umbenennen des Repositorys nur noch den neuen Namen kennt.
+      - name: Bobine
         uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
         with:
           # Vom Wurzelverzeichnis aus, damit LICENSE mit ins Abbild kommt.
@@ -198,14 +221,36 @@ jobs:
           file: server/Dockerfile
           platforms: linux/amd64,linux/arm64
           push: true
-          build-args: VERSION=${{ needs.pruefen.outputs.ohne }}
+          build-args: |
+            VERSION=${{ needs.pruefen.outputs.ohne }}
+            ABBILD=ghcr.io/${{ github.repository_owner }}/bobine
           tags: |
-            ghcr.io/${{ github.repository }}:${{ needs.pruefen.outputs.mit }}
-            ghcr.io/${{ github.repository }}:${{ needs.pruefen.outputs.ohne }}
-            ${{ needs.pruefen.outputs.latest == 'ja' && format('ghcr.io/{0}:latest', github.repository) || '' }}
+            ghcr.io/${{ github.repository_owner }}/bobine:${{ needs.pruefen.outputs.mit }}
+            ghcr.io/${{ github.repository_owner }}/bobine:${{ needs.pruefen.outputs.ohne }}
+            ${{ needs.pruefen.outputs.latest == 'ja' && format('ghcr.io/{0}/bobine:latest', github.repository_owner) || '' }}
+
+      # Dasselbe Abbild unter dem alten Namen. Nur der Vermerk BOBINE_ABBILD
+      # unterscheidet sich (die letzte Schicht, alles andere kommt aus dem
+      # Zwischenspeicher): Daran erkennt die Verwaltung, dass ein Container
+      # noch unter lumen-media läuft, und zeigt, wie man umstellt.
+      - name: Bobine unter dem alten Namen (lumen-media)
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
+        with:
+          context: .
+          file: server/Dockerfile
+          platforms: linux/amd64,linux/arm64
+          push: true
+          build-args: |
+            VERSION=${{ needs.pruefen.outputs.ohne }}
+            ABBILD=ghcr.io/${{ github.repository_owner }}/lumen-media
+          tags: |
+            ghcr.io/${{ github.repository_owner }}/lumen-media:${{ needs.pruefen.outputs.mit }}
+            ghcr.io/${{ github.repository_owner }}/lumen-media:${{ needs.pruefen.outputs.ohne }}
+            ${{ needs.pruefen.outputs.latest == 'ja' && format('ghcr.io/{0}/lumen-media:latest', github.repository_owner) || '' }}
 
       # Der Vermittler als eigenes, winziges Abbild: kein Betriebssystem,
-      # kein FFmpeg, keine Datenbank. Er reicht Bytes durch.
+      # kein FFmpeg, keine Datenbank. Er reicht Bytes durch. Ebenfalls unter
+      # beiden Namen (bobine-relay, früher lumen-media-relay).
       - name: Vermittler
         uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
         with:
@@ -215,9 +260,12 @@ jobs:
           push: true
           build-args: VERSION=${{ needs.pruefen.outputs.ohne }}
           tags: |
-            ghcr.io/${{ github.repository }}-relay:${{ needs.pruefen.outputs.mit }}
-            ghcr.io/${{ github.repository }}-relay:${{ needs.pruefen.outputs.ohne }}
-            ${{ needs.pruefen.outputs.latest == 'ja' && format('ghcr.io/{0}-relay:latest', github.repository) || '' }}
+            ghcr.io/${{ github.repository_owner }}/bobine-relay:${{ needs.pruefen.outputs.mit }}
+            ghcr.io/${{ github.repository_owner }}/bobine-relay:${{ needs.pruefen.outputs.ohne }}
+            ${{ needs.pruefen.outputs.latest == 'ja' && format('ghcr.io/{0}/bobine-relay:latest', github.repository_owner) || '' }}
+            ghcr.io/${{ github.repository_owner }}/lumen-media-relay:${{ needs.pruefen.outputs.mit }}
+            ghcr.io/${{ github.repository_owner }}/lumen-media-relay:${{ needs.pruefen.outputs.ohne }}
+            ${{ needs.pruefen.outputs.latest == 'ja' && format('ghcr.io/{0}/lumen-media-relay:latest', github.repository_owner) || '' }}
 
   # Den Quelltext der GPL-Pakete im Abbild (FFmpeg, BusyBox …) an die
   # Veröffentlichung hängen, wie es die GPL verlangt.

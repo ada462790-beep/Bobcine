@@ -1,5 +1,5 @@
-// Lumen — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Lumen-Autoren
+// Bobine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -37,7 +37,7 @@ func pruefeHerkunft(t *testing.T, faelle map[string]string) {
 }
 
 // Bridge-Betrieb: Ein anderer Container im eigenen Compose-Netz (etwa ein
-// Reverse-Proxy) galt als zu Hause. Lumen selbst über 127.0.0.1 bleibt
+// Reverse-Proxy) galt als zu Hause. Bobine selbst über 127.0.0.1 bleibt
 // zu Hause (Gesundheitsprüfung).
 func TestBrueckeEigenesNetzIstContainerNetz(t *testing.T) {
 	mitGateways(t, "", "172.18.0.1")
@@ -49,7 +49,7 @@ func TestBrueckeEigenesNetzIstContainerNetz(t *testing.T) {
 			"172.18.0.5":   grundContainerNetz,
 			"172.18.0.3":   grundRechnerSelbst,
 			"172.18.0.1":   grundGateway,
-			"127.0.0.1":    grundLumenSelbst,
+			"127.0.0.1":    grundBobineSelbst,
 			"192.168.1.20": grundPrivat,
 		})
 	}
@@ -60,14 +60,14 @@ func TestBrueckeEigenesNetzIstContainerNetz(t *testing.T) {
 	pruefeHerkunft(t, map[string]string{
 		"192.168.1.20": grundPrivat,
 		"192.168.1.1":  grundGateway,
-		"127.0.0.1":    grundLumenSelbst,
+		"127.0.0.1":    grundBobineSelbst,
 	})
 }
 
-// Ohne Container (Lumen als Dienst auf dem Rechner): 127.0.0.1 kann jeder
+// Ohne Container (Bobine als Dienst auf dem Rechner): 127.0.0.1 kann jeder
 // Dienst dort sein, etwa ein Reverse-Proxy ohne X-Forwarded-For — wie im
 // Netz des Rechners gilt das als unterwegs, ausser es steht einzeln in
-// LUMEN_HEIMNETZ.
+// BOBINE_HEIMNETZ.
 func TestNativ127IstRechnerSelbst(t *testing.T) {
 	mitGateways(t, "", "192.168.1.1")
 	mitSicht(t, sichtAus([]schnittstelle{

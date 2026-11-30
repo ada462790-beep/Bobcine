@@ -1,5 +1,5 @@
-// Lumen — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Lumen-Autoren
+// Bobine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -20,7 +20,7 @@ import (
 // lässt sich beim nächsten Start wiederherstellen.
 func TestSicherungZweiGenerationenUndWiederherstellen(t *testing.T) {
 	dir := t.TempDir()
-	pfad := filepath.Join(dir, "lumen.db")
+	pfad := filepath.Join(dir, "bobine.db")
 	ordner := filepath.Join(dir, "sicherungen")
 	st, err := Open(pfad)
 	if err != nil {
@@ -73,7 +73,7 @@ func TestSicherungZweiGenerationenUndWiederherstellen(t *testing.T) {
 // Ein leeres Doppel einer Serie geht in der Serie mit den Dateien auf, und
 // der Stand der Person wandert mit.
 func TestLeereSerieGehtAuf(t *testing.T) {
-	st, err := Open(filepath.Join(t.TempDir(), "lumen.db"))
+	st, err := Open(filepath.Join(t.TempDir(), "bobine.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -116,7 +116,7 @@ func TestLeereSerieGehtAuf(t *testing.T) {
 // und Folgen ziehen um, eine doppelte Folge wird eine zweite Fassung, und
 // der Stand der Person wandert mit.
 func TestSerienMitDateienGleicherKennungWerdenEine(t *testing.T) {
-	st, err := Open(filepath.Join(t.TempDir(), "lumen.db"))
+	st, err := Open(filepath.Join(t.TempDir(), "bobine.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -198,7 +198,7 @@ func TestSerienMitDateienGleicherKennungWerdenEine(t *testing.T) {
 }
 
 func TestTomatenWerdenGemerktUndNurEinmalGefragt(t *testing.T) {
-	st, err := Open(filepath.Join(t.TempDir(), "lumen.db"))
+	st, err := Open(filepath.Join(t.TempDir(), "bobine.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -229,7 +229,7 @@ func TestTomatenWerdenGemerktUndNurEinmalGefragt(t *testing.T) {
 }
 
 func TestSerienBekommenIMDbNachgetragen(t *testing.T) {
-	st, err := Open(filepath.Join(t.TempDir(), "lumen.db"))
+	st, err := Open(filepath.Join(t.TempDir(), "bobine.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -254,7 +254,7 @@ func TestSerienBekommenIMDbNachgetragen(t *testing.T) {
 }
 
 func TestGesehenListe(t *testing.T) {
-	st, err := Open(filepath.Join(t.TempDir(), "lumen.db"))
+	st, err := Open(filepath.Join(t.TempDir(), "bobine.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -288,7 +288,7 @@ func TestGesehenListe(t *testing.T) {
 }
 
 // Sichern und Bereinigen nehmen dieselbe Sperre: Läuft das eine (etwa die
-// nächtliche Sicherung im Server), wartet das andere (etwa „lumen
+// nächtliche Sicherung im Server), wartet das andere (etwa „bobine
 // zuruecksetzen" von der Kommandozeile) — statt gleichzeitig dieselben
 // Dateien umzuschreiben.
 func TestSicherungenGesperrt(t *testing.T) {

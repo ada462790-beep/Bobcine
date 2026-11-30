@@ -1,5 +1,5 @@
-// Lumen — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Lumen-Autoren
+// Bobine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -9,7 +9,7 @@
 //
 // Ein Heimserver hat selten einen Namen, für den eine öffentliche Stelle
 // ein Zertifikat ausstellen würde — er heisst „nas" und steht unter
-// 192.168.1.20. Also stellt Lumen sich selbst eines aus.
+// 192.168.1.20. Also stellt Bobine sich selbst eines aus.
 //
 // Das ist weniger wert als ein öffentliches, aber nicht wertlos: die
 // Verbindung ist genauso verschlüsselt. Was fehlt, ist der Beweis, dass
@@ -17,7 +17,7 @@
 // Fingerabdruck, den man einmal vergleicht. Die Apps merken ihn sich; im
 // Browser klickt man einmal durch die Warnung.
 //
-// Wer es warnungsfrei will, legt ein richtiges Zertifikat daneben; Lumen
+// Wer es warnungsfrei will, legt ein richtiges Zertifikat daneben; Bobine
 // nimmt dann das.
 package cert
 
@@ -122,7 +122,7 @@ func anlegenMit(certPfad, keyPfad string, namen []string,
 
 	vorlage := x509.Certificate{
 		SerialNumber:          seriennummer,
-		Subject:               pkix.Name{CommonName: "Lumen", Organization: []string{"Lumen"}},
+		Subject:               pkix.Name{CommonName: "Bobine", Organization: []string{"Bobine"}},
 		NotBefore:             time.Now().Add(-time.Hour), // falls die Uhr leicht nachgeht
 		NotAfter:              time.Now().Add(gueltig),
 		KeyUsage:              x509.KeyUsageDigitalSignature | x509.KeyUsageCertSign,
@@ -194,7 +194,7 @@ func Lesbar(fp string) string {
 
 // Nachlader liefert ein mitgebrachtes Zertifikat und liest es neu, sobald
 // sich die Dateien ändern. Let's Encrypt erneuert alle 60 bis 90 Tage;
-// las Lumen das Zertifikat nur beim Start, lief es nach der Erneuerung
+// las Bobine das Zertifikat nur beim Start, lief es nach der Erneuerung
 // mit dem alten weiter, bis es ablief — und dann ging nichts mehr.
 type Nachlader struct {
 	certPfad, keyPfad string

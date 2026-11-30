@@ -1,11 +1,11 @@
-// Lumen — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Lumen-Autoren
+// Bobine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
 // SPDX-License-Identifier: AGPL-3.0-only
 
-// ressourcen legt aus dem Lumen-Symbol an, was Windows an einer .exe
+// ressourcen legt aus dem Bobine-Symbol an, was Windows an einer .exe
 // sehen will, und das Symbol für den Installer:
 //
 //	go run ./werkzeuge/ressourcen -version 0.4.0
@@ -14,12 +14,12 @@
 //
 //	rsrc_windows_amd64.syso  Symbol (Nummer 1), Manifest, Versionsangaben —
 //	                         go build bindet die Datei von selbst ein
-//	installer/lumen.ico      dasselbe Symbol für den Installer (NSIS)
+//	installer/bobine.ico      dasselbe Symbol für den Installer (NSIS)
 //
 // Beides entsteht beim Bauen und steht nicht im Repository: Eine
 // Binärdatei im Quelltext kann niemand nachlesen.
 //
-// Das Manifest sagt Windows: Lumen kann mit hoher Auflösung je Bildschirm
+// Das Manifest sagt Windows: Bobine kann mit hoher Auflösung je Bildschirm
 // umgehen (sonst wäre alles unscharf hochgerechnet), braucht keine
 // Administratorrechte und ist für Windows 10 und neuer gebaut.
 package main
@@ -27,19 +27,22 @@ package main
 import (
 	"flag"
 	"fmt"
+	"image"
 	"image/png"
 	"os"
+	"path/filepath"
 	"strings"
 
+	"github.com/nfnt/resize"
 	"github.com/tc-hib/winres"
 	"github.com/tc-hib/winres/version"
 )
 
 func main() {
 	fassung := flag.String("version", "0.0.0", "Fassung (ohne v)")
-	symbol := flag.String("symbol", "seite/symbol.png", "Lumen-Symbol als PNG (512×512)")
+	symbol := flag.String("symbol", "seite/symbol.png", "Bobine-Symbol als PNG (512×512)")
 	syso := flag.String("syso", "rsrc_windows_amd64.syso", "Ausgabe für go build")
-	ico := flag.String("ico", "installer/lumen.ico", "Ausgabe für den Installer")
+	ico := flag.String("ico", "installer/bobine.ico", "Ausgabe für den Installer")
 	flag.Parse()
 	if err := bauen(*fassung, *symbol, *syso, *ico); err != nil {
 		fmt.Fprintln(os.Stderr, "ressourcen:", err)
@@ -48,18 +51,26 @@ func main() {
 }
 
 func bauen(fassung, symbolPfad, sysoPfad, icoPfad string) error {
-	f, err := os.Open(symbolPfad)
-	if err != nil {
-		return err
-	}
-	defer f.Close()
-	bild, err := png.Decode(f)
+	bild, err := pngLesen(symbolPfad)
 	if err != nil {
 		return err
 	}
 	// Die Grössen, die Windows tatsächlich anfragt: Taskleiste und
-	// Startmenü (bis 48 bei 200 %), Explorer-Ansichten bis 256.
-	symbol, err := winres.NewIconFromResizedImage(bild, []int{256, 128, 64, 48, 40, 32, 24, 20, 16})
+	// Startmenü (bis 48 bei 200 %), Explorer-Ansichten bis 256. Für die
+	// kleinsten liegen eigens gezeichnete Bilder neben dem Symbol
+	// (symbol-16.png …: grössere Spule, ohne das Abspiel-Dreieck in der
+	// Nabe, das dort nur ein grauer Fleck wäre); die übrigen werden aus
+	// dem grossen verkleinert.
+	var bilder []image.Image
+	for _, g := range []int{256, 128, 64, 48, 40, 32, 24, 20, 16} {
+		klein := filepath.Join(filepath.Dir(symbolPfad), fmt.Sprintf("symbol-%d.png", g))
+		if b, err := pngLesen(klein); err == nil && b.Bounds().Dx() == g && b.Bounds().Dy() == g {
+			bilder = append(bilder, b)
+			continue
+		}
+		bilder = append(bilder, resize.Resize(uint(g), uint(g), bild, resize.Lanczos2))
+	}
+	symbol, err := winres.NewIconFromImages(bilder)
 	if err != nil {
 		return err
 	}
@@ -71,8 +82,8 @@ func bauen(fassung, symbolPfad, sysoPfad, icoPfad string) error {
 
 	v := zahlen(fassung)
 	rs.SetManifest(winres.AppManifest{
-		Identity:            winres.AssemblyIdentity{Name: "Lumen.Desktop", Version: v},
-		Description:         "Lumen",
+		Identity:            winres.AssemblyIdentity{Name: "Bobine.Desktop", Version: v},
+		Description:         "Bobine",
 		Compatibility:       winres.Win10AndAbove,
 		ExecutionLevel:      winres.AsInvoker,
 		DPIAwareness:        winres.DPIPerMonitorV2,
@@ -82,12 +93,12 @@ func bauen(fassung, symbolPfad, sysoPfad, icoPfad string) error {
 
 	vi := version.Info{FileVersion: v, ProductVersion: v}
 	for k, w := range map[string]string{
-		version.ProductName:      "Lumen",
-		version.FileDescription:  "Lumen",
-		version.CompanyName:      "Die Lumen-Autoren",
-		version.LegalCopyright:   "© 2026 Die Lumen-Autoren · AGPL-3.0-only",
-		version.OriginalFilename: "Lumen.exe",
-		version.InternalName:     "Lumen",
+		version.ProductName:      "Bobine",
+		version.FileDescription:  "Bobine",
+		version.CompanyName:      "Die Bobine-Autoren",
+		version.LegalCopyright:   "© 2026 Die Bobine-Autoren · AGPL-3.0-only",
+		version.OriginalFilename: "Bobine.exe",
+		version.InternalName:     "Bobine",
 		version.ProductVersion:   fassung,
 		version.FileVersion:      fassung,
 	} {
@@ -118,6 +129,15 @@ func bauen(fassung, symbolPfad, sysoPfad, icoPfad string) error {
 		return err
 	}
 	return ico.Close()
+}
+
+func pngLesen(pfad string) (image.Image, error) {
+	f, err := os.Open(pfad)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	return png.Decode(f)
 }
 
 // zahlen macht aus „0.4.0" oder „dev" vier Zahlen für Windows.

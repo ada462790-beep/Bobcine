@@ -1,5 +1,5 @@
-// Lumen — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Lumen-Autoren
+// Bobine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -15,7 +15,7 @@ package api
 // NAS-Besitzer schalten einen Reverse-Proxy davor, und der schreibt jede
 // Adresse in sein Protokoll. Mit dem Token daraus und der Datenbank liesse
 // sich ablesen, welches Gerät wann welchen Film geladen hat — ausserhalb
-// von Lumen und für immer.
+// von Bobine und für immer.
 //
 // Der Medienschlüssel ist anders:
 //   - Er öffnet nur Bilder, Videos und Untertitel (GET auf /art, /avatar,
@@ -151,7 +151,7 @@ func bildFensterNr(t time.Time) int64 { return t.Unix() / int64(bildFenster/time
 
 func bildSchluesselFuer(tokenHash [32]byte, fenster int64) string {
 	h := sha256.New()
-	h.Write([]byte("lumen-bildschluessel:"))
+	h.Write([]byte("lumen-bildschluessel:")) // bleibt: sonst gälten alle Bild-Adressen nicht mehr
 	h.Write(tokenHash[:])
 	var f [8]byte
 	binary.BigEndian.PutUint64(f[:], uint64(fenster))

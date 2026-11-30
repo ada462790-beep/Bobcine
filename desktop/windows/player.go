@@ -1,5 +1,5 @@
-// Lumen — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Lumen-Autoren
+// Bobine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -8,7 +8,7 @@
 package main
 
 // Der eigene Player (mpv) — der Teil, der ohne Windows auskommt und sich
-// darum überall testen lässt: was die Web-App übergibt, wie Lumen es
+// darum überall testen lässt: was die Web-App übergibt, wie Bobine es
 // prüft, wie die Spuren der Datei auf die von mpv passen.
 // Das Fenster und mpv selbst: player_windows.go.
 
@@ -22,7 +22,7 @@ import (
 )
 
 // PlayerAuftrag übergibt die Web-App mit lumenDesktop.player.abspielen,
-// wenn in der Windows-App ein Film startet (server/cmd/lumen/web/
+// wenn in der Windows-App ein Film startet (server/cmd/bobine/web/
 // desktopplayer.js). Was gespielt wird und wie, hat die Web-App nach
 // ihren Regeln entschieden (Fassung, Startstelle, Ton- und
 // Untertitelsprache je Serie und Profil, Plan des Servers); die App
@@ -94,13 +94,13 @@ var (
 	fehlerToken = errors.New("token")
 )
 
-// Ein Token, wie Lumen es ausgibt (Base64/Hex) — vor allem ohne
+// Ein Token, wie Bobine es ausgibt (Base64/Hex) — vor allem ohne
 // Zeilenumbruch, Doppelpunkt oder Komma: Es landet in einem Kopf, und mpv
 // trennt die Liste http-header-fields an Kommas.
 var tokenMuster = regexp.MustCompile(`^[A-Za-z0-9._~+/=\-]{8,512}$`)
 
 // Pfade, die mpv holen darf: der Strom einer Datei und was dazugehört
-// (HLS-Liste, Untertitel) — Kennungen, wie Lumen sie vergibt, keine
+// (HLS-Liste, Untertitel) — Kennungen, wie Bobine sie vergibt, keine
 // kodierten Zeichen.
 var pfadMuster = regexp.MustCompile(`^/api/v1/stream/[A-Za-z0-9_-]{1,64}(/[A-Za-z0-9_-][A-Za-z0-9_.-]{0,63}){0,3}$`)
 
@@ -132,7 +132,7 @@ func streamAdresse(ursprung, pfad string) (string, error) {
 	if err != nil || u.Host != o.Host || u.Path != weg {
 		return "", fehlerPfad
 	}
-	// Ein Medienschlüssel hat in der Adresse nichts zu suchen: Lumen
+	// Ein Medienschlüssel hat in der Adresse nichts zu suchen: Bobine
 	// schickt das Token im Kopf.
 	q := u.Query()
 	if q.Has("key") || q.Has("token") {

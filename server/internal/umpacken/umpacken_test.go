@@ -1,5 +1,5 @@
-// Lumen — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Lumen-Autoren
+// Bobine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -104,10 +104,10 @@ func TestNamen(t *testing.T) {
 	if got := Ziel("/m/Film (1999)/Film (1999).AVI"); got != "/m/Film (1999)/Film (1999).mkv" {
 		t.Error(got)
 	}
-	if got := Temp("/m/Film/Film.cd1.avi"); got != "/m/Film/.Film.cd1.lumen-tmp.mkv" {
+	if got := Temp("/m/Film/Film.cd1.avi"); got != "/m/Film/.Film.cd1.bobine-tmp.mkv" {
 		t.Error(got)
 	}
-	if !IstTemp("/m/.Film.lumen-tmp.mkv") || IstTemp("/m/Film.mkv") || IstTemp("/m/Film.lumen-tmp.mkv") {
+	if !IstTemp("/m/.Film.bobine-tmp.mkv") || IstTemp("/m/Film.mkv") || IstTemp("/m/Film.bobine-tmp.mkv") {
 		t.Error("IstTemp")
 	}
 	if Endung("/a/b.MPEG") != ".mpeg" || Endung("/a/b.mkv") != "" || Endung("/a/b.webm") != "" {
@@ -223,9 +223,9 @@ func TestPlanen(t *testing.T) {
 	if len(p.Weggelassen) != 3 {
 		t.Errorf("weggelassen: %v", p.Weggelassen)
 	}
-	a := strings.Join(Argumente(p, []string{"-f", "mpeg", "-skip_initial_bytes", "2048"}, "/m/.a.lumen-tmp.mkv"), " ")
+	a := strings.Join(Argumente(p, []string{"-f", "mpeg", "-skip_initial_bytes", "2048"}, "/m/.a.bobine-tmp.mkv"), " ")
 	for _, soll := range []string{"-fflags +genpts", "-probesize 400M", "-f mpeg -skip_initial_bytes 2048 -i /m/a.vob",
-		"-map 0:0 -map 0:1 -map 0:5", "-c copy", "-c:1 flac", "-map_chapters 0", "-f matroska /m/.a.lumen-tmp.mkv"} {
+		"-map 0:0 -map 0:1 -map 0:5", "-c copy", "-c:1 flac", "-map_chapters 0", "-f matroska /m/.a.bobine-tmp.mkv"} {
 		if !strings.Contains(a, soll) {
 			t.Errorf("%q fehlt in %s", soll, a)
 		}

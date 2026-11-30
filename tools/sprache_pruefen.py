@@ -1,5 +1,5 @@
-# Lumen — eigener Streaming-Server fürs Heimnetz.
-# Copyright (C) 2026 Die Lumen-Autoren
+# Bobine — eigener Streaming-Server fürs Heimnetz.
+# Copyright (C) 2026 Die Bobine-Autoren
 #
 # Veröffentlicht unter der GNU Affero General Public License v3.0.
 # Der vollständige Text steht in der Datei LICENSE.
@@ -29,7 +29,7 @@ Geprüft wird:
      „gross", „schliessen"), hat einen Eintrag in de-DE – und dort steht
      es nicht mehr mit ss. „dass", „muss", „Fluss" bleiben, wie sie sind.
 
-Warum Schlüssel = deutscher Text: siehe server/cmd/lumen/web/sprache.js.
+Warum Schlüssel = deutscher Text: siehe server/cmd/bobine/web/sprache.js.
 """
 
 from __future__ import annotations
@@ -40,7 +40,7 @@ import re
 import sys
 
 WURZEL = pathlib.Path(__file__).resolve().parent.parent
-WEB = WURZEL / "server/cmd/lumen/web"
+WEB = WURZEL / "server/cmd/bobine/web"
 KATALOGE = WEB / "sprachen"
 SPRACHEN = ["de-CH", "de-DE", "de-AT", "en-US", "en-GB"]
 # Wer von wem erbt (wie in sprache.js). en-US muss vollständig sein.
@@ -83,7 +83,7 @@ gelesen Treffer Listen Liste Bilder Personen Geräte Gerät Bibliotheken
 Dateien Datei Sammlungen Filme Film Serien Serie läuft weiter Weiter zurück Zurück hochladen herunterladen
 bearbeiten löschen entfernen öffnen schliessen anzeigen ansehen merken gemerkt hinzufügen umbenennen wählen""".split())
 # Wörter, die in jeder der fünf Sprachen gleich bleiben dürfen.
-NAMEN = {"Lumen", "IMDb", "TMDb", "OMDb", "Emby", "Jellyfin", "OpenSubtitles", "FFmpeg", "GitHub",
+NAMEN = {"Bobine", "IMDb", "TMDb", "OMDb", "Emby", "Jellyfin", "OpenSubtitles", "FFmpeg", "GitHub",
          "Chromecast", "AirPlay", "Apple TV", "Android", "Android TV", "Fire TV", "Google TV", "Docker",
          "NVIDIA NVENC", "Intel Quick Sync", "VAAPI (Intel, AMD)", "Rotten Tomatoes", "Mac", "Tablet",
          "PIN", "Info", "Start", "Stereo", "Specials", "Normal", "Genres"}

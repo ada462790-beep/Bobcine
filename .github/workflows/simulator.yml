@@ -5,7 +5,7 @@
 # Android-Emulatoren und Macs mit Xcode für iPhone-, iPad- und
 # Apple-TV-Simulatoren. Dieser Ablauf
 #
-#   1. baut einen Lumen-Server aus dem Stand und füllt ihn mit einer
+#   1. baut einen Bobine-Server aus dem Stand und füllt ihn mit einer
 #      kleinen Testbibliothek (tools/simulator/bibliothek.sh: Filmreihen,
 #      zwei Sprachfassungen, eine Serie mit Specials, Untertitel …) — ohne
 #      TMDb, nur mit NFO-Dateien, also ohne Netz und API-Schlüssel;
@@ -51,7 +51,7 @@ env:
   LUMEN_TEST_PASSWORT: lumen-sim-2026
   # Die Datenbank kennt die Medien unter diesem Pfad — er muss auf jedem
   # Rechner gleich sein.
-  SIM: /tmp/lumen-sim
+  SIM: /tmp/bobine-sim
 
 jobs:
 
@@ -71,7 +71,7 @@ jobs:
 
       - name: Server bauen
         working-directory: server
-        run: CGO_ENABLED=1 go build -mod=vendor -trimpath -o "$SIM/lumen-linux" ./cmd/lumen
+        run: CGO_ENABLED=1 go build -mod=vendor -trimpath -o "$SIM/bobine-linux" ./cmd/bobine
 
       - name: Testbibliothek erzeugen
         run: tools/simulator/bibliothek.sh "$SIM/medien"
@@ -79,18 +79,18 @@ jobs:
       - name: Einrichten (Besitzer, Bibliotheken, Fortschritt)
         run: |
           mkdir -p "$SIM/daten"
-          LUMEN_HEIMNETZ=127.0.0.1,::1 "$SIM/lumen-linux" --addr 127.0.0.1:8097 --data "$SIM/daten" \
+          BOBINE_HEIMNETZ=127.0.0.1,::1 "$SIM/bobine-linux" --addr 127.0.0.1:8097 --data "$SIM/daten" \
             > "$SIM/server-einrichten.log" 2>&1 &
           echo $! > server.pid
           TOMATEN_SQL="$SIM/tomaten.sql" python3 tools/simulator/einrichten.py http://127.0.0.1:8097 "$SIM/medien"
           kill "$(cat server.pid)"; sleep 3
           # Rotten Tomatoes kommt sonst nur über OMDb.
-          sqlite3 "$SIM/daten/lumen.db" < "$SIM/tomaten.sql"
-          sqlite3 "$SIM/daten/lumen.db" "SELECT title, rt_wertung, imdb_rating FROM item WHERE kind='movie'"
+          sqlite3 "$SIM/daten/bobine.db" < "$SIM/tomaten.sql"
+          sqlite3 "$SIM/daten/bobine.db" "SELECT title, rt_wertung, imdb_rating FROM item WHERE kind='movie'"
           tail -20 "$SIM/server-einrichten.log"
 
       - name: Packen
-        run: tar -C /tmp -czf bibliothek.tgz lumen-sim && ls -lh bibliothek.tgz
+        run: tar -C /tmp -czf bibliothek.tgz bobine-sim && ls -lh bibliothek.tgz
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
@@ -148,7 +148,7 @@ jobs:
         run: |
           sudo apt-get update -q && sudo apt-get install -y -q ffmpeg
           tar -C /tmp -xzf bibliothek.tgz
-          LUMEN_HEIMNETZ=127.0.0.1,::1 nohup "$SIM/lumen-linux" --addr 127.0.0.1:8097 --data "$SIM/daten" \
+          BOBINE_HEIMNETZ=127.0.0.1,::1 nohup "$SIM/bobine-linux" --addr 127.0.0.1:8097 --data "$SIM/daten" \
             > "$SIM/server.log" 2>&1 &
           for i in $(seq 60); do curl -fsS http://127.0.0.1:8097/api/v1/hello && break; sleep 1; done
 
@@ -222,7 +222,7 @@ jobs:
 
       - name: Server bauen
         working-directory: server
-        run: CGO_ENABLED=1 go build -mod=vendor -trimpath -o "$RUNNER_TEMP/lumen-mac" ./cmd/lumen
+        run: CGO_ENABLED=1 go build -mod=vendor -trimpath -o "$RUNNER_TEMP/bobine-mac" ./cmd/bobine
 
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with: { name: sim-bibliothek }
@@ -236,7 +236,7 @@ jobs:
           which ffmpeg || HOMEBREW_NO_AUTO_UPDATE=1 brew install ffmpeg >/dev/null 2>&1 \
             || echo "(ffmpeg nicht installierbar — der Server läuft ohne)"
           which ffmpeg || true
-          LUMEN_HEIMNETZ=127.0.0.1,::1 nohup "$RUNNER_TEMP/lumen-mac" --addr 127.0.0.1:8097 --data "$SIM/daten" \
+          BOBINE_HEIMNETZ=127.0.0.1,::1 nohup "$RUNNER_TEMP/bobine-mac" --addr 127.0.0.1:8097 --data "$SIM/daten" \
             > "$SIM/server.log" 2>&1 &
           for i in $(seq 60); do curl -fsS http://127.0.0.1:8097/api/v1/hello && break; sleep 1; done
 

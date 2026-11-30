@@ -1,5 +1,5 @@
-// Lumen — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Lumen-Autoren
+// Bobine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -7,16 +7,16 @@
 
 package main
 
-// libmpv, ohne cgo: libmpv-2.dll liegt neben Lumen.exe und wird zur
-// Laufzeit geladen; die Funktionen ruft Lumen über ihre Adressen auf
+// libmpv, ohne cgo: libmpv-2.dll liegt neben Bobine.exe und wird zur
+// Laufzeit geladen; die Funktionen ruft Bobine über ihre Adressen auf
 // (syscall), wie die Win32-Aufrufe in w32_windows.go. Die Schnittstelle
 // steht in mpv/client.h und ist seit Jahren stabil (MPV_CLIENT_API 2.x).
 //
-// Warum in Lumen.exe und nicht mpv.exe als eigener Prozess: Den Ton spielt
-// dann Lumen.exe. Windows ordnet eine Audio-Sitzung dem Prozess zu, der
+// Warum in Bobine.exe und nicht mpv.exe als eigener Prozess: Den Ton spielt
+// dann Bobine.exe. Windows ordnet eine Audio-Sitzung dem Prozess zu, der
 // das Gerät öffnet — mit mpv.exe als Kindprozess hiesse die Sitzung im
 // Lautstärkemixer „mpv", und Mischer wie Logi MIXLINE, die nach Programm
-// verteilen, sähen Lumen gar nicht (dasselbe Problem wie mit
+// verteilen, sähen Bobine gar nicht (dasselbe Problem wie mit
 // msedgewebview2.exe, tonausgabe.go). Mehr dazu in player_windows.go.
 
 import (
@@ -108,10 +108,10 @@ var (
 	libmpvGeprueft bool
 )
 
-// libmpvPfad: libmpv-2.dll neben Lumen.exe. LUMEN_LIBMPV ersetzt den Pfad
+// libmpvPfad: libmpv-2.dll neben Bobine.exe. BOBINE_LIBMPV (früher LUMEN_LIBMPV) ersetzt den Pfad
 // (zum Ausprobieren einer anderen Fassung).
 func libmpvPfad() string {
-	if p := os.Getenv("LUMEN_LIBMPV"); p != "" {
+	if p := umgebung("BOBINE_LIBMPV"); p != "" {
 		return p
 	}
 	exe, err := os.Executable()
@@ -162,10 +162,10 @@ func ladeLibmpv() (*libmpv, error) {
 		}
 		*f.ziel = p
 	}
-	// Hauptnummer 2: Bis dahin bleibt alles, was Lumen benutzt, gleich.
+	// Hauptnummer 2: Bis dahin bleibt alles, was Bobine benutzt, gleich.
 	v, _, _ := syscall.SyscallN(l.ver.Addr())
 	if v>>16 != 2 {
-		libmpvFehler = fmt.Errorf("libmpv-2.dll hat Schnittstelle %d.%d, Lumen braucht 2.x", v>>16, v&0xffff)
+		libmpvFehler = fmt.Errorf("libmpv-2.dll hat Schnittstelle %d.%d, Bobine braucht 2.x", v>>16, v&0xffff)
 		return nil, libmpvFehler
 	}
 	dieLibmpv = l

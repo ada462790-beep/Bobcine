@@ -1,5 +1,5 @@
-// Lumen — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Lumen-Autoren
+// Bobine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -10,7 +10,7 @@ package api
 // Zuordnungen aus Emby oder Jellyfin übernehmen — als Teil des Umzugs.
 //
 // Emby kennt zu jedem Film und jeder Serie die Kennungen bei TMDb, IMDb
-// und TheTVDB, oft von Hand berichtigt („Identifizieren"). Lumen gleicht
+// und TheTVDB, oft von Hand berichtigt („Identifizieren"). Bobine gleicht
 // die Einträge über die Datei ab (uebernahme.ZuordnungenPlanen) und weist
 // jeden gefundenen Titel zu wie von Hand: Er gilt danach als „von Hand
 // zugewiesen", kein Durchlauf hängt ihn mehr um, Metadaten und Bilder
@@ -19,7 +19,7 @@ package api
 // Regeln:
 //   - Nur Konten mit Verwaltungsrechten, nur Bibliotheken, die sie
 //     verwalten (bei Mitverwaltern mit Auswahl nur diese).
-//   - Titel, die in Lumen schon von Hand zugewiesen sind, bleiben — es
+//   - Titel, die in Bobine schon von Hand zugewiesen sind, bleiben — es
 //     sei denn, „überschreiben" ist gewählt.
 //   - Ins Protokoll kommt nur die Anzahl, kein Titel, kein Konto.
 
@@ -29,10 +29,10 @@ import (
 	"fmt"
 	"sync/atomic"
 
-	"lumen/internal/lokal"
-	"lumen/internal/meta"
-	"lumen/internal/store"
-	"lumen/internal/uebernahme"
+	"bobine/internal/lokal"
+	"bobine/internal/meta"
+	"bobine/internal/store"
+	"bobine/internal/uebernahme"
 )
 
 // zuordnungsAuftrag: was beim Start verlangt und erlaubt wurde.
@@ -45,12 +45,12 @@ type zuordnungsAuftrag struct {
 type zuordnungsVorschau struct {
 	Neu           int      `json:"neu"`
 	SchonRichtig  int      `json:"schonRichtig"`
-	Gesperrt      int      `json:"gesperrt"` // in Lumen von Hand zugewiesen
+	Gesperrt      int      `json:"gesperrt"` // in Bobine von Hand zugewiesen
 	NichtGefunden int      `json:"nichtGefunden"`
 	OhneKennung   int      `json:"ohneKennung"`
 	Fehlend       []string `json:"fehlend"`
-	// OhneQuelle: In Lumen ist kein (gültiger) TMDb-Schlüssel — dann merkt
-	// sich Lumen die Kennungen nur vor; Poster und Beschreibungen kommen,
+	// OhneQuelle: In Bobine ist kein (gültiger) TMDb-Schlüssel — dann merkt
+	// sich Bobine die Kennungen nur vor; Poster und Beschreibungen kommen,
 	// sobald ein Schlüssel da ist. Schluessel sagt, warum (fehlt,
 	// abgelehnt).
 	OhneQuelle bool   `json:"ohneQuelle,omitempty"`
@@ -80,7 +80,7 @@ var zuordnungLaeuft atomic.Bool
 func (s *Server) zuordnungenPlanen(ctx context.Context, emby []uebernahme.Eintrag, katalog []store.KatalogTitel,
 	dateien []store.KatalogDatei, darf map[string]bool) (*zuordnungsVorschau, []uebernahme.Zuordnung, error) {
 	titel := map[string]store.KatalogTitel{}
-	orte := map[string]*uebernahme.LumenOrt{}
+	orte := map[string]*uebernahme.BobineOrt{}
 	serieVon := map[string]string{} // Folge → Serie
 	for _, t := range katalog {
 		switch t.Kind {
@@ -89,7 +89,7 @@ func (s *Server) zuordnungenPlanen(ctx context.Context, emby []uebernahme.Eintra
 				continue
 			}
 			titel[t.ID] = t
-			orte[t.ID] = &uebernahme.LumenOrt{ItemID: t.ID, Kind: t.Kind}
+			orte[t.ID] = &uebernahme.BobineOrt{ItemID: t.ID, Kind: t.Kind}
 		case "episode":
 			serieVon[t.ID] = t.SerieID
 		}
@@ -104,7 +104,7 @@ func (s *Server) zuordnungenPlanen(ctx context.Context, emby []uebernahme.Eintra
 			o.Groessen = append(o.Groessen, d.Groesse)
 		}
 	}
-	liste := make([]uebernahme.LumenOrt, 0, len(orte))
+	liste := make([]uebernahme.BobineOrt, 0, len(orte))
 	for _, o := range orte {
 		if len(o.Pfade) > 0 {
 			liste = append(liste, *o)
@@ -143,7 +143,7 @@ func (s *Server) tmdbBereit(ctx context.Context) bool {
 	return s.meta != nil && s.meta.Ready() && meta.SchluesselStand(ctx, s.st) != "abgelehnt"
 }
 
-// schonRichtig: Der Titel ist in Lumen schon genau diesem Eintrag
+// schonRichtig: Der Titel ist in Bobine schon genau diesem Eintrag
 // zugeordnet — erkannt, von Hand zugewiesen oder (aus der NFO, ohne
 // Schlüssel) mit genau dieser Kennung gespeichert.
 func schonRichtig(t store.KatalogTitel, zustand string, z uebernahme.Zuordnung) bool {

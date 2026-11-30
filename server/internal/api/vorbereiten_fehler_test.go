@@ -1,5 +1,5 @@
-// Lumen — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Lumen-Autoren
+// Bobine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -30,7 +30,7 @@ func vorbereitenVergessen(fileID string) {
 
 // Eine kaputte Datei („Invalid data found") wird beim Vorbereiten einmal
 // versucht und einmal gemeldet — auch über einen Neustart hinweg (vorher
-// merkte sich Lumen das nur im Arbeitsspeicher). Ändert sich die Datei,
+// merkte sich Bobine das nur im Arbeitsspeicher). Ändert sich die Datei,
 // kommt sie wieder dran. Als defekt vermerkte Dateien versucht der
 // Hintergrund gar nicht erst.
 func TestKaputteDateiWirdNurEinmalVorbereitet(t *testing.T) {
@@ -88,7 +88,7 @@ func TestKaputteDateiWirdNurEinmalVorbereitet(t *testing.T) {
 	}
 }
 
-// Nur eindeutige Formatfehler merkt Lumen sich dauerhaft; ein
+// Nur eindeutige Formatfehler merkt Bobine sich dauerhaft; ein
 // vorübergehender Fehler (Platte voll, FFmpeg beendet, Laufwerk weg)
 // ruht 24 Stunden. Vorschaubilder und Untertitel merken sich ihr
 // Scheitern getrennt.

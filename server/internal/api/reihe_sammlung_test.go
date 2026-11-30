@@ -1,5 +1,5 @@
-// Lumen — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Lumen-Autoren
+// Bobine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -18,8 +18,8 @@ import (
 	"testing"
 	"time"
 
-	"lumen/internal/meta"
-	"lumen/internal/store"
+	"bobine/internal/meta"
+	"bobine/internal/store"
 )
 
 // roninTeile: die Sammlung 1001 im Zwischenspeicher — 2001 liegt in der
@@ -235,7 +235,7 @@ func falschesTMDbFuerSammlungen(t *testing.T) *sammlungTMDb {
 		}
 	}))
 	t.Cleanup(srv.Close)
-	t.Setenv("LUMEN_TMDB_URL", srv.URL)
+	t.Setenv("BOBINE_TMDB_URL", srv.URL)
 	return z
 }
 

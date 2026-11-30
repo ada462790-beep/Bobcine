@@ -1,5 +1,5 @@
-// Lumen — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Lumen-Autoren
+// Bobine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -30,10 +30,10 @@ import (
 	"syscall"
 	"time"
 
-	"lumen/internal/scan"
-	"lumen/internal/scheibe"
-	"lumen/internal/store"
-	"lumen/internal/stream"
+	"bobine/internal/scan"
+	"bobine/internal/scheibe"
+	"bobine/internal/store"
+	"bobine/internal/stream"
 )
 
 // Platz, der nach dem Umwandeln frei bleiben soll: mindestens 512 MB,
@@ -45,7 +45,7 @@ func scheibenReserve(n int64) int64 { return max(scheibenRand, n/50) }
 // Meldungen, wenn der Platz nicht reicht.
 const (
 	platzMedienText = "zu wenig platz im medienordner: gebraucht {gb} GB, frei {frei} GB"
-	platzDatenText  = "zu wenig platz im datenordner von lumen: gebraucht {gb} GB, frei {frei} GB"
+	platzDatenText  = "zu wenig platz im datenordner von bobine: gebraucht {gb} GB, frei {frei} GB"
 )
 
 // scheibenQuelle ist, was umgewandelt wird.
@@ -159,7 +159,7 @@ func (s *Server) adminScheibeUmwandeln(w http.ResponseWriter, r *http.Request) {
 	siebenZip := ""
 	if q.art == "iso" {
 		if siebenZip = scheibe.SiebenZip(); siebenZip == "" {
-			fail(w, http.StatusServiceUnavailable, "zum auspacken von iso-dateien fehlt 7-zip (im docker-abbild von lumen ist es dabei)")
+			fail(w, http.StatusServiceUnavailable, "zum auspacken von iso-dateien fehlt 7-zip (im docker-abbild von bobine ist es dabei)")
 			return
 		}
 	}
@@ -178,7 +178,7 @@ func (s *Server) adminScheibeUmwandeln(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusConflict, "es läuft schon eine umwandlung – warte, bis sie fertig ist, oder brich sie ab")
 		return
 	}
-	// Am Hintergrund-Kontext: Fährt Lumen herunter, hört auch das
+	// Am Hintergrund-Kontext: Fährt Bobine herunter, hört auch das
 	// Umwandeln auf, und das Herunterfahren wartet darauf (begleitet).
 	ctx, abbrechen := context.WithCancel(s.hintergrund())
 	l.laeuft, l.libID, l.pfad, l.ziel = true, q.lib.ID, q.pfad, q.ziel
@@ -243,7 +243,7 @@ func (s *Server) scheibeFinden(ctx context.Context, pfad string) (*scheibenQuell
 		return nil, &apiFehler{status: http.StatusBadRequest, text: "pfad fehlt"}
 	}
 	pfad = filepath.Clean(pfad)
-	// Nur innerhalb einer Bibliothek — und nie in Lumens Datenordner.
+	// Nur innerhalb einer Bibliothek — und nie in Bobines Datenordner.
 	var lib *store.Library
 	libs, _ := s.st.Libraries(ctx)
 	for i := range libs {
@@ -292,14 +292,14 @@ func (s *Server) scheibeFinden(ctx context.Context, pfad string) (*scheibenQuell
 	return q, nil
 }
 
-// zielPruefen: Das Ziel darf es noch nicht geben, und Lumen muss in den
+// zielPruefen: Das Ziel darf es noch nicht geben, und Bobine muss in den
 // Ordner schreiben dürfen — lieber jetzt merken als nach einer Stunde.
 func zielPruefen(ziel string) error {
 	if _, err := os.Lstat(ziel); err == nil {
 		return &apiFehler{status: http.StatusConflict, text: "dort liegt schon eine datei „{name}“ – schon umgewandelt?",
 			werte: []any{"name", filepath.Base(ziel)}}
 	}
-	probe, err := os.CreateTemp(filepath.Dir(ziel), ".lumen-probe-*")
+	probe, err := os.CreateTemp(filepath.Dir(ziel), ".bobine-probe-*")
 	if err != nil {
 		return ordnerFehler(err)
 	}
@@ -310,7 +310,7 @@ func zielPruefen(ziel string) error {
 
 func ordnerFehler(err error) error {
 	if errors.Is(err, syscall.EROFS) || errors.Is(err, os.ErrPermission) {
-		return &apiFehler{status: http.StatusForbidden, text: "der ordner ist schreibgeschützt – lumen darf dort keine datei anlegen (medien mit :rw einbinden oder die rechte auf dem nas prüfen)"}
+		return &apiFehler{status: http.StatusForbidden, text: "der ordner ist schreibgeschützt – bobine darf dort keine datei anlegen (medien mit :rw einbinden oder die rechte auf dem nas prüfen)"}
 	}
 	return err
 }
@@ -335,7 +335,7 @@ var freierPlatz = scheibe.FreierPlatz
 func gbText(n int64) string { return fmt.Sprintf("%.1f", float64(n)/(1<<30)) }
 
 // scheibenArbeitsordner: Arbeitsordner für ausgepackte ISO-Dateien, unter
-// Lumens Datenordner (nie im Medienordner).
+// Bobines Datenordner (nie im Medienordner).
 func (s *Server) scheibenArbeitsordner() string {
 	basis := s.dataDir
 	if basis == "" {

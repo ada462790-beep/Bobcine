@@ -1,5 +1,5 @@
-// Lumen — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Lumen-Autoren
+// Bobine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -16,7 +16,7 @@ import (
 	"strings"
 	"testing"
 
-	"lumen/internal/netz"
+	"bobine/internal/netz"
 )
 
 // boeser baut einen „Emby", der sich anmelden lässt und danach mit der
@@ -47,7 +47,7 @@ func boeser(t *testing.T, titel http.HandlerFunc) *Server {
 	return s
 }
 
-// Eine Seite mit einer Million winziger Einträge: Lumen hört nach
+// Eine Seite mit einer Million winziger Einträge: Bobine hört nach
 // eintraegeJeSeite auf, statt alle in den Speicher zu holen.
 func TestZuVieleEintraegeJeSeite(t *testing.T) {
 	s := boeser(t, func(w http.ResponseWriter, r *http.Request) {

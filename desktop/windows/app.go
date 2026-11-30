@@ -1,5 +1,5 @@
-// Lumen — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Lumen-Autoren
+// Bobine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -24,6 +24,8 @@ import (
 // nicht aus dem Netz: Anfragen an diesen Host beantwortet die App selbst
 // (seite.go). .localhost geht nach RFC 6761 nie ins Netz hinaus, und für
 // den Browser ist es ein sicherer Ursprung.
+// Der Name bleibt aus der Zeit, als Bobine Lumen hiess: Er ist der Ursprung
+// der eingebauten Seite im WebView2-Profil, das bei der Übernahme mitzieht.
 const seitenHost = "lumen.localhost"
 const seitenAdresse = "http://" + seitenHost + "/"
 
@@ -55,8 +57,8 @@ type App struct {
 	liste    *Serverliste
 	upd      *Aktualisierer
 	http     *http.Client
-	ordner   string // %APPDATA%\Lumen
-	lokal    string // %LOCALAPPDATA%\Lumen
+	ordner   string // %APPDATA%\Bobine
+	lokal    string // %LOCALAPPDATA%\Bobine
 	keinNetz bool   // Selbsttest: nicht bei GitHub fragen
 
 	mu    sync.Mutex

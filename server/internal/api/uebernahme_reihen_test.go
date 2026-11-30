@@ -1,5 +1,5 @@
-// Lumen — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Lumen-Autoren
+// Bobine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -13,7 +13,7 @@ import (
 	"strings"
 	"testing"
 
-	"lumen/internal/uebernahme/nachbau"
+	"bobine/internal/uebernahme/nachbau"
 )
 
 // Sammlungen aus Emby: Was fehlt, wird angelegt, was es schon gibt,
@@ -53,7 +53,7 @@ func TestUmzugUebernimmtReihen(t *testing.T) {
 		nachbau.Reihe("b1", "The Matrix Collection", map[string]string{"Tmdb": "2344"}),
 		nachbau.Reihe("b2", "Lieblingsfilme", nil),
 		nachbau.Reihe("b3", "Einzel", nil),
-		nachbau.Reihe("b4", "Nicht in Lumen", nil),
+		nachbau.Reihe("b4", "Nicht in Bobine", nil),
 	}
 	n.ReihenInhalt = map[string][]string{
 		"b1": {"e-Matrix", "e-Matrix Reloaded", "e-Matrix Revolutions"},
@@ -61,7 +61,7 @@ func TestUmzugUebernimmtReihen(t *testing.T) {
 		"b3": {"e-Solo"},
 		"b4": {"e-fremd"},
 	}
-	// Rocky: Lumen hat die Reihe am Titel erkannt (wenn ja, wird sie
+	// Rocky: Bobine hat die Reihe am Titel erkannt (wenn ja, wird sie
 	// ergänzt), sonst fehlt sie.
 	n.Reihen = append(n.Reihen, nachbau.Reihe("b5", "Rocky Collection", nil))
 	n.ReihenInhalt["b5"] = []string{"e-Rocky", "e-Rocky II", "e-Creed"}

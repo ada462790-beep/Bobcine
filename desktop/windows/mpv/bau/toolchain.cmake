@@ -1,5 +1,5 @@
-# Lumen — eigener Streaming-Server fürs Heimnetz.
-# Copyright (C) 2026 Die Lumen-Autoren
+# Bobine — eigener Streaming-Server fürs Heimnetz.
+# Copyright (C) 2026 Die Bobine-Autoren
 # SPDX-License-Identifier: AGPL-3.0-only
 #
 # CMake-Toolchain für den libmpv-Bau (bauen.sh): shaderc und SPIRV-Cross

@@ -1,5 +1,5 @@
-// Lumen — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Lumen-Autoren
+// Bobine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -24,7 +24,7 @@ type Ordner struct {
 }
 
 // LiesOrdner liest einen Ordner. Nur gewöhnliche Dateien zählen: Ein
-// Verweis (Symlink) könnte auf jede Datei des Rechners zeigen, und Lumen
+// Verweis (Symlink) könnte auf jede Datei des Rechners zeigen, und Bobine
 // kopierte sie in seinen Bilderordner.
 func LiesOrdner(pfad string) *Ordner {
 	o := &Ordner{Pfad: pfad, namen: map[string]string{}}

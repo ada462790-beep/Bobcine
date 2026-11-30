@@ -1,5 +1,5 @@
-// Lumen — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Lumen-Autoren
+// Bobine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -162,7 +162,7 @@ func (t *TMDb) seriesDetailsAbfragen(ctx context.Context, seriesID string) (*Can
 		c.Genres = append(c.Genres, g.Name)
 	}
 	// Wie bei Filmen: die eigene Region, sonst Deutschland, sonst USA.
-	// Nur eine Einstufung, die Lumen versteht — sonst lieber keine.
+	// Nur eine Einstufung, die Bobine versteht — sonst lieber keine.
 freigabe:
 	for _, want := range []string{t.Region, "DE", "US"} {
 		for _, f := range d.Freigaben.Results {
@@ -269,7 +269,7 @@ func (t *TMDb) Details(ctx context.Context, movieID string) (*Candidate, error) 
 		} `json:"genres"`
 		IMDbID string `json:"imdb_id"`
 		// Die Filmreihe. TMDb liefert sie bei den Einzelheiten ohnehin
-		// mit; daraus baut Lumen die Reihen, ohne eigens nachzufragen.
+		// mit; daraus baut Bobine die Reihen, ohne eigens nachzufragen.
 		Reihe *struct {
 			ID   int    `json:"id"`
 			Name string `json:"name"`

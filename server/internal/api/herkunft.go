@@ -1,5 +1,5 @@
-// Lumen — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Lumen-Autoren
+// Bobine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -25,10 +25,10 @@ package api
 // Hause angemeldet hat, funktioniert unterwegs genauso.
 
 import (
+	"bobine/internal/umgebung"
 	"context"
 	"net"
 	"net/http"
-	"os"
 	"strings"
 	"sync"
 	"time"
@@ -55,7 +55,7 @@ func vonAussen(r *http.Request) bool {
 // weitergereichtKoepfe: Angaben, die ein Reverse-Proxy davor setzt.
 var weitergereichtKoepfe = []string{"X-Forwarded-For", "Forwarded", "X-Real-Ip", "X-Forwarded-Host", "Cf-Connecting-Ip"}
 
-// herkunft: wie Lumen eine Anfrage einordnet, samt Grund. Dieselbe
+// herkunft: wie Bobine eine Anfrage einordnet, samt Grund. Dieselbe
 // Entscheidung wie vonAussen — die Verwaltung zeigt sie nur an.
 type herkunft struct {
 	Adresse string `json:"adresse"`
@@ -83,7 +83,7 @@ func herkunftVon(r *http.Request) herkunft {
 		}
 	}
 	// Private Adresse allein genügt nicht: Gateways der eigenen Netze und
-	// alles ausserhalb von LUMEN_HEIMNETZ zählen als unterwegs (heimnetz.go).
+	// alles ausserhalb von BOBINE_HEIMNETZ zählen als unterwegs (heimnetz.go).
 	h.ZuHause, h.Grund = heimnetzPruefen(ip)
 	if h.Grund == grundGateway {
 		gatewayMerken(h.Adresse)
@@ -140,17 +140,17 @@ func quelle(r *http.Request) string {
 
 // Gegen DNS-Rebinding: Eine fremde Webseite kann ihren Namen auf die
 // Adresse des NAS umbiegen und dann Anfragen stellen, als käme sie von
-// Lumen selbst. Am Hostnamen erkennt man sie trotzdem. Für die Wege ohne
+// Bobine selbst. Am Hostnamen erkennt man sie trotzdem. Für die Wege ohne
 // Anmeldung (Einrichten, Profile, Anmelden, Einladung) muss der Name darum
 // einer sein, den ein Heimnetz benutzt — eine IP-Adresse, „localhost", ein
 // Name ohne Punkt, ein Name im Heimnetz (.local, .lan, .home …) — oder
-// einer, der ausdrücklich erlaubt ist (LUMEN_HOSTS, Name des Zertifikats,
+// einer, der ausdrücklich erlaubt ist (BOBINE_HOSTS, Name des Zertifikats,
 // Adresse des Vermittlers).
 
 var heimnetzEndungen = []string{".local", ".lan", ".home", ".internal", ".home.arpa",
 	".localdomain", ".fritz.box", ".box", ".intranet", ".private"}
 
-// SetzeErlaubteHosts trägt weitere Namen ein, unter denen Lumen erreichbar
+// SetzeErlaubteHosts trägt weitere Namen ein, unter denen Bobine erreichbar
 // ist (etwa der Vermittler oder der Name im Zertifikat).
 func (s *Server) SetzeErlaubteHosts(namen ...string) {
 	for _, n := range namen {
@@ -186,7 +186,7 @@ func (s *Server) hostErlaubt(r *http.Request) bool {
 			return true
 		}
 	}
-	for _, n := range strings.Split(os.Getenv("LUMEN_HOSTS"), ",") {
+	for _, n := range strings.Split(umgebung.Wert("BOBINE_HOSTS"), ",") {
 		if n = strings.ToLower(strings.TrimSpace(n)); n != "" && host == n {
 			return true
 		}
@@ -199,8 +199,8 @@ func (s *Server) nurBekannterHost(h http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if !s.hostErlaubt(r) {
 			fail(w, http.StatusMisdirectedRequest,
-				"Lumen kennt den Namen „"+r.Host+"“ nicht. Wer Lumen unter einem eigenen Namen "+
-					"erreicht, trägt ihn in LUMEN_HOSTS ein.")
+				"Bobine kennt den Namen „"+r.Host+"“ nicht. Wer Bobine unter einem eigenen Namen "+
+					"erreicht, trägt ihn in BOBINE_HOSTS ein.")
 			return
 		}
 		h(w, r)

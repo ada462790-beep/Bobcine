@@ -34,7 +34,7 @@ jobs:
       - name: FFmpeg
         run: sudo apt-get update && sudo apt-get install -y ffmpeg
 
-      # Lumen hört auf 8097. 8096 gehört Emby und Jellyfin; wer Lumen
+      # Bobine hört auf 8097. 8096 gehört Emby und Jellyfin; wer Bobine
       # daneben betreibt, bekäme sonst einen Container, der nicht startet.
       # Diese Prüfung hält jede Stelle auf 8097 — Server, Abbild, Apps,
       # Beispiele —, damit es nicht irgendwo wieder hineinrutscht.
@@ -44,7 +44,7 @@ jobs:
           treffer=$(grep -rnI '8096' --exclude-dir=vendor --exclude-dir=.git . \
                     | grep -v '1809[0-9]' | grep -v 'pruefen.yml' || true)
           if [ -n "$treffer" ]; then
-            echo "Hier steht noch 8096 — Lumen hört auf 8097:"; echo "$treffer"
+            echo "Hier steht noch 8096 — Bobine hört auf 8097:"; echo "$treffer"
             exit 1
           fi
 
@@ -74,7 +74,7 @@ jobs:
       # Abhängigkeit von deren Bibliotheken.
       - name: Vermittler ohne cgo
         working-directory: server
-        run: CGO_ENABLED=0 go build -mod=vendor -o /tmp/lumen-relay ./cmd/lumen-relay
+        run: CGO_ENABLED=0 go build -mod=vendor -o /tmp/bobine-relay ./cmd/bobine-relay
 
   schnittstelle:
     name: App und Server gegeneinander halten
@@ -86,7 +86,7 @@ jobs:
 
       # Jeder Text der Web-App steht in allen Sprachen, nichts Deutsches
       # ist mehr fest verdrahtet, und jedes ß-Wort hat seinen Eintrag für
-      # Deutschland und Österreich (server/cmd/lumen/web/sprachen/BEGRIFFE.md).
+      # Deutschland und Österreich (server/cmd/bobine/web/sprachen/BEGRIFFE.md).
       - name: Übersetzungen
         run: python3 tools/sprache_pruefen.py
 

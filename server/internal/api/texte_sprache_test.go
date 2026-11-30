@@ -1,5 +1,5 @@
-// Lumen — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Lumen-Autoren
+// Bobine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -18,7 +18,7 @@ import (
 	"testing"
 	"time"
 
-	"lumen/internal/store"
+	"bobine/internal/store"
 )
 
 const (
@@ -77,7 +77,7 @@ func TestTexteNachholenGedrosselt(t *testing.T) {
 		}
 	}))
 	t.Cleanup(tmdb.Close)
-	t.Setenv("LUMEN_TMDB_URL", tmdb.URL)
+	t.Setenv("BOBINE_TMDB_URL", tmdb.URL)
 	h := newHarness(t)
 	ctx := t.Context()
 	_ = h.st.SetSetting(ctx, "meta.language", "de-CH")

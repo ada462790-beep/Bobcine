@@ -1,5 +1,5 @@
-// Lumen — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Lumen-Autoren
+// Bobine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -10,9 +10,9 @@ package api
 // Tonspuren und Untertitel.
 //
 // Die Tonspur wählt das Gerät mit ?spur=<index> am Strom (browser.mp4 und
-// HLS) — gemappt wird dann genau diese Spur. Untertitel liefert Lumen als
+// HLS) — gemappt wird dann genau diese Spur. Untertitel liefert Bobine als
 // WebVTT, das jeder Browser und jede App versteht: eingebettete Textspuren
-// zieht FFmpeg heraus, .srt-Dateien daneben wandelt Lumen selbst um (auch
+// zieht FFmpeg heraus, .srt-Dateien daneben wandelt Bobine selbst um (auch
 // ohne FFmpeg). Bild-Untertitel (PGS, DVD) gehen nicht als Text; sie
 // werden beim Umwandeln ins Bild gerechnet (?untertitel=<index>, und
 // erzwungene in der Sprache der Tonspur von selbst — wiedergabe.go).
@@ -34,9 +34,9 @@ import (
 	"sync"
 	"time"
 
-	"lumen/internal/scan"
-	"lumen/internal/store"
-	"lumen/internal/stream"
+	"bobine/internal/scan"
+	"bobine/internal/store"
+	"bobine/internal/stream"
 )
 
 // mitSpuren füllt Spuren und Kapitel der Dateien eines Titels — aus der
@@ -72,7 +72,7 @@ func (s *Server) spurenNachmessen(ctx context.Context, f *store.MediaFile) {
 	} else {
 		tracks = scan.SpurenFuerStore(scan.SidecarSubtitles(f.Path))
 	}
-	// Abgebrochen (Lumen fährt herunter): nichts als „gemessen" vermerken
+	// Abgebrochen (Bobine fährt herunter): nichts als „gemessen" vermerken
 	// — und nicht in eine Datenbank schreiben, die gleich zugeht.
 	if ctx.Err() != nil {
 		return

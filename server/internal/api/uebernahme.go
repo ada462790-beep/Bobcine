@@ -1,5 +1,5 @@
-// Lumen — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Lumen-Autoren
+// Bobine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -24,7 +24,7 @@ package api
 //     übernommen".
 //   - Passwort und Emby-Token werden nirgends gespeichert. Das Passwort
 //     gibt es nur in der laufenden Anfrage, das Token nur, bis die Daten
-//     geholt sind; danach meldet Lumen es bei Emby ab.
+//     geholt sind; danach meldet Bobine es bei Emby ab.
 //   - Die Vorschau liegt nur im Arbeitsspeicher und verfällt nach einer
 //     halben Stunde.
 //
@@ -32,12 +32,12 @@ package api
 //   - Nur Ziele im Heimnetz (uebernahme.Verbinden), nur von zu Hause aus,
 //     mit einer Bremse je Konto (wie beim PIN) und höchstens ein Lauf
 //     gleichzeitig auf dem ganzen Server.
-//   - Bis eine Anmeldung bei Emby gelungen ist, sagt Lumen über das Ziel
+//   - Bis eine Anmeldung bei Emby gelungen ist, sagt Bobine über das Ziel
 //     nur „passt" oder eine immer gleiche Meldung — kein Name, keine
 //     Fassung, keine Benutzerliste, keine Unterscheidung zwischen „Port
 //     zu", „kein Emby" und „gesperrte Adresse". Sonst taugte die
 //     Übernahme zum Abtasten des Heimnetzes.
-//   - Ein leeres Passwort nimmt Lumen nicht an.
+//   - Ein leeres Passwort nimmt Bobine nicht an.
 //
 // Zuordnungen (IMDb/TMDb/TVDb) übernehmen ist anders als der Rest keine
 // Sache des Profils, sondern der Mediathek: Es ändert, welcher Film ein
@@ -54,9 +54,9 @@ import (
 	"sync"
 	"time"
 
-	"lumen/internal/netz"
-	"lumen/internal/store"
-	"lumen/internal/uebernahme"
+	"bobine/internal/netz"
+	"bobine/internal/store"
+	"bobine/internal/uebernahme"
 )
 
 // uebernahmeClient: nil = der sichere Standard. Tests setzen keinen
@@ -72,7 +72,7 @@ type uebernahmeVorschau struct {
 	Favoriten     int `json:"favoriten"`
 	Bewertungen   int `json:"bewertungen"`
 	NichtGefunden int `json:"nichtGefunden"`
-	// Was sich in Lumen wirklich ändern würde — ohne das, was schon da ist.
+	// Was sich in Bobine wirklich ändern würde — ohne das, was schon da ist.
 	Aenderungen store.UebernahmeErgebnis `json:"aenderungen"`
 	// Die nicht gefundenen Titel (höchstens 200), damit man sieht, woran es lag.
 	Fehlend []string `json:"fehlend"`
@@ -200,7 +200,7 @@ const uebernahmeAdresseText = "Bitte die Adresse von Emby oder Jellyfin im Heimn
 // könnten einen kleinen NAS in die Knie zwingen.
 var uebernahmeAmLaufen = make(chan struct{}, 1)
 
-// uebernahmeVorab: was für beide Wege gilt, bevor Lumen irgendwohin
+// uebernahmeVorab: was für beide Wege gilt, bevor Bobine irgendwohin
 // verbindet. false: Antwort ist schon geschrieben.
 func (s *Server) uebernahmeVorab(w http.ResponseWriter, r *http.Request) bool {
 	if vonAussen(r) {
@@ -271,7 +271,7 @@ func (s *Server) uebernahmeStarten(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// Ohne Passwort wäre jeder Versuch ein Treffer bei jedem Konto ohne
-	// Passwort — und Lumen ein Werkzeug, um solche Konten zu finden.
+	// Passwort — und Bobine ein Werkzeug, um solche Konten zu finden.
 	if in.Passwort == "" {
 		fail(w, http.StatusBadRequest, "Bitte das Passwort angeben. Ein Konto ohne Passwort lässt sich nicht übernehmen – setze dort zuerst eines.")
 		return
@@ -357,7 +357,7 @@ func (s *Server) uebernahmeHolen(ctx context.Context, lauf *uebernahmeLauf, sv *
 		return false
 	}
 	angemeldet = true
-	// Erst jetzt, angemeldet, nennt Lumen den Namen des Servers.
+	// Erst jetzt, angemeldet, nennt Bobine den Namen des Servers.
 	lauf.setzen(func(l *uebernahmeLauf) { l.Server, l.ServerName = info.Art, info.Name; l.Phase = "laden" })
 	gelesen := 0
 	titel, serien, err := sv.Stand(ctx, func(n int) {
@@ -404,21 +404,21 @@ func (s *Server) uebernahmeHolen(ctx context.Context, lauf *uebernahmeLauf, sv *
 		scheitern(err)
 		return true
 	}
-	var lt []uebernahme.LumenTitel
+	var lt []uebernahme.BobineTitel
 	for _, t := range katalog {
 		if !sichtbar[t.ID] {
 			continue
 		}
-		lt = append(lt, uebernahme.LumenTitel{ID: t.ID, Kind: t.Kind, Titel: t.Titel, Original: t.Original,
+		lt = append(lt, uebernahme.BobineTitel{ID: t.ID, Kind: t.Kind, Titel: t.Titel, Original: t.Original,
 			Jahr: t.Jahr, TMDb: t.TMDb, IMDb: t.IMDb, TVDb: t.TVDb, SerieID: t.SerieID,
 			Staffel: t.Staffel, Folge: t.Folge, LaengeMS: t.LaengeMS})
 	}
-	var ld []uebernahme.LumenDatei
+	var ld []uebernahme.BobineDatei
 	for _, d := range dateien {
 		if !sichtbar[d.ItemID] {
 			continue
 		}
-		ld = append(ld, uebernahme.LumenDatei{ItemID: d.ItemID, Pfad: d.Pfad, Groesse: d.Groesse})
+		ld = append(ld, uebernahme.BobineDatei{ItemID: d.ItemID, Pfad: d.Pfad, Groesse: d.Groesse})
 	}
 	plan := uebernahme.Planen(titel, serien, uebernahme.NeuerIndex(lt, ld))
 
@@ -427,7 +427,7 @@ func (s *Server) uebernahmeHolen(ctx context.Context, lauf *uebernahmeLauf, sv *
 		eintraege = append(eintraege, store.UebernahmeEintrag{ItemID: u.ItemID, Gesehen: u.Gesehen,
 			PositionMS: u.PositionMS, DauerMS: u.LaengeMS, Favorit: u.Favorit, Sterne: u.Sterne})
 	}
-	// Probelauf: was würde sich in Lumen tatsächlich ändern?
+	// Probelauf: was würde sich in Bobine tatsächlich ändern?
 	probe, err := s.st.UebernahmeAnwenden(ctx, konto, eintraege, store.UebernahmeArten{
 		Gesehen: true, Angefangen: true, Favoriten: true, Bewertungen: true}, true)
 	if err != nil {
@@ -485,7 +485,7 @@ func (s *Server) uebernahmeAnwenden(w http.ResponseWriter, r *http.Request) {
 		Favoriten   *bool `json:"favoriten"`
 		Bewertungen *bool `json:"bewertungen"`
 		// Zuordnungen übernehmen; Ueberschreiben auch bei Titeln, die
-		// in Lumen von Hand zugewiesen wurden.
+		// in Bobine von Hand zugewiesen wurden.
 		Zuordnungen    *bool `json:"zuordnungen"`
 		Ueberschreiben bool  `json:"ueberschreiben"`
 		// Reihen: die fehlenden Filmreihen anlegen und ergänzen.

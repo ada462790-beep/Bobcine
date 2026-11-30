@@ -1,5 +1,5 @@
-// Lumen — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Lumen-Autoren
+// Bobine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -147,7 +147,7 @@ func Open(path string) (*Store, error) {
 	}
 	// Die Datenbank enthält Prüfwerte der PINs, das Geheimnis der
 	// Authenticator-App und die Schlüssel für TMDb: nur für den Benutzer,
-	// unter dem Lumen läuft.
+	// unter dem Bobine läuft.
 	for _, p := range []string{path, path + "-wal", path + "-shm"} {
 		_ = os.Chmod(p, 0o600)
 	}
@@ -162,7 +162,7 @@ func Open(path string) (*Store, error) {
 }
 
 // SchemaStand zählt die Änderungen am Aufbau der Datenbank. Wer
-// nachruesten() erweitert, zählt ihn um eins hoch — dann sichert Lumen
+// nachruesten() erweitert, zählt ihn um eins hoch — dann sichert Bobine
 // die Datenbank, bevor es sie umbaut.
 //
 // Stand 11: Tabelle vorspann_erkannt (vorspann_erkennung.go,
@@ -341,7 +341,7 @@ func umbauen(db *sql.DB) error {
 	if err := erreicht(9); err != nil {
 		return err
 	}
-	// Stand 10: Lumen ist ein Server für Filme und Serien. Musik- und
+	// Stand 10: Bobine ist ein Server für Filme und Serien. Musik- und
 	// Fotobibliotheken samt allem, was daran hing, und ihre Tabellen
 	// fallen weg (musik_fotos_entfernen.go).
 	if stand < 10 {
@@ -614,21 +614,21 @@ func progressOhneUhrzeit(db *sql.DB) error {
 	return nil
 }
 
-// vorDemNachruesten prüft eine bestehende Datenbank, bevor Lumen sie
+// vorDemNachruesten prüft eine bestehende Datenbank, bevor Bobine sie
 // anfasst:
 //
-//   - Ist sie beschädigt, startet Lumen nicht. Weiterzuschreiben würde den
+//   - Ist sie beschädigt, startet Bobine nicht. Weiterzuschreiben würde den
 //     Schaden nur vergrössern.
-//   - Stammt sie von einer neueren Lumen-Fassung, startet Lumen auch
+//   - Stammt sie von einer neueren Bobine-Fassung, startet Bobine auch
 //     nicht: Eine ältere Fassung kennt den neueren Aufbau nicht.
-//   - Steht ein Umbau an, legt Lumen vorher eine Sicherung daneben
-//     („lumen.db.vor-umbau"), nur für den Besitzer lesbar, und eine Marke
-//     („lumen.db.umbau-offen" mit dem Stand von vorher), die erst
+//   - Steht ein Umbau an, legt Bobine vorher eine Sicherung daneben
+//     („bobine.db.vor-umbau"), nur für den Besitzer lesbar, und eine Marke
+//     („bobine.db.umbau-offen" mit dem Stand von vorher), die erst
 //     verschwindet, wenn der Umbau ganz durch ist. Steht die Marke beim
 //     nächsten Start noch da, ist ein Umbau mittendrin gescheitert: Dann
 //     bleibt die Sicherung, wie sie ist — sie ist die saubere von vor dem
 //     Update; eine neue wäre der halb umgebaute Stand. Ein fester Name
-//     statt einer Sicherung je Stand: Lumen behält nicht mehr Kopien der
+//     statt einer Sicherung je Stand: Bobine behält nicht mehr Kopien der
 //     Datenbank als nötig (jede wäre ein Stück Verlauf), und die Anleitung
 //     zum Zurückgehen bleibt dieselbe.
 func vorDemNachruesten(db *sql.DB, path string) error {
@@ -645,9 +645,9 @@ func vorDemNachruesten(db *sql.DB, path string) error {
 		return fmt.Errorf("datenbank prüfen: %w", err)
 	}
 	if ergebnis != "ok" {
-		return fmt.Errorf("die datenbank %s ist beschädigt (%s) — Lumen startet nicht, "+
+		return fmt.Errorf("die datenbank %s ist beschädigt (%s) — Bobine startet nicht, "+
 			"damit nichts weiter kaputtgeht. Eine Sicherung liegt im selben Ordner "+
-			"(lumen.db.vor-umbau oder unter sicherungen/)", path, ergebnis)
+			"(bobine.db.vor-umbau oder unter sicherungen/)", path, ergebnis)
 	}
 
 	var stand int
@@ -655,7 +655,7 @@ func vorDemNachruesten(db *sql.DB, path string) error {
 		return fmt.Errorf("schema-stand lesen: %w", err)
 	}
 	if stand > SchemaStand {
-		return fmt.Errorf("die datenbank stammt von einer neueren Lumen-Fassung "+
+		return fmt.Errorf("die datenbank stammt von einer neueren Bobine-Fassung "+
 			"(Stand %d, diese Fassung kennt %d) — bitte die neuere Fassung starten; wer wirklich "+
 			"zurück will, findet den Stand vor dem letzten Update in %s.vor-umbau", stand, SchemaStand, filepath.Base(path))
 	}
@@ -668,7 +668,7 @@ func vorDemNachruesten(db *sql.DB, path string) error {
 	if _, err := os.Stat(marke); err == nil {
 		if _, err := os.Stat(ziel); err == nil {
 			alt, _ := os.ReadFile(marke)
-			slog.Warn("Ein früherer Umbau der Datenbank wurde nicht fertig — Lumen macht weiter; "+
+			slog.Warn("Ein früherer Umbau der Datenbank wurde nicht fertig — Bobine macht weiter; "+
 				"die Sicherung von davor bleibt, wie sie ist", "jetzt", stand,
 				"sicherung", ziel, "stand der sicherung", strings.TrimSpace(string(alt)))
 			return nil
@@ -700,7 +700,7 @@ func vorDemNachruesten(db *sql.DB, path string) error {
 // nachruesten ergänzt Spalten, die nach der ersten Fassung dazukamen.
 //
 // CREATE TABLE IF NOT EXISTS lässt eine bestehende Tabelle, wie sie ist —
-// wer Lumen schon eingerichtet hat, bekäme neue Spalten sonst nie. Jede
+// wer Bobine schon eingerichtet hat, bekäme neue Spalten sonst nie. Jede
 // Ergänzung hier wird genau einmal wirksam; steht die Spalte schon da,
 // meldet SQLite „duplicate column", und das ist dann kein Fehler.
 func nachruesten(db *sql.DB) error {
@@ -793,7 +793,7 @@ func nachruesten(db *sql.DB) error {
 		`CREATE INDEX IF NOT EXISTS collection_item_by_item ON collection_item (item_id)`,
 		// Indizes auf Spalten, die erst nachgerüstet werden, stehen hier
 		// und nicht in schema.sql: Dort liefen sie auf einer alten
-		// Datenbank, bevor es die Spalte gibt, und Lumen startete nicht.
+		// Datenbank, bevor es die Spalte gibt, und Bobine startete nicht.
 		`CREATE INDEX IF NOT EXISTS item_titel_klein ON item (library_id, kind, titel_klein)`,
 		// Für das Raster: je Sortierung ein Index, damit SQLite nur die
 		// gezeigte Seite liest, statt alle Titel einer Art zu sortieren

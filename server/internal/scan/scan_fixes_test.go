@@ -1,5 +1,5 @@
-// Lumen — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Lumen-Autoren
+// Bobine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -23,7 +23,7 @@ import (
 	"testing"
 	"time"
 
-	"lumen/internal/store"
+	"bobine/internal/store"
 )
 
 // folgenDerSerie: je Folge „Nummer:Titel:Dateien".
@@ -498,7 +498,7 @@ func TestDefekteDateien(t *testing.T) {
 }
 
 // B9: Verlinkte Ordner wurden still übersprungen. Jetzt folgt der
-// Durchlauf ihnen — aber nicht in eine Schleife und nicht in Lumens
+// Durchlauf ihnen — aber nicht in eine Schleife und nicht in Bobines
 // Datenordner.
 func TestVerlinkteOrdner(t *testing.T) {
 	ctx := context.Background()

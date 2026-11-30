@@ -1,5 +1,5 @@
-// Lumen — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Lumen-Autoren
+// Bobine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -10,7 +10,7 @@ package meta
 // Alle Filme einer TMDb-Sammlung (Issue #3: Filmreihen vollständig
 // anzeigen). TMDb nennt bei /collection/{id} die Teile mit Titel, Datum
 // und Poster, aber ohne Freigabe und ohne Stand („Released"). Beides holt
-// Lumen je Teil nach — die Freigabe braucht es für Kinderprofile, den
+// Bobine je Teil nach — die Freigabe braucht es für Kinderprofile, den
 // Stand für „Erscheint am …". Das geschieht höchstens einmal pro Woche
 // je Sammlung (Zwischenspeicher in der API); gefragt wird nur nach
 // Kennungen, nie mit etwas über ein Profil.

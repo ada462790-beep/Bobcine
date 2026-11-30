@@ -1,5 +1,5 @@
-// Lumen — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Lumen-Autoren
+// Bobine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -7,9 +7,9 @@
 
 // Die eingebaute Seite: Server hinzufügen, wählen, entfernen. Sie spricht
 // über die Brücke (bruecke.js) mit der App; die prüft die Adresse (aus Go,
-// nicht aus der Seite — ein Lumen-Server erlaubt fremden Seiten keine
+// nicht aus der Seite — ein Bobine-Server erlaubt fremden Seiten keine
 // Abfragen, und das soll so bleiben) und merkt sich die Liste in
-// %APPDATA%\Lumen\server.json.
+// %APPDATA%\Bobine\server.json.
 
 'use strict';
 
@@ -20,27 +20,27 @@ document.documentElement.lang = DE ? 'de' : 'en';
 // de-CH) und Englisch für alles andere. Die Texte meiden ß-Wörter, damit
 // sie auch in Deutschland und Österreich stimmen.
 const T = DE ? {
-  untertitelNeu: 'Verbinde dich mit deinem Lumen-Server.',
+  untertitelNeu: 'Verbinde dich mit deinem Bobine-Server.',
   untertitelListe: 'Wähle einen Server.',
   listeTitel: 'Deine Server',
   neu: 'Server hinzufügen',
   formTitel: 'Server hinzufügen',
   adresse: 'Adresse',
-  hinweis: 'Die Adresse, unter der Lumen im Browser läuft – etwa 192.168.10.10:8097 oder lumen.example.org. Ohne Anschluss versucht Lumen 8097.',
+  hinweis: 'Die Adresse, unter der Bobine im Browser läuft – etwa 192.168.10.10:8097 oder bobine.example.org. Ohne Anschluss versucht Bobine 8097.',
   verbinden: 'Verbinden',
   abbrechen: 'Abbrechen',
-  suche: 'Suche Lumen …',
+  suche: 'Suche Bobine …',
   gefunden: 'Gefunden: {name}',
   entfernen: '{name} entfernen',
   entfernenFrage: 'Entfernen?',
   entfernenJa: 'Entfernen',
   aktiv: 'zuletzt gewählt',
   erneut: 'Erneut versuchen',
-  fuss: 'Lumen für Windows {v} · Server wechseln: Strg+Umschalt+S',
+  fuss: 'Bobine für Windows {v} · Server wechseln: Strg+Umschalt+S',
   fehler: {
     adresse_ungueltig: 'Das sieht nicht nach einer Adresse aus. Beispiel: 192.168.10.10:8097',
     nicht_erreichbar: 'Unter dieser Adresse antwortet nichts. Läuft der Server, und ist dieser Rechner im selben Netz?',
-    kein_lumen: 'Dort antwortet etwas, aber kein Lumen-Server.',
+    kein_bobine: 'Dort antwortet etwas, aber kein Bobine-Server.',
     zertifikat: 'Das Zertifikat des Servers ist nicht gültig. Versuche es mit http:// statt https:// oder richte ein gültiges Zertifikat ein.',
     unbekannt: 'Das hat nicht geklappt. Versuche es noch einmal.',
   },
@@ -49,27 +49,27 @@ const T = DE ? {
     zertifikat: 'Das Zertifikat von {name} ist nicht gültig.',
   },
 } : {
-  untertitelNeu: 'Connect to your Lumen server.',
+  untertitelNeu: 'Connect to your Bobine server.',
   untertitelListe: 'Choose a server.',
   listeTitel: 'Your Servers',
   neu: 'Add Server',
   formTitel: 'Add Server',
   adresse: 'Address',
-  hinweis: 'The address you use for Lumen in the browser – for example 192.168.10.10:8097 or lumen.example.org. Without a port, Lumen tries 8097.',
+  hinweis: 'The address you use for Bobine in the browser – for example 192.168.10.10:8097 or bobine.example.org. Without a port, Bobine tries 8097.',
   verbinden: 'Connect',
   abbrechen: 'Cancel',
-  suche: 'Looking for Lumen …',
+  suche: 'Looking for Bobine …',
   gefunden: 'Found: {name}',
   entfernen: 'Remove {name}',
   entfernenFrage: 'Remove?',
   entfernenJa: 'Remove',
   aktiv: 'last used',
   erneut: 'Try Again',
-  fuss: 'Lumen for Windows {v} · Switch server: Ctrl+Shift+S',
+  fuss: 'Bobine for Windows {v} · Switch server: Ctrl+Shift+S',
   fehler: {
     adresse_ungueltig: 'That doesn’t look like an address. Example: 192.168.10.10:8097',
     nicht_erreichbar: 'Nothing answers at this address. Is the server running, and is this computer on the same network?',
-    kein_lumen: 'Something answers there, but it isn’t a Lumen server.',
+    kein_bobine: 'Something answers there, but it isn’t a Bobine server.',
     zertifikat: 'The server’s certificate isn’t valid. Try http:// instead of https:// or set up a valid certificate.',
     unbekannt: 'That didn’t work. Please try again.',
   },

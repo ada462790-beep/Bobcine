@@ -1,5 +1,5 @@
-// Lumen — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Lumen-Autoren
+// Bobine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -18,9 +18,9 @@ import (
 	"sort"
 	"strings"
 
-	"lumen/internal/meta"
-	"lumen/internal/scan"
-	"lumen/internal/store"
+	"bobine/internal/meta"
+	"bobine/internal/scan"
+	"bobine/internal/store"
 )
 
 // Alles, was mit dem Einrichten einer Bibliothek zu tun hat.
@@ -77,7 +77,7 @@ func beispielPfad() string {
 
 // adminDeleteLibrary nimmt eine Bibliothek wieder heraus.
 //
-// Die Dateien bleiben, wo sie sind — gelöscht wird nur, was Lumen über
+// Die Dateien bleiben, wo sie sind — gelöscht wird nur, was Bobine über
 // sie weiss. Das ist der Grund, warum hier nichts nachfragt: es geht
 // nichts verloren, was sich nicht durch ein erneutes Einlesen
 // zurückholen liesse.
@@ -125,7 +125,7 @@ type ordnerEintrag struct {
 	// Mehr: die Zählung wurde abgeschnitten (Tiefe, Deckel) — es sind
 	// mindestens Filme, vielleicht mehr.
 	Mehr bool `json:"mehr,omitempty"`
-	// Gesperrt: der Ordner ist da, aber Lumen darf nicht hinein. Vorher
+	// Gesperrt: der Ordner ist da, aber Bobine darf nicht hinein. Vorher
 	// stand dann einfach „keine Videos" — und niemand kam darauf, dass es
 	// an den Rechten lag.
 	Gesperrt bool `json:"gesperrt,omitempty"`
@@ -134,7 +134,7 @@ type ordnerEintrag struct {
 	Freigabe bool `json:"freigabe,omitempty"`
 }
 
-// lesbar: darf Lumen in den Ordner hineinsehen?
+// lesbar: darf Bobine in den Ordner hineinsehen?
 func lesbar(pfad string) bool {
 	f, err := os.Open(pfad)
 	if err != nil {
@@ -145,7 +145,7 @@ func lesbar(pfad string) bool {
 	return err == nil || err == io.EOF
 }
 
-// imContainer: läuft Lumen in Docker oder Podman?
+// imContainer: läuft Bobine in Docker oder Podman?
 func imContainer() bool {
 	for _, p := range []string{"/.dockerenv", "/run/.containerenv"} {
 		if _, err := os.Stat(p); err == nil {
@@ -196,10 +196,10 @@ func freigaben(datenOrdner string) []string {
 	return out
 }
 
-// keinZugriff erklärt, warum Lumen einen Ordner nicht lesen darf — mit dem
+// keinZugriff erklärt, warum Bobine einen Ordner nicht lesen darf — mit dem
 // Benutzer, unter dem es läuft, damit man weiss, wem man Rechte gibt.
 func keinZugriff(pfad string) string {
-	t := fmt.Sprintf("Lumen darf %q nicht lesen. Es läuft als Benutzer %d (Gruppe %d), "+
+	t := fmt.Sprintf("Bobine darf %q nicht lesen. Es läuft als Benutzer %d (Gruppe %d), "+
 		"und dieser hat dort keine Leserechte.", pfad, os.Getuid(), os.Getgid())
 	if imContainer() {
 		t += " Trag in der docker-compose.yml bei PUID und PGID den NAS-Benutzer ein, " +
@@ -407,7 +407,7 @@ func startpunkte(datenOrdner string) []ordnerEintrag {
 
 	out := []ordnerEintrag{}
 	gesehen := map[string]bool{}
-	// Lumens eigener Datenordner ist kein Ort für Filme.
+	// Bobines eigener Datenordner ist kein Ort für Filme.
 	gesehen[filepath.Clean(datenOrdner)] = true
 	for _, k := range freigaben(datenOrdner) {
 		gesehen[k] = true
@@ -524,7 +524,7 @@ func oeffnenFehler(pfad string, err error) string {
 	case os.IsNotExist(err):
 		t := fmt.Sprintf("Den Ordner %q gibt es nicht.", pfad)
 		if imContainer() {
-			t += " Lumen läuft in einem Container und sieht nur die Ordner, die ihm in der " +
+			t += " Bobine läuft in einem Container und sieht nur die Ordner, die ihm in der " +
 				"docker-compose.yml unter „volumes“ freigegeben sind."
 		}
 		return t

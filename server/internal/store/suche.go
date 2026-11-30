@@ -1,5 +1,5 @@
-// Lumen — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Lumen-Autoren
+// Bobine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -8,7 +8,7 @@
 package store
 
 // Die Suche versteht mehr als Titel: „Filme mit Tom Hanks aus den 90ern",
-// „Komödie 2019", „Thriller 80er". Lumen zerlegt die Eingabe in Jahr,
+// „Komödie 2019", „Thriller 80er". Bobine zerlegt die Eingabe in Jahr,
 // Jahrzehnt, Genre und Person — und was übrig bleibt, sucht es im Titel.
 // Daneben nennt sie Personen und Genres, die zur Eingabe passen, damit man
 // mit einem Klick zu „alle Filme mit …" kommt.
@@ -20,7 +20,7 @@ import (
 	"strings"
 )
 
-// Deutung ist, was Lumen aus einer Eingabe gemacht hat.
+// Deutung ist, was Bobine aus einer Eingabe gemacht hat.
 type Deutung struct {
 	Text    string `json:"text,omitempty"`
 	Genre   string `json:"genre,omitempty"`

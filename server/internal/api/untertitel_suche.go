@@ -1,5 +1,5 @@
-// Lumen — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Lumen-Autoren
+// Bobine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -17,7 +17,7 @@ package api
 //
 // Eine geholte Datei liegt danach im Datenverzeichnis
 // (untertitel-geholt/<datei>.de.srt) und ist sofort eine Spur:
-// Store.Spuren nimmt sie dazu. Neben den Film schreibt Lumen nichts mehr —
+// Store.Spuren nimmt sie dazu. Neben den Film schreibt Bobine nichts mehr —
 // das änderte die Medienordner und deren Änderungszeit, und die
 // verriet, wann jemand Untertitel für einen Film gesucht hat.
 //
@@ -30,15 +30,15 @@ import (
 	"context"
 	"errors"
 	"net/http"
-	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
 
-	"lumen/internal/store"
-	"lumen/internal/untertitel"
+	"bobine/internal/store"
+	"bobine/internal/umgebung"
+	"bobine/internal/untertitel"
 )
 
 const (
@@ -65,7 +65,7 @@ func (s *Server) untertitelClient(ctx context.Context) *untertitel.Client {
 	key := s.st.Setting(ctx, keyOSSchluessel, "")
 	user := s.st.Setting(ctx, keyOSBenutzer, "")
 	pass := s.st.Setting(ctx, keyOSPasswort, "")
-	adresse := os.Getenv("LUMEN_OPENSUBTITLES_URL")
+	adresse := umgebung.Wert("BOBINE_OPENSUBTITLES_URL")
 	fuer := key + "\x00" + user + "\x00" + pass + "\x00" + adresse
 	osClient.Lock()
 	defer osClient.Unlock()

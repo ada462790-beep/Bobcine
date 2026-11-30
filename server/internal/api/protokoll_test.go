@@ -1,5 +1,5 @@
-// Lumen — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Lumen-Autoren
+// Bobine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -31,7 +31,7 @@ func TestProtokollOhneTitelUndKonto(t *testing.T) {
 	kontoVariablen := map[string]bool{"a": true, "acc": true, "ich": true, "ziel": true, "konto": true, "account": true}
 
 	var dateien []string
-	for _, muster := range []string{"*.go", "../../cmd/lumen/*.go"} {
+	for _, muster := range []string{"*.go", "../../cmd/bobine/*.go"} {
 		d, _ := filepath.Glob(muster)
 		dateien = append(dateien, d...)
 	}

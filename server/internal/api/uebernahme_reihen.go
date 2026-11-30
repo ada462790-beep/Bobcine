@@ -1,5 +1,5 @@
-// Lumen — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Lumen-Autoren
+// Bobine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -9,7 +9,7 @@ package api
 
 // Filmreihen aus Emby oder Jellyfin übernehmen — als Teil des Umzugs.
 //
-// Emby nennt sie Sammlungen (BoxSet). Lumen gleicht ihre Filme ab
+// Emby nennt sie Sammlungen (BoxSet). Bobine gleicht ihre Filme ab
 // (uebernahme.ReihenPlanen) und zeigt vorher, welche Reihen fehlen und
 // welche ergänzt würden. Angelegt werden sie als übernommene Reihen
 // (store/reihen_emby.go): Sie gehen vor den erratenen und denen von TMDb,
@@ -23,8 +23,8 @@ import (
 	"context"
 	"fmt"
 
-	"lumen/internal/store"
-	"lumen/internal/uebernahme"
+	"bobine/internal/store"
+	"bobine/internal/uebernahme"
 )
 
 // reihenErgebnis: was das Übernehmen der Reihen gebracht hat.
@@ -37,25 +37,25 @@ type reihenErgebnis struct {
 // reihenIndex: nur die Filme der erlaubten Bibliotheken.
 func reihenIndex(katalog []store.KatalogTitel, dateien []store.KatalogDatei, darf map[string]bool) (*uebernahme.Index, map[string]bool) {
 	erlaubt := map[string]bool{}
-	var lt []uebernahme.LumenTitel
+	var lt []uebernahme.BobineTitel
 	for _, t := range katalog {
 		if t.Kind != "movie" || (darf != nil && !darf[t.LibraryID]) {
 			continue
 		}
 		erlaubt[t.ID] = true
-		lt = append(lt, uebernahme.LumenTitel{ID: t.ID, Kind: t.Kind, Titel: t.Titel, Original: t.Original,
+		lt = append(lt, uebernahme.BobineTitel{ID: t.ID, Kind: t.Kind, Titel: t.Titel, Original: t.Original,
 			Jahr: t.Jahr, TMDb: t.TMDb, IMDb: t.IMDb, TVDb: t.TVDb})
 	}
-	var ld []uebernahme.LumenDatei
+	var ld []uebernahme.BobineDatei
 	for _, d := range dateien {
 		if erlaubt[d.ItemID] {
-			ld = append(ld, uebernahme.LumenDatei{ItemID: d.ItemID, Pfad: d.Pfad, Groesse: d.Groesse})
+			ld = append(ld, uebernahme.BobineDatei{ItemID: d.ItemID, Pfad: d.Pfad, Groesse: d.Groesse})
 		}
 	}
 	return uebernahme.NeuerIndex(lt, ld), erlaubt
 }
 
-// reihenPlanen vergleicht die Sammlungen aus Emby mit den Reihen in Lumen.
+// reihenPlanen vergleicht die Sammlungen aus Emby mit den Reihen in Bobine.
 func (s *Server) reihenPlanen(ctx context.Context, emby []uebernahme.EmbyReihe, katalog []store.KatalogTitel,
 	dateien []store.KatalogDatei, darf map[string]bool) (*uebernahme.ReihenPlan, error) {
 	ix, _ := reihenIndex(katalog, dateien, darf)
@@ -63,12 +63,12 @@ func (s *Server) reihenPlanen(ctx context.Context, emby []uebernahme.EmbyReihe, 
 	if err != nil {
 		return nil, err
 	}
-	lumen := make([]uebernahme.LumenReihe, 0, len(alle))
+	eigene := make([]uebernahme.BobineReihe, 0, len(alle))
 	for _, r := range alle {
-		lumen = append(lumen, uebernahme.LumenReihe{ID: r.ID, Name: r.Name, TMDb: r.TMDbID,
+		eigene = append(eigene, uebernahme.BobineReihe{ID: r.ID, Name: r.Name, TMDb: r.TMDbID,
 			Quelle: r.Source, Hidden: r.Hidden, ItemIDs: r.ItemIDs})
 	}
-	p := uebernahme.ReihenPlanen(emby, ix, lumen)
+	p := uebernahme.ReihenPlanen(emby, ix, eigene)
 	return &p, nil
 }
 
@@ -112,7 +112,7 @@ func (s *Server) reihenAnwenden(ctx context.Context, p *uebernahme.ReihenPlan, d
 		if len(neu) == 0 {
 			continue
 		}
-		if _, err := s.st.ReiheErgaenzen(ctx, v.LumenID, v.TMDb, neu); err != nil {
+		if _, err := s.st.ReiheErgaenzen(ctx, v.BobineID, v.TMDb, neu); err != nil {
 			if err == store.ErrNotFound {
 				continue // inzwischen gelöscht
 			}

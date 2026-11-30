@@ -1,5 +1,5 @@
-// Lumen — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Lumen-Autoren
+// Bobine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -15,7 +15,7 @@ import (
 )
 
 // datenOrdner ist der Ordner mit Datenbank, Schlüsseln und Sicherungen.
-// Aus ihm liefert Lumen nie eine „Mediendatei" aus — auch nicht, wenn ein
+// Aus ihm liefert Bobine nie eine „Mediendatei" aus — auch nicht, wenn ein
 // Verweis im Medienordner nachträglich dorthin umgebogen wurde.
 var datenOrdner atomic.Pointer[string]
 

@@ -1,5 +1,5 @@
-// Lumen — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Lumen-Autoren
+// Bobine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -16,7 +16,7 @@ import (
 	"testing"
 	"time"
 
-	"lumen/internal/store"
+	"bobine/internal/store"
 )
 
 // unterwegs schickt eine Anfrage, wie sie über den Vermittler ankommt.
@@ -139,13 +139,13 @@ func TestFremderHostname(t *testing.T) {
 			t.Errorf("%s: %d", host, rec.Code)
 		}
 	}
-	t.Setenv("LUMEN_HOSTS", "kino.example.com")
+	t.Setenv("BOBINE_HOSTS", "kino.example.com")
 	req := httptest.NewRequest("GET", "/api/v1/profiles", nil)
 	req.Host = "kino.example.com"
 	rec := httptest.NewRecorder()
 	h.api.Handler().ServeHTTP(rec, req)
 	if rec.Code == http.StatusMisdirectedRequest {
-		t.Error("LUMEN_HOSTS wird nicht beachtet")
+		t.Error("BOBINE_HOSTS wird nicht beachtet")
 	}
 }
 

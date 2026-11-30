@@ -1,7 +1,11 @@
 # Gebautes
+server/bobine
+server/bobine-relay
+server/dist/
+server/bobine-data/
+# von früher, als Bobine Lumen hiess
 server/lumen
 server/lumen-relay
-server/dist/
 server/lumen-data/
 *.apk
 *.aab
@@ -39,7 +43,7 @@ __pycache__/
 # Windows-App: entsteht beim Bauen (desktop/windows/werkzeuge/ressourcen,
 # Bootstrapper von Microsoft, Installer)
 desktop/windows/rsrc_windows_amd64.syso
-desktop/windows/installer/lumen.ico
+desktop/windows/installer/bobine.ico
 desktop/windows/installer/MicrosoftEdgeWebview2Setup.exe
 desktop/windows/dist/
 desktop/windows/selbsttest/

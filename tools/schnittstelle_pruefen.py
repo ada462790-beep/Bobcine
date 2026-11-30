@@ -1,5 +1,5 @@
-# Lumen — eigener Streaming-Server fürs Heimnetz.
-# Copyright (C) 2026 Die Lumen-Autoren
+# Bobine — eigener Streaming-Server fürs Heimnetz.
+# Copyright (C) 2026 Die Bobine-Autoren
 #
 # Veröffentlicht unter der GNU Affero General Public License v3.0.
 # Der vollständige Text steht in der Datei LICENSE.
@@ -35,6 +35,34 @@ SERVER = WURZEL / "server"
 APPLE = WURZEL / "apple"
 ANDROID = WURZEL / "android"
 
+
+# Bobine hiess früher Lumen; die App-Teile werden nach und nach umbenannt
+# (apple/LumenKit → BobineKit, android/lumen-core → bobine-core …). Der
+# Prüfer nimmt, was da ist — neuer Name zuerst.
+def _erster(*kandidaten):
+    for k in kandidaten:
+        if k.exists():
+            return k
+    return kandidaten[0]
+
+
+def _kit_quellen():
+    for name in ("BobineKit", "LumenKit"):
+        q = APPLE / name / "Sources" / name
+        if q.is_dir():
+            return q
+    return APPLE / "BobineKit/Sources/BobineKit"
+
+
+def _kern_datei(name):
+    """Eine Datei aus dem Kotlin-Kern (bobine-core oder lumen-core)."""
+    kern = _erster(ANDROID / "bobine-core", ANDROID / "lumen-core")
+    treffer = sorted((kern / "src/main/kotlin").rglob(name)) if kern.exists() else []
+    return treffer[0] if treffer else kern / "src/main/kotlin" / name
+
+
+TEXTE_MODUL = _erster(ANDROID / "bobine-texte", ANDROID / "lumen-texte").name
+
 GRUEN, ROT, GELB, AUS = "\033[32m", "\033[31m", "\033[33m", "\033[0m"
 
 
@@ -57,8 +85,8 @@ def server_routen() -> set[tuple[str, str]]:
 
 
 CLIENTS = {
-    "Swift": APPLE / "LumenKit/Sources/LumenKit/APIClient.swift",
-    "Kotlin": ANDROID / "lumen-core/src/main/kotlin/org/lumen/core/ApiClient.kt",
+    "Swift": _kit_quellen() / "APIClient.swift",
+    "Kotlin": _kern_datei("ApiClient.kt"),
 }
 
 
@@ -159,7 +187,7 @@ def go_felder() -> dict[str, set[str]]:
 
 def swift_felder() -> dict[str, tuple[set[str], int]]:
     """Die Eigenschaften der Swift-Strukturen, mit Zeilennummer."""
-    quelle = (APPLE / "LumenKit/Sources/LumenKit/Models.swift").read_text(encoding="utf-8")
+    quelle = (_kit_quellen() / "Models.swift").read_text(encoding="utf-8")
     zeilen = quelle.splitlines()
     ergebnis: dict[str, tuple[set[str], int]] = {}
 
@@ -184,8 +212,7 @@ def kotlin_felder() -> dict[str, tuple[set[str], int]]:
     gibt kein Fehlschlagen, sondern still null: die App sieht dann einfach
     nie, was der Server sagt. Genau das soll hier auffallen.
     """
-    quelle = (ANDROID / "lumen-core/src/main/kotlin/org/lumen/core/Models.kt"
-              ).read_text(encoding="utf-8")
+    quelle = _kern_datei("Models.kt").read_text(encoding="utf-8")
     ergebnis: dict[str, tuple[set[str], int]] = {}
 
     for block in re.finditer(r'data class (\w+)\((.*?)\n\}', quelle, re.S):
@@ -348,7 +375,7 @@ def bauform_pruefen():
 
     Geprueft wird nur, was sich ohne Uebersetzer verlaesslich sagen laesst:
     ausgeglichene Klammern und dass jede Ansicht einen Rumpf hat. Fuer
-    lumen-core ist das ohnehin nur ein Vorbote - dort entscheidet kotlinc.
+    den Kotlin-Kern ist das ohnehin nur ein Vorbote - dort entscheidet kotlinc.
     """
     fehler = []
     geprueft = 0
@@ -420,9 +447,9 @@ def android_ressourcen() -> list[str]:
     fehler = []
     geprueft = 0
 
-    # lumen-texte bringt die Übersetzungen aus lumen-core und die Wahl der
+    # Das Texte-Modul bringt die Übersetzungen aus dem Kern und die Wahl der
     # Sprache mit; dessen eigene Verweise gehen gegen dessen eigenes res.
-    for modul in ("app", "tv", "lumen-texte"):
+    for modul in ("app", "tv", TEXTE_MODUL):
         res = ANDROID / modul / "src/main/res"
         if not res.is_dir():
             continue

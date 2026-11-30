@@ -1,5 +1,5 @@
-# Lumen — eigener Streaming-Server fürs Heimnetz.
-# Copyright (C) 2026 Die Lumen-Autoren
+# Bobine — eigener Streaming-Server fürs Heimnetz.
+# Copyright (C) 2026 Die Bobine-Autoren
 #
 # Veröffentlicht unter der GNU Affero General Public License v3.0.
 # Der vollständige Text steht in der Datei LICENSE.
@@ -9,15 +9,15 @@
 # und die Übernahme aus Emby/Jellyfin.
 #
 # Vorbereitung:
-#   1. go run ./cmd/lumen-nachbau $ARBEIT/nachbau.env   (Nachbau von OpenSubtitles und Jellyfin)
-#   2. Lumen mit LUMEN_OPENSUBTITLES_URL=<OS aus nachbau.env>, Daten in $ARBEIT/funktionen-daten,
+#   1. go run ./cmd/bobine-nachbau $ARBEIT/nachbau.env   (Nachbau von OpenSubtitles und Jellyfin)
+#   2. Bobine mit BOBINE_OPENSUBTITLES_URL=<OS aus nachbau.env>, Daten in $ARBEIT/funktionen-daten,
 #      Filme (mit „Sonne (2020).mkv") in $ARBEIT/funktionen-medien/filme, Profil Alex.
-#   3. LUMEN_TEST_ARBEIT=$ARBEIT LUMEN_TEST_URL=http://127.0.0.1:18661/ python3 tools/oberflaeche_funktionen.py
+#   3. BOBINE_TEST_ARBEIT=$ARBEIT BOBINE_TEST_URL=http://127.0.0.1:18661/ python3 tools/oberflaeche_funktionen.py
 # Der Test setzt den Stand der Datenbank zu Beginn zurück und ist wiederholbar.
 import os, struct, zlib
 from playwright.sync_api import sync_playwright, expect
-SP=os.environ.get("LUMEN_TEST_ARBEIT", ".")
-URL=os.environ.get("LUMEN_TEST_URL", "http://127.0.0.1:18661/")
+SP=os.environ.get("BOBINE_TEST_ARBEIT", ".")
+URL=os.environ.get("BOBINE_TEST_URL", "http://127.0.0.1:18661/")
 env=dict(l.strip().split("=",1) for l in open(SP+"/nachbau.env") if "=" in l)
 MEDIEN=SP+"/funktionen-medien/filme"
 
@@ -41,7 +41,7 @@ def zu_sonne(pg):
 
 # Ausgangslage herstellen, damit der Test wiederholbar ist.
 import sqlite3, glob
-db=sqlite3.connect(SP+"/funktionen-daten/lumen.db")
+db=sqlite3.connect(SP+"/funktionen-daten/bobine.db")
 db.executescript("""DELETE FROM sammlung; DELETE FROM feld_sperre; DELETE FROM favorit; DELETE FROM progress; DELETE FROM rating;
   DELETE FROM artwork WHERE path LIKE '%-hand-%';
   DELETE FROM genre WHERE item_id IN (SELECT id FROM item WHERE title LIKE 'Sonne%');
@@ -167,7 +167,7 @@ with sync_playwright() as p:
     d.locator("[data-ue2] button.btn-primary").click()
     expect(d.locator(".zahlen")).to_be_visible()
     pg.screenshot(path=SP+"/8-uebernahme-vorschau.png")
-    # „Gibt es nicht" fehlt wirklich; „Sonne" heisst in Lumen inzwischen anders.
+    # „Gibt es nicht" fehlt wirklich; „Sonne" heisst in Bobine inzwischen anders.
     expect(d.locator(".zahl:has-text('nicht gefunden') b")).to_have_text("2")
     expect(d.locator(".zahl:has-text('gesehen') b").first).to_have_text("1")
     d.locator("[data-ue3] button.btn-primary").click()

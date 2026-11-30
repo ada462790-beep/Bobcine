@@ -1,5 +1,5 @@
-// Lumen — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Lumen-Autoren
+// Bobine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -9,7 +9,7 @@ package api
 
 // Was als Heimnetz zählt.
 //
-// Eine private Absenderadresse heisst nicht immer „zu Hause". Läuft Lumen
+// Eine private Absenderadresse heisst nicht immer „zu Hause". Läuft Bobine
 // in Docker im Bridge-Betrieb, kann der echte Absender unterwegs durch das
 // Gateway des Container-Netzes ersetzt werden (172.17.0.1 o. ä.): beim
 // Zugriff über IPv6 (docker-proxy), auf einem NAS ohne iptables-DNAT oder
@@ -22,15 +22,16 @@ package api
 //     Adresse jedes eigenen Netzes, etwa x.x.x.1) zählen nie als zu Hause.
 //     Wer in so einem Aufbau trotzdem die Profilauswahl will, legt das
 //     Heimnetz ausdrücklich fest.
-//   - Der Rechner selbst (seine Adressen, und 127.0.0.1, wenn Lumen im
+//   - Der Rechner selbst (seine Adressen, und 127.0.0.1, wenn Bobine im
 //     Netz des Rechners läuft) und andere Container auf ihm zählen nicht
 //     als zu Hause: Dort sitzt vielleicht ein Reverse-Proxy, der Anfragen
 //     aus dem Internet weiterreicht, ohne es zu sagen.
-//   - LUMEN_HEIMNETZ (Liste von Netzen, z. B. „192.168.1.0/24,fd00::/8")
+//   - BOBINE_HEIMNETZ (Liste von Netzen, z. B. „192.168.1.0/24,fd00::/8")
 //     legt ausdrücklich fest, was zu Hause ist. Ist es gesetzt, gilt nur
 //     das — auch eine Gateway-Adresse, wenn man sie hineinschreibt.
 
 import (
+	"bobine/internal/umgebung"
 	"bufio"
 	"encoding/binary"
 	"encoding/hex"
@@ -78,7 +79,7 @@ type netzStand struct {
 	sicht      netzSicht
 }
 
-// netzSicht: was Lumen von den Schnittstellen des Rechners sieht, auf dem
+// netzSicht: was Bobine von den Schnittstellen des Rechners sieht, auf dem
 // es läuft (im Container: die des Containers).
 type netzSicht struct {
 	// eigene: die eigenen Adressen ausser 127.0.0.1/::1.
@@ -87,12 +88,12 @@ type netzSicht struct {
 	// Wer von dort kommt, ist ein anderer Container auf demselben Rechner
 	// — etwa ein Reverse-Proxy —, keine Person im Wohnzimmer.
 	containerNetze []*net.IPNet
-	// hostNetz: Lumen läuft im Container, aber im Netz des Rechners
+	// hostNetz: Bobine läuft im Container, aber im Netz des Rechners
 	// (Docker „network_mode: host"). Dann kommen über 127.0.0.1 und die
 	// Adressen des NAS auch Dienste des NAS selbst, etwa sein Reverse-Proxy.
 	hostNetz bool
-	// bruecke: Lumen läuft im Container mit eigenem Netz (Bridge-Betrieb).
-	// Nur dann ist 127.0.0.1 sicher Lumen selbst (Gesundheitsprüfung);
+	// bruecke: Bobine läuft im Container mit eigenem Netz (Bridge-Betrieb).
+	// Nur dann ist 127.0.0.1 sicher Bobine selbst (Gesundheitsprüfung);
 	// im Netz des Rechners und ohne Container (nativ) kann es jeder Dienst
 	// auf dem Rechner sein, etwa ein Reverse-Proxy.
 	bruecke bool
@@ -100,7 +101,7 @@ type netzSicht struct {
 	// Schnittstellen (keine Container-Brücken), etwa 2a02:…:9a00::/64.
 	// Geräte im Heimnetz haben mit IPv6 meist nur solche Adressen — sie
 	// sind nicht „privat", aber zu Hause. Nur im Netz des Rechners bzw.
-	// ohne Container bekannt; im Bridge-Betrieb sieht Lumen das Heimnetz
+	// ohne Container bekannt; im Bridge-Betrieb sieht Bobine das Heimnetz
 	// nicht.
 	heimPraefixe []*net.IPNet
 }
@@ -122,7 +123,7 @@ func (n *netzStand) aktuell() (map[string]bool, []*net.IPNet, bool, netzSicht) {
 		for _, ip := range gatewaysFinden() {
 			n.gateways[ip.String()] = true
 		}
-		roh := os.Getenv("LUMEN_HEIMNETZ")
+		roh := umgebung.Wert("BOBINE_HEIMNETZ")
 		n.festgelegt = strings.TrimSpace(roh) != ""
 		n.heimnetz = heimnetzAus(roh)
 		n.sicht = sichtFinden()
@@ -142,9 +143,9 @@ func netzeNeuLesen() {
 // Verwaltung zeigt sie an (Verwaltung › Netzwerk), damit man sieht, woran
 // es liegt, statt zu raten.
 const (
-	grundFestgelegt      = "festgelegt"      // zu Hause: steht in LUMEN_HEIMNETZ
-	grundNichtFestgelegt = "nichtFestgelegt" // unterwegs: nicht in LUMEN_HEIMNETZ
-	grundLumenSelbst     = "lumenSelbst"     // zu Hause: 127.0.0.1 im eigenen Container
+	grundFestgelegt      = "festgelegt"      // zu Hause: steht in BOBINE_HEIMNETZ
+	grundNichtFestgelegt = "nichtFestgelegt" // unterwegs: nicht in BOBINE_HEIMNETZ
+	grundBobineSelbst    = "lumenSelbst"     // (Wert bleibt, die Apps kennen ihn) zu Hause: 127.0.0.1 im eigenen Container
 	grundRechnerSelbst   = "rechnerSelbst"   // unterwegs: der Rechner selbst (Proxy?)
 	grundContainerNetz   = "containerNetz"   // unterwegs: anderer Container
 	grundGateway         = "gateway"         // unterwegs: Gateway eines eigenen Netzes
@@ -167,23 +168,23 @@ func heimnetzPruefen(ip net.IP) (bool, string) {
 		return false, grundUnbekannt
 	}
 	gateways, heim, festgelegt, sicht := netze.aktuell()
-	// Der Rechner selbst: Im eigenen Container ist 127.0.0.1 Lumen selbst
+	// Der Rechner selbst: Im eigenen Container ist 127.0.0.1 Bobine selbst
 	// (Gesundheitsprüfung). Im Netz des Rechners dagegen und von den
 	// eigenen Adressen aus kann es jeder Dienst auf dem NAS sein — auch ein
 	// Reverse-Proxy, der Anfragen aus dem Internet ohne X-Forwarded-For
 	// weiterreicht. Das bleibt unterwegs, ausser die Adresse steht einzeln
-	// in LUMEN_HEIMNETZ.
+	// in BOBINE_HEIMNETZ.
 	//
-	// Ohne Container (Lumen nativ als Dienst) gilt dasselbe wie im Netz
+	// Ohne Container (Bobine nativ als Dienst) gilt dasselbe wie im Netz
 	// des Rechners: Ein Reverse-Proxy auf demselben Rechner (nginx gibt
 	// ohne eigene Zeile kein X-Forwarded-For mit) reichte sonst Anfragen
 	// aus dem Internet als „zu Hause" durch — mit Profilliste und
-	// Einrichten. Wer auf dem Rechner selbst einrichten will, öffnet Lumen
-	// von einem anderen Gerät im Heimnetz oder setzt LUMEN_HEIMNETZ=127.0.0.1.
+	// Einrichten. Wer auf dem Rechner selbst einrichten will, öffnet Bobine
+	// von einem anderen Gerät im Heimnetz oder setzt BOBINE_HEIMNETZ=127.0.0.1.
 	selbst := ip.IsLoopback() || sicht.eigene[ip.String()]
 	if selbst {
 		if ip.IsLoopback() && sicht.bruecke {
-			return true, grundLumenSelbst
+			return true, grundBobineSelbst
 		}
 		if festgelegt && einzelnFestgelegt(heim, ip) {
 			return true, grundFestgelegt
@@ -222,7 +223,7 @@ func heimnetzPruefen(ip net.IP) (bool, string) {
 }
 
 // einzelnFestgelegt: steht genau diese Adresse (als /32 bzw. /128) in
-// LUMEN_HEIMNETZ? Ein ganzes Netz genügt für den Rechner selbst nicht.
+// BOBINE_HEIMNETZ? Ein ganzes Netz genügt für den Rechner selbst nicht.
 func einzelnFestgelegt(heim []*net.IPNet, ip net.IP) bool {
 	for _, n := range heim {
 		eins, bits := n.Mask.Size()
@@ -244,7 +245,7 @@ func containerSchnittstelle(name string) bool {
 	return false
 }
 
-// eigeneSicht liest die Schnittstellen. Sieht Lumen im Container Brücken
+// eigeneSicht liest die Schnittstellen. Sieht Bobine im Container Brücken
 // wie docker0, läuft es im Netz des Rechners — im eigenen Container-Netz
 // gibt es nur lo und eth0.
 //
@@ -399,7 +400,7 @@ func ersteAdresse(n *net.IPNet) net.IP {
 	out[len(out)-1]++
 	if out.Equal(n.IP) {
 		// Die eigene Adresse ist die erste des Netzes: dann ist hier kein
-		// Gateway, sondern Lumen selbst.
+		// Gateway, sondern Bobine selbst.
 		return nil
 	}
 	return out

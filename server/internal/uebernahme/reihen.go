@@ -1,5 +1,5 @@
-// Lumen — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Lumen-Autoren
+// Bobine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -9,16 +9,16 @@ package uebernahme
 
 // Filmreihen aus Emby oder Jellyfin übernehmen.
 //
-// Emby nennt sie „Sammlungen" (BoxSet). Lumen holt jede mit ihren Filmen,
+// Emby nennt sie „Sammlungen" (BoxSet). Bobine holt jede mit ihren Filmen,
 // ordnet die Filme zu wie beim Rest der Übernahme (Kennung, Datei, Titel
-// und Jahr) und vergleicht mit den Reihen, die Lumen schon hat:
+// und Jahr) und vergleicht mit den Reihen, die Bobine schon hat:
 //
 //   - Gleiche TMDb-Sammlung, gleicher Name (ohne „Collection", „Filmreihe"
 //     …) oder dieselben Filme: Die Reihe gibt es schon. Fehlen ihr Filme,
 //     wird sie ergänzt.
 //   - Hat der Besitzer die passende Reihe aufgelöst, bleibt sie aufgelöst.
 //   - Sonst fehlt sie und wird angelegt.
-//   - Eine Sammlung, von der kein Film in Lumen ist, fällt weg.
+//   - Eine Sammlung, von der kein Film in Bobine ist, fällt weg.
 
 import (
 	"context"
@@ -67,8 +67,8 @@ func (s *Server) Reihen(ctx context.Context, fertig func(int)) ([]EmbyReihe, err
 	return out, nil
 }
 
-// LumenReihe ist eine Reihe, wie Lumen sie schon hat.
-type LumenReihe struct {
+// BobineReihe ist eine Reihe, wie Bobine sie schon hat.
+type BobineReihe struct {
 	ID      string
 	Name    string
 	TMDb    string
@@ -80,16 +80,16 @@ type LumenReihe struct {
 // ReihenVorhaben: eine Reihe, die angelegt oder ergänzt wird.
 type ReihenVorhaben struct {
 	Name string `json:"name"`
-	// LumenID: die Reihe in Lumen, die ergänzt wird; leer = neu anlegen.
-	LumenID string `json:"lumenId,omitempty"`
-	// LumenQuelle der ergänzten Reihe.
-	LumenQuelle string `json:"-"`
-	TMDb        string `json:"-"`
-	// Filme: alle zugeordneten Filme der Emby-Sammlung (Lumen-IDs).
+	// BobineID: die Reihe in Bobine, die ergänzt wird; leer = neu anlegen.
+	BobineID string `json:"lumenId,omitempty"`
+	// BobineQuelle der ergänzten Reihe.
+	BobineQuelle string `json:"-"`
+	TMDb         string `json:"-"`
+	// Filme: alle zugeordneten Filme der Emby-Sammlung (Bobine-IDs).
 	Filme []string `json:"-"`
-	// Neu: die Filme, die der Lumen-Reihe fehlen.
+	// Neu: die Filme, die der Bobine-Reihe fehlen.
 	Neu    []string `json:"-"`
-	Anzahl int      `json:"anzahl"` // Filme in Lumen
+	Anzahl int      `json:"anzahl"` // Filme in Bobine
 	Dazu   int      `json:"dazu"`   // davon neu in der Reihe
 }
 
@@ -100,7 +100,7 @@ type ReihenPlan struct {
 	SchonDa    int              `json:"schonDa"`
 	Aufgeloest int              `json:"aufgeloest"`
 	OhneFilme  int              `json:"ohneFilme"`
-	// EinFilm: bleibt 0 — übernommene Reihen zeigt Lumen wie Emby schon ab
+	// EinFilm: bleibt 0 — übernommene Reihen zeigt Bobine wie Emby schon ab
 	// einem Film. Das Feld bleibt für ältere Oberflächen.
 	EinFilm int `json:"einFilm"`
 	Gesamt  int `json:"gesamt"`
@@ -125,15 +125,15 @@ func ReihenName(name string) string {
 	return strings.Join(teile, " ")
 }
 
-// ReihenPlanen vergleicht die Sammlungen aus Emby mit den Reihen in Lumen.
+// ReihenPlanen vergleicht die Sammlungen aus Emby mit den Reihen in Bobine.
 // ix enthält nur die Filme, die angefasst werden dürfen.
-func ReihenPlanen(emby []EmbyReihe, ix *Index, lumen []LumenReihe) ReihenPlan {
+func ReihenPlanen(emby []EmbyReihe, ix *Index, eigene []BobineReihe) ReihenPlan {
 	p := ReihenPlan{Fehlen: []ReihenVorhaben{}, Ergaenzen: []ReihenVorhaben{}, Gesamt: len(emby)}
-	nachTMDb := map[string]*LumenReihe{}
-	nachName := map[string]*LumenReihe{}
-	reiheVon := map[string][]*LumenReihe{} // Film → Reihen
-	for i := range lumen {
-		r := &lumen[i]
+	nachTMDb := map[string]*BobineReihe{}
+	nachName := map[string]*BobineReihe{}
+	reiheVon := map[string][]*BobineReihe{} // Film → Reihen
+	for i := range eigene {
+		r := &eigene[i]
 		if r.TMDb != "" {
 			nachTMDb[r.TMDb] = r
 		}
@@ -175,7 +175,7 @@ func ReihenPlanen(emby []EmbyReihe, ix *Index, lumen []LumenReihe) ReihenPlan {
 			continue
 		}
 		tmdb := e.Kennungen["tmdb"]
-		var treffer *LumenReihe
+		var treffer *BobineReihe
 		if tmdb != "" {
 			treffer = nachTMDb[tmdb]
 		}
@@ -185,7 +185,7 @@ func ReihenPlanen(emby []EmbyReihe, ix *Index, lumen []LumenReihe) ReihenPlan {
 		if treffer == nil {
 			// Dieselben Filme: Die Reihe, die die meisten davon enthält —
 			// mindestens zwei und mindestens die Hälfte.
-			zahl := map[*LumenReihe]int{}
+			zahl := map[*BobineReihe]int{}
 			for _, id := range filme {
 				for _, r := range reiheVon[id] {
 					zahl[r]++
@@ -220,8 +220,8 @@ func ReihenPlanen(emby []EmbyReihe, ix *Index, lumen []LumenReihe) ReihenPlan {
 				p.SchonDa++
 				continue
 			}
-			p.Ergaenzen = append(p.Ergaenzen, ReihenVorhaben{Name: treffer.Name, LumenID: treffer.ID,
-				LumenQuelle: treffer.Quelle, TMDb: tmdb, Filme: filme, Neu: neu,
+			p.Ergaenzen = append(p.Ergaenzen, ReihenVorhaben{Name: treffer.Name, BobineID: treffer.ID,
+				BobineQuelle: treffer.Quelle, TMDb: tmdb, Filme: filme, Neu: neu,
 				Anzahl: len(filme), Dazu: len(neu)})
 			continue
 		}

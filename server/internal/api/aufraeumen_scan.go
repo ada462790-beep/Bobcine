@@ -1,5 +1,5 @@
-// Lumen — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Lumen-Autoren
+// Bobine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -15,8 +15,8 @@ import (
 	"fmt"
 	"net/http"
 
-	"lumen/internal/scan"
-	"lumen/internal/store"
+	"bobine/internal/scan"
+	"bobine/internal/store"
 )
 
 // defektText: die Meldung, wenn eine defekte Datei abgespielt werden soll
@@ -81,7 +81,7 @@ func (s *Server) defektGruppen(ctx context.Context, darf map[string]bool) map[st
 // adminFehlendeEntfernen trägt fehlende Dateien endgültig aus: die
 // genannten (fileIds) oder alle, die länger als einen Tag fehlen. Titel,
 // an denen danach nichts mehr hängt, verschwinden mit allem, was daran
-// hing. Die Dateien auf der Platte rührt Lumen nicht an.
+// hing. Die Dateien auf der Platte rührt Bobine nicht an.
 func (s *Server) adminFehlendeEntfernen(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		FileIDs []string `json:"fileIds"`
