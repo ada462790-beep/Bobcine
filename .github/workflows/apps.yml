@@ -5,12 +5,12 @@
 # das eine installiert noch das andere besessen. Ein `git push` genügt, und
 # ein paar Minuten später steht im Protokoll, ob es übersetzt.
 #
-# Das ist der Grund, warum diese Datei existiert: der Rest von Lumen lässt
+# Das ist der Grund, warum diese Datei existiert: der Rest von Bobine lässt
 # sich überall bauen, die vier App-Oberflächen nicht.
 #
 # Was hier entsteht:
-#   lumen-handy.apk      zum Draufschieben aufs Handy
-#   lumen-fernseher.apk  für Android TV und Fire TV
+#   bobine-handy.apk      zum Draufschieben aufs Handy
+#   bobine-fernseher.apk  für Android TV und Fire TV
 #   Apple: nur übersetzt, nicht verpackt — eine .ipa braucht ein
 #          Entwicklerkonto und eine Signatur, und die gehören dir, nicht
 #          diesem Ablauf.
@@ -95,12 +95,12 @@ jobs:
         with:
           gradle-version: '8.11.1'
 
-      # Nicht `test`: lumen-core hat bewusst kein JUnit, und `gradle test`
+      # Nicht `test`: bobine-core hat bewusst kein JUnit, und `gradle test`
       # liefe ohne eine einzige geprüfte Behauptung durch. `pruefen` startet
       # das Testprogramm wirklich.
-      - name: lumen-core prüfen
+      - name: bobine-core prüfen
         working-directory: android
-        run: set -o pipefail; gradle :lumen-core:pruefen --no-daemon 2>&1 | tee -a ../bau.log
+        run: set -o pipefail; gradle :bobine-core:pruefen --no-daemon 2>&1 | tee -a ../bau.log
 
       - name: Handy und Tablet
         working-directory: android
@@ -222,8 +222,8 @@ jobs:
       - name: Umbenennen
         run: |
           mkdir -p apks
-          cp android/app/build/outputs/apk/debug/*.apk apks/lumen-handy.apk
-          cp android/tv/build/outputs/apk/debug/*.apk apks/lumen-fernseher.apk
+          cp android/app/build/outputs/apk/debug/*.apk apks/bobine-handy.apk
+          cp android/tv/build/outputs/apk/debug/*.apk apks/bobine-fernseher.apk
           ls -lh apks
 
       # Kurz aufbewahren: Der Artefakt-Speicher des Kontos ist schon

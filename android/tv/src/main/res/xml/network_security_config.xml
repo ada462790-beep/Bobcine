@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Lumen läuft zu Hause: ein Server im eigenen Netz, meist unter einer
+  Bobine läuft zu Hause: ein Server im eigenen Netz, meist unter einer
   IP-Adresse und ohne Zertifikat. Android verbietet unverschlüsseltes HTTP
   seit Fassung 9 — und zwar wortlos, die Verbindung schlägt einfach fehl.
 
@@ -11,7 +11,7 @@
   Verbindung zum eigenen Server zu verhindern.
 
   Also ehrlich: unverschlüsseltes HTTP ist erlaubt. Das ist eine bewusste
-  Abwägung für einen Dienst, der im eigenen Netz steht. Wer Lumen von
+  Abwägung für einen Dienst, der im eigenen Netz steht. Wer Bobine von
   aussen erreichbar macht, sollte HTTPS davorsetzen — dann greift das
   System-Zertifikatsverzeichnis wie gewohnt.
 -->

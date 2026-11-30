@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Lumen — eigener Streaming-Server fürs Heimnetz. AGPL-3.0-only.
+<!-- Bobine — eigener Streaming-Server fürs Heimnetz. AGPL-3.0-only.
      English (United Kingdom): nur, was vom amerikanischen Englisch
      (values-en) abweicht — Schreibung, Anführungszeichen, Datum. -->
 <resources>
@@ -16,7 +16,7 @@
     <string name="nichts_gefunden_fuer_x">Nothing found for ‘%1$s’.</string>
     <string name="noch_keine_lieblingsfilme_auf_einer">No favourite films yet. Tap the heart on a title page.</string>
     <string name="noch_keine_lieblingsserien_auf_einer">No favourite shows yet. Tap the heart on a title page.</string>
-    <string name="noch_keine_reihen_lumen_erkennt">No franchises yet. Lumen detects them on its own as soon as two films of a franchise are there — by title or, with a TMDb key, reliably via TMDb.</string>
+    <string name="noch_keine_reihen_bobine_erkennt">No franchises yet. Bobine detects them on its own as soon as two films of a franchise are there — by title or, with a TMDb key, reliably via TMDb.</string>
     <string name="noch_leer_auf_der_seite">Still empty. Every title page has ‘Add to Playlist’.</string>
     <string name="noch_nichts_da_sobald_filme">Nothing here yet. As soon as there are films in a library, they’ll appear here.</string>
     <string name="nur_du_siehst_deine_favoriten">Only you can see your favourites</string>

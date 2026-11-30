@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.LumenTv" parent="android:Theme.Material.NoActionBar">
-        <item name="android:windowBackground">@color/lumen_background</item>
+    <style name="Theme.BobineTv" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/bobine_background</item>
     </style>
 </resources>

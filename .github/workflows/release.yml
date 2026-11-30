@@ -232,9 +232,9 @@ jobs:
         with:
           gradle-version: '8.11.1'
 
-      - name: lumen-core prüfen
+      - name: bobine-core prüfen
         working-directory: android
-        run: gradle :lumen-core:pruefen --no-daemon
+        run: gradle :bobine-core:pruefen --no-daemon
 
       - name: Bauen
         working-directory: android

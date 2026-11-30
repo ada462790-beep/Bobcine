@@ -139,7 +139,7 @@ jobs:
         run: |
           echo "sdk.dir=$ANDROID_HOME" > local.properties
           gradle :${{ matrix.modul }}:assembleDebug --no-daemon -q
-          cp ${{ matrix.modul }}/build/outputs/apk/debug/*.apk ../lumen.apk
+          cp ${{ matrix.modul }}/build/outputs/apk/debug/*.apk ../bobine.apk
 
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with: { name: sim-bibliothek }
@@ -175,7 +175,7 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot
           disable-animations: true
           script: |
-            adb install -r -t lumen.apk
+            adb install -r -t bobine.apk
             python3 tools/simulator/android_rundgang.py ${{ matrix.art }} fotos/android-${{ matrix.art }} || true
 
       - name: Übersicht

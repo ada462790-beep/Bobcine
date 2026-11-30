@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Lumen — eigener Streaming-Server fürs Heimnetz. AGPL-3.0-only.
+<!-- Bobine — eigener Streaming-Server fürs Heimnetz. AGPL-3.0-only.
      Deutsch (Deutschland), mit ß. Gilt auch für jedes andere Deutsch
      ausser Schweiz (values-de-rCH) und Österreich (values-de-rAT). -->
 <resources>
@@ -70,7 +70,7 @@
     <string name="die_filme_selbst_bleiben">Die Filme selbst bleiben.</string>
     <string name="die_liste_verschwindet_auch_bei">Die Liste verschwindet auch bei allen, mit denen du sie geteilt hast. Die Filme selbst bleiben.</string>
     <string name="diese_liste_ist_noch_leer">Diese Liste ist noch leer.</string>
-    <string name="dieses_geraet_kann_deine_anmeldung">Dieses Gerät kann deine Anmeldung nicht verschlüsselt speichern. Lumen merkt sie sich darum nur, solange die App läuft — nach einem Neustart meldest du dich neu an.</string>
+    <string name="dieses_geraet_kann_deine_anmeldung">Dieses Gerät kann deine Anmeldung nicht verschlüsselt speichern. Bobine merkt sie sich darum nur, solange die App läuft — nach einem Neustart meldest du dich neu an.</string>
     <string name="dieses_geraet_vergisst_den_server">Dieses Gerät vergisst den Server und meldet sich dort ab. Auf dem Server selbst ändert sich nichts — du kannst ihn jederzeit wieder hinzufügen.</string>
     <string name="dort_bist_du_jetzt_mit">Dort bist du jetzt mit deinem Profil angemeldet. Abmelden kannst du das Gerät jederzeit unter „Überall abmelden“.</string>
     <string name="download_abbrechen">Download abbrechen?</string>
@@ -83,7 +83,7 @@
     <string name="eigene_und_geteilte">eigene und geteilte</string>
     <string name="eigene_zusammenstellungen_fuer_dich_oder">Eigene Zusammenstellungen — für dich oder mit anderen im Haushalt</string>
     <string name="eigenes_bild_hochladen">Eigenes Bild hochladen</string>
-    <string name="eine_farbe_eine_figur_oder">Eine Farbe, eine Figur oder ein eigenes Bild — Lumen verkleinert es auf 256 Pixel.</string>
+    <string name="eine_farbe_eine_figur_oder">Eine Farbe, eine Figur oder ein eigenes Bild — Bobine verkleinert es auf 256 Pixel.</string>
     <string name="eine_liste_sieht_nur_wer">Eine Liste sieht nur, wer sie angelegt hat — bis sie geteilt wird. Auch der Besitzer des Servers sieht sie vorher nicht.</string>
     <string name="einladung_erhalten">Einladung erhalten</string>
     <string name="einladungscode">Einladungscode</string>
@@ -113,7 +113,7 @@
     <string name="gesehen">Gesehen</string>
     <string name="gespeichert_ab_jetzt_gilt_der">Gespeichert. Ab jetzt gilt der neue Schutz.</string>
     <string name="geteilt_sehen_die_anderen_im">Geteilt sehen die anderen im Haushalt nur diese Liste — nicht, was du schaust.</string>
-    <string name="gib_die_adresse_deines_servers">Gib die Adresse deines Servers ein. Die steht in der Zeile, die Lumen beim Starten ausgibt — oft etwas wie 192.168.1.20.</string>
+    <string name="gib_die_adresse_deines_servers">Gib die Adresse deines Servers ein. Die steht in der Zeile, die Bobine beim Starten ausgibt — oft etwas wie 192.168.1.20.</string>
     <string name="gilt_im_browser_und_in">Gilt im Browser und in den Apps.</string>
     <string name="groesse">Größe</string>
     <string name="heruntergeladen">✓ Heruntergeladen</string>
@@ -147,7 +147,7 @@
     <string name="listen">Listen</string>
     <string name="lizenz">Lizenz</string>
     <string name="loeschen">Löschen</string>
-    <string name="lumen_ist_freie_software_du">Lumen ist freie Software. Du darfst sie benutzen, verändern und weitergeben — wer sie verändert und betreibt, muss seine Änderungen ebenfalls offenlegen.</string>
+    <string name="bobine_ist_freie_software_du">Bobine ist freie Software. Du darfst sie benutzen, verändern und weitergeben — wer sie verändert und betreibt, muss seine Änderungen ebenfalls offenlegen.</string>
     <string name="mehr">Mehr</string>
     <string name="mehr_lesen">Mehr lesen</string>
     <string name="meine_listen">Meine Listen</string>
@@ -175,12 +175,12 @@
     <string name="nicht_mehr_als_gesehen">Nicht mehr als gesehen</string>
     <string name="nichts_dabei_was_du_sehen">Nichts dabei, was du sehen darfst.</string>
     <string name="nichts_gefunden_fuer_x">Nichts gefunden für „%1$s“.</string>
-    <string name="nichts_neues_lumen_meldet_sich">Nichts Neues — Lumen meldet sich, sobald eine Serie, die du schaust, neue Folgen bekommt.</string>
+    <string name="nichts_neues_bobine_meldet_sich">Nichts Neues — Bobine meldet sich, sobald eine Serie, die du schaust, neue Folgen bekommt.</string>
     <string name="noch_ein_geraet_anmelden">Noch ein Gerät anmelden</string>
     <string name="noch_keine_lieblingsfilme_auf_einer">Noch keine Lieblingsfilme. Auf einer Titelseite setzt du das Herz.</string>
     <string name="noch_keine_lieblingsserien_auf_einer">Noch keine Lieblingsserien. Auf einer Titelseite setzt du das Herz.</string>
     <string name="noch_keine_listen_leg_eine">Noch keine Listen. Leg eine an — für den nächsten Filmabend etwa.</string>
-    <string name="noch_keine_reihen_lumen_erkennt">Noch keine Reihen. Lumen erkennt sie von selbst, sobald zwei Filme einer Reihe da sind — am Titel („Teil 2“, „II“) oder, mit TMDb-Schlüssel, sicher über TMDb.</string>
+    <string name="noch_keine_reihen_bobine_erkennt">Noch keine Reihen. Bobine erkennt sie von selbst, sobald zwei Filme einer Reihe da sind — am Titel („Teil 2“, „II“) oder, mit TMDb-Schlüssel, sicher über TMDb.</string>
     <string name="noch_keine_wuensche">Noch keine Wünsche.</string>
     <string name="noch_leer_auf_der_seite">Noch leer. Auf der Seite eines Titels steht „Zur Liste“.</string>
     <string name="noch_nichts_da_lege_im">Noch nichts da. Lege im Browser eine Bibliothek an.</string>
@@ -233,7 +233,7 @@
     <string name="tonsprache">Tonsprache</string>
     <string name="tonspur">Tonspur</string>
     <string name="trag_die_adresse_deines_vermittlers">Trag die Adresse deines Vermittlers ein und darunter den Fingerabdruck, den der Server in der Verwaltung anzeigt. Er sorgt dafür, dass sich kein anderer dazwischenschiebt.</string>
-    <string name="ueber_lumen">Über Lumen</string>
+    <string name="ueber_bobine">Über Bobine</string>
     <string name="ueberall_abmelden">Überall abmelden?</string>
     <string name="ueberall_abmelden_2">Überall abmelden</string>
     <string name="umbenennen">Umbenennen</string>
@@ -244,8 +244,8 @@
     <string name="verlauf_loeschen">Verlauf löschen?</string>
     <string name="verlauf_loeschen_2">Verlauf löschen</string>
     <string name="verstanden">Verstanden</string>
-    <string name="von_ausserhalb_deines_heimnetzes_zeigt">Von außerhalb deines Heimnetzes zeigt Lumen keine Profile. Gib den Namen deines Profils ein und deine PIN oder dein Passwort.</string>
-    <string name="von_lumen_zusammengestellt">von Lumen zusammengestellt</string>
+    <string name="von_ausserhalb_deines_heimnetzes_zeigt">Von außerhalb deines Heimnetzes zeigt Bobine keine Profile. Gib den Namen deines Profils ein und deine PIN oder dein Passwort.</string>
+    <string name="von_bobine_zusammengestellt">von Bobine zusammengestellt</string>
     <string name="von_unterwegs">von unterwegs</string>
     <string name="von_unterwegs_anmelden">Von unterwegs anmelden</string>
     <string name="von_unterwegs_verbinden">Von unterwegs verbinden ▾</string>
@@ -258,13 +258,13 @@
     <string name="was_du_dir_gewuenscht_hast">Was du dir gewünscht hast, und wie es steht</string>
     <string name="was_du_mit_dem_herz">was du mit dem Herz markiert hast</string>
     <string name="was_sich_der_haushalt_wuenscht">Was sich der Haushalt wünscht</string>
-    <string name="wechsle_in_lumen_zu_diesem">Wechsle in Lumen zu diesem Server, um den Download fortzusetzen.</string>
+    <string name="wechsle_in_bobine_zu_diesem">Wechsle in Bobine zu diesem Server, um den Download fortzusetzen.</string>
     <string name="weiter">Weiter</string>
     <string name="welche_fassung">Welche Fassung?</string>
     <string name="weniger">Weniger</string>
     <string name="wer_schaut">Wer schaut?</string>
     <string name="wiedergabe">Wiedergabe</string>
-    <string name="willkommen_bei_lumen">Willkommen bei Lumen</string>
+    <string name="willkommen_bei_bobine">Willkommen bei Bobine</string>
     <string name="wird_geladen">Wird geladen …</string>
     <string name="wird_heruntergeladen">Wird heruntergeladen …</string>
     <string name="wird_umgewandelt">wird umgewandelt</string>
@@ -289,7 +289,7 @@
     <string name="zurueck_zu_den_servern">Zurück zu den Servern</string>
     <string name="liste">Liste</string>
     <string name="liste_platz">%1$s · %2$s von %3$s</string>
-    <string name="reihen_zeile">%1$s · Lumen stellt sie selbst zusammen</string>
+    <string name="reihen_zeile">%1$s · Bobine stellt sie selbst zusammen</string>
     <plurals name="titel_in_mediathek">
         <item quantity="one">%1$d Titel in deiner Mediathek</item>
         <item quantity="other">%1$d Titel in deiner Mediathek</item>
