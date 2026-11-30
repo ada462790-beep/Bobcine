@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-# Lumen — eigener Streaming-Server fürs Heimnetz.
-# Copyright (C) 2026 Die Lumen-Autoren
+# Bobine — eigener Streaming-Server fürs Heimnetz.
+# Copyright (C) 2026 Die Bobine-Autoren
 #
 # Veröffentlicht unter der GNU Affero General Public License v3.0.
 # Der vollständige Text steht in der Datei LICENSE.
@@ -13,9 +13,9 @@
 
 Was geprüft wird:
 
-  1. Feste Texte im Kotlin-Code von app, tv und lumen-texte: alles, was
+  1. Feste Texte im Kotlin-Code von app, tv und bobine-texte: alles, was
      nach einem Satz für Menschen aussieht, gehört nach strings.xml. In
-     lumen-core gehören Sätze nach Texte.kt (Tx, TxN). Eine Zeile, die
+     bobine-core gehören Sätze nach Texte.kt (Tx, TxN). Eine Zeile, die
      bewusst festen Text trägt, endet mit dem Kommentar `// sprache: fest`.
   2. Vollständigkeit: jeder Text aus values/ (Quelle, de-CH) steht in
      values-de (de-DE) und values-en (en-US); values-de-rAT und
@@ -26,8 +26,8 @@ Was geprüft wird:
   4. values-de-rCH ist eine genaue Abschrift von values (ohne das, was
      nicht übersetzt wird). Sie ist nötig, weil ein Gerät auf de-CH sonst
      bei values-de landete — mit ß.
-  5. Die Vorgaben in lumen-core (Texte.kt) sind dieselben wie in
-     lumen-texte/src/main/res/values/kern.xml.
+  5. Die Vorgaben in bobine-core (Texte.kt) sind dieselben wie in
+     bobine-texte/src/main/res/values/kern.xml.
   6. Schreibweise: kein ß in de-CH; in de-DE und de-AT keine Schweizer
      Formen („gross", „heisst" …); in en-GB keine amerikanischen
      („favorite", „color" …) und umgekehrt.
@@ -43,13 +43,13 @@ import sys
 
 WURZEL = pathlib.Path(__file__).resolve().parent.parent
 ANDROID = WURZEL / "android"
-MODULE = ("app", "tv", "lumen-texte")
+MODULE = ("app", "tv", "bobine-texte")
 TEXTDATEIEN = ("strings.xml", "kern.xml", "sprache.xml")
 
 ROT, GRUEN, AUS = "\033[31m", "\033[32m", "\033[0m"
 
 # Feste Texte, die so bleiben dürfen: Markennamen, Schlüssel fürs System.
-ERLAUBT = {"Lumen", "Android", "Android TV", "Chromecast", "AndroidKeyStore",
+ERLAUBT = {"Bobine", "Android", "Android TV", "Chromecast", "AndroidKeyStore",
            "DEPRECATION", "UNCHECKED_CAST", "Dolby Vision", "Mac"}
 MARKE = "// sprache: fest"
 
@@ -171,7 +171,7 @@ def sieht_nach_text_aus(text: str, kern: bool) -> bool:
     if kern:
         if "${" in text:
             return False  # zusammengesetzte Pfade und Muster, keine Sätze
-        # lumen-core: Methoden, Kopfzeilen, Codecs — erst ab drei Wörtern ein Satz.
+        # bobine-core: Methoden, Kopfzeilen, Codecs — erst ab drei Wörtern ein Satz.
         return len(woerter) >= 3 and " " in sichtbar
     if re.fullmatch(r"[a-z0-9_.:/\-|?&=%#,+${}()\[\] ]*", sichtbar):
         return False      # Schlüssel, Pfade, Muster
@@ -181,9 +181,9 @@ def sieht_nach_text_aus(text: str, kern: bool) -> bool:
 def feste_texte() -> list[str]:
     fehler = []
     dateien = []
-    for modul in ("app", "tv", "lumen-texte"):
+    for modul in ("app", "tv", "bobine-texte"):
         dateien += [(p, False) for p in (ANDROID / modul / "src/main/kotlin").rglob("*.kt")]
-    for p in (ANDROID / "lumen-core/src/main/kotlin").rglob("*.kt"):
+    for p in (ANDROID / "bobine-core/src/main/kotlin").rglob("*.kt"):
         if p.name not in ("Texte.kt", "Sprachen.kt", "Json.kt"):
             dateien.append((p, True))
     for p, kern in sorted(dateien):
@@ -206,7 +206,7 @@ def abschrift(quelle: pathlib.Path) -> str:
     """values-de-rCH: die Quelle ohne Unübersetzbares, mit eigenem Kopf."""
     s = quelle.read_text(encoding="utf-8")
     s = re.sub(r'\s*<string name="\w+"[^>]*translatable="false"[^>]*>.*?</string>', "", s)
-    s = re.sub(r"<!--.*?-->", "<!-- Lumen — eigener Streaming-Server fürs Heimnetz. AGPL-3.0-only.\n"
+    s = re.sub(r"<!--.*?-->", "<!-- Bobine — eigener Streaming-Server fürs Heimnetz. AGPL-3.0-only.\n"
                "     Deutsch (Schweiz): Abschrift von values/" + quelle.name + ", erzeugt mit\n"
                "     tools/sprache_android_pruefen.py mit dem Schalter „schreiben“.\n"
                "     Nicht von Hand ändern. -->",
@@ -282,12 +282,12 @@ def ressourcen(schreiben: bool) -> list[str]:
     return fehler
 
 
-# --------------------------------------------------------------- 5. lumen-core
+# --------------------------------------------------------------- 5. bobine-core
 
 def kern_gleich() -> list[str]:
     fehler = []
-    src = (ANDROID / "lumen-core/src/main/kotlin/org/lumen/core/Texte.kt").read_text(encoding="utf-8")
-    res = eintraege(ordner("lumen-texte", "values") / "kern.xml")
+    src = (ANDROID / "bobine-core/src/main/kotlin/org/bobine/core/Texte.kt").read_text(encoding="utf-8")
+    res = eintraege(ordner("bobine-texte", "values") / "kern.xml")
 
     def kt(s: str) -> str:
         return s.replace('\\$', '$').replace('\\"', '"')
@@ -318,11 +318,11 @@ def kern_gleich() -> list[str]:
             fehler.append(f"kern.xml: {k} weicht von TxN.{name} ab")
     for k in sorted(set(res) - namen):
         fehler.append(f"kern.xml: {k} gehört zu keiner Kennung in Texte.kt")
-    uebersetzer = (ANDROID / "lumen-texte/src/main/kotlin/org/lumen/texte/KernUebersetzer.kt").read_text(encoding="utf-8")
+    uebersetzer = (ANDROID / "bobine-texte/src/main/kotlin/org/bobine/texte/KernUebersetzer.kt").read_text(encoding="utf-8")
     for k in sorted(namen):
         if f".{k}" not in uebersetzer:
             fehler.append(f"KernUebersetzer.kt: {k} wird nicht zugeordnet")
-    print(f"  {len(namen)} Kennungen aus lumen-core mit kern.xml verglichen")
+    print(f"  {len(namen)} Kennungen aus bobine-core mit kern.xml verglichen")
     return fehler
 
 
@@ -332,7 +332,7 @@ def main() -> int:
     fehler = feste_texte()
     print("Ressourcen")
     fehler += ressourcen(schreiben)
-    print("lumen-core")
+    print("bobine-core")
     fehler += kern_gleich()
     print()
     if fehler:

@@ -1,15 +1,29 @@
-# Lumen für Android, Android TV und Fire TV
+# Bobine für Android, Android TV und Fire TV
 
-Ein Projekt, drei Geräteklassen. Die Logik steckt in `lumen-core` und ist
+Ein Projekt, drei Geräteklassen. Die Logik steckt in `bobine-core` und ist
 überall gleich; nur die Oberfläche unterscheidet sich — zu Recht: auf dem
 Fernseher gibt es keinen Zeiger, sondern einen Fokus, der springt.
 
 ```
-lumen-core/   Verbindung, Modelle, Anmeldung — reines Kotlin, kein Android
-lumen-texte/  Übersetzungen der Sätze aus lumen-core, Wahl der Sprache
-app/          Handy und Tablet (Compose)
-tv/           Android TV und Fire TV (Compose für TV)
+bobine-core/   Verbindung, Modelle, Anmeldung — reines Kotlin, kein Android
+bobine-texte/  Übersetzungen der Sätze aus bobine-core, Wahl der Sprache
+app/           Handy und Tablet (Compose)
+tv/            Android TV und Fire TV (Compose für TV)
 ```
+
+## Von Lumen zu Bobine
+
+Früher hiess das Projekt Lumen. Mit dem neuen Namen haben die Apps
+neue Kennungen: `org.bobine.app` (Handy) und `org.bobine.tv` (Fernseher)
+statt `org.lumen.app` und `org.lumen.tv`. Android hält sie für andere Apps:
+Bobine lässt sich neben einer alten Lumen-App installieren, übernimmt aber
+deren gespeicherte Server und Anmeldungen nicht. Server einmal neu eintragen,
+danach die alte Lumen-App deinstallieren.
+
+Ältere Server melden sich unter `/api/v1/hello` mit `"server":"Lumen"`,
+neuere zusätzlich mit `"produkt":"Bobine"`; die Apps erkennen beides
+(`Hello.istBobine`). Einladungslinks mit dem alten Schema `lumen://einladung/…`
+öffnen weiterhin die Handy-App.
 
 ## Öffnen
 
@@ -18,7 +32,7 @@ alles Nötige.
 
 ## Der Teil, der wirklich geprüft ist
 
-`lumen-core` hat **keine einzige Abhängigkeit**: eigener JSON-Leser, HTTP
+`bobine-core` hat **keine einzige Abhängigkeit**: eigener JSON-Leser, HTTP
 über das JDK. Darum lässt es sich ohne Android, ohne Gerät und ohne Gradle
 übersetzen und testen — und genau das ist passiert:
 
@@ -53,14 +67,16 @@ sonst 4K-Material und zeigte nichts.
 ## Zwei Dinge zum Wissen
 
 **Unverschlüsseltes HTTP ist erlaubt.** Android verbietet es seit Fassung 9,
-und zwar wortlos. Lumen steht im eigenen Netz, meist unter einer IP-Adresse
+und zwar wortlos. Bobine steht im eigenen Netz, meist unter einer IP-Adresse
 und ohne Zertifikat — ohne diese Ausnahme käme keine Verbindung zustande.
 Die naheliegende Lösung, nur private Adressbereiche freizugeben, geht nicht:
-`<domain>` vergleicht Rechnernamen, keine Adressbereiche. Wer Lumen von
+`<domain>` vergleicht Rechnernamen, keine Adressbereiche. Wer Bobine von
 aussen erreichbar macht, sollte HTTPS davorsetzen.
 
-**Die Symbole sind Platzhalter.** `ic_launcher` und das TV-Kästchen sind
-schlichte Formen. Vor einer Veröffentlichung ersetzen.
+**Die Symbole.** Launcher-Symbol (adaptiv als Vektor, mit Monochrom-Ebene
+für Android 13), TV-Kästchen, Benachrichtigungssymbol `ic_stat_bobine` und
+`symbol-512.png` stammen aus dem Bobine-Logo („runde Filmspule"), erzeugt
+mit `logo_bauen.py`.
 
 ---
 

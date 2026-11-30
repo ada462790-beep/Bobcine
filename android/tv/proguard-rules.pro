@@ -1,5 +1,5 @@
-# Lumen — eigener Streaming-Server fürs Heimnetz.
-# Copyright (C) 2026 Die Lumen-Autoren
+# Bobine — eigener Streaming-Server fürs Heimnetz.
+# Copyright (C) 2026 Die Bobine-Autoren
 #
 # Veröffentlicht unter der GNU Affero General Public License v3.0.
 # Der vollständige Text steht in der Datei LICENSE.
@@ -11,14 +11,14 @@
 # Debug-Bau fällt das nicht auf, weil dort gar nicht geschrumpft wird —
 # erst `assembleRelease` wäre darüber gestolpert.
 #
-# Lumen braucht wenig: es gibt keine Spiegelung (Reflection), keine
+# Bobine braucht wenig: es gibt keine Spiegelung (Reflection), keine
 # Bibliothek, die Klassen über ihren Namen sucht, und kein JSON-Werkzeug,
-# das Felder zuordnet — der JSON-Leser in lumen-core liest von Hand.
+# das Felder zuordnet — der JSON-Leser in bobine-core liest von Hand.
 
 # Die Modelle werden nicht über ihren Namen angesprochen, dürfen also
 # umbenannt werden. Ihre Felder aber stehen in den Antworten des Servers,
 # und `data class`-Methoden wie toString() helfen beim Suchen von Fehlern.
--keepclassmembers class org.lumen.core.** { <fields>; }
+-keepclassmembers class org.bobine.core.** { <fields>; }
 
 # Media3/ExoPlayer sucht seine Auswerter über den Namen.
 -keep class androidx.media3.** { *; }

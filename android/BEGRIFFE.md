@@ -11,18 +11,18 @@ gespeichert wird die Wahl als Pref `sprache` (leer = wie der Server).
 
 | Teil         | Datei                                             | Inhalt |
 |--------------|---------------------------------------------------|--------|
-| lumen-core   | `lumen-core/…/Texte.kt` (`Tx`, `TxN`)             | Kennungen samt Schweizer Vorgabe für alles, was der Kern selbst formuliert (Abzeichen, Knöpfe, Prüfungen, Fehler) |
-| lumen-texte  | `lumen-texte/src/main/res/values*/kern.xml`       | die Übersetzungen dieser Kennungen (`kern_…`) |
-| lumen-texte  | `lumen-texte/src/main/res/values*/sprache.xml`    | die Einstellung „Sprache" |
+| bobine-core   | `bobine-core/…/Texte.kt` (`Tx`, `TxN`)             | Kennungen samt Schweizer Vorgabe für alles, was der Kern selbst formuliert (Abzeichen, Knöpfe, Prüfungen, Fehler) |
+| bobine-texte  | `bobine-texte/src/main/res/values*/kern.xml`       | die Übersetzungen dieser Kennungen (`kern_…`) |
+| bobine-texte  | `bobine-texte/src/main/res/values*/sprache.xml`    | die Einstellung „Sprache" |
 | app, tv      | `*/src/main/res/values*/strings.xml`              | die Oberfläche |
 
-lumen-core bleibt reines Kotlin ohne Android. Es liefert Kennungen; der
-`KernUebersetzer` in lumen-texte macht daraus Text aus den Ressourcen.
+bobine-core bleibt reines Kotlin ohne Android. Es liefert Kennungen; der
+`KernUebersetzer` in bobine-texte macht daraus Text aus den Ressourcen.
 
 ## Rückfallkette
 
 ```
-values/            Quelle: Deutsch (Schweiz), ss statt ß — auch für jede Sprache, die Lumen nicht kann
+values/            Quelle: Deutsch (Schweiz), ss statt ß — auch für jede Sprache, die Bobine nicht kann
 values-de-rCH/     Abschrift von values/ (erzeugt, nicht von Hand ändern)
 values-de/         Deutsch (Deutschland), mit ß — auch für de-LU, de-BE, de-LI …
 values-de-rAT/     nur Abweichungen von values-de
@@ -125,15 +125,15 @@ Datum dd/MM/yyyy.
 Die englischen Begriffe folgen dem Katalog des Servers
 (`server/internal/sprache/kataloge/en-US.json`: shows, collection,
 playlist, request, Admin, Me, kids profile, convert). Legt die
-Web-Oberfläche eine eigene BEGRIFFE.md an (`server/cmd/lumen/web/sprachen/`),
+Web-Oberfläche eine eigene BEGRIFFE.md an (`server/cmd/bobine/web/sprachen/`),
 gilt bei Abweichungen deren Wahl, und diese Tabelle wird nachgezogen.
 
 ## Einen Text hinzufügen
 
 1. In Kotlin `tx(R.string.name)` bzw. `txn(R.plurals.name, anzahl)`
-   schreiben, nie festen Text. In lumen-core eine Kennung in `Tx`/`TxN`
+   schreiben, nie festen Text. In bobine-core eine Kennung in `Tx`/`TxN`
    anlegen und `Texte.t(Tx.…)` benutzen; dann `kern_…` in
-   `lumen-texte/…/values/kern.xml` und `KernUebersetzer.kt` ergänzen.
+   `bobine-texte/…/values/kern.xml` und `KernUebersetzer.kt` ergänzen.
 2. Den Text in `values/` (de-CH) eintragen, dann in `values-de/` (de-DE)
    und `values-en/` (en-US); in `values-de-rAT/` bzw. `values-en-rGB/` nur,
    wenn er dort anders lautet.

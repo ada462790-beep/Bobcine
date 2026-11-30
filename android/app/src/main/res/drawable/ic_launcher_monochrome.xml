@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Bobine – erzeugt von logo_bauen.py, nicht von Hand ändern. -->
+<!-- Monochrom-Ebene (Android 13, „Designfarben"). Nur die Form zählt. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <path
+        android:fillType="evenOdd"
+        android:pathData="M84 54A30 30 0 1 0 24 54A30 30 0 1 0 84 54ZM61.35 37.35A7.35 7.35 0 1 0 46.65 37.35A7.35 7.35 0 1 0 61.35 37.35ZM77.19 48.85A7.35 7.35 0 1 0 62.49 48.85A7.35 7.35 0 1 0 77.19 48.85ZM71.14 67.47A7.35 7.35 0 1 0 56.44 67.47A7.35 7.35 0 1 0 71.14 67.47ZM51.56 67.47A7.35 7.35 0 1 0 36.86 67.47A7.35 7.35 0 1 0 51.56 67.47ZM45.51 48.85A7.35 7.35 0 1 0 30.81 48.85A7.35 7.35 0 1 0 45.51 48.85ZM58.09 54.91L53.37 57.64A1.05 1.05 0 0 1 51.8 56.73L51.8 51.27A1.05 1.05 0 0 1 53.37 50.36L58.09 53.09A1.05 1.05 0 0 1 58.09 54.91Z"
+        android:fillColor="#FFFFFFFF" />
+</vector>
