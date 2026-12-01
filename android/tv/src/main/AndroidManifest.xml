@@ -6,9 +6,12 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
     <!-- Ein Fernseher hat keinen Berührungsbildschirm; ohne diese Zeile
-         lässt sich die App im Play Store nicht als TV-App führen. -->
+         lässt sich die App weder im Play Store noch im Appstore von Amazon
+         als TV-App führen. -->
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
-    <uses-feature android:name="android.software.leanback" android:required="true" />
+    <!-- Für Google Play eine Pflicht (nur Fernseher), für Fire TV nicht:
+         tv/build.gradle.kts setzt das je nach -PfireTv. -->
+    <uses-feature android:name="android.software.leanback" android:required="${leanbackPflicht}" />
 
     <application
         android:name="org.bobine.tv.BobineTvApplication"

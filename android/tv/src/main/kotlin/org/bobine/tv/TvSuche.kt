@@ -26,6 +26,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.TextRange
@@ -34,6 +35,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import coil.compose.AsyncImage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -230,11 +232,15 @@ internal fun TvSuche(
 
 /**
  * Die Wünsche: was ich mir gewünscht habe, und wie es steht — dazu ein
- * Feld, um mir etwas zu wünschen. Annehmen und Ablehnen gehören zur
- * Verwaltung, und die gibt es nur im Browser.
+ * Feld, um mir etwas zu wünschen. Annehmen, Ablehnen und fremde Wünsche
+ * löschen gehören zur Verwaltung, und die gibt es nur am Computer.
+ *
+ * Beim Tippen schlägt Bobine Titel vor (TMDb, über den Server) — mit der
+ * Fernbedienung nach unten und OK wählt man einen; „Wünschen" nimmt den
+ * getippten Namen allein. Steht ein Titel schon da, führt OK zu ihm.
  */
 @Composable
-internal fun TvWuensche(client: ApiClient, verwaltung: Boolean = false, onOpen: (Item) -> Unit = {}) {
+internal fun TvWuensche(client: ApiClient, onOpen: (Item) -> Unit = {}) {
     var wuensche by remember { mutableStateOf<List<Wish>?>(null) }
     var eingabe by remember { mutableStateOf("") }
     var hinweis by remember { mutableStateOf<String?>(null) }
@@ -243,7 +249,25 @@ internal fun TvWuensche(client: ApiClient, verwaltung: Boolean = false, onOpen: 
     var stand by remember { mutableStateOf(0) }
     // Löschen oder austreten: erst nach einer Rückfrage (Fokus auf „Abbrechen").
     var weg by remember { mutableStateOf<Wish?>(null) }
+    var vorschlaege by remember { mutableStateOf<List<WunschVorschlag>>(emptyList()) }
+    var ohneTmdb by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
+
+    // Wie im Browser: nach einer kurzen Pause fragen; gebremst oder nicht
+    // erreichbar bleiben die alten Vorschläge stehen.
+    LaunchedEffect(eingabe, ohneTmdb) {
+        val t = eingabe.trim()
+        if (ohneTmdb || !WunschVorschlaege.fragen(t)) {
+            vorschlaege = emptyList()
+            return@LaunchedEffect
+        }
+        delay(WunschVorschlaege.WARTEN_MS)
+        val antwort = withContext(Dispatchers.IO) {
+            try { client.wunschVorschlaege(t) } catch (e: BobineException) { null }
+        } ?: return@LaunchedEffect
+        if (antwort.ohneSchluessel) ohneTmdb = true
+        vorschlaege = antwort.liste
+    }
 
     LaunchedEffect(stand) {
         try {
@@ -253,16 +277,27 @@ internal fun TvWuensche(client: ApiClient, verwaltung: Boolean = false, onOpen: 
         }
     }
 
-    fun wuenschen() {
+    fun wuenschen(v: WunschVorschlag? = null) {
         val t = eingabe.trim()
-        if (t.isEmpty()) return
+        if (v == null && t.isEmpty()) return
         scope.launch {
             try {
-                val a = withContext(Dispatchers.IO) { client.wuenschen(t) }
+                // Steht schon da: zur Titelseite statt eines Wunschs.
+                val da = v?.itemId?.takeIf { v.schonDa }
+                if (da != null) {
+                    onOpen(withContext(Dispatchers.IO) { client.item(da) }.item)
+                    return@launch
+                }
+                val a = withContext(Dispatchers.IO) {
+                    if (v == null) client.wuenschen(t)
+                    else client.wuenschen(v.titel, v.jahr, art = v.art, tmdbId = v.tmdbId.toLongOrNull(),
+                                          originaltitel = v.originaltitel, imdbId = v.imdbId)
+                }
                 schonDa = a.schonDa
                 fehler = null
                 a.wunsch?.let { w ->
                     eingabe = ""
+                    vorschlaege = emptyList()
                     hinweis = w.rueckmeldung
                     stand++
                 }
@@ -289,6 +324,7 @@ internal fun TvWuensche(client: ApiClient, verwaltung: Boolean = false, onOpen: 
                     TvButton(tx(R.string.wuenschen)) { wuenschen() }
                 }
                 Spacer(Modifier.height(8.dp))
+                vorschlaege.forEach { v -> TvVorschlagZeile(client, v) { wuenschen(v) } }
                 Text(tx(R.string.der_besitzer_sieht_den_titel),
                      color = Tv.label3, fontSize = 15.sp)
                 hinweis?.let { Text(it, color = Tv.good, fontSize = 17.sp) }
@@ -300,12 +336,12 @@ internal fun TvWuensche(client: ApiClient, verwaltung: Boolean = false, onOpen: 
         when {
             liste == null -> item { TvLadeZeile() }
             liste.isEmpty() -> item { Text(tx(R.string.noch_keine_wuensche), color = Tv.label2, fontSize = 20.sp) }
-            else -> items(liste, key = { it.id }) { w -> TvWunschZeile(w, verwaltung) { weg = w } }
+            else -> items(liste, key = { it.id }) { w -> TvWunschZeile(w) { weg = w } }
         }
     }
 
     weg?.let { w ->
-        val art = w.wegArt(verwaltung) ?: WunschWeg.LOESCHEN
+        val art = w.wegArt ?: WunschWeg.LOESCHEN
         val austreten = art == WunschWeg.AUSTRETEN
         TvFrage(
             titel = tx(if (austreten) R.string.nicht_mehr_wuenschen_frage else R.string.wunsch_loeschen_frage),
@@ -317,7 +353,7 @@ internal fun TvWuensche(client: ApiClient, verwaltung: Boolean = false, onOpen: 
             hinweis = null
             scope.launch {
                 try {
-                    withContext(Dispatchers.IO) { client.wunschWeg(w.id, art) }
+                    withContext(Dispatchers.IO) { client.wunschLoeschen(w.id) }
                     fehler = null
                 } catch (e: BobineException) {
                     // 409 nicht_offen: Der Satz des Servers sagt, warum.
@@ -329,12 +365,53 @@ internal fun TvWuensche(client: ApiClient, verwaltung: Boolean = false, onOpen: 
     }
 }
 
+/** Ein Vorschlag beim Wünschen: Poster, Titel, Jahr · Art · Originaltitel, rechts der Stand. */
+@Composable
+private fun TvVorschlagZeile(client: ApiClient, v: WunschVorschlag, onWahl: () -> Unit) {
+    var fokussiert by remember { mutableStateOf(false) }
+    Row(
+        Modifier
+            .widthIn(max = 980.dp)
+            .fillMaxWidth()
+            .onFocusChanged { fokussiert = it.isFocused }
+            .clickable(role = Role.Button, onClick = onWahl)
+            .clip(RoundedCornerShape(14.dp))
+            .background(if (fokussiert) Color(0x33FFFFFF) else Color.Transparent)
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.width(44.dp).height(66.dp).clip(RoundedCornerShape(6.dp)).background(Color(0x1FFFFFFF))) {
+            client.bildUrl(v.poster)?.let { url ->
+                AsyncImage(model = url, contentDescription = null, contentScale = ContentScale.Crop,
+                           modifier = Modifier.fillMaxSize())
+            }
+        }
+        Spacer(Modifier.width(16.dp))
+        Column(Modifier.weight(1f)) {
+            Text(v.titel, fontSize = 20.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            val zusatz = listOfNotNull(v.jahr.takeIf { it > 0 }?.toString(),
+                tx(if (v.istSerie) R.string.wv_serie else R.string.wv_film), v.originaltitel)
+            Text(zusatz.joinToString(" · "), color = Tv.label2, fontSize = 15.sp,
+                 maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        val marke = when {
+            v.schonDa -> tx(R.string.wv_schon_da)
+            v.schonGewuenscht -> tx(R.string.wv_schon_gewuenscht)
+            else -> null
+        }
+        marke?.let {
+            Text(it, color = if (v.schonDa) Tv.good else Tv.label2, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
+                 modifier = Modifier.clip(CircleShape).background(Color(0x3D787880))
+                     .padding(horizontal = 14.dp, vertical = 5.dp))
+        }
+    }
+}
+
 /** Ein Wunsch: Titel, von wem, rechts der Stand. Fokussierbar, damit sich die Liste blättern lässt. */
 @Composable
-private fun TvWunschZeile(w: Wish, verwaltung: Boolean, onWeg: () -> Unit) {
+private fun TvWunschZeile(w: Wish, onWeg: () -> Unit) {
     var fokussiert by remember { mutableStateOf(false) }
-    // Die Verwaltung löscht jeden Wunsch, wie im Browser.
-    val art = w.wegArt(verwaltung)
+    val art = w.wegArt
     Row(
         Modifier
             .widthIn(max = 980.dp)

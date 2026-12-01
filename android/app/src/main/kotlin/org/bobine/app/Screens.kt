@@ -889,7 +889,18 @@ fun ProfileScreen(
                     if (model.hasFfmpeg) ""
                     else tx(R.string.ffmpeg_fehlt_auf_dem_server),
                 color = Bobine.label3, fontSize = 12.sp,
-                modifier = Modifier.padding(top = 8.dp, bottom = 28.dp))
+                modifier = Modifier.padding(top = 8.dp))
+            // Quellenangabe für TMDb, wie TMDb sie von Apps mit seiner
+            // Schnittstelle verlangt: Logo und Hinweis, klein.
+            Row(verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.padding(top = 14.dp, bottom = 28.dp)) {
+                androidx.compose.foundation.Image(
+                    painter = androidx.compose.ui.res.painterResource(R.drawable.tmdb_logo),
+                    contentDescription = "TMDb", // sprache: fest
+                    modifier = Modifier.height(10.dp))
+                Spacer(Modifier.width(10.dp))
+                Text(tx(R.string.tmdb_hinweis), color = Bobine.label3, fontSize = 12.sp)
+            }
         }
     }
 

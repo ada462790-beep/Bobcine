@@ -2612,6 +2612,30 @@ private fun stoebernTests() {
                     "gesamt":2,"offset":1,"weiter":false,"genres":[]}""")
             pfad == "/api/v1/items" -> fakeAntwort(ex, 200,
                 """{"items":[],"gesamt":0,"offset":0,"weiter":false,"genres":[]}""")
+            pfad == "/api/v1/wishes/vorschlaege" -> fakeAntwort(ex, 200,
+                """{"vorschlaege":[
+                    {"art":"movie","titel":"Dune","originaltitel":"Dune: Part One","jahr":2021,"tmdbId":"438631",
+                     "imdbId":"tt1160419","poster":"/api/v1/wishes/poster/w92/d.jpg","schonDa":false,"schonGewuenscht":true},
+                    {"art":"series","titel":"Dune: Prophecy","jahr":2024,"tmdbId":"90228","schonDa":true,"itemId":"s1","schonGewuenscht":false},
+                    {"art":"movie","jahr":1984,"tmdbId":"841"}]}""")
+            pfad == "/api/v1/untertitel/verfuegbar" -> fakeAntwort(ex, 200, """{"verfuegbar":true,"sprachen":["de","en"]}""")
+            pfad == "/api/v1/items/film1/untertitel/suche" -> fakeAntwort(ex, 200,
+                """{"treffer":[
+                    {"id":"1","dateiId":11,"sprache":"en","downloads":900,"release":"Film.2021.WEB"},
+                    {"id":"2","dateiId":22,"sprache":"de","downloads":10,"hashTreffer":true,"dateiname":"film.de.srt","hoergeschaedigt":true},
+                    {"id":"3","dateiId":0,"sprache":"de"}],
+                   "datei":"mp4","sprachen":["de","en"],"hash":true}""")
+            pfad == "/api/v1/items/film1/untertitel" && ex.requestMethod == "POST" -> {
+                val koerper = ex.requestBody.readBytes().toString(Charsets.UTF_8)
+                synchronized(anfragen) { anfragen.add("KÖRPER $koerper") }
+                fakeAntwort(ex, 200, """{"tracks":[{"index":0,"kind":"video"},
+                    {"index":3,"kind":"subtitle","language":"de","external":true}],"neu":3,"rest":17}""")
+            }
+            // Zwei Fassungen: der Server stellt die direkt abspielbare vorn.
+            pfad == "/api/v1/items/film1" -> fakeAntwort(ex, 200,
+                """{"item":{"id":"film1","title":"F","kind":"movie"},"files":[
+                    {"id":"mp4","container":"mp4","partNo":1},
+                    {"id":"mkv","container":"mkv","partNo":1}]}""")
             pfad == "/api/v1/persons/Tom%20Hanks" -> fakeAntwort(ex, 200,
                 """{"name":"Tom Hanks","bio":"B","bioSprache":"de","bild":"/api/v1/persons/Tom%20Hanks/bild"}""")
             else -> fakeAntwort(ex, 404, """{"error":"nicht gefunden"}""")
@@ -2650,6 +2674,48 @@ private fun stoebernTests() {
         gleich("Leiste gezählt", 2, bs.anzahl("A"))
         pruefe("Leiste mit Art und Genre", anfragen.any {
             it.startsWith("GET /api/v1/items/letters?") && "kind=movie" in it && "genre=Drama" in it })
+
+        // Fassungen: die App meldet, was sie kann, und startet, was der Server vorn hinstellt.
+        val profil = DeviceProfile("T", "phone", listOf("h264", "hevc"), listOf("mp4", "mkv"),
+            listOf("aac"), 2160, true)
+        val film = c.item("film1", profil)
+        gleich("Start: die erste Fassung des Servers", "mp4", Fassungen.datei(film.files, null)?.id)
+        gleich("gewählte Fassung bleibt", "mkv", Fassungen.datei(film.files, "mkv")?.id)
+        pruefe("Titel mit Fähigkeiten des Geräts", anfragen.any {
+            it.startsWith("GET /api/v1/items/film1?") && "codecs=h264%2Chevc" in it &&
+                "containers=mp4%2Cmkv" in it && "maxHeight=2160" in it && "hdr=1" in it })
+
+        // Wünschen mit Vorschlägen: was TMDb kennt, über den Server.
+        val vs = c.wunschVorschlaege("  dune ")
+        pruefe("Vorschläge: Suche getrimmt", anfragen.any { it.startsWith("GET /api/v1/wishes/vorschlaege?q=dune") })
+        gleich("Vorschläge: kaputter Eintrag fällt weg", listOf("438631", "90228"), vs.liste.map { it.tmdbId })
+        gleich("Vorschlag: Originaltitel", "Dune: Part One", vs.liste[0].originaltitel)
+        pruefe("Vorschlag: schon gewünscht", vs.liste[0].schonGewuenscht && !vs.liste[0].schonDa)
+        pruefe("Vorschlag: Serie schon da", vs.liste[1].istSerie && vs.liste[1].schonDa && vs.liste[1].itemId == "s1")
+        gleich("Vorschlag: Poster mit Schlüssel", "$adresse/api/v1/wishes/poster/w92/d.jpg?key=K1",
+            c.bildUrl(vs.liste[0].poster))
+        pruefe("ohne Schlüssel erkannt", WunschVorschlaege.from(Json.parse("""{"vorschlaege":[],"ohneSchluessel":true}""")).ohneSchluessel)
+        pruefe("ein Zeichen: nicht fragen", !WunschVorschlaege.fragen(" d "))
+        pruefe("zwei Zeichen: fragen", WunschVorschlaege.fragen("du"))
+
+        // Untertitel suchen und holen.
+        val ut = c.untertitelVerfuegbar()
+        pruefe("Untertitel verfügbar", ut.verfuegbar && ut.sprachen == listOf("de", "en"))
+        val su = c.untertitelSuchen("film1", "mp4")
+        pruefe("Untertitelsuche mit Datei, ohne Sprachen", anfragen.any {
+            it.startsWith("GET /api/v1/items/film1/untertitel/suche?") && "datei=mp4" in it && "sprachen" !in it })
+        gleich("Treffer: passender zuerst, unvollständiger weg", listOf(22, 11), su.treffer.map { it.dateiId })
+        gleich("Treffer: Name aus Release", "Film.2021.WEB", su.treffer[1].name)
+        gleich("Treffer: sonst Dateiname", "film.de.srt", su.treffer[0].name)
+        c.untertitelSuchen("film1", null, listOf("de", "fr"), "Dune")
+        pruefe("Untertitelsuche mit Sprachen und Name", anfragen.any {
+            "untertitel/suche?" in it && "sprachen=de%2Cfr" in it && "name=Dune" in it && "datei" !in it })
+        val geholt = c.untertitelHolen("film1", su.datei, su.treffer[0])
+        gleich("geholte Spur", 3, geholt.spur?.index)
+        gleich("Rest heute", 17, geholt.rest)
+        pruefe("Holen schickt Datei, Treffer und Art", anfragen.any {
+            it.startsWith("KÖRPER ") && "\"datei\":\"mp4\"" in it && "\"dateiId\":22" in it &&
+                "\"sprache\":\"de\"" in it && "\"hoergeschaedigt\":true" in it && "\"erzwungen\":false" in it })
 
         val p = c.person("Tom Hanks")
         gleich("Person mit Leerzeichen im Pfad", "Tom Hanks", p?.name)
@@ -3008,10 +3074,11 @@ private fun abgleichWebTests() {
     gleich("Titel darin zählen", listOf("m"), ReihenAuswahl.auswahl(alle, "reloaded", ReihenSortierung.NAME).map { it.id })
     gleich("ohne Akzente", listOf("z"), ReihenAuswahl.auswahl(alle, "cafe", ReihenSortierung.NAME).map { it.id })
 
-    // Wünsche: die Verwaltung löscht jeden.
+    // Wünsche: fremde löscht nur die Verwaltung am Computer — hier nie.
     val fremd = Wish.from(Json.parse("""{"id":"w","title":"T","state":"done","by":"Kim"}"""))
-    pruefe("fremder erledigter Wunsch: sonst nicht löschbar", fremd.wegArt == null)
-    gleich("die Verwaltung löscht ihn", WunschWeg.VERWALTUNG, fremd.wegArt(verwaltung = true))
+    pruefe("fremder erledigter Wunsch: nicht löschbar", fremd.wegArt == null)
+    val fremdOffen = Wish.from(Json.parse("""{"id":"w","title":"T","state":"open","by":"Kim"}"""))
+    pruefe("fremder offener Wunsch: nicht löschbar", fremdOffen.wegArt == null)
     val dabei = Wish.from(Json.parse("""{"id":"w","title":"T","state":"open","by":"Kim","dabei":true}"""))
-    gleich("angeschlossen: austreten, auch für die Verwaltung", WunschWeg.AUSTRETEN, dabei.wegArt(verwaltung = true))
+    gleich("angeschlossen: austreten", WunschWeg.AUSTRETEN, dabei.wegArt)
 }

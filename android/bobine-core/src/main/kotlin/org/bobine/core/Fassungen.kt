@@ -14,9 +14,10 @@ package org.bobine.core
  * Zwei Fälle, die beide mehrere Dateien zu einem Titel bedeuten:
  *
  *  - **Fassungen**: mehrere Dateien mit Teil 1 — derselbe Film in MKV mit
- *    1080p und als AVI mit 400p. „Ansehen" fragt dann zuerst nach der
- *    Qualität. Der Server liefert sie schon geordnet: die bevorzugte vorn,
- *    dann die mit der höchsten Auflösung. Die erste ist darum der Standard.
+ *    1080p und als AVI mit 400p. Der Server liefert sie geordnet — vorn
+ *    die, die er für dieses Gerät zum Start wählt (die App schickt dazu
+ *    ihre Fähigkeiten mit, siehe [ApiClient.item]). „Ansehen" startet die
+ *    erste; eine andere wählt jeder im Player unter „Qualität".
  *  - **Teile**: Dateien mit Teil 1, 2, 3 … („Apocalypse Now (1979) a.avi",
  *    „b.avi", „c.avi") — ein Film, der nacheinander läuft.
  *

@@ -293,6 +293,19 @@ internal fun TvProfil(
             TvFuss(tx(R.string.bobine_ist_freie_software_du) +
                        if (info.ffmpeg) "" else tx(R.string.ffmpeg_fehlt_auf_dem_server))
         }
+        // Quellenangabe für TMDb, wie TMDb sie von Apps mit seiner
+        // Schnittstelle verlangt: Logo und Hinweis, klein.
+        item {
+            Row(verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.padding(start = 20.dp, top = 14.dp)) {
+                androidx.compose.foundation.Image(
+                    painter = androidx.compose.ui.res.painterResource(R.drawable.tmdb_logo),
+                    contentDescription = "TMDb", // sprache: fest
+                    modifier = Modifier.height(14.dp))
+                Spacer(Modifier.width(14.dp))
+                Text(tx(R.string.tmdb_hinweis), color = Tv.label3, fontSize = 15.sp)
+            }
+        }
     }
 
     sprachwahl?.let { key ->

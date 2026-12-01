@@ -11,6 +11,31 @@ plugins {
     alias(libs.plugins.compose.compiler)
 }
 
+// Feste Release-Signatur — nur, wenn die Umgebung sie mitbringt (in der CI
+// aus den Geheimnissen des Repositorys, siehe .github/workflows/apps.yml):
+//
+//   BOBINE_KEYSTORE           Pfad zur Schlüsseldatei (.jks)
+//   BOBINE_KEYSTORE_PASSWORT  Passwort der Schlüsseldatei
+//   BOBINE_KEY_ALIAS          Name des Schlüssels darin
+//   BOBINE_KEY_PASSWORT       Passwort des Schlüssels
+//
+// Fehlt eine davon, baut Gradle wie bisher: Debug signiert mit dem
+// Debug-Schlüssel, Release bleibt unsigniert. Kein Schlüssel und kein
+// Passwort steht je im Quelltext.
+val releaseSignatur: Map<String, String>? = listOf(
+    "BOBINE_KEYSTORE", "BOBINE_KEYSTORE_PASSWORT", "BOBINE_KEY_ALIAS", "BOBINE_KEY_PASSWORT",
+).associateWith { System.getenv(it).orEmpty() }
+    .takeIf { werte -> werte.values.all { it.isNotBlank() } && file(werte.getValue("BOBINE_KEYSTORE")).isFile }
+
+// Fire TV: `gradle :tv:assembleRelease -PfireTv=true`. Der Unterschied
+// steht allein im Manifest: android.software.leanback ist dann keine
+// Pflicht. Für Google Play bleibt es eine — sonst böte Play die
+// Fernseher-App auch Handys an. Ein Berührungsbildschirm ist nie Pflicht.
+// minSdk 26 passt für beide: Fire OS 7 (API 28) und Fire OS 8 (API 30)
+// liegen darüber; nur Geräte, die noch auf Fire OS 6 (API 25) stehen,
+// bleiben aussen vor.
+val fireTv = (findProperty("fireTv") as String?)?.toBoolean() == true
+
 android {
     namespace = "org.bobine.tv"
     compileSdk = 35
@@ -18,13 +43,30 @@ android {
     defaultConfig {
         applicationId = "org.bobine.tv"
         minSdk = 26
+        // Für Fernseher verlangt Google Play targetSdk 34 — 35 reicht.
         targetSdk = 35
         versionCode = 1
         versionName = "0.1.0"
+        manifestPlaceholders["leanbackPflicht"] = (!fireTv).toString()
+    }
+
+    signingConfigs {
+        releaseSignatur?.let { s ->
+            create("release") {
+                storeFile = file(s.getValue("BOBINE_KEYSTORE"))
+                storePassword = s.getValue("BOBINE_KEYSTORE_PASSWORT")
+                keyAlias = s.getValue("BOBINE_KEY_ALIAS")
+                keyPassword = s.getValue("BOBINE_KEY_PASSWORT")
+            }
+        }
     }
 
     buildTypes {
         release {
+            // Ausdrücklich: eine Release-Fassung lässt sich nicht von aussen
+            // untersuchen (Play lehnt debuggable ohnehin ab).
+            isDebuggable = false
+            signingConfigs.findByName("release")?.let { signingConfig = it }
             isMinifyEnabled = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"),
                           "proguard-rules.pro")

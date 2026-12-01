@@ -808,7 +808,7 @@ private fun TvHome(client: ApiClient, me: Me, info: TvServerInfo, onAbmelden: ()
     val spielt = laeuft
     if (spielt != null) {
         key(spielt) {
-            TvPlayer(client, spielt, prefs, verwalter = me.account.isAdmin, onPref = { k, w -> prefSetzen(k, w) }) {
+            TvPlayer(client, spielt, prefs, onPref = { k, w -> prefSetzen(k, w) }) {
                 laeuft = null
                 // Zurück auf eine Titelseite, die neu lädt — der Stand hat sich geändert.
                 titelStand++
@@ -911,7 +911,7 @@ private fun TvHome(client: ApiClient, me: Me, info: TvServerInfo, onAbmelden: ()
                         onGelesen = { ungelesen = 0 },
                         onOpen = titelOeffnen,
                         onHome = { bereich = TvBereich.HOME })
-                    TvBereich.WUENSCHE -> TvWuensche(client, verwaltung = me.account.isAdmin, onOpen = titelOeffnen)
+                    TvBereich.WUENSCHE -> TvWuensche(client, onOpen = titelOeffnen)
                     TvBereich.PROFIL -> TvProfil(client, ich, prefs, info,
                         onPref = { k, w -> if (k == Sprachen.PREF) spracheSetzen(w) else prefSetzen(k, w) },
                         onIch = { ich = it },

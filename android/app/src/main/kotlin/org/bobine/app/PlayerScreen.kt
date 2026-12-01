@@ -191,7 +191,7 @@ fun PlayerScreen(model: BobineViewModel, start: Abspielen, onClose: () -> Unit) 
 }
 
 /** Welches Feld über dem Bild offen ist — oder keines. */
-private enum class Offen { TON, UNTERTITEL, FOLGEN, QUALITAET }
+private enum class Offen { TON, UNTERTITEL, UT_SUCHE, FOLGEN, QUALITAET }
 
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 @Composable
@@ -239,11 +239,10 @@ private fun Wiedergabe(
     var trickplay by remember { mutableStateOf<Trickplay?>(null) }
     var spultBei by remember { mutableStateOf<Long?>(null) }
     // „Qualität": die Stufe für dieses Gerät (Original, 1080p · 8 Mbit/s …,
-    // Auto), die Fassungen des Titels, welche läuft und welche Standard ist.
+    // Auto), die Fassungen des Titels und welche gerade läuft.
     var stufe by remember { mutableStateOf(Qualitaetswahl.lesen(context)) }
     var fassungen by remember { mutableStateOf<List<MediaFile>>(emptyList()) }
     var fassungId by remember { mutableStateOf<String?>(null) }
-    var standardId by remember { mutableStateOf<String?>(null) }
 
     // Ton und Untertitel: was gewählt ist, und ob das Feld dazu offen ist.
     var wahl by remember { mutableStateOf(Spuren.Wahl()) }
@@ -253,6 +252,13 @@ private fun Wiedergabe(
     var utBereit by remember { mutableStateOf(emptySet<Int>()) }
     // Die HLS-Sitzung, falls umgewandelt wird — beim Schliessen beenden.
     var hlsSitzung by remember { mutableStateOf<HlsSitzung?>(null) }
+    // Untertitel bei OpenSubtitles suchen (über den Server): ob das geht,
+    // die Treffer, ob gerade gesucht wird, und welcher gerade geholt wird.
+    var utStand by remember { mutableStateOf<UntertitelStand?>(null) }
+    var utTreffer by remember { mutableStateOf<UntertitelSuche?>(null) }
+    var utSucht by remember { mutableStateOf(false) }
+    var utFehler by remember { mutableStateOf<String?>(null) }
+    var utHolt by remember { mutableStateOf<Int?>(null) }
     var offen by remember { mutableStateOf<Offen?>(null) }
     // Erst sichtbar, wenn Media3 es meldet — sonst stünden Titel und
     // Zahnrad da, die Zeitleiste aber nicht.
@@ -475,20 +481,45 @@ private fun Wiedergabe(
         onFassung(f.id, stelle, spuren(), wahl, tx(R.string.pl_fassung_x, name))
     }
 
-    /** Verwaltung: die laufende Fassung für alle zum Standard machen. */
-    fun alsStandard() {
-        val id = fassungId ?: return
-        offen = null
+    /** Untertitel für die laufende Datei suchen — in den Sprachen des Profils. */
+    fun untertitelSuchen() {
+        val d = datei ?: return
+        offen = Offen.UT_SUCHE
+        utSucht = true
+        utFehler = null
+        utTreffer = null
         scope.launch {
-            val r = model.abfragen { it.fassungAlsStandard(item.id, id) }
-            if (r.fehler == null) {
-                standardId = id
-                kurzHinweis = tx(R.string.pl_gilt_fuer_alle)
+            val r = model.abfragen { it.untertitelSuchen(item.id, d.id) }
+            utSucht = false
+            utTreffer = r.wert
+            utFehler = r.fehler
+        }
+    }
+
+    /**
+     * Einen Treffer holen: Der Server legt ihn bei sich ab und meldet die
+     * neuen Spuren. Die geholte wird gleich gewählt — sie kommt, sobald der
+     * Server sie als WebVTT fertig hat, wie jede andere Textspur.
+     */
+    fun untertitelHolen(t: UntertitelTreffer) {
+        val d = datei ?: return
+        if (utHolt != null) return
+        utHolt = t.dateiId
+        scope.launch {
+            val r = model.abfragen { it.untertitelHolen(item.id, d.id, t) }
+            utHolt = null
+            val geholt = r.wert
+            val hinweis = if (geholt == null) {
+                r.fehler
             } else {
-                kurzHinweis = r.fehler
+                if (datei?.id == d.id) datei = datei?.copy(tracks = geholt.tracks)
+                offen = null
+                geholt.spur?.let { untertitelWaehlen(it) }
+                tx(R.string.ut_geholt)
             }
+            kurzHinweis = hinweis
             delay(2500)
-            kurzHinweis = null
+            if (kurzHinweis == hinweis) kurzHinweis = null
         }
     }
 
@@ -533,6 +564,13 @@ private fun Wiedergabe(
         item.parentId?.let { staffelLaden(it) } ?: run { folgenListe = emptyList() }
     }
 
+    // Ob sich Untertitel suchen lassen — für Filme und einzelne Folgen.
+    LaunchedEffect(item.id) {
+        if (item.kind == "movie" || item.kind == "episode") {
+            utStand = withContext(Dispatchers.IO) { oderNull { model.client.untertitelVerfuegbar() } }
+        }
+    }
+
     // Vorbereiten: Datei holen, Plan erfragen, Spuren vorbelegen, Adresse bauen.
     LaunchedEffect(item.id) {
         val d = model.fetch { it.item(item.id) }
@@ -563,7 +601,6 @@ private fun Wiedergabe(
         vorher = stelle.vorher
         fassungen = Fassungen.liste(d.files)
         fassungId = erste.id
-        standardId = fassungen.firstOrNull()?.id
         // Der Vorspann liegt im ersten Teil; in Teil 2 wäre die Marke falsch.
         // Es gelten die Marken der Fassung, die wirklich läuft (jeDatei).
         val marken = d.marken(erste.id)
@@ -803,15 +840,14 @@ private fun Wiedergabe(
     /** Die Abschnitte des offenen Felds. */
     fun abschnitte(feld: Offen): List<Spurabschnitt> = when (feld) {
         Offen.FOLGEN -> emptyList()
-        // Wie im Browser (qualitaetPanel): oben die Fassungen, darunter die
-        // Stufen fürs Umwandeln, für Verwalter „Diese Fassung als Standard".
+        // Wie im Browser (qualitaetPanel): oben die Fassungen — wählen darf
+        // jeder —, darunter die Stufen fürs Umwandeln. Welche Fassung für
+        // alle zuerst startet, legt die Verwaltung am Computer fest.
         Offen.QUALITAET -> buildList {
-            val standard = standardId ?: fassungen.firstOrNull()?.id
             if (fassungen.size > 1) {
                 val namen = Fassungen.namen(fassungen)
                 add(Spurabschnitt(tx(R.string.pl_fassung), fassungen.mapIndexed { i, f ->
-                    Spureintrag(if (f.id == standard) namen[i] + " · " + tx(R.string.pl_standard) else namen[i],
-                        gewaehlt = f.id == fassungId, onClick = { fassungWechseln(f) })
+                    Spureintrag(namen[i], gewaehlt = f.id == fassungId, onClick = { fassungWechseln(f) })
                 }))
             }
             val quelle = datei?.height
@@ -826,11 +862,6 @@ private fun Wiedergabe(
                 add(Spureintrag(Qualitaet.name(Qualitaet.AUTO), gewaehlt = jetzt == Qualitaet.AUTO,
                     onClick = { qualitaetWaehlen(Qualitaet.AUTO) }))
             }))
-            if (model.isAdmin && fassungen.size > 1) {
-                add(Spurabschnitt(tx(R.string.pl_fuer_alle), listOf(
-                    if (fassungId == standard) Spureintrag(tx(R.string.pl_ist_standard), gedaempft = true)
-                    else Spureintrag(tx(R.string.pl_als_standard), onClick = { alsStandard() }))))
-            }
         }
         Offen.TON -> buildList {
             val ton = Spuren.ton(spuren())
@@ -852,6 +883,35 @@ private fun Wiedergabe(
                 text.forEach { t ->
                     add(Spureintrag(t.anzeigename, gewaehlt = wahl.untertitel == t.index,
                         onClick = { untertitelWaehlen(t) }))
+                }
+                if (utStand?.verfuegbar == true) {
+                    add(Spureintrag(tx(R.string.ut_suchen), onClick = { untertitelSuchen() }))
+                }
+            }))
+        }
+        Offen.UT_SUCHE -> {
+            val su = utTreffer
+            listOf(Spurabschnitt(tx(R.string.ut_treffer), buildList {
+                when {
+                    utSucht -> add(Spureintrag(tx(R.string.ut_sucht), gedaempft = true))
+                    su == null -> add(Spureintrag(utFehler ?: tx(R.string.das_hat_nicht_geklappt), gedaempft = true))
+                    su.treffer.isEmpty() -> add(Spureintrag(tx(R.string.ut_nichts), gedaempft = true))
+                    else -> {
+                        su.treffer.forEach { t ->
+                            if (utHolt == t.dateiId) {
+                                add(Spureintrag(tx(R.string.ut_holt), gedaempft = true))
+                                return@forEach
+                            }
+                            val merkmale = listOfNotNull(
+                                tx(R.string.ut_passt_genau).takeIf { t.hashTreffer },
+                                tx(R.string.ut_maschinell).takeIf { t.maschinell },
+                                tx(R.string.ut_hoergeschaedigt).takeIf { t.hoergeschaedigt },
+                                tx(R.string.ut_erzwungen).takeIf { t.erzwungen })
+                            val text = (listOf(t.sprache.uppercase(), t.name) + merkmale).joinToString(" · ")
+                            add(Spureintrag(text, onClick = { untertitelHolen(t) }))
+                        }
+                        if (!su.hash) add(Spureintrag(tx(R.string.ut_nicht_genau), gedaempft = true))
+                    }
                 }
             }))
         }
@@ -981,7 +1041,7 @@ private fun Wiedergabe(
         // Rechts unten über der Zeitleiste: Untertitel und Ton — nur, wenn
         // es etwas zu wählen gibt (oder der Vorspann zu markieren ist).
         val zeigeTon = Spuren.ton(spuren()).size > 1
-        val zeigeText = Spuren.text(spuren()).isNotEmpty()
+        val zeigeText = Spuren.text(spuren()).isNotEmpty() || utStand?.verfuegbar == true
         // „Qualität" (Zahnrad) gibt es immer: Stufen fürs Umwandeln, dazu die Fassungen.
         if (p != null && (steuerungSichtbar || offen != null) &&
             naechstes == null && !imFenster) {
@@ -998,8 +1058,9 @@ private fun Wiedergabe(
                     }
                 }
                 if (zeigeText) {
-                    SpurKnopf(Spurfeld.UNTERTITEL, offen == Offen.UNTERTITEL) {
-                        offen = if (offen == Offen.UNTERTITEL) null else Offen.UNTERTITEL
+                    val utOffen = offen == Offen.UNTERTITEL || offen == Offen.UT_SUCHE
+                    SpurKnopf(Spurfeld.UNTERTITEL, utOffen) {
+                        offen = if (utOffen) null else Offen.UNTERTITEL
                     }
                 }
                 if (zeigeTon) {

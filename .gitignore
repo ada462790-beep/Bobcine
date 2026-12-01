@@ -48,3 +48,7 @@ desktop/windows/installer/bobine.ico
 desktop/windows/installer/MicrosoftEdgeWebview2Setup.exe
 desktop/windows/dist/
 desktop/windows/selbsttest/
+
+# Schlüssel für die Release-Signatur gehören nie ins Repository.
+*.jks
+*.keystore

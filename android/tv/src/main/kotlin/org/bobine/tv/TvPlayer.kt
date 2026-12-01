@@ -91,15 +91,14 @@ import org.bobine.core.*
  * Mitteltaste öffnet das Feld, das die Fernbedienung dann für sich hat.
  *
  * Was als Nächstes kommt, entscheidet [AmStueck] in bobine-core, genau wie
- * auf dem Telefon; den Vorspann für eine Serie markiert man im Browser
- * oder am Telefon — der Fernseher hat keinen Entsperr-Dialog dafür.
+ * auf dem Telefon; den Vorspann für eine Serie markiert die Verwaltung am
+ * Computer — auf dem Fernseher gibt es keine Verwaltung.
  */
 @Composable
 internal fun TvPlayer(
     client: ApiClient,
     start: TvAbspielen,
     prefs: Map<String, String>,
-    verwalter: Boolean = false,
     onPref: (String, String) -> Unit,
     onClose: () -> Unit,
 ) {
@@ -171,7 +170,7 @@ internal fun TvPlayer(
         // Ein neuer Titel bekommt einen ganz neuen Player samt Zustand.
         key(aktuell.id, teilLauf) {
             TvWiedergabe(
-                client, aktuell, prefs, verwalter,
+                client, aktuell, prefs,
                 abSekunden = teilAb ?: if (aktuell.id == start.titel.id) startAb else null,
                 // Die gewählte Fassung gilt für ihren Titel, über alle Teile.
                 dateiId = fassungFuer?.takeIf { it.first == aktuell.id }?.second
@@ -207,7 +206,7 @@ internal fun TvPlayer(
 }
 
 /** Welches Feld offen ist. */
-private enum class TvFeld { TON, UNTERTITEL, FOLGEN, QUALITAET }
+private enum class TvFeld { TON, UNTERTITEL, UT_SUCHE, FOLGEN, QUALITAET }
 
 /**
  * Die Bildfläche von Media3 mit Griffen fürs Steuerkreuz: „hoch" bei
@@ -260,7 +259,6 @@ private fun TvWiedergabe(
     client: ApiClient,
     item: Item,
     prefs: Map<String, String>,
-    verwalter: Boolean,
     abSekunden: Double?,
     dateiId: String?,
     uebernahme: Pair<List<Track>, Spuren.Wahl>?,
@@ -290,11 +288,10 @@ private fun TvWiedergabe(
     var trickplay by remember { mutableStateOf<Trickplay?>(null) }
     var spultBei by remember { mutableStateOf<Long?>(null) }
     // „Qualität": die Stufe für dieses Gerät (Original, 1080p · 8 Mbit/s …,
-    // Auto), die Fassungen des Titels, welche läuft und welche Standard ist.
+    // Auto), die Fassungen des Titels und welche gerade läuft.
     var stufe by remember { mutableStateOf(Qualitaetswahl.lesen(context)) }
     var fassungen by remember { mutableStateOf<List<MediaFile>>(emptyList()) }
     var fassungId by remember { mutableStateOf<String?>(null) }
-    var standardId by remember { mutableStateOf<String?>(null) }
     var fehler by remember { mutableStateOf<String?>(null) }
     var detail by remember { mutableStateOf<ItemDetail?>(null) }
     var datei by remember { mutableStateOf<MediaFile?>(null) }
@@ -313,6 +310,13 @@ private fun TvWiedergabe(
     var utBereit by remember { mutableStateOf(emptySet<Int>()) }
     // Die HLS-Sitzung, falls umgewandelt wird — beim Schliessen beenden.
     var hlsSitzung by remember { mutableStateOf<HlsSitzung?>(null) }
+    // Untertitel bei OpenSubtitles suchen (über den Server): ob das geht,
+    // die Treffer, ob gerade gesucht wird, und welcher gerade geholt wird.
+    var utStand by remember { mutableStateOf<UntertitelStand?>(null) }
+    var utTreffer by remember { mutableStateOf<UntertitelSuche?>(null) }
+    var utSucht by remember { mutableStateOf(false) }
+    var utFehler by remember { mutableStateOf<String?>(null) }
+    var utHolt by remember { mutableStateOf<Int?>(null) }
     var offen by remember { mutableStateOf<TvFeld?>(null) }
     // Erst sichtbar, wenn Media3 es meldet — sonst stünden Titel und
     // Zahnrad da, die Zeitleiste aber nicht.
@@ -523,12 +527,62 @@ private fun TvWiedergabe(
         item.parentId?.let { staffelLaden(it) } ?: run { folgenListe = emptyList() }
     }
 
+    /** Untertitel für die laufende Datei suchen — in den Sprachen des Profils. */
+    fun untertitelSuchen() {
+        val d = datei ?: return
+        offen = TvFeld.UT_SUCHE
+        utSucht = true
+        utFehler = null
+        utTreffer = null
+        scope.launch {
+            try {
+                utTreffer = withContext(Dispatchers.IO) { client.untertitelSuchen(item.id, d.id) }
+            } catch (e: BobineException) {
+                utFehler = e.message
+            }
+            utSucht = false
+        }
+    }
+
+    /**
+     * Einen Treffer holen: Der Server legt ihn bei sich ab und meldet die
+     * neuen Spuren. Die geholte wird gleich gewählt — sie kommt, sobald der
+     * Server sie als WebVTT fertig hat, wie jede andere Textspur.
+     */
+    fun untertitelHolen(t: UntertitelTreffer) {
+        val d = datei ?: return
+        if (utHolt != null) return
+        utHolt = t.dateiId
+        scope.launch {
+            val hinweis = try {
+                val geholt = withContext(Dispatchers.IO) { client.untertitelHolen(item.id, d.id, t) }
+                if (datei?.id == d.id) datei = datei?.copy(tracks = geholt.tracks)
+                geholt.spur?.let { untertitelWaehlen(it) }
+                offen = null
+                tx(R.string.ut_geholt)
+            } catch (e: BobineException) {
+                e.message
+            }
+            utHolt = null
+            kurzHinweis = hinweis
+            delay(2500)
+            if (kurzHinweis == hinweis) kurzHinweis = null
+        }
+    }
+
     /** Zurück ins Bild: die Steuerung zeigen und ihr den Fokus geben. */
     fun zumBild() {
         offen = null
         ansicht?.let { v ->
             v.showController()
             v.requestFocus()
+        }
+    }
+
+    // Ob sich Untertitel suchen lassen — für Filme und einzelne Folgen.
+    LaunchedEffect(item.id) {
+        if (item.kind == "movie" || item.kind == "episode") {
+            utStand = withContext(Dispatchers.IO) { oderNull { client.untertitelVerfuegbar() } }
         }
     }
 
@@ -553,7 +607,6 @@ private fun TvWiedergabe(
             vorher = stelle.vorher
             fassungen = Fassungen.liste(d.files)
             fassungId = erste.id
-            standardId = fassungen.firstOrNull()?.id
             // Der Vorspann liegt im ersten Teil; in Teil 2 wäre die Marke falsch.
             // Es gelten die Marken der Fassung, die wirklich läuft (jeDatei).
             val marken = d.marken(erste.id)
@@ -773,23 +826,6 @@ private fun TvWiedergabe(
         onFassung(f.id, stelle, spuren(), wahl, tx(R.string.pl_fassung_x, name))
     }
 
-    /** Verwaltung: die laufende Fassung für alle zum Standard machen. */
-    fun alsStandard() {
-        val id = fassungId ?: return
-        zumBild()
-        scope.launch {
-            kurzHinweis = try {
-                withContext(Dispatchers.IO) { client.fassungAlsStandard(item.id, id) }
-                standardId = id
-                tx(R.string.pl_gilt_fuer_alle)
-            } catch (e: BobineException) {
-                e.message
-            }
-            delay(2500)
-            kurzHinweis = null
-        }
-    }
-
     /** Den Player freigeben und eine laufende Umwandlung gleich beenden. */
     fun freigeben() {
         player?.release()
@@ -869,7 +905,7 @@ private fun TvWiedergabe(
     DisposableEffect(Unit) { onDispose { standSichern(); freigeben() } }
 
     val zeigeTon = Spuren.ton(spuren()).size > 1
-    val zeigeText = Spuren.text(spuren()).isNotEmpty()
+    val zeigeText = Spuren.text(spuren()).isNotEmpty() || utStand?.verfuegbar == true
     // „Qualität" (Zahnrad) gibt es immer — darum ist immer etwas zu wählen.
     val etwasZuWaehlen = true
     // Die Bildfläche entsteht einmal; ihr Griff fürs Steuerkreuz liest
@@ -1135,14 +1171,14 @@ private fun TvWiedergabe(
     offen?.let { feld ->
         val abschnitte = when (feld) {
             TvFeld.FOLGEN -> emptyList()
-            // Wie im Browser (qualitaetPanel): oben die Fassungen, darunter
-            // die Stufen fürs Umwandeln, für Verwalter „Diese Fassung als Standard".
+            // Wie im Browser (qualitaetPanel): oben die Fassungen — wählen
+            // darf jeder —, darunter die Stufen fürs Umwandeln. Welche Fassung
+            // für alle zuerst startet, legt die Verwaltung am Computer fest.
             TvFeld.QUALITAET -> buildList {
-                val standard = standardId ?: fassungen.firstOrNull()?.id
                 if (fassungen.size > 1) {
                     val namen = Fassungen.namen(fassungen)
                     add(TvSpurabschnitt(tx(R.string.pl_fassung), fassungen.mapIndexed { i, f ->
-                        TvSpureintrag(if (f.id == standard) namen[i] + " · " + tx(R.string.pl_standard) else namen[i],
+                        TvSpureintrag(namen[i],
                             gewaehlt = f.id == fassungId, onClick = { fassungWechseln(f) })
                     }))
                 }
@@ -1158,10 +1194,6 @@ private fun TvWiedergabe(
                     add(TvSpureintrag(Qualitaet.name(Qualitaet.AUTO), gewaehlt = jetzt == Qualitaet.AUTO,
                         onClick = { qualitaetWaehlen(Qualitaet.AUTO) }))
                 }))
-                if (verwalter && fassungen.size > 1 && fassungId != standard) {
-                    add(TvSpurabschnitt(tx(R.string.pl_fuer_alle), listOf(
-                        TvSpureintrag(tx(R.string.pl_als_standard), gewaehlt = false, onClick = { alsStandard() }))))
-                }
             }
             TvFeld.TON -> listOf(TvSpurabschnitt(tx(R.string.tonspur), Spuren.ton(spuren()).mapIndexed { i, t ->
                 TvSpureintrag(t.anzeigename,
@@ -1175,9 +1207,38 @@ private fun TvWiedergabe(
                     add(TvSpureintrag(t.anzeigename, gewaehlt = wahl.untertitel == t.index,
                         onClick = { untertitelWaehlen(t) }))
                 }
+                if (utStand?.verfuegbar == true) {
+                    add(TvSpureintrag(tx(R.string.ut_suchen), gewaehlt = false, onClick = { untertitelSuchen() }))
+                }
             }))
+            TvFeld.UT_SUCHE -> {
+                val su = utTreffer
+                listOf(TvSpurabschnitt(tx(R.string.ut_treffer), buildList {
+                    when {
+                        utSucht -> add(TvSpureintrag(tx(R.string.ut_sucht), gewaehlt = false, onClick = {}))
+                        su == null -> add(TvSpureintrag(utFehler ?: tx(R.string.das_hat_nicht_geklappt),
+                                                        gewaehlt = false, onClick = {}))
+                        su.treffer.isEmpty() -> add(TvSpureintrag(tx(R.string.ut_nichts), gewaehlt = false, onClick = {}))
+                        else -> {
+                            su.treffer.forEach { t ->
+                                val merkmale = listOfNotNull(
+                                    tx(R.string.ut_passt_genau).takeIf { t.hashTreffer },
+                                    tx(R.string.ut_maschinell).takeIf { t.maschinell },
+                                    tx(R.string.ut_hoergeschaedigt).takeIf { t.hoergeschaedigt },
+                                    tx(R.string.ut_erzwungen).takeIf { t.erzwungen })
+                                val text = if (utHolt == t.dateiId) tx(R.string.ut_holt)
+                                           else (listOf(t.sprache.uppercase(), t.name) + merkmale).joinToString(" · ")
+                                add(TvSpureintrag(text, gewaehlt = false, onClick = { untertitelHolen(t) }))
+                            }
+                            if (!su.hash) add(TvSpureintrag(tx(R.string.ut_nicht_genau), gewaehlt = false, onClick = {}))
+                        }
+                    }
+                }))
+            }
         }
-        TvSpurfeld(abschnitte, onClose = { zumBild() })
+        // Ein neues Feld (oder die Treffer nach dem Suchen) bekommt ein neues
+        // Fenster — und damit den Fokus wieder auf dem ersten Eintrag.
+        key(feld, utSucht) { TvSpurfeld(abschnitte, onClose = { zumBild() }) }
     }
 }
 
@@ -1271,7 +1332,7 @@ private fun TvSpurKnopf(
     val glyph = if (fokussiert) Color.Black else Color.White
     // Nur ein Symbol: der Name für Bildschirmleser (und den Rundgang).
     val name = tx(when (feld) {
-        TvFeld.UNTERTITEL -> R.string.untertitel
+        TvFeld.UNTERTITEL, TvFeld.UT_SUCHE -> R.string.untertitel
         TvFeld.TON -> R.string.tonspur
         TvFeld.FOLGEN -> R.string.folgen_2
         TvFeld.QUALITAET -> R.string.pl_qualitaet
@@ -1287,7 +1348,7 @@ private fun TvSpurKnopf(
         contentAlignment = Alignment.Center,
     ) {
         when (feld) {
-            TvFeld.UNTERTITEL -> TvSprechblase(glyph, Modifier.size(30.dp))
+            TvFeld.UNTERTITEL, TvFeld.UT_SUCHE -> TvSprechblase(glyph, Modifier.size(30.dp))
             TvFeld.TON -> TvTonBalken(glyph, Modifier.size(30.dp))
             TvFeld.FOLGEN -> TvFolgenStriche(glyph, Modifier.size(30.dp))
             TvFeld.QUALITAET -> TvZahnrad(glyph, Modifier.size(30.dp))

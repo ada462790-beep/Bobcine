@@ -78,6 +78,32 @@ für Android 13), TV-Kästchen, Benachrichtigungssymbol `ic_stat_bobine` und
 `symbol-512.png` stammen aus dem Bobine-Logo („runde Filmspule"), erzeugt
 mit `logo_bauen.py`.
 
+## Für die Stores bauen
+
+```bash
+gradle :app:bundleRelease :tv:bundleRelease     # App Bundles für Google Play
+gradle :tv:assembleRelease -PfireTv=true        # APK für den Appstore von Amazon
+```
+
+**Signatur.** Release-Fassungen sind nie `debuggable`. Signiert werden sie
+nur, wenn die Umgebung den Schlüssel mitbringt — `BOBINE_KEYSTORE` (Pfad zur
+`.jks`), `BOBINE_KEYSTORE_PASSWORT`, `BOBINE_KEY_ALIAS`,
+`BOBINE_KEY_PASSWORT`. Fehlt etwas, bleibt Release unsigniert und Debug
+signiert wie immer mit dem Debug-Schlüssel. In der CI (`apps.yml`) kommen
+die Werte aus den Geheimnissen `ANDROID_KEYSTORE_BASE64`,
+`ANDROID_KEYSTORE_PASSWORT`, `ANDROID_KEY_ALIAS` und `ANDROID_KEY_PASSWORT`;
+Pull-Requests bekommen sie nie. Den Schlüssel gut aufheben: Google Play nimmt
+Updates nur mit demselben Upload-Schlüssel an.
+
+**Fire TV.** Dieselbe Fernseher-App; mit `-PfireTv=true` ist
+`android.software.leanback` keine Pflicht (für Google Play bleibt es eine,
+sonst böte Play die App auch Handys an). Ein Berührungsbildschirm ist nie
+Pflicht. `minSdk 26` reicht für Fire OS 7 (API 28) und Fire OS 8 (API 30).
+
+**Ziel-API.** Google Play verlangt seit dem 31. August 2026 für neue Apps
+und Updates `targetSdk 36` (Fernseher: 34). Handy und Fernseher stehen auf
+35 — fürs Handy fehlt noch die Anhebung (siehe `app/build.gradle.kts`).
+
 ---
 
 Lizenz: AGPL-3.0-only — siehe [LICENSE](../LICENSE) im Wurzelverzeichnis.

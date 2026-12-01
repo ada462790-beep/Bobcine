@@ -11,6 +11,11 @@
 # Was hier entsteht:
 #   bobine-handy.apk      zum Draufschieben aufs Handy
 #   bobine-fernseher.apk  für Android TV und Fire TV
+#   android-aab           App Bundles (bundleRelease) für Google Play und
+#                         die Fire-TV-APK für den Appstore von Amazon —
+#                         signiert, wenn die Geheimnisse dafür da sind
+#                         (siehe Schritt „Release-Schlüssel"), sonst
+#                         unsigniert bzw. als Debug-APK.
 #   Apple: nur übersetzt, nicht verpackt — eine .ipa braucht ein
 #          Entwicklerkonto und eine Signatur, und die gehören dir, nicht
 #          diesem Ablauf.
@@ -193,6 +198,70 @@ jobs:
           fi
 
 
+      - name: Umbenennen
+        run: |
+          mkdir -p apks
+          cp android/app/build/outputs/apk/debug/*.apk apks/bobine-handy.apk
+          cp android/tv/build/outputs/apk/debug/*.apk apks/bobine-fernseher.apk
+          ls -lh apks
+
+      # Die feste Signatur für Google Play und Amazon. Vier Geheimnisse im
+      # Repository (Settings → Secrets and variables → Actions):
+      #   ANDROID_KEYSTORE_BASE64    die .jks-Datei, base64-kodiert
+      #   ANDROID_KEYSTORE_PASSWORT  ihr Passwort
+      #   ANDROID_KEY_ALIAS          der Name des Schlüssels darin
+      #   ANDROID_KEY_PASSWORT       sein Passwort
+      # Fehlen sie, oder ist es ein Pull-Request (dessen Code soll den
+      # Schlüssel nie zu sehen bekommen), baut Gradle wie bisher: unsigniert.
+      - name: Release-Schlüssel
+        if: github.event_name != 'pull_request'
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORT: ${{ secrets.ANDROID_KEYSTORE_PASSWORT }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORT: ${{ secrets.ANDROID_KEY_PASSWORT }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$KEYSTORE_PASSWORT" ] || [ -z "$KEY_ALIAS" ] || [ -z "$KEY_PASSWORT" ]; then
+            echo "Keine Release-Signatur hinterlegt — Release bleibt unsigniert." | tee -a bau.log
+            exit 0
+          fi
+          umask 077
+          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/bobine-release.jks"
+          {
+            echo "BOBINE_KEYSTORE=$RUNNER_TEMP/bobine-release.jks"
+            echo "BOBINE_KEYSTORE_PASSWORT=$KEYSTORE_PASSWORT"
+            echo "BOBINE_KEY_ALIAS=$KEY_ALIAS"
+            echo "BOBINE_KEY_PASSWORT=$KEY_PASSWORT"
+          } >> "$GITHUB_ENV"
+          echo "Release-Signatur bereit." | tee -a bau.log
+
+      # App Bundles für Google Play: Handy und Fernseher (leanback Pflicht).
+      - name: App Bundles (Release)
+        working-directory: android
+        run: |
+          set -o pipefail
+          gradle :app:bundleRelease :tv:bundleRelease --no-daemon 2>&1 | tee -a ../bau.log
+          mkdir -p ../aab
+          cp app/build/outputs/bundle/release/*.aab ../aab/bobine-handy.aab
+          cp tv/build/outputs/bundle/release/*.aab ../aab/bobine-fernseher.aab
+
+      # Fire TV: dieselbe Fernseher-App, nur ohne leanback als Pflicht.
+      # Mit Schlüssel als signierte Release-APK; ohne als Debug-APK, damit
+      # sie sich trotzdem von Hand installieren lässt. Läuft nach
+      # „Umbenennen", weil es die Ausgaben von :tv überschreibt.
+      - name: Fire TV
+        working-directory: android
+        run: |
+          set -o pipefail
+          if [ -n "${BOBINE_KEYSTORE:-}" ]; then
+            gradle :tv:assembleRelease -PfireTv=true --no-daemon 2>&1 | tee -a ../bau.log
+            cp tv/build/outputs/apk/release/*.apk ../aab/bobine-firetv.apk
+          else
+            gradle :tv:assembleDebug -PfireTv=true --no-daemon 2>&1 | tee -a ../bau.log
+            cp tv/build/outputs/apk/debug/*.apk ../aab/bobine-firetv-debug.apk
+          fi
+          ls -lh ../aab
+
       # Die Protokolle eines Laufs liegen bei GitHub hinter einer Adresse,
       # an die man von hier aus nicht herankommt. Die Zusammenfassung
       # dagegen steht in der Schnittstelle — also wandert das Ende des
@@ -219,13 +288,6 @@ jobs:
           mkdir -p berichte
           berichten "Android — Bauprotokoll (Ende)" bau.log > berichte/android-bau.md
 
-      - name: Umbenennen
-        run: |
-          mkdir -p apks
-          cp android/app/build/outputs/apk/debug/*.apk apks/bobine-handy.apk
-          cp android/tv/build/outputs/apk/debug/*.apk apks/bobine-fernseher.apk
-          ls -lh apks
-
       # Kurz aufbewahren: Der Artefakt-Speicher des Kontos ist schon
       # einmal voll gelaufen, und dann scheitert jeder weitere Lauf.
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
@@ -234,6 +296,15 @@ jobs:
         with:
           name: android-apks
           path: apks/*.apk
+          if-no-files-found: error
+          retention-days: 3
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        # Ist der Artefakt-Speicher voll, soll das den Bau nicht rot machen.
+        continue-on-error: true
+        with:
+          name: android-aab
+          path: aab/*
           if-no-files-found: error
           retention-days: 3
 

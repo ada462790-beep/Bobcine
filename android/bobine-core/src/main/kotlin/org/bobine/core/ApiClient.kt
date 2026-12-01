@@ -883,7 +883,15 @@ class ApiClient(
     fun search(q: String, limit: Int = 60): Suchergebnis =
         Suchergebnis.from(getJson("/search", mapOf("q" to q.trim(), "limit" to limit.toString())))
 
-    fun item(id: String): ItemDetail = ItemDetail.from(getJson("/items/$id")).also { standMerken(it.item) }
+    /**
+     * Ein Titel samt Dateien. Dazu gehen die Fähigkeiten dieses Geräts mit
+     * (dieselben Angaben wie beim Plan): Bei mehreren Fassungen stellt der
+     * Server dann die vorn hin, die hier ohne Umwandlung läuft. Die App
+     * startet die erste ([Fassungen.datei]) — welche das ist, entscheidet
+     * allein der Server; ein älterer Server übergeht die Angaben einfach.
+     */
+    fun item(id: String, profil: DeviceProfile = DeviceProfile.current): ItemDetail =
+        ItemDetail.from(getJson("/items/$id", profil.query())).also { standMerken(it.item) }
 
     /**
      * Der eigene Stand (Haken, Merkliste, Herz, Fortschritt, Bewertung)
@@ -1094,7 +1102,7 @@ class ApiClient(
      * den Server (wunschAnlegen liest `tmdbId` als Zeichenkette).
      */
     fun wish(title: String, year: Int = 0, art: String? = null, tmdbId: Long? = null,
-             originaltitel: String? = null): Wish {
+             originaltitel: String? = null, imdbId: String? = null): Wish {
         val felder = buildList<Pair<String, Any?>> {
             add("title" to title)
             add("year" to year)
@@ -1102,6 +1110,7 @@ class ApiClient(
                 add("art" to art)
                 add("tmdbId" to tmdbId.toString())
                 originaltitel?.takeIf { it.isNotBlank() }?.let { add("originaltitel" to it) }
+                imdbId?.takeIf { it.isNotBlank() }?.let { add("imdbId" to it) }
             }
         }
         return Wish.from(parseOrThrow(
@@ -1115,9 +1124,9 @@ class ApiClient(
      * damit die App „Ansehen" daneben stellen kann, wie der Browser.
      */
     fun wuenschen(title: String, year: Int = 0, art: String? = null, tmdbId: Long? = null,
-                  originaltitel: String? = null): WunschAntwort =
+                  originaltitel: String? = null, imdbId: String? = null): WunschAntwort =
         try {
-            WunschAntwort(wunsch = wish(title, year, art, tmdbId, originaltitel))
+            WunschAntwort(wunsch = wish(title, year, art, tmdbId, originaltitel, imdbId))
         } catch (e: BobineException.Server) {
             val id = e.itemId?.takeIf { it.isNotBlank() }
             if (e.status == 409 && e.code == "schon_da" && id != null)
@@ -1132,22 +1141,17 @@ class ApiClient(
      */
     fun wunschLoeschen(id: String) { send("DELETE", "/wishes/${enc(id)}") }
 
-    /** Die Verwaltung löscht einen Wunsch aus ihrem Bereich (DELETE /admin/wishes/{id}). */
-    fun wunschLoeschenVerwaltung(id: String) { send("DELETE", "/admin/wishes/${enc(id)}") }
-
-    /** Löschen oder austreten, je nach [art] — siehe [Wish.wegArt]. */
-    fun wunschWeg(id: String, art: WunschWeg) {
-        if (art == WunschWeg.VERWALTUNG) wunschLoeschenVerwaltung(id) else wunschLoeschen(id)
-    }
-
     /**
-     * Verwaltung: diese Fassung (Datei) für alle zum Standard des Titels
-     * machen (204). Ohne entsperrte Verwaltung antwortet der Server mit
-     * 403 oder 404.
+     * Vorschläge von TMDb zu dem, was gerade getippt wird — über den
+     * Server, samt der Angabe, ob der Titel schon da oder schon gewünscht
+     * ist. Gebremst (429) oder nicht erreichbar: eine Ausnahme; die App
+     * lässt dann die alten Vorschläge stehen, gewünscht wird trotzdem.
      */
-    fun fassungAlsStandard(itemId: String, fileId: String) {
-        send("PUT", "/admin/items/${enc(itemId)}/fassung", body = JsonWriter.obj("fileId" to fileId))
-    }
+    fun wunschVorschlaege(q: String): WunschVorschlaege =
+        WunschVorschlaege.from(getJson("/wishes/vorschlaege", mapOf("q" to q.trim())))
+
+    // Fremde Wünsche löschen und die Standardfassung eines Titels festlegen
+    // gehören zur Verwaltung — die gibt es nur am Computer, nicht hier.
 
     // ---------------------------------------------------------- Wiedergabe
 
@@ -1225,6 +1229,48 @@ class ApiClient(
         } catch (e: BobineException.Server) {
             if (e.status == 503 && e.code == "wird_vorbereitet") false else throw e
         }
+    }
+
+    // ---------------------------------------------------------- Untertitel holen
+
+    /**
+     * Ob sich Untertitel bei OpenSubtitles suchen lassen: der Besitzer hat
+     * einen Schlüssel hinterlegt, und dies ist kein Kinderprofil. Ein
+     * älterer Server ohne diese Frage: nein.
+     */
+    fun untertitelVerfuegbar(): UntertitelStand =
+        try {
+            UntertitelStand.from(getJson("/untertitel/verfuegbar"))
+        } catch (e: BobineException.Server) {
+            if (e.status == 404) UntertitelStand(false, emptyList()) else throw e
+        }
+
+    /**
+     * Untertitel zu einem Film oder einer Folge suchen. Ohne [sprachen]
+     * nimmt der Server die des Profils; ohne [datei] die erste Datei.
+     * Gesucht wird über die Datei selbst, die Kennungen des Titels und den
+     * Namen — mit [name] nur nach diesem.
+     */
+    fun untertitelSuchen(itemId: String, datei: String?, sprachen: List<String> = emptyList(),
+                         name: String? = null): UntertitelSuche {
+        val q = buildMap {
+            datei?.takeIf { it.isNotBlank() }?.let { put("datei", it) }
+            if (sprachen.isNotEmpty()) put("sprachen", sprachen.joinToString(","))
+            name?.trim()?.takeIf { it.isNotEmpty() }?.let { put("name", it) }
+        }
+        return UntertitelSuche.from(getJson("/items/${enc(itemId)}/untertitel/suche", q))
+    }
+
+    /**
+     * Einen Treffer holen: der Server lädt ihn, legt ihn bei sich ab und
+     * meldet die neuen Spuren der Datei. Je Profil gibt es am Tag nur eine
+     * Handvoll (429 mit einem Satz dazu).
+     */
+    fun untertitelHolen(itemId: String, datei: String, t: UntertitelTreffer): UntertitelGeholt {
+        val pfad = "/items/${enc(itemId)}/untertitel"
+        return UntertitelGeholt.from(parseOrThrow(send("POST", pfad, body = JsonWriter.obj(
+            "datei" to datei, "dateiId" to t.dateiId, "sprache" to t.sprache,
+            "hoergeschaedigt" to t.hoergeschaedigt, "erzwungen" to t.erzwungen)), pfad))
     }
 
     /**
