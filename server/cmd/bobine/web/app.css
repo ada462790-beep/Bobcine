@@ -128,6 +128,8 @@ html.hell, html.hell body { background:#f2f2f7 }
 /* Haken je Folge und Rückfrage „auch die davor?" */
 .folge-haken.btn-round { width:44px; height:44px; color:var(--label-3); background:var(--fill) }
 .folge-haken.folge-haken--an { color:#000; background:#fff }
+/* Im Hellen umgekehrt: dunkler Kreis, weisser Haken — Weiss auf Weiss sah man nicht. */
+.lumen.light .folge-haken.folge-haken--an { color:#fff; background:#1d1d1f }
 /* Auf dem Handy liegen Vorspann-Knopf und „Als Nächstes" über der
    Knopfzeile, nicht auf ihr. */
 @media (max-width: 600px) {
@@ -1143,7 +1145,9 @@ label.row > input:is([type=checkbox], [type=radio]):first-child, label.orow > in
    Schrift bleibt hell — darum steht sie jetzt ganz über dem dunklen Teil:
    kurzer Auslauf, und der Text rückt um dessen Höhe nach oben. Vorher lag
    „Mehr Infos" und die Zeile „Merken · Favorit · …" weiss auf fast Weiss. */
-.lumen.light .hero { --auslauf:150px }
+/* Der Auslauf beginnt erst unter der Knopfzeile und ist kurz — sonst
+   klafft zwischen Knöpfen und Beschreibung eine leere graue Fläche. */
+.lumen.light .hero { --auslauf:90px }
 .lumen.light .hero > :is(.art-img, .art-none, .hero-scrim, .hero-video, picture) {
   /* Weich wie eine Kurve, nicht linear: oben kaum, in der Mitte zügig,
      unten lange leise — so bricht das Dunkel nicht als Kante ab. */
@@ -1156,11 +1160,18 @@ label.row > input:is([type=checkbox], [type=radio]):first-child, label.orow > in
 .lumen.light .hero:not(.hero--ohnebild) > .hero-text { bottom:calc(48px + var(--auslauf) - 40px) }
 .lumen.light .hero:not(.hero--ohnebild) > .hero-ton { bottom:calc(48px + var(--auslauf) - 40px) }
 .lumen.light .hero:not(.hero--ohnebild) { height:calc(min(62vh, 620px) + var(--auslauf) - 40px) }
-/* Unter dem Text etwas mehr Dunkel, damit auch helle Bilder tragen; im
-   Auslauf nimmt es ab, statt bis zum Rand zuzunehmen. */
+/* Unter dem Text genug Dunkel, dass helle Schrift auch auf hellen Bildern
+   (und auf dem hellgrauen Platzhalter) mindestens 4.5:1 erreicht: links,
+   wo der Text steht, kräftig; rechts und oben leiser. Im Auslauf nimmt es
+   ab, statt bis zum Rand zuzunehmen. */
 .lumen.light .hero-scrim { background:
-  linear-gradient(90deg, rgba(0,0,0,.6), rgba(0,0,0,.46) calc(var(--verschub, 0px) + 120px), rgba(0,0,0,.06) 72%),
-  linear-gradient(180deg, rgba(0,0,0,0) 26%, rgba(0,0,0,.6) calc(100% - var(--auslauf)), rgba(0,0,0,.45) calc(100% - var(--auslauf) * .5), rgba(0,0,0,.3)) }
+  linear-gradient(90deg, rgba(0,0,0,.38), rgba(0,0,0,.32) calc(var(--verschub, 0px) + 760px), rgba(0,0,0,0) 94%),
+  linear-gradient(180deg, rgba(0,0,0,.12) 0, rgba(0,0,0,.46) 40%, rgba(0,0,0,.6) calc(100% - var(--auslauf)), rgba(0,0,0,.4)) }
+@media (max-width: 600px) {
+  /* Am Handy steht der Text über die ganze Breite. */
+  .lumen.light .hero-scrim { background:
+    linear-gradient(180deg, rgba(0,0,0,.3) 0, rgba(0,0,0,.6) 30%, rgba(0,0,0,.66) calc(100% - var(--auslauf)), rgba(0,0,0,.45)) }
+}
 /* Hauptknopf und „Mehr Infos" gleich hoch. */
 .hero-text .btn-pill { height:44px; padding:0 22px; font-size:.9375rem }
 
@@ -1177,7 +1188,9 @@ label.row > input:is([type=checkbox], [type=radio]):first-child, label.orow > in
   .hero--detail { height:auto; min-height:62vh; display:flex; flex-direction:column; justify-content:flex-end }
   .hero--detail > .hero-text { position:relative; left:auto !important; right:auto; bottom:auto !important; max-width:none;
     padding:calc(84px + env(safe-area-inset-top)) 16px 28px }
-  .lumen.light .hero--detail:not(.hero--ohnebild) { height:auto }
+  /* Gleiche Lage wie im Dunkeln: um den Auslauf höher, damit der Titel
+     nicht nach oben rutscht. */
+  .lumen.light .hero--detail:not(.hero--ohnebild) { height:auto; min-height:calc(62vh + var(--auslauf) - 40px) }
   .lumen.light .hero--detail:not(.hero--ohnebild) > .hero-text { padding-bottom:calc(28px + var(--auslauf) - 40px) }
 }
 
@@ -1429,3 +1442,60 @@ html.mpv-spielt, html.mpv-spielt body, html.mpv-spielt .lumen, html.mpv-spielt .
   box-shadow:inset 0 0 0 .5px rgba(255,255,255,.22) }
 .hero .zurueck.glass::before { display:none }
 .lumen.light .hero--ohnebild .zurueck.glass--regular { background:rgba(255,255,255,.66); color:var(--label); box-shadow:inset 0 0 0 .5px rgba(0,0,0,.08) }
+
+/* ======================================================================
+   Nach der Design-Prüfung: ruhiger, hell und dunkel gleichwertig
+   ====================================================================== */
+/* Filmreihen: Der Stapel ist im Hellen hell — vorher standen ohne Poster
+   drei schwarze Blätter auf dem hellen Grund. */
+.lumen.light .reihe-blatt { background:#e5e5ea; box-shadow:0 8px 22px rgba(0,0,0,.14) }
+.lumen.light .reihe-blatt--1 { filter:brightness(.9) }
+.lumen.light .reihe-blatt--2 { filter:brightness(.8) }
+.lumen.light .reihe-blatt .art-none { background:linear-gradient(145deg,#ececf0,#e3e3e8 60%,#dcdce1); color:rgba(60,60,67,.6) }
+.lumen.light .reihe-blatt--fehlt { background:var(--fill); filter:none }
+
+/* Eigene Bewertung: leere Sterne als Umriss, gefüllte in der Sternfarbe —
+   im Hellen wirkten die grauen leeren Sterne gefüllt. */
+.stern { color:transparent; -webkit-text-stroke:1.4px var(--label-3) }
+.lumen.light .stern { -webkit-text-stroke-color:rgba(60,60,67,.42) }
+.stern.stern--an { color:var(--stern); -webkit-text-stroke:0 }
+
+/* Bilder, die (noch) nicht laden: kein Symbol „Bild kaputt" (app.js). */
+img.bild-kaputt { opacity:0 }
+
+/* Player: „1×" so hoch wie die runden Knöpfe daneben, alle auf einer Linie. */
+.pl-knoepfe { align-items:center }
+.pl-knopf--tempo { width:36px; min-width:36px; height:36px }
+@media (pointer: coarse) { .pl-knopf--tempo { width:44px; min-width:44px; height:44px } }
+/* Ist die Wiedergabe gescheitert, steht die Fehlerkarte allein in der
+   Mitte — die Spul-Knöpfe darunter nützen dann nichts und lagen unter ihr. */
+.player:has(.pl-fehler) .pl-mid { visibility:hidden }
+@media (max-width: 600px) {
+  /* Am Handy eine Knopfreihe: Tempo und Bild im Bild stehen im Zahnrad-Menü. */
+  .pl-knopf--tempo, .pl-knopf[data-pip] { display:none }
+  .pl-knoepfe { gap:6px }
+  /* Meldungen unter der Kopfzeile, nicht über dem Titel. */
+  body:has(.player) .toast { top:calc(84px + env(safe-area-inset-top)) }
+}
+
+/* Titelseite einer Serie, breit: die Folgen über die volle Breite unter
+   Beschreibung und Bewertung — in der linken Spalte waren sie gedrängt. */
+@media (min-width: 1000px) {
+  .detail-spalten:has(> .detail-folgen) { grid-template-rows:auto auto; grid-template-areas:"text seite" "folgen folgen" }
+}
+
+/* Raster: Die Karten füllen ihre Spalte (auch auf dem Tablet), statt mit
+   festen 168 px links in einer breiteren Spalte zu stehen. */
+.grid .poster { width:auto }
+.grid .thumb--poster { width:100% !important; height:auto !important; aspect-ratio:2/3 }
+
+/* Staffel-Leiste mit dem Finger: wischen statt Pfeil — der Pfeil lag am
+   Handy über der letzten sichtbaren Ziffer. Der weiche Rand zeigt, dass
+   es weitergeht. */
+@media (hover: none) and (pointer: coarse) { .staffel-pfeil { display:none !important } }
+
+/* Einstellungen am Handy: heisst die Gruppe wie der geöffnete Bereich,
+   nicht noch einmal klein unter der grossen Überschrift. */
+@media (max-width: 600px) {
+  .einst--teil .einst-teil--gleich .section-h { display:none }
+}

@@ -174,7 +174,6 @@ const I = {
   mark: '<path d="M7 4h10a1 1 0 0 1 1 1v15l-6-4-6 4V5a1 1 0 0 1 1-1z"/>',
   herz: '<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>',
   wish: '<circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/>',
-  gear: '<circle cx="12" cy="12" r="3"/><path d="M12 3v2.5M12 18.5V21M3 12h2.5M18.5 12H21M5.6 5.6l1.8 1.8M16.6 16.6l1.8 1.8M5.6 18.4l1.8-1.8M16.6 7.4l1.8-1.8"/>',
   // Zahnrad für „Qualität" im Player (eigene Zeichnung, acht Zähne).
   zahnrad: '<path stroke-linejoin="round" d="M18.7 10.1 21.1 10.4 21.1 13.6 18.7 13.9 18.1 15.5 19.5 17.3 17.3 19.5 15.5 18.1 13.9 18.7 13.6 21.1 10.4 21.1 10.1 18.7 8.5 18.1 6.7 19.5 4.5 17.3 5.9 15.5 5.3 13.9 2.9 13.6 2.9 10.4 5.3 10.1 5.9 8.5 4.5 6.7 6.7 4.5 8.5 5.9 10.1 5.3 10.4 2.9 13.6 2.9 13.9 5.3 15.5 5.9 17.3 4.5 19.5 6.7 18.1 8.5z"/><circle cx="12" cy="12" r="2.8"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
@@ -734,7 +733,7 @@ function sidebar() {
     <button class="sidebar-search" data-go="search"${S.navZu ? ` title="${tr('Suchen')}"` : ''}>${svg(I.search, 16, 2)}${tr('Suchen')}</button>
     ${items}
     <div class="sidebar-foot">
-      ${verwaltungHier() ? `<a href="${adresseFuer('admin') || '#'}" class="nav nav--quiet" data-go="admin"${S.navZu ? ` title="${tr('Verwaltung')}"` : ''}${ADMIN_VIEWS.includes(S.view) ? ' aria-current="page"' : ''}>${svg(I.gear, 19)}${tr('Verwaltung')}</a>` : ''}
+      ${verwaltungHier() ? `<a href="${adresseFuer('admin') || '#'}" class="nav nav--quiet" data-go="admin"${S.navZu ? ` title="${tr('Verwaltung')}"` : ''}${ADMIN_VIEWS.includes(S.view) ? ' aria-current="page"' : ''}>${svg(I.zahnrad, 19, 1.7)}${tr('Verwaltung')}</a>` : ''}
       <a href="${adresseFuer('settings') || '#'}" class="nav" data-go="settings"${S.navZu ? ` title="${esc(p.name)}"` : ''}${S.view === 'settings' ? ' aria-current="page"' : ''}>
         ${avatar(p, 28)}${esc(p.name)}</a>
     </div>
@@ -1418,8 +1417,8 @@ function viewUnlock() {
         <label for="secret" class="sr-only">${pin ? 'PIN' : tr('Passwort')} ${tr('für {name}', { name: esc(p.name) })}</label>
         <input id="secret" name="secret" type="password" style="text-align:center;letter-spacing:.2em"
           inputmode="${pin ? 'numeric' : 'text'}" autocomplete="${pin ? 'one-time-code' : 'current-password'}"
-          placeholder="${pin ? '••••' : tr('Passwort')}" required autofocus></div>
-      <div class="err" style="text-align:center" role="alert">${esc(S.error)}</div>
+          placeholder="${pin ? (S.error ? '' : '••••') : tr('Passwort')}" required autofocus${S.error ? ' aria-invalid="true" aria-describedby="secret-fehler"' : ''}></div>
+      <div class="err" id="secret-fehler" style="text-align:center" role="alert">${esc(S.error)}</div>
       <button class="btn btn-primary" style="height:46px">${tr('Weiter')}</button>
       ${S.error && S.fehlversuche?.id === p.id && S.fehlversuche.hilfe ? `<p class="hint" style="text-align:center;margin:4px 0 0">${esc(S.fehlversuche.hilfe)}</p>` : ''}
     </form>
@@ -1681,7 +1680,6 @@ function viewSearch() {
   // sonst verlöre das Feld bei jedem Buchstaben Fokus und Cursor.
   return shell(`<div class="wrap wrap--flat">
     <h1 class="t-large" style="margin:0 0 16px">${tr('Suchen')}</h1>
-    ${zusammenBeitretenKnopf()}
     <form id="searchform" class="sfield" autocomplete="off" role="search">
       ${svg(I.search, 18, 2)}
       <input id="q" name="q" type="search" enterkeyhint="search" autocapitalize="off" autocorrect="off" spellcheck="false"
@@ -1730,7 +1728,9 @@ function suchTreffer() {
   // Schreibweise gesucht und sagt, mit welcher.
   const meintest = d.meintest && q ? `<p class="t-body" style="margin:0 0 18px">${tr('Meintest du')}
       <button type="button" class="link-knopf" data-meintest="${esc(d.meintest)}">„${esc(d.meintest)}“</button>?</p>` : '';
-  return !q ? leer({ symbol: I.search, titel: tr('Wonach suchst du?'), text: tr('Titel, Schauspieler, Genre oder Jahr — auch „Komödie 2019“, „Filme mit Tom Hanks“ oder „Thriller 80er“.') })
+  return !q ? leer({ symbol: I.search, titel: tr('Wonach suchst du?'), text: tr('Titel, Schauspieler, Genre oder Jahr — auch „Komödie 2019“, „Filme mit Tom Hanks“ oder „Thriller 80er“.'),
+        // „Sitzung beitreten" unter der leeren Ansicht, nicht über dem Feld.
+        aktion: zusammenBeitretenKnopf() })
         : `${reihenHtml}${personenHtml}${genresHtml}${meintest}
            ${items.length ? `<div class="t-sub c-2" style="margin-bottom:18px">${tr('{n} Treffer', { n: items.length })}${gedeutet ? ' · ' + esc(deutung) : ''}</div>
             <div class="grid">${items.map(posterCard).join('')}</div>${folgenHtml}`
@@ -2024,8 +2024,8 @@ function viewDetail() {
   })();
 
   const stars = [1, 2, 3, 4, 5].map(n =>
-    `<button class="btn btn-round stern" data-rate="${n}" aria-label="${tr('{n} von 5 Sternen', { n })}"
-      aria-pressed="${(it.myRating || 0) === n}" style="color:${(it.myRating || 0) >= n ? 'var(--stern)' : 'var(--label-3)'}">★</button>`).join('');
+    `<button class="btn btn-round stern${(it.myRating || 0) >= n ? ' stern--an' : ''}" data-rate="${n}" aria-label="${tr('{n} von 5 Sternen', { n })}"
+      aria-pressed="${(it.myRating || 0) === n}">★</button>`).join('');
 
   // Staffeln als Reiter, darunter die Folgen der gewählten — wie man es
   // von Emby kennt: Bild, Nummer und Name, Länge, kurze Beschreibung,
@@ -2251,7 +2251,7 @@ function viewDetail() {
           <div class="surface" style="padding:14px 16px;border-radius:14px;display:flex;align-items:center;gap:4px">
             ${stars}
             <span style="flex:1"></span>
-            ${it.myRating ? `<button class="btn btn-pill" style="height:28px;font-size:.75rem" data-rate="0">${tr('Löschen')}</button>` : ''}
+            ${it.myRating ? `<button class="btn btn-pill btn-pill--fill" style="height:28px;font-size:.75rem" data-rate="0">${tr('Löschen')}</button>` : ''}
           </div>
           <p class="t-caption c-2" style="margin:8px 16px 0">${(S.me?.prefs || {}).shareRatings === '1'
             ? tr('Im Haushalt sichtbar, mit deinem Namen – abschalten unter „Ich“ › Privatsphäre.')
@@ -2743,12 +2743,19 @@ function qualitaetPanel(p, zeile, abschnitt) {
       (!tonGeraete.geladen ? `<div class="spuren-hinweis" role="status">${tr('Geräte werden gesucht …')}</div>`
         : w && !liste.some(g => g.id === w.id) ? `<div class="spuren-hinweis">${esc(tr('„{name}“ ist nicht verbunden.', { name: w.name || '?' }))}</div>` : ''));
   }
+  // Am Handy passen nicht alle Knöpfe in eine Reihe: Tempo und Bild im Bild
+  // stehen dort hier im Zahnrad-Menü statt als eigene Knöpfe (app.css).
+  if (schmalerPlayer()) {
+    html += abschnitt(tr('Tempo'), TEMPI.map(t => eintrag((p.tempo || 1) === t, `data-tempo="${t}"`, tempoText(t))).join(''));
+    if (bildImBildDa()) html += abschnitt(tr('Bild im Bild'), `<button class="spur" data-pip role="menuitem"><span class="spur-name">${tr('Bild im Bild')}</span></button>`);
+  }
   return `<div class="spuren spuren--qualitaet" role="menu" aria-label="${esc(zahnradName())}">${html}</div>`;
 }
 
 /* Tonausgabe (Bobine für Windows): Das Zahnrad heisst dann „Qualität und
    Tonausgabe". Die Geräte holt erst das Öffnen des Menüs. */
 const tonausgabeImMenue = () => !!S.playing?.mpv || (tonausgabeAngeboten() && tonausgabeStand() === 'ja');
+const schmalerPlayer = () => { try { return matchMedia('(max-width: 600px)').matches; } catch { return false; } };
 const zahnradName = () => tonausgabeImMenue() ? tr('Qualität und Tonausgabe') : tr('Qualität');
 
 /* Das gewählte Gerät auf ein <video> legen. Fehlt es, spielt der
@@ -5192,7 +5199,10 @@ function viewSettings() {
   };
   const g = (title, rows, foot) => {
     const k = TEIL[title] || 'ueber';
-    return `<div class="einst-teil${S.einstTeil === k ? ' einst-teil--offen' : ''}">${grp(title, rows, foot)}</div>`;
+    // Heisst die Gruppe wie der Bereich, steht ihr Name am Handy schon gross
+    // darüber — dann nicht noch einmal klein (app.css, einst-teil--gleich).
+    const gleich = TEILE.some(t => t[0] === k && t[1] === title);
+    return `<div class="einst-teil${S.einstTeil === k ? ' einst-teil--offen' : ''}${gleich ? ' einst-teil--gleich' : ''}">${grp(title, rows, foot)}</div>`;
   };
   const TEILE = [
     ['wiedergabe', tr('Wiedergabe'), tr('Folgen, Ton, Untertitel')],
@@ -6344,7 +6354,7 @@ function viewAdminUmwandlung() {
         </div>
         <div class="row" style="min-height:52px;gap:12px">
           <span class="t-sub c-2" style="flex:1">${esc(jetzt)} ${esc(gefunden)}${hw.ruht?.length ? ' ' + esc(`${tr('Ruht nach Fehlern:')} ` + hw.ruht.map(v => HW_NAMEN[v] || v).join(', ') + '.') : ''}</span>
-          <button class="btn btn-pill" type="button" style="height:32px;font-size:.8125rem" data-hwpruefen>${tr('Neu prüfen')}</button>
+          <button class="btn btn-pill btn-pill--fill" type="button" style="height:32px;font-size:.8125rem" data-hwpruefen>${tr('Neu prüfen')}</button>
         </div>
         ${d.hardwareAusUmgebung ? `<p class="hint" style="padding:12px 16px">${esc(tr('Das Verfahren ist in der docker-compose.yml festgelegt (BOBINE_HARDWARE) und lässt sich nur dort ändern.'))}</p>` : ''}
       </div></section>
@@ -6429,7 +6439,7 @@ function viewLogs() {
         : uhrzeitText(l.at, { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false })}</span>
       <span class="badge log-stufe" style="background:${TAG[l.level] || TAG.info};color:${COL[l.level] || COL.info}">${esc(stufe[l.level] || l.level)}</span>
       <span class="log-bereich c-3">${esc(bereich[l.area] || l.area)}</span>
-      <span class="log-text" style="color:${l.level === 'info' ? 'var(--label)' : COL[l.level]}">${esc(l.message)}</span></div>`).join('');
+      <span class="log-text">${esc(l.message)}</span></div>`).join(''); // die Stufe färbt nur das Abzeichen
 
   return shell(`<div class="wrap wrap--flat wrap--verwaltung">
     ${ohead(tr('Protokoll'), tr('Was der Server tut — und wo es hakt'))}
@@ -7541,7 +7551,10 @@ app.addEventListener('click', async e => {
   if (hit('data-bar')) return;
   if (hit('data-stumm')) return stummUmschalten();
   if (hit('data-vollbild')) return vollbildUmschalten();
-  if (hit('data-pip')) return bildImBildUmschalten();
+  if (hit('data-pip')) {
+    if (S.playing?.spurenOffen) { S.playing.spurenOffen = false; S.playing.spurenHtml = ''; patchChrome(); }
+    return bildImBildUmschalten();
+  }
   if ((n = hit('data-tempo'))) { tempoSetzen(Number(n.dataset.tempo)); return; }
   if ((n = hit('data-kapitel'))) {
     const p = S.playing;
@@ -8888,7 +8901,7 @@ app.addEventListener('keydown', e => {
 /* ---------------------------------------------------------------- Kleine eigene Ansichten */
 
 function viewAmComputer() {
-  return shell(`<div class="wrap wrap--flat">${leer({ symbol: I.gear, h1: true,
+  return shell(`<div class="wrap wrap--flat">${leer({ symbol: I.zahnrad, h1: true,
     titel: tr('Die Verwaltung gibt es am Computer'),
     text: tr('Bibliotheken, Konten und Server richtest du im Browser am Computer oder in der Mac-App ein. Auf Handy und Tablet bleibt Bobine zum Schauen.'),
     aktion: `<button class="btn btn-primary" data-go="home">${tr('Zur Startseite')}</button>` })}</div>`);
@@ -9084,6 +9097,9 @@ document.addEventListener('error', e => {
   const el = e.target;
   if (!(el instanceof Element)) return;
   if (el.hasAttribute('data-ersatz')) { el.parentNode.textContent = el.getAttribute('data-ersatz'); return; }
+  // Kein Symbol „Bild kaputt", auch nicht in der Wartezeit vor dem
+  // nächsten Versuch: unsichtbar, bis ein Bild wirklich lädt.
+  if (el instanceof HTMLImageElement) el.classList.add('bild-kaputt');
   if (nochmalLaden(el)) return;
   if (el.hasAttribute('data-weg')) el.remove();
 }, true);
@@ -9092,6 +9108,7 @@ document.addEventListener('error', e => {
 // „Noch nicht fertig" als Platzhalter von 2×1 Punkten: später nochmal.
 document.addEventListener('load', e => {
   const el = e.target;
+  if (el instanceof HTMLImageElement) el.classList.remove('bild-kaputt');
   if (!(el instanceof HTMLImageElement) || !(el.hasAttribute('data-nochmal') || el.hasAttribute('data-weg'))) return;
   if (el.naturalWidth === 2 && el.naturalHeight === 1 && nochmalLaden(el)) return;
   if (el.naturalWidth <= 2 && el.naturalHeight <= 1) el.remove();
