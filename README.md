@@ -597,9 +597,9 @@ Director's Cut, 4K und HDR erkennt es mit. Was es nicht sicher zuordnen kann,
 meldet es als „nicht erkannt", statt still den falschen Film einzutragen.
 
 **Fassungen und Qualität.** Liegt derselbe Film mehrfach vor — etwa als
-MKV in 1080p und als alte AVI —, ist das ein Titel, nicht zwei. „Ansehen"
-fragt dann, in welcher Qualität (Auflösung, Format, Grösse); wer verwaltet,
-legt fest, welche Fassung für alle zuerst kommt.
+MKV in 1080p und als alte AVI —, ist das ein Titel, nicht zwei. Im Player
+wählt jedes Profil unter dem Zahnrad (Qualität) die Fassung, wie bei YouTube;
+wer verwaltet, legt am Computer fest, welche Fassung für alle zuerst kommt.
 
 **Filme in Teilen.** `Film a.avi`, `Film b.avi`, `Film c.avi` (mit oder
 ohne Jahr im Namen, sobald mindestens zwei Teile im selben Ordner liegen)

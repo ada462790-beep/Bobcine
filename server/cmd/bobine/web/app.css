@@ -1421,3 +1421,11 @@ html.mpv-spielt, html.mpv-spielt body, html.mpv-spielt .lumen, html.mpv-spielt .
   .einst--teil .einst-teil--offen:first-of-type { margin-top:0 }
   .einst-teil-kopf { margin:6px 0 22px }
 }
+/* Auf dem Kopfbild steht der Zurück-Knopf auf dem Bild, nicht auf dem
+   Grund: dunkles, durchscheinendes Glas mit heller Schrift — in beiden
+   Modi, sonst stand im hellen Modus Weiss auf Weiss. */
+.hero .zurueck.glass--regular, .lumen.light .hero .zurueck.glass--regular {
+  background:rgba(18,18,22,.42); color:#fff; -webkit-backdrop-filter:blur(20px) saturate(160%); backdrop-filter:blur(20px) saturate(160%);
+  box-shadow:inset 0 0 0 .5px rgba(255,255,255,.22) }
+.hero .zurueck.glass::before { display:none }
+.lumen.light .hero--ohnebild .zurueck.glass--regular { background:rgba(255,255,255,.66); color:var(--label); box-shadow:inset 0 0 0 .5px rgba(0,0,0,.08) }
