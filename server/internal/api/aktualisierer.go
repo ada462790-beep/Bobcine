@@ -231,12 +231,14 @@ func (s *Server) aktualisiererAnstossen(ctx context.Context, rel *update.Release
 	if code != aktOk {
 		updStand.laeuft = false
 	}
+	// Unter dem Schloss merken: nach dem Unlock darf updStand nicht mehr
+	// ungeschützt gelesen werden (Statusabfragen schreiben/lesen parallel).
+	seit := updStand.akt.Seit
 	updStand.mu.Unlock()
 	if code == aktOk {
 		// Eigentlich ist Bobine jetzt schon beendet. Läuft es nach der Frist
 		// immer noch, hat der Aktualisierer etwas anderes getauscht (oder
 		// nichts) — dann den Knopf wieder freigeben und es sagen.
-		seit := updStand.akt.Seit
 		time.AfterFunc(aktualisiererNachfrist, func() {
 			updStand.mu.Lock()
 			haengt := updStand.laeuft && updStand.akt.Seit.Equal(seit)
