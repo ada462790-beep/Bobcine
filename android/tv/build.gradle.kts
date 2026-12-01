@@ -1,5 +1,5 @@
-// Bobine — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Bobine-Autoren
+// Bobcine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobcine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -14,18 +14,18 @@ plugins {
 // Feste Release-Signatur — nur, wenn die Umgebung sie mitbringt (in der CI
 // aus den Geheimnissen des Repositorys, siehe .github/workflows/apps.yml):
 //
-//   BOBINE_KEYSTORE           Pfad zur Schlüsseldatei (.jks)
-//   BOBINE_KEYSTORE_PASSWORT  Passwort der Schlüsseldatei
-//   BOBINE_KEY_ALIAS          Name des Schlüssels darin
-//   BOBINE_KEY_PASSWORT       Passwort des Schlüssels
+//   BOBCINE_KEYSTORE           Pfad zur Schlüsseldatei (.jks)
+//   BOBCINE_KEYSTORE_PASSWORT  Passwort der Schlüsseldatei
+//   BOBCINE_KEY_ALIAS          Name des Schlüssels darin
+//   BOBCINE_KEY_PASSWORT       Passwort des Schlüssels
 //
 // Fehlt eine davon, baut Gradle wie bisher: Debug signiert mit dem
 // Debug-Schlüssel, Release bleibt unsigniert. Kein Schlüssel und kein
 // Passwort steht je im Quelltext.
 val releaseSignatur: Map<String, String>? = listOf(
-    "BOBINE_KEYSTORE", "BOBINE_KEYSTORE_PASSWORT", "BOBINE_KEY_ALIAS", "BOBINE_KEY_PASSWORT",
+    "BOBCINE_KEYSTORE", "BOBCINE_KEYSTORE_PASSWORT", "BOBCINE_KEY_ALIAS", "BOBCINE_KEY_PASSWORT",
 ).associateWith { System.getenv(it).orEmpty() }
-    .takeIf { werte -> werte.values.all { it.isNotBlank() } && file(werte.getValue("BOBINE_KEYSTORE")).isFile }
+    .takeIf { werte -> werte.values.all { it.isNotBlank() } && file(werte.getValue("BOBCINE_KEYSTORE")).isFile }
 
 // Fire TV: `gradle :tv:assembleRelease -PfireTv=true`. Der Unterschied
 // steht allein im Manifest: android.software.leanback ist dann keine
@@ -37,11 +37,11 @@ val releaseSignatur: Map<String, String>? = listOf(
 val fireTv = (findProperty("fireTv") as String?)?.toBoolean() == true
 
 android {
-    namespace = "org.bobine.tv"
+    namespace = "org.bobcine.tv"
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "org.bobine.tv"
+        applicationId = "org.bobcine.tv"
         minSdk = 26
         // Für Fernseher verlangt Google Play weniger; 36 wie beim Handy,
         // damit beide Apps dasselbe Verhalten von Android erwarten.
@@ -55,10 +55,10 @@ android {
     signingConfigs {
         releaseSignatur?.let { s ->
             create("release") {
-                storeFile = file(s.getValue("BOBINE_KEYSTORE"))
-                storePassword = s.getValue("BOBINE_KEYSTORE_PASSWORT")
-                keyAlias = s.getValue("BOBINE_KEY_ALIAS")
-                keyPassword = s.getValue("BOBINE_KEY_PASSWORT")
+                storeFile = file(s.getValue("BOBCINE_KEYSTORE"))
+                storePassword = s.getValue("BOBCINE_KEYSTORE_PASSWORT")
+                keyAlias = s.getValue("BOBCINE_KEY_ALIAS")
+                keyPassword = s.getValue("BOBCINE_KEY_PASSWORT")
             }
         }
     }
@@ -100,8 +100,8 @@ android {
 }
 
 dependencies {
-    implementation(project(":bobine-core"))
-    implementation(project(":bobine-texte"))
+    implementation(project(":bobcine-core"))
+    implementation(project(":bobcine-texte"))
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)

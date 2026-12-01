@@ -1,5 +1,5 @@
-// Bobine — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Bobine-Autoren
+// Bobcine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobcine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -17,9 +17,9 @@ import (
 	"strings"
 	"testing"
 
-	"bobine/internal/store"
-	"bobine/internal/stream"
-	"bobine/internal/umpacken"
+	"bobcine/internal/store"
+	"bobcine/internal/stream"
+	"bobcine/internal/umpacken"
 )
 
 // altFilm legt eine echte kleine Datei im alten Behälter an (per FFmpeg)
@@ -323,7 +323,7 @@ func TestMkvVerwaisteAufraeumen(t *testing.T) {
 	fremd := filepath.Join(dir, "Film.avi")
 	_ = os.WriteFile(tmp, []byte("halb"), 0o644)
 	_ = os.WriteFile(fremd, []byte("film"), 0o644)
-	_ = os.WriteFile(h.api.mkvVermerk(), []byte(tmp+"\n"+fremd+"\nrelativ.bobine-tmp.mkv\n"), 0o600)
+	_ = os.WriteFile(h.api.mkvVermerk(), []byte(tmp+"\n"+fremd+"\nrelativ.bobcine-tmp.mkv\n"), 0o600)
 	h.api.mkvVerwaisteAufraeumen()
 	if gibtEs(tmp) || !gibtEs(fremd) || gibtEs(h.api.mkvVermerk()) {
 		t.Errorf("tmp=%v fremd=%v vermerk=%v", gibtEs(tmp), gibtEs(fremd), gibtEs(h.api.mkvVermerk()))

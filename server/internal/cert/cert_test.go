@@ -1,5 +1,5 @@
-// Bobine — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Bobine-Autoren
+// Bobcine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobcine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -50,7 +50,7 @@ func TestEigenesZertifikatBleibtUeberNeustartsGleich(t *testing.T) {
 func TestZertifikatGiltFuerDieAngegebenenNamen(t *testing.T) {
 	ordner := t.TempDir()
 	paar, _, err := Anlegen(ordner+"/c.pem", ordner+"/k.pem",
-		[]string{"nas", "bobine.local", "192.168.1.20", "127.0.0.1"})
+		[]string{"nas", "bobcine.local", "192.168.1.20", "127.0.0.1"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -59,7 +59,7 @@ func TestZertifikatGiltFuerDieAngegebenenNamen(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	for _, name := range []string{"nas", "bobine.local"} {
+	for _, name := range []string{"nas", "bobcine.local"} {
 		if !hat(x.DNSNames, name) {
 			t.Errorf("%q fehlt in den Namen: %v", name, x.DNSNames)
 		}

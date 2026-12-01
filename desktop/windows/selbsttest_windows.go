@@ -1,5 +1,5 @@
-// Bobine — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Bobine-Autoren
+// Bobcine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobcine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -9,13 +9,13 @@ package main
 
 // Der Selbsttest läuft beim Bauen auf einem Windows-Rechner von GitHub:
 //
-//	Bobine.exe --selbsttest <ordner>
+//	Bobcine.exe --selbsttest <ordner>
 //
 // Er startet einen kleinen Schein-Server (antwortet auf /api/v1/hello
-// wie Bobine und liefert eine Testseite), öffnet das Fenster, fügt den
+// wie Bobcine und liefert eine Testseite), öffnet das Fenster, fügt den
 // Server über die eingebaute Seite hinzu, lädt dessen Seite, prüft Brücke,
 // User-Agent, externe Links und Vollbild und macht unterwegs Bilder.
-// Am Ende stehen im Ordner die Bilder, protokoll.txt und bobine.log;
+// Am Ende stehen im Ordner die Bilder, protokoll.txt und bobcine.log;
 // der Rückgabewert ist 0, wenn alles stimmte.
 
 import (
@@ -38,7 +38,7 @@ import (
 type selbsttest struct {
 	f        *fenster
 	ordner   string
-	web      string // Ordner der echten Web-App (server/cmd/bobine/web), wenn angegeben
+	web      string // Ordner der echten Web-App (server/cmd/bobcine/web), wenn angegeben
 	film     string // Testfilm für den eigenen Player (selbsttest_player_windows.go)
 	srv      scheinPlayer
 	adresse  string // des Schein-Servers
@@ -83,8 +83,8 @@ const d = window.lumenDesktop;
 const b = document.getElementById('b'), u = document.getElementById('u'), m = document.getElementById('m');
 b.textContent = d ? 'Brücke da: lumenDesktop ' + d.version + ', serverWechseln: ' + typeof d.serverWechseln : 'keine Brücke';
 b.className = d && typeof d.serverWechseln === 'function' ? 'ok' : 'nein';
-const ua = /BobineDesktop\/\S+/.exec(navigator.userAgent);
-u.textContent = ua ? 'User-Agent: ' + ua[0] : 'User-Agent ohne BobineDesktop';
+const ua = /BobcineDesktop\/\S+/.exec(navigator.userAgent);
+u.textContent = ua ? 'User-Agent: ' + ua[0] : 'User-Agent ohne BobcineDesktop';
 u.className = ua ? 'ok' : 'nein';
 m.textContent = 'navigator.mediaSession: ' + ('mediaSession' in navigator ? 'da' : 'fehlt');
 m.className = 'mediaSession' in navigator ? 'ok' : 'nein';
@@ -93,7 +93,7 @@ document.getElementById('vollbild').addEventListener('click', () => document.doc
 </script></body></html>`
 
 // netzAdresse: eine IPv4-Adresse dieses Rechners, die nicht 127.0.0.1 ist.
-// Bobine läuft im Heimnetz meist über http://<Adresse>:8097 — für Chromium
+// Bobcine läuft im Heimnetz meist über http://<Adresse>:8097 — für Chromium
 // kein sicherer Kontext. Der Selbsttest soll genau so laufen.
 func netzAdresse() string {
 	ifs, err := net.Interfaces()
@@ -136,7 +136,7 @@ func (t *selbsttest) serverStarten() error {
 		fmt.Fprint(w, text)
 	}
 	mux.HandleFunc("/api/v1/hello", func(w http.ResponseWriter, r *http.Request) {
-		json(w, 200, `{"server":"Lumen","produkt":"Bobine","name":"Selbsttest-Server","version":"0.0.0","setUp":true,"sprache":"de-CH","license":"AGPL-3.0-only"}`)
+		json(w, 200, `{"server":"Lumen","produkt":"Bobcine","name":"Selbsttest-Server","version":"0.0.0","setUp":true,"sprache":"de-CH","license":"AGPL-3.0-only"}`)
 	})
 	mux.HandleFunc("/api/v1/profiles", func(w http.ResponseWriter, r *http.Request) {
 		json(w, 200, `[{"id":"a","name":"Anna","lockKind":"none","avatar":"av-b"},{"id":"b","name":"Ben","lockKind":"pin","avatar":"av-c"},{"id":"k","name":"Kino","lockKind":"none","isKid":true,"avatar":"fig-stern"}]`)

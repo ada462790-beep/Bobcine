@@ -1,5 +1,5 @@
-// Bobine — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Bobine-Autoren
+// Bobcine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobcine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -69,7 +69,7 @@ func (f *fenster) TonausgabeErlauben(ursprung string, an bool, weiter func(error
 }
 
 // berechtigungGefragt: Eine Seite will Mikrofon oder Kamera (getUserMedia).
-// Bobine nimmt nie etwas auf — ablehnen, und zwar nur für diese eine
+// Bobcine nimmt nie etwas auf — ablehnen, und zwar nur für diese eine
 // Anfrage (SavesInProfile = false). Sonst überschriebe die Ablehnung die
 // Erlaubnis, mit der die Tonausgabe die Geräte sieht. Alles andere bleibt,
 // wie WebView2 es von sich aus hält.

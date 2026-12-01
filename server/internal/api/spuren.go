@@ -1,5 +1,5 @@
-// Bobine — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Bobine-Autoren
+// Bobcine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobcine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -10,9 +10,9 @@ package api
 // Tonspuren und Untertitel.
 //
 // Die Tonspur wählt das Gerät mit ?spur=<index> am Strom (browser.mp4 und
-// HLS) — gemappt wird dann genau diese Spur. Untertitel liefert Bobine als
+// HLS) — gemappt wird dann genau diese Spur. Untertitel liefert Bobcine als
 // WebVTT, das jeder Browser und jede App versteht: eingebettete Textspuren
-// zieht FFmpeg heraus, .srt-Dateien daneben wandelt Bobine selbst um (auch
+// zieht FFmpeg heraus, .srt-Dateien daneben wandelt Bobcine selbst um (auch
 // ohne FFmpeg). Bild-Untertitel (PGS, DVD) gehen nicht als Text; sie
 // werden beim Umwandeln ins Bild gerechnet (?untertitel=<index>, und
 // erzwungene in der Sprache der Tonspur von selbst — wiedergabe.go).
@@ -34,11 +34,11 @@ import (
 	"sync"
 	"time"
 
-	"bobine/internal/scan"
-	"bobine/internal/store"
-	"bobine/internal/stream"
+	"bobcine/internal/scan"
+	"bobcine/internal/store"
+	"bobcine/internal/stream"
 
-	"bobine/internal/leise"
+	"bobcine/internal/leise"
 )
 
 // mitSpuren füllt Spuren und Kapitel der Dateien eines Titels — aus der
@@ -74,7 +74,7 @@ func (s *Server) spurenNachmessen(ctx context.Context, f *store.MediaFile) {
 	} else {
 		tracks = scan.SpurenFuerStore(scan.SidecarSubtitles(f.Path))
 	}
-	// Abgebrochen (Bobine fährt herunter): nichts als „gemessen" vermerken
+	// Abgebrochen (Bobcine fährt herunter): nichts als „gemessen" vermerken
 	// — und nicht in eine Datenbank schreiben, die gleich zugeht.
 	if ctx.Err() != nil {
 		return

@@ -1,5 +1,5 @@
-// Bobine — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Bobine-Autoren
+// Bobcine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobcine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -133,7 +133,7 @@ func TestVOBAutoUmpacken(t *testing.T) {
 	brazil := filepath.Join(h.root, "Brazil (1985).vob")
 	vobDatei(t, brazil)
 	kaputt := filepath.Join(h.root, "Kaputt (2000).vob")
-	if err := os.WriteFile(kaputt, []byte(strings.Repeat("Bobine-kein-Film ", 4096)), 0o644); err != nil {
+	if err := os.WriteFile(kaputt, []byte(strings.Repeat("Bobcine-kein-Film ", 4096)), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	durchlauf()

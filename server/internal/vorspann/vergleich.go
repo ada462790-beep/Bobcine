@@ -1,5 +1,5 @@
-// Bobine — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Bobine-Autoren
+// Bobcine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobcine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -10,7 +10,7 @@ package vorspann
 // Der Vergleich zweier Abdrücke: Wo hören beide dasselbe?
 //
 // Jeder mögliche Versatz zwischen den beiden ist eine Diagonale. Auf ihr
-// zählt Bobine je Abdruck die verschiedenen Bits; Zufall ergibt etwa die
+// zählt Bobcine je Abdruck die verschiedenen Bits; Zufall ergibt etwa die
 // Hälfte (16 von 32), dieselbe Musik deutlich weniger. Gesucht sind
 // zusammenhängende Strecken, auf denen der gleitende Mittelwert unter der
 // Schwelle bleibt.

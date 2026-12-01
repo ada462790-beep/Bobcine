@@ -1,5 +1,5 @@
-// Bobine — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Bobine-Autoren
+// Bobcine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobcine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -24,10 +24,10 @@ import (
 	"testing"
 	"time"
 
-	"bobine/internal/meta"
-	"bobine/internal/store"
-	"bobine/internal/uebernahme/nachbau"
-	osnachbau "bobine/internal/untertitel/nachbau"
+	"bobcine/internal/meta"
+	"bobcine/internal/store"
+	"bobcine/internal/uebernahme/nachbau"
+	osnachbau "bobcine/internal/untertitel/nachbau"
 )
 
 // ------------------------------------------------------- Handbearbeitung
@@ -581,7 +581,7 @@ func TestUebernahmeMissbrauch(t *testing.T) {
 	if a["error"] == nil || a["error"] != b["error"] {
 		t.Fatalf("Meldungen unterscheiden sich: %s / %s", gesperrt, zu)
 	}
-	// Nach ein paar Fehlversuchen bremst Bobine — auch für eine gute Adresse.
+	// Nach ein paar Fehlversuchen bremst Bobcine — auch für eine gute Adresse.
 	gebremst := false
 	for i := 0; i < 6 && !gebremst; i++ {
 		resp, _ := h.do("POST", "/api/v1/me/uebernahme/server", `{"adresse":"http://127.0.0.1:1"}`, gtok)
@@ -646,7 +646,7 @@ func TestUntertitelSuchenUndHolen(t *testing.T) {
 			Inhalt: "1\n00:00:01,000 --> 00:00:02,000\nNeu von OpenSubtitles\n"},
 		{DateiID: 8, Sprache: "fr", IMDb: "133093", Name: "Matrix", Inhalt: "x"},
 	}
-	t.Setenv("BOBINE_OPENSUBTITLES_URL", n.Adresse())
+	t.Setenv("BOBCINE_OPENSUBTITLES_URL", n.Adresse())
 
 	gtok := h.gast("Mara", false, h.lib.ID)
 	_, raw := h.do("GET", "/api/v1/untertitel/verfuegbar", "", gtok)
@@ -778,7 +778,7 @@ func TestUntertitelAutomatisch(t *testing.T) {
 		{DateiID: 2, Sprache: "de", IMDb: "2", Name: "Beta", Maschinell: true, Inhalt: srt}, // unsicher
 		{DateiID: 3, Sprache: "de", IMDb: "3", Name: "Gamma", Inhalt: srt},
 	}
-	t.Setenv("BOBINE_OPENSUBTITLES_URL", n.Adresse())
+	t.Setenv("BOBCINE_OPENSUBTITLES_URL", n.Adresse())
 	h.do("PUT", "/api/v1/admin/untertitel", `{"apiKey":"schluessel-123","auto":true,"sprachen":["de"],"tageslimit":1}`, h.tok)
 
 	if got := h.svr().untertitelDurchgang(t.Context()); got != 1 {

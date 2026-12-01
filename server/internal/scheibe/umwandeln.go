@@ -1,5 +1,5 @@
-// Bobine — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Bobine-Autoren
+// Bobcine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobcine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -175,7 +175,7 @@ func KapitelDatei(p *Plan, dir string) (string, error) {
 	if len(p.Kapitel) < 2 || p.DauerMS <= 0 {
 		return "", nil
 	}
-	f, err := os.CreateTemp(dir, "bobine-kapitel-*.txt")
+	f, err := os.CreateTemp(dir, "bobcine-kapitel-*.txt")
 	if err != nil {
 		return "", err
 	}
@@ -196,7 +196,7 @@ func KapitelDatei(p *Plan, dir string) (string, error) {
 
 // Umwandeln führt FFmpeg aus: die Bytes des Plans über die
 // Standardeingabe, die MKV nach ziel. ausfuehren startet den Befehl und
-// wartet (nil: exec.Cmd.CombinedOutput; Bobine senkt dort die Priorität).
+// wartet (nil: exec.Cmd.CombinedOutput; Bobcine senkt dort die Priorität).
 // melden bekommt etwa jede Sekunde die Zahl der gelesenen Bytes.
 func Umwandeln(ctx context.Context, ffmpeg string, p *Plan, spuren []Ausgewaehlt, meta, ziel string,
 	ausfuehren func(*exec.Cmd) ([]byte, error), melden func(gelesen int64)) error {

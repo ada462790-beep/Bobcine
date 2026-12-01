@@ -1,5 +1,5 @@
-// Bobine — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Bobine-Autoren
+// Bobcine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobcine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -33,7 +33,7 @@ import (
 	"path/filepath"
 	"sync"
 
-	"bobine/internal/store"
+	"bobcine/internal/store"
 )
 
 type durchlaufKey struct{}
@@ -54,7 +54,7 @@ type durchlaufMerker struct {
 	// lesefehler: Dateien, die beim Messen auf einmal nicht mehr da waren
 	// (Freigabe setzt aus) — zählen wie Lesefehler beim Durchgehen.
 	lesefehler int
-	// neuePfade: Dateien, die Bobine vor diesem Durchlauf nicht kannte —
+	// neuePfade: Dateien, die Bobcine vor diesem Durchlauf nicht kannte —
 	// Kandidaten für umbenannte Dateien (umbenannt.go).
 	neuePfade []string
 	// neueTitel und aktualisiert: für das Ergebnis (scan.go, zaehlen);

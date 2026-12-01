@@ -1,5 +1,5 @@
-// Bobine — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Bobine-Autoren
+// Bobcine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobcine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -7,14 +7,14 @@
 
 package main
 
-// Audio-Sitzungen (Core Audio): Wem gehört der Ton, den Bobine spielt?
+// Audio-Sitzungen (Core Audio): Wem gehört der Ton, den Bobcine spielt?
 //
 // Windows führt für jeden Prozess, der ein Audiogerät öffnet, eine Sitzung
 // (Lautstärkemixer, und daran halten sich Programme wie Logi MIXLINE). Mit
-// libmpv in Bobine.exe (player_windows.go) gehört sie Bobine.exe. Diese Datei
+// libmpv in Bobcine.exe (player_windows.go) gehört sie Bobcine.exe. Diese Datei
 // listet die Sitzungen aller Ausgabegeräte (IAudioSessionManager2) — für den
 // Selbsttest, der nachsieht, welchem Prozess sie gehört — und gibt den
-// Sitzungen von Bobine.exe Name und Symbol.
+// Sitzungen von Bobcine.exe Name und Symbol.
 
 import (
 	"errors"
@@ -161,7 +161,7 @@ func tonsitzungenListe() ([]tonsitzung, error) {
 }
 
 // tonsitzungenBenennen gibt allen Sitzungen dieses Prozesses Name und
-// Symbol von Bobine.
+// Symbol von Bobcine.
 func tonsitzungenBenennen(name string) (int, error) {
 	eigen := uint32(os.Getpid())
 	exe, _ := os.Executable()

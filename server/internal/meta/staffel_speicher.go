@@ -1,5 +1,5 @@
-// Bobine — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Bobine-Autoren
+// Bobcine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobcine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -148,14 +148,14 @@ func (t *TMDb) staffelInSprache(ctx context.Context, seriesID string, staffel in
 // staffelErgaenzen ist die Sprachkette (sprachkette.go) für die Folgen
 // einer Staffel. Folgen haben bei TMDb besonders oft keinen Text für die
 // eigene Region. Die Übersetzungen kämen nur je Folge (eine Anfrage je
-// Folge); stattdessen fragt Bobine die ganze Staffel in der nächsten
+// Folge); stattdessen fragt Bobcine die ganze Staffel in der nächsten
 // Sprache der Kette — und nur, solange einer Folge noch etwas fehlt:
 // erst dieselbe Sprache aus anderen Regionen (de-DE, de-AT), dann
 // Englisch. Ein englischer Text ersetzt nur eine fehlende Beschreibung,
 // nie einen Titel.
 func (t *TMDb) staffelErgaenzen(ctx context.Context, seriesID string, staffel int, folgen map[int]*Candidate) {
 	// Noch nicht gesendete Folgen haben meist in keiner Sprache einen
-	// Text; ihretwegen fragt Bobine nicht die ganze Kette ab.
+	// Text; ihretwegen fragt Bobcine nicht die ganze Kette ab.
 	heute := time.Now().Format("2006-01-02")
 	fehlt := func(fremdOk bool) bool {
 		for _, c := range folgen {

@@ -1,5 +1,5 @@
-// Bobine — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Bobine-Autoren
+// Bobcine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobcine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -11,13 +11,13 @@ import (
 	"context"
 	"testing"
 
-	"bobine/internal/uebernahme/nachbau"
+	"bobcine/internal/uebernahme/nachbau"
 )
 
-// Bobine auf dem NAS unter /volume1/video, Emby im Docker-Behälter unter
+// Bobcine auf dem NAS unter /volume1/video, Emby im Docker-Behälter unter
 // /media — oder unter Windows mit Laufwerksbuchstaben.
-func eigeneOrte() []BobineOrt {
-	return []BobineOrt{
+func eigeneOrte() []BobcineOrt {
+	return []BobcineOrt{
 		{ItemID: "matrix", Kind: "movie", Pfade: []string{"/volume1/video/_filme/Matrix (1999)/Matrix (1999).mkv"}, Groessen: []int64{1000}},
 		{ItemID: "heidi", Kind: "movie", Pfade: []string{"/volume1/video/_filme/Heidi (2015)/BDMV/STREAM/00001.m2ts"}},
 		// Zwei Filme mit demselben Dateinamen — nur die Grösse trennt.

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-# Bobine — eigener Streaming-Server fürs Heimnetz.
-# Copyright (C) 2026 Die Bobine-Autoren
+# Bobcine — eigener Streaming-Server fürs Heimnetz.
+# Copyright (C) 2026 Die Bobcine-Autoren
 #
 # Veröffentlicht unter der GNU Affero General Public License v3.0.
 # Der vollständige Text steht in der Datei LICENSE.
@@ -12,7 +12,7 @@
     python3 tools/simulator/android_rundgang.py tv     fotos/android-tv
 
 Läuft im Simulator-Ablauf (.github/workflows/simulator.yml) neben einem
-gestarteten Emulator und einem Bobine-Server auf dem Rechner (für den
+gestarteten Emulator und einem Bobcine-Server auf dem Rechner (für den
 Emulator unter 10.0.2.2 erreichbar). Kein Testcode in der App: Das Skript
 bedient sie wie ein Mensch — über `adb shell input` — und findet, worauf
 es tippen soll, im Bildschirmaufbau von `uiautomator dump`. Am Fernseher
@@ -24,7 +24,7 @@ gibt trotzdem ein Foto, und im Bericht steht, was fehlte. Neben jedem Foto
 liegt eine .txt-Datei mit den Texten, die auf dem Bildschirm standen — so
 lässt sich ein Schritt verbessern, ohne das Bild zu öffnen.
 
-Umgebung: SERVER (10.0.2.2:8097), BOBINE_TEST_NAME, BOBINE_TEST_PASSWORT
+Umgebung: SERVER (10.0.2.2:8097), BOBCINE_TEST_NAME, BOBCINE_TEST_PASSWORT
 (die alten LUMEN_TEST_* gelten weiter),
 ANDROID_SERIAL (optional, wie bei adb).
 """
@@ -43,11 +43,11 @@ from dataclasses import dataclass
 ART = sys.argv[1] if len(sys.argv) > 1 else "handy"
 AUS = sys.argv[2] if len(sys.argv) > 2 else f"fotos/android-{ART}"
 TV = ART == "tv"
-PAKET = "org.bobine.tv" if TV else "org.bobine.app"
+PAKET = "org.bobcine.tv" if TV else "org.bobcine.app"
 SERVER = os.environ.get("SERVER", "10.0.2.2:8097")
-NAME = os.environ.get("BOBINE_TEST_NAME") or os.environ.get("LUMEN_TEST_NAME", "Admin")
-PASSWORT = (os.environ.get("BOBINE_TEST_PASSWORT")
-            or os.environ.get("LUMEN_TEST_PASSWORT", "bobine-test-2026"))
+NAME = os.environ.get("BOBCINE_TEST_NAME") or os.environ.get("LUMEN_TEST_NAME", "Admin")
+PASSWORT = (os.environ.get("BOBCINE_TEST_PASSWORT")
+            or os.environ.get("LUMEN_TEST_PASSWORT", "bobcine-test-2026"))
 
 os.makedirs(AUS, exist_ok=True)
 BERICHT: list[dict] = []
@@ -155,9 +155,9 @@ LETZTER_AUFBAU: list[Knoten] = []
 def aufbau(versuche: int = 3) -> list[Knoten]:
     global LETZTER_AUFBAU
     for _ in range(versuche):
-        aus = sh("uiautomator dump /sdcard/bobine-ui.xml", timeout=25)
+        aus = sh("uiautomator dump /sdcard/bobcine-ui.xml", timeout=25)
         if "dumped" in aus:
-            roh = adb("exec-out", "cat", "/sdcard/bobine-ui.xml", binaer=True)
+            roh = adb("exec-out", "cat", "/sdcard/bobcine-ui.xml", binaer=True)
             try:
                 wurzel = ET.fromstring(roh)
             except ET.ParseError:
@@ -209,7 +209,7 @@ def finde(muster: str, knoten: list[Knoten] | None = None, bereich: str = "",
 
 def dialoge_weg(knoten: list[Knoten] | None = None):
     """Systemdialoge des Emulators („Pixel Launcher isn't responding")
-    wegklicken — sie gehören nicht zu Bobine und verdecken alles."""
+    wegklicken — sie gehören nicht zu Bobcine und verdecken alles."""
     knoten = aufbau() if knoten is None else knoten
     if any(re.search(r"isn.t responding|reagiert nicht", k.beschriftung) for k in knoten):
         for k in knoten:
@@ -386,7 +386,7 @@ def suche_nach_unten(muster: str, max_wischer: int = 5) -> bool:
 def anmelden():
     # Vor der Anmeldung spricht die App die Sprache des Geräts — im Emulator
     # oft Englisch; am Fernseher steht nur der Platzhalter im Feld.
-    adresse_muster = r"^(Adresse|Address)$|bobine\.local|lumen\.local|192\.168\.1\.20|^(Verbinden|Connect)$"
+    adresse_muster = r"^(Adresse|Address)$|bobcine\.local|lumen\.local|192\.168\.1\.20|^(Verbinden|Connect)$"
     k = warte(adresse_muster + r"|Server hinzufügen|Add server|Mit Code|Profil hier|" + re.escape(NAME), 40)
     foto("erster-start", "" if k else "kein Anmeldebildschirm erkannt", bool(k))
     if finde(r"^Server hinzufügen$|^Add server$"):
@@ -725,7 +725,7 @@ def rundgang_tv():
             time.sleep(4)
             taste("KEYCODE_DPAD_RIGHT", pause=1)
             foto("wiedergabe-spulen")
-            # Hoch aus der Zeitleiste: auf Bobines Leiste (Ton, Untertitel,
+            # Hoch aus der Zeitleiste: auf Bobcines Leiste (Ton, Untertitel,
             # Zahnrad) — nicht auf „Pause" von Media3. Das Foto eben dauerte
             # fast so lang, wie die Steuerung stehen bleibt: erst noch einmal
             # spulen, damit sie sicher steht und die Zeitleiste den Fokus hat.
@@ -772,7 +772,7 @@ def main():
         log = adb("logcat", "-d", "-v", "time", timeout=60)
         with open(os.path.join(AUS, "logcat-voll.txt"), "w", encoding="utf-8") as f:
             f.write(log)
-        rx = re.compile(r"FATAL|AndroidRuntime|ANR in|bobine|lumen|" + re.escape(PAKET), re.I)
+        rx = re.compile(r"FATAL|AndroidRuntime|ANR in|bobcine|lumen|" + re.escape(PAKET), re.I)
         with open(os.path.join(AUS, "logcat.txt"), "w", encoding="utf-8") as f:
             f.writelines(z + "\n" for z in log.splitlines() if rx.search(z))
         # Nur die eigenen: im Emulator stürzt auch mal der Launcher ab.

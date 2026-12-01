@@ -1,5 +1,5 @@
-// Bobine — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Bobine-Autoren
+// Bobcine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobcine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -11,32 +11,32 @@ package uebernahme
 // gehört zu welchem Film und welcher Serie?
 //
 // Wer jahrelang in Emby von Hand „Identifizieren" gewählt hat, soll das in
-// Bobine nicht wiederholen müssen. Zugeordnet wird über die Datei, nicht
-// über den Titel — der Titel ist ja gerade das, was in Bobine vielleicht
+// Bobcine nicht wiederholen müssen. Zugeordnet wird über die Datei, nicht
+// über den Titel — der Titel ist ja gerade das, was in Bobcine vielleicht
 // noch falsch ist.
 //
-// Emby und Bobine sehen dieselbe Platte unter verschiedenen Pfaden
+// Emby und Bobcine sehen dieselbe Platte unter verschiedenen Pfaden
 // („/media/Filme/Matrix (1999)/Matrix.mkv" gegen „/volume1/video/Filme/
 // Matrix (1999)/Matrix.mkv"). Darum zählt das längste gemeinsame Ende des
 // Pfads: Dateiname und bis zu zwei Ordner darüber. Passt ein Ende auf
-// mehrere Bobine-Titel, entscheidet die Dateigrösse; sonst gilt der Titel
+// mehrere Bobcine-Titel, entscheidet die Dateigrösse; sonst gilt der Titel
 // als nicht gefunden, statt zu raten. Serien: Emby nennt den Ordner der
-// Serie, Bobine kennt die Ordner über den Folgen.
+// Serie, Bobcine kennt die Ordner über den Folgen.
 
 import (
 	"strings"
 )
 
-// BobineOrt sind die Dateien eines Bobine-Films oder die Dateien der Folgen
-// einer Bobine-Serie.
-type BobineOrt struct {
+// BobcineOrt sind die Dateien eines Bobcine-Films oder die Dateien der Folgen
+// einer Bobcine-Serie.
+type BobcineOrt struct {
 	ItemID   string
 	Kind     string // movie | series
 	Pfade    []string
 	Groessen []int64 // je Pfad, 0 = unbekannt
 }
 
-// Zuordnung ist ein Bobine-Titel mit den Kennungen, die Emby für ihn kennt.
+// Zuordnung ist ein Bobcine-Titel mit den Kennungen, die Emby für ihn kennt.
 type Zuordnung struct {
 	ItemID string
 	Kind   string
@@ -48,7 +48,7 @@ type Zuordnung struct {
 // ZuordnungsPlan ist das Ergebnis des Abgleichs.
 type ZuordnungsPlan struct {
 	Zuordnungen []Zuordnung
-	// NichtGefunden: Emby-Titel mit Kennung, zu denen es in Bobine keinen
+	// NichtGefunden: Emby-Titel mit Kennung, zu denen es in Bobcine keinen
 	// (eindeutigen) Titel gibt. Fehlend nennt bis zu 200 davon.
 	NichtGefunden int
 	Fehlend       []string
@@ -61,7 +61,7 @@ type ZuordnungsPlan struct {
 const tiefe = 3
 
 type ortsIndex struct {
-	// je Art: Pfadende → Bobine-Titel
+	// je Art: Pfadende → Bobcine-Titel
 	enden map[string]map[string][]string
 	// Grössen je Titel
 	groessen map[string]map[int64]bool
@@ -87,7 +87,7 @@ func enden(teile []string) []string {
 	return out
 }
 
-func neuerOrtsIndex(orte []BobineOrt) *ortsIndex {
+func neuerOrtsIndex(orte []BobcineOrt) *ortsIndex {
 	ix := &ortsIndex{enden: map[string]map[string][]string{"movie": {}, "series": {}},
 		groessen: map[string]map[int64]bool{}}
 	dazu := func(kind, ende, id string) {
@@ -133,7 +133,7 @@ func neuerOrtsIndex(orte []BobineOrt) *ortsIndex {
 	return ix
 }
 
-// finden sucht den Bobine-Titel zu einem Emby-Pfad: das längste Ende, das
+// finden sucht den Bobcine-Titel zu einem Emby-Pfad: das längste Ende, das
 // genau einen Titel trifft — bei mehreren entscheidet die Grösse.
 func (ix *ortsIndex) finden(kind, pfad string, groesse int64) string {
 	teile := pfadTeile(pfad)
@@ -163,8 +163,8 @@ func (ix *ortsIndex) finden(kind, pfad string, groesse int64) string {
 }
 
 // ZuordnungenPlanen gleicht die Filme und Serien aus Emby mit den Orten in
-// Bobine ab. Folgen zählen nicht: Ihre Zuordnung folgt der Serie.
-func ZuordnungenPlanen(emby []Eintrag, orte []BobineOrt) ZuordnungsPlan {
+// Bobcine ab. Folgen zählen nicht: Ihre Zuordnung folgt der Serie.
+func ZuordnungenPlanen(emby []Eintrag, orte []BobcineOrt) ZuordnungsPlan {
 	ix := neuerOrtsIndex(orte)
 	var plan ZuordnungsPlan
 	schon := map[string]bool{}
@@ -184,7 +184,7 @@ func ZuordnungenPlanen(emby []Eintrag, orte []BobineOrt) ZuordnungsPlan {
 			id = ix.finden(kind, e.Pfad, e.Groesse)
 		}
 		if id == "" || schon[id] {
-			// Zwei Emby-Einträge für denselben Bobine-Titel (etwa eine
+			// Zwei Emby-Einträge für denselben Bobcine-Titel (etwa eine
 			// Fassung doppelt): der erste gilt.
 			if id == "" {
 				plan.NichtGefunden++

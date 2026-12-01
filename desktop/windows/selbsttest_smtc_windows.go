@@ -1,5 +1,5 @@
-// Bobine — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Bobine-Autoren
+// Bobcine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobcine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -78,7 +78,7 @@ func (s smtcSitzung) String() string {
 // scheinPoster: Anfragen der App an das Poster beim Schein-Server.
 type scheinPoster struct {
 	mu            sync.Mutex
-	vonApp        int // mit User-Agent „Bobine/“ (die App selbst, nicht WebView2)
+	vonApp        int // mit User-Agent „Bobcine/“ (die App selbst, nicht WebView2)
 	mitKopf       int
 	mitSchluessel int
 }
@@ -87,7 +87,7 @@ var posterZaehler scheinPoster
 
 func (t *selbsttest) posterRoute(mux *http.ServeMux, angemeldet func(*http.Request) bool) {
 	mux.HandleFunc(scheinPosterPfad, func(w http.ResponseWriter, r *http.Request) {
-		if strings.HasPrefix(r.UserAgent(), "Bobine/") {
+		if strings.HasPrefix(r.UserAgent(), "Bobcine/") {
 			posterZaehler.mu.Lock()
 			posterZaehler.vonApp++
 			if angemeldet(r) {
@@ -102,7 +102,7 @@ func (t *selbsttest) posterRoute(mux *http.ServeMux, angemeldet func(*http.Reque
 			w.WriteHeader(401)
 			return
 		}
-		// Ein Verlauf in den Farben von Bobine, gross genug für das Overlay.
+		// Ein Verlauf in den Farben von Bobcine, gross genug für das Overlay.
 		img := image.NewRGBA(image.Rect(0, 0, scheinPosterBreite, scheinPosterHoehe))
 		for y := 0; y < scheinPosterHoehe; y++ {
 			for x := 0; x < scheinPosterBreite; x++ {
@@ -284,7 +284,7 @@ func (t *selbsttest) mediensteuerungPruefen(w *lauf) {
 	_ = gefunden
 
 	// Abspielen/Pause von der anderen Seite: wie ein Klick im Overlay.
-	if err := smtcUmschalten("Testfilm"); !t.notiz(err == nil, "Windows schickt „Pause“ an Bobine (%v)", err) {
+	if err := smtcUmschalten("Testfilm"); !t.notiz(err == nil, "Windows schickt „Pause“ an Bobcine (%v)", err) {
 		return
 	}
 	t.notiz(t.warte(mediensteuerungUmschalten, func() bool { return w.stand().Pausiert }), "Knopf in der Mediensteuerung hält mpv an")
@@ -300,12 +300,12 @@ func (t *selbsttest) mediensteuerungPruefen(w *lauf) {
 		return status == gsmtcStatusPausiert
 	})
 	t.notiz(status == gsmtcStatusPausiert, "Sitzung meldet danach „pausiert“ (Status %d)", status)
-	if err := smtcUmschalten("Testfilm"); t.notiz(err == nil, "Windows schickt „Abspielen“ an Bobine (%v)", err) {
+	if err := smtcUmschalten("Testfilm"); t.notiz(err == nil, "Windows schickt „Abspielen“ an Bobcine (%v)", err) {
 		t.notiz(t.warte(mediensteuerungUmschalten, func() bool { return !w.stand().Pausiert }), "mpv spielt weiter")
 	}
 }
 
-// mediensteuerungNachher: Nach dem Schliessen ist Bobine aus dem Overlay weg.
+// mediensteuerungNachher: Nach dem Schliessen ist Bobcine aus dem Overlay weg.
 func (t *selbsttest) mediensteuerungNachher() {
 	var noch []string
 	weg := t.warte(mediensteuerungFrist, func() bool {

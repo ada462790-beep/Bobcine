@@ -1,5 +1,5 @@
-// Bobine — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Bobine-Autoren
+// Bobcine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobcine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -22,11 +22,11 @@ import (
 	"strings"
 	"time"
 
-	"bobine/internal/meta"
-	"bobine/internal/scan"
-	"bobine/internal/sprache"
-	"bobine/internal/store"
-	"bobine/internal/stream"
+	"bobcine/internal/meta"
+	"bobcine/internal/scan"
+	"bobcine/internal/sprache"
+	"bobcine/internal/store"
+	"bobcine/internal/stream"
 )
 
 // ---------------------------------------------------------------- offen
@@ -35,8 +35,8 @@ type helloBody struct {
 	// Server bleibt „Lumen", der frühere Name: Apps einer Lumen-Fassung
 	// (etwa die Windows-App) erkennen einen Server genau daran und
 	// verweigerten sonst die Verbindung. Den heutigen Namen trägt Produkt;
-	// neue Apps nehmen beides an (server „Lumen" oder „Bobine", produkt
-	// „Bobine").
+	// neue Apps nehmen beides an (server „Lumen" oder „Bobcine", produkt
+	// „Bobcine").
 	Server  string `json:"server"`
 	Produkt string `json:"produkt"`
 	// Name: wie der Besitzer diesen Server nennt („Mein NAS") — für die
@@ -47,7 +47,7 @@ type helloBody struct {
 	FFmpeg   bool   `json:"ffmpeg"`
 	UptimeMS int64  `json:"uptimeMs"`
 
-	// Bobine steht unter der AGPL. Deren §13 verlangt, dass wer den Dienst
+	// Bobcine steht unter der AGPL. Deren §13 verlangt, dass wer den Dienst
 	// über das Netz benutzt, an den Quelltext kommt — auch dann, wenn der
 	// Betreiber etwas geändert hat. Darum stehen Lizenz und Fundstelle in
 	// jeder Antwort auf die erste Frage, die eine App stellt.
@@ -66,7 +66,7 @@ type helloBody struct {
 }
 
 // Produktname ist der Name des Servers, wie Menschen ihn lesen.
-const Produktname = "Bobine"
+const Produktname = "Bobcine"
 
 // HelloServerKennung steht in /hello unter „server" — absichtlich der alte
 // Name, siehe helloBody.
@@ -103,7 +103,7 @@ func (s *Server) setup(w http.ResponseWriter, r *http.Request) {
 		// Rechners) kann auch ein Reverse-Proxy sitzen — der Satz sagt,
 		// wie es trotzdem geht (heimnetz.go).
 		if h.Grund == grundRechnerSelbst {
-			fail(w, http.StatusForbidden, "einrichten geht nicht vom Rechner selbst aus — öffne Bobine von einem anderen Gerät im Heimnetz oder setze BOBINE_HEIMNETZ=127.0.0.1")
+			fail(w, http.StatusForbidden, "einrichten geht nicht vom Rechner selbst aus — öffne Bobcine von einem anderen Gerät im Heimnetz oder setze BOBCINE_HEIMNETZ=127.0.0.1")
 			return
 		}
 		fail(w, http.StatusForbidden, "einrichten geht nur zu hause, nicht von unterwegs")
@@ -321,7 +321,7 @@ func (s *Server) unlock(w http.ResponseWriter, r *http.Request) {
 	}
 	acc, _ := s.st.Account(r.Context(), in.ProfileID)
 	antwort := map[string]any{"token": tok, "account": acc}
-	// Hat die Verwaltung den PIN zurückgesetzt, sagt Bobine das beim
+	// Hat die Verwaltung den PIN zurückgesetzt, sagt Bobcine das beim
 	// nächsten Anmelden — einmal hier (die Web-App zeigt es sofort) und
 	// als Neuigkeit, bis sie gelesen ist (das sehen alle Apps).
 	if _, da := s.pinHinweis(r.Context(), id); da && !s.st.NeueSperreNoetig(r.Context(), id) {
@@ -438,7 +438,7 @@ func (s *Server) updateMe(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusBadRequest, "zu viele einstellungen auf einmal")
 		return
 	}
-	// Die Sprache prüft Bobine, bevor irgendetwas gespeichert ist: Eine
+	// Die Sprache prüft Bobcine, bevor irgendetwas gespeichert ist: Eine
 	// unbekannte Kennung im Profil hiesse, dass jede App raten müsste.
 	if v, da := in.Prefs[prefSprache]; da && v != "" && !sprache.Gueltig(v) {
 		fail(w, http.StatusBadRequest, "Unbekannte Sprache.")
@@ -1670,7 +1670,7 @@ func (s *Server) adminOverview(w http.ResponseWriter, r *http.Request) {
 		"goroutines": runtime.NumGoroutine(),
 		"source":     s.adminSource(),
 		// Bewusst nicht dabei: irgendetwas darüber, wer was geschaut hat.
-		"privacyNote": tr(w, "Bobine zeigt nicht, wer was schaut."),
+		"privacyNote": tr(w, "Bobcine zeigt nicht, wer was schaut."),
 	})
 }
 
@@ -1683,7 +1683,7 @@ func (s *Server) adminRemote(w http.ResponseWriter, r *http.Request) {
 	if s.fernzugriff == nil {
 		ok(w, map[string]any{
 			"an": false,
-			"hinweis": tr(w, "Von aussen ist Bobine gerade nicht erreichbar. "+
+			"hinweis": tr(w, "Von aussen ist Bobcine gerade nicht erreichbar. "+
 				"Dafür braucht es einen Vermittler — siehe README.md, Abschnitt „Von unterwegs schauen“."),
 		})
 		return
@@ -1754,7 +1754,7 @@ func (s *Server) adminCreateLibrary(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	// Nur die Arten, die der Durchlauf kennt: Bobine ist ein Server für
+	// Nur die Arten, die der Durchlauf kennt: Bobcine ist ein Server für
 	// Filme und Serien. Eine unbekannte („photos", „show", „music") nahm
 	// der Server früher an und las den Ordner dann als Serien.
 	switch strings.TrimSpace(in.Kind) {
@@ -1939,7 +1939,7 @@ func (s *Server) adminCleanup(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	// Zu jedem nicht erkannten Titel der Pfad einer Datei: Ordner und
-	// Dateiname sagen oft schon, was es ist. Dazu, warum Bobine ihn nicht
+	// Dateiname sagen oft schon, was es ist. Dazu, warum Bobcine ihn nicht
 	// zuordnen konnte und wonach gesucht wurde (Titel und Jahr sind bei
 	// einem nicht erkannten Titel noch die aus dem Dateinamen).
 	type mitPfad struct {
@@ -2502,7 +2502,7 @@ func (s *Server) gesund(w http.ResponseWriter, r *http.Request) {
 }
 
 // links: Wo es den Titel sonst noch gibt — IMDb, TheMovieDb, TheTVDB,
-// Trakt (wie Emby). Nur Adressen aus den gespeicherten Kennungen; Bobine
+// Trakt (wie Emby). Nur Adressen aus den gespeicherten Kennungen; Bobcine
 // fragt dafür nirgends nach.
 type quellLink struct {
 	Name string `json:"name"`

@@ -1,5 +1,5 @@
-// Bobine — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Bobine-Autoren
+// Bobcine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobcine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -16,8 +16,8 @@ import (
 	"strings"
 	"time"
 
-	"bobine/internal/store"
-	"bobine/internal/stream"
+	"bobcine/internal/store"
+	"bobcine/internal/stream"
 )
 
 // detach löst einen Vorgang von der Anfrage: der Scan läuft weiter, auch
@@ -154,7 +154,7 @@ func (s *Server) streamFile(w http.ResponseWriter, r *http.Request) {
 		r.WithContext(ctx), filepath.Base(f.Path), info.ModTime(), fh)
 }
 
-// geraetKennung: woran Bobine ein Gerät erkennt — seine Anmeldung (ein
+// geraetKennung: woran Bobcine ein Gerät erkennt — seine Anmeldung (ein
 // Stück des Token-Prüfwerts), nicht sein Name. Zwei Geräte mit demselben
 // Namen sind zwei Geräte.
 func geraetKennung(dev *store.Device) string {

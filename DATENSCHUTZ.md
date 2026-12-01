@@ -1,17 +1,17 @@
-# Was Bobine über dich weiss
+# Was Bobcine über dich weiss
 
-Bobine läuft auf dem Rechner oder NAS von jemandem aus deinem Haushalt, dem
-**Besitzer**. Diese Seite sagt genau, was Bobine über jedes Profil speichert,
+Bobcine läuft auf dem Rechner oder NAS von jemandem aus deinem Haushalt, dem
+**Besitzer**. Diese Seite sagt genau, was Bobcine über jedes Profil speichert,
 was der Besitzer davon in der Verwaltung sieht und was nicht. Sie sagt auch,
 was jemand mit vollem Zugriff auf das NAS trotzdem herausfinden könnte.
 
 Die Grundregel: **Der Besitzer sieht nicht, wer wann was wie lange schaut.**
-Bobine speichert keinen Verlauf, die Verwaltung zeigt es nicht, und es gibt
+Bobcine speichert keinen Verlauf, die Verwaltung zeigt es nicht, und es gibt
 keine Abfrage dafür. Tests im Code schlagen fehl, sobald jemand das ändert.
 
 ---
 
-## Was Bobine über dein Profil speichert
+## Was Bobcine über dein Profil speichert
 
 | Was | Wozu | Sieht der Besitzer es? |
 |---|---|---|
@@ -29,7 +29,7 @@ keine Abfrage dafür. Tests im Code schlagen fehl, sobald jemand das ändert.
 | Einstellungen (Untertitel-Stil, Sprache …) | für dich | **nein** |
 | Nur bei Kinderprofilen mit Bildschirmzeit: die Regel (Zeitfenster, Minuten am Tag) und **eine Zahl für heute** — wie viele Sekunden schon geschaut sind; ältere Tage werden gelöscht (gestern spätestens am Tag danach) | damit die Bildschirmzeit gilt | die Regel ja, die Minuten von heute nur **ungefähr, in Viertelstunden abgerundet, und als älteren Stand**: Die Zahl erneuert sich erst eine Weile (10–25 Min.), nachdem das Kind aufgehört hat, oder spätestens nach einer Stunde — so lässt sich auch durch wiederholtes Nachsehen nicht ablesen, wann geschaut wurde; **nicht**, was in diesen Minuten lief |
 
-Was Bobine **nicht** speichert: wann du etwas geschaut hast, wie lange
+Was Bobcine **nicht** speichert: wann du etwas geschaut hast, wie lange
 (ausser den Minuten von heute bei einer Bildschirmzeit, siehe oben), wie
 oft, auf welchem Gerät du welchen Titel geschaut hast, einen Verlauf, eine
 Statistik.
@@ -82,14 +82,14 @@ Statistik.
   Einmal-Code. Mit ihm meldest du dich an und legst sofort deine eigene PIN
   fest — ohne sie gibt es keine Anmeldung, und die Verwaltung kennt sie
   nicht. Damit sie in der Zwischenzeit nicht mit dem Code als du deinen
-  Stand lesen kann, löscht Bobine dabei alles Private deines Profils:
+  Stand lesen kann, löscht Bobcine dabei alles Private deines Profils:
   Fortschritt, Gesehen-Haken, Merkliste, Favoriten, Bewertungen, deine
   privaten Listen und die gemerkten Spuren je Serie — auch aus der
   WAL-Datei der Datenbank und aus den beiden Sicherungen. Alle deine Geräte
   werden abgemeldet; was gerade läuft, endet nach einer zufälligen Weile
   (damit die Zahl der Wiedergaben nicht im selben Augenblick fällt).
   Geteilte Listen bleiben, die sieht der Haushalt ohnehin. Wenn du deine
-  eigene PIN festlegst, sagt Bobine dir, dass das passiert ist. Hat jemand
+  eigene PIN festlegst, sagt Bobcine dir, dass das passiert ist. Hat jemand
   den Einmal-Code vor dir benutzt, funktioniert er bei dir nicht mehr —
   dann weisst du es. Der Code gilt 72 Stunden, danach braucht es einen
   neuen von der Verwaltung. App-Versionen vor dieser Version können das
@@ -98,7 +98,7 @@ Statistik.
 - **Geteilte Bewertungen und Listen:** sieht nur der Haushalt, mit Namen.
   Wer eine Einladung von unterwegs einlöst, ist Gast und sieht sie nicht
   (die Verwaltung kann das am Konto ändern). Schaltest du „Bewertungen im
-  Haushalt zeigen" aus, nimmt Bobine auch deine bisher geteilten zurück.
+  Haushalt zeigen" aus, nimmt Bobcine auch deine bisher geteilten zurück.
 - **Profile ohne PIN:** Ein Profil ohne PIN öffnet zu Hause jede Person,
   auch Geschwister — dort steht darum „alle in diesem Profil sehen das",
   nicht „nur du".
@@ -108,29 +108,29 @@ kannst es dort selbst beenden (etwa einen vergessenen Fernseher).
 
 ## Was trotzdem möglich ist — ehrlich gesagt
 
-Bobine läuft auf Hardware, die dem Besitzer gehört. Wer dort **vollen Zugriff
-(root)** hat, kann Dinge sehen, die Bobine nicht zeigt:
+Bobcine läuft auf Hardware, die dem Besitzer gehört. Wer dort **vollen Zugriff
+(root)** hat, kann Dinge sehen, die Bobcine nicht zeigt:
 
-- **Laufende Programme und offene Dateien.** Während ein Film läuft, hat Bobine
+- **Laufende Programme und offene Dateien.** Während ein Film läuft, hat Bobcine
   die Filmdatei geöffnet; das Betriebssystem kann das anzeigen. Wird
   umgewandelt, ist in der Prozessliste der Pfad der Datei zu sehen.
 - **Die Datenbank selbst.** Darin stehen die Dinge aus der Tabelle oben, also
   auch, wo du in welchem Film stehst. Uhrzeiten zum Schauen stehen dort nicht.
 - **Netzwerkverkehr im Heimnetz** (mit Werkzeugen am Router oder NAS).
-- **Sicherungen der Datenbank.** Bobine legt vor jedem Umbau der Datenbank bei
-  einem Update eine Sicherung an (`bobine.db.vor-umbau`, nur für den Besitzer
+- **Sicherungen der Datenbank.** Bobcine legt vor jedem Umbau der Datenbank bei
+  einem Update eine Sicherung an (`bobcine.db.vor-umbau`, nur für den Besitzer
   lesbar). Sie enthält denselben Stand wie die Datenbank zu diesem Zeitpunkt.
-  Die täglichen Sicherungen (`sicherungen/bobine-1.db`, `bobine-2.db`)
-  bereinigt Bobine beim Zurücksetzen einer PIN und beim Entfernen eines
+  Die täglichen Sicherungen (`sicherungen/bobcine-1.db`, `bobcine-2.db`)
+  bereinigt Bobcine beim Zurücksetzen einer PIN und beim Entfernen eines
   Kontos; die Sicherung vor einem Umbau und Kopien, die du selbst machst
-  (etwa mit Hyper Backup), erreicht Bobine nicht — dort steht der alte Stand
+  (etwa mit Hyper Backup), erreicht Bobcine nicht — dort steht der alte Stand
   weiter. Wiederherstellen verlangt die Bestätigung mit deinem Code.
 
-Was Bobine dagegen tut: Zwischendateien beim Umwandeln liegen in Ordnern mit
+Was Bobcine dagegen tut: Zwischendateien beim Umwandeln liegen in Ordnern mit
 Zufallsnamen ohne Bezug zum Film oder zur Wiedergabe und werden danach
 gelöscht. Untertitel werden im Arbeitsspeicher gewandelt, nicht als Datei mit
 Zeitstempel abgelegt. Untertitel, die jemand von OpenSubtitles holt, legt
-Bobine nicht neben den Film, sondern im Datenordner ab, mit festem Datum für
+Bobcine nicht neben den Film, sondern im Datenordner ab, mit festem Datum für
 Datei und Ordner. Vorschaubilder fürs
 Spulen entstehen nur im Durchgang über die ganze Mediathek, nicht beim
 Abspielen eines bestimmten Films. Standbilder und Vorschau-Clips, die beim ersten Ansehen
@@ -191,12 +191,12 @@ herunter: Die wird nicht kopiert.
 ## Fernzugriff über den Vermittler
 
 Wer von unterwegs schaut, geht über den Vermittler (einen kleinen Server mit
-öffentlicher Adresse). Bobine verschlüsselt selbst, der Schlüssel bleibt zu
+öffentlicher Adresse). Bobcine verschlüsselt selbst, der Schlüssel bleibt zu
 Hause. Der Vermittler reicht verschlüsselte Bytes durch: Titel, Namen,
 Profile, Wege in der API und Inhalte sieht er nicht.
 
 Was wer den Vermittler betreibt trotzdem sehen kann — nicht mit dem
-Programm `bobine-relay`, das davon nichts aufschreibt, wohl aber mit einem
+Programm `bobcine-relay`, das davon nichts aufschreibt, wohl aber mit einem
 eigenen Programm oder einem Netzwerkmitschnitt auf derselben Maschine:
 
 - die **IP-Adresse** jedes Geräts, das sich von unterwegs verbindet, und
@@ -219,7 +219,7 @@ den Fingerabdruck des Zertifikats deines Servers festnageln. Im **Browser**
 klickt man beim selbst ausgestellten Zertifikat einmal eine Warnung weg.
 Wer den Vermittler betreibt, könnte in diesem Moment ein eigenes
 Zertifikat unterschieben und mitlesen. Wenn du den Vermittler nicht selbst
-betreibst, nimm unterwegs die Apps — oder gib Bobine ein öffentliches
+betreibst, nimm unterwegs die Apps — oder gib Bobcine ein öffentliches
 Zertifikat (`--tls-cert`), dann gibt es keine Warnung zum Wegklicken.
 
 ## Untertitel von OpenSubtitles
@@ -240,10 +240,10 @@ Gerät. Dabei geht an OpenSubtitles:
   zu und kann ihn dort anzeigen.
 
 **Nicht** an OpenSubtitles geht, welches Profil fragt: kein Profilname,
-keine Profil- oder Gerätekennung. Die Tagesgrenze je Profil zählt Bobine
+keine Profil- oder Gerätekennung. Die Tagesgrenze je Profil zählt Bobcine
 nur bei sich. OpenSubtitles sieht also „dieser Haushalt wollte um diese
 Zeit Untertitel zu diesem Titel" — in einem Ein-Personen-Haushalt ist das
-trotzdem eine Aussage über eine Person. Holt Bobine Untertitel von selbst
+trotzdem eine Aussage über eine Person. Holt Bobcine Untertitel von selbst
 (Einstellung der Verwaltung), geschieht das für die ganze Mediathek, nicht
 beim Abspielen.
 
@@ -255,9 +255,9 @@ dessen Bedingungen.
 
 Jede Datei trägt eine Zugriffszeit: wann sie zuletzt gelesen wurde. Wer an
 die Medienfreigabe kommt, könnte daraus ablesen, welcher Film wann lief.
-Bobine öffnet Mediendateien unter Linux darum ohne diese Spur
+Bobcine öffnet Mediendateien unter Linux darum ohne diese Spur
 (`O_NOATIME`), soweit Linux es erlaubt — nur bei Dateien, die dem Benutzer
-gehören, unter dem Bobine läuft. FFmpeg (Umwandeln, Umpacken) und ffprobe
+gehören, unter dem Bobcine läuft. FFmpeg (Umwandeln, Umpacken) und ffprobe
 (Ausmessen beim Scan und vor dem Abspielen) lesen die Dateien aber selbst,
 ohne `O_NOATIME`; ebenso die Prüfung unter Aufräumen, ob eine defekte Datei
 nur aus Nullbytes besteht. Sicher ist es erst, wenn der Medienordner mit
@@ -268,7 +268,7 @@ nur aus Nullbytes besteht. Sicher ist es erst, wenn der Medienordner mit
 Wer in der Android-App auf einen Chromecast schickt, benutzt dafür den
 **Default Media Receiver von Google** — die Empfänger-App, die Google für
 Chromecast-Geräte bereitstellt und die der Chromecast von Google lädt. Eine
-eigene Empfänger-App hat Bobine nicht.
+eigene Empfänger-App hat Bobcine nicht.
 
 Das Telefon gibt dem Chromecast dafür:
 
@@ -292,8 +292,8 @@ App-Versionen vor dieser schickten noch ihn — aktualisiere die App.
 Den Film holt der Chromecast selbst bei deinem Server im Heimnetz; über
 Google läuft er nicht. Was Google und der Chromecast mit dem Titel und den
 Angaben zur Wiedergabe tun, bestimmen Google und dessen Bedingungen für
-Chromecast — darauf hat Bobine keinen Einfluss. Wer das nicht möchte, schaut
-ohne Chromecast: Bobine schickt nichts dorthin, solange niemand „Abspielen"
+Chromecast — darauf hat Bobcine keinen Einfluss. Wer das nicht möchte, schaut
+ohne Chromecast: Bobcine schickt nichts dorthin, solange niemand „Abspielen"
 mit verbundenem Chromecast wählt.
 
 ### Chromecast im Browser
@@ -302,7 +302,7 @@ In der Web-App gibt es Chromecast nur in Chrome (und anderen
 Chromium-Browsern), und es ist **aus**, bis du es unter **Einstellungen ›
 Wiedergabe › Chromecast im Browser** für diesen Browser einschaltest. Der
 Grund: Das Cast-Programm für Webseiten (Google Cast Web Sender) liegt nicht
-in Bobine, sondern muss von Google geladen werden (`www.gstatic.com`). Dabei
+in Bobcine, sondern muss von Google geladen werden (`www.gstatic.com`). Dabei
 sieht Google deine IP-Adresse, die Uhrzeit und deinen Browser — keinen
 Titel, kein Profil (die Seite schickt keinen Referer mit).
 
@@ -329,7 +329,7 @@ für dieses Gerät). Vorher startet die App keinen Code von Google.
 
 Eingeschaltet sucht das SDK erst nach Chromecasts, wenn du im Player auf das
 Cast-Symbol tippst; iOS fragt dann nach dem Zugriff aufs lokale Netzwerk.
-Bobine schaltet das Analytics-Protokoll des SDK ab. Nach Googles eigenen
+Bobcine schaltet das Analytics-Protokoll des SDK ab. Nach Googles eigenen
 Angaben schickt das SDK trotzdem Diagnosedaten (etwa zur Leistung) an Google
 und, wenn du seine Bedienelemente benutzt, Angaben zur Bedienung — nicht mit
 deinem Profil verknüpft, ohne Tracking (die Datenschutz-Angaben des SDK

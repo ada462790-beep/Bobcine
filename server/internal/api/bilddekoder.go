@@ -1,5 +1,5 @@
-// Bobine — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Bobine-Autoren
+// Bobcine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobcine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -30,7 +30,7 @@ import (
 	"time"
 )
 
-// bildPixelHoechstens: so viele Bildpunkte dekodiert Bobine höchstens
+// bildPixelHoechstens: so viele Bildpunkte dekodiert Bobcine höchstens
 // (25 MP, als RGBA rund 100 MB). Früher 60 MP.
 const bildPixelHoechstens = 25_000_000
 

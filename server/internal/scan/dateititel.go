@@ -1,5 +1,5 @@
-// Bobine — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Bobine-Autoren
+// Bobcine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobcine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -10,8 +10,8 @@ package scan
 import (
 	"path/filepath"
 
-	"bobine/internal/meta"
-	"bobine/internal/store"
+	"bobcine/internal/meta"
+	"bobcine/internal/store"
 )
 
 // Die Zuordnung sucht einen schon einmal zugeordneten Film beim Neuladen

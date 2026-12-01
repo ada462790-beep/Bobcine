@@ -1,5 +1,5 @@
-// Bobine — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Bobine-Autoren
+// Bobcine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobcine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -509,7 +509,7 @@ func hashSecret(secret string) (salt, hash []byte, err error) {
 // nichts. Für Anfragen ohne Profil oder ohne Sperre: Sonst verriete die
 // kürzere Antwortzeit, welche Profilnamen es gibt und welche einen PIN haben.
 func Blindrechnen(secret string) {
-	_, _ = pbkdf2.Key(sha256.New, secret, []byte("bobine-blind-salz"), pbkdf2Rounds, 32)
+	_, _ = pbkdf2.Key(sha256.New, secret, []byte("bobcine-blind-salz"), pbkdf2Rounds, 32)
 }
 
 var blindDauer = sync.OnceValue(func() time.Duration {

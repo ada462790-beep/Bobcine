@@ -1,5 +1,5 @@
-// Bobine — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Bobine-Autoren
+// Bobcine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobcine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -16,7 +16,7 @@ import (
 	"strings"
 	"testing"
 
-	"bobine/internal/store"
+	"bobcine/internal/store"
 )
 
 // Ohne Poster soll ein Bild aus dem Film selbst kommen — sonst sieht
@@ -95,7 +95,7 @@ func TestStandbildAusKaputterDatei(t *testing.T) {
 	}
 }
 
-// Folgen: Das Standbild von TMDb liegt als „Poster" da. Dann bietet Bobine
+// Folgen: Das Standbild von TMDb liegt als „Poster" da. Dann bietet Bobcine
 // kein Bild aus der Datei an — vorher bekam jede Folge eins, und die Web-App
 // zeigte es statt des richtigen.
 func TestFolgeMitTMDbBildOhneStandbildAusDerDatei(t *testing.T) {

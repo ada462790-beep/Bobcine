@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <!--
-  Bobine — eigener Streaming-Server fürs Heimnetz.
+  Bobcine — eigener Streaming-Server fürs Heimnetz.
   SPDX-License-Identifier: AGPL-3.0-only
 
   Umzug in die App Sandbox (nur Mac; liegt in Contents/Resources der
@@ -9,15 +9,15 @@
 
   Die Mac-App lief früher ohne Sandbox. Beim ersten Start mit Sandbox
   verschiebt macOS die hier genannten Dateien aus dem Benutzerordner in den
-  Container der App (~/Library/Containers/org.bobine.app/Data/…) — genau
+  Container der App (~/Library/Containers/org.bobcine.app/Data/…) — genau
   einmal, bevor die App selbst läuft. Ohne diese Datei sähe die App dort
   einen leeren Ordner: Serverliste, Einstellungen und Downloads wären weg.
   Vorbild: Apple, „Migrating an App to a Sandbox“ (App Sandbox Design Guide).
 
     - Die Einstellungen (UserDefaults): Serverliste, zuletzt benutzter
       Server, Sprache, Darstellung, Qualität, Untertitel …
-    - Der Programmordner „Bobine“ unter Application Support: darin die
-      Downloads samt Katalog (BobineKit/Downloads.swift). Der Katalog merkt
+    - Der Programmordner „Bobcine“ unter Application Support: darin die
+      Downloads samt Katalog (BobcineKit/Downloads.swift). Der Katalog merkt
       sich nur Dateinamen, keine ganzen Pfade — er passt am neuen Ort.
 
   Nicht verschoben wird der Zwischenspeicher der Bilder (Caches): der
@@ -28,8 +28,8 @@
 <dict>
 	<key>Move</key>
 	<array>
-		<string>${Library}/Preferences/org.bobine.app.plist</string>
-		<string>${ApplicationSupport}/Bobine</string>
+		<string>${Library}/Preferences/org.bobcine.app.plist</string>
+		<string>${ApplicationSupport}/Bobcine</string>
 	</array>
 </dict>
 </plist>

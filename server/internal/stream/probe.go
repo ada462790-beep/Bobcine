@@ -1,5 +1,5 @@
-// Bobine — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Bobine-Autoren
+// Bobcine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobcine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -18,8 +18,8 @@ import (
 	"strconv"
 	"strings"
 
-	"bobine/internal/scan"
-	"bobine/internal/umpacken"
+	"bobcine/internal/scan"
+	"bobcine/internal/umpacken"
 )
 
 // FFmpeg kapselt die beiden Programme. Beide Pfade sind einstellbar, weil
@@ -41,7 +41,7 @@ func NewFFmpeg(ffmpeg, ffprobe string) *FFmpeg {
 	return &FFmpeg{FFmpegPath: ffmpeg, FFprobePath: ffprobe}
 }
 
-// Available sagt, ob FFmpeg überhaupt da ist. Ohne läuft Bobine weiter, kann
+// Available sagt, ob FFmpeg überhaupt da ist. Ohne läuft Bobcine weiter, kann
 // aber nur direkt abspielen — und das sagt die Einrichtung dann auch.
 func (f *FFmpeg) Available() bool {
 	_, err := exec.LookPath(f.FFmpegPath)

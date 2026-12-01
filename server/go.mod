@@ -1,4 +1,4 @@
-module bobine
+module bobcine
 
 go 1.24
 

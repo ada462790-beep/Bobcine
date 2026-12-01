@@ -1,5 +1,5 @@
-// Bobine — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Bobine-Autoren
+// Bobcine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobcine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -7,7 +7,7 @@
 
 package main
 
-// Bobine hiess früher Lumen. Was die Windows-App dafür tut: Server beider
+// Bobcine hiess früher Lumen. Was die Windows-App dafür tut: Server beider
 // Namen erkennen, die Ordner von früher übernehmen, Umgebungsvariablen
 // beider Namen lesen, Veröffentlichungen mit altem und neuem Namen
 // verstehen.
@@ -33,9 +33,9 @@ func TestServerBeiderNamen(t *testing.T) {
 	ctx := context.Background()
 	c := &http.Client{Timeout: 3 * time.Second}
 	for antwort, soll := range map[string]bool{
-		`{"server":"Lumen","produkt":"Bobine","version":"1.0.0"}`: true, // Bobine-Server
+		`{"server":"Lumen","produkt":"Bobcine","version":"1.0.0"}`: true, // Bobcine-Server
 		`{"server":"Lumen","version":"0.4.0"}`:                    true, // Server einer Lumen-Fassung
-		`{"server":"Bobine","version":"2.0.0"}`:                   true, // falls er sich einmal so nennt
+		`{"server":"Bobcine","version":"2.0.0"}`:                   true, // falls er sich einmal so nennt
 		`{"server":"Emby","produkt":"Emby"}`:                      false,
 	} {
 		s := helloServer(t, antwort, 200)
@@ -48,7 +48,7 @@ func TestServerBeiderNamen(t *testing.T) {
 
 func TestOrdnerUebernehmen(t *testing.T) {
 	wurzel := t.TempDir()
-	alt, neu := filepath.Join(wurzel, "Lumen"), filepath.Join(wurzel, "Bobine")
+	alt, neu := filepath.Join(wurzel, "Lumen"), filepath.Join(wurzel, "Bobcine")
 	if err := os.MkdirAll(filepath.Join(alt, "EBWebView", "Default"), 0o700); err != nil {
 		t.Fatal(err)
 	}
@@ -86,14 +86,14 @@ func TestOrdnerUebernehmen(t *testing.T) {
 }
 
 func TestUmgebungBeiderNamen(t *testing.T) {
-	t.Setenv("BOBINE_PROBE_DESKTOP", "")
+	t.Setenv("BOBCINE_PROBE_DESKTOP", "")
 	t.Setenv("LUMEN_PROBE_DESKTOP", "alt")
-	if umgebung("BOBINE_PROBE_DESKTOP") != "alt" {
+	if umgebung("BOBCINE_PROBE_DESKTOP") != "alt" {
 		t.Fatal("LUMEN_… wird nicht gelesen")
 	}
-	t.Setenv("BOBINE_PROBE_DESKTOP", "neu")
-	if umgebung("BOBINE_PROBE_DESKTOP") != "neu" {
-		t.Fatal("BOBINE_… hat keinen Vorrang")
+	t.Setenv("BOBCINE_PROBE_DESKTOP", "neu")
+	if umgebung("BOBCINE_PROBE_DESKTOP") != "neu" {
+		t.Fatal("BOBCINE_… hat keinen Vorrang")
 	}
 }
 
@@ -138,7 +138,7 @@ func TestAlterInstallerName(t *testing.T) {
 	if filepath.Base(pfad) != name {
 		t.Fatal(pfad)
 	}
-	if InstallerName("v1.2.3") != "Bobine-Setup-1.2.3-windows-x64.exe" || AltInstallerName("1.2.3") != "Lumen-Setup-1.2.3-windows-x64.exe" {
+	if InstallerName("v1.2.3") != "Bobcine-Setup-1.2.3-windows-x64.exe" || AltInstallerName("1.2.3") != "Lumen-Setup-1.2.3-windows-x64.exe" {
 		t.Fatal(InstallerName("v1.2.3"), AltInstallerName("1.2.3"))
 	}
 }
@@ -149,10 +149,10 @@ func TestFassungszeilenWiderspruch(t *testing.T) {
 	signierSchluessel = base64.StdEncoding.EncodeToString(pub)
 	defer func() { signierSchluessel = alt }()
 	for summen, ok := range map[string]bool{
-		"# bobine-version: v1.0.0\n# lumen-version: v1.0.0\n": true,
-		"# bobine-version: v1.0.0\n":                          true,
+		"# bobcine-version: v1.0.0\n# lumen-version: v1.0.0\n": true,
+		"# bobcine-version: v1.0.0\n":                          true,
 		"# lumen-version: v1.0.0\n":                           true,
-		"# bobine-version: v1.0.0\n# lumen-version: v0.9.0\n": false,
+		"# bobcine-version: v1.0.0\n# lumen-version: v0.9.0\n": false,
 	} {
 		sig := []byte(base64.StdEncoding.EncodeToString(ed25519.Sign(priv, []byte(summen))))
 		if err := pruefeSummen([]byte(summen), sig, "v1.0.0"); (err == nil) != ok {

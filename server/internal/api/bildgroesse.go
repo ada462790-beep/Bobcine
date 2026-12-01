@@ -1,5 +1,5 @@
-// Bobine — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Bobine-Autoren
+// Bobcine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobcine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -16,7 +16,7 @@ package api
 // Sekunden.
 //
 // Jetzt sagt die Oberfläche mit ?w=…, wie breit sie das Bild braucht
-// (srcset, nach Kachel und Bildschirmdichte). Bobine rechnet es einmal
+// (srcset, nach Kachel und Bildschirmdichte). Bobcine rechnet es einmal
 // herunter, legt es neben die anderen Bilder (bilder-klein/) und behält
 // die zuletzt gelieferten im Speicher (höchstens bildSpeicherHoechstens).
 // Ohne ?w gibt es eine vernünftige Obergrenze (Poster 780, Hintergründe
@@ -40,8 +40,8 @@ import (
 	"sync"
 	"time"
 
-	"bobine/internal/ablage"
-	"bobine/internal/store"
+	"bobcine/internal/ablage"
+	"bobcine/internal/store"
 )
 
 // bildBreiten: die Breiten, die es gibt. Eine andere Angabe wird auf die

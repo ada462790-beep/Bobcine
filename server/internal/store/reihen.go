@@ -1,5 +1,5 @@
-// Bobine — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Bobine-Autoren
+// Bobcine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobcine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -22,16 +22,16 @@ import (
 
 // Filmreihen.
 //
-// Bobine bildet sie selbst — niemand soll „Herr der Ringe" von Hand
+// Bobcine bildet sie selbst — niemand soll „Herr der Ringe" von Hand
 // zusammenklicken müssen. Zwei Wege:
 //
 //   - Mit TMDb-Schlüssel sagt TMDb, welche Filme zusammengehören. Das ist
 //     verlässlich und geht vor.
-//   - Ohne Schlüssel liest Bobine es aus den Titeln: „Alien 3", „Rocky II",
+//   - Ohne Schlüssel liest Bobcine es aus den Titeln: „Alien 3", „Rocky II",
 //     „Der Herr der Ringe: Die zwei Türme", „Harry Potter und …".
 //
 // Der Besitzer kann eine Reihe umbenennen oder auflösen. Beides bleibt,
-// auch wenn Bobine die Reihen später neu bildet.
+// auch wenn Bobcine die Reihen später neu bildet.
 //
 // Reihen gehören niemandem: sie beschreiben die Mediathek, nicht wer was
 // schaut. Wer welche Filme einer Reihe sehen darf, entscheidet wie überall
@@ -51,7 +51,7 @@ type Reihe struct {
 	// SammlungTMDb: bei einer Reihe ohne eigene Kennung die Sammlung, die
 	// ihre Filme nennen (film_sammlung.go) — sonst leer.
 	SammlungTMDb string `json:"-"`
-	// EigenerName: vom Besitzer in Bobine umbenannt.
+	// EigenerName: vom Besitzer in Bobcine umbenannt.
 	EigenerName bool `json:"-"`
 	// Mitglieder: die Reihen in der Datenbank, die hier zu einer
 	// zusammengefasst sind (reihen_gruppen.go) — die eigene ID zuerst.
@@ -787,7 +787,7 @@ func behaltenListe(m map[string]bool) []any {
 }
 
 // TMDbReihenOhneBilder nennt die TMDb-Reihen, für die noch keine Bilder
-// geholt wurden — Kennung bei Bobine und bei TMDb.
+// geholt wurden — Kennung bei Bobcine und bei TMDb.
 func (s *Store) TMDbReihenOhneBilder(ctx context.Context) (map[string]string, error) {
 	rows, err := s.db.QueryContext(ctx,
 		`SELECT id, tmdb_id FROM collection WHERE source = 'tmdb' AND bilder_geholt = 0 AND tmdb_id IS NOT NULL`)

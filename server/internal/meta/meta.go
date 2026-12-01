@@ -1,5 +1,5 @@
-// Bobine — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Bobine-Autoren
+// Bobcine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobcine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -86,7 +86,7 @@ type CastEintrag struct {
 	BildURL string
 }
 
-// Source ist das, was Bobine von einer Quelle braucht. Mehr nicht — dann
+// Source ist das, was Bobcine von einer Quelle braucht. Mehr nicht — dann
 // lässt sich eine weitere Quelle in einer Datei nachrüsten.
 type Source interface {
 	Name() string
@@ -105,7 +105,7 @@ type Match struct {
 	Why       string
 }
 
-// minSure ist die Schwelle, ab der Bobine einen Treffer ohne Rückfrage
+// minSure ist die Schwelle, ab der Bobcine einen Treffer ohne Rückfrage
 // übernimmt. Darunter landet der Titel in „nicht erkannt", wo der Besitzer
 // ihn in Ruhe zuordnen kann.
 const minSure = 0.74
@@ -131,7 +131,7 @@ func Best(guessTitle string, guessYear int, cands []Candidate) Match {
 
 	// Gleich gut, aber einer ist weit bekannter: „Arrow" ohne Jahr ist
 	// fast immer die Serie von 2012, nicht die gleichnamige aus 1990, die
-	// kaum jemand kennt. Emby und Plex nehmen dann den bekannteren — Bobine
+	// kaum jemand kennt. Emby und Plex nehmen dann den bekannteren — Bobcine
 	// auch, aber nur bei einem deutlichen Abstand (fünffach). Sonst bleibt
 	// es bei der Rückfrage.
 	klarBekannter := zweiter != nil && best.Candidate.Popularity > 0 &&
@@ -346,7 +346,7 @@ func abs(i int) int {
 // Die Kennzeichen kommen in vielen Schreibweisen: von TMDb („16"), aus
 // Emby- und Jellyfin-NFOs („DE-16", „CH-16", „AT-14", „GB-15",
 // „US-PG-13"), von Kodi („de:FSK 16"), von tinyMediaManager („US:R / DE:16")
-// und von Hand („FSK16", „ab 12 Jahren", „16+"). Was Bobine nicht sicher
+// und von Hand („FSK16", „ab 12 Jahren", „16+"). Was Bobcine nicht sicher
 // lesen kann, ergibt nil — „ungeprüft", nie „ab 0": Ein unbekanntes
 // Kennzeichen darf einen Film nicht für Kinder freigeben.
 func AgeYears(rating string) *int {

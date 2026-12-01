@@ -1,5 +1,5 @@
-// Bobine — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Bobine-Autoren
+// Bobcine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobcine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -11,7 +11,7 @@ import (
 	"encoding/json"
 	"testing"
 
-	"bobine/internal/store"
+	"bobcine/internal/store"
 )
 
 // serie legt „Tiefsee" mit zwei Staffeln zu je drei Folgen an.

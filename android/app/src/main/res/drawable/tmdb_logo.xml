@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Bobine — eigener Streaming-Server fürs Heimnetz. AGPL-3.0-only.
+<!-- Bobcine — eigener Streaming-Server fürs Heimnetz. AGPL-3.0-only.
      Das Logo von TMDb (The Movie Database), abgezeichnet aus
-     server/cmd/bobine/web/tmdb.svg. Steht in den Einstellungen als
+     server/cmd/bobcine/web/tmdb.svg. Steht in den Einstellungen als
      Quellenangabe, wie TMDb es für Apps mit seiner Schnittstelle verlangt. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:aapt="http://schemas.android.com/aapt"

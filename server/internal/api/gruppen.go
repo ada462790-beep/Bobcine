@@ -1,5 +1,5 @@
-// Bobine — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Bobine-Autoren
+// Bobcine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobcine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -18,7 +18,7 @@ package api
 //
 // Die Verwaltungssperre: Jede Person mit Zugang kann sich einen eigenen
 // PIN, ein Passwort oder einen Code aus einer Authenticator-App setzen.
-// Dann verlangt jede Verwaltungs-Anfrage ein Entsperr-Token, das Bobine
+// Dann verlangt jede Verwaltungs-Anfrage ein Entsperr-Token, das Bobcine
 // nach dem Entsperren ausgibt und das nach einer Viertelstunde ohne
 // Verwaltung wieder verfällt. Kein E-Mail, kein SMS.
 
@@ -31,8 +31,8 @@ import (
 	"sync"
 	"time"
 
-	"bobine/internal/store"
-	"bobine/internal/totp"
+	"bobcine/internal/store"
+	"bobcine/internal/totp"
 )
 
 const (
@@ -279,7 +279,7 @@ func (s *Server) codePruefen(r *http.Request, a *store.Account, code string, pro
 // Passworteingabe beim Anpassen von Benutzerrechten"). Wer kurz vom
 // Rechner weg ist, soll niemandem Adminrechte geben lassen.
 //
-// Ohne Code antwortet Bobine mit 428 und code "bestaetigen"; die
+// Ohne Code antwortet Bobcine mit 428 und code "bestaetigen"; die
 // Oberfläche fragt dann nach und schickt die Anfrage mit dem Kopf
 // X-Lumen-Bestaetigung noch einmal.
 func (s *Server) bestaetigt(h http.HandlerFunc) http.HandlerFunc {

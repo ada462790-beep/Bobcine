@@ -1,14 +1,14 @@
-# Bobine für iPhone, iPad, Mac und Apple TV
+# Bobcine für iPhone, iPad, Mac und Apple TV
 
-Ein Projekt, vier Geräte. Die Logik steckt in `BobineKit` und ist auf allen
+Ein Projekt, vier Geräte. Die Logik steckt in `BobcineKit` und ist auf allen
 gleich; nur die Oberfläche unterscheidet sich — und das zu Recht: auf dem
 Fernseher gibt es keinen Zeiger, sondern einen Fokus, der springt, und man
 sitzt drei Meter entfernt.
 
 ```
-BobineKit/     Verbindung zum Server, Modelle, Anmeldung, Wiedergabe
-Bobine/        Oberfläche für iPhone, iPad und Mac
-BobineTV/      Oberfläche für Apple TV
+BobcineKit/     Verbindung zum Server, Modelle, Anmeldung, Wiedergabe
+Bobcine/        Oberfläche für iPhone, iPad und Mac
+BobcineTV/      Oberfläche für Apple TV
 project.yml   erzeugt daraus das Xcode-Projekt
 ```
 
@@ -16,23 +16,23 @@ project.yml   erzeugt daraus das Xcode-Projekt
 
 ```bash
 brew install xcodegen
-cd apple && xcodegen && open Bobine.xcodeproj
+cd apple && xcodegen && open Bobcine.xcodeproj
 ```
 
 Dann in Xcode unter *Signing & Capabilities* die eigene Team-Kennung
 eintragen und auf ein Gerät schieben.
 
 Ohne XcodeGen geht es auch von Hand: in Xcode ein neues Multiplatform-App-
-Projekt anlegen, `BobineKit` über *File → Add Package Dependencies → Add
-Local* hinzufügen und die Ordner `Bobine` beziehungsweise `BobineTV` in die
+Projekt anlegen, `BobcineKit` über *File → Add Package Dependencies → Add
+Local* hinzufügen und die Ordner `Bobcine` beziehungsweise `BobcineTV` in die
 jeweiligen Ziele ziehen.
 
 ## Prüfen, ohne zu bauen
 
-`BobineKit` lässt sich ohne Xcode testen:
+`BobcineKit` lässt sich ohne Xcode testen:
 
 ```bash
-cd apple/BobineKit && swift test
+cd apple/BobcineKit && swift test
 ```
 
 Und vom Projektstamm aus hält ein Skript App und Server gegeneinander —
@@ -62,14 +62,14 @@ Vorgabe des Servers stellt der Besitzer am Mac unter Verwaltung › „Name, Spr
 Metadaten, Fernzugriff“ ein.
 
 - Der Code ist Schweizer Hochdeutsch; die Kataloge `Sprache/Localizable.xcstrings`
-  (Apps) und `BobineKit/Sources/BobineKit/Resources/Localizable.xcstrings`
+  (Apps) und `BobcineKit/Sources/BobcineKit/Resources/Localizable.xcstrings`
   enthalten die übrigen vier Sprachen. Neue Texte legt Xcode beim Bauen
   selbst an; übersetzen im Katalog-Editor, Begriffe nach `BEGRIFFE.md`.
 - `Text("…")` folgt `.environment(\.locale, …)`. Was ausserhalb einer
   Ansicht zu Text wird, schreibt man
-  `String(localized: "…", bundle: .bobine, locale: .bobine)` (in BobineKit
-  `bundle: .bobineKit`) — `Bundle.main` allein spräche die Sprache des Geräts.
-- Zahlen und Daten mit `.locale(.bobine)`, nie fest „de_CH".
+  `String(localized: "…", bundle: .bobcine, locale: .bobcine)` (in BobcineKit
+  `bundle: .bobcineKit`) — `Bundle.main` allein spräche die Sprache des Geräts.
+- Zahlen und Daten mit `.locale(.bobcine)`, nie fest „de_CH".
 - Nach einem Wechsel baut sich die App neu auf; beim nächsten Start
   beschriftet auch das System (Menüleiste am Mac, Dialoge) in der Sprache
   des Profils.
@@ -104,7 +104,7 @@ Dieselben Funktionen wie im Browser, auf jedem Gerät so, wie es dort
   merkt sich die App die Stelle und reicht sie nach, sobald der Server
   wieder erreichbar ist.
 - **Filme und Serien:** die Genres des Servers als Filter, das Raster lädt
-  beim Scrollen seitenweise nach (`Raster` in BobineKit).
+  beim Scrollen seitenweise nach (`Raster` in BobcineKit).
 - **Suche:** Personen, Genres, die Deutung der Eingabe, Treffer — und wenn
   nichts passt, gleich wünschen.
 - **Titelseite:** Bild, Technik-Zeile, Abspielen/Weiter bei, Von vorn,
@@ -121,7 +121,7 @@ Dieselben Funktionen wie im Browser, auf jedem Gerät so, wie es dort
   die geholte Spur ist sofort eingeschaltet.
 - **Vorschaubilder beim Spulen:** auf iPhone, iPad und Mac als eigene
   Leiste über der von AVKit. Auf dem Apple TV über „Spulen mit Vorschau" in
-  der Leiste des Players (`BobineTV/TVSpulen.swift`): links/rechts mit der
+  der Leiste des Players (`BobcineTV/TVSpulen.swift`): links/rechts mit der
   Siri Remote spult (schnell hintereinander immer weiter), Klicken springt,
   Zurück bricht ab. AVKit selbst nimmt dort keine eigenen Bilder an — es zeigt
   nur, was als I-Frame-Liste im HLS-Strom steht, und Bildlisten mit Kacheln
@@ -146,7 +146,7 @@ Dieselben Funktionen wie im Browser, auf jedem Gerät so, wie es dort
 Über das Google Cast SDK (Swift-Paket `google-cast-ios-sdk`, Produkt
 `GoogleCastDynamic`, fest auf 4.8.6), das `project.yml` nur fürs iOS-Ziel
 einbindet (`destinationFilters: [iOS]`); der Code steht in
-`Bobine/Screens/Chromecast.swift` hinter `#if canImport(GoogleCast) && os(iOS)`.
+`Bobcine/Screens/Chromecast.swift` hinter `#if canImport(GoogleCast) && os(iOS)`.
 Der Mac baut ohne SDK, das Apple TV auch.
 
 - **Aus, bis man es einschaltet:** Ich › Einstellungen › Wiedergabe ›
@@ -163,7 +163,7 @@ Der Mac baut ohne SDK, das Apple TV auch.
   derselben Stelle weiter) und „Beenden". Den Stand meldet die App alle
   zehn Sekunden, am Ende „gesehen".
 - **Nur, wo der Chromecast den Server erreicht** (`CastAdresse` in
-  BobineKit, gleiche Regeln wie `web/cast.js`): eine IP-Adresse im Heimnetz
+  BobcineKit, gleiche Regeln wie `web/cast.js`): eine IP-Adresse im Heimnetz
   — einen Namen wie `nas.local` löst die App dafür selbst auf — oder https
   mit einem echten Namen. Von unterwegs oder unter einer fremden Adresse ist
   das Cast-Symbol ausgegraut und sagt beim Antippen, warum.
@@ -193,15 +193,15 @@ Sicherung und die Verwaltungssperre.
 
 ## Mac: App Sandbox
 
-Die Mac-App läuft in der App Sandbox (`Signierung/Bobine-macOS.entitlements`).
+Die Mac-App läuft in der App Sandbox (`Signierung/Bobcine-macOS.entitlements`).
 Wer von einer älteren Fassung ohne Sandbox kommt, verliert dabei nichts:
 
 - **Einstellungen und Downloads** zieht macOS beim ersten Start selbst in
-  den Container um (`~/Library/Containers/org.bobine.app/Data/…`). Was
+  den Container um (`~/Library/Containers/org.bobcine.app/Data/…`). Was
   umzieht, steht in `Signierung/container-migration.plist` (im Mac-Bündel
   unter `Contents/Resources`): die Einstellungsdatei
-  `~/Library/Preferences/org.bobine.app.plist` (Serverliste, Sprache,
-  Darstellung …) und der Ordner `~/Library/Application Support/Bobine` mit
+  `~/Library/Preferences/org.bobcine.app.plist` (Serverliste, Sprache,
+  Darstellung …) und der Ordner `~/Library/Application Support/Bobcine` mit
   den Downloads samt Katalog. Downloads, die gerade liefen, beginnen neu.
   Der Bilder-Zwischenspeicher zieht nicht mit, er füllt sich wieder.
 - **Die Anmeldung** (das Token je Server) liegt im Schlüsselbund, nicht in
@@ -209,7 +209,7 @@ Wer von einer älteren Fassung ohne Sandbox kommt, verliert dabei nichts:
   wie vorher bleibt sie lesbar. War die alte Fassung anders signiert oder ohne
   Team gebaut, kommt die App nicht mehr an den Eintrag. Dann sagt sie das
   beim ersten Start einmal („Bitte neu anmelden“, `SandboxUebernahme` in
-  BobineKit), statt still vor der Profilauswahl zu stehen. Einstellungen und
+  BobcineKit), statt still vor der Profilauswahl zu stehen. Einstellungen und
   Downloads bleiben auch dann erhalten.
 
 Der Umzug geschieht nur beim ersten Start mit Sandbox, wenn der Container

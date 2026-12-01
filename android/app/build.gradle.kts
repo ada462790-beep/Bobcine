@@ -1,5 +1,5 @@
-// Bobine — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Bobine-Autoren
+// Bobcine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobcine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -14,25 +14,25 @@ plugins {
 // Feste Release-Signatur — nur, wenn die Umgebung sie mitbringt (in der CI
 // aus den Geheimnissen des Repositorys, siehe .github/workflows/apps.yml):
 //
-//   BOBINE_KEYSTORE           Pfad zur Schlüsseldatei (.jks)
-//   BOBINE_KEYSTORE_PASSWORT  Passwort der Schlüsseldatei
-//   BOBINE_KEY_ALIAS          Name des Schlüssels darin
-//   BOBINE_KEY_PASSWORT       Passwort des Schlüssels
+//   BOBCINE_KEYSTORE           Pfad zur Schlüsseldatei (.jks)
+//   BOBCINE_KEYSTORE_PASSWORT  Passwort der Schlüsseldatei
+//   BOBCINE_KEY_ALIAS          Name des Schlüssels darin
+//   BOBCINE_KEY_PASSWORT       Passwort des Schlüssels
 //
 // Fehlt eine davon, baut Gradle wie bisher: Debug signiert mit dem
 // Debug-Schlüssel, Release bleibt unsigniert. Kein Schlüssel und kein
 // Passwort steht je im Quelltext.
 val releaseSignatur: Map<String, String>? = listOf(
-    "BOBINE_KEYSTORE", "BOBINE_KEYSTORE_PASSWORT", "BOBINE_KEY_ALIAS", "BOBINE_KEY_PASSWORT",
+    "BOBCINE_KEYSTORE", "BOBCINE_KEYSTORE_PASSWORT", "BOBCINE_KEY_ALIAS", "BOBCINE_KEY_PASSWORT",
 ).associateWith { System.getenv(it).orEmpty() }
-    .takeIf { werte -> werte.values.all { it.isNotBlank() } && file(werte.getValue("BOBINE_KEYSTORE")).isFile }
+    .takeIf { werte -> werte.values.all { it.isNotBlank() } && file(werte.getValue("BOBCINE_KEYSTORE")).isFile }
 
 android {
-    namespace = "org.bobine.app"
+    namespace = "org.bobcine.app"
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "org.bobine.app"
+        applicationId = "org.bobcine.app"
         minSdk = 26          // Android 8 — deckt praktisch jedes Gerät im Umlauf ab
         // Google Play verlangt seit dem 31.8.2026 für neue Apps und Updates
         // targetSdk 36 (Android 16). Das braucht AGP 8.9.1 oder neuer.
@@ -45,10 +45,10 @@ android {
     signingConfigs {
         releaseSignatur?.let { s ->
             create("release") {
-                storeFile = file(s.getValue("BOBINE_KEYSTORE"))
-                storePassword = s.getValue("BOBINE_KEYSTORE_PASSWORT")
-                keyAlias = s.getValue("BOBINE_KEY_ALIAS")
-                keyPassword = s.getValue("BOBINE_KEY_PASSWORT")
+                storeFile = file(s.getValue("BOBCINE_KEYSTORE"))
+                storePassword = s.getValue("BOBCINE_KEYSTORE_PASSWORT")
+                keyAlias = s.getValue("BOBCINE_KEY_ALIAS")
+                keyPassword = s.getValue("BOBCINE_KEY_PASSWORT")
             }
         }
     }
@@ -69,7 +69,7 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
-        // bobine-core nutzt java.net.http; auf älteren Android-Fassungen
+        // bobcine-core nutzt java.net.http; auf älteren Android-Fassungen
         // bringt die Entzuckerung die nötigen Klassen mit.
         isCoreLibraryDesugaringEnabled = true
     }
@@ -93,8 +93,8 @@ android {
 }
 
 dependencies {
-    implementation(project(":bobine-core"))
-    implementation(project(":bobine-texte"))
+    implementation(project(":bobcine-core"))
+    implementation(project(":bobcine-texte"))
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)

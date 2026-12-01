@@ -1,5 +1,5 @@
-// Bobine — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Bobine-Autoren
+// Bobcine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobcine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -13,7 +13,7 @@ import (
 	"strings"
 	"testing"
 
-	"bobine/internal/stream"
+	"bobcine/internal/stream"
 )
 
 // Herunterladen: nur mit Recht, mit Anhang-Kopfzeile, Bereichsanfragen
@@ -158,7 +158,7 @@ func TestTrickplaySchnittstelle(t *testing.T) {
 	if resp.StatusCode != http.StatusNotFound {
 		t.Fatalf("aus: %d", resp.StatusCode)
 	}
-	resp, _ = h.do("GET", "/api/v1/stream/"+fileID+"/trickplay/../../bobine.db", "", h.tok)
+	resp, _ = h.do("GET", "/api/v1/stream/"+fileID+"/trickplay/../../bobcine.db", "", h.tok)
 	if resp.StatusCode == http.StatusOK {
 		t.Fatal("Pfad aus dem Ordner heraus")
 	}

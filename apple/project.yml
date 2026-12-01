@@ -1,15 +1,15 @@
 # Erzeugt das Xcode-Projekt aus diesem Ordner.
 #
 #     brew install xcodegen
-#     cd apple && xcodegen && open Bobine.xcodeproj
+#     cd apple && xcodegen && open Bobcine.xcodeproj
 #
 # Warum nicht gleich ein fertiges .xcodeproj: dessen Innenleben ist eine
 # lange Liste zufälliger Kennungen, die sich von Hand kaum fehlerfrei
 # schreiben lässt. Diese Datei hier kann man lesen und ändern.
 
-name: Bobine
+name: Bobcine
 options:
-  bundleIdPrefix: org.bobine
+  bundleIdPrefix: org.bobcine
   deploymentTarget:
     iOS: "17.0"
     macOS: "14.0"
@@ -18,13 +18,13 @@ options:
   # Die Texte im Code sind Schweizer Hochdeutsch („ss"). Die übrigen
   # Sprachen — Deutschland (ß), Österreich (ß, „Jänner"), Englisch USA und
   # Grossbritannien — stehen in Sprache/Localizable.xcstrings. Welche
-  # davon gilt, entscheidet das Profil auf dem Server (siehe BobineKit/Sprache).
+  # davon gilt, entscheidet das Profil auf dem Server (siehe BobcineKit/Sprache).
   developmentLanguage: en
 
 packages:
-  BobineKit:
-    path: BobineKit
-  # Chromecast auf iPhone und iPad (Bobine/Screens/Chromecast.swift). Das
+  BobcineKit:
+    path: BobcineKit
+  # Chromecast auf iPhone und iPad (Bobcine/Screens/Chromecast.swift). Das
   # Paket zeigt nur auf Googles fertiges Framework (proprietär, siehe
   # THIRD_PARTY.md); fest auf eine Fassung, damit jeder Bau dasselbe holt.
   GoogleCast:
@@ -46,22 +46,22 @@ settings:
 targets:
 
   # iPhone, iPad und Mac aus einem Ziel.
-  Bobine:
+  Bobcine:
     type: application
     supportedDestinations: [iOS, macOS]
     # Das Schema trägt die UI-Tests des Simulator-Ablaufs
     # (.github/workflows/simulator.yml); bauen geht wie bisher.
     scheme:
-      testTargets: [BobineUITests]
+      testTargets: [BobcineUITests]
     sources:
-      - Bobine
+      - Bobcine
       # Die String-Kataloge teilen sich App und Apple TV. Ausdrücklich als
       # Ressourcen, damit XcodeGen sie nicht zu übersetzen versucht.
       - path: Sprache
         buildPhase: resources
       # Datenschutz-Angaben (PrivacyInfo.xcprivacy) für den App Store: je
       # Ziel eine eigene Datei, weil der Fernseher weniger Gründe braucht.
-      - path: Datenschutz/Bobine
+      - path: Datenschutz/Bobcine
         buildPhase: resources
       # Mac: der Umzug in die App Sandbox (Einstellungen und Downloads aus
       # dem Benutzerordner in den Container). Nur ins Mac-Bündel —
@@ -70,7 +70,7 @@ targets:
         buildPhase: resources
         destinationFilters: [macOS]
     dependencies:
-      - package: BobineKit
+      - package: BobcineKit
       # Nur für iPhone und iPad: Das SDK gibt es nicht für den Mac. Die
       # dynamische Fassung bringt ihre Bilder und Texte selbst mit.
       - package: GoogleCast
@@ -78,29 +78,29 @@ targets:
         destinationFilters: [iOS]
     settings:
       base:
-        PRODUCT_NAME: Bobine
+        PRODUCT_NAME: Bobcine
         # Mac: App Sandbox (Netzwerk nach draussen, Bild über den
         # Öffnen-Dialog) und Hardened Runtime — Voraussetzung für den Mac
         # App Store und fürs Beglaubigen (Notarisierung). Nur fürs macOS-SDK;
         # iPhone und iPad brauchen keine eigene Berechtigungsdatei.
-        "CODE_SIGN_ENTITLEMENTS[sdk=macosx*]": Signierung/Bobine-macOS.entitlements
+        "CODE_SIGN_ENTITLEMENTS[sdk=macosx*]": Signierung/Bobcine-macOS.entitlements
         "ENABLE_HARDENED_RUNTIME[sdk=macosx*]": YES
-        # Die Symbole liegen in Bobine/Assets.xcassets: die runde Filmspule
-        # des Bobine-Logos (macOS-Grössen gerundet mit Schatten, iOS randlos).
+        # Die Symbole liegen in Bobcine/Assets.xcassets: die runde Filmspule
+        # des Bobcine-Logos (macOS-Grössen gerundet mit Schatten, iOS randlos).
         # tools/symbol_bauen.py zeichnet noch das alte Lumen-Symbol — nicht
         # für Apple laufen lassen, bis es auf das neue Logo umgestellt ist.
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
-        PRODUCT_BUNDLE_IDENTIFIER: org.bobine.app
+        PRODUCT_BUNDLE_IDENTIFIER: org.bobcine.app
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         INFOPLIST_KEY_NSHumanReadableCopyright: ""
-        # Bobine läuft zu Hause, oft ohne Zertifikat. Ohne diese Ausnahme
+        # Bobcine läuft zu Hause, oft ohne Zertifikat. Ohne diese Ausnahme
         # verweigert iOS die Verbindung zum eigenen Server im Heimnetz.
         INFOPLIST_KEY_NSAppTransportSecurity_NSAllowsLocalNetworking: YES
         ENABLE_USER_SCRIPT_SANDBOXING: YES
     info:
-      path: Bobine/Info.plist
+      path: Bobcine/Info.plist
       properties:
-        CFBundleDisplayName: Bobine
+        CFBundleDisplayName: Bobcine
         # Ohne Startbildschirm-Eintrag läuft eine iOS-App im alten
         # Kompatibilitätsmodus: ein 2:3-Fenster mit schwarzen Rändern
         # (im Simulator-Ablauf gesehen). INFOPLIST_KEY_UILaunchScreen_…
@@ -134,7 +134,7 @@ targets:
         # dunkel, hell oder wie das Gerät (Einstellungen → Darstellung).
         # Übersetzt in Sprache/InfoPlist.xcstrings.
         NSLocalNetworkUsageDescription: >-
-          Bobine sucht deinen Server im Heimnetz und, wenn du Chromecast
+          Bobcine sucht deinen Server im Heimnetz und, wenn du Chromecast
           eingeschaltet hast, Chromecast-Geräte.
         # Chromecast: die Dienste, nach denen das Cast-SDK sucht — allgemein
         # und für den Default Media Receiver (CC1AD845). Ohne diese Einträge
@@ -146,37 +146,37 @@ targets:
           NSAllowsLocalNetworking: true
         UIBackgroundModes: [audio]
         CFBundleURLTypes:
-          - CFBundleURLName: org.bobine.invite
+          - CFBundleURLName: org.bobcine.invite
             # „lumen“: das Schema vor der Umbenennung, für alte Einladungslinks.
-            CFBundleURLSchemes: [bobine, lumen]
+            CFBundleURLSchemes: [bobcine, lumen]
 
   # Apple TV.
-  BobineTV:
+  BobcineTV:
     type: application
     supportedDestinations: [tvOS]
     scheme:
-      testTargets: [BobineTVUITests]
+      testTargets: [BobcineTVUITests]
     sources:
-      - BobineTV
-      - path: Bobine/Design
+      - BobcineTV
+      - path: Bobcine/Design
       - path: Sprache
         buildPhase: resources
-      - path: Datenschutz/BobineTV
+      - path: Datenschutz/BobcineTV
         buildPhase: resources
     dependencies:
-      - package: BobineKit
+      - package: BobcineKit
     settings:
       base:
-        PRODUCT_NAME: Bobine
-        PRODUCT_BUNDLE_IDENTIFIER: org.bobine.app.tv
+        PRODUCT_NAME: Bobcine
+        PRODUCT_BUNDLE_IDENTIFIER: org.bobcine.app.tv
         # Auf dem Fernseher heisst das Symbol anders: es ist ein Bündel aus
         # Ebenen, die sich beim Darüberfahren gegeneinander verschieben,
         # plus den breiten Streifen für ganz oben.
         ASSETCATALOG_COMPILER_APPICON_NAME: "App Icon & Top Shelf Image"
     info:
-      path: BobineTV/Info.plist
+      path: BobcineTV/Info.plist
       properties:
-        CFBundleDisplayName: Bobine
+        CFBundleDisplayName: Bobcine
         CFBundleDevelopmentRegion: en
         CFBundleLocalizations: [de-CH, de, de-AT, en, en-GB]
         NSAppTransportSecurity:
@@ -187,31 +187,31 @@ targets:
   # Rundgänge mit Bildschirmfotos für den Simulator-Ablauf
   # (.github/workflows/simulator.yml). Keine Behauptungen über die App —
   # ein Gang durch die Seiten, nach jedem Schritt ein Foto. Die App meldet
-  # sich dabei in Debug-Bauten selbst an (Bobine/Design/TestAnmeldung.swift).
-  BobineUITests:
+  # sich dabei in Debug-Bauten selbst an (Bobcine/Design/TestAnmeldung.swift).
+  BobcineUITests:
     type: bundle.ui-testing
     supportedDestinations: [iOS, macOS]
     sources:
-      - BobineUITests
+      - BobcineUITests
       - UITestsGemeinsam
     dependencies:
-      - target: Bobine
+      - target: Bobcine
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: org.bobine.app.uitests
-        TEST_TARGET_NAME: Bobine
+        PRODUCT_BUNDLE_IDENTIFIER: org.bobcine.app.uitests
+        TEST_TARGET_NAME: Bobcine
         GENERATE_INFOPLIST_FILE: YES
 
-  BobineTVUITests:
+  BobcineTVUITests:
     type: bundle.ui-testing
     supportedDestinations: [tvOS]
     sources:
-      - BobineTVUITests
+      - BobcineTVUITests
       - UITestsGemeinsam
     dependencies:
-      - target: BobineTV
+      - target: BobcineTV
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: org.bobine.app.tv.uitests
-        TEST_TARGET_NAME: BobineTV
+        PRODUCT_BUNDLE_IDENTIFIER: org.bobcine.app.tv.uitests
+        TEST_TARGET_NAME: BobcineTV
         GENERATE_INFOPLIST_FILE: YES

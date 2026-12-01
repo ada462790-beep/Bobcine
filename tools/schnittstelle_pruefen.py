@@ -1,5 +1,5 @@
-# Bobine — eigener Streaming-Server fürs Heimnetz.
-# Copyright (C) 2026 Die Bobine-Autoren
+# Bobcine — eigener Streaming-Server fürs Heimnetz.
+# Copyright (C) 2026 Die Bobcine-Autoren
 #
 # Veröffentlicht unter der GNU Affero General Public License v3.0.
 # Der vollständige Text steht in der Datei LICENSE.
@@ -36,8 +36,8 @@ APPLE = WURZEL / "apple"
 ANDROID = WURZEL / "android"
 
 
-# Bobine hiess früher Lumen; die App-Teile werden nach und nach umbenannt
-# (apple/LumenKit → BobineKit, android/lumen-core → bobine-core …). Der
+# Bobcine hiess früher Lumen; die App-Teile werden nach und nach umbenannt
+# (apple/LumenKit → BobcineKit, android/lumen-core → bobcine-core …). Der
 # Prüfer nimmt, was da ist — neuer Name zuerst.
 def _erster(*kandidaten):
     for k in kandidaten:
@@ -47,21 +47,21 @@ def _erster(*kandidaten):
 
 
 def _kit_quellen():
-    for name in ("BobineKit", "LumenKit"):
+    for name in ("BobcineKit", "LumenKit"):
         q = APPLE / name / "Sources" / name
         if q.is_dir():
             return q
-    return APPLE / "BobineKit/Sources/BobineKit"
+    return APPLE / "BobcineKit/Sources/BobcineKit"
 
 
 def _kern_datei(name):
-    """Eine Datei aus dem Kotlin-Kern (bobine-core oder lumen-core)."""
-    kern = _erster(ANDROID / "bobine-core", ANDROID / "lumen-core")
+    """Eine Datei aus dem Kotlin-Kern (bobcine-core oder lumen-core)."""
+    kern = _erster(ANDROID / "bobcine-core", ANDROID / "lumen-core")
     treffer = sorted((kern / "src/main/kotlin").rglob(name)) if kern.exists() else []
     return treffer[0] if treffer else kern / "src/main/kotlin" / name
 
 
-TEXTE_MODUL = _erster(ANDROID / "bobine-texte", ANDROID / "lumen-texte").name
+TEXTE_MODUL = _erster(ANDROID / "bobcine-texte", ANDROID / "lumen-texte").name
 
 GRUEN, ROT, GELB, AUS = "\033[32m", "\033[31m", "\033[33m", "\033[0m"
 

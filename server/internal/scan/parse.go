@@ -1,5 +1,5 @@
-// Bobine — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Bobine-Autoren
+// Bobcine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobcine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -22,7 +22,7 @@ import (
 	"strings"
 	"time"
 
-	"bobine/internal/lokal"
+	"bobcine/internal/lokal"
 )
 
 // Guess ist, was aus einem Dateinamen herauszulesen war.
@@ -1182,7 +1182,7 @@ func cleanWeg(s string, ohneSprache, ohneTechnik bool) string {
 	// „ - " steht in Dateinamen fast immer für den Doppelpunkt, den kein
 	// Dateisystem mag: „Der Herr der Ringe - Die zwei Türme" heisst
 	// eigentlich „Der Herr der Ringe: Die zwei Türme". So soll er auch
-	// dastehen — und nur so erkennt Bobine ohne TMDb, dass er zu einer
+	// dastehen — und nur so erkennt Bobcine ohne TMDb, dass er zu einer
 	// Reihe gehört.
 	s = strings.ReplaceAll(s, " - ", ": ")
 	// „Die.Bucht" ist ein Trenner-Name, „Mr. Nobody" nicht: Punkte lösen wir
@@ -1302,7 +1302,7 @@ var VideoExt = map[string]bool{
 	".rm": true, ".rmvb": true, ".ogv": true, ".f4v": true, ".wtv": true, ".dvr-ms": true,
 	".m2v": true, ".mod": true, ".tod": true, ".mxf": true,
 	// ISO-Abbilder liest FFmpeg nicht; .strm-Dateien (eine Adresse statt
-	// eines Films) liesse Bobine auf beliebige Adressen zugreifen — beides
+	// eines Films) liesse Bobcine auf beliebige Adressen zugreifen — beides
 	// bleibt bewusst draussen.
 	".iso": false, ".strm": false,
 }

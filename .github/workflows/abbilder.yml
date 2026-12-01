@@ -120,12 +120,12 @@ jobs:
       # Bevor irgendetwas veröffentlicht wird: das Abbild wirklich starten.
       # So, wie es bei den Leuten läuft — mit einem benannten Volume, und
       # mit einem Ordner, der jemand anderem gehört, wie auf einem NAS.
-      # Vorher wurde das Abbild nur gebaut, nie gestartet; dass Bobine darin
+      # Vorher wurde das Abbild nur gebaut, nie gestartet; dass Bobcine darin
       # seine Datenbank nicht anlegen durfte, fiel niemandem auf.
       - name: Probelauf
         run: |
           set -u
-          docker build -f server/Dockerfile -t bobine-probe \
+          docker build -f server/Dockerfile -t bobcine-probe \
             --build-arg "VERSION=$OHNE" . > probe.log 2>&1 || { cat probe.log; exit 1; }
 
           warte() {
@@ -143,18 +143,18 @@ jobs:
           }
 
           # 1) Benanntes Volume, ohne weitere Angaben.
-          docker run -d --name p1 -v probe-daten:/data -p 18096:8097 bobine-probe
+          docker run -d --name p1 -v probe-daten:/data -p 18096:8097 bobcine-probe
           warte 18096 || fehler "benanntes Volume"
 
-          # 2) Ein Ordner, der root gehört — Bobine soll als 1026:100 laufen,
+          # 2) Ein Ordner, der root gehört — Bobcine soll als 1026:100 laufen,
           #    wie ein Benutzer auf einem Synology.
           mkdir -p "$RUNNER_TEMP/d2" && sudo chown 0:0 "$RUNNER_TEMP/d2"
           docker run -d --name p2 -e PUID=1026 -e PGID=100 \
-            -v "$RUNNER_TEMP/d2:/data" -p 18097:8097 bobine-probe
+            -v "$RUNNER_TEMP/d2:/data" -p 18097:8097 bobcine-probe
           warte 18097 || fehler "fremder Ordner mit PUID/PGID"
-          UID_BOBINE=$(docker exec p2 awk '/^Uid:/ { print $2 }' /proc/1/status)
-          [ "$UID_BOBINE" = "1026" ] || fehler "Bobine läuft als $UID_BOBINE statt 1026"
-          [ "$(stat -c %u "$RUNNER_TEMP/d2/bobine.db")" = "1026" ] || fehler "Datenbank gehört nicht 1026"
+          UID_BOBCINE=$(docker exec p2 awk '/^Uid:/ { print $2 }' /proc/1/status)
+          [ "$UID_BOBCINE" = "1026" ] || fehler "Bobcine läuft als $UID_BOBCINE statt 1026"
+          [ "$(stat -c %u "$RUNNER_TEMP/d2/bobcine.db")" = "1026" ] || fehler "Datenbank gehört nicht 1026"
 
           # 3) Neustart mit denselben Daten — die Datenbank muss bleiben.
           docker restart p1 > /dev/null
@@ -163,30 +163,30 @@ jobs:
 
           # 4) Wer selbst einen Benutzer vorgibt, bekommt genau den.
           mkdir -p "$RUNNER_TEMP/d3" && sudo chown 1000:1000 "$RUNNER_TEMP/d3"
-          docker run -d --name p3 --user 1000:1000 -v "$RUNNER_TEMP/d3:/data" -p 18098:8097 bobine-probe
+          docker run -d --name p3 --user 1000:1000 -v "$RUNNER_TEMP/d3:/data" -p 18098:8097 bobcine-probe
           warte 18098 || fehler "mit --user"
 
           # 5) Der Vermittler: er muss sein Zertifikat ablegen dürfen.
           docker build -f server/Dockerfile.relay -t relay-probe . >> probe.log 2>&1 || fehler "Vermittler bauen"
-          docker run -d --name r1 -e BOBINE_RELAY_SECRET=probe-geheimnis-probe-geheimnis \
+          docker run -d --name r1 -e BOBCINE_RELAY_SECRET=probe-geheimnis-probe-geheimnis \
             -v relay-daten:/daten relay-probe
           sleep 5
           [ "$(docker inspect -f '{{.State.Running}}' r1)" = "true" ] || { docker logs r1 >> probe.log 2>&1; fehler "Vermittler läuft nicht"; }
 
-          # 6) Ein Datenordner von früher, als Bobine Lumen hiess: lumen.db
-          #    wird zu bobine.db, und LUMEN_ADDR aus einer alten
+          # 6) Ein Datenordner von früher, als Bobcine Lumen hiess: lumen.db
+          #    wird zu bobcine.db, und LUMEN_ADDR aus einer alten
           #    docker-compose.yml gilt weiter.
           mkdir -p "$RUNNER_TEMP/d4" && sudo chown 1000:1000 "$RUNNER_TEMP/d4"
           #    Die Datenbank kommt aus Probe 3 (sauber beendet, unter dem
           #    alten Namen hingelegt).
           docker stop p3 > /dev/null
-          sudo cp "$RUNNER_TEMP/d3/bobine.db" "$RUNNER_TEMP/d4/lumen.db" && sudo chown 1000:1000 "$RUNNER_TEMP/d4/lumen.db"
-          docker run -d --name m1 -e LUMEN_ADDR=:8099 -v "$RUNNER_TEMP/d4:/data" -p 18099:8099 bobine-probe
+          sudo cp "$RUNNER_TEMP/d3/bobcine.db" "$RUNNER_TEMP/d4/lumen.db" && sudo chown 1000:1000 "$RUNNER_TEMP/d4/lumen.db"
+          docker run -d --name m1 -e LUMEN_ADDR=:8099 -v "$RUNNER_TEMP/d4:/data" -p 18099:8099 bobcine-probe
           warte 18099 || fehler "Datenordner von Lumen mit LUMEN_ADDR"
-          [ -f "$RUNNER_TEMP/d4/bobine.db" ] || fehler "lumen.db wurde nicht zu bobine.db"
+          [ -f "$RUNNER_TEMP/d4/bobcine.db" ] || fehler "lumen.db wurde nicht zu bobcine.db"
           [ ! -e "$RUNNER_TEMP/d4/lumen.db" ] || fehler "lumen.db liegt nach der Übernahme noch da"
           curl -fsS http://127.0.0.1:18099/api/v1/hello | grep -q '"server":"Lumen"' || fehler "/hello nennt sich nicht mehr Lumen (alte Apps)"
-          curl -fsS http://127.0.0.1:18099/api/v1/hello | grep -q '"produkt":"Bobine"' || fehler "/hello ohne produkt Bobine"
+          curl -fsS http://127.0.0.1:18099/api/v1/hello | grep -q '"produkt":"Bobcine"' || fehler "/hello ohne produkt Bobcine"
           # Alte Anleitungen: docker exec … lumen zuruecksetzen.
           docker exec m1 test -x /usr/local/bin/lumen || fehler "/usr/local/bin/lumen fehlt"
 
@@ -208,14 +208,14 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      # Bobine hiess früher Lumen, das Repository lumen-media. Das Abbild
-      # erscheint darum unter beiden Namen: ghcr.io/<besitzer>/bobine (neu)
+      # Bobcine hiess früher Lumen, das Repository lumen-media. Das Abbild
+      # erscheint darum unter beiden Namen: ghcr.io/<besitzer>/bobcine (neu)
       # und ghcr.io/<besitzer>/lumen-media (alt) — sonst fänden der
       # Aktualisierer und „pull_policy: always" bestehender Installationen
       # kein Update mehr. Fest verdrahtet statt github.repository, das nach
       # dem Umbenennen des Repositorys nur noch den neuen Namen kennt.
-      - name: Bobine
-        id: bobine
+      - name: Bobcine
+        id: bobcine
         uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
         with:
           # Vom Wurzelverzeichnis aus, damit LICENSE mit ins Abbild kommt.
@@ -225,17 +225,17 @@ jobs:
           push: true
           build-args: |
             VERSION=${{ needs.pruefen.outputs.ohne }}
-            ABBILD=ghcr.io/${{ github.repository_owner }}/bobine
+            ABBILD=ghcr.io/${{ github.repository_owner }}/bobcine
           tags: |
-            ghcr.io/${{ github.repository_owner }}/bobine:${{ needs.pruefen.outputs.mit }}
-            ghcr.io/${{ github.repository_owner }}/bobine:${{ needs.pruefen.outputs.ohne }}
-            ${{ needs.pruefen.outputs.latest == 'ja' && format('ghcr.io/{0}/bobine:latest', github.repository_owner) || '' }}
+            ghcr.io/${{ github.repository_owner }}/bobcine:${{ needs.pruefen.outputs.mit }}
+            ghcr.io/${{ github.repository_owner }}/bobcine:${{ needs.pruefen.outputs.ohne }}
+            ${{ needs.pruefen.outputs.latest == 'ja' && format('ghcr.io/{0}/bobcine:latest', github.repository_owner) || '' }}
 
-      # Dasselbe Abbild unter dem alten Namen. Nur der Vermerk BOBINE_ABBILD
+      # Dasselbe Abbild unter dem alten Namen. Nur der Vermerk BOBCINE_ABBILD
       # unterscheidet sich (die letzte Schicht, alles andere kommt aus dem
       # Zwischenspeicher): Daran erkennt die Verwaltung, dass ein Container
       # noch unter lumen-media läuft, und zeigt, wie man umstellt.
-      - name: Bobine unter dem alten Namen (lumen-media)
+      - name: Bobcine unter dem alten Namen (lumen-media)
         id: lumen
         uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
         with:
@@ -253,7 +253,7 @@ jobs:
 
       # Der Vermittler als eigenes, winziges Abbild: kein Betriebssystem,
       # kein FFmpeg, keine Datenbank. Er reicht Bytes durch. Ebenfalls unter
-      # beiden Namen (bobine-relay, früher lumen-media-relay).
+      # beiden Namen (bobcine-relay, früher lumen-media-relay).
       - name: Vermittler
         id: relay
         uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
@@ -264,9 +264,9 @@ jobs:
           push: true
           build-args: VERSION=${{ needs.pruefen.outputs.ohne }}
           tags: |
-            ghcr.io/${{ github.repository_owner }}/bobine-relay:${{ needs.pruefen.outputs.mit }}
-            ghcr.io/${{ github.repository_owner }}/bobine-relay:${{ needs.pruefen.outputs.ohne }}
-            ${{ needs.pruefen.outputs.latest == 'ja' && format('ghcr.io/{0}/bobine-relay:latest', github.repository_owner) || '' }}
+            ghcr.io/${{ github.repository_owner }}/bobcine-relay:${{ needs.pruefen.outputs.mit }}
+            ghcr.io/${{ github.repository_owner }}/bobcine-relay:${{ needs.pruefen.outputs.ohne }}
+            ${{ needs.pruefen.outputs.latest == 'ja' && format('ghcr.io/{0}/bobcine-relay:latest', github.repository_owner) || '' }}
             ghcr.io/${{ github.repository_owner }}/lumen-media-relay:${{ needs.pruefen.outputs.mit }}
             ghcr.io/${{ github.repository_owner }}/lumen-media-relay:${{ needs.pruefen.outputs.ohne }}
             ${{ needs.pruefen.outputs.latest == 'ja' && format('ghcr.io/{0}/lumen-media-relay:latest', github.repository_owner) || '' }}
@@ -277,23 +277,23 @@ jobs:
       # Zertifikat aus und trägt die Signatur ins öffentliche
       # Transparenzprotokoll (Rekor) ein. Signiert wird der Digest, nicht
       # der Tag — ein Tag lässt sich umhängen, ein Digest nicht. Alle
-      # Namen: bobine, lumen-media, bobine-relay, lumen-media-relay.
+      # Namen: bobcine, lumen-media, bobcine-relay, lumen-media-relay.
       # Prüfen: README, „Abbilder prüfen".
       - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
       - name: Abbilder signieren
         env:
           BESITZER: ${{ github.repository_owner }}
-          D_BOBINE: ${{ steps.bobine.outputs.digest }}
+          D_BOBCINE: ${{ steps.bobcine.outputs.digest }}
           D_LUMEN: ${{ steps.lumen.outputs.digest }}
           D_RELAY: ${{ steps.relay.outputs.digest }}
         run: |
           set -eu
-          for d in "$D_BOBINE" "$D_LUMEN" "$D_RELAY"; do
+          for d in "$D_BOBCINE" "$D_LUMEN" "$D_RELAY"; do
             printf '%s' "$d" | grep -Eq '^sha256:[0-9a-f]{64}$' || { echo "::error::Digest fehlt oder ist seltsam: $d"; exit 1; }
           done
-          abbilder="ghcr.io/$BESITZER/bobine@$D_BOBINE
+          abbilder="ghcr.io/$BESITZER/bobcine@$D_BOBCINE
           ghcr.io/$BESITZER/lumen-media@$D_LUMEN
-          ghcr.io/$BESITZER/bobine-relay@$D_RELAY
+          ghcr.io/$BESITZER/bobcine-relay@$D_RELAY
           ghcr.io/$BESITZER/lumen-media-relay@$D_RELAY"
           for a in $abbilder; do
             # --recursive: auch die Abbilder je Plattform (amd64, arm64).

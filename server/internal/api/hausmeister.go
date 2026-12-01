@@ -1,5 +1,5 @@
-// Bobine — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Bobine-Autoren
+// Bobcine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobcine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -17,8 +17,8 @@ import (
 	"sync"
 	"time"
 
-	"bobine/internal/scan"
-	"bobine/internal/store"
+	"bobcine/internal/scan"
+	"bobcine/internal/store"
 )
 
 // Der Hausmeister hält die Bibliotheken von selbst aktuell.
@@ -40,7 +40,7 @@ import (
 // zuerst wartet, kommt zuerst dran (faireSperre).
 //
 // Echte Gleichzeitigkeit je Bibliothek gibt es bewusst nicht: Nach jedem
-// Durchlauf räumt Bobine bibliotheksübergreifend auf (Filme ohne Datei,
+// Durchlauf räumt Bobcine bibliotheksübergreifend auf (Filme ohne Datei,
 // leere Folgen, Filmreihen) — liefe daneben ein zweiter Durchlauf, sähe
 // das Aufräumen dessen eben angelegte Titel, bevor ihre Dateien
 // eingetragen sind. Und auf einem NAS sind zwei FFprobe-Durchläufe auf
@@ -149,7 +149,7 @@ func (s *Server) durchlaufMitAuftrag(ctx context.Context, lib store.Library, von
 	arbeitMu.Lock()
 	inArbeit.Store(lib.ID, true)
 	wartend.CompareAndDelete(lib.ID, a)
-	// Fährt Bobine gerade herunter, fängt nichts Neues mehr an.
+	// Fährt Bobcine gerade herunter, fängt nichts Neues mehr an.
 	if ctx.Err() == nil {
 		s.durchlaufGesperrt(ctx, lib, vonSelbst)
 	}

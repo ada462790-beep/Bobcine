@@ -1,5 +1,5 @@
-// Bobine — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Bobine-Autoren
+// Bobcine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobcine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -18,7 +18,7 @@ import (
 // Vor einem Umbau der Datenbank liegt eine Sicherung daneben, nur für den
 // Besitzer lesbar. Eine neue Datenbank braucht keine.
 func TestSicherungVorDemUmbau(t *testing.T) {
-	pfad := filepath.Join(t.TempDir(), "bobine.db")
+	pfad := filepath.Join(t.TempDir(), "bobcine.db")
 	st, err := Open(pfad)
 	if err != nil {
 		t.Fatal(err)
@@ -53,7 +53,7 @@ func TestSicherungVorDemUmbau(t *testing.T) {
 
 // Eine Datenbank einer neueren Fassung fasst eine ältere nicht an.
 func TestNeuereDatenbankWirdNichtAngefasst(t *testing.T) {
-	pfad := filepath.Join(t.TempDir(), "bobine.db")
+	pfad := filepath.Join(t.TempDir(), "bobcine.db")
 	st, err := Open(pfad)
 	if err != nil {
 		t.Fatal(err)
@@ -65,9 +65,9 @@ func TestNeuereDatenbankWirdNichtAngefasst(t *testing.T) {
 	}
 }
 
-// Eine kaputte Datenbank: Bobine startet nicht.
+// Eine kaputte Datenbank: Bobcine startet nicht.
 func TestKaputteDatenbankStartetNicht(t *testing.T) {
-	pfad := filepath.Join(t.TempDir(), "bobine.db")
+	pfad := filepath.Join(t.TempDir(), "bobcine.db")
 	st, err := Open(pfad)
 	if err != nil {
 		t.Fatal(err)
@@ -89,7 +89,7 @@ func TestKaputteDatenbankStartetNicht(t *testing.T) {
 // Uhrzeit trug: Nach dem Umbau steht keine Uhrzeit mehr drin, und
 // „Weiterschauen" hat dieselbe Reihenfolge wie vorher.
 func TestFortschrittVerliertDieUhrzeit(t *testing.T) {
-	pfad := filepath.Join(t.TempDir(), "bobine.db")
+	pfad := filepath.Join(t.TempDir(), "bobcine.db")
 	st, err := Open(pfad)
 	if err != nil {
 		t.Fatal(err)
@@ -167,7 +167,7 @@ func TestFortschrittVerliertDieUhrzeit(t *testing.T) {
 
 // Geräte merken sich nur den Tag, an dem sie zuletzt da waren.
 func TestGeraetNurMitTag(t *testing.T) {
-	st, err := Open(filepath.Join(t.TempDir(), "bobine.db"))
+	st, err := Open(filepath.Join(t.TempDir(), "bobcine.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -188,7 +188,7 @@ func TestGeraetNurMitTag(t *testing.T) {
 // Eine Folge ohne eigene Freigabe erbt die der Serie — sonst sähe ein
 // Profil mit Altersgrenze über „nur Folgen" alles.
 func TestFolgeErbtFreigabe(t *testing.T) {
-	st, err := Open(filepath.Join(t.TempDir(), "bobine.db"))
+	st, err := Open(filepath.Join(t.TempDir(), "bobcine.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -217,7 +217,7 @@ func TestFolgeErbtFreigabe(t *testing.T) {
 // Stand überschrieben. Der nächste Start macht beim erreichten Schritt
 // weiter.
 func TestGescheiterterUmbauBehaeltSicherung(t *testing.T) {
-	pfad := filepath.Join(t.TempDir(), "bobine.db")
+	pfad := filepath.Join(t.TempDir(), "bobcine.db")
 	st, err := Open(pfad)
 	if err != nil {
 		t.Fatal(err)

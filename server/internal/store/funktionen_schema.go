@@ -1,5 +1,5 @@
-// Bobine — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Bobine-Autoren
+// Bobcine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobcine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -42,7 +42,7 @@ func funktionenNachruesten(db *sql.DB) error {
 		   PRIMARY KEY (sammlung_id, item_id))`,
 		`CREATE INDEX IF NOT EXISTS sammlung_titel_by_item ON sammlung_titel (item_id)`,
 		// Automatisch geholte Untertitel: welche Datei in welcher Sprache
-		// schon versucht wurde — damit Bobine nicht jede Nacht dieselben
+		// schon versucht wurde — damit Bobcine nicht jede Nacht dieselben
 		// hundert Filme vergeblich anfragt. Auf den Tag genau, ohne Bezug
 		// zu einem Profil: Das holt der Server, nicht jemand, der schaut.
 		`CREATE TABLE IF NOT EXISTS untertitel_versuch (

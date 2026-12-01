@@ -1,11 +1,11 @@
-// Bobine — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Bobine-Autoren
+// Bobcine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobcine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
 // SPDX-License-Identifier: AGPL-3.0-only
 
-// Package update hält Bobine auf dem neuesten Stand: nachsehen, ob es auf
+// Package update hält Bobcine auf dem neuesten Stand: nachsehen, ob es auf
 // GitHub eine neuere Fassung gibt, und sie einsetzen.
 //
 // Einsetzen heisst: die Unterschrift unter pruefsummen.txt prüfen, das
@@ -19,11 +19,11 @@
 // Prüfsumme gleich mit. Die Unterschrift dagegen entsteht mit einem
 // Schlüssel, der nur im Veröffentlichungs-Ablauf liegt; der öffentliche
 // Gegenpart steht unten fest im Code. Ohne gültige Unterschrift setzt
-// Bobine nichts ein. Geht irgendwo etwas schief, bleibt die alte
-// Datei unberührt — ein halb geschriebenes Bobine gibt es nicht.
+// Bobcine nichts ein. Geht irgendwo etwas schief, bleibt die alte
+// Datei unberührt — ein halb geschriebenes Bobcine gibt es nicht.
 //
 // Im Container geht das nicht: dort ist die Binärdatei Teil des Abbilds,
-// und das Abbild tauscht man als Ganzes. Bobine sagt dann, dass es eine
+// und das Abbild tauscht man als Ganzes. Bobcine sagt dann, dass es eine
 // neue Fassung gibt, und wie man sie holt.
 package update
 
@@ -94,7 +94,7 @@ func (p *Pruefer) anfrage(ctx context.Context, url, accept string) (*http.Respon
 		return nil, err
 	}
 	req.Header.Set("Accept", accept)
-	req.Header.Set("User-Agent", "Bobine/"+p.Version)
+	req.Header.Set("User-Agent", "Bobcine/"+p.Version)
 	if p.Token != "" {
 		req.Header.Set("Authorization", "Bearer "+p.Token)
 	}
@@ -107,7 +107,7 @@ func (p *Pruefer) anfrage(ctx context.Context, url, accept string) (*http.Respon
 		// Ein öffentliches Repository braucht kein Token. 404 heisst dann:
 		// noch keine Veröffentlichung — oder doch ein privates (Fork).
 		return nil, errors.New("Auf GitHub gibt es zu " + p.Repo + " noch keine Veröffentlichung. " +
-			"Ist das Repository privat (etwa ein eigener Fork), braucht Bobine ein Token (BOBINE_GITHUB_TOKEN)")
+			"Ist das Repository privat (etwa ein eigener Fork), braucht Bobcine ein Token (BOBCINE_GITHUB_TOKEN)")
 	}
 	// 403 mit aufgebrauchtem Kontingent ist kein kaputtes Token, sondern
 	// „zu oft gefragt" — das soll nicht als „Token ungültig" erscheinen.
@@ -221,15 +221,15 @@ func Paketname() string {
 	if runtime.GOOS == "windows" {
 		ext = ".zip"
 	}
-	return "bobine-" + runtime.GOOS + "-" + runtime.GOARCH + ext
+	return "bobcine-" + runtime.GOOS + "-" + runtime.GOARCH + ext
 }
 
-// AltPaketname: so hiess das Paket, als Bobine noch Lumen hiess. Die
+// AltPaketname: so hiess das Paket, als Bobcine noch Lumen hiess. Die
 // Veröffentlichungen hängen es eine Weile zusätzlich an, damit Server mit
-// einer Lumen-Fassung ihr Update noch finden; Bobine nimmt es nur, wenn das
+// einer Lumen-Fassung ihr Update noch finden; Bobcine nimmt es nur, wenn das
 // neue fehlt.
 func AltPaketname() string {
-	return "lumen" + strings.TrimPrefix(Paketname(), "bobine")
+	return "lumen" + strings.TrimPrefix(Paketname(), "bobcine")
 }
 
 // Herunterladen holt das Paket für diese Plattform in den Ordner dir,
@@ -271,10 +271,10 @@ func (p *Pruefer) Herunterladen(ctx context.Context, r *Release, dir string) (st
 		return "", errors.New("die Prüfsumme des Pakets stimmt nicht — es wird nicht eingesetzt")
 	}
 
-	bin := filepath.Join(dir, "bobine-neu"+exeExt())
-	// Im Paket heisst die Binärdatei bobine; in einem Paket unter dem alten
+	bin := filepath.Join(dir, "bobcine-neu"+exeExt())
+	// Im Paket heisst die Binärdatei bobcine; in einem Paket unter dem alten
 	// Namen (siehe AltPaketname) lumen.
-	if err := auspacken(paket, "bobine"+exeExt(), bin); err != nil {
+	if err := auspacken(paket, "bobcine"+exeExt(), bin); err != nil {
 		if err2 := auspacken(paket, "lumen"+exeExt(), bin); err2 != nil {
 			return "", err
 		}
@@ -326,7 +326,7 @@ func (p *Pruefer) laden(ctx context.Context, a asset, ziel string) error {
 	if err != nil {
 		return err
 	}
-	// Ein Bobine-Paket ist ein paar Dutzend MB gross; mehr als 300 MB ist
+	// Ein Bobcine-Paket ist ein paar Dutzend MB gross; mehr als 300 MB ist
 	// kein Paket, sondern ein Versuch, die Platte zu füllen.
 	n, err := io.Copy(f, io.LimitReader(resp.Body, maxPaket+1))
 	if err == nil && n > maxPaket {
@@ -358,14 +358,14 @@ func (p *Pruefer) ladenKlein(ctx context.Context, a asset) ([]byte, error) {
 }
 
 // signierSchluessel ist der öffentliche Teil des Schlüssels, mit dem jede
-// Veröffentlichung unterschrieben wird (cmd/bobine-signieren).
+// Veröffentlichung unterschrieben wird (cmd/bobcine-signieren).
 // (Eine Variable nur, damit Tests einen eigenen Schlüssel einsetzen können.)
 var signierSchluessel = "YqAofSZ1cBwbDGujXUZ4I7ufwml5UKphGbgawreXiHM="
 
 // FassungsPraefix leitet die Zeile in pruefsummen.txt ein, die sagt, zu
 // welcher Fassung die Datei gehört:
 //
-//	# bobine-version: v0.1.20
+//	# bobcine-version: v0.1.20
 //	# lumen-version: v0.1.20
 //
 // Warum: Die Unterschrift deckt pruefsummen.txt. Stünde die Fassung nicht
@@ -385,7 +385,7 @@ var signierSchluessel = "YqAofSZ1cBwbDGujXUZ4I7ufwml5UKphGbgawreXiHM="
 // Kommentarzeile hat drei Felder und fällt dort durch — sie prüfen die
 // Unterschrift (über die ganze Datei, Zeile eingeschlossen) und setzen
 // neue Veröffentlichungen weiter ein.
-const FassungsPraefix = "# bobine-version:"
+const FassungsPraefix = "# bobcine-version:"
 
 // AltFassungsPraefix: dieselbe Zeile mit dem Namen von früher.
 const AltFassungsPraefix = "# lumen-version:"
@@ -481,7 +481,7 @@ func auspacken(paket, gesucht, ziel string) error {
 			return err
 		}
 		// Auch ausgepackt höchstens 300 MB — ein Paket, das beim Auspacken
-		// wächst und wächst, ist kein Bobine.
+		// wächst und wächst, ist kein Bobcine.
 		n, err := io.Copy(f, io.LimitReader(r, maxPaket+1))
 		if err == nil && n > maxPaket {
 			err = errors.New("die ausgepackte datei ist unerwartet gross")
@@ -543,7 +543,7 @@ func auspacken(paket, gesucht, ziel string) error {
 var eigenerPfad, _ = os.Executable()
 
 // Einsetzen ersetzt die laufende Binärdatei durch die neue. Die alte
-// bleibt als bobine.alt (bzw. <name>.alt) liegen — für den Fall, dass die neue nicht
+// bleibt als bobcine.alt (bzw. <name>.alt) liegen — für den Fall, dass die neue nicht
 // startet.
 func Einsetzen(neu string) (alt string, err error) {
 	self := eigenerPfad
@@ -589,7 +589,7 @@ func kopieren(von, nach string) error {
 	return out.Close()
 }
 
-// Neustart startet Bobine neu — mit denselben Argumenten. Auf Unix wird
+// Neustart startet Bobcine neu — mit denselben Argumenten. Auf Unix wird
 // der laufende Prozess ersetzt; auf Windows startet ein neuer, und dieser
 // hier geht.
 func Neustart() error {

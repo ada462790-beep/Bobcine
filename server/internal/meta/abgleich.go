@@ -1,5 +1,5 @@
-// Bobine — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Bobine-Autoren
+// Bobcine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobcine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -7,7 +7,7 @@
 
 package meta
 
-// Abgleich: wie Bobine einen Titel bei TMDb findet, wenn die erste Suche
+// Abgleich: wie Bobcine einen Titel bei TMDb findet, wenn die erste Suche
 // nichts Sicheres bringt.
 //
 // Die Leiter geht vom Billigen zum Teuren und hört auf, sobald ein
@@ -27,7 +27,7 @@ package meta
 //
 // Bewertet wird jeder Kandidat mit allen gleichwertigen Schreibweisen
 // (Score, die beste zählt); sicher ist ein Treffer erst über minSure und
-// mit Abstand zum zweiten (Best). Ist danach keiner sicher, holt Bobine
+// mit Abstand zum zweiten (Best). Ist danach keiner sicher, holt Bobcine
 // für die zwei besten die Alternativtitel von TMDb — eine Anfrage je
 // Kandidat, nur in diesem Fall.
 //

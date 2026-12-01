@@ -1,5 +1,5 @@
-// Bobine — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Bobine-Autoren
+// Bobcine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobcine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -7,15 +7,15 @@
 
 package uebernahme
 
-// Zuordnung: Welcher Bobine-Titel ist der Emby-Titel?
+// Zuordnung: Welcher Bobcine-Titel ist der Emby-Titel?
 //
 // Die Reihenfolge geht vom Sichersten zum Unsichersten:
 //
 //  1. Kennungen von TMDb, IMDb, TVDb — stimmen sie, ist es derselbe Titel.
 //  2. Die Datei: gleicher Dateiname und gleiche Grösse. Der Pfad selbst
-//     taugt nicht, denn Emby und Bobine sehen dieselbe Platte meist unter
+//     taugt nicht, denn Emby und Bobcine sehen dieselbe Platte meist unter
 //     verschiedenen Pfaden (/mnt/media gegen /volume1/video).
-//  3. Titel und Jahr, wenn genau ein Bobine-Titel passt.
+//  3. Titel und Jahr, wenn genau ein Bobcine-Titel passt.
 //
 // Folgen: zuerst über die Datei, sonst über die Serie (wie oben) und
 // dann Staffel- und Folgennummer.
@@ -27,8 +27,8 @@ import (
 	"unicode"
 )
 
-// BobineTitel ist ein Film, eine Serie oder eine Folge aus Bobine.
-type BobineTitel struct {
+// BobcineTitel ist ein Film, eine Serie oder eine Folge aus Bobcine.
+type BobcineTitel struct {
 	ID       string
 	Kind     string // movie | series | episode
 	Titel    string
@@ -45,16 +45,16 @@ type BobineTitel struct {
 	LaengeMS int64
 }
 
-// BobineDatei ist eine Datei aus Bobine.
-type BobineDatei struct {
+// BobcineDatei ist eine Datei aus Bobcine.
+type BobcineDatei struct {
 	ItemID  string
 	Pfad    string
 	Groesse int64
 }
 
-// Index hält die Bobine-Seite für die Zuordnung bereit.
+// Index hält die Bobcine-Seite für die Zuordnung bereit.
 type Index struct {
-	titel       map[string]*BobineTitel
+	titel       map[string]*BobcineTitel
 	nachKennung map[string]string   // "movie|tmdb|603" → ID
 	nachDatei   map[string][]string // "name.mkv" → Kennungen mit Grösse "ID|grösse"
 	nachName    map[string][]string // "movie|matrix" → IDs
@@ -63,8 +63,8 @@ type Index struct {
 
 // NeuerIndex baut den Index. Nur Titel, die die Person sehen darf, gehören
 // hinein — was sie nicht sehen darf, gilt als „nicht gefunden".
-func NeuerIndex(titel []BobineTitel, dateien []BobineDatei) *Index {
-	ix := &Index{titel: map[string]*BobineTitel{}, nachKennung: map[string]string{},
+func NeuerIndex(titel []BobcineTitel, dateien []BobcineDatei) *Index {
+	ix := &Index{titel: map[string]*BobcineTitel{}, nachKennung: map[string]string{},
 		nachDatei: map[string][]string{}, nachName: map[string][]string{}, nachFolge: map[string]string{}}
 	for i := range titel {
 		t := &titel[i]
@@ -97,10 +97,10 @@ func NeuerIndex(titel []BobineTitel, dateien []BobineDatei) *Index {
 	return ix
 }
 
-// Titel gibt einen Bobine-Titel aus dem Index.
-func (ix *Index) Titel(id string) *BobineTitel { return ix.titel[id] }
+// Titel gibt einen Bobcine-Titel aus dem Index.
+func (ix *Index) Titel(id string) *BobcineTitel { return ix.titel[id] }
 
-// Zuordnen findet den Bobine-Titel zu einem Emby-Eintrag. wie sagt, woran
+// Zuordnen findet den Bobcine-Titel zu einem Emby-Eintrag. wie sagt, woran
 // es erkannt wurde ("kennung", "datei", "name", "folge"); "" heisst:
 // nicht gefunden.
 func (ix *Index) Zuordnen(e Eintrag, serien map[string]Eintrag) (id, wie string) {

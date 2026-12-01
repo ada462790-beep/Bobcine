@@ -1,5 +1,5 @@
-// Bobine — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Bobine-Autoren
+// Bobcine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobcine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -86,7 +86,7 @@ func TrickplayLesen(ordner string) (*TrickplayInfo, error) {
 const TrickplayQuelle = "quelle"
 
 // TrickplayKennung liest, aus welcher Fassung der Quelle die Bilder sind;
-// leer bei Ordnern älterer Fassungen von Bobine.
+// leer bei Ordnern älterer Fassungen von Bobcine.
 func TrickplayKennung(ordner string) string {
 	b, err := os.ReadFile(filepath.Join(ordner, TrickplayQuelle))
 	if err != nil {
@@ -107,7 +107,7 @@ type TrickplayOptionen struct {
 	Springen *bool
 }
 
-// trickplaySpringenAb: Ab so vielen Byte je Vorschaubild springt Bobine zu
+// trickplaySpringenAb: Ab so vielen Byte je Vorschaubild springt Bobcine zu
 // jedem Bild, statt die Datei ganz zu lesen. Bei einem Remux (30 GB, zwei
 // Stunden, 720 Bilder) sind das rund 40 MB je Bild — die ganze Datei zu
 // lesen hiesse auf einer Festplatte Minuten Dauerlast je Film, Springen

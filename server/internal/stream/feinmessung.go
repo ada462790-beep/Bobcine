@@ -1,5 +1,5 @@
-// Bobine — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Bobine-Autoren
+// Bobcine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobcine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -9,7 +9,7 @@ package stream
 
 // Feinmessung: was die Datenbank über das Bild nicht weiss.
 //
-// Beim Scan merkt sich Bobine Codec, Auflösung und HDR — genug für „direkt
+// Beim Scan merkt sich Bobcine Codec, Auflösung und HDR — genug für „direkt
 // oder umwandeln". Für die Master-Liste von HLS braucht das Gerät aber
 // mehr: das genaue Profil und Level (CODECS), das Seitenverhältnis
 // (RESOLUTION) und ob das Bild HDR ist (VIDEO-RANGE). Steht dort etwas
@@ -17,7 +17,7 @@ package stream
 // den falschen Decoder. Die Messung liest nur den Kopf der Datei und
 // dauert einen Bruchteil einer Sekunde; sie wird im Arbeitsspeicher
 // gehalten, nicht in der Datenbank — kein Umbau, und nach einem Neustart
-// misst Bobine eben noch einmal.
+// misst Bobcine eben noch einmal.
 
 import (
 	"context"
@@ -187,7 +187,7 @@ func bruch(s string) float64 {
 // ---------------------------------------------------------------- CODECS
 
 // CodecKennung baut den Eintrag für CODECS in der Master-Liste (RFC 6381).
-// Kennt Bobine das Profil nicht genau, nimmt es den häufigsten Fall — eine
+// Kennt Bobcine das Profil nicht genau, nimmt es den häufigsten Fall — eine
 // zu hohe Angabe ist harmloser als eine zu niedrige.
 func CodecKennung(codec, profil string, level int) string {
 	switch strings.ToLower(codec) {

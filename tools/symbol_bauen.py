@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-# Bobine — eigener Streaming-Server fürs Heimnetz.
-# Copyright (C) 2026 Die Bobine-Autoren
+# Bobcine — eigener Streaming-Server fürs Heimnetz.
+# Copyright (C) 2026 Die Bobcine-Autoren
 #
 # Veröffentlicht unter der GNU Affero General Public License v3.0.
 # Der vollständige Text steht in der Datei LICENSE.
 # SPDX-License-Identifier: AGPL-3.0-only
-"""Baut das Bobine-Logo („runde Filmspule") und verteilt es ins Repository.
+"""Baut das Bobcine-Logo („runde Filmspule") und verteilt es ins Repository.
 
     python3 tools/symbol_bauen.py            nur Dateien ersetzen, die es gibt
     python3 tools/symbol_bauen.py --alle     auch fehlende anlegen
@@ -67,15 +67,15 @@ def main():
         subprocess.run([sys.executable, str(WURZEL / "tools/logo/logo_bauen.py"), str(aus)], check=True)
 
         # Doku: Wortmarken für die README, PNG für die PDF-Anleitung.
-        for n in ("bobine-wortmarke.svg", "bobine-wortmarke-dunkel.svg"):
+        for n in ("bobcine-wortmarke.svg", "bobcine-wortmarke-dunkel.svg"):
             kopiere(aus / n, WURZEL / "docs" / n, erledigt)
-        marke = WURZEL / "docs/anleitung/bobine-wortmarke.png"
+        marke = WURZEL / "docs/anleitung/bobcine-wortmarke.png"
         if marke.exists() or ALLE:
-            subprocess.run(["rsvg-convert", "-h", "240", str(aus / "bobine-wortmarke.svg"), "-o", str(marke)], check=True)
+            subprocess.run(["rsvg-convert", "-h", "240", str(aus / "bobcine-wortmarke.svg"), "-o", str(marke)], check=True)
             erledigt.append(marke)
 
         # Web-App
-        ordner_kopieren(aus / "web", WURZEL / "server/cmd/bobine/web", erledigt)
+        ordner_kopieren(aus / "web", WURZEL / "server/cmd/bobcine/web", erledigt)
 
         # Windows: das grosse Symbol, und die eigens gezeichneten kleinen
         # Grössen aus dem ICO (werkzeuge/ressourcen nimmt sie statt
@@ -85,7 +85,7 @@ def main():
         for g in (16, 20, 24):
             ziel = seite / f"symbol-{g}.png"
             if ziel.exists() or ALLE:
-                ico = Image.open(aus / "windows/bobine.ico")
+                ico = Image.open(aus / "windows/bobcine.ico")
                 ico.size = (g, g)
                 ico.load()
                 ico.convert("RGBA").save(ziel, optimize=True)
@@ -93,9 +93,9 @@ def main():
 
         # Apple
         apple = WURZEL / "apple"
-        app = erster(apple / "Bobine", apple / "Lumen") / "Assets.xcassets/AppIcon.appiconset"
+        app = erster(apple / "Bobcine", apple / "Lumen") / "Assets.xcassets/AppIcon.appiconset"
         ordner_kopieren(aus / "apple/AppIcon.appiconset", app, erledigt)
-        tv = erster(apple / "BobineTV", apple / "LumenTV") / "Assets.xcassets/App Icon & Top Shelf Image.brandassets"
+        tv = erster(apple / "BobcineTV", apple / "LumenTV") / "Assets.xcassets/App Icon & Top Shelf Image.brandassets"
         ordner_kopieren(aus / "apple/tvOS", tv, erledigt)
 
         # Android: Handy und Fernseher

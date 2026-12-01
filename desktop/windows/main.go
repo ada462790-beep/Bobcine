@@ -1,11 +1,11 @@
-// Bobine — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Bobine-Autoren
+// Bobcine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobcine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
 // SPDX-License-Identifier: AGPL-3.0-only
 
-// Bobine für Windows — ein Fenster für die Web-App eines Bobine-Servers.
+// Bobcine für Windows — ein Fenster für die Web-App eines Bobcine-Servers.
 //
 // Die Oberfläche bleibt die des Servers: Was dort neu dazukommt, hat die
 // App ohne eigenes Update. Die Hülle selbst kümmert sich nur um das, was
@@ -29,25 +29,25 @@ import (
 //
 //	go build -ldflags "-X main.version=0.4.0"
 //
-// „dev" heisst: selbst gebaut. Dann fragt Bobine nie nach Updates.
+// „dev" heisst: selbst gebaut. Dann fragt Bobcine nie nach Updates.
 var version = "dev"
 
 // Wo die Fassungen liegen (Update-Hinweis).
-const repository = "ada462790-beep/bobine"
+const repository = "ada462790-beep/bobcine"
 
-// Standardanschluss eines Bobine-Servers.
+// Standardanschluss eines Bobcine-Servers.
 const standardPort = "8097"
 
 func main() {
 	zeigeVersion := flag.Bool("version", false, "Fassung ausgeben und beenden")
 	selbsttest := flag.String("selbsttest", "", "Fenster öffnen, Bilder in diesen Ordner schreiben, beenden (für die Prüfung beim Bauen)")
-	selbsttestWeb := flag.String("selbsttest-web", "", "Ordner der Web-App (server/cmd/bobine/web), die der Schein-Server im Selbsttest ausliefert")
+	selbsttestWeb := flag.String("selbsttest-web", "", "Ordner der Web-App (server/cmd/bobcine/web), die der Schein-Server im Selbsttest ausliefert")
 	selbsttestFilm := flag.String("selbsttest-film", "", "Testfilm (MKV), den der Schein-Server im Selbsttest für den eigenen Player ausliefert")
 	debug := flag.Bool("debug", false, "Entwicklerwerkzeuge (F12) erlauben")
 	flag.Parse()
 
 	if *zeigeVersion {
-		fmt.Println("Bobine für Windows", version)
+		fmt.Println("Bobcine für Windows", version)
 		return
 	}
 	os.Exit(starten(optionen{selbsttest: *selbsttest, selbsttestWeb: *selbsttestWeb, selbsttestFilm: *selbsttestFilm, debug: *debug}))

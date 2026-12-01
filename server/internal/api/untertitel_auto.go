@@ -1,5 +1,5 @@
-// Bobine — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Bobine-Autoren
+// Bobcine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobcine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -18,14 +18,14 @@ package api
 // Menschen übersetzt.
 
 import (
-	"bobine/internal/store"
+	"bobcine/internal/store"
 	"context"
 	"errors"
 	"fmt"
 	"strings"
 	"time"
 
-	"bobine/internal/untertitel"
+	"bobcine/internal/untertitel"
 )
 
 // utPause: zwischen zwei Anfragen an OpenSubtitles.

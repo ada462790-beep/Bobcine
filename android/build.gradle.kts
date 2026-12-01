@@ -1,22 +1,22 @@
-// Bobine — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Bobine-Autoren
+// Bobcine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobcine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
 // SPDX-License-Identifier: AGPL-3.0-only
 
-// Bobine für Android.
+// Bobcine für Android.
 //
 // Vier Teile:
-//   bobine-core   reines Kotlin ohne Android — Verbindung, Modelle, Logik.
+//   bobcine-core   reines Kotlin ohne Android — Verbindung, Modelle, Logik.
 //                Lässt sich mit `kotlinc` übersetzen und mit `java -jar`
 //                testen, ohne Gerät und ohne Gradle.
-//   bobine-texte  die Übersetzungen der Sätze aus bobine-core und die Wahl
+//   bobcine-texte  die Übersetzungen der Sätze aus bobcine-core und die Wahl
 //                der Sprache — für beide Apps (siehe BEGRIFFE.md)
 //   app          Handy und Tablet
 //   tv           Android TV und Fire TV
 //
-// bobine-core hat bewusst keine einzige Abhängigkeit: eigener JSON-Leser,
+// bobcine-core hat bewusst keine einzige Abhängigkeit: eigener JSON-Leser,
 // HTTP über das JDK. Das hält es prüfbar und klein.
 
 plugins {
@@ -29,16 +29,16 @@ plugins {
 
 // Fassungsnummer der beiden Apps aus dem Versions-Tag.
 //
-//     gradle :app:bundleRelease -PbobineFassung=v1.2.3
-//     BOBINE_FASSUNG=v1.2.3 gradle :app:bundleRelease
+//     gradle :app:bundleRelease -PbobcineFassung=v1.2.3
+//     BOBCINE_FASSUNG=v1.2.3 gradle :app:bundleRelease
 //
 // Die CI reicht den Tag durch (release.yml, apps.yml). Aus vX.Y.Z wird
 // versionCode X*10000 + Y*100 + Z und versionName X.Y.Z — so steigt der
 // versionCode mit jeder Fassung, wie Google Play es verlangt. Ohne Angabe
 // (lokal) gilt versionCode 1; eine Fassung, die nicht so aussieht, bricht
 // den Bau ab, statt still eine falsche Nummer auszuliefern.
-val fassungAngabe: String = providers.gradleProperty("bobineFassung")
-    .orElse(providers.environmentVariable("BOBINE_FASSUNG"))
+val fassungAngabe: String = providers.gradleProperty("bobcineFassung")
+    .orElse(providers.environmentVariable("BOBCINE_FASSUNG"))
     .getOrElse("")
     .trim()
 

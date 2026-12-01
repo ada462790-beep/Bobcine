@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Bobine — eigener Streaming-Server fürs Heimnetz. AGPL-3.0-only.
+<!-- Bobcine — eigener Streaming-Server fürs Heimnetz. AGPL-3.0-only.
      English (United States). Gilt auch für jedes andere Englisch ausser
      dem britischen (values-en-rGB). -->
 <resources>
@@ -55,7 +55,7 @@
     <string name="die_gespeicherten_anmeldungen_liessen_si">The saved sign-ins could no longer be decrypted and have been deleted. Please connect the TV to your server again.</string>
     <string name="die_liste_verschwindet_auch_bei">The playlist will also disappear for everyone you shared it with. The movies themselves stay.</string>
     <string name="diese_liste_ist_noch_leer">This playlist is still empty.</string>
-    <string name="dieser_fernseher_kann_die_anmeldung">This TV can’t store the sign-in encrypted. Bobine only remembers it while the app is running — after a restart, you’ll sign in again.</string>
+    <string name="dieser_fernseher_kann_die_anmeldung">This TV can’t store the sign-in encrypted. Bobcine only remembers it while the app is running — after a restart, you’ll sign in again.</string>
     <string name="dieser_fernseher_vergisst_den_server">This TV forgets the server and signs out of it. Nothing changes on the server itself.</string>
     <string name="dieser_server_ist_noch_nicht">This server hasn’t been set up yet</string>
     <string name="du_bist_eingeladen">You’re Invited</string>
@@ -119,7 +119,7 @@
     <string name="listen">Playlists</string>
     <string name="lizenz">License</string>
     <string name="loeschen">Delete</string>
-    <string name="bobine_ist_freie_software_du">Bobine is free software. You may use, modify and share it — anyone who modifies and runs it must also publish their changes.</string>
+    <string name="bobcine_ist_freie_software_du">Bobcine is free software. You may use, modify and share it — anyone who modifies and runs it must also publish their changes.</string>
     <string name="mehr">More</string>
     <string name="mehr_lesen">Read More</string>
     <string name="mehrere_server_wechseln_geht_ohne">Several servers? Switch without signing out — each one remembers its own sign-in.</string>
@@ -141,11 +141,11 @@
     <string name="nicht_mehr_als_gesehen">Mark as Unwatched</string>
     <string name="nichts_dabei_was_du_sehen">Nothing here you’re allowed to watch.</string>
     <string name="nichts_gefunden_fuer_x">Nothing found for “%1$s”.</string>
-    <string name="nichts_neues_bobine_meldet_sich">Nothing new — Bobine will let you know as soon as a show you’re watching gets new episodes.</string>
+    <string name="nichts_neues_bobcine_meldet_sich">Nothing new — Bobcine will let you know as soon as a show you’re watching gets new episodes.</string>
     <string name="noch_einmal">Repeat</string>
     <string name="noch_keine_lieblingsfilme_auf_einer">No favorite movies yet. Tap the heart on a title page.</string>
     <string name="noch_keine_lieblingsserien_auf_einer">No favorite shows yet. Tap the heart on a title page.</string>
-    <string name="noch_keine_reihen_bobine_erkennt">No franchises yet. Bobine detects them on its own as soon as two movies of a franchise are there — by title or, with a TMDb key, reliably via TMDb.</string>
+    <string name="noch_keine_reihen_bobcine_erkennt">No franchises yet. Bobcine detects them on its own as soon as two movies of a franchise are there — by title or, with a TMDb key, reliably via TMDb.</string>
     <string name="noch_keine_wuensche">No requests yet.</string>
     <string name="noch_leer_auf_der_seite">Still empty. Every title page has “Add to Playlist”.</string>
     <string name="noch_nichts_da_sobald_filme">Nothing here yet. As soon as there are movies in a library, they’ll appear here.</string>
@@ -195,7 +195,7 @@
     <string name="titel_wuenschen">Request a title…</string>
     <string name="tonsprache">Audio Language</string>
     <string name="tonspur">Audio</string>
-    <string name="ueber_bobine">About Bobine</string>
+    <string name="ueber_bobcine">About Bobcine</string>
     <string name="ueberall_abmelden">Sign out everywhere?</string>
     <string name="ueberall_abmelden_2">Sign Out Everywhere</string>
     <string name="umbenennen">Rename</string>
@@ -206,8 +206,8 @@
     <string name="verlauf_loeschen">Clear history?</string>
     <string name="verlauf_loeschen_2">Clear History</string>
     <string name="verstanden">Got It</string>
-    <string name="von_ausserhalb_des_heimnetzes_zeigt">Bobine doesn’t show profiles from outside the home network. Enter your profile name and your PIN or password.</string>
-    <string name="von_bobine_zusammengestellt">put together by Bobine</string>
+    <string name="von_ausserhalb_des_heimnetzes_zeigt">Bobcine doesn’t show profiles from outside the home network. Enter your profile name and your PIN or password.</string>
+    <string name="von_bobcine_zusammengestellt">put together by Bobcine</string>
     <string name="von_unterwegs">remote</string>
     <string name="von_unterwegs_anmelden">Sign In Remotely</string>
     <string name="von_unterwegs_verbinden">Connect Remotely</string>
@@ -240,7 +240,7 @@
     <string name="zurueck_zu_den_servern">Back to Servers</string>
     <string name="liste">Playlist</string>
     <string name="liste_platz">%1$s · %2$s of %3$s</string>
-    <string name="reihen_zeile">%1$s · Bobine puts them together itself</string>
+    <string name="reihen_zeile">%1$s · Bobcine puts them together itself</string>
     <plurals name="titel_in_mediathek">
         <item quantity="one">%1$d title in your library</item>
         <item quantity="other">%1$d titles in your library</item>

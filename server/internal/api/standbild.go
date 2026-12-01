@@ -1,5 +1,5 @@
-// Bobine — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Bobine-Autoren
+// Bobcine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobcine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -23,8 +23,8 @@ import (
 	"sync"
 	"time"
 
-	"bobine/internal/store"
-	"bobine/internal/stream"
+	"bobcine/internal/store"
+	"bobcine/internal/stream"
 )
 
 // Standbilder: ein Bild aus dem Film selbst, wenn es kein Poster gibt.
@@ -157,7 +157,7 @@ func (s *Server) standbildZiel(it *store.Item) (string, error) {
 // standbildDa: Liegt schon ein passendes Bild da? Neben dem Bild steht,
 // aus welcher Fassung welcher Datei es stammt (dateiKennung). Hat ein
 // neuer Durchlauf die Datei umgehängt oder wurde sie am selben Pfad
-// ersetzt, ist es das Bild von etwas anderem. Ältere Fassungen von Bobine
+// ersetzt, ist es das Bild von etwas anderem. Ältere Fassungen von Bobcine
 // vermerkten nur die Kennung der Datei; das gilt weiter. Ohne Vermerk oder
 // ohne Datei bleibt das Bild stehen.
 func (s *Server) standbildDa(ctx context.Context, it *store.Item) (string, bool) {

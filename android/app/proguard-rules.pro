@@ -1,5 +1,5 @@
-# Bobine — eigener Streaming-Server fürs Heimnetz.
-# Copyright (C) 2026 Die Bobine-Autoren
+# Bobcine — eigener Streaming-Server fürs Heimnetz.
+# Copyright (C) 2026 Die Bobcine-Autoren
 #
 # Veröffentlicht unter der GNU Affero General Public License v3.0.
 # Der vollständige Text steht in der Datei LICENSE.
@@ -11,14 +11,14 @@
 # Debug-Bau fällt das nicht auf, weil dort gar nicht geschrumpft wird —
 # erst `assembleRelease` wäre darüber gestolpert.
 #
-# Bobine braucht wenig: es gibt keine Spiegelung (Reflection), keine
+# Bobcine braucht wenig: es gibt keine Spiegelung (Reflection), keine
 # Bibliothek, die Klassen über ihren Namen sucht, und kein JSON-Werkzeug,
-# das Felder zuordnet — der JSON-Leser in bobine-core liest von Hand.
+# das Felder zuordnet — der JSON-Leser in bobcine-core liest von Hand.
 
 # Die Modelle werden nicht über ihren Namen angesprochen, dürfen also
 # umbenannt werden. Ihre Felder aber stehen in den Antworten des Servers,
 # und `data class`-Methoden wie toString() helfen beim Suchen von Fehlern.
--keepclassmembers class org.bobine.core.** { <fields>; }
+-keepclassmembers class org.bobcine.core.** { <fields>; }
 
 # Media3/ExoPlayer sucht seine Auswerter über den Namen.
 -keep class androidx.media3.** { *; }
@@ -29,7 +29,7 @@
 -renamesourcefileattribute SourceFile
 
 # Das Cast-SDK sucht seine Einstellungen über den Namen aus dem Manifest.
--keep class org.bobine.app.BobineCastOptions { *; }
+-keep class org.bobcine.app.BobcineCastOptions { *; }
 
 # WorkManager legt den Download-Arbeiter über seinen Namen an.
--keep class org.bobine.app.DownloadArbeiter { *; }
+-keep class org.bobcine.app.DownloadArbeiter { *; }

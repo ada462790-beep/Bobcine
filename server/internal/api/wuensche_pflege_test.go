@@ -1,5 +1,5 @@
-// Bobine — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Bobine-Autoren
+// Bobcine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobcine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -14,7 +14,7 @@ import (
 	"strings"
 	"testing"
 
-	"bobine/internal/meta"
+	"bobcine/internal/meta"
 )
 
 // Ohne Kennung: Wünscht jemand anders denselben Titel (gleiches Jahr,
@@ -177,8 +177,8 @@ func TestWunschKennungNachtragen(t *testing.T) {
 		}
 	}))
 	defer srv.Close()
-	t.Setenv("BOBINE_TMDB_URL", srv.URL)
-	t.Setenv("BOBINE_TMDB_IMG_URL", srv.URL+"/bilder")
+	t.Setenv("BOBCINE_TMDB_URL", srv.URL)
+	t.Setenv("BOBCINE_TMDB_IMG_URL", srv.URL+"/bilder")
 	h := newHarness(t)
 	if resp, raw := h.do("PUT", "/api/v1/admin/metadata", `{"tmdbKey":"eyJtest"}`, h.tok); resp.StatusCode != 200 {
 		t.Fatalf("schlüssel: %d %s", resp.StatusCode, raw)

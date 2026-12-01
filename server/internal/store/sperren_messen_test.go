@@ -1,5 +1,5 @@
-// Bobine — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Bobine-Autoren
+// Bobcine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobcine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -18,10 +18,10 @@ import (
 
 // TestSperrenGrosseMediathek misst, wie lange Wartungsarbeiten an einer
 // grossen Mediathek (100 000 Folgen) die Schreibsperre halten. Nur mit
-// BOBINE_LEISTUNG=1 — es dauert.
+// BOBCINE_LEISTUNG=1 — es dauert.
 func TestSperrenGrosseMediathek(t *testing.T) {
-	if os.Getenv("BOBINE_LEISTUNG") == "" {
-		t.Skip("nur mit BOBINE_LEISTUNG=1")
+	if os.Getenv("BOBCINE_LEISTUNG") == "" {
+		t.Skip("nur mit BOBCINE_LEISTUNG=1")
 	}
 	st := testStore(t)
 	ctx := t.Context()

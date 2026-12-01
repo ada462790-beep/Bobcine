@@ -1,5 +1,5 @@
-// Bobine — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Bobine-Autoren
+// Bobcine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobcine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -7,7 +7,7 @@
 
 // Package netz baut HTTP-Clients für Adressen, die jemand eintippt.
 //
-// Bobine fragt an mehreren Stellen Adressen ab, die nicht fest im Code
+// Bobcine fragt an mehreren Stellen Adressen ab, die nicht fest im Code
 // stehen: ein Bild „von einer Adresse", der eigene Emby- oder Jellyfin-
 // Server für die Übernahme. Ohne Vorsicht wird daraus ein Werkzeug, mit
 // dem man den Server Dinge im Netz abfragen lässt, die er selbst
@@ -53,7 +53,7 @@ type Regeln struct {
 	Zeitlimit time.Duration
 }
 
-// ErrAdresse heisst: Diese Adresse fragt Bobine nicht ab.
+// ErrAdresse heisst: Diese Adresse fragt Bobcine nicht ab.
 var ErrAdresse = errors.New("diese Adresse ist nicht erlaubt")
 
 // AdressePruefen prüft eine eingegebene Adresse auf ihre Form — die IP
@@ -72,7 +72,7 @@ func AdressePruefen(roh string) (*url.URL, error) {
 	return u, nil
 }
 
-// IPErlaubt sagt, ob Bobine sich mit dieser Adresse verbinden darf.
+// IPErlaubt sagt, ob Bobcine sich mit dieser Adresse verbinden darf.
 //
 // Nie erlaubt sind Adressen, hinter denen kein gewöhnlicher Dienst steht
 // (unbestimmt, Multicast, Broadcast, link-lokal) und die bekannten
@@ -99,7 +99,7 @@ func IPErlaubt(ip net.IP, heimnetz bool) bool {
 // ImHeimnetz: der Rechner selbst, private IPv4-Netze, Carrier-Grade-NAT
 // (100.64.0.0/10 — darüber laufen etwa Tailscale-Netze) und lokale
 // IPv6-Adressen (fc00::/7). Für die Übernahme aus Emby/Jellyfin: Die
-// laufen im Heimnetz, und nur dorthin darf Bobine fragen — sonst wäre die
+// laufen im Heimnetz, und nur dorthin darf Bobcine fragen — sonst wäre die
 // Übernahme ein Werkzeug, um beliebige Rechner im Internet abzutasten.
 func ImHeimnetz(ip net.IP) bool {
 	if ip == nil || nieErlaubt(ip) {

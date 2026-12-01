@@ -1,5 +1,5 @@
-// Bobine — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Bobine-Autoren
+// Bobcine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobcine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -35,7 +35,7 @@ package store
 // zusammengefasst — sonst holte eine sichtbare Reihe zurück, was der
 // Besitzer weggeräumt hat.
 //
-// Name: vom Besitzer in Bobine umbenannt > Name der TMDb-Sammlung in der
+// Name: vom Besitzer in Bobcine umbenannt > Name der TMDb-Sammlung in der
 // eingestellten Sprache (Zwischenspeicher reihe_tmdb, sonst der Name der
 // TMDb-Reihe) > Name aus NFO oder Emby, ohne „Collection - " davor.
 

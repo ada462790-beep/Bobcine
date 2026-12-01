@@ -1,5 +1,5 @@
-// Bobine — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Bobine-Autoren
+// Bobcine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobcine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -11,9 +11,9 @@
 // ins Fenster (App.Wohin), also auch nicht an die Brücke.
 //
 // Die Web-App erkennt die Hülle an window.lumenDesktop (und am Zusatz
-// „BobineDesktop/<Fassung>" im User-Agent) und zeigt dann „Server
+// „BobcineDesktop/<Fassung>" im User-Agent) und zeigt dann „Server
 // wechseln". Mehr braucht sie nicht zu wissen. Der Name lumenDesktop
-// bleibt aus der Zeit, als Bobine Lumen hiess: Server mit einer
+// bleibt aus der Zeit, als Bobcine Lumen hiess: Server mit einer
 // Lumen-Fassung suchen genau ihn.
 
 (() => {
@@ -46,15 +46,15 @@
   // Im Schatten-DOM, damit sich Seite und Pille nicht in die Quere kommen.
   const DE = (navigator.language || 'de').toLowerCase().startsWith('de');
   const T = DE ? {
-    da: 'Bobine {v} ist da.', laden: 'Laden', laedt: 'Bobine {v} wird geladen …',
-    bereit: 'Bobine {v} ist bereit.', installieren: 'Installieren', fehler: 'Das Laden hat nicht geklappt.',
+    da: 'Bobcine {v} ist da.', laden: 'Laden', laedt: 'Bobcine {v} wird geladen …',
+    bereit: 'Bobcine {v} ist bereit.', installieren: 'Installieren', fehler: 'Das Laden hat nicht geklappt.',
     erneut: 'Erneut', seite: 'Auf GitHub', spaeter: 'Später',
-    beimBeenden: 'Bobine {v} wird beim Beenden installiert.', jetzt: 'Jetzt installieren',
+    beimBeenden: 'Bobcine {v} wird beim Beenden installiert.', jetzt: 'Jetzt installieren',
   } : {
-    da: 'Bobine {v} is available.', laden: 'Download', laedt: 'Downloading Bobine {v} …',
-    bereit: 'Bobine {v} is ready.', installieren: 'Install', fehler: 'The download didn’t work.',
+    da: 'Bobcine {v} is available.', laden: 'Download', laedt: 'Downloading Bobcine {v} …',
+    bereit: 'Bobcine {v} is ready.', installieren: 'Install', fehler: 'The download didn’t work.',
     erneut: 'Retry', seite: 'On GitHub', spaeter: 'Later',
-    beimBeenden: 'Bobine {v} will be installed when you quit.', jetzt: 'Install Now',
+    beimBeenden: 'Bobcine {v} will be installed when you quit.', jetzt: 'Install Now',
   };
   let pille = null;
   let stand = null;
@@ -68,7 +68,7 @@
     const still = s && s.automatisch && (s.phase === 'angeboten' || s.phase === 'laedt');
     if (!s || !s.verfuegbar || still) { if (pille) { pille.remove(); pille = null; } return; }
     if (!pille) {
-      pille = document.createElement('bobine-desktop-update');
+      pille = document.createElement('bobcine-desktop-update');
       const wurzel = pille.attachShadow({ mode: 'closed' });
       pille._wurzel = wurzel;
       document.documentElement.appendChild(pille);
@@ -126,13 +126,13 @@
   // Web-App übergibt mit abspielen(), was sie sonst in ihr <video> legte,
   // und zeichnet darüber weiter ihre Bedienelemente. Was mpv meldet
   // (Zeit, Pause, Ende …), kommt über _player an die Hörer zurück
-  // (server/cmd/bobine/web/desktopplayer.js).
-  const PLAYER = '__BOBINE_PLAYER__';
+  // (server/cmd/bobcine/web/desktopplayer.js).
+  const PLAYER = '__BOBCINE_PLAYER__';
   const hoerer = new Set();
   const player = PLAYER ? Object.freeze({
     art: PLAYER,
     // Was mpv dem Server als abspielbar meldet (für /plan und den Strom).
-    faehigkeiten: '__BOBINE_FAEHIGKEITEN__',
+    faehigkeiten: '__BOBCINE_FAEHIGKEITEN__',
     abspielen: auftrag => frage('playerAbspielen', auftrag),
     befehl: (art, wert, mehr) => frage('playerBefehl', Object.assign({ art, wert }, mehr || {})),
     beiEreignis: fn => { hoerer.add(fn); return () => hoerer.delete(fn); },
@@ -140,7 +140,7 @@
 
   Object.defineProperty(window, 'lumenDesktop', {
     value: Object.freeze({
-      version: '__BOBINE_VERSION__',
+      version: '__BOBCINE_VERSION__',
       plattform: 'windows',
       // Was die Hülle kann: player 'mpv' — Filme spielt die App selbst.
       faehigkeiten: Object.freeze({ player: PLAYER || null }),
@@ -149,7 +149,7 @@
       _player: e => { for (const fn of hoerer) { try { fn(e); } catch { /* ein Hörer bricht die anderen nicht */ } } },
       // Zeigt die Serverauswahl der App (wie Strg+Umschalt+S).
       serverWechseln: () => frage('serverWechseln'),
-      // Tonausgabe (server/cmd/bobine/web/tonausgabe.js): Die App erlaubt
+      // Tonausgabe (server/cmd/bobcine/web/tonausgabe.js): Die App erlaubt
       // dem Server still, die Lautsprecher zu sehen und zu wählen — nur
       // seinem eigenen Ursprung, und nur, solange ein Gerät gewählt ist.
       tonausgabe: Object.freeze({
@@ -162,14 +162,14 @@
     }),
   });
 
-  // Bobine nimmt nie etwas auf. Die Erlaubnis, mit der die Tonausgabe die
+  // Bobcine nimmt nie etwas auf. Die Erlaubnis, mit der die Tonausgabe die
   // Geräte sieht, soll kein Mikrofon öffnen können — die App lehnt solche
   // Anfragen ausserdem selbst ab (berechtigungGefragt in ton_windows.go).
   const md = navigator.mediaDevices;
   if (md && typeof md.getUserMedia === 'function') {
     try {
       Object.defineProperty(md, 'getUserMedia', {
-        value: () => Promise.reject(new DOMException('Bobine does not record.', 'NotAllowedError')),
+        value: () => Promise.reject(new DOMException('Bobcine does not record.', 'NotAllowedError')),
       });
     } catch { /* bleibt die Ablehnung in der App */ }
   }

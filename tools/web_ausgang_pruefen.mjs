@@ -1,5 +1,5 @@
-// Bobine — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Bobine-Autoren
+// Bobcine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobcine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -37,7 +37,7 @@ globalThis.fetch = async (url, opt = {}) => {
   }
   return new Response('{}', { status: 200, headers: { 'Content-Type': 'application/json' } });
 };
-const ziel = process.argv[2] || new URL("../server/cmd/bobine/web/api.js", import.meta.url).href;
+const ziel = process.argv[2] || new URL("../server/cmd/bobcine/web/api.js", import.meta.url).href;
 const { api } = await import(ziel);
 api.token = 'T1';
 let fehler = 0; const pruefe = (n, b) => { if (!b) { fehler++; console.log('✗', n); } else console.log('✓', n); };

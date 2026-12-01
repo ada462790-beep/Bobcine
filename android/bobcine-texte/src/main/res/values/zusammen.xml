@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Bobcine — eigener Streaming-Server fürs Heimnetz. AGPL-3.0-only.
+     Gemeinsam schauen, gleich auf Telefon und Fernseher. -->
+<resources>
+    <string name="zusammen_titel">Gemeinsam schauen</string>
+    <string name="zusammen_beitreten">Sitzung beitreten</string>
+    <string name="zusammen_erklaerung">Schaut zusammen, jeder an seinem Gerät: Abspielen, Pause und Spulen gelten für alle.</string>
+    <string name="zusammen_code_erzeugen">Code erzeugen</string>
+    <string name="zusammen_code_dort_eingeben">Auf dem anderen Gerät unter „Sitzung beitreten“ eingeben:</string>
+    <string name="zusammen_code_gilt">Der Code gilt 15 Minuten.</string>
+    <string name="zusammen_code_abgelaufen">Der Code ist abgelaufen.</string>
+    <string name="zusammen_neuer_code">Neuen Code zeigen</string>
+    <string name="zusammen_dabei">Dabei</string>
+    <string name="zusammen_hat_gestartet">hat gestartet</string>
+    <string name="zusammen_du">du</string>
+    <string name="zusammen_verbindet">Verbindet …</string>
+    <string name="zusammen_beenden">Sitzung beenden</string>
+    <string name="zusammen_verlassen">Sitzung verlassen</string>
+    <string name="zusammen_code">Code</string>
+    <string name="zusammen_code_hinweis">Den Code zeigt das Gerät, auf dem der Film läuft, unter „Gemeinsam schauen“.</string>
+    <string name="zusammen_beitreten_knopf">Beitreten</string>
+    <string name="zusammen_loeschen">Löschen</string>
+    <string name="zusammen_abbrechen">Abbrechen</string>
+    <string name="zusammen_ende_aus">Gemeinsam schauen wurde ausgeschaltet.</string>
+    <string name="zusammen_ende_gastgeber">Die Sitzung ist beendet: Wer sie gestartet hat, schaut nicht mehr.</string>
+    <string name="zusammen_ende">Die gemeinsame Sitzung ist beendet.</string>
+    <string name="zusammen_ende_kein_zugriff">Die Sitzung schaut jetzt einen Titel, den dein Profil nicht sehen darf. Du bist nicht mehr dabei.</string>
+    <string name="zusammen_ende_titel_abgelehnt">Wer die Sitzung gestartet hat, darf diesen Titel nicht sehen. Du schaust ihn allein weiter.</string>
+    <string name="zusammen_n_dabei">Gemeinsam schauen: %1$d dabei</string>
+</resources>

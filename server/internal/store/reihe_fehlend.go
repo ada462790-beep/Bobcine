@@ -1,5 +1,5 @@
-// Bobine — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Bobine-Autoren
+// Bobcine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobcine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -11,7 +11,7 @@ package store
 //
 // Was TMDb über eine Sammlung weiss (alle Teile, Erscheinungsdaten,
 // Freigaben), liegt hier zwischengespeichert — je TMDb-Sammlung, nicht je
-// Reihe in Bobine: Kommt eine Reihe neu zustande (andere Kennung), muss
+// Reihe in Bobcine: Kommt eine Reihe neu zustande (andere Kennung), muss
 // TMDb deswegen nicht neu gefragt werden. Gefragt wird höchstens einmal
 // pro Woche (api/reihe_fehlend.go); der Zeitpunkt steht in geholt.
 //

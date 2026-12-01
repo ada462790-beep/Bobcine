@@ -1,5 +1,5 @@
-// Bobine — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Bobine-Autoren
+// Bobcine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobcine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -19,8 +19,8 @@ import (
 	"sync"
 	"time"
 
-	"bobine/internal/store"
-	"bobine/internal/stream"
+	"bobcine/internal/store"
+	"bobcine/internal/stream"
 )
 
 // streamFehler antwortet mit einem Fehler, der neben dem Text einen festen
@@ -79,7 +79,7 @@ type spurWahl struct {
 // spurWahlFuer liest ?spur= (Tonspur) und ?untertitel= (Untertitel).
 //
 // untertitel: fehlt der Parameter und darf automatisch gewählt werden
-// (auto), brennt Bobine einen erzwungenen Bild-Untertitel in der Sprache
+// (auto), brennt Bobcine einen erzwungenen Bild-Untertitel in der Sprache
 // der Tonspur ein — die Übersetzung fremdsprachiger Stellen, die sonst
 // fehlte. „-1" oder „aus" heisst ausdrücklich keiner; eine Nummer wählt
 // eine Spur. Text-Untertitel stellt das Gerät selbst dar, sie werden nie

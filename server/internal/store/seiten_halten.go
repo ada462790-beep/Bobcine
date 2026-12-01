@@ -1,5 +1,5 @@
-// Bobine — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Bobine-Autoren
+// Bobcine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobcine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -10,7 +10,7 @@ package store
 // Die Datenbank im Arbeitsspeicher halten, ohne die Platten zu wecken.
 //
 // SQLite verwirft den Seitenvorrat einer Verbindung ganz, sobald eine
-// andere Verbindung etwas schreibt — und Bobine schreibt ständig ein
+// andere Verbindung etwas schreibt — und Bobcine schreibt ständig ein
 // wenig (Protokoll, Fortschritt, „zuletzt gesehen"). Gelesen wird darum
 // fast immer aus dem Datei-Speicher des Systems. Den räumt eine NAS nach
 // ein paar Stunden Ruhe für anderes; dann las die Startseite Hunderte
@@ -21,12 +21,12 @@ package store
 //   - Beim Start wird die Datei einmal am Stück gelesen (die Platten
 //     laufen dann ohnehin). Am Stück dauert das bei 100 MB etwa eine
 //     Sekunde; einzeln verstreut wären es Minuten.
-//   - Danach berührt Bobine alle paar Minuten die Seiten, die noch im
+//   - Danach berührt Bobcine alle paar Minuten die Seiten, die noch im
 //     Speicher liegen — nur diese. Wer oft gebraucht wird, wird nicht
 //     verdrängt. Was schon verdrängt wurde, liest das Halten nie selbst
 //     nach: Es fragt das System vorher, was im Speicher liegt (mincore).
 //     So schlafen die Platten im Leerlauf weiter.
-//   - Nach langer Ruhe (vorwaermen.go) liest Bobine die Datei noch einmal
+//   - Nach langer Ruhe (vorwaermen.go) liest Bobcine die Datei noch einmal
 //     am Stück, wenn ein guter Teil verdrängt wurde — dann laufen die
 //     Platten wegen der Anfrage ohnehin an.
 //

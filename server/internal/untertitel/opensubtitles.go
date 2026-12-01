@@ -1,5 +1,5 @@
-// Bobine — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Bobine-Autoren
+// Bobcine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobcine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -30,7 +30,7 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"bobine/internal/netz"
+	"bobcine/internal/netz"
 )
 
 // StandardURL ist die offizielle Adresse der Schnittstelle.
@@ -71,7 +71,7 @@ func Neu(apiKey, benutzer, passwort, adresse string) *Client {
 		adresse = StandardURL
 	}
 	return &Client{BaseURL: strings.TrimRight(adresse, "/"), APIKey: apiKey, Benutzer: benutzer,
-		Passwort: passwort, UserAgent: "Bobine v1.0",
+		Passwort: passwort, UserAgent: "Bobcine v1.0",
 		// Eine eigene Adresse setzt nur der Betreiber (Umgebungsvariable,
 		// Tests) — dort darf es auch der eigene Rechner sein.
 		HTTP: netz.Client(netz.Regeln{Heimnetz: heim, Zeitlimit: 30 * time.Second})}
@@ -171,7 +171,7 @@ func sortiert(q url.Values) string {
 }
 
 // anmelden holt ein Token, wenn ein Konto hinterlegt ist. Das Token gilt
-// bei OpenSubtitles einen Tag; Bobine erneuert es nach 20 Stunden.
+// bei OpenSubtitles einen Tag; Bobcine erneuert es nach 20 Stunden.
 func (c *Client) anmelden(ctx context.Context) error {
 	if c.Benutzer == "" || c.Passwort == "" {
 		return nil

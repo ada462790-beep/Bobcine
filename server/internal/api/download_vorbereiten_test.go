@@ -1,5 +1,5 @@
-// Bobine — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Bobine-Autoren
+// Bobcine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobcine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -20,7 +20,7 @@ import (
 	"testing"
 	"time"
 
-	"bobine/internal/store"
+	"bobcine/internal/store"
 )
 
 // ------------------------------------------------------------ Hilfen
@@ -200,7 +200,7 @@ func TestDownloadReihenfolgeDringendVorHatZeit(t *testing.T) {
 // dringend läuft sofort; bei voller Grenze kommt nach einem dringenden der
 // nächste dringende vor dem älteren „hat Zeit“.
 func TestDownloadWarteschlangeAmServer(t *testing.T) {
-	t.Setenv("BOBINE_MAX_UMWANDLUNGEN", "1")
+	t.Setenv("BOBCINE_MAX_UMWANDLUNGEN", "1")
 	h := newHarness(t)
 	at := dlMitAttrappe(t, h)
 	uhr := dlUhr(h, time.Date(2026, 3, 4, 14, 0, 0, 0, time.Local))

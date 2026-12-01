@@ -1,5 +1,5 @@
-// Bobine — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Bobine-Autoren
+// Bobcine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobcine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -63,7 +63,7 @@ func Neu(art string) *Server {
 	return s
 }
 
-// Adresse ist, was jemand in Bobine eintippen würde.
+// Adresse ist, was jemand in Bobcine eintippen würde.
 func (s *Server) Adresse() string { return s.URL + s.Praefix }
 
 func (s *Server) json(w http.ResponseWriter, v any) {

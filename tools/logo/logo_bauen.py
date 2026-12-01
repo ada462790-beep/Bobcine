@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-# Bobine — eigener Streaming-Server fürs Heimnetz.
-# Copyright (C) 2026 Die Bobine-Autoren
+# Bobcine — eigener Streaming-Server fürs Heimnetz.
+# Copyright (C) 2026 Die Bobcine-Autoren
 #
 # Veröffentlicht unter der GNU Affero General Public License v3.0.
 # Der vollständige Text steht in der Datei LICENSE.
 # SPDX-License-Identifier: AGPL-3.0-only
-"""Zeichnet das Bobine-Logo („runde Filmspule") und legt alle Formate an.
+"""Zeichnet das Bobcine-Logo („runde Filmspule") und legt alle Formate an.
 
 Die Bildmarke: eine runde Filmspule von vorn. Fünf runde Fenster, eine
 Nabe in der Mitte, und in der Nabe – als Achsloch – ein kleines
@@ -150,7 +150,7 @@ def spule_svg(cx, cy, R, id_="s", verlauf=SPULE, glas=True, achse=True) -> tuple
     return defs, inhalt
 
 
-def svg(w, h, defs, inhalt, titel="Bobine") -> str:
+def svg(w, h, defs, inhalt, titel="Bobcine") -> str:
     return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {f(w)} {f(h)}" '
             f'width="{f(w)}" height="{f(h)}"><title>{titel}</title>'
             f'<defs>{defs}</defs>{inhalt}</svg>\n')
@@ -209,7 +209,7 @@ def schriftzug(text, x, grundlinie, versalhoehe, farbe, sperren=0.0) -> tuple[st
     cmap = font.getBestCmap()
     cap = font["OS/2"].sCapHeight
     k = versalhoehe / cap
-    # Paar-Unterschneidung aus GPOS wäre schöner; bei „Bobine" genügt eine
+    # Paar-Unterschneidung aus GPOS wäre schöner; bei „Bobcine" genügt eine
     # kleine Korrektur zwischen B und o.
     korrektur = {("B", "o"): -12}
     pen = SVGPathPen(gs)
@@ -259,7 +259,7 @@ def ico(bilder: list[Image.Image], pfad: pathlib.Path):
 # --------------------------------------------------------- die Varianten
 
 def symbol_svg(verlauf=SPULE, id_="s") -> str:
-    """bobine.svg – nur die Spule, transparent, 512er Raster."""
+    """bobcine.svg – nur die Spule, transparent, 512er Raster."""
     d, i = spule_svg(256, 256, 240, id_, verlauf)
     return svg(512, 512, d, i)
 
@@ -300,7 +300,7 @@ def kachel_svg(groesse=1024, spule_anteil=0.335, form="voll", achse=True) -> str
 
 
 def wortmarke_svg(hell_auf_dunkel=False) -> str:
-    """Spule + „Bobine". Höhe 200, Breite ergibt sich."""
+    """Spule + „Bobcine". Höhe 200, Breite ergibt sich."""
     h = 200
     R = 84
     cx, cy = 16 + R, h / 2
@@ -308,16 +308,16 @@ def wortmarke_svg(hell_auf_dunkel=False) -> str:
     verlauf = SPULE if hell_auf_dunkel else SPULE_TIEF
     sd, si = spule_svg(cx, cy, R, "s", verlauf)
     x = cx + R + 44
-    text, breite = schriftzug("Bobine", x, cy + versal / 2, versal,
+    text, breite = schriftzug("Bobcine", x, cy + versal / 2, versal,
                               TEXT_HELL if hell_auf_dunkel else TEXT_DUNKEL, sperren=-8)
     w = x + breite + 20
-    return svg(w, h, sd, si + text, "Bobine")
+    return svg(w, h, sd, si + text, "Bobcine")
 
 
 def banner_svg(w, h, mitte=False) -> str:
     """Breites Bild mit Spule und Schriftzug: Android-TV-Banner, tvOS-Top-Shelf."""
     # Erst messen, dann setzen: Breite des Schriftzugs je Einheit Versalhöhe.
-    _, je = schriftzug("Bobine", 0, 0, 1.0, TEXT_HELL, sperren=-8)
+    _, je = schriftzug("Bobcine", 0, 0, 1.0, TEXT_HELL, sperren=-8)
     R = h * (0.25 if not mitte else 0.17)
     # Alles zusammen darf höchstens 78 % der Breite belegen (TV-Banner:
     # Android schneidet nichts ab, aber am Rand wirkt es gedrängt).
@@ -330,7 +330,7 @@ def banner_svg(w, h, mitte=False) -> str:
     cx, cy = x0 + R, h / 2
     bd, bi = grund(w, h, gx=cx, gy=cy, gr=R * 3.2)
     sd, si = spule_svg(cx, cy, R, "s")
-    text, _ = schriftzug("Bobine", cx + R + abstand, cy + versal / 2, versal, TEXT_HELL, sperren=-8)
+    text, _ = schriftzug("Bobcine", cx + R + abstand, cy + versal / 2, versal, TEXT_HELL, sperren=-8)
     return svg(w, h, bd + sd, bi + si + text)
 
 
@@ -352,7 +352,7 @@ def vd_spule(cx, cy, R, fuellung: str) -> str:
 
 def android_vektoren(ziel: pathlib.Path):
     kopf = ('<?xml version="1.0" encoding="utf-8"?>\n'
-            '<!-- Bobine – erzeugt von logo_bauen.py, nicht von Hand ändern. -->\n')
+            '<!-- Bobcine – erzeugt von logo_bauen.py, nicht von Hand ändern. -->\n')
     # Vordergrund: Spule in der sicheren Zone (Kreis Ø 66 dp von 108).
     R = 30.0
     vorn = (kopf +
@@ -408,7 +408,7 @@ def android_vektoren(ziel: pathlib.Path):
     schreibe(d / "ic_launcher_foreground.xml", vorn)
     schreibe(d / "ic_launcher_background.xml", hinten)
     schreibe(d / "ic_launcher_monochrome.xml", mono)
-    schreibe(d / "ic_stat_bobine.xml", benachr)
+    schreibe(d / "ic_stat_bobcine.xml", benachr)
     schreibe(ziel / "mipmap-anydpi" / "ic_launcher.xml", adaptiv)
     schreibe(ziel / "mipmap-anydpi" / "ic_launcher_round.xml", adaptiv)
     return vorn, hinten, mono, benachr
@@ -419,15 +419,15 @@ def android_vektoren(ziel: pathlib.Path):
 def main():
     AUS.mkdir(parents=True, exist_ok=True)
     s = symbol_svg()
-    schreibe(AUS / "bobine.svg", s)
-    schreibe(AUS / "bobine-auf-hell.svg", symbol_svg(SPULE_TIEF))
-    schreibe(AUS / "bobine-einfarbig.svg", einfarbig_svg())
-    schreibe(AUS / "bobine-wortmarke.svg", wortmarke_svg(False))
-    schreibe(AUS / "bobine-wortmarke-dunkel.svg", wortmarke_svg(True))
+    schreibe(AUS / "bobcine.svg", s)
+    schreibe(AUS / "bobcine-auf-hell.svg", symbol_svg(SPULE_TIEF))
+    schreibe(AUS / "bobcine-einfarbig.svg", einfarbig_svg())
+    schreibe(AUS / "bobcine-wortmarke.svg", wortmarke_svg(False))
+    schreibe(AUS / "bobcine-wortmarke-dunkel.svg", wortmarke_svg(True))
     kachel = kachel_svg(1024)
-    schreibe(AUS / "bobine-kachel.svg", kachel)
+    schreibe(AUS / "bobcine-kachel.svg", kachel)
     mac = kachel_svg(1024, form="mac")
-    schreibe(AUS / "bobine-macos.svg", mac)
+    schreibe(AUS / "bobcine-macos.svg", mac)
     rund = kachel_svg(1024, form="rund")
 
     # Für kleine Grössen sitzt die Spule grösser in der Kachel – bei 16 px
@@ -439,9 +439,9 @@ def main():
     # PNG-Grössen
     p = AUS / "png"
     for n in (16, 32, 48, 64, 128, 180, 192, 256, 512, 1024):
-        png(render(s if n > 24 else sym_winzig, n), p / f"bobine-{n}.png")
+        png(render(s if n > 24 else sym_winzig, n), p / f"bobcine-{n}.png")
         png(render(rund if n > 48 else kachel_klein if n > 24 else kachel_winzig, n),
-            p / f"bobine-kachel-{n}.png")
+            p / f"bobcine-kachel-{n}.png")
 
     # Web
     w = AUS / "web"
@@ -458,12 +458,12 @@ def main():
     # Windows
     win = AUS / "windows"
     ico([render(kachel_winzig if n <= 24 else kachel_klein if n <= 48 else rund, n) for n in (256, 128, 64, 48, 40, 32, 24, 20, 16)],
-        win / "bobine.ico")
+        win / "bobcine.ico")
     png(render(rund, 512), win / "symbol.png")
 
     # Apple
     a = AUS / "apple"
-    png(render(kachel, 1024), a / "AppIcon.appiconset" / "bobine-1024.png", "RGB")
+    png(render(kachel, 1024), a / "AppIcon.appiconset" / "bobcine-1024.png", "RGB")
     for n in (16, 32, 64, 128, 256, 512, 1024):
         quelle = mac if n > 32 else kachel_svg(1024, form="mac", achse=False)
         png(render(quelle, n), a / "AppIcon.appiconset" / f"mac-{n}.png")
@@ -504,7 +504,7 @@ def main():
         maske = render(svg(l, l, "", f'<circle cx="{l/2}" cy="{l/2}" r="{l/2}" fill="#fff"/>'), l).split()[3]
         rb.putalpha(maske)
         png(rb, res / f"mipmap-{dichte}/ic_launcher_round.png")
-        png(render(stat_svg, round(24 * fak)), res / f"drawable-{dichte}/ic_stat_bobine.png")
+        png(render(stat_svg, round(24 * fak)), res / f"drawable-{dichte}/ic_stat_bobcine.png")
     png(render(banner_svg(320, 180), 320, 180), res / "drawable-xhdpi/tv_banner.png", "RGB")
     png(render(banner_svg(480, 270), 480, 270), res / "drawable-xxhdpi/tv_banner.png", "RGB")
     png(render(kachel, 512), an / "symbol-512.png", "RGB")
@@ -518,7 +518,7 @@ def vorschau(aus: pathlib.Path):
     """Zwei Übersichtsbilder zum Ansehen – nicht zum Einbauen."""
     v = aus / "vorschau"
     v.mkdir(exist_ok=True)
-    hell = (aus / "bobine-auf-hell.svg").read_text()
+    hell = (aus / "bobcine-auf-hell.svg").read_text()
 
     # 1) Kleine Grössen: links in Originalgrösse, daneben 4-fach (nächster
     #    Nachbar), damit man die Pixel sieht. Oben dunkel, unten hell.
@@ -527,8 +527,8 @@ def vorschau(aus: pathlib.Path):
     x = 20
     for n in (16, 32, 48, 64):
         m = 4
-        kachel = Image.open(aus / f"png/bobine-kachel-{n}.png").convert("RGBA")
-        dunkel = Image.open(aus / f"png/bobine-{n}.png").convert("RGBA")
+        kachel = Image.open(aus / f"png/bobcine-kachel-{n}.png").convert("RGBA")
+        dunkel = Image.open(aus / f"png/bobcine-{n}.png").convert("RGBA")
         auf_hell = render(hell, n)
         blatt.alpha_composite(kachel, (x, 20))
         blatt.alpha_composite(dunkel, (x + n + 10, 20))
@@ -546,10 +546,10 @@ def vorschau(aus: pathlib.Path):
         if breite:
             bild = bild.resize((breite, round(bild.height * breite / bild.width)), Image.LANCZOS)
         b.alpha_composite(bild, xy)
-    setze("apple/AppIcon.appiconset/bobine-1024.png", (20, 20), 260)
+    setze("apple/AppIcon.appiconset/bobcine-1024.png", (20, 20), 260)
     setze("apple/AppIcon.appiconset/mac-1024.png", (300, 20), 260)
     setze("android/res/drawable-xxhdpi/tv_banner.png", (580, 20), 320)
-    setze("png/bobine-kachel-512.png", (920, 20), 260)
+    setze("png/bobcine-kachel-512.png", (920, 20), 260)
     setze("apple/tvOS/Top Shelf Image.imageset/topshelf.png", (20, 300), 590)
     setze("apple/tvOS/Top Shelf Image Wide.imageset/topshelf-wide.png", (630, 300), 590)
     setze("apple/tvOS/App Icon - App Store.imagestack/Back.imagestacklayer/Content.imageset/back.png", (20, 540), 400)
@@ -562,18 +562,18 @@ def vorschau(aus: pathlib.Path):
         hoehe = 90
         return render(t, round(360), round(360 * vb[3] / vb[2])) if 360 * vb[3] / vb[2] <= hoehe \
             else render(t, round(hoehe * vb[2] / vb[3]), hoehe)
-    wm = wortmarke("bobine-wortmarke.svg")
+    wm = wortmarke("bobcine-wortmarke.svg")
     weiss = Image.new("RGBA", (380, 110), "#ffffff")
     weiss.alpha_composite(wm, ((380 - wm.width) // 2, (110 - wm.height) // 2))
     b.alpha_composite(weiss, (440, 540))
-    wmd = wortmarke("bobine-wortmarke-dunkel.svg")
+    wmd = wortmarke("bobcine-wortmarke-dunkel.svg")
     dunkel = Image.new("RGBA", (380, 110), "#0d1117")
     dunkel.alpha_composite(wmd, ((380 - wmd.width) // 2, (110 - wmd.height) // 2))
     b.alpha_composite(dunkel, (440, 670))
     setze("android/res/mipmap-xxxhdpi/ic_launcher_round.png", (840, 540), 150)
     setze("android/res/mipmap-xxxhdpi/ic_launcher_monochrome.png", (1010, 520), 190)
-    setze("android/res/drawable-xxxhdpi/ic_stat_bobine.png", (850, 720))
-    setze("png/bobine-128.png", (960, 720), 128)
+    setze("android/res/drawable-xxxhdpi/ic_stat_bobcine.png", (850, 720))
+    setze("png/bobcine-128.png", (960, 720), 128)
     b.save(v / "uebersicht.png")
 
 

@@ -1,5 +1,5 @@
-// Bobine — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Bobine-Autoren
+// Bobcine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobcine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -16,7 +16,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"bobine/internal/store"
+	"bobcine/internal/store"
 )
 
 // Der ganze Weg: der Scanner hat einen Dateinamen geraten, die Quelle
@@ -87,7 +87,7 @@ func TestResolveMovieEndToEnd(t *testing.T) {
 		t.Errorf("Bild der Besetzung fehlt: %v", err)
 	}
 
-	// TMDb nennt die Reihe; Bobine legt sie an, ohne den Zusatz „Filmreihe".
+	// TMDb nennt die Reihe; Bobcine legt sie an, ohne den Zusatz „Filmreihe".
 	reihe, err := st.ReiheVon(ctx, it.ID)
 	if err != nil || reihe == nil {
 		t.Fatalf("keine Reihe angelegt: %v", err)
@@ -200,7 +200,7 @@ func TestResolveSeriesThenEpisodes(t *testing.T) {
 	}
 }
 
-// Ohne eingerichtete Quelle sagt Bobine das klar, statt stillzuhalten.
+// Ohne eingerichtete Quelle sagt Bobcine das klar, statt stillzuhalten.
 func TestWithoutSourceItSaysSo(t *testing.T) {
 	st := testStore(t)
 	r, err := NewResolver(st, t.TempDir(), Config{})
@@ -400,7 +400,7 @@ func TestZuweisenErsetztReiheUndBesetzung(t *testing.T) {
 }
 
 // Steht ein Film in einer Emby-Reihe, bleibt er dort — die Sammlung, die
-// TMDb nennt, merkt sich Bobine trotzdem (Issue #3); nach dem Zuweisen
+// TMDb nennt, merkt sich Bobcine trotzdem (Issue #3); nach dem Zuweisen
 // eines Films ohne Reihe: keine.
 func TestSammlungJeFilmAuchInEmbyReihe(t *testing.T) {
 	srv := fakeSources(t)

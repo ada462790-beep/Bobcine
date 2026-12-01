@@ -1,5 +1,5 @@
-// Bobine — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Bobine-Autoren
+// Bobcine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobcine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -21,8 +21,8 @@ import (
 	"fmt"
 	"time"
 
-	"bobine/internal/lokal"
-	"bobine/internal/store"
+	"bobcine/internal/lokal"
+	"bobcine/internal/store"
 )
 
 const (
@@ -214,7 +214,7 @@ func (r *Resolver) nachholen(ctx context.Context) {
 	_ = r.st.SetSetting(ctx, einstellungNachholen, "")
 	if n > 0 {
 		r.st.Log(ctx, "info", "metadaten", fmt.Sprintf(
-			"%d Titel mit Kennung holt Bobine jetzt mit dem TMDb-Schlüssel nach", n))
+			"%d Titel mit Kennung holt Bobcine jetzt mit dem TMDb-Schlüssel nach", n))
 	}
 }
 

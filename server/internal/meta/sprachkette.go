@@ -1,5 +1,5 @@
-// Bobine — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Bobine-Autoren
+// Bobcine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobcine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -11,7 +11,7 @@ package meta
 // wenn TMDb sie für genau diese Region nicht hat.
 //
 // TMDb führt Übersetzungen je Sprache *und* Region. Für „de-CH" gibt es
-// fast keine eigenen Texte; fragt Bobine mit language=de-CH, kommt die
+// fast keine eigenen Texte; fragt Bobcine mit language=de-CH, kommt die
 // Beschreibung leer zurück und der Titel als Standardtitel (meist der
 // englische) — obwohl eine deutsche Fassung unter „de-DE" bereitliegt.
 // Leer heisst dann in der Mediathek: Es steht die englische Beschreibung

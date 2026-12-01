@@ -1,5 +1,5 @@
-# Bobine — eigener Streaming-Server fürs Heimnetz.
-# Copyright (C) 2026 Die Bobine-Autoren
+# Bobcine — eigener Streaming-Server fürs Heimnetz.
+# Copyright (C) 2026 Die Bobcine-Autoren
 #
 # Veröffentlicht unter der GNU Affero General Public License v3.0.
 # Der vollständige Text steht in der Datei LICENSE.
@@ -11,9 +11,9 @@
 # Adresse — der billigste Mietserver genügt. Gebaut wird vom
 # Wurzelverzeichnis aus, damit die Lizenz mit ins Abbild kommt:
 #
-#   docker build -f server/Dockerfile.relay -t bobine-relay .
+#   docker build -f server/Dockerfile.relay -t bobcine-relay .
 #
-# Anders als Bobine selbst braucht er kein FFmpeg, keine Datenbank und kein
+# Anders als Bobcine selbst braucht er kein FFmpeg, keine Datenbank und kein
 # C: er reicht Bytes durch. Darum ohne cgo und auf einem leeren Abbild.
 
 FROM golang:1.25-alpine AS bau
@@ -26,7 +26,7 @@ COPY server/ .
 ARG VERSION=0.1.0
 RUN CGO_ENABLED=0 go build -mod=vendor -trimpath \
       -ldflags "-s -w -X main.version=${VERSION}" \
-      -o /bobine-relay ./cmd/bobine-relay \
+      -o /bobcine-relay ./cmd/bobcine-relay \
  && mkdir -p /daten-leer
 
 # ---------------------------------------------------------------- ausliefern
@@ -36,7 +36,7 @@ RUN CGO_ENABLED=0 go build -mod=vendor -trimpath \
 # angegriffen werden.
 FROM scratch
 
-COPY --from=bau /bobine-relay /bobine-relay
+COPY --from=bau /bobcine-relay /bobcine-relay
 # Der Datenordner gehört gleich dem Benutzer, unter dem der Vermittler
 # läuft. Legte erst VOLUME ihn an, gehörte er root, und der Vermittler
 # konnte sein Zertifikat nicht speichern.
@@ -50,15 +50,15 @@ COPY THIRD_PARTY.md /THIRD_PARTY.md
 # Zeitzonenverzeichnis gar nicht mit, und das Bauen scheiterte an einer
 # Datei, die es nie gab.
 
-LABEL org.opencontainers.image.title="Bobine Relay" \
-      org.opencontainers.image.description="Macht einen Bobine-Server von aussen erreichbar, ohne Portfreigabe" \
+LABEL org.opencontainers.image.title="Bobcine Relay" \
+      org.opencontainers.image.description="Macht einen Bobcine-Server von aussen erreichbar, ohne Portfreigabe" \
       org.opencontainers.image.licenses="AGPL-3.0-only" \
-      org.opencontainers.image.source="https://github.com/ada462790-beep/bobine"
+      org.opencontainers.image.source="https://github.com/ada462790-beep/bobcine"
 
 # /daten hält nur das selbst ausgestellte Zertifikat.
 VOLUME ["/daten"]
-# Vorgaben absichtlich unter den alten Namen (LUMEN_RELAY_…): BOBINE_RELAY_…
-# hat Vorrang. So verdecken sie weder ein BOBINE_RELAY_… noch ein
+# Vorgaben absichtlich unter den alten Namen (LUMEN_RELAY_…): BOBCINE_RELAY_…
+# hat Vorrang. So verdecken sie weder ein BOBCINE_RELAY_… noch ein
 # LUMEN_RELAY_… aus einer docker-compose.yml von früher.
 ENV LUMEN_RELAY_DATA=/daten \
     LUMEN_RELAY_ADDR=:8443 \
@@ -68,4 +68,4 @@ EXPOSE 8443 8444
 # Kein Benutzer 0: scratch hat keine /etc/passwd, darum die blosse Nummer.
 USER 65532:65532
 
-ENTRYPOINT ["/bobine-relay"]
+ENTRYPOINT ["/bobcine-relay"]

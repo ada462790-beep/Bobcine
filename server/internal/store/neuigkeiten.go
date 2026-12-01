@@ -1,5 +1,5 @@
-// Bobine — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Bobine-Autoren
+// Bobcine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobcine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -51,7 +51,7 @@ type Vorlage struct {
 // verfolgteSerien: Serien, in denen dieses Konto eine Folge angefangen
 // hat, plus die auf der Merkliste — und je Serie, ab wann eine Folge als
 // neu gilt: jünger als die jüngste Folge, die das Konto angefangen hat.
-// Wann geschaut wurde, speichert Bobine nicht; es braucht es auch nicht.
+// Wann geschaut wurde, speichert Bobcine nicht; es braucht es auch nicht.
 func (s *Store) verfolgteSerien(ctx context.Context, accountID string) (map[string]time.Time, error) {
 	out := map[string]time.Time{}
 	// Die angefangenen Folgen aus dem eigenen Stand im Speicher

@@ -1,9 +1,9 @@
 # Gebautes
-server/bobine
-server/bobine-relay
+server/bobcine
+server/bobcine-relay
 server/dist/
-server/bobine-data/
-# von früher, als Bobine Lumen hiess
+server/bobcine-data/
+# von früher, als Bobcine Lumen hiess
 server/lumen
 server/lumen-relay
 server/lumen-data/
@@ -21,7 +21,7 @@ android/.gradle/
 android/build/
 android/*/build/
 android/local.properties
-apple/Bobine.xcodeproj/
+apple/Bobcine.xcodeproj/
 apple/Lumen.xcodeproj/
 apple/.build/
 apple/**/.swiftpm/
@@ -44,7 +44,7 @@ __pycache__/
 # Windows-App: entsteht beim Bauen (desktop/windows/werkzeuge/ressourcen,
 # Bootstrapper von Microsoft, Installer)
 desktop/windows/rsrc_windows_amd64.syso
-desktop/windows/installer/bobine.ico
+desktop/windows/installer/bobcine.ico
 desktop/windows/installer/MicrosoftEdgeWebview2Setup.exe
 desktop/windows/dist/
 desktop/windows/selbsttest/

@@ -1,5 +1,5 @@
-// Bobine — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Bobine-Autoren
+// Bobcine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobcine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -172,7 +172,7 @@ func (v *Vermittler) TunnelAnnehmen(c net.Conn) {
 
 	a, err := v.anmelden(c, r)
 	if err != nil {
-		// Eine Fehlermeldung an jemanden, der kein Bobine spricht, sagt nur
+		// Eine Fehlermeldung an jemanden, der kein Bobcine spricht, sagt nur
 		// aus, was hier läuft. Also still schliessen.
 		_ = c.Close()
 		return
@@ -376,7 +376,7 @@ func (v *Vermittler) BesucherAnnehmen(besucher net.Conn) {
 	}()
 
 	// Erst muss der Besucher etwas sagen, dann erst wird zu Hause
-	// angeklopft. Bobine spricht TLS, und dort redet der Besucher zuerst;
+	// angeklopft. Bobcine spricht TLS, und dort redet der Besucher zuerst;
 	// wer nur verbindet und schweigt, ist kein Gerät, sondern jemand, der
 	// Plätze belegen will. Ohne diese Reihenfolge baute der Heimserver für
 	// jede stumme Verbindung zwei eigene auf.

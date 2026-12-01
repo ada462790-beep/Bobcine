@@ -1,5 +1,5 @@
-// Bobine — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Bobine-Autoren
+// Bobcine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobcine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -15,10 +15,10 @@ package store
 // ein volles Protokoll. Nur für Messungen, nicht für die gewöhnlichen
 // Tests:
 //
-//	BOBINE_MESSDB=/tmp/mess/bobine.db go test -mod=vendor -tags messdb -run TestMessDB ./internal/store/
+//	BOBCINE_MESSDB=/tmp/mess/bobcine.db go test -mod=vendor -tags messdb -run TestMessDB ./internal/store/
 //
-// Daneben landet bobine.db.token mit einem Anmeldeschlüssel des Besitzers
-// und bobine.db.kind mit einem des Kinderprofils.
+// Daneben landet bobcine.db.token mit einem Anmeldeschlüssel des Besitzers
+// und bobcine.db.kind mit einem des Kinderprofils.
 
 import (
 	"context"
@@ -44,9 +44,9 @@ func messText(r *rand.Rand, n int) string {
 }
 
 func TestMessDB(t *testing.T) {
-	pfad := os.Getenv("BOBINE_MESSDB")
+	pfad := os.Getenv("BOBCINE_MESSDB")
 	if pfad == "" {
-		t.Skip("BOBINE_MESSDB fehlt")
+		t.Skip("BOBCINE_MESSDB fehlt")
 	}
 	st, err := Open(pfad)
 	if err != nil {

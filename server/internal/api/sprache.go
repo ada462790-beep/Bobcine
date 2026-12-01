@@ -1,5 +1,5 @@
-// Bobine — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Bobine-Autoren
+// Bobcine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobcine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -25,7 +25,7 @@ import (
 	"strings"
 	"sync"
 
-	"bobine/internal/sprache"
+	"bobcine/internal/sprache"
 )
 
 const (
@@ -150,7 +150,7 @@ var fehlerCodes = map[string]string{
 	"datei nicht lesbar":                                "datei_nicht_lesbar",
 	"dieser server ist schon eingerichtet":              "schon_eingerichtet",
 	"einrichten geht nur zu hause, nicht von unterwegs": "nur_zu_hause",
-	"einrichten geht nicht vom Rechner selbst aus — öffne Bobine von einem anderen Gerät im Heimnetz oder setze BOBINE_HEIMNETZ=127.0.0.1": "nur_zu_hause",
+	"einrichten geht nicht vom Rechner selbst aus — öffne Bobcine von einem anderen Gerät im Heimnetz oder setze BOBCINE_HEIMNETZ=127.0.0.1": "nur_zu_hause",
 	"Unbekannte Sprache.":                   "unbekannte_sprache",
 	"herunterladen ist für dein profil aus": "herunterladen_aus",
 	"umwandeln ist für dein profil aus":     "umwandeln_aus",

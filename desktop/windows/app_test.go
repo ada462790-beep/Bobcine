@@ -1,5 +1,5 @@
-// Bobine — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Bobine-Autoren
+// Bobcine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobcine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -35,8 +35,8 @@ func TestKandidaten(t *testing.T) {
 		" 192.168.1.10:8097/ ":       {"http://192.168.1.10:8097"},
 		"nas:9000":                   {"http://nas:9000"},
 		"http://nas":                 {"http://nas", "http://nas:8097"},
-		"https://bobine.example.org": {"https://bobine.example.org"},
-		"https://bobine.example.org/web/index.html?x#y": {"https://bobine.example.org"},
+		"https://bobcine.example.org": {"https://bobcine.example.org"},
+		"https://bobcine.example.org/web/index.html?x#y": {"https://bobcine.example.org"},
 		"HTTP://NAS:8097":  {"http://NAS:8097"},
 		"[fe80::1]:8097":   {"http://[fe80::1]:8097"},
 		"http://[fe80::1]": {"http://[fe80::1]", "http://[fe80::1]:8097"},
@@ -90,13 +90,13 @@ func TestPruefen(t *testing.T) {
 		t.Errorf("ohne Namen: %+v %v", g, err)
 	}
 
-	// Etwas anderes als Bobine.
+	// Etwas anderes als Bobcine.
 	s3 := helloServer(t, `{"server":"Emby"}`, 200)
-	if _, err := Pruefen(ctx, c, s3.URL); fehlerCode(err) != fehlerKeinBobine {
+	if _, err := Pruefen(ctx, c, s3.URL); fehlerCode(err) != fehlerKeinBobcine {
 		t.Errorf("Emby: %v", err)
 	}
 	s4 := helloServer(t, `nicht json`, 404)
-	if _, err := Pruefen(ctx, c, s4.URL); fehlerCode(err) != fehlerKeinBobine {
+	if _, err := Pruefen(ctx, c, s4.URL); fehlerCode(err) != fehlerKeinBobcine {
 		t.Errorf("404: %v", err)
 	}
 
@@ -128,7 +128,7 @@ func TestServerliste(t *testing.T) {
 		t.Fatal("leere Liste hat einen aktiven Server")
 	}
 	a, _ := l.Merken(Server{Adresse: "http://192.168.1.10:8097", Name: "NAS"})
-	b, _ := l.Merken(Server{Adresse: "https://bobine.example.org", Name: "Ferien"})
+	b, _ := l.Merken(Server{Adresse: "https://bobcine.example.org", Name: "Ferien"})
 	if akt, _ := l.AktiverServer(); akt.ID != b.ID {
 		t.Errorf("aktiv nach Merken: %v", akt)
 	}
@@ -178,14 +178,14 @@ func TestKaputteServerliste(t *testing.T) {
 func TestWohin(t *testing.T) {
 	app, _ := NeueApp(&attrappe{}, t.TempDir(), t.TempDir())
 	app.liste.Merken(Server{Adresse: "http://192.168.1.10:8097", Name: "NAS"})
-	app.liste.Merken(Server{Adresse: "https://bobine.example.org", Name: "Ferien"})
+	app.liste.Merken(Server{Adresse: "https://bobcine.example.org", Name: "Ferien"})
 	faelle := map[string]Weg{
 		"http://lumen.localhost/":                    WegErlauben,
 		"http://lumen.localhost/?wechseln=1":         WegErlauben,
 		"http://192.168.1.10:8097/":                  WegErlauben,
 		"http://192.168.1.10:8097/#/detail/1":        WegErlauben,
-		"https://bobine.example.org:443/":            WegErlauben,
-		"https://bobine.example.org/api/v1/stream/1": WegErlauben,
+		"https://bobcine.example.org:443/":            WegErlauben,
+		"https://bobcine.example.org/api/v1/stream/1": WegErlauben,
 		"about:blank":                           WegErlauben,
 		"http://192.168.1.10:8098/":             WegExtern,
 		"https://192.168.1.10:8097/":            WegExtern,
@@ -201,7 +201,7 @@ func TestWohin(t *testing.T) {
 			t.Errorf("Wohin(%q) = %d, soll %d", adr, ist, soll)
 		}
 	}
-	if app.StartAdresse() != "https://bobine.example.org/" {
+	if app.StartAdresse() != "https://bobcine.example.org/" {
 		t.Errorf("Start: %s", app.StartAdresse())
 	}
 }
@@ -422,7 +422,7 @@ func githubAttrappe(t *testing.T, tag string, installer []byte, verfaelschen str
 	signierSchluessel = base64.StdEncoding.EncodeToString(pub)
 	name := InstallerName(tag)
 	sum := sha256.Sum256(installer)
-	summen := fmt.Sprintf("# bobine-version: %s\n# lumen-version: %s\n%s  bobine-linux-amd64.tar.gz\n%s  %s\n", tag, tag, strings.Repeat("0", 64), hex.EncodeToString(sum[:]), name)
+	summen := fmt.Sprintf("# bobcine-version: %s\n# lumen-version: %s\n%s  bobcine-linux-amd64.tar.gz\n%s  %s\n", tag, tag, strings.Repeat("0", 64), hex.EncodeToString(sum[:]), name)
 	if verfaelschen == "fassung" {
 		summen = strings.Replace(summen, tag, "v0.0.1", 1)
 	}
@@ -473,7 +473,7 @@ func TestInstallerLaden(t *testing.T) {
 		if f.ok {
 			if err != nil {
 				t.Errorf("%q: %v", f.verfaelschen, err)
-			} else if b, _ := os.ReadFile(pfad); string(b) != string(installer) || filepath.Base(pfad) != "Bobine-Setup-0.5.0-windows-x64.exe" {
+			} else if b, _ := os.ReadFile(pfad); string(b) != string(installer) || filepath.Base(pfad) != "Bobcine-Setup-0.5.0-windows-x64.exe" {
 				t.Errorf("geladen: %s %q", pfad, b)
 			}
 		} else {
@@ -535,7 +535,7 @@ func TestUpdateLadenUndStarten(t *testing.T) {
 		t.Fatalf("nach Laden: %+v", st)
 	}
 	app.Nachricht("http://lumen.localhost/", `{"id":1,"art":"updateStarten"}`)
-	if !strings.HasSuffix(h.gestartet, "Bobine-Setup-0.5.0-windows-x64.exe") || !h.zu {
+	if !strings.HasSuffix(h.gestartet, "Bobcine-Setup-0.5.0-windows-x64.exe") || !h.zu {
 		t.Errorf("gestartet %q, zu %v", h.gestartet, h.zu)
 	}
 }
@@ -590,7 +590,7 @@ func TestUpdateAutomatischBeimBeenden(t *testing.T) {
 		t.Fatal("vor dem Beenden installiert")
 	}
 	app2.BeimBeenden()
-	if !strings.HasSuffix(h.still, "Bobine-Setup-0.5.0-windows-x64.exe") {
+	if !strings.HasSuffix(h.still, "Bobcine-Setup-0.5.0-windows-x64.exe") {
 		t.Fatalf("beim Beenden: %q", h.still)
 	}
 
@@ -642,7 +642,7 @@ func TestUnsichereUrspruenge(t *testing.T) {
 	server := []Server{
 		{Adresse: "http://192.168.1.10:8097"},
 		{Adresse: "HTTP://NAS.fritz.box:8097"},
-		{Adresse: "https://bobine.example.org"},
+		{Adresse: "https://bobcine.example.org"},
 		{Adresse: "http://localhost:8097"},
 		{Adresse: "http://127.0.0.1:8097"},
 		{Adresse: "http://[fe80::1]:8097"},

@@ -1,5 +1,5 @@
-// Bobine — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Bobine-Autoren
+// Bobcine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobcine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -7,13 +7,13 @@
 
 package api
 
-// So sieht Bobine dieses Gerät: Adresse, zu Hause oder unterwegs, und
+// So sieht Bobcine dieses Gerät: Adresse, zu Hause oder unterwegs, und
 // warum. Für die Verwaltung — wer „geht nur zu Hause" liest, obwohl er auf
 // dem Sofa sitzt, soll sehen, woran es liegt.
 //
 // Häufigster Grund: Docker im Bridge-Betrieb reicht auf manchen NAS (auch
 // Synology) jede Verbindung über das Gateway des Container-Netzes weiter
-// (172.x.0.1). Dann sieht Bobine für alle Geräte dieselbe Adresse und kann
+// (172.x.0.1). Dann sieht Bobcine für alle Geräte dieselbe Adresse und kann
 // zu Hause nicht von unterwegs unterscheiden — sicherheitshalber gilt
 // alles als unterwegs. Die Lösung steht in der docker-compose.yml:
 // „network_mode: host".

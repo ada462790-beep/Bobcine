@@ -1,5 +1,5 @@
-// Bobine — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Bobine-Autoren
+// Bobcine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobcine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -10,16 +10,16 @@ package api
 // Die häufigsten Antworten im Speicher: Startseite, Listen, /me.
 //
 // Auf einer NAS schlafen die Platten, wenn niemand schaut. Wer abends
-// Bobine öffnet, wartete dann, bis die Platten angelaufen sind — 10 bis
+// Bobcine öffnet, wartete dann, bis die Platten angelaufen sind — 10 bis
 // 30 Sekunden —, denn die Startseite liest Dutzende Seiten der
 // Datenbank, und die liegen nicht mehr im Arbeitsspeicher des NAS.
 //
-// Darum behält Bobine die zuletzt gelieferte Antwort je Profil, Gerät und
+// Darum behält Bobcine die zuletzt gelieferte Antwort je Profil, Gerät und
 // Adresse. Sie gilt, solange sich in der Datenbank nichts geändert hat
 // (store.Stand): Ein neuer Film, ein gesehener Haken, eine geänderte
 // Freigabe — alles, was geschrieben wird, rückt den Stand weiter, und die
 // nächste Anfrage rechnet neu. Ist eine Antwort älter als antwortFrisch,
-// kommt sie trotzdem sofort, und Bobine rechnet sie für das nächste Mal im
+// kommt sie trotzdem sofort, und Bobcine rechnet sie für das nächste Mal im
 // Hintergrund neu (Zufallsreihen, „neu seit"). Was persönlich ist, bleibt
 // beim Profil: Der Schlüssel enthält Konto und Gerät.
 //
@@ -40,7 +40,7 @@ import (
 	"sync"
 	"time"
 
-	"bobine/internal/store"
+	"bobcine/internal/store"
 )
 
 const (

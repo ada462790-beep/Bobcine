@@ -1,5 +1,5 @@
-// Bobine — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Bobine-Autoren
+// Bobcine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobcine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -26,9 +26,9 @@ var brueckeQuelle string
 // Server als abspielbar meldet (mpvFaehigkeiten).
 func brueckeSkript(player string) string {
 	ersatz := strings.NewReplacer(
-		"__BOBINE_VERSION__", strings.ReplaceAll(version, "'", ""),
-		"__BOBINE_PLAYER__", map[bool]string{true: "mpv", false: ""}[player == "mpv"],
-		"__BOBINE_FAEHIGKEITEN__", strings.ReplaceAll(mpvFaehigkeiten(), "'", ""),
+		"__BOBCINE_VERSION__", strings.ReplaceAll(version, "'", ""),
+		"__BOBCINE_PLAYER__", map[bool]string{true: "mpv", false: ""}[player == "mpv"],
+		"__BOBCINE_FAEHIGKEITEN__", strings.ReplaceAll(mpvFaehigkeiten(), "'", ""),
 	)
 	return ersatz.Replace(brueckeQuelle)
 }

@@ -1,5 +1,5 @@
-// Bobine — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Bobine-Autoren
+// Bobcine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobcine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -7,28 +7,28 @@
 
 package main
 
-// Der eigene Player: mpv (libmpv-2.dll) in Bobine.exe.
+// Der eigene Player: mpv (libmpv-2.dll) in Bobcine.exe.
 //
-// Warum: Im WebView2-<video> spielt nicht Bobine.exe den Ton, sondern
+// Warum: Im WebView2-<video> spielt nicht Bobcine.exe den Ton, sondern
 // msedgewebview2.exe — Mischer wie Logi MIXLINE, die nach Programm
-// verteilen, sehen Bobine dann nicht (tonausgabe.go). Und der Browser kann
+// verteilen, sehen Bobcine dann nicht (tonausgabe.go). Und der Browser kann
 // vieles nicht selbst: AC3/E-AC3/DTS/TrueHD, MKV, HEVC mit 10 Bit, HDR,
 // PGS- und ASS-Untertitel — das musste bisher das NAS umwandeln. mpv spielt
 // die Originaldatei direkt vom Server.
 //
 // Aufbau:
 //
-//	Bobine-Fenster
+//	Bobcine-Fenster
 //	├─ WebView2 (oben)      die Web-App; im Player durchsichtig, zeichnet
 //	│                       nur die Bedienelemente (dieselben wie im Browser)
-//	└─ Videofenster (unten) „BobineVideo", darin rendert mpv (--wid)
+//	└─ Videofenster (unten) „BobcineVideo", darin rendert mpv (--wid)
 //
-// Wem gehört der Ton? libmpv läuft im Prozess Bobine.exe; das Audiogerät
-// (WASAPI) öffnet mpv also aus Bobine.exe heraus, und Windows führt die
-// Audio-Sitzung unter Bobine.exe (IAudioSessionControl2::GetProcessId).
+// Wem gehört der Ton? libmpv läuft im Prozess Bobcine.exe; das Audiogerät
+// (WASAPI) öffnet mpv also aus Bobcine.exe heraus, und Windows führt die
+// Audio-Sitzung unter Bobcine.exe (IAudioSessionControl2::GetProcessId).
 // Mit mpv.exe als Kindprozess (--wid, JSON-IPC) gehörte sie mpv.exe — genau
 // das, was der Besitzer nicht will. Dazu bekommt die Sitzung den Namen
-// „Bobine" (audio-client-name, und tonsitzung_windows.go setzt Name und
+// „Bobcine" (audio-client-name, und tonsitzung_windows.go setzt Name und
 // Symbol noch einmal ausdrücklich).
 //
 // Fäden: Alles, was mpv anfasst, läuft in einer Goroutine je Wiedergabe
@@ -54,8 +54,8 @@ import (
 )
 
 const (
-	videoKlasse = "BobineVideo"
-	ebeneKlasse = "BobineEbene"
+	videoKlasse = "BobcineVideo"
+	ebeneKlasse = "BobcineEbene"
 )
 
 // Kennungen der beobachteten Eigenschaften.
@@ -133,7 +133,7 @@ type spielStand struct {
 	Lautstaerk float64
 	Hwdec      string // hwdec-current: d3d11va, nvdec … oder no
 	VO         string // current-vo
-	HwdecWahl  string // was Bobine verlangt hat (auto-safe / no)
+	HwdecWahl  string // was Bobcine verlangt hat (auto-safe / no)
 	HDR        bool   // HDR durchgereicht (target-colorspace-hint)
 }
 
@@ -186,7 +186,7 @@ func (s *spieler) videoFenster() uintptr {
 	var r rechteck
 	pGetClientRect.Call(s.f.hwnd, uintptr(unsafe.Pointer(&r)))
 	h, _, err := pCreateWindowExW.Call(0,
-		uintptr(unsafe.Pointer(utf16(videoKlasse))), uintptr(unsafe.Pointer(utf16("Bobine Video"))),
+		uintptr(unsafe.Pointer(utf16(videoKlasse))), uintptr(unsafe.Pointer(utf16("Bobcine Video"))),
 		wsChild|wsClipChildren|wsClipSiblings,
 		0, 0, uintptr(r.Right-r.Left), uintptr(r.Bottom-r.Top),
 		s.f.hwnd, 0, inst, 0)
@@ -251,7 +251,7 @@ func (s *spieler) ebeneFenster() uintptr {
 		ebeneKlasseDa = true
 	}
 	h, _, err := pCreateWindowExW.Call(wsExNoRedirectionBitmap,
-		uintptr(unsafe.Pointer(utf16(ebeneKlasse))), uintptr(unsafe.Pointer(utf16("Bobine"))),
+		uintptr(unsafe.Pointer(utf16(ebeneKlasse))), uintptr(unsafe.Pointer(utf16("Bobcine"))),
 		wsPopup|wsClipChildren,
 		0, 0, 100, 100, s.f.hwnd, 0, inst, 0)
 	if h == 0 {
@@ -268,7 +268,7 @@ func ebeneProc(hwnd, m, wp, lp uintptr) uintptr {
 	case wmEraseBkgnd:
 		return 1
 	case wmClose:
-		// Alt+F4 auf der Ebene schliesst Bobine wie das Hauptfenster.
+		// Alt+F4 auf der Ebene schliesst Bobcine wie das Hauptfenster.
 		if f != nil {
 			pPostMessageW.Call(f.hwnd, wmClose, 0, 0)
 		}
@@ -282,7 +282,7 @@ func ebeneProc(hwnd, m, wp, lp uintptr) uintptr {
 	case wmAppCommand:
 		// Eine Medientaste, während die Ebene vorn ist: Sie gehört dem
 		// Player (wndProc), nicht der Sitzung, die Windows gerade für die
-		// aktuelle hält — sonst spielte bei offenem Bobine ein anderes
+		// aktuelle hält — sonst spielte bei offenem Bobcine ein anderes
 		// Programm los.
 		// Was der Player nicht nimmt, reicht DefWindowProc des
 		// Hauptfensters weiter — nicht noch einmal hier.
@@ -360,7 +360,7 @@ func (s *spieler) videoZeigen(an bool) {
 		s.f.chromium.SetBackgroundColour(0, 0, 0, 0)
 		s.ebeneSetzen(true)
 		// Medientasten: über die Mediensteuerung von Windows; nur wenn es
-		// die nicht gibt, meldet Bobine die Tasten selbst an. Beides
+		// die nicht gibt, meldet Bobcine die Tasten selbst an. Beides
 		// zugleich hiesse: RegisterHotKey fängt die Tasten ab, bevor
 		// Windows sie der Mediensteuerung gibt.
 		if s.mediensteuerungStarten() == nil {
@@ -377,7 +377,7 @@ func (s *spieler) videoZeigen(an bool) {
 	s.smtc.aus()
 }
 
-// mediensteuerungStarten meldet Bobine einmal bei der Mediensteuerung von
+// mediensteuerungStarten meldet Bobcine einmal bei der Mediensteuerung von
 // Windows an (Fenster-Thread). nil, wenn es sie nicht gibt.
 func (s *spieler) mediensteuerungStarten() *mediensteuerung {
 	if s.smtcVersucht {
@@ -435,13 +435,13 @@ func (s *spieler) smtcKnopf(knopf int) {
 // Im Browser-Player meldet die Web-App ihre Wiedergabe über die Media
 // Session API, und WebView2 leitet die Medientasten dorthin. Spielt mpv,
 // gibt es in der Seite kein klingendes <video> — die Tasten kämen dort
-// nicht an. Darum meldet sich Bobine.exe selbst bei der Mediensteuerung von
+// nicht an. Darum meldet sich Bobcine.exe selbst bei der Mediensteuerung von
 // Windows an (mediensteuerung_windows.go); Windows schickt die Tasten dann
-// als Knopf dorthin. Ist Bobine vorn, kommt eine Taste stattdessen als
+// als Knopf dorthin. Ist Bobcine vorn, kommt eine Taste stattdessen als
 // WM_APPCOMMAND — wer sie dort beantwortet, schluckt sie, also nie doppelt.
 // Nur ohne Mediensteuerung (sehr altes Windows) meldet die App die Tasten
 // mit RegisterHotKey an (schlägt fehl, wenn ein anderes Programm sie
-// belegt — dann bleibt WM_APPCOMMAND, solange Bobine vorn ist).
+// belegt — dann bleibt WM_APPCOMMAND, solange Bobcine vorn ist).
 
 const (
 	tasteAbspielen = 1
@@ -558,7 +558,7 @@ func (w *lauf) posterLaden(adresse string) {
 	}
 	req.Header.Set("Authorization", "Bearer "+w.auftrag.Token)
 	req.Header.Set("Accept", "image/jpeg,image/png;q=0.9,image/*;q=0.5")
-	req.Header.Set("User-Agent", "Bobine/"+version+" (Windows)")
+	req.Header.Set("User-Agent", "Bobcine/"+version+" (Windows)")
 	c := http.Client{Timeout: 15 * time.Second}
 	res, err := c.Do(req)
 	if err != nil {
@@ -913,13 +913,13 @@ func (w *lauf) mpvAnlegen(l *libmpv) (*mpv, error) {
 		// Nichts neben der Datei suchen (über http sinnlos und langsam).
 		{"sub-auto", "no"},
 		{"audio-file-auto", "no"},
-		// Ton: im Prozess Bobine.exe, als „Bobine" im Mixer.
-		{"audio-client-name", "Bobine"},
-		{"title", "Bobine"},
-		{"force-media-title", "Bobine"},
+		// Ton: im Prozess Bobcine.exe, als „Bobcine" im Mixer.
+		{"audio-client-name", "Bobcine"},
+		{"title", "Bobcine"},
+		{"force-media-title", "Bobcine"},
 		// Netz: das Token im Kopf, nie in der Adresse.
 		{"http-header-fields", w.kopf},
-		{"user-agent", "Bobine/" + version + " (Windows; mpv)"},
+		{"user-agent", "Bobcine/" + version + " (Windows; mpv)"},
 		{"network-timeout", "30"},
 		{"cache", "yes"},
 		{"volume", strconv.FormatFloat(a.Lautstaerke*100, 'f', 1, 64)},
@@ -1163,20 +1163,20 @@ func (w *lauf) eigenschaft(m *mpv, id uint64, e *mpvEigenschaft) {
 }
 
 // sitzungBenennen: Sobald mpv das Audiogerät geöffnet hat, die Sitzung von
-// Bobine.exe noch einmal ausdrücklich „Bobine" nennen und ihr das Symbol von
-// Bobine.exe geben (mpv setzt ein Symbol, das es nur in mpv.exe gibt).
+// Bobcine.exe noch einmal ausdrücklich „Bobcine" nennen und ihr das Symbol von
+// Bobcine.exe geben (mpv setzt ein Symbol, das es nur in mpv.exe gibt).
 func (w *lauf) sitzungBenennen() {
 	if w.ton {
 		return
 	}
 	w.ton = true
 	go func() {
-		n, err := tonsitzungenBenennen("Bobine")
+		n, err := tonsitzungenBenennen("Bobcine")
 		if err != nil {
 			log.Printf("Audio-Sitzung: %v", err)
 			return
 		}
-		log.Printf("Audio-Sitzung: %d Sitzung(en) von Bobine.exe benannt", n)
+		log.Printf("Audio-Sitzung: %d Sitzung(en) von Bobcine.exe benannt", n)
 	}()
 }
 

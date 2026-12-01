@@ -1,10 +1,10 @@
-# Bobine zu Hause starten.
+# Bobcine zu Hause starten.
 #
 # Auf einem Synology (Container Manager), ganz ohne SSH — ausführlich in
 # der README.md, Abschnitt „Synology Schritt für Schritt":
 #
-#   1. In der File Station den Ordner /volume1/docker/bobine/daten anlegen
-#   2. Container Manager › Projekt › Erstellen: Pfad /volume1/docker/bobine,
+#   1. In der File Station den Ordner /volume1/docker/bobcine/daten anlegen
+#   2. Container Manager › Projekt › Erstellen: Pfad /volume1/docker/bobcine,
 #      „docker-compose.yml erstellen" und diesen Text einfügen
 #   3. Unten bei „volumes" den Pfad zu deinen Filmen und bei PUID/PGID
 #      deinen Benutzer prüfen, dann „Fertig"
@@ -17,33 +17,33 @@
 # Anderswo (Linux, Unraid …): diese Datei in einen Ordner legen, die Pfade
 # anpassen und dort „docker compose up -d".
 #
-# Beim ersten Start legst du dich als Besitzer an und sagst Bobine, wo die
+# Beim ersten Start legst du dich als Besitzer an und sagst Bobcine, wo die
 # Filme liegen — über „Durchsuchen" findest du die Ordner, die unten bei
 # „volumes" freigegeben sind.
 #
-# Schon eine Installation von früher, als Bobine noch Lumen hiess? Dann
+# Schon eine Installation von früher, als Bobcine noch Lumen hiess? Dann
 # diese Datei NICHT ersetzen: In der bestehenden docker-compose.yml genügt
-# es, bei „image:" ghcr.io/ada462790-beep/bobine:latest einzutragen —
+# es, bei „image:" ghcr.io/ada462790-beep/bobcine:latest einzutragen —
 # Dienst- und Containername (lumen), Datenordner (/volume1/docker/lumen/
 # daten), .env und LUMEN_…-Einträge dürfen bleiben, wie sie sind. Auch
 # ohne Umstellen kommen Updates weiter an (das Abbild erscheint unter
-# beiden Namen). README.md, „Aus Lumen wird Bobine".
+# beiden Namen). README.md, „Aus Lumen wird Bobcine".
 #
 # Schon eine Installation, die mit „lumen-daten:/data" läuft? Dann diese
-# Datei NICHT einfach ersetzen — mit der neuen Vorgabe sähe Bobine einen
+# Datei NICHT einfach ersetzen — mit der neuen Vorgabe sähe Bobcine einen
 # leeren Datenordner und finge von vorn an. Die alte Datei behalten (sie
 # bekommt Updates genauso) oder umziehen wie in der README.md unter
 # „Sichern und Wiederherstellen" beschrieben.
 
 services:
-  bobine:
+  bobcine:
     # Das fertige Abbild. Statt „latest" geht auch eine feste Fassung,
     # etwa „0.1.4" oder „v0.1.4" — beide Schreibweisen gibt es.
     #
     # Wer noch „ghcr.io/ada462790-beep/lumen-media" oder
     # „ghcr.io/ada462790-beep/lumen" stehen hat: diese Zeile übernehmen, die
-    # Daten bleiben. Siehe README.md, „Aus Lumen wird Bobine".
-    image: ghcr.io/ada462790-beep/bobine:latest
+    # Daten bleiben. Siehe README.md, „Aus Lumen wird Bobcine".
+    image: ghcr.io/ada462790-beep/bobcine:latest
     # Bei jedem Start/Erstellen nachsehen, ob es ein neueres Abbild gibt.
     # Ohne das nimmt Docker (und der Container Manager auf dem NAS) das
     # alte, schon geladene „latest" weiter — auch wenn längst ein neues da
@@ -56,10 +56,10 @@ services:
     # build:
     #   context: .
     #   dockerfile: server/Dockerfile
-    container_name: bobine
+    container_name: bobcine
     restart: unless-stopped
     # Für den Aktualisierer (siehe unten): Er tauscht nur Container mit
-    # diesem Label — also nur Bobine, sonst nichts auf dem NAS.
+    # diesem Label — also nur Bobcine, sonst nichts auf dem NAS.
     labels:
       - com.centurylinklabs.watchtower.enable=true
     # Beim Herunterfahren Zeit lassen, damit die Datenbank sauber
@@ -68,16 +68,16 @@ services:
     # Ein kleiner Init-Prozess räumt beendete FFmpeg-Prozesse ab, damit im
     # Container keine „Zombies" liegen bleiben.
     init: true
-    # Bobine läuft im Netz des NAS, nicht in einem eigenen Container-Netz.
+    # Bobcine läuft im Netz des NAS, nicht in einem eigenen Container-Netz.
     # Nur so sieht es die echten Adressen der Geräte und weiss, wer zu
     # Hause ist (Profilauswahl, Übernahme aus Emby, keine Qualitätsgrenze
     # für unterwegs). Im Bridge-Betrieb mit „ports:" reicht Docker auf
     # manchen NAS — auch Synology — jede Verbindung über sein Gateway
-    # (172.x.0.1) weiter; dann gilt jedes Gerät als unterwegs. Was Bobine
+    # (172.x.0.1) weiter; dann gilt jedes Gerät als unterwegs. Was Bobcine
     # sieht, zeigt die Verwaltung unter „Dieses Gerät".
     #
-    # Darum hier kein „ports:": Bobine hört direkt auf Port 8097 des NAS
-    # (BOBINE_ADDR unten), HTTPS auf 8920, wenn BOBINE_TLS gesetzt ist oder
+    # Darum hier kein „ports:": Bobcine hört direkt auf Port 8097 des NAS
+    # (BOBCINE_ADDR unten), HTTPS auf 8920, wenn BOBCINE_TLS gesetzt ist oder
     # der Fernzugriff läuft. Diese Ports NICHT im Router freigeben — für
     # unterwegs gibt es den Vermittler (siehe unten und README.md). Ist
     # die Firewall des NAS an, Port 8097 dort fürs Heimnetz erlauben.
@@ -87,10 +87,10 @@ services:
       # (Unterordner „sicherungen"). Ein gewöhnlicher Ordner auf dem NAS,
       # kein benanntes Volume: So siehst du ihn in der File Station und
       # kannst ihn mit Hyper Backup sichern. Den Ordner vorher anlegen —
-      # fehlt er, startet Bobine absichtlich nicht (create_host_path: false),
+      # fehlt er, startet Bobcine absichtlich nicht (create_host_path: false),
       # statt mit einem leeren Ordner neu anzufangen.
       - type: bind
-        source: /volume1/docker/bobine/daten
+        source: /volume1/docker/bobcine/daten
         target: /data
         bind:
           create_host_path: false
@@ -100,13 +100,13 @@ services:
 
       # Deine Filme und Serien. Ein Container sieht vom NAS nur, was hier
       # steht. Am einfachsten links und rechts derselbe Pfad — dann heisst
-      # in Bobine jeder Ordner so wie in der Dateiverwaltung des NAS, und
+      # in Bobcine jeder Ordner so wie in der Dateiverwaltung des NAS, und
       # beim „Durchsuchen" findest du alles dort, wo du es kennst.
       # Das :rw am Ende heisst „lesen und schreiben", und das ist gewollt:
-      # Bobine führt Filme, die in Teilen vorliegen (Film a/b/c, CD1/CD2),
+      # Bobcine führt Filme, die in Teilen vorliegen (Film a/b/c, CD1/CD2),
       # zu einer Datei zusammen, wenn du es in der Verwaltung auslöst. Die
       # Teile wandern dabei in einen Unterordner .lumen-teile — gelöscht
-      # wird nichts. Sonst schreibt Bobine nichts in die Medienordner.
+      # wird nichts. Sonst schreibt Bobcine nichts in die Medienordner.
       #
       # Datenschutz: Die Zugriffszeit einer Datei verrät, wann sie zuletzt
       # gelesen wurde — also welcher Film wann lief. Den Medienordner auf
@@ -117,7 +117,7 @@ services:
       - /volume1/video:/volume1/video:rw
 
     # Zwischendateien beim Umwandeln im Arbeitsspeicher statt auf der
-    # Platte (zusammen mit BOBINE_UMWANDLUNG_DIR=/umwandlung unten). Schont
+    # Platte (zusammen mit BOBCINE_UMWANDLUNG_DIR=/umwandlung unten). Schont
     # die Platten eines schwachen NAS; 2–4 GB je gleichzeitiger
     # Umwandlung einplanen, und nur, wenn das NAS so viel frei hat.
     # tmpfs:
@@ -128,78 +128,78 @@ services:
       # Danach richten sich das Update-Fenster und die nächtliche
       # Sicherung (nach 4:30 Uhr).
       - TZ=Europe/Zurich
-      # Unter welchem Benutzer Bobine läuft. Er muss deine Filme lesen (und
+      # Unter welchem Benutzer Bobcine läuft. Er muss deine Filme lesen (und
       # zum Zusammenführen schreiben) dürfen. Auf einem Synology hat der
       # erste selbst angelegte Benutzer meist 1026, die Gruppe „users" 100.
       # Wie du deine Zahlen ohne SSH findest und was bei falschen Zahlen
       # passiert, steht in der README.md. Auf einem gewöhnlichen Linux ist
-      # es meist 1000/1000. Bobine selbst läuft nie als root.
+      # es meist 1000/1000. Bobcine selbst läuft nie als root.
       - PUID=1026
       - PGID=100
-      # Der Port, auf dem Bobine auf dem NAS hört. Ist 8097 schon belegt,
+      # Der Port, auf dem Bobcine auf dem NAS hört. Ist 8097 schon belegt,
       # hier einen anderen nehmen, etwa :8098.
-      - BOBINE_ADDR=:8097
+      - BOBCINE_ADDR=:8097
 
       # Für ein schwaches NAS: höchstens so viele Umwandlungen gleichzeitig
       # (Vorgabe 2), und die Zwischendateien woanders hin — etwa in den
       # Arbeitsspeicher (dann unten „tmpfs" einkommentieren).
-      # - BOBINE_MAX_UMWANDLUNGEN=1
-      # - BOBINE_UMWANDLUNG_DIR=/umwandlung
+      # - BOBCINE_MAX_UMWANDLUNGEN=1
+      # - BOBCINE_UMWANDLUNG_DIR=/umwandlung
 
-      # Nur nötig, wenn du am Quelltext etwas änderst. Bobine steht unter der
+      # Nur nötig, wenn du am Quelltext etwas änderst. Bobcine steht unter der
       # AGPL: wer eine veränderte Fassung betreibt, muss den Leuten, die sie
       # benutzen, den Quelltext zugänglich machen. Trag hier ein, wo deine
-      # Fassung liegt — Bobine zeigt die Adresse dann in den Einstellungen an.
-      # - BOBINE_SOURCE_URL=https://git.example.org/meine-bobine-fassung
+      # Fassung liegt — Bobcine zeigt die Adresse dann in den Einstellungen an.
+      # - BOBCINE_SOURCE_URL=https://git.example.org/meine-bobcine-fassung
 
       # Optional: Die Verwaltung fragt GitHub ohne Token, ob es eine neue
       # Fassung gibt. Ein Token braucht es nur, wenn die Updates aus einem
       # privaten Repository kommen (etwa einem eigenen privaten Fork).
-      # - BOBINE_GITHUB_TOKEN=github_pat_…
+      # - BOBCINE_GITHUB_TOKEN=github_pat_…
 
       # Updates per Knopfdruck (Verwaltung › Updates) über den
       # Aktualisierer unten. Das Token steht in der Datei .env neben dieser
-      # docker-compose.yml (eine Zeile BOBINE_AKTUALISIERER_TOKEN=…; wie man
+      # docker-compose.yml (eine Zeile BOBCINE_AKTUALISIERER_TOKEN=…; wie man
       # sie anlegt, steht in der README.md, „Updates per Knopfdruck").
       # Ist es leer, bleibt der Knopf weg, und sonst ändert sich nichts.
-      # Der Aktualisierer ist nur über 127.0.0.1 erreichbar (Bobine läuft
-      # im Netz des NAS, der Name „bobine-aktualisierer" gilt dort nicht).
-      - BOBINE_AKTUALISIERER_URL=http://127.0.0.1:8080
-      - BOBINE_AKTUALISIERER_TOKEN=${BOBINE_AKTUALISIERER_TOKEN:-}
+      # Der Aktualisierer ist nur über 127.0.0.1 erreichbar (Bobcine läuft
+      # im Netz des NAS, der Name „bobcine-aktualisierer" gilt dort nicht).
+      - BOBCINE_AKTUALISIERER_URL=http://127.0.0.1:8080
+      - BOBCINE_AKTUALISIERER_TOKEN=${BOBCINE_AKTUALISIERER_TOKEN:-}
 
       # Zusätzlich verschlüsselt (HTTPS) auf 8920 hören (im Host-Netz ohne
       # eigene Port-Zeile; die Firewall des NAS muss 8920 erlauben).
-      # BOBINE_TLS_NAME ist der Name oder die Adresse, unter
+      # BOBCINE_TLS_NAME ist der Name oder die Adresse, unter
       # der Geräte das NAS erreichen; er kommt ins eigene Zertifikat.
-      # - BOBINE_TLS=1
-      # - BOBINE_TLS_NAME=192.168.1.20
+      # - BOBCINE_TLS=1
+      # - BOBCINE_TLS_NAME=192.168.1.20
       # Läuft Emby oder Jellyfin auf demselben NAS mit HTTPS, ist 8920
-      # dort schon belegt, und Bobine startet mit HTTPS nicht. Dann einen
+      # dort schon belegt, und Bobcine startet mit HTTPS nicht. Dann einen
       # anderen Port nehmen (gilt auch für den Fernzugriff):
-      # - BOBINE_TLS_ADDR=:8921
+      # - BOBCINE_TLS_ADDR=:8921
 
-      # Wer Bobine unter einem eigenen Namen erreicht (Reverse-Proxy des
+      # Wer Bobcine unter einem eigenen Namen erreicht (Reverse-Proxy des
       # Synology, eigene Domain, DDNS wie name.synology.me), trägt ihn
-      # hier ein — sonst lehnt Bobine die Anmeldung ab (Schutz vor
+      # hier ein — sonst lehnt Bobcine die Anmeldung ab (Schutz vor
       # DNS-Rebinding). Mehrere mit Komma.
-      # - BOBINE_HOSTS=kino.example.com
+      # - BOBCINE_HOSTS=kino.example.com
 
       # Von unterwegs schauen, ohne im Router einen Port zu öffnen.
       # Dafür läuft auf einer Maschine mit öffentlicher Adresse der
-      # Vermittler (bobine-relay, siehe README.md). Diese drei Zeilen
+      # Vermittler (bobcine-relay, siehe README.md). Diese drei Zeilen
       # einkommentieren und ausfüllen:
       #
-      # - BOBINE_RELAY=meinserver.example:8444
-      # - BOBINE_RELAY_SECRET=das-gleiche-wie-beim-vermittler
-      # - BOBINE_RELAY_FINGERPRINT=60:62:a4:...   # gibt der Vermittler aus
+      # - BOBCINE_RELAY=meinserver.example:8444
+      # - BOBCINE_RELAY_SECRET=das-gleiche-wie-beim-vermittler
+      # - BOBCINE_RELAY_FINGERPRINT=60:62:a4:...   # gibt der Vermittler aus
       #
-      # Sobald BOBINE_RELAY gesetzt ist, schaltet Bobine die Verschlüsselung
+      # Sobald BOBCINE_RELAY gesetzt ist, schaltet Bobcine die Verschlüsselung
       # von selbst ein — durch den Vermittler darf nichts im Klartext
       # laufen, sonst könnte er mitlesen, was jemand schaut.
 
     # Hardware-Beschleunigung beim Umwandeln: die Grafikeinheit (Intel/AMD,
-    # VAAPI oder Quick Sync — so auch bei Synology) an Bobine durchreichen.
-    # Bobine probiert beim Start selbst aus, was geht, und fällt sonst auf
+    # VAAPI oder Quick Sync — so auch bei Synology) an Bobcine durchreichen.
+    # Bobcine probiert beim Start selbst aus, was geht, und fällt sonst auf
     # Software zurück (Verwaltung → Umwandeln). Der Container muss in der
     # Gruppe sein, der /dev/dri/renderD128 gehört: Die Nummer zeigt
     # „ls -ln /dev/dri" (Synology meist 937 „videodriver", sonst „render").
@@ -210,40 +210,40 @@ services:
     # group_add:
     #   - "937"
     # environment (zusätzlich, nur wenn nötig):
-    #   - BOBINE_HARDWARE=vaapi          # auto | aus | vaapi | qsv | nvenc
-    #   - BOBINE_VAAPI_GERAET=/dev/dri/renderD128
+    #   - BOBCINE_HARDWARE=vaapi          # auto | aus | vaapi | qsv | nvenc
+    #   - BOBCINE_VAAPI_GERAET=/dev/dri/renderD128
 
-  # Der Aktualisierer: Updates per Knopfdruck. Im Container kann sich Bobine
+  # Der Aktualisierer: Updates per Knopfdruck. Im Container kann sich Bobcine
   # nicht selbst ersetzen — das übernimmt dieser kleine Begleiter
   # (Watchtower, gepflegte Fassung von nickfedor). Er allein bekommt
-  # Zugriff auf Docker; Bobine kann ihm nur sagen „jetzt bitte", über seine
+  # Zugriff auf Docker; Bobcine kann ihm nur sagen „jetzt bitte", über seine
   # HTTP-Schnittstelle und mit dem geheimen Token aus der .env. Er ist nur
   # auf dem NAS selbst unter 127.0.0.1:8080 erreichbar (kein Port nach
-  # aussen) und tauscht nur Container mit dem Label oben, also nur Bobine.
+  # aussen) und tauscht nur Container mit dem Label oben, also nur Bobcine.
   #
   # Von selbst tut er nichts: Updates gibt es, wenn du in der Verwaltung
   # „Jetzt aktualisieren" drückst — oder nachts, wenn dort „Von selbst
-  # aktualisieren" eingeschaltet ist. Dann wartet Bobine, bis niemand
+  # aktualisieren" eingeschaltet ist. Dann wartet Bobcine, bis niemand
   # schaut; ein Zeitplan hier im Aktualisierer wüsste das nicht.
   #
   # Das Abbild ist öffentlich, er braucht keine Zugangsdaten. Die Fassung
   # ist fest; ab und zu hier eine neuere eintragen (Docker Hub
   # nickfedor/watchtower).
   # Ausgeschaltet, bis du ihn willst (er bekommt Zugriff auf Docker):
-  # die Zeilen ab „bobine-aktualisierer:" einkommentieren — Anleitung in der
+  # die Zeilen ab „bobcine-aktualisierer:" einkommentieren — Anleitung in der
   # README unter „Updates per Knopfdruck".
   # Er prüft keine Signaturen; wie man die cosign-Signatur der Abbilder
   # selbst prüft, steht in der README unter „Abbilder prüfen".
-  # bobine-aktualisierer:
+  # bobcine-aktualisierer:
   #   image: nickfedor/watchtower:1.24.0
-  #   container_name: bobine-aktualisierer
+  #   container_name: bobcine-aktualisierer
   #   restart: unless-stopped
   #   volumes:
   #     - /var/run/docker.sock:/var/run/docker.sock
-  #   # Nur auf 127.0.0.1 des NAS, damit Bobine (im Netz des NAS) ihn
+  #   # Nur auf 127.0.0.1 des NAS, damit Bobcine (im Netz des NAS) ihn
   #   # erreicht, aber kein anderes Gerät. Ist 8080 auf dem NAS belegt:
-  #   # links eine andere Zahl, etwa 127.0.0.1:18080:8080, und bei Bobine
-  #   # BOBINE_AKTUALISIERER_URL=http://127.0.0.1:18080.
+  #   # links eine andere Zahl, etwa 127.0.0.1:18080:8080, und bei Bobcine
+  #   # BOBCINE_AKTUALISIERER_URL=http://127.0.0.1:18080.
   #   ports:
   #     - "127.0.0.1:8080:8080"
   #   environment:
@@ -251,17 +251,17 @@ services:
   #     # Nur die Update-Schnittstelle (POST /v1/update), auf 8080.
   #     # Damit sind seine eigenen Zeitpläne aus.
   #     - WATCHTOWER_HTTP_API_ENDPOINTS=update
-  #     - WATCHTOWER_HTTP_API_TOKEN=${BOBINE_AKTUALISIERER_TOKEN:-}
-  #     # Nur Container mit dem Label (Bobine).
+  #     - WATCHTOWER_HTTP_API_TOKEN=${BOBCINE_AKTUALISIERER_TOKEN:-}
+  #     # Nur Container mit dem Label (Bobcine).
   #     - WATCHTOWER_LABEL_ENABLE=true
   #     # Das alte Abbild danach löschen, damit das NAS nicht vollläuft.
   #     - WATCHTOWER_CLEANUP=true
-  #     # Bobine bis zu 30 s Zeit lassen, die Datenbank sauber zu schliessen
+  #     # Bobcine bis zu 30 s Zeit lassen, die Datenbank sauber zu schliessen
   #     # (passt zu stop_grace_period oben).
   #     - WATCHTOWER_TIMEOUT=30s
   #     - WATCHTOWER_NO_STARTUP_MESSAGE=true
   #     # Zusätzlich jede Nacht von sich aus nachsehen — ohne Rücksicht auf
-  #     # laufende Wiedergaben. Lieber Bobines eigenes Zeitfenster nehmen.
+  #     # laufende Wiedergaben. Lieber Bobcines eigenes Zeitfenster nehmen.
   #     # - WATCHTOWER_HTTP_API_PERIODIC_POLLS=true
   #     # - WATCHTOWER_SCHEDULE=0 0 4 * * *
   #     # Nur für ein eigenes, privates Abbild (GitHub-Name und Token mit

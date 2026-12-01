@@ -1,5 +1,5 @@
-# Bobine — eigener Streaming-Server fürs Heimnetz.
-# Copyright (C) 2026 Die Bobine-Autoren
+# Bobcine — eigener Streaming-Server fürs Heimnetz.
+# Copyright (C) 2026 Die Bobcine-Autoren
 # SPDX-License-Identifier: AGPL-3.0-only
 #
 # Meson-Cross-Datei für den libmpv-Bau (bauen.sh): Windows x86-64 mit dem

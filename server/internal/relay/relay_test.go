@@ -1,5 +1,5 @@
-// Bobine — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Bobine-Autoren
+// Bobcine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobcine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -25,8 +25,8 @@ import (
 	"testing"
 	"time"
 
-	"bobine/internal/cert"
-	"bobine/internal/relay"
+	"bobcine/internal/cert"
+	"bobcine/internal/relay"
 )
 
 // still hält die Testausgabe sauber: der Vermittler protokolliert sonst
@@ -39,9 +39,9 @@ func still() *slog.Logger {
 
 // aufbau stellt die ganze Kette hin, wie sie im Betrieb steht:
 //
-//	Besucher ──► Vermittler ◄── Heimseite ──► „Bobine"
+//	Besucher ──► Vermittler ◄── Heimseite ──► „Bobcine"
 //
-// „Bobine" ist hier ein kleiner HTTPS-Server, der zurückgibt, was man ihm
+// „Bobcine" ist hier ein kleiner HTTPS-Server, der zurückgibt, was man ihm
 // mitgibt. Entscheidend ist, dass er selbst verschlüsselt — genau deshalb
 // bekommt der Vermittler nichts zu lesen.
 type aufbau struct {
@@ -49,7 +49,7 @@ type aufbau struct {
 	TunnelAddr   string
 	Mitschnitt   *mitschnitt
 	Vermittler   *relay.Vermittler
-	BobineZert   *x509.Certificate
+	BobcineZert   *x509.Certificate
 	Tunnel       *tunnelGriff
 	beenden      func()
 }
@@ -69,7 +69,7 @@ func stelleAuf(t *testing.T, antwort http.Handler) *aufbau {
 		t.Fatalf("zertifikat lesen: %v", err)
 	}
 
-	// 1. „Bobine" — spricht TLS, wie der echte Server es durch den
+	// 1. „Bobcine" — spricht TLS, wie der echte Server es durch den
 	//    Vermittler hindurch täte.
 	heimL, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
@@ -118,7 +118,7 @@ func stelleAuf(t *testing.T, antwort http.Handler) *aufbau {
 		TunnelAddr:   rohTunnel.Addr().String(),
 		Mitschnitt:   mit,
 		Vermittler:   v,
-		BobineZert:   x,
+		BobcineZert:   x,
 		Tunnel:       tunnelL,
 		beenden: func() {
 			aus()
@@ -154,7 +154,7 @@ func (a *aufbau) holen(t *testing.T, pfad string) (int, string) {
 // den Test abzubrechen.
 func (a *aufbau) versuchen(pfad string) (int, string, error) {
 	wurzel := x509.NewCertPool()
-	wurzel.AddCert(a.BobineZert)
+	wurzel.AddCert(a.BobcineZert)
 
 	c := &http.Client{
 		Timeout: 20 * time.Second,
@@ -263,7 +263,7 @@ func (c *mitschnittConn) CloseWrite() error {
 // ---------------------------------------------------------------- Tests
 
 // TestVonAussenErreichbar ist der Grundfall: ohne Portfreigabe kommt
-// jemand von draussen an Bobine heran.
+// jemand von draussen an Bobcine heran.
 func TestVonAussenErreichbar(t *testing.T) {
 	a := stelleAuf(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		fmt.Fprintf(w, "hallo von %s", r.URL.Path)
@@ -395,7 +395,7 @@ func TestFremdeKennungWirdAbgelehnt(t *testing.T) {
 	defer a.beenden()
 
 	wurzel := x509.NewCertPool()
-	wurzel.AddCert(a.BobineZert)
+	wurzel.AddCert(a.BobcineZert)
 	c, err := tls.Dial("tcp", a.TunnelAddr, &tls.Config{
 		RootCAs: wurzel, ServerName: "localhost", MinVersion: tls.VersionTLS12,
 	})

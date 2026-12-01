@@ -1,5 +1,5 @@
-// Bobine — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Bobine-Autoren
+// Bobcine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobcine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -10,7 +10,7 @@ package store
 // Filmreihen aus NFO-Dateien: <set>Matrix Collection</set>.
 //
 // Wer aus Emby oder Jellyfin kommt, hat seine Sammlungen dort gepflegt —
-// mit Namen, die er kennt. Die gehen vor: vor der Reihe, die Bobine aus den
+// mit Namen, die er kennt. Die gehen vor: vor der Reihe, die Bobcine aus den
 // Titeln errät, und vor der von TMDb. Ein Film steht in höchstens einer
 // NFO-Reihe; nennt seine NFO keine mehr, fällt er heraus, und die Reihe
 // verschwindet mit dem letzten Film (ReihenNeuBilden). Umbenennen und

@@ -1,5 +1,5 @@
-// Bobine — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Bobine-Autoren
+// Bobcine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobcine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -13,7 +13,7 @@ package api
 // eigene TMDb-Kennung. Welche Sammlung sie meinen, steht bei TMDb an
 // jedem Film (belongs_to_collection); der Metadaten-Lauf merkt sich das
 // seit Stand 20 je Film (store/film_sammlung.go). Für Filme, die schon
-// vorher zugeordnet waren, fragt Bobine es hier im Hintergrund nach —
+// vorher zugeordnet waren, fragt Bobcine es hier im Hintergrund nach —
 // ohne einen neuen vollen Metadaten-Lauf.
 //
 // Je Reihe nur so viele Filme, bis feststeht, welche Sammlung gilt
@@ -32,7 +32,7 @@ import (
 	"strings"
 	"time"
 
-	"bobine/internal/store"
+	"bobcine/internal/store"
 )
 
 // reiheSammlungPause: Luft zwischen zwei Filmen (Variable für Tests).

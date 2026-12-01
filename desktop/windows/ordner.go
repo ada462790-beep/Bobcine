@@ -1,5 +1,5 @@
-// Bobine — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Bobine-Autoren
+// Bobcine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobcine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -17,63 +17,63 @@ import (
 
 // Zwei Ordner, wie unter Windows üblich:
 //
-//	%APPDATA%\Bobine       Einstellungen: Serverliste, Fenster, Update-Stand.
+//	%APPDATA%\Bobcine       Einstellungen: Serverliste, Fenster, Update-Stand.
 //	                      Wandert bei Roaming-Profilen mit.
-//	%LOCALAPPDATA%\Bobine  WebView2 (Anmeldung, Cookies, Zwischenspeicher)
+//	%LOCALAPPDATA%\Bobcine  WebView2 (Anmeldung, Cookies, Zwischenspeicher)
 //	                      und geladene Installer. Bleibt auf dem Rechner.
 //
-// BOBINE_DESKTOP_DATEN legt beides unter einen Ordner (Selbsttest).
+// BOBCINE_DESKTOP_DATEN legt beides unter einen Ordner (Selbsttest).
 //
-// Bobine hiess früher Lumen; die Ordner hiessen dann …\Lumen. Beim ersten
+// Bobcine hiess früher Lumen; die Ordner hiessen dann …\Lumen. Beim ersten
 // Start ziehen sie um (datenUebernehmen).
 func einstellungsOrdner() string {
-	if d := umgebung("BOBINE_DESKTOP_DATEN"); d != "" {
+	if d := umgebung("BOBCINE_DESKTOP_DATEN"); d != "" {
 		return filepath.Join(d, "einstellungen")
 	}
 	if d, err := os.UserConfigDir(); err == nil {
-		return filepath.Join(d, "Bobine")
+		return filepath.Join(d, "Bobcine")
 	}
-	return filepath.Join(os.TempDir(), "Bobine")
+	return filepath.Join(os.TempDir(), "Bobcine")
 }
 
 func lokalerOrdner() string {
-	if d := umgebung("BOBINE_DESKTOP_DATEN"); d != "" {
+	if d := umgebung("BOBCINE_DESKTOP_DATEN"); d != "" {
 		return filepath.Join(d, "lokal")
 	}
 	// Unter Windows ist das %LOCALAPPDATA%.
 	if d, err := os.UserCacheDir(); err == nil {
-		return filepath.Join(d, "Bobine")
+		return filepath.Join(d, "Bobcine")
 	}
-	return filepath.Join(os.TempDir(), "Bobine")
+	return filepath.Join(os.TempDir(), "Bobcine")
 }
 
-// umgebung liest eine Umgebungsvariable BOBINE_…, sonst die alte LUMEN_….
+// umgebung liest eine Umgebungsvariable BOBCINE_…, sonst die alte LUMEN_….
 func umgebung(name string) string {
 	if v := os.Getenv(name); v != "" {
 		return v
 	}
-	if rest, ok := strings.CutPrefix(name, "BOBINE_"); ok {
+	if rest, ok := strings.CutPrefix(name, "BOBCINE_"); ok {
 		return os.Getenv("LUMEN_" + rest)
 	}
 	return ""
 }
 
-// datenUebernehmen holt die Ordner aus der Zeit, als Bobine noch Lumen
-// hiess: %APPDATA%\Lumen → %APPDATA%\Bobine (Serverliste, Fenster,
-// Update-Stand) und %LOCALAPPDATA%\Lumen → %LOCALAPPDATA%\Bobine
+// datenUebernehmen holt die Ordner aus der Zeit, als Bobcine noch Lumen
+// hiess: %APPDATA%\Lumen → %APPDATA%\Bobcine (Serverliste, Fenster,
+// Update-Stand) und %LOCALAPPDATA%\Lumen → %LOCALAPPDATA%\Bobcine
 // (WebView2-Profil mit den Anmeldungen bei den Servern). Meist hat das der
 // Installer schon getan; das hier fängt den Rest ab (etwa wenn ein Ordner
 // beim Installieren gesperrt war). Zurück kommen Zeilen fürs Protokoll.
 func datenUebernehmen() []string {
-	if umgebung("BOBINE_DESKTOP_DATEN") != "" {
+	if umgebung("BOBCINE_DESKTOP_DATEN") != "" {
 		return nil
 	}
 	var meldungen []string
 	if d, err := os.UserConfigDir(); err == nil {
-		meldungen = append(meldungen, ordnerUebernehmen(filepath.Join(d, "Lumen"), filepath.Join(d, "Bobine"), true)...)
+		meldungen = append(meldungen, ordnerUebernehmen(filepath.Join(d, "Lumen"), filepath.Join(d, "Bobcine"), true)...)
 	}
 	if d, err := os.UserCacheDir(); err == nil {
-		meldungen = append(meldungen, ordnerUebernehmen(filepath.Join(d, "Lumen"), filepath.Join(d, "Bobine"), false)...)
+		meldungen = append(meldungen, ordnerUebernehmen(filepath.Join(d, "Lumen"), filepath.Join(d, "Bobcine"), false)...)
 	}
 	return meldungen
 }

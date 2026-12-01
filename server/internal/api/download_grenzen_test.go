@@ -1,5 +1,5 @@
-// Bobine — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Bobine-Autoren
+// Bobcine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobcine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -16,7 +16,7 @@ import (
 	"testing"
 	"time"
 
-	"bobine/internal/store"
+	"bobcine/internal/store"
 )
 
 // Ohne Laufzeit: aus Grösse und Bitrate geschätzt, sonst keine Stufe. Keine
@@ -105,7 +105,7 @@ func TestDownloadAnlegenGleichzeitig(t *testing.T) {
 
 // Mit „dringend" belegt ein Profil höchstens einen Umwandlungsplatz.
 func TestDownloadDringendEinPlatzJeProfil(t *testing.T) {
-	t.Setenv("BOBINE_MAX_UMWANDLUNGEN", "3")
+	t.Setenv("BOBCINE_MAX_UMWANDLUNGEN", "3")
 	h := newHarness(t)
 	at := dlMitAttrappe(t, h)
 	_, f1 := dlFilm(h, "Eins", 1)

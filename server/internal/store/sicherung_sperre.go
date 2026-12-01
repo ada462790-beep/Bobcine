@@ -1,5 +1,5 @@
-// Bobine — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Bobine-Autoren
+// Bobcine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobcine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -10,7 +10,7 @@ package store
 // Eine Sperre für den Ordner der Sicherungen.
 //
 // Sichern (jede Nacht), Bereinigen nach „PIN zurücksetzen" (im Server im
-// Hintergrund, oder von der Kommandozeile mit „bobine zuruecksetzen",
+// Hintergrund, oder von der Kommandozeile mit „bobcine zuruecksetzen",
 // während der Server läuft) und Wiederherstellen fassen dieselben Dateien
 // an. Liefen zwei davon gleichzeitig, könnte das Bereinigen eine Datei
 // bearbeiten, die das Sichern gerade umbenennt — und die neue Sicherung

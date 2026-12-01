@@ -1,5 +1,5 @@
-// Bobine — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Bobine-Autoren
+// Bobcine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobcine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -24,7 +24,7 @@ type Ordner struct {
 }
 
 // LiesOrdner liest einen Ordner. Nur gewöhnliche Dateien zählen: Ein
-// Verweis (Symlink) könnte auf jede Datei des Rechners zeigen, und Bobine
+// Verweis (Symlink) könnte auf jede Datei des Rechners zeigen, und Bobcine
 // kopierte sie in seinen Bilderordner.
 func LiesOrdner(pfad string) *Ordner {
 	o := &Ordner{Pfad: pfad, namen: map[string]string{}}

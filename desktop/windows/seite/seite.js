@@ -1,5 +1,5 @@
-// Bobine — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Bobine-Autoren
+// Bobcine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobcine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -7,9 +7,9 @@
 
 // Die eingebaute Seite: Server hinzufügen, wählen, entfernen. Sie spricht
 // über die Brücke (bruecke.js) mit der App; die prüft die Adresse (aus Go,
-// nicht aus der Seite — ein Bobine-Server erlaubt fremden Seiten keine
+// nicht aus der Seite — ein Bobcine-Server erlaubt fremden Seiten keine
 // Abfragen, und das soll so bleiben) und merkt sich die Liste in
-// %APPDATA%\Bobine\server.json.
+// %APPDATA%\Bobcine\server.json.
 
 'use strict';
 
@@ -20,31 +20,31 @@ document.documentElement.lang = DE ? 'de' : 'en';
 // de-CH) und Englisch für alles andere. Die Texte meiden ß-Wörter, damit
 // sie auch in Deutschland und Österreich stimmen.
 const T = DE ? {
-  untertitelNeu: 'Verbinde dich mit deinem Bobine-Server.',
+  untertitelNeu: 'Verbinde dich mit deinem Bobcine-Server.',
   untertitelListe: 'Wähle einen Server.',
   listeTitel: 'Deine Server',
   neu: 'Server hinzufügen',
   formTitel: 'Server hinzufügen',
   adresse: 'Adresse',
-  hinweis: 'Die Adresse, unter der Bobine im Browser läuft – etwa 192.168.1.10:8097 oder bobine.example.org. Ohne Anschluss versucht Bobine 8097.',
+  hinweis: 'Die Adresse, unter der Bobcine im Browser läuft – etwa 192.168.1.10:8097 oder bobcine.example.org. Ohne Anschluss versucht Bobcine 8097.',
   verbinden: 'Verbinden',
   abbrechen: 'Abbrechen',
-  suche: 'Suche Bobine …',
+  suche: 'Suche Bobcine …',
   gefunden: 'Gefunden: {name}',
   entfernen: '{name} entfernen',
   entfernenFrage: 'Entfernen?',
   entfernenJa: 'Entfernen',
   aktiv: 'zuletzt gewählt',
   erneut: 'Erneut versuchen',
-  fuss: 'Bobine für Windows {v} · Server wechseln: Strg+Umschalt+S',
+  fuss: 'Bobcine für Windows {v} · Server wechseln: Strg+Umschalt+S',
   einstellungen: 'Einstellungen',
   autoUpdate: 'Updates automatisch installieren',
-  autoUpdateHinweis: 'Bobine lädt neue Fassungen selbst, prüft ihre Unterschrift und installiert sie, wenn du Bobine beendest – nie mitten in einem Film. Ist das aus, bietet Bobine Updates nur an.',
+  autoUpdateHinweis: 'Bobcine lädt neue Fassungen selbst, prüft ihre Unterschrift und installiert sie, wenn du Bobcine beendest – nie mitten in einem Film. Ist das aus, bietet Bobcine Updates nur an.',
   autoUpdateFehler: 'Die Einstellung konnte nicht gespeichert werden.',
   fehler: {
     adresse_ungueltig: 'Das sieht nicht nach einer Adresse aus. Beispiel: 192.168.1.10:8097',
     nicht_erreichbar: 'Unter dieser Adresse antwortet nichts. Läuft der Server, und ist dieser Rechner im selben Netz?',
-    kein_bobine: 'Dort antwortet etwas, aber kein Bobine-Server.',
+    kein_bobcine: 'Dort antwortet etwas, aber kein Bobcine-Server.',
     zertifikat: 'Das Zertifikat des Servers ist nicht gültig. Versuche es mit http:// statt https:// oder richte ein gültiges Zertifikat ein.',
     unbekannt: 'Das hat nicht geklappt. Versuche es noch einmal.',
   },
@@ -53,31 +53,31 @@ const T = DE ? {
     zertifikat: 'Das Zertifikat von {name} ist nicht gültig.',
   },
 } : {
-  untertitelNeu: 'Connect to your Bobine server.',
+  untertitelNeu: 'Connect to your Bobcine server.',
   untertitelListe: 'Choose a server.',
   listeTitel: 'Your Servers',
   neu: 'Add Server',
   formTitel: 'Add Server',
   adresse: 'Address',
-  hinweis: 'The address you use for Bobine in the browser – for example 192.168.1.10:8097 or bobine.example.org. Without a port, Bobine tries 8097.',
+  hinweis: 'The address you use for Bobcine in the browser – for example 192.168.1.10:8097 or bobcine.example.org. Without a port, Bobcine tries 8097.',
   verbinden: 'Connect',
   abbrechen: 'Cancel',
-  suche: 'Looking for Bobine …',
+  suche: 'Looking for Bobcine …',
   gefunden: 'Found: {name}',
   entfernen: 'Remove {name}',
   entfernenFrage: 'Remove?',
   entfernenJa: 'Remove',
   aktiv: 'last used',
   erneut: 'Try Again',
-  fuss: 'Bobine for Windows {v} · Switch server: Ctrl+Shift+S',
+  fuss: 'Bobcine for Windows {v} · Switch server: Ctrl+Shift+S',
   einstellungen: 'Settings',
   autoUpdate: 'Install updates automatically',
-  autoUpdateHinweis: 'Bobine downloads new versions itself, checks their signature and installs them when you quit Bobine – never in the middle of a movie. When this is off, Bobine only offers updates.',
+  autoUpdateHinweis: 'Bobcine downloads new versions itself, checks their signature and installs them when you quit Bobcine – never in the middle of a movie. When this is off, Bobcine only offers updates.',
   autoUpdateFehler: 'The setting couldn’t be saved.',
   fehler: {
     adresse_ungueltig: 'That doesn’t look like an address. Example: 192.168.1.10:8097',
     nicht_erreichbar: 'Nothing answers at this address. Is the server running, and is this computer on the same network?',
-    kein_bobine: 'Something answers there, but it isn’t a Bobine server.',
+    kein_bobcine: 'Something answers there, but it isn’t a Bobcine server.',
     zertifikat: 'The server’s certificate isn’t valid. Try http:// instead of https:// or set up a valid certificate.',
     unbekannt: 'That didn’t work. Please try again.',
   },

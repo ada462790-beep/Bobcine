@@ -1,5 +1,5 @@
-// Bobine — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Bobine-Autoren
+// Bobcine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobcine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -409,7 +409,7 @@ func (s *Store) DateiUmziehen(ctx context.Context, altID, neuID string) (umgezog
 // FehlendeEntfernen trägt fehlende Dateien endgültig aus — die genannten,
 // oder (ids leer) alle, die länger als die Frist fehlen — und danach
 // Filme, Folgen und Serien, an denen nichts mehr hängt. Zurück kommt die
-// Zahl der ausgetragenen Dateien. Die Dateien selbst rührt Bobine nicht an.
+// Zahl der ausgetragenen Dateien. Die Dateien selbst rührt Bobcine nicht an.
 func (s *Store) FehlendeEntfernen(ctx context.Context, ids []string) (int, error) {
 	var res sql.Result
 	var err error

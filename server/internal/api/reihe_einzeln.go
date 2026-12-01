@@ -1,5 +1,5 @@
-// Bobine — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Bobine-Autoren
+// Bobcine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobcine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -25,7 +25,7 @@ package api
 // weiter nur vorhandene Filme.
 //
 // Weil der Zwischenspeicher sonst erst beim Öffnen einer Reihe entsteht,
-// holt Bobine ihn für solche Reihen vorab (ReihenEinzelnVorholen) — beim
+// holt Bobcine ihn für solche Reihen vorab (ReihenEinzelnVorholen) — beim
 // Start und nach einem Lauf der Metadaten, nie in Abständen im Leerlauf.
 
 import (
@@ -37,8 +37,8 @@ import (
 	"sync/atomic"
 	"time"
 
-	"bobine/internal/meta"
-	"bobine/internal/store"
+	"bobcine/internal/meta"
+	"bobcine/internal/store"
 )
 
 // ---------------------------------------------------------- Teile im Speicher

@@ -1,5 +1,5 @@
-// Bobine — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Bobine-Autoren
+// Bobcine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobcine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -10,7 +10,7 @@ package scan
 // sprachKuerzel kennt die gängigen Sprachkürzel in Dateinamen von
 // Untertiteln — zweistellig (ISO 639-1, wie OpenSubtitles sie vergibt)
 // und dreistellig (ISO 639-2, wie MKV-Werkzeuge sie schreiben). Vorher
-// kannte Bobine nur Deutsch und Englisch; „Film.fr.srt" stand dann als
+// kannte Bobcine nur Deutsch und Englisch; „Film.fr.srt" stand dann als
 // „Unbekannt" im Spurmenü.
 var sprachKuerzel = map[string]string{
 	"fr": "fr", "fre": "fr", "fra": "fr", "french": "fr",

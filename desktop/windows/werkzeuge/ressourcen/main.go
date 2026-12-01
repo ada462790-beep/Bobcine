@@ -1,11 +1,11 @@
-// Bobine — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Bobine-Autoren
+// Bobcine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobcine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
 // SPDX-License-Identifier: AGPL-3.0-only
 
-// ressourcen legt aus dem Bobine-Symbol an, was Windows an einer .exe
+// ressourcen legt aus dem Bobcine-Symbol an, was Windows an einer .exe
 // sehen will, und das Symbol für den Installer:
 //
 //	go run ./werkzeuge/ressourcen -version 0.4.0
@@ -14,12 +14,12 @@
 //
 //	rsrc_windows_amd64.syso  Symbol (Nummer 1), Manifest, Versionsangaben —
 //	                         go build bindet die Datei von selbst ein
-//	installer/bobine.ico      dasselbe Symbol für den Installer (NSIS)
+//	installer/bobcine.ico      dasselbe Symbol für den Installer (NSIS)
 //
 // Beides entsteht beim Bauen und steht nicht im Repository: Eine
 // Binärdatei im Quelltext kann niemand nachlesen.
 //
-// Das Manifest sagt Windows: Bobine kann mit hoher Auflösung je Bildschirm
+// Das Manifest sagt Windows: Bobcine kann mit hoher Auflösung je Bildschirm
 // umgehen (sonst wäre alles unscharf hochgerechnet), braucht keine
 // Administratorrechte und ist für Windows 10 und neuer gebaut.
 package main
@@ -40,9 +40,9 @@ import (
 
 func main() {
 	fassung := flag.String("version", "0.0.0", "Fassung (ohne v)")
-	symbol := flag.String("symbol", "seite/symbol.png", "Bobine-Symbol als PNG (512×512)")
+	symbol := flag.String("symbol", "seite/symbol.png", "Bobcine-Symbol als PNG (512×512)")
 	syso := flag.String("syso", "rsrc_windows_amd64.syso", "Ausgabe für go build")
-	ico := flag.String("ico", "installer/bobine.ico", "Ausgabe für den Installer")
+	ico := flag.String("ico", "installer/bobcine.ico", "Ausgabe für den Installer")
 	flag.Parse()
 	if err := bauen(*fassung, *symbol, *syso, *ico); err != nil {
 		fmt.Fprintln(os.Stderr, "ressourcen:", err)
@@ -82,8 +82,8 @@ func bauen(fassung, symbolPfad, sysoPfad, icoPfad string) error {
 
 	v := zahlen(fassung)
 	rs.SetManifest(winres.AppManifest{
-		Identity:            winres.AssemblyIdentity{Name: "Bobine.Desktop", Version: v},
-		Description:         "Bobine",
+		Identity:            winres.AssemblyIdentity{Name: "Bobcine.Desktop", Version: v},
+		Description:         "Bobcine",
 		Compatibility:       winres.Win10AndAbove,
 		ExecutionLevel:      winres.AsInvoker,
 		DPIAwareness:        winres.DPIPerMonitorV2,
@@ -93,12 +93,12 @@ func bauen(fassung, symbolPfad, sysoPfad, icoPfad string) error {
 
 	vi := version.Info{FileVersion: v, ProductVersion: v}
 	for k, w := range map[string]string{
-		version.ProductName:      "Bobine",
-		version.FileDescription:  "Bobine",
-		version.CompanyName:      "Die Bobine-Autoren",
-		version.LegalCopyright:   "© 2026 Die Bobine-Autoren · AGPL-3.0-only",
-		version.OriginalFilename: "Bobine.exe",
-		version.InternalName:     "Bobine",
+		version.ProductName:      "Bobcine",
+		version.FileDescription:  "Bobcine",
+		version.CompanyName:      "Die Bobcine-Autoren",
+		version.LegalCopyright:   "© 2026 Die Bobcine-Autoren · AGPL-3.0-only",
+		version.OriginalFilename: "Bobcine.exe",
+		version.InternalName:     "Bobcine",
 		version.ProductVersion:   fassung,
 		version.FileVersion:      fassung,
 	} {

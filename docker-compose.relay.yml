@@ -1,35 +1,35 @@
 # Der Vermittler für den Fernzugriff.
 #
-# Diese Datei gehört NICHT auf das Gerät, auf dem Bobine läuft, sondern auf
+# Diese Datei gehört NICHT auf das Gerät, auf dem Bobcine läuft, sondern auf
 # eine Maschine mit öffentlicher Adresse — der billigste Mietserver genügt.
 # Der Vermittler braucht weder Platz noch Rechenleistung: er reicht Bytes
 # durch, mehr nicht.
 #
 #   1. Ein Geheimnis erzeugen:  head -c 32 /dev/urandom | base64
-#   2. In eine Datei .env daneben schreiben: BOBINE_RELAY_SECRET=…
+#   2. In eine Datei .env daneben schreiben: BOBCINE_RELAY_SECRET=…
 #   3. docker compose -f docker-compose.relay.yml up -d
 #      (das Abbild ist öffentlich, eine Anmeldung bei ghcr.io braucht es nicht)
 #   4. docker compose -f docker-compose.relay.yml logs
 #      Dort steht der Fingerabdruck.
 #   5. Geheimnis und Fingerabdruck in die Einstellungen des Heimservers
 #
-# Was dieser Dienst nicht kann: hineinsehen. Bobine verschlüsselt selbst,
+# Was dieser Dienst nicht kann: hineinsehen. Bobcine verschlüsselt selbst,
 # der Schlüssel bleibt zu Hause. Wer den Vermittler betreibt, sieht, dass
 # jemand da war und wie viele Bytes es waren — nicht wer, und nicht was.
 
 services:
-  bobine-relay:
+  bobcine-relay:
     # Das fertige Abbild — dafür genügt diese eine Datei auf dem
     # Mietserver, kein Quelltext. Statt „latest" geht auch eine feste
     # Fassung wie „0.1.20"; am besten dieselbe wie zu Hause.
-    image: ghcr.io/ada462790-beep/bobine-relay:latest
+    image: ghcr.io/ada462790-beep/bobcine-relay:latest
     pull_policy: always
     # Oder selbst bauen (braucht den Quelltext, also Zugriff auf das
     # Repository; dann image und pull_policy oben weglassen):
     # build:
     #   context: .
     #   dockerfile: server/Dockerfile.relay
-    container_name: bobine-relay
+    container_name: bobcine-relay
     restart: unless-stopped
     ports:
       # Hier kommen die Besucher an. Diese Adresse gibst du weiter.
@@ -40,13 +40,13 @@ services:
       # Nur das Zertifikat. Geht es verloren, ändert sich der
       # Fingerabdruck — und der Heimserver verbindet sich nicht mehr,
       # bis der neue eingetragen ist. Genau so soll es sein.
-      - bobine-relay-daten:/daten
+      - bobcine-relay-daten:/daten
     environment:
       - TZ=Europe/Zurich
-      - BOBINE_RELAY_SECRET=${BOBINE_RELAY_SECRET:?Bitte ein Geheimnis setzen}
+      - BOBCINE_RELAY_SECRET=${BOBCINE_RELAY_SECRET:?Bitte ein Geheimnis setzen}
       # Eine kleine Statusseite, nur im Container-Netz erreichbar.
       # Von aussen sichtbar machen nur, wenn du das wirklich willst.
-      # - BOBINE_RELAY_STATUS=:8445
+      # - BOBCINE_RELAY_STATUS=:8445
 
 volumes:
-  bobine-relay-daten:
+  bobcine-relay-daten:

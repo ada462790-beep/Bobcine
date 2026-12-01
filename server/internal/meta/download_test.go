@@ -1,5 +1,5 @@
-// Bobine — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Bobine-Autoren
+// Bobcine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobcine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -16,7 +16,7 @@ import (
 	"sync"
 	"testing"
 
-	"bobine/internal/store"
+	"bobcine/internal/store"
 )
 
 func downloadResolver(t *testing.T) *Resolver {
@@ -55,7 +55,7 @@ func TestZuGrossesBildWirdNichtAbgeschnitten(t *testing.T) {
 // Holen zwei dasselbe Bild zugleich, kommt ein ganzes Bild heraus — nicht
 // zwei Schreiber in derselben Zwischendatei.
 func TestGleichzeitigesHerunterladen(t *testing.T) {
-	bild := bytes.Repeat([]byte("bobine-bild "), 200_000) // gut 2 MB
+	bild := bytes.Repeat([]byte("bobcine-bild "), 200_000) // gut 2 MB
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		for i := 0; i < len(bild); i += 64 << 10 {
 			_, _ = w.Write(bild[i:min(i+64<<10, len(bild))])

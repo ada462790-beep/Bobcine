@@ -1,5 +1,5 @@
-// Bobine — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Bobine-Autoren
+// Bobcine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobcine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -51,7 +51,7 @@ func paket(t *testing.T, inhalt []byte) []byte {
 	var buf bytes.Buffer
 	gz := gzip.NewWriter(&buf)
 	tw := tar.NewWriter(gz)
-	if err := tw.WriteHeader(&tar.Header{Name: "bobine-linux-amd64/bobine", Mode: 0o755, Size: int64(len(inhalt)), Typeflag: tar.TypeReg}); err != nil {
+	if err := tw.WriteHeader(&tar.Header{Name: "bobcine-linux-amd64/bobcine", Mode: 0o755, Size: int64(len(inhalt)), Typeflag: tar.TypeReg}); err != nil {
 		t.Fatal(err)
 	}
 	tw.Write(inhalt)
@@ -112,7 +112,7 @@ func fakeGitHubSummen(t *testing.T, pk []byte, summen string, gutSigniert bool) 
 }
 
 func TestHerunterladenPrueftSumme(t *testing.T) {
-	if Paketname() != "bobine-linux-amd64.tar.gz" {
+	if Paketname() != "bobcine-linux-amd64.tar.gz" {
 		t.Skip("Test ist für linux/amd64 geschrieben")
 	}
 	inhalt := []byte("#!/bin/sh\necho neu\n")
@@ -167,7 +167,7 @@ func TestHerunterladenPrueftSumme(t *testing.T) {
 	}
 }
 
-// Das öffentliche Repository: kein Token, keine Anmeldung. Bobine fragt
+// Das öffentliche Repository: kein Token, keine Anmeldung. Bobcine fragt
 // ohne Authorization-Kopf und lädt über die gewöhnlichen Adressen
 // (browser_download_url), nicht über die API.
 func TestOeffentlichOhneToken(t *testing.T) {
@@ -214,7 +214,7 @@ func TestOeffentlichOhneToken(t *testing.T) {
 	if rel.Version != "9.9.9" {
 		t.Fatalf("Release %+v", rel)
 	}
-	if Paketname() != "bobine-linux-amd64.tar.gz" {
+	if Paketname() != "bobcine-linux-amd64.tar.gz" {
 		return // das Testpaket ist für linux/amd64 gebaut
 	}
 	bin, err := p.Herunterladen(context.Background(), rel, t.TempDir())
@@ -242,8 +242,8 @@ func TestEinsetzenTauschtDatei(t *testing.T) {
 	// Einsetzen arbeitet auf os.Executable — das ist hier der Testlauf.
 	// Darum nur der Kern: Umbenennen in dieselbe Richtung mit kopieren().
 	dir := t.TempDir()
-	alt := filepath.Join(dir, "bobine")
-	neu := filepath.Join(dir, "bobine-neu")
+	alt := filepath.Join(dir, "bobcine")
+	neu := filepath.Join(dir, "bobcine-neu")
 	os.WriteFile(alt, []byte("alt"), 0o755)
 	os.WriteFile(neu, []byte("neu"), 0o755)
 	if err := kopieren(neu, alt+".neu"); err != nil {
@@ -277,7 +277,7 @@ func TestKontingentIstKeinUngueltigesToken(t *testing.T) {
 // Eine ältere, echt unterschriebene Veröffentlichung unter neuem Tag
 // wieder hochgeladen: Die Unterschrift stimmt, die Fassung nicht.
 func TestAlteVeroeffentlichungUnterNeuemTag(t *testing.T) {
-	if Paketname() != "bobine-linux-amd64.tar.gz" {
+	if Paketname() != "bobcine-linux-amd64.tar.gz" {
 		t.Skip("Test ist für linux/amd64 geschrieben")
 	}
 	pk := paket(t, []byte("alt"))
@@ -348,10 +348,10 @@ func TestAlterLeserVerstehtNeueSummen(t *testing.T) {
 	}
 }
 
-// Bobine hiess früher Lumen. pruefsummen.txt trägt die Fassung darum
-// zweimal: als „# bobine-version:" und als „# lumen-version:".
+// Bobcine hiess früher Lumen. pruefsummen.txt trägt die Fassung darum
+// zweimal: als „# bobcine-version:" und als „# lumen-version:".
 func TestFassungBeideNamen(t *testing.T) {
-	beide := []byte(FassungsPraefix + " v1.0.0\n" + AltFassungsPraefix + " v1.0.0\nabc  bobine-linux-amd64.tar.gz\n")
+	beide := []byte(FassungsPraefix + " v1.0.0\n" + AltFassungsPraefix + " v1.0.0\nabc  bobcine-linux-amd64.tar.gz\n")
 	if v := SignierteFassung(beide); v != "v1.0.0" {
 		t.Fatalf("beide Zeilen: %q", v)
 	}
@@ -389,9 +389,9 @@ func TestFassungBeideNamen(t *testing.T) {
 }
 
 // Eine Veröffentlichung, die (noch) nur das Paket unter dem alten Namen
-// trägt, mit der Binärdatei „lumen" darin: Bobine setzt es trotzdem ein.
+// trägt, mit der Binärdatei „lumen" darin: Bobcine setzt es trotzdem ein.
 func TestAltesPaketWirdGenommen(t *testing.T) {
-	if Paketname() != "bobine-linux-amd64.tar.gz" {
+	if Paketname() != "bobcine-linux-amd64.tar.gz" {
 		t.Skip("Test ist für linux/amd64 geschrieben")
 	}
 	inhalt := []byte("#!/bin/sh\necho alt\n")

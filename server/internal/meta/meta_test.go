@@ -1,5 +1,5 @@
-// Bobine — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Bobine-Autoren
+// Bobcine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobcine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -16,7 +16,7 @@ import (
 )
 
 // Zuordnen ist der heikle Teil: ein falscher Treffer fällt niemandem mehr
-// auf, ein fehlender schon. Darum muss Bobine im Zweifel lieber „weiss ich
+// auf, ein fehlender schon. Darum muss Bobcine im Zweifel lieber „weiss ich
 // nicht" sagen.
 func TestBestPicksTheRightOneOrNoneAtAll(t *testing.T) {
 	cases := []struct {
@@ -312,7 +312,7 @@ func TestOMDbTomaten(t *testing.T) {
 }
 
 // „Arrow" ohne Jahr: zwei Serien gleichen Namens, eine davon kennt jeder.
-// Die nimmt Bobine, statt den Titel als „nicht erkannt" liegen zu lassen.
+// Die nimmt Bobcine, statt den Titel als „nicht erkannt" liegen zu lassen.
 func TestBekannterGewinntBeiGleichemNamen(t *testing.T) {
 	cands := []Candidate{
 		{Title: "Arrow", Year: 1990, Popularity: 1.2},

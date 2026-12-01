@@ -1,11 +1,11 @@
-// Bobine — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Bobine-Autoren
+// Bobcine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobcine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
 // SPDX-License-Identifier: AGPL-3.0-only
 
-// Package relay macht Bobine von aussen erreichbar, ohne dass im Router ein
+// Package relay macht Bobcine von aussen erreichbar, ohne dass im Router ein
 // Port offen stehen muss.
 //
 // Der Weg ist umgekehrt zu dem, was man erwartet: nicht der Besucher kommt
@@ -14,19 +14,19 @@
 // über diese Leitung Bescheid, und der Heimserver baut von sich aus eine
 // zweite Verbindung auf, durch die dann die Daten laufen.
 //
-//	Besucher ──► Vermittler ◄── Heimserver ──► Bobine
+//	Besucher ──► Vermittler ◄── Heimserver ──► Bobcine
 //	            (öffentlich)   (wählt sich     (127.0.0.1)
 //	                            nach aussen)
 //
 // # Was der Vermittler nicht sieht
 //
-// Er reicht Bytes durch, sonst nichts. Bobine verschlüsselt selbst, der
+// Er reicht Bytes durch, sonst nichts. Bobcine verschlüsselt selbst, der
 // Vermittler entschlüsselt nicht — er hat den Schlüssel gar nicht. Was
 // durch ihn läuft, sind für ihn Zufallszahlen: keine Adressen, keine
 // Titel, keine Namen. Das ist kein Versprechen, sondern eine Folge der
 // Bauweise, und relay_test.go prüft es nach.
 //
-// Das ist dieselbe Regel wie überall sonst in Bobine. Der Besitzer sieht
+// Das ist dieselbe Regel wie überall sonst in Bobcine. Der Besitzer sieht
 // nicht, wer was schaut; wer den Vermittler betreibt, erst recht nicht —
 // selbst wenn er es wollte.
 //
@@ -74,7 +74,7 @@ const (
 	// sie hoch, und alte Gegenstellen bekommen eine klare Absage statt
 	// unverständlicher Bytes.
 	//
-	// „LUMEN" bleibt, obwohl Bobine früher Lumen hiess: Server und
+	// „LUMEN" bleibt, obwohl Bobcine früher Lumen hiess: Server und
 	// Vermittler werden nicht gleichzeitig aktualisiert, und ein anderer
 	// Gruss wäre für die Gegenstelle ein fremdes Protokoll.
 	Gruss = "LUMEN-TUNNEL 1"
@@ -112,7 +112,7 @@ const (
 
 // Fehler, die beide Seiten unterscheiden müssen.
 var (
-	ErrFremdesProtokoll = errors.New("das ist kein Bobine-Tunnel")
+	ErrFremdesProtokoll = errors.New("das ist kein Bobcine-Tunnel")
 	ErrAbgelehnt        = errors.New("abgelehnt")
 	ErrGeheimnisFehlt   = errors.New("ohne Geheimnis geht es nicht")
 )

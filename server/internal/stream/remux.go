@@ -1,5 +1,5 @@
-// Bobine — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Bobine-Autoren
+// Bobcine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobcine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -15,7 +15,7 @@ package stream
 // und mitverantwortet werden will. Für einen Server, der bei anderen Leuten
 // zu Hause steht, ist das die falsche Abhängigkeit.
 //
-// Stattdessen schickt Bobine dem Browser einen Strom, den er von sich aus
+// Stattdessen schickt Bobcine dem Browser einen Strom, den er von sich aus
 // versteht: fragmentiertes MP4. Zwei Fälle:
 //
 //   - Bild und Ton kann der Browser schon, nur der Behälter passt nicht
@@ -85,7 +85,7 @@ var ErrNoCodec = fmt.Errorf("der browser bringt keinen video-decoder mit")
 //
 // Nicht jeder Browser bringt H.264 mit: manche Linux-Ausgaben von Chromium
 // und Firefox lassen die lizenzpflichtigen Decoder weg. VP9 und Opus sind
-// frei und überall dabei, wo H.264 fehlt — damit läuft Bobine auch dort.
+// frei und überall dabei, wo H.264 fehlt — damit läuft Bobcine auch dort.
 func WebM(dev Device) bool {
 	return !contains(dev.Codecs, "h264") &&
 		(contains(dev.Codecs, "vp9") || contains(dev.Codecs, "vp8"))

@@ -2,8 +2,8 @@
 # mit ins Abbild kommt. Darum stehen die Ausnahmen hier und tragen den
 # Pfad server/ davor.
 server/dist/
-server/bobine
-server/bobine-data/
+server/bobcine
+server/bobcine-data/
 server/lumen
 server/lumen-data/
 server/*.db

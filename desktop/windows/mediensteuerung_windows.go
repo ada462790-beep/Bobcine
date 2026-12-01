@@ -1,5 +1,5 @@
-// Bobine — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Bobine-Autoren
+// Bobcine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobcine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -14,7 +14,7 @@ package main
 //
 // Im Browser-Player erledigt das WebView2 (Media Session API der Web-App).
 // Spielt mpv, klingt in der Seite nichts; Chromium meldet dann keine
-// Sitzung. Darum meldet Bobine.exe sie selbst an, über
+// Sitzung. Darum meldet Bobcine.exe sie selbst an, über
 // ISystemMediaTransportControlsInterop::GetForWindow — der Weg für
 // Win32-Programme, die kein CoreWindow haben. Die Knöpfe (auch die
 // Medientasten, die Windows an die laufende Sitzung schickt) kommen als
@@ -100,7 +100,7 @@ type mediensteuerung struct {
 	status     int
 }
 
-// neueMediensteuerung meldet Bobine beim Fenster hwnd an. knopf läuft in
+// neueMediensteuerung meldet Bobcine beim Fenster hwnd an. knopf läuft in
 // einem Faden von Windows, nicht im Fenster-Thread.
 func neueMediensteuerung(hwnd uintptr, knopf func(int)) (*mediensteuerung, error) {
 	if err := winrtStarten(roInitSingle); err != nil {
@@ -170,7 +170,7 @@ func (m *mediensteuerung) zeigen(titel, unter string, naechste bool) {
 	comAufruf(anzeige, anzeigePutType, mediaTypVideo)
 	if video, hr := comObjekt(anzeige, anzeigeGetVideo); video != nil {
 		if titel == "" {
-			titel = "Bobine"
+			titel = "Bobcine"
 		}
 		comHTextSetzen(video, videoPutTitle, titel)
 		comHTextSetzen(video, videoPutSubtitle, unter)
@@ -251,7 +251,7 @@ func (m *mediensteuerung) zeit(pos, dauer float64) {
 	}
 }
 
-// aus: Die Wiedergabe ist vorbei — Bobine verschwindet aus dem Overlay.
+// aus: Die Wiedergabe ist vorbei — Bobcine verschwindet aus dem Overlay.
 func (m *mediensteuerung) aus() {
 	if m == nil || !m.an {
 		return

@@ -1,19 +1,19 @@
-# Baut Bobine für alle Plattformen und hängt die Dateien an eine
+# Baut Bobcine für alle Plattformen und hängt die Dateien an eine
 # Veröffentlichung. Ausgelöst durch einen Versions-Tag:
 #
 #     git tag v0.1.0 && git push --tags
 #
-# Bobine hiess früher Lumen. Für eine Übergangszeit hängt die
+# Bobcine hiess früher Lumen. Für eine Übergangszeit hängt die
 # Veröffentlichung darum einiges zusätzlich unter dem alten Namen an —
 # bestehende Installationen suchen genau danach:
 #   - lumen-<ziel>.tar.gz/.zip (Binärdatei „lumen" darin): das Selbst-Update
 #     von Servern mit einer Lumen-Fassung (server/internal/update);
 #   - Lumen-Setup-<fassung>-windows-x64.exe: der Update-Hinweis der
-#     Windows-App einer Lumen-Fassung (dasselbe Setup wie Bobine-Setup-…;
+#     Windows-App einer Lumen-Fassung (dasselbe Setup wie Bobcine-Setup-…;
 #     es übernimmt die Daten und entfernt die alte App);
 #   - die Zeile „# lumen-version:" in pruefsummen.txt (neben
-#     „# bobine-version:"): ohne sie setzen beide nichts ein.
-# Warum hier und nicht auf dem eigenen Rechner: Bobine bindet SQLite über C
+#     „# bobcine-version:"): ohne sie setzen beide nichts ein.
+# Warum hier und nicht auf dem eigenen Rechner: Bobcine bindet SQLite über C
 # ein. Für jede Zielplattform braucht es darum deren C-Übersetzer — und die
 # stehen auf den Maschinen von GitHub ohnehin bereit.
 
@@ -104,14 +104,14 @@ jobs:
         run: python3 tools/schnittstelle_pruefen.py
 
   apple:
-    name: BobineKit
+    name: BobcineKit
     if: ${{ !inputs.ohne_mac }}
     # Nur diese zwei Rechner — was sonst in der Eingabe steht, zählt nicht.
     runs-on: ${{ inputs.mac == 'macos-15-intel' && 'macos-15-intel' || 'macos-latest' }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - name: Tests
-        working-directory: apple/BobineKit
+        working-directory: apple/BobcineKit
         run: swift test
 
   bauen:
@@ -174,12 +174,12 @@ jobs:
           VERSION="${FASSUNG#v}"
           go build -mod=vendor -trimpath \
             -ldflags "-s -w -X main.version=${VERSION:-dev}" \
-            -o "bobine${ENDUNG}" ./cmd/bobine
+            -o "bobcine${ENDUNG}" ./cmd/bobcine
           # Der Vermittler für den Fernzugriff. Ohne cgo, weil er weder
           # SQLite noch FFmpeg braucht.
           CGO_ENABLED=0 go build -mod=vendor -trimpath \
             -ldflags "-s -w -X main.version=${VERSION:-dev}" \
-            -o "bobine-relay${ENDUNG}" ./cmd/bobine-relay
+            -o "bobcine-relay${ENDUNG}" ./cmd/bobcine-relay
 
       # Nicht die nackte Binärdatei hochladen: die AGPL verlangt, dass der
       # Lizenztext jede Kopie begleitet. Wer hier etwas herunterlädt, soll
@@ -188,18 +188,18 @@ jobs:
         if: env.AUSLASSEN != '1'
         shell: bash
         run: |
-          PAKET="bobine-${ZIEL}"
+          PAKET="bobcine-${ZIEL}"
           mkdir "$PAKET"
-          mv "server/bobine${ENDUNG}" "$PAKET/"
-          mv "server/bobine-relay${ENDUNG}" "$PAKET/"
+          mv "server/bobcine${ENDUNG}" "$PAKET/"
+          mv "server/bobcine-relay${ENDUNG}" "$PAKET/"
           cp LICENSE LICENSE-EXCEPTIONS README.md THIRD_PARTY.md DRITTSOFTWARE.md "$PAKET/"
           # Dasselbe noch einmal unter dem alten Namen (siehe oben): Ein
           # Server mit einer Lumen-Fassung sucht lumen-<ziel> und darin die
           # Datei „lumen". Es ist dieselbe Binärdatei.
           ALT="lumen-${ZIEL}"
           mkdir "$ALT"
-          cp "$PAKET/bobine${ENDUNG}" "$ALT/lumen${ENDUNG}"
-          cp "$PAKET/bobine-relay${ENDUNG}" "$ALT/lumen-relay${ENDUNG}"
+          cp "$PAKET/bobcine${ENDUNG}" "$ALT/lumen${ENDUNG}"
+          cp "$PAKET/bobcine-relay${ENDUNG}" "$ALT/lumen-relay${ENDUNG}"
           cp LICENSE LICENSE-EXCEPTIONS README.md THIRD_PARTY.md DRITTSOFTWARE.md "$ALT/"
           for P in "$PAKET" "$ALT"; do
             if [ "$ENDUNG" = ".exe" ]; then
@@ -213,10 +213,10 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: env.AUSLASSEN != '1'
         with:
-          name: bobine-${{ matrix.ziel }}
+          name: bobcine-${{ matrix.ziel }}
           path: |
-            bobine-${{ matrix.ziel }}.tar.gz
-            bobine-${{ matrix.ziel }}.zip
+            bobcine-${{ matrix.ziel }}.tar.gz
+            bobcine-${{ matrix.ziel }}.zip
             lumen-${{ matrix.ziel }}.tar.gz
             lumen-${{ matrix.ziel }}.zip
           if-no-files-found: error
@@ -240,7 +240,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       # Leer, wenn nur gebaut wird — dann versionCode 1 (android/build.gradle.kts).
-      BOBINE_FASSUNG: ${{ needs.pruefen.outputs.fassung }}
+      BOBCINE_FASSUNG: ${{ needs.pruefen.outputs.fassung }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4.9.1
@@ -262,9 +262,9 @@ jobs:
         with:
           gradle-version: '8.11.1'
 
-      - name: bobine-core prüfen
+      - name: bobcine-core prüfen
         working-directory: android
-        run: gradle :bobine-core:pruefen --no-daemon
+        run: gradle :bobcine-core:pruefen --no-daemon
 
       - name: Bauen
         working-directory: android
@@ -273,20 +273,20 @@ jobs:
       - name: Umbenennen
         run: |
           mkdir -p dateien
-          cp android/app/build/outputs/apk/debug/*.apk dateien/bobine-handy.apk
-          cp android/tv/build/outputs/apk/debug/*.apk dateien/bobine-fernseher.apk
+          cp android/app/build/outputs/apk/debug/*.apk dateien/bobcine-handy.apk
+          cp android/tv/build/outputs/apk/debug/*.apk dateien/bobcine-fernseher.apk
           ls -lh dateien
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: bobine-android
+          name: bobcine-android
           path: dateien/*.apk
           if-no-files-found: error
           retention-days: 3
 
-  # Bobine für Windows: Programm, Selbsttest und Installer — derselbe
+  # Bobcine für Windows: Programm, Selbsttest und Installer — derselbe
   # Ablauf wie bei jeder Änderung an der App (desktop.yml), hier mit der
-  # Fassungsnummer. Der Installer kommt als Artefakt bobine-windows-app
+  # Fassungsnummer. Der Installer kommt als Artefakt bobcine-windows-app
   # zurück und landet unten mit allen anderen Dateien in pruefsummen.txt.
   windows-app:
     name: Windows-App
@@ -332,9 +332,9 @@ jobs:
       - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
         with:
           go-version: '1.25'
-      # Nur die Pakete (bobine-*), nicht die Bilder des Windows-Selbsttests.
+      # Nur die Pakete (bobcine-*), nicht die Bilder des Windows-Selbsttests.
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
-        with: { path: dateien, pattern: 'bobine-*', merge-multiple: true }
+        with: { path: dateien, pattern: 'bobcine-*', merge-multiple: true }
       # Das Windows-Setup zusätzlich unter dem alten Namen: Die Windows-App
       # einer Lumen-Fassung sucht Lumen-Setup-<fassung>-windows-x64.exe. Es
       # ist dasselbe Setup; es übernimmt Serverliste und Anmeldung und
@@ -342,7 +342,7 @@ jobs:
       - name: Windows-Setup unter dem alten Namen
         run: |
           cd dateien
-          NEU="Bobine-Setup-${FASSUNG#v}-windows-x64.exe"
+          NEU="Bobcine-Setup-${FASSUNG#v}-windows-x64.exe"
           test -f "$NEU" || { echo "::error::$NEU fehlt"; ls -l; exit 1; }
           cp -- "$NEU" "Lumen-Setup-${FASSUNG#v}-windows-x64.exe"
       # Die ersten Zeilen nennen die Fassung. Sie stehen damit unter der
@@ -354,29 +354,29 @@ jobs:
         run: |
           cd dateien
           sha256sum -- * > "$RUNNER_TEMP/summen.txt"
-          { echo "# bobine-version: $FASSUNG"; echo "# lumen-version: $FASSUNG"; cat "$RUNNER_TEMP/summen.txt"; } > pruefsummen.txt
+          { echo "# bobcine-version: $FASSUNG"; echo "# lumen-version: $FASSUNG"; cat "$RUNNER_TEMP/summen.txt"; } > pruefsummen.txt
           cat pruefsummen.txt && ls -lh
-      # Die Unterschrift ist, woran ein Bobine-Server beim Selbst-Update
+      # Die Unterschrift ist, woran ein Bobcine-Server beim Selbst-Update
       # erkennt, dass das Paket von hier stammt. Ohne Schlüssel keine
       # Veröffentlichung — ein Server würde sie ohnehin nicht einsetzen.
-      # Das Geheimnis heisst neu BOBINE_SIGNIER_SCHLUESSEL; solange es nicht
+      # Das Geheimnis heisst neu BOBCINE_SIGNIER_SCHLUESSEL; solange es nicht
       # angelegt ist, gilt das alte LUMEN_SIGNIER_SCHLUESSEL (derselbe
       # Schlüssel — der öffentliche Teil ist in internal/update eingebaut).
       - name: Unterschreiben
         env:
-          BOBINE_SIGNIER_SCHLUESSEL: ${{ secrets.BOBINE_SIGNIER_SCHLUESSEL || secrets.LUMEN_SIGNIER_SCHLUESSEL }}
+          BOBCINE_SIGNIER_SCHLUESSEL: ${{ secrets.BOBCINE_SIGNIER_SCHLUESSEL || secrets.LUMEN_SIGNIER_SCHLUESSEL }}
         run: |
-          if [ -z "$BOBINE_SIGNIER_SCHLUESSEL" ]; then
-            echo "::error::Das Geheimnis BOBINE_SIGNIER_SCHLUESSEL (oder LUMEN_SIGNIER_SCHLUESSEL) fehlt (Settings → Secrets → Actions)."
+          if [ -z "$BOBCINE_SIGNIER_SCHLUESSEL" ]; then
+            echo "::error::Das Geheimnis BOBCINE_SIGNIER_SCHLUESSEL (oder LUMEN_SIGNIER_SCHLUESSEL) fehlt (Settings → Secrets → Actions)."
             exit 1
           fi
-          cd server && go run -mod=vendor ./cmd/bobine-signieren ../dateien/pruefsummen.txt
+          cd server && go run -mod=vendor ./cmd/bobcine-signieren ../dateien/pruefsummen.txt
       # Gegenprobe wie ein Server: mit dem öffentlichen Schlüssel, der in
       # internal/update eingebaut ist, und mit der Fassung. Passt das
       # Geheimnis nicht zum eingebauten Schlüssel, endet es hier — und
       # nicht still auf jedem Server, der das Update ablehnt.
       - name: Unterschrift prüfen
-        run: cd server && go run -mod=vendor ./cmd/bobine-signieren -pruefen ../dateien/pruefsummen.txt "$FASSUNG"
+        run: cd server && go run -mod=vendor ./cmd/bobcine-signieren -pruefen ../dateien/pruefsummen.txt "$FASSUNG"
       - uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2.6.2
         with:
           # Beim Tag-Weg steht die Fassung schon im Tag; beim Weg von

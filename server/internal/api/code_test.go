@@ -1,5 +1,5 @@
-// Bobine — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Bobine-Autoren
+// Bobcine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobcine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -86,7 +86,7 @@ func TestServernameUndGeraetAbmelden(t *testing.T) {
 	_ = json.Unmarshal(raw, &hello)
 	// „server" bleibt „Lumen" für Apps einer Lumen-Fassung, „produkt" ist
 	// der heutige Name (handlers.go, helloBody).
-	if hello.Server != "Lumen" || hello.Produkt != "Bobine" || hello.Name != "Mein NAS" {
+	if hello.Server != "Lumen" || hello.Produkt != "Bobcine" || hello.Name != "Mein NAS" {
 		t.Fatalf("hello: %s", raw)
 	}
 	// Ein zweites Gerät, dann dieses abmelden: das erste bleibt angemeldet.

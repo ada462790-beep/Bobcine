@@ -1,5 +1,5 @@
-// Bobine — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Bobine-Autoren
+// Bobcine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobcine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -12,7 +12,7 @@ package scan
 // Wer „Alien (1979)" in „Alien - Das unheimliche Wesen aus einer fremden
 // Welt (1979)" umbenannte, bekam zwei Filme: den alten mit Gesehen-Haken
 // und Merkliste, aber ohne Datei, und einen neuen ohne jeden Stand — und
-// Bobine bildete daraus die Filmreihe „Alien · 2 Filme". Jetzt gleicht der
+// Bobcine bildete daraus die Filmreihe „Alien · 2 Filme". Jetzt gleicht der
 // Durchlauf am Ende ab: Eine Datei, die eben verschwunden ist, und eine,
 // die eben neu aufgetaucht ist, mit derselben Grösse und derselben
 // Laufzeit (oder im selben Ordner), sind dieselbe — so halten es auch Emby
@@ -22,7 +22,7 @@ package scan
 // Nicht jedes Umbenennen ist nur ein neuer Name: Wer einen falsch
 // erkannten Film mit „{tmdb-…}", „{imdb-…}" oder „{tvdb-…}" im Namen oder
 // einem anderen Jahr bewusst einem anderen Titel zuordnet, will genau
-// nicht, dass Bobine die Datei wieder an den alten Eintrag hängt. Dann
+// nicht, dass Bobcine die Datei wieder an den alten Eintrag hängt. Dann
 // bleibt der neue Titel ein neuer — ohne den Gesehen-Stand des alten, der
 // zu einem anderen Film gehörte.
 
@@ -31,8 +31,8 @@ import (
 	"path/filepath"
 	"strings"
 
-	"bobine/internal/lokal"
-	"bobine/internal/store"
+	"bobcine/internal/lokal"
+	"bobcine/internal/store"
 )
 
 // umbenennungenErkennen gleicht die eben fehlend gewordenen Dateien (weg)

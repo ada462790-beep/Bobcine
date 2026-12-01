@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Bobine — eigener Streaming-Server fürs Heimnetz. AGPL-3.0-only.
+<!-- Bobcine — eigener Streaming-Server fürs Heimnetz. AGPL-3.0-only.
      English (United Kingdom): nur, was vom amerikanischen Englisch
      (values-en) abweicht — Schreibung, Anführungszeichen, Datum. -->
 <resources>
@@ -7,7 +7,7 @@
     <string name="die_filme_selbst_bleiben">The films themselves stay.</string>
     <string name="die_liste_verschwindet_auch_bei">The playlist will also disappear for everyone you shared it with. The films themselves stay.</string>
     <string name="dort_bist_du_jetzt_mit">You’re now signed in there with your profile. You can sign the device out at any time under ‘Sign Out Everywhere’.</string>
-    <string name="eine_farbe_eine_figur_oder">A colour, a character or your own picture — Bobine scales it down to 256 pixels.</string>
+    <string name="eine_farbe_eine_figur_oder">A colour, a character or your own picture — Bobcine scales it down to 256 pixels.</string>
     <string name="farbe_x">Colour %1$s</string>
     <string name="favorit">Favourite</string>
     <string name="favoriten">Favourites</string>
@@ -21,7 +21,7 @@
     <string name="noch_keine_lieblingsfilme_auf_einer">No favourite films yet. Tap the heart on a title page.</string>
     <string name="noch_keine_lieblingsserien_auf_einer">No favourite shows yet. Tap the heart on a title page.</string>
     <string name="noch_keine_listen_leg_eine">No playlists yet. Create one — for your next film night, say.</string>
-    <string name="noch_keine_reihen_bobine_erkennt">No franchises yet. Bobine detects them on its own as soon as two films of a franchise are there — by title (‘Part 2’, ‘II’) or, with a TMDb key, reliably via TMDb.</string>
+    <string name="noch_keine_reihen_bobcine_erkennt">No franchises yet. Bobcine detects them on its own as soon as two films of a franchise are there — by title (‘Part 2’, ‘II’) or, with a TMDb key, reliably via TMDb.</string>
     <string name="noch_leer_auf_der_seite">Still empty. Every title page has ‘Add to Playlist’.</string>
     <string name="noch_nichts_da_sobald_der">Nothing here yet. As soon as the owner adds films, they’ll appear here.</string>
     <string name="noch_nichts_heruntergeladen_auf_der">Nothing downloaded yet. The page of a film or episode shows ‘Download’ if your server allows it.</string>

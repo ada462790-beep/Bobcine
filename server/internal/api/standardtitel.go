@@ -1,5 +1,5 @@
-// Bobine — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Bobine-Autoren
+// Bobcine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobcine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -13,7 +13,7 @@ package api
 // „Staffel 2" bzw. „Folge 3" in die Datenbank (und TMDb liefert je nach
 // Metadaten-Sprache „Season 2" oder „Episode 3"). Das ist kein Titel,
 // sondern eine Nummer in Worten — und die gehört in die Sprache dessen,
-// der sie liest. Beim Ausliefern erkennt Bobine genau diese Muster und
+// der sie liest. Beim Ausliefern erkennt Bobcine genau diese Muster und
 // bildet den Text in der Sprache des Profils neu. Ein echter Name
 // („Pilot") bleibt, wie er ist. So brauchen bestehende Datenbanken keinen
 // Umbau, und die Apps zeigen einfach, was der Server schickt.
@@ -22,8 +22,8 @@ import (
 	"net/http"
 	"regexp"
 
-	"bobine/internal/sprache"
-	"bobine/internal/store"
+	"bobcine/internal/sprache"
+	"bobcine/internal/store"
 )
 
 var (

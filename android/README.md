@@ -1,28 +1,28 @@
-# Bobine für Android, Android TV und Fire TV
+# Bobcine für Android, Android TV und Fire TV
 
-Ein Projekt, drei Geräteklassen. Die Logik steckt in `bobine-core` und ist
+Ein Projekt, drei Geräteklassen. Die Logik steckt in `bobcine-core` und ist
 überall gleich; nur die Oberfläche unterscheidet sich — zu Recht: auf dem
 Fernseher gibt es keinen Zeiger, sondern einen Fokus, der springt.
 
 ```
-bobine-core/   Verbindung, Modelle, Anmeldung — reines Kotlin, kein Android
-bobine-texte/  Übersetzungen der Sätze aus bobine-core, Wahl der Sprache
+bobcine-core/   Verbindung, Modelle, Anmeldung — reines Kotlin, kein Android
+bobcine-texte/  Übersetzungen der Sätze aus bobcine-core, Wahl der Sprache
 app/           Handy und Tablet (Compose)
 tv/            Android TV und Fire TV (Compose für TV)
 ```
 
-## Von Lumen zu Bobine
+## Von Lumen zu Bobcine
 
 Früher hiess das Projekt Lumen. Mit dem neuen Namen haben die Apps
-neue Kennungen: `org.bobine.app` (Handy) und `org.bobine.tv` (Fernseher)
+neue Kennungen: `org.bobcine.app` (Handy) und `org.bobcine.tv` (Fernseher)
 statt `org.lumen.app` und `org.lumen.tv`. Android hält sie für andere Apps:
-Bobine lässt sich neben einer alten Lumen-App installieren, übernimmt aber
+Bobcine lässt sich neben einer alten Lumen-App installieren, übernimmt aber
 deren gespeicherte Server und Anmeldungen nicht. Server einmal neu eintragen,
 danach die alte Lumen-App deinstallieren.
 
 Ältere Server melden sich unter `/api/v1/hello` mit `"server":"Lumen"`,
-neuere zusätzlich mit `"produkt":"Bobine"`; die Apps erkennen beides
-(`Hello.istBobine`). Einladungslinks mit dem alten Schema `lumen://einladung/…`
+neuere zusätzlich mit `"produkt":"Bobcine"`; die Apps erkennen beides
+(`Hello.istBobcine`). Einladungslinks mit dem alten Schema `lumen://einladung/…`
 öffnen weiterhin die Handy-App.
 
 ## Öffnen
@@ -32,7 +32,7 @@ alles Nötige.
 
 ## Der Teil, der wirklich geprüft ist
 
-`bobine-core` hat **keine einzige Abhängigkeit**: eigener JSON-Leser, HTTP
+`bobcine-core` hat **keine einzige Abhängigkeit**: eigener JSON-Leser, HTTP
 über das JDK. Darum lässt es sich ohne Android, ohne Gerät und ohne Gradle
 übersetzen und testen — und genau das ist passiert:
 
@@ -67,15 +67,15 @@ sonst 4K-Material und zeigte nichts.
 ## Zwei Dinge zum Wissen
 
 **Unverschlüsseltes HTTP ist erlaubt.** Android verbietet es seit Fassung 9,
-und zwar wortlos. Bobine steht im eigenen Netz, meist unter einer IP-Adresse
+und zwar wortlos. Bobcine steht im eigenen Netz, meist unter einer IP-Adresse
 und ohne Zertifikat — ohne diese Ausnahme käme keine Verbindung zustande.
 Die naheliegende Lösung, nur private Adressbereiche freizugeben, geht nicht:
-`<domain>` vergleicht Rechnernamen, keine Adressbereiche. Wer Bobine von
+`<domain>` vergleicht Rechnernamen, keine Adressbereiche. Wer Bobcine von
 aussen erreichbar macht, sollte HTTPS davorsetzen.
 
 **Die Symbole.** Launcher-Symbol (adaptiv als Vektor, mit Monochrom-Ebene
-für Android 13), TV-Kästchen, Benachrichtigungssymbol `ic_stat_bobine` und
-`symbol-512.png` stammen aus dem Bobine-Logo („runde Filmspule"), erzeugt
+für Android 13), TV-Kästchen, Benachrichtigungssymbol `ic_stat_bobcine` und
+`symbol-512.png` stammen aus dem Bobcine-Logo („runde Filmspule"), erzeugt
 mit `logo_bauen.py`.
 
 ## Für die Stores bauen
@@ -86,9 +86,9 @@ gradle :tv:assembleRelease -PfireTv=true        # APK für den Appstore von Amaz
 ```
 
 **Signatur.** Release-Fassungen sind nie `debuggable`. Signiert werden sie
-nur, wenn die Umgebung den Schlüssel mitbringt — `BOBINE_KEYSTORE` (Pfad zur
-`.jks`), `BOBINE_KEYSTORE_PASSWORT`, `BOBINE_KEY_ALIAS`,
-`BOBINE_KEY_PASSWORT`. Fehlt etwas, bleibt Release unsigniert und Debug
+nur, wenn die Umgebung den Schlüssel mitbringt — `BOBCINE_KEYSTORE` (Pfad zur
+`.jks`), `BOBCINE_KEYSTORE_PASSWORT`, `BOBCINE_KEY_ALIAS`,
+`BOBCINE_KEY_PASSWORT`. Fehlt etwas, bleibt Release unsigniert und Debug
 signiert wie immer mit dem Debug-Schlüssel. In der CI (`apps.yml`) kommen
 die Werte aus den Geheimnissen `ANDROID_KEYSTORE_BASE64`,
 `ANDROID_KEYSTORE_PASSWORT`, `ANDROID_KEY_ALIAS` und `ANDROID_KEY_PASSWORT`;
@@ -109,8 +109,8 @@ und Updates `targetSdk 36` (Fernseher: 34). Handy und Fernseher stehen auf
 grossen Bildschirmen ohnehin übergeht).
 
 **Fassungsnummer.** `versionCode` und `versionName` kommen aus dem
-Versions-Tag: `-PbobineFassung=v1.2.3` oder die Umgebungsvariable
-`BOBINE_FASSUNG` ergibt `versionCode` 10203 und `versionName` 1.2.3
+Versions-Tag: `-PbobcineFassung=v1.2.3` oder die Umgebungsvariable
+`BOBCINE_FASSUNG` ergibt `versionCode` 10203 und `versionName` 1.2.3
 (X·10000 + Y·100 + Z, Y und Z höchstens 99). Ohne Angabe gilt
 `versionCode` 1. Die CI reicht den Tag durch (`release.yml`; in `apps.yml`
 über einen Tag oder die Eingabe beim Start von Hand).

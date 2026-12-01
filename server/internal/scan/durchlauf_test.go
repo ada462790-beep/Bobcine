@@ -1,5 +1,5 @@
-// Bobine — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Bobine-Autoren
+// Bobcine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobcine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -16,7 +16,7 @@ import (
 	"testing"
 	"time"
 
-	"bobine/internal/store"
+	"bobcine/internal/store"
 )
 
 func dateienHinlegen(t *testing.T, root string, dateien ...string) {
@@ -148,7 +148,7 @@ func TestDurchlaufOhneAenderungSchreibtNichts(t *testing.T) {
 	}
 }
 
-// Wird ein Durchlauf abgebrochen (Bobine fährt herunter), vermerkt er
+// Wird ein Durchlauf abgebrochen (Bobcine fährt herunter), vermerkt er
 // nichts als verschwunden — er hat ja nur einen Teil gesehen.
 func TestAbgebrochenerDurchlaufVermerktNichtsAlsFehlend(t *testing.T) {
 	root := t.TempDir()
@@ -174,7 +174,7 @@ func TestAbgebrochenerDurchlaufVermerktNichtsAlsFehlend(t *testing.T) {
 	for _, nach := range []int{1, 3, 7} {
 		ctx, cancel := context.WithCancel(context.Background())
 		n := 0
-		// Nach so vielen Dateien fährt Bobine herunter.
+		// Nach so vielen Dateien fährt Bobcine herunter.
 		walkDir = func(root string, fn fs.WalkDirFunc) error {
 			return filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
 				if err == nil && !d.IsDir() {

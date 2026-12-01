@@ -1,5 +1,5 @@
-// Bobine — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Bobine-Autoren
+// Bobcine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobcine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -16,7 +16,7 @@ import (
 	"testing"
 	"time"
 
-	"bobine/internal/store"
+	"bobcine/internal/store"
 )
 
 // unterwegs schickt eine Anfrage, wie sie über den Vermittler ankommt.
@@ -139,13 +139,13 @@ func TestFremderHostname(t *testing.T) {
 			t.Errorf("%s: %d", host, rec.Code)
 		}
 	}
-	t.Setenv("BOBINE_HOSTS", "kino.example.com")
+	t.Setenv("BOBCINE_HOSTS", "kino.example.com")
 	req := httptest.NewRequest("GET", "/api/v1/profiles", nil)
 	req.Host = "kino.example.com"
 	rec := httptest.NewRecorder()
 	h.api.Handler().ServeHTTP(rec, req)
 	if rec.Code == http.StatusMisdirectedRequest {
-		t.Error("BOBINE_HOSTS wird nicht beachtet")
+		t.Error("BOBCINE_HOSTS wird nicht beachtet")
 	}
 }
 

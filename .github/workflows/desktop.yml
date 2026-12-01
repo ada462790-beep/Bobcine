@@ -1,4 +1,4 @@
-# Bobine für Windows bauen: Programm, Selbsttest, Installer.
+# Bobcine für Windows bauen: Programm, Selbsttest, Installer.
 #
 # Läuft bei jeder Änderung unter desktop/windows/ (auch auf Arbeitszweigen:
 # Ohne Windows-Rechner ist das hier die einzige Stelle, an der die App
@@ -9,12 +9,12 @@
 # den Installer an die Veröffentlichung (workflow_call).
 #
 # Was entsteht:
-#   Bobine-Setup-<fassung>-windows-x64.exe   Installer (NSIS) mit libmpv, Artefakt bobine-windows-app
+#   Bobcine-Setup-<fassung>-windows-x64.exe   Installer (NSIS) mit libmpv, Artefakt bobcine-windows-app
 #   selbsttest-windows                      Bilder und Protokoll des Selbsttests
 #
 # Authenticode: Liegen die Secrets WINDOWS_CERT_PFX (die .pfx-Datei als
 # Base64, etwa `base64 -w0 zertifikat.pfx`) und WINDOWS_CERT_PASSWORD im
-# Repository, werden Bobine.exe, der Deinstaller und der Installer mit
+# Repository, werden Bobcine.exe, der Deinstaller und der Installer mit
 # signtool signiert und mit Zeitstempel versehen. Fehlen sie (etwa bei
 # einem Pull-Request von aussen), läuft alles wie bisher, nur unsigniert.
 # Die Secrets gehen nur an Läufe auf main und auf Versions-Tags (v*) — auch
@@ -42,14 +42,14 @@ on:
     paths:
       - 'desktop/windows/**'
       - '!desktop/windows/mpv/bau/**'
-      - 'server/cmd/bobine/web/**'
+      - 'server/cmd/bobcine/web/**'
       - '.github/workflows/desktop.yml'
       - 'DRITTSOFTWARE.md'
       - 'THIRD_PARTY.md'
   pull_request:
     paths:
       - 'desktop/windows/**'
-      - 'server/cmd/bobine/web/**'
+      - 'server/cmd/bobcine/web/**'
       - '.github/workflows/desktop.yml'
   workflow_dispatch:
     inputs:
@@ -109,7 +109,7 @@ jobs:
           if [ -z "$V" ]; then
             echo "FASSUNG=dev" >> "$GITHUB_ENV"
             echo "ZAHL=0.0.0" >> "$GITHUB_ENV"
-            echo "DATEI=Bobine-Setup-dev-windows-x64.exe" >> "$GITHUB_ENV"
+            echo "DATEI=Bobcine-Setup-dev-windows-x64.exe" >> "$GITHUB_ENV"
             exit 0
           fi
           if ! printf '%s' "$V" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$'; then
@@ -118,7 +118,7 @@ jobs:
           fi
           echo "FASSUNG=${V#v}" >> "$GITHUB_ENV"
           echo "ZAHL=${V#v}" >> "$GITHUB_ENV"
-          echo "DATEI=Bobine-Setup-${V#v}-windows-x64.exe" >> "$GITHUB_ENV"
+          echo "DATEI=Bobcine-Setup-${V#v}-windows-x64.exe" >> "$GITHUB_ENV"
 
       # Ob signiert wird, entscheidet allein, ob die Secrets da sind. Die
       # .pfx landet nur im Temp-Ordner des Läufers und wird am Ende
@@ -134,7 +134,7 @@ jobs:
             "SIGNIEREN=0" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
             exit 0
           }
-          $pfx = Join-Path $env:RUNNER_TEMP 'bobine-signatur.pfx'
+          $pfx = Join-Path $env:RUNNER_TEMP 'bobcine-signatur.pfx'
           [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String(($env:WINDOWS_CERT_PFX -replace '\s', '')))
           # Taugt die Datei mit diesem Passwort? Lieber hier scheitern als
           # nach zehn Minuten Selbsttest.
@@ -153,7 +153,7 @@ jobs:
           param([Parameter(Mandatory)][string]$Datei)
           $ts = if ($env:WINDOWS_TIMESTAMP_URL) { $env:WINDOWS_TIMESTAMP_URL } else { 'http://timestamp.digicert.com' }
           for ($i = 1; $i -le 3; $i++) {
-            & $env:SIGNTOOL sign /f $env:SIGNATUR_PFX /p $env:WINDOWS_CERT_PASSWORD /fd sha256 /tr $ts /td sha256 /d 'Bobine' $Datei
+            & $env:SIGNTOOL sign /f $env:SIGNATUR_PFX /p $env:WINDOWS_CERT_PASSWORD /fd sha256 /tr $ts /td sha256 /d 'Bobcine' $Datei
             if ($LASTEXITCODE -eq 0) { break }
             # Der Zeitstempeldienst ist manchmal kurz weg.
             Start-Sleep -Seconds (5 * $i)
@@ -186,10 +186,10 @@ jobs:
       - name: Bauen
         run: |
           mkdir -p dist
-          go build -trimpath -ldflags "-s -w -H windowsgui -X main.version=$FASSUNG" -o dist/Bobine.exe .
+          go build -trimpath -ldflags "-s -w -H windowsgui -X main.version=$FASSUNG" -o dist/Bobcine.exe .
           ls -l dist
 
-      # Der eigene Player (player_windows.go): libmpv-2.dll neben Bobine.exe.
+      # Der eigene Player (player_windows.go): libmpv-2.dll neben Bobcine.exe.
       # Für eine Veröffentlichung muss sie als eigene Vorab-Veröffentlichung
       # libmpv-* gepinnt sein (STRENG).
       - name: libmpv
@@ -199,13 +199,13 @@ jobs:
         run: bash mpv/laden.sh dist
 
       # Vor dem Selbsttest: Geprüft wird so die signierte Datei.
-      - name: Bobine.exe signieren
+      - name: Bobcine.exe signieren
         if: env.SIGNIEREN == '1'
         shell: pwsh
         env:
           WINDOWS_CERT_PASSWORD: ${{ (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')) && secrets.WINDOWS_CERT_PASSWORD || '' }}
           WINDOWS_TIMESTAMP_URL: ${{ vars.WINDOWS_TIMESTAMP_URL }}
-        run: '& $env:SIGNATUR_SKRIPT dist\Bobine.exe'
+        run: '& $env:SIGNATUR_SKRIPT dist\Bobcine.exe'
 
       # Ein kleiner Testfilm für den eigenen Player: MKV mit HEVC 10 Bit,
       # AC3 5.1 (de) und AC3 Stereo (en), zwei ASS-Untertitel (de, en) —
@@ -270,7 +270,7 @@ jobs:
 
       # Die App wirklich starten: Fenster, WebView2, eingebaute Seite,
       # Server hinzufügen, die echte Web-App (von einem Schein-Server, der
-      # server/cmd/bobine/web ausliefert) mit „Server wechseln", Brücke,
+      # server/cmd/bobcine/web ausliefert) mit „Server wechseln", Brücke,
       # externe Links, F11 und Player-Vollbild, der eigene Player (mpv mit
       # dem Testfilm: Bild, Zeit, Spuren, Fortschritt, Esc, Audio-Sitzung,
       # Mediensteuerung von Windows, Hardware-Beschleunigung),
@@ -279,12 +279,12 @@ jobs:
         timeout-minutes: 10
         shell: pwsh
         run: |
-          $web = (Resolve-Path ..\..\server\cmd\bobine\web).Path
+          $web = (Resolve-Path ..\..\server\cmd\bobcine\web).Path
           $film = (Resolve-Path testfilm\testfilm.mkv).Path
-          $p = Start-Process -FilePath dist\Bobine.exe -ArgumentList '--selbsttest', "$PWD\selbsttest", '--selbsttest-web', $web, '--selbsttest-film', $film -PassThru -Wait
+          $p = Start-Process -FilePath dist\Bobcine.exe -ArgumentList '--selbsttest', "$PWD\selbsttest", '--selbsttest-web', $web, '--selbsttest-film', $film -PassThru -Wait
           Get-Content selbsttest\protokoll.txt -ErrorAction SilentlyContinue
           if ($p.ExitCode -ne 0) {
-            Get-Content selbsttest\bobine.log -ErrorAction SilentlyContinue
+            Get-Content selbsttest\bobcine.log -ErrorAction SilentlyContinue
             Write-Error "Selbsttest gescheitert ($($p.ExitCode))"
             exit 1
           }
@@ -331,11 +331,11 @@ jobs:
           WINDOWS_TIMESTAMP_URL: ${{ vars.WINDOWS_TIMESTAMP_URL }}
         run: |
           # Mit Signatur: NSIS signiert den Deinstaller, bevor er in den
-          # Installer kommt (SIGNIEREN in bobine.nsi).
+          # Installer kommt (SIGNIEREN in bobcine.nsi).
           $signieren = @()
           if ($env:SIGNIEREN -eq '1') { $signieren = @("/DSIGNIEREN=$env:SIGNATUR_SKRIPT") }
-          & $env:NSIS /V3 "/DVERSION=$env:ZAHL" "/DEXE=..\dist\Bobine.exe" "/DAUSGABE=..\dist\$env:DATEI" `
-            "/DWEBVIEW2_SETUP=MicrosoftEdgeWebview2Setup.exe" "/DLIBMPV=..\dist\libmpv-2.dll" "/DDOKU=..\..\.." @signieren bobine.nsi
+          & $env:NSIS /V3 "/DVERSION=$env:ZAHL" "/DEXE=..\dist\Bobcine.exe" "/DAUSGABE=..\dist\$env:DATEI" `
+            "/DWEBVIEW2_SETUP=MicrosoftEdgeWebview2Setup.exe" "/DLIBMPV=..\dist\libmpv-2.dll" "/DDOKU=..\..\.." @signieren bobcine.nsi
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           if ($env:SIGNIEREN -eq '1') {
             & $env:SIGNATUR_SKRIPT "..\dist\$env:DATEI"
@@ -346,16 +346,16 @@ jobs:
           $dll = [math]::Round((Get-Item "..\dist\libmpv-2.dll").Length / 1MB, 1)
           "Installer: $mb MB (libmpv-2.dll ausgepackt: $dll MB)" | Tee-Object -FilePath $env:GITHUB_STEP_SUMMARY -Append
 
-      # Bobine hiess früher Lumen. Eine Lumen-Installation, wie ihr
+      # Bobcine hiess früher Lumen. Eine Lumen-Installation, wie ihr
       # Installer sie hinterliess (Programmordner, Verknüpfungen, Eintrag
-      # unter „Apps", Serverliste, WebView2-Profil), hinlegen — der Bobine-
+      # unter „Apps", Serverliste, WebView2-Profil), hinlegen — der Bobcine-
       # Installer im nächsten Schritt muss sie übernehmen und entfernen.
       - name: Lumen-Installation von früher hinlegen
         shell: pwsh
         run: |
           $alt = "$env:LOCALAPPDATA\Programs\Lumen"
           New-Item -ItemType Directory -Force $alt | Out-Null
-          Copy-Item dist\Bobine.exe "$alt\Lumen.exe"
+          Copy-Item dist\Bobcine.exe "$alt\Lumen.exe"
           Set-Content "$alt\Deinstallieren.exe" 'alt'
           Set-Content "$alt\LICENSE.txt" 'alt'
           $sh = New-Object -ComObject WScript.Shell
@@ -380,31 +380,31 @@ jobs:
         run: |
           $p = Start-Process -FilePath "dist\$env:DATEI" -ArgumentList '/S' -PassThru -Wait
           if ($p.ExitCode -ne 0) { Write-Error "Installer: $($p.ExitCode)"; exit 1 }
-          $ziel = "$env:LOCALAPPDATA\Programs\Bobine"
-          foreach ($d in "$ziel\Bobine.exe", "$ziel\libmpv-2.dll", "$ziel\Deinstallieren.exe", "$ziel\LICENSE.txt", "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Bobine.lnk") {
+          $ziel = "$env:LOCALAPPDATA\Programs\Bobcine"
+          foreach ($d in "$ziel\Bobcine.exe", "$ziel\libmpv-2.dll", "$ziel\Deinstallieren.exe", "$ziel\LICENSE.txt", "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Bobcine.lnk") {
             if (-not (Test-Path $d)) { Write-Error "fehlt: $d"; exit 1 }
           }
-          $reg = Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Bobine'
+          $reg = Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Bobcine'
           "$($reg.DisplayName) $($reg.DisplayVersion)"
-          & "$ziel\Bobine.exe" --version | Out-Host
+          & "$ziel\Bobcine.exe" --version | Out-Host
           # Lumen: übernommen und entfernt.
           $desktop = [Environment]::GetFolderPath('Desktop')
           foreach ($weg in "$env:LOCALAPPDATA\Programs\Lumen\Lumen.exe", "$env:LOCALAPPDATA\Programs\Lumen", "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Lumen.lnk", "$desktop\Lumen.lnk", 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Lumen', 'HKCU:\Software\Lumen', "$env:APPDATA\Lumen", "$env:LOCALAPPDATA\Lumen") {
             if (Test-Path $weg) { Write-Error "Lumen: liegt noch da: $weg"; exit 1 }
           }
-          if (-not (Select-String -Quiet -Path "$env:APPDATA\Bobine\server.json" -Pattern 'nas-von-frueher')) { Write-Error "Lumen: Serverliste nicht übernommen"; exit 1 }
-          if (-not (Test-Path "$env:LOCALAPPDATA\Bobine\EBWebView\Default\Cookies")) { Write-Error "Lumen: WebView2-Profil nicht übernommen"; exit 1 }
-          if (-not (Test-Path "$desktop\Bobine.lnk")) { Write-Error "Lumen hatte ein Desktop-Symbol, Bobine bekam keines"; exit 1 }
+          if (-not (Select-String -Quiet -Path "$env:APPDATA\Bobcine\server.json" -Pattern 'nas-von-frueher')) { Write-Error "Lumen: Serverliste nicht übernommen"; exit 1 }
+          if (-not (Test-Path "$env:LOCALAPPDATA\Bobcine\EBWebView\Default\Cookies")) { Write-Error "Lumen: WebView2-Profil nicht übernommen"; exit 1 }
+          if (-not (Test-Path "$desktop\Bobcine.lnk")) { Write-Error "Lumen hatte ein Desktop-Symbol, Bobcine bekam keines"; exit 1 }
           "Lumen übernommen: Serverliste, WebView2-Profil, Desktop-Symbol; alte Installation entfernt."
           # Der Deinstaller kopiert sich nach %TEMP% und kehrt sofort zurück.
           Start-Process -FilePath "$ziel\Deinstallieren.exe" -ArgumentList '/S' -Wait
-          for ($i = 0; $i -lt 30 -and (Test-Path "$ziel\Bobine.exe"); $i++) { Start-Sleep -Milliseconds 500 }
-          if (Test-Path "$ziel\Bobine.exe") { Write-Error "Deinstallation liess Bobine.exe zurück"; exit 1 }
+          for ($i = 0; $i -lt 30 -and (Test-Path "$ziel\Bobcine.exe"); $i++) { Start-Sleep -Milliseconds 500 }
+          if (Test-Path "$ziel\Bobcine.exe") { Write-Error "Deinstallation liess Bobcine.exe zurück"; exit 1 }
           if (Test-Path "$ziel\libmpv-2.dll") { Write-Error "Deinstallation liess libmpv-2.dll zurück"; exit 1 }
-          if (Test-Path "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Bobine.lnk") { Write-Error "Startmenü-Eintrag blieb"; exit 1 }
-          if (Test-Path "$desktop\Bobine.lnk") { Write-Error "Desktop-Symbol blieb"; exit 1 }
+          if (Test-Path "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Bobcine.lnk") { Write-Error "Startmenü-Eintrag blieb"; exit 1 }
+          if (Test-Path "$desktop\Bobcine.lnk") { Write-Error "Desktop-Symbol blieb"; exit 1 }
           # Ohne Rückfrage (/S) bleiben die Daten.
-          if (-not (Test-Path "$env:APPDATA\Bobine\server.json")) { Write-Error "Deinstallation löschte die Serverliste"; exit 1 }
+          if (-not (Test-Path "$env:APPDATA\Bobcine\server.json")) { Write-Error "Deinstallation löschte die Serverliste"; exit 1 }
           "Installieren und Entfernen in Ordnung."
 
       - name: Signatur aufräumen
@@ -414,7 +414,7 @@ jobs:
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: bobine-windows-app
+          name: bobcine-windows-app
           path: desktop/windows/dist/${{ env.DATEI }}
           if-no-files-found: error
           retention-days: 7

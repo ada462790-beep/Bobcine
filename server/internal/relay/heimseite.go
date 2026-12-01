@@ -1,5 +1,5 @@
-// Bobine — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Bobine-Autoren
+// Bobcine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobcine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -24,7 +24,7 @@ import (
 )
 
 // Heimseite hält die Leitung zum Vermittler und baut auf dessen Zuruf hin
-// den Weg zu Bobine auf.
+// den Weg zu Bobcine auf.
 //
 // Das Wählen geht immer von hier aus. Darum braucht der Router keine
 // Portfreigabe: für ihn ist das eine ganz gewöhnliche ausgehende
@@ -37,7 +37,7 @@ type Heimseite struct {
 	// Geheimnis muss auf beiden Seiten dasselbe sein.
 	Geheimnis string
 
-	// Ziel ist, wohin die Daten im Heimnetz gehen — normalerweise Bobine
+	// Ziel ist, wohin die Daten im Heimnetz gehen — normalerweise Bobcine
 	// selbst, also "127.0.0.1:8097".
 	Ziel string
 
@@ -56,7 +56,7 @@ type Heimseite struct {
 
 	// MaxDatenwege begrenzt, wie viele Datenwege gleichzeitig offen sind.
 	// Jeder kostet hier zwei Verbindungen — eine zum Vermittler, eine zu
-	// Bobine. Der Vermittler hat eigene Grenzen, aber auf die allein soll
+	// Bobcine. Der Vermittler hat eigene Grenzen, aber auf die allein soll
 	// sich der Heimserver nicht verlassen: ein Vermittler, der aus dem
 	// Tritt ist oder dem jemand anderes die Leitung abgenommen hat, könnte
 	// sonst mit OEFFNE-Zeilen beliebig viele Verbindungen aus dem Heimnetz
@@ -234,7 +234,7 @@ func (h *Heimseite) einmalVerbinden(ctx context.Context) error {
 }
 
 // datenwegBauen wählt ein zweites Mal hinaus und hängt die Verbindung an
-// Bobine im Heimnetz.
+// Bobcine im Heimnetz.
 func (h *Heimseite) datenwegBauen(ctx context.Context, kennung string) {
 	c, err := h.waehlen(ctx)
 	if err != nil {
@@ -254,7 +254,7 @@ func (h *Heimseite) datenwegBauen(ctx context.Context, kennung string) {
 	d := net.Dialer{Timeout: 10 * time.Second}
 	heim, err := d.DialContext(ctx, "tcp", h.Ziel)
 	if err != nil {
-		h.Log.Error("Bobine selbst nicht erreichbar", "ziel", h.Ziel, "grund", kurz(err))
+		h.Log.Error("Bobcine selbst nicht erreichbar", "ziel", h.Ziel, "grund", kurz(err))
 		return
 	}
 	defer func() { _ = heim.Close() }()

@@ -1,9 +1,9 @@
-# Bobine — Bauen und Ausliefern
+# Bobcine — Bauen und Ausliefern
 #
-# make            baut Bobine für diesen Rechner
+# make            baut Bobcine für diesen Rechner
 # make relay      baut den Vermittler für den Fernzugriff
 # make test       alle Tests
-# make run        startet Bobine mit einem Datenordner im Projekt
+# make run        startet Bobcine mit einem Datenordner im Projekt
 # make docker     baut die Docker-Abbilder
 # make release    baut für alle Plattformen (braucht Cross-Compiler, s.u.)
 
@@ -11,8 +11,8 @@ VERSION ?= 0.1.0
 LDFLAGS  = -s -w -X main.version=$(VERSION)
 GOFLAGS  = -mod=vendor -trimpath
 
-BIN     = bobine
-RELAY   = bobine-relay
+BIN     = bobcine
+RELAY   = bobcine-relay
 DIST    = dist
 
 .PHONY: all relay test run tidy clean docker release help
@@ -20,7 +20,7 @@ DIST    = dist
 all: $(BIN)
 
 $(BIN):
-	CGO_ENABLED=1 go build $(GOFLAGS) -ldflags "$(LDFLAGS)" -o $(BIN) ./cmd/bobine
+	CGO_ENABLED=1 go build $(GOFLAGS) -ldflags "$(LDFLAGS)" -o $(BIN) ./cmd/bobcine
 	@echo "Fertig: ./$(BIN) ($$(du -h $(BIN) | cut -f1)) — Oberfläche ist mit drin."
 
 # Der Vermittler braucht weder SQLite noch FFmpeg — darum ohne cgo, und
@@ -29,30 +29,30 @@ $(BIN):
 relay: $(RELAY)
 
 $(RELAY):
-	CGO_ENABLED=0 go build $(GOFLAGS) -ldflags "$(LDFLAGS)" -o $(RELAY) ./cmd/bobine-relay
+	CGO_ENABLED=0 go build $(GOFLAGS) -ldflags "$(LDFLAGS)" -o $(RELAY) ./cmd/bobcine-relay
 	@echo "Fertig: ./$(RELAY) ($$(du -h $(RELAY) | cut -f1)) — läuft auf dem Mietserver."
 
 test:
 	go test $(GOFLAGS) ./...
 
 run: $(BIN)
-	./$(BIN) --data ./bobine-data --addr :8097 -v
+	./$(BIN) --data ./bobcine-data --addr :8097 -v
 
 tidy:
 	go mod tidy && go mod vendor
 
 clean:
-	rm -rf $(BIN) $(RELAY) $(DIST) bobine-data
+	rm -rf $(BIN) $(RELAY) $(DIST) bobcine-data
 
 # Vom Wurzelverzeichnis aus bauen, damit LICENSE mit ins Abbild kommt —
 # die AGPL verlangt, dass der Lizenztext jede Kopie begleitet.
 docker:
-	docker build -f Dockerfile -t bobine:$(VERSION) -t bobine:latest ..
-	docker build -f Dockerfile.relay -t bobine-relay:$(VERSION) -t bobine-relay:latest ..
+	docker build -f Dockerfile -t bobcine:$(VERSION) -t bobcine:latest ..
+	docker build -f Dockerfile.relay -t bobcine-relay:$(VERSION) -t bobcine-relay:latest ..
 
 # ---------------------------------------------------------------- Ausliefern
 #
-# Bobine bindet SQLite über C ein. Das macht den Server schnell und sparsam,
+# Bobcine bindet SQLite über C ein. Das macht den Server schnell und sparsam,
 # heisst aber: für eine andere Plattform braucht es deren C-Übersetzer.
 #
 # Der bequemste Weg ist Zig — ein Programm, das für alle Ziele übersetzen
@@ -72,9 +72,9 @@ define build_target
 	@echo "→ $(1)/$(2)"
 	@mkdir -p $(DIST)/$(BIN)-$(1)-$(2)
 	@GOOS=$(1) GOARCH=$(2) CGO_ENABLED=1 CC="$(3)" \
-		go build $(GOFLAGS) -ldflags "$(LDFLAGS)" -o $(DIST)/$(BIN)-$(1)-$(2)/$(BIN)$(4) ./cmd/bobine
+		go build $(GOFLAGS) -ldflags "$(LDFLAGS)" -o $(DIST)/$(BIN)-$(1)-$(2)/$(BIN)$(4) ./cmd/bobcine
 	@GOOS=$(1) GOARCH=$(2) CGO_ENABLED=0 \
-		go build $(GOFLAGS) -ldflags "$(LDFLAGS)" -o $(DIST)/$(BIN)-$(1)-$(2)/$(RELAY)$(4) ./cmd/bobine-relay
+		go build $(GOFLAGS) -ldflags "$(LDFLAGS)" -o $(DIST)/$(BIN)-$(1)-$(2)/$(RELAY)$(4) ./cmd/bobcine-relay
 	@cp ../LICENSE ../README.md $(DIST)/$(BIN)-$(1)-$(2)/
 	@cd $(DIST) && tar czf $(BIN)-$(1)-$(2).tar.gz $(BIN)-$(1)-$(2) && rm -rf $(BIN)-$(1)-$(2)
 endef

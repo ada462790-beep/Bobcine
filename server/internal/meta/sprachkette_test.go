@@ -1,5 +1,5 @@
-// Bobine — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Bobine-Autoren
+// Bobcine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobcine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -16,7 +16,7 @@ import (
 	"sync"
 	"testing"
 
-	"bobine/internal/store"
+	"bobcine/internal/store"
 )
 
 const (
@@ -260,7 +260,7 @@ func TestSprachketteSerie(t *testing.T) {
 	}
 }
 
-// Reihen: ohne Beschreibung für de-CH fragt Bobine die Übersetzungen der
+// Reihen: ohne Beschreibung für de-CH fragt Bobcine die Übersetzungen der
 // Reihe — und nur dann.
 func TestSprachketteReihe(t *testing.T) {
 	srv, gefragt := sprachQuelle(t)

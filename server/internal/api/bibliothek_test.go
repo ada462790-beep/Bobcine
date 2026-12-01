@@ -1,5 +1,5 @@
-// Bobine — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Bobine-Autoren
+// Bobcine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobcine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -52,7 +52,7 @@ func TestBibliothekMitUntauglichemPfad(t *testing.T) {
 	}
 
 	// Eine unbekannte Art wird abgelehnt, statt still als Serien zu gelten.
-	// Musik und Fotos gibt es nicht mehr: Bobine ist für Filme und Serien.
+	// Musik und Fotos gibt es nicht mehr: Bobcine ist für Filme und Serien.
 	for _, art := range []string{"photos", "photo", "music"} {
 		body, _ := json.Marshal(map[string]string{
 			"name": "X", "kind": art, "path": t.TempDir()})
@@ -269,7 +269,7 @@ func TestPruefenOhneOrdnerWirdAbgelehnt(t *testing.T) {
 	}
 }
 
-// Darf Bobine in einen Ordner nicht hinein, sagt der Wähler das — statt
+// Darf Bobcine in einen Ordner nicht hinein, sagt der Wähler das — statt
 // „keine Videos", worauf niemand die Rechte als Grund vermutet.
 func TestOrdnerOhneZugriff(t *testing.T) {
 	if os.Getuid() == 0 {

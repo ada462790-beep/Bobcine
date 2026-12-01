@@ -1,5 +1,5 @@
-// Bobine — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Bobine-Autoren
+// Bobcine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobcine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -7,7 +7,7 @@
 
 package store
 
-// Übernahme der Dateinamen aus der Zeit, als Bobine Lumen hiess.
+// Übernahme der Dateinamen aus der Zeit, als Bobcine Lumen hiess.
 //
 // Die Datenbank hiess lumen.db, die täglichen Sicherungen
 // sicherungen/lumen-1.db und lumen-2.db. Beim ersten Start nach dem Update
@@ -17,11 +17,11 @@ package store
 //
 // Reihenfolge, falls mittendrin der Strom ausfällt: erst die Hilfsdateien
 // (-wal, -shm, -journal und die Begleiter wie .vor-umbau), zuletzt die
-// Datenbank selbst. Solange lumen.db noch da ist und bobine.db nicht,
+// Datenbank selbst. Solange lumen.db noch da ist und bobcine.db nicht,
 // beginnt der nächste Start einfach von vorn; ein schon umbenanntes
-// bobine.db-wal gehört dann wieder zur richtigen Datei, sobald lumen.db
+// bobcine.db-wal gehört dann wieder zur richtigen Datei, sobald lumen.db
 // folgt. Klappt das Umbenennen der Datenbank nicht (etwa ein schreibgeschützter
-// Ordner), werden die Hilfsdateien zurückbenannt, und Bobine arbeitet mit
+// Ordner), werden die Hilfsdateien zurückbenannt, und Bobcine arbeitet mit
 // lumen.db weiter — Hauptsache, die Daten sind da.
 
 import (
@@ -34,8 +34,8 @@ import (
 
 const (
 	// DateiName ist die Datenbank im Datenordner.
-	DateiName = "bobine.db"
-	// AltDateiName hiess sie, als Bobine noch Lumen hiess.
+	DateiName = "bobcine.db"
+	// AltDateiName hiess sie, als Bobcine noch Lumen hiess.
 	AltDateiName = "lumen.db"
 )
 
@@ -43,7 +43,7 @@ const (
 // mit ihr umziehen, sonst sieht SQLite sie nicht mehr.
 var sqliteBegleiter = []string{"-wal", "-shm", "-journal"}
 
-// Begleiter, die Bobine selbst neben die Datenbank legt (store.go,
+// Begleiter, die Bobcine selbst neben die Datenbank legt (store.go,
 // sicherung.go). Eine Sicherung zum Wiederherstellen kann auch erst nach dem
 // Update nach einer älteren Anleitung als lumen.db.wiederherstellen
 // hingelegt werden — darum werden diese bei jedem Start nachgezogen.
@@ -53,9 +53,9 @@ var eigeneBegleiter = []string{
 }
 
 // Pfad sagt, unter welchem Namen die Datenbank in dataDir liegt, ohne etwas
-// umzubenennen: bobine.db, sonst ein vorhandenes lumen.db, sonst bobine.db
+// umzubenennen: bobcine.db, sonst ein vorhandenes lumen.db, sonst bobcine.db
 // (neu). Für Werkzeuge, die neben dem laufenden Server arbeiten
-// („bobine zuruecksetzen").
+// („bobcine zuruecksetzen").
 func Pfad(dataDir string) string {
 	neu := filepath.Join(dataDir, DateiName)
 	if vorhanden(neu) {
@@ -85,15 +85,15 @@ func AltNamenUebernehmen(dataDir string, meldung func(string)) (string, error) {
 		// Beide da: Meist war jemand nach dem Update kurz zurück auf einer
 		// Lumen-Fassung (die wieder lumen.db anlegte oder eine Sicherung
 		// als lumen.db einspielte) und kommt jetzt wieder. Dann ist
-		// lumen.db der neuere Stand. Die ältere bobine.db wird nicht
-		// gelöscht, sondern als bobine.db.vor-lumen beiseitegelegt.
+		// lumen.db der neuere Stand. Die ältere bobcine.db wird nicht
+		// gelöscht, sondern als bobcine.db.vor-lumen beiseitegelegt.
 		if !neuerAls(alt, neu) {
-			meldung(fmt.Sprintf("%s und %s liegen beide im Datenordner — Bobine nimmt das neuere %s, %s bleibt unberührt", DateiName, AltDateiName, DateiName, AltDateiName))
+			meldung(fmt.Sprintf("%s und %s liegen beide im Datenordner — Bobcine nimmt das neuere %s, %s bleibt unberührt", DateiName, AltDateiName, DateiName, AltDateiName))
 			begleiterNachziehen(alt, neu, eigeneBegleiter, meldung)
 			return neu, nil
 		}
 		if err := beiseite(neu, neu+".vor-lumen"); err != nil {
-			meldung(fmt.Sprintf("%s ist neuer als %s, aber %s liess sich nicht beiseitelegen (%v) — Bobine nimmt %s", AltDateiName, DateiName, DateiName, err, AltDateiName))
+			meldung(fmt.Sprintf("%s ist neuer als %s, aber %s liess sich nicht beiseitelegen (%v) — Bobcine nimmt %s", AltDateiName, DateiName, DateiName, err, AltDateiName))
 			return alt, nil
 		}
 		meldung(fmt.Sprintf("%s ist neuer als %s — die ältere %s liegt jetzt als %s.vor-lumen daneben", AltDateiName, DateiName, DateiName, DateiName))
@@ -111,7 +111,7 @@ func AltNamenUebernehmen(dataDir string, meldung func(string)) (string, error) {
 	// Nur lumen.db: übernehmen. Erst alles aus dem Write-Ahead-Log in die
 	// Datei, damit -wal und -shm danach leer oder weg sind.
 	if err := abschliessen(alt); err != nil {
-		meldung(fmt.Sprintf("%s liess sich vor dem Umbenennen nicht abschliessen (%v) — Bobine arbeitet mit %s weiter", AltDateiName, err, AltDateiName))
+		meldung(fmt.Sprintf("%s liess sich vor dem Umbenennen nicht abschliessen (%v) — Bobcine arbeitet mit %s weiter", AltDateiName, err, AltDateiName))
 		return alt, nil
 	}
 	var verschoben []string
@@ -136,12 +136,12 @@ func AltNamenUebernehmen(dataDir string, meldung func(string)) (string, error) {
 		}
 		if err := os.Rename(alt+e, neu+e); err != nil {
 			zurueck()
-			meldung(fmt.Sprintf("%s liess sich nicht umbenennen (%v) — Bobine arbeitet mit %s weiter", filepath.Base(alt+e), err, AltDateiName))
+			meldung(fmt.Sprintf("%s liess sich nicht umbenennen (%v) — Bobcine arbeitet mit %s weiter", filepath.Base(alt+e), err, AltDateiName))
 			return alt, nil
 		}
 		verschoben = append(verschoben, e)
 	}
-	// Ein verwaistes bobine.db-wal ohne passende lumen.db-wal darf nicht
+	// Ein verwaistes bobcine.db-wal ohne passende lumen.db-wal darf nicht
 	// an die übernommene Datei geraten.
 	for _, e := range sqliteBegleiter {
 		if !enthaelt(verschoben, e) && vorhanden(neu+e) {
@@ -150,7 +150,7 @@ func AltNamenUebernehmen(dataDir string, meldung func(string)) (string, error) {
 	}
 	if err := os.Rename(alt, neu); err != nil {
 		zurueck()
-		meldung(fmt.Sprintf("%s liess sich nicht in %s umbenennen (%v) — Bobine arbeitet mit %s weiter", AltDateiName, DateiName, err, AltDateiName))
+		meldung(fmt.Sprintf("%s liess sich nicht in %s umbenennen (%v) — Bobcine arbeitet mit %s weiter", AltDateiName, DateiName, err, AltDateiName))
 		return alt, nil
 	}
 	meldung(fmt.Sprintf("Datenbank übernommen: %s heisst jetzt %s", AltDateiName, DateiName))
@@ -216,10 +216,10 @@ func begleiterNachziehen(alt, neu string, endungen []string, meldung func(string
 	}
 }
 
-// sicherungenUebernehmen benennt sicherungen/lumen-N.db in bobine-N.db um,
+// sicherungenUebernehmen benennt sicherungen/lumen-N.db in bobcine-N.db um,
 // wo es die neue noch nicht gibt. Gibt es sie schon, fliegt die alte weg:
-// Mehr als die Generationen, die Bobine hält, soll nicht herumliegen — und
-// eine Sicherung, die Bobine nicht kennt, erreicht auch das Bereinigen beim
+// Mehr als die Generationen, die Bobcine hält, soll nicht herumliegen — und
+// eine Sicherung, die Bobcine nicht kennt, erreicht auch das Bereinigen beim
 // Zurücksetzen einer PIN nicht (DATENSCHUTZ.md). Reste eines abgebrochenen
 // Sicherns (lumen-neu.db) fliegen ebenfalls weg.
 func sicherungenUebernehmen(ordner string, meldung func(string)) {
@@ -241,7 +241,7 @@ func sicherungenUebernehmen(ordner string, meldung func(string)) {
 	}
 	_ = os.Remove(filepath.Join(ordner, "lumen-neu.db"))
 	if n > 0 {
-		meldung(fmt.Sprintf("%d Sicherungen übernommen (lumen-N.db heisst jetzt bobine-N.db)", n))
+		meldung(fmt.Sprintf("%d Sicherungen übernommen (lumen-N.db heisst jetzt bobcine-N.db)", n))
 	}
 }
 

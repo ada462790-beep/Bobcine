@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Bobine — eigener Streaming-Server fürs Heimnetz.
-# Copyright (C) 2026 Die Bobine-Autoren
+# Bobcine — eigener Streaming-Server fürs Heimnetz.
+# Copyright (C) 2026 Die Bobcine-Autoren
 # SPDX-License-Identifier: AGPL-3.0-only
 #
 # Baut libmpv-2.dll für Windows x86-64 selbst — aus genau den Quellen in
@@ -146,13 +146,13 @@ quellen() {
   cp "$HIER"/pakete.txt "$HIER"/bauen.sh "$HIER"/cross.txt "$HIER"/toolchain.cmake "$WURZEL/bau-dateien/"
   [ -f "$HIER/LIZENZ.txt" ] && cp "$HIER/LIZENZ.txt" "$WURZEL/bau-dateien/"
   {
-    echo "Quelltext der libmpv-2.dll im Installer von Bobine für Windows."
+    echo "Quelltext der libmpv-2.dll im Installer von Bobcine für Windows."
     echo
     echo "src/          die Quellen, genau so, wie sie gebaut werden (ohne .git)"
     echo "bau-dateien/  das Bau-Skript (bauen.sh), Pin-Liste, Cross-Dateien"
     echo
     echo "Nachbauen: Archiv nach /bau auspacken, im Debian-Abbild aus"
-    echo ".github/workflows/libmpv.yml von Bobine (debian:trixie, per Digest"
+    echo ".github/workflows/libmpv.yml von Bobcine (debian:trixie, per Digest"
     echo "gepinnt) als root: bash /bau/bau-dateien/bauen.sh werkzeug && bash /bau/bau-dateien/bauen.sh bauen"
     echo
     verzeichnis
@@ -291,7 +291,7 @@ bauen() {
   meld "Bauen: mpv"
   rm -rf "$BAU/mpv"
   # Alles statisch in die eine DLL (auch libgcc, libstdc++, winpthreads):
-  # neben Bobine.exe liegt nur libmpv-2.dll.
+  # neben Bobcine.exe liegt nur libmpv-2.dll.
   meson setup "$BAU/mpv" "$SRC/mpv" --cross-file "$HIER/cross.txt" --prefix "$PREFIX" --libdir lib \
     --buildtype release --default-library shared -Dprefer_static=true -Db_ndebug=true --wrap-mode nodownload \
     -Dc_link_args=-static -Dcpp_link_args=-static \
@@ -334,7 +334,7 @@ bauen() {
 fertig() {
   meld "Prüfsummen und LIESMICH"
   {
-    echo "libmpv-2.dll für Bobine (Windows x86-64), selbst gebaut aus festen Quellen."
+    echo "libmpv-2.dll für Bobcine (Windows x86-64), selbst gebaut aus festen Quellen."
     echo
     echo "Dateien:"
     (cd "$AUS" && sha256sum libmpv-2.dll libmpv-quellen.tar.xz | sed 's/^/  /')

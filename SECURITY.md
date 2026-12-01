@@ -5,17 +5,17 @@
 ## Eine Sicherheitslücke melden
 
 **Bitte nicht als öffentliches Issue, Diskussion oder Pull-Request.** Eine
-öffentlich beschriebene Lücke trifft jeden Bobine-Server, bevor es eine
+öffentlich beschriebene Lücke trifft jeden Bobcine-Server, bevor es eine
 behobene Fassung gibt.
 
 Stattdessen vertraulich über GitHub melden:
-**[Report a vulnerability](https://github.com/ada462790-beep/bobine/security/advisories/new)**
+**[Report a vulnerability](https://github.com/ada462790-beep/bobcine/security/advisories/new)**
 (Reiter *Security* im Repository › *Report a vulnerability*). Die Meldung
 sehen nur die Betreuer des Projekts.
 
 Hilfreich sind:
 
-- welche Fassung betroffen ist (Einstellungen › Über Bobine) und wie Bobine
+- welche Fassung betroffen ist (Einstellungen › Über Bobcine) und wie Bobcine
   läuft (Docker, Paket, App),
 - was ein Angreifer tun kann und welche Voraussetzungen er braucht
   (im Heimnetz, von unterwegs, mit oder ohne Konto),
@@ -46,11 +46,11 @@ als neue Fassung, nicht für ältere.
 
 **Please do not open a public issue, discussion or pull request.** Report
 privately through GitHub instead:
-**[Report a vulnerability](https://github.com/ada462790-beep/bobine/security/advisories/new)**
+**[Report a vulnerability](https://github.com/ada462790-beep/bobcine/security/advisories/new)**
 (*Security* tab › *Report a vulnerability*). Only the project maintainers
 can see it.
 
-Please include the affected version, how Bobine is run, what an attacker can
+Please include the affected version, how Bobcine is run, what an attacker can
 do and under which conditions, and steps to reproduce — without real
 addresses, names or credentials. We will acknowledge your report as soon as
 possible, work with you in the private advisory and publish a fixed version

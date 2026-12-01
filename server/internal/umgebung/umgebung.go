@@ -1,5 +1,5 @@
-// Bobine — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Bobine-Autoren
+// Bobcine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobcine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -7,11 +7,11 @@
 
 // Package umgebung liest die Umgebungsvariablen des Servers.
 //
-// Bobine hiess früher Lumen. Die Variablen heissen jetzt BOBINE_…; die
+// Bobcine hiess früher Lumen. Die Variablen heissen jetzt BOBCINE_…; die
 // alten LUMEN_… gelten weiter, damit eine docker-compose.yml oder ein
 // Dienst von früher nach dem Update genauso läuft wie vorher. Steht
-// beides da, gilt BOBINE_…. Ein leerer Wert zählt als nicht gesetzt —
-// eine Vorlage mit „BOBINE_X=${BOBINE_X:-}" soll ein gesetztes LUMEN_X
+// beides da, gilt BOBCINE_…. Ein leerer Wert zählt als nicht gesetzt —
+// eine Vorlage mit „BOBCINE_X=${BOBCINE_X:-}" soll ein gesetztes LUMEN_X
 // nicht verdecken.
 package umgebung
 
@@ -22,11 +22,11 @@ import (
 
 // Praefix ist der neue Anfang, AltPraefix der von früher.
 const (
-	Praefix    = "BOBINE_"
+	Praefix    = "BOBCINE_"
 	AltPraefix = "LUMEN_"
 )
 
-// Alt gibt zum neuen Namen (BOBINE_X) den alten (LUMEN_X). Namen ohne den
+// Alt gibt zum neuen Namen (BOBCINE_X) den alten (LUMEN_X). Namen ohne den
 // neuen Anfang bleiben, wie sie sind.
 func Alt(name string) string {
 	if rest, ok := strings.CutPrefix(name, Praefix); ok {
@@ -35,7 +35,7 @@ func Alt(name string) string {
 	return name
 }
 
-// Suchen liest name (BOBINE_X), sonst den alten Namen (LUMEN_X). ok sagt,
+// Suchen liest name (BOBCINE_X), sonst den alten Namen (LUMEN_X). ok sagt,
 // ob einer von beiden einen nicht leeren Wert hat.
 func Suchen(name string) (string, bool) {
 	if v := os.Getenv(name); v != "" {
@@ -49,7 +49,7 @@ func Suchen(name string) (string, bool) {
 	return "", false
 }
 
-// Wert liest name (BOBINE_X), sonst den alten Namen (LUMEN_X); leer, wenn
+// Wert liest name (BOBCINE_X), sonst den alten Namen (LUMEN_X); leer, wenn
 // keiner gesetzt ist.
 func Wert(name string) string {
 	v, _ := Suchen(name)

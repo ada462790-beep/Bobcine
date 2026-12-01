@@ -1,5 +1,5 @@
-// Bobine — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Bobine-Autoren
+// Bobcine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobcine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -114,7 +114,7 @@ type UebernahmeErgebnis struct {
 	Angefangen  int `json:"angefangen"`
 	Favoriten   int `json:"favoriten"`
 	Bewertungen int `json:"bewertungen"`
-	// Unveraendert: schon in Bobine (gesehen, weiter oder bewertet) —
+	// Unveraendert: schon in Bobcine (gesehen, weiter oder bewertet) —
 	// nichts überschrieben.
 	Unveraendert int `json:"unveraendert"`
 }
@@ -128,10 +128,10 @@ type UebernahmeArten struct {
 // oder nichts, in einer Transaktion. Mit probe = true wird nur gezählt
 // und am Ende zurückgerollt (für die Vorschau).
 //
-// Was in Bobine schon steht, wird nie verschlechtert:
+// Was in Bobcine schon steht, wird nie verschlechtert:
 //   - „gesehen" wird nie zurückgenommen;
 //   - eine Stelle wird nur übernommen, wenn sie weiter ist als die in
-//     Bobine — Bobine merkt sich keine Uhrzeiten, also gilt die weitere
+//     Bobcine — Bobcine merkt sich keine Uhrzeiten, also gilt die weitere
 //     Stelle als die neuere;
 //   - Favoriten kommen dazu, keiner geht weg;
 //   - eine vorhandene Bewertung bleibt.
@@ -213,7 +213,7 @@ func (s *Store) UebernahmeAnwenden(ctx context.Context, accountID string, liste 
 		}
 		if e.Sterne > 0 && e.Sterne <= 5 && arten.Bewertungen {
 			// Nur wenn es noch keine gibt — und nicht im Haushalt geteilt:
-			// Ob jemand Bewertungen zeigt, entscheidet die Person in Bobine.
+			// Ob jemand Bewertungen zeigt, entscheidet die Person in Bobcine.
 			res, err := t.ExecContext(ctx,
 				`INSERT OR IGNORE INTO rating (account_id, item_id, stars, shared, updated_at) VALUES (?,?,?,0,?)`,
 				accountID, e.ItemID, e.Sterne, heute())

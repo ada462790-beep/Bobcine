@@ -1,5 +1,5 @@
-# Bobine — eigener Streaming-Server fürs Heimnetz.
-# Copyright (C) 2026 Die Bobine-Autoren
+# Bobcine — eigener Streaming-Server fürs Heimnetz.
+# Copyright (C) 2026 Die Bobcine-Autoren
 #
 # Veröffentlicht unter der GNU Affero General Public License v3.0.
 # Der vollständige Text steht in der Datei LICENSE.
@@ -9,7 +9,7 @@
 # und die Übernahme aus Emby/Jellyfin.
 #
 # Ohne weitere Angaben bereitet sich der Test selbst vor (so läuft er auch in
-# der CI, pruefen.yml): Er baut bobine und bobine-nachbau (Nachbau von
+# der CI, pruefen.yml): Er baut bobcine und bobcine-nachbau (Nachbau von
 # OpenSubtitles und Jellyfin), legt mit FFmpeg kleine Filme an, startet
 # beides auf 127.0.0.1, richtet den Besitzer „Alex" ein und legt die
 # Mediathek an. Braucht Go, FFmpeg und Playwright mit Chromium.
@@ -17,13 +17,13 @@
 #   python3 tools/oberflaeche_funktionen.py
 #
 # Gegen einen schon laufenden Server (wie früher):
-#   1. go run ./cmd/bobine-nachbau $ARBEIT/nachbau.env
-#   2. Bobine mit BOBINE_OPENSUBTITLES_URL=<OS aus nachbau.env>, Daten in $ARBEIT/funktionen-daten,
+#   1. go run ./cmd/bobcine-nachbau $ARBEIT/nachbau.env
+#   2. Bobcine mit BOBCINE_OPENSUBTITLES_URL=<OS aus nachbau.env>, Daten in $ARBEIT/funktionen-daten,
 #      Filme (mit „Sonne (2020).mkv") in $ARBEIT/funktionen-medien/filme, Profil Alex.
-#   3. BOBINE_TEST_ARBEIT=$ARBEIT BOBINE_TEST_URL=http://127.0.0.1:18661/ python3 tools/oberflaeche_funktionen.py
+#   3. BOBCINE_TEST_ARBEIT=$ARBEIT BOBCINE_TEST_URL=http://127.0.0.1:18661/ python3 tools/oberflaeche_funktionen.py
 #   Dann setzt der Test den Stand der Datenbank zu Beginn zurück und ist wiederholbar.
 #
-# Bildschirmfotos landen im Arbeitsordner (BOBINE_TEST_ARBEIT, sonst ein
+# Bildschirmfotos landen im Arbeitsordner (BOBCINE_TEST_ARBEIT, sonst ein
 # frischer Ordner unter /tmp).
 import atexit, json, os, shutil, socket, struct, subprocess, sys, tempfile, time, urllib.request, zlib
 from playwright.sync_api import sync_playwright, expect
@@ -31,9 +31,9 @@ from playwright.sync_api import sync_playwright, expect
 expect.set_options(timeout=20_000)
 
 WURZEL=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-URL=os.environ.get("BOBINE_TEST_URL", "")
+URL=os.environ.get("BOBCINE_TEST_URL", "")
 SELBST=URL==""
-SP=os.environ.get("BOBINE_TEST_ARBEIT") or (tempfile.mkdtemp(prefix="bobine-oberflaeche-") if SELBST else ".")
+SP=os.environ.get("BOBCINE_TEST_ARBEIT") or (tempfile.mkdtemp(prefix="bobcine-oberflaeche-") if SELBST else ".")
 MEDIEN=SP+"/funktionen-medien/filme"
 SERIEN=SP+"/funktionen-medien/serien"
 PASSWORT="einsehrgutespasswort"
@@ -63,10 +63,10 @@ def selbst_vorbereiten():
     """Baut, startet und richtet alles ein (siehe oben)."""
     global URL
     bin_=SP+"/bin"; os.makedirs(bin_, exist_ok=True)
-    for ziel, quelle in (("bobine", "./cmd/bobine"), ("bobine-nachbau", "./cmd/bobine-nachbau")):
+    for ziel, quelle in (("bobcine", "./cmd/bobcine"), ("bobcine-nachbau", "./cmd/bobcine-nachbau")):
         subprocess.run(["go", "build", "-mod=vendor", "-o", bin_+"/"+ziel, quelle], cwd=WURZEL+"/server", check=True)
     # Kleine, echte Filme: H.264/AAC, zwei Sekunden. Die Namen braucht die
-    # Übernahme (Nachbau von Jellyfin, cmd/bobine-nachbau).
+    # Übernahme (Nachbau von Jellyfin, cmd/bobcine-nachbau).
     os.makedirs(MEDIEN, exist_ok=True)
     muster=SP+"/muster.mkv"
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "testsrc2=size=640x360:rate=25:duration=2",
@@ -88,7 +88,7 @@ def selbst_vorbereiten():
                         "-pix_fmt", "yuv420p", "-c:a", "aac", "-shortest", staffel+"/Zweiteiler S01E0%d.mkv" % nr], check=True)
     umgebung=SP+"/nachbau.env"
     if os.path.exists(umgebung): os.remove(umgebung)
-    prozesse.append(subprocess.Popen([bin_+"/bobine-nachbau", umgebung]))
+    prozesse.append(subprocess.Popen([bin_+"/bobcine-nachbau", umgebung]))
     for _ in range(100):
         if os.path.exists(umgebung) and "EMBY=" in open(umgebung).read(): break
         time.sleep(0.1)
@@ -97,19 +97,19 @@ def selbst_vorbereiten():
     URL=f"http://127.0.0.1:{port}/"
     daten=SP+"/funktionen-daten"
     shutil.rmtree(daten, ignore_errors=True); os.makedirs(daten)
-    env=dict(os.environ, BOBINE_ADDR=f"127.0.0.1:{port}", BOBINE_DATA=daten,
+    env=dict(os.environ, BOBCINE_ADDR=f"127.0.0.1:{port}", BOBCINE_DATA=daten,
              # Einrichten geht nur „zu Hause"; der Rechner selbst zählt nur so.
-             BOBINE_HEIMNETZ="127.0.0.1", BOBINE_OPENSUBTITLES_URL=nb["OS"],
+             BOBCINE_HEIMNETZ="127.0.0.1", BOBCINE_OPENSUBTITLES_URL=nb["OS"],
              # Kein Weg ins Internet: Metadaten und Updates ins Leere.
-             BOBINE_TMDB_URL="http://127.0.0.1:9", BOBINE_TMDB_IMG_URL="http://127.0.0.1:9",
-             BOBINE_OMDB_URL="http://127.0.0.1:9", BOBINE_UPDATE_API="http://127.0.0.1:9", TZ="Europe/Zurich")
-    prozesse.append(subprocess.Popen([bin_+"/bobine"], env=env, stdout=open(SP+"/bobine.log","w"), stderr=subprocess.STDOUT))
+             BOBCINE_TMDB_URL="http://127.0.0.1:9", BOBCINE_TMDB_IMG_URL="http://127.0.0.1:9",
+             BOBCINE_OMDB_URL="http://127.0.0.1:9", BOBCINE_UPDATE_API="http://127.0.0.1:9", TZ="Europe/Zurich")
+    prozesse.append(subprocess.Popen([bin_+"/bobcine"], env=env, stdout=open(SP+"/bobcine.log","w"), stderr=subprocess.STDOUT))
     for _ in range(300):
         try:
             anfrage("GET", "/api/v1/hello"); break
         except Exception: time.sleep(0.1)
     else:
-        sys.exit("Bobine startet nicht — siehe "+SP+"/bobine.log")
+        sys.exit("Bobcine startet nicht — siehe "+SP+"/bobcine.log")
     tok=anfrage("POST", "/api/v1/setup", {"name":"Alex","password":PASSWORT,"deviceName":"Test","deviceKind":"browser"})["token"]
     lib=anfrage("POST", "/api/v1/admin/libraries", {"name":"Filme","kind":"movie","path":SP+"/funktionen-medien/filme"}, tok)
     anfrage("POST", "/api/v1/admin/libraries/%s/scan" % lib["id"], {}, tok)
@@ -119,7 +119,7 @@ def selbst_vorbereiten():
         if len(liste)>=4: break
         time.sleep(0.2)
     else:
-        sys.exit("Der Durchlauf findet die Filme nicht — siehe "+SP+"/bobine.log")
+        sys.exit("Der Durchlauf findet die Filme nicht — siehe "+SP+"/bobcine.log")
     serien=anfrage("POST", "/api/v1/admin/libraries", {"name":"Serien","kind":"series","path":SERIEN}, tok)
     anfrage("POST", "/api/v1/admin/libraries/%s/scan" % serien["id"], {}, tok)
     for _ in range(600):
@@ -128,7 +128,7 @@ def selbst_vorbereiten():
         if len(liste)>=2: break
         time.sleep(0.2)
     else:
-        sys.exit("Der Durchlauf findet die Folgen nicht — siehe "+SP+"/bobine.log")
+        sys.exit("Der Durchlauf findet die Folgen nicht — siehe "+SP+"/bobcine.log")
     return nb
 
 if SELBST:
@@ -163,7 +163,7 @@ def zu_sonne(pg):
 # schon laufenden Server; selbst vorbereitet ist alles frisch).
 import sqlite3, glob
 if not SELBST:
-  db=sqlite3.connect(SP+"/funktionen-daten/bobine.db")
+  db=sqlite3.connect(SP+"/funktionen-daten/bobcine.db")
   db.executescript("""DELETE FROM sammlung; DELETE FROM feld_sperre; DELETE FROM favorit; DELETE FROM progress; DELETE FROM rating;
   DELETE FROM artwork WHERE path LIKE '%-hand-%';
   DELETE FROM genre WHERE item_id IN (SELECT id FROM item WHERE title LIKE 'Sonne%');
@@ -304,7 +304,7 @@ with sync_playwright() as p:
     d.locator("[data-ue2] button.btn-primary").click()
     expect(d.locator(".zahlen")).to_be_visible()
     pg.screenshot(path=SP+"/8-uebernahme-vorschau.png")
-    # „Gibt es nicht" fehlt wirklich; „Sonne" heisst in Bobine inzwischen anders.
+    # „Gibt es nicht" fehlt wirklich; „Sonne" heisst in Bobcine inzwischen anders.
     expect(d.locator(".zahl:has-text('nicht gefunden') b")).to_have_text("2")
     expect(d.locator(".zahl:has-text('gesehen') b").first).to_have_text("1")
     d.locator("[data-ue3] button.btn-primary").click()

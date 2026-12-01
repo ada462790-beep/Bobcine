@@ -1,5 +1,5 @@
-// Bobine — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Bobine-Autoren
+// Bobcine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobcine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -18,8 +18,8 @@ import (
 	"testing"
 	"time"
 
-	"bobine/internal/meta"
-	"bobine/internal/store"
+	"bobcine/internal/meta"
+	"bobcine/internal/store"
 )
 
 // roninTeile: die Sammlung 1001 im Zwischenspeicher — 2001 liegt in der
@@ -235,7 +235,7 @@ func falschesTMDbFuerSammlungen(t *testing.T) *sammlungTMDb {
 		}
 	}))
 	t.Cleanup(srv.Close)
-	t.Setenv("BOBINE_TMDB_URL", srv.URL)
+	t.Setenv("BOBCINE_TMDB_URL", srv.URL)
 	return z
 }
 

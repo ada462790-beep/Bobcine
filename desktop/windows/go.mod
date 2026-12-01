@@ -1,4 +1,4 @@
-module bobine-desktop
+module bobcine-desktop
 
 go 1.24
 

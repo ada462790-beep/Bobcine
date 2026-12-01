@@ -1,20 +1,20 @@
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/bobine-wortmarke-dunkel.svg">
-  <img src="docs/bobine-wortmarke.svg" alt="Bobine" height="64">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/bobcine-wortmarke-dunkel.svg">
+  <img src="docs/bobcine-wortmarke.svg" alt="Bobcine" height="64">
 </picture>
 
-# Bobine
+# Bobcine
 
-*[English summary](README.en.md)* · *Bobine hiess früher Lumen —
-[was das für bestehende Installationen heisst](#aus-lumen-wird-bobine).*
+*[English summary](README.en.md)* · *Bobcine hiess früher Lumen —
+[was das für bestehende Installationen heisst](#aus-lumen-wird-bobcine).*
 
 Dein eigener Streaming-Dienst für zu Hause. Filme und Serien von der
 eigenen Platte, auf jedem Gerät im Haus — ruhig, aufgeräumt, mit einer
-Oberfläche, die aussieht, als hätte Apple sie gebaut. Bobine ist freie
+Oberfläche, die aussieht, als hätte Apple sie gebaut. Bobcine ist freie
 Software (AGPL-3.0), läuft als ein einziger Docker-Container auf dem NAS
 und braucht weder Konto noch Abo noch Cloud.
 
-Bobine ist bewusst ein Server für **Filme und Serien** — und nur dafür.
+Bobcine ist bewusst ein Server für **Filme und Serien** — und nur dafür.
 Musik- und Fotobibliotheken gibt es nicht.
 
 - **Ein Server, alle Geräte:** Browser, Windows-App, iPhone, iPad, Mac,
@@ -34,12 +34,12 @@ Musik- und Fotobibliotheken gibt es nicht.
 **Das Versprechen: Die Verwaltung sieht nie, wer was schaut.**
 Du betreibst den Server, du bestimmst, wer dazugehört und was er sehen darf.
 Aber wann jemand etwas anschaut, wie lange und was — das bleibt bei ihm.
-Bobine speichert keinen Verlauf, die Verwaltung zeigt es nicht, und es gibt
+Bobcine speichert keinen Verlauf, die Verwaltung zeigt es nicht, und es gibt
 keine Abfrage dafür. Tests sorgen dafür, dass das so bleibt.
 
 Ehrlich dazu: Wer als Besitzer vollen Zugriff auf das NAS hat (root), kann
 laufende Programme, gerade geöffnete Dateien und die Datenbank selbst
-einsehen. Ganz verhindern lässt sich das auf fremder Hardware nicht. Bobine
+einsehen. Ganz verhindern lässt sich das auf fremder Hardware nicht. Bobcine
 hält die Spuren so klein wie möglich — was genau gespeichert wird und was
 nicht, steht in [DATENSCHUTZ.md](DATENSCHUTZ.md).
 
@@ -47,17 +47,17 @@ nicht, steht in [DATENSCHUTZ.md](DATENSCHUTZ.md).
 
 ## Loslegen
 
-> **Anleitung als PDF:** [Bobine-Installationsanleitung.pdf](docs/Bobine-Installationsanleitung.pdf) —
+> **Anleitung als PDF:** [Bobcine-Installationsanleitung.pdf](docs/Bobcine-Installationsanleitung.pdf) —
 > Schritt für Schritt auf einem Synology-NAS, ohne Terminal (zum Ausdrucken).
 
-Bobine läuft am einfachsten als Docker-Container. Das fertige Abbild gibt es
+Bobcine läuft am einfachsten als Docker-Container. Das fertige Abbild gibt es
 für **amd64** (Intel/AMD) und **arm64** (64-Bit-ARM) — siehe
 [Welches NAS passt](#welches-nas-passt).
 
-Das Abbild ist öffentlich: **`ghcr.io/ada462790-beep/bobine`**. Keine
+Das Abbild ist öffentlich: **`ghcr.io/ada462790-beep/bobcine`**. Keine
 Anmeldung bei ghcr.io, kein Token — die mitgelieferte
-[`docker-compose.yml`](docker-compose.yml) genügt. Wer Bobine schon mit dem
-früheren Namen Lumen betreibt: siehe [Aus Lumen wird Bobine](#aus-lumen-wird-bobine).
+[`docker-compose.yml`](docker-compose.yml) genügt. Wer Bobcine schon mit dem
+früheren Namen Lumen betreibt: siehe [Aus Lumen wird Bobcine](#aus-lumen-wird-bobcine).
 
 ### Synology Schritt für Schritt (Container Manager, ohne SSH)
 
@@ -66,15 +66,15 @@ git — alles in der Weboberfläche des NAS.
 
 **1. Ordner anlegen.** In der **File Station** im freigegebenen Ordner
 `docker` (gibt es ihn nicht, unter *Systemsteuerung › Freigegebener Ordner*
-anlegen) den Ordner `bobine` und darin `daten` anlegen:
+anlegen) den Ordner `bobcine` und darin `daten` anlegen:
 
 ```
-/volume1/docker/bobine          hier liegt die docker-compose.yml
-/volume1/docker/bobine/daten    Datenbank, Poster, tägliche Sicherung
+/volume1/docker/bobcine          hier liegt die docker-compose.yml
+/volume1/docker/bobcine/daten    Datenbank, Poster, tägliche Sicherung
 ```
 
 **2. Projekt erstellen.** *Container Manager › Projekt › Erstellen*:
-Projektname `bobine`, Pfad `/docker/bobine`, Quelle *docker-compose.yml
+Projektname `bobcine`, Pfad `/docker/bobcine`, Quelle *docker-compose.yml
 erstellen*, und den Inhalt der [`docker-compose.yml`](docker-compose.yml)
 aus diesem Repository hineinkopieren. Darin prüfen:
 
@@ -83,29 +83,29 @@ aus diesem Repository hineinkopieren. Darin prüfen:
   (Freigabe `video` = `/volume1/video`). Weitere Ordner als weitere Zeilen.
 - **Benutzer:** `PUID` und `PGID` (siehe [unten](#benutzer-puid-und-pgid)).
 - **Zeitzone:** `TZ` — Vorgabe ist `Europe/Zurich`.
-- **Netz:** `network_mode: host` bleibt so stehen. Bobine läuft damit im
+- **Netz:** `network_mode: host` bleibt so stehen. Bobcine läuft damit im
   Netz des NAS und sieht die echten Adressen der Geräte — nur so weiss es,
   wer zu Hause ist (siehe [unten](#zu-hause-oder-unterwegs-docker-und-die-adressen)).
-  Ein `ports:`-Block gehört dann nicht dazu; Bobine hört direkt auf Port
+  Ein `ports:`-Block gehört dann nicht dazu; Bobcine hört direkt auf Port
   8097 des NAS.
 
 Ein Webportal über Web Station braucht es nicht. *Fertig* — der Container
-Manager lädt das Abbild und startet Bobine.
+Manager lädt das Abbild und startet Bobcine.
 
 **3. Firewall.** Ist die Firewall des NAS an (*Systemsteuerung › Sicherheit
 › Firewall*), unter *Regeln bearbeiten* eine Regel anlegen: Port
 **8097/TCP**, Quelle **nur dein Heimnetz** (etwa `192.168.1.0/24`),
 *Zulassen*. Wer HTTPS auf 8920 nutzt, gibt diesen Port genauso frei — auch
 nur fürs Heimnetz. Mit `network_mode: host` gilt die Firewall des NAS für
-Bobine wie für jeden anderen Dienst; ohne diese Regel kommt dann niemand
-an Bobine heran.
+Bobcine wie für jeden anderen Dienst; ohne diese Regel kommt dann niemand
+an Bobcine heran.
 
 **4. Öffnen.** `http://<adresse-des-nas>:8097` im Browser. Beim ersten Start
-legst du dich als Besitzer an und sagst Bobine, wo die Filme liegen: unter
+legst du dich als Besitzer an und sagst Bobcine, wo die Filme liegen: unter
 „Durchsuchen" stehen die Ordner, die in der `docker-compose.yml` bei
 `volumes` freigegeben sind, ganz oben.
 
-**Aktualisieren:** *Projekt › bobine › Aktion › Erstellen*. Weil in der
+**Aktualisieren:** *Projekt › bobcine › Aktion › Erstellen*. Weil in der
 Datei `pull_policy: always` steht, holt der Container Manager dabei das
 neue Abbild; die Daten im Ordner `daten` bleiben. Alte, nicht mehr
 benutzte Abbilder kann man unter *Image* löschen. Per Knopfdruck in der
@@ -114,31 +114,31 @@ Verwaltung oder von selbst nachts: siehe
 
 #### Zu Hause oder unterwegs: Docker und die Adressen
 
-Ob ein Gerät zu Hause ist, erkennt Bobine an seiner Adresse. Zu Hause gibt
+Ob ein Gerät zu Hause ist, erkennt Bobcine an seiner Adresse. Zu Hause gibt
 es die Profilauswahl, das Einrichten, die Übernahme aus Emby oder Jellyfin
 und keine Qualitätsgrenze für unterwegs. Im Bridge-Betrieb (der alte
 Block `ports: - "8097:8097"`) reicht Docker auf manchen NAS — auch auf
 Synology — jede Verbindung über das Gateway des Container-Netzes weiter
-(`172.17.0.1` o. ä.). Dann sieht Bobine für alle Geräte dieselbe Adresse
+(`172.17.0.1` o. ä.). Dann sieht Bobcine für alle Geräte dieselbe Adresse
 und behandelt sicherheitshalber alle als unterwegs. Typische Meldung: „Die
 Übernahme aus Emby oder Jellyfin geht nur zu Hause im Heimnetz."
 
-Was Bobine sieht, steht in der **Verwaltung unter „Dieses Gerät"**: die
+Was Bobcine sieht, steht in der **Verwaltung unter „Dieses Gerät"**: die
 Adresse, ob sie als zu Hause gilt und warum. Kommen Anfragen über das
 Gateway von Docker, steht dort ein Hinweis.
 
-**Umstellen** (Container Manager › Projekt › bobine › *Stoppen*, dann
+**Umstellen** (Container Manager › Projekt › bobcine › *Stoppen*, dann
 *YAML-Konfiguration*):
 
-1. Beim Dienst `bobine` den Block `ports:` samt seinen Zeilen löschen und
+1. Beim Dienst `bobcine` den Block `ports:` samt seinen Zeilen löschen und
    stattdessen `network_mode: host` eintragen (auf derselben Höhe wie
-   `restart`). `BOBINE_ADDR=:8097` bleibt.
-2. Ist der Aktualisierer eingeschaltet: bei Bobine
-   `BOBINE_AKTUALISIERER_URL=http://127.0.0.1:8080`, beim Aktualisierer
+   `restart`). `BOBCINE_ADDR=:8097` bleibt.
+2. Ist der Aktualisierer eingeschaltet: bei Bobcine
+   `BOBCINE_AKTUALISIERER_URL=http://127.0.0.1:8080`, beim Aktualisierer
    `ports:` mit der Zeile `- "127.0.0.1:8080:8080"` (siehe
    [Updates per Knopfdruck](#updates-per-knopfdruck)).
-3. Läuft Emby oder Jellyfin auf demselben NAS mit HTTPS und hat Bobine
-   HTTPS an (`BOBINE_TLS` oder Fernzugriff): `BOBINE_TLS_ADDR=:8921`, denn
+3. Läuft Emby oder Jellyfin auf demselben NAS mit HTTPS und hat Bobcine
+   HTTPS an (`BOBCINE_TLS` oder Fernzugriff): `BOBCINE_TLS_ADDR=:8921`, denn
    8920 ist dann schon belegt.
 4. Firewall des NAS: Port 8097 fürs Heimnetz erlauben (Schritt 3 oben).
 5. *Speichern*, dann *Aktion › Erstellen*. In der Verwaltung unter
@@ -151,10 +151,10 @@ Reverse-Proxy), aus anderen Containern, über den Router, mit
 
 #### Wenn das Abbild nicht lädt
 
-- **Name prüfen:** Es heisst `ghcr.io/ada462790-beep/bobine:latest`
+- **Name prüfen:** Es heisst `ghcr.io/ada462790-beep/bobcine:latest`
   (früher, und weiterhin gültig, `ghcr.io/ada462790-beep/lumen-media:latest`).
   Das ganz alte Abbild `…/lumen` ohne `-media` gibt es nicht öffentlich
-  (siehe [Aus Lumen wird Bobine](#aus-lumen-wird-bobine)).
+  (siehe [Aus Lumen wird Bobcine](#aus-lumen-wird-bobcine)).
 - **„denied" oder „unauthorized"** heisst bei einem öffentlichen Abbild
   meist: Der Name ist falsch geschrieben, oder im Container Manager ist
   unter *Registry* noch eine alte Anmeldung mit abgelaufenem Token für
@@ -167,7 +167,7 @@ Reverse-Proxy), aus anderen Containern, über den Router, mit
 ### Kurzweg per SSH (Synology, Linux, jedes NAS)
 
 ```bash
-sudo mkdir -p /volume1/docker/bobine/daten && cd /volume1/docker/bobine
+sudo mkdir -p /volume1/docker/bobcine/daten && cd /volume1/docker/bobcine
 # docker-compose.yml aus diesem Repository hierher kopieren, Pfade anpassen
 sudo docker compose up -d
 ```
@@ -177,44 +177,44 @@ Aktualisieren: `sudo docker compose pull && sudo docker compose up -d`.
 ### Andere Plattformen
 
 - **Linux mit Docker:** wie der Kurzweg; Pfade nach Geschmack, etwa
-  `/srv/bobine/daten:/data` und `/srv/filme:/srv/filme:rw`. `PUID`/`PGID`
+  `/srv/bobcine/daten:/data` und `/srv/filme:/srv/filme:rw`. `PUID`/`PGID`
   ist meist `1000`/`1000` (`id` zeigt sie).
 - **Unraid:** über das Plugin *Docker Compose Manager* mit derselben Datei,
   oder im Terminal wie beim Kurzweg. Üblich sind `PUID=99`, `PGID=100`,
-  Daten unter `/mnt/user/appdata/bobine:/data`, Medien etwa
+  Daten unter `/mnt/user/appdata/bobcine:/data`, Medien etwa
   `/mnt/user/Filme:/mnt/user/Filme:rw`.
 - **Ohne Docker:** siehe [unten](#ohne-docker) — eine Datei, auch für
   32-Bit-ARM.
 
-### Aus Lumen wird Bobine
+### Aus Lumen wird Bobcine
 
-Bobine hiess bis Ende 2026 **Lumen** (Repository `lumen-media`, Abbild
+Bobcine hiess bis Ende 2026 **Lumen** (Repository `lumen-media`, Abbild
 `ghcr.io/ada462790-beep/lumen-media`). **Eine bestehende Installation
 läuft unverändert weiter und bekommt weiter Updates** — nichts muss sofort
 umgestellt werden:
 
 - **Abbild:** Jede neue Fassung erscheint unter beiden Namen,
-  `ghcr.io/ada462790-beep/bobine` und `ghcr.io/ada462790-beep/lumen-media`.
+  `ghcr.io/ada462790-beep/bobcine` und `ghcr.io/ada462790-beep/lumen-media`.
   Der Aktualisierer und `pull_policy: always` finden Updates also auch
   unter dem alten Namen. Läuft der Container noch unter dem alten, zeigt die
   Verwaltung unter *Updates* einen Hinweis.
-- **Umgebungsvariablen:** Sie heissen jetzt `BOBINE_…`. Die alten `LUMEN_…`
+- **Umgebungsvariablen:** Sie heissen jetzt `BOBCINE_…`. Die alten `LUMEN_…`
   (etwa `LUMEN_ADDR`, `LUMEN_AKTUALISIERER_TOKEN` in der `.env`) gelten
-  weiter; steht beides da, gilt `BOBINE_…`.
-- **Daten:** Beim ersten Start benennt Bobine `lumen.db` (samt `-wal`/`-shm`
-  und `.vor-umbau`) in `bobine.db` um und die Sicherungen
-  `sicherungen/lumen-N.db` in `bobine-N.db` — vorher wird die Datenbank
+  weiter; steht beides da, gilt `BOBCINE_…`.
+- **Daten:** Beim ersten Start benennt Bobcine `lumen.db` (samt `-wal`/`-shm`
+  und `.vor-umbau`) in `bobcine.db` um und die Sicherungen
+  `sicherungen/lumen-N.db` in `bobcine-N.db` — vorher wird die Datenbank
   sauber abgeschlossen. Der Datenordner selbst (`/data`, auf dem Synology
   etwa `/volume1/docker/lumen/daten`) bleibt, wo er ist. Anmeldungen,
   Profile und Einstellungen bleiben.
 - **Dienst- und Containername** (`lumen`), Ordnernamen und Port 8097 dürfen
   bleiben. Auch `docker exec lumen lumen zuruecksetzen` geht weiter — im
-  Abbild liegt `lumen` als Verweis auf `bobine`.
-- **Apps:** Die Android- und Apple-Apps heissen jetzt Bobine und haben eine
+  Abbild liegt `lumen` als Verweis auf `bobcine`.
+- **Apps:** Die Android- und Apple-Apps heissen jetzt Bobcine und haben eine
   neue App-Kennung. Sie lassen sich neben den alten installieren; die alte
   danach deinstallieren. Die Serverliste wird dabei nicht übernommen —
   Server einmal neu hinzufügen. Die **Windows-App** aktualisiert sich wie
-  gewohnt: Ihr Update-Hinweis bietet das Bobine-Setup an, das Serverliste
+  gewohnt: Ihr Update-Hinweis bietet das Bobcine-Setup an, das Serverliste
   und Anmeldungen übernimmt und die alte Lumen-App entfernt.
 
 **Umstellen, wenn du magst** (eine Zeile, die Daten bleiben): in der
@@ -227,7 +227,7 @@ image: ghcr.io/ada462790-beep/lumen-media:latest
 ersetzen durch
 
 ```yaml
-image: ghcr.io/ada462790-beep/bobine:latest
+image: ghcr.io/ada462790-beep/bobcine:latest
 ```
 
 Sonst nichts ändern — vor allem nicht die Zeilen bei `volumes`. Auf einem
@@ -236,19 +236,19 @@ Synology: *Container Manager › Projekt › lumen › Stoppen*, dann
 `/docker/lumen` öffnen) und *Aktion › Erstellen*; per SSH
 `sudo docker compose pull && sudo docker compose up -d`. Die neue
 [`docker-compose.yml`](docker-compose.yml) **nicht** über eine bestehende
-kopieren: Sie nennt andere Ordner (`/volume1/docker/bobine/daten`), und
-Bobine fände dort keine Daten.
+kopieren: Sie nennt andere Ordner (`/volume1/docker/bobcine/daten`), und
+Bobcine fände dort keine Daten.
 
 **Noch älter — `ghcr.io/ada462790-beep/lumen` (ohne `-media`):** Das Abbild
 war privat und bekommt keine Updates mehr. Dieselbe Zeile wie oben auf
-`ghcr.io/ada462790-beep/bobine:latest` ändern. Danach braucht es die
+`ghcr.io/ada462790-beep/bobcine:latest` ändern. Danach braucht es die
 Anmeldung bei ghcr.io (Container Manager › *Registry*, oder
 `sudo docker logout ghcr.io`), die Zugangsdaten bei Watchtower
 (`REPO_USER`/`REPO_PASS` oder die eingehängte `config.json`) und ein
 GitHub-Token nicht mehr. Das alte Abbild kann unter *Image* weg.
 
 **Vermittler:** Auch er erscheint unter beiden Namen
-(`ghcr.io/ada462790-beep/bobine-relay` und, wie bisher,
+(`ghcr.io/ada462790-beep/bobcine-relay` und, wie bisher,
 `ghcr.io/ada462790-beep/lumen-media-relay`). Zum Umstellen in der
 `docker-compose.relay.yml` die `image:`-Zeile ändern und neu starten. Das
 Zertifikat und damit der Fingerabdruck bleiben; `LUMEN_RELAY_…` gilt
@@ -256,8 +256,8 @@ weiter.
 
 **Ohne Docker:** Die Verwaltung findet das Update wie bisher (die
 Veröffentlichung trägt eine Weile auch die Pakete `lumen-<system>` von
-früher). Danach heisst das Paket `bobine-<system>` und die Datei darin
-`bobine`; der Datenordner bleibt. Wer `./lumen` von Hand oder als Dienst
+früher). Danach heisst das Paket `bobcine-<system>` und die Datei darin
+`bobcine`; der Datenordner bleibt. Wer `./lumen` von Hand oder als Dienst
 startet, passt den Namen beim nächsten Mal an.
 
 ### Welches NAS passt
@@ -266,31 +266,31 @@ startet, passt den Namen beim nächsten Mal an.
 |---|---|---|
 | Intel/AMD (x86-64) | ✓ `amd64` | Synology „+“-Modelle wie DS220+, DS224+, DS423+, DS723+, DS920+, DS923+, DS1522+; die meisten Eigenbau-NAS, Unraid, TrueNAS |
 | 64-Bit-ARM | ✓ `arm64` | Synology mit Realtek RTD1296/RTD1619B (etwa DS218, DS220j, DS223, DS423) — sofern Synology dort den Container Manager anbietet; Raspberry Pi 4/5 mit 64-Bit-System |
-| 32-Bit-ARM (armv7) | ✗ | ältere Einsteigermodelle. Kein Docker-Abbild; das Paket `bobine-linux-arm` ohne Docker geht |
+| 32-Bit-ARM (armv7) | ✗ | ältere Einsteigermodelle. Kein Docker-Abbild; das Paket `bobcine-linux-arm` ohne Docker geht |
 
 Welcher Prozessor drinsteckt, steht unter *Systemsteuerung › Info-Center*.
 Für das Umwandeln zählt die Rechenleistung: Ein ARM-Modell spielt direkt
 ab, was das Gerät kann, kommt beim Umwandeln aber schnell an seine Grenze
-(siehe `BOBINE_MAX_UMWANDLUNGEN` unten).
+(siehe `BOBCINE_MAX_UMWANDLUNGEN` unten).
 
 ### Die Ordner: Daten und Medien
 
 - **Daten (`/data`).** Datenbank, Poster, Zwischenspeicher und die
   tägliche Sicherung. In der mitgelieferten Datei ist das der Ordner
-  `/volume1/docker/bobine/daten` — ein gewöhnlicher Ordner, den File
-  Station und Hyper Backup sehen. Bobine macht ihn beim Start selbst für
+  `/volume1/docker/bobcine/daten` — ein gewöhnlicher Ordner, den File
+  Station und Hyper Backup sehen. Bobcine macht ihn beim Start selbst für
   den Benutzer aus `PUID`/`PGID` beschreibbar.
 - **Medien.** Ein Container sieht vom NAS nur, was bei `volumes` steht —
   am besten links und rechts derselbe Pfad, etwa
   `/volume1/video:/volume1/video:rw`. Das **`:rw`** (lesen und schreiben)
   ist gewollt: Liegt ein Film in Teilen vor (`Film a.avi`, `Film b.avi`,
-  `CD1`, `CD2`), fügt Bobine sie auf Wunsch in der Verwaltung zu einer
+  `CD1`, `CD2`), fügt Bobcine sie auf Wunsch in der Verwaltung zu einer
   Datei zusammen, ohne neu zu rechnen. Die Teile wandern dabei in einen
-  Unterordner `.lumen-teile`; gelöscht wird nichts. Sonst schreibt Bobine
+  Unterordner `.lumen-teile`; gelöscht wird nichts. Sonst schreibt Bobcine
   nichts in die Medienordner.
 - **Zugriffszeiten (`noatime`).** Jede Datei trägt eine Zugriffszeit: wann
   sie zuletzt gelesen wurde. Wer an die Medienfreigabe kommt, könnte daraus
-  ablesen, welcher Film wann lief. Bobine öffnet Mediendateien unter Linux
+  ablesen, welcher Film wann lief. Bobcine öffnet Mediendateien unter Linux
   darum ohne diese Spur (`O_NOATIME`) — das erlaubt Linux aber nur, wenn
   die Datei dem Benutzer aus `PUID` gehört, und FFmpeg (Umwandeln,
   Umpacken) liest die Dateien ohnehin selbst. Sicher ist es erst, wenn der
@@ -303,14 +303,14 @@ ab, was das Gerät kann, kommt beim Umwandeln aber schnell an seine Grenze
 **Schon eine Installation mit `lumen-daten:/data`?** Ältere Fassungen der
 `docker-compose.yml` legten die Daten in ein benanntes Volume. Das läuft
 weiter, auch mit allen Updates — **behalte dann einfach deine bisherige
-Datei**. Ersetzt du sie durch die neue, sieht Bobine einen leeren
+Datei**. Ersetzt du sie durch die neue, sieht Bobcine einen leeren
 Datenordner und beginnt von vorn (die alten Daten sind dann nicht weg,
 nur nicht eingehängt). Umziehen geht so: siehe
 [Sichern und Wiederherstellen](#vom-volume-in-einen-ordner-umziehen).
 
 ### Benutzer: PUID und PGID
 
-Bobine läuft im Container nie als root, sondern als der Benutzer, den
+Bobcine läuft im Container nie als root, sondern als der Benutzer, den
 `PUID` (Benutzernummer) und `PGID` (Gruppennummer) nennen. Dieser Benutzer
 muss die Medienordner lesen dürfen — und, fürs Zusammenführen von Teilen,
 auch schreiben.
@@ -324,31 +324,31 @@ in der mitgelieferten Datei `PUID=1026` und `PGID=100`.
   einträgst, braucht dort *Lesen/Schreiben*.
 - **Nummer herausfinden (ohne SSH):** *Systemsteuerung › Aufgabenplaner ›
   Erstellen › Geplante Aufgabe › Benutzerdefiniertes Skript*, Benutzer
-  root, Skript `id DEIN_NAS_BENUTZER > /volume1/docker/bobine/id.txt`.
+  root, Skript `id DEIN_NAS_BENUTZER > /volume1/docker/bobcine/id.txt`.
   Einmal ausführen, `id.txt` in der File Station öffnen
   (`uid=1026(…) gid=100(users)`), dann Aufgabe und Datei löschen. Mit SSH:
   `id DEIN_NAS_BENUTZER`.
 
 **Was passiert, wenn es nicht stimmt:** Der Datenordner ist kein Problem —
-Bobine passt ihn beim Start an. Die Medien aber nicht: Darf der Benutzer
-einen Ordner nicht lesen, sagt Bobine das beim „Durchsuchen", und eine
+Bobcine passt ihn beim Start an. Die Medien aber nicht: Darf der Benutzer
+einen Ordner nicht lesen, sagt Bobcine das beim „Durchsuchen", und eine
 Bibliothek dort bleibt leer. Fehlt nur das Schreibrecht, läuft alles
-ausser dem Zusammenführen von Teilen („Bobine darf in diesen Ordner nicht
+ausser dem Zusammenführen von Teilen („Bobcine darf in diesen Ordner nicht
 schreiben"). Nummern ändern und das Projekt neu *Erstellen* genügt.
 
 ### Updates per Knopfdruck
 
-Im Container kann sich Bobine nicht selbst ersetzen — das Abbild wird als
+Im Container kann sich Bobcine nicht selbst ersetzen — das Abbild wird als
 Ganzes getauscht. Das übernimmt ein kleiner Begleiter, der
 **Aktualisierer** ([Watchtower](https://github.com/nicholas-fedor/watchtower)
 in der gepflegten Fassung von Nick Fedor). Ist er eingerichtet, zeigt die
 Verwaltung unter *Updates* den Knopf **Jetzt aktualisieren**, und „Von
 selbst aktualisieren" geht auch im Container.
 
-Was beim Drücken passiert: Bobine fragt nach, falls gerade jemand schaut,
+Was beim Drücken passiert: Bobcine fragt nach, falls gerade jemand schaut,
 und will deine PIN oder dein Passwort noch einmal. Dann schreibt es die
 Datenbank sauber auf die Platte, trägt das Update ins Protokoll ein und
-sagt dem Aktualisierer „jetzt". Der holt das neue Abbild, stoppt Bobine
+sagt dem Aktualisierer „jetzt". Der holt das neue Abbild, stoppt Bobcine
 (30 Sekunden Zeit zum sauberen Herunterfahren), startet es mit dem neuen
 Abbild und löscht das alte. Die Seite zeigt solange „Wird aktualisiert" und
 meldet sich, sobald die neue Fassung läuft. Nachts im Zeitfenster
@@ -356,17 +356,17 @@ meldet sich, sobald die neue Fassung läuft. Nachts im Zeitfenster
 aber nur, wenn niemand schaut.
 
 **Sicherheit:** Nur der Aktualisierer bekommt Zugriff auf Docker
-(`/var/run/docker.sock`), Bobine nicht. Er hört nur auf `127.0.0.1:8080`
+(`/var/run/docker.sock`), Bobcine nicht. Er hört nur auf `127.0.0.1:8080`
 des NAS selbst (andere Geräte erreichen ihn nicht) und nimmt nur Anfragen
-mit dem geheimen Token an. Bobine kann ihm damit genau eines sagen: „aktualisiere jetzt".
+mit dem geheimen Token an. Bobcine kann ihm damit genau eines sagen: „aktualisiere jetzt".
 Er tauscht nur Container mit dem Label
-`com.centurylinklabs.watchtower.enable=true` — also nur Bobine. Das Token
+`com.centurylinklabs.watchtower.enable=true` — also nur Bobcine. Das Token
 steht in keiner Antwort, keinem Protokoll und keiner Fehlermeldung; die
 Adresse lässt sich nur in der `docker-compose.yml` festlegen, nicht in der
 Oberfläche.
 
 In der `docker-compose.yml` dieses Repositorys sind die Zeilen beim Dienst
-`bobine` schon drin; der Aktualisierer selbst steht auskommentiert darunter,
+`bobcine` schon drin; der Aktualisierer selbst steht auskommentiert darunter,
 weil er Zugriff auf Docker bekommt — einschalten soll ihn jeder bewusst.
 Wer ihn will (oder eine ältere Datei hat), geht so vor:
 
@@ -376,23 +376,23 @@ Erstellen › Geplante Aufgabe › Benutzerdefiniertes Skript*, Benutzer
 **root**, unter *Aufgabeneinstellungen* dieses Skript:
 
 ```sh
-grep -qs BOBINE_AKTUALISIERER_TOKEN /volume1/docker/bobine/.env || \
-  echo "BOBINE_AKTUALISIERER_TOKEN=$(openssl rand -hex 32)" >> /volume1/docker/bobine/.env
+grep -qs BOBCINE_AKTUALISIERER_TOKEN /volume1/docker/bobcine/.env || \
+  echo "BOBCINE_AKTUALISIERER_TOKEN=$(openssl rand -hex 32)" >> /volume1/docker/bobcine/.env
 ```
 
-Bei einer Installation aus der Zeit, als Bobine Lumen hiess, liegt alles
+Bei einer Installation aus der Zeit, als Bobcine Lumen hiess, liegt alles
 unter `/volume1/docker/lumen` und der Dienst heisst `lumen` — dort die
 Pfade und Namen entsprechend nehmen.
 
 Speichern, die Aufgabe markieren, *Ausführen* — danach kann sie wieder
 weg. Per SSH ist es derselbe Befehl. Es geht auch jede andere zufällige
 Zeichenfolge aus 64 Buchstaben und Ziffern. Wer keine `.env` mag, schreibt
-das Token an beiden Stellen unten direkt statt `${BOBINE_AKTUALISIERER_TOKEN:-}`
+das Token an beiden Stellen unten direkt statt `${BOBCINE_AKTUALISIERER_TOKEN:-}`
 hin.
 
 **2. Die `docker-compose.yml` ergänzen:** *Container Manager › Projekt ›
-bobine*, *Stoppen*, dann *YAML-Konfiguration* bearbeiten. Beim Dienst
-`bobine` dazu (`labels` auf derselben Höhe wie `restart`, die zwei Zeilen
+bobcine*, *Stoppen*, dann *YAML-Konfiguration* bearbeiten. Beim Dienst
+`bobcine` dazu (`labels` auf derselben Höhe wie `restart`, die zwei Zeilen
 unter `environment`):
 
 ```yaml
@@ -400,17 +400,17 @@ unter `environment`):
       - com.centurylinklabs.watchtower.enable=true
     environment:
       # … was schon da ist, und dazu:
-      - BOBINE_AKTUALISIERER_URL=http://127.0.0.1:8080
-      - BOBINE_AKTUALISIERER_TOKEN=${BOBINE_AKTUALISIERER_TOKEN:-}
+      - BOBCINE_AKTUALISIERER_URL=http://127.0.0.1:8080
+      - BOBCINE_AKTUALISIERER_TOKEN=${BOBCINE_AKTUALISIERER_TOKEN:-}
 ```
 
 Und unter `services:` einen zweiten Dienst, auf derselben Höhe wie
-`bobine:` (zwei Leerzeichen eingerückt):
+`bobcine:` (zwei Leerzeichen eingerückt):
 
 ```yaml
-  bobine-aktualisierer:
+  bobcine-aktualisierer:
     image: nickfedor/watchtower:1.24.0
-    container_name: bobine-aktualisierer
+    container_name: bobcine-aktualisierer
     restart: unless-stopped
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
@@ -419,20 +419,20 @@ Und unter `services:` einen zweiten Dienst, auf derselben Höhe wie
     environment:
       - TZ=Europe/Zurich
       - WATCHTOWER_HTTP_API_ENDPOINTS=update
-      - WATCHTOWER_HTTP_API_TOKEN=${BOBINE_AKTUALISIERER_TOKEN:-}
+      - WATCHTOWER_HTTP_API_TOKEN=${BOBCINE_AKTUALISIERER_TOKEN:-}
       - WATCHTOWER_LABEL_ENABLE=true
       - WATCHTOWER_CLEANUP=true
       - WATCHTOWER_TIMEOUT=30s
       - WATCHTOWER_NO_STARTUP_MESSAGE=true
 ```
 
-Bobine läuft im Netz des NAS (`network_mode: host`) und erreicht den
+Bobcine läuft im Netz des NAS (`network_mode: host`) und erreicht den
 Aktualisierer darum über `127.0.0.1:8080`, nicht über seinen Namen. Die
 Zeile `127.0.0.1:8080:8080` gibt den Port nur auf dem NAS selbst frei,
 nicht im Heimnetz. Ist 8080 auf dem NAS schon belegt, links eine andere
-Zahl nehmen (etwa `127.0.0.1:18080:8080`) und bei Bobine
-`http://127.0.0.1:18080`. Wer Bobine noch im Bridge-Betrieb mit `ports:`
-laufen hat, kann bei `http://bobine-aktualisierer:8080` (ältere Vorlagen: `http://aktualisierer:8080`) bleiben.
+Zahl nehmen (etwa `127.0.0.1:18080:8080`) und bei Bobcine
+`http://127.0.0.1:18080`. Wer Bobcine noch im Bridge-Betrieb mit `ports:`
+laufen hat, kann bei `http://bobcine-aktualisierer:8080` (ältere Vorlagen: `http://aktualisierer:8080`) bleiben.
 
 **3. Speichern, dann *Aktion › Erstellen*.** Der Container Manager holt
 den Aktualisierer und startet beide. In der Verwaltung unter *Updates*
@@ -442,26 +442,26 @@ Gut zu wissen:
 
 - Von selbst tut der Aktualisierer nichts — mit eingeschalteter
   HTTP-Schnittstelle sind seine eigenen Zeitpläne aus. Nachts aktualisiert
-  Bobine über sein Zeitfenster, weil nur Bobine weiss, ob gerade jemand
+  Bobcine über sein Zeitfenster, weil nur Bobcine weiss, ob gerade jemand
   schaut. (Wer trotzdem einen festen Zeitplan will:
   `WATCHTOWER_HTTP_API_PERIODIC_POLLS=true` und
   `WATCHTOWER_SCHEDULE=0 0 4 * * *` — dann aber ohne Rücksicht auf
   laufende Wiedergaben.)
 - Die Fassung des Aktualisierers ist fest (`1.24.0`). Ab und zu eine
   neuere eintragen und *Erstellen* — er aktualisiert sich nicht selbst.
-- Der Synology meldet beim Update womöglich, der Container „bobine" sei
+- Der Synology meldet beim Update womöglich, der Container „bobcine" sei
   unerwartet gestoppt worden. Das ist der Aktualisierer und harmlos.
 - Klappt es nicht, sagt die Seite warum: *Token abgelehnt* (die beiden
   Token-Zeilen müssen denselben Wert bekommen — steht die `.env` am
-  richtigen Ort?), *nicht erreichbar* (läuft `bobine-aktualisierer` im
+  richtigen Ort?), *nicht erreichbar* (läuft `bobcine-aktualisierer` im
   selben Projekt, mit `127.0.0.1:8080:8080` bei `ports`?), *kein neueres Abbild* (es wird nach einer
   Veröffentlichung noch ein paar Minuten gebaut). Näheres steht im
-  Protokoll des Containers `bobine-aktualisierer`.
+  Protokoll des Containers `bobcine-aktualisierer`.
 - Weil das Abbild öffentlich ist, braucht der Aktualisierer keine
   Zugangsdaten. Nur wer ein eigenes, privates Abbild nutzt, trägt dort
   `REPO_USER` (GitHub-Name) und `REPO_PASS` (Token mit `read:packages`) ein.
 
-Ohne Aktualisierer bleibt es beim Weg oben: *Projekt › bobine › Aktion ›
+Ohne Aktualisierer bleibt es beim Weg oben: *Projekt › bobcine › Aktion ›
 Erstellen* (mit `pull_policy: always`) oder per SSH
 `sudo docker compose pull && sudo docker compose up -d`.
 
@@ -471,7 +471,7 @@ Jedes Abbild ist mit [cosign](https://docs.sigstore.dev/) signiert — ohne
 eigenen Schlüssel: GitHub bestätigt, dass genau der Ablauf
 `abbilder.yml` in diesem Repository das Abbild gebaut hat, und die
 Signatur steht im öffentlichen Transparenzprotokoll von Sigstore. Das gilt
-für alle Namen: `bobine`, `lumen-media`, `bobine-relay` und
+für alle Namen: `bobcine`, `lumen-media`, `bobcine-relay` und
 `lumen-media-relay` (ab der ersten Fassung nach dieser Änderung; ältere
 Abbilder sind nicht signiert).
 
@@ -481,16 +481,16 @@ gepflegten Fassung von nickfedor). Wer sichergehen will, prüft selbst,
 etwa vor dem ersten Start oder nach einem Update, mit cosign 3:
 
 ```sh
-cosign verify ghcr.io/ada462790-beep/bobine:latest \
+cosign verify ghcr.io/ada462790-beep/bobcine:latest \
   --certificate-identity-regexp '^https://github\.com/ada462790-beep/[^/]+/\.github/workflows/abbilder\.yml@refs/(tags/v[0-9.]+|heads/main)$' \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com
 ```
 
 Meldet cosign `The following checks were performed …` und endet ohne
-Fehler, ist das Abbild echt. Für den Vermittler `bobine-relay` statt `bobine`.
+Fehler, ist das Abbild echt. Für den Vermittler `bobcine-relay` statt `bobcine`.
 Wer nur geprüfte Abbilder laufen lassen will, schaltet den Aktualisierer
 nicht ein, prüft wie oben und trägt den Digest fest ein
-(`image: ghcr.io/ada462790-beep/bobine@sha256:…`, den Digest nennt
+(`image: ghcr.io/ada462790-beep/bobcine@sha256:…`, den Digest nennt
 `cosign verify` in seiner Ausgabe unter `docker-manifest-digest`).
 
 ### Ohne Docker
@@ -498,56 +498,56 @@ nicht ein, prüft wie oben und trägt den Digest fest ein
 Lade das Paket für deine Plattform herunter, pack es aus und starte:
 
 ```bash
-tar xzf bobine-linux-amd64.tar.gz
-cd bobine-linux-amd64 && ./bobine
+tar xzf bobcine-linux-amd64.tar.gz
+cd bobcine-linux-amd64 && ./bobcine
 ```
 
 Das ist alles. Eine Datei, keine Installation, keine Laufzeitumgebung. Nur
-**FFmpeg** muss auf dem Rechner sein — ohne läuft Bobine auch, kann dann aber
+**FFmpeg** muss auf dem Rechner sein — ohne läuft Bobcine auch, kann dann aber
 nur Dateien ausliefern, die das Gerät ohnehin abspielen kann. Pakete gibt
 es für Linux (amd64, arm64, arm), macOS (Apple Silicon, Intel) und Windows.
 
 Jede Einstellung geht als Schalter oder als Umgebungsvariable — siehe
 [Einstellungen](#einstellungen-umgebungsvariablen).
 
-**Aktuell bleiben:** In der Verwaltung unter „Updates" sieht Bobine täglich
+**Aktuell bleiben:** In der Verwaltung unter „Updates" sieht Bobcine täglich
 nach, ob es eine neue Fassung gibt, und setzt sie auf Knopfdruck oder von
 selbst in einem Zeitfenster (etwa 03:00–05:00) ein — aber nie, während
 jemand schaut. Eingesetzt wird nur, was mit dem Schlüssel der
 Veröffentlichung unterschrieben ist: `pruefsummen.txt` samt der Fassung,
-für die sie gilt. Die alte Datei bleibt als `bobine.alt` liegen. Ein
+für die sie gilt. Die alte Datei bleibt als `bobcine.alt` liegen. Ein
 GitHub-Token braucht es dafür nicht — das Repository ist öffentlich.
 *Optional*, nur falls die Updates aus einem privaten Repository kommen
 sollen: ein Token, das die Veröffentlichungen lesen darf (klassisch mit
 Bereich `repo`, oder fein-granular mit Lesezugriff auf *Contents*), in der
-Verwaltung eintragen oder `BOBINE_GITHUB_TOKEN` setzen. Im Container setzt
-Bobine nichts selbst ein: dort holt der Aktualisierer das neue Abbild (siehe
+Verwaltung eintragen oder `BOBCINE_GITHUB_TOKEN` setzen. Im Container setzt
+Bobcine nichts selbst ein: dort holt der Aktualisierer das neue Abbild (siehe
 [Updates per Knopfdruck](#updates-per-knopfdruck)).
 
-Im Paket liegt neben `bobine` noch `bobine-relay` — der gehört nicht hierhin,
+Im Paket liegt neben `bobcine` noch `bobcine-relay` — der gehört nicht hierhin,
 sondern auf eine Maschine mit öffentlicher Adresse. Siehe „Von unterwegs
 schauen" weiter unten.
 
 ### Selbst bauen
 
 ```bash
-cd server && make        # baut ./bobine für diesen Rechner
+cd server && make        # baut ./bobcine für diesen Rechner
 make test                # alle Tests
 make release             # für alle Plattformen (braucht Zig, s. Makefile)
 ```
 
 ---
 
-## Bobine für Windows
+## Bobcine für Windows
 
-Bobine gibt es auch als eigenes Programm für Windows 10 und 11 (64 Bit) —
+Bobcine gibt es auch als eigenes Programm für Windows 10 und 11 (64 Bit) —
 mit Eintrag im Startmenü, Symbol auf dem Desktop und in der Taskleiste.
 Darin läuft die Oberfläche deines Servers, so wie im Browser, nur in einem
 eigenen Fenster:
 
 - **Mehrere Server:** Beim ersten Start gibst du die Adresse ein, etwa
-  `192.168.1.10:8097` (ohne Anschluss nimmt Bobine 8097). Bobine prüft, ob
-  dort ein Bobine-Server antwortet, und zeigt seinen Namen. Weitere Server
+  `192.168.1.10:8097` (ohne Anschluss nimmt Bobcine 8097). Bobcine prüft, ob
+  dort ein Bobcine-Server antwortet, und zeigt seinen Namen. Weitere Server
   kommen dazu wie in Emby; wechseln mit **Strg+Umschalt+S**, über
   „Server wechseln" (bei „Wer schaut?" und unter *Ich*) oder im
   Fenstermenü (Alt+Leertaste). Angemeldet bleibst du auf jedem Server.
@@ -558,8 +558,8 @@ eigenen Fenster:
   Bedienung bleibt die gewohnte der Web-App — Zeitleiste mit
   Vorschaubildern, ±10 s, Ton, Untertitel, Kapitel, Vorspann überspringen,
   nächste Folge mit Countdown, Vollbild (Doppelklick, F, F11), Esc zurück.
-  Den Ton spielt dabei **Bobine.exe selbst**: Im Lautstärkemixer und in
-  Mischprogrammen wie Logi MIXLINE heisst er „Bobine". Im Zahnrad wählst du
+  Den Ton spielt dabei **Bobcine.exe selbst**: Im Lautstärkemixer und in
+  Mischprogrammen wie Logi MIXLINE heisst er „Bobcine". Im Zahnrad wählst du
   das Ausgabegerät. Unterwegs, wenn der Server die Bandbreite begrenzt,
   spielt mpv die umgewandelte Fassung (HLS). Fortschritt und „gesehen"
   gehen wie im Browser an den Server.
@@ -581,44 +581,44 @@ eigenen Fenster:
   Lautsprecher, Kopfhörer oder ein virtuelles Gerät. Das hilft, wenn ein
   Audio-Mischprogramm (etwa Logi MIXLINE) den Ton der App sonst nicht
   bekommt: Den spielt nämlich WebView2 (`msedgewebview2.exe`), nicht
-  Bobine selbst. Die Wahl gilt für diesen Computer. Damit die Geräte
+  Bobcine selbst. Die Wahl gilt für diesen Computer. Damit die Geräte
   erscheinen, erlaubt die App dem Server still die Geräteliste (nie eine
   Aufnahme) und behandelt gemerkte Server über `http://` als sicheren
   Ursprung; ein neu hinzugefügter Server braucht dafür einen Neustart der
   App.
 - **Links zu IMDb, TMDb und Co.** gehen im Standardbrowser auf.
-- **Updates:** Höchstens einmal am Tag fragt Bobine bei GitHub nach einer
+- **Updates:** Höchstens einmal am Tag fragt Bobcine bei GitHub nach einer
   neuen Fassung und bietet sie unten rechts an. Geladen wird nur auf
-  Knopfdruck; vor dem Start prüft Bobine Unterschrift und Prüfsumme wie
+  Knopfdruck; vor dem Start prüft Bobcine Unterschrift und Prüfsumme wie
   beim Server-Update. Wer möchte, schaltet auf der Startseite der App
   (Serverauswahl, Strg+Umschalt+S) **Updates automatisch installieren**
-  ein (Standard: aus): Dann lädt und prüft Bobine neue Fassungen selbst und
-  installiert sie still, wenn du Bobine beendest — nie mitten in einem Film.
+  ein (Standard: aus): Dann lädt und prüft Bobcine neue Fassungen selbst und
+  installiert sie still, wenn du Bobcine beendest — nie mitten in einem Film.
 
-**Herunterladen:** `Bobine-Setup-<Fassung>-windows-x64.exe` unter
-[Releases](https://github.com/ada462790-beep/bobine/releases/latest).
+**Herunterladen:** `Bobcine-Setup-<Fassung>-windows-x64.exe` unter
+[Releases](https://github.com/ada462790-beep/bobcine/releases/latest).
 Der Installer braucht keine Administratorrechte (er installiert nur für
-dich nach `%LOCALAPPDATA%\Programs\Bobine`). Fehlt die
+dich nach `%LOCALAPPDATA%\Programs\Bobcine`). Fehlt die
 WebView2-Laufzeit von Microsoft — auf Windows 11 ist sie immer da, auf
 Windows 10 fast immer —, holt er sie nach.
 
 **Windows warnt beim ersten Start („Der Computer wurde durch Windows
 geschützt").** Das liegt daran, dass der Installer nicht mit einem
-gekauften Code-Signatur-Zertifikat unterschrieben ist — nicht an Bobine.
+gekauften Code-Signatur-Zertifikat unterschrieben ist — nicht an Bobcine.
 Klicke auf **Weitere Informationen › Trotzdem ausführen**. Wer sichergehen
 will, vergleicht vorher die Prüfsumme mit `pruefsummen.txt` derselben
-Veröffentlichung (`Get-FileHash Bobine-Setup-….exe` in PowerShell).
+Veröffentlichung (`Get-FileHash Bobcine-Setup-….exe` in PowerShell).
 
-Entfernen geht unter *Einstellungen › Apps*. Dabei fragt Bobine, ob auch die
-Serverliste und die Anmeldungen weg sollen (`%APPDATA%\Bobine`,
-`%LOCALAPPDATA%\Bobine`).
+Entfernen geht unter *Einstellungen › Apps*. Dabei fragt Bobcine, ob auch die
+Serverliste und die Anmeldungen weg sollen (`%APPDATA%\Bobcine`,
+`%LOCALAPPDATA%\Bobcine`).
 
 Gebaut wird die App mit Go und WebView2, dem Chromium, das in Windows
 steckt — kein eigener Browser, kein Electron. Dazu kommt `libmpv-2.dll`
 (mpv mit FFmpeg, GPL-3.0-or-later, selbst gebaut aus festen Fassungen in
 [`desktop/windows/mpv/bau/`](desktop/windows/mpv/bau/), Quellen an jeder
 Veröffentlichung, siehe [DRITTSOFTWARE.md](DRITTSOFTWARE.md)); damit ist
-der Installer rund 20 MB gross. Fehlt die DLL, spielt Bobine im Player der Web-App.
+der Installer rund 20 MB gross. Fehlt die DLL, spielt Bobcine im Player der Web-App.
 Der Quelltext liegt in [`desktop/windows/`](desktop/windows/).
 
 ---
@@ -641,7 +641,7 @@ meldet es als „nicht erkannt", statt still den falschen Film einzutragen.
 **Fassungen und Qualität.** Liegt derselbe Film mehrfach vor — etwa als
 MKV in 1080p und als alte AVI —, ist das ein Titel, nicht zwei. „Ansehen"
 spielt gleich los: mit der Fassung, die die Verwaltung am Computer als
-Standard festgelegt hat. Ist keine festgelegt, nimmt Bobine eine, die das
+Standard festgelegt hat. Ist keine festgelegt, nimmt Bobcine eine, die das
 Gerät ohne Umwandeln abspielen kann (etwa H.264 statt HEVC für einen
 Browser, der kein HEVC kann), sonst die mit der höchsten Auflösung. Eine
 andere Fassung wählt jedes Profil selbst im Player unter dem Zahnrad
@@ -649,7 +649,7 @@ andere Fassung wählt jedes Profil selbst im Player unter dem Zahnrad
 
 **Filme in Teilen.** `Film a.avi`, `Film b.avi`, `Film c.avi` (mit oder
 ohne Jahr im Namen, sobald mindestens zwei Teile im selben Ordner liegen)
-oder `CD1`, `CD2` erkennt Bobine als einen Film. In der Verwaltung lassen sich die
+oder `CD1`, `CD2` erkennt Bobcine als einen Film. In der Verwaltung lassen sich die
 Teile zu einer Datei zusammenführen — ohne neu zu rechnen, die Teile
 wandern in den Unterordner `.lumen-teile`. Dafür sind die Medienordner
 mit `:rw` eingehängt.
@@ -657,14 +657,14 @@ mit `:rw` eingehängt.
 **Lokale Metadaten.** NFO-Dateien (Kodi, Emby, Jellyfin, tinyMediaManager)
 und Bilder neben den Dateien (`poster.jpg`, `fanart.jpg`, `logo.png`,
 `landscape.jpg`, Staffelposter, Folgenbilder auch in `metadata/`)
-übernimmt Bobine mit; was du dort gepflegt hast, geht beim Umzug nicht
+übernimmt Bobcine mit; was du dort gepflegt hast, geht beim Umzug nicht
 verloren. Aus der NFO kommen auch Besetzung (mit Bildern aus `.actors/`),
 Regie, Drehbuch, Studio, Land, Schlagworte, Tagline und die Altersfreigabe
 in jeder Emby-Schreibweise (`DE-16`, `CH-12`, `FSK 16`, `PG-13` …); eine
 Sammlung aus `<set>` wird zur Filmreihe mit ihrem Namen aus Emby.
 **Ohne TMDb-Schlüssel** gilt ein Titel mit vollständiger NFO (Titel,
 Inhalt, Jahr) als erkannt; Kennungen aus NFO und Namen werden trotzdem
-gespeichert, und kommt später ein Schlüssel dazu, holt Bobine diese Titel
+gespeichert, und kommt später ein Schlüssel dazu, holt Bobcine diese Titel
 einmal nach. Extras (Ordner `trailers/`, `featurettes/`, `behind the
 scenes/`, `deleted scenes/`, `interviews/`, `scenes/`, `shorts/`, `clips/`,
 `extras/`, `other/` oder Endungen wie `-trailer`, `-featurette`, `-clip`)
@@ -672,7 +672,7 @@ werden nie zu Filmen; die Titelseite bietet sie unter „Extras" zum
 Abspielen an. Die Verwaltung kann jeden Titel auch von Hand bearbeiten —
 was du änderst, bleibt gesperrt und wird nicht mehr überschrieben.
 
-**Zuordnen: Welcher Film ist das?** Bobine sucht bei TMDb mit dem Titel und
+**Zuordnen: Welcher Film ist das?** Bobcine sucht bei TMDb mit dem Titel und
 Jahr aus dem Datei- oder Ordnernamen. Bringt das nichts Sicheres, versucht
 es weitere Schreibweisen: ohne Fassungswörter („Director's Cut",
 „Extended", „Kinofassung", „3D", „IMAX" …), „Herr der Ringe, Der"
@@ -684,7 +684,7 @@ passen und kein zweiter gleich gut ist — lieber „nicht erkannt" als der
 falsche Film. Ist TMDb gerade nicht erreichbar, bleibt der Titel
 „ausstehend" und kommt beim nächsten Durchgang wieder dran.
 
-Am sichersten ist eine **Kennung im Namen** — dann sucht Bobine gar nicht.
+Am sichersten ist eine **Kennung im Namen** — dann sucht Bobcine gar nicht.
 Diese Schreibweisen (von Radarr, Sonarr, Jellyfin und Emby) versteht es,
 im Dateinamen oder im Ordner des Films bzw. der Serie:
 
@@ -709,7 +709,7 @@ Pfad, dem Titel und Jahr, nach denen gesucht wurde, und dem Grund (keine
 Treffer, zu unsicher, zwei gleich gute, TMDb nicht erreichbar). Dazu, was
 der letzte Durchlauf mit Absicht ausgelassen hat: Dateien, die wie ein
 Trailer oder Sample heissen, Extras-Ordner, ISO-Abbilder und andere
-Endungen, die Bobine nicht abspielt, und Unlesbares. „Suchen" sucht frei
+Endungen, die Bobcine nicht abspielt, und Unlesbares. „Suchen" sucht frei
 bei TMDb, „ID eingeben" nimmt eine Kennung oder einen Link:
 
 - IMDb: `tt0133093` oder `https://www.imdb.com/title/tt0133093/`
@@ -721,8 +721,8 @@ bei TMDb, „ID eingeben" nimmt eine Kennung oder einen Link:
   statt Nummer (`thetvdb.com/series/game-of-thrones`) genügt nicht — die
   Nummer steht auf der Seite der Serie unter „TheTVDB.com Series ID".
 
-IMDb- und TheTVDB-Kennungen löst Bobine über TMDb auf; einen eigenen
-TheTVDB-Schlüssel braucht es nicht. Vor dem Zuweisen zeigt Bobine den
+IMDb- und TheTVDB-Kennungen löst Bobcine über TMDb auf; einen eigenen
+TheTVDB-Schlüssel braucht es nicht. Vor dem Zuweisen zeigt Bobcine den
 Eintrag mit Titel, Jahr und Poster; nach „Nehmen" gilt der Titel als von
 Hand zugewiesen, kein Durchlauf ändert das mehr, Metadaten, Bilder und bei
 Serien alle Folgen kommen neu. Dasselbe geht auf jeder Titelseite unter
@@ -735,15 +735,15 @@ Altersfreigabe richtet sich nach der Region, die du einstellst. Auf jeder
 Titelseite führen Links zu IMDb, TheMovieDb, TheTVDB und Trakt.
 
 **Abspielen.** Kann das Gerät die Datei direkt, bekommt es sie direkt: keine
-Last, volle Bildqualität. Sonst wandelt Bobine um — und zwar so, dass Springen
+Last, volle Bildqualität. Sonst wandelt Bobcine um — und zwar so, dass Springen
 funktioniert: die Abspielliste steht vollständig da, bevor eine Sekunde
 gerechnet ist, und FFmpeg setzt genau dort an, wo du hinspringst.
 
 **Ton und Untertitel** wählt man im Player: jede Tonspur der Datei,
 Untertitel eingebettet oder als `.srt` daneben (`Film.de.srt`,
-`Film.en.forced.srt`). Die Sprache merkt sich Bobine pro Konto. Den
+`Film.en.forced.srt`). Die Sprache merkt sich Bobcine pro Konto. Den
 **Vorspann** überspringt ein Knopf — aus den Kapiteln der Datei, weil
-jemand ihn markiert hat, oder weil Bobine ihn selbst erkannt hat (siehe
+jemand ihn markiert hat, oder weil Bobcine ihn selbst erkannt hat (siehe
 [Vorspann und Abspann erkennen](#vorspann-und-abspann-erkennen)) —, und im
 Abspann steht schon da, was als Nächstes kommt. Hat die Datei **Kapitel**,
 stehen sie als Marken auf der Zeitleiste und im Menü „Kapitel" zum Springen.
@@ -752,7 +752,7 @@ stehen sie als Marken auf der Zeitleiste und im Menü „Kapitel" zum Springen.
 „Filme mit Tom Hanks aus den 90ern", „Komödie 2019". Filmreihen, eigene
 Sammlungen und Folgen (nach ihrem Titel) findet sie mit.
 
-Im Browser geht es ohne Fremdbibliothek: Bobine fragt, was der Browser kann,
+Im Browser geht es ohne Fremdbibliothek: Bobcine fragt, was der Browser kann,
 und schickt genau das. Auch einem Browser ohne H.264 — manche Linux-Ausgaben
 lassen die lizenzpflichtigen Decoder weg — liefert es ein Bild, nämlich VP9.
 
@@ -784,7 +784,7 @@ angeschlossen hat, sieht die Notiz der Verwaltung an die erste Person
 nicht; wird deren Konto gelöscht, geht der Wunsch an die Person, die sich
 zuerst angeschlossen hat.
 Die Verwaltung sieht zu jedem Wunsch Poster, Jahr, Art und Verweise auf
-IMDb und TMDb. Bobine fragt TMDb sparsam (Zwischenspeicher, Bremse je
+IMDb und TMDb. Bobcine fragt TMDb sparsam (Zwischenspeicher, Bremse je
 Profil), die Poster laufen über den eigenen Server; der Browser spricht
 nie selbst mit TMDb. Ohne TMDb-Schlüssel gibt es keine Vorschläge,
 gewünscht wird dann mit dem Namen. Die Apps wünschen weiterhin mit dem
@@ -800,7 +800,7 @@ Verwaltung gibt es in drei Stufen: *keine* (nur schauen), *verwaltet mit*
 Sicherungen). Wer was schaut, sieht auch mit Vollzugriff niemand.
 
 Die Verwaltung gibt es **nur am Computer** (Browser oder Mac-App), mit
-Absicht: Auf Handy und Tablet bleibt Bobine zum Schauen, und ein Tipp
+Absicht: Auf Handy und Tablet bleibt Bobcine zum Schauen, und ein Tipp
 daneben ändert dort keine Rechte. Wer `#/verwaltung` auf dem Handy öffnet,
 bekommt einen Hinweis statt der Seiten. Einladungen lassen sich unter
 *Verwaltung › Konten* auch wieder zurückziehen, solange sie niemand
@@ -842,16 +842,16 @@ wird nicht gespeichert, und die Verwaltung sieht davon nichts.
 Wer die Mediathek verwaltet, kann am Schreibtisch dabei auch **die
 Zuordnungen übernehmen** („Zuordnungen (IMDb/TMDb/TVDb) übernehmen" beim
 Anmelden; auch über den Knopf unter Aufräumen erreichbar): Was in Emby
-mit „Identifizieren" richtiggestellt wurde, gilt dann auch in Bobine — für
-alle Profile. Bobine findet die Titel über die Dateien, nicht über den
-Namen: Emby und Bobine sehen dieselbe Platte meist unter verschiedenen
+mit „Identifizieren" richtiggestellt wurde, gilt dann auch in Bobcine — für
+alle Profile. Bobcine findet die Titel über die Dateien, nicht über den
+Namen: Emby und Bobcine sehen dieselbe Platte meist unter verschiedenen
 Pfaden (`/media/Filme/…` im Emby-Container, `/volume1/video/Filme/…` auf
 dem NAS), darum zählt das gemeinsame Ende des Pfads (Dateiname und bis zu
 zwei Ordner darüber, bei Serien der Serienordner); ist das mehrdeutig,
 entscheidet die Dateigrösse, sonst bleibt der Titel unverändert. Die
 Vorschau zeigt, wie viele Zuordnungen neu sind, wie viele schon stimmen,
-wie viele in Bobine von Hand zugewiesen sind (die bleiben, ausser du wählst
-„überschreiben") und welche Emby-Titel Bobine nicht gefunden hat.
+wie viele in Bobcine von Hand zugewiesen sind (die bleiben, ausser du wählst
+„überschreiben") und welche Emby-Titel Bobcine nicht gefunden hat.
 Übernommene Titel gelten als von Hand zugewiesen; Bilder und Folgen
 kommen danach im Hintergrund. Ins Protokoll kommt nur die Anzahl.
 
@@ -908,7 +908,7 @@ Computer, nicht auf Handy und Tablet.
 
 ### Vorspann und Abspann erkennen
 
-Folgen einer Staffel teilen sich die Titelmusik. Bobine hört sich darum im
+Folgen einer Staffel teilen sich die Titelmusik. Bobcine hört sich darum im
 Hintergrund jede Folge an und sucht, was sie mit ihren Nachbarfolgen
 gemeinsam hat — so findet es Vorspann und Abspann auch ohne Kapitel in der
 Datei, und auch dann, wenn der Vorspann erst nach einer Szene („Cold Open")
@@ -919,7 +919,7 @@ So geht es:
 - Von jeder Folge liest FFmpeg den Ton der ersten zehn Minuten und der
   letzten fünf (bei kurzen Folgen das erste Drittel und das letzte
   Viertel), in Mono und mit 5512 Hz. Video wird gar nicht erst decodiert.
-  Daraus rechnet Bobine einen kleinen Fingerabdruck — 32 Bit je
+  Daraus rechnet Bobcine einen kleinen Fingerabdruck — 32 Bit je
   Zehntelsekunde — und vergisst den Ton gleich wieder. Chromaprint braucht es
   dafür nicht (das FFmpeg im Container hat es nicht).
 - Jede Folge wird mit bis zu vier Nachbarfolgen derselben Staffel
@@ -967,12 +967,12 @@ Grenzen:
 - Es braucht mindestens zwei Folgen derselben Serie. Eine einzelne Folge
   wird untersucht, sobald eine zweite dazukommt.
 - Serien ohne gemeinsame Titelmusik (jede Folge mit eigenem Vorspann,
-  Abspann über wechselnden Liedern) erkennt Bobine nicht — dann gibt es
+  Abspann über wechselnden Liedern) erkennt Bobcine nicht — dann gibt es
   eben keinen Knopf, und „Als Nächstes" kommt wie bisher kurz vor Schluss.
 - Gesucht wird nur in den ersten zehn Minuten; ein noch späterer Vorspann
   wird nicht gefunden.
 - Ist der Vorspann nur teilweise gleich (Szenen mit Dialog über der Musik,
-  verschieden lange Fassungen), findet Bobine eher den gemeinsamen Kern:
+  verschieden lange Fassungen), findet Bobcine eher den gemeinsamen Kern:
   Der Sprung landet dann ein wenig zu früh, nicht mitten in der Handlung.
 - Filme werden nicht untersucht; dort gibt es keine nächste Folge, und ein
   falsch erkannter Abspann wäre ärgerlicher als keiner.
@@ -982,77 +982,77 @@ Grenzen:
 ### Hardware-Beschleunigung
 
 Mit Intel- oder AMD-Grafik (die meisten Synology-Modelle mit Intel-CPU)
-rechnet Bobine Filme deutlich schneller und stromsparender um. Dafür in der
+rechnet Bobcine Filme deutlich schneller und stromsparender um. Dafür in der
 Compose-Datei den Block zur Hardware einkommentieren: `/dev/dri` durchreichen
 und die Gruppe von `renderD128` mitgeben (auf der Synology meist `937`,
 sonst mit `ls -ln /dev/dri` nachsehen). NVIDIA braucht das NVIDIA Container
 Toolkit und `gpus: all`. Was erkannt wurde, zeigt die Verwaltung unter
-„Umwandeln“; klappt etwas nicht, fällt Bobine von selbst auf Software zurück.
+„Umwandeln“; klappt etwas nicht, fällt Bobcine von selbst auf Software zurück.
 
 ## Einstellungen (Umgebungsvariablen)
 
 Im Container stehen sie bei `environment`, ohne Docker gehen sie genauso
 (oder als Schalter, zweite Spalte). Alles ist optional. Bis zur Umbenennung
 hiessen sie `LUMEN_…` (etwa `LUMEN_ADDR`); die alten Namen gelten weiter,
-und wo beide stehen, gilt `BOBINE_…`.
+und wo beide stehen, gilt `BOBCINE_…`.
 
 | Variable | Schalter | Vorgabe | Wofür |
 |---|---|---|---|
 | `TZ` | — | `Europe/Zurich` (in der Compose-Datei) | Zeitzone. **Anpassen**, falls du woanders wohnst: Danach richten sich Update-Fenster und nächtliche Sicherung |
-| `PUID`, `PGID` | — | `1000` im Abbild, `1026`/`100` in der Compose-Datei | Benutzer, unter dem Bobine im Container läuft (nur Docker) |
-| `BOBINE_ADDR` | `--addr` | `:8097` | Adresse und Port. Mit `network_mode: host` (Vorlage) der Port auf dem NAS; im Bridge-Betrieb `:8097` lassen und nur den Port nach aussen ändern |
-| `BOBINE_DATA` | `--data` | `/data` im Container, sonst der Konfigurationsordner des Systems | Datenbank, Poster, Zwischenspeicher, Sicherungen |
-| `BOBINE_UMWANDLUNG_DIR` | — | der Datenordner | Wohin die Zwischendateien beim Umwandeln kommen. Auf einem schwachen NAS gern in den Arbeitsspeicher: `tmpfs` (in der Compose-Datei vorbereitet) und `BOBINE_UMWANDLUNG_DIR=/umwandlung` |
-| `BOBINE_MAX_UMWANDLUNGEN` | — | nach Rechner: ohne Hardware `1` bei höchstens zwei Kernen, `2` bis sieben Kerne, darüber ein Viertel der Kerne; mit Hardware-Beschleunigung `4` (auf zwei Kernen `2`) | Wie viele Filme gleichzeitig umgewandelt werden dürfen. Auf einem ARM-NAS ohne Hardware eher `1` |
-| `BOBINE_DOWNLOAD_PLATZ_GB` | — | `50` | Wie viel Platz vorbereitete Downloads (kleinere Fassungen zum Mitnehmen) zusammen belegen dürfen. Sie liegen im Datenordner (`downloads-vorbereitet`) |
-| `BOBINE_HARDWARE` | — | `auto` | Hardware-Beschleunigung: `auto`, `aus`, `vaapi`, `qsv` oder `nvenc`. Hat Vorrang vor der Einstellung in der Verwaltung (Umwandeln) |
-| `BOBINE_VAAPI_GERAET` | — | `/dev/dri/renderD128` | Welches Grafikgerät VAAPI nutzt, falls es mehrere gibt |
-| `BOBINE_FFMPEG`, `BOBINE_FFPROBE` | `--ffmpeg`, `--ffprobe` | `ffmpeg`, `ffprobe` | Pfad zu FFmpeg (im Abbild schon dabei) |
-| `BOBINE_WEB` | `--web` | eingebaut | Web-App aus einem Ordner statt der eingebauten (zum Entwickeln) |
-| `BOBINE_TLS` | `--tls` | aus | `1` (oder `ja`, `true`) schaltet den verschlüsselten Eingang (HTTPS) ein, `0`/`nein` lässt ihn aus. Mit `BOBINE_RELAY` geht er von selbst an |
-| `BOBINE_TLS_ADDR` | `--tls-addr` | `:8920` | Adresse des verschlüsselten Eingangs. Mit `network_mode: host` liegt er direkt auf dem NAS — läuft dort Emby oder Jellyfin mit HTTPS, ist 8920 belegt, dann etwa `:8921`. Im Bridge-Betrieb den Port veröffentlichen, wenn Geräte im Heimnetz ihn direkt nutzen sollen |
-| `BOBINE_TLS_NAME` | `--tls-name` | — | Name oder Adresse des NAS fürs eigene Zertifikat (im Container sieht Bobine nur seine Container-Adresse). Gilt auch als bekannter Name |
-| `BOBINE_TLS_CERT`, `BOBINE_TLS_KEY` | `--tls-cert`, `--tls-key` | eigenes Zertifikat | Ein mitgebrachtes Zertifikat, etwa von Let's Encrypt; wird nach Erneuerung von selbst neu gelesen |
-| `BOBINE_HOSTS` | — | — | Weitere Namen, unter denen Bobine erreichbar ist (Reverse-Proxy, DDNS wie `name.synology.me`), mit Komma getrennt. Sonst lehnt Bobine Anmeldung und Einrichtung unter diesem Namen ab (Schutz vor DNS-Rebinding) |
-| `BOBINE_HEIMNETZ` | — | — | Welche Netze als „zu Hause“ gelten, etwa `192.168.1.0/24,fd00::/8`. Ohne Angabe gelten private Adressen — ausser den Gateways der eigenen Netze, dem NAS selbst und anderen Containern, damit Anfragen von aussen über Docker oder einen Proxy nicht als „zu Hause“ durchgehen. Gelten Geräte im Heimnetz als „unterwegs“, zuerst in der Verwaltung unter „Dieses Gerät“ nachsehen (meist hilft `network_mode: host`, siehe [hier](#zu-hause-oder-unterwegs-docker-und-die-adressen)) |
-| `BOBINE_OPENSUBTITLES_URL` | — | OpenSubtitles | Eigener Spiegel für den Untertitel-Download (selten nötig) |
-| `BOBINE_RELAY` | `--relay` | aus | Adresse des Vermittlers für den Fernzugriff, etwa `meinserver.example:8444` |
-| `BOBINE_RELAY_SECRET` | `--relay-secret` | — | Gemeinsames Geheimnis mit dem Vermittler |
-| `BOBINE_RELAY_FINGERPRINT` | `--relay-fingerprint` | — | Fingerabdruck des Vermittler-Zertifikats (gibt der Vermittler beim Start aus) |
-| `BOBINE_GITHUB_TOKEN` | — | — | *Optional.* Die Update-Prüfung braucht kein Token; nur für Updates aus einem privaten Repository (siehe „Aktuell bleiben"). Ein Token aus der Verwaltung hat Vorrang |
-| `BOBINE_AKTUALISIERER_URL` | — | — | Adresse des Aktualisierers für Updates per Knopfdruck im Container, etwa `http://127.0.0.1:8080` mit `network_mode: host` oder `http://bobine-aktualisierer:8080` (ältere Vorlagen: `http://aktualisierer:8080`) im Bridge-Betrieb (siehe [Updates per Knopfdruck](#updates-per-knopfdruck)). Nur hier einstellbar, nicht in der Verwaltung |
-| `BOBINE_AKTUALISIERER_TOKEN` | — | — | Geheimes Token für den Aktualisierer, dasselbe wie dort `WATCHTOWER_HTTP_API_TOKEN` (am besten über die Datei `.env`). Wird nie angezeigt, nie protokolliert und nie an Geräte geschickt |
-| `BOBINE_SOURCE_URL` | — | dieses Repository | Wo der Quelltext deiner Fassung liegt (AGPL, siehe [Lizenz](#lizenz)) |
-| `BOBINE_TMDB_URL`, `BOBINE_TMDB_IMG_URL`, `BOBINE_OMDB_URL` | — | die echten Dienste | Andere Adressen für die Metadaten-Quellen — nur für Tests oder einen eigenen Spiegel. Absichtlich nicht in der Verwaltung einstellbar |
-| `BOBINE_UPDATE_API` | — | `https://api.github.com` | Nur für Tests |
+| `PUID`, `PGID` | — | `1000` im Abbild, `1026`/`100` in der Compose-Datei | Benutzer, unter dem Bobcine im Container läuft (nur Docker) |
+| `BOBCINE_ADDR` | `--addr` | `:8097` | Adresse und Port. Mit `network_mode: host` (Vorlage) der Port auf dem NAS; im Bridge-Betrieb `:8097` lassen und nur den Port nach aussen ändern |
+| `BOBCINE_DATA` | `--data` | `/data` im Container, sonst der Konfigurationsordner des Systems | Datenbank, Poster, Zwischenspeicher, Sicherungen |
+| `BOBCINE_UMWANDLUNG_DIR` | — | der Datenordner | Wohin die Zwischendateien beim Umwandeln kommen. Auf einem schwachen NAS gern in den Arbeitsspeicher: `tmpfs` (in der Compose-Datei vorbereitet) und `BOBCINE_UMWANDLUNG_DIR=/umwandlung` |
+| `BOBCINE_MAX_UMWANDLUNGEN` | — | nach Rechner: ohne Hardware `1` bei höchstens zwei Kernen, `2` bis sieben Kerne, darüber ein Viertel der Kerne; mit Hardware-Beschleunigung `4` (auf zwei Kernen `2`) | Wie viele Filme gleichzeitig umgewandelt werden dürfen. Auf einem ARM-NAS ohne Hardware eher `1` |
+| `BOBCINE_DOWNLOAD_PLATZ_GB` | — | `50` | Wie viel Platz vorbereitete Downloads (kleinere Fassungen zum Mitnehmen) zusammen belegen dürfen. Sie liegen im Datenordner (`downloads-vorbereitet`) |
+| `BOBCINE_HARDWARE` | — | `auto` | Hardware-Beschleunigung: `auto`, `aus`, `vaapi`, `qsv` oder `nvenc`. Hat Vorrang vor der Einstellung in der Verwaltung (Umwandeln) |
+| `BOBCINE_VAAPI_GERAET` | — | `/dev/dri/renderD128` | Welches Grafikgerät VAAPI nutzt, falls es mehrere gibt |
+| `BOBCINE_FFMPEG`, `BOBCINE_FFPROBE` | `--ffmpeg`, `--ffprobe` | `ffmpeg`, `ffprobe` | Pfad zu FFmpeg (im Abbild schon dabei) |
+| `BOBCINE_WEB` | `--web` | eingebaut | Web-App aus einem Ordner statt der eingebauten (zum Entwickeln) |
+| `BOBCINE_TLS` | `--tls` | aus | `1` (oder `ja`, `true`) schaltet den verschlüsselten Eingang (HTTPS) ein, `0`/`nein` lässt ihn aus. Mit `BOBCINE_RELAY` geht er von selbst an |
+| `BOBCINE_TLS_ADDR` | `--tls-addr` | `:8920` | Adresse des verschlüsselten Eingangs. Mit `network_mode: host` liegt er direkt auf dem NAS — läuft dort Emby oder Jellyfin mit HTTPS, ist 8920 belegt, dann etwa `:8921`. Im Bridge-Betrieb den Port veröffentlichen, wenn Geräte im Heimnetz ihn direkt nutzen sollen |
+| `BOBCINE_TLS_NAME` | `--tls-name` | — | Name oder Adresse des NAS fürs eigene Zertifikat (im Container sieht Bobcine nur seine Container-Adresse). Gilt auch als bekannter Name |
+| `BOBCINE_TLS_CERT`, `BOBCINE_TLS_KEY` | `--tls-cert`, `--tls-key` | eigenes Zertifikat | Ein mitgebrachtes Zertifikat, etwa von Let's Encrypt; wird nach Erneuerung von selbst neu gelesen |
+| `BOBCINE_HOSTS` | — | — | Weitere Namen, unter denen Bobcine erreichbar ist (Reverse-Proxy, DDNS wie `name.synology.me`), mit Komma getrennt. Sonst lehnt Bobcine Anmeldung und Einrichtung unter diesem Namen ab (Schutz vor DNS-Rebinding) |
+| `BOBCINE_HEIMNETZ` | — | — | Welche Netze als „zu Hause“ gelten, etwa `192.168.1.0/24,fd00::/8`. Ohne Angabe gelten private Adressen — ausser den Gateways der eigenen Netze, dem NAS selbst und anderen Containern, damit Anfragen von aussen über Docker oder einen Proxy nicht als „zu Hause“ durchgehen. Gelten Geräte im Heimnetz als „unterwegs“, zuerst in der Verwaltung unter „Dieses Gerät“ nachsehen (meist hilft `network_mode: host`, siehe [hier](#zu-hause-oder-unterwegs-docker-und-die-adressen)) |
+| `BOBCINE_OPENSUBTITLES_URL` | — | OpenSubtitles | Eigener Spiegel für den Untertitel-Download (selten nötig) |
+| `BOBCINE_RELAY` | `--relay` | aus | Adresse des Vermittlers für den Fernzugriff, etwa `meinserver.example:8444` |
+| `BOBCINE_RELAY_SECRET` | `--relay-secret` | — | Gemeinsames Geheimnis mit dem Vermittler |
+| `BOBCINE_RELAY_FINGERPRINT` | `--relay-fingerprint` | — | Fingerabdruck des Vermittler-Zertifikats (gibt der Vermittler beim Start aus) |
+| `BOBCINE_GITHUB_TOKEN` | — | — | *Optional.* Die Update-Prüfung braucht kein Token; nur für Updates aus einem privaten Repository (siehe „Aktuell bleiben"). Ein Token aus der Verwaltung hat Vorrang |
+| `BOBCINE_AKTUALISIERER_URL` | — | — | Adresse des Aktualisierers für Updates per Knopfdruck im Container, etwa `http://127.0.0.1:8080` mit `network_mode: host` oder `http://bobcine-aktualisierer:8080` (ältere Vorlagen: `http://aktualisierer:8080`) im Bridge-Betrieb (siehe [Updates per Knopfdruck](#updates-per-knopfdruck)). Nur hier einstellbar, nicht in der Verwaltung |
+| `BOBCINE_AKTUALISIERER_TOKEN` | — | — | Geheimes Token für den Aktualisierer, dasselbe wie dort `WATCHTOWER_HTTP_API_TOKEN` (am besten über die Datei `.env`). Wird nie angezeigt, nie protokolliert und nie an Geräte geschickt |
+| `BOBCINE_SOURCE_URL` | — | dieses Repository | Wo der Quelltext deiner Fassung liegt (AGPL, siehe [Lizenz](#lizenz)) |
+| `BOBCINE_TMDB_URL`, `BOBCINE_TMDB_IMG_URL`, `BOBCINE_OMDB_URL` | — | die echten Dienste | Andere Adressen für die Metadaten-Quellen — nur für Tests oder einen eigenen Spiegel. Absichtlich nicht in der Verwaltung einstellbar |
+| `BOBCINE_UPDATE_API` | — | `https://api.github.com` | Nur für Tests |
 
-Der Vermittler (`bobine-relay`) kennt: `BOBINE_RELAY_SECRET` (Pflicht),
-`BOBINE_RELAY_ADDR` (Besucher, `:8443`), `BOBINE_RELAY_TUNNEL` (Heimserver,
-`:8444`), `BOBINE_RELAY_DATA` (Ordner fürs Zertifikat), `BOBINE_RELAY_NAME`,
-`BOBINE_RELAY_CERT`/`BOBINE_RELAY_KEY` (eigenes Zertifikat),
-`BOBINE_RELAY_STATUS` (Statusseite, Vorgabe aus),
-`BOBINE_RELAY_MAX_VISITORS` und `BOBINE_RELAY_MAX_PER_IP` (Grenzen für
+Der Vermittler (`bobcine-relay`) kennt: `BOBCINE_RELAY_SECRET` (Pflicht),
+`BOBCINE_RELAY_ADDR` (Besucher, `:8443`), `BOBCINE_RELAY_TUNNEL` (Heimserver,
+`:8444`), `BOBCINE_RELAY_DATA` (Ordner fürs Zertifikat), `BOBCINE_RELAY_NAME`,
+`BOBCINE_RELAY_CERT`/`BOBCINE_RELAY_KEY` (eigenes Zertifikat),
+`BOBCINE_RELAY_STATUS` (Statusseite, Vorgabe aus),
+`BOBCINE_RELAY_MAX_VISITORS` und `BOBCINE_RELAY_MAX_PER_IP` (Grenzen für
 gleichzeitige Besucher).
 
 ---
 
 ## Sichern und Wiederherstellen
 
-**Was Bobine selbst sichert.** Einmal am Tag, nach 4:30 Uhr, prüft Bobine
+**Was Bobcine selbst sichert.** Einmal am Tag, nach 4:30 Uhr, prüft Bobcine
 die Datenbank und legt eine Kopie in den Unterordner `sicherungen` des
-Datenordners: `bobine-1.db` (neueste) und `bobine-2.db` (die davor). Genau
+Datenordners: `bobcine-1.db` (neueste) und `bobcine-2.db` (die davor). Genau
 zwei — mehr wären ein Tagebuch darüber, wer wann wo im Film stand. Eine
 beschädigte Datenbank überschreibt nie eine gute Sicherung. In der
 Verwaltung unter „Sicherung" siehst du den Stand, kannst sofort sichern
-und eine Sicherung wiederherstellen (Bobine startet dann neu).
+und eine Sicherung wiederherstellen (Bobcine startet dann neu).
 
 **Was du dazu sichern solltest:** den ganzen Datenordner — auf einem
-Synology `/volume1/docker/bobine/daten` mit **Hyper Backup** (Ordner in der
+Synology `/volume1/docker/bobcine/daten` mit **Hyper Backup** (Ordner in der
 Auswahl anhaken). Am besten ein Zeitplan nach 5:00 Uhr: Dann ist die
-Sicherung von Bobine frisch, und auf sie kommt es an — `bobine.db` selbst
+Sicherung von Bobcine frisch, und auf sie kommt es an — `bobcine.db` selbst
 ist im laufenden Betrieb in Bewegung, die Dateien in `sicherungen` nicht.
 Poster und Bilder lassen sich jederzeit neu laden; wichtig sind
-`sicherungen/`, `bobine.db` und — wenn du HTTPS oder den Fernzugriff nutzt —
+`sicherungen/`, `bobcine.db` und — wenn du HTTPS oder den Fernzugriff nutzt —
 `eigenes-zertifikat.pem` und `eigener-schluessel.pem`. Gehen die beiden
 verloren, ändert sich der Fingerabdruck, und jede App muss den Server neu
 kennenlernen.
@@ -1060,59 +1060,59 @@ kennenlernen.
 Zwei Dinge dabei: Die Sicherungen enthalten die Prüfwerte der PINs und das
 Geheimnis der Authenticator-App — das Sicherungsziel verschlüsselt
 ablegen. Und jede Version, die Hyper Backup aufhebt, ist wieder ein Stand
-von „wer steht wo in welchem Film"; wer Bobines Zusage ernst nimmt, behält
+von „wer steht wo in welchem Film"; wer Bobcines Zusage ernst nimmt, behält
 dort nur wenige Versionen (*Rotation*).
 
 **Wiederherstellen nach einem Fehler** (Datenbank kaputt, falsch
 aufgeräumt): in der Verwaltung unter „Sicherung" die gewünschte wählen.
-Startet Bobine gar nicht mehr, geht es auch von Hand: in der File Station
-`daten/sicherungen/bobine-1.db` nach `daten/bobine.db.wiederherstellen`
-kopieren und das Projekt neu starten. Bobine prüft die Datei und setzt sie
+Startet Bobcine gar nicht mehr, geht es auch von Hand: in der File Station
+`daten/sicherungen/bobcine-1.db` nach `daten/bobcine.db.wiederherstellen`
+kopieren und das Projekt neu starten. Bobcine prüft die Datei und setzt sie
 ein; die bisherige Datenbank wird dabei ersetzt.
 
 **Musik und Fotos aus älteren Fassungen.** Frühere Fassungen kannten
 auch Bibliotheken für Musik und Fotos. Beim ersten Start einer neueren
-Fassung entfernt Bobine solche Bibliotheken samt Hörstand, Musik-Favoriten,
+Fassung entfernt Bobcine solche Bibliotheken samt Hörstand, Musik-Favoriten,
 Musiklisten und den zwischengespeicherten Covern und Vorschaubildern
-(`daten/mediathek`) — einmal, und nur, was Bobine dort selbst angelegt
+(`daten/mediathek`) — einmal, und nur, was Bobcine dort selbst angelegt
 hat. Die Dateien auf der Platte bleiben, wo sie sind;
-Filme und Serien sind nicht betroffen. Vorher legt Bobine wie bei jedem
-Umbau `bobine.db.vor-umbau` an.
+Filme und Serien sind nicht betroffen. Vorher legt Bobcine wie bei jedem
+Umbau `bobcine.db.vor-umbau` an.
 
 **Zurück auf eine ältere Fassung** nach einem Update: Vor jedem Umbau der
-Datenbank legt Bobine `daten/bobine.db.vor-umbau` an. Eine ältere Fassung
+Datenbank legt Bobcine `daten/bobcine.db.vor-umbau` an. Eine ältere Fassung
 startet mit der umgebauten Datenbank absichtlich nicht (sie kennt den neuen
-Aufbau nicht). Zurück geht es so: `bobine.db.vor-umbau` nach
-`bobine.db.wiederherstellen` kopieren und die ältere Fassung starten — was
+Aufbau nicht). Zurück geht es so: `bobcine.db.vor-umbau` nach
+`bobcine.db.wiederherstellen` kopieren und die ältere Fassung starten — was
 seit dem Update dazukam (Fortschritt, Merkliste …), fehlt dann. Im
 Container dabei in der Projektdatei statt `:latest` die alte Fassung
-eintragen (etwa `ghcr.io/ada462790-beep/bobine:v0.1.24`), sonst holt
+eintragen (etwa `ghcr.io/ada462790-beep/bobcine:v0.1.24`), sonst holt
 `pull_policy: always` gleich wieder die neueste. Den Stand vor dem
-vorletzten Update hebt Bobine als `bobine.db.vor-umbau.alt` auf. Scheitert ein
-Umbau mittendrin, steht daneben `bobine.db.umbau-offen`; beim nächsten Start
-macht Bobine beim erreichten Schritt weiter und lässt die Sicherung von vor
+vorletzten Update hebt Bobcine als `bobcine.db.vor-umbau.alt` auf. Scheitert ein
+Umbau mittendrin, steht daneben `bobcine.db.umbau-offen`; beim nächsten Start
+macht Bobcine beim erreichten Schritt weiter und lässt die Sicherung von vor
 dem Update unangetastet. Die Marke verschwindet, sobald der Umbau durch ist.
-Zurück auf eine Fassung aus der Zeit, als Bobine noch Lumen hiess: Dort
-heisst die Datei `lumen.db` — also `bobine.db.vor-umbau` nach
-`lumen.db.wiederherstellen` kopieren. Kommt danach wieder Bobine, übernimmt
-es die neuere `lumen.db` und legt die ältere `bobine.db` als
-`bobine.db.vor-lumen` beiseite.
+Zurück auf eine Fassung aus der Zeit, als Bobcine noch Lumen hiess: Dort
+heisst die Datei `lumen.db` — also `bobcine.db.vor-umbau` nach
+`lumen.db.wiederherstellen` kopieren. Kommt danach wieder Bobcine, übernimmt
+es die neuere `lumen.db` und legt die ältere `bobcine.db` als
+`bobcine.db.vor-lumen` beiseite.
 
-**Auf ein neues NAS umziehen** oder nach einem Plattenausfall: Bobine
+**Auf ein neues NAS umziehen** oder nach einem Plattenausfall: Bobcine
 stoppen, den Datenordner aus Hyper Backup an dieselbe Stelle
 zurückspielen, Projekt mit derselben `docker-compose.yml` erstellen. Die
-Medien müssen unter denselben Pfaden liegen wie vorher, sonst meldet Bobine
+Medien müssen unter denselben Pfaden liegen wie vorher, sonst meldet Bobcine
 die Titel als „fehlend".
 
 ### Vom Volume in einen Ordner umziehen
 
 Nur für Installationen mit `lumen-daten:/data` (siehe oben; sie stammen
-alle aus der Zeit, als Bobine Lumen hiess — darum die Namen unten), und nur wenn
+alle aus der Zeit, als Bobcine Lumen hiess — darum die Namen unten), und nur wenn
 du die Daten in File Station und Hyper Backup sehen willst. Sonst: einfach
 die alte Datei behalten.
 
 1. Ordner `/volume1/docker/lumen/daten` anlegen (File Station).
-2. Bobine stoppen (*Projekt › lumen › Aktion › Stoppen*).
+2. Bobcine stoppen (*Projekt › lumen › Aktion › Stoppen*).
 3. Die Daten kopieren — per SSH oder als einmalige geplante Aufgabe
    (Benutzer root, siehe oben). Den genauen Namen des Volumes zeigt
    `docker volume ls`; der Container Manager stellt den Projektnamen
@@ -1121,7 +1121,7 @@ die alte Datei behalten.
    ```bash
    docker run --rm --entrypoint cp \
      -v lumen_lumen-daten:/von -v /volume1/docker/lumen/daten:/nach \
-     ghcr.io/ada462790-beep/bobine:latest -a /von/. /nach/
+     ghcr.io/ada462790-beep/bobcine:latest -a /von/. /nach/
    ```
 
 4. In der `docker-compose.yml` die Zeile `- lumen-daten:/data` durch
@@ -1139,10 +1139,10 @@ das Volume ist unberührt.
 ### PIN vergessen
 
 Hat ein Profil seinen PIN vergessen, setzt die Verwaltung ihn in der App
-zurück (*Verwaltung › Konten*). Bobine zeigt dann einmal einen Einmal-Code
+zurück (*Verwaltung › Konten*). Bobcine zeigt dann einmal einen Einmal-Code
 mit sechs Ziffern. Mit ihm meldet sich die Person an und legt dabei ihre
 eigene PIN fest (zweimal, gegen Tippfehler) — die Verwaltung kennt sie
-danach nicht. Erst dann sagt Bobine der Person, dass ihre PIN zurückgesetzt
+danach nicht. Erst dann sagt Bobcine der Person, dass ihre PIN zurückgesetzt
 und ihr Verlauf gelöscht wurde. Der Einmal-Code gilt 72 Stunden; danach
 vergibt die Verwaltung einen neuen. App-Versionen vor dieser Version können
 das Festlegen nicht abschliessen — dann in der Web-App anmelden oder die
@@ -1156,29 +1156,29 @@ Herausfinden von PUID/PGID oben):
 1. *Systemsteuerung › Aufgabenplaner › Erstellen › Geplante Aufgabe ›
    Benutzerdefiniertes Skript*, Benutzer **root**, Zeitplan egal.
 2. Unter *Aufgabeneinstellungen* dieses Skript (Name und neuen PIN
-   anpassen; die Zahl steht zweimal, weil Bobine sie zur Kontrolle noch
+   anpassen; die Zahl steht zweimal, weil Bobcine sie zur Kontrolle noch
    einmal verlangt):
 
    ```sh
-   printf '2580\n2580\n' | /usr/local/bin/docker exec -i bobine bobine zuruecksetzen --konto Alex --verwaltung > /volume1/docker/bobine/zuruecksetzen.txt 2>&1
+   printf '2580\n2580\n' | /usr/local/bin/docker exec -i bobcine bobcine zuruecksetzen --konto Alex --verwaltung > /volume1/docker/bobcine/zuruecksetzen.txt 2>&1
    ```
 
 3. Die Aufgabe einmal *Ausführen*, in der File Station
-   `docker/bobine/zuruecksetzen.txt` öffnen (dort steht „Erledigt: …"),
+   `docker/bobcine/zuruecksetzen.txt` öffnen (dort steht „Erledigt: …"),
    dann **Aufgabe und Datei löschen** — im Skript steht der neue PIN.
-   Danach in Bobine gleich einen eigenen PIN wählen.
+   Danach in Bobcine gleich einen eigenen PIN wählen.
 
 Ohne `--verwaltung` bleibt die Verwaltungssperre, wie sie ist. Mit SSH
 geht dasselbe im Terminal:
 
 ```sh
-sudo docker exec -it bobine bobine zuruecksetzen                 # Profile auflisten
-sudo docker exec -it bobine bobine zuruecksetzen --konto Alex    # neuen PIN setzen
+sudo docker exec -it bobcine bobcine zuruecksetzen                 # Profile auflisten
+sudo docker exec -it bobcine bobcine zuruecksetzen --konto Alex    # neuen PIN setzen
 ```
 
 `--art password` setzt ein Passwort statt eines PINs, `--verwaltung` hebt
 zusätzlich den Verwaltungs-PIN auf. Ohne Docker:
-`bobine zuruecksetzen --data /pfad/zu/bobine-daten --konto Alex`.
+`bobcine zuruecksetzen --data /pfad/zu/bobcine-daten --konto Alex`.
 
 Beim Besitzer bleibt alles erhalten; alle seine Geräte werden abgemeldet.
 Setzt man so das Profil von jemand anderem zurück, werden dessen Verlauf,
@@ -1194,19 +1194,19 @@ Zu Hause genügt die Adresse im Heimnetz. Von unterwegs steht der Router im
 Weg, und der übliche Rat lautet: einen Port freigeben. Das heisst, den
 eigenen Server ins offene Netz zu stellen, wo ihn jeder Scanner findet.
 
-> **Port 8097 (und 8920) nie im Router freigeben.** Bobine unterscheidet
+> **Port 8097 (und 8920) nie im Router freigeben.** Bobcine unterscheidet
 > „zu Hause" und „unterwegs" an der Absender-Adresse (siehe unten), und
 > hinter Docker stimmt die nicht immer. Für unterwegs gibt es den
 > Vermittler — oder Tailscale/WireGuard.
 
-Bobine macht es umgekehrt. Auf einer Maschine mit öffentlicher Adresse — der
+Bobcine macht es umgekehrt. Auf einer Maschine mit öffentlicher Adresse — der
 billigste Mietserver genügt — läuft ein kleines Programm, der **Vermittler**.
 Der Heimserver wählt sich bei ihm ein und hält die Leitung offen. Kommt ein
 Besucher beim Vermittler an, sagt der über diese Leitung Bescheid, und der
 Heimserver baut von sich aus eine zweite Verbindung auf.
 
 ```
-   dein Handy  ───►  Vermittler  ◄───  dein Server  ───►  Bobine
+   dein Handy  ───►  Vermittler  ◄───  dein Server  ───►  Bobcine
    (unterwegs)      (öffentlich)      (wählt sich         (zu Hause)
                                        nach aussen)
 ```
@@ -1215,12 +1215,12 @@ Für den Router ist das eine ganz gewöhnliche ausgehende Verbindung, wie sie
 jeder Browser aufbaut. Es muss nichts freigegeben werden, und es gibt nichts,
 was jemand von aussen anklopfen könnte.
 
-**Der Vermittler sieht nicht, was du schaust.** Bobine verschlüsselt selbst,
+**Der Vermittler sieht nicht, was du schaust.** Bobcine verschlüsselt selbst,
 der Schlüssel bleibt zu Hause. Durch den Vermittler laufen Bytes, mit denen
 er nichts anfangen kann — keine Adressen, keine Titel, keine Namen. Das ist
 kein Versprechen, sondern eine Folge der Bauweise, und ein Test schickt einen
 Titel durch die ganze Kette und sieht nach, was beim Vermittler ankommt.
-Dieselbe Regel wie überall sonst in Bobine: der Besitzer sieht nicht, wer was
+Dieselbe Regel wie überall sonst in Bobcine: der Besitzer sieht nicht, wer was
 schaut; wer den Vermittler betreibt, erst recht nicht.
 
 ### Einrichten
@@ -1228,33 +1228,33 @@ schaut; wer den Vermittler betreibt, erst recht nicht.
 Auf dem Mietserver:
 
 ```bash
-BOBINE_RELAY_SECRET="$(head -c 32 /dev/urandom | base64)" ./bobine-relay
+BOBCINE_RELAY_SECRET="$(head -c 32 /dev/urandom | base64)" ./bobcine-relay
 ```
 
 Er gibt beim Start einen **Fingerabdruck** aus. Den und das Geheimnis trägst
 du zu Hause ein:
 
 ```bash
-./bobine \
+./bobcine \
   --relay meinserver.example:8444 \
   --relay-secret "dasselbe-geheimnis" \
   --relay-fingerprint "60:62:a4:…"
 ```
 
-Danach ist Bobine unter `https://meinserver.example:8443` erreichbar.
+Danach ist Bobcine unter `https://meinserver.example:8443` erreichbar.
 
 **Mit Docker:** Auf dem Mietserver genügt die Datei
 [`docker-compose.relay.yml`](docker-compose.relay.yml) — sie nimmt das
-fertige, öffentliche Abbild `ghcr.io/ada462790-beep/bobine-relay`;
+fertige, öffentliche Abbild `ghcr.io/ada462790-beep/bobcine-relay`;
 ein Quelltext und eine Anmeldung bei ghcr.io sind dort nicht nötig. Das
 Geheimnis kommt in eine Datei
-`.env` daneben (`BOBINE_RELAY_SECRET=…`), der Fingerabdruck steht nach dem
+`.env` daneben (`BOBCINE_RELAY_SECRET=…`), der Fingerabdruck steht nach dem
 Start in `docker compose -f docker-compose.relay.yml logs`. Zu Hause die
-drei Zeilen `BOBINE_RELAY`, `BOBINE_RELAY_SECRET` und
-`BOBINE_RELAY_FINGERPRINT` in der `docker-compose.yml` einkommentieren.
+drei Zeilen `BOBCINE_RELAY`, `BOBCINE_RELAY_SECRET` und
+`BOBCINE_RELAY_FINGERPRINT` in der `docker-compose.yml` einkommentieren.
 Die Ports 8443 und 8444 öffnest du auf dem Mietserver, nicht zu Hause.
 
-Sobald `BOBINE_RELAY` gesetzt ist, schaltet Bobine die Verschlüsselung von
+Sobald `BOBCINE_RELAY` gesetzt ist, schaltet Bobcine die Verschlüsselung von
 selbst ein (auch den Eingang auf 8920). Für den Vermittler braucht es
 diesen Port nicht — der Vermittler bekommt einen eigenen Eingang, der nur
 auf `127.0.0.1` erreichbar ist und jede Anfrage als „unterwegs" behandelt,
@@ -1262,7 +1262,7 @@ auch mit `network_mode: host`.
 
 ### Was von unterwegs anders ist
 
-Bobine erkennt, ob eine Anfrage von zu Hause kommt oder von unterwegs (über
+Bobcine erkennt, ob eine Anfrage von zu Hause kommt oder von unterwegs (über
 den Vermittler, einen Reverse-Proxy oder eine Adresse ausserhalb des
 Heimnetzes). Von unterwegs gilt:
 
@@ -1279,10 +1279,10 @@ Heimnetzes). Von unterwegs gilt:
 Geräte, die schon angemeldet sind, merken davon nichts.
 
 **Reverse-Proxy (Synology, Nginx Proxy Manager, Traefik, Caddy …):** Das
-geht, aber Bobine behandelt dann jede Anfrage als „von unterwegs" — woran
+geht, aber Bobcine behandelt dann jede Anfrage als „von unterwegs" — woran
 es sie erkennt, ist die Kopfzeile `X-Forwarded-For`, die der Proxy setzen
-**muss**. Den Namen, unter dem Bobine erreichbar ist, trägst du in
-`BOBINE_HOSTS` ein (mehrere mit Komma), sonst lehnt Bobine die Anmeldung ab —
+**muss**. Den Namen, unter dem Bobcine erreichbar ist, trägst du in
+`BOBCINE_HOSTS` ein (mehrere mit Komma), sonst lehnt Bobcine die Anmeldung ab —
 das schützt vor einem Angriff, bei dem eine fremde Webseite ihren Namen auf
 dein NAS umbiegt (DNS-Rebinding).
 
@@ -1292,28 +1292,28 @@ Quelle `HTTPS`, `name.synology.me`, Port 443; Ziel `HTTP`, `localhost`,
 Port `8097`. Unter *Benutzerdefinierte Kopfzeile* „WebSocket" hinzufügen
 und dazu eine Zeile `X-Forwarded-For` mit dem Wert
 `$proxy_add_x_forwarded_for`. In der `docker-compose.yml`:
-`BOBINE_HOSTS=name.synology.me`. Danach von aussen (etwa übers Handynetz)
+`BOBCINE_HOSTS=name.synology.me`. Danach von aussen (etwa übers Handynetz)
 prüfen: Es darf **keine Profilauswahl** erscheinen, nur die Anmeldung mit
 Name und PIN. Erscheint sie doch, kommt die Kopfzeile nicht an — dann den
 Proxy abschalten, bis das stimmt.
 
-**Achtung, Docker und die Absender-Adresse.** „Zu Hause" heisst für Bobine:
+**Achtung, Docker und die Absender-Adresse.** „Zu Hause" heisst für Bobcine:
 die Anfrage kommt von einer privaten Adresse (192.168.x, 10.x, 172.16–31.x,
 fe80::) und ohne Proxy-Kopfzeilen. Docker reicht die echte Adresse im
 Bridge-Betrieb aber nicht immer durch: Bei IPv6-Zugriffen, bei manchen
-NAS (auch Synology) und bei einem Proxy auf demselben Gerät sieht Bobine
+NAS (auch Synology) und bei einem Proxy auf demselben Gerät sieht Bobcine
 statt des Absenders das Gateway des Docker-Netzes (etwa `172.17.0.1`).
 Das zählt nie als zu Hause — sonst gälte eine Anfrage aus dem Internet als
 „zu Hause": mit Profilauswahl, ohne PIN-Pflicht, mit Einrichten. Genauso
 wenig zählen der NAS selbst (seine Adressen und, mit `network_mode: host`,
-`127.0.0.1`), andere Container und der Router. Die Kehrseite: Sieht Bobine
+`127.0.0.1`), andere Container und der Router. Die Kehrseite: Sieht Bobcine
 nur das Gateway, gilt auch das Sofa als unterwegs — die Lösung ist
 `network_mode: host` (siehe [Docker und die Adressen](#zu-hause-oder-unterwegs-docker-und-die-adressen)).
 Eine öffentliche IPv6-Adresse gilt ebenfalls nie als zu Hause; im
-Heimnetz Bobine darum über die IPv4-Adresse des NAS öffnen. Und: Bobines
+Heimnetz Bobcine darum über die IPv4-Adresse des NAS öffnen. Und: Bobcines
 Ports nie im Router freigeben, einen Reverse-Proxy nur mit
 `X-Forwarded-For` betreiben.
-Zugangsschlüssel stehen bei Bobine nie in Adressen, also auch nicht im
+Zugangsschlüssel stehen bei Bobcine nie in Adressen, also auch nicht im
 Protokoll des Proxys; Bilder und Videos tragen nur einen kurzlebigen
 Medienschlüssel, der zu niemandem zurückführt.
 
@@ -1326,9 +1326,9 @@ Mietserver des Vermittlers (rein und raus). Ein Film in 1080p sind etwa
 
 ### Das Zertifikat
 
-Sobald der Fernzugriff an ist, schaltet Bobine die Verschlüsselung von selbst
+Sobald der Fernzugriff an ist, schaltet Bobcine die Verschlüsselung von selbst
 ein. Ein Heimserver hat aber selten einen Namen, für den eine öffentliche
-Stelle ein Zertifikat ausstellt — also stellt Bobine sich selbst eines aus.
+Stelle ein Zertifikat ausstellt — also stellt Bobcine sich selbst eines aus.
 
 Die Apps nageln es fest: in der Verwaltung unter **Von aussen erreichbar**
 steht ein Fingerabdruck, den trägt man beim Verbinden einmal ein, und danach
@@ -1338,7 +1338,7 @@ hundert eingebauten Stellen unterschrieben hat.
 
 Im Browser erscheint beim ersten Mal eine Warnung, durch die man einmal
 hindurchklickt. Wer das nicht will, legt ein richtiges Zertifikat daneben
-(`--tls-cert`/`--tls-key`, etwa von Let's Encrypt über DNS-01); Bobine nimmt
+(`--tls-cert`/`--tls-key`, etwa von Let's Encrypt über DNS-01); Bobcine nimmt
 dann das und liest es neu ein, sobald es erneuert wurde — ein Neustart ist
 nicht nötig. Mit einem öffentlichen Zertifikat in den Apps den Fingerabdruck
 nicht festnageln: Er ändert sich mit jeder Erneuerung.
@@ -1362,7 +1362,7 @@ Das ist kein Abschnitt in den Einstellungen, sondern die Bauweise:
 | Bewertungen nur mit Freigabe | Nur mit „Bewertungen im Haushalt zeigen" taucht etwas im Haushalt auf; ausschalten nimmt auch die bisherigen zurück; Gäste (von unterwegs eingeladen) sehen nichts davon |
 | Zurücksetzen heisst vergessen | Nach „PIN zurücksetzen" ist der private Stand auch aus der WAL-Datei und den beiden Sicherungen gelöscht; die Verwaltung vergibt nur einen Einmal-Code, die neue PIN legt die Person selbst fest |
 | Die Übersicht verrät nicht, wann jemand schaut | Der Zähler „Gerade aktiv" der Verwaltungsübersicht gilt je Fünf-Minuten-Block und kommt nur als Stufe (0, 1, 5, 10, 20, 50 – „mindestens"); ein Test startet Wiedergaben und verlangt, dass die Zahl innerhalb des Blocks stehen bleibt |
-| Keine Zugriffszeiten auf den Medien | Mediendateien öffnet Bobine unter Linux mit `O_NOATIME` (wo Linux es erlaubt); ein Test verlangt, dass die Zugriffszeit beim Lesen stehen bleibt. Für FFmpeg hilft nur `noatime` beim Einhängen, siehe [Die Ordner](#die-ordner-daten-und-medien) |
+| Keine Zugriffszeiten auf den Medien | Mediendateien öffnet Bobcine unter Linux mit `O_NOATIME` (wo Linux es erlaubt); ein Test verlangt, dass die Zugriffszeit beim Lesen stehen bleibt. Für FFmpeg hilft nur `noatime` beim Einhängen, siehe [Die Ordner](#die-ordner-daten-und-medien) |
 | Bildschirmzeit ist kein Verlauf | Je Kinderprofil steht nur eine Zahl für heute in der Datenbank; ein Test verlangt, dass jede Abfrage darauf genau ein Konto nennt, und gestern wird beim Zählen gelöscht; die Verwaltung sieht die Minuten nur in Viertelstunden und erst eine Weile, nachdem das Kind aufgehört hat; ein Test zählt während des Schauens weiter und verlangt, dass die Zahl der Verwaltung dabei stehen bleibt |
 
 Wer das ändern will, muss Tests löschen. Das soll man merken.
@@ -1373,8 +1373,8 @@ Wer das ändern will, muss Tests löschen. Das soll man merken.
 
 ```
 server/     Go — der Server, die Web-App ist mit eingebaut
-  cmd/bobine/web/    Oberfläche (reines JavaScript, kein Bauschritt)
-  cmd/bobine-relay/  Der Vermittler für den Fernzugriff
+  cmd/bobcine/web/    Oberfläche (reines JavaScript, kein Bauschritt)
+  cmd/bobcine-relay/  Der Vermittler für den Fernzugriff
   internal/store/   Datenbank und Abfragen
   internal/scan/    Dateinamen lesen
   internal/meta/    TMDb, OMDb, Zuordnen
@@ -1385,21 +1385,21 @@ server/     Go — der Server, die Web-App ist mit eingebaut
 ```
 
 Eine einzige Abhängigkeit (SQLite), sonst nur die Standardbibliothek. Die
-Oberfläche steckt in der Binärdatei: wer Bobine weitergibt, gibt eine Datei
+Oberfläche steckt in der Binärdatei: wer Bobcine weitergibt, gibt eine Datei
 weiter — plus die Lizenz daneben, siehe unten. Die fertigen Pakete und das
 Docker-Abbild haben sie schon drin.
 
 ```
 apple/      Swift — iPhone, iPad, Mac und Apple TV
-  BobineKit/  Verbindung, Modelle, Anmeldung, Wiedergabe (ohne Oberfläche)
-  Bobine/     Oberfläche für iPhone, iPad, Mac
-  BobineTV/   Oberfläche für Apple TV
+  BobcineKit/  Verbindung, Modelle, Anmeldung, Wiedergabe (ohne Oberfläche)
+  Bobcine/     Oberfläche für iPhone, iPad, Mac
+  BobcineTV/   Oberfläche für Apple TV
 tools/      Prüft, ob App und Server zusammenpassen; baut das Logo (tools/logo)
 ```
 
 ```
 android/    Kotlin — Handy, Tablet, Android TV und Fire TV
-  bobine-core/ Verbindung, Modelle, Anmeldung — ohne Android, darum testbar
+  bobcine-core/ Verbindung, Modelle, Anmeldung — ohne Android, darum testbar
   app/        Oberfläche für Handy und Tablet
   tv/         Oberfläche für Android TV und Fire TV
 ```
@@ -1413,38 +1413,38 @@ Quelldatei nennt ihn in der Kopfzeile.
 
 Was das heisst, in Klartext:
 
-- Du darfst Bobine benutzen, so lange und so oft du willst, privat und
+- Du darfst Bobcine benutzen, so lange und so oft du willst, privat und
   gewerblich. Kein Schlüssel, keine Anmeldung, keine Zählung.
 - Du darfst es verändern und weitergeben — an Freunde, in ein Forum, auf
   deine Webseite.
 - Wer es weitergibt oder betreibt, muss den Quelltext mitgeben, samt seiner
   Änderungen, unter derselben Lizenz.
 
-Der letzte Punkt ist der Grund für die AGPL und nicht die GPL. Bobine ist ein
+Der letzte Punkt ist der Grund für die AGPL und nicht die GPL. Bobcine ist ein
 Dienst, den man über das Netz benutzt — bei der gewöhnlichen GPL könnte
 jemand eine verbesserte Fassung als Bezahldienst betreiben und nichts
 zurückgeben, weil er die Software nie *weitergibt*. §13 der AGPL schliesst
-das: wer Bobine für andere über das Netz betreibt, schuldet denen den
+das: wer Bobcine für andere über das Netz betreibt, schuldet denen den
 Quelltext.
 
-Bobine erfüllt das von selbst. Jede Antwort von `GET /api/v1/hello` nennt die
+Bobcine erfüllt das von selbst. Jede Antwort von `GET /api/v1/hello` nennt die
 Lizenz und die Fundstelle, und in den Einstellungen steht unter **Über
-Bobine** ein Link dorthin. Wenn du etwas änderst, trag deine eigene Fundstelle
-ein — sonst zeigt Bobine auf diese hier:
+Bobcine** ein Link dorthin. Wenn du etwas änderst, trag deine eigene Fundstelle
+ein — sonst zeigt Bobcine auf diese hier:
 
 ```
-BOBINE_SOURCE_URL=https://git.example.org/meine-bobine-fassung
+BOBCINE_SOURCE_URL=https://git.example.org/meine-bobcine-fassung
 ```
 
-Das Urheberrecht liegt bei den Bobine-Autoren — so steht es in jeder
-Kopfzeile: „Copyright (C) 2026 Die Bobine-Autoren". Die AGPL gibt Rechte
+Das Urheberrecht liegt bei den Bobcine-Autoren — so steht es in jeder
+Kopfzeile: „Copyright (C) 2026 Die Bobcine-Autoren". Die AGPL gibt Rechte
 dazu, sie nimmt keine weg. Ohne Gewährleistung — wie bei jeder freien
 Software. Wer etwas beiträgt, behält das Urheberrecht an seinem Beitrag
 und stimmt der [CLA](CLA.md) zu (siehe [Mitmachen](#mitmachen)).
 
 ### Lizenzen und Drittsoftware
 
-Was nicht von den Bobine-Autoren stammt, steht mit Fassung, Lizenz und
+Was nicht von den Bobcine-Autoren stammt, steht mit Fassung, Lizenz und
 Fundstelle in [DRITTSOFTWARE.md](DRITTSOFTWARE.md) (englisch:
 [THIRD_PARTY.md](THIRD_PARTY.md)). Kurz:
 
@@ -1455,7 +1455,7 @@ Fundstelle in [DRITTSOFTWARE.md](DRITTSOFTWARE.md) (englisch:
 - FFmpeg wird nur aufgerufen, nicht eingebaut, und bleibt unter seiner
   eigenen Lizenz (im Abbild: das Alpine-Paket, GPL). Welche Alpine-Pakete in
   einem Abbild stecken und wo ihr Quelltext liegt, steht darin unter
-  `/usr/share/licenses/bobine/`.
+  `/usr/share/licenses/bobcine/`.
 - Die Android-App enthält Googles Cast-Bibliothek (nicht quelloffen). Das
   erlaubt eine zusätzliche Erlaubnis nach AGPL §7 in
   [LICENSE-EXCEPTIONS](LICENSE-EXCEPTIONS); dort steht auch die Erlaubnis
@@ -1464,7 +1464,7 @@ Fundstelle in [DRITTSOFTWARE.md](DRITTSOFTWARE.md) (englisch:
   „Chromecast im Browser" einschaltet (Standard: aus) und im Player auf Cast
   drückt, lädt Googles Cast-Programm zur Laufzeit von Google
   (siehe [DATENSCHUTZ.md](DATENSCHUTZ.md#chromecast-im-browser)).
-- Der Aktualisierer (Watchtower, Apache-2.0) ist **nicht Teil von Bobine**:
+- Der Aktualisierer (Watchtower, Apache-2.0) ist **nicht Teil von Bobcine**:
   Wer ihn einschaltet, lädt ihn selbst vom Docker Hub seines Herausgebers.
 - Poster und Beschreibungen kommen von TMDB, mit deinem eigenen Schlüssel.
   This product uses the TMDB API but is not endorsed or certified by TMDB.
@@ -1477,7 +1477,7 @@ Fundstelle in [DRITTSOFTWARE.md](DRITTSOFTWARE.md) (englisch:
 ## Mitmachen
 
 Fehler melden und Wünsche äussern geht über die
-[Issues](https://github.com/ada462790-beep/bobine/issues) — mit den
+[Issues](https://github.com/ada462790-beep/bobcine/issues) — mit den
 Vorlagen dort. **Sicherheitslücken bitte nicht als Issue**, sondern
 vertraulich über *Security › Report a vulnerability*, siehe
 [SECURITY.md](SECURITY.md).
@@ -1487,7 +1487,7 @@ Pull-Request laufen und welche Regeln gelten (deutsche Bezeichner, Port
 8097, Übersetzungen in allen fünf Sprachen, die Datenschutzregeln), steht
 in [CONTRIBUTING.md](CONTRIBUTING.md). Für jeden Pull-Request gilt die
 [CLA](CLA.md): Du behältst dein Urheberrecht und erlaubst den
-Bobine-Autoren, deinen Beitrag auch unter anderen Lizenzen weiterzugeben.
+Bobcine-Autoren, deinen Beitrag auch unter anderen Lizenzen weiterzugeben.
 Im Pull-Request setzt du dafür ein Häkchen; ein kleiner Ablauf prüft es.
 Es gilt der [Verhaltenskodex](CODE_OF_CONDUCT.md).
 
@@ -1506,7 +1506,7 @@ nicht: Android braucht das Android-SDK, Apple braucht einen Mac mit Xcode.
 Windows-Rechner von GitHub, bei jeder Änderung unter `desktop/windows/`:
 Sie startet die App dort einmal im Selbsttest — mit Bildern unter
 *Artifacts › selbsttest-windows* — und legt den Installer als Artefakt
-`bobine-windows-app` ab.)
+`bobcine-windows-app` ab.)
 
 Beides steht auf den Maschinen von GitHub bereit. Schieb das Projekt dorthin,
 und `.github/workflows/apps.yml` übersetzt alles:
@@ -1521,10 +1521,10 @@ gleich mit an den Dateien dran:
 
 | | |
 |---|---|
-| `bobine-handy.apk` | Handy und Tablet |
-| `bobine-fernseher.apk` | Android TV und Fire TV |
+| `bobcine-handy.apk` | Handy und Tablet |
+| `bobcine-fernseher.apk` | Android TV und Fire TV |
 
-Die APKs lassen sich direkt aufs Gerät schieben (`adb install bobine-handy.apk`)
+Die APKs lassen sich direkt aufs Gerät schieben (`adb install bobcine-handy.apk`)
 oder auf dem Fernseher über eine Datei-App installieren — „Unbekannte Quellen"
 muss dafür einmal erlaubt sein.
 
@@ -1553,7 +1553,7 @@ vorher zu sehen, ob alles durchgeht. Die Fassung muss genau so aussehen:
 `v` und drei Zahlen; alles andere lehnt der Ablauf ab.
 
 Veröffentlichen kann nur der Besitzer des Repositorys: Der Ablauf braucht
-das Geheimnis `BOBINE_SIGNIER_SCHLUESSEL` (*Settings › Secrets and
+das Geheimnis `BOBCINE_SIGNIER_SCHLUESSEL` (*Settings › Secrets and
 variables › Actions*; solange es fehlt, gilt das frühere
 `LUMEN_SIGNIER_SCHLUESSEL`). In einem Fork fehlt es, und der Ablauf bricht an
 dieser Stelle mit einer klaren Meldung ab — der Rest (bauen, testen) läuft
@@ -1562,11 +1562,11 @@ trotzdem.
 Veröffentlicht wird erst, wenn alles durch ist: Tests, alle Plattformen,
 die Android-Apps und die Apple-Tests (die nur dann nicht, wenn ausdrücklich
 „ohne Mac" gewählt ist). `pruefsummen.txt` nennt in den ersten Zeilen die
-Fassung (`# bobine-version: v0.1.0` und, für Server und Windows-Apps mit
+Fassung (`# bobcine-version: v0.1.0` und, für Server und Windows-Apps mit
 einer Lumen-Fassung, `# lumen-version: v0.1.0`) und wird mit dem Geheimnis
 unterschrieben; gleich danach prüft der Ablauf
 die Unterschrift so, wie ein Server es beim Update tut — gegen den
-öffentlichen Schlüssel, der in Bobine eingebaut ist. Passen die beiden
+öffentlichen Schlüssel, der in Bobcine eingebaut ist. Passen die beiden
 nicht zusammen, scheitert die Veröffentlichung dort und nicht später auf
 jedem Server.
 
@@ -1594,7 +1594,7 @@ Lokal geht beides natürlich auch:
 
 ```bash
 cd android && gradle :app:assembleDebug        # braucht das Android-SDK
-cd apple && xcodegen && open Bobine.xcodeproj  # braucht einen Mac
+cd apple && xcodegen && open Bobcine.xcodeproj  # braucht einen Mac
 ```
 
 ---

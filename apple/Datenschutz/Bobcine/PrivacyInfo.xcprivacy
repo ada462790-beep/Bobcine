@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Bobcine — eigener Streaming-Server fürs Heimnetz.
+  SPDX-License-Identifier: AGPL-3.0-only
+
+  Datenschutz-Angaben für iPhone, iPad und Mac (Ziel „Bobcine“). Geprüft am Code: Gründe nur für die APIs, die die App wirklich aufruft.
+
+  Keine Verfolgung, keine Werbekennung, keine Daten an den Entwickler oder
+  an Dritte: die App spricht nur mit dem eigenen Server des Haushalts.
+  Darum bleiben NSPrivacyCollectedDataTypes und NSPrivacyTrackingDomains leer.
+
+  Ausnahme Chromecast (nur iPhone/iPad, Standard aus): Das Google Cast SDK
+  bringt eine eigene PrivacyInfo.xcprivacy mit (im Framework; Xcode nimmt
+  sie in den Datenschutzbericht auf): Gerätekennung, Diagnosedaten und
+  Bedienung, nicht mit der Person verknüpft, kein Tracking. Bobcine startet
+  das SDK erst, wenn Chromecast in den Einstellungen eingeschaltet wird, und
+  schaltet dessen Analytics-Protokoll ab (Bobcine/Screens/Chromecast.swift).
+  Die Angaben im App Store („App-Datenschutz") müssen das SDK nennen.
+-->
+<plist version="1.0">
+<dict>
+	<key>NSPrivacyTracking</key>
+	<false/>
+	<key>NSPrivacyTrackingDomains</key>
+	<array/>
+	<key>NSPrivacyCollectedDataTypes</key>
+	<array/>
+	<key>NSPrivacyAccessedAPITypes</key>
+	<array>
+		<!-- UserDefaults: Einstellungen und Serverliste der App selbst (Session, Sprache, Qualität …) — nur von dieser App gelesen. -->
+		<dict>
+			<key>NSPrivacyAccessedAPIType</key>
+			<string>NSPrivacyAccessedAPICategoryUserDefaults</string>
+			<key>NSPrivacyAccessedAPITypeReasons</key>
+			<array>
+				<string>CA92.1</string>
+			</array>
+		</dict>
+		<!-- FileManager.attributesOfItem: die Grösse einer heruntergeladenen Datei im eigenen Container (BobcineKit/Downloads.swift). -->
+		<dict>
+			<key>NSPrivacyAccessedAPIType</key>
+			<string>NSPrivacyAccessedAPICategoryFileTimestamp</string>
+			<key>NSPrivacyAccessedAPITypeReasons</key>
+			<array>
+				<string>C617.1</string>
+			</array>
+		</dict>
+		<!-- volumeAvailableCapacityForImportantUsage: vor einem Download prüfen, ob er Platz hat (E174.1), und den freien Platz in „Downloads“ anzeigen (85F4.1). -->
+		<dict>
+			<key>NSPrivacyAccessedAPIType</key>
+			<string>NSPrivacyAccessedAPICategoryDiskSpace</string>
+			<key>NSPrivacyAccessedAPITypeReasons</key>
+			<array>
+				<string>E174.1</string>
+				<string>85F4.1</string>
+			</array>
+		</dict>
+	</array>
+</dict>
+</plist>

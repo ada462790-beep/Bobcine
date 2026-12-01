@@ -1,5 +1,5 @@
-// Bobine — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Bobine-Autoren
+// Bobcine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobcine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -12,5 +12,5 @@ package update
 import "errors"
 
 func neuAusfuehren(pfad string, argv, env []string) error {
-	return errors.New("auf Windows startet Bobine über einen neuen Prozess")
+	return errors.New("auf Windows startet Bobcine über einen neuen Prozess")
 }

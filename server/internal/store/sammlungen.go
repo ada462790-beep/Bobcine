@@ -1,5 +1,5 @@
-// Bobine — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Bobine-Autoren
+// Bobcine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobcine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -9,7 +9,7 @@ package store
 
 // Eigene Sammlungen.
 //
-// Filmreihen bildet Bobine selbst. Sammlungen stellt die Verwaltung von
+// Filmreihen bildet Bobcine selbst. Sammlungen stellt die Verwaltung von
 // Hand zusammen: „Weihnachtsfilme", „Marvel in Reihenfolge", „Für
 // verregnete Sonntage". Sie können Filme und Serien enthalten, von Hand
 // sortiert sein oder nach Jahr und Titel, und optional eine Regel

@@ -1,5 +1,5 @@
-// Bobine — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Bobine-Autoren
+// Bobcine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobcine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -93,7 +93,7 @@ func TestAltNamenUebernehmen(t *testing.T) {
 		t.Fatal(err)
 	}
 	if pfad != filepath.Join(dir, DateiName) {
-		t.Fatalf("Pfad %s, erwartet bobine.db", pfad)
+		t.Fatalf("Pfad %s, erwartet bobcine.db", pfad)
 	}
 	for _, weg := range []string{AltDateiName, AltDateiName + "-wal", AltDateiName + "-shm", AltDateiName + ".vor-umbau",
 		"sicherungen/lumen-1.db", "sicherungen/lumen-2.db", "sicherungen/lumen-neu.db"} {
@@ -101,16 +101,16 @@ func TestAltNamenUebernehmen(t *testing.T) {
 			t.Errorf("%s liegt noch da", weg)
 		}
 	}
-	for _, da := range []string{DateiName + ".vor-umbau", "sicherungen/bobine-1.db", "sicherungen/bobine-2.db"} {
+	for _, da := range []string{DateiName + ".vor-umbau", "sicherungen/bobcine-1.db", "sicherungen/bobcine-2.db"} {
 		if !vorhanden(filepath.Join(dir, da)) {
 			t.Errorf("%s fehlt", da)
 		}
 	}
-	if b, _ := os.ReadFile(filepath.Join(sich, "bobine-2.db")); string(b) != "lumen-2.db" {
+	if b, _ := os.ReadFile(filepath.Join(sich, "bobcine-2.db")); string(b) != "lumen-2.db" {
 		t.Errorf("Sicherung 2 vertauscht: %q", b)
 	}
 
-	// Auch die Zeile, die nur im WAL stand, ist in bobine.db angekommen.
+	// Auch die Zeile, die nur im WAL stand, ist in bobcine.db angekommen.
 	st, err := Open(pfad)
 	if err != nil {
 		t.Fatal(err)
@@ -119,7 +119,7 @@ func TestAltNamenUebernehmen(t *testing.T) {
 	if v := st.Setting(context.Background(), "server.name", ""); v != "Nur im WAL" {
 		t.Fatalf("server.name = %q — der Inhalt des WAL ging verloren", v)
 	}
-	if len(meldungen) == 0 || !strings.Contains(strings.Join(meldungen, "\n"), "bobine.db") {
+	if len(meldungen) == 0 || !strings.Contains(strings.Join(meldungen, "\n"), "bobcine.db") {
 		t.Errorf("keine Meldung fürs Protokoll: %v", meldungen)
 	}
 
@@ -138,7 +138,7 @@ func TestAltNamenNeuHatVorrang(t *testing.T) {
 		t.Fatal(err)
 	}
 	st.Close()
-	// lumen.db ist älter als bobine.db.
+	// lumen.db ist älter als bobcine.db.
 	alt := time.Now().Add(-time.Hour)
 	for _, e := range []string{"", "-wal", "-shm"} {
 		_ = os.Chtimes(filepath.Join(dir, AltDateiName+e), alt, alt)
@@ -148,7 +148,7 @@ func TestAltNamenNeuHatVorrang(t *testing.T) {
 		t.Fatalf("%s %v", pfad, err)
 	}
 	if !vorhanden(filepath.Join(dir, AltDateiName)) {
-		t.Fatal("lumen.db wurde angefasst, obwohl bobine.db schon da ist")
+		t.Fatal("lumen.db wurde angefasst, obwohl bobcine.db schon da ist")
 	}
 }
 
@@ -187,7 +187,7 @@ func TestAltNamenSchreibgeschuetzt(t *testing.T) {
 	dir := t.TempDir()
 	altAnlegen(t, dir)
 	// Erst abschliessen lassen (braucht Schreibrecht für -wal), dann den
-	// Ordner sperren: Das Umbenennen scheitert, Bobine nimmt lumen.db.
+	// Ordner sperren: Das Umbenennen scheitert, Bobcine nimmt lumen.db.
 	if err := abschliessen(filepath.Join(dir, AltDateiName)); err != nil {
 		t.Fatal(err)
 	}
@@ -204,7 +204,7 @@ func TestAltNamenSchreibgeschuetzt(t *testing.T) {
 func TestPfadOhneUmbenennen(t *testing.T) {
 	dir := t.TempDir()
 	if Pfad(dir) != filepath.Join(dir, DateiName) {
-		t.Fatal("leer: bobine.db erwartet")
+		t.Fatal("leer: bobcine.db erwartet")
 	}
 	if err := os.WriteFile(filepath.Join(dir, AltDateiName), nil, 0o600); err != nil {
 		t.Fatal(err)
@@ -217,15 +217,15 @@ func TestPfadOhneUmbenennen(t *testing.T) {
 	}
 }
 
-// Nach dem Update kurz zurück auf Lumen, dann wieder Bobine: lumen.db ist
-// der neuere Stand und wird genommen; die ältere bobine.db liegt daneben.
+// Nach dem Update kurz zurück auf Lumen, dann wieder Bobcine: lumen.db ist
+// der neuere Stand und wird genommen; die ältere bobcine.db liegt daneben.
 func TestAltNamenZurueckUndWieder(t *testing.T) {
 	dir := t.TempDir()
 	st, err := Open(filepath.Join(dir, DateiName))
 	if err != nil {
 		t.Fatal(err)
 	}
-	_ = st.SetSetting(context.Background(), "server.name", "Bobine-Stand")
+	_ = st.SetSetting(context.Background(), "server.name", "Bobcine-Stand")
 	st.Close()
 	vorher := time.Now().Add(-time.Hour)
 	for _, e := range []string{"", "-wal", "-shm"} {
@@ -243,7 +243,7 @@ func TestAltNamenZurueckUndWieder(t *testing.T) {
 		t.Fatalf("%s %v", pfad, err)
 	}
 	if vorhanden(filepath.Join(dir, AltDateiName)) || !vorhanden(filepath.Join(dir, DateiName+".vor-lumen")) {
-		t.Fatal("lumen.db nicht übernommen oder bobine.db nicht beiseitegelegt")
+		t.Fatal("lumen.db nicht übernommen oder bobcine.db nicht beiseitegelegt")
 	}
 	st, err = Open(pfad)
 	if err != nil {
@@ -261,14 +261,14 @@ func TestAltNamenDoppelteSicherung(t *testing.T) {
 	sich := filepath.Join(dir, "sicherungen")
 	_ = os.MkdirAll(sich, 0o700)
 	_ = os.WriteFile(filepath.Join(sich, "lumen-1.db"), []byte("alt"), 0o600)
-	_ = os.WriteFile(filepath.Join(sich, "bobine-1.db"), []byte("neu"), 0o600)
+	_ = os.WriteFile(filepath.Join(sich, "bobcine-1.db"), []byte("neu"), 0o600)
 	if _, err := AltNamenUebernehmen(dir, nil); err != nil {
 		t.Fatal(err)
 	}
 	if vorhanden(filepath.Join(sich, "lumen-1.db")) {
 		t.Fatal("die alte Sicherung liegt noch da")
 	}
-	if b, _ := os.ReadFile(filepath.Join(sich, "bobine-1.db")); string(b) != "neu" {
+	if b, _ := os.ReadFile(filepath.Join(sich, "bobcine-1.db")); string(b) != "neu" {
 		t.Fatal("die neue Sicherung wurde überschrieben")
 	}
 }

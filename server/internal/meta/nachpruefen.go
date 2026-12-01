@@ -1,5 +1,5 @@
-// Bobine — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Bobine-Autoren
+// Bobcine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobcine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -7,17 +7,17 @@
 
 package meta
 
-// Nachprüfen: „Metadaten neu laden" für einen Film, den Bobine schon
+// Nachprüfen: „Metadaten neu laden" für einen Film, den Bobcine schon
 // einmal selbst zugeordnet hat.
 //
 // Nach dem Zuordnen trägt der Film den Titel von TMDb. Lud man die
-// Metadaten neu, suchte Bobine mit genau diesem Titel — und fand natürlich
+// Metadaten neu, suchte Bobcine mit genau diesem Titel — und fand natürlich
 // wieder denselben Eintrag, auch wenn der falsch war: Aus „The Animatrix
 // - a.m2ts" einmal „Der Letzte Flug der Osiris" geworden, suchte jeder
 // weitere Lauf nach „Der Letzte Flug der Osiris". Der Fehler bestätigte
 // sich selbst.
 //
-// Darum sucht Bobine beim Neuladen eines selbst zugeordneten Films mit
+// Darum sucht Bobcine beim Neuladen eines selbst zugeordneten Films mit
 // dem Titel, den die Dateien nach ihrem Namen haben. Unangetastet bleibt,
 // was jemand bewusst entschieden hat:
 //
@@ -37,7 +37,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"bobine/internal/store"
+	"bobcine/internal/store"
 )
 
 // DateititelLesen liefert Titel und Jahr, die eine Datei nach ihrem Namen
@@ -54,7 +54,7 @@ func (r *Resolver) nachDateiname(ctx context.Context, it *store.Item) (string, i
 	if lesen == nil || it.Kind != "movie" || it.MatchState == "manual" {
 		return "", 0, false
 	}
-	// Nur, was Bobine schon einmal zugeordnet hat: Ein neuer Titel trägt
+	// Nur, was Bobcine schon einmal zugeordnet hat: Ein neuer Titel trägt
 	// ohnehin den Namen aus der Datei.
 	if id, _ := r.st.SourceID(ctx, it.ID, "tmdb"); id == "" {
 		return "", 0, false

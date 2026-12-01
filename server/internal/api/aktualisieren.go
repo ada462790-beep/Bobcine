@@ -1,5 +1,5 @@
-// Bobine — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Bobine-Autoren
+// Bobcine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobcine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -7,7 +7,7 @@
 
 package api
 
-// Updates in der Verwaltung: Bobine sieht nach, ob es
+// Updates in der Verwaltung: Bobcine sieht nach, ob es
 // eine neuere Fassung gibt, sagt es dem Besitzer, und setzt sie auf
 // Wunsch selbst ein — von Hand oder nachts von selbst, aber nie, während
 // jemand schaut.
@@ -30,20 +30,20 @@ import (
 	"sync"
 	"time"
 
-	"bobine/internal/umgebung"
-	"bobine/internal/update"
+	"bobcine/internal/umgebung"
+	"bobcine/internal/update"
 )
 
-const updateRepo = "ada462790-beep/bobine"
+const updateRepo = "ada462790-beep/bobcine"
 
 // NeuesAbbild ist das Docker-Abbild unter dem heutigen Namen.
-const NeuesAbbild = "ghcr.io/ada462790-beep/bobine"
+const NeuesAbbild = "ghcr.io/ada462790-beep/bobcine"
 
-// altesAbbild: Das Abbild trägt in BOBINE_ABBILD den Namen, unter dem es
+// altesAbbild: Das Abbild trägt in BOBCINE_ABBILD den Namen, unter dem es
 // geschoben wurde (abbilder.yml baut es unter beiden Namen, unter dem alten
 // mit diesem Vermerk). Ohne Vermerk (selbst gebaut) gilt es als neu.
 func altesAbbild() bool {
-	a := strings.ToLower(umgebung.Wert("BOBINE_ABBILD"))
+	a := strings.ToLower(umgebung.Wert("BOBCINE_ABBILD"))
 	return strings.Contains(a, "/lumen-media") || strings.HasSuffix(a, "/lumen")
 }
 
@@ -106,17 +106,17 @@ type updateStand struct {
 var updStand updateStand
 
 func (s *Server) updatePruefer() *update.Pruefer {
-	// Ein Token aus der Verwaltung hat Vorrang vor BOBINE_GITHUB_TOKEN:
+	// Ein Token aus der Verwaltung hat Vorrang vor BOBCINE_GITHUB_TOKEN:
 	// Ist das aus der docker-compose.yml abgelaufen, lässt es
 	// sich so ersetzen, ohne den Container anzufassen. Vorher galt das
 	// alte aus der Umgebung weiter, und das Feld war gesperrt.
 	token := s.st.Setting(context.Background(), "update.token", "")
 	if token == "" {
-		token = umgebung.Wert("BOBINE_GITHUB_TOKEN")
+		token = umgebung.Wert("BOBCINE_GITHUB_TOKEN")
 	}
-	// BOBINE_UPDATE_API zeigt auf einen anderen Server — zum Ausprobieren
+	// BOBCINE_UPDATE_API zeigt auf einen anderen Server — zum Ausprobieren
 	// des ganzen Ablaufs ohne GitHub.
-	return &update.Pruefer{Repo: updateRepo, Version: s.version, Token: token, API: umgebung.Wert("BOBINE_UPDATE_API")}
+	return &update.Pruefer{Repo: updateRepo, Version: s.version, Token: token, API: umgebung.Wert("BOBCINE_UPDATE_API")}
 }
 
 func (s *Server) updateEinstellungen(ctx context.Context) updateEinstellung {
@@ -185,7 +185,7 @@ func (s *Server) updateAntwort(ctx context.Context) map[string]any {
 		// Fünf-Minuten-Wert, kein sekundenfrischer Zähler.
 		"wiedergaben":  s.grobeLast().Total,
 		"tokenGesetzt": s.updatePruefer().Token != "",
-		// Woher das Token kommt: aus der Umgebung (BOBINE_GITHUB_TOKEN, dann
+		// Woher das Token kommt: aus der Umgebung (BOBCINE_GITHUB_TOKEN, dann
 		// lässt es sich hier nicht ändern) oder aus der Verwaltung.
 		"tokenQuelle":    tokenQuelle(s),
 		"tokenUngueltig": updStand.tokenUngueltig,
@@ -353,7 +353,7 @@ func (s *Server) updateEinsetzen(ctx context.Context, rel *update.Release, auto 
 		// Mit eigenem Zusammenhang: der des Hintergrunds ist beim Neustart
 		// schon beendet, der Eintrag ginge sonst verloren.
 		s.updateProtokollieren(context.Background(), updateEintrag{Von: s.version, Nach: rel.Version, Auto: auto,
-			Ergebnis: "fehler", Notiz: "Neustart klappte nicht — bitte Bobine von Hand neu starten: " + err.Error()})
+			Ergebnis: "fehler", Notiz: "Neustart klappte nicht — bitte Bobcine von Hand neu starten: " + err.Error()})
 	}
 }
 
@@ -409,7 +409,7 @@ const (
 )
 
 // fensterSchritt: eine Minute des Wächters im Update-Fenster. Ohne
-// Container setzt Bobine die neue Fassung selbst ein; im Container bittet
+// Container setzt Bobcine die neue Fassung selbst ein; im Container bittet
 // es den Aktualisierer darum — aber nur, wenn der eingerichtet ist. Schaut
 // jemand, wird auf das Fenster des nächsten Tages verschoben.
 func (s *Server) fensterSchritt(ctx context.Context, jetzt time.Time, e updateEinstellung, z *waechterZustand) string {
@@ -481,7 +481,7 @@ func tokenQuelle(s *Server) string {
 	switch {
 	case s.st.Setting(context.Background(), "update.token", "") != "":
 		return "verwaltung"
-	case umgebung.Wert("BOBINE_GITHUB_TOKEN") != "":
+	case umgebung.Wert("BOBCINE_GITHUB_TOKEN") != "":
 		return "umgebung"
 	}
 	return ""

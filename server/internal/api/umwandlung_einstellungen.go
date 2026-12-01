@@ -1,5 +1,5 @@
-// Bobine — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Bobine-Autoren
+// Bobcine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobcine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -17,8 +17,8 @@ import (
 	"net/http"
 	"strings"
 
-	"bobine/internal/stream"
-	"bobine/internal/umgebung"
+	"bobcine/internal/stream"
+	"bobcine/internal/umgebung"
 )
 
 // Schlüssel in der Tabelle setting.
@@ -28,12 +28,12 @@ const (
 	einstUntertitel = "umwandlung.untertitel_vorbereiten"
 )
 
-// hardwareAusUmgebung: BOBINE_HARDWARE legt das Verfahren fest. Steht es
+// hardwareAusUmgebung: BOBCINE_HARDWARE legt das Verfahren fest. Steht es
 // dort, gilt es — die Verwaltung zeigt es an, ändern lässt es sich nur
 // im Container. Wer seine Hardware in docker-compose.yml einträgt, will
 // nicht, dass ein Klick es wieder ausschaltet.
 func hardwareAusUmgebung() string {
-	v := strings.ToLower(strings.TrimSpace(umgebung.Wert("BOBINE_HARDWARE")))
+	v := strings.ToLower(strings.TrimSpace(umgebung.Wert("BOBCINE_HARDWARE")))
 	if stream.GueltigeWahl(v) {
 		return v
 	}
@@ -50,7 +50,7 @@ func (s *Server) UmwandlungEinrichten(ctx context.Context) {
 	if wahl == "" {
 		wahl = s.st.Setting(ctx, einstHardware, stream.HWAuto)
 	}
-	s.ff.HW = stream.NeueHardware(s.ff, wahl, umgebung.Wert("BOBINE_VAAPI_GERAET"))
+	s.ff.HW = stream.NeueHardware(s.ff, wahl, umgebung.Wert("BOBCINE_VAAPI_GERAET"))
 	if s.tr != nil {
 		s.tr.Protokoll = func(stufe, text string) {
 			s.st.Log(context.Background(), stufe, "umwandlung", text)
@@ -103,7 +103,7 @@ func (s *Server) tonemapWeg() string {
 
 // adminUmwandlung: GET /admin/umwandlung.
 func (s *Server) adminUmwandlung(w http.ResponseWriter, r *http.Request) {
-	_, maxAusUmgebung := umgebung.Suchen("BOBINE_MAX_UMWANDLUNGEN")
+	_, maxAusUmgebung := umgebung.Suchen("BOBCINE_MAX_UMWANDLUNGEN")
 	ok(w, map[string]any{
 		"hardware":              s.ff.HW.Zustand(),
 		"hardwareAusUmgebung":   hardwareAusUmgebung() != "",
@@ -141,7 +141,7 @@ func (s *Server) adminUmwandlungSetzen(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if hardwareAusUmgebung() != "" {
-			fail(w, http.StatusConflict, "das verfahren ist über BOBINE_HARDWARE festgelegt und lässt sich nur dort ändern")
+			fail(w, http.StatusConflict, "das verfahren ist über BOBCINE_HARDWARE festgelegt und lässt sich nur dort ändern")
 			return
 		}
 		if err := s.st.SetSetting(ctx, einstHardware, v); err != nil {
@@ -222,7 +222,7 @@ func (s *Server) adminUmwandlungPruefen(w http.ResponseWriter, r *http.Request) 
 }
 
 // umwandlungenVorgabe: wie viele Umwandlungen gleichzeitig laufen dürfen,
-// wenn niemand BOBINE_MAX_UMWANDLUNGEN setzt.
+// wenn niemand BOBCINE_MAX_UMWANDLUNGEN setzt.
 //
 // In Software schafft ein typisches NAS (Celeron mit zwei Kernen, ARM mit
 // vier schwachen) knapp eine 1080p-Umwandlung in Echtzeit; eine zweite

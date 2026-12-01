@@ -1,28 +1,28 @@
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/bobine-wortmarke-dunkel.svg">
-  <img src="docs/bobine-wortmarke.svg" alt="Bobine" height="64">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/bobcine-wortmarke-dunkel.svg">
+  <img src="docs/bobcine-wortmarke.svg" alt="Bobcine" height="64">
 </picture>
 
-# Bobine
+# Bobcine
 
 *[Deutsche, ausführliche Fassung](README.md)* — the German README is the
-complete documentation; this page is a short English summary. Bobine was
-called **Lumen** until late 2026 — see [Lumen is now Bobine](#lumen-is-now-bobine).
+complete documentation; this page is a short English summary. Bobcine was
+called **Lumen** until late 2026 — see [Lumen is now Bobcine](#lumen-is-now-bobcine).
 
-Bobine is your own streaming service at home. Movies and shows from your
+Bobcine is your own streaming service at home. Movies and shows from your
 own disks, on every device in the house — calm, tidy, with an interface
-that looks like Apple built it. Bobine is free software (AGPL-3.0), runs as
+that looks like Apple built it. Bobcine is free software (AGPL-3.0), runs as
 a single Docker container on your NAS and needs no account, no
 subscription and no cloud.
 
-Bobine is deliberately a server for **movies and TV shows** only — there
+Bobcine is deliberately a server for **movies and TV shows** only — there
 are no music or photo libraries. Music and photo libraries from older
 versions are removed on the first start of a newer version (files on disk
-stay untouched; a backup `bobine.db.vor-umbau` is written first).
+stay untouched; a backup `bobcine.db.vor-umbau` is written first).
 
 **The promise: the admin never sees who watches what.** You run the server
 and decide who belongs and what they may see. But when someone watches
-something, for how long, and what — that stays with them. Bobine keeps no
+something, for how long, and what — that stays with them. Bobcine keeps no
 watch history, the admin pages don't show it, and there is no query for it.
 Tests make sure it stays that way. What is stored and what isn't is listed
 (in German) in [DATENSCHUTZ.md](DATENSCHUTZ.md).
@@ -35,7 +35,7 @@ Tests make sure it stays that way. What is stored and what isn't is listed
   versions of one movie, movies split into parts, NFO files and local
   artwork. Metadata from TMDb, IMDb and Rotten Tomatoes ratings via OMDb.
 - **Several versions of one movie:** *Play* starts the version an admin
-  set as default. Without one, Bobine picks a version the device can play
+  set as default. Without one, Bobcine picks a version the device can play
   without transcoding (e.g. H.264 instead of HEVC for a browser without
   HEVC), otherwise the highest resolution. Anyone can pick another version
   in the player under *Quality* — no admin rights needed.
@@ -47,20 +47,20 @@ Tests make sure it stays that way. What is stored and what isn't is listed
 - **For every person:** own profiles, watchlist, ratings, shared and
   collaborative lists, kids' profiles with age limits, invitations by link.
 - **Remote access without opening ports:** through a small relay that
-  cannot see inside — Bobine encrypts end to end, the key stays at home.
+  cannot see inside — Bobcine encrypts end to end, the key stays at home.
 - **Moving from Emby or Jellyfin:** each profile brings over its own
   watched state, progress and favorites.
 - **Languages:** German (Switzerland, Germany, Austria) and English (US, UK).
 
 ## Windows app
 
-Bobine is also available as a Windows program (Windows 10 and 11, 64-bit)
+Bobcine is also available as a Windows program (Windows 10 and 11, 64-bit)
 with a Start menu entry and its own icon on the desktop and taskbar. It
 shows your server's web interface in a window of its own:
 
 - **Several servers:** On first launch, enter the address, for example
-  `192.168.1.10:8097` (without a port Bobine tries 8097). Bobine checks that
-  a Bobine server answers there and shows its name. Add more servers like in
+  `192.168.1.10:8097` (without a port Bobcine tries 8097). Bobcine checks that
+  a Bobcine server answers there and shows its name. Add more servers like in
   Emby and switch with **Ctrl+Shift+S**, with "Switch Server" (on "Who’s
   Watching?" and under *Me*) or from the window menu (Alt+Space). You stay
   signed in on each server.
@@ -71,8 +71,8 @@ shows your server's web interface in a window of its own:
   are the familiar ones of the web app (timeline with previews, ±10 s,
   audio, subtitles, chapters, skip intro, next episode with countdown, full
   screen via double-click, F or F11, Esc to go back). The sound comes from
-  **Bobine.exe itself**, so the volume mixer and mixing tools such as Logi
-  MIXLINE list it as "Bobine"; pick the output device under the gear icon.
+  **Bobcine.exe itself**, so the volume mixer and mixing tools such as Logi
+  MIXLINE list it as "Bobcine"; pick the output device under the gear icon.
   When the server limits bandwidth away from home, mpv plays the
   transcoded stream (HLS). Progress and "watched" reach the server as in
   the browser.
@@ -81,64 +81,64 @@ shows your server's web interface in a window of its own:
 - **Media keys:** play/pause, next, previous and stop on the keyboard; with
   the browser player also in Windows' media controls.
 - **Links to IMDb, TMDb etc.** open in your default browser.
-- **Updates:** At most once a day Bobine asks GitHub for a newer version and
+- **Updates:** At most once a day Bobcine asks GitHub for a newer version and
   offers it in the bottom right corner. It downloads only when you click,
   and checks signature and checksum like the server update does. If you
   like, turn on **Install updates automatically** on the app's start page
-  (server list, Ctrl+Shift+S; off by default): Bobine then downloads and
+  (server list, Ctrl+Shift+S; off by default): Bobcine then downloads and
   checks new versions itself and installs them silently when you quit
-  Bobine — never in the middle of a movie.
+  Bobcine — never in the middle of a movie.
 
-**Download** `Bobine-Setup-<version>-windows-x64.exe` from the
-[releases](https://github.com/ada462790-beep/bobine/releases/latest).
+**Download** `Bobcine-Setup-<version>-windows-x64.exe` from the
+[releases](https://github.com/ada462790-beep/bobcine/releases/latest).
 The installer doesn't need administrator rights (it installs just for you
-into `%LOCALAPPDATA%\Programs\Bobine`). If Microsoft's WebView2 Runtime is
+into `%LOCALAPPDATA%\Programs\Bobcine`). If Microsoft's WebView2 Runtime is
 missing (it ships with Windows 11 and nearly every Windows 10), the
 installer fetches it.
 
 **Windows warns on first run ("Windows protected your PC").** The installer
 isn't signed with a paid code signing certificate. Click **More info › Run
 anyway**. To be sure, compare its checksum with `pruefsummen.txt` of the
-same release first (`Get-FileHash Bobine-Setup-….exe` in PowerShell).
+same release first (`Get-FileHash Bobcine-Setup-….exe` in PowerShell).
 
-Uninstall it under *Settings › Apps*; Bobine asks whether to remove the
+Uninstall it under *Settings › Apps*; Bobcine asks whether to remove the
 server list and sign-ins as well. Built with Go and WebView2 (the Chromium
 that comes with Windows) — no bundled browser, no Electron — plus
-`libmpv-2.dll` (mpv with FFmpeg, GPL-3.0-or-later, built by Bobine from
+`libmpv-2.dll` (mpv with FFmpeg, GPL-3.0-or-later, built by Bobcine from
 fixed versions in [`desktop/windows/mpv/bau/`](desktop/windows/mpv/bau/),
 sources attached to every release, see [THIRD_PARTY.md](THIRD_PARTY.md));
 the installer is about 20 MB.
-Without the DLL Bobine falls back to the web app's player. Source:
+Without the DLL Bobcine falls back to the web app's player. Source:
 [`desktop/windows/`](desktop/windows/).
 
 ## Install with Docker
 
-> **Step-by-step guide (PDF, German):** [Bobine-Installationsanleitung.pdf](docs/Bobine-Installationsanleitung.pdf)
+> **Step-by-step guide (PDF, German):** [Bobcine-Installationsanleitung.pdf](docs/Bobcine-Installationsanleitung.pdf)
 
-The image is public: **`ghcr.io/ada462790-beep/bobine`** (amd64 and
+The image is public: **`ghcr.io/ada462790-beep/bobcine`** (amd64 and
 arm64). No registry login, no token.
 
-1. Create a data folder, e.g. `/volume1/docker/bobine/daten` on a Synology
-   or `/srv/bobine/daten` on Linux.
+1. Create a data folder, e.g. `/volume1/docker/bobcine/daten` on a Synology
+   or `/srv/bobcine/daten` on Linux.
 2. Copy [`docker-compose.yml`](docker-compose.yml) into the folder above it
    and adjust:
    - the data folder (`source:` under `volumes`),
    - your media folders, e.g. `/volume1/video:/volume1/video:rw`
-     (`:rw` lets Bobine merge movies split into parts; it never deletes
+     (`:rw` lets Bobcine merge movies split into parts; it never deletes
      anything),
    - `PUID`/`PGID` — the user that may read your media (Synology: usually
      `1026`/`100`, Linux: usually `1000`/`1000`),
    - `TZ`, your time zone.
    - Access times: mount your media volume with `noatime`, so file access
-     times don't reveal what was watched when. Bobine itself opens media
+     times don't reveal what was watched when. Bobcine itself opens media
      files with `O_NOATIME` on Linux where allowed (only if the files belong
      to the `PUID` user), but FFmpeg reads them on its own. Synology: in
      Storage Manager, set the volume's file access time recording to
      *Never*; Linux: `noatime` instead of `relatime` in `/etc/fstab`.
-   - Leave `network_mode: host` as it is: Bobine then runs in the NAS's
+   - Leave `network_mode: host` as it is: Bobcine then runs in the NAS's
      network and sees the real addresses of your devices (see
      [Home or away](#home-or-away-docker-and-addresses)). There is no
-     `ports:` block; Bobine listens directly on port 8097 of the NAS.
+     `ports:` block; Bobcine listens directly on port 8097 of the NAS.
 3. Start it:
 
    ```bash
@@ -149,74 +149,74 @@ arm64). No registry login, no token.
 4. If the NAS firewall is on (Synology: *Control Panel › Security ›
    Firewall*), allow port **8097/TCP** from your home network only (e.g.
    `192.168.1.0/24`). With `network_mode: host` the firewall applies to
-   Bobine like to any other service.
+   Bobcine like to any other service.
 5. Open `http://<your-nas>:8097`, create the owner account and add your
    libraries.
 
 Updating: `sudo docker compose pull && sudo docker compose up -d`, or with
 one click in the admin pages — see [One-click updates](#one-click-updates).
-Bobine always
+Bobcine always
 listens on port **8097** — never forward it in your router; use the relay
 or Tailscale/WireGuard for remote access.
 
 ### Home or away: Docker and addresses
 
-Bobine decides by the sender address whether a device is at home (profile
+Bobcine decides by the sender address whether a device is at home (profile
 picker, setup, import from Emby/Jellyfin, no quality limit for remote
 streaming). In bridge mode (the old `ports: - "8097:8097"` block) Docker
 on some NAS — Synology included — passes every connection through the
-container network's gateway (`172.17.0.1` or similar). Bobine then sees
+container network's gateway (`172.17.0.1` or similar). Bobcine then sees
 the same address for every device and, to be safe, treats all of them as
 away ("Import from Emby or Jellyfin only works at home").
 
-*Admin › This device* shows what Bobine sees: the address, whether it
+*Admin › This device* shows what Bobcine sees: the address, whether it
 counts as home, and why — plus a hint when requests arrive via Docker's
-gateway. To switch: in the `bobine` service delete the `ports:` block and
+gateway. To switch: in the `bobcine` service delete the `ports:` block and
 add `network_mode: host`; with the updater enabled set
-`BOBINE_AKTUALISIERER_URL=http://127.0.0.1:8080` and give the updater
+`BOBCINE_AKTUALISIERER_URL=http://127.0.0.1:8080` and give the updater
 `ports: - "127.0.0.1:8080:8080"`; if Emby or Jellyfin with HTTPS runs on
-the same NAS and Bobine has HTTPS on (`BOBINE_TLS` or the relay), set
-`BOBINE_TLS_ADDR=:8921`; allow 8097 in the NAS firewall; then *Action ›
+the same NAS and Bobcine has HTTPS on (`BOBCINE_TLS` or the relay), set
+`BOBCINE_TLS_ADDR=:8921`; allow 8097 in the NAS firewall; then *Action ›
 Build*. Requests from the NAS itself (e.g. its reverse proxy), from other
 containers, via the router, with `X-Forwarded-For` or via the relay still
 count as away. A public IPv6 address never counts as home either — open
-Bobine via the NAS's IPv4 address at home.
+Bobcine via the NAS's IPv4 address at home.
 
-### Lumen is now Bobine
+### Lumen is now Bobcine
 
-Bobine used to be called **Lumen** (repository `lumen-media`, image
+Bobcine used to be called **Lumen** (repository `lumen-media`, image
 `ghcr.io/ada462790-beep/lumen-media`). **Existing installations keep
 running and keep getting updates** — nothing has to change right away:
 
 - Every release is pushed under both image names,
-  `ghcr.io/ada462790-beep/bobine` and `ghcr.io/ada462790-beep/lumen-media`
-  (relay: `bobine-relay` and `lumen-media-relay`). Admin › Updates shows a
+  `ghcr.io/ada462790-beep/bobcine` and `ghcr.io/ada462790-beep/lumen-media`
+  (relay: `bobcine-relay` and `lumen-media-relay`). Admin › Updates shows a
   hint while a container still runs the old name.
-- Environment variables are now `BOBINE_…`; the old `LUMEN_…` names still
-  work (`BOBINE_…` wins if both are set).
-- On first start Bobine renames `lumen.db` (with `-wal`/`-shm`) to
-  `bobine.db` and the backups `sicherungen/lumen-N.db` to `bobine-N.db`,
+- Environment variables are now `BOBCINE_…`; the old `LUMEN_…` names still
+  work (`BOBCINE_…` wins if both are set).
+- On first start Bobcine renames `lumen.db` (with `-wal`/`-shm`) to
+  `bobcine.db` and the backups `sicherungen/lumen-N.db` to `bobcine-N.db`,
   after closing the database cleanly. The data folder stays where it is.
 - Service and container name (`lumen`), folders and port 8097 may stay;
   `docker exec lumen lumen zuruecksetzen` still works.
 - The Android and Apple apps have new app IDs: install the new one next to
   the old, then uninstall the old one and add your server again. The
-  Windows app updates itself as before; the Bobine setup takes over the
+  Windows app updates itself as before; the Bobcine setup takes over the
   server list and sign-ins and removes the old Lumen app.
 
 To switch (one line, data stays): in your existing `docker-compose.yml`
 replace `ghcr.io/ada462790-beep/lumen-media:latest` (or the very old,
 private `ghcr.io/ada462790-beep/lumen:latest`) with
-`ghcr.io/ada462790-beep/bobine:latest` and recreate the container. Don't
+`ghcr.io/ada462790-beep/bobcine:latest` and recreate the container. Don't
 copy the new template over an existing one — it uses different folders.
 
 Without Docker: download the package for your platform from the
-[releases](https://github.com/ada462790-beep/bobine/releases), unpack
-it and run `./bobine` (FFmpeg should be installed). The admin pages check
+[releases](https://github.com/ada462790-beep/bobcine/releases), unpack
+it and run `./bobcine` (FFmpeg should be installed). The admin pages check
 for new versions and install signed updates — no GitHub token required.
 
 **Forgot the owner PIN?** Reset it over SSH on the server:
-`sudo docker exec -it bobine bobine zuruecksetzen` lists the profiles,
+`sudo docker exec -it bobcine bobcine zuruecksetzen` lists the profiles,
 `... zuruecksetzen --konto NAME` sets a new PIN (`--art password` for a
 password, `--verwaltung` also clears the admin PIN). The owner keeps all
 history; resetting someone else's profile this way deletes their history,
@@ -228,47 +228,47 @@ older than this release cannot finish this step — use the web app or update
 the app first.
 On a Synology this also works **without SSH**: create a user-defined
 script task as **root** in *Control Panel › Task Scheduler* with
-`printf '2580\n2580\n' | /usr/local/bin/docker exec -i bobine bobine zuruecksetzen --konto NAME --verwaltung > /volume1/docker/bobine/zuruecksetzen.txt 2>&1`
+`printf '2580\n2580\n' | /usr/local/bin/docker exec -i bobcine bobcine zuruecksetzen --konto NAME --verwaltung > /volume1/docker/bobcine/zuruecksetzen.txt 2>&1`
 (the new PIN twice), run it once, check the text file, then delete the
 task and the file — the script contains the new PIN.
 
 The admin pages are **desktop only** by design (browser or Mac app); on
-phones and tablets Bobine is for watching. Open invitations can be listed
+phones and tablets Bobcine is for watching. Open invitations can be listed
 and revoked under *Admin › Accounts*. Arrow keys and a TV remote's D-pad
 move focus between cards and buttons, Backspace/Back goes back, F6 jumps
 between content and navigation; text follows the browser/system text size.
 
 ## One-click updates
 
-Inside a container Bobine can't replace itself — the whole image is
+Inside a container Bobcine can't replace itself — the whole image is
 swapped. A small companion does that: the **updater**
 ([Watchtower](https://github.com/nicholas-fedor/watchtower), the
 maintained fork by Nick Fedor, pinned to `nickfedor/watchtower:1.24.0`).
 Once it is set up, *Admin › Updates* shows an **Update Now** button, and
 *Update automatically* (night window) works in a container too.
 
-When you press it, Bobine asks first if someone is watching, asks for your
+When you press it, Bobcine asks first if someone is watching, asks for your
 PIN or password again, writes the database cleanly to disk, logs the
 update and tells the updater "now". The updater pulls the new image, stops
-Bobine (30 seconds to shut down cleanly), starts it with the new image and
+Bobcine (30 seconds to shut down cleanly), starts it with the new image and
 removes the old one. The page shows "Updating" and reports back once the
 new version is running. In the night window the same happens, but only
 when nobody is watching.
 
 **Security:** only the updater gets Docker access (`/var/run/docker.sock`),
-Bobine does not. The updater is published only on the NAS's own
+Bobcine does not. The updater is published only on the NAS's own
 `127.0.0.1:8080` (not reachable from other devices) and accepts only requests carrying the secret
-token, so all Bobine can tell it is "update now". It only touches
+token, so all Bobcine can tell it is "update now". It only touches
 containers labelled `com.centurylinklabs.watchtower.enable=true` — i.e.
-Bobine. The token never appears in API responses, logs or error messages,
+Bobcine. The token never appears in API responses, logs or error messages,
 and the address can only be set in `docker-compose.yml`, not in the UI.
 
-Settings on the `bobine` service: `BOBINE_AKTUALISIERER_URL`
+Settings on the `bobcine` service: `BOBCINE_AKTUALISIERER_URL`
 (`http://127.0.0.1:8080` with `network_mode: host`, as in the template;
-`http://bobine-aktualisierer:8080` — older templates: `http://aktualisierer:8080` — if Bobine still runs in bridge mode) and `BOBINE_AKTUALISIERER_TOKEN` (same value
+`http://bobcine-aktualisierer:8080` — older templates: `http://aktualisierer:8080` — if Bobcine still runs in bridge mode) and `BOBCINE_AKTUALISIERER_TOKEN` (same value
 as the updater's `WATCHTOWER_HTTP_API_TOKEN`). The
 [`docker-compose.yml`](docker-compose.yml) in this repository has the
-lines for the `bobine` service; the updater itself is commented out because
+lines for the `bobcine` service; the updater itself is commented out because
 it gets access to Docker — switch it on deliberately. To enable it (or with
 an older file), on a Synology:
 
@@ -278,15 +278,15 @@ an older file), on a Synology:
    script, then select the task and *Run* it once (delete it afterwards):
 
    ```sh
-   grep -qs BOBINE_AKTUALISIERER_TOKEN /volume1/docker/bobine/.env || \
-     echo "BOBINE_AKTUALISIERER_TOKEN=$(openssl rand -hex 32)" >> /volume1/docker/bobine/.env
+   grep -qs BOBCINE_AKTUALISIERER_TOKEN /volume1/docker/bobcine/.env || \
+     echo "BOBCINE_AKTUALISIERER_TOKEN=$(openssl rand -hex 32)" >> /volume1/docker/bobcine/.env
    ```
 
    Any random 64-character string of letters and digits works too. If you
    prefer no `.env`, put the token directly in both places below instead of
-   `${BOBINE_AKTUALISIERER_TOKEN:-}`.
-2. **Edit the YAML:** *Container Manager › Project › bobine*, *Stop*, then
-   edit the *YAML configuration*. Add to the `bobine` service (`labels` at
+   `${BOBCINE_AKTUALISIERER_TOKEN:-}`.
+2. **Edit the YAML:** *Container Manager › Project › bobcine*, *Stop*, then
+   edit the *YAML configuration*. Add to the `bobcine` service (`labels` at
    the same level as `restart`, the two lines under `environment`):
 
    ```yaml
@@ -294,16 +294,16 @@ an older file), on a Synology:
          - com.centurylinklabs.watchtower.enable=true
        environment:
          # … existing lines, plus:
-         - BOBINE_AKTUALISIERER_URL=http://127.0.0.1:8080
-         - BOBINE_AKTUALISIERER_TOKEN=${BOBINE_AKTUALISIERER_TOKEN:-}
+         - BOBCINE_AKTUALISIERER_URL=http://127.0.0.1:8080
+         - BOBCINE_AKTUALISIERER_TOKEN=${BOBCINE_AKTUALISIERER_TOKEN:-}
    ```
 
-   and a second service under `services:`, at the same level as `bobine:`:
+   and a second service under `services:`, at the same level as `bobcine:`:
 
    ```yaml
-     bobine-aktualisierer:
+     bobcine-aktualisierer:
        image: nickfedor/watchtower:1.24.0
-       container_name: bobine-aktualisierer
+       container_name: bobcine-aktualisierer
        restart: unless-stopped
        volumes:
          - /var/run/docker.sock:/var/run/docker.sock
@@ -312,32 +312,32 @@ an older file), on a Synology:
        environment:
          - TZ=Europe/Zurich
          - WATCHTOWER_HTTP_API_ENDPOINTS=update
-         - WATCHTOWER_HTTP_API_TOKEN=${BOBINE_AKTUALISIERER_TOKEN:-}
+         - WATCHTOWER_HTTP_API_TOKEN=${BOBCINE_AKTUALISIERER_TOKEN:-}
          - WATCHTOWER_LABEL_ENABLE=true
          - WATCHTOWER_CLEANUP=true
          - WATCHTOWER_TIMEOUT=30s
          - WATCHTOWER_NO_STARTUP_MESSAGE=true
    ```
-   Bobine runs in the NAS's network, so it reaches the updater via
+   Bobcine runs in the NAS's network, so it reaches the updater via
    `127.0.0.1:8080`, not by its name. If port 8080 is taken on the NAS, use
    e.g. `127.0.0.1:18080:8080` and `http://127.0.0.1:18080`.
 3. **Save, then *Action › Build*.** The button appears in *Admin › Updates*
    as soon as a newer version is available (*Check Now*).
 
 The updater does nothing on its own: with its HTTP API on, its own
-schedule is off, and Bobine's night window decides — only Bobine knows
+schedule is off, and Bobcine's night window decides — only Bobcine knows
 whether someone is watching. Its version is pinned; bump it now and then.
-Your Synology may report that container "bobine" stopped unexpectedly
+Your Synology may report that container "bobcine" stopped unexpectedly
 during an update — that's the updater and harmless. If something goes
 wrong, the page says why (token rejected, updater not reachable, no newer
-image yet); details are in the log of container `bobine-aktualisierer`.
+image yet); details are in the log of container `bobcine-aktualisierer`.
 
 ### Verifying images (signature)
 
 Every image is signed with [cosign](https://docs.sigstore.dev/), keyless:
 GitHub attests that exactly the `abbilder.yml` workflow in this repository
 built it, and the signature is recorded in Sigstore's public transparency
-log. This covers all names — `bobine`, `lumen-media`, `bobine-relay` and
+log. This covers all names — `bobcine`, `lumen-media`, `bobcine-relay` and
 `lumen-media-relay` — from the first release after this change; older
 images are unsigned.
 
@@ -346,37 +346,37 @@ the tag points to (as of December 2026, including the maintained fork by
 nickfedor). To be sure, verify yourself with cosign 3:
 
 ```sh
-cosign verify ghcr.io/ada462790-beep/bobine:latest \
+cosign verify ghcr.io/ada462790-beep/bobcine:latest \
   --certificate-identity-regexp '^https://github\.com/ada462790-beep/[^/]+/\.github/workflows/abbilder\.yml@refs/(tags/v[0-9.]+|heads/main)$' \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com
 ```
 
 If cosign reports `The following checks were performed …` and exits
-without an error, the image is genuine. Use `bobine-relay` instead of `bobine` for the relay. To
+without an error, the image is genuine. Use `bobcine-relay` instead of `bobcine` for the relay. To
 run only verified images, leave the updater off, verify as above and pin
-the digest (`image: ghcr.io/ada462790-beep/bobine@sha256:…`; `cosign
+the digest (`image: ghcr.io/ada462790-beep/bobcine@sha256:…`; `cosign
 verify` prints it as `docker-manifest-digest`).
 
 ## Contributing
 
 Bug reports and feature requests go to the
-[issues](https://github.com/ada462790-beep/bobine/issues). Please
+[issues](https://github.com/ada462790-beep/bobcine/issues). Please
 report security vulnerabilities privately, see [SECURITY.md](SECURITY.md).
 Contributions are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md) and the
 [Contributor License Agreement](CLA.md); the
 [Code of Conduct](CODE_OF_CONDUCT.md) applies. Code comments and
-identifiers in Bobine are German; English issues and pull requests are fine.
+identifiers in Bobcine are German; English issues and pull requests are fine.
 
 ## License
 
 AGPL-3.0-only, see [LICENSE](LICENSE). Copyright (C) 2026 Die
-Bobine-Autoren (the Bobine authors). If you run a modified version for
-others over a network, you owe them the source — set `BOBINE_SOURCE_URL` to
+Bobcine-Autoren (the Bobcine authors). If you run a modified version for
+others over a network, you owe them the source — set `BOBCINE_SOURCE_URL` to
 where your version lives.
 
 ### Licenses and third-party software
 
-Everything not written by the Bobine authors is listed with version, license
+Everything not written by the Bobcine authors is listed with version, license
 and source in [THIRD_PARTY.md](THIRD_PARTY.md) (German:
 [DRITTSOFTWARE.md](DRITTSOFTWARE.md)). In short:
 
@@ -385,7 +385,7 @@ and source in [THIRD_PARTY.md](THIRD_PARTY.md) (German:
   Their license texts ship with the release archive and the Docker image.
 - FFmpeg is only executed, not linked, and keeps its own license (in the
   image: the Alpine package, GPL). The Alpine packages in an image and where
-  to get their source are listed inside it under `/usr/share/licenses/bobine/`.
+  to get their source are listed inside it under `/usr/share/licenses/bobcine/`.
 - The Android phone app includes Google's Cast library (not open source).
   An additional permission under AGPL section 7 in
   [LICENSE-EXCEPTIONS](LICENSE-EXCEPTIONS) allows this; it also permits
@@ -394,7 +394,7 @@ and source in [THIRD_PARTY.md](THIRD_PARTY.md) (German:
   the browser” in Chrome (off by default) and press Cast in the player does
   it load Google's Cast program from Google at runtime (see
   [DATENSCHUTZ.md](DATENSCHUTZ.md#chromecast-im-browser), German).
-- The updater (Watchtower, Apache-2.0) is **not part of Bobine**: whoever
+- The updater (Watchtower, Apache-2.0) is **not part of Bobcine**: whoever
   enables it pulls it themselves from its publisher's Docker Hub account.
 - Posters and descriptions come from TMDB, using your own key. This product
   uses the TMDB API but is not endorsed or certified by TMDB. Ratings come

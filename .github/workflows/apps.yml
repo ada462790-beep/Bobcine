@@ -5,12 +5,12 @@
 # das eine installiert noch das andere besessen. Ein `git push` genügt, und
 # ein paar Minuten später steht im Protokoll, ob es übersetzt.
 #
-# Das ist der Grund, warum diese Datei existiert: der Rest von Bobine lässt
+# Das ist der Grund, warum diese Datei existiert: der Rest von Bobcine lässt
 # sich überall bauen, die vier App-Oberflächen nicht.
 #
 # Was hier entsteht:
-#   bobine-handy.apk      zum Draufschieben aufs Handy
-#   bobine-fernseher.apk  für Android TV und Fire TV
+#   bobcine-handy.apk      zum Draufschieben aufs Handy
+#   bobcine-fernseher.apk  für Android TV und Fire TV
 #   android-aab           App Bundles (bundleRelease) für Google Play und
 #                         die Fire-TV-APK für den Appstore von Amazon —
 #                         signiert, wenn die Geheimnisse dafür da sind
@@ -121,7 +121,7 @@ jobs:
             echo "::error::Die Fassung muss so aussehen: v1.2.3"
             exit 1
           fi
-          echo "BOBINE_FASSUNG=$V" >> "$GITHUB_ENV"
+          echo "BOBCINE_FASSUNG=$V" >> "$GITHUB_ENV"
           echo "Fassung $V." | tee -a bau.log
 
       # Es gibt absichtlich keinen Gradle-Wrapper im Projekt: der besteht
@@ -133,12 +133,12 @@ jobs:
         with:
           gradle-version: '8.11.1'
 
-      # Nicht `test`: bobine-core hat bewusst kein JUnit, und `gradle test`
+      # Nicht `test`: bobcine-core hat bewusst kein JUnit, und `gradle test`
       # liefe ohne eine einzige geprüfte Behauptung durch. `pruefen` startet
       # das Testprogramm wirklich.
-      - name: bobine-core prüfen
+      - name: bobcine-core prüfen
         working-directory: android
-        run: set -o pipefail; gradle :bobine-core:pruefen --no-daemon 2>&1 | tee -a ../bau.log
+        run: set -o pipefail; gradle :bobcine-core:pruefen --no-daemon 2>&1 | tee -a ../bau.log
 
       - name: Handy und Tablet
         working-directory: android
@@ -234,8 +234,8 @@ jobs:
       - name: Umbenennen
         run: |
           mkdir -p apks
-          cp android/app/build/outputs/apk/debug/*.apk apks/bobine-handy.apk
-          cp android/tv/build/outputs/apk/debug/*.apk apks/bobine-fernseher.apk
+          cp android/app/build/outputs/apk/debug/*.apk apks/bobcine-handy.apk
+          cp android/tv/build/outputs/apk/debug/*.apk apks/bobcine-fernseher.apk
           ls -lh apks
 
       # Die feste Signatur für Google Play und Amazon. Vier Geheimnisse im
@@ -259,12 +259,12 @@ jobs:
             exit 0
           fi
           umask 077
-          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/bobine-release.jks"
+          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/bobcine-release.jks"
           {
-            echo "BOBINE_KEYSTORE=$RUNNER_TEMP/bobine-release.jks"
-            echo "BOBINE_KEYSTORE_PASSWORT=$KEYSTORE_PASSWORT"
-            echo "BOBINE_KEY_ALIAS=$KEY_ALIAS"
-            echo "BOBINE_KEY_PASSWORT=$KEY_PASSWORT"
+            echo "BOBCINE_KEYSTORE=$RUNNER_TEMP/bobcine-release.jks"
+            echo "BOBCINE_KEYSTORE_PASSWORT=$KEYSTORE_PASSWORT"
+            echo "BOBCINE_KEY_ALIAS=$KEY_ALIAS"
+            echo "BOBCINE_KEY_PASSWORT=$KEY_PASSWORT"
           } >> "$GITHUB_ENV"
           echo "Release-Signatur bereit." | tee -a bau.log
 
@@ -275,8 +275,8 @@ jobs:
           set -o pipefail
           gradle :app:bundleRelease :tv:bundleRelease --no-daemon 2>&1 | tee -a ../bau.log
           mkdir -p ../aab
-          cp app/build/outputs/bundle/release/*.aab ../aab/bobine-handy.aab
-          cp tv/build/outputs/bundle/release/*.aab ../aab/bobine-fernseher.aab
+          cp app/build/outputs/bundle/release/*.aab ../aab/bobcine-handy.aab
+          cp tv/build/outputs/bundle/release/*.aab ../aab/bobcine-fernseher.aab
 
       # Fire TV: dieselbe Fernseher-App, nur ohne leanback als Pflicht.
       # Mit Schlüssel als signierte Release-APK; ohne als Debug-APK, damit
@@ -286,12 +286,12 @@ jobs:
         working-directory: android
         run: |
           set -o pipefail
-          if [ -n "${BOBINE_KEYSTORE:-}" ]; then
+          if [ -n "${BOBCINE_KEYSTORE:-}" ]; then
             gradle :tv:assembleRelease -PfireTv=true --no-daemon 2>&1 | tee -a ../bau.log
-            cp tv/build/outputs/apk/release/*.apk ../aab/bobine-firetv.apk
+            cp tv/build/outputs/apk/release/*.apk ../aab/bobcine-firetv.apk
           else
             gradle :tv:assembleDebug -PfireTv=true --no-daemon 2>&1 | tee -a ../bau.log
-            cp tv/build/outputs/apk/debug/*.apk ../aab/bobine-firetv-debug.apk
+            cp tv/build/outputs/apk/debug/*.apk ../aab/bobcine-firetv-debug.apk
           fi
           ls -lh ../aab
 
@@ -375,10 +375,10 @@ jobs:
       - name: Xcode-Fassung zeigen
         run: xcodebuild -version
 
-      # BobineKit zuerst: das ist der Teil ohne Oberfläche, und wenn dort
+      # BobcineKit zuerst: das ist der Teil ohne Oberfläche, und wenn dort
       # etwas nicht stimmt, lohnt sich der Rest nicht.
-      - name: BobineKit prüfen
-        working-directory: apple/BobineKit
+      - name: BobcineKit prüfen
+        working-directory: apple/BobcineKit
         run: set -o pipefail; swift test 2>&1 | tee -a "$GITHUB_WORKSPACE/bau.log"
 
       - name: XcodeGen
@@ -396,8 +396,8 @@ jobs:
         run: |
           set -o pipefail
           xcodebuild build \
-            -project Bobine.xcodeproj \
-            -scheme Bobine \
+            -project Bobcine.xcodeproj \
+            -scheme Bobcine \
             -destination 'generic/platform=iOS Simulator' \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO -quiet \
             2>&1 | tee -a "$GITHUB_WORKSPACE/bau.log"
@@ -407,8 +407,8 @@ jobs:
         run: |
           set -o pipefail
           xcodebuild build \
-            -project Bobine.xcodeproj \
-            -scheme Bobine \
+            -project Bobcine.xcodeproj \
+            -scheme Bobcine \
             -destination 'platform=macOS' \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO -quiet \
             2>&1 | tee -a "$GITHUB_WORKSPACE/bau.log"
@@ -418,8 +418,8 @@ jobs:
         run: |
           set -o pipefail
           xcodebuild build \
-            -project Bobine.xcodeproj \
-            -scheme BobineTV \
+            -project Bobcine.xcodeproj \
+            -scheme BobcineTV \
             -destination 'generic/platform=tvOS Simulator' \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO -quiet \
             2>&1 | tee -a "$GITHUB_WORKSPACE/bau.log"

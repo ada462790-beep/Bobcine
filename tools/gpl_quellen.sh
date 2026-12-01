@@ -1,10 +1,10 @@
 #!/bin/sh
-# Bobine — eigener Streaming-Server fürs Heimnetz.
-# Copyright (C) 2026 Die Bobine-Autoren
+# Bobcine — eigener Streaming-Server fürs Heimnetz.
+# Copyright (C) 2026 Die Bobcine-Autoren
 # SPDX-License-Identifier: AGPL-3.0-only
 #
 # Sammelt den Quelltext aller GPL- und LGPL-Pakete, die in einem
-# Bobine-Abbild stecken (FFmpeg, BusyBox, x264, x265 …), in ein Archiv.
+# Bobcine-Abbild stecken (FFmpeg, BusyBox, x264, x265 …), in ein Archiv.
 # Die GPL verlangt, dass dieser Quelltext mit dem Abbild angeboten wird;
 # Alpine löscht alte Fassungen irgendwann, darum legen wir ihn selbst ab.
 #
@@ -76,7 +76,7 @@ sudo chown -R "$(id -u):$(id -g)" "$ARB" 2>/dev/null || true
 
 # 4. Liesmich und Archiv.
 {
-  echo "Bobine $FASSUNG — Quelltext der GPL- und LGPL-Pakete im Docker-Abbild"
+  echo "Bobcine $FASSUNG — Quelltext der GPL- und LGPL-Pakete im Docker-Abbild"
   echo "Abbild: $ABBILD"
   echo "Alpine Linux $(cat "$ARB/alpine-release.txt"), aports $ALPINE_ZWEIG @ $(cat "$ARB/aports-commit.txt")"
   echo
@@ -89,7 +89,7 @@ sudo chown -R "$(id -u):$(id -g)" "$ARB" 2>/dev/null || true
     cat "$ARB/abweichungen.txt"
   fi
   if [ -s "$ARB/fehlt.txt" ]; then
-    echo; echo "Konnte nicht geladen werden (bitte bei den Bobine-Autoren melden, wir senden es zu):"
+    echo; echo "Konnte nicht geladen werden (bitte bei den Bobcine-Autoren melden, wir senden es zu):"
     cat "$ARB/fehlt.txt"
   fi
 } > "$ARB/LIESMICH.txt"

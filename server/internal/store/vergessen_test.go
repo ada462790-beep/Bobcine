@@ -1,5 +1,5 @@
-// Bobine — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Bobine-Autoren
+// Bobcine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobcine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -17,11 +17,11 @@ import (
 
 // Nach einem Zurücksetzen steht der private Stand weder in der WAL-Datei
 // noch in den Sicherungen. Früher lag „Heimlich" (eine private Liste)
-// nach dem Zurücksetzen noch dreimal in bobine.db-wal, auch nach dem
+// nach dem Zurücksetzen noch dreimal in bobcine.db-wal, auch nach dem
 // Beenden des Servers, und die Sicherung von heute Nacht hatte alles.
 func TestZuruecksetzenLoeschtAuchWalUndSicherung(t *testing.T) {
 	ordner := t.TempDir()
-	pfad := filepath.Join(ordner, "bobine.db")
+	pfad := filepath.Join(ordner, "bobcine.db")
 	st, err := Open(pfad)
 	if err != nil {
 		t.Fatal(err)

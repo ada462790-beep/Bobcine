@@ -1,5 +1,5 @@
-// Bobine — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Bobine-Autoren
+// Bobcine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobcine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -43,7 +43,7 @@ import (
 )
 
 // treiberName: unter diesem Namen meldet sich der Mantel bei database/sql.
-const treiberName = "sqlite3_bobine"
+const treiberName = "sqlite3_bobcine"
 
 func init() {
 	sql.Register(treiberName, &messTreiber{innen: &sqlite3.SQLiteDriver{}})
@@ -328,11 +328,11 @@ func SchreibsperrenZuruecksetzen() {
 }
 
 // LangeSperreMelden wird (wenn gesetzt) für jede Transaktion gerufen, die
-// die Sperre länger als langeSperre hielt — mit den Funktionen von Bobine,
-// aus denen sie kam. Für die Fehlersuche (BOBINE_DB_MESSEN=1).
+// die Sperre länger als langeSperre hielt — mit den Funktionen von Bobcine,
+// aus denen sie kam. Für die Fehlersuche (BOBCINE_DB_MESSEN=1).
 var LangeSperreMelden func(d time.Duration, wo string)
 
-// aufrufer: die ersten Funktionen von Bobine ausserhalb dieser Datei.
+// aufrufer: die ersten Funktionen von Bobcine ausserhalb dieser Datei.
 func aufrufer() string {
 	pcs := make([]uintptr, 32)
 	n := runtime.Callers(3, pcs)
@@ -340,8 +340,8 @@ func aufrufer() string {
 	var wo []string
 	for {
 		f, mehr := frames.Next()
-		if strings.HasPrefix(f.Function, "bobine/") && !strings.HasSuffix(f.File, "/messung.go") {
-			wo = append(wo, strings.TrimPrefix(f.Function, "bobine/internal/"))
+		if strings.HasPrefix(f.Function, "bobcine/") && !strings.HasSuffix(f.File, "/messung.go") {
+			wo = append(wo, strings.TrimPrefix(f.Function, "bobcine/internal/"))
 			if len(wo) == 4 {
 				break
 			}

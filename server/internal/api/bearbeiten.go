@@ -1,5 +1,5 @@
-// Bobine — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Bobine-Autoren
+// Bobcine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobcine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -28,8 +28,8 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"bobine/internal/meta"
-	"bobine/internal/store"
+	"bobcine/internal/meta"
+	"bobcine/internal/store"
 )
 
 // Welche Felder es bei welcher Art gibt. Staffeln und Folgen haben weniger
@@ -276,7 +276,7 @@ func handbearbeitungAus(it *store.Item, in bearbeitenEingabe) (store.Handbearbei
 				}
 			}
 			if jahre == nil {
-				return h, &apiFehler{status: http.StatusBadRequest, text: "Diese Altersfreigabe kennt Bobine nicht. Möglich sind etwa 0, 6, 12, 16, 18, FSK 12 oder PG-13."}
+				return h, &apiFehler{status: http.StatusBadRequest, text: "Diese Altersfreigabe kennt Bobcine nicht. Möglich sind etwa 0, 6, 12, 16, 18, FSK 12 oder PG-13."}
 			}
 			h.AgeYears = jahre
 		}

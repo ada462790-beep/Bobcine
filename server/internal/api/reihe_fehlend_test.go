@@ -1,5 +1,5 @@
-// Bobine — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Bobine-Autoren
+// Bobcine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobcine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -23,7 +23,7 @@ import (
 	"testing"
 	"time"
 
-	"bobine/internal/store"
+	"bobcine/internal/store"
 )
 
 // reihenTMDbZaehler: wie oft das falsche TMDb nach der Sammlung, den
@@ -111,8 +111,8 @@ func falscheReihe(t *testing.T) (*httptest.Server, *reihenTMDbZaehler) {
 func mitReihenTMDb(t *testing.T) (*harness, *reihenTMDbZaehler) {
 	t.Helper()
 	tmdb, z := falscheReihe(t)
-	t.Setenv("BOBINE_TMDB_URL", tmdb.URL)
-	t.Setenv("BOBINE_TMDB_IMG_URL", tmdb.URL+"/bilder")
+	t.Setenv("BOBCINE_TMDB_URL", tmdb.URL)
+	t.Setenv("BOBCINE_TMDB_IMG_URL", tmdb.URL+"/bilder")
 	h := newHarness(t)
 	t.Cleanup(wunschPosterWG.Wait)
 	if resp, raw := h.do("PUT", "/api/v1/admin/metadata", `{"tmdbKey":"eyJtest"}`, h.tok); resp.StatusCode != 200 {

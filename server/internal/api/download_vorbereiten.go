@@ -1,5 +1,5 @@
-// Bobine — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Bobine-Autoren
+// Bobcine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobcine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -40,7 +40,7 @@ package api
 //     sind, wie viel Platz das belegt. Keine Titel, keine Profile, keine
 //     Kennungen.
 //   - Die Dateien heissen zufällig, tragen keine Zeit (zeitlos) und liegen
-//     in einem Ordner nur für Bobine. Ins Protokoll kommt nie ein Titel
+//     in einem Ordner nur für Bobcine. Ins Protokoll kommt nie ein Titel
 //     oder Pfad, nur „gescheitert".
 
 import (
@@ -62,9 +62,9 @@ import (
 	"sync"
 	"time"
 
-	"bobine/internal/store"
-	"bobine/internal/stream"
-	"bobine/internal/umgebung"
+	"bobcine/internal/store"
+	"bobcine/internal/stream"
+	"bobcine/internal/umgebung"
 )
 
 // dlStufe ist eine wählbare Qualität.
@@ -94,7 +94,7 @@ const (
 	// dlJeProfil: so viele offene Aufträge darf ein Profil haben.
 	dlJeProfil = 20
 	// dlPlatzVorgabe: wie viel Platz alle vorbereiteten Dateien zusammen
-	// belegen dürfen, wenn BOBINE_DOWNLOAD_PLATZ_GB nichts sagt.
+	// belegen dürfen, wenn BOBCINE_DOWNLOAD_PLATZ_GB nichts sagt.
 	dlPlatzVorgabe = 50 << 30
 	// dlNachsehen: so oft wird nachgesehen, solange ein Auftrag auf einen
 	// freien Platz wartet.
@@ -183,7 +183,7 @@ func (v *dlVorbereitung) dlGrenze() int64 {
 	if v.platz > 0 {
 		return v.platz
 	}
-	if g, err := strconv.ParseFloat(umgebung.Wert("BOBINE_DOWNLOAD_PLATZ_GB"), 64); err == nil && g > 0 {
+	if g, err := strconv.ParseFloat(umgebung.Wert("BOBCINE_DOWNLOAD_PLATZ_GB"), 64); err == nil && g > 0 {
 		return int64(g * (1 << 30))
 	}
 	return dlPlatzVorgabe
@@ -545,7 +545,7 @@ func (s *Server) dlBeendet(a *dlAuftrag, abgebrochen bool, err error) {
 	jetzt := s.uhr()
 	switch {
 	case !gibtEs || abgebrochen:
-		// Abgebrochen (DELETE) oder Bobine fährt herunter.
+		// Abgebrochen (DELETE) oder Bobcine fährt herunter.
 		_ = os.Remove(a.pfad)
 		delete(v.nach, a.ID)
 	case err != nil:
@@ -891,7 +891,7 @@ func (s *Server) dlAnlegen(w http.ResponseWriter, r *http.Request) {
 	}
 	if s.bzOhneDownload(r, acc) {
 		streamFehler(w, http.StatusForbidden, stream.GrundBildschirmzeit,
-			"Mit einer Tagesgrenze für die Bildschirmzeit lässt sich nichts herunterladen — was so läuft, könnte Bobine nicht zählen.")
+			"Mit einer Tagesgrenze für die Bildschirmzeit lässt sich nichts herunterladen — was so läuft, könnte Bobcine nicht zählen.")
 		return
 	}
 	if s.bildschirmzeitGesperrt(w, r) {

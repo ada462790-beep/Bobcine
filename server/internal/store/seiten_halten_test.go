@@ -1,5 +1,5 @@
-// Bobine — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Bobine-Autoren
+// Bobcine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobcine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -22,7 +22,7 @@ import (
 // nie nach, damit schlafende Platten schlafen bleiben.
 func TestSeitenHaltenLiestNieVonDerPlatte(t *testing.T) {
 	pfad := filepath.Join(t.TempDir(), "x.db")
-	if err := os.WriteFile(pfad, bytes.Repeat([]byte("bobine"), 400000), 0o600); err != nil {
+	if err := os.WriteFile(pfad, bytes.Repeat([]byte("bobcine"), 400000), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	f, err := os.Open(pfad)

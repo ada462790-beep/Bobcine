@@ -1,5 +1,5 @@
-// Bobine — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Bobine-Autoren
+// Bobcine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobcine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -34,7 +34,7 @@ var musikFotoIndizesAlt = []string{
 }
 
 // musikUndFotosEntfernen räumt weg, was von Musik und Fotos übrig ist
-// (Umbau auf Stand 10): Bobine ist ein Server für Filme und Serien.
+// (Umbau auf Stand 10): Bobcine ist ein Server für Filme und Serien.
 //
 //   - Bibliotheken der Art „music" und „photo" fallen weg, mit allem, was
 //     daran hängt: Freigaben (grant_library), Zuordnungen zu Gruppen

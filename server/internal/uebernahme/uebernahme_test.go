@@ -1,5 +1,5 @@
-// Bobine — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Bobine-Autoren
+// Bobcine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobcine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -12,7 +12,7 @@ import (
 	"errors"
 	"testing"
 
-	"bobine/internal/uebernahme/nachbau"
+	"bobcine/internal/uebernahme/nachbau"
 )
 
 func gesehen() map[string]any {
@@ -24,13 +24,13 @@ func beispielServer(art string) *nachbau.Server {
 	n.Titel = []nachbau.Titel{
 		// Über die TMDb-Kennung.
 		nachbau.Film("e1", "Matrix", 1999, "/mnt/filme/Matrix.mkv", 1000, map[string]string{"Tmdb": "603"}, gesehen()),
-		// Über Dateiname und Grösse (anderer Pfad als in Bobine).
+		// Über Dateiname und Grösse (anderer Pfad als in Bobcine).
 		nachbau.Film("e2", "Heimvideo", 0, `D:\Videos\Sommer 2019.mp4`, 4242, nil,
 			map[string]any{"PlaybackPositionTicks": 12_000_000_000, "LastPlayedDate": "2025-04-01T20:00:00Z"}),
 		// Über Titel und Jahr, mit Bewertung 8/10 und Herz.
 		nachbau.Film("e3", "Amélie", 2001, "/x/amelie.avi", 1, nil,
 			map[string]any{"IsFavorite": true, "Rating": 8.0}),
-		// Gibt es in Bobine nicht.
+		// Gibt es in Bobcine nicht.
 		nachbau.Film("e4", "Unbekannt", 2010, "/x/unbekannt.mkv", 9, nil, gesehen()),
 		// Folge über Serie (TVDb) + Nummern.
 		nachbau.Folge("f1", "s1", "Nordwand", 1, 2, "/serien/nw/s01e02.mkv", gesehen()),
@@ -43,13 +43,13 @@ func beispielServer(art string) *nachbau.Server {
 }
 
 func beispielIndex() *Index {
-	return NeuerIndex([]BobineTitel{
+	return NeuerIndex([]BobcineTitel{
 		{ID: "matrix", Kind: "movie", Titel: "Matrix", Jahr: 1999, TMDb: "603"},
 		{ID: "heim", Kind: "movie", Titel: "Sommer 2019", LaengeMS: 3_600_000},
 		{ID: "amelie", Kind: "movie", Titel: "Die fabelhafte Welt der Amélie", Original: "Amélie", Jahr: 2001},
 		{ID: "nw", Kind: "series", Titel: "Nordwand", Jahr: 2020, TVDb: "777"},
 		{ID: "nw-1-2", Kind: "episode", SerieID: "nw", Staffel: 1, Folge: 2},
-	}, []BobineDatei{
+	}, []BobcineDatei{
 		{ItemID: "heim", Pfad: "/volume1/video/Sommer 2019.mp4", Groesse: 4242},
 		{ItemID: "matrix", Pfad: "/volume1/filme/Matrix.mkv", Groesse: 1000},
 	})
@@ -146,7 +146,7 @@ func TestKeinServer(t *testing.T) {
 
 // Zwei gleichnamige Filme ohne Jahr sind zu unsicher.
 func TestNameMehrdeutig(t *testing.T) {
-	ix := NeuerIndex([]BobineTitel{
+	ix := NeuerIndex([]BobcineTitel{
 		{ID: "a", Kind: "movie", Titel: "Solaris", Jahr: 1972},
 		{ID: "b", Kind: "movie", Titel: "Solaris", Jahr: 2002},
 	}, nil)

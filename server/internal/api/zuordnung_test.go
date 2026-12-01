@@ -1,5 +1,5 @@
-// Bobine — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Bobine-Autoren
+// Bobcine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobcine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -16,9 +16,9 @@ import (
 	"testing"
 	"time"
 
-	"bobine/internal/meta"
-	"bobine/internal/store"
-	"bobine/internal/uebernahme/nachbau"
+	"bobcine/internal/meta"
+	"bobcine/internal/store"
+	"bobcine/internal/uebernahme/nachbau"
 )
 
 // zuordnungsTMDb stellt TMDb nach: zwei Filme und eine Serie, auffindbar
@@ -66,7 +66,7 @@ func TestUmzugUebernimmtZuordnungen(t *testing.T) {
 	zuordnungsTMDb(t, h)
 	ctx := t.Context()
 
-	// Bobine: zwei Filme, nicht erkannt bzw. falsch, ein von Hand
+	// Bobcine: zwei Filme, nicht erkannt bzw. falsch, ein von Hand
 	// zugewiesener, eine Serie.
 	matrix, _ := h.film("Matrix (1999)", 1)
 	ringe, _ := h.film("Herr der Ringe", 1)

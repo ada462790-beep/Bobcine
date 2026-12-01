@@ -2,51 +2,51 @@
 
 *As of 22 November 2026 · [Deutsche Fassung](DRITTSOFTWARE.md)*
 
-Bobine itself is licensed under the **AGPL-3.0-only** (see [LICENSE](LICENSE)).
-This file lists everything that is **not** written by the Bobine authors: what
-is built into Bobine, what ships in the Docker images and apps, what you obtain
-separately yourself, and which online services Bobine queries.
+Bobcine itself is licensed under the **AGPL-3.0-only** (see [LICENSE](LICENSE)).
+This file lists everything that is **not** written by the Bobcine authors: what
+is built into Bobcine, what ships in the Docker images and apps, what you obtain
+separately yourself, and which online services Bobcine queries.
 
-The full license texts of the libraries inside the Bobine binary are in the
+The full license texts of the libraries inside the Bobcine binary are in the
 [appendix](#appendix-license-texts) below.
 
 Column **"How"**:
 
-- **built in** – part of the Bobine binary or app that the project distributes
-- **in image** – included in the Docker image `ghcr.io/ada462790-beep/bobine`, but a separate program
-- **separate** – not part of Bobine; you download it yourself from its publisher
+- **built in** – part of the Bobcine binary or app that the project distributes
+- **in image** – included in the Docker image `ghcr.io/ada462790-beep/bobcine`, but a separate program
+- **separate** – not part of Bobcine; you download it yourself from its publisher
 - **service** – an online service your server queries (with your own key)
 - **build only** – used only to build or test, not shipped
 
 ---
 
-## 1. Bobine server (binaries `bobine`, `bobine-relay`)
+## 1. Bobcine server (binaries `bobcine`, `bobcine-relay`)
 
 | Name | Version | License (SPDX) | Source | How | Obligations / met |
 |---|---|---|---|---|---|
 | Go standard library and runtime | 1.25 (build image `golang:1.25-alpine`) | BSD-3-Clause | <https://go.dev/LICENSE> | built in | Notice in every copy: text in the appendix; this file ships in the image and the release archive |
-| github.com/mattn/go-sqlite3 | v1.14.52 | MIT | <https://github.com/mattn/go-sqlite3> | built in (`bobine` only) | as above; text in `server/vendor/github.com/mattn/go-sqlite3/LICENSE` |
-| SQLite (amalgamation, bundled in go-sqlite3) | 3.53.4 | blessing (public domain) | <https://sqlite.org/copyright.html> | built in (`bobine` only) | none |
+| github.com/mattn/go-sqlite3 | v1.14.52 | MIT | <https://github.com/mattn/go-sqlite3> | built in (`bobcine` only) | as above; text in `server/vendor/github.com/mattn/go-sqlite3/LICENSE` |
+| SQLite (amalgamation, bundled in go-sqlite3) | 3.53.4 | blessing (public domain) | <https://sqlite.org/copyright.html> | built in (`bobcine` only) | none |
 | github.com/skip2/go-qrcode | v0.0.0-20200617195104-da1b6568686e | MIT | <https://github.com/skip2/go-qrcode> | built in | as above; text in `server/vendor/github.com/skip2/go-qrcode/LICENSE` |
 
 All of these are compatible with the AGPL-3.0 (MIT, BSD-3-Clause and public
 domain code may be included in an AGPL work).
 
-On Linux, `bobine` links dynamically against the system C library (glibc in
+On Linux, `bobcine` links dynamically against the system C library (glibc in
 the release archive, musl in the image) – System Libraries in the GPL sense.
 On Windows, MinGW-w64 runtime parts are added (GCC Runtime Library Exception
 or MIT/ZPL), which permit this.
 
-## 2. Docker image `bobine` (formerly `lumen-media`)
+## 2. Docker image `bobcine` (formerly `lumen-media`)
 
 The image is based on **Alpine Linux 3.22** (`alpine:3.22`). Apart from the
-Bobine binary and `docker-start.sh`, everything comes from Alpine packages.
-Bobine runs FFmpeg as a **separate program** and does not link it; FFmpeg
+Bobcine binary and `docker-start.sh`, everything comes from Alpine packages.
+Bobcine runs FFmpeg as a **separate program** and does not link it; FFmpeg
 stays under its own license (an "aggregate" in the GPL sense, not a combined
 work).
 
 Versions in Alpine 3.22 (x86_64, as of 2026-11-12; the exact list for each
-image is inside it at `/usr/share/licenses/bobine/alpine-pakete.txt`):
+image is inside it at `/usr/share/licenses/bobcine/alpine-pakete.txt`):
 
 | Package | Version | License per Alpine | How |
 |---|---|---|---|
@@ -55,7 +55,7 @@ image is inside it at `/usr/share/licenses/bobine/alpine-pakete.txt`):
 | x265-libs | 3.6-r0 | GPL-2.0-or-later | in image (pulled in by ffmpeg) |
 | other ffmpeg codec libraries (dav1d, aom, opus, vorbis, vpx, lame, libass …) | per Alpine | BSD, LGPL, MIT and others | in image |
 | libssl3 / libcrypto3 (OpenSSL) | 3.5.x | Apache-2.0 | in image |
-| 7zip (7-Zip, program `7zz`) | 24.09-r0 | LGPL-2.0-only per Alpine (7-Zip itself: LGPL-2.1-or-later, some parts BSD-3-Clause); Alpine builds it without the RAR code (`DISABLE_RAR=1`), so the unRAR restriction does not apply | in image; Bobine runs it as a separate program (unpacking ISO images for “Convert to MKV”), source via `tools/gpl_quellen.sh` |
+| 7zip (7-Zip, program `7zz`) | 24.09-r0 | LGPL-2.0-only per Alpine (7-Zip itself: LGPL-2.1-or-later, some parts BSD-3-Clause); Alpine builds it without the RAR code (`DISABLE_RAR=1`), so the unRAR restriction does not apply | in image; Bobcine runs it as a separate program (unpacking ISO images for “Convert to MKV”), source via `tools/gpl_quellen.sh` |
 | busybox | 1.37.0-r20 | GPL-2.0-only | in image (base) |
 | musl | 1.2.5-r13 | MIT | in image (base) |
 | alpine-baselayout, apk-tools | 3.7.0-r0, 2.14.13-r0 | GPL-2.0-only | in image (base) |
@@ -71,12 +71,12 @@ image is inside it at `/usr/share/licenses/bobine/alpine-pakete.txt`):
 Note: there is no `onevpl-intel-gpu` package in Alpine 3.22; the Dockerfile
 then falls back to `intel-media-driver` alone.
 
-**GPL obligations and how Bobine meets them.** Whoever distributes an image
+**GPL obligations and how Bobcine meets them.** Whoever distributes an image
 containing GPL programs must make the corresponding source available. The
 image points to:
 
 - the exact Alpine release and every package version in
-  `/usr/share/licenses/bobine/alpine-pakete.txt` (generated at build time),
+  `/usr/share/licenses/bobcine/alpine-pakete.txt` (generated at build time),
 - the build recipes and patches: Alpine *aports*, branch `3.22-stable`,
   <https://gitlab.alpinelinux.org/alpine/aports/-/tree/3.22-stable>
   (mirror: <https://github.com/alpinelinux/aports/tree/3.22-stable>),
@@ -86,16 +86,16 @@ image points to:
 See the open points below: pointing to someone else's server does not fully
 satisfy GPL-2.0 section 3 in the strict reading.
 
-**Relay image `bobine-relay`** (formerly `lumen-media-relay`): `scratch`, no Alpine packages; contains
-only `bobine-relay` (Go, BSD-3-Clause, AGPL), `LICENSE` and `THIRD_PARTY.md`.
+**Relay image `bobcine-relay`** (formerly `lumen-media-relay`): `scratch`, no Alpine packages; contains
+only `bobcine-relay` (Go, BSD-3-Clause, AGPL), `LICENSE` and `THIRD_PARTY.md`.
 
-## 3. Web UI (`server/cmd/bobine/web`)
+## 3. Web UI (`server/cmd/bobcine/web`)
 
 No third-party scripts, stylesheets, fonts or images.
 
-- Every file carries the Bobine header (AGPL-3.0-only).
-- Icons are Bobine's own simple SVG paths in the code (`I = {…}` in
-  `app.js`); the Bobine logo is generated by `tools/symbol_bauen.py`.
+- Every file carries the Bobcine header (AGPL-3.0-only).
+- Icons are Bobcine's own simple SVG paths in the code (`I = {…}` in
+  `app.js`); the Bobcine logo is generated by `tools/symbol_bauen.py`.
 - Font: only a reference to system fonts (`-apple-system`, `"SF Pro Text"`,
   `Inter`, `system-ui`). **No** font file is shipped; on Apple devices the
   browser uses the installed system font. No SF Symbols artwork, no copied
@@ -104,7 +104,7 @@ No third-party scripts, stylesheets, fonts or images.
   the source (descriptive use, no logos).
 - The **TMDB logo** (`web/tmdb.svg`) is TMDB\'s official logo, unmodified, as
   TMDB\'s API terms require in the "About" section. It is a TMDB trademark and
-  not covered by Bobine\'s license.
+  not covered by Bobcine\'s license.
 
 ## 4. Android apps (`android/`)
 
@@ -123,13 +123,13 @@ No third-party scripts, stylesheets, fonts or images.
 | Android Gradle Plugin, Gradle, Kotlin compiler | 8.9.3 / – / 2.0.21 | Apache-2.0 | – | build only |
 
 Apache-2.0 and the Classpath exception are compatible with the AGPL-3.0. For
-the **Cast SDK** the Bobine authors grant an additional permission under AGPL
+the **Cast SDK** the Bobcine authors grant an additional permission under AGPL
 section 7, see [LICENSE-EXCEPTIONS](LICENSE-EXCEPTIONS). The TV app
 contains no Cast and no Google Play library.
 
 ## 5. Apple apps (`apple/`)
 
-- `BobineKit` is Bobine's own package.
+- `BobcineKit` is Bobcine's own package.
 - **Google Cast iOS SDK** (only in the iPhone/iPad build, not on the Mac or
   Apple TV), see the table below. It starts only when Chromecast is turned on
   under Settings › Playback (default: off).
@@ -158,7 +158,7 @@ SDK for iOS — see open point 6 below.
 |---|---|---|---|---|
 | Watchtower (maintained fork) | `nickfedor/watchtower:1.24.0` | Apache-2.0 | <https://github.com/nicholas-fedor/watchtower> | **separate** |
 
-**Not part of Bobine.** Bobine neither ships nor builds Watchtower. The lines
+**Not part of Bobcine.** Bobcine neither ships nor builds Watchtower. The lines
 in `docker-compose.yml` are commented out; whoever enables them pulls the
 image themselves from the publisher's Docker Hub account
 (`nickfedor/watchtower`). Its own license (Apache-2.0) and notices apply.
@@ -167,11 +167,11 @@ Watchtower derives from `containrrr/watchtower` (also Apache-2.0); the label
 
 ## 7. Online services
 
-Bobine only queries these services when an admin enters **their own key**
+Bobcine only queries these services when an admin enters **their own key**
 (for Wikipedia: when TMDB has no biography). The terms of each service apply;
 whoever creates the key accepts them.
 
-| Service | What Bobine fetches | Terms | Notice in Bobine |
+| Service | What Bobcine fetches | Terms | Notice in Bobcine |
 |---|---|---|---|
 | **TMDB** (The Movie Database) | posters, descriptions, cast, episodes | <https://www.themoviedb.org/api-terms-of-use>; free for non-commercial use only; attribution required in the "About" section | Settings › "Data sources and third-party software" and Admin › Posters and descriptions: "This product uses the TMDB API but is not endorsed or certified by TMDB." (verbatim in English, translated in German UIs) |
 | **OMDb** | IMDb and Rotten Tomatoes ratings | content under CC BY-NC 4.0, <https://www.omdbapi.com/legal.htm> | Settings › "Data sources and third-party software" |
@@ -190,10 +190,10 @@ GitHub Actions (used, not shipped): `actions/checkout`, `actions/setup-go`,
 `gradle/actions/setup-gradle` (MIT), `softprops/action-gh-release` (MIT).
 The Windows app is packaged with NSIS (on GitHub's Windows runner, via
 Chocolatey if needed).
-The scripts in `tools/` are Bobine's own; `tools/symbol_bauen.py` and
+The scripts in `tools/` are Bobcine's own; `tools/symbol_bauen.py` and
 `tools/logo/logo_bauen.py` use Pillow (MIT-CMU), fontTools (MIT) and
 rsvg-convert (LGPL), none of which is shipped. The wordmark (reel +
-"Bobine", `docs/bobine-wortmarke*.svg` and the image in the PDF guide)
+"Bobcine", `docs/bobcine-wortmarke*.svg` and the image in the PDF guide)
 contains letterforms from **Inter Display** (© The Inter Project Authors,
 SIL Open Font License 1.1, converted to outlines, which the OFL expressly
 permits). No font file is shipped.
@@ -202,40 +202,40 @@ permits). No font file is shipped.
 
 | Name | Version | License (SPDX) | Source | How | Obligations / met |
 |---|---|---|---|---|---|
-| Go standard library and runtime | 1.25 | BSD-3-Clause | <https://go.dev/LICENSE> | built in (`Bobine.exe`) | text in the appendix; THIRD_PARTY.md is installed next to the program |
+| Go standard library and runtime | 1.25 | BSD-3-Clause | <https://go.dev/LICENSE> | built in (`Bobcine.exe`) | text in the appendix; THIRD_PARTY.md is installed next to the program |
 | github.com/wailsapp/go-webview2 (packages `edge`, `webviewloader`) | v1.0.23 | MIT (`webviewloader`: ISC) | <https://github.com/wailsapp/go-webview2> | built in | texts in the appendix |
 | github.com/jchv/go-winloader | v0.0.0-20210711035445-715c2860da7e | ISC | <https://github.com/jchv/go-winloader> | built in | text in the appendix |
 | golang.org/x/sys | v0.27.0 | BSD-3-Clause | <https://go.googlesource.com/sys> | built in | same text as Go (appendix) |
 | github.com/tc-hib/winres (with nfnt/resize, golang.org/x/image) | v0.3.1 | 0BSD-style (ISC without notice requirement); ISC; BSD-3-Clause | <https://github.com/tc-hib/winres> | build only | creates icon, manifest and version info of the `.exe` (`werkzeuge/ressourcen`) |
 | NSIS (installer framework) | 3.x | zlib/libpng (some parts bzip2, CPL) | <https://nsis.sourceforge.io/License> | in the installer (the small stub that runs it) | zlib requires no notice in binaries; listed for completeness |
-| Microsoft Edge WebView2 Runtime | Evergreen | Microsoft license (proprietary) | <https://developer.microsoft.com/microsoft-edge/webview2/> | **separate** – part of Windows or downloaded from Microsoft | Bobine neither ships nor links it; it is a system component |
+| Microsoft Edge WebView2 Runtime | Evergreen | Microsoft license (proprietary) | <https://developer.microsoft.com/microsoft-edge/webview2/> | **separate** – part of Windows or downloaded from Microsoft | Bobcine neither ships nor links it; it is a system component |
 | WebView2 bootstrapper (`MicrosoftEdgeWebview2Setup.exe`) | current at build time | Microsoft, redistribution permitted (WebView2 distribution) | <https://developer.microsoft.com/microsoft-edge/webview2/#download> | inside the installer, unmodified; only runs if WebView2 is missing | downloaded from Microsoft at build time and checked for Microsoft's signature; not in the repository |
-| libmpv (`libmpv-2.dll`: mpv with FFmpeg, libplacebo, libass, HarfBuzz, FreeType, FriBidi, dav1d, Little CMS, shaderc with glslang and SPIRV-Tools, SPIRV-Cross, zlib; all statically linked into one DLL) | built by Bobine from fixed versions: [`desktop/windows/mpv/bau/pakete.txt`](desktop/windows/mpv/bau/pakete.txt) (tag and commit per package, e.g. mpv v0.42.0, FFmpeg n9.0.2, libplacebo v7.387.0); which DLL goes into the installer: [`desktop/windows/mpv/libmpv.txt`](desktop/windows/mpv/libmpv.txt) (pre-release `libmpv-YYYYMMDD`, SHA-256) | **GPL-3.0-or-later** as a whole (mpv GPL-2.0-or-later; FFmpeg LGPL-2.1-or-later, without `--enable-gpl` and without `--enable-nonfree`; libplacebo and FriBidi LGPL-2.1-or-later; libass ISC; HarfBuzz and Little CMS MIT; FreeType FTL/GPL-2.0-or-later; dav1d BSD-2-Clause; glslang BSD-3-Clause and others; shaderc, SPIRV-Tools, SPIRV-Cross Apache-2.0; zlib zlib license; plus the MinGW-w64 runtime: libgcc and libstdc++ GPL-3.0 with the GCC Runtime Library Exception, winpthreads MIT) | <https://github.com/mpv-player/mpv> and the sources in `pakete.txt` | in the installer next to `Bobine.exe`, unmodified; `Bobine.exe` loads it into its own process at run time (own player, `player_windows.go`) | see below; built in [`libmpv.yml`](.github/workflows/libmpv.yml), downloaded with checksum when the app is built, not in the repository |
+| libmpv (`libmpv-2.dll`: mpv with FFmpeg, libplacebo, libass, HarfBuzz, FreeType, FriBidi, dav1d, Little CMS, shaderc with glslang and SPIRV-Tools, SPIRV-Cross, zlib; all statically linked into one DLL) | built by Bobcine from fixed versions: [`desktop/windows/mpv/bau/pakete.txt`](desktop/windows/mpv/bau/pakete.txt) (tag and commit per package, e.g. mpv v0.42.0, FFmpeg n9.0.2, libplacebo v7.387.0); which DLL goes into the installer: [`desktop/windows/mpv/libmpv.txt`](desktop/windows/mpv/libmpv.txt) (pre-release `libmpv-YYYYMMDD`, SHA-256) | **GPL-3.0-or-later** as a whole (mpv GPL-2.0-or-later; FFmpeg LGPL-2.1-or-later, without `--enable-gpl` and without `--enable-nonfree`; libplacebo and FriBidi LGPL-2.1-or-later; libass ISC; HarfBuzz and Little CMS MIT; FreeType FTL/GPL-2.0-or-later; dav1d BSD-2-Clause; glslang BSD-3-Clause and others; shaderc, SPIRV-Tools, SPIRV-Cross Apache-2.0; zlib zlib license; plus the MinGW-w64 runtime: libgcc and libstdc++ GPL-3.0 with the GCC Runtime Library Exception, winpthreads MIT) | <https://github.com/mpv-player/mpv> and the sources in `pakete.txt` | in the installer next to `Bobcine.exe`, unmodified; `Bobcine.exe` loads it into its own process at run time (own player, `player_windows.go`) | see below; built in [`libmpv.yml`](.github/workflows/libmpv.yml), downloaded with checksum when the app is built, not in the repository |
 
 The built-in licenses (MIT, ISC, BSD-3-Clause) are compatible with the
 AGPL-3.0. The WebView2 Runtime is an operating system component (a "System
-Library" in the GPL's sense) that Bobine calls at run time. `go-webview2`
+Library" in the GPL's sense) that Bobcine calls at run time. `go-webview2`
 also contains a copy of Microsoft's `WebView2Loader.dll`; it is only
-embedded with the build tag `native_webview2loader`, which Bobine doesn't
-set — `Bobine.exe` doesn't contain it (the loader is reimplemented in Go).
+embedded with the build tag `native_webview2loader`, which Bobcine doesn't
+set — `Bobcine.exe` doesn't contain it (the loader is reimplemented in Go).
 
-**libmpv and the AGPL.** `Bobine.exe` loads `libmpv-2.dll` into its own
+**libmpv and the AGPL.** `Bobcine.exe` loads `libmpv-2.dll` into its own
 process and calls its functions — unlike FFmpeg in the Docker image, this
 is a *combined work*. AGPL-3.0 section 13 and GPL-3.0 section 13 expressly
 permit combining an AGPL work with a GPL-3.0 work into a single work; each
 part keeps its own license. A "GPL-2.0-only" library could not be
-combined this way — Bobine's own libmpv build is GPL-3.0-or-later as a
+combined this way — Bobcine's own libmpv build is GPL-3.0-or-later as a
 whole: mpv is GPL-2.0-or-later, and the Apache-2.0 parts (shaderc,
 SPIRV-Tools, SPIRV-Cross) can only be combined with GPL-3.0. FFmpeg is
 built without `--enable-gpl` and without `--enable-nonfree`, with
 `--disable-autodetect`: only what
 [`bauen.sh`](desktop/windows/mpv/bau/bauen.sh) lists goes in. Builds with
 `--enable-nonfree` (e.g. libfdk-aac) could not be distributed. The
-additional permissions in `LICENSE-EXCEPTIONS` cover the Bobine part only,
+additional permissions in `LICENSE-EXCEPTIONS` cover the Bobcine part only,
 not libmpv.
 
 **Source of libmpv.** Whoever distributes `libmpv-2.dll` must offer the
-corresponding source (GPL-3.0 section 6). That is why Bobine builds the DLL
+corresponding source (GPL-3.0 section 6). That is why Bobcine builds the DLL
 itself (workflow [`libmpv.yml`](.github/workflows/libmpv.yml)): every
 package is fixed in [`pakete.txt`](desktop/windows/mpv/bau/pakete.txt) by
 tag *and* commit, the build stops if a tag points elsewhere, and the tools
@@ -247,41 +247,41 @@ build that the sources are unchanged. DLL and archive are attached together
 to a pre-release `libmpv-YYYYMMDD`; both checksums are in
 [`libmpv.txt`](desktop/windows/mpv/libmpv.txt).
 [`tools/mpv_quellen.sh`](tools/mpv_quellen.sh) fetches exactly this archive
-for every Bobine release and verifies its checksum, and `quellen.yml`
-attaches it as `bobine-vX-libmpv-quellen.tar.xz`.
+for every Bobcine release and verifies its checksum, and `quellen.yml`
+attaches it as `bobcine-vX-libmpv-quellen.tar.xz`.
 
 The installer puts `libmpv-2.dll`, `LICENSE.txt`, `LICENSE-EXCEPTIONS.txt`,
-`THIRD_PARTY.md` and `DRITTSOFTWARE.md` next to `Bobine.exe`.
+`THIRD_PARTY.md` and `DRITTSOFTWARE.md` next to `Bobcine.exe`.
 
 ---
 
-## Open points (for the Bobine authors to decide)
+## Open points (for the Bobcine authors to decide)
 
 The following are **proposals**, not license terms in force. None of them is
 implemented.
 
-1. **Cast SDK in the Android phone app.** Resolved on 2026-11-12: the Bobine
+1. **Cast SDK in the Android phone app.** Resolved on 2026-11-12: the Bobcine
    authors granted the additional permission under AGPL section 7 (option a),
    see [LICENSE-EXCEPTIONS](LICENSE-EXCEPTIONS).
-2. **App Store.** Resolved on 2026-11-12: the Bobine authors allow
+2. **App Store.** Resolved on 2026-11-12: the Bobcine authors allow
    distribution through app stores as long as the source stays available
    (additional permission under AGPL section 7, see
    [LICENSE-EXCEPTIONS](LICENSE-EXCEPTIONS)).
 3. **Source for the GPL packages in the image.** Resolved: for every release
-   the `quellen.yml` workflow attaches `bobine-vX-gpl-quellen.tar` with
+   the `quellen.yml` workflow attaches `bobcine-vX-gpl-quellen.tar` with
    Alpine's build recipes and the verified source archives of every GPL and
    LGPL package in the image.
 4. **TMDB logo.** Resolved: small and unmodified under Settings › Data
    sources and third-party software, linking to themoviedb.org.
 5. **Source of libmpv (Windows app).** Resolved on 2026-11-25: libmpv is
-   built from fixed versions by Bobine itself (`libmpv.yml`,
+   built from fixed versions by Bobcine itself (`libmpv.yml`,
    `desktop/windows/mpv/bau/`), and every release carries exactly the
    source archive from that same build (see "Source of libmpv").
 6. **Cast SDK in the iPhone/iPad app.** Open. The Google Cast iOS SDK is
    proprietary like its Android counterpart, but the additional permission
    in LICENSE-EXCEPTIONS names only `com.google.android.gms:*` and
    `com.google.android.datatransport:*`. Before an iOS build with Chromecast
-   is distributed, the Bobine authors should extend it, e.g. by adding "the
+   is distributed, the Bobcine authors should extend it, e.g. by adding "the
    Google Cast SDK for iOS (GoogleCast.xcframework) and its dependency
    GTMSessionFetcher" to permission 1. Until then the code stays in the
    source; it is only linked into iPhone/iPad builds.

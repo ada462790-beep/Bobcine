@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Bobine — eigener Streaming-Server fürs Heimnetz.
-# Copyright (C) 2026 Die Bobine-Autoren
+# Bobcine — eigener Streaming-Server fürs Heimnetz.
+# Copyright (C) 2026 Die Bobcine-Autoren
 #
 # Veröffentlicht unter der GNU Affero General Public License v3.0.
 # Der vollständige Text steht in der Datei LICENSE.
@@ -11,7 +11,7 @@
 # echte Titel und NFO-Dateien statt TMDb — so braucht der Lauf weder Netz
 # noch API-Schlüssel und sieht trotzdem aus wie eine Mediathek.
 #
-#     tools/simulator/bibliothek.sh /tmp/bobine-sim/medien
+#     tools/simulator/bibliothek.sh /tmp/bobcine-sim/medien
 #
 # Was drin ist und wozu:
 #   - Filmreihe mit zwei Filmen (The Dark Knight Collection) — gehört auf

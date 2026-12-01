@@ -1,5 +1,5 @@
-// Bobine — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Bobine-Autoren
+// Bobcine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobcine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -136,7 +136,7 @@ func TestReihenSindStabil(t *testing.T) {
 	}
 }
 
-// Was der Besitzer an einer Reihe ändert, bleibt — auch wenn Bobine die
+// Was der Besitzer an einer Reihe ändert, bleibt — auch wenn Bobcine die
 // Reihen nach dem nächsten Durchlauf neu bildet. Und TMDb geht vor.
 func TestReihenUeberlebenDasNeuBilden(t *testing.T) {
 	ctx := t.Context()

@@ -1,5 +1,5 @@
-// Bobine — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Bobine-Autoren
+// Bobcine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobcine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -47,7 +47,7 @@ var untertitelSprachen = map[string]string{
 //
 // Gelesen werden .srt, .ass, .ssa, .vtt und .sub. Eine .sub mit einer
 // .idx daneben ist VobSub — Bilder statt Text. Daraus lässt sich kein
-// WebVTT machen, und einbrennen kann Bobine (noch) nicht; sie wäre in der
+// WebVTT machen, und einbrennen kann Bobcine (noch) nicht; sie wäre in der
 // Liste, liesse sich aber nicht zeigen. Darum bleibt sie weg. Eine .sub
 // ohne .idx ist MicroDVD-Text; den wandelt FFmpeg. gibt sagt, ob es im
 // Ordner eine Datei dieses Namens gibt.

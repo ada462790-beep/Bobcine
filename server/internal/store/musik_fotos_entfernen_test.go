@@ -1,5 +1,5 @@
-// Bobine — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Bobine-Autoren
+// Bobcine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobcine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -101,7 +101,7 @@ var altMusikFotoSchema = []string{
 // gesichert — und Filme, Serien, Fortschritt, Merkliste, Listen,
 // Freigaben und Gruppen stehen unverändert da.
 func TestUmbauOhneMusikUndFotos(t *testing.T) {
-	pfad := filepath.Join(t.TempDir(), "bobine.db")
+	pfad := filepath.Join(t.TempDir(), "bobcine.db")
 	st, err := Open(pfad)
 	if err != nil {
 		t.Fatal(err)
@@ -165,7 +165,7 @@ func TestUmbauOhneMusikUndFotos(t *testing.T) {
 
 	st, err = Open(pfad)
 	if err != nil {
-		t.Fatalf("Bobine startet nach dem Umbau nicht: %v", err)
+		t.Fatalf("Bobcine startet nach dem Umbau nicht: %v", err)
 	}
 
 	// Gesichert, bevor umgebaut wurde — und in der Sicherung ist die

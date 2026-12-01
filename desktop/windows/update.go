@@ -1,5 +1,5 @@
-// Bobine — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Bobine-Autoren
+// Bobcine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobcine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -7,9 +7,9 @@
 
 package main
 
-// Der Update-Hinweis. Bobine für Windows fragt höchstens einmal am Tag bei
+// Der Update-Hinweis. Bobcine für Windows fragt höchstens einmal am Tag bei
 // GitHub, ob es eine neuere Fassung gibt, und bietet sie dezent an. Lädt
-// jemand sie, prüft die App sie wie ein Bobine-Server sein eigenes Update
+// jemand sie, prüft die App sie wie ein Bobcine-Server sein eigenes Update
 // (server/internal/update):
 //
 //  1. Die Unterschrift unter pruefsummen.txt muss vom Schlüssel der
@@ -25,7 +25,7 @@ package main
 // Ausser, jemand schaltet auf der Seite der App „Updates automatisch
 // installieren" ein (Standard: aus). Dann lädt die App eine neue Fassung
 // von selbst, prüft sie genauso, und installiert sie still (/S), wenn man
-// Bobine das nächste Mal beendet — nie mitten in einem Film.
+// Bobcine das nächste Mal beendet — nie mitten in einem Film.
 
 import (
 	"context"
@@ -50,10 +50,10 @@ import (
 var signierSchluessel = "YqAofSZ1cBwbDGujXUZ4I7ufwml5UKphGbgawreXiHM="
 
 // Die Fassungszeile in pruefsummen.txt — unter dem heutigen Namen und unter
-// dem von früher (Bobine hiess Lumen). Gelesen werden beide; nennen sie
+// dem von früher (Bobcine hiess Lumen). Gelesen werden beide; nennen sie
 // verschiedene Fassungen, wird nichts angeboten.
 const (
-	fassungsPraefix    = "# bobine-version:"
+	fassungsPraefix    = "# bobcine-version:"
 	altFassungsPraefix = "# lumen-version:"
 )
 
@@ -61,12 +61,12 @@ const (
 const maxInstaller = 200 << 20
 
 // InstallerName ist der Name, unter dem release.yml den Installer
-// anhängt: Bobine-Setup-0.4.0-windows-x64.exe.
+// anhängt: Bobcine-Setup-0.4.0-windows-x64.exe.
 func InstallerName(v string) string {
-	return "Bobine-Setup-" + strings.TrimPrefix(v, "v") + "-windows-x64.exe"
+	return "Bobcine-Setup-" + strings.TrimPrefix(v, "v") + "-windows-x64.exe"
 }
 
-// AltInstallerName: so hiess der Installer, als Bobine noch Lumen hiess.
+// AltInstallerName: so hiess der Installer, als Bobcine noch Lumen hiess.
 // Die Veröffentlichungen hängen ihn eine Weile zusätzlich an (für die
 // Windows-App einer Lumen-Fassung); genommen wird er nur, wenn der neue
 // fehlt.
@@ -113,7 +113,7 @@ func (u *Aktualisierer) holen(ctx context.Context, adresse, accept string) (*htt
 		return nil, err
 	}
 	req.Header.Set("Accept", accept)
-	req.Header.Set("User-Agent", "BobineDesktop/"+u.Version)
+	req.Header.Set("User-Agent", "BobcineDesktop/"+u.Version)
 	resp, err := u.client().Do(req)
 	if err != nil {
 		return nil, err
@@ -326,7 +326,7 @@ func fassungsTeile(v string) [3]int {
 // ---------------------------------------------------------------- Stand
 
 // updateDatei merkt sich, wann zuletzt gefragt wurde und was es gab —
-// so fragt Bobine höchstens einmal am Tag.
+// so fragt Bobcine höchstens einmal am Tag.
 type updateDatei struct {
 	Geprueft        time.Time `json:"geprueft"`
 	Neueste         string    `json:"neueste,omitempty"`

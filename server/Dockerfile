@@ -1,11 +1,11 @@
-# Bobine als Container.
+# Bobcine als Container.
 #
 # Gebaut wird vom Wurzelverzeichnis aus, nicht aus server/ — die Lizenz
 # gehört mit ins Abbild, und die liegt eine Ebene höher:
 #
-#   docker build -f server/Dockerfile -t bobine .
-#   docker run -d --name bobine -p 8097:8097 \
-#     -v /pfad/zu/bobine-daten:/data -v /pfad/zu/filmen:/pfad/zu/filmen:rw bobine
+#   docker build -f server/Dockerfile -t bobcine .
+#   docker run -d --name bobcine -p 8097:8097 \
+#     -v /pfad/zu/bobcine-daten:/data -v /pfad/zu/filmen:/pfad/zu/filmen:rw bobcine
 #
 # Zwei Stufen: bauen in einem vollen Go-Abbild, ausliefern in einem kleinen.
 # Was am Ende übrig bleibt, ist die Binärdatei plus FFmpeg.
@@ -24,13 +24,13 @@ COPY server/ .
 ARG VERSION=0.1.0
 RUN CGO_ENABLED=1 go build -mod=vendor -trimpath \
       -ldflags "-s -w -X main.version=${VERSION}" \
-      -o /bobine ./cmd/bobine
+      -o /bobcine ./cmd/bobcine
 
 # ---------------------------------------------------------------- ausliefern
 
 FROM alpine:3.22
 
-# FFmpeg ist das Wichtigste, was Bobine zur Laufzeit braucht. tzdata, damit
+# FFmpeg ist das Wichtigste, was Bobcine zur Laufzeit braucht. tzdata, damit
 # Zeiten in der eigenen Zeitzone stimmen; ca-certificates für die
 # Metadaten-Quellen. Die VAAPI-Treiber (Intel/AMD) machen die
 # Hardware-Beschleunigung möglich, sobald /dev/dri durchgereicht wird —
@@ -43,44 +43,44 @@ RUN apk add --no-cache ffmpeg tzdata ca-certificates su-exec 7zip \
  && if [ "$(apk --print-arch)" = "x86_64" ]; then \
       apk add --no-cache intel-media-driver libva-intel-driver onevpl-intel-gpu || \
       apk add --no-cache intel-media-driver; fi \
- && addgroup -g 1000 bobine \
- && adduser -D -u 1000 -G bobine bobine \
- && mkdir -p /data && chown bobine:bobine /data
+ && addgroup -g 1000 bobcine \
+ && adduser -D -u 1000 -G bobcine bobcine \
+ && mkdir -p /data && chown bobcine:bobcine /data
 
-COPY --from=bau /bobine /usr/local/bin/bobine
-COPY server/docker-start.sh /usr/local/bin/bobine-start
-# Bobine hiess früher Lumen. Anleitungen und Aufgaben im Synology-
+COPY --from=bau /bobcine /usr/local/bin/bobcine
+COPY server/docker-start.sh /usr/local/bin/bobcine-start
+# Bobcine hiess früher Lumen. Anleitungen und Aufgaben im Synology-
 # Aufgabenplaner von damals rufen „docker exec … lumen zuruecksetzen" auf —
 # das soll weiter gehen.
-RUN ln -s bobine /usr/local/bin/lumen
+RUN ln -s bobcine /usr/local/bin/lumen
 
 # Die AGPL verlangt, dass der Lizenztext jede Kopie begleitet — ein Abbild
 # ist eine Kopie. Darum liegt er hier mit drin und nicht nur im Lesemich.
-COPY LICENSE /usr/share/licenses/bobine/LICENSE
+COPY LICENSE /usr/share/licenses/bobcine/LICENSE
 # Die Bibliotheken in der Binärdatei (MIT, BSD) verlangen ihren Lizenzhinweis
 # in jeder Kopie; die Liste der Drittsoftware nennt sie samt Text. Dazu die
 # genauen Alpine-Pakete dieses Abbilds: Für FFmpeg, BusyBox und die übrigen
 # GPL-Pakete muss sich der passende Quelltext finden lassen — bei Alpine
 # (aports und distfiles) unter genau diesen Fassungen.
-COPY LICENSE-EXCEPTIONS THIRD_PARTY.md DRITTSOFTWARE.md /usr/share/licenses/bobine/
+COPY LICENSE-EXCEPTIONS THIRD_PARTY.md DRITTSOFTWARE.md /usr/share/licenses/bobcine/
 RUN { echo "Alpine Linux $(cat /etc/alpine-release)"; \
       echo "Quelltext: https://distfiles.alpinelinux.org/distfiles/ und https://gitlab.alpinelinux.org/alpine/aports"; \
-      echo; apk info -v | sort; } > /usr/share/licenses/bobine/alpine-pakete.txt
+      echo; apk info -v | sort; } > /usr/share/licenses/bobcine/alpine-pakete.txt
 
-LABEL org.opencontainers.image.title="Bobine" \
+LABEL org.opencontainers.image.title="Bobcine" \
       org.opencontainers.image.description="Eigener Streaming-Server fürs Heimnetz" \
       org.opencontainers.image.licenses="AGPL-3.0-only" \
-      org.opencontainers.image.source="https://github.com/ada462790-beep/bobine"
+      org.opencontainers.image.source="https://github.com/ada462790-beep/bobcine"
 
 # /data hält Datenbank, Bilder und Zwischenspeicher.
-# Die Filme hängt man mit :rw ein: Bobine führt Filme in Teilen (a/b/c,
+# Die Filme hängt man mit :rw ein: Bobcine führt Filme in Teilen (a/b/c,
 # CD1/CD2) auf Wunsch zu einer Datei zusammen und legt den Hauptfilm einer
 # ISO oder eines DVD-Ordners als MKV daneben. Siehe README.md.
 VOLUME ["/data"]
-# Die Vorgaben stehen absichtlich unter den alten Namen (LUMEN_…): BOBINE_…
-# hat Vorrang vor LUMEN_… (internal/umgebung). Stünde hier BOBINE_ADDR,
+# Die Vorgaben stehen absichtlich unter den alten Namen (LUMEN_…): BOBCINE_…
+# hat Vorrang vor LUMEN_… (internal/umgebung). Stünde hier BOBCINE_ADDR,
 # verdeckte es ein LUMEN_ADDR=:8098 aus einer docker-compose.yml von früher.
-# So gilt: BOBINE_… aus der Compose-Datei, sonst LUMEN_… aus der
+# So gilt: BOBCINE_… aus der Compose-Datei, sonst LUMEN_… aus der
 # Compose-Datei, sonst diese Vorgabe.
 ENV LUMEN_DATA=/data LUMEN_ADDR=:8097
 EXPOSE 8097
@@ -88,20 +88,20 @@ EXPOSE 8097
 # Unter welchem Namen das Abbild geschoben wurde (abbilder.yml baut es
 # zusätzlich unter dem alten Namen lumen-media). Steht hier der alte, zeigt
 # die Verwaltung unter „Updates" einen Hinweis zum Umstellen.
-ARG ABBILD=ghcr.io/ada462790-beep/bobine
-ENV BOBINE_ABBILD=${ABBILD}
+ARG ABBILD=ghcr.io/ada462790-beep/bobcine
+ENV BOBCINE_ABBILD=${ABBILD}
 
-# Kein USER hier: der Container startet als root, damit bobine-start den
-# Datenordner passend machen kann, und gibt die Rechte dann ab. Bobine
+# Kein USER hier: der Container startet als root, damit bobcine-start den
+# Datenordner passend machen kann, und gibt die Rechte dann ab. Bobcine
 # selbst läuft nie als root. Siehe server/docker-start.sh.
 
-# Der Port kommt aus BOBINE_ADDR oder LUMEN_ADDR (wer ihn ändert, soll keinen dauerhaft
+# Der Port kommt aus BOBCINE_ADDR oder LUMEN_ADDR (wer ihn ändert, soll keinen dauerhaft
 # „ungesunden" Container bekommen). Beim ersten Start nach einem Update
 # laufen Sicherung und Umbau der Datenbank — dafür die längere Anlaufzeit.
-# Hört Bobine nur auf einer festen Adresse (BOBINE_ADDR=192.168.1.20:8097,
+# Hört Bobcine nur auf einer festen Adresse (BOBCINE_ADDR=192.168.1.20:8097,
 # etwa im Host-Netz), fragt die Prüfung dort; sonst 127.0.0.1.
 HEALTHCHECK --interval=30s --timeout=5s --start-period=120s \
-  CMD a="${BOBINE_ADDR:-${LUMEN_ADDR:-:8097}}"; h="${a%:*}"; case "$h" in ""|0.0.0.0|"[::]") h=127.0.0.1;; esac; \
+  CMD a="${BOBCINE_ADDR:-${LUMEN_ADDR:-:8097}}"; h="${a%:*}"; case "$h" in ""|0.0.0.0|"[::]") h=127.0.0.1;; esac; \
       wget -qO- "http://$h:${a##*:}/api/v1/health" >/dev/null || exit 1
 
-ENTRYPOINT ["/usr/local/bin/bobine-start"]
+ENTRYPOINT ["/usr/local/bin/bobcine-start"]

@@ -1,4 +1,4 @@
-# Mitmachen bei Bobine
+# Mitmachen bei Bobcine
 
 Schön, dass du helfen willst. Diese Seite sagt, wie ein Beitrag aussieht,
 der schnell aufgenommen werden kann. *English speakers: issues and pull
@@ -8,7 +8,7 @@ requests in English are welcome; code comments and identifiers stay German
 ## Bevor du anfängst
 
 - **Fehler und Wünsche** gehören in ein
-  [Issue](https://github.com/ada462790-beep/bobine/issues/new/choose) —
+  [Issue](https://github.com/ada462790-beep/bobcine/issues/new/choose) —
   bitte die Vorlagen benutzen.
 - **Sicherheitslücken nie öffentlich melden**, sondern vertraulich über
   *Security › Report a vulnerability* — siehe [SECURITY.md](SECURITY.md).
@@ -19,7 +19,7 @@ requests in English are welcome; code comments and identifiers stay German
 ## Die Beitragsvereinbarung (CLA)
 
 Jeder Pull-Request braucht deine Zustimmung zur [CLA](CLA.md). Kurz: Du
-behältst das Urheberrecht an deinem Beitrag, und die Bobine-Autoren dürfen
+behältst das Urheberrecht an deinem Beitrag, und die Bobcine-Autoren dürfen
 ihn unter der AGPL-3.0 und auch unter anderen Lizenzen weitergeben. Du
 stimmst zu, indem du in der Pull-Request-Beschreibung das Häkchen
 
@@ -57,7 +57,7 @@ for t in sprache_pruefen schnittstelle_pruefen adressen_pruefen \
 done
 
 # Die Web-App ist reines JavaScript ohne Bauschritt — als Modul prüfen
-for f in server/cmd/bobine/web/*.js; do node --input-type=module --check < "$f"; done
+for f in server/cmd/bobcine/web/*.js; do node --input-type=module --check < "$f"; done
 ```
 
 Die Android-Apps baut `gradle :app:assembleDebug` (braucht das
@@ -85,17 +85,17 @@ verdrahten.
 
 | Teil | Wo | Regeln |
 |---|---|---|
-| Web-App | `tr('…')`, Kataloge in `server/cmd/bobine/web/sprachen/` | [BEGRIFFE.md](server/cmd/bobine/web/sprachen/BEGRIFFE.md) |
+| Web-App | `tr('…')`, Kataloge in `server/cmd/bobcine/web/sprachen/` | [BEGRIFFE.md](server/cmd/bobcine/web/sprachen/BEGRIFFE.md) |
 | Server-Meldungen | `tr(w, …)`, Katalog in `server/internal/sprache/` | |
-| Apple | `apple/Sprache/*.xcstrings`, BobineKit eigener Katalog | [apple/BEGRIFFE.md](apple/BEGRIFFE.md) |
-| Android | `values*/strings.xml`, Kern-Sätze in `bobine-core/…/Texte.kt` | [android/BEGRIFFE.md](android/BEGRIFFE.md) |
+| Apple | `apple/Sprache/*.xcstrings`, BobcineKit eigener Katalog | [apple/BEGRIFFE.md](apple/BEGRIFFE.md) |
+| Android | `values*/strings.xml`, Kern-Sätze in `bobcine-core/…/Texte.kt` | [android/BEGRIFFE.md](android/BEGRIFFE.md) |
 
 Die Prüfskripte oben finden fehlende Übersetzungen, fest verdrahtete
 Texte und ß-Wörter ohne Eintrag für Deutschland und Österreich.
 
 ### Datenschutz: die Verwaltung sieht nie, wer was schaut
 
-Das ist die wichtigste Regel in Bobine, und Tests sichern sie ab (siehe
+Das ist die wichtigste Regel in Bobcine, und Tests sichern sie ab (siehe
 „Die Datenschutz-Zusage im Code" im [README](README.md) und
 [DATENSCHUTZ.md](DATENSCHUTZ.md)):
 
@@ -114,7 +114,7 @@ aufgenommen.
 
 ### Port 8097
 
-Bobine hört auf **8097** (HTTPS: 8920) — überall: Server, Abbild, Apps,
+Bobcine hört auf **8097** (HTTPS: 8920) — überall: Server, Abbild, Apps,
 Beispiele, Doku. Den Port von Emby und Jellyfin bitte nirgends hinschreiben,
 auch nicht in Kommentaren; „Prüfen" schlägt sonst fehl.
 
@@ -124,15 +124,15 @@ Jede neue Quelldatei (`.go`, `.swift`, `.kt`, `.kts`, `.js`, `.css`,
 `.html`, `.py`, `.sql`) beginnt mit dem AGPL-Kopf, etwa für Go:
 
 ```go
-// Bobine — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Bobine-Autoren
+// Bobcine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobcine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
 // SPDX-License-Identifier: AGPL-3.0-only
 ```
 
-Copyright-Inhaber ist immer „Die Bobine-Autoren", nicht eine einzelne
+Copyright-Inhaber ist immer „Die Bobcine-Autoren", nicht eine einzelne
 Person. Der Ablauf „Prüfen" findet Dateien ohne Kopf.
 
 ### Nichts Persönliches

@@ -1,5 +1,5 @@
-// Bobine — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Bobine-Autoren
+// Bobcine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobcine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -7,7 +7,7 @@
 
 package main
 
-// Ist HDR in Windows an — auf dem Bildschirm, auf dem Bobine gerade steht?
+// Ist HDR in Windows an — auf dem Bildschirm, auf dem Bobcine gerade steht?
 // (Einstellungen › Anzeige › „HDR verwenden"). Davon hängt ab, ob mpv ein
 // HDR-Bild an Windows durchreicht (target-colorspace-hint) oder es selbst
 // auf SDR abbildet (Tone-Mapping). Gefragt wird über QueryDisplayConfig

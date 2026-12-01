@@ -1,5 +1,5 @@
-// Bobine — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Bobine-Autoren
+// Bobcine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobcine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -18,7 +18,7 @@ package store
 // mehr im Arbeitsspeicher der NAS, und jeder Weg ist ein Sprung auf der
 // Platte (9,7 s für die Startseite).
 //
-// Jetzt liest Bobine den Fortschritt eines Profils einmal (eine Abfrage,
+// Jetzt liest Bobcine den Fortschritt eines Profils einmal (eine Abfrage,
 // nur dieses Konto) und behält ihn, bis in progress geschrieben wird
 // (standFortschrittJetzt). Zu welcher Serie eine Folge gehört, steht in
 // baum, bis sich die Mediathek ändert (StandMediathek). Beides überdauert

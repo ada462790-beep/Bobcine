@@ -1,9 +1,9 @@
 #!/bin/sh
-# Bobine — eigener Streaming-Server fürs Heimnetz.
-# Copyright (C) 2026 Die Bobine-Autoren
+# Bobcine — eigener Streaming-Server fürs Heimnetz.
+# Copyright (C) 2026 Die Bobcine-Autoren
 # SPDX-License-Identifier: AGPL-3.0-only
 #
-# Legt den Quelltext der libmpv-2.dll, die im Installer von Bobine für
+# Legt den Quelltext der libmpv-2.dll, die im Installer von Bobcine für
 # Windows steckt, als Datei für die Veröffentlichung bereit. Die DLL ist
 # selbst gebaut (.github/workflows/libmpv.yml); derselbe Lauf hat dabei
 # libmpv-quellen.tar.xz gepackt — genau die gebauten Quellbäume (Tag und
@@ -23,7 +23,7 @@ WURZEL=$(cd "$(dirname "$0")/.." && pwd)
 TAG='' LAUF='' QUELLEN_SHA256=''
 eval "$(grep -E '^(TAG|LAUF|QUELLEN_SHA256)=[A-Za-z0-9._-]*$' "$WURZEL/desktop/windows/mpv/libmpv.txt")"
 : "${QUELLEN_SHA256:?QUELLEN_SHA256 fehlt — libmpv ist nicht gepinnt (desktop/windows/mpv/libmpv.txt)}"
-REPO=${GITHUB_REPOSITORY:-ada462790-beep/bobine}
+REPO=${GITHUB_REPOSITORY:-ada462790-beep/bobcine}
 
 ARB=$(mktemp -d)
 trap 'rm -rf "$ARB"' EXIT
@@ -44,5 +44,5 @@ if [ "$SUMME" != "$QUELLEN_SHA256" ]; then
   exit 1
 fi
 mv "$ARB/libmpv-quellen.tar.xz" "$AUSGABE"
-echo "Bobine $FASSUNG — libmpv-Quellen aus $HERKUNFT: $AUSGABE ($(du -h "$AUSGABE" | cut -f1), SHA-256 $SUMME)"
+echo "Bobcine $FASSUNG — libmpv-Quellen aus $HERKUNFT: $AUSGABE ($(du -h "$AUSGABE" | cut -f1), SHA-256 $SUMME)"
 xz -dc "$AUSGABE" | tar -xOf - LIESMICH.txt

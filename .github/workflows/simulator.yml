@@ -5,15 +5,15 @@
 # Android-Emulatoren und Macs mit Xcode für iPhone-, iPad- und
 # Apple-TV-Simulatoren. Dieser Ablauf
 #
-#   1. baut einen Bobine-Server aus dem Stand und füllt ihn mit einer
+#   1. baut einen Bobcine-Server aus dem Stand und füllt ihn mit einer
 #      kleinen Testbibliothek (tools/simulator/bibliothek.sh: Filmreihen,
 #      zwei Sprachfassungen, eine Serie mit Specials, Untertitel …) — ohne
 #      TMDb, nur mit NFO-Dateien, also ohne Netz und API-Schlüssel;
 #   2. startet Emulatoren für Android-Handy und Android TV und geht mit
 #      tools/simulator/android_rundgang.py durch die App, wie ein Mensch:
 #      tippen bzw. Fernbedienung, Foto nach jedem Schritt;
-#   3. lässt auf dem Mac die UI-Tests BobineUITests (iPhone, iPad, Mac) und
-#      BobineTVUITests (Apple TV) dasselbe tun;
+#   3. lässt auf dem Mac die UI-Tests BobcineUITests (iPhone, iPad, Mac) und
+#      BobcineTVUITests (Apple TV) dasselbe tun;
 #   4. legt alle Fotos, Elementbäume und Protokolle als Artefakt ab und
 #      schreibt eine Übersicht in die Zusammenfassung.
 #
@@ -51,7 +51,7 @@ env:
   LUMEN_TEST_PASSWORT: lumen-sim-2026
   # Die Datenbank kennt die Medien unter diesem Pfad — er muss auf jedem
   # Rechner gleich sein.
-  SIM: /tmp/bobine-sim
+  SIM: /tmp/bobcine-sim
 
 jobs:
 
@@ -71,7 +71,7 @@ jobs:
 
       - name: Server bauen
         working-directory: server
-        run: CGO_ENABLED=1 go build -mod=vendor -trimpath -o "$SIM/bobine-linux" ./cmd/bobine
+        run: CGO_ENABLED=1 go build -mod=vendor -trimpath -o "$SIM/bobcine-linux" ./cmd/bobcine
 
       - name: Testbibliothek erzeugen
         run: tools/simulator/bibliothek.sh "$SIM/medien"
@@ -79,18 +79,18 @@ jobs:
       - name: Einrichten (Besitzer, Bibliotheken, Fortschritt)
         run: |
           mkdir -p "$SIM/daten"
-          BOBINE_HEIMNETZ=127.0.0.1,::1 "$SIM/bobine-linux" --addr 127.0.0.1:8097 --data "$SIM/daten" \
+          BOBCINE_HEIMNETZ=127.0.0.1,::1 "$SIM/bobcine-linux" --addr 127.0.0.1:8097 --data "$SIM/daten" \
             > "$SIM/server-einrichten.log" 2>&1 &
           echo $! > server.pid
           TOMATEN_SQL="$SIM/tomaten.sql" python3 tools/simulator/einrichten.py http://127.0.0.1:8097 "$SIM/medien"
           kill "$(cat server.pid)"; sleep 3
           # Rotten Tomatoes kommt sonst nur über OMDb.
-          sqlite3 "$SIM/daten/bobine.db" < "$SIM/tomaten.sql"
-          sqlite3 "$SIM/daten/bobine.db" "SELECT title, rt_wertung, imdb_rating FROM item WHERE kind='movie'"
+          sqlite3 "$SIM/daten/bobcine.db" < "$SIM/tomaten.sql"
+          sqlite3 "$SIM/daten/bobcine.db" "SELECT title, rt_wertung, imdb_rating FROM item WHERE kind='movie'"
           tail -20 "$SIM/server-einrichten.log"
 
       - name: Packen
-        run: tar -C /tmp -czf bibliothek.tgz bobine-sim && ls -lh bibliothek.tgz
+        run: tar -C /tmp -czf bibliothek.tgz bobcine-sim && ls -lh bibliothek.tgz
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
@@ -142,7 +142,7 @@ jobs:
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0" \
             >/dev/null 2>&1 || true
           gradle :${{ matrix.modul }}:assembleDebug --no-daemon -q
-          cp ${{ matrix.modul }}/build/outputs/apk/debug/*.apk ../bobine.apk
+          cp ${{ matrix.modul }}/build/outputs/apk/debug/*.apk ../bobcine.apk
 
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with: { name: sim-bibliothek }
@@ -151,7 +151,7 @@ jobs:
         run: |
           sudo apt-get update -q && sudo apt-get install -y -q ffmpeg
           tar -C /tmp -xzf bibliothek.tgz
-          BOBINE_HEIMNETZ=127.0.0.1,::1 nohup "$SIM/bobine-linux" --addr 127.0.0.1:8097 --data "$SIM/daten" \
+          BOBCINE_HEIMNETZ=127.0.0.1,::1 nohup "$SIM/bobcine-linux" --addr 127.0.0.1:8097 --data "$SIM/daten" \
             > "$SIM/server.log" 2>&1 &
           for i in $(seq 60); do curl -fsS http://127.0.0.1:8097/api/v1/hello && break; sleep 1; done
 
@@ -178,7 +178,7 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot
           disable-animations: true
           script: |
-            adb install -r -t bobine.apk
+            adb install -r -t bobcine.apk
             python3 tools/simulator/android_rundgang.py ${{ matrix.art }} fotos/android-${{ matrix.art }} || true
 
       - name: Übersicht
@@ -209,9 +209,9 @@ jobs:
     env:
       # xcodebuild reicht TEST_RUNNER_… ohne den Vorsatz an die UI-Tests
       # weiter; die geben es der App beim Start mit (TestAnmeldung.swift).
-      TEST_RUNNER_BOBINE_TEST_SERVER: http://127.0.0.1:8097
-      TEST_RUNNER_BOBINE_TEST_NAME: Admin
-      TEST_RUNNER_BOBINE_TEST_PASSWORT: lumen-sim-2026
+      TEST_RUNNER_BOBCINE_TEST_SERVER: http://127.0.0.1:8097
+      TEST_RUNNER_BOBCINE_TEST_NAME: Admin
+      TEST_RUNNER_BOBCINE_TEST_PASSWORT: lumen-sim-2026
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
@@ -225,7 +225,7 @@ jobs:
 
       - name: Server bauen
         working-directory: server
-        run: CGO_ENABLED=1 go build -mod=vendor -trimpath -o "$RUNNER_TEMP/bobine-mac" ./cmd/bobine
+        run: CGO_ENABLED=1 go build -mod=vendor -trimpath -o "$RUNNER_TEMP/bobcine-mac" ./cmd/bobcine
 
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with: { name: sim-bibliothek }
@@ -239,7 +239,7 @@ jobs:
           which ffmpeg || HOMEBREW_NO_AUTO_UPDATE=1 brew install ffmpeg >/dev/null 2>&1 \
             || echo "(ffmpeg nicht installierbar — der Server läuft ohne)"
           which ffmpeg || true
-          BOBINE_HEIMNETZ=127.0.0.1,::1 nohup "$RUNNER_TEMP/bobine-mac" --addr 127.0.0.1:8097 --data "$SIM/daten" \
+          BOBCINE_HEIMNETZ=127.0.0.1,::1 nohup "$RUNNER_TEMP/bobcine-mac" --addr 127.0.0.1:8097 --data "$SIM/daten" \
             > "$SIM/server.log" 2>&1 &
           for i in $(seq 60); do curl -fsS http://127.0.0.1:8097/api/v1/hello && break; sleep 1; done
 
@@ -276,7 +276,7 @@ jobs:
         timeout-minutes: 30
         run: |
           set -o pipefail
-          xcodebuild build-for-testing -project Bobine.xcodeproj -scheme Bobine \
+          xcodebuild build-for-testing -project Bobcine.xcodeproj -scheme Bobcine \
             -destination "id=$IPHONE" -derivedDataPath "$RUNNER_TEMP/dd-ios" \
             CODE_SIGNING_ALLOWED=NO -quiet 2>&1 | tail -50
 
@@ -289,12 +289,12 @@ jobs:
           # Hängt die App („main thread busy"), zeigen Stichproben, woran:
           # jede Minute eine, solange der Rundgang läuft (höchstens zwölf).
           ( for i in $(seq -w 12); do sleep 60
-              p=$(pgrep -f '/Bobine.app/Bobine$' | head -1)
+              p=$(pgrep -f '/Bobcine.app/Bobcine$' | head -1)
               [ -n "$p" ] && sample "$p" 1 -file "$GITHUB_WORKSPACE/fotos/iphone/stichprobe-$i.txt" >/dev/null 2>&1
             done ) &
           waechter=$!
           TEST_RUNNER_SIM_FOTOS="$GITHUB_WORKSPACE/fotos/iphone" \
-          xcodebuild test-without-building -project Bobine.xcodeproj -scheme Bobine \
+          xcodebuild test-without-building -project Bobcine.xcodeproj -scheme Bobcine \
             -destination "id=$IPHONE" -derivedDataPath "$RUNNER_TEMP/dd-ios" \
             -resultBundlePath "$RUNNER_TEMP/iphone.xcresult" 2>&1 | tail -60
           kill $waechter 2>/dev/null || true
@@ -308,12 +308,12 @@ jobs:
           # Hängt die App („main thread busy"), zeigen Stichproben, woran:
           # jede Minute eine, solange der Rundgang läuft (höchstens zwölf).
           ( for i in $(seq -w 12); do sleep 60
-              p=$(pgrep -f '/Bobine.app/Bobine$' | head -1)
+              p=$(pgrep -f '/Bobcine.app/Bobcine$' | head -1)
               [ -n "$p" ] && sample "$p" 1 -file "$GITHUB_WORKSPACE/fotos/ipad/stichprobe-$i.txt" >/dev/null 2>&1
             done ) &
           waechter=$!
           TEST_RUNNER_SIM_FOTOS="$GITHUB_WORKSPACE/fotos/ipad" \
-          xcodebuild test-without-building -project Bobine.xcodeproj -scheme Bobine \
+          xcodebuild test-without-building -project Bobcine.xcodeproj -scheme Bobcine \
             -destination "id=$IPAD" -derivedDataPath "$RUNNER_TEMP/dd-ios" \
             -resultBundlePath "$RUNNER_TEMP/ipad.xcresult" 2>&1 | tail -60
           kill $waechter 2>/dev/null || true
@@ -326,7 +326,7 @@ jobs:
           set -o pipefail
           mkdir -p "$GITHUB_WORKSPACE/fotos/appletv"
           TEST_RUNNER_SIM_FOTOS="$GITHUB_WORKSPACE/fotos/appletv" \
-          xcodebuild test -project Bobine.xcodeproj -scheme BobineTV \
+          xcodebuild test -project Bobcine.xcodeproj -scheme BobcineTV \
             -destination "id=$APPLETV" -derivedDataPath "$RUNNER_TEMP/dd-tv" \
             -resultBundlePath "$RUNNER_TEMP/appletv.xcresult" \
             CODE_SIGNING_ALLOWED=NO 2>&1 | grep -v '^\s*$' | tail -80
@@ -341,7 +341,7 @@ jobs:
           mkdir -p "$GITHUB_WORKSPACE/fotos/mac"
           sudo automationmodetool enable-automationmode-without-authentication || true
           TEST_RUNNER_SIM_FOTOS="$GITHUB_WORKSPACE/fotos/mac" \
-          xcodebuild test -project Bobine.xcodeproj -scheme Bobine \
+          xcodebuild test -project Bobcine.xcodeproj -scheme Bobcine \
             -destination 'platform=macOS' -derivedDataPath "$RUNNER_TEMP/dd-mac" \
             -resultBundlePath "$RUNNER_TEMP/mac.xcresult" \
             CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= 2>&1 | grep -v '^\s*$' | tail -80
@@ -353,11 +353,11 @@ jobs:
         continue-on-error: true
         run: |
           ls "$GITHUB_WORKSPACE/fotos/mac"/*.png >/dev/null 2>&1 && exit 0
-          app=$(find "$RUNNER_TEMP/dd-mac" -path '*Debug/Bobine.app' -maxdepth 5 | head -1)
+          app=$(find "$RUNNER_TEMP/dd-mac" -path '*Debug/Bobcine.app' -maxdepth 5 | head -1)
           echo "App: $app"
           [ -n "$app" ] || exit 0
-          BOBINE_TEST_SERVER=http://127.0.0.1:8097 BOBINE_TEST_NAME=Admin BOBINE_TEST_PASSWORT=lumen-sim-2026 \
-            "$app/Contents/MacOS/Bobine" > "$GITHUB_WORKSPACE/fotos/mac/app.log" 2>&1 &
+          BOBCINE_TEST_SERVER=http://127.0.0.1:8097 BOBCINE_TEST_NAME=Admin BOBCINE_TEST_PASSWORT=lumen-sim-2026 \
+            "$app/Contents/MacOS/Bobcine" > "$GITHUB_WORKSPACE/fotos/mac/app.log" 2>&1 &
           sleep 25
           screencapture -x "$GITHUB_WORKSPACE/fotos/mac/01-mac-start-ohne-uitest.png" || true
           kill %1 || true
@@ -399,7 +399,7 @@ jobs:
           cp "$SIM/server.log" fotos/server-mac.log 2>/dev/null || true
           # Absturzberichte — von der Mac-App und aus den Simulatoren.
           mkdir -p fotos/abstuerze
-          find ~/Library/Logs/DiagnosticReports -iname '*Bobine*' -newer bibliothek.tgz \
+          find ~/Library/Logs/DiagnosticReports -iname '*Bobcine*' -newer bibliothek.tgz \
             -exec cp {} fotos/abstuerze/ \; 2>/dev/null || true
           ls fotos/abstuerze
           find fotos -name '*.png' | wc -l

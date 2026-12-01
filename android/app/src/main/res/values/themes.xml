@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Dunkel, immer. Bobine ist zum Filmeschauen da; ein heller Rahmen
+    <!-- Dunkel, immer. Bobcine ist zum Filmeschauen da; ein heller Rahmen
          um ein dunkles Bild stört. -->
-    <style name="Theme.Bobine" parent="android:Theme.Material.NoActionBar">
-        <item name="android:windowBackground">@color/bobine_background</item>
+    <style name="Theme.Bobcine" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/bobcine_background</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
         <item name="android:windowLightStatusBar">false</item>

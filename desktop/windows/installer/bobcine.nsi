@@ -1,0 +1,317 @@
+; Bobcine — eigener Streaming-Server fürs Heimnetz.
+; Copyright (C) 2026 Die Bobcine-Autoren
+;
+; Veröffentlicht unter der GNU Affero General Public License v3.0.
+; Der vollständige Text steht in der Datei LICENSE.
+; SPDX-License-Identifier: AGPL-3.0-only
+;
+; Installer für Bobcine für Windows (NSIS 3).
+;
+;   makensis /DVERSION=0.4.0 /DEXE=..\Bobcine.exe /DAUSGABE=..\Bobcine-Setup-0.4.0-windows-x64.exe
+;            [/DWEBVIEW2_SETUP=MicrosoftEdgeWebview2Setup.exe] [/DLIBMPV=..\libmpv-2.dll]
+;            [/DDOKU=..\..\..] bobcine.nsi
+;
+; LIBMPV: libmpv-2.dll für den eigenen Player (mpv, GPL-3.0-or-later; siehe
+; THIRD_PARTY.md). Ohne sie spielt Bobcine im Player der Web-App.
+;
+; Installiert wird für den angemeldeten Benutzer nach
+; %LOCALAPPDATA%\Programs\Bobcine — ohne Administratorrechte, ohne
+; UAC-Abfrage, wie bei vielen Programmen, die sich selbst aktuell halten.
+; Fehlt die WebView2-Laufzeit (selten, nur auf altem Windows 10), startet
+; der Installer den kleinen Bootstrapper von Microsoft, der sie holt.
+
+Unicode true
+ManifestDPIAware true
+SetCompressor /SOLID lzma
+
+!ifndef VERSION
+  !define VERSION "0.0.0"
+!endif
+!ifndef EXE
+  !define EXE "..\Bobcine.exe"
+!endif
+!ifndef AUSGABE
+  !define AUSGABE "Bobcine-Setup-${VERSION}-windows-x64.exe"
+!endif
+!ifndef DOKU
+  !define DOKU "..\..\.."
+!endif
+
+!define NAME "Bobcine"
+!define HERAUSGEBER "Die Bobcine-Autoren"
+!define QUELLE "https://github.com/ada462790-beep/bobcine"
+!define UNINST_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\Bobcine"
+!define FENSTERKLASSE "BobcineDesktopFenster"
+; So hiess die App früher (Lumen). Eine solche Installation übernimmt
+; dieser Installer und entfernt sie (siehe LumenUebernehmen).
+!define ALT_UNINST_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\Lumen"
+!define ALT_FENSTERKLASSE "LumenDesktopFenster"
+; WebView2-Laufzeit (Evergreen), so steht es in Microsofts Anleitung.
+!define WEBVIEW2_ID "{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}"
+
+Name "${NAME}"
+OutFile "${AUSGABE}"
+
+; Authenticode (desktop.yml): SIGNIEREN ist der Pfad zu signieren.ps1. Dann
+; signiert NSIS den Deinstaller, bevor er in den Installer kommt (ab NSIS
+; 3.08). Den Installer selbst signiert desktop.yml danach.
+!ifdef SIGNIEREN
+  !uninstfinalize 'powershell -NoProfile -ExecutionPolicy Bypass -File "${SIGNIEREN}" "%1"' = 0
+!endif
+InstallDir "$LOCALAPPDATA\Programs\Bobcine"
+InstallDirRegKey HKCU "Software\Bobcine" "Pfad"
+RequestExecutionLevel user
+BrandingText "Bobcine ${VERSION}"
+
+; Versionsangaben am Installer selbst (Eigenschaften › Details).
+VIProductVersion "${VERSION}.0"
+VIAddVersionKey /LANG=0 "ProductName" "Bobcine"
+VIAddVersionKey /LANG=0 "FileDescription" "Bobcine Setup"
+VIAddVersionKey /LANG=0 "CompanyName" "${HERAUSGEBER}"
+VIAddVersionKey /LANG=0 "LegalCopyright" "© 2026 ${HERAUSGEBER} · AGPL-3.0-only"
+VIAddVersionKey /LANG=0 "FileVersion" "${VERSION}"
+VIAddVersionKey /LANG=0 "ProductVersion" "${VERSION}"
+
+!include "MUI2.nsh"
+!include "LogicLib.nsh"
+!include "FileFunc.nsh"
+!include "x64.nsh"
+!include "WinMessages.nsh"
+
+!define MUI_ICON "bobcine.ico"
+!define MUI_UNICON "bobcine.ico"
+!define MUI_ABORTWARNING
+
+!define MUI_WELCOMEPAGE_TITLE "$(TitelWillkommen)"
+!define MUI_WELCOMEPAGE_TEXT "$(TextWillkommen)"
+!insertmacro MUI_PAGE_WELCOME
+!insertmacro MUI_PAGE_DIRECTORY
+!insertmacro MUI_PAGE_INSTFILES
+!define MUI_FINISHPAGE_TEXT "$(TextFertig)"
+!define MUI_FINISHPAGE_RUN "$INSTDIR\Bobcine.exe"
+!define MUI_FINISHPAGE_RUN_TEXT "$(TextStarten)"
+; Der zweite Haken der Abschlussseite legt das Symbol auf den Desktop.
+!define MUI_FINISHPAGE_SHOWREADME ""
+!define MUI_FINISHPAGE_SHOWREADME_TEXT "$(TextDesktop)"
+!define MUI_FINISHPAGE_SHOWREADME_FUNCTION DesktopSymbol
+!insertmacro MUI_PAGE_FINISH
+
+!insertmacro MUI_UNPAGE_CONFIRM
+!insertmacro MUI_UNPAGE_INSTFILES
+
+!insertmacro MUI_LANGUAGE "German"
+!insertmacro MUI_LANGUAGE "English"
+
+; Eigene Texte. Die deutschen von NSIS schreiben „schließen" — Bobcine
+; schreibt Schweizer Hochdeutsch und meidet ß-Wörter, damit es überall passt.
+LangString TitelWillkommen ${LANG_GERMAN} "Bobcine installieren"
+LangString TitelWillkommen ${LANG_ENGLISH} "Install Bobcine"
+LangString TextWillkommen ${LANG_GERMAN} "Bobcine bringt deine Filme und Serien von deinem Bobcine-Server in ein eigenes Fenster – mit eigenem Player (mpv), der jede Datei direkt abspielt, Vollbild, Medientasten und mehreren Servern.$\r$\n$\r$\nBobcine wird nur für dich installiert und braucht keine Administratorrechte.$\r$\n$\r$\n$_CLICK"
+LangString TextWillkommen ${LANG_ENGLISH} "Bobcine brings the movies and shows on your Bobcine server into a window of its own – with its own player (mpv) that plays every file directly, full screen, media keys and multiple servers.$\r$\n$\r$\nBobcine is installed just for you and doesn't need administrator rights.$\r$\n$\r$\n$_CLICK"
+LangString TextFertig ${LANG_GERMAN} "Bobcine ist installiert. Du findest es im Startmenü.$\r$\n$\r$\nBeim ersten Start gibst du die Adresse deines Servers ein, etwa 192.168.1.10:8097."
+LangString TextFertig ${LANG_ENGLISH} "Bobcine is installed. You'll find it in the Start menu.$\r$\n$\r$\nWhen you first open it, enter your server's address, for example 192.168.1.10:8097."
+LangString TextStarten ${LANG_GERMAN} "Bobcine jetzt öffnen"
+LangString TextStarten ${LANG_ENGLISH} "Open Bobcine now"
+LangString TextDesktop ${LANG_GERMAN} "Symbol auf dem Desktop"
+LangString TextDesktop ${LANG_ENGLISH} "Desktop shortcut"
+LangString TextWebView2 ${LANG_GERMAN} "Bobcine braucht die Microsoft-Edge-WebView2-Laufzeit. Sie wird jetzt von Microsoft geladen …"
+LangString TextWebView2 ${LANG_ENGLISH} "Bobcine needs the Microsoft Edge WebView2 Runtime. Downloading it from Microsoft …"
+LangString TextWebView2Fehlt ${LANG_GERMAN} "Die WebView2-Laufzeit liess sich nicht installieren (keine Verbindung?). Bobcine fragt beim Start noch einmal danach."
+LangString TextWebView2Fehlt ${LANG_ENGLISH} "The WebView2 Runtime couldn't be installed (no connection?). Bobcine will ask again when it starts."
+LangString TextLumenGefunden ${LANG_GERMAN} "Lumen (so hiess Bobcine früher) wird übernommen und entfernt …"
+LangString TextLumenGefunden ${LANG_ENGLISH} "Taking over Lumen (Bobcine's former name) and removing it …"
+LangString TextDatenWeg ${LANG_GERMAN} "Auch die Serverliste und die Anmeldungen von Bobcine auf diesem Rechner löschen?"
+LangString TextDatenWeg ${LANG_ENGLISH} "Also delete Bobcine's server list and sign-ins on this computer?"
+
+Function .onInit
+  ${IfNot} ${RunningX64}
+    MessageBox MB_ICONSTOP "Bobcine für Windows braucht ein 64-Bit-Windows (10 oder 11).$\r$\nBobcine for Windows needs 64-bit Windows (10 or 11)."
+    Abort
+  ${EndIf}
+FunctionEnd
+
+; Ein laufendes Bobcine höflich bitten, sich zu schliessen (es merkt sich
+; dabei die Fensterlage), sonst fragen.
+!macro FensterSchliessen KLASSE
+  FindWindow $0 "${KLASSE}"
+  ${If} $0 <> 0
+    SendMessage $0 ${WM_CLOSE} 0 0 /TIMEOUT=3000
+    StrCpy $1 0
+    ${Do}
+      Sleep 250
+      FindWindow $0 "${KLASSE}"
+      IntOp $1 $1 + 1
+      ${If} $0 = 0
+      ${OrIf} $1 > 20
+        ${Break}
+      ${EndIf}
+    ${Loop}
+  ${EndIf}
+!macroend
+
+!macro BobcineSchliessen
+  !insertmacro FensterSchliessen "${FENSTERKLASSE}"
+!macroend
+
+; Bobcine hiess früher Lumen. Liegt noch eine Lumen-Installation da (Eintrag
+; unter „Apps" oder Software\Lumen), wird sie übernommen und entfernt:
+;   1. die laufende Lumen-App schliessen (gibt Dateien und das
+;      WebView2-Profil frei),
+;   2. die Daten umziehen: %APPDATA%\Lumen → %APPDATA%\Bobcine
+;      (Serverliste, Fenster) und %LOCALAPPDATA%\Lumen → %LOCALAPPDATA%\Bobcine
+;      (WebView2-Profil mit den Anmeldungen) — nur, wenn es den neuen
+;      Ordner noch nicht gibt; klappt das nicht, holt die App es beim
+;      ersten Start nach (ordner.go),
+;   3. Programmdateien, Startmenü- und Desktop-Verknüpfung und den
+;      Eintrag unter „Apps" entfernen. Lag eine Desktop-Verknüpfung da,
+;      bekommt Bobcine eine.
+; Der alte Deinstaller wird nicht aufgerufen: Er fragte nach den Daten,
+; und die sollen ja bleiben.
+!macro LumenUebernehmen
+  StrCpy $R9 ""
+  ReadRegStr $R8 HKCU "${ALT_UNINST_KEY}" "InstallLocation"
+  ${If} $R8 == ""
+    ReadRegStr $R8 HKCU "Software\Lumen" "Pfad"
+  ${EndIf}
+  ${If} $R8 == ""
+  ${AndIf} ${FileExists} "$LOCALAPPDATA\Programs\Lumen\Lumen.exe"
+    StrCpy $R8 "$LOCALAPPDATA\Programs\Lumen"
+  ${EndIf}
+  ${If} $R8 != ""
+  ${OrIf} ${FileExists} "$APPDATA\Lumen\*.*"
+  ${OrIf} ${FileExists} "$LOCALAPPDATA\Lumen\*.*"
+    DetailPrint "$(TextLumenGefunden)"
+    !insertmacro FensterSchliessen "${ALT_FENSTERKLASSE}"
+    ; Das WebView2 der alten App braucht einen Moment, bis es das Profil
+    ; loslässt.
+    Sleep 1000
+    ${IfNot} ${FileExists} "$APPDATA\Bobcine\*.*"
+    ${AndIf} ${FileExists} "$APPDATA\Lumen\*.*"
+      ClearErrors
+      Rename "$APPDATA\Lumen" "$APPDATA\Bobcine"
+      ${If} ${Errors}
+        DetailPrint "Lumen: $APPDATA\Lumen bleibt (die App übernimmt es beim Start)"
+      ${EndIf}
+    ${EndIf}
+    ${IfNot} ${FileExists} "$LOCALAPPDATA\Bobcine\*.*"
+    ${AndIf} ${FileExists} "$LOCALAPPDATA\Lumen\*.*"
+      ClearErrors
+      Rename "$LOCALAPPDATA\Lumen" "$LOCALAPPDATA\Bobcine"
+      ${If} ${Errors}
+        DetailPrint "Lumen: $LOCALAPPDATA\Lumen bleibt (die App übernimmt es beim Start)"
+      ${EndIf}
+    ${EndIf}
+    ${If} $R8 != ""
+      Delete "$R8\Lumen.exe"
+      Delete "$R8\libmpv-2.dll"
+      Delete "$R8\LICENSE.txt"
+      Delete "$R8\LICENSE-EXCEPTIONS.txt"
+      Delete "$R8\THIRD_PARTY.md"
+      Delete "$R8\DRITTSOFTWARE.md"
+      Delete "$R8\Deinstallieren.exe"
+      RMDir "$R8"
+    ${EndIf}
+    ${If} ${FileExists} "$DESKTOP\Lumen.lnk"
+      StrCpy $R9 "desktop"
+    ${EndIf}
+    Delete "$SMPROGRAMS\Lumen.lnk"
+    Delete "$DESKTOP\Lumen.lnk"
+    DeleteRegKey HKCU "${ALT_UNINST_KEY}"
+    DeleteRegKey HKCU "Software\Lumen"
+  ${EndIf}
+!macroend
+
+Section "Bobcine" SecBobcine
+  SectionIn RO
+  !insertmacro BobcineSchliessen
+  !insertmacro LumenUebernehmen
+
+  SetOutPath "$INSTDIR"
+  ; Ist die Datei noch gesperrt, bietet NSIS selbst „Wiederholen" an.
+  File "/oname=Bobcine.exe" "${EXE}"
+!ifdef LIBMPV
+  File "/oname=libmpv-2.dll" "${LIBMPV}"
+!endif
+  ; Die AGPL verlangt, dass der Lizenztext jede Kopie begleitet.
+  File "/oname=LICENSE.txt" "${DOKU}\LICENSE"
+  File "/oname=LICENSE-EXCEPTIONS.txt" "${DOKU}\LICENSE-EXCEPTIONS"
+  File "/oname=THIRD_PARTY.md" "${DOKU}\THIRD_PARTY.md"
+  File "/oname=DRITTSOFTWARE.md" "${DOKU}\DRITTSOFTWARE.md"
+
+  WriteUninstaller "$INSTDIR\Deinstallieren.exe"
+  CreateShortcut "$SMPROGRAMS\Bobcine.lnk" "$INSTDIR\Bobcine.exe" "" "$INSTDIR\Bobcine.exe" 0
+  ; Hatte Lumen ein Symbol auf dem Desktop, bekommt Bobcine eines.
+  ${If} $R9 == "desktop"
+    CreateShortcut "$DESKTOP\Bobcine.lnk" "$INSTDIR\Bobcine.exe" "" "$INSTDIR\Bobcine.exe" 0
+  ${EndIf}
+
+  WriteRegStr HKCU "Software\Bobcine" "Pfad" "$INSTDIR"
+  WriteRegStr HKCU "${UNINST_KEY}" "DisplayName" "Bobcine"
+  WriteRegStr HKCU "${UNINST_KEY}" "DisplayVersion" "${VERSION}"
+  WriteRegStr HKCU "${UNINST_KEY}" "DisplayIcon" "$INSTDIR\Bobcine.exe,0"
+  WriteRegStr HKCU "${UNINST_KEY}" "Publisher" "${HERAUSGEBER}"
+  WriteRegStr HKCU "${UNINST_KEY}" "URLInfoAbout" "${QUELLE}"
+  WriteRegStr HKCU "${UNINST_KEY}" "InstallLocation" "$INSTDIR"
+  WriteRegStr HKCU "${UNINST_KEY}" "UninstallString" '"$INSTDIR\Deinstallieren.exe"'
+  WriteRegStr HKCU "${UNINST_KEY}" "QuietUninstallString" '"$INSTDIR\Deinstallieren.exe" /S'
+  WriteRegDWORD HKCU "${UNINST_KEY}" "NoModify" 1
+  WriteRegDWORD HKCU "${UNINST_KEY}" "NoRepair" 1
+  ${GetSize} "$INSTDIR" "/S=0K" $0 $1 $2
+  IntFmt $0 "0x%08X" $0
+  WriteRegDWORD HKCU "${UNINST_KEY}" "EstimatedSize" "$0"
+SectionEnd
+
+Section "WebView2" SecWebView2
+  ; Schon da? Maschinenweit (32-Bit-Ansicht der Registry) oder nur für
+  ; diesen Benutzer. „0.0.0.0" heisst: deinstalliert.
+  SetRegView 32
+  ReadRegStr $0 HKLM "SOFTWARE\Microsoft\EdgeUpdate\Clients\${WEBVIEW2_ID}" "pv"
+  SetRegView lastused
+  ${If} $0 == ""
+  ${OrIf} $0 == "0.0.0.0"
+    ReadRegStr $0 HKCU "Software\Microsoft\EdgeUpdate\Clients\${WEBVIEW2_ID}" "pv"
+  ${EndIf}
+  ${If} $0 != ""
+  ${AndIf} $0 != "0.0.0.0"
+    DetailPrint "WebView2 $0"
+    Return
+  ${EndIf}
+!ifdef WEBVIEW2_SETUP
+  DetailPrint "$(TextWebView2)"
+  InitPluginsDir
+  File "/oname=$PLUGINSDIR\MicrosoftEdgeWebview2Setup.exe" "${WEBVIEW2_SETUP}"
+  ExecWait '"$PLUGINSDIR\MicrosoftEdgeWebview2Setup.exe" /silent /install' $1
+  ${If} $1 <> 0
+    DetailPrint "WebView2-Bootstrapper: $1"
+    MessageBox MB_ICONEXCLAMATION "$(TextWebView2Fehlt)" /SD IDOK
+  ${EndIf}
+!else
+  DetailPrint "$(TextWebView2Fehlt)"
+!endif
+SectionEnd
+
+Function DesktopSymbol
+  CreateShortcut "$DESKTOP\Bobcine.lnk" "$INSTDIR\Bobcine.exe" "" "$INSTDIR\Bobcine.exe" 0
+FunctionEnd
+
+Section "Uninstall"
+  !insertmacro BobcineSchliessen
+  Delete "$INSTDIR\Bobcine.exe"
+  Delete "$INSTDIR\libmpv-2.dll"
+  Delete "$INSTDIR\LICENSE.txt"
+  Delete "$INSTDIR\LICENSE-EXCEPTIONS.txt"
+  Delete "$INSTDIR\THIRD_PARTY.md"
+  Delete "$INSTDIR\DRITTSOFTWARE.md"
+  Delete "$INSTDIR\Deinstallieren.exe"
+  RMDir "$INSTDIR"
+  Delete "$SMPROGRAMS\Bobcine.lnk"
+  Delete "$DESKTOP\Bobcine.lnk"
+  DeleteRegKey HKCU "${UNINST_KEY}"
+  DeleteRegKey HKCU "Software\Bobcine"
+  ; Einstellungen und Anmeldungen nur auf Nachfrage — wer neu installiert,
+  ; will seine Server meist behalten. Ohne Rückfrage (/S) bleiben sie.
+  MessageBox MB_YESNO|MB_ICONQUESTION|MB_DEFBUTTON2 "$(TextDatenWeg)" /SD IDNO IDNO behalten
+    RMDir /r "$APPDATA\Bobcine"
+    RMDir /r "$LOCALAPPDATA\Bobcine"
+  behalten:
+SectionEnd

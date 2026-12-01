@@ -1,5 +1,5 @@
-// Bobine — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Bobine-Autoren
+// Bobcine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobcine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -17,7 +17,7 @@ import (
 	"strings"
 	"testing"
 
-	"bobine/internal/untertitel/nachbau"
+	"bobcine/internal/untertitel/nachbau"
 )
 
 const srt = "1\n00:00:01,000 --> 00:00:02,500\nHallo Welt\n"

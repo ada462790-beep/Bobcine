@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Bobine — eigener Streaming-Server fürs Heimnetz. AGPL-3.0-only.
+<!-- Bobcine — eigener Streaming-Server fürs Heimnetz. AGPL-3.0-only.
      English (United States): prepared downloads. -->
 <resources>
     <string name="dl_qualitaet">Quality</string>

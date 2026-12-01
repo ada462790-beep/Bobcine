@@ -1,5 +1,5 @@
-// Bobine — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Bobine-Autoren
+// Bobcine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobcine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -16,7 +16,7 @@ package api
 // abgelaufenen Strom (lange Pause) für das Ende des Films und meldete ihn
 // als gesehen.
 //
-// Darum gibt die App jedem Player eine Zufallskennung mit (?lauf=). Bobine
+// Darum gibt die App jedem Player eine Zufallskennung mit (?lauf=). Bobcine
 // merkt sich dazu die jüngste Wiedergabe oder den Fehler, an dem sie
 // scheiterte — und unter /browser/grund fragt die App danach. Gemerkt
 // werden nur Konto, Zufallskennung, Sitzungskennung und der Fehlertext:
@@ -28,7 +28,7 @@ import (
 	"sync"
 	"time"
 
-	"bobine/internal/stream"
+	"bobcine/internal/stream"
 )
 
 type laufEintrag struct {

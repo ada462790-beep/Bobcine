@@ -1,5 +1,5 @@
-// Bobine — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Bobine-Autoren
+// Bobcine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobcine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -20,8 +20,8 @@ import (
 	"testing"
 	"time"
 
-	"bobine/internal/stream"
-	"bobine/internal/update"
+	"bobcine/internal/stream"
+	"bobcine/internal/update"
 )
 
 const testAktToken = "geheim-0123456789abcdef0123456789abcdef"
@@ -70,8 +70,8 @@ func aktUmgebung(t *testing.T, adresse string, container bool) {
 	t.Helper()
 	alt := updateImContainer
 	updateImContainer = func() bool { return container }
-	t.Setenv("BOBINE_AKTUALISIERER_URL", adresse)
-	t.Setenv("BOBINE_AKTUALISIERER_TOKEN", testAktToken)
+	t.Setenv("BOBCINE_AKTUALISIERER_URL", adresse)
+	t.Setenv("BOBCINE_AKTUALISIERER_TOKEN", testAktToken)
 	updStand.mu.Lock()
 	updStand.laeuft, updStand.akt, updStand.verschoben = false, aktStand{}, time.Time{}
 	updStand.neueste = &update.Release{Version: "9.9.9", Tag: "v9.9.9"}
@@ -195,9 +195,9 @@ func TestAktualisiererFehler(t *testing.T) {
 				adresse = f.srv.URL
 			}
 			aktUmgebung(t, adresse, true)
-			t.Setenv("BOBINE_AKTUALISIERER_TOKEN", fall.token)
+			t.Setenv("BOBCINE_AKTUALISIERER_TOKEN", fall.token)
 			if fall.status == 404 {
-				t.Setenv("BOBINE_AKTUALISIERER_URL", f.srv.URL+"/falsch")
+				t.Setenv("BOBCINE_AKTUALISIERER_URL", f.srv.URL+"/falsch")
 			}
 			resp, raw := h.do("POST", "/api/v1/admin/update/container", "", h.tok)
 			if resp.StatusCode != http.StatusAccepted {
@@ -280,7 +280,7 @@ func TestAktualisiererOhneBegleiter(t *testing.T) {
 	h := newHarness(t)
 	// Im Container, aber ohne Token: kein Knopf, ein Hinweis, was fehlt.
 	aktUmgebung(t, "http://aktualisierer:8080", true)
-	t.Setenv("BOBINE_AKTUALISIERER_TOKEN", "")
+	t.Setenv("BOBCINE_AKTUALISIERER_TOKEN", "")
 	_, raw := h.do("GET", "/api/v1/admin/update", "", h.tok)
 	var u map[string]any
 	_ = json.Unmarshal(raw, &u)
@@ -302,12 +302,12 @@ func TestAktualisiererOhneBegleiter(t *testing.T) {
 	}
 	// Eine Adresse, die keine ist, zählt nicht.
 	for _, a := range []string{"ftp://x", "aktualisierer:8080", "http://nutzer:pw@aktualisierer:8080", "http://"} {
-		t.Setenv("BOBINE_AKTUALISIERER_URL", a)
+		t.Setenv("BOBCINE_AKTUALISIERER_URL", a)
 		if aktualisiererAdresse() != "" {
 			t.Errorf("%q sollte nicht gelten", a)
 		}
 	}
-	t.Setenv("BOBINE_AKTUALISIERER_URL", " http://aktualisierer:8080/ ")
+	t.Setenv("BOBCINE_AKTUALISIERER_URL", " http://aktualisierer:8080/ ")
 	if g := aktualisiererAdresse(); g != "http://aktualisierer:8080" {
 		t.Errorf("Adresse %q", g)
 	}

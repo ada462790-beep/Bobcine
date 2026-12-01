@@ -1,5 +1,5 @@
-// Bobine — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Bobine-Autoren
+// Bobcine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobcine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -7,12 +7,12 @@
 
 package scan_test
 
-// Messung an einer grossen Sammlung — nur, wenn BOBINE_GROSS auf einen
+// Messung an einer grossen Sammlung — nur, wenn BOBCINE_GROSS auf einen
 // Ordner mit den Unterordnern filme/ und serien/ zeigt. Im gewöhnlichen
 // Testlauf wird sie übersprungen: Sie dauert Minuten und braucht eine
 // Sammlung von zehntausenden (leeren) Dateien.
 //
-//	BOBINE_GROSS=/pfad/zur/sammlung BOBINE_GROSS_FFPROBE=/pfad/zu/ffprobe \
+//	BOBCINE_GROSS=/pfad/zur/sammlung BOBCINE_GROSS_FFPROBE=/pfad/zu/ffprobe \
 //	  go test -mod=vendor -run TestGrosseSammlung -v -timeout 2h ./internal/scan/
 //
 // Gemessen wird, was auf einem NAS weh tut: Dauer des ersten Durchlaufs,
@@ -29,9 +29,9 @@ import (
 	"testing"
 	"time"
 
-	"bobine/internal/scan"
-	"bobine/internal/store"
-	"bobine/internal/stream"
+	"bobcine/internal/scan"
+	"bobcine/internal/store"
+	"bobcine/internal/stream"
 )
 
 func geschrieben() (wchar, syscw int64) {
@@ -55,13 +55,13 @@ func geschrieben() (wchar, syscw int64) {
 }
 
 func TestGrosseSammlung(t *testing.T) {
-	wurzel := os.Getenv("BOBINE_GROSS")
+	wurzel := os.Getenv("BOBCINE_GROSS")
 	if wurzel == "" {
-		t.Skip("BOBINE_GROSS nicht gesetzt")
+		t.Skip("BOBCINE_GROSS nicht gesetzt")
 	}
-	dbPfad := os.Getenv("BOBINE_GROSS_DB")
+	dbPfad := os.Getenv("BOBCINE_GROSS_DB")
 	if dbPfad == "" {
-		dbPfad = filepath.Join(t.TempDir(), "bobine.db")
+		dbPfad = filepath.Join(t.TempDir(), "bobcine.db")
 	}
 	st, err := store.Open(dbPfad)
 	if err != nil {
@@ -70,7 +70,7 @@ func TestGrosseSammlung(t *testing.T) {
 	defer st.Close()
 	ctx := context.Background()
 	var prober scan.Prober
-	if p := os.Getenv("BOBINE_GROSS_FFPROBE"); p != "" {
+	if p := os.Getenv("BOBCINE_GROSS_FFPROBE"); p != "" {
 		prober = stream.NewFFmpeg("", p)
 	}
 	sc := scan.New(st, prober)
@@ -99,7 +99,7 @@ func TestGrosseSammlung(t *testing.T) {
 	if serien == nil {
 		serien, _ = st.CreateLibrary(ctx, "Serien", "series", filepath.Join(wurzel, "serien"), "de")
 	}
-	nur := os.Getenv("BOBINE_GROSS_NUR") // „rescan": nur die Durchläufe ohne Änderung
+	nur := os.Getenv("BOBCINE_GROSS_NUR") // „rescan": nur die Durchläufe ohne Änderung
 	for _, lib := range []*store.Library{filme, serien} {
 		if nur != "rescan" {
 			messen("erster Durchlauf "+lib.Kind, func() {

@@ -1,5 +1,5 @@
-// Bobine — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Bobine-Autoren
+// Bobcine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobcine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -25,7 +25,7 @@ func mitGateways(t *testing.T, heimnetz string, gw ...string) {
 		}
 		return out
 	}
-	t.Setenv("BOBINE_HEIMNETZ", heimnetz)
+	t.Setenv("BOBCINE_HEIMNETZ", heimnetz)
 	netzeNeuLesen()
 	t.Cleanup(func() { gatewaysFinden = alt; netzeNeuLesen() })
 }
@@ -53,7 +53,7 @@ func TestGatewayIstNichtZuHause(t *testing.T) {
 	}
 }
 
-// BOBINE_HEIMNETZ legt ausdrücklich fest, was zu Hause ist.
+// BOBCINE_HEIMNETZ legt ausdrücklich fest, was zu Hause ist.
 func TestHeimnetzFestgelegt(t *testing.T) {
 	mitGateways(t, "192.168.1.0/24, 10.0.0.7", "172.17.0.1")
 	if anfrageVon("192.168.1.20:1") || anfrageVon("10.0.0.7:1") {
@@ -63,7 +63,7 @@ func TestHeimnetzFestgelegt(t *testing.T) {
 		t.Fatal("Adresse ausserhalb des festgelegten Heimnetzes gilt als zu Hause")
 	}
 	if anfrageVon("127.0.0.1:1") {
-		t.Fatal("Bobine selbst gilt als unterwegs")
+		t.Fatal("Bobcine selbst gilt als unterwegs")
 	}
 	// Wer das Gateway ausdrücklich hineinschreibt, bekommt es.
 	mitGateways(t, "172.17.0.1", "172.17.0.1")
@@ -103,7 +103,7 @@ func netzVon(t *testing.T, cidr string) *net.IPNet {
 	return n
 }
 
-// Bobine im Netz des NAS (network_mode: host): Die Geräte im Heimnetz sind
+// Bobcine im Netz des NAS (network_mode: host): Die Geräte im Heimnetz sind
 // zu Hause, aber nichts, was vom NAS selbst kommt — dort kann ein
 // Reverse-Proxy Anfragen aus dem Internet ohne X-Forwarded-For
 // weiterreichen —, und nichts aus anderen Containern.
@@ -123,7 +123,7 @@ func TestHostNetzStreng(t *testing.T) {
 			t.Fatalf("%s gilt als zu Hause", a)
 		}
 	}
-	// Ein ganzes Netz in BOBINE_HEIMNETZ macht den NAS selbst nicht zu
+	// Ein ganzes Netz in BOBCINE_HEIMNETZ macht den NAS selbst nicht zu
 	// Hause, eine einzeln eingetragene Adresse schon.
 	mitGateways(t, "192.168.1.0/24", "192.168.1.1")
 	if !anfrageVon("192.168.1.10:1") || !anfrageVon("127.0.0.1:1") {
@@ -138,7 +138,7 @@ func TestHostNetzStreng(t *testing.T) {
 	}
 }
 
-// Im eigenen Container-Netz ist 127.0.0.1 Bobine selbst (Gesundheitsprüfung),
+// Im eigenen Container-Netz ist 127.0.0.1 Bobcine selbst (Gesundheitsprüfung),
 // die eigene Adresse des Containers aber nicht.
 func TestBrueckeSelbst(t *testing.T) {
 	mitGateways(t, "", "172.18.0.1")
@@ -186,7 +186,7 @@ func TestHerkunftGruende(t *testing.T) {
 		"192.168.1.20:1": grundPrivat,
 		"172.17.0.1:1":   grundGateway,
 		"172.17.0.2:1":   grundRechnerSelbst,
-		"127.0.0.1:1":    grundBobineSelbst,
+		"127.0.0.1:1":    grundBobcineSelbst,
 		"8.8.8.8:1":      grundOeffentlich,
 		"kaputt":         grundUnbekannt,
 	}
@@ -220,7 +220,7 @@ func TestAdminNetz(t *testing.T) {
 	if err := json.Unmarshal(raw, &out); err != nil {
 		t.Fatal(err)
 	}
-	if out.Geraet.Adresse != "127.0.0.1" || !out.Geraet.ZuHause || out.Geraet.Grund != grundBobineSelbst {
+	if out.Geraet.Adresse != "127.0.0.1" || !out.Geraet.ZuHause || out.Geraet.Grund != grundBobcineSelbst {
 		t.Fatalf("%+v", out.Geraet)
 	}
 }

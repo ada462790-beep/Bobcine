@@ -1,5 +1,5 @@
-// Bobine — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Bobine-Autoren
+// Bobcine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobcine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -17,9 +17,9 @@ import (
 	"sync/atomic"
 	"time"
 
-	"bobine/internal/meta"
-	"bobine/internal/store"
-	"bobine/internal/umgebung"
+	"bobcine/internal/meta"
+	"bobcine/internal/store"
+	"bobcine/internal/umgebung"
 )
 
 // Die Metadaten-Quellen richtet der Besitzer einmal ein — dann gelten sie
@@ -165,9 +165,9 @@ func (s *Server) metaConfig(r *http.Request) meta.Config {
 		Region:   s.st.Setting(ctx, keyRegion, "CH"),
 		UseIMDb:  s.st.Setting(ctx, keyUseIMDb, "1") == "1",
 
-		TMDbURL:    umgebung.Wert("BOBINE_TMDB_URL"),
-		TMDbImgURL: umgebung.Wert("BOBINE_TMDB_IMG_URL"),
-		OMDbURL:    umgebung.Wert("BOBINE_OMDB_URL"),
+		TMDbURL:    umgebung.Wert("BOBCINE_TMDB_URL"),
+		TMDbImgURL: umgebung.Wert("BOBCINE_TMDB_IMG_URL"),
+		OMDbURL:    umgebung.Wert("BOBCINE_OMDB_URL"),
 	}
 }
 

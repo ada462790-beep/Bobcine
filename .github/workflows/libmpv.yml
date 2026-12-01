@@ -1,4 +1,4 @@
-# libmpv-2.dll für Bobine unter Windows selbst bauen — aus festen Quellen.
+# libmpv-2.dll für Bobcine unter Windows selbst bauen — aus festen Quellen.
 #
 # Warum selbst: Die GPL verlangt, mit der DLL den *entsprechenden*
 # Quelltext anzubieten. Bei einer fertigen DLL von anderswo lässt sich
@@ -19,7 +19,7 @@
 # Damit die DLL nicht nach 90 Tagen weg ist: von Hand auf dem Hauptzweig mit
 # „veroeffentlichen" starten — dann hängen die Dateien an einer eigenen
 # Vorab-Veröffentlichung libmpv-JJJJMMTT (nie „latest", nicht verwechselbar
-# mit einer Bobine-Fassung). Mit „lauf" wird nicht neu gebaut, sondern genau
+# mit einer Bobcine-Fassung). Mit „lauf" wird nicht neu gebaut, sondern genau
 # das Artefakt jenes Laufs veröffentlicht — also die DLL, die der Selbsttest
 # der Windows-App schon geprüft hat; die Prüfsummen bleiben dieselben. Den
 # Tag dann in desktop/windows/mpv/libmpv.txt eintragen.
@@ -142,7 +142,7 @@ jobs:
             n=$((n + 1)); tag="libmpv-$(date -u +%Y%m%d).$n"
           done
           gh release create "$tag" -R "$GITHUB_REPOSITORY" --target "$ZIEL" --prerelease --latest=false \
-            --title "$tag (libmpv-2.dll für Bobine unter Windows)" --notes-file LIESMICH.txt \
+            --title "$tag (libmpv-2.dll für Bobcine unter Windows)" --notes-file LIESMICH.txt \
             libmpv-2.dll libmpv-quellen.tar.xz LIESMICH.txt SHA256SUMS
           {
             echo "### Veröffentlicht: $tag"

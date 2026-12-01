@@ -1,5 +1,5 @@
-// Bobine — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Bobine-Autoren
+// Bobcine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobcine-Autoren
 //
 // Veröffentlicht unter der GNU Affero General Public License v3.0.
 // Der vollständige Text steht in der Datei LICENSE.
@@ -12,14 +12,14 @@ import (
 	"net/http"
 	"strings"
 
-	"bobine/internal/meta"
-	"bobine/internal/store"
+	"bobcine/internal/meta"
+	"bobcine/internal/store"
 )
 
 // Was der Besitzer braucht, um die Mediathek aktuell zu halten: das
 // Intervall je Bibliothek, Metadaten neu holen — für alles, für eine
 // Bibliothek, für einen Titel —, und einem Titel von Hand den richtigen
-// Eintrag der Quelle zuweisen, wenn Bobine danebenlag.
+// Eintrag der Quelle zuweisen, wenn Bobcine danebenlag.
 
 func (s *Server) adminLibrarySetzen(w http.ResponseWriter, r *http.Request) {
 	if !s.mediathekPruefen(w, r, r.PathValue("id")) {
