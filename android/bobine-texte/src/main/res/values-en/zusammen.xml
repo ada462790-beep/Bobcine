@@ -24,5 +24,7 @@
     <string name="zusammen_ende_aus">Watch Together was turned off.</string>
     <string name="zusammen_ende_gastgeber">The session has ended because the person who started it stopped watching.</string>
     <string name="zusammen_ende">The Watch Together session has ended.</string>
+    <string name="zusammen_ende_kein_zugriff">The session has moved on to a title your profile isn’t allowed to watch. You’re no longer part of it.</string>
+    <string name="zusammen_ende_titel_abgelehnt">The person who started the session isn’t allowed to watch this title. You’re watching it on your own now.</string>
     <string name="zusammen_n_dabei">Watch Together: %1$d watching</string>
 </resources>

@@ -37,7 +37,9 @@ import org.bobine.texte.R as TR
  * api/zusammen.go). Im Player ein Knopf: Code erzeugen, Code und
  * Teilnehmer sehen, beenden. In der Suche „Sitzung beitreten". Der
  * Player meldet Abspielen, Pause und Sprünge und übernimmt, was von den
- * anderen kommt ([ZusammenAbgleich]).
+ * anderen kommt ([ZusammenAbgleich]). Startet hier die nächste Folge,
+ * geht die Sitzung mit; startet sie ein anderes Gerät, öffnet
+ * [ZusammenWechsel] sie auch hier.
  */
 
 /** Die Sitzung dieses Telefons — höchstens eine. */
@@ -64,6 +66,8 @@ object ZusammenHier {
                     meldung = when (s.endeGrund) {
                         "aus" -> tx(TR.string.zusammen_ende_aus)
                         "gastgeber" -> if (s.gastgeber) null else tx(TR.string.zusammen_ende_gastgeber)
+                        "kein_zugriff" -> tx(TR.string.zusammen_ende_kein_zugriff)
+                        "titel_abgelehnt" -> tx(TR.string.zusammen_ende_titel_abgelehnt)
                         else -> tx(TR.string.zusammen_ende)
                     }
                     sitzung = null
@@ -97,11 +101,12 @@ object ZusammenHier {
 
 /**
  * Hält den Player bei der Sitzung: meldet, was hier geschieht, und
- * übernimmt den Stand des Servers. [vorherMs]: bei einem Film in Teilen,
- * was vor dem laufenden Teil liegt.
+ * übernimmt den Stand des Servers. [startMs]: wo dieser Titel beginnt
+ * (Gesamtstelle); [vorherMs]: bei einem Film in Teilen, was vor dem
+ * laufenden Teil liegt.
  */
 @Composable
-fun ZusammenAbgleich(player: ExoPlayer?, item: Item, vorherMs: () -> Long) {
+fun ZusammenAbgleich(player: ExoPlayer?, item: Item, startMs: Long, vorherMs: () -> Long) {
     val s = ZusammenHier.sitzung
     val stand = ZusammenHier.stand
     val vorher by rememberUpdatedState(vorherMs)
@@ -110,8 +115,14 @@ fun ZusammenAbgleich(player: ExoPlayer?, item: Item, vorherMs: () -> Long) {
         ZusammenHier.playerOffen(item.id)
         onDispose { ZusammenHier.playerZu(item.id) }
     }
-    // Ein anderer Titel läuft: Die Sitzung gehörte zum alten.
-    LaunchedEffect(item.id, s) { if (s != null && s.itemId != item.id) ZusammenHier.verlassen() }
+    // Ein anderer Titel startet hier (die nächste Folge): Die Sitzung geht
+    // mit. Ein Titel, zu dem ein anderes Gerät sie bringt, öffnet
+    // ZusammenWechsel; ein Trailer oder Extra nimmt sie nicht mit.
+    LaunchedEffect(item.id, s) {
+        if (s == null || s.itemId == item.id || s.wechselZiel != null) return@LaunchedEffect
+        if (item.kind == "movie" || item.kind == "episode") s.titelWechseln(item.id, startMs, pausiert = false)
+        else ZusammenHier.verlassen()
+    }
 
     // Den Stand des Servers übernehmen. Pause und Abspielen immer, die
     // Stelle, sobald der Player lädt oder spielt.
@@ -158,6 +169,25 @@ fun ZusammenAbgleich(player: ExoPlayer?, item: Item, vorherMs: () -> Long) {
             delay(1000)
             anwenden(p, s)
         }
+    }
+}
+
+/**
+ * Ein anderes Gerät hat die Sitzung zum nächsten Titel gebracht: ihn holen
+ * und [onWechsel] mit ihm und der Stelle der Sitzung (Sekunden) rufen.
+ */
+@Composable
+fun ZusammenWechsel(model: BobineViewModel, aktuellId: String, onWechsel: (Item, Double) -> Unit) {
+    val s = ZusammenHier.sitzung
+    val stand = ZusammenHier.stand
+    val wechsel by rememberUpdatedState(onWechsel)
+    LaunchedEffect(s, stand, aktuellId) {
+        val ziel = s?.wechselZiel ?: return@LaunchedEffect
+        if (ziel == aktuellId) { s.titelGeoeffnet(ziel); return@LaunchedEffect }
+        val neu = model.fetch { it.item(ziel).item } ?: return@LaunchedEffect
+        if (ZusammenHier.sitzung !== s || s.wechselZiel != ziel) return@LaunchedEffect
+        s.titelGeoeffnet(ziel)
+        wechsel(neu, (s.sollMs() ?: 0L) / 1000.0)
     }
 }
 

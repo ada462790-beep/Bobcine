@@ -142,6 +142,11 @@ fun PlayerScreen(model: BobineViewModel, start: Abspielen, onClose: () -> Unit) 
 
     // Vollbild und quer gilt für die ganze Wiedergabe, über Folgen hinweg.
     Vollbild()
+    // Gemeinsam schauen: Ein anderes Gerät hat die Sitzung zur nächsten
+    // Folge gebracht — hier mit, an der Stelle der Sitzung (Zusammen.kt).
+    ZusammenWechsel(model, aktuell.id) { neu, ab ->
+        naechstes = null; startAb = null; uebernahme = null; startHinweis = null; teilAb = ab; aktuell = neu
+    }
 
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         // Ein neuer Titel bekommt einen ganz neuen Player samt Zustand —
@@ -837,7 +842,7 @@ private fun Wiedergabe(
     val imFenster = imBildImBild(aktiv = player != null && fehler == null)
     Tasten(player)
     // Gemeinsam schauen: Abspielen, Pause und Sprünge mit den anderen (Zusammen.kt).
-    ZusammenAbgleich(player, item) { (vorher * 1000).toLong() }
+    ZusammenAbgleich(player, item, ((abSekunden ?: item.resumeSeconds) * 1000).toLong()) { (vorher * 1000).toLong() }
     ZusammenMeldung()
 
     /** Die Abschnitte des offenen Felds. */
