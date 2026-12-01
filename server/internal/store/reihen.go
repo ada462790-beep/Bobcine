@@ -361,6 +361,9 @@ func (s *Store) reihenLaden(ctx context.Context) (*reihenStand, error) {
 	}
 	v := &reihenStand{stand: stand, fsStand: fsStand, rtStand: rtStand, roh: alle}
 	v.gruppen = ReihenZusammenfassen(alle, namen, rang)
+	if err := s.reihenAusTMDbErgaenzen(ctx, v.gruppen); err != nil {
+		return nil, err
+	}
 	v.mitglied = make(map[string]int, len(alle))
 	for i, g := range v.gruppen {
 		for _, id := range g.Mitglieder {

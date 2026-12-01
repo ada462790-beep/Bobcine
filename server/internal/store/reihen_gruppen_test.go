@@ -281,3 +281,39 @@ func TestReiheNameBereinigen(t *testing.T) {
 		t.Errorf("ohne Zusatz: %q", got)
 	}
 }
+
+// Cars 1 ohne jede Reihe (keine Sammlung in der NFO, kein film_sammlung),
+// aber mit TMDb-Kennung, die laut Zwischenspeicher zur Sammlung gehört:
+// Er steht trotzdem in der Reihe, an der richtigen Stelle, und ReiheVon
+// findet sie.
+func TestReiheErgaenztAusTMDbTeilen(t *testing.T) {
+	ctx := t.Context()
+	st, film := gruppenStore(t)
+	cars, cars2, cars3 := film("Cars", 2006), film("Cars 2", 2011), film("Cars 3", 2017)
+	if _, err := st.db.ExecContext(ctx, `UPDATE item SET tmdb_id = '920' WHERE id = ?`, cars); err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range []string{cars2, cars3} {
+		if err := st.NFOReiheZuordnen(ctx, "Cars Filmreihe", "87118", id, 2011); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if len(reihenMit(t, st, cars)) != 0 {
+		t.Fatal("ohne Zwischenspeicher sollte Cars noch fehlen")
+	}
+	teile := `[{"tmdbId":920,"titel":"Cars"},{"tmdbId":49013,"titel":"Cars 2"},{"tmdbId":260514,"titel":"Cars 3"}]`
+	if err := st.ReiheTMDbSchreiben(ctx, "87118", "de-CH", teile, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	r := reihenMit(t, st, cars)
+	if len(r) != 1 {
+		t.Fatalf("Cars in %d Reihen", len(r))
+	}
+	if strings.Join(r[0].ItemIDs, ",") != strings.Join([]string{cars, cars2, cars3}, ",") {
+		t.Errorf("Filme: %v", r[0].ItemIDs)
+	}
+	von, err := st.ReiheVon(ctx, cars)
+	if err != nil || von == nil || von.ID != r[0].ID {
+		t.Errorf("ReiheVon: %+v %v", von, err)
+	}
+}
