@@ -313,6 +313,29 @@ Damit der Chromecast den Server findet, muss die Web-App über die
 IP-Adresse im Heimnetz geöffnet sein (etwa `http://192.168.1.20:8097`) oder
 über https mit einem echten Namen. Von unterwegs geht es nicht.
 
+### Chromecast auf iPhone und iPad
+
+In der App für iPhone und iPad steckt dafür das **Google Cast SDK** — ein
+Programm von Google, dessen Quelltext nicht offen ist. Es ist **aus**, bis du
+unter **Ich › Einstellungen › Wiedergabe › Chromecast** einschaltest (gilt
+für dieses Gerät). Vorher startet die App keinen Code von Google.
+
+Eingeschaltet sucht das SDK erst nach Chromecasts, wenn du im Player auf das
+Cast-Symbol tippst; iOS fragt dann nach dem Zugriff aufs lokale Netzwerk.
+Bobine schaltet das Analytics-Protokoll des SDK ab. Nach Googles eigenen
+Angaben schickt das SDK trotzdem Diagnosedaten (etwa zur Leistung) an Google
+und, wenn du seine Bedienelemente benutzt, Angaben zur Bedienung — nicht mit
+deinem Profil verknüpft, ohne Tracking (die Datenschutz-Angaben des SDK
+liegen dem Framework bei). Der Chromecast bekommt dasselbe wie aus dem
+Browser: den Titel und die Adressen von Strom und gewähltem Untertitel mit
+dem Cast-Schlüssel nur für diesen Titel, kein Bild. Den Stand meldet das
+iPhone, solange der Titel auf dem Chromecast läuft.
+
+Wie im Browser braucht der Chromecast eine Adresse, die er erreicht: eine
+IP-Adresse im Heimnetz (einen Namen wie `nas.local` löst das iPhone dafür
+selbst auf) oder https mit einem echten Namen. Von unterwegs geht es nicht.
+Am Mac und auf dem Apple TV gibt es kein Chromecast und kein Cast-SDK.
+
 ## Woran du das prüfen kannst
 
 Der Quelltext liegt offen. Die wichtigsten Stellen:

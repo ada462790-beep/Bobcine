@@ -42,6 +42,11 @@ struct BobineApp: App {
                     // wurde, während die App ruhte, liefert das System jetzt ab.
                     Downloads.shared.vorbereiten()
                     #endif
+                    #if os(iOS)
+                    // Chromecast nur, wenn es in den Einstellungen an ist —
+                    // sonst läuft kein Code von Google (Chromecast.swift).
+                    CastEinstellung.beimStart()
+                    #endif
                     #if DEBUG
                     // Nur für die UI-Tests (TestAnmeldung.swift).
                     if await TestAnmeldung.versuchen(session) { return }

@@ -9,6 +9,14 @@
   Keine Verfolgung, keine Werbekennung, keine Daten an den Entwickler oder
   an Dritte: die App spricht nur mit dem eigenen Server des Haushalts.
   Darum bleiben NSPrivacyCollectedDataTypes und NSPrivacyTrackingDomains leer.
+
+  Ausnahme Chromecast (nur iPhone/iPad, Standard aus): Das Google Cast SDK
+  bringt eine eigene PrivacyInfo.xcprivacy mit (im Framework; Xcode nimmt
+  sie in den Datenschutzbericht auf): Gerätekennung, Diagnosedaten und
+  Bedienung, nicht mit der Person verknüpft, kein Tracking. Bobine startet
+  das SDK erst, wenn Chromecast in den Einstellungen eingeschaltet wird, und
+  schaltet dessen Analytics-Protokoll ab (Bobine/Screens/Chromecast.swift).
+  Die Angaben im App Store („App-Datenschutz") müssen das SDK nennen.
 -->
 <plist version="1.0">
 <dict>

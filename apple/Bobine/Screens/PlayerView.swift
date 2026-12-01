@@ -65,6 +65,9 @@ struct PlayerView: View {
     /// Untertitel-Feld steht dann „Untertitel suchen …".
     @State private var untertitelGeht = false
     @State private var untertitelSuche = false
+    /// Wohin der Chromecast soll — oder warum es nicht geht (Chromecast.swift).
+    /// nil, solange Chromecast aus ist.
+    @State private var castBasis: CastAdresse.Ergebnis?
 
     private var playback: Playback? { folge?.playback }
 
@@ -123,6 +126,18 @@ struct PlayerView: View {
                 einblendungen(playback)
             }
 
+            #if canImport(GoogleCast) && os(iOS)
+            // Läuft dieser Titel auf dem Chromecast, liegt die Fernbedienung
+            // über dem angehaltenen Bild.
+            if let playback, let laufend = Chromecast.shared.laufend,
+               laufend.itemId == playback.item?.id, laufend.fileId == playback.file?.id {
+                CastFernbedienung(cast: Chromecast.shared,
+                                  hierWeiter: { hierWeiterschauen(playback) },
+                                  beenden: { castBeenden(playback) })
+                    .transition(.opacity)
+            }
+            #endif
+
             if let folge, folge.naechster != nil, !folge.imAbspann {
                 UpNextCard(folge: folge, kompakt: false)
                     .padding(24)
@@ -148,6 +163,17 @@ struct PlayerView: View {
         .accessibilityAction(.escape) { close() }
         .task { await begin() }
         .task { if offlineDatei == nil { untertitelGeht = await UntertitelHolen.verfuegbar(session) } }
+        #if canImport(GoogleCast) && os(iOS)
+        // Chromecast: einmal je Player ermitteln, ob und wie der Chromecast
+        // den Server erreicht (ein Name wird dafür aufgelöst).
+        .task(id: Chromecast.shared.aktiv) { await castBasisErmitteln() }
+        // Eben im Player einen Chromecast gewählt: den Titel gleich schicken.
+        .onChange(of: Chromecast.shared.verbunden) { _, jetzt in
+            if jetzt, Chromecast.shared.laufend == nil, let playback, playback.laeuft {
+                Task { await aufChromecast(playback) }
+            }
+        }
+        #endif
         .sheet(isPresented: $untertitelSuche) {
             if let playback, let laufend = playback.item {
                 UntertitelSucheView(itemId: laufend.id, fileId: playback.file?.id,
@@ -257,6 +283,24 @@ struct PlayerView: View {
                 .buttonStyle(.plain)
                 .transition(.opacity)
             }
+            #if canImport(GoogleCast) && os(iOS)
+            // Schon mit einem Chromecast verbunden, als der Player aufging.
+            if Chromecast.shared.verbunden, Chromecast.shared.laufend == nil,
+               case .im? = castBasis, !playback.spieltOffline {
+                Button {
+                    Task { await aufChromecast(playback) }
+                } label: {
+                    Label("Auf \(Chromecast.shared.geraet ?? String(localized: "Chromecast", bundle: .bobine, locale: .bobine)) abspielen",
+                          systemImage: "tv")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.black)
+                        .padding(.horizontal, 16).padding(.vertical, 10)
+                        .background(Capsule().fill(.white))
+                }
+                .buttonStyle(.plain)
+                .transition(.opacity)
+            }
+            #endif
             if feld == nil {
                 spurSymbole(playback)
             }
@@ -312,6 +356,9 @@ struct PlayerView: View {
     /// mit der sich der Vorspann markieren lässt.
     private func spurSymbole(_ playback: Playback) -> some View {
         HStack(spacing: 10) {
+            #if canImport(GoogleCast) && os(iOS)
+            castSymbol(playback)
+            #endif
             // Bei Folgen: „Nächste Folge" und das Folgen-Feld, wie im Browser.
             // Offline weiss nur der Server, welche Folge danach kommt.
             if playback.item?.kind == "episode", !playback.spieltOffline {
@@ -513,6 +560,14 @@ struct PlayerView: View {
     private func close() {
         guard !geschlossen else { return }
         geschlossen = true
+        #if canImport(GoogleCast) && os(iOS)
+        // Läuft der Titel auf dem Chromecast weiter, soll das Schliessen hier
+        // nicht die alte Stelle des angehaltenen Bildes als Stand melden.
+        if let playback, let laufend = Chromecast.shared.laufend,
+           laufend.itemId == playback.item?.id, laufend.fileId == playback.file?.id {
+            playback.seek(to: Chromecast.shared.stelle)
+        }
+        #endif
         Task {
             await folge?.stop()
             // Sprachen und Markierungen können sich geändert haben.
@@ -521,6 +576,70 @@ struct PlayerView: View {
         }
     }
 }
+
+#if canImport(GoogleCast) && os(iOS)
+// MARK: - Chromecast
+
+extension PlayerView {
+    /// Das Cast-Symbol in der Reihe rechts unten: der Knopf des SDK, wenn
+    /// der Chromecast den Server erreicht — sonst ausgegraut, und ein Tipp
+    /// sagt, warum nicht. Offline gibt es nichts zu schicken.
+    @ViewBuilder
+    fileprivate func castSymbol(_ playback: Playback) -> some View {
+        if Chromecast.shared.aktiv, !playback.spieltOffline, let castBasis {
+            switch castBasis {
+            case .im:
+                CastKnopf()
+                    .frame(width: 24, height: 24)
+                    .frame(width: 40, height: 40)
+                    .background(Circle().fill(Chromecast.shared.verbunden ? Theme.accent.opacity(0.75) : .black.opacity(0.45)))
+                    .accessibilityLabel("Auf Chromecast abspielen")
+            case .nicht(let grund):
+                symbol("tv", hilfe: String(localized: "Chromecast hier nicht verfügbar", bundle: .bobine, locale: .bobine), aktiv: false) {
+                    Task { await melde(grund) }
+                }
+                .opacity(0.6)
+            }
+        }
+    }
+
+    fileprivate func castBasisErmitteln() async {
+        guard Chromecast.shared.aktiv, offlineDatei == nil, let eintrag = session.aktiverServer else {
+            castBasis = nil
+            return
+        }
+        let adresse = eintrag.adresse
+        let unterwegs = eintrag.vonUnterwegs
+        castBasis = await Task.detached {
+            CastAdresse.fuer(server: adresse, vonUnterwegs: unterwegs, aufloesen: CastNetz.ipv4)
+        }.value
+    }
+
+    /// Den laufenden Titel auf den verbundenen Chromecast schicken und hier anhalten.
+    fileprivate func aufChromecast(_ playback: Playback) async {
+        guard case .im(let basis)? = castBasis, playback.laeuft, !playback.spieltOffline else { return }
+        let server = await session.client.baseURL
+        if let fehler = await Chromecast.shared.abspielen(playback, client: session.client, server: server, basis: basis) {
+            await melde(fehler)
+        } else {
+            playback.player?.pause()
+        }
+    }
+
+    /// „Hier weiterschauen": Cast beenden, hier an derselben Stelle weiter.
+    fileprivate func hierWeiterschauen(_ playback: Playback) {
+        let sek = Chromecast.shared.beenden()
+        playback.seek(to: sek)
+        playback.player?.play()
+    }
+
+    /// „Beenden": Cast beenden; hier steht das Bild angehalten an der Stelle.
+    fileprivate func castBeenden(_ playback: Playback) {
+        let sek = Chromecast.shared.beenden()
+        playback.seek(to: sek)
+    }
+}
+#endif
 
 /// Wann die Einblendung zurücktritt: erst, wenn ein Bild läuft.
 private struct EinblendeStand: Equatable {

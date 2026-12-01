@@ -26972,6 +26972,258 @@
           }
         }
       }
+    },
+    "Kein Chromecast verbunden." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kein Chromecast verbunden."
+          }
+        },
+        "de-AT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kein Chromecast verbunden."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No Chromecast connected."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No Chromecast connected."
+          }
+        }
+      }
+    },
+    "Läuft auf %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Läuft auf %@"
+          }
+        },
+        "de-AT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Läuft auf %@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Playing on %@"
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Playing on %@"
+          }
+        }
+      }
+    },
+    "Pause" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pause"
+          }
+        },
+        "de-AT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pause"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pause"
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pause"
+          }
+        }
+      }
+    },
+    "Hier weiterschauen" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hier weiterschauen"
+          }
+        },
+        "de-AT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hier weiterschauen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Continue here"
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Continue here"
+          }
+        }
+      }
+    },
+    "Auf %@ abspielen" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auf %@ abspielen"
+          }
+        },
+        "de-AT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auf %@ abspielen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Play on %@"
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Play on %@"
+          }
+        }
+      }
+    },
+    "Auf Chromecast abspielen" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auf Chromecast abspielen"
+          }
+        },
+        "de-AT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auf Chromecast abspielen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Play on Chromecast"
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Play on Chromecast"
+          }
+        }
+      }
+    },
+    "Chromecast hier nicht verfügbar" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chromecast hier nicht verfügbar"
+          }
+        },
+        "de-AT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chromecast hier nicht verfügbar"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chromecast not available here"
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chromecast not available here"
+          }
+        }
+      }
+    },
+    "Chromecast" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chromecast"
+          }
+        },
+        "de-AT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chromecast"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chromecast"
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chromecast"
+          }
+        }
+      }
+    },
+    "Das Cast-Programm von Google steckt in der App, startet aber erst, wenn du Chromecast hier einschaltest, und sucht erst nach Geräten im Heimnetz, wenn du im Player auf das Cast-Symbol tippst. Es schickt Google Diagnosedaten und Angaben dazu, wie du es bedienst. Der Chromecast bekommt den Titel und eine Adresse, die nur diesen einen Titel öffnet." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Cast-Programm von Google steckt in der App, startet aber erst, wenn du Chromecast hier einschaltest, und sucht erst nach Geräten im Heimnetz, wenn du im Player auf das Cast-Symbol tippst. Es schickt Google Diagnosedaten und Angaben dazu, wie du es bedienst. Der Chromecast bekommt den Titel und eine Adresse, die nur diesen einen Titel öffnet."
+          }
+        },
+        "de-AT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Cast-Programm von Google steckt in der App, startet aber erst, wenn du Chromecast hier einschaltest, und sucht erst nach Geräten im Heimnetz, wenn du im Player auf das Cast-Symbol tippst. Es schickt Google Diagnosedaten und Angaben dazu, wie du es bedienst. Der Chromecast bekommt den Titel und eine Adresse, die nur diesen einen Titel öffnet."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Google’s Cast software is built into the app but only starts once you turn on Chromecast here, and it only looks for devices on your home network when you tap the Cast icon in the player. It sends Google diagnostic data and information about how you use it. The Chromecast receives the title and an address that opens only this one title."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Google’s Cast software is built into the app but only starts once you turn on Chromecast here, and it only looks for devices on your home network when you tap the Cast icon in the player. It sends Google diagnostic data and information about how you use it. The Chromecast receives the title and an address that opens only this one title."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

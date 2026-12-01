@@ -9,31 +9,31 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bobine sucht deinen Server im Heimnetz."
+            "value" : "Bobine sucht deinen Server im Heimnetz und, wenn du Chromecast eingeschaltet hast, Chromecast-Geräte."
           }
         },
         "de-AT" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bobine sucht deinen Server im Heimnetz."
+            "value" : "Bobine sucht deinen Server im Heimnetz und, wenn du Chromecast eingeschaltet hast, Chromecast-Geräte."
           }
         },
         "de-CH" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bobine sucht deinen Server im Heimnetz."
+            "value" : "Bobine sucht deinen Server im Heimnetz und, wenn du Chromecast eingeschaltet hast, Chromecast-Geräte."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bobine looks for your server on your home network."
+            "value" : "Bobine looks for your server on your home network and, if you have turned on Chromecast, for Chromecast devices."
           }
         },
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bobine looks for your server on your home network."
+            "value" : "Bobine looks for your server on your home network and, if you have turned on Chromecast, for Chromecast devices."
           }
         }
       }

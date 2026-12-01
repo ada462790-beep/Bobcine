@@ -24,6 +24,12 @@ options:
 packages:
   BobineKit:
     path: BobineKit
+  # Chromecast auf iPhone und iPad (Bobine/Screens/Chromecast.swift). Das
+  # Paket zeigt nur auf Googles fertiges Framework (proprietär, siehe
+  # THIRD_PARTY.md); fest auf eine Fassung, damit jeder Bau dasselbe holt.
+  GoogleCast:
+    url: https://github.com/googlecast/google-cast-ios-sdk
+    exactVersion: 4.8.6
 
 settings:
   base:
@@ -65,6 +71,11 @@ targets:
         destinationFilters: [macOS]
     dependencies:
       - package: BobineKit
+      # Nur für iPhone und iPad: Das SDK gibt es nicht für den Mac. Die
+      # dynamische Fassung bringt ihre Bilder und Texte selbst mit.
+      - package: GoogleCast
+        product: GoogleCastDynamic
+        destinationFilters: [iOS]
     settings:
       base:
         PRODUCT_NAME: Bobine
@@ -121,8 +132,16 @@ targets:
         CFBundleLocalizations: [de-CH, de, de-AT, en, en-GB]
         # Kein fest eingestelltes „Dark" mehr: die App wählt selbst —
         # dunkel, hell oder wie das Gerät (Einstellungen → Darstellung).
+        # Übersetzt in Sprache/InfoPlist.xcstrings.
         NSLocalNetworkUsageDescription: >-
-          Bobine sucht deinen Server im Heimnetz.
+          Bobine sucht deinen Server im Heimnetz und, wenn du Chromecast
+          eingeschaltet hast, Chromecast-Geräte.
+        # Chromecast: die Dienste, nach denen das Cast-SDK sucht — allgemein
+        # und für den Default Media Receiver (CC1AD845). Ohne diese Einträge
+        # findet iOS 14 und neuer keinen Chromecast. Am Mac ohne Wirkung.
+        NSBonjourServices:
+          - _googlecast._tcp
+          - _CC1AD845._googlecast._tcp
         NSAppTransportSecurity:
           NSAllowsLocalNetworking: true
         UIBackgroundModes: [audio]
