@@ -1132,22 +1132,8 @@ class ApiClient(
      */
     fun wunschLoeschen(id: String) { send("DELETE", "/wishes/${enc(id)}") }
 
-    /** Die Verwaltung löscht einen Wunsch aus ihrem Bereich (DELETE /admin/wishes/{id}). */
-    fun wunschLoeschenVerwaltung(id: String) { send("DELETE", "/admin/wishes/${enc(id)}") }
-
-    /** Löschen oder austreten, je nach [art] — siehe [Wish.wegArt]. */
-    fun wunschWeg(id: String, art: WunschWeg) {
-        if (art == WunschWeg.VERWALTUNG) wunschLoeschenVerwaltung(id) else wunschLoeschen(id)
-    }
-
-    /**
-     * Verwaltung: diese Fassung (Datei) für alle zum Standard des Titels
-     * machen (204). Ohne entsperrte Verwaltung antwortet der Server mit
-     * 403 oder 404.
-     */
-    fun fassungAlsStandard(itemId: String, fileId: String) {
-        send("PUT", "/admin/items/${enc(itemId)}/fassung", body = JsonWriter.obj("fileId" to fileId))
-    }
+    // Fremde Wünsche löschen und die Standardfassung eines Titels festlegen
+    // gehören zur Verwaltung — die gibt es nur am Computer, nicht hier.
 
     // ---------------------------------------------------------- Wiedergabe
 

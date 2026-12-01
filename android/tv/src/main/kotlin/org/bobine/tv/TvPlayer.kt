@@ -91,15 +91,14 @@ import org.bobine.core.*
  * Mitteltaste öffnet das Feld, das die Fernbedienung dann für sich hat.
  *
  * Was als Nächstes kommt, entscheidet [AmStueck] in bobine-core, genau wie
- * auf dem Telefon; den Vorspann für eine Serie markiert man im Browser
- * oder am Telefon — der Fernseher hat keinen Entsperr-Dialog dafür.
+ * auf dem Telefon; den Vorspann für eine Serie markiert die Verwaltung am
+ * Computer — auf dem Fernseher gibt es keine Verwaltung.
  */
 @Composable
 internal fun TvPlayer(
     client: ApiClient,
     start: TvAbspielen,
     prefs: Map<String, String>,
-    verwalter: Boolean = false,
     onPref: (String, String) -> Unit,
     onClose: () -> Unit,
 ) {
@@ -171,7 +170,7 @@ internal fun TvPlayer(
         // Ein neuer Titel bekommt einen ganz neuen Player samt Zustand.
         key(aktuell.id, teilLauf) {
             TvWiedergabe(
-                client, aktuell, prefs, verwalter,
+                client, aktuell, prefs,
                 abSekunden = teilAb ?: if (aktuell.id == start.titel.id) startAb else null,
                 // Die gewählte Fassung gilt für ihren Titel, über alle Teile.
                 dateiId = fassungFuer?.takeIf { it.first == aktuell.id }?.second
@@ -260,7 +259,6 @@ private fun TvWiedergabe(
     client: ApiClient,
     item: Item,
     prefs: Map<String, String>,
-    verwalter: Boolean,
     abSekunden: Double?,
     dateiId: String?,
     uebernahme: Pair<List<Track>, Spuren.Wahl>?,
@@ -290,11 +288,10 @@ private fun TvWiedergabe(
     var trickplay by remember { mutableStateOf<Trickplay?>(null) }
     var spultBei by remember { mutableStateOf<Long?>(null) }
     // „Qualität": die Stufe für dieses Gerät (Original, 1080p · 8 Mbit/s …,
-    // Auto), die Fassungen des Titels, welche läuft und welche Standard ist.
+    // Auto), die Fassungen des Titels und welche gerade läuft.
     var stufe by remember { mutableStateOf(Qualitaetswahl.lesen(context)) }
     var fassungen by remember { mutableStateOf<List<MediaFile>>(emptyList()) }
     var fassungId by remember { mutableStateOf<String?>(null) }
-    var standardId by remember { mutableStateOf<String?>(null) }
     var fehler by remember { mutableStateOf<String?>(null) }
     var detail by remember { mutableStateOf<ItemDetail?>(null) }
     var datei by remember { mutableStateOf<MediaFile?>(null) }
@@ -553,7 +550,6 @@ private fun TvWiedergabe(
             vorher = stelle.vorher
             fassungen = Fassungen.liste(d.files)
             fassungId = erste.id
-            standardId = fassungen.firstOrNull()?.id
             // Der Vorspann liegt im ersten Teil; in Teil 2 wäre die Marke falsch.
             // Es gelten die Marken der Fassung, die wirklich läuft (jeDatei).
             val marken = d.marken(erste.id)
@@ -771,23 +767,6 @@ private fun TvWiedergabe(
         val name = Fassungen.namen(fassungen).getOrNull(i) ?: ""
         standSichern()
         onFassung(f.id, stelle, spuren(), wahl, tx(R.string.pl_fassung_x, name))
-    }
-
-    /** Verwaltung: die laufende Fassung für alle zum Standard machen. */
-    fun alsStandard() {
-        val id = fassungId ?: return
-        zumBild()
-        scope.launch {
-            kurzHinweis = try {
-                withContext(Dispatchers.IO) { client.fassungAlsStandard(item.id, id) }
-                standardId = id
-                tx(R.string.pl_gilt_fuer_alle)
-            } catch (e: BobineException) {
-                e.message
-            }
-            delay(2500)
-            kurzHinweis = null
-        }
     }
 
     /** Den Player freigeben und eine laufende Umwandlung gleich beenden. */
@@ -1135,14 +1114,14 @@ private fun TvWiedergabe(
     offen?.let { feld ->
         val abschnitte = when (feld) {
             TvFeld.FOLGEN -> emptyList()
-            // Wie im Browser (qualitaetPanel): oben die Fassungen, darunter
-            // die Stufen fürs Umwandeln, für Verwalter „Diese Fassung als Standard".
+            // Wie im Browser (qualitaetPanel): oben die Fassungen — wählen
+            // darf jeder —, darunter die Stufen fürs Umwandeln. Welche Fassung
+            // für alle zuerst startet, legt die Verwaltung am Computer fest.
             TvFeld.QUALITAET -> buildList {
-                val standard = standardId ?: fassungen.firstOrNull()?.id
                 if (fassungen.size > 1) {
                     val namen = Fassungen.namen(fassungen)
                     add(TvSpurabschnitt(tx(R.string.pl_fassung), fassungen.mapIndexed { i, f ->
-                        TvSpureintrag(if (f.id == standard) namen[i] + " · " + tx(R.string.pl_standard) else namen[i],
+                        TvSpureintrag(namen[i],
                             gewaehlt = f.id == fassungId, onClick = { fassungWechseln(f) })
                     }))
                 }
@@ -1158,10 +1137,6 @@ private fun TvWiedergabe(
                     add(TvSpureintrag(Qualitaet.name(Qualitaet.AUTO), gewaehlt = jetzt == Qualitaet.AUTO,
                         onClick = { qualitaetWaehlen(Qualitaet.AUTO) }))
                 }))
-                if (verwalter && fassungen.size > 1 && fassungId != standard) {
-                    add(TvSpurabschnitt(tx(R.string.pl_fuer_alle), listOf(
-                        TvSpureintrag(tx(R.string.pl_als_standard), gewaehlt = false, onClick = { alsStandard() }))))
-                }
             }
             TvFeld.TON -> listOf(TvSpurabschnitt(tx(R.string.tonspur), Spuren.ton(spuren()).mapIndexed { i, t ->
                 TvSpureintrag(t.anzeigename,

@@ -1442,17 +1442,12 @@ data class Wish(
             else -> Texte.t(Tx.WUNSCH_GESCHICKT)
         }
 
-    /** Was sich mit dem Wunsch tun lässt: den eigenen offenen löschen, einen angeschlossenen verlassen. */
-    val wegArt: WunschWeg? get() = wegArt(verwaltung = false)
-
     /**
-     * Wie der Wunsch wegkommt — wie im Browser (wunschWegKnopf): Die
-     * Verwaltung löscht jeden (der Server prüft, ob er in ihrem Bereich
-     * liegt), wer sich nur angeschlossen hat, tritt aus, wer ihn hat,
-     * löscht den eigenen offenen.
+     * Was sich mit dem Wunsch tun lässt — wie im Browser (wunschWegKnopf):
+     * wer sich nur angeschlossen hat, tritt aus, wer ihn hat, löscht den
+     * eigenen offenen. Fremde Wünsche löscht die Verwaltung am Computer.
      */
-    fun wegArt(verwaltung: Boolean): WunschWeg? = when {
-        verwaltung && !dabei -> WunschWeg.VERWALTUNG
+    val wegArt: WunschWeg? get() = when {
         dabei -> WunschWeg.AUSTRETEN
         mine && state == "open" -> WunschWeg.LOESCHEN
         else -> null
@@ -1489,4 +1484,4 @@ data class Wish(
 }
 
 /** Löschen (eigener offener Wunsch) oder austreten (angeschlossen) — beides `DELETE /wishes/{id}`. */
-enum class WunschWeg { LOESCHEN, AUSTRETEN, VERWALTUNG }
+enum class WunschWeg { LOESCHEN, AUSTRETEN }

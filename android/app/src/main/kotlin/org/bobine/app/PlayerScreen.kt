@@ -239,11 +239,10 @@ private fun Wiedergabe(
     var trickplay by remember { mutableStateOf<Trickplay?>(null) }
     var spultBei by remember { mutableStateOf<Long?>(null) }
     // „Qualität": die Stufe für dieses Gerät (Original, 1080p · 8 Mbit/s …,
-    // Auto), die Fassungen des Titels, welche läuft und welche Standard ist.
+    // Auto), die Fassungen des Titels und welche gerade läuft.
     var stufe by remember { mutableStateOf(Qualitaetswahl.lesen(context)) }
     var fassungen by remember { mutableStateOf<List<MediaFile>>(emptyList()) }
     var fassungId by remember { mutableStateOf<String?>(null) }
-    var standardId by remember { mutableStateOf<String?>(null) }
 
     // Ton und Untertitel: was gewählt ist, und ob das Feld dazu offen ist.
     var wahl by remember { mutableStateOf(Spuren.Wahl()) }
@@ -475,23 +474,6 @@ private fun Wiedergabe(
         onFassung(f.id, stelle, spuren(), wahl, tx(R.string.pl_fassung_x, name))
     }
 
-    /** Verwaltung: die laufende Fassung für alle zum Standard machen. */
-    fun alsStandard() {
-        val id = fassungId ?: return
-        offen = null
-        scope.launch {
-            val r = model.abfragen { it.fassungAlsStandard(item.id, id) }
-            if (r.fehler == null) {
-                standardId = id
-                kurzHinweis = tx(R.string.pl_gilt_fuer_alle)
-            } else {
-                kurzHinweis = r.fehler
-            }
-            delay(2500)
-            kurzHinweis = null
-        }
-    }
-
     /** Den Stand sichern und zu einer anderen Folge wechseln. */
     fun wechseln(neu: Item) {
         if (neu.id == item.id) return
@@ -563,7 +545,6 @@ private fun Wiedergabe(
         vorher = stelle.vorher
         fassungen = Fassungen.liste(d.files)
         fassungId = erste.id
-        standardId = fassungen.firstOrNull()?.id
         // Der Vorspann liegt im ersten Teil; in Teil 2 wäre die Marke falsch.
         // Es gelten die Marken der Fassung, die wirklich läuft (jeDatei).
         val marken = d.marken(erste.id)
@@ -803,15 +784,14 @@ private fun Wiedergabe(
     /** Die Abschnitte des offenen Felds. */
     fun abschnitte(feld: Offen): List<Spurabschnitt> = when (feld) {
         Offen.FOLGEN -> emptyList()
-        // Wie im Browser (qualitaetPanel): oben die Fassungen, darunter die
-        // Stufen fürs Umwandeln, für Verwalter „Diese Fassung als Standard".
+        // Wie im Browser (qualitaetPanel): oben die Fassungen — wählen darf
+        // jeder —, darunter die Stufen fürs Umwandeln. Welche Fassung für
+        // alle zuerst startet, legt die Verwaltung am Computer fest.
         Offen.QUALITAET -> buildList {
-            val standard = standardId ?: fassungen.firstOrNull()?.id
             if (fassungen.size > 1) {
                 val namen = Fassungen.namen(fassungen)
                 add(Spurabschnitt(tx(R.string.pl_fassung), fassungen.mapIndexed { i, f ->
-                    Spureintrag(if (f.id == standard) namen[i] + " · " + tx(R.string.pl_standard) else namen[i],
-                        gewaehlt = f.id == fassungId, onClick = { fassungWechseln(f) })
+                    Spureintrag(namen[i], gewaehlt = f.id == fassungId, onClick = { fassungWechseln(f) })
                 }))
             }
             val quelle = datei?.height
@@ -826,11 +806,6 @@ private fun Wiedergabe(
                 add(Spureintrag(Qualitaet.name(Qualitaet.AUTO), gewaehlt = jetzt == Qualitaet.AUTO,
                     onClick = { qualitaetWaehlen(Qualitaet.AUTO) }))
             }))
-            if (model.isAdmin && fassungen.size > 1) {
-                add(Spurabschnitt(tx(R.string.pl_fuer_alle), listOf(
-                    if (fassungId == standard) Spureintrag(tx(R.string.pl_ist_standard), gedaempft = true)
-                    else Spureintrag(tx(R.string.pl_als_standard), onClick = { alsStandard() }))))
-            }
         }
         Offen.TON -> buildList {
             val ton = Spuren.ton(spuren())

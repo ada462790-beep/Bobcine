@@ -255,11 +255,6 @@
     <string name="neu_und_weitere">und %1$d weitere — alle unter „Filme“ und „Serien“, sortiert nach „Hinzugefügt“.</string>
     <string name="pl_fassung">Fassung</string>
     <string name="pl_qualitaet">Qualität</string>
-    <string name="pl_standard">Standard</string>
-    <string name="pl_fuer_alle">Für alle</string>
-    <string name="pl_ist_standard">Diese Fassung ist der Standard.</string>
-    <string name="pl_als_standard">Diese Fassung als Standard nehmen</string>
-    <string name="pl_gilt_fuer_alle">Gilt jetzt für alle</string>
     <string name="pl_qualitaet_x">Qualität: %1$s</string>
     <string name="pl_fassung_x">Fassung: %1$s</string>
     <string name="zum_beenden_nochmals_zurueck">Zum Beenden nochmals „Zurück“ drücken</string>

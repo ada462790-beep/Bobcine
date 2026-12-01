@@ -40,9 +40,10 @@ import org.bobine.core.WunschWeg
  * Feld, um mir etwas zu wünschen. Der Besitzer sieht den Titel und wer ihn
  * gewünscht hat, sonst nichts.
  *
- * Annehmen und Ablehnen gehören zur Verwaltung, und die gibt es nur im
- * Browser. Hier steht deshalb nur der Stand — löschen kann die Verwaltung
- * einen Wunsch aber auch hier, wie im Browser.
+ * Annehmen, Ablehnen und fremde Wünsche löschen gehören zur Verwaltung,
+ * und die gibt es nur am Computer. Hier steht deshalb nur der Stand; den
+ * eigenen offenen Wunsch löschen oder einen angeschlossenen verlassen
+ * geht auch hier.
  */
 @Composable
 fun WuenscheScreen(model: BobineViewModel, onBack: () -> Unit, onOpen: (String) -> Unit = {}) {
@@ -117,12 +118,12 @@ fun WuenscheScreen(model: BobineViewModel, onBack: () -> Unit, onOpen: (String) 
                 }
             }
             liste.isEmpty() -> item { Text(tx(R.string.noch_keine_wuensche), color = Bobine.label2) }
-            else -> items(liste, key = { it.id }) { w -> WunschZeile(w, model.isAdmin) { weg = w } }
+            else -> items(liste, key = { it.id }) { w -> WunschZeile(w) { weg = w } }
         }
     }
 
     weg?.let { w ->
-        val art = w.wegArt(model.isAdmin) ?: WunschWeg.LOESCHEN
+        val art = w.wegArt ?: WunschWeg.LOESCHEN
         val austreten = art == WunschWeg.AUSTRETEN
         AlertDialog(
             onDismissRequest = { weg = null },
@@ -136,7 +137,7 @@ fun WuenscheScreen(model: BobineViewModel, onBack: () -> Unit, onOpen: (String) 
                     weg = null
                     hinweis = null
                     // 409 nicht_offen: Der Satz des Servers steht dann als Fehler da.
-                    model.send(onDone = { reload++ }) { it.wunschWeg(w.id, art) }
+                    model.send(onDone = { reload++ }) { it.wunschLoeschen(w.id) }
                 }) {
                     Text(tx(if (austreten) R.string.nicht_mehr_wuenschen else R.string.loeschen),
                          color = if (austreten) Bobine.accent else Bobine.bad)
@@ -148,7 +149,7 @@ fun WuenscheScreen(model: BobineViewModel, onBack: () -> Unit, onOpen: (String) 
 }
 
 @Composable
-private fun WunschZeile(w: Wish, verwaltung: Boolean, onWeg: () -> Unit) {
+private fun WunschZeile(w: Wish, onWeg: () -> Unit) {
     Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(w.titelZeile, fontSize = 16.sp)
@@ -159,8 +160,7 @@ private fun WunschZeile(w: Wish, verwaltung: Boolean, onWeg: () -> Unit) {
              modifier = Modifier.clip(CircleShape).background(grund)
                  .padding(horizontal = 10.dp, vertical = 4.dp))
         // Den eigenen offenen Wunsch löschen, einen angeschlossenen verlassen.
-        // Die Verwaltung löscht jeden Wunsch, wie im Browser.
-        w.wegArt(verwaltung)?.let { art ->
+        w.wegArt?.let { art ->
             TextButton(onClick = onWeg) {
                 Text(tx(if (art == WunschWeg.AUSTRETEN) R.string.nicht_mehr_wuenschen else R.string.loeschen),
                      color = Bobine.label2, fontSize = 13.sp)

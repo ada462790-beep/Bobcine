@@ -253,11 +253,6 @@
     <string name="neu_und_weitere">and %1$d more — see all under “Movies” and “TV Shows”, sorted by “Date Added”.</string>
     <string name="pl_fassung">Version</string>
     <string name="pl_qualitaet">Quality</string>
-    <string name="pl_standard">Default</string>
-    <string name="pl_fuer_alle">For everyone</string>
-    <string name="pl_ist_standard">This version is the default.</string>
-    <string name="pl_als_standard">Make this version the default</string>
-    <string name="pl_gilt_fuer_alle">Now applies to everyone</string>
     <string name="pl_qualitaet_x">Quality: %1$s</string>
     <string name="pl_fassung_x">Version: %1$s</string>
     <string name="zum_beenden_nochmals_zurueck">Press Back again to exit</string>

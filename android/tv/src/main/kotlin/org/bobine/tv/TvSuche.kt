@@ -230,11 +230,11 @@ internal fun TvSuche(
 
 /**
  * Die Wünsche: was ich mir gewünscht habe, und wie es steht — dazu ein
- * Feld, um mir etwas zu wünschen. Annehmen und Ablehnen gehören zur
- * Verwaltung, und die gibt es nur im Browser.
+ * Feld, um mir etwas zu wünschen. Annehmen, Ablehnen und fremde Wünsche
+ * löschen gehören zur Verwaltung, und die gibt es nur am Computer.
  */
 @Composable
-internal fun TvWuensche(client: ApiClient, verwaltung: Boolean = false, onOpen: (Item) -> Unit = {}) {
+internal fun TvWuensche(client: ApiClient, onOpen: (Item) -> Unit = {}) {
     var wuensche by remember { mutableStateOf<List<Wish>?>(null) }
     var eingabe by remember { mutableStateOf("") }
     var hinweis by remember { mutableStateOf<String?>(null) }
@@ -300,12 +300,12 @@ internal fun TvWuensche(client: ApiClient, verwaltung: Boolean = false, onOpen: 
         when {
             liste == null -> item { TvLadeZeile() }
             liste.isEmpty() -> item { Text(tx(R.string.noch_keine_wuensche), color = Tv.label2, fontSize = 20.sp) }
-            else -> items(liste, key = { it.id }) { w -> TvWunschZeile(w, verwaltung) { weg = w } }
+            else -> items(liste, key = { it.id }) { w -> TvWunschZeile(w) { weg = w } }
         }
     }
 
     weg?.let { w ->
-        val art = w.wegArt(verwaltung) ?: WunschWeg.LOESCHEN
+        val art = w.wegArt ?: WunschWeg.LOESCHEN
         val austreten = art == WunschWeg.AUSTRETEN
         TvFrage(
             titel = tx(if (austreten) R.string.nicht_mehr_wuenschen_frage else R.string.wunsch_loeschen_frage),
@@ -317,7 +317,7 @@ internal fun TvWuensche(client: ApiClient, verwaltung: Boolean = false, onOpen: 
             hinweis = null
             scope.launch {
                 try {
-                    withContext(Dispatchers.IO) { client.wunschWeg(w.id, art) }
+                    withContext(Dispatchers.IO) { client.wunschLoeschen(w.id) }
                     fehler = null
                 } catch (e: BobineException) {
                     // 409 nicht_offen: Der Satz des Servers sagt, warum.
@@ -331,10 +331,9 @@ internal fun TvWuensche(client: ApiClient, verwaltung: Boolean = false, onOpen: 
 
 /** Ein Wunsch: Titel, von wem, rechts der Stand. Fokussierbar, damit sich die Liste blättern lässt. */
 @Composable
-private fun TvWunschZeile(w: Wish, verwaltung: Boolean, onWeg: () -> Unit) {
+private fun TvWunschZeile(w: Wish, onWeg: () -> Unit) {
     var fokussiert by remember { mutableStateOf(false) }
-    // Die Verwaltung löscht jeden Wunsch, wie im Browser.
-    val art = w.wegArt(verwaltung)
+    val art = w.wegArt
     Row(
         Modifier
             .widthIn(max = 980.dp)

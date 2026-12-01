@@ -3008,10 +3008,11 @@ private fun abgleichWebTests() {
     gleich("Titel darin zählen", listOf("m"), ReihenAuswahl.auswahl(alle, "reloaded", ReihenSortierung.NAME).map { it.id })
     gleich("ohne Akzente", listOf("z"), ReihenAuswahl.auswahl(alle, "cafe", ReihenSortierung.NAME).map { it.id })
 
-    // Wünsche: die Verwaltung löscht jeden.
+    // Wünsche: fremde löscht nur die Verwaltung am Computer — hier nie.
     val fremd = Wish.from(Json.parse("""{"id":"w","title":"T","state":"done","by":"Kim"}"""))
-    pruefe("fremder erledigter Wunsch: sonst nicht löschbar", fremd.wegArt == null)
-    gleich("die Verwaltung löscht ihn", WunschWeg.VERWALTUNG, fremd.wegArt(verwaltung = true))
+    pruefe("fremder erledigter Wunsch: nicht löschbar", fremd.wegArt == null)
+    val fremdOffen = Wish.from(Json.parse("""{"id":"w","title":"T","state":"open","by":"Kim"}"""))
+    pruefe("fremder offener Wunsch: nicht löschbar", fremdOffen.wegArt == null)
     val dabei = Wish.from(Json.parse("""{"id":"w","title":"T","state":"open","by":"Kim","dabei":true}"""))
-    gleich("angeschlossen: austreten, auch für die Verwaltung", WunschWeg.AUSTRETEN, dabei.wegArt(verwaltung = true))
+    gleich("angeschlossen: austreten", WunschWeg.AUSTRETEN, dabei.wegArt)
 }
