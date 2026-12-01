@@ -29,6 +29,8 @@ struct AdminView: View {
     @State private var updateKurz: String?
     /// Zu Hause oder unterwegs, und warum — wie im Browser.
     @State private var netz: NetzStand?
+    /// Die Warteschlange der vorbereiteten Downloads (nur Zahlen).
+    @State private var downloads: DownloadWarteschlange?
     #endif
 
     var body: some View {
@@ -113,6 +115,7 @@ struct AdminView: View {
         .task {
             uebersicht = try? await session.verwaltet { try await session.client.adminOverview() }
             netz = try? await session.verwaltet { try await session.client.adminNetz() }
+            downloads = try? await session.verwaltet { try await session.client.adminDownloads() }
             if session.isOwner {
                 updateKurz = (try? await session.verwaltet { try await session.client.adminUpdate() })?.kurz
             }
@@ -158,7 +161,7 @@ struct AdminView: View {
     /// die Platte reicht und ob die Sicherung läuft.
     @ViewBuilder
     private var serverZustand: some View {
-        if let u = uebersicht, u.platz != nil || u.sicherung != nil {
+        if let u = uebersicht, u.platz != nil || u.sicherung != nil || downloads != nil {
             Section("Server") {
                 if let p = u.platz {
                     LabeledContent("Freier Platz") {
@@ -174,6 +177,12 @@ struct AdminView: View {
                 if let tag = u.sicherung {
                     LabeledContent("Sicherung") {
                         Text(tag.isEmpty ? "noch keine" : "zuletzt \(Sicherung.tagText(tag))")
+                            .foregroundStyle(Theme.label2)
+                    }
+                }
+                if let d = downloads {
+                    LabeledContent("Vorbereitete Downloads") {
+                        Text("\(d.fertig) fertig, \(d.offen) warten")
                             .foregroundStyle(Theme.label2)
                     }
                 }

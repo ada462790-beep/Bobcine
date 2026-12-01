@@ -190,7 +190,7 @@ struct TVPlayerView: View {
     private func qualitaetMenue(_ playback: Playback) -> UIMenu {
         var kinder: [UIMenuElement] = []
         let fassungen = playback.fassungen
-        let standard = playback.standardId ?? fassungen.first?.id
+        let standard = playback.standardId
         if fassungen.count > 1 {
             let namen = Fassungen.namen(fassungen)
             let standardText = String(localized: "Standard", bundle: .bobine, locale: .bobine)

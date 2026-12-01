@@ -67,10 +67,6 @@
   "one": "{n} Video",
   "other": "{n} Videos"
  },
- "{n} Wiedergaben": {
-  "one": "{n} Wiedergabe",
-  "other": "{n} Wiedergaben"
- },
  "mindestens {n} Wiedergaben laufen": {
   "one": "mindestens {n} Wiedergabe läuft",
   "other": "mindestens {n} Wiedergaben laufen"
@@ -82,10 +78,6 @@
  "{n} fehlen": {
   "one": "{n} fehlt",
   "other": "{n} fehlen"
- },
- "{n} laufen": {
-  "one": "{n} läuft",
-  "other": "{n} laufen"
  },
  "{n} neue Folgen": {
   "one": "Neue Folge",
@@ -230,5 +222,17 @@
  "{n} Filme · vollständig": {
   "one": "{n} Film · vollständig",
   "other": "{n} Filme · vollständig"
+ },
+ "mindestens {n} Wiedergaben": {
+  "one": "mindestens {n} Wiedergabe",
+  "other": "mindestens {n} Wiedergaben"
+ },
+ "mindestens {n} laufen": {
+  "one": "mindestens {n} läuft",
+  "other": "mindestens {n} laufen"
+ },
+ "{n} warten auf die Nacht": {
+  "one": "{n} wartet auf die Nacht",
+  "other": "{n} warten auf die Nacht"
  }
 }

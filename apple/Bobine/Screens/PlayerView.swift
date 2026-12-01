@@ -646,7 +646,7 @@ struct SpurenFeld: View {
     @ViewBuilder
     private var qualitaet: some View {
         let fassungen = playback.fassungen
-        let standard = playback.standardId ?? fassungen.first?.id
+        let standard = playback.standardId
         if fassungen.count > 1 {
             let namen = Fassungen.namen(fassungen)
             ueberschrift(String(localized: "Fassung", bundle: .bobine, locale: .bobine))

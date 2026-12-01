@@ -33,19 +33,27 @@ fun zusammenTests(): Pair<Int, List<String>> {
     pruefe("Soll läuft weiter", ZusammenSitzung.sollMs(laeuft, 500, t0 + 2_500) == 63_000L)
     pruefe("Soll pausiert steht", ZusammenSitzung.sollMs(laeuft.copy(pausiert = true), 0, t0 + 9_000) == 60_000L)
     // Innerhalb einer Sekunde: nichts tun.
-    var x = ZusammenSitzung.abgleich(laeuft, 0, 60_700, spielt = true, nurDrift = true, jetzt = t0)
+    var x = ZusammenSitzung.abgleich(laeuft, 0, 60_700, spielt = true, bereit = true, nachSprung = false, jetzt = t0)
     pruefe("kleine Abweichung bleibt", x.nichts)
     // Mehr als eine Sekunde daneben: springen.
-    x = ZusammenSitzung.abgleich(laeuft, 0, 58_000, spielt = true, nurDrift = true, jetzt = t0)
+    x = ZusammenSitzung.abgleich(laeuft, 0, 58_000, spielt = true, bereit = true, nachSprung = false, jetzt = t0)
     pruefe("Drift: springen", x.springenMs == 60_000L && x.spielen == null)
+    // Kurz nach einem Sprung: grössere Toleranz, kein Springen im Kreis.
+    x = ZusammenSitzung.abgleich(laeuft, 0, 58_000, spielt = true, bereit = true, nachSprung = true, jetzt = t0)
+    pruefe("nach Sprung: Toleranz", x.nichts)
+    x = ZusammenSitzung.abgleich(laeuft, 0, 50_000, spielt = true, bereit = true, nachSprung = true, jetzt = t0)
+    pruefe("nach Sprung: weit daneben springt doch", x.springenMs == 60_000L)
     // Pausiert beim Server, hier läuft es: anhalten.
-    x = ZusammenSitzung.abgleich(laeuft.copy(pausiert = true), 0, 60_000, spielt = true, nurDrift = false, jetzt = t0)
+    x = ZusammenSitzung.abgleich(laeuft.copy(pausiert = true), 0, 60_000, spielt = true, bereit = true, nachSprung = false, jetzt = t0)
     pruefe("anhalten", x.spielen == false && x.springenMs == null)
-    // Läuft beim Server, hier pausiert: abspielen (und springen, wenn nötig).
-    x = ZusammenSitzung.abgleich(laeuft, 0, 10_000, spielt = false, nurDrift = false, jetzt = t0 + 1_000)
+    // Läuft beim Server, hier pausiert: abspielen und springen.
+    x = ZusammenSitzung.abgleich(laeuft, 0, 10_000, spielt = false, bereit = true, nachSprung = false, jetzt = t0 + 1_000)
     pruefe("abspielen und springen", x.spielen == true && x.springenMs == 61_000L)
-    // Beim regelmässigen Blick wird ein angehaltener Player nicht angefasst.
-    x = ZusammenSitzung.abgleich(laeuft, 0, 10_000, spielt = false, nurDrift = true, jetzt = t0)
-    pruefe("Drift fasst Pause nicht an", x.nichts)
+    // Der Player lädt noch: Pause gilt trotzdem, die Stelle danach.
+    x = ZusammenSitzung.abgleich(laeuft.copy(pausiert = true), 0, 10_000, spielt = true, bereit = false, nachSprung = false, jetzt = t0)
+    pruefe("Pause auch beim Laden", x.spielen == false && x.springenMs == null)
+    // Pausiert und an der falschen Stelle: auch dann springen.
+    x = ZusammenSitzung.abgleich(laeuft.copy(pausiert = true), 0, 20_000, spielt = false, bereit = true, nachSprung = false, jetzt = t0)
+    pruefe("pausiert springen", x.springenMs == 60_000L && x.spielen == null)
     return n to f
 }

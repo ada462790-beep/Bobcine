@@ -1067,7 +1067,9 @@ async function fetchFor(view) {
                                 meta: await api.adminMetadata().catch(() => null),
                                 wuensche: await api.adminWishes().catch(() => null),
                                 update: voll() ? await api.adminUpdate().catch(() => null) : null,
-                                gruppen: voll() ? await api.adminGroups().catch(() => null) : null };
+                                gruppen: voll() ? await api.adminGroups().catch(() => null) : null,
+                                // Warteschlange der vorbereiteten Downloads (nur Zahlen).
+                                downloads: await api.call('/admin/downloads').catch(() => null) };
     case 'adminUpdate': return api.adminUpdate();
     case 'adminBackups': return api.adminBackups();
     case 'adminUmwandlung': return api.adminUmwandlung();
@@ -2104,10 +2106,12 @@ function viewDetail() {
   // der Knopf, eine andere für alle zum Standard zu machen (früher im
   // Menü „In welcher Qualität?", das es nicht mehr gibt).
   const admin = verwaltungHier();
+  // „Standard" nur, wenn die Verwaltung eine Fassung festgelegt hat
+  // (preferred) — sonst nimmt Bobine einfach die beste, und das ist keine
+  // Festlegung.
   const standardZeile = f => {
-    const i = fassungen.length > 1 ? fassungen.indexOf(f) : -1;
-    if (i < 0) return '';
-    if (i === 0) return `<span class="tech" style="margin:0;flex:none">${tr('Standard')}</span>`;
+    if (fassungen.length < 2 || !fassungen.includes(f)) return '';
+    if (f.preferred) return `<span class="tech" style="margin:0;flex:none">${tr('Standard')}</span>`;
     return admin ? `<button class="btn btn-pill btn-pill--fill" style="height:28px;font-size:.75rem;flex:none" data-fassungstandard="${esc(it.id)}:${esc(f.id)}"
       title="${tr('Diese Qualität für alle als Standard nehmen')}">${tr('Als Standard')}</button>` : '';
   };
@@ -2711,7 +2715,7 @@ function qualitaetPanel(p, zeile, abschnitt) {
   if (fassungen.length > 1) {
     const namen = fassungNamen(fassungen);
     html += abschnitt(tr('Fassung'), fassungen.map((f, i) =>
-      eintrag(f.id === p.fassungId, `data-fassungwahl="${esc(f.id)}"`, namen[i], i === 0 ? tr('Standard') : '')).join(''));
+      eintrag(f.id === p.fassungId, `data-fassungwahl="${esc(f.id)}"`, namen[i], f.preferred ? tr('Standard') : '')).join(''));
   }
   const jetzt = wirksameQualitaet(p.quellHoehe);
   html += abschnitt(tr('Qualität'),
@@ -2721,7 +2725,7 @@ function qualitaetPanel(p, zeile, abschnitt) {
   // Verwalter: die laufende Fassung für alle zum Standard machen — das,
   // was früher im Menü „In welcher Qualität?“ auf der Titelseite stand.
   if (verwaltungHier() && fassungen.length > 1) {
-    html += abschnitt(tr('Für alle'), fassungen[0]?.id === p.fassungId
+    html += abschnitt(tr('Für alle'), fassungen.some(f => f.preferred && f.id === p.fassungId)
       ? `<div class="spuren-hinweis">${tr('Diese Fassung ist der Standard.')}</div>`
       : `<button class="spur" data-pl-standard><span class="spur-name">${tr('Diese Fassung als Standard nehmen')}</span></button>`);
   }
@@ -2851,8 +2855,9 @@ async function fassungAlsStandard() {
   if (!p) return;
   try {
     await api.call(`/admin/items/${encodeURIComponent(p.itemId)}/fassung`, { method: 'PUT', body: { fileId: p.fassungId } });
-    const f = p.fassungen.find(x => x.id === p.fassungId);
-    if (f) p.fassungen = [f, ...p.fassungen.filter(x => x !== f)];
+    const neu = p.fassungen.map(x => ({ ...x, preferred: x.id === p.fassungId }));
+    const f = neu.find(x => x.preferred);
+    if (f) p.fassungen = [f, ...neu.filter(x => x !== f)];
     p.spurenHtml = '';
     patchChrome();
     toast(tr('Gilt jetzt für alle'));
@@ -3201,6 +3206,40 @@ function filmSprung(sek) {
   startPlayer(p.itemId, Math.max(0, Math.min(sek, filmDauer(p) - 2)), p.fassungId);
 }
 
+/* Ob eine Stelle (Sekunden des ganzen Films) ohne neuen Strom erreichbar
+   ist: mpv springt in der Datei, der Browser im schon geladenen Teil. */
+function imPuffer(sek) {
+  const p = S.playing, v = $('#v');
+  if (!p || !v) return false;
+  const s = sek - filmVor(p);
+  if (s < 0 || (p.teile && s >= (p.duration || 0) - 1)) return false;
+  return !!p.mpv || imStrom(v, s - p.offset);
+}
+
+/* Ob das <video> an diese Stelle seines Stroms springen kann: Sie muss
+   geladen sein (buffered) und anspringbar (seekable). Der Strom des
+   Servers kennt keine Byte-Bereiche; Chrome meldet ihn darum als nicht
+   anspringbar (seekable 0–0) und landete bei jedem Sprung am Anfang des
+   Stroms. Firefox springt im Geladenen. */
+function imStrom(v, t) {
+  const drin = r => { for (let i = 0; r && i < r.length; i++) if (t >= r.start(i) && t <= r.end(i)) return true; return false; };
+  return drin(v.buffered) && drin(v.seekable);
+}
+
+/* Wo ein neuer Strom für diese Stelle (Sekunden des ganzen Films) wirklich
+   beginnt: beim Umpacken am Schlüsselbild davor. mpv und ein anderer Teil:
+   genau dort. */
+async function einstieg(sek) {
+  const p = S.playing;
+  if (!p || p.mpv || sek <= 0) return Math.max(0, sek);
+  const vor = filmVor(p);
+  if (p.teile && (sek < vor || sek >= vor + (p.duration || 0) - 1)) return sek;
+  try {
+    const sp = await api.seekPoint(p.fileId, sek - vor, einbrennenVon(p), qualitaetParameter(p.quellHoehe));
+    return vor + (sp?.start ?? (sek - vor));
+  } catch { return sek; }
+}
+
 function zeitleisteText(pos, total) {
   return total ? tr('{pos} von {gesamt}', { pos: clock(pos), gesamt: clock(total) }) : clock(pos);
 }
@@ -3481,6 +3520,9 @@ async function openStream(atSec, { abspielen = false, anhalten = false } = {}) {
   v.src = api.streamURL(p.fileId, p.offset, p.spur, { untertitel: einbrennenVon(p), lauf: p.lauf, qualitaet: qualitaetParameter(p.quellHoehe) });
   untertitelAnwenden();
   v.load();
+  // Während der Fragen oben lief der alte Strom weiter und schrieb seine
+  // Zeit hierher; im neuen steht der Film am Anfang.
+  p.current = 0;
   // load() setzt das Tempo zurück — nach jedem Sprung wieder anlegen.
   v.defaultPlaybackRate = v.playbackRate = p.tempo || 1;
   if (warPausiert) { p.paused = true; patchChrome(); return; }
@@ -5478,6 +5520,18 @@ function metaZeile(m) {
   return m.imdb?.configured ? tr('TMDb und OMDb hinterlegt') : tr('TMDb hinterlegt');
 }
 
+/* Die Warteschlange der vorbereiteten Downloads — nur Zahlen, keine Titel
+   und keine Profile (GET /admin/downloads). */
+function downloadKachel(dl) {
+  if (!dl) return '';
+  const offen = (dl.wartenDringend || 0) + (dl.wartenHatZeit || 0) + (dl.laufend || 0);
+  const unten = !dl.moeglich ? tr('Vorbereiten ist auf diesem Server nicht möglich')
+    : [dl.wartenHatZeit ? tr('{n} warten auf die Nacht', { n: dl.wartenHatZeit }) : '',
+       dl.grenzeBytes ? tr('{belegt} von {grenze} belegt', { belegt: groesse(dl.belegtBytes) || '0 MB', grenze: groesse(dl.grenzeBytes) }) : '']
+      .filter(Boolean).join(' · ');
+  return stat(tr('Vorbereitete Downloads'), tr('{fertig} fertig, {offen} warten', { fertig: dl.fertig || 0, offen }), unten);
+}
+
 function viewAdmin() {
   const d = S.data || {};
   const c = d.cleanup || {};
@@ -5487,8 +5541,8 @@ function viewAdmin() {
   return shell(`<div class="wrap wrap--flat wrap--verwaltung">
     ${ohead(tr('Verwaltung'), `Bobine ${esc(d.version)} · ${laufzeitText(d.uptimeMs)} · ${tr('nur für dich sichtbar')}`, null)}
     <div class="kacheln" style="margin-top:28px">
-      ${stat(tr('Gerade aktiv'), tr('{n} Wiedergaben', { n: load.total || 0 }),
-        load.transcodes ? tr('{n} davon umgewandelt', { n: load.transcodes }) : tr('alle direkt'))}
+      ${stat(tr('Gerade aktiv'), load.total ? tr('mindestens {n} Wiedergaben', { n: load.total }) : tr('keine Wiedergabe'),
+        load.transcodes ? tr('mindestens {n} davon umgewandelt', { n: load.transcodes }) : tr('alle direkt'))}
       ${stat(tr('Bibliotheken'), String((d.libraries || []).length),
         tr('{n} Titel', { n: (d.libraries || []).reduce((n, l) => n + l.count, 0) }))}
       ${stat(tr('Konten'), String(d.accounts || 0), tr('im Haushalt'))}
@@ -5498,6 +5552,7 @@ function viewAdmin() {
         d.platz.datenMB < 5120 ? tr('knapp — bald aufräumen') : tr('für Datenbank und Bilder')) : ''}
       ${voll() ? stat(tr('Sicherung'), d.sicherung ? tagText(d.sicherung) : tr('noch keine'),
         tr('die letzten zwei bleiben')) : ''}
+      ${downloadKachel(d.downloads)}
     </div>
     <p class="t-sub c-2" style="margin:22px 0 0;display:flex;align-items:center;gap:8px">
       ${svg(I.lock, 14, 2.2)}${tr('Bobine zeigt nicht, wer was schaut. Verlauf und Bewertungen gehören jeder Person selbst.')}</p>
@@ -5525,7 +5580,8 @@ function viewAdmin() {
       </div>
       <div>
         ${grp(tr('System'),
-          linkRow(tr('Aktive Wiedergaben'), tr('{n} laufen', { n: load.total || 0 }), 'sessions') +
+          // Der Zähler ist bewusst grob (Stufen 0, 1, 5, 10, 20, 50 — last_grob.go).
+          linkRow(tr('Aktive Wiedergaben'), load.total ? tr('mindestens {n} laufen', { n: load.total }) : tr('keine'), 'sessions') +
           linkRow(tr('Protokoll'), tr('ansehen'), 'logs') +
           (voll() ? linkRow(tr('Updates'), updateKurz(d.update, d.version), 'adminUpdate') : '') +
           (voll() ? linkRow(tr('Sicherung'), d.sicherung ? tr('zuletzt {wann}', { wann: tagText(d.sicherung) }) : tr('noch keine'), 'adminBackups') : '') +
@@ -7977,15 +8033,14 @@ function seekTo(sec) {
   // Liegt die Stelle in dem, was schon da ist, reicht ein Sprung im Video.
   // Sonst muss der Server neu ansetzen.
   //
-  // Massgeblich ist buffered — also das, was wirklich da ist.
+  // Massgeblich ist buffered — also das, was wirklich da ist —, und
+  // zugleich seekable (imStrom).
   //
-  // Weder duration noch seekable taugen: ein laufender Strom hat keine
-  // Länge, und der Browser meldet für beide gern Unendlich. Danach zu
+  // Weder duration noch seekable allein taugen: ein laufender Strom hat
+  // keine Länge, und der Browser meldet für beide gern Unendlich. Danach zu
   // gehen hiesse, jeden Sprung nach vorn für erreichbar zu halten — und
   // der Film bliebe stehen, wo er war.
-  const end = v.buffered && v.buffered.length
-    ? v.buffered.end(v.buffered.length - 1) : 0;
-  const inStream = sec >= p.offset && sec <= p.offset + end;
+  const inStream = imStrom(v, sec - p.offset);
 
   if (inStream) {
     v.currentTime = sec - p.offset;
@@ -9033,7 +9088,7 @@ async function boot() {
 // Die Hilfen dieser Datei für die Module der Fenster (fenster.js).
 Object.assign(FU, { S, esc, svg, I, toast, artOf, posterCard, shell, loading, go, load, render, PLAY, rueckfrage, leer });
 zusammenAnbinden({ S, toast, neuZeichnen: () => render(), filmPos: () => (S.playing ? filmPos(S.playing) : 0),
-  springen: sek => filmSprung(sek), starten: (id, sek, anhalten) => startPlayer(id, sek, null, { anhalten }) });
+  springen: sek => filmSprung(sek), imPuffer, einstieg, starten: (id, sek, anhalten) => startPlayer(id, sek, null, { anhalten }) });
 
 // Wechselt die Sprache (Ich › Einstellungen, ein anderes Profil, die
 // Verwaltung), zeichnet die Oberfläche neu – ohne die Seite neu zu laden.

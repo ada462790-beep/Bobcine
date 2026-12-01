@@ -17,8 +17,8 @@ import AVFoundation
 // darf. Danach geht alles über einen WebSocket: Abspielen, Pause und Sprünge
 // an alle, die letzte Aktion beim Server gilt. Der Server stempelt jeden
 // Stand mit seiner Uhr; daraus rechnet jedes Gerät, wo der Film jetzt sein
-// müsste, und springt still nach, wenn es mehr als eine Sekunde daneben
-// liegt. Den Fortschritt schreibt jedes Gerät wie immer für sein eigenes
+// müsste. Pause und Abspielen gleicht es immer an, die Stelle mit einem
+// stillen Sprung, wenn sie mehr als eine Sekunde daneben liegt. Den Fortschritt schreibt jedes Gerät wie immer für sein eigenes
 // Profil — dafür sorgt `Playback`, hier geschieht dazu nichts.
 //
 // Dieselbe Logik wie in bobine-core (Zusammen.kt) und web/zusammen.js.
@@ -195,11 +195,13 @@ public final class ZusammenSitzung {
     @ObservationIgnored private let client: APIClient
     /// Uhr des Servers minus eigene Uhr, in Millisekunden.
     @ObservationIgnored private var versatzMs: Int64
-    /// Bis dahin sind Ereignisse des Players Folgen des eigenen Abgleichs.
-    @ObservationIgnored private var ruheBis = Date.distantPast
-    @ObservationIgnored private var letzterSprung = Date.distantPast
-    /// Eben selbst gesendet: Der neue Stand ist unterwegs, der alte gilt nicht mehr.
-    @ObservationIgnored private var gesendetBis = Date.distantPast
+    /// Bis dahin gilt nach einem Sprung eine grössere Toleranz — sonst
+    /// spränge ein Gerät, das zum Laden etwas braucht, im Kreis.
+    @ObservationIgnored private var ruhigBis = Date.distantPast
+    /// Ein Sprung, den der Abgleich selbst angestossen hat: Ziel und bis wann
+    /// sein Echo vom Player erwartet wird. Nur dieses Echo geht nicht hinaus.
+    @ObservationIgnored private var eigenerSprungMs: Int64 = -1
+    @ObservationIgnored private var eigenerSprungBis = Date.distantPast
     /// Erst nach dem ersten Abgleich meldet dieses Gerät eigene Aktionen —
     /// sonst schickte ein Gast beim Start seinen eigenen Stand an alle.
     @ObservationIgnored private var angeglichen = false
@@ -212,6 +214,7 @@ public final class ZusammenSitzung {
     @ObservationIgnored private weak var player: AVPlayer?
     @ObservationIgnored private var rateBeobachter: NSKeyValueObservation?
     @ObservationIgnored private var sprungBeobachter: NSObjectProtocol?
+    @ObservationIgnored private var bereitBeobachter: NSKeyValueObservation?
     #endif
 
     public var beendet: Bool { endeGrund != nil }
@@ -245,20 +248,34 @@ public final class ZusammenSitzung {
 
     // MARK: Melden
 
-    /// Der Player hat angefangen oder aufgehört zu spielen — durch jemanden hier.
+    /// Der Player hat angefangen oder aufgehört zu spielen. Stimmt das mit
+    /// dem Stand überein, war es der Abgleich selbst (oder es ist ohnehin
+    /// so) — sonst hat jemand hier gedrückt, und es geht an alle.
     public func lokalGespielt(_ spielt: Bool, positionMs: Int64) {
-        guard angeglichen, Date() >= ruheBis else { return }
+        guard angeglichen else { return }
         if let st = stand, st.pausiert == !spielt { return }
-        gesendetBis = Date().addingTimeInterval(1)
-        let text = ZusammenSitzung.text(["art": spielt ? "play" : "pause", "positionMs": max(0, positionMs)])  // sprache: fest (Kennung des Servers)
-        Task { await senden(text) }
+        melden(spielt ? "play" : "pause", positionMs: positionMs)  // sprache: fest (Kennung des Servers)
     }
 
-    /// Jemand hier hat gespult.
+    /// Der Player ist gesprungen: Ausser dem Echo eines eigenen Abgleichs
+    /// hat jemand hier gespult.
     public func lokalGesprungen(positionMs: Int64) {
-        guard angeglichen, Date() >= ruheBis else { return }
-        gesendetBis = Date().addingTimeInterval(1)
-        let text = ZusammenSitzung.text(["art": "seek", "positionMs": max(0, positionMs)])  // sprache: fest (Kennung des Servers)
+        guard angeglichen else { return }
+        if Date() < eigenerSprungBis, abs(positionMs - eigenerSprungMs) < 500 {
+            eigenerSprungBis = .distantPast
+            return
+        }
+        ruhigBis = Date().addingTimeInterval(3)
+        melden("seek", positionMs: positionMs)  // sprache: fest (Kennung des Servers)
+    }
+
+    private func melden(_ art: String, positionMs: Int64) {
+        let pos = max(0, positionMs)
+        // Bis die Antwort des Servers da ist, gilt die eigene Aktion schon
+        // hier — sonst holte der nächste Abgleich den alten Stand zurück.
+        let pausiert = art == "pause" ? true : art == "play" ? false : (stand?.pausiert ?? false)  // sprache: fest (Kennung des Servers)
+        stand = ZusammenStand(positionMs: pos, pausiert: pausiert, zeitMs: ZusammenSitzung.jetztMs() + versatzMs)
+        let text = ZusammenSitzung.text(["art": art, "positionMs": pos])  // sprache: fest (Kennung des Servers)
         Task { await senden(text) }
     }
 
@@ -398,11 +415,17 @@ public final class ZusammenSitzung {
             let pos = ZusammenSitzung.ms(neu.currentTime().seconds)
             Task { @MainActor in self?.lokalGesprungen(positionMs: pos) }
         }
+        // Fertig geladen: den letzten Stand anwenden, auch einen, der
+        // während des Ladens kam.
+        bereitBeobachter = neu.observe(\.currentItem?.status, options: [.new]) { [weak self] p, _ in
+            guard p.currentItem?.status == .readyToPlay else { return }
+            Task { @MainActor in self?.abgleichen() }
+        }
         drift?.cancel()
         drift = Task { [weak self] in
             while !Task.isCancelled {
-                try? await Task.sleep(for: .seconds(2))
-                self?.abgleichen(nurDrift: true)
+                try? await Task.sleep(for: .seconds(1))
+                self?.abgleichen()
             }
         }
         abgleichen()
@@ -413,30 +436,33 @@ public final class ZusammenSitzung {
         rateBeobachter = nil
         if let b = sprungBeobachter { NotificationCenter.default.removeObserver(b) }
         sprungBeobachter = nil
+        bereitBeobachter?.invalidate()
+        bereitBeobachter = nil
         drift?.cancel()
         drift = nil
         player = nil
     }
 
-    /// Den Stand des Servers auf den Player übertragen. `nurDrift`: der
-    /// regelmässige Blick, ob der Film noch mitläuft — dann nur springen,
-    /// und nicht öfter als alle fünf Sekunden.
-    public func abgleichen(nurDrift: Bool = false) {
-        guard let p = player, let st = stand, p.currentItem?.status == .readyToPlay else { return }
-        if nurDrift && Date() < gesendetBis { return }
-        let jetzt = ZusammenSitzung.jetztMs()
+    /// Den Stand des Servers auf den Player übertragen — bei jedem neuen
+    /// Stand, wenn der Player bereit wird, und jede Sekunde. Pause und
+    /// Abspielen immer (auch während der Player lädt), die Stelle, sobald er
+    /// bereit ist.
+    public func abgleichen() {
+        guard let p = player, let st = stand else { return }
+        let bereit = p.currentItem?.status == .readyToPlay
         let a = ZusammenSitzung.abgleich(st, versatzMs: versatzMs, istMs: ZusammenSitzung.ms(p.currentTime().seconds),
-                              spielt: p.rate > 0, nurDrift: nurDrift, jetztMs: jetzt)
-        if nurDrift, a.springenMs != nil, Date().timeIntervalSince(letzterSprung) < 5 { return }
-        if !a.nichts { ruheBis = Date().addingTimeInterval(1.5) }
+                              spielt: p.rate > 0, bereit: bereit, nachSprung: Date() < ruhigBis,
+                              jetztMs: ZusammenSitzung.jetztMs())
         if let ms = a.springenMs {
-            letzterSprung = Date()
+            ruhigBis = Date().addingTimeInterval(3)
+            eigenerSprungMs = ms
+            eigenerSprungBis = Date().addingTimeInterval(3)
             p.seek(to: CMTime(value: ms, timescale: 1000), toleranceBefore: .zero, toleranceAfter: .zero)
         }
         if let spielen = a.spielen {
             if spielen { p.play() } else { p.pause() }
         }
-        angeglichen = true
+        if bereit { angeglichen = true }
     }
     #endif
 
@@ -453,22 +479,23 @@ public final class ZusammenSitzung {
         st.positionMs + (st.pausiert ? 0 : max(0, jetztMs + versatzMs - st.zeitMs))
     }
 
-    /// Der reine Abgleich, ohne Zustand — so lässt er sich prüfen.
+    /// Der reine Abgleich, ohne Zustand — so lässt er sich prüfen. Pause und
+    /// Abspielen gelten immer; die Stelle nur, wenn der Player `bereit` ist,
+    /// und kurz nach einem Sprung (`nachSprung`) erst ab 2,5 Sekunden.
     public nonisolated static func abgleich(_ st: ZusammenStand, versatzMs: Int64, istMs: Int64, spielt: Bool,
-                                            nurDrift: Bool, jetztMs: Int64) -> ZusammenAbgleich {
-        if nurDrift && (st.pausiert || !spielt) { return ZusammenAbgleich(springenMs: nil, spielen: nil) }
-        let soll = sollMs(st, versatzMs: versatzMs, jetztMs: jetztMs)
-        let springen: Int64? = abs(soll - istMs) > 1000 ? soll : nil
+                                            bereit: Bool, nachSprung: Bool, jetztMs: Int64) -> ZusammenAbgleich {
         let spielen: Bool?
-        if nurDrift {
-            spielen = nil
-        } else if st.pausiert && spielt {
+        if st.pausiert && spielt {
             spielen = false
         } else if !st.pausiert && !spielt {
             spielen = true
         } else {
             spielen = nil
         }
+        guard bereit else { return ZusammenAbgleich(springenMs: nil, spielen: spielen) }
+        let soll = sollMs(st, versatzMs: versatzMs, jetztMs: jetztMs)
+        let grenze: Int64 = nachSprung ? 2500 : 1000
+        let springen: Int64? = abs(soll - istMs) > grenze ? soll : nil
         return ZusammenAbgleich(springenMs: springen, spielen: spielen)
     }
 

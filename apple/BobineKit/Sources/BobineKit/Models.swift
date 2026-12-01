@@ -1770,6 +1770,21 @@ public struct Uebersicht: Codable, Sendable {
     public let sicherung: String?
 }
 
+/// Die Warteschlange der vorbereiteten Downloads (GET /admin/downloads) —
+/// nur Zahlen, keine Titel und keine Profile.
+public struct DownloadWarteschlange: Codable, Sendable {
+    public let wartenDringend: Int
+    public let wartenHatZeit: Int
+    public let laufend: Int
+    public let fertig: Int
+    public let belegtBytes: Int64
+    public let grenzeBytes: Int64
+    public let moeglich: Bool
+
+    /// Was noch wartet oder gerade vorbereitet wird.
+    public var offen: Int { wartenDringend + wartenHatZeit + laufend }
+}
+
 // MARK: - Updates (nur der Besitzer)
 
 /// Was der Besitzer festlegt: täglich nachsehen, und ob Bobine sich im

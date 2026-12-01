@@ -1696,10 +1696,6 @@
   "other": "{n} videos"
  },
  "{n} Vorschläge – mit den Pfeiltasten auswählen": "{n} suggestions – use the arrow keys to choose",
- "{n} Wiedergaben": {
-  "one": "{n} stream",
-  "other": "{n} streams"
- },
  "mindestens {n} Wiedergaben laufen": {
   "one": "at least {n} stream playing",
   "other": "at least {n} streams playing"
@@ -1712,7 +1708,6 @@
   "one": "{n} as watched",
   "other": "{n} as watched"
  },
- "{n} davon umgewandelt": "{n} of them converted",
  "{n} doppelte Wünsche zusammengeführt": {
   "one": "Merged {n} duplicate request",
   "other": "Merged {n} duplicate requests"
@@ -1727,7 +1722,6 @@
  },
  "{n} in Bobine aufgelöst (bleiben aufgelöst)": "{n} dissolved in Bobine (stay dissolved)",
  "{n} insgesamt, nichts offen": "{n} in total, none open",
- "{n} laufen": "{n} playing",
  "{n} laufen · Last {last} — beenden, wenn der Server zu viel rechnet": "{n} playing · load {last} — stop streams if the server is working too hard",
  "{n} mit nur einem Film in Bobine": "{n} with only one movie in Bobine",
  "{n} neu": "{n} new",
@@ -1877,5 +1871,18 @@
  "Sitzung verlassen": "Leave Session",
  "Verbindet …": "Connecting …",
  "du": "you",
- "hat gestartet": "started it"
+ "hat gestartet": "started it",
+ "mindestens {n} Wiedergaben": {
+  "one": "at least {n} stream",
+  "other": "at least {n} streams"
+ },
+ "mindestens {n} laufen": "at least {n} playing",
+ "mindestens {n} davon umgewandelt": "at least {n} of them converted",
+ "keine Wiedergabe": "no streams",
+ "{n} warten auf die Nacht": {
+  "one": "{n} waiting for tonight",
+  "other": "{n} waiting for tonight"
+ },
+ "{belegt} von {grenze} belegt": "{belegt} of {grenze} used",
+ "Vorbereiten ist auf diesem Server nicht möglich": "Preparing isn’t possible on this server"
 }

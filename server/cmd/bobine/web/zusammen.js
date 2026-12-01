@@ -12,8 +12,10 @@
  * der Suchseite) und schauen denselben Titel. Abspielen, Pause und Spulen
  * gehen über einen WebSocket an alle; jeder darf steuern, die letzte
  * Aktion beim Server gilt. Aus dem Stand des Servers (Stelle + Uhrzeit des
- * Servers) rechnet jedes Gerät, wo der Film sein müsste, und springt still
- * nach, wenn es mehr als eine Sekunde daneben liegt.
+ * Servers) rechnet jedes Gerät, wo der Film sein müsste, und gleicht sich
+ * an: Pause und Abspielen immer, die Stelle mit einem stillen Sprung (wo
+ * möglich im schon geladenen Teil, sonst mit einem neuen Strom) und kleine
+ * Abweichungen mit einem um höchstens fünf Prozent anderen Tempo.
  *
  * app.js braucht davon nur ein paar Andockstellen: den Knopf im Player
  * (zusammenKnopf), das Video (zusammenVideo), Sprünge (zusammenSprung),
@@ -25,9 +27,19 @@ import { api } from './api.js';
 import { tr } from './sprache.js';
 import { escH, fenster, meldung, fehlerText, beschaeftigt } from './fenster.js';
 
-// Abweichung, ab der nachgesprungen wird, und Pausen dazwischen.
-const DRIFT_SEK = 1;
-const DRIFT_RUHE_MS = 5000;
+// Abweichung (Sekunden), ab der nachgesprungen wird — kurz nach einem
+// Sprung etwas mehr, damit das Gerät nicht im Kreis springt.
+const SPRUNG_SEK = 1;
+const SPRUNG_SEK_DANACH = 2.5;
+const SPRUNG_RUHE_MS = 3000;
+// Ein Sprung, der einen neuen Strom braucht, höchstens so oft.
+const LADEN_RUHE_MS = 8000;
+// Kleine Abweichungen holt das Tempo auf (höchstens ±5 %): ab TEMPO_AB,
+// bis sie unter TEMPO_BIS liegt.
+const TEMPO_AB = 0.3;
+const TEMPO_BIS = 0.1;
+const TEMPO_MAX = 0.05;
+const BLICK_MS = 1000;
 const PING_MS = 25000;
 const ZEICHEN = '<circle cx="9" cy="8" r="3.2"/><circle cx="16.5" cy="9.5" r="2.6"/><path d="M3.5 19c.6-3.2 2.9-5 5.5-5s4.9 1.8 5.5 5"/><path d="M14.5 14.3c.6-.2 1.3-.3 2-.3 2.2 0 4 1.5 4.5 4.3"/>';
 
@@ -114,9 +126,17 @@ function knopfAuffrischen() {
 /* ---------------------------------------------------------------- Sitzung */
 
 function senden(nachricht) {
-  if (z?.ws?.readyState !== WebSocket.OPEN) return;
-  z.ws.send(JSON.stringify(nachricht));
-  if (nachricht.positionMs !== undefined) z.gesendetBis = Date.now() + 1000;
+  const s = z;
+  if (s?.ws?.readyState !== WebSocket.OPEN) return false;
+  s.ws.send(JSON.stringify(nachricht));
+  // Eigene Aktion: Bis die Antwort des Servers da ist, gilt sie schon hier
+  // — sonst holte der nächste Abgleich den alten Stand zurück.
+  if (nachricht.positionMs !== undefined) {
+    s.stand = { positionMs: nachricht.positionMs,
+      pausiert: nachricht.art === 'pause' ? true : nachricht.art === 'play' ? false : !!s.stand?.pausiert,
+      zeitMs: Date.now() + (s.versatz || 0) };
+  }
+  return true;
 }
 
 function verbinden(ticket) {
@@ -132,7 +152,14 @@ function verbinden(ticket) {
     try { m = JSON.parse(e.data); } catch { return; }
     if (m.jetztMs) s.versatz = m.jetztMs - Date.now();
     switch (m.art) {
-      case 'stand': s.stand = m.stand; anwenden(); break;
+      case 'stand': {
+        // Ein echter Wechsel (Sprung, Pause) darf sofort einen neuen Strom laden.
+        const alt = s.stand;
+        if (!alt || !m.stand || alt.pausiert !== m.stand.pausiert || Math.abs(sollPosition(alt) - sollPosition(m.stand)) > 0.5) s.letztesLaden = 0;
+        s.stand = m.stand;
+        anwenden();
+        break;
+      }
       case 'teilnehmer': s.teilnehmer = m.teilnehmer || []; tafelZeichnen(); knopfAuffrischen(); break;
       case 'code': s.code = m.code; s.bisMs = m.bisMs; tafelZeichnen(); break;
       case 'ende': beendet(m.grund); break;
@@ -157,11 +184,13 @@ function starten(d, gastgeber) {
   verlassen(false);
   z = { sitzung: d.sitzung, itemId: d.itemId, gastgeber, code: d.code || '', bisMs: d.bisMs || 0,
     stand: d.stand || null, teilnehmer: [], versatz: (d.jetztMs || Date.now()) - Date.now(),
-    ruheBis: 0, gesendetBis: 0, letzterSprung: 0, versuche: 0, ws: null, ping: null, drift: null };
+    lokalBis: 0, ruhigBis: 0, letztesLaden: 0, ladeStart: 0, ladeDauer: 1.5, tempoAn: false,
+    sucht: false, warten: null, wartenZeit: null, versucht: null, sprung: null,
+    versuche: 0, ws: null, ping: null, drift: null };
   const s = z;
   verbinden(d.ticket);
   s.ping = setInterval(() => senden({ art: 'ping' }), PING_MS);
-  s.drift = setInterval(() => { if (z === s) anwenden(true); }, 2000);
+  s.drift = setInterval(() => { if (z === s) anwenden(); }, BLICK_MS);
 }
 
 /* Die Sitzung verlassen — als Gastgeber beendet das sie für alle. */
@@ -172,6 +201,10 @@ function verlassen(melden = true) {
   z = null;
   clearInterval(s.ping);
   clearInterval(s.drift);
+  clearTimeout(s.wartenZeit);
+  clearTimeout(s.sprung?.zeit);
+  // Das angeglichene Tempo zurück auf das gewählte.
+  if (s.tempoAn) tempoSetzen(s, 0);
   try { s.ws?.close(1000); } catch {}
   tafel?.close();
   knopfAuffrischen();
@@ -192,32 +225,111 @@ function sollPosition(st) {
   return (st.positionMs + laeuft) / 1000;
 }
 
-/* Den Stand des Servers auf den eigenen Player übertragen. nurDrift: der
-   regelmässige Blick, ob der Film noch mitläuft. */
-function anwenden(nurDrift = false) {
+/* Ob gerade ein neuer Strom anläuft. Was das Video dabei an Pause und
+   Abspielen meldet, hat niemand gedrückt. mpv meldet keinen readyState. */
+const laedtNeu = (p, v) => (p.mpv ? !!p.loading : v.readyState < 1);
+
+const spielt = s => A?.S?.view === 'player' && A.S.playing && A.S.playing.itemId === s.itemId;
+
+/* Das Tempo leicht anpassen (Abweichung um faktor, 0 = wie gewählt). */
+function tempoSetzen(s, faktor) {
+  const v = document.getElementById('v'), p = A?.S?.playing;
+  if (!v || !p) return;
+  const soll = Math.round((p.tempo || 1) * (1 + faktor) * 100) / 100;
+  s.tempoAn = faktor !== 0;
+  if (Math.abs(v.playbackRate - soll) > 0.001) v.playbackRate = soll;
+}
+
+/* Den Stand des Servers auf den eigenen Player übertragen. Läuft bei jedem
+   neuen Stand, nach dem Laden eines Stroms und jede Sekunde. */
+function anwenden() {
   const s = z, p = A?.S?.playing, v = document.getElementById('v');
-  if (!s?.stand || !p || p.itemId !== s.itemId || !v || A.S.view !== 'player') return;
-  // Eben selbst gesendet: Der neue Stand ist unterwegs, der alte gilt nicht mehr.
-  if (nurDrift && (p.loading || s.stand.pausiert || v.paused || Date.now() < s.gesendetBis)) return;
-  const soll = sollPosition(s.stand);
-  const springen = Math.abs(soll - A.filmPos()) > DRIFT_SEK && (!nurDrift || Date.now() - s.letzterSprung > DRIFT_RUHE_MS);
-  const anhalten = s.stand.pausiert && !v.paused;
-  const spielen = !s.stand.pausiert && v.paused;
-  if (!springen && !anhalten && !spielen) return;
-  // Eigene Ereignisse, die das hier auslöst, nicht wieder senden.
-  s.ruheBis = Date.now() + 1500;
-  if (springen) {
-    s.letzterSprung = Date.now();
-    s.selbst = true;
-    try { A.springen(soll); } finally { s.selbst = false; }
+  if (!s?.stand || !p || !v || !spielt(s)) return;
+  const st = s.stand, jetzt = Date.now();
+  if (s.sucht) return; // ein neuer Strom wird eben vorbereitet (neuLaden)
+  const geladen = !laedtNeu(p, v) && !p.loading;
+  // Am Ziel angehalten, bis der Film dort ankommt (neuLaden).
+  if (s.warten && s.warten !== st) s.warten = null;
+  if (s.warten) {
+    if (!v.paused) v.pause();
+    if (!geladen) return;
+    const rest = A.filmPos() - sollPosition(st);
+    clearTimeout(s.wartenZeit);
+    if (rest > 0.04) { s.wartenZeit = setTimeout(anwenden, Math.min(rest * 1000, 15000)); return; }
+    s.warten = null;
   }
-  if (anhalten) v.pause();
-  else if (spielen) v.play().catch(() => {});
+  // Pause und Abspielen: immer angleichen — ausser eine eigene Änderung ist
+  // eben unterwegs (zusammenVideo).
+  if (jetzt >= s.lokalBis) {
+    if (st.pausiert && !v.paused) v.pause();
+    else if (!st.pausiert && v.paused && !v.ended) v.play().catch(() => {});
+  }
+  // Die Stelle erst, wenn der Strom steht; canplay/playing rufen wieder.
+  if (!geladen) return;
+  const soll = sollPosition(st), d = soll - A.filmPos();
+  const grenze = jetzt < s.ruhigBis ? SPRUNG_SEK_DANACH : SPRUNG_SEK;
+  if (Math.abs(d) > grenze) {
+    if (s.tempoAn) tempoSetzen(s, 0);
+    if (A.imPuffer(soll)) {
+      // Im schon geladenen Teil: ein stiller, genauer Sprung.
+      s.ruhigBis = jetzt + SPRUNG_RUHE_MS;
+      springen(s, soll);
+    } else if (st.pausiert ? s.versucht !== st.positionMs : jetzt - s.letztesLaden > LADEN_RUHE_MS) {
+      neuLaden(s, p, st);
+    }
+    return;
+  }
+  // Kleine Abweichung: ein wenig schneller oder langsamer.
+  if (st.pausiert || v.paused || Math.abs(d) < TEMPO_BIS) { if (s.tempoAn) tempoSetzen(s, 0); return; }
+  if (s.tempoAn || Math.abs(d) >= TEMPO_AB) tempoSetzen(s, Math.max(-TEMPO_MAX, Math.min(TEMPO_MAX, d * 0.1)));
+}
+
+/* Die Stelle liegt ausserhalb des geladenen Teils: ein neuer Strom. Der
+   beginnt beim Umpacken an einem Schlüsselbild. Läuft der Film, nimmt die
+   App das erste Schlüsselbild nach der Stelle, die er nach dem Laden
+   erreicht haben wird, lädt dort angehalten und spielt los, sobald die
+   Zeit da ist (anwenden) — so stehen alle auf die Zehntelsekunde gleich.
+   Pausiert: das nächstgelegene Schlüsselbild. */
+async function neuLaden(s, p, st) {
+  s.letztesLaden = Date.now();
+  if (st.pausiert) s.versucht = st.positionMs;
+  s.sucht = true;
+  let ziel;
+  try {
+    const wunsch = sollPosition(st) + (st.pausiert ? 0 : s.ladeDauer + 0.3);
+    const davor = await A.einstieg(wunsch);
+    let danach = davor >= wunsch - 0.05 ? davor : null;
+    for (const g of [2, 4, 8, 12]) {
+      if (danach !== null) break;
+      const k = await A.einstieg(wunsch + g);
+      if (k >= wunsch - 0.05) danach = k;
+    }
+    if (st.pausiert) ziel = danach !== null && danach - wunsch < wunsch - davor ? danach : davor;
+    // Läuft der Film: knapp davor holt das Tempo auf, sonst am Ziel warten.
+    else ziel = danach !== null && danach - wunsch <= 12 && wunsch - davor > 0.7 ? danach : davor;
+  } finally { s.sucht = false; }
+  if (z !== s || A?.S?.playing !== p) return;
+  // Inzwischen ein neuer Stand: der gilt.
+  if (s.stand !== st) { s.letztesLaden = 0; setTimeout(anwenden, 0); return; }
+  // Angehalten laden (openStream richtet sich nach p.paused).
+  p.paused = true;
+  s.warten = st.pausiert ? null : st;
+  if (!st.pausiert && ziel < sollPosition(st) + s.ladeDauer) { p.paused = false; s.warten = null; }
+  s.ladeStart = Date.now();
+  springen(s, ziel);
+}
+
+function springen(s, sek) {
+  s.selbst = true;
+  try { A.springen(Math.max(0, sek)); } finally { s.selbst = false; }
 }
 
 /* ---------------------------------------------------------------- Andockstellen */
 
-/* Nach dem Aufbau des Players: Abspielen und Pause mithören. */
+/* Nach dem Aufbau des Players: Abspielen und Pause mithören. Was jemand
+   hier drückt (Leertaste, Knopf, Medientaste), geht an alle. Was der
+   Abgleich selbst auslöst, stimmt mit dem Stand überein und geht nicht
+   hinaus. */
 export function zusammenVideo(v, p) {
   if (z && z.itemId !== p.itemId) {
     // Ein anderer Titel läuft: Die Sitzung gehört zum alten.
@@ -225,28 +337,69 @@ export function zusammenVideo(v, p) {
     return;
   }
   let zeit = null;
+  const aktiv = () => (z && A?.S?.playing === p && p.itemId === z.itemId) ? z : null;
   const gemeldet = () => {
+    const s = aktiv();
+    // Am Ziel angehalten (anwenden): Das hat niemand gedrückt.
+    if (!s || s.warten) return;
+    if (!s.stand || v.paused === s.stand.pausiert) { clearTimeout(zeit); s.lokalBis = 0; return; }
+    // Ende oder ein anlaufender Strom: Das hat niemand gedrückt.
+    if (v.ended || laedtNeu(p, v)) return;
+    s.lokalBis = Date.now() + 1500;
     clearTimeout(zeit);
-    // Kurz warten: Beim Neuladen des Stroms hält das Video manchmal für
-    // einen Augenblick an — das ist keine Pause von jemandem.
+    // Kurz warten: Ein neuer Strom meldet Pause und gleich wieder Abspielen.
     zeit = setTimeout(() => {
-      const s = z;
-      if (!s || A?.S?.playing !== p || p.itemId !== s.itemId || Date.now() < s.ruheBis || p.loading) return;
-      const pausiert = v.paused;
-      if (s.stand && s.stand.pausiert === pausiert) return;
-      senden({ art: pausiert ? 'pause' : 'play', positionMs: Math.round(A.filmPos() * 1000) });
-    }, 400);
+      const s2 = aktiv();
+      if (s2 !== s) return;
+      s.lokalBis = 0;
+      if (!s.stand || s.warten || v.paused === s.stand.pausiert || v.ended || laedtNeu(p, v)) return;
+      senden({ art: v.paused ? 'pause' : 'play', positionMs: Math.round(A.filmPos() * 1000) });
+    }, 250);
   };
   v.addEventListener('play', gemeldet);
   v.addEventListener('pause', gemeldet);
-  if (z) setTimeout(() => anwenden(), 300);
+  // Der Strom steht: den letzten Stand anwenden (auch einen, der während
+  // des Ladens kam). Die Ladezeit merken, für den nächsten Sprung.
+  const geladen = () => {
+    const s = aktiv();
+    if (!s) return;
+    // Eigener Sprung mit neuem Strom: Der steht jetzt — die Stelle melden.
+    if (s.sprung && (p.strom || 0) > s.sprung.strom && !laedtNeu(p, v) && !p.loading) sprungMelden(s, A.filmPos());
+    if (s.ladeStart) {
+      s.ladeDauer = Math.max(0.5, Math.min(6, (Date.now() - s.ladeStart) / 1000 + 0.3));
+      s.ladeStart = 0;
+    }
+    setTimeout(anwenden, 0);
+  };
+  for (const art of ['loadeddata', 'canplay', 'playing']) v.addEventListener(art, geladen);
+  if (z) setTimeout(anwenden, 300);
 }
 
 /* Ein Sprung im Player (Sekunden des ganzen Films). */
 export function zusammenSprung(sek) {
   const s = z, p = A?.S?.playing;
   if (!s || s.selbst || !p || p.itemId !== s.itemId) return;
-  s.ruheBis = Date.now() + 1500;
+  sek = Math.max(0, sek);
+  s.ruhigBis = Date.now() + SPRUNG_RUHE_MS;
+  s.warten = null;
+  clearTimeout(s.sprung?.zeit);
+  s.sprung = null;
+  // Im geladenen Teil springt der Player genau dorthin: gleich melden.
+  if (A.imPuffer(sek)) { senden({ art: 'seek', positionMs: Math.round(sek * 1000) }); return; }
+  // Sonst lädt er einen neuen Strom, und der beginnt am Schlüsselbild davor.
+  // Gemeldet wird, sobald er steht, mit der Stelle, an der er wirklich ist
+  // (zusammenVideo) — dann laufen alle ab genau dort, auch wer sprang.
+  // Bis dahin gilt hier schon die neue Stelle.
+  s.stand = { ...(s.stand || {}), positionMs: Math.round(sek * 1000), zeitMs: Date.now() + (s.versatz || 0) };
+  const sprung = { strom: p.strom || 0, sek };
+  // Kommt der Strom nicht zustande: die gewünschte Stelle.
+  sprung.zeit = setTimeout(() => { if (z === s && s.sprung === sprung) sprungMelden(s, sek); }, 10000);
+  s.sprung = sprung;
+}
+
+function sprungMelden(s, sek) {
+  clearTimeout(s.sprung?.zeit);
+  s.sprung = null;
   senden({ art: 'seek', positionMs: Math.round(Math.max(0, sek) * 1000) });
 }
 
@@ -337,6 +490,7 @@ function beitretenOeffnen() {
         const antwort = await api.call('/zusammen/beitreten', { method: 'POST', body: { code } });
         d.close();
         starten(antwort, false);
+        if (z) z.ladeStart = Date.now();
         const st = antwort.stand || { positionMs: 0, pausiert: false, zeitMs: Date.now() };
         await A.starten(antwort.itemId, sollPosition(st), !!st.pausiert);
       } catch (err) { meldung(d, fehlerText(err)); }

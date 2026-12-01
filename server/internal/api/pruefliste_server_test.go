@@ -233,6 +233,16 @@ func TestBewertungNurEinsBisFuenf(t *testing.T) {
 			t.Fatalf("%d Sterne: %d", s, resp.StatusCode)
 		}
 	}
+	// Ohne „stars" (etwa {} oder nur „shared"): ein Fehler, kein stilles Löschen.
+	for _, roh := range []string{`{}`, `{"shared":true}`, `{"stars":null}`} {
+		resp, raw := h.do("PUT", weg, roh, h.tok)
+		if resp.StatusCode != 400 {
+			t.Fatalf("%s: %d", roh, resp.StatusCode)
+		}
+		if !strings.Contains(string(raw), "Eine Bewertung hat 1 bis 5 Sterne") {
+			t.Fatalf("%s: Fehlertext %s", roh, raw)
+		}
+	}
 	if r, _ := h.st.RatingsFor(t.Context(), h.ownerID(), []string{id}); r[id] != 4 {
 		t.Fatalf("Bewertung nach ungültigen Werten: %v", r)
 	}
