@@ -108,31 +108,31 @@ func netzVon(t *testing.T, cidr string) *net.IPNet {
 // Reverse-Proxy Anfragen aus dem Internet ohne X-Forwarded-For
 // weiterreichen —, und nichts aus anderen Containern.
 func TestHostNetzStreng(t *testing.T) {
-	mitGateways(t, "", "192.168.10.1")
+	mitGateways(t, "", "192.168.1.1")
 	mitSicht(t, netzSicht{
-		eigene:         map[string]bool{"192.168.10.10": true, "172.17.0.1": true, "fd00::10": true},
+		eigene:         map[string]bool{"192.168.1.10": true, "172.17.0.1": true, "fd00::10": true},
 		containerNetze: []*net.IPNet{netzVon(t, "172.17.0.0/16"), netzVon(t, "172.18.0.0/16")},
 		hostNetz:       true,
 	})
-	if anfrageVon("192.168.10.23:5000") {
+	if anfrageVon("192.168.1.23:5000") {
 		t.Fatal("Gerät im Heimnetz gilt als unterwegs")
 	}
-	for _, a := range []string{"127.0.0.1:1", "[::1]:1", "192.168.10.10:1", "172.17.0.1:1", "[fd00::10]:1",
-		"172.17.0.5:1", "172.18.0.3:1", "192.168.10.1:1", "203.0.113.9:1", "[2001:db8::5]:1"} {
+	for _, a := range []string{"127.0.0.1:1", "[::1]:1", "192.168.1.10:1", "172.17.0.1:1", "[fd00::10]:1",
+		"172.17.0.5:1", "172.18.0.3:1", "192.168.1.1:1", "203.0.113.9:1", "[2001:db8::5]:1"} {
 		if !anfrageVon(a) {
 			t.Fatalf("%s gilt als zu Hause", a)
 		}
 	}
 	// Ein ganzes Netz in BOBINE_HEIMNETZ macht den NAS selbst nicht zu
 	// Hause, eine einzeln eingetragene Adresse schon.
-	mitGateways(t, "192.168.10.0/24", "192.168.10.1")
-	if !anfrageVon("192.168.10.10:1") || !anfrageVon("127.0.0.1:1") {
+	mitGateways(t, "192.168.1.0/24", "192.168.1.1")
+	if !anfrageVon("192.168.1.10:1") || !anfrageVon("127.0.0.1:1") {
 		t.Fatal("NAS selbst gilt über ein ganzes Netz als zu Hause")
 	}
-	if anfrageVon("192.168.10.23:1") {
+	if anfrageVon("192.168.1.23:1") {
 		t.Fatal("festgelegtes Heimnetz gilt als unterwegs")
 	}
-	mitGateways(t, "192.168.10.0/24,127.0.0.1", "192.168.10.1")
+	mitGateways(t, "192.168.1.0/24,127.0.0.1", "192.168.1.1")
 	if anfrageVon("127.0.0.1:1") {
 		t.Fatal("einzeln festgelegtes 127.0.0.1 gilt als unterwegs")
 	}
@@ -154,19 +154,19 @@ func TestBrueckeSelbst(t *testing.T) {
 // Weitergereichte Angaben und der Vermittler bleiben unterwegs — auch von
 // einer Adresse, die sonst zu Hause wäre, und im Netz des NAS.
 func TestWeitergereichtBleibtUnterwegs(t *testing.T) {
-	mitGateways(t, "", "192.168.10.1")
-	mitSicht(t, netzSicht{eigene: map[string]bool{"192.168.10.10": true}, hostNetz: true})
+	mitGateways(t, "", "192.168.1.1")
+	mitSicht(t, netzSicht{eigene: map[string]bool{"192.168.1.10": true}, hostNetz: true})
 	for _, k := range weitergereichtKoepfe {
 		r := httptest.NewRequest("GET", "/", nil)
-		r.RemoteAddr = "192.168.10.23:1"
-		r.Header.Set(k, "192.168.10.23")
+		r.RemoteAddr = "192.168.1.23:1"
+		r.Header.Set(k, "192.168.1.23")
 		h := herkunftVon(r)
 		if h.ZuHause || h.Grund != grundWeitergereicht || h.Kopf != k {
 			t.Fatalf("%s: %+v", k, h)
 		}
 	}
 	r := httptest.NewRequest("GET", "/", nil)
-	r.RemoteAddr = "192.168.10.23:1"
+	r.RemoteAddr = "192.168.1.23:1"
 	var gesehen herkunft
 	VonAussen(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
 		gesehen = herkunftVon(r)

@@ -288,6 +288,17 @@ ab, was das Gerät kann, kommt beim Umwandeln aber schnell an seine Grenze
   Datei zusammen, ohne neu zu rechnen. Die Teile wandern dabei in einen
   Unterordner `.lumen-teile`; gelöscht wird nichts. Sonst schreibt Bobine
   nichts in die Medienordner.
+- **Zugriffszeiten (`noatime`).** Jede Datei trägt eine Zugriffszeit: wann
+  sie zuletzt gelesen wurde. Wer an die Medienfreigabe kommt, könnte daraus
+  ablesen, welcher Film wann lief. Bobine öffnet Mediendateien unter Linux
+  darum ohne diese Spur (`O_NOATIME`) — das erlaubt Linux aber nur, wenn
+  die Datei dem Benutzer aus `PUID` gehört, und FFmpeg (Umwandeln,
+  Umpacken) liest die Dateien ohnehin selbst. Sicher ist es erst, wenn der
+  Medienordner mit `noatime` eingehängt ist. Auf einem Synology stellst du im
+  Speicher-Manager in den Einstellungen des Volumes die Aufzeichnung der
+  Dateizugriffszeit auf *Nie*. Unter Linux in `/etc/fstab` bei der
+  Medienplatte `noatime` statt `relatime` eintragen. Ein Bind-Mount in der
+  `docker-compose.yml` kann das nicht selbst einstellen.
 
 **Schon eine Installation mit `lumen-daten:/data`?** Ältere Fassungen der
 `docker-compose.yml` legten die Daten in ein benanntes Volume. Das läuft
@@ -507,7 +518,7 @@ Darin läuft die Oberfläche deines Servers, so wie im Browser, nur in einem
 eigenen Fenster:
 
 - **Mehrere Server:** Beim ersten Start gibst du die Adresse ein, etwa
-  `192.168.10.10:8097` (ohne Anschluss nimmt Bobine 8097). Bobine prüft, ob
+  `192.168.1.10:8097` (ohne Anschluss nimmt Bobine 8097). Bobine prüft, ob
   dort ein Bobine-Server antwortet, und zeigt seinen Namen. Weitere Server
   kommen dazu wie in Emby; wechseln mit **Strg+Umschalt+S**, über
   „Server wechseln" (bei „Wer schaut?" und unter *Ich*) oder im
@@ -598,8 +609,12 @@ meldet es als „nicht erkannt", statt still den falschen Film einzutragen.
 
 **Fassungen und Qualität.** Liegt derselbe Film mehrfach vor — etwa als
 MKV in 1080p und als alte AVI —, ist das ein Titel, nicht zwei. „Ansehen"
-fragt dann, in welcher Qualität (Auflösung, Format, Grösse); wer verwaltet,
-legt fest, welche Fassung für alle zuerst kommt.
+spielt gleich los: mit der Fassung, die die Verwaltung als Standard
+festgelegt hat. Ist keine festgelegt, nimmt Bobine eine, die das Gerät
+ohne Umwandeln abspielen kann (etwa H.264 statt HEVC für einen Browser, der
+kein HEVC kann), sonst die mit der höchsten Auflösung. Eine andere Fassung
+wählt jede Person selbst im Player unter „Qualität" — dafür braucht es
+keine Verwaltung.
 
 **Filme in Teilen.** `Film a.avi`, `Film b.avi`, `Film c.avi` (mit oder
 ohne Jahr im Namen, sobald mindestens zwei Teile im selben Ordner liegen)
@@ -1309,6 +1324,8 @@ Das ist kein Abschnitt in den Einstellungen, sondern die Bauweise:
 | Das Protokoll ist kein Verlauf | Beim Abspielen steht dort nur „Umwandlung gestartet" und der technische Grund — kein Gerät, keine Person, keine Datei |
 | Bewertungen nur mit Freigabe | Nur mit „Bewertungen im Haushalt zeigen" taucht etwas im Haushalt auf; ausschalten nimmt auch die bisherigen zurück; Gäste (von unterwegs eingeladen) sehen nichts davon |
 | Zurücksetzen heisst vergessen | Nach „PIN zurücksetzen" ist der private Stand auch aus der WAL-Datei und den beiden Sicherungen gelöscht; die Verwaltung vergibt nur einen Einmal-Code, die neue PIN legt die Person selbst fest |
+| Die Übersicht verrät nicht, wann jemand schaut | Der Zähler „Gerade aktiv" der Verwaltungsübersicht gilt je Fünf-Minuten-Block und kommt nur als Stufe (0, 1, 5, 10, 20, 50 – „mindestens"); ein Test startet Wiedergaben und verlangt, dass die Zahl innerhalb des Blocks stehen bleibt |
+| Keine Zugriffszeiten auf den Medien | Mediendateien öffnet Bobine unter Linux mit `O_NOATIME` (wo Linux es erlaubt); ein Test verlangt, dass die Zugriffszeit beim Lesen stehen bleibt. Für FFmpeg hilft nur `noatime` beim Einhängen, siehe [Die Ordner](#die-ordner-daten-und-medien) |
 | Bildschirmzeit ist kein Verlauf | Je Kinderprofil steht nur eine Zahl für heute in der Datenbank; ein Test verlangt, dass jede Abfrage darauf genau ein Konto nennt, und gestern wird beim Zählen gelöscht; die Verwaltung sieht die Minuten nur in Viertelstunden und erst eine Weile, nachdem das Kind aufgehört hat; ein Test zählt während des Schauens weiter und verlangt, dass die Zahl der Verwaltung dabei stehen bleibt |
 
 Wer das ändern will, muss Tests löschen. Das soll man merken.

@@ -42,6 +42,10 @@ Statistik.
   Wiedergabe hat dort eine eigene Zufallskennung, die sich bei jedem Abruf
   ändert, darum lässt sich auch nicht erkennen, ob zwei Wiedergaben aus
   demselben Profil kommen.
+  Die **Übersicht** der Verwaltung zeigt die Zahl nur grob: als Stufe
+  (0, 1, 5, 10, 20, 50 — „mindestens so viele") und je Fünf-Minuten-Block
+  aufgenommen, damit man an einer offen gelassenen Übersicht nicht ablesen
+  kann, wann jemand zu schauen beginnt oder aufhört.
 - **Protokoll:** Serverereignisse wie „Umwandlung gestartet · Bandbreite" oder
   „eine Datei liess sich nicht ausmessen". Dauert eine Anfrage länger als
   eine Sekunde, steht dort ihr Weg als Muster („GET /api/v1/items/{id}") mit
@@ -133,9 +137,27 @@ den du selbst betreibst.
 
 Wer von unterwegs schaut, geht über den Vermittler (einen kleinen Server mit
 öffentlicher Adresse). Bobine verschlüsselt selbst, der Schlüssel bleibt zu
-Hause. Der Vermittler sieht nur verschlüsselte Bytes: keine Adressen, keine
-Titel, keine Namen. Wer ihn betreibt, sieht höchstens, **dass** gerade Daten
-fliessen und wie viele.
+Hause. Der Vermittler reicht verschlüsselte Bytes durch: Titel, Namen,
+Profile, Wege in der API und Inhalte sieht er nicht.
+
+Was wer den Vermittler betreibt trotzdem sehen kann — nicht mit dem
+Programm `bobine-relay`, das davon nichts aufschreibt, wohl aber mit einem
+eigenen Programm oder einem Netzwerkmitschnitt auf derselben Maschine:
+
+- die **IP-Adresse** jedes Geräts, das sich von unterwegs verbindet, und
+  die des Heimservers — daraus lassen sich ungefähr Ort und Anbieter
+  ablesen;
+- **wann** eine Verbindung beginnt und endet und wie lange sie dauert;
+- **wie viele Daten** in jede Richtung fliessen. Ein Film sieht dabei
+  anders aus als das Blättern in der Mediathek; aus Menge und Dauer lässt
+  sich grob schätzen, dass und wie lange etwas geschaut wurde — nicht was;
+- den unverschlüsselten Anfang des Verbindungsaufbaus (TLS), darin den
+  Namen, unter dem das Gerät den Vermittler anspricht.
+
+Mehrere Geräte hinter demselben Anschluss (etwa ein Hotel-WLAN) sind für
+den Vermittler nicht zu unterscheiden; wer welches Profil benutzt, sieht er
+nicht. Betreibst du den Vermittler nicht selbst, vertraust du dem, der es
+tut, mit genau diesen Angaben.
 
 Eine Einschränkung, ehrlich gesagt: Das gilt sicher für die Apps, weil sie
 den Fingerabdruck des Zertifikats deines Servers festnageln. Im **Browser**
@@ -144,6 +166,45 @@ Wer den Vermittler betreibt, könnte in diesem Moment ein eigenes
 Zertifikat unterschieben und mitlesen. Wenn du den Vermittler nicht selbst
 betreibst, nimm unterwegs die Apps — oder gib Bobine ein öffentliches
 Zertifikat (`--tls-cert`), dann gibt es keine Warnung zum Wegklicken.
+
+## Untertitel von OpenSubtitles
+
+Hat der Besitzer OpenSubtitles eingerichtet (Schlüssel, auf Wunsch ein
+OpenSubtitles-Konto), fragt **der Server** bei OpenSubtitles nach — nie das
+Gerät. Dabei geht an OpenSubtitles:
+
+- die **IP-Adresse deines Anschlusses zu Hause** (die des Servers) und der
+  Zeitpunkt der Anfrage;
+- **welcher Titel**: die IMDb- oder TMDb-Kennung des Films bzw. der Serie
+  mit Staffel und Folge, sonst Name und Jahr, dazu ein Prüfwert der Datei
+  (der „Moviehash" aus Grösse und den ersten und letzten 64 KiB — er
+  erkennt genau diese Datei wieder);
+- die gewünschten **Sprachen**;
+- beim Herunterladen die Kennung der Untertitel-Datei. Mit OpenSubtitles-
+  Konto zählt OpenSubtitles den Download diesem Konto (dem des Besitzers)
+  zu und kann ihn dort anzeigen.
+
+**Nicht** an OpenSubtitles geht, welches Profil fragt: kein Profilname,
+keine Profil- oder Gerätekennung. Die Tagesgrenze je Profil zählt Bobine
+nur bei sich. OpenSubtitles sieht also „dieser Haushalt wollte um diese
+Zeit Untertitel zu diesem Titel" — in einem Ein-Personen-Haushalt ist das
+trotzdem eine Aussage über eine Person. Holt Bobine Untertitel von selbst
+(Einstellung der Verwaltung), geschieht das für die ganze Mediathek, nicht
+beim Abspielen.
+
+Wer das nicht möchte, lässt OpenSubtitles ausgeschaltet; ohne Schlüssel
+geht keine Anfrage hinaus. Was OpenSubtitles mit den Angaben tut, regeln
+dessen Bedingungen.
+
+## Zugriffszeiten auf dem NAS
+
+Jede Datei trägt eine Zugriffszeit: wann sie zuletzt gelesen wurde. Wer an
+die Medienfreigabe kommt, könnte daraus ablesen, welcher Film wann lief.
+Bobine öffnet Mediendateien unter Linux darum ohne diese Spur
+(`O_NOATIME`), soweit Linux es erlaubt — nur bei Dateien, die dem Benutzer
+gehören, unter dem Bobine läuft. FFmpeg (Umwandeln, Umpacken) liest die
+Dateien aber selbst. Sicher ist es erst, wenn der Medienordner mit
+`noatime` eingehängt ist; wie, steht in der README unter „Die Ordner".
 
 ## Chromecast
 
