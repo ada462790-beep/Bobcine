@@ -1059,9 +1059,14 @@ public struct Sammlung: Codable, Identifiable, Hashable, Sendable {
     public let bild: String?
     public let anzahl: Int
     public let items: [Item]
+    /// Wonach sie sich von selbst füllt — nil: nur von Hand.
+    public let regel: SammlungsRegel?
+    /// Nur für die Verwaltung: die von Hand hinzugefügten Titel. Was über
+    /// die Regel kommt, lässt sich nicht einzeln entfernen oder verschieben.
+    public let vonHand: [String]?
 
     private enum CodingKeys: String, CodingKey {
-        case id, name, beschreibung, sortierung, aufStart, bild, anzahl, items
+        case id, name, beschreibung, sortierung, aufStart, bild, anzahl, items, regel, vonHand
     }
 
     public init(from decoder: Decoder) throws {
@@ -1074,6 +1079,8 @@ public struct Sammlung: Codable, Identifiable, Hashable, Sendable {
         bild = try c.decodeIfPresent(String.self, forKey: .bild)
         items = try c.decodeIfPresent([Item].self, forKey: .items) ?? []
         anzahl = try c.decodeIfPresent(Int.self, forKey: .anzahl) ?? items.count
+        regel = try? c.decodeIfPresent(SammlungsRegel.self, forKey: .regel)
+        vonHand = try? c.decodeIfPresent([String].self, forKey: .vonHand)
     }
 
     /// „5 Titel" — Filme und Serien gemischt.
@@ -1630,6 +1637,11 @@ public struct KontoEintrag: Codable, Identifiable, Hashable, Sendable {
     public let devices: Int
     /// Über die Gruppe dieselben Rechte wie der Besitzer.
     public let vollzugriff: Bool?
+    /// Nur bei Kinderprofilen: Regel und ungefähr heute verbrauchte Minuten.
+    public let bildschirmzeit: BildschirmzeitVerwaltung?
+    /// Ob das fragende Konto dieses ändern darf (Grenzen, PIN,
+    /// Bildschirmzeit). Ein älterer Server schickt es nicht — dann ja.
+    public let verwaltbar: Bool?
 
     /// „schauen", „verwalten" oder „voll" — wie der Server sie setzt.
     public var rolle: String {
@@ -1828,6 +1840,25 @@ public struct UpdateStand: Codable, Sendable {
     public let neuer: Bool?
     public let verschoben: Date?
     public let anleitung: String?
+    /// Updates per Knopfdruck im Container: der Aktualisierer ist
+    /// eingerichtet (nur ob — Adresse und Token bleiben auf dem Server).
+    public let aktualisierer: Bool?
+    /// Halb eingerichtet: Adresse oder Token fehlt.
+    public let aktualisiererHalb: Bool?
+    /// Der letzte Auftrag an den Aktualisierer.
+    public let aktualisiererStand: AktualisiererStand?
+    /// Der Container läuft noch unter dem Abbild von früher.
+    public let altesAbbild: Bool?
+    public let neuesAbbild: String?
+
+    /// Im Container mit Aktualisierer: der Knopf „Jetzt aktualisieren".
+    public var perAktualisierer: Bool { container && aktualisierer == true }
+
+    /// Hat der Aktualisierer zuletzt einen Fehler gemeldet?
+    public var aktualisiererFehler: String? {
+        guard !laeuft, let c = aktualisiererStand?.code, !c.isEmpty, c != "ok" else { return nil }
+        return c
+    }
 
     public var gibtNeueres: Bool { neuer == true && neueste != nil }
 

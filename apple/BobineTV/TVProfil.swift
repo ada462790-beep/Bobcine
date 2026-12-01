@@ -193,6 +193,8 @@ struct TVProfilView: View {
             } footer: {
                 Text("Bobine ist freie Software. Du darfst sie benutzen, verändern und weitergeben — wer sie verändert und betreibt, muss seine Änderungen ebenfalls offenlegen.")
             }
+
+            TMDbHinweis()
         }
         .navigationTitle(String(localized: "Profil", bundle: .bobine, locale: .bobine))
         .labelStyle(TVZeilenLabel())

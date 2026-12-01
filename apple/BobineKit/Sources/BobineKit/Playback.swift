@@ -792,6 +792,19 @@ public final class Playback {
         if let index, t != nil { ladeUntertitel(index) }
     }
 
+    /// Nach dem Holen von Untertiteln (OpenSubtitles): die neue Spurenliste
+    /// der Datei übernehmen und die neue Spur gleich einschalten. Bei HLS
+    /// auf dem Fernseher kennt AVPlayer die neue Spur erst nach dem
+    /// nächsten Öffnen — dort wird nur die Liste nachgeführt.
+    public func untertitelGeholt(spuren: [Track], neu: Int) {
+        let text = spuren.filter { $0.isSubtitle && !$0.isBitmap }
+        guard !text.isEmpty else { return }
+        textspuren = text
+        if neu >= 0, text.contains(where: { $0.index == neu }) {
+            waehleUntertitel(neu)
+        }
+    }
+
     /// Die Serie, unter der Ton und Untertitel gemerkt werden — nur bei
     /// einer Folge; sonst gilt das Profil (wie im Browser: `p.seriesId`).
     private var serienSchluesselId: String? { item?.kind == "episode" ? seriesId : nil }

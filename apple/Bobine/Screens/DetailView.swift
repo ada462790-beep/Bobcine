@@ -37,6 +37,9 @@ struct DetailView: View {
     @State private var staffelGesehenGeht = true
     /// Nach dem Haken an einer späten Folge: auch die davor? (wie im Browser)
     @State private var vorherFrage: Item?
+    /// OpenSubtitles ist eingerichtet und dieses Profil darf holen.
+    @State private var untertitelGeht = false
+    @State private var untertitelSuche = false
     #if os(macOS)
     /// Verwaltung am Titel: „Anderen Titel zuweisen" offen, und was zuletzt
     /// geschah („wird neu geholt …", „zugewiesen").
@@ -127,6 +130,13 @@ struct DetailView: View {
             AddToPlaylistSheet(itemId: itemId, title: item?.title ?? "")
                 .environment(session)
         }
+        .sheet(isPresented: $untertitelSuche) {
+            UntertitelSucheView(itemId: itemId, fileId: detail?.playable?.id, titel: item?.title ?? "") { _ in
+                Task { await load() }
+            }
+            .environment(session)
+        }
+        .task { untertitelGeht = await UntertitelHolen.verfuegbar(session) }
     }
 
     // MARK: - Kopf
@@ -265,6 +275,17 @@ struct DetailView: View {
                 Task { await toggleSeen(item) }
             }
             .buttonStyle(KopfKnopf())
+
+            // Untertitel von OpenSubtitles — für alle, wenn eingerichtet
+            // (wie im Browser: detailUntertitel).
+            if untertitelGeht, item.kind == "movie" || item.kind == "episode", detail.playable != nil {
+                Button {
+                    untertitelSuche = true
+                } label: {
+                    Label("Untertitel suchen", systemImage: "captions.bubble")
+                }
+                .buttonStyle(KopfKnopf())
+            }
 
             #if !os(tvOS)
             // Mitnehmen: nur wenn der Server es für dieses Profil erlaubt

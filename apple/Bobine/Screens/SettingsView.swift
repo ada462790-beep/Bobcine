@@ -243,6 +243,8 @@ struct SettingsView: View {
                 Text(String(localized: "Bobine ist freie Software. Du darfst sie benutzen, verändern und weitergeben — wer sie verändert und betreibt, muss seine Änderungen ebenfalls offenlegen.", bundle: .bobine, locale: .bobine)
                      + (session.hasFFmpeg ? "" : "\n\n" + String(localized: "FFmpeg fehlt auf dem Server, darum kann er nicht umwandeln.", bundle: .bobine, locale: .bobine)))
             }
+
+            TMDbHinweis()
         }
         .navigationTitle(String(localized: "Profil", bundle: .bobine, locale: .bobine))
         .task {
