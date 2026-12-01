@@ -225,6 +225,14 @@ func (u *Aktualisierer) InstallerLaden(ctx context.Context, v *Veroeffentlichung
 	}
 	_ = os.Remove(ziel)
 	if err := os.Rename(teil, ziel); err != nil {
+		// Ein zweiter Ladevorgang (anderes Fenster, Einschalten während
+		// einer Prüfung) war schneller und hält die Datei gerade offen —
+		// unter Windows schlägt das Umbenennen dann fehl. Liegt dort schon
+		// genau der geprüfte Installer, gilt der.
+		_ = os.Remove(teil)
+		if dateiSumme(ziel) == erwartet {
+			return ziel, nil
+		}
 		return "", err
 	}
 	return ziel, nil
@@ -345,4 +353,18 @@ type UpdateStand struct {
 // faellig sagt, ob wieder bei GitHub gefragt werden darf.
 func (d updateDatei) faellig(jetzt time.Time) bool {
 	return d.Geprueft.IsZero() || jetzt.Sub(d.Geprueft) >= 24*time.Hour || jetzt.Before(d.Geprueft)
+}
+
+// dateiSumme: SHA-256 einer Datei als Hex, leer, wenn sie sich nicht lesen lässt.
+func dateiSumme(pfad string) string {
+	f, err := os.Open(pfad)
+	if err != nil {
+		return ""
+	}
+	defer f.Close()
+	h := sha256.New()
+	if _, err := io.Copy(h, f); err != nil {
+		return ""
+	}
+	return hex.EncodeToString(h.Sum(nil))
 }
