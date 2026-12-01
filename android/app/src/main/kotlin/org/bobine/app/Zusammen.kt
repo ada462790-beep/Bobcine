@@ -113,10 +113,21 @@ fun ZusammenAbgleich(player: ExoPlayer?, item: Item, vorherMs: () -> Long) {
     // Ein anderer Titel läuft: Die Sitzung gehörte zum alten.
     LaunchedEffect(item.id, s) { if (s != null && s.itemId != item.id) ZusammenHier.verlassen() }
 
+    // Den Stand des Servers übernehmen. Pause und Abspielen immer, die
+    // Stelle, sobald der Player lädt oder spielt.
+    fun anwenden(p: ExoPlayer, z: ZusammenSitzung) {
+        val bereit = p.playbackState == Player.STATE_READY || p.playbackState == Player.STATE_BUFFERING
+        val a = z.abgleich(vorher() + p.currentPosition, p.playWhenReady, bereit)
+        a.springenMs?.let { p.seekTo(maxOf(0L, it - vorher())) }
+        a.spielen?.let { p.playWhenReady = it }
+    }
+
     DisposableEffect(player, s) {
         val p = player
         if (p == null || s == null || s.itemId != item.id) return@DisposableEffect onDispose {}
         val hoerer = object : Player.Listener {
+            // Was der Abgleich selbst setzt, stimmt mit dem Stand überein und
+            // geht nicht hinaus (lokalGespielt, lokalGesprungen).
             override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
                 if (reason == Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST)
                     s.lokalGespielt(playWhenReady, vorher() + p.currentPosition)
@@ -124,29 +135,28 @@ fun ZusammenAbgleich(player: ExoPlayer?, item: Item, vorherMs: () -> Long) {
             override fun onPositionDiscontinuity(alt: Player.PositionInfo, neu: Player.PositionInfo, reason: Int) {
                 if (reason == Player.DISCONTINUITY_REASON_SEEK) s.lokalGesprungen(vorher() + neu.positionMs)
             }
+            // Fertig geladen: den letzten Stand anwenden, auch einen, der
+            // während des Ladens kam.
+            override fun onPlaybackStateChanged(zustand: Int) {
+                if (zustand == Player.STATE_READY) anwenden(p, s)
+            }
         }
         p.addListener(hoerer)
         onDispose { p.removeListener(hoerer) }
     }
 
-    fun anwenden(p: ExoPlayer, z: ZusammenSitzung, nurDrift: Boolean) {
-        if (nurDrift && p.playbackState != Player.STATE_READY) return
-        val a = z.abgleich(vorher() + p.currentPosition, p.playWhenReady, nurDrift)
-        a.springenMs?.let { p.seekTo(maxOf(0L, it - vorher())) }
-        a.spielen?.let { p.playWhenReady = it }
-    }
     // Neuer Stand vom Server: gleich übernehmen.
     LaunchedEffect(player, s, stand) {
         val p = player ?: return@LaunchedEffect
-        if (s != null && s.itemId == item.id) anwenden(p, s, nurDrift = false)
+        if (s != null && s.itemId == item.id) anwenden(p, s)
     }
-    // Und alle zwei Sekunden nachsehen, ob der Film noch mitläuft.
+    // Und jede Sekunde nachsehen, ob der Film noch mitläuft.
     LaunchedEffect(player, s) {
         val p = player ?: return@LaunchedEffect
         if (s == null || s.itemId != item.id) return@LaunchedEffect
         while (true) {
-            delay(2000)
-            anwenden(p, s, nurDrift = true)
+            delay(1000)
+            anwenden(p, s)
         }
     }
 }

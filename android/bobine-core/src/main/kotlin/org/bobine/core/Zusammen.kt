@@ -32,8 +32,9 @@ import kotlin.math.abs
  * sehen darf. Danach geht alles über einen WebSocket: Abspielen, Pause und
  * Sprünge an alle, die letzte Aktion beim Server gilt. Der Server stempelt
  * jeden Stand mit seiner Uhr; daraus rechnet jedes Gerät, wo der Film
- * jetzt sein müsste, und springt still nach, wenn es mehr als eine Sekunde
- * daneben liegt ([ZusammenSitzung.abgleich]).
+ * jetzt sein müsste. Pause und Abspielen gleicht es immer an, die Stelle
+ * mit einem stillen Sprung, wenn sie mehr als eine Sekunde daneben liegt
+ * ([ZusammenSitzung.abgleich]).
  *
  * Hier steht, was Telefon und Fernseher gemeinsam brauchen: die Modelle,
  * ein kleiner WebSocket-Client (Android hat keinen, und eine Bibliothek
@@ -129,11 +130,13 @@ class ZusammenSitzung(
 
     /** Uhr des Servers minus eigene Uhr. */
     @Volatile private var versatzMs: Long = antwort.jetztMs - System.currentTimeMillis()
-    /** Bis dahin sind Ereignisse des Players Folgen des eigenen Abgleichs. */
-    @Volatile private var ruheBis: Long = 0
-    @Volatile private var letzterSprung: Long = 0
-    /** Eben selbst gesendet: Der neue Stand ist unterwegs, der alte gilt nicht mehr. */
-    @Volatile private var gesendetBis: Long = 0
+    /** Bis dahin gilt nach einem Sprung eine grössere Toleranz — sonst
+     *  spränge ein Gerät, das zum Laden etwas braucht, im Kreis. */
+    @Volatile private var ruhigBis: Long = 0
+    /** Ein Sprung, den der Abgleich selbst angestossen hat: Ziel und bis wann
+     *  sein Echo vom Player erwartet wird. Nur dieses Echo geht nicht hinaus. */
+    @Volatile private var eigenerSprungMs: Long = -1
+    @Volatile private var eigenerSprungBis: Long = 0
     @Volatile private var verbindung: ZusammenVerbindung? = null
     @Volatile private var aus = false
 
@@ -154,33 +157,40 @@ class ZusammenSitzung(
     }
 
     /**
-     * Was der Player tun soll. [nurDrift]: der regelmässige Blick, ob der
-     * Film noch mitläuft — dann nur springen, und nicht öfter als alle fünf
-     * Sekunden (ein Sprung beim Umwandeln braucht seine Zeit).
+     * Was der Player tun soll — bei jedem neuen Stand, wenn der Player
+     * bereit wird, und regelmässig. Pause und Abspielen gleicht das immer
+     * an (auch einen Stand, der kam, während der Player lud); die Stelle nur,
+     * wenn der Player [bereit] ist.
      */
-    fun abgleich(istMs: Long, spielt: Boolean, nurDrift: Boolean, jetzt: Long = System.currentTimeMillis()): ZusammenAbgleich {
+    fun abgleich(istMs: Long, spielt: Boolean, bereit: Boolean, jetzt: Long = System.currentTimeMillis()): ZusammenAbgleich {
         val st = stand ?: return ZusammenAbgleich(null, null)
-        if (nurDrift && jetzt < gesendetBis) return ZusammenAbgleich(null, null)
-        val a = abgleich(st, versatzMs, istMs, spielt, nurDrift, jetzt)
-        if (nurDrift && a.springenMs != null && jetzt - letzterSprung < DRIFT_RUHE_MS) return ZusammenAbgleich(null, null)
-        if (!a.nichts) {
-            ruheBis = jetzt + RUHE_MS
-            if (a.springenMs != null) letzterSprung = jetzt
+        val a = abgleich(st, versatzMs, istMs, spielt, bereit, jetzt < ruhigBis, jetzt)
+        a.springenMs?.let {
+            ruhigBis = jetzt + RUHE_MS
+            eigenerSprungMs = it
+            eigenerSprungBis = jetzt + ECHO_MS
         }
         return a
     }
 
-    /** Der Player hat angefangen oder aufgehört zu spielen — durch jemanden hier. */
+    /**
+     * Der Player hat angefangen oder aufgehört zu spielen. Stimmt das mit dem
+     * Stand überein, war es der Abgleich selbst (oder es ist ohnehin so) —
+     * sonst hat jemand hier gedrückt, und es geht an alle.
+     */
     fun lokalGespielt(spielt: Boolean, positionMs: Long) {
-        if (System.currentTimeMillis() < ruheBis) return
         val st = stand
         if (st != null && st.pausiert == !spielt) return
         senden(if (spielt) "play" else "pause", positionMs)
     }
 
-    /** Jemand hier hat gespult. */
-    fun lokalGesprungen(positionMs: Long) {
-        if (System.currentTimeMillis() < ruheBis) return
+    /** Der Player ist gesprungen: Ausser dem Echo eines eigenen Abgleichs hat jemand hier gespult. */
+    fun lokalGesprungen(positionMs: Long, jetzt: Long = System.currentTimeMillis()) {
+        if (jetzt < eigenerSprungBis && abs(positionMs - eigenerSprungMs) < ECHO_TOLERANZ_MS) {
+            eigenerSprungBis = 0
+            return
+        }
+        ruhigBis = jetzt + RUHE_MS
         senden("seek", positionMs)
     }
 
@@ -199,8 +209,12 @@ class ZusammenSitzung(
     }
 
     private fun senden(art: String, positionMs: Long) {
-        gesendetBis = System.currentTimeMillis() + 1000
-        verbindung?.sendenStill(JsonWriter.obj("art" to art, "positionMs" to maxOf(0L, positionMs)))
+        val pos = maxOf(0L, positionMs)
+        // Bis die Antwort des Servers da ist, gilt die eigene Aktion schon
+        // hier — sonst holte der nächste Abgleich den alten Stand zurück.
+        val pausiert = when (art) { "pause" -> true; "play" -> false; else -> stand?.pausiert ?: false }
+        stand = ZusammenStand(pos, pausiert, System.currentTimeMillis() + versatzMs, null)
+        verbindung?.sendenStill(JsonWriter.obj("art" to art, "positionMs" to pos))
     }
 
     private fun laufen(erstesTicket: String) {
@@ -270,24 +284,27 @@ class ZusammenSitzung(
 
     companion object {
         const val DRIFT_MS = 1000L
-        const val DRIFT_RUHE_MS = 5000L
-        const val RUHE_MS = 1500L
+        /** Toleranz kurz nach einem Sprung (Hysterese). */
+        const val DRIFT_NACH_SPRUNG_MS = 2500L
+        const val RUHE_MS = 3000L
+        const val ECHO_MS = 3000L
+        const val ECHO_TOLERANZ_MS = 500L
 
         fun sollMs(st: ZusammenStand, versatzMs: Long, jetzt: Long): Long =
             st.positionMs + if (st.pausiert) 0 else maxOf(0L, jetzt + versatzMs - st.zeitMs)
 
         /** Der reine Abgleich, ohne Zustand — so lässt er sich prüfen. */
         fun abgleich(st: ZusammenStand, versatzMs: Long, istMs: Long, spielt: Boolean,
-                     nurDrift: Boolean, jetzt: Long): ZusammenAbgleich {
-            if (nurDrift && (st.pausiert || !spielt)) return ZusammenAbgleich(null, null)
-            val soll = sollMs(st, versatzMs, jetzt)
-            val springen = if (abs(soll - istMs) > DRIFT_MS) soll else null
+                     bereit: Boolean, nachSprung: Boolean, jetzt: Long): ZusammenAbgleich {
             val spielen = when {
-                nurDrift -> null
                 st.pausiert && spielt -> false
                 !st.pausiert && !spielt -> true
                 else -> null
             }
+            if (!bereit) return ZusammenAbgleich(null, spielen)
+            val soll = sollMs(st, versatzMs, jetzt)
+            val grenze = if (nachSprung) DRIFT_NACH_SPRUNG_MS else DRIFT_MS
+            val springen = if (abs(soll - istMs) > grenze) soll else null
             return ZusammenAbgleich(springen, spielen)
         }
 
