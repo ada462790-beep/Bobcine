@@ -194,17 +194,20 @@ func (u *Aktualisierer) InstallerLaden(ctx context.Context, v *Veroeffentlichung
 		return "", err
 	}
 	ziel := filepath.Join(ordner, name)
-	teil := ziel + ".teil"
-	_ = os.Remove(teil)
 	resp, err := u.holen(ctx, adresse, "application/octet-stream")
 	if err != nil {
 		return "", err
 	}
 	defer resp.Body.Close()
-	f, err := os.OpenFile(teil, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
+	// Eine eigene, frische Teildatei je Laden: Laufen zwei Ladevorgänge
+	// zugleich (zweites Fenster, Einschalten während einer Prüfung), stören
+	// sie sich nicht — unter Windows liesse sich eine offene Datei weder
+	// löschen noch neu anlegen.
+	f, err := os.CreateTemp(ordner, name+".*.teil")
 	if err != nil {
 		return "", err
 	}
+	teil := f.Name()
 	h := sha256.New()
 	n, err := io.Copy(io.MultiWriter(f, h), io.LimitReader(resp.Body, maxInstaller+1))
 	if err == nil && n > maxInstaller {

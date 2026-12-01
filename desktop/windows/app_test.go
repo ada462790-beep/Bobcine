@@ -506,14 +506,6 @@ func TestUpdateHoechstensTaeglich(t *testing.T) {
 	}
 	// Zweiter Start am selben Tag: GitHub ist weg, der Hinweis bleibt.
 	s.Close()
-	// Das Einschalten lädt im Hintergrund schon (das Update war angeboten).
-	// Erst fertig werden lassen — sonst schreiben beide Apps dieselbe
-	// .teil-Datei, und Windows lässt die zweite nicht anlegen.
-	for frist := time.Now().Add(10 * time.Second); time.Now().Before(frist); time.Sleep(20 * time.Millisecond) {
-		if ph := app.updateStand().Phase; ph == "bereit" || ph == "fehler" {
-			break
-		}
-	}
 	app2, _ := NeueApp(h, app.ordner, app.lokal)
 	app2.UpdatePruefen(context.Background())
 	if !app2.updateStand().Verfuegbar {
