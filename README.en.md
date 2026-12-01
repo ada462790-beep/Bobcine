@@ -321,6 +321,31 @@ during an update — that's the updater and harmless. If something goes
 wrong, the page says why (token rejected, updater not reachable, no newer
 image yet); details are in the log of container `bobine-aktualisierer`.
 
+### Verifying images (signature)
+
+Every image is signed with [cosign](https://docs.sigstore.dev/), keyless:
+GitHub attests that exactly the `abbilder.yml` workflow in this repository
+built it, and the signature is recorded in Sigstore's public transparency
+log. This covers all names — `bobine`, `lumen-media`, `bobine-relay` and
+`lumen-media-relay` — from the first release after this change; older
+images are unsigned.
+
+The updater (Watchtower) **cannot** verify signatures; it pulls whatever
+the tag points to (as of December 2026, including the maintained fork by
+nickfedor). To be sure, verify yourself with cosign 3:
+
+```sh
+cosign verify ghcr.io/ada462790-beep/bobine:latest \
+  --certificate-identity-regexp '^https://github\.com/ada462790-beep/[^/]+/\.github/workflows/abbilder\.yml@refs/(tags/v[0-9.]+|heads/main)$' \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com
+```
+
+If cosign reports `The following checks were performed …` and exits
+without an error, the image is genuine. Use `bobine-relay` instead of `bobine` for the relay. To
+run only verified images, leave the updater off, verify as above and pin
+the digest (`image: ghcr.io/ada462790-beep/bobine@sha256:…`; `cosign
+verify` prints it as `docker-manifest-digest`).
+
 ## Contributing
 
 Bug reports and feature requests go to the

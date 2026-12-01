@@ -108,6 +108,7 @@ jobs:
     permissions:
       contents: write   # nur für den Kommentar mit dem Protokoll bei einem Fehlschlag
       packages: write   # Abbilder nach ghcr.io schieben
+      id-token: write   # cosign ohne Schlüssel: GitHub bestätigt, wer signiert
     env:
       MIT: ${{ needs.pruefen.outputs.mit }}
       OHNE: ${{ needs.pruefen.outputs.ohne }}
@@ -214,6 +215,7 @@ jobs:
       # kein Update mehr. Fest verdrahtet statt github.repository, das nach
       # dem Umbenennen des Repositorys nur noch den neuen Namen kennt.
       - name: Bobine
+        id: bobine
         uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
         with:
           # Vom Wurzelverzeichnis aus, damit LICENSE mit ins Abbild kommt.
@@ -234,6 +236,7 @@ jobs:
       # Zwischenspeicher): Daran erkennt die Verwaltung, dass ein Container
       # noch unter lumen-media läuft, und zeigt, wie man umstellt.
       - name: Bobine unter dem alten Namen (lumen-media)
+        id: lumen
         uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
         with:
           context: .
@@ -252,6 +255,7 @@ jobs:
       # kein FFmpeg, keine Datenbank. Er reicht Bytes durch. Ebenfalls unter
       # beiden Namen (bobine-relay, früher lumen-media-relay).
       - name: Vermittler
+        id: relay
         uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
         with:
           context: .
@@ -266,6 +270,43 @@ jobs:
             ghcr.io/${{ github.repository_owner }}/lumen-media-relay:${{ needs.pruefen.outputs.mit }}
             ghcr.io/${{ github.repository_owner }}/lumen-media-relay:${{ needs.pruefen.outputs.ohne }}
             ${{ needs.pruefen.outputs.latest == 'ja' && format('ghcr.io/{0}/lumen-media-relay:latest', github.repository_owner) || '' }}
+
+      # Signieren mit cosign, ohne eigenen Schlüssel („keyless"): GitHub
+      # bestätigt per OIDC, dass genau dieser Ablauf in diesem Repository
+      # das Abbild gebaut hat; Sigstore stellt dafür ein kurzlebiges
+      # Zertifikat aus und trägt die Signatur ins öffentliche
+      # Transparenzprotokoll (Rekor) ein. Signiert wird der Digest, nicht
+      # der Tag — ein Tag lässt sich umhängen, ein Digest nicht. Alle
+      # Namen: bobine, lumen-media, bobine-relay, lumen-media-relay.
+      # Prüfen: README, „Abbilder prüfen".
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+      - name: Abbilder signieren
+        env:
+          BESITZER: ${{ github.repository_owner }}
+          D_BOBINE: ${{ steps.bobine.outputs.digest }}
+          D_LUMEN: ${{ steps.lumen.outputs.digest }}
+          D_RELAY: ${{ steps.relay.outputs.digest }}
+        run: |
+          set -eu
+          for d in "$D_BOBINE" "$D_LUMEN" "$D_RELAY"; do
+            printf '%s' "$d" | grep -Eq '^sha256:[0-9a-f]{64}$' || { echo "::error::Digest fehlt oder ist seltsam: $d"; exit 1; }
+          done
+          abbilder="ghcr.io/$BESITZER/bobine@$D_BOBINE
+          ghcr.io/$BESITZER/lumen-media@$D_LUMEN
+          ghcr.io/$BESITZER/bobine-relay@$D_RELAY
+          ghcr.io/$BESITZER/lumen-media-relay@$D_RELAY"
+          for a in $abbilder; do
+            # --recursive: auch die Abbilder je Plattform (amd64, arm64).
+            cosign sign --yes --recursive "$a"
+          done
+          # Gleich nachprüfen, so wie es jemand zu Hause täte — mit der
+          # Identität genau dieses Ablaufs.
+          for a in $abbilder; do
+            cosign verify "$a" \
+              --certificate-identity "https://github.com/$GITHUB_WORKFLOW_REF" \
+              --certificate-oidc-issuer https://token.actions.githubusercontent.com > /dev/null
+            echo "signiert und geprüft: $a"
+          done
 
   # Den Quelltext der GPL-Pakete im Abbild (FFmpeg, BusyBox …) an die
   # Veröffentlichung hängen, wie es die GPL verlangt.

@@ -225,6 +225,8 @@ services:
   # Ausgeschaltet, bis du ihn willst (er bekommt Zugriff auf Docker):
   # die Zeilen ab „bobine-aktualisierer:" einkommentieren — Anleitung in der
   # README unter „Updates per Knopfdruck".
+  # Er prüft keine Signaturen; wie man die cosign-Signatur der Abbilder
+  # selbst prüft, steht in der README unter „Abbilder prüfen".
   # bobine-aktualisierer:
   #   image: nickfedor/watchtower:1.24.0
   #   container_name: bobine-aktualisierer

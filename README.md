@@ -454,6 +454,34 @@ Ohne Aktualisierer bleibt es beim Weg oben: *Projekt › bobine › Aktion ›
 Erstellen* (mit `pull_policy: always`) oder per SSH
 `sudo docker compose pull && sudo docker compose up -d`.
 
+#### Abbilder prüfen (Signatur)
+
+Jedes Abbild ist mit [cosign](https://docs.sigstore.dev/) signiert — ohne
+eigenen Schlüssel: GitHub bestätigt, dass genau der Ablauf
+`abbilder.yml` in diesem Repository das Abbild gebaut hat, und die
+Signatur steht im öffentlichen Transparenzprotokoll von Sigstore. Das gilt
+für alle Namen: `bobine`, `lumen-media`, `bobine-relay` und
+`lumen-media-relay` (ab der ersten Fassung nach dieser Änderung; ältere
+Abbilder sind nicht signiert).
+
+Der Aktualisierer (Watchtower) kann Signaturen **nicht** prüfen — er
+zieht, was unter dem Tag liegt (Stand Dezember 2026, auch in der
+gepflegten Fassung von nickfedor). Wer sichergehen will, prüft selbst,
+etwa vor dem ersten Start oder nach einem Update, mit cosign 3:
+
+```sh
+cosign verify ghcr.io/ada462790-beep/bobine:latest \
+  --certificate-identity-regexp '^https://github\.com/ada462790-beep/[^/]+/\.github/workflows/abbilder\.yml@refs/(tags/v[0-9.]+|heads/main)$' \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com
+```
+
+Meldet cosign `The following checks were performed …` und endet ohne
+Fehler, ist das Abbild echt. Für den Vermittler `bobine-relay` statt `bobine`.
+Wer nur geprüfte Abbilder laufen lassen will, schaltet den Aktualisierer
+nicht ein, prüft wie oben und trägt den Digest fest ein
+(`image: ghcr.io/ada462790-beep/bobine@sha256:…`, den Digest nennt
+`cosign verify` in seiner Ausgabe unter `docker-manifest-digest`).
+
 ### Ohne Docker
 
 Lade das Paket für deine Plattform herunter, pack es aus und starte:
