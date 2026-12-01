@@ -183,8 +183,8 @@ func (s *Server) updateAntwort(ctx context.Context) map[string]any {
 		"laeuft":            updStand.laeuft,
 		// Grob wie „Gerade aktiv" (last_grob.go): Stufe aus dem
 		// Fünf-Minuten-Wert, kein sekundenfrischer Zähler.
-		"wiedergaben":       s.grobeLast().Total,
-		"tokenGesetzt":      s.updatePruefer().Token != "",
+		"wiedergaben":  s.grobeLast().Total,
+		"tokenGesetzt": s.updatePruefer().Token != "",
 		// Woher das Token kommt: aus der Umgebung (BOBINE_GITHUB_TOKEN, dann
 		// lässt es sich hier nicht ändern) oder aus der Verwaltung.
 		"tokenQuelle":    tokenQuelle(s),
