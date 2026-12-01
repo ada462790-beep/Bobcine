@@ -76,6 +76,60 @@ jobs:
         working-directory: server
         run: CGO_ENABLED=0 go build -mod=vendor -o /tmp/bobine-relay ./cmd/bobine-relay
 
+  # Data Races: dieselben Tests mit -race, als eigener Ablauf neben dem
+  # obigen, damit er die übrigen Prüfungen nicht aufhält. Über alles, weil
+  # die Wettläufe gerade in internal/api stecken (Bremse, Sperren,
+  # Wiedergaben, Aktualisierer) — eine Auswahl liesse genau die aus. Das
+  # dauert dort mit dem Race-Detektor ein Vielfaches (auf zwei Kernen gut
+  # 20 Minuten, darum die lange Frist). Die zeitkritischen Tests (Drossel,
+  # Standbild) messen Echtzeit und sind schon ohne -race unter Last
+  # wackelig; hier sind sie ausgenommen, oben laufen sie.
+  race:
+    name: Server — Data Races (go test -race)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
+        with: { go-version: '1.25' }
+      - name: FFmpeg
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - name: Tests mit -race
+        working-directory: server
+        run: go test -mod=vendor -race -timeout 45m -skip 'KinderDrossel|Standbild' ./...
+
+  # Die Web-App im echten Browser: Bearbeiten, Sammlungen, Untertitel,
+  # Übernahme aus Emby/Jellyfin, Handy ohne Verwaltung. Das Skript baut
+  # Bobine und die nachgebauten Gegenstellen selbst, legt Filme mit FFmpeg
+  # an und spricht nur mit 127.0.0.1 — kein Internet, keine Geheimnisse.
+  oberflaeche:
+    name: Oberfläche — Abläufe im Browser
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
+        with: { go-version: '1.25' }
+      - name: FFmpeg
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - name: Playwright mit Chromium
+        run: |
+          python3 -m venv /tmp/pw
+          /tmp/pw/bin/pip install --quiet playwright==1.63.0
+          /tmp/pw/bin/python -m playwright install --with-deps chromium
+      - name: Abläufe
+        env:
+          BOBINE_TEST_ARBEIT: ${{ runner.temp }}/oberflaeche
+        run: /tmp/pw/bin/python tools/oberflaeche_funktionen.py
+      - name: Bildschirmfotos und Protokoll
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: oberflaeche
+          path: |
+            ${{ runner.temp }}/oberflaeche/*.png
+            ${{ runner.temp }}/oberflaeche/bobine.log
+          if-no-files-found: ignore
+          retention-days: 7
+
   schnittstelle:
     name: App und Server gegeneinander halten
     runs-on: ubuntu-latest

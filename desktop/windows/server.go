@@ -28,7 +28,7 @@ import (
 type Server struct {
 	ID string `json:"id"`
 	// Adresse: Schema, Host und Anschluss, ohne Pfad —
-	// http://192.168.10.10:8097. Die Web-App liegt dort unter „/".
+	// http://192.168.1.10:8097. Die Web-App liegt dort unter „/".
 	Adresse string    `json:"adresse"`
 	Name    string    `json:"name"`
 	Version string    `json:"version,omitempty"`
@@ -207,8 +207,8 @@ func fehlerCode(err error) string {
 // Kandidaten macht aus dem, was jemand eintippt, die Adressen, unter denen
 // Bobine nachsehen soll — in dieser Reihenfolge:
 //
-//	192.168.10.10           → http://192.168.10.10:8097, https://192.168.10.10
-//	192.168.10.10:8097      → http://192.168.10.10:8097
+//	192.168.1.10           → http://192.168.1.10:8097, https://192.168.1.10
+//	192.168.1.10:8097      → http://192.168.1.10:8097
 //	https://bobine.example   → https://bobine.example, (kein zweiter Versuch)
 //	http://nas              → http://nas, http://nas:8097
 //

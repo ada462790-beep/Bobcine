@@ -37,6 +37,8 @@ import (
 	"bobine/internal/scan"
 	"bobine/internal/store"
 	"bobine/internal/stream"
+
+	"bobine/internal/leise"
 )
 
 // mitSpuren füllt Spuren und Kapitel der Dateien eines Titels — aus der
@@ -227,7 +229,7 @@ var reSRTZeit = regexp.MustCompile(`^(\d+):(\d+):(\d+)[,.](\d+)\s*-->\s*(\d+):(\
 // den Zeiten, Nummern weglassen. Windows-Zeilenenden und eine BOM
 // verträgt es; Latin-1 wird als UTF-8 gelesen, so gut es geht.
 func srtNachVTT(von, nach string) error {
-	in, err := os.Open(von)
+	in, err := leise.Oeffnen(von)
 	if err != nil {
 		return err
 	}

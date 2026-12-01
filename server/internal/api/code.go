@@ -57,17 +57,24 @@ type codeStelle struct {
 	nachGeh  map[string]*codeAnfrage
 	fehl     map[string][]time.Time
 	// vonAussen: wann zuletzt Codes von unterwegs angefragt wurden. Von
-	// aussen kommen alle über denselben Weg; begrenzt wird darum gemeinsam.
+	// aussen kommen alle über denselben Weg (der Vermittler nennt die
+	// Adresse des Geräts nicht), und vor dem Koppeln hat ein Fernseher
+	// noch kein Konto — es gibt nichts, wonach sich je Gerät zählen liesse.
 	vonAussen []time.Time
 }
 
 // Von unterwegs: höchstens so viele offene Anfragen und so viele neue
-// in zehn Minuten. Ein Fernseher braucht eine; wer Hunderte anfragt, will
-// Codes erraten lassen oder die Liste füllen, bis zu Hause keiner mehr geht.
+// in zehn Minuten. Ein Fernseher braucht eine. Die Grenzen sind bewusst
+// grosszügig: Sie sollen nur verhindern, dass jemand die Liste füllt, bis
+// zu Hause keiner mehr geht (die Anfragen von zu Hause zählen hier nicht)
+// — knapp bemessen, sperrte schon ein Fremder mit ein paar Dutzend
+// Anfragen jedes Koppeln von unterwegs. Raten hilft ohnehin nicht: Ein
+// Code öffnet nur das Profil dessen, der ihn freigibt, und das Freigeben
+// wird je Konto gebremst (codeFreigeben).
 const (
-	codeAussenOffen     = 10
+	codeAussenOffen     = 60
 	codeAussenFenster   = 10 * time.Minute
-	codeAussenJeFenster = 30
+	codeAussenJeFenster = 200
 )
 
 // aussenFrei prüft (unter c.mu) die Grenzen für eine Anfrage von unterwegs.
@@ -131,7 +138,7 @@ func (s *Server) codeStart(w http.ResponseWriter, r *http.Request) {
 
 	codes.mu.Lock()
 	codes.aufraeumen()
-	if len(codes.nachCode) > 500 {
+	if len(codes.nachCode) > 500+codeAussenOffen {
 		codes.mu.Unlock()
 		fail(w, http.StatusTooManyRequests, "gerade zu viele offene Anfragen")
 		return

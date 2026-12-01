@@ -29,10 +29,17 @@ import (
 // auch eine Datei, die als defekt gilt („Trotzdem anspielen"): Gemessen
 // wird hier noch einmal, gründlich. Unter /stream/, weil ein <video> den
 // Medienschlüssel nur in der Adresse mitschicken kann.
+//
+// Es gelten dieselben Regeln wie für jede Verwaltungsansicht (requireAdmin):
+// nur am Desktop, nur mit Profilsperre und offener Verwaltungssperre. Das
+// Token der Verwaltungssperre kommt aus dem Kopf oder — weil ein <video>
+// keinen Kopf schicken kann — aus ?verwaltung= in der Adresse.
 func (s *Server) dateiAnspielen(w http.ResponseWriter, r *http.Request) {
-	acc := accountOf(r)
-	if acc == nil || !acc.IsAdmin {
-		fail(w, http.StatusNotFound, "nicht gefunden")
+	tok := r.Header.Get(kopfVerwaltung)
+	if tok == "" {
+		tok = r.URL.Query().Get("verwaltung")
+	}
+	if !s.verwaltungDarf(w, r, tok) {
 		return
 	}
 	f, err := s.st.File(r.Context(), r.PathValue("fileId"))

@@ -8,18 +8,111 @@
 # Oberflächentest (Playwright) für Handbearbeitung, Sammlungen, Untertitel
 # und die Übernahme aus Emby/Jellyfin.
 #
-# Vorbereitung:
-#   1. go run ./cmd/bobine-nachbau $ARBEIT/nachbau.env   (Nachbau von OpenSubtitles und Jellyfin)
+# Ohne weitere Angaben bereitet sich der Test selbst vor (so läuft er auch in
+# der CI, pruefen.yml): Er baut bobine und bobine-nachbau (Nachbau von
+# OpenSubtitles und Jellyfin), legt mit FFmpeg kleine Filme an, startet
+# beides auf 127.0.0.1, richtet den Besitzer „Alex" ein und legt die
+# Mediathek an. Braucht Go, FFmpeg und Playwright mit Chromium.
+#
+#   python3 tools/oberflaeche_funktionen.py
+#
+# Gegen einen schon laufenden Server (wie früher):
+#   1. go run ./cmd/bobine-nachbau $ARBEIT/nachbau.env
 #   2. Bobine mit BOBINE_OPENSUBTITLES_URL=<OS aus nachbau.env>, Daten in $ARBEIT/funktionen-daten,
 #      Filme (mit „Sonne (2020).mkv") in $ARBEIT/funktionen-medien/filme, Profil Alex.
 #   3. BOBINE_TEST_ARBEIT=$ARBEIT BOBINE_TEST_URL=http://127.0.0.1:18661/ python3 tools/oberflaeche_funktionen.py
-# Der Test setzt den Stand der Datenbank zu Beginn zurück und ist wiederholbar.
-import os, struct, zlib
+#   Dann setzt der Test den Stand der Datenbank zu Beginn zurück und ist wiederholbar.
+#
+# Bildschirmfotos landen im Arbeitsordner (BOBINE_TEST_ARBEIT, sonst ein
+# frischer Ordner unter /tmp).
+import atexit, json, os, shutil, socket, struct, subprocess, sys, tempfile, time, urllib.request, zlib
 from playwright.sync_api import sync_playwright, expect
-SP=os.environ.get("BOBINE_TEST_ARBEIT", ".")
-URL=os.environ.get("BOBINE_TEST_URL", "http://127.0.0.1:18661/")
-env=dict(l.strip().split("=",1) for l in open(SP+"/nachbau.env") if "=" in l)
+# Auf einem langsamen Rechner (CI, zwei Kerne) dauert ein Durchgang länger.
+expect.set_options(timeout=20_000)
+
+WURZEL=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+URL=os.environ.get("BOBINE_TEST_URL", "")
+SELBST=URL==""
+SP=os.environ.get("BOBINE_TEST_ARBEIT") or (tempfile.mkdtemp(prefix="bobine-oberflaeche-") if SELBST else ".")
 MEDIEN=SP+"/funktionen-medien/filme"
+PASSWORT="einsehrgutespasswort"
+prozesse=[]
+
+def aufraeumen():
+    for pr in prozesse:
+        pr.terminate()
+        try: pr.wait(10)
+        except subprocess.TimeoutExpired: pr.kill()
+atexit.register(aufraeumen)
+
+def freier_port():
+    with socket.socket() as so:
+        so.bind(("127.0.0.1", 0))
+        return so.getsockname()[1]
+
+def anfrage(methode, weg, daten=None, token=None):
+    req=urllib.request.Request(URL.rstrip("/")+weg, method=methode,
+        data=json.dumps(daten).encode() if daten is not None else None,
+        headers={"Content-Type":"application/json", **({"Authorization":"Bearer "+token} if token else {})})
+    with urllib.request.urlopen(req, timeout=30) as r:
+        roh=r.read()
+        return json.loads(roh) if roh else None
+
+def selbst_vorbereiten():
+    """Baut, startet und richtet alles ein (siehe oben)."""
+    global URL
+    bin_=SP+"/bin"; os.makedirs(bin_, exist_ok=True)
+    for ziel, quelle in (("bobine", "./cmd/bobine"), ("bobine-nachbau", "./cmd/bobine-nachbau")):
+        subprocess.run(["go", "build", "-mod=vendor", "-o", bin_+"/"+ziel, quelle], cwd=WURZEL+"/server", check=True)
+    # Kleine, echte Filme: H.264/AAC, zwei Sekunden. Die Namen braucht die
+    # Übernahme (Nachbau von Jellyfin, cmd/bobine-nachbau).
+    os.makedirs(MEDIEN, exist_ok=True)
+    muster=SP+"/muster.mkv"
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "testsrc2=size=640x360:rate=25:duration=2",
+                    "-f", "lavfi", "-i", "sine=frequency=440:duration=2", "-c:v", "libx264", "-pix_fmt", "yuv420p",
+                    "-c:a", "aac", "-shortest", muster], check=True)
+    for name in ("Sonne (2020)", "American Psycho (2000)", "Apocalypse Now (1979)"):
+        shutil.copy(muster, MEDIEN+"/"+name+".mkv")
+    umgebung=SP+"/nachbau.env"
+    if os.path.exists(umgebung): os.remove(umgebung)
+    prozesse.append(subprocess.Popen([bin_+"/bobine-nachbau", umgebung]))
+    for _ in range(100):
+        if os.path.exists(umgebung) and "EMBY=" in open(umgebung).read(): break
+        time.sleep(0.1)
+    nb=dict(l.strip().split("=",1) for l in open(umgebung) if "=" in l)
+    port=freier_port()
+    URL=f"http://127.0.0.1:{port}/"
+    daten=SP+"/funktionen-daten"
+    shutil.rmtree(daten, ignore_errors=True); os.makedirs(daten)
+    env=dict(os.environ, BOBINE_ADDR=f"127.0.0.1:{port}", BOBINE_DATA=daten,
+             # Einrichten geht nur „zu Hause"; der Rechner selbst zählt nur so.
+             BOBINE_HEIMNETZ="127.0.0.1", BOBINE_OPENSUBTITLES_URL=nb["OS"],
+             # Kein Weg ins Internet: Metadaten und Updates ins Leere.
+             BOBINE_TMDB_URL="http://127.0.0.1:9", BOBINE_TMDB_IMG_URL="http://127.0.0.1:9",
+             BOBINE_OMDB_URL="http://127.0.0.1:9", BOBINE_UPDATE_API="http://127.0.0.1:9", TZ="Europe/Zurich")
+    prozesse.append(subprocess.Popen([bin_+"/bobine"], env=env, stdout=open(SP+"/bobine.log","w"), stderr=subprocess.STDOUT))
+    for _ in range(300):
+        try:
+            anfrage("GET", "/api/v1/hello"); break
+        except Exception: time.sleep(0.1)
+    else:
+        sys.exit("Bobine startet nicht — siehe "+SP+"/bobine.log")
+    tok=anfrage("POST", "/api/v1/setup", {"name":"Alex","password":PASSWORT,"deviceName":"Test","deviceKind":"browser"})["token"]
+    lib=anfrage("POST", "/api/v1/admin/libraries", {"name":"Filme","kind":"movie","path":SP+"/funktionen-medien/filme"}, tok)
+    anfrage("POST", "/api/v1/admin/libraries/%s/scan" % lib["id"], {}, tok)
+    for _ in range(600):
+        titel=anfrage("GET", "/api/v1/items?kind=movie", None, tok)
+        liste=titel.get("items", titel) if isinstance(titel, dict) else titel
+        if len(liste)>=3: break
+        time.sleep(0.2)
+    else:
+        sys.exit("Der Durchlauf findet die Filme nicht — siehe "+SP+"/bobine.log")
+    return nb
+
+if SELBST:
+    env=selbst_vorbereiten()
+else:
+    env=dict(l.strip().split("=",1) for l in open(SP+"/nachbau.env") if "=" in l)
 
 def png(w,h):
     raw=b"".join(b"\x00"+b"".join(bytes([(x*3)%256,(y*2)%256,160]) for x in range(w)) for y in range(h))
@@ -30,24 +123,31 @@ open(SP+"/poster.png","wb").write(png(200,300))
 def anmelden(pg):
     pg.goto(URL)
     pg.click("[data-pick]:has-text('Alex')")
-    pg.fill("input[name=secret]", "einsehrgutespasswort")
+    pg.fill("input[name=secret]", PASSWORT)
     pg.press("input[name=secret]", "Enter")
     pg.wait_for_selector(".hero")
+
+def bearbeiten(pg):
+    """„Bearbeiten" steckt im Verwaltungsmenü der Titelseite ([data-mehrmenue])."""
+    pg.click("[data-mehrmenue]")
+    pg.click("[data-fk-bearbeiten]")
 
 def zu_sonne(pg):
     pg.click(".sidebar [data-go=movies]")
     pg.click(".poster:has-text('Sonne')")
     pg.wait_for_selector("h1.t-hero")
 
-# Ausgangslage herstellen, damit der Test wiederholbar ist.
+# Ausgangslage herstellen, damit der Test wiederholbar ist (gegen einen
+# schon laufenden Server; selbst vorbereitet ist alles frisch).
 import sqlite3, glob
-db=sqlite3.connect(SP+"/funktionen-daten/bobine.db")
-db.executescript("""DELETE FROM sammlung; DELETE FROM feld_sperre; DELETE FROM favorit; DELETE FROM progress; DELETE FROM rating;
+if not SELBST:
+  db=sqlite3.connect(SP+"/funktionen-daten/bobine.db")
+  db.executescript("""DELETE FROM sammlung; DELETE FROM feld_sperre; DELETE FROM favorit; DELETE FROM progress; DELETE FROM rating;
   DELETE FROM artwork WHERE path LIKE '%-hand-%';
   DELETE FROM genre WHERE item_id IN (SELECT id FROM item WHERE title LIKE 'Sonne%');
   UPDATE item SET title='Sonne', sort_title='sonne', overview=NULL, match_state='pending' WHERE title LIKE 'Sonne%';
   DELETE FROM setting WHERE key LIKE 'untertitel.%';""")
-db.commit(); db.close()
+  db.commit(); db.close()
 for f in glob.glob(MEDIEN+"/*.srt"): os.remove(f)
 
 fehler=[]
@@ -59,7 +159,7 @@ with sync_playwright() as p:
     zu_sonne(pg)
 
     # 1. Bearbeiten
-    pg.click("[data-fk-bearbeiten]")
+    bearbeiten(pg)
     d=pg.locator("dialog.fenster")
     d.locator("[name=title]").fill("Sonne über Zürich")
     d.locator("[name=overview]").fill("Ein Sommer am See.")
@@ -74,7 +174,7 @@ with sync_playwright() as p:
     expect(pg.locator("h1.t-hero")).to_have_text("Sonne über Zürich")
     pg.screenshot(path=SP+"/1-nach-bearbeiten.png")
     # Sperren sichtbar und einzeln aufhebbar
-    pg.click("[data-fk-bearbeiten]")
+    bearbeiten(pg)
     expect(d.locator("[data-schloss=title]")).to_be_visible()
     expect(d.locator("[data-schloss=poster]")).to_be_visible()
     d.locator("[data-schloss=overview]").click()
@@ -84,7 +184,7 @@ with sync_playwright() as p:
     pg.keyboard.press("Escape")
     expect(d).to_have_count(0)
     # Fehlerfall: leerer Titel
-    pg.click("[data-fk-bearbeiten]")
+    bearbeiten(pg)
     d.locator("[name=title]").fill("")
     d.locator("[data-speichern]").click()
     expect(d.locator("[data-meldung]")).to_contain_text("nicht leer")
@@ -95,13 +195,15 @@ with sync_playwright() as p:
     pg.keyboard.press("Escape")
 
     # 2. Sammlungen
+    pg.click("[data-mehrmenue]")
     pg.click("[data-fk-sammlung]")
     d.locator("[name=name]").fill("Sommerfilme")
     d.locator("[data-sam-neuform] button").click()
     expect(d.locator("[data-sam-wahl][aria-pressed=true]")).to_have_count(1)
     pg.keyboard.press("Escape")
     pg.click(".sidebar [data-go=collections]")
-    pg.click(".reiter [data-go=sammlungen]")
+    # Filmreihen und Sammlungen teilen sich eine Seite mit Umschalter.
+    pg.click(".segment [data-go=sammlungen]")
     expect(pg.locator(".reihe-karte:has-text('Sommerfilme')")).to_be_visible()
     pg.screenshot(path=SP+"/3-sammlungen.png")
     pg.click(".reihe-karte:has-text('Sommerfilme')")
@@ -117,7 +219,15 @@ with sync_playwright() as p:
     pg.wait_for_function("() => { const i = document.querySelector('header img.art-img'); return i && i.complete && i.naturalWidth > 0 }")
     pg.screenshot(path=SP+"/4-sammlung.png")
     pg.click(".sidebar [data-go=home]")
-    expect(pg.locator("h2:has-text('Sommerfilme')")).to_be_visible()
+    # Die Startseite blendet eine Reihe aus, deren Titel schon weiter oben
+    # stehen (reihenOhneWiederholung) — bei einer Sammlung mit einem Film,
+    # der auch unter „Neu dazugekommen" steht, ist das der Fall. Darum hier
+    # die Reihen der Startseite selbst prüfen.
+    reihen=pg.evaluate("""async () => {
+      const t = localStorage.getItem('lumen.token') || sessionStorage.getItem('lumen.token');
+      const d = await (await fetch('/api/v1/home', { headers: { Authorization: 'Bearer ' + t } })).json();
+      return (d.rows || []).map(r => r.title); }""")
+    assert "Sommerfilme" in reihen, "Sammlung nicht auf der Startseite: %r" % reihen
 
     # 3. Untertitel: erst einrichten
     pg.click(".sidebar [data-go=admin]")
@@ -138,7 +248,10 @@ with sync_playwright() as p:
     pg.screenshot(path=SP+"/6-ut-suche.png")
     d.locator("[data-ut-holen]").first.click()
     expect(d.locator("[data-meldung]")).to_contain_text("jetzt als Spur da")
-    assert os.path.exists(MEDIEN+"/Sonne (2020).de.srt"), "Sidecar fehlt"
+    # Geholte Untertitel liegen im Datenordner, nicht neben dem Film — eine
+    # neue Datei im Medienordner verriete, was gerade geschaut wird
+    # (DATENSCHUTZ.md). Als Spur sind sie trotzdem da (Player unten).
+    assert not glob.glob(MEDIEN+"/*.srt"), "Untertitel neben dem Film abgelegt"
     pg.keyboard.press("Escape")
     # Im Player: Eintrag im Untertitel-Menü
     pg.click("[data-play]")
@@ -163,6 +276,8 @@ with sync_playwright() as p:
     d.locator("[name=passwort]").fill("falsch")
     d.locator("[data-ue2] button.btn-primary").click()
     expect(d.locator("[data-meldung]")).to_contain_text("Passwort stimmt nicht")
+    # Nach einem Fehlversuch zeichnet das Fenster die Felder neu.
+    d.locator("[name=benutzer]").fill("alex")
     d.locator("[name=passwort]").fill("geheim")
     d.locator("[data-ue2] button.btn-primary").click()
     expect(d.locator(".zahlen")).to_be_visible()

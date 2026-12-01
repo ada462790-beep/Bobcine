@@ -31,7 +31,25 @@ import (
 type bremse struct {
 	mu   sync.Mutex
 	nach map[string]*bremsStand
+	// aussen: Zeitpunkte der Fehlversuche von unterwegs, für die gemeinsame
+	// Obergrenze (bremseAussen).
+	aussen []time.Time
 }
+
+// Von unterwegs kommen alle über den Vermittler (oder einen Reverse-Proxy)
+// mit derselben Adresse an. Ein Zähler je Absender wäre dort einer für
+// alle: Drei Fehlversuche eines Fremden sperrten jede Anmeldung von
+// unterwegs, mit wachsender Pause bis zu einer Stunde. Darum gilt von
+// unterwegs statt des Absenders nur eine grosszügige gemeinsame
+// Obergrenze für Fehlversuche (gegen Durchprobieren über viele Profile
+// und Namen hinweg und gegen Rechenlast); gebremst wird sonst je Profil
+// (profilBremse) bzw. je Konto. Erfolge zählen nicht und setzen nichts
+// zurück; eine laufende Anfrage reserviert hier nichts.
+const (
+	bremseAussen      = "aussen:alle"
+	aussenFenster     = 10 * time.Minute
+	aussenFehlJeFenst = 300
+)
 
 type bremsStand struct {
 	fehl    int
@@ -62,6 +80,12 @@ func (b *bremse) anfangen(schluessel ...string) (bool, time.Duration) {
 	jetzt := time.Now()
 	b.aufraeumen(jetzt)
 	for _, k := range schluessel {
+		if k == bremseAussen {
+			if voll, warte := b.aussenVoll(jetzt); voll {
+				return false, warte
+			}
+			continue
+		}
 		st := b.nach[k]
 		if st == nil {
 			continue
@@ -74,6 +98,9 @@ func (b *bremse) anfangen(schluessel ...string) (bool, time.Duration) {
 		}
 	}
 	for _, k := range schluessel {
+		if k == bremseAussen || k == "" {
+			continue
+		}
 		st := b.nach[k]
 		if st == nil {
 			st = &bremsStand{}
@@ -91,6 +118,13 @@ func (b *bremse) beenden(erfolg bool, schluessel ...string) {
 	defer b.mu.Unlock()
 	jetzt := time.Now()
 	for _, k := range schluessel {
+		if k == bremseAussen {
+			if !erfolg {
+				b.aussenVoll(jetzt) // räumt das Fenster auf
+				b.aussen = append(b.aussen, jetzt)
+			}
+			continue
+		}
 		st := b.nach[k]
 		if st == nil {
 			continue
@@ -103,6 +137,23 @@ func (b *bremse) beenden(erfolg bool, schluessel ...string) {
 		st.fehl++
 		st.bis = jetzt.Add(pause(st.fehl))
 	}
+}
+
+// aussenVoll (unter b.mu): Ist die gemeinsame Obergrenze für unterwegs
+// erreicht? Wenn ja, wie lange noch, bis der älteste Fehlversuch aus dem
+// Fenster fällt.
+func (b *bremse) aussenVoll(jetzt time.Time) (bool, time.Duration) {
+	frisch := b.aussen[:0]
+	for _, t := range b.aussen {
+		if jetzt.Sub(t) < aussenFenster {
+			frisch = append(frisch, t)
+		}
+	}
+	b.aussen = frisch
+	if len(frisch) < aussenFehlJeFenst {
+		return false, 0
+	}
+	return true, frisch[len(frisch)-aussenFehlJeFenst].Add(aussenFenster).Sub(jetzt)
 }
 
 // aufraeumen vergisst Schlüssel, die seit einem Tag ruhig sind.

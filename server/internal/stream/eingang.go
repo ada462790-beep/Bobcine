@@ -22,6 +22,8 @@ import (
 	"io"
 	"os"
 	"sync"
+
+	"bobine/internal/leise"
 )
 
 // eingangSuche: so weit sucht Eingang nach einem bekannten Kopf.
@@ -55,7 +57,7 @@ func Eingang(pfad string) []string {
 }
 
 func eingangSuchen(pfad string) []string {
-	f, err := os.Open(pfad)
+	f, err := leise.Oeffnen(pfad)
 	if err != nil {
 		return nil
 	}

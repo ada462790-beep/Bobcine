@@ -34,6 +34,11 @@ Tests make sure it stays that way. What is stored and what isn't is listed
 - **Understands your library:** movies, shows, collections, several
   versions of one movie, movies split into parts, NFO files and local
   artwork. Metadata from TMDb, IMDb and Rotten Tomatoes ratings via OMDb.
+- **Several versions of one movie:** *Play* starts the version an admin
+  set as default. Without one, Bobine picks a version the device can play
+  without transcoding (e.g. H.264 instead of HEVC for a browser without
+  HEVC), otherwise the highest resolution. Anyone can pick another version
+  in the player under *Quality* — no admin rights needed.
 - **Plays everything:** direct play when the device can handle the file,
   otherwise transcoding — with hardware acceleration (VAAPI, Quick Sync,
   NVENC) if available. Audio tracks, subtitles (including download from
@@ -54,7 +59,7 @@ with a Start menu entry and its own icon on the desktop and taskbar. It
 shows your server's web interface in a window of its own:
 
 - **Several servers:** On first launch, enter the address, for example
-  `192.168.10.10:8097` (without a port Bobine tries 8097). Bobine checks that
+  `192.168.1.10:8097` (without a port Bobine tries 8097). Bobine checks that
   a Bobine server answers there and shows its name. Add more servers like in
   Emby and switch with **Ctrl+Shift+S**, with "Switch Server" (on "Who’s
   Watching?" and under *Me*) or from the window menu (Alt+Space). You stay
@@ -124,6 +129,12 @@ arm64). No registry login, no token.
    - `PUID`/`PGID` — the user that may read your media (Synology: usually
      `1026`/`100`, Linux: usually `1000`/`1000`),
    - `TZ`, your time zone.
+   - Access times: mount your media volume with `noatime`, so file access
+     times don't reveal what was watched when. Bobine itself opens media
+     files with `O_NOATIME` on Linux where allowed (only if the files belong
+     to the `PUID` user), but FFmpeg reads them on its own. Synology: in
+     Storage Manager, set the volume's file access time recording to
+     *Never*; Linux: `noatime` instead of `relatime` in `/etc/fstab`.
    - Leave `network_mode: host` as it is: Bobine then runs in the NAS's
      network and sees the real addresses of your devices (see
      [Home or away](#home-or-away-docker-and-addresses)). There is no

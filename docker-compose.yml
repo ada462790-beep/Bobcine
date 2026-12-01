@@ -107,6 +107,13 @@ services:
       # zu einer Datei zusammen, wenn du es in der Verwaltung auslöst. Die
       # Teile wandern dabei in einen Unterordner .lumen-teile — gelöscht
       # wird nichts. Sonst schreibt Bobine nichts in die Medienordner.
+      #
+      # Datenschutz: Die Zugriffszeit einer Datei verrät, wann sie zuletzt
+      # gelesen wurde — also welcher Film wann lief. Den Medienordner auf
+      # dem NAS darum mit „noatime" einhängen (Synology: im Speicher-Manager in
+      # den Einstellungen des Volumes die Dateizugriffszeit auf „Nie";
+      # Linux: „noatime" in /etc/fstab). Hier im
+      # Bind-Mount lässt sich das nicht einstellen. README.md, „Die Ordner".
       - /volume1/video:/volume1/video:rw
 
     # Zwischendateien beim Umwandeln im Arbeitsspeicher statt auf der

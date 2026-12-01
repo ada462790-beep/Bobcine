@@ -17,6 +17,8 @@ import (
 	"regexp"
 	"strings"
 	"time"
+
+	"bobine/internal/leise"
 )
 
 // Hash berechnet den OpenSubtitles-Moviehash: die Dateigrösse plus die
@@ -25,7 +27,7 @@ import (
 // Datei — ohne dass Bobine sie hochladen müsste. Gelesen werden nur
 // 128 KiB, auch bei einem 50-GB-Film.
 func Hash(pfad string) (string, error) {
-	f, err := os.Open(pfad)
+	f, err := leise.Oeffnen(pfad)
 	if err != nil {
 		return "", err
 	}

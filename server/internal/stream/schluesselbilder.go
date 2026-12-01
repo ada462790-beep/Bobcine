@@ -32,6 +32,8 @@ import (
 	"sort"
 	"sync"
 	"time"
+
+	"bobine/internal/leise"
 )
 
 // EBML-Kennungen, soweit sie hier gebraucht werden.
@@ -61,7 +63,7 @@ var errKeineCues = errors.New("kein verzeichnis der schlüsselbilder")
 // MKVSchluesselbilder liest die Zeiten der Schlüsselbilder der ersten
 // Bildspur aus dem Verzeichnis einer MKV-Datei, in Sekunden, aufsteigend.
 func MKVSchluesselbilder(pfad string) ([]float64, error) {
-	f, err := os.Open(pfad)
+	f, err := leise.Oeffnen(pfad)
 	if err != nil {
 		return nil, err
 	}

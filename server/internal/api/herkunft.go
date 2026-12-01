@@ -124,11 +124,13 @@ func absenderIP(r *http.Request) net.IP {
 }
 
 // quelle ist der Schlüssel des Absenders für die Bremse. Über den
-// Vermittler kommen alle mit derselben Adresse an; dann zählt „unterwegs"
-// als ein Absender.
+// Vermittler kommen alle mit derselben Adresse an; ein Zähler „unterwegs"
+// für alle liesse Fremde jede Anmeldung von unterwegs sperren. Darum gilt
+// dort nur die gemeinsame, grosszügige Obergrenze (bremseAussen in
+// bremse.go), gebremst wird je Profil bzw. Konto.
 func quelle(r *http.Request) string {
 	if v, _ := r.Context().Value(ctxVonAussen).(bool); v {
-		return "quelle:unterwegs"
+		return bremseAussen
 	}
 	if ip := absenderIP(r); ip != nil {
 		return "quelle:" + ip.String()

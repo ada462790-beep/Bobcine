@@ -363,5 +363,6 @@
   "original: loeschen oder behalten": "original: loeschen or behalten",
   "Unbekannter Übersetzungsdienst.": "Unknown translation service.",
   "Die Adresse von LibreTranslate muss mit http:// oder https:// beginnen.": "The LibreTranslate address must start with http:// or https://.",
-  "die datenbank ist noch in benutzung": "the database is still in use"
+  "die datenbank ist noch in benutzung": "the database is still in use",
+  "eine bewertung hat 1 bis 5 sterne (0 löscht sie)": "A rating has 1 to 5 stars (0 removes it)."
 }

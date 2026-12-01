@@ -307,6 +307,11 @@ grep -qs BOBINE_AKTUALISIERER_TOKEN /volume1/docker/bobine/.env || \\
     s += punkte(
         "Ein Webportal über Web Station braucht es nicht. <i>Weiter › Fertig</i> – der "
         "Container Manager lädt das Abbild und startet Bobine.")
+    s += [hinweis("Datenschutz: Jede Datei merkt sich, wann sie zuletzt gelesen wurde. Damit "
+                  "niemand an der Freigabe ablesen kann, welcher Film wann lief, im "
+                  "<i>Speicher-Manager</i> in den Einstellungen des Volumes die Aufzeichnung der "
+                  "Dateizugriffszeit auf <b>Nie</b> stellen (unter Linux: <font face='%s'>noatime</font> "
+                  "in /etc/fstab)." % MONO)]
     s += [hinweis("Es lädt nicht? Prüfe den Namen <font face='%s'>ghcr.io/ada462790-beep/"
                   "bobine:latest</font>. Steht unter <i>Container Manager › "
                   "Registry</i> eine alte Anmeldung für ghcr.io, entfernen und neu <i>Erstellen</i>. "
@@ -371,7 +376,7 @@ grep -qs BOBINE_AKTUALISIERER_TOKEN /volume1/docker/bobine/.env || \\
         "auf dem Handy oder im Browser bestätigt.",
         "<b>Windows:</b> <i>Bobine-Setup-…-windows-x64.exe</i> von der Release-Seite installieren "
         "(ohne Administratorrechte) und beim ersten Start die Adresse eingeben, etwa "
-        "<font face='%s'>192.168.10.10:8097</font>. Warnt Windows („Der Computer wurde durch "
+        "<font face='%s'>192.168.1.10:8097</font>. Warnt Windows („Der Computer wurde durch "
         "Windows geschützt“), auf <b>Weitere Informationen › Trotzdem ausführen</b> klicken – "
         "der Installer ist nicht mit einem gekauften Zertifikat unterschrieben." % MONO)
 

@@ -31,8 +31,8 @@ import (
 
 func TestKandidaten(t *testing.T) {
 	faelle := map[string][]string{
-		"192.168.10.10":              {"http://192.168.10.10:8097", "https://192.168.10.10"},
-		" 192.168.10.10:8097/ ":      {"http://192.168.10.10:8097"},
+		"192.168.1.10":              {"http://192.168.1.10:8097", "https://192.168.1.10"},
+		" 192.168.1.10:8097/ ":      {"http://192.168.1.10:8097"},
 		"nas:9000":                   {"http://nas:9000"},
 		"http://nas":                 {"http://nas", "http://nas:8097"},
 		"https://bobine.example.org": {"https://bobine.example.org"},
@@ -127,13 +127,13 @@ func TestServerliste(t *testing.T) {
 	if _, ok := l.AktiverServer(); ok {
 		t.Fatal("leere Liste hat einen aktiven Server")
 	}
-	a, _ := l.Merken(Server{Adresse: "http://192.168.10.10:8097", Name: "NAS"})
+	a, _ := l.Merken(Server{Adresse: "http://192.168.1.10:8097", Name: "NAS"})
 	b, _ := l.Merken(Server{Adresse: "https://bobine.example.org", Name: "Ferien"})
 	if akt, _ := l.AktiverServer(); akt.ID != b.ID {
 		t.Errorf("aktiv nach Merken: %v", akt)
 	}
 	// Dieselbe Adresse noch einmal: derselbe Eintrag, neuer Name.
-	a2, _ := l.Merken(Server{Adresse: "HTTP://192.168.10.10:8097", Name: "NAS neu"})
+	a2, _ := l.Merken(Server{Adresse: "HTTP://192.168.1.10:8097", Name: "NAS neu"})
 	if a2.ID != a.ID {
 		t.Errorf("doppelt angelegt: %v %v", a, a2)
 	}
@@ -177,18 +177,18 @@ func TestKaputteServerliste(t *testing.T) {
 
 func TestWohin(t *testing.T) {
 	app, _ := NeueApp(&attrappe{}, t.TempDir(), t.TempDir())
-	app.liste.Merken(Server{Adresse: "http://192.168.10.10:8097", Name: "NAS"})
+	app.liste.Merken(Server{Adresse: "http://192.168.1.10:8097", Name: "NAS"})
 	app.liste.Merken(Server{Adresse: "https://bobine.example.org", Name: "Ferien"})
 	faelle := map[string]Weg{
 		"http://lumen.localhost/":                    WegErlauben,
 		"http://lumen.localhost/?wechseln=1":         WegErlauben,
-		"http://192.168.10.10:8097/":                 WegErlauben,
-		"http://192.168.10.10:8097/#/detail/1":       WegErlauben,
+		"http://192.168.1.10:8097/":                 WegErlauben,
+		"http://192.168.1.10:8097/#/detail/1":       WegErlauben,
 		"https://bobine.example.org:443/":            WegErlauben,
 		"https://bobine.example.org/api/v1/stream/1": WegErlauben,
 		"about:blank":                           WegErlauben,
-		"http://192.168.10.10:8098/":            WegExtern,
-		"https://192.168.10.10:8097/":           WegExtern,
+		"http://192.168.1.10:8098/":            WegExtern,
+		"https://192.168.1.10:8097/":           WegExtern,
 		"https://www.imdb.com/title/tt0133093/": WegExtern,
 		"https://www.themoviedb.org/movie/603":  WegExtern,
 		"mailto:jemand@example.org":             WegExtern,
@@ -297,7 +297,7 @@ func TestBruecke(t *testing.T) {
 	h := &attrappe{}
 	app, _ := NeueApp(h, t.TempDir(), t.TempDir())
 	s := helloServer(t, `{"server":"Lumen","name":"Testserver","version":"0.4.0"}`, 200)
-	fremd := "http://192.168.10.10:8097/"
+	fremd := "http://192.168.1.10:8097/"
 
 	// Die Web-App eines Servers darf die Liste nicht sehen.
 	app.Nachricht(fremd, `{"id":1,"art":"liste"}`)
@@ -608,12 +608,12 @@ func TestUpdateAutomatischBeimBeenden(t *testing.T) {
 func TestTonausgabeNurFuerDenEigenenServer(t *testing.T) {
 	h := &attrappe{}
 	app, _ := NeueApp(h, t.TempDir(), t.TempDir())
-	if _, err := app.liste.Merken(Server{Adresse: "http://192.168.10.10:8097", Name: "NAS"}); err != nil {
+	if _, err := app.liste.Merken(Server{Adresse: "http://192.168.1.10:8097", Name: "NAS"}); err != nil {
 		t.Fatal(err)
 	}
 
 	// Die eingebaute Seite und fremde Seiten dürfen das nicht.
-	for i, quelle := range []string{seitenAdresse, "http://192.168.10.11:8097/", "https://example.org/"} {
+	for i, quelle := range []string{seitenAdresse, "http://192.168.1.11:8097/", "https://example.org/"} {
 		app.Nachricht(quelle, fmt.Sprintf(`{"id":%d,"art":"tonausgabe","daten":{"an":true}}`, i+1))
 		if an := h.letzteAntwort(t); an.OK || an.Fehler != fehlerNichtErlaub {
 			t.Errorf("%s durfte die Tonausgabe freigeben: %+v", quelle, an)
@@ -624,15 +624,15 @@ func TestTonausgabeNurFuerDenEigenenServer(t *testing.T) {
 	}
 
 	// Die Web-App des Servers schon — für ihren Ursprung, ohne Pfad.
-	app.Nachricht("http://192.168.10.10:8097/#/einstellungen", `{"id":10,"art":"tonausgabe","daten":{"an":true}}`)
+	app.Nachricht("http://192.168.1.10:8097/#/einstellungen", `{"id":10,"art":"tonausgabe","daten":{"an":true}}`)
 	if an := h.letzteAntwort(t); !an.OK {
 		t.Errorf("freigeben: %+v", an)
 	}
-	app.Nachricht("http://192.168.10.10:8097/", `{"id":11,"art":"tonausgabe","daten":{"an":false}}`)
+	app.Nachricht("http://192.168.1.10:8097/", `{"id":11,"art":"tonausgabe","daten":{"an":false}}`)
 	if an := h.letzteAntwort(t); !an.OK || an.ID != 11 {
 		t.Errorf("zurücknehmen: %+v", an)
 	}
-	soll := []string{"http://192.168.10.10:8097 true", "http://192.168.10.10:8097 false"}
+	soll := []string{"http://192.168.1.10:8097 true", "http://192.168.1.10:8097 false"}
 	if strings.Join(h.ton, "|") != strings.Join(soll, "|") {
 		t.Errorf("ton = %v, soll %v", h.ton, soll)
 	}
@@ -640,18 +640,18 @@ func TestTonausgabeNurFuerDenEigenenServer(t *testing.T) {
 
 func TestUnsichereUrspruenge(t *testing.T) {
 	server := []Server{
-		{Adresse: "http://192.168.10.10:8097"},
+		{Adresse: "http://192.168.1.10:8097"},
 		{Adresse: "HTTP://NAS.fritz.box:8097"},
 		{Adresse: "https://bobine.example.org"},
 		{Adresse: "http://localhost:8097"},
 		{Adresse: "http://127.0.0.1:8097"},
 		{Adresse: "http://[fe80::1]:8097"},
-		{Adresse: "http://192.168.10.10:8097"},
+		{Adresse: "http://192.168.1.10:8097"},
 		{Adresse: "http://a,b:1"},
 		{Adresse: "kaputt"},
 	}
 	ist := strings.Join(UnsichereUrspruenge(server, "http://10.1.0.5:4711"), ",")
-	soll := "http://192.168.10.10:8097,http://nas.fritz.box:8097,http://[fe80::1]:8097,http://10.1.0.5:4711"
+	soll := "http://192.168.1.10:8097,http://nas.fritz.box:8097,http://[fe80::1]:8097,http://10.1.0.5:4711"
 	if ist != soll {
 		t.Errorf("UnsichereUrspruenge = %s\nsoll                %s", ist, soll)
 	}

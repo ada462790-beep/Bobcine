@@ -201,7 +201,7 @@ func TestCodeVonUnterwegs(t *testing.T) {
 		t.Fatalf("nach dem Prüfen schon freigegeben: %d", w.Code)
 	}
 	gebremst := false
-	for i := 0; i < 40; i++ {
+	for i := 0; i < codeAussenOffen+5; i++ {
 		if c, _ := start(); c == 429 {
 			gebremst = true
 			break

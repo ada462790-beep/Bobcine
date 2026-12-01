@@ -78,6 +78,8 @@ type Server struct {
 	begleiter begleitZaehler
 	// Zwischenspeicher und Bremse der Wunsch-Vorschläge (wuensche_vorschlaege.go).
 	wuensche wunschSpeicher
+	// Der grobe Zähler für die Verwaltungsübersicht (last_grob.go).
+	lastGrob lastGrob
 	// Laufende Abfragen der TMDb-Sammlungen (reihe_fehlend.go).
 	reihenTMDb reihenTMDbHolen
 	// Die Teile der Sammlungen im Speicher und das Vorabholen für Reihen
