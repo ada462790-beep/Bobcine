@@ -171,7 +171,7 @@ final class Chromecast {
             // Methoden sind optional, und ein falsch übersetzter Swift-Name
             // fiele nie auf. Das SDK meldet auf dem Hauptfaden.
             beobachter = NotificationCenter.default.addObserver(
-                forName: kGCKCastStateDidChangeNotification,
+                forName: .gckCastStateDidChange,
                 object: nil, queue: .main) { _ in
                 MainActor.assumeIsolated { Chromecast.shared.zustandGeaendert() }
             }
