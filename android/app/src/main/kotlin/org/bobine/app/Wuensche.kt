@@ -8,6 +8,7 @@
 package org.bobine.app
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -23,22 +24,36 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import coil.compose.AsyncImage
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.bobine.core.BobineException
 import org.bobine.core.SchonDa
 import org.bobine.core.Texte
 import org.bobine.core.Tx
 import org.bobine.core.Wish
+import org.bobine.core.WunschVorschlaege
+import org.bobine.core.WunschVorschlag
 import org.bobine.core.WunschWeg
 
 /**
  * Die Wünsche: was ich mir gewünscht habe, und wie es steht — dazu ein
  * Feld, um mir etwas zu wünschen. Der Besitzer sieht den Titel und wer ihn
  * gewünscht hat, sonst nichts.
+ *
+ * Beim Tippen schlägt das Feld Titel vor, wie im Browser: was TMDb kennt,
+ * über den Server gefragt, mit Poster und Jahr — und dazu, ob der Titel
+ * schon da ist („Ansehen") oder schon gewünscht. „Wünschen" daneben nimmt
+ * den getippten Namen allein.
  *
  * Annehmen, Ablehnen und fremde Wünsche löschen gehören zur Verwaltung,
  * und die gibt es nur am Computer. Hier steht deshalb nur der Stand; den
@@ -55,19 +70,49 @@ fun WuenscheScreen(model: BobineViewModel, onBack: () -> Unit, onOpen: (String) 
     var reload by remember { mutableStateOf(0) }
     // Löschen oder austreten: erst nach einer Rückfrage.
     var weg by remember { mutableStateOf<Wish?>(null) }
+    // Die Vorschläge zum Getippten; ohne TMDb-Schlüssel beim Server gar keine.
+    var vorschlaege by remember { mutableStateOf<List<WunschVorschlag>>(emptyList()) }
+    var ohneTmdb by remember { mutableStateOf(false) }
     val error by model.error.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
 
     LaunchedEffect(reload) { wuensche = model.fetch { it.wishes() } ?: wuensche ?: emptyList() }
 
-    fun wuenschen() {
+    // Erst fragen, wenn eine kurze Pause entsteht (wie im Browser). Tippt
+    // jemand weiter, bricht Compose die alte Frage ab. Gebremst oder TMDb
+    // nicht erreichbar: die alten Vorschläge bleiben, wünschen geht trotzdem.
+    LaunchedEffect(eingabe, ohneTmdb) {
         val t = eingabe.trim()
-        if (t.isEmpty()) return
+        if (ohneTmdb || !WunschVorschlaege.fragen(t)) {
+            vorschlaege = emptyList()
+            return@LaunchedEffect
+        }
+        delay(WunschVorschlaege.WARTEN_MS)
+        val antwort = withContext(Dispatchers.IO) {
+            try { model.client.wunschVorschlaege(t) } catch (e: BobineException) { null }
+        } ?: return@LaunchedEffect
+        if (antwort.ohneSchluessel) ohneTmdb = true
+        vorschlaege = antwort.liste
+    }
+
+    fun wuenschen(v: WunschVorschlag? = null) {
+        val t = eingabe.trim()
+        if (v == null && t.isEmpty()) return
+        // Steht schon da: zur Titelseite statt eines Wunschs.
+        if (v != null && v.schonDa && v.itemId != null) {
+            onOpen(v.itemId!!)
+            return
+        }
         scope.launch {
-            val a = model.fetch { it.wuenschen(t) } ?: return@launch
+            val a = model.fetch {
+                if (v == null) it.wuenschen(t)
+                else it.wuenschen(v.titel, v.jahr, art = v.art, tmdbId = v.tmdbId.toLongOrNull(),
+                                  originaltitel = v.originaltitel, imdbId = v.imdbId)
+            } ?: return@launch
             schonDa = a.schonDa
             a.wunsch?.let { w ->
                 eingabe = ""
+                vorschlaege = emptyList()
                 // Neu, schon eigen oder angeschlossen — wie im Browser.
                 hinweis = w.rueckmeldung
                 reload++
@@ -103,6 +148,7 @@ fun WuenscheScreen(model: BobineViewModel, onBack: () -> Unit, onOpen: (String) 
                 Spacer(Modifier.width(10.dp))
                 PrimaryButton(tx(R.string.wuenschen), eingabe.isNotBlank()) { wuenschen() }
             }
+            vorschlaege.forEach { v -> VorschlagZeile(model, v) { wuenschen(v) } }
             Text(tx(R.string.der_besitzer_sieht_den_titel),
                  color = Bobine.label3, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
             hinweis?.let { Text(it, color = Bobine.good, fontSize = 14.sp, modifier = Modifier.padding(top = 6.dp)) }
@@ -145,6 +191,43 @@ fun WuenscheScreen(model: BobineViewModel, onBack: () -> Unit, onOpen: (String) 
             },
             dismissButton = { TextButton(onClick = { weg = null }) { Text(tx(R.string.abbrechen)) } },
             containerColor = Color(0xFF16161A))
+    }
+}
+
+/** Ein Vorschlag: kleines Poster, Titel, darunter Jahr · Art · Originaltitel, rechts der Stand. */
+@Composable
+private fun VorschlagZeile(model: BobineViewModel, v: WunschVorschlag, onWahl: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(onClick = onWahl)
+            .padding(vertical = 8.dp, horizontal = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.width(36.dp).height(54.dp).clip(RoundedCornerShape(6.dp)).background(Bobine.fill)) {
+            model.client.bildUrl(v.poster)?.let { url ->
+                AsyncImage(model = url, contentDescription = null, contentScale = ContentScale.Crop,
+                           modifier = Modifier.fillMaxSize())
+            }
+        }
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(v.titel, fontSize = 16.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            val zusatz = listOfNotNull(v.jahr.takeIf { it > 0 }?.toString(),
+                tx(if (v.istSerie) R.string.wv_serie else R.string.wv_film), v.originaltitel)
+            Text(zusatz.joinToString(" · "), color = Bobine.label2, fontSize = 13.sp,
+                 maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        val marke = when {
+            v.schonDa -> tx(R.string.wv_schon_da)
+            v.schonGewuenscht -> tx(R.string.wv_schon_gewuenscht)
+            else -> null
+        }
+        marke?.let {
+            Spacer(Modifier.width(8.dp))
+            Text(it, color = if (v.schonDa) Bobine.good else Bobine.label2, fontSize = 12.sp,
+                 fontWeight = FontWeight.SemiBold,
+                 modifier = Modifier.clip(CircleShape).background(Bobine.fill)
+                     .padding(horizontal = 10.dp, vertical = 4.dp))
+        }
     }
 }
 

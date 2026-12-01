@@ -257,4 +257,20 @@
     <string name="pl_qualitaet_x">Qualität: %1$s</string>
     <string name="pl_fassung_x">Fassung: %1$s</string>
     <string name="zum_beenden_nochmals_zurueck">Zum Beenden nochmals „Zurück“ drücken</string>
+    <string name="wv_schon_da">Schon da — ansehen</string>
+    <string name="wv_schon_gewuenscht">Schon gewünscht</string>
+    <string name="wv_film">Film</string>
+    <string name="wv_serie">Serie</string>
+    <string name="ut_suchen">Untertitel suchen …</string>
+    <string name="ut_sucht">Suche bei OpenSubtitles …</string>
+    <string name="ut_nichts">Bei OpenSubtitles nichts gefunden — in den Sprachen deines Profils.</string>
+    <string name="ut_passt_genau">passt genau</string>
+    <string name="ut_maschinell">maschinell übersetzt</string>
+    <string name="ut_hoergeschaedigt">für Hörgeschädigte</string>
+    <string name="ut_erzwungen">nur fremdsprachige Stellen</string>
+    <string name="ut_holt">Holt …</string>
+    <string name="ut_geholt">Geholt — die Untertitel sind jetzt als Spur da.</string>
+    <string name="ut_nicht_genau">Die Treffer gelten für den Titel, nicht genau für diese Datei.</string>
+    <string name="ut_treffer">Treffer</string>
+    <string name="tmdb_hinweis">Diese App nutzt die TMDb-API, ist aber nicht von TMDb unterstützt oder zertifiziert.</string>
 </resources>

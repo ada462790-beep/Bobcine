@@ -304,4 +304,20 @@
     <string name="pl_qualitaet">Quality</string>
     <string name="pl_qualitaet_x">Quality: %1$s</string>
     <string name="pl_fassung_x">Version: %1$s</string>
+    <string name="wv_schon_da">Already here — watch</string>
+    <string name="wv_schon_gewuenscht">Already wished for</string>
+    <string name="wv_film">Movie</string>
+    <string name="wv_serie">Show</string>
+    <string name="ut_suchen">Search Subtitles …</string>
+    <string name="ut_sucht">Searching OpenSubtitles …</string>
+    <string name="ut_nichts">Nothing found on OpenSubtitles — in your profile’s languages.</string>
+    <string name="ut_passt_genau">exact match</string>
+    <string name="ut_maschinell">machine-translated</string>
+    <string name="ut_hoergeschaedigt">SDH</string>
+    <string name="ut_erzwungen">foreign parts only</string>
+    <string name="ut_holt">Downloading …</string>
+    <string name="ut_geholt">Downloaded — the subtitles are now available as a track.</string>
+    <string name="ut_nicht_genau">These results match the title, not exactly this file.</string>
+    <string name="ut_treffer">Results</string>
+    <string name="tmdb_hinweis">This app uses the TMDb API but is not endorsed or certified by TMDb.</string>
 </resources>
