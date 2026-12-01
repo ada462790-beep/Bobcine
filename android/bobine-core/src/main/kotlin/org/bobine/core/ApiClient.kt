@@ -1266,12 +1266,15 @@ class ApiClient(
         ziel: java.io.File,
         fortschritt: (geladen: Long, gesamt: Long) -> Unit = { _, _ -> },
         weiter: () -> Boolean = { true },
+        // Ein vorbereiteter Download: der Pfad der fertigen Datei (ohne
+        // /api/v1), siehe [downloadAuftrag]. Sonst die Originaldatei.
+        pfad: String = "/stream/$fileId/download",
     ) {
         wiedergabeSchluesselErneuern()
         val q = buildMap { stromSchluessel()?.let { put("key", it) } }
         val schon = if (ziel.exists()) ziel.length() else 0L
         val c = try {
-            oeffnen(url("/stream/$fileId/download", q))
+            oeffnen(url(pfad, q))
         } catch (e: IOException) {
             throw BobineException.Unreachable(e)
         }
@@ -1314,6 +1317,39 @@ class ApiClient(
             c.disconnect()
         }
     }
+
+    // ---------------------------------------------------------- Vorbereitete Downloads
+
+    /**
+     * Eine kleinere Fassung beim Server bestellen: [stufe] wie in
+     * [DownloadStufe] (nicht „original"), [dringend] sofort, sonst nachts.
+     * [codecs] sagt, was das Gerät abspielen kann — mit „hevc" wird die
+     * Datei kleiner. Gibt den Auftrag zurück.
+     */
+    fun downloadVorbereiten(fileId: String, stufe: String, dringend: Boolean, codecs: List<String>): DownloadAuftrag {
+        val body = JsonWriter.obj("fileId" to fileId, "stufe" to stufe, "dringend" to dringend,
+            "codecs" to codecs, "container" to "mp4")
+        val pfad = "/downloads"
+        return DownloadAuftrag.from(parseOrThrow(send("POST", pfad, body = body), pfad))
+            ?: throw BobineException.Mismatch(pfad, JsonException("ohne Kennung")) // sprache: fest
+    }
+
+    /** Der Stand eines Auftrags. Null, wenn es ihn nicht mehr gibt (404). */
+    fun downloadAuftrag(id: String): DownloadAuftrag? =
+        try {
+            DownloadAuftrag.from(getJson("/downloads/$id"))
+        } catch (e: BobineException.Server) {
+            if (e.status == 404) null else throw e
+        }
+
+    /** Abbrechen oder die fertige Datei beim Server wegräumen. */
+    fun downloadAuftragLoeschen(id: String) {
+        send("DELETE", "/downloads/$id")
+    }
+
+    /** Den Pfad einer fertigen Datei für [herunterladen] (ohne /api/v1). */
+    fun vorbereitetPfad(auftrag: DownloadAuftrag): String? =
+        auftrag.adresse?.removePrefix("/api/v1")
 
     // ---------------------------------------------------------- Trickplay
 

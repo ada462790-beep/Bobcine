@@ -2715,6 +2715,28 @@ private fun herunterladenTests() {
     gleich("hin und zurück", d, Heruntergeladen.aus(d.alsJson()))
     gleich("Prozent", 50, d.copy(geladen = 500).prozent)
     pruefe("Unsinn gibt null", Heruntergeladen.aus("{kaputt") == null)
+
+    // Vorbereitete Downloads: Stufen, Auftrag, Ablage.
+    val mitStufen = DownloadInfo.from(Json.parse("""
+        {"erlaubt":true,"vorbereiten":true,"dateien":[{"fileId":"f1","dateiname":"Film.mkv","groesse":9000000000,"hoehe":1080,
+          "stufen":[{"id":"original","hoehe":1080,"groesse":9000000000},{"id":"720p","hoehe":720,"groesse":2800000000,"groesseHevc":1800000000}]}]}
+    """))
+    pruefe("vorbereiten", mitStufen.vorbereiten)
+    gleich("Stufen", listOf("original", "720p"), mitStufen.dateien[0].stufen.map { it.id })
+    pruefe("original erkannt", mitStufen.dateien[0].stufen[0].original)
+    gleich("HEVC kleiner", 1_800_000_000L, mitStufen.dateien[0].stufen[1].groesseFuer(true))
+    gleich("ohne HEVC", 2_800_000_000L, mitStufen.dateien[0].stufen[1].groesseFuer(false))
+    pruefe("älterer Server: keine Stufen", info.dateien[0].stufen.isEmpty() && !info.vorbereiten)
+    val auftrag = DownloadAuftrag.from(Json.parse("""
+        {"id":"d1","fileId":"f1","itemId":"it1","stufe":"720p","dringend":false,"zustand":"laeuft","prozent":42,
+         "groesse":1234,"dateiname":"Film (720p).mp4","adresse":null}
+    """))
+    gleich("Auftrag Prozent", 42, auftrag?.prozent)
+    pruefe("Auftrag nicht fertig", auftrag?.fertig == false && auftrag?.gescheitert == false)
+    pruefe("Auftrag ohne Kennung", DownloadAuftrag.from(Json.parse("{}")) == null)
+    val v = d.copy(auftragId = "d1", stufe = "720p", dringend = true, vorbereitet = 42, zustand = Heruntergeladen.VORBEREITEN)
+    gleich("vorbereitet hin und zurück", v, Heruntergeladen.aus(v.alsJson()))
+    gleich("alter Eintrag ohne Auftrag", "", Heruntergeladen.aus(d.alsJson())?.auftragId)
 }
 
 /** Profil schützen: was vor dem Server schon auffällt, und seine Codes. */

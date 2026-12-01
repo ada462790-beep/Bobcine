@@ -42,6 +42,7 @@ import androidx.core.app.NotificationCompat
 import androidx.media3.common.MediaItem
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
+import androidx.work.BackoffPolicy
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingWorkPolicy
@@ -57,6 +58,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.bobine.core.*
 import java.io.File
+import java.util.concurrent.TimeUnit
 
 // ---------------------------------------------------------------- Ablage
 
@@ -131,10 +133,21 @@ internal class DownloadAblage(private val context: Context) {
             val auftrag = OneTimeWorkRequestBuilder<DownloadArbeiter>()
                 .setInputData(workDataOf(DownloadArbeiter.ITEM to d.itemId))
                 .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+                // Ein vorbereiteter Download fragt mit wachsendem Abstand nach,
+                // ob der Server fertig ist — kein Dauerfragen.
+                .setBackoffCriteria(BackoffPolicy.LINEAR, 20, TimeUnit.SECONDS)
                 .addTag(DownloadArbeiter.TAG)
                 .build()
             WorkManager.getInstance(context)
                 .enqueueUniqueWork(DownloadArbeiter.name(d.itemId), ExistingWorkPolicy.KEEP, auftrag)
+        }
+
+        /** Wie [entfernen], und den Auftrag beim Server abbrechen (best effort). Blockiert. */
+        fun entfernen(context: Context, d: Heruntergeladen, client: ApiClient?) {
+            if (d.auftragId.isNotEmpty() && !d.fertig) {
+                try { client?.downloadAuftragLoeschen(d.auftragId) } catch (e: BobineException) { }
+            }
+            entfernen(context, d)
         }
 
         fun entfernen(context: Context, d: Heruntergeladen) {
@@ -179,9 +192,40 @@ class DownloadArbeiter(context: Context, params: WorkerParameters) : CoroutineWo
         }
         val ziel = ablage.datei(d)
         var zuletzt = 0L
+        // Vorbereiteter Download: erst, wenn der Server fertig ist.
+        var pfad: String? = null
+        if (d.auftragId.isNotEmpty()) {
+            val auftrag = try {
+                withContext(Dispatchers.IO) { client.downloadAuftrag(d.auftragId) }
+            } catch (e: BobineException.Unreachable) {
+                ablage.aktualisieren(d.copy(fehler = tx(R.string.wartet_auf_den_server)))
+                return Result.retry()
+            } catch (e: BobineException) {
+                ablage.aktualisieren(d.copy(zustand = Heruntergeladen.FEHLER, fehler = Herunterladen.meldung(e)))
+                return Result.failure()
+            }
+            when {
+                auftrag == null -> {
+                    ablage.aktualisieren(d.copy(zustand = Heruntergeladen.FEHLER, fehler = tx(R.string.dl_auftrag_weg)))
+                    return Result.failure()
+                }
+                auftrag.gescheitert -> {
+                    ablage.aktualisieren(d.copy(zustand = Heruntergeladen.FEHLER, fehler = tx(R.string.dl_vorbereiten_gescheitert)))
+                    return Result.failure()
+                }
+                !auftrag.fertig -> {
+                    ablage.aktualisieren(d.copy(
+                        zustand = if (auftrag.zustand == "laeuft") Heruntergeladen.VORBEREITEN else Heruntergeladen.WARTET,
+                        vorbereitet = auftrag.prozent, groesse = auftrag.groesse, fehler = null))
+                    return Result.retry()
+                }
+            }
+            pfad = client.vorbereitetPfad(auftrag!!)
+            ablage.aktualisieren(d.copy(zustand = Heruntergeladen.LAEDT, groesse = auftrag.groesse, fehler = null))
+        }
         return try {
             withContext(Dispatchers.IO) {
-                client.herunterladen(d.fileId, ziel,
+                client.herunterladen(d.fileId, ziel, pfad = pfad ?: "/stream/${d.fileId}/download",
                     fortschritt = { geladen, gesamt ->
                         val jetzt = System.currentTimeMillis()
                         if (jetzt - zuletzt > 1000) {
@@ -200,6 +244,12 @@ class DownloadArbeiter(context: Context, params: WorkerParameters) : CoroutineWo
                 val groesse = ziel.length()
                 ablage.aktualisieren(d.copy(zustand = Heruntergeladen.FERTIG, geladen = groesse,
                                             groesse = groesse, fehler = null))
+                // Die vorbereitete Datei beim Server gleich wegräumen.
+                if (d.auftragId.isNotEmpty()) {
+                    withContext(Dispatchers.IO) {
+                        try { client.downloadAuftragLoeschen(d.auftragId) } catch (e: BobineException) { }
+                    }
+                }
                 Result.success()
             }
         } catch (e: BobineException.Unreachable) {
@@ -239,8 +289,11 @@ class DownloadArbeiter(context: Context, params: WorkerParameters) : CoroutineWo
         val n = NotificationCompat.Builder(applicationContext, KANAL)
             .setSmallIcon(R.drawable.ic_stat_bobine)
             .setContentTitle(d.titel)
-            .setContentText(if (d.groesse > 0) tx(R.string.x_von_x, d.prozent, Herunterladen.groesse(d.groesse))
-                            else tx(R.string.wird_heruntergeladen))
+            .setContentText(when {
+                d.zustand != Heruntergeladen.LAEDT -> DownloadStatus.text(d)
+                d.groesse > 0 -> tx(R.string.x_von_x, d.prozent, Herunterladen.groesse(d.groesse))
+                else -> tx(R.string.wird_heruntergeladen)
+            })
             .setProgress(100, d.prozent, d.groesse <= 0)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
@@ -270,46 +323,74 @@ fun DownloadKnopf(model: BobineViewModel, item: Item, onZuDenDownloads: () -> Un
     var eintrag by remember(item.id) { mutableStateOf(ablage.lesen(item.id)) }
     var wahlOffen by remember { mutableStateOf(false) }
     var meldung by remember { mutableStateOf<String?>(null) }
+    var qualitaetFuer by remember { mutableStateOf<DownloadDatei?>(null) }
+    val scope = rememberCoroutineScope()
     // Android 13+: ohne Erlaubnis keine Benachrichtigung — der Download läuft
     // trotzdem, man sieht ihn dann nur in der App.
     val erlaubnis = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
 
     LaunchedEffect(item.id) { info = model.abfragen { it.downloadInfo(item.id) }.wert }
-    // Solange er lädt, alle zwei Sekunden nachsehen.
+    // Solange er lädt oder vorbereitet wird, alle zwei Sekunden nachsehen
+    // (nur in der eigenen Ablage auf dem Gerät).
     LaunchedEffect(item.id, eintrag?.zustand) {
-        while (eintrag?.zustand == Heruntergeladen.LAEDT) {
+        while (eintrag?.zustand in DownloadStatus.LAUFEND) {
             delay(2000)
             eintrag = ablage.lesen(item.id)
         }
     }
 
-    fun starten(datei: DownloadDatei) {
+    fun starten(datei: DownloadDatei, stufe: DownloadStufe? = null, dringend: Boolean = true) {
         val ich = model.me?.account?.id ?: return
         val server = model.aktiverServer?.id ?: return
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             erlaubnis.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
-        val d = Heruntergeladen(
+        val basis = Heruntergeladen(
             itemId = item.id, fileId = datei.fileId, titel = item.title,
             unterzeile = if (item.kind == "episode")
                 Titelseite.folgenKennung(item)
             else item.jahresText ?: "",
             dateiname = datei.dateiname, groesse = datei.groesse, zustand = Heruntergeladen.LAEDT,
-            dauer = item.runtimeSeconds, kontoId = ich, serverId = server)
-        DownloadAblage.starten(context, d)
-        eintrag = d
-        meldung = null
+            dauer = item.runtimeSeconds, kontoId = ich, serverId = server,
+            stufe = DownloadStufe.ORIGINAL)
+        if (stufe == null || stufe.original) {
+            DownloadAblage.starten(context, basis)
+            eintrag = basis
+            meldung = null
+            return
+        }
+        // Eine kleinere Stufe: erst beim Server bestellen, dann wartet der
+        // Arbeiter, bis die Datei fertig ist.
+        scope.launch {
+            val codecs = DeviceProfile.current.codecs.filter { it == "h264" || it == "hevc" }
+            val antwort = model.abfragen { it.downloadVorbereiten(datei.fileId, stufe.id, dringend, codecs) }
+            val auftrag = antwort.wert
+            if (auftrag == null) {
+                meldung = antwort.fehler
+                return@launch
+            }
+            val d = basis.copy(auftragId = auftrag.id, stufe = stufe.id, dringend = dringend,
+                dateiname = auftrag.dateiname.ifEmpty { datei.dateiname }, groesse = auftrag.groesse,
+                zustand = if (auftrag.zustand == "laeuft") Heruntergeladen.VORBEREITEN else Heruntergeladen.WARTET)
+            DownloadAblage.starten(context, d)
+            eintrag = d
+            meldung = null
+        }
+    }
+
+    fun waehlen(datei: DownloadDatei) {
+        if (info?.vorbereiten == true && datei.stufen.size > 1) qualitaetFuer = datei else starten(datei)
     }
 
     val e = eintrag
     val i = info
     when {
         e != null && e.fertig -> QuietButton(tx(R.string.heruntergeladen), onClick = onZuDenDownloads)
-        e != null && e.zustand == Heruntergeladen.LAEDT ->
-            QuietButton(if (e.groesse > 0) tx(R.string.laedt_x, e.prozent) else tx(R.string.laedt), onClick = onZuDenDownloads)
+        e != null && e.zustand in DownloadStatus.LAUFEND ->
+            QuietButton(DownloadStatus.text(e), onClick = onZuDenDownloads)
         i == null || !i.erlaubt || i.dateien.isEmpty() -> Unit
         else -> QuietButton(if (e?.zustand == Heruntergeladen.FEHLER) tx(R.string.erneut_herunterladen) else tx(R.string.herunterladen)) {
-            if (i.dateien.size == 1) starten(i.dateien[0]) else wahlOffen = true
+            if (i.dateien.size == 1) waehlen(i.dateien[0]) else wahlOffen = true
         }
     }
     if (wahlOffen && i != null) {
@@ -319,14 +400,84 @@ fun DownloadKnopf(model: BobineViewModel, item: Item, onZuDenDownloads: () -> Un
             text = {
                 Column {
                     i.dateien.forEach { f ->
-                        TextButton(onClick = { wahlOffen = false; starten(f) }) { Text(f.beschriftung) }
+                        TextButton(onClick = { wahlOffen = false; waehlen(f) }) { Text(f.beschriftung) }
                     }
                 }
             },
             confirmButton = { TextButton(onClick = { wahlOffen = false }) { Text(tx(R.string.abbrechen)) } },
         )
     }
+    qualitaetFuer?.let { datei ->
+        QualitaetDialog(datei, onAbbrechen = { qualitaetFuer = null }) { stufe, dringend ->
+            qualitaetFuer = null
+            starten(datei, stufe, dringend)
+        }
+    }
     meldung?.let { Text(it, color = Bobine.bad, fontSize = 13.sp) }
+}
+
+/** Was ein Download gerade tut — für Knopf, Liste und Benachrichtigung. */
+internal object DownloadStatus {
+    val LAUFEND = setOf(Heruntergeladen.LAEDT, Heruntergeladen.WARTET, Heruntergeladen.VORBEREITEN)
+
+    fun text(d: Heruntergeladen): String = when (d.zustand) {
+        Heruntergeladen.WARTET -> tx(R.string.dl_in_warteschlange)
+        Heruntergeladen.VORBEREITEN -> tx(R.string.dl_wird_vorbereitet_x, d.vorbereitet)
+        else -> if (d.groesse > 0) tx(R.string.laedt_x, d.prozent) else tx(R.string.laedt)
+    }
+}
+
+/**
+ * Qualität und Dringlichkeit wählen: das Original sofort, oder eine
+ * kleinere Stufe, die der Server „dringend" (sofort) oder „hat Zeit"
+ * (nachts) vorbereitet. Der Server bietet nur Stufen bis zum Original an.
+ */
+@Composable
+private fun QualitaetDialog(
+    datei: DownloadDatei,
+    onAbbrechen: () -> Unit,
+    onLos: (DownloadStufe, Boolean) -> Unit,
+) {
+    val hevc = "hevc" in DeviceProfile.current.codecs
+    var gewaehlt by remember(datei.fileId) { mutableStateOf(datei.stufen.firstOrNull { !it.original } ?: datei.stufen.first()) }
+    var dringend by remember { mutableStateOf(true) }
+    AlertDialog(
+        onDismissRequest = onAbbrechen,
+        title = { Text(tx(R.string.dl_qualitaet)) },
+        text = {
+            Column {
+                datei.stufen.forEach { st ->
+                    Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                        RadioButton(selected = gewaehlt == st, onClick = { gewaehlt = st })
+                        Column {
+                            Text(if (st.original) tx(R.string.dl_original) else st.id)
+                            val zusatz = listOfNotNull(
+                                tx(R.string.dl_original_sofort).takeIf { st.original },
+                                st.groesseFuer(hevc).takeIf { it > 0 }?.let { tx(R.string.dl_etwa_x, Herunterladen.groesse(it)) },
+                            ).joinToString(" · ")
+                            if (zusatz.isNotEmpty()) Text(zusatz, color = Bobine.label2, fontSize = 13.sp)
+                        }
+                    }
+                }
+                if (!gewaehlt.original) {
+                    Spacer(Modifier.height(12.dp))
+                    Text(tx(R.string.dl_wann), fontWeight = FontWeight.SemiBold)
+                    listOf(true to (R.string.dl_dringend to R.string.dl_dringend_text),
+                           false to (R.string.dl_hat_zeit to R.string.dl_hat_zeit_text)).forEach { (wert, texte) ->
+                        Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                            RadioButton(selected = dringend == wert, onClick = { dringend = wert })
+                            Column {
+                                Text(tx(texte.first))
+                                Text(tx(texte.second), color = Bobine.label2, fontSize = 13.sp)
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { onLos(gewaehlt, dringend) }) { Text(tx(R.string.herunterladen)) } },
+        dismissButton = { TextButton(onClick = onAbbrechen) { Text(tx(R.string.abbrechen)) } },
+    )
 }
 
 // ---------------------------------------------------------------- Liste
@@ -377,21 +528,27 @@ fun DownloadsScreen(model: BobineViewModel, onBack: () -> Unit, onPlay: (Herunte
                     val zeile = when (d.zustand) {
                         Heruntergeladen.FERTIG -> listOf(d.unterzeile, Herunterladen.groesse(d.groesse))
                             .filter { it.isNotEmpty() }.joinToString(" · ")
-                        Heruntergeladen.LAEDT -> d.fehler ?: if (d.groesse > 0) tx(R.string.laedt_x, d.prozent) else tx(R.string.laedt)
+                        in DownloadStatus.LAUFEND -> d.fehler ?: listOf(d.stufe.takeIf { it.isNotEmpty() && it != DownloadStufe.ORIGINAL },
+                            DownloadStatus.text(d)).filterNotNull().joinToString(" · ")
                         else -> d.fehler ?: tx(R.string.der_download_hat_nicht_geklappt)
                     }
                     Text(zeile, fontSize = 13.sp,
                          color = if (d.zustand == Heruntergeladen.FEHLER) Bobine.bad else Bobine.label2)
-                    if (d.zustand == Heruntergeladen.LAEDT && d.groesse > 0) {
+                    if ((d.zustand == Heruntergeladen.LAEDT && d.groesse > 0) || d.zustand == Heruntergeladen.VORBEREITEN) {
                         Spacer(Modifier.height(4.dp))
-                        LinearProgressIndicator(progress = { d.prozent / 100f },
+                        LinearProgressIndicator(progress = { (if (d.zustand == Heruntergeladen.VORBEREITEN) d.vorbereitet else d.prozent) / 100f },
                                                 modifier = Modifier.fillMaxWidth(), color = Bobine.label)
                     }
                 }
                 if (d.fertig) {
                     IconButton(onClick = { onPlay(d) }) { Icon(Icons.Filled.PlayArrow, tx(R.string.abspielen), tint = Color.White) }
                 } else if (d.zustand == Heruntergeladen.FEHLER) {
-                    TextButton(onClick = { DownloadAblage.starten(context, d.copy(zustand = Heruntergeladen.LAEDT, fehler = null)) }) {
+                    TextButton(onClick = {
+                        // Ein gescheiterter vorbereiteter Download fragt den Server neu;
+                        // gibt es den Auftrag nicht mehr, wählt man auf der Titelseite neu.
+                        DownloadAblage.starten(context, d.copy(
+                            zustand = if (d.auftragId.isNotEmpty()) Heruntergeladen.WARTET else Heruntergeladen.LAEDT, fehler = null))
+                    }) {
                         Text(tx(R.string.erneut), color = Bobine.label2)
                     }
                 }
@@ -409,7 +566,7 @@ fun DownloadsScreen(model: BobineViewModel, onBack: () -> Unit, onPlay: (Herunte
                 TextButton(onClick = {
                     loeschen = null
                     scope.launch {
-                        withContext(Dispatchers.IO) { DownloadAblage.entfernen(context, d) }
+                        withContext(Dispatchers.IO) { DownloadAblage.entfernen(context, d, model.client) }
                         liste = liste.filter { it.itemId != d.itemId }
                     }
                 }) { Text(tx(R.string.loeschen), color = Bobine.bad) }

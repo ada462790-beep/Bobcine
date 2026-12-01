@@ -12,11 +12,17 @@ package org.bobine.core
  * herunterladen darf, und welche Dateien es gibt — bei mehreren Fassungen
  * mehrere, mit Grösse und Bildhöhe, damit man wählen kann.
  */
-data class DownloadInfo(val erlaubt: Boolean, val dateien: List<DownloadDatei>) {
+data class DownloadInfo(
+    val erlaubt: Boolean,
+    val dateien: List<DownloadDatei>,
+    /** Der Server kann kleinere Stufen vorbereiten (siehe [DownloadStufe]). */
+    val vorbereiten: Boolean = false,
+) {
     companion object {
         fun from(j: JsonValue?) = DownloadInfo(
             erlaubt = j["erlaubt"].bool ?: false,
             dateien = j["dateien"].list.mapNotNull { DownloadDatei.from(it) },
+            vorbereiten = j["vorbereiten"].bool ?: false,
         )
     }
 }
@@ -28,6 +34,8 @@ data class DownloadDatei(
     val groesse: Long,
     /** Bildhöhe in Pixeln; 0, wenn unbekannt. */
     val hoehe: Int,
+    /** Original und kleinere Stufen; leer bei einem älteren Server. */
+    val stufen: List<DownloadStufe> = emptyList(),
 ) {
     /** „1080p · 4,2 GB" — für die Wahl zwischen Fassungen. */
     val beschriftung: String
@@ -44,6 +52,7 @@ data class DownloadDatei(
                 dateiname = j["dateiname"].text ?: id,
                 groesse = j["groesse"].long ?: 0L,
                 hoehe = j["hoehe"].int ?: 0,
+                stufen = j["stufen"].list.mapNotNull { DownloadStufe.from(it) },
             )
         }
     }
@@ -74,6 +83,13 @@ data class Heruntergeladen(
     /** Wer heruntergeladen hat — Downloads gehören zu einem Profil. */
     val kontoId: String = "",
     val serverId: String = "",
+    /** Ein vorbereiteter Download: der Auftrag beim Server, sonst leer. */
+    val auftragId: String = "",
+    /** „original" oder die Stufe (720p …). */
+    val stufe: String = "",
+    val dringend: Boolean = false,
+    /** Wie weit der Server mit dem Vorbereiten ist, in Prozent. */
+    val vorbereitet: Int = 0,
 ) {
     val fertig: Boolean get() = zustand == FERTIG
 
@@ -84,12 +100,17 @@ data class Heruntergeladen(
         "itemId" to itemId, "fileId" to fileId, "titel" to titel, "unterzeile" to unterzeile,
         "dateiname" to dateiname, "groesse" to groesse, "zustand" to zustand, "geladen" to geladen,
         "fehler" to fehler, "stelle" to stelle, "dauer" to dauer, "stelleOffen" to stelleOffen,
-        "kontoId" to kontoId, "serverId" to serverId)
+        "kontoId" to kontoId, "serverId" to serverId, "auftragId" to auftragId, "stufe" to stufe,
+        "dringend" to dringend, "vorbereitet" to vorbereitet)
 
     companion object {
         const val FERTIG = "fertig"
         const val LAEDT = "laedt"
         const val FEHLER = "fehler"
+        /** Beim Server in der Warteschlange. */
+        const val WARTET = "wartet"
+        /** Der Server wandelt gerade um ([vorbereitet] Prozent). */
+        const val VORBEREITEN = "vorbereiten"
 
         fun aus(text: String): Heruntergeladen? = try {
             val j = Json.parse(text)
@@ -108,6 +129,10 @@ data class Heruntergeladen(
                 stelleOffen = j["stelleOffen"].bool ?: false,
                 kontoId = j["kontoId"].text ?: "",
                 serverId = j["serverId"].text ?: "",
+                auftragId = j["auftragId"].text ?: "",
+                stufe = j["stufe"].text ?: "",
+                dringend = j["dringend"].bool ?: false,
+                vorbereitet = j["vorbereitet"].int ?: 0,
             )
         } catch (e: JsonException) {
             null
