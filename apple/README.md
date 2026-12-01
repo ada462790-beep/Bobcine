@@ -109,9 +109,18 @@ Dieselben Funktionen wie im Browser, auf jedem Gerät so, wie es dort
   nichts passt, gleich wünschen.
 - **Titelseite:** Bild, Technik-Zeile, Abspielen/Weiter bei, Von vorn,
   Merken, Zur Liste, gesehen, Bewertung, Im Haushalt, Staffeln und Folgen,
-  Besetzung (führt zu „alles mit …"), Filmreihe, Ähnliche Titel.
+  Besetzung (führt zu „alles mit …"), Filmreihe, Ähnliche Titel — und
+  „Untertitel suchen", wenn die Verwaltung OpenSubtitles eingerichtet hat
+  (nicht in Kinderprofilen).
 - **Player:** Ton und Untertitel, Untertitel-Darstellung, Vorspann
   überspringen, Als Nächstes mit Countdown, Nächste Folge, Folgen-Feld.
+  Unter „Qualität" wählt jede Person die Fassung (etwa eine andere Sprache
+  oder Auflösung) und die Stufe fürs Umwandeln — wie im Browser. Ohne Wahl
+  spielt die erste Fassung in der Reihenfolge des Servers (der Standard). Auf
+  iPhone, iPad und Mac gibt es im Untertitel-Feld „Untertitel suchen …";
+  die geholte Spur ist sofort eingeschaltet.
+- **Vorschaubilder beim Spulen:** auf iPhone, iPad und Mac als eigene
+  Leiste über der von AVKit. Auf dem Apple TV noch nicht — siehe unten.
 - **Profil:** Profil wechseln, Ton- und Untertitelsprache, Untertitel-
   Darstellung, Folgen automatisch weiter, Vorspann überspringen,
   Profilbild, Privatsphäre, Verlauf; auf iPhone, iPad und Mac auch hell
@@ -128,17 +137,31 @@ Dieselben Funktionen wie im Browser, auf jedem Gerät so, wie es dort
 
 ## Verwaltung
 
-Die Verwaltung gehört an den Schreibtisch. Auf dem Mac: Bibliotheken
-prüfen, Wünsche bearbeiten, Aufräumen (samt aufgelöster Filmreihen),
-Konten ansehen und einladen, aktive Wiedergaben, Protokoll,
-Verwaltungssperre. Auf dem Apple TV gibt es keine Verwaltung; iPhone und
-iPad behalten nur, was schon da war.
+Die Verwaltung gehört an den Schreibtisch: es gibt sie nur in der Mac-App
+(und im Browser am Computer). iPhone, iPad und Apple TV sind zum Schauen da
+— dort gibt es keine Verwaltungsaktionen, auch nicht für den Besitzer
+(kein „Diese Fassung als Standard", kein Vorspann-Markieren, keine fremden
+Wünsche). Was der eigenen Person gehört — eigene Wünsche, Geräte, eigene
+Wiedergaben, Profil schützen — bleibt überall.
+
+Auf dem Mac: Bibliotheken prüfen und einlesen, Wünsche bearbeiten,
+Aufräumen (samt aufgelöster Filmreihen), Konten und Rechte samt
+Bildschirmzeit der Kinderprofile, Einladungen, Gruppen, aktive Wiedergaben,
+Protokoll, Name, Sprache, Metadaten-Quellen und Fernzugriff, Umwandeln und
+Hardware-Beschleunigung, OpenSubtitles, eigene Sammlungen, Metadaten eines
+Titels von Hand bearbeiten, Updates (auch per Aktualisierer im Container),
+Sicherung und die Verwaltungssperre.
 
 ## Was noch fehlt
 
-- Downloads für unterwegs
-- In der Verwaltung des Macs: Bibliotheken anlegen samt Ordnerwähler,
-  Metadaten-Schlüssel, Gruppen und Updates (nur Besitzer) — dafür der Browser
+- In der Verwaltung des Macs: Bibliotheken anlegen samt Ordnerwähler, offene
+  Einladungen zurückziehen, Einladungen für Kinderprofile, Konten entfernen,
+  ISO/DVD und alte Formate in MKV umwandeln — dafür der Browser
+- Vorschaubilder beim Spulen auf dem Apple TV: AVKit nimmt dort keine
+  eigenen Bilder an; es zeigt nur, was als I-Frame-Liste in der HLS-Liste
+  des Servers steht
+- Chromecast auf iPhone und iPad (Google Cast SDK) — als Konzept
+  vorbereitet, nicht eingebaut
 - Eine Apple-Watch-Fernbedienung wäre nett, ist aber kein Muss
 
 ---

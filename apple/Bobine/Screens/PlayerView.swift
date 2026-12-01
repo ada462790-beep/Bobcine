@@ -61,6 +61,10 @@ struct PlayerView: View {
     @State private var folgenwahl: Folgenwahl?
     /// Ein Download, der fehlt — dann gibt es nichts abzuspielen.
     @State private var hinweisOffline: String?
+    /// OpenSubtitles ist eingerichtet und dieses Profil darf holen: im
+    /// Untertitel-Feld steht dann „Untertitel suchen …".
+    @State private var untertitelGeht = false
+    @State private var untertitelSuche = false
 
     private var playback: Playback? { folge?.playback }
 
@@ -136,6 +140,16 @@ struct PlayerView: View {
         // der Knopf gerade ausgeblendet ist.
         .accessibilityAction(.escape) { close() }
         .task { await begin() }
+        .task { if offlineDatei == nil { untertitelGeht = await UntertitelHolen.verfuegbar(session) } }
+        .sheet(isPresented: $untertitelSuche) {
+            if let playback, let laufend = playback.item {
+                UntertitelSucheView(itemId: laufend.id, fileId: playback.file?.id,
+                                    titel: laufend.title) { geholt in
+                    playback.untertitelGeholt(spuren: geholt.tracks, neu: geholt.neu)
+                }
+                .environment(session)
+            }
+        }
         .task(id: EinblendeStand(an: showInfo, bild: playback?.player != nil)) {
             // Nach ein paar Sekunden tritt die Einblendung wieder zurück.
             guard showInfo, playback?.player != nil else { return }
@@ -260,12 +274,29 @@ struct PlayerView: View {
                 } else {
                     SpurenFeld(art: art, playback: playback, istAdmin: session.verwaltungHier,
                                schliessen: { withAnimation(.easeOut(duration: 0.15)) { feld = nil } },
-                               verwaltet: { arbeit in await verwaltet(arbeit) })
+                               verwaltet: { arbeit in await verwaltet(arbeit) },
+                               untertitelSuchen: untertitelSuchAktion(playback))
                         .padding(.trailing, 20)
                         .padding(.vertical, 60)
                 }
             }
             .transition(.move(edge: .trailing).combined(with: .opacity))
+        }
+    }
+
+    /// „Untertitel suchen …" gibt es bei Filmen und Folgen, nicht offline.
+    private func untertitelSuchbar(_ playback: Playback) -> Bool {
+        guard untertitelGeht, !playback.spieltOffline, let kind = playback.item?.kind else { return false }
+        return kind == "movie" || kind == "episode"
+    }
+
+    /// Was „Untertitel suchen …" tut — nil, wenn es das hier nicht gibt.
+    private func untertitelSuchAktion(_ playback: Playback) -> (() -> Void)? {
+        guard untertitelSuchbar(playback) else { return nil }
+        return {
+            // Das Video hält an, solange gesucht wird.
+            playback.player?.pause()
+            untertitelSuche = true
         }
     }
 
@@ -298,7 +329,7 @@ struct PlayerView: View {
                     oeffne(.vorspann)
                 }
             }
-            if !playback.textspuren.isEmpty {
+            if !playback.textspuren.isEmpty || untertitelSuchbar(playback) {
                 symbol("captions.bubble", hilfe: String(localized: "Untertitel", bundle: .bobine, locale: .bobine), aktiv: playback.untertitelSpur != nil) {
                     oeffne(.untertitel)
                 }
@@ -548,6 +579,8 @@ struct SpurenFeld: View {
     /// Eine Verwaltungs-Aktion ausführen; sie gibt die Meldung zurück,
     /// die danach kurz im Bild steht.
     let verwaltet: (@escaping () async throws -> String) async -> Void
+    /// „Untertitel suchen …" unter den Untertiteln — nil: gibt es nicht.
+    var untertitelSuchen: (() -> Void)? = nil
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -570,6 +603,12 @@ struct SpurenFeld: View {
                     zeile(spur.name, gewaehlt: playback.untertitelSpur == spur.index) {
                         playback.waehleUntertitel(spur.index)
                         schliessen()
+                    }
+                }
+                if let untertitelSuchen {
+                    zeile(String(localized: "Untertitel suchen …", bundle: .bobine, locale: .bobine), gewaehlt: false) {
+                        schliessen()
+                        untertitelSuchen()
                     }
                 }
             case .vorspann:

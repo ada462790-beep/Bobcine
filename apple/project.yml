@@ -53,11 +53,21 @@ targets:
       # Ressourcen, damit XcodeGen sie nicht zu übersetzen versucht.
       - path: Sprache
         buildPhase: resources
+      # Datenschutz-Angaben (PrivacyInfo.xcprivacy) für den App Store: je
+      # Ziel eine eigene Datei, weil der Fernseher weniger Gründe braucht.
+      - path: Datenschutz/Bobine
+        buildPhase: resources
     dependencies:
       - package: BobineKit
     settings:
       base:
         PRODUCT_NAME: Bobine
+        # Mac: App Sandbox (Netzwerk nach draussen, Bild über den
+        # Öffnen-Dialog) und Hardened Runtime — Voraussetzung für den Mac
+        # App Store und fürs Beglaubigen (Notarisierung). Nur fürs macOS-SDK;
+        # iPhone und iPad brauchen keine eigene Berechtigungsdatei.
+        "CODE_SIGN_ENTITLEMENTS[sdk=macosx*]": Signierung/Bobine-macOS.entitlements
+        "ENABLE_HARDENED_RUNTIME[sdk=macosx*]": YES
         # Die Symbole liegen in Bobine/Assets.xcassets: die runde Filmspule
         # des Bobine-Logos (macOS-Grössen gerundet mit Schatten, iOS randlos).
         # tools/symbol_bauen.py zeichnet noch das alte Lumen-Symbol — nicht
@@ -65,10 +75,6 @@ targets:
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         PRODUCT_BUNDLE_IDENTIFIER: org.bobine.app
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
-        INFOPLIST_KEY_UISupportedInterfaceOrientations: >-
-          UIInterfaceOrientationPortrait
-          UIInterfaceOrientationLandscapeLeft
-          UIInterfaceOrientationLandscapeRight
         INFOPLIST_KEY_NSHumanReadableCopyright: ""
         # Bobine läuft zu Hause, oft ohne Zertifikat. Ohne diese Ausnahme
         # verweigert iOS die Verbindung zum eigenen Server im Heimnetz.
@@ -84,6 +90,24 @@ targets:
         # oben wirkt nur bei erzeugter Info.plist, diese hier schreibt
         # XcodeGen selbst.
         UILaunchScreen: {}
+        # Ausrichtungen: auch sie müssen hier stehen, nicht als
+        # INFOPLIST_KEY_… (das wirkt nur bei erzeugter Info.plist). Das
+        # iPhone ohne Kopfstand, das iPad in allen vier — sonst lehnt der
+        # App Store die App wegen Split View/Slide Over ab.
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        "UISupportedInterfaceOrientations~ipad":
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        # Mac App Store: die Kategorie. Auf iPhone und iPad ohne Wirkung.
+        LSApplicationCategoryType: public.app-category.entertainment
+        # Nur HTTPS/TLS des Systems, keine eigene Verschlüsselung — damit
+        # entfällt die Exportfrage beim Hochladen.
+        ITSAppUsesNonExemptEncryption: false
         CFBundleDevelopmentRegion: en
         # Die Sprachen der App. Deutschland und die USA heissen „de" und
         # „en", wie Apple es hält. Quellsprache des Katalogs ist „en", damit auch
@@ -112,6 +136,8 @@ targets:
       - path: Bobine/Design
       - path: Sprache
         buildPhase: resources
+      - path: Datenschutz/BobineTV
+        buildPhase: resources
     dependencies:
       - package: BobineKit
     settings:
@@ -131,6 +157,7 @@ targets:
         NSAppTransportSecurity:
           NSAllowsLocalNetworking: true
         UIBackgroundModes: [audio]
+        ITSAppUsesNonExemptEncryption: false
 
   # Rundgänge mit Bildschirmfotos für den Simulator-Ablauf
   # (.github/workflows/simulator.yml). Keine Behauptungen über die App —

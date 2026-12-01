@@ -50,6 +50,12 @@ struct AdminView: View {
                 NavigationLink { AufraeumenView() } label: {
                     Label("Aufräumen", systemImage: "sparkles")
                 }
+                NavigationLink { AdminSammlungenView() } label: {
+                    Label("Sammlungen", systemImage: "square.stack")
+                }
+                NavigationLink { UntertitelEinstellungenView() } label: {
+                    Label("Untertitel von OpenSubtitles", systemImage: "captions.bubble")
+                }
                 #endif
             }
             Section("System") {
@@ -69,6 +75,9 @@ struct AdminView: View {
                 // Gruppen, Updates und Sicherung nur für den Besitzer: der
                 // Server nimmt sie von Mitverwaltern gar nicht an.
                 if session.isOwner {
+                    NavigationLink { UmwandlungView() } label: {
+                        Label("Umwandeln", systemImage: "cpu")
+                    }
                     NavigationLink { GruppenView() } label: {
                         Label("Gruppen", systemImage: "person.3")
                     }

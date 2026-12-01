@@ -49,6 +49,9 @@ struct TVDetailView: View {
     @State private var staffelGesehenGeht = true
     /// Nach dem Haken an einer späten Folge: auch die davor?
     @State private var vorherFrage: Item?
+    /// OpenSubtitles ist eingerichtet und dieses Profil darf holen.
+    @State private var untertitelGeht = false
+    @State private var untertitelSuche = false
     /// Welcher der Knöpfe oben den Fokus hat — für die Zeile darunter.
     @FocusState private var knopfFokus: Knopf?
 
@@ -113,6 +116,13 @@ struct TVDetailView: View {
             }
         }
         .task { await load() }
+        .task { untertitelGeht = await UntertitelHolen.verfuegbar(session) }
+        .sheet(isPresented: $untertitelSuche) {
+            UntertitelSucheView(itemId: itemId, fileId: detail?.playable?.id, titel: detail?.item.title ?? "") { _ in
+                Task { await load() }
+            }
+            .environment(session)
+        }
         .fullScreenCover(item: $playing) { s in
             TVPlayerView(item: s.item, vonVorn: s.vonVorn, datei: s.datei).environment(session)
         }
@@ -248,6 +258,14 @@ struct TVDetailView: View {
                             gewaehlt: item.isSeen) {
                     Task { await gesehen(item) }
                 }
+
+                // Untertitel von OpenSubtitles — für alle, wenn eingerichtet.
+                if untertitelGeht, item.kind == "movie" || item.kind == "episode", detail?.playable != nil {
+                    symbolKnopf(String(localized: "Untertitel suchen", bundle: .bobine, locale: .bobine),
+                                symbol: "captions.bubble", fokus: .untertitel) {
+                        untertitelSuche = true
+                    }
+                }
             }
             .font(.title3.weight(.semibold))
             .focusSection()
@@ -263,7 +281,7 @@ struct TVDetailView: View {
     }
 
     /// Welcher Knopf der Titelseite den Fokus hat.
-    enum Knopf: Hashable { case abspielen, vonVorn, liste, merken, favorit, gesehen }
+    enum Knopf: Hashable { case abspielen, vonVorn, liste, merken, favorit, gesehen, untertitel }
 
     /// Was unter der Zeile der Knöpfe steht.
     private func knopfText(_ item: Item, hinweis: String?) -> String? {
@@ -282,6 +300,7 @@ struct TVDetailView: View {
             }
             return item.isSeen ? String(localized: "Nicht gesehen", bundle: .bobine, locale: .bobine)
                                : String(localized: "Gesehen", bundle: .bobine, locale: .bobine)
+        case .untertitel?: return String(localized: "Untertitel suchen", bundle: .bobine, locale: .bobine)
         case nil: return hinweis
         }
     }
