@@ -156,6 +156,13 @@ Altersfreigabe). Wer ihn nicht sehen darf, bekommt dieselbe Antwort wie bei
 einem falschen Code — so verrät die Antwort nicht, dass es eine Sitzung
 gibt. Falsche Codes werden je Profil und Gerät gebremst.
 
+Wechselt die Sitzung zum nächsten Titel (die nächste Folge), prüft der
+Server für jedes Mitglied erneut, ob es ihn sehen darf. Wer nicht darf,
+verlässt die Sitzung mit einer Meldung und sieht den neuen Titel nicht;
+die übrigen Teilnehmer sehen nur, dass er nicht mehr dabei ist. Darf der
+Gastgeber den neuen Titel nicht sehen, bleibt die Sitzung beim alten, und
+wer gewechselt hat, schaut allein weiter.
+
 Der Server hält das alles **nur im Arbeitsspeicher**: kein Protokolleintrag
 mit Titel, Code oder Namen, kein Verlauf. Wenn die Sitzung endet, ist es weg
 — bis auf den Code selbst, den sich der Server noch 15 Minuten merkt (ohne
