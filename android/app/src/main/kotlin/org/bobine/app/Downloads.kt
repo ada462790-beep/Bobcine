@@ -626,7 +626,8 @@ fun OfflineSpieler(model: BobineViewModel, start: Heruntergeladen, onClose: () -
     }
     BackHandler { onClose() }
 
-    Box(Modifier.fillMaxSize().background(Color.Black)) {
+    // Wie im Player: die Steuerung bleibt aus der Kamera-Aussparung heraus.
+    Box(Modifier.fillMaxSize().background(Color.Black).windowInsetsPadding(WindowInsets.displayCutout)) {
         AndroidView(
             factory = { ctx ->
                 PlayerView(ctx).apply {

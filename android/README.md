@@ -102,7 +102,18 @@ Pflicht. `minSdk 26` reicht für Fire OS 7 (API 28) und Fire OS 8 (API 30).
 
 **Ziel-API.** Google Play verlangt seit dem 31. August 2026 für neue Apps
 und Updates `targetSdk 36` (Fernseher: 34). Handy und Fernseher stehen auf
-35 — fürs Handy fehlt noch die Anhebung (siehe `app/build.gradle.kts`).
+36 (`compileSdk 36`, Android-Gradle-Plugin 8.9). Was Android 16 dabei
+ändert und wie die Apps darauf eingestellt sind: Ränder von Kante zu Kante
+über `WindowInsets` (Systemleisten und Kamera-Aussparung), Zurück nur über
+`BackHandler`, keine festen Ausrichtungen ausser im Player (die Android 16 auf
+grossen Bildschirmen ohnehin übergeht).
+
+**Fassungsnummer.** `versionCode` und `versionName` kommen aus dem
+Versions-Tag: `-PbobineFassung=v1.2.3` oder die Umgebungsvariable
+`BOBINE_FASSUNG` ergibt `versionCode` 10203 und `versionName` 1.2.3
+(X·10000 + Y·100 + Z, Y und Z höchstens 99). Ohne Angabe gilt
+`versionCode` 1. Die CI reicht den Tag durch (`release.yml`; in `apps.yml`
+über einen Tag oder die Eingabe beim Start von Hand).
 
 ---
 

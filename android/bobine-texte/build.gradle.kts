@@ -19,7 +19,7 @@ plugins {
 
 android {
     namespace = "org.bobine.texte"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         minSdk = 26

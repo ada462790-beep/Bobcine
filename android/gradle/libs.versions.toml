@@ -1,7 +1,9 @@
 # Eine Stelle für alle Fassungsnummern.
 
 [versions]
-agp = "8.7.3"
+# compileSdk/targetSdk 36 (Android 16) verlangt AGP 8.9.1 oder neuer; 8.9.x
+# läuft noch mit Gradle 8.11.1 (CI) und Kotlin 2.0.
+agp = "8.9.3"
 kotlin = "2.0.21"
 coreKtx = "1.15.0"
 lifecycle = "2.8.7"
@@ -16,11 +18,11 @@ tvMaterial = "1.0.0"
 security = "1.1.0"
 desugar = "2.1.3"
 junit = "4.13.2"
-# Downloads im Hintergrund. 2.9.x: die letzte Reihe, die mit compileSdk 35
-# und Kotlin 2.0 ohne Weiteres zusammengeht.
+# Downloads im Hintergrund. 2.9.x geht mit Kotlin 2.0 ohne Weiteres zusammen.
 work = "2.9.1"
 # Chromecast: das Cast-SDK von Google und der Knopf von AndroidX. Fassungen,
-# die zu compileSdk 35 und AGP 8.7 passen (die neueren verlangen mehr).
+# die bei AGP 8.7 und compileSdk 35 gewählt wurden; mit AGP 8.9 und
+# compileSdk 36 gingen neuere — nötig ist es nicht.
 castFramework = "21.5.0"
 mediarouter = "1.7.0"
 

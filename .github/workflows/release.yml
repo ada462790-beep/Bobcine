@@ -235,7 +235,12 @@ jobs:
   # einmal erlaubt ist — für den Hausgebrauch genau richtig.
   apps:
     name: Android-Apps
+    # Für die Fassung aus dem Tag (versionCode/versionName der Apps).
+    needs: pruefen
     runs-on: ubuntu-latest
+    env:
+      # Leer, wenn nur gebaut wird — dann versionCode 1 (android/build.gradle.kts).
+      BOBINE_FASSUNG: ${{ needs.pruefen.outputs.fassung }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4.9.1
@@ -249,6 +254,9 @@ jobs:
         run: |
           test -n "$ANDROID_HOME" || { echo "Kein Android-SDK im Abbild."; exit 1; }
           echo "sdk.dir=$ANDROID_HOME" > android/local.properties
+          # compileSdk/targetSdk 36: die Plattform nachziehen, falls sie fehlt.
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0" \
+            >/dev/null 2>&1 || true
 
       - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4.4.3
         with:

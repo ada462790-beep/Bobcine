@@ -347,7 +347,8 @@ fun CastWiedergabe(model: BobineViewModel, start: Abspielen, onHier: () -> Unit,
     }
     androidx.activity.compose.BackHandler { onClose() }
 
-    Column(Modifier.fillMaxSize().background(Bobine.background).padding(28.dp),
+    Column(Modifier.fillMaxSize().background(Bobine.background)
+               .windowInsetsPadding(WindowInsets.safeDrawing).padding(28.dp),
            verticalArrangement = Arrangement.Center,
            horizontalAlignment = Alignment.CenterHorizontally) {
         Icon(Icons.Filled.Cast, null, tint = Bobine.label2, modifier = Modifier.size(48.dp))

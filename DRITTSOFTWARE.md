@@ -121,7 +121,7 @@ Keine fremden Skripte, Stylesheets, Schriften oder Bilder.
 | desugar_jdk_libs | 2.1.3 | GPL-2.0-only WITH Classpath-exception-2.0 | <https://github.com/google/desugar_jdk_libs> | eingebaut |
 | **Google Play services Cast Framework** (mit play-services-base, -basement, -cast, -tasks, datatransport) | 21.5.0 | **proprietär** (Android Software Development Kit License) | <https://developers.google.com/cast> | eingebaut (**nur Handy-App**) |
 | JUnit | 4.13.2 | EPL-1.0 | <https://junit.org/junit4/> | nur Bau |
-| Android Gradle Plugin, Gradle, Kotlin-Compiler | 8.7.3 / – / 2.0.21 | Apache-2.0 | – | nur Bau |
+| Android Gradle Plugin, Gradle, Kotlin-Compiler | 8.9.3 / – / 2.0.21 | Apache-2.0 | – | nur Bau |
 
 Apache-2.0 und die Classpath-Ausnahme sind mit der AGPL-3.0 vereinbar. Für das
 **Cast-SDK** erteilen die Bobine-Autoren eine zusätzliche Erlaubnis nach

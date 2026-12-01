@@ -138,6 +138,9 @@ jobs:
         working-directory: android
         run: |
           echo "sdk.dir=$ANDROID_HOME" > local.properties
+          # compileSdk 36: die Plattform nachziehen, falls das Abbild sie nicht hat.
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0" \
+            >/dev/null 2>&1 || true
           gradle :${{ matrix.modul }}:assembleDebug --no-daemon -q
           cp ${{ matrix.modul }}/build/outputs/apk/debug/*.apk ../bobine.apk
 
