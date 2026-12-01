@@ -360,7 +360,8 @@ func (s *Server) hlsStop(w http.ResponseWriter, r *http.Request) {
 // Zurück kommt, wie viele schon laufen; der Text dazu ist umwandlungVollText.
 func (s *Server) umwandlungVoll(ctx context.Context) (bool, int) {
 	max := s.maxUmwandlungen()
-	if n := s.live.Load().Transcodes; n >= max {
+	// Vorbereitete Downloads, die gerade umwandeln, zählen mit.
+	if n := s.live.Load().Transcodes + s.dlLaufend(); n >= max {
 		return true, n
 	}
 	return false, 0

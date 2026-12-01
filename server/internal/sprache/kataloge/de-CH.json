@@ -156,5 +156,9 @@
   "die neue datei liess sich nicht prüfen: {grund} – das original bleibt unverändert": "Die neue Datei liess sich nicht prüfen: {grund} – das Original bleibt unverändert",
   "entweder dateien, ein titel oder alle": "Entweder Dateien, ein Titel oder alle",
   "hier ist nichts mehr umzuwandeln": "Hier ist nichts mehr umzuwandeln",
-  "in der datei ist kein bild zu finden": "In der Datei ist kein Bild zu finden"
+  "in der datei ist kein bild zu finden": "In der Datei ist kein Bild zu finden",
+  "auf dem server ist gerade nicht genug platz für vorbereitete downloads": "Auf dem Server ist gerade nicht genug Platz für vorbereitete Downloads.",
+  "diese qualität gibt es für die datei nicht": "Diese Qualität gibt es für die Datei nicht.",
+  "es warten schon genug downloads — lass erst welche fertig werden": "Es warten schon genug Downloads — lass erst welche fertig werden.",
+  "ohne FFmpeg kann der server nicht umwandeln — nur die originaldatei lässt sich laden": "Ohne FFmpeg kann der Server nicht umwandeln — nur die Originaldatei lässt sich laden."
 }
