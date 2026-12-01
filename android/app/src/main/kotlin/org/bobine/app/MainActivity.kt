@@ -920,12 +920,23 @@ private fun LibraryScaffold(model: BobineViewModel) {
 
     // Auf dem Tablet quer gehört die Navigation an den Rand, wie bei jeder
     // Android-App mit viel Platz; auf dem Telefon nach unten, zum Daumen.
+    //
+    // Ränder: Systemleisten und Kamera-Aussparung. Seit Android 15 zeichnet
+    // jede App von Rand zu Rand, und Android 16 lässt sich auf grossen
+    // Bildschirmen die Ausrichtung nicht mehr vorschreiben — quer liegt die
+    // Aussparung dann seitlich und gehört mit zum Rand. Die Tastatur nicht:
+    // sie schöbe sonst die Leiste mit hoch.
+    val sicher = WindowInsets.systemBars.union(WindowInsets.displayCutout)
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val breit = maxWidth >= 840.dp
         if (breit) {
             Row(Modifier.fillMaxSize().background(Bobine.background)) {
+                // Die Leiste nimmt den Rand links; der Inhalt nur, was
+                // rechts, oben und unten übrig bleibt — sonst zählte der
+                // linke Rand doppelt.
                 NavigationRail(containerColor = Color(0xFF101014),
-                               modifier = Modifier.fillMaxHeight().systemBarsPadding()) {
+                               windowInsets = sicher.only(WindowInsetsSides.Vertical + WindowInsetsSides.Start),
+                               modifier = Modifier.fillMaxHeight()) {
                     Spacer(Modifier.height(12.dp))
                     Tab.entries.forEach { entry ->
                         NavigationRailItem(
@@ -943,13 +954,16 @@ private fun LibraryScaffold(model: BobineViewModel) {
                         )
                     }
                 }
-                Box(Modifier.weight(1f).fillMaxHeight().systemBarsPadding()) { inhalt() }
+                Box(Modifier.weight(1f).fillMaxHeight()
+                        .windowInsetsPadding(sicher.only(WindowInsetsSides.Vertical + WindowInsetsSides.End))) { inhalt() }
             }
         } else {
             Scaffold(
                 containerColor = Bobine.background,
+                contentWindowInsets = sicher,
                 bottomBar = {
-                    NavigationBar(containerColor = Color(0xFF101014)) {
+                    NavigationBar(containerColor = Color(0xFF101014),
+                                  windowInsets = sicher.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)) {
                         Tab.entries.forEach { entry ->
                             NavigationBarItem(
                                 selected = tab == entry,

@@ -143,7 +143,11 @@ fun PlayerScreen(model: BobineViewModel, start: Abspielen, onClose: () -> Unit) 
     // Vollbild und quer gilt für die ganze Wiedergabe, über Folgen hinweg.
     Vollbild()
 
-    Box(Modifier.fillMaxSize().background(Color.Black)) {
+    // Die Leisten sind weg, die Kamera-Aussparung bleibt: Zeitleiste und
+    // Knöpfe halten sich von ihr fern, der schwarze Grund reicht darunter.
+    // Auf grossen Bildschirmen übergeht Android 16 das „quer" aus Vollbild();
+    // hochkant passt das Bild dann eben in die Breite.
+    Box(Modifier.fillMaxSize().background(Color.Black).windowInsetsPadding(WindowInsets.displayCutout)) {
         // Ein neuer Titel bekommt einen ganz neuen Player samt Zustand —
         // so bleibt nichts vom vorigen hängen, weder Stand noch Haken.
         key(aktuell.id, teilLauf) {
