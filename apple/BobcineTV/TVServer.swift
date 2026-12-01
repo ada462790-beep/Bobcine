@@ -21,7 +21,7 @@ struct TVAnmeldenView: View {
     let profiles: [ProfileCard]
     /// Welchen Weg dieses Gerät zuletzt genommen hat. Wer einmal „Profil
     /// hier wählen" gewählt hat, landet beim nächsten Mal gleich dort.
-    @AppStorage("bobcine.tv.anmeldeweg") private var weg = "code"
+    @AppStorage("bobine.tv.anmeldeweg") private var weg = "code"
 
     var body: some View {
         if weg == "profil" {

@@ -248,6 +248,8 @@ struct SettingsView: View {
                 if let src = session.sourceURL {
                     Link("Quelltext ansehen", destination: src)
                 }
+                // Nur ein Link: Die App fragt bei der Webseite nie von selbst an.
+                Link("Webseite ansehen", destination: URL(string: "https://bobcine.com")!)
             } header: {
                 Text("Über Bobcine")
             } footer: {

@@ -28,19 +28,22 @@ public final class TokenStore: @unchecked Sendable {
     private let lock = NSLock()
 
     // Die Schlüssel. Die alten bleiben genannt, damit die Übernahme sie findet.
-    static let schluesselListe = "bobcine.serverliste"
-    static let schluesselZuletzt = "bobcine.serverliste.zuletzt"
+    // Sie heissen „bobine.…" aus der Zeit, als Bobcine Bobine hiess, und
+    // bleiben so: Am Mac übernimmt die App die Einstellungen einer
+    // Bobine-Fassung Schlüssel für Schlüssel (MacUebernahme).
+    static let schluesselListe = "bobine.serverliste"
+    static let schluesselZuletzt = "bobine.serverliste.zuletzt"
     /// Welcher Eintrag aus den alten Einzel-Daten entstanden ist — für den
     /// Fall, dass der Schlüsselbund bei der Übernahme gerade nicht lesbar war.
-    static let schluesselUebernommen = "bobcine.serverliste.uebernommen"
-    static let alteAdresse = "bobcine.server"
-    static let alterAbdruck = "bobcine.fingerabdruck"
-    static let altesKonto = "bobcine.token"
+    static let schluesselUebernommen = "bobine.serverliste.uebernommen"
+    static let alteAdresse = "bobine.server"
+    static let alterAbdruck = "bobine.fingerabdruck"
+    static let altesKonto = "bobine.token"
 
     /// Unter diesem Namen liegt das Token eines Servers im Schlüsselbund.
-    static func konto(_ id: String) -> String { "bobcine.token." + id }
+    static func konto(_ id: String) -> String { "bobine.token." + id }
 
-    public convenience init(service: String = "org.bobcine.app", defaults: UserDefaults = .standard) {
+    public convenience init(service: String = Schluesselbund.dienst, defaults: UserDefaults = .standard) {
         self.init(fach: Schluesselbund(service: service), defaults: defaults)
     }
 
@@ -261,8 +264,8 @@ public struct ServerEintrag: Codable, Identifiable, Hashable, Sendable {
 
     /// Ein Name, bevor jemand einen vergibt: der, den der Besitzer dem
     /// Server gegeben hat (`name` in /hello); sonst der Rechnername aus der
-    /// Adresse. Ein blosses „Bobcine" (oder „Lumen", wie Server vor der
-    /// Umbenennung hiessen) unterscheidet nichts.
+    /// Adresse. Ein blosses „Bobcine" (oder „Bobine", „Lumen", wie Server vor
+    /// den Umbenennungen hiessen) unterscheidet nichts.
     public static func vorschlag(fuer url: URL, name: String? = nil) -> String {
         let genannt = (name ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         if !genannt.isEmpty && !Self.produktNamen.contains(genannt.lowercased()) {
@@ -270,14 +273,14 @@ public struct ServerEintrag: Codable, Identifiable, Hashable, Sendable {
         }
         guard var host = url.host, !host.isEmpty else { return "Bobcine" }
         if host.lowercased().hasSuffix(".local") { host = String(host.dropLast(6)) }
-        // „bobcine.local" (oder „lumen.local") heisst einfach Bobcine;
+        // „bobcine.local" (oder „bobine.local", „lumen.local") heisst einfach Bobcine;
         // „nas.local" bleibt „nas", eine IP-Adresse bleibt, wie sie ist.
         if host.isEmpty || produktNamen.contains(host.lowercased()) { return "Bobcine" }
         return host
     }
 
     /// Der Produktname, alt und neu — sagt über einen Server nichts aus.
-    static let produktNamen: Set<String> = ["bobcine", "lumen"]
+    static let produktNamen: Set<String> = ["bobcine", "bobine", "lumen"]
 }
 
 // MARK: - Geheimfach
@@ -305,7 +308,14 @@ public final class Schluesselbund: Geheimfach, @unchecked Sendable {
     private let service: String
     private let lock = NSLock()
 
-    public init(service: String = "org.bobcine.app") {
+    /// Der Dienstname im Schlüsselbund. Er bleibt „org.bobine.app" aus der
+    /// Zeit, als Bobcine Bobine hiess — wie die Schlüssel „bobine.…" in den
+    /// Einstellungen: Am Mac findet die App so die Anmeldung einer
+    /// Bobine-Fassung wieder (MacUebernahme), und ein neuer Name brächte
+    /// nichts ausser einem Umzug, der schiefgehen kann.
+    public static let dienst = "org.bobine.app"
+
+    public init(service: String = Schluesselbund.dienst) {
         self.service = service
     }
 

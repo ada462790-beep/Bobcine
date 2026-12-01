@@ -20,7 +20,7 @@ import Foundation
 public enum SandboxUebernahme {
 
     /// Unter diesem Schlüssel steht, dass schon nachgesehen wurde.
-    static let schluessel = "bobcine.sandbox.geprueft"
+    static let schluessel = "bobine.sandbox.geprueft"
 
     /// Läuft die App in der Sandbox? macOS setzt diese Umgebungsvariable
     /// in jedem Prozess, der in einem Container läuft.

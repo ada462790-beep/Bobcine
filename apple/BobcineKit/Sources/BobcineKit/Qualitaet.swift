@@ -76,7 +76,7 @@ public enum Qualitaet {
 
     // MARK: - Für dieses Gerät merken
 
-    private static let schluessel = "bobcine.qualitaet"
+    private static let schluessel = "bobine.qualitaet"
 
     /// Die gemerkte Stufe dieses Geräts; ohne Wahl „Auto".
     public static var gemerkt: String {

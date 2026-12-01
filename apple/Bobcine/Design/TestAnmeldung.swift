@@ -18,7 +18,7 @@ import BobcineKit
 ///     BOBCINE_TEST_NAME=Admin
 ///     BOBCINE_TEST_PASSWORT=…
 ///
-/// Die alten Namen `LUMEN_TEST_…` gelten weiter.
+/// Die alten Namen `BOBINE_TEST_…` und `LUMEN_TEST_…` gelten weiter.
 ///
 /// Ohne diese Umgebung (also immer, ausser im Test) tut es nichts. In
 /// einem Release-Bau gibt es den Code gar nicht.
@@ -26,7 +26,7 @@ enum TestAnmeldung {
     @MainActor
     static func versuchen(_ session: Session) async -> Bool {
         let roh = ProcessInfo.processInfo.environment
-        func wert(_ name: String) -> String? { roh["BOBCINE_TEST_" + name] ?? roh["LUMEN_TEST_" + name] }
+        func wert(_ name: String) -> String? { roh["BOBCINE_TEST_" + name] ?? roh["BOBINE_TEST_" + name] ?? roh["LUMEN_TEST_" + name] }
         guard let adresse = wert("SERVER"), !adresse.isEmpty else { return false }
         let name = wert("NAME") ?? "Admin"  // sprache: fest
         let geheim = wert("PASSWORT") ?? ""

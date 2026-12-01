@@ -39,9 +39,9 @@ final class ServerListeTests: XCTestCase {
 
     func testAlteEinzelDatenWerdenUebernommen() {
         let abdruck = String(repeating: "ab", count: 32)
-        defaults.set(url("http://nas.local:8097"), forKey: "bobcine.server")
-        defaults.set(abdruck, forKey: "bobcine.fingerabdruck")
-        let fach = SpeicherGeheimfach(["bobcine.token": "geheim-1"])
+        defaults.set(url("http://nas.local:8097"), forKey: "bobine.server")
+        defaults.set(abdruck, forKey: "bobine.fingerabdruck")
+        let fach = SpeicherGeheimfach(["bobine.token": "geheim-1"])
 
         let store = TokenStore(fach: fach, defaults: defaults)
         let liste = store.server
@@ -55,15 +55,15 @@ final class ServerListeTests: XCTestCase {
         XCTAssertEqual(store.zuletztBenutzt, e.id)
         // Das Token ist umgezogen, niemand muss sich neu anmelden.
         XCTAssertEqual(store.token(fuer: e.id), "geheim-1")
-        XCTAssertNil(fach.lesen("bobcine.token"), "das alte Token bleibt nicht doppelt liegen")
+        XCTAssertNil(fach.lesen("bobine.token"), "das alte Token bleibt nicht doppelt liegen")
         // Die alten Einstellungen sind aufgeräumt.
-        XCTAssertNil(defaults.object(forKey: "bobcine.server"))
-        XCTAssertNil(defaults.object(forKey: "bobcine.fingerabdruck"))
+        XCTAssertNil(defaults.object(forKey: "bobine.server"))
+        XCTAssertNil(defaults.object(forKey: "bobine.fingerabdruck"))
     }
 
     func testUebernahmeNurEinmal() {
-        defaults.set(url("http://192.168.1.20:8097"), forKey: "bobcine.server")
-        let fach = SpeicherGeheimfach(["bobcine.token": "t"])
+        defaults.set(url("http://192.168.1.20:8097"), forKey: "bobine.server")
+        let fach = SpeicherGeheimfach(["bobine.token": "t"])
         let erster = TokenStore(fach: fach, defaults: defaults).server
         // Ein zweiter Zugriff — etwa nach einem Neustart — legt nichts dazu.
         let zweiter = TokenStore(fach: fach, defaults: defaults).server
@@ -79,7 +79,7 @@ final class ServerListeTests: XCTestCase {
     }
 
     func testAlteAdresseOhneToken() {
-        defaults.set(url("http://bobcine.local:8097"), forKey: "bobcine.server")
+        defaults.set(url("http://bobcine.local:8097"), forKey: "bobine.server")
         let store = TokenStore(fach: SpeicherGeheimfach(), defaults: defaults)
         XCTAssertEqual(store.server.count, 1)
         XCTAssertEqual(store.server[0].name, "Bobcine")
@@ -90,16 +90,16 @@ final class ServerListeTests: XCTestCase {
     /// War der Schlüsselbund bei der Übernahme nicht lesbar, liegt das
     /// Token noch unter dem alten Namen — es wird später nachgeholt.
     func testTokenWirdNachgeholt() {
-        defaults.set(url("http://nas:8097"), forKey: "bobcine.server")
+        defaults.set(url("http://nas:8097"), forKey: "bobine.server")
         let fach = SpeicherGeheimfach()
         let store = TokenStore(fach: fach, defaults: defaults)
         let id = store.server[0].id
         XCTAssertNil(store.token(fuer: id))
 
         // Jetzt ist es da (der Schlüsselbund ist wieder offen).
-        fach.schreiben("spaet", konto: "bobcine.token")
+        fach.schreiben("spaet", konto: "bobine.token")
         XCTAssertEqual(store.token(fuer: id), "spaet")
-        XCTAssertEqual(fach.konten, ["bobcine.token." + id])
+        XCTAssertEqual(fach.konten, ["bobine.token." + id])
     }
 
     // MARK: - Token je Server
@@ -145,16 +145,16 @@ final class ServerListeTests: XCTestCase {
         XCTAssertNil(store.token(fuer: a.id))
         XCTAssertEqual(store.token(fuer: b.id), "tb")
         XCTAssertNil(store.zuletztBenutzt, "ein vergessener Server ist nicht mehr der letzte")
-        XCTAssertEqual(fach.konten, ["bobcine.token." + b.id])
+        XCTAssertEqual(fach.konten, ["bobine.token." + b.id])
     }
 
     func testEntfernenDesUebernommenenRaeumtAuf() {
-        defaults.set(url("http://nas:8097"), forKey: "bobcine.server")
+        defaults.set(url("http://nas:8097"), forKey: "bobine.server")
         let fach = SpeicherGeheimfach()
         let store = TokenStore(fach: fach, defaults: defaults)
         let id = store.server[0].id
         // Das alte Token taucht erst nach der Übernahme auf …
-        fach.schreiben("alt", konto: "bobcine.token")
+        fach.schreiben("alt", konto: "bobine.token")
         // … und darf nach dem Entfernen nicht liegen bleiben.
         store.entfernen(id: id)
         XCTAssertTrue(fach.konten.isEmpty)
@@ -188,7 +188,7 @@ final class ServerListeTests: XCTestCase {
     /// Eine Liste aus der Fassung ohne `selbstBenannt` bleibt lesbar.
     func testAlteListeOhneSelbstBenannt() throws {
         let alt = #"[{"id":"s1","name":"nas","adresse":"http://nas:8097"}]"#
-        defaults.set(Data(alt.utf8), forKey: "bobcine.serverliste")
+        defaults.set(Data(alt.utf8), forKey: "bobine.serverliste")
         let store = TokenStore(fach: SpeicherGeheimfach(), defaults: defaults)
         XCTAssertEqual(store.server.map(\.id), ["s1"])
         XCTAssertFalse(store.server[0].selbstBenannt)
@@ -216,6 +216,8 @@ final class ServerListeTests: XCTestCase {
         XCTAssertEqual(ServerEintrag.vorschlag(fuer: url("http://nas:8097"), name: "Keller"), "Keller")
         // Server und Rechner aus der Zeit vor der Umbenennung heissen „Lumen".
         XCTAssertEqual(ServerEintrag.vorschlag(fuer: url("http://lumen.local:8097")), "Bobcine")
+        XCTAssertEqual(ServerEintrag.vorschlag(fuer: url("http://bobine.local:8097")), "Bobcine")
+        XCTAssertEqual(ServerEintrag.vorschlag(fuer: url("http://nas:8097"), name: "Bobine"), "nas")
         XCTAssertEqual(ServerEintrag.vorschlag(fuer: url("http://nas:8097"), name: "Lumen"), "nas")
     }
 
@@ -231,7 +233,10 @@ final class ServerListeTests: XCTestCase {
         XCTAssertTrue(try hallo(#""server":"Lumen","produkt":"Bobcine","#).istBobcine)
         XCTAssertTrue(try hallo(#""server":"Bobcine","#).istBobcine)
         XCTAssertTrue(try hallo(#""produkt":"Bobcine","#).istBobcine)
+        XCTAssertTrue(try hallo(#""server":"Lumen","produkt":"Bobine","#).istBobcine)
+        XCTAssertTrue(try hallo(#""server":"Bobine","#).istBobcine)
         XCTAssertFalse(try hallo(#""server":"Emby","#).istBobcine)
+        XCTAssertFalse(try hallo(#""server":"Emby","produkt":"Emby","#).istBobcine)
     }
 
     func testAdresseKurz() {

@@ -188,6 +188,8 @@ struct TVProfilView: View {
                 if let src = session.sourceURL {
                     LabeledContent("Quelltext", value: src.absoluteString)
                 }
+                // Nur angezeigt: Die App fragt bei der Webseite nie von selbst an.
+                LabeledContent("Webseite", value: "bobcine.com")
             } header: {
                 Text("Über Bobcine")
             } footer: {

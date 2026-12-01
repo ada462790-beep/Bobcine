@@ -293,7 +293,10 @@ public final class Downloads {
     public nonisolated static var ordner: URL {
         let basis = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
             ?? FileManager.default.temporaryDirectory
-        return basis.appendingPathComponent("Bobcine", isDirectory: true)
+        // „Bobine" aus der Zeit, als Bobcine so hiess — der Name bleibt, damit
+        // Downloads einer Bobine-Fassung am Mac ohne Umbenennen weiter gelten
+        // (container-migration.plist, MacUebernahme).
+        return basis.appendingPathComponent("Bobine", isDirectory: true)
             .appendingPathComponent("Downloads", isDirectory: true)
     }
 

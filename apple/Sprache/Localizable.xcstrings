@@ -26329,30 +26329,30 @@
         }
       }
     },
-    "Dieser Container läuft noch unter dem früheren Abbild ghcr.io/ada462790-beep/lumen-media. Updates kommen dort weiter an. Zum Umstellen in der docker-compose.yml bei „image:“ %@:latest eintragen und das Projekt neu erstellen (Container Manager: Projekt › Aktion › Erstellen) — Daten und Einstellungen bleiben." : {
+    "Dieser Container läuft noch unter dem früheren Abbild %@. Updates kommen dort weiter an. Zum Umstellen in der docker-compose.yml bei „image:“ %@:latest eintragen und das Projekt neu erstellen (Container Manager: Projekt › Aktion › Erstellen) — Daten und Einstellungen bleiben." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Dieser Container läuft noch unter dem früheren Abbild ghcr.io/ada462790-beep/lumen-media. Updates kommen dort weiter an. Zum Umstellen in der docker-compose.yml bei „image:“ %@:latest eintragen und das Projekt neu erstellen (Container Manager: Projekt › Aktion › Erstellen) — Daten und Einstellungen bleiben."
+            "value" : "Dieser Container läuft noch unter dem früheren Abbild %@. Updates kommen dort weiter an. Zum Umstellen in der docker-compose.yml bei „image:“ %@:latest eintragen und das Projekt neu erstellen (Container Manager: Projekt › Aktion › Erstellen) — Daten und Einstellungen bleiben."
           }
         },
         "de-AT" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Dieser Container läuft noch unter dem früheren Abbild ghcr.io/ada462790-beep/lumen-media. Updates kommen dort weiter an. Zum Umstellen in der docker-compose.yml bei „image:“ %@:latest eintragen und das Projekt neu erstellen (Container Manager: Projekt › Aktion › Erstellen) — Daten und Einstellungen bleiben."
+            "value" : "Dieser Container läuft noch unter dem früheren Abbild %@. Updates kommen dort weiter an. Zum Umstellen in der docker-compose.yml bei „image:“ %@:latest eintragen und das Projekt neu erstellen (Container Manager: Projekt › Aktion › Erstellen) — Daten und Einstellungen bleiben."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This container still runs under the former image ghcr.io/ada462790-beep/lumen-media. Updates keep arriving there. To switch, enter %@:latest under “image:” in docker-compose.yml and rebuild the project (Container Manager: Project › Action › Build) — data and settings are kept."
+            "value" : "This container still runs under the former image %@. Updates keep arriving there. To switch, enter %@:latest under “image:” in docker-compose.yml and rebuild the project (Container Manager: Project › Action › Build) — data and settings are kept."
           }
         },
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This container still runs under the former image ghcr.io/ada462790-beep/lumen-media. Updates keep arriving there. To switch, enter %@:latest under “image:” in docker-compose.yml and rebuild the project (Container Manager: Project › Action › Build) — data and settings are kept."
+            "value" : "This container still runs under the former image %@. Updates keep arriving there. To switch, enter %@:latest under “image:” in docker-compose.yml and rebuild the project (Container Manager: Project › Action › Build) — data and settings are kept."
           }
         }
       }
@@ -27333,6 +27333,370 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Left and right to scrub, click to jump, Back to cancel."
+          }
+        }
+      }
+    },
+    "Daten von Bobine übernehmen?" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Daten von Bobine übernehmen?"
+          }
+        },
+        "de-AT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Daten von Bobine übernehmen?"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Take over data from Bobine?"
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Take over data from Bobine?"
+          }
+        }
+      }
+    },
+    "Ordner wählen …" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ordner wählen …"
+          }
+        },
+        "de-AT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ordner wählen …"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose Folder …"
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose Folder …"
+          }
+        }
+      }
+    },
+    "Nicht jetzt" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht jetzt"
+          }
+        },
+        "de-AT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht jetzt"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not Now"
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not Now"
+          }
+        }
+      }
+    },
+    "Bobcine hiess früher Bobine. Serverliste, Einstellungen und Downloads der Bobine-App lassen sich übernehmen: Wähle im nächsten Fenster ihren Ordner „Data“ (er ist schon ausgewählt) und klicke auf „Übernehmen“. Kopiert wird nur, die Bobine-App bleibt, bis du sie löschst." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bobcine hieß früher Bobine. Serverliste, Einstellungen und Downloads der Bobine-App lassen sich übernehmen: Wähle im nächsten Fenster ihren Ordner „Data“ (er ist schon ausgewählt) und klicke auf „Übernehmen“. Kopiert wird nur, die Bobine-App bleibt, bis du sie löschst."
+          }
+        },
+        "de-AT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bobcine hieß früher Bobine. Serverliste, Einstellungen und Downloads der Bobine-App lassen sich übernehmen: Wähle im nächsten Fenster ihren Ordner „Data“ (er ist schon ausgewählt) und klicke auf „Übernehmen“. Kopiert wird nur, die Bobine-App bleibt, bis du sie löschst."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bobcine used to be called Bobine. The Bobine app’s server list, settings and downloads can be taken over: in the next window, choose its “Data” folder (it’s already selected) and click “Take Over”. Everything is only copied; the Bobine app stays until you delete it."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bobcine used to be called Bobine. The Bobine app’s server list, settings and downloads can be taken over: in the next window, choose its “Data” folder (it’s already selected) and click “Take Over”. Everything is only copied; the Bobine app stays until you delete it."
+          }
+        }
+      }
+    },
+    "Von Bobine übernehmen" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Von Bobine übernehmen"
+          }
+        },
+        "de-AT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Von Bobine übernehmen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Take Over from Bobine"
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Take Over from Bobine"
+          }
+        }
+      }
+    },
+    "Übernehmen" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Übernehmen"
+          }
+        },
+        "de-AT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Übernehmen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Take Over"
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Take Over"
+          }
+        }
+      }
+    },
+    "Den Ordner „Data“ der Bobine-App wählen (~/Library/Containers/org.bobine.app/Data)." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Den Ordner „Data“ der Bobine-App wählen (~/Library/Containers/org.bobine.app/Data)."
+          }
+        },
+        "de-AT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Den Ordner „Data“ der Bobine-App wählen (~/Library/Containers/org.bobine.app/Data)."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose the Bobine app’s “Data” folder (~/Library/Containers/org.bobine.app/Data)."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose the Bobine app’s “Data” folder (~/Library/Containers/org.bobine.app/Data)."
+          }
+        }
+      }
+    },
+    "Serverliste, Einstellungen und Downloads sind übernommen. Melde dich einmal neu an — die Anmeldung kommt aus Sicherheitsgründen nicht mit. Die Downloads erscheinen nach einem Neustart von Bobcine." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Serverliste, Einstellungen und Downloads sind übernommen. Melde dich einmal neu an — die Anmeldung kommt aus Sicherheitsgründen nicht mit. Die Downloads erscheinen nach einem Neustart von Bobcine."
+          }
+        },
+        "de-AT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Serverliste, Einstellungen und Downloads sind übernommen. Melde dich einmal neu an — die Anmeldung kommt aus Sicherheitsgründen nicht mit. Die Downloads erscheinen nach einem Neustart von Bobcine."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The server list, settings and downloads have been taken over. Please sign in once more — for security reasons, the sign-in doesn’t come along. The downloads appear after restarting Bobcine."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The server list, settings and downloads have been taken over. Please sign in once more — for security reasons, the sign-in doesn’t come along. The downloads appear after restarting Bobcine."
+          }
+        }
+      }
+    },
+    "Bobcine kennt schon einen Server. Damit nichts verloren geht, wurde nichts übernommen." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bobcine kennt schon einen Server. Damit nichts verloren geht, wurde nichts übernommen."
+          }
+        },
+        "de-AT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bobcine kennt schon einen Server. Damit nichts verloren geht, wurde nichts übernommen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bobcine already knows a server. So that nothing gets lost, nothing was taken over."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bobcine already knows a server. So that nothing gets lost, nothing was taken over."
+          }
+        }
+      }
+    },
+    "In diesem Ordner liegen keine Daten der Bobine-App. Gemeint ist der Ordner „Data“ in ~/Library/Containers/org.bobine.app." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In diesem Ordner liegen keine Daten der Bobine-App. Gemeint ist der Ordner „Data“ in ~/Library/Containers/org.bobine.app."
+          }
+        },
+        "de-AT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In diesem Ordner liegen keine Daten der Bobine-App. Gemeint ist der Ordner „Data“ in ~/Library/Containers/org.bobine.app."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This folder doesn’t contain any Bobine app data. Choose the “Data” folder in ~/Library/Containers/org.bobine.app."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This folder doesn’t contain any Bobine app data. Choose the “Data” folder in ~/Library/Containers/org.bobine.app."
+          }
+        }
+      }
+    },
+    "Von Bobine übernehmen …" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Von Bobine übernehmen …"
+          }
+        },
+        "de-AT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Von Bobine übernehmen …"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Take Over from Bobine …"
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Take Over from Bobine …"
+          }
+        }
+      }
+    },
+    "Webseite ansehen" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Webseite ansehen"
+          }
+        },
+        "de-AT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Webseite ansehen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "View Website"
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "View Website"
+          }
+        }
+      }
+    },
+    "Webseite" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Webseite"
+          }
+        },
+        "de-AT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Webseite"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Website"
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Website"
           }
         }
       }

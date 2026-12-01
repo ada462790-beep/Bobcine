@@ -53,7 +53,7 @@ public enum Sprache {
     /// Wo die Wahl zwischen zwei Starts liegt: so erscheint schon der erste
     /// Bildschirm in der Sprache, die zuletzt galt — noch bevor der Server
     /// geantwortet hat.
-    public static let schluessel = "bobcine.sprache"
+    public static let schluessel = "bobine.sprache"
 
     // MARK: Wählen
 

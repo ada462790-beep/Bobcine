@@ -193,7 +193,7 @@ public final class Raster {
         self.merken = merken
         let schluessel = Sortierung.prefSchluessel(kind: kind)
         if let wahl = Sortierung.aus(gemerkt, kind: kind)
-            ?? Sortierung.aus(speicher?.string(forKey: "bobcine." + schluessel), kind: kind) {
+            ?? Sortierung.aus(speicher?.string(forKey: "bobine." + schluessel), kind: kind) {
             sortierung = wahl.0
             absteigend = wahl.1
         }
@@ -240,7 +240,7 @@ public final class Raster {
         samen = nil
         let schluessel = Sortierung.prefSchluessel(kind: kind)
         let wert = sortierung.wert(absteigend: absteigend)
-        speicher?.set(wert, forKey: "bobcine." + schluessel)
+        speicher?.set(wert, forKey: "bobine." + schluessel)
         merken?(schluessel, wert)
         await vonVorn(buchstabenAuch: true)
     }

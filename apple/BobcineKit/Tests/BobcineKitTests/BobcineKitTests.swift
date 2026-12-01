@@ -625,14 +625,14 @@ final class URLTests: XCTestCase {
     /// Derselbe SHA-256, den der Server anzeigt und den Kotlin berechnet —
     /// sonst passte der Fingerabdruck aus der Verwaltung nicht zur App.
     func testFingerabdruckIstEinSHA256InHex() {
-        let fp = Pinnen.fingerabdruck(Data("lumen".utf8))
+        let fp = Pinnen.fingerabdruck(Data("bobcine".utf8))
         XCTAssertEqual(fp.count, 64)
         XCTAssertTrue(fp.allSatisfy { $0.isHexDigit && !$0.isUppercase })
         // Derselbe Wert steht im Kotlin-Test. Weichen die beiden ab, passt
         // ein Fingerabdruck aus der Verwaltung auf einem der beiden
         // Geräte nicht — und niemand käme darauf, warum.
-        //   echo -n lumen | sha256sum
-        XCTAssertEqual(fp, "456f45fddc2e725c2948d03317e2262c2ec8e86745af28dc7b2221987b858b50")
+        //   echo -n bobcine | sha256sum
+        XCTAssertEqual(fp, "706fcc52659b60541159666f70f19a542158dce03d474ac5f0844de7291835d6")
     }
 }
 

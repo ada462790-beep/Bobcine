@@ -9,7 +9,7 @@ import Foundation
 
 /// Fassungen und Teile eines Films — dieselben Regeln wie im
 /// Browser (app.js: fassungName, fassungsWahl, startPlayer) und in
-/// lumen-core auf Android (Fassungen.kt).
+/// bobcine-core auf Android (Fassungen.kt).
 ///
 /// Zwei Fälle, die beide mehrere Dateien zu einem Titel bedeuten:
 ///

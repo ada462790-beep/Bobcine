@@ -32,7 +32,7 @@ import GoogleCast
 
 /// Die Einstellung „Chromecast" — für dieses Gerät, nicht fürs Profil.
 enum CastEinstellung {
-    static let schluessel = "bobcine.chromecast"
+    static let schluessel = "bobine.chromecast"
 
     static var an: Bool { UserDefaults.standard.bool(forKey: schluessel) }
 

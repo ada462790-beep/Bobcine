@@ -141,12 +141,13 @@ extension Me {
 }
 
 public struct Hello: Codable, Sendable {
-    /// „Lumen" bei allen Servern — auch nach der Umbenennung, weil alte Apps
+    /// „Lumen" bei allen Servern — auch nach den Umbenennungen, weil alte Apps
     /// genau diesen Wert erwarten könnten. Neue Server schicken zusätzlich
-    /// `produkt: "Bobcine"`. Wahlfrei, damit ein Server, der das Feld eines
+    /// `produkt: "Bobcine"` (eine Bobine-Fassung `produkt: "Bobine"`). Wahlfrei, damit ein Server, der das Feld eines
     /// Tages weglässt, die App nicht aussperrt.
     public let server: String?
-    /// „Bobcine" bei Servern nach der Umbenennung, sonst nicht da.
+    /// „Bobcine" (bzw. „Bobine" bei einer Bobine-Fassung), bei Servern vor der
+    /// ersten Umbenennung nicht da.
     public let produkt: String?
     public let version: String
     public let setUp: Bool
@@ -170,12 +171,13 @@ public struct Hello: Codable, Sendable {
     public let sprache: String?
     public let sprachen: [SprachAngebot]?
 
-    /// Ob hier ein Bobcine-Server antwortet — ob alter („Lumen") oder neuer
-    /// Name. Ein Server vor der Umbenennung schickt nur `server: "Lumen"`,
-    /// einer danach zusätzlich `produkt: "Bobcine"`.
+    /// Ob hier ein Bobcine-Server antwortet — ob alter („Lumen", „Bobine")
+    /// oder neuer Name. Ein Server vor der ersten Umbenennung schickt nur
+    /// `server: "Lumen"`, einer einer Bobine-Fassung zusätzlich
+    /// `produkt: "Bobine"`, ein heutiger `produkt: "Bobcine"`.
     public var istBobcine: Bool {
-        let s = server?.lowercased(), p = produkt?.lowercased()
-        return s == "lumen" || s == "bobcine" || p == "bobcine"
+        let s = server?.lowercased() ?? "", p = produkt?.lowercased() ?? ""
+        return ["lumen", "bobine", "bobcine"].contains(s) || ["bobine", "bobcine"].contains(p)
     }
 }
 
@@ -1862,8 +1864,10 @@ public struct UpdateStand: Codable, Sendable {
     public let aktualisiererHalb: Bool?
     /// Der letzte Auftrag an den Aktualisierer.
     public let aktualisiererStand: AktualisiererStand?
-    /// Der Container läuft noch unter dem Abbild von früher.
+    /// Der Container läuft noch unter einem Abbild von früher (bobine,
+    /// lumen-media) — und unter welchem (fehlt bei älteren Servern).
     public let altesAbbild: Bool?
+    public let altesAbbildName: String?
     public let neuesAbbild: String?
 
     /// Im Container mit Aktualisierer: der Knopf „Jetzt aktualisieren".

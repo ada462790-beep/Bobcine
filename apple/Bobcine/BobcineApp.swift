@@ -13,6 +13,12 @@ struct BobcineApp: App {
     @State private var session: Session
 
     init() {
+        #if os(macOS)
+        // Einstellungen der App unter ihrem alten Namen (Bobine), die macOS
+        // in den Container umgezogen hat — vor allem anderen, damit Sprache
+        // und Serverliste schon gelten (MacUebernahme in BobcineKit).
+        MacUebernahme.ausEigenemContainer()
+        #endif
         // Zuerst die Sprache, die zuletzt galt — so spricht schon der erste
         // Bildschirm sie, bevor der Server geantwortet hat.
         Sprache.setzen(Sprache.beimStart, merken: false)
@@ -101,11 +107,11 @@ struct BobcineApp: App {
         #endif
     }
 
-    /// `bobcine://einladung/ABC` oder `https://…/?einladung=ABC`. Das alte
-    /// Schema `lumen://` aus der Zeit vor der Umbenennung gilt weiter, damit
-    /// schon verschickte Links noch öffnen.
+    /// `bobcine://einladung/ABC` oder `https://…/?einladung=ABC`. Die alten
+    /// Schemata `bobine://` und `lumen://` aus der Zeit vor den Umbenennungen
+    /// gelten weiter, damit schon verschickte Links noch öffnen.
     static func inviteCode(in url: URL) -> String? {
-        if let schema = url.scheme?.lowercased(), schema == "bobcine" || schema == "lumen",
+        if let schema = url.scheme?.lowercased(), ["bobcine", "bobine", "lumen"].contains(schema),
            url.host == "einladung" {
             let code = url.lastPathComponent
             return code.isEmpty ? nil : code
@@ -140,7 +146,7 @@ struct EinstellungenFenster: View {
 enum Darstellung: String, CaseIterable, Identifiable {
     case dunkel, hell, auto
 
-    static let schluessel = "bobcine.darstellung"
+    static let schluessel = "bobine.darstellung"
 
     var id: String { rawValue }
 
@@ -199,6 +205,9 @@ struct RootView: View {
         }
         .animation(.easeInOut(duration: 0.25), value: session.stage)
         #if os(macOS)
+        // Bobcine hiess früher Bobine: deren Daten übernehmen (einmal
+        // angeboten, sonst über das Menü).
+        .macUebernahme()
         // Der erste Start in der App Sandbox: Einstellungen und Downloads
         // hat macOS umgezogen, die Anmeldung im Schlüsselbund nicht immer
         // (SandboxUebernahme in BobcineKit). Dann einmal sagen, warum die App

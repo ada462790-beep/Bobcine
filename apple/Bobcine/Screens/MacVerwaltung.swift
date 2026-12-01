@@ -1223,7 +1223,7 @@ struct UpdatesView: View {
                     if u.altesAbbild == true {
                         VStack(alignment: .leading, spacing: 4) {
                             Text("Neuer Name des Abbilds")
-                            Text("Dieser Container läuft noch unter dem früheren Abbild ghcr.io/ada462790-beep/lumen-media. Updates kommen dort weiter an. Zum Umstellen in der docker-compose.yml bei „image:“ \(u.neuesAbbild ?? "ghcr.io/ada462790-beep/bobcine"):latest eintragen und das Projekt neu erstellen (Container Manager: Projekt › Aktion › Erstellen) — Daten und Einstellungen bleiben.")
+                            Text("Dieser Container läuft noch unter dem früheren Abbild \(u.altesAbbildName ?? "ghcr.io/ada462790-beep/bobine"). Updates kommen dort weiter an. Zum Umstellen in der docker-compose.yml bei „image:“ \(u.neuesAbbild ?? "ghcr.io/ada462790-beep/bobcine"):latest eintragen und das Projekt neu erstellen (Container Manager: Projekt › Aktion › Erstellen) — Daten und Einstellungen bleiben.")
                                 .font(.caption).foregroundStyle(Theme.label2)
                                 .textSelection(.enabled)
                         }

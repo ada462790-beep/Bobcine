@@ -87,8 +87,7 @@ targets:
         "ENABLE_HARDENED_RUNTIME[sdk=macosx*]": YES
         # Die Symbole liegen in Bobcine/Assets.xcassets: die runde Filmspule
         # des Bobcine-Logos (macOS-Grössen gerundet mit Schatten, iOS randlos).
-        # tools/symbol_bauen.py zeichnet noch das alte Lumen-Symbol — nicht
-        # für Apple laufen lassen, bis es auf das neue Logo umgestellt ist.
+        # Erzeugt von tools/symbol_bauen.py (tools/logo/logo_bauen.py).
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         PRODUCT_BUNDLE_IDENTIFIER: org.bobcine.app
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
@@ -147,8 +146,9 @@ targets:
         UIBackgroundModes: [audio]
         CFBundleURLTypes:
           - CFBundleURLName: org.bobcine.invite
-            # „lumen“: das Schema vor der Umbenennung, für alte Einladungslinks.
-            CFBundleURLSchemes: [bobcine, lumen]
+            # „bobine“ und „lumen“: die Schemata vor den Umbenennungen, für
+            # alte Einladungslinks.
+            CFBundleURLSchemes: [bobcine, bobine, lumen]
 
   # Apple TV.
   BobcineTV:

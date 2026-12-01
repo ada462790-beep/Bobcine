@@ -108,6 +108,13 @@ struct BobcineBefehle: Commands {
     // Profils nicht und spräche sonst die des Macs („Go", „Playback").
     // Darum hier fertige Texte statt Schlüssel.
     var body: some Commands {
+        // Bobcine hiess früher Bobine: deren Serverliste, Einstellungen und
+        // Downloads übernehmen (MacUebernahmeAnsicht.swift).
+        CommandGroup(after: .appSettings) {
+            Button(String(localized: "Von Bobine übernehmen …", bundle: .bobcine, locale: .bobcine)) {
+                NotificationCenter.default.post(name: .bobcineVonBobine, object: nil)
+            }
+        }
         CommandGroup(after: .textEditing) {
             Button(String(localized: "Suchen", bundle: .bobcine, locale: .bobcine)) {
                 NotificationCenter.default.post(name: .bobcineSuchen, object: nil)

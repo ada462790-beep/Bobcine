@@ -199,11 +199,13 @@ Wer von einer älteren Fassung ohne Sandbox kommt, verliert dabei nichts:
 - **Einstellungen und Downloads** zieht macOS beim ersten Start selbst in
   den Container um (`~/Library/Containers/org.bobcine.app/Data/…`). Was
   umzieht, steht in `Signierung/container-migration.plist` (im Mac-Bündel
-  unter `Contents/Resources`): die Einstellungsdatei
-  `~/Library/Preferences/org.bobcine.app.plist` (Serverliste, Sprache,
-  Darstellung …) und der Ordner `~/Library/Application Support/Bobcine` mit
-  den Downloads samt Katalog. Downloads, die gerade liefen, beginnen neu.
-  Der Bilder-Zwischenspeicher zieht nicht mit, er füllt sich wieder.
+  unter `Contents/Resources`): die Einstellungsdatei der Bobine-App ohne
+  Sandbox, `~/Library/Preferences/org.bobine.app.plist` (Serverliste,
+  Sprache, Darstellung …), und der Ordner
+  `~/Library/Application Support/Bobine` mit den Downloads samt Katalog.
+  Die Einstellungen übernimmt die App beim Start Schlüssel für Schlüssel
+  (`MacUebernahme` in BobcineKit). Downloads, die gerade liefen, beginnen
+  neu. Der Bilder-Zwischenspeicher zieht nicht mit, er füllt sich wieder.
 - **Die Anmeldung** (das Token je Server) liegt im Schlüsselbund, nicht in
   einer Datei, und zieht darum nicht um. Mit derselben Signatur (Team-Kennung)
   wie vorher bleibt sie lesbar. War die alte Fassung anders signiert oder ohne
@@ -214,6 +216,38 @@ Wer von einer älteren Fassung ohne Sandbox kommt, verliert dabei nichts:
 
 Der Umzug geschieht nur beim ersten Start mit Sandbox, wenn der Container
 neu angelegt wird; danach verschiebt macOS nichts mehr.
+
+### Von Bobine zu Bobcine (neue Kennung)
+
+Mit dem Namen Bobcine haben die Apps neue Kennungen: `org.bobcine.app`
+(iPhone, iPad, Mac) und `org.bobcine.app.tv` (Apple TV) statt
+`org.bobine.app` und `org.bobine.app.tv`. Das URL-Schema heisst `bobcine://`;
+`bobine://` und `lumen://` öffnen Einladungslinks weiter.
+
+- **iPhone, iPad, Apple TV:** Für iOS und tvOS ist das eine neue App. Sie
+  lässt sich neben der alten installieren, sieht deren Serverliste aber
+  nicht — eine App darf die Daten einer anderen nicht lesen. Server einmal
+  neu hinzufügen, danach die Bobine-App löschen.
+- **Mac:** Die Bobcine-App hat einen eigenen Container. Lief die Bobine-App
+  noch ohne Sandbox, kommt alles von selbst (siehe oben). Lief sie schon in
+  der Sandbox, liegt alles in `~/Library/Containers/org.bobine.app`. Dorthin
+  darf die neue App nicht von selbst schauen. Ist die Bobine-App noch
+  installiert und kennt Bobcine noch keinen Server, fragt Bobcine darum
+  einmal „Daten von Bobine übernehmen?“ und öffnet den Öffnen-Dialog schon
+  im richtigen Ordner (`…/org.bobine.app/Data`); jederzeit geht es auch über
+  das Menü *Bobcine › Von Bobine übernehmen …*. Kopiert werden Serverliste,
+  Einstellungen und Downloads (nichts wird verschoben oder gelöscht). Eine
+  Bobcine-App, die schon einen Server kennt, wird nicht überschrieben.
+- **Anmeldung:** Das Token liegt im Schlüsselbund der alten App
+  (Dienst `org.bobine.app`). Eine App mit anderer Kennung darf es nicht
+  lesen — ohne eine geteilte Schlüsselbund-Gruppe, die nur mit
+  Bereitstellungsprofil ginge und Bauten ohne Team am Mac beim Start
+  scheitern liesse. Man meldet sich darum einmal neu an.
+- **Bewusst gleich geblieben:** die Schlüssel in den Einstellungen
+  (`bobine.serverliste`, `bobine.sprache` …), der Dienstname im
+  Schlüsselbund (`org.bobine.app`) und der Downloads-Ordner
+  (`Application Support/Bobine`). So passt alles, was übernommen wird,
+  ohne Umschreiben; ein neuer Name brächte nur einen weiteren Umzug.
 
 ## Was noch fehlt
 
