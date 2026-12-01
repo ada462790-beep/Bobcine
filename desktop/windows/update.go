@@ -50,12 +50,11 @@ import (
 var signierSchluessel = "YqAofSZ1cBwbDGujXUZ4I7ufwml5UKphGbgawreXiHM="
 
 // Die Fassungszeile in pruefsummen.txt — unter dem heutigen Namen und unter
-// dem von früher (Bobcine hiess Lumen). Gelesen werden beide; nennen sie
-// verschiedene Fassungen, wird nichts angeboten.
-const (
-	fassungsPraefix    = "# bobcine-version:"
-	altFassungsPraefix = "# lumen-version:"
-)
+// denen von früher (Bobcine hiess Bobine, davor Lumen). Gelesen werden alle;
+// nennen sie verschiedene Fassungen, wird nichts angeboten.
+const fassungsPraefix = "# bobcine-version:"
+
+var altFassungsPraefixe = []string{"# bobine-version:", "# lumen-version:"}
 
 // Installer, die grösser sind, sind keine.
 const maxInstaller = 200 << 20
@@ -66,18 +65,22 @@ func InstallerName(v string) string {
 	return "Bobcine-Setup-" + strings.TrimPrefix(v, "v") + "-windows-x64.exe"
 }
 
-// AltInstallerName: so hiess der Installer, als Bobcine noch Lumen hiess.
-// Die Veröffentlichungen hängen ihn eine Weile zusätzlich an (für die
-// Windows-App einer Lumen-Fassung); genommen wird er nur, wenn der neue
-// fehlt.
-func AltInstallerName(v string) string {
-	return "Lumen-Setup-" + strings.TrimPrefix(v, "v") + "-windows-x64.exe"
+// AltInstallerNamen: so hiess der Installer, als Bobcine noch Bobine (davor
+// Lumen) hiess. Die Veröffentlichungen hängen ihn eine Weile zusätzlich an
+// (für die Windows-App einer Bobine- oder Lumen-Fassung); genommen wird er
+// nur, wenn der neue fehlt.
+func AltInstallerNamen(v string) []string {
+	namen := make([]string, 0, len(altNamen))
+	for _, n := range altNamen {
+		namen = append(namen, n+"-Setup-"+strings.TrimPrefix(v, "v")+"-windows-x64.exe")
+	}
+	return namen
 }
 
 // installerName: der Installer, den diese Veröffentlichung hat — leer, wenn
 // keiner.
 func (v *Veroeffentlichung) installerName() string {
-	for _, n := range []string{InstallerName(v.Version), AltInstallerName(v.Version)} {
+	for _, n := range append([]string{InstallerName(v.Version)}, AltInstallerNamen(v.Version)...) {
 		if _, ok := v.dateien[n]; ok {
 			return n
 		}
@@ -254,7 +257,7 @@ func pruefeSummen(summen, sigB64 []byte, tag string) error {
 	}
 	v, widerspruch := "", false
 	for _, z := range strings.Split(string(summen), "\n") {
-		for _, p := range []string{fassungsPraefix, altFassungsPraefix} {
+		for _, p := range append([]string{fassungsPraefix}, altFassungsPraefixe...) {
 			if rest, ok := strings.CutPrefix(strings.TrimSpace(z), p); ok {
 				rest = strings.TrimSpace(rest)
 				if v != "" && rest != v {

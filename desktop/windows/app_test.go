@@ -31,10 +31,10 @@ import (
 
 func TestKandidaten(t *testing.T) {
 	faelle := map[string][]string{
-		"192.168.1.10":               {"http://192.168.1.10:8097", "https://192.168.1.10"},
-		" 192.168.1.10:8097/ ":       {"http://192.168.1.10:8097"},
-		"nas:9000":                   {"http://nas:9000"},
-		"http://nas":                 {"http://nas", "http://nas:8097"},
+		"192.168.1.10":                {"http://192.168.1.10:8097", "https://192.168.1.10"},
+		" 192.168.1.10:8097/ ":        {"http://192.168.1.10:8097"},
+		"nas:9000":                    {"http://nas:9000"},
+		"http://nas":                  {"http://nas", "http://nas:8097"},
 		"https://bobcine.example.org": {"https://bobcine.example.org"},
 		"https://bobcine.example.org/web/index.html?x#y": {"https://bobcine.example.org"},
 		"HTTP://NAS:8097":  {"http://NAS:8097"},
@@ -180,10 +180,10 @@ func TestWohin(t *testing.T) {
 	app.liste.Merken(Server{Adresse: "http://192.168.1.10:8097", Name: "NAS"})
 	app.liste.Merken(Server{Adresse: "https://bobcine.example.org", Name: "Ferien"})
 	faelle := map[string]Weg{
-		"http://lumen.localhost/":                    WegErlauben,
-		"http://lumen.localhost/?wechseln=1":         WegErlauben,
-		"http://192.168.1.10:8097/":                  WegErlauben,
-		"http://192.168.1.10:8097/#/detail/1":        WegErlauben,
+		"http://lumen.localhost/":                     WegErlauben,
+		"http://lumen.localhost/?wechseln=1":          WegErlauben,
+		"http://192.168.1.10:8097/":                   WegErlauben,
+		"http://192.168.1.10:8097/#/detail/1":         WegErlauben,
 		"https://bobcine.example.org:443/":            WegErlauben,
 		"https://bobcine.example.org/api/v1/stream/1": WegErlauben,
 		"about:blank":                           WegErlauben,

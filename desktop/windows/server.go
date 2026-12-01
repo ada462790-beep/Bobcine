@@ -179,17 +179,23 @@ func neueKennung() string {
 const (
 	fehlerAdresse     = "adresse_ungueltig"
 	fehlerErreichbar  = "nicht_erreichbar"
-	fehlerKeinBobcine  = "kein_bobcine"
+	fehlerKeinBobcine = "kein_bobcine"
 	fehlerZertifikat  = "zertifikat"
 	fehlerUnbekannt   = "unbekannt"
 	fehlerNichtErlaub = "nicht_erlaubt"
 )
 
 // istBobcine: Antwortet dort ein Bobcine-Server? Bobcine nennt sich in /hello
-// unter „server" weiter „Lumen" (für Apps einer Lumen-Fassung) und unter
-// „produkt" „Bobcine"; Server einer Lumen-Fassung kennen nur „server":"Lumen".
+// unter „server" weiter „Lumen" (für Apps einer Lumen- oder Bobine-Fassung)
+// und unter „produkt" „Bobcine"; Server einer Bobine-Fassung sagen
+// „produkt":"Bobine", Server einer Lumen-Fassung kennen nur „server":"Lumen".
 func istBobcine(server, produkt string) bool {
-	return server == "Lumen" || server == "Bobcine" || produkt == "Bobcine"
+	switch {
+	case server == "Lumen" || server == "Bobine" || server == "Bobcine":
+		return true
+	default:
+		return produkt == "Bobine" || produkt == "Bobcine"
+	}
 }
 
 type codeFehler struct{ code string }

@@ -7,10 +7,10 @@
 
 package main
 
-// Bobcine hiess früher Lumen. Was die Windows-App dafür tut: Server beider
-// Namen erkennen, die Ordner von früher übernehmen, Umgebungsvariablen
-// beider Namen lesen, Veröffentlichungen mit altem und neuem Namen
-// verstehen.
+// Bobcine hiess früher Bobine, davor Lumen. Was die Windows-App dafür tut:
+// Server aller Namen erkennen, die Ordner von früher übernehmen,
+// Umgebungsvariablen aller Namen lesen, Veröffentlichungen mit alten und
+// neuem Namen verstehen.
 
 import (
 	"context"
@@ -34,9 +34,11 @@ func TestServerBeiderNamen(t *testing.T) {
 	c := &http.Client{Timeout: 3 * time.Second}
 	for antwort, soll := range map[string]bool{
 		`{"server":"Lumen","produkt":"Bobcine","version":"1.0.0"}`: true, // Bobcine-Server
-		`{"server":"Lumen","version":"0.4.0"}`:                    true, // Server einer Lumen-Fassung
+		`{"server":"Lumen","version":"0.4.0"}`:                     true, // Server einer Lumen-Fassung
+		`{"server":"Lumen","produkt":"Bobine","version":"0.1.40"}`: true, // Server einer Bobine-Fassung
+		`{"server":"Bobine","version":"2.0.0"}`:                    true,
 		`{"server":"Bobcine","version":"2.0.0"}`:                   true, // falls er sich einmal so nennt
-		`{"server":"Emby","produkt":"Emby"}`:                      false,
+		`{"server":"Emby","produkt":"Emby"}`:                       false,
 	} {
 		s := helloServer(t, antwort, 200)
 		_, err := Pruefen(ctx, c, s.URL)
@@ -87,9 +89,14 @@ func TestOrdnerUebernehmen(t *testing.T) {
 
 func TestUmgebungBeiderNamen(t *testing.T) {
 	t.Setenv("BOBCINE_PROBE_DESKTOP", "")
+	t.Setenv("BOBINE_PROBE_DESKTOP", "")
 	t.Setenv("LUMEN_PROBE_DESKTOP", "alt")
 	if umgebung("BOBCINE_PROBE_DESKTOP") != "alt" {
 		t.Fatal("LUMEN_… wird nicht gelesen")
+	}
+	t.Setenv("BOBINE_PROBE_DESKTOP", "mittel")
+	if umgebung("BOBCINE_PROBE_DESKTOP") != "mittel" {
+		t.Fatal("BOBINE_… hat keinen Vorrang vor LUMEN_…")
 	}
 	t.Setenv("BOBCINE_PROBE_DESKTOP", "neu")
 	if umgebung("BOBCINE_PROBE_DESKTOP") != "neu" {
@@ -100,6 +107,19 @@ func TestUmgebungBeiderNamen(t *testing.T) {
 // Eine Veröffentlichung, die (noch) nur den Installer unter dem alten
 // Namen trägt und nur die alte Fassungszeile.
 func TestAlterInstallerName(t *testing.T) {
+	for i, n := range AltInstallerNamen("v0.6.0") {
+		praefix := altFassungsPraefixe[i]
+		t.Run(n, func(t *testing.T) { alterInstaller(t, n, praefix) })
+	}
+	if InstallerName("v1.2.3") != "Bobcine-Setup-1.2.3-windows-x64.exe" {
+		t.Fatal(InstallerName("v1.2.3"))
+	}
+	if a := AltInstallerNamen("1.2.3"); len(a) != 2 || a[0] != "Bobine-Setup-1.2.3-windows-x64.exe" || a[1] != "Lumen-Setup-1.2.3-windows-x64.exe" {
+		t.Fatal(a)
+	}
+}
+
+func alterInstaller(t *testing.T, name, praefix string) {
 	pub, priv, _ := ed25519.GenerateKey(rand.Reader)
 	alt := signierSchluessel
 	signierSchluessel = base64.StdEncoding.EncodeToString(pub)
@@ -107,8 +127,7 @@ func TestAlterInstallerName(t *testing.T) {
 
 	installer := []byte("MZ alter Name")
 	sum := sha256.Sum256(installer)
-	name := AltInstallerName("v0.6.0")
-	summen := fmt.Sprintf("# lumen-version: v0.6.0\n%s  %s\n", hex.EncodeToString(sum[:]), name)
+	summen := fmt.Sprintf("%s v0.6.0\n%s  %s\n", praefix, hex.EncodeToString(sum[:]), name)
 	sig := base64.StdEncoding.EncodeToString(ed25519.Sign(priv, []byte(summen)))
 	var s *httptest.Server
 	s = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -138,9 +157,6 @@ func TestAlterInstallerName(t *testing.T) {
 	if filepath.Base(pfad) != name {
 		t.Fatal(pfad)
 	}
-	if InstallerName("v1.2.3") != "Bobcine-Setup-1.2.3-windows-x64.exe" || AltInstallerName("1.2.3") != "Lumen-Setup-1.2.3-windows-x64.exe" {
-		t.Fatal(InstallerName("v1.2.3"), AltInstallerName("1.2.3"))
-	}
 }
 
 func TestFassungszeilenWiderspruch(t *testing.T) {
@@ -149,14 +165,37 @@ func TestFassungszeilenWiderspruch(t *testing.T) {
 	signierSchluessel = base64.StdEncoding.EncodeToString(pub)
 	defer func() { signierSchluessel = alt }()
 	for summen, ok := range map[string]bool{
-		"# bobcine-version: v1.0.0\n# lumen-version: v1.0.0\n": true,
-		"# bobcine-version: v1.0.0\n":                          true,
-		"# lumen-version: v1.0.0\n":                           true,
-		"# bobcine-version: v1.0.0\n# lumen-version: v0.9.0\n": false,
+		"# bobcine-version: v1.0.0\n# lumen-version: v1.0.0\n":                           true,
+		"# bobcine-version: v1.0.0\n":                                                    true,
+		"# lumen-version: v1.0.0\n":                                                      true,
+		"# bobine-version: v1.0.0\n":                                                     true,
+		"# bobcine-version: v1.0.0\n# bobine-version: v1.0.0\n# lumen-version: v1.0.0\n": true,
+		"# bobcine-version: v1.0.0\n# bobine-version: v0.9.0\n":                          false,
+		"# bobcine-version: v1.0.0\n# lumen-version: v0.9.0\n":                           false,
 	} {
 		sig := []byte(base64.StdEncoding.EncodeToString(ed25519.Sign(priv, []byte(summen))))
 		if err := pruefeSummen([]byte(summen), sig, "v1.0.0"); (err == nil) != ok {
 			t.Errorf("%q: %v", summen, err)
 		}
+	}
+}
+
+// Liegen ein Bobine- und ein Lumen-Ordner da, kommt der Bobine-Ordner (der
+// jüngere); der Lumen-Ordner bleibt unberührt.
+func TestBobineVorLumen(t *testing.T) {
+	wurzel := t.TempDir()
+	neu := filepath.Join(wurzel, "Bobcine")
+	for _, n := range altNamen {
+		os.MkdirAll(filepath.Join(wurzel, n), 0o700)
+		os.WriteFile(filepath.Join(wurzel, n, "server.json"), []byte(n), 0o600)
+	}
+	for _, n := range altNamen {
+		ordnerUebernehmen(filepath.Join(wurzel, n), neu, true)
+	}
+	if b, _ := os.ReadFile(filepath.Join(neu, "server.json")); string(b) != "Bobine" {
+		t.Fatalf("übernommen: %q", b)
+	}
+	if _, err := os.Stat(filepath.Join(wurzel, "Lumen", "server.json")); err != nil {
+		t.Fatal("der Lumen-Ordner wurde angefasst")
 	}
 }

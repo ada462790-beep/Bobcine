@@ -24,8 +24,8 @@ import (
 //
 // BOBCINE_DESKTOP_DATEN legt beides unter einen Ordner (Selbsttest).
 //
-// Bobcine hiess früher Lumen; die Ordner hiessen dann …\Lumen. Beim ersten
-// Start ziehen sie um (datenUebernehmen).
+// Bobcine hiess früher Bobine, davor Lumen; die Ordner hiessen dann
+// …\Bobine bzw. …\Lumen. Beim ersten Start ziehen sie um (datenUebernehmen).
 func einstellungsOrdner() string {
 	if d := umgebung("BOBCINE_DESKTOP_DATEN"); d != "" {
 		return filepath.Join(d, "einstellungen")
@@ -47,21 +47,32 @@ func lokalerOrdner() string {
 	return filepath.Join(os.TempDir(), "Bobcine")
 }
 
-// umgebung liest eine Umgebungsvariable BOBCINE_…, sonst die alte LUMEN_….
+// umgebung liest eine Umgebungsvariable BOBCINE_…, sonst die alten
+// BOBINE_… und LUMEN_… (in dieser Reihenfolge).
 func umgebung(name string) string {
 	if v := os.Getenv(name); v != "" {
 		return v
 	}
 	if rest, ok := strings.CutPrefix(name, "BOBCINE_"); ok {
-		return os.Getenv("LUMEN_" + rest)
+		for _, alt := range altNamen {
+			if v := os.Getenv(strings.ToUpper(alt) + "_" + rest); v != "" {
+				return v
+			}
+		}
 	}
 	return ""
 }
 
-// datenUebernehmen holt die Ordner aus der Zeit, als Bobcine noch Lumen
-// hiess: %APPDATA%\Lumen → %APPDATA%\Bobcine (Serverliste, Fenster,
-// Update-Stand) und %LOCALAPPDATA%\Lumen → %LOCALAPPDATA%\Bobcine
-// (WebView2-Profil mit den Anmeldungen bei den Servern). Meist hat das der
+// altNamen: die früheren Namen der App, der jüngste zuerst. So hiessen die
+// Ordner unter %APPDATA% und %LOCALAPPDATA%.
+var altNamen = []string{"Bobine", "Lumen"}
+
+// datenUebernehmen holt die Ordner aus der Zeit, als Bobcine noch Bobine
+// (davor Lumen) hiess: %APPDATA%\Bobine → %APPDATA%\Bobcine (Serverliste,
+// Fenster, Update-Stand) und %LOCALAPPDATA%\Bobine → %LOCALAPPDATA%\Bobcine
+// (WebView2-Profil mit den Anmeldungen bei den Servern und den
+// Einstellungen der Web-App). Gibt es keinen Bobine-Ordner, aber einen von
+// Lumen, kommt der; ist der neue Ordner schon da, bleibt alles, wie es ist. Meist hat das der
 // Installer schon getan; das hier fängt den Rest ab (etwa wenn ein Ordner
 // beim Installieren gesperrt war). Zurück kommen Zeilen fürs Protokoll.
 func datenUebernehmen() []string {
@@ -69,11 +80,13 @@ func datenUebernehmen() []string {
 		return nil
 	}
 	var meldungen []string
-	if d, err := os.UserConfigDir(); err == nil {
-		meldungen = append(meldungen, ordnerUebernehmen(filepath.Join(d, "Lumen"), filepath.Join(d, "Bobcine"), true)...)
-	}
-	if d, err := os.UserCacheDir(); err == nil {
-		meldungen = append(meldungen, ordnerUebernehmen(filepath.Join(d, "Lumen"), filepath.Join(d, "Bobcine"), false)...)
+	for _, alt := range altNamen {
+		if d, err := os.UserConfigDir(); err == nil {
+			meldungen = append(meldungen, ordnerUebernehmen(filepath.Join(d, alt), filepath.Join(d, "Bobcine"), true)...)
+		}
+		if d, err := os.UserCacheDir(); err == nil {
+			meldungen = append(meldungen, ordnerUebernehmen(filepath.Join(d, alt), filepath.Join(d, "Bobcine"), false)...)
+		}
 	}
 	return meldungen
 }

@@ -35,6 +35,10 @@ var version = "dev"
 // Wo die Fassungen liegen (Update-Hinweis).
 const repository = "ada462790-beep/bobcine"
 
+// webseite: die Webseite des Projekts. Nur zum Anzeigen (Über Bobcine) —
+// die App ruft sie nie von selbst auf.
+const webseite = "https://bobcine.com"
+
 // Standardanschluss eines Bobcine-Servers.
 const standardPort = "8097"
 

@@ -40,12 +40,13 @@ SetCompressor /SOLID lzma
 !define NAME "Bobcine"
 !define HERAUSGEBER "Die Bobcine-Autoren"
 !define QUELLE "https://github.com/ada462790-beep/bobcine"
+; Die Webseite des Projekts — nur ein Link in „Apps und Features"; weder
+; Installer noch App rufen sie von selbst auf.
+!define WEBSEITE "https://bobcine.com"
 !define UNINST_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\Bobcine"
 !define FENSTERKLASSE "BobcineDesktopFenster"
-; So hiess die App früher (Lumen). Eine solche Installation übernimmt
-; dieser Installer und entfernt sie (siehe LumenUebernehmen).
-!define ALT_UNINST_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\Lumen"
-!define ALT_FENSTERKLASSE "LumenDesktopFenster"
+; So hiess die App früher (Bobine, davor Lumen). Eine solche Installation
+; übernimmt dieser Installer und entfernt sie (siehe AltUebernehmen).
 ; WebView2-Laufzeit (Evergreen), so steht es in Microsofts Anleitung.
 !define WEBVIEW2_ID "{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}"
 
@@ -118,8 +119,8 @@ LangString TextWebView2 ${LANG_GERMAN} "Bobcine braucht die Microsoft-Edge-WebVi
 LangString TextWebView2 ${LANG_ENGLISH} "Bobcine needs the Microsoft Edge WebView2 Runtime. Downloading it from Microsoft …"
 LangString TextWebView2Fehlt ${LANG_GERMAN} "Die WebView2-Laufzeit liess sich nicht installieren (keine Verbindung?). Bobcine fragt beim Start noch einmal danach."
 LangString TextWebView2Fehlt ${LANG_ENGLISH} "The WebView2 Runtime couldn't be installed (no connection?). Bobcine will ask again when it starts."
-LangString TextLumenGefunden ${LANG_GERMAN} "Lumen (so hiess Bobcine früher) wird übernommen und entfernt …"
-LangString TextLumenGefunden ${LANG_ENGLISH} "Taking over Lumen (Bobcine's former name) and removing it …"
+LangString TextAltGefunden ${LANG_GERMAN} "Die App unter dem früheren Namen von Bobcine wird übernommen und entfernt …"
+LangString TextAltGefunden ${LANG_ENGLISH} "Taking over the app under Bobcine's former name and removing it …"
 LangString TextDatenWeg ${LANG_GERMAN} "Auch die Serverliste und die Anmeldungen von Bobcine auf diesem Rechner löschen?"
 LangString TextDatenWeg ${LANG_ENGLISH} "Also delete Bobcine's server list and sign-ins on this computer?"
 
@@ -153,12 +154,14 @@ FunctionEnd
   !insertmacro FensterSchliessen "${FENSTERKLASSE}"
 !macroend
 
-; Bobcine hiess früher Lumen. Liegt noch eine Lumen-Installation da (Eintrag
-; unter „Apps" oder Software\Lumen), wird sie übernommen und entfernt:
-;   1. die laufende Lumen-App schliessen (gibt Dateien und das
+; Bobcine hiess früher Bobine, davor Lumen. Liegt noch eine Installation
+; unter einem dieser Namen da (Eintrag unter „Apps" oder Software\Bobine bzw.
+; Software\Lumen), wird sie übernommen und entfernt — erst Bobine, dann
+; Lumen; die Daten kommen von der jüngeren, die ältere wird nur entfernt:
+;   1. die laufende alte App schliessen (gibt Dateien und das
 ;      WebView2-Profil frei),
-;   2. die Daten umziehen: %APPDATA%\Lumen → %APPDATA%\Bobcine
-;      (Serverliste, Fenster) und %LOCALAPPDATA%\Lumen → %LOCALAPPDATA%\Bobcine
+;   2. die Daten umziehen: %APPDATA%\Bobine → %APPDATA%\Bobcine
+;      (Serverliste, Fenster) und %LOCALAPPDATA%\Bobine → %LOCALAPPDATA%\Bobcine
 ;      (WebView2-Profil mit den Anmeldungen) — nur, wenn es den neuen
 ;      Ordner noch nicht gibt; klappt das nicht, holt die App es beim
 ;      ersten Start nach (ordner.go),
@@ -167,42 +170,41 @@ FunctionEnd
 ;      bekommt Bobcine eine.
 ; Der alte Deinstaller wird nicht aufgerufen: Er fragte nach den Daten,
 ; und die sollen ja bleiben.
-!macro LumenUebernehmen
-  StrCpy $R9 ""
-  ReadRegStr $R8 HKCU "${ALT_UNINST_KEY}" "InstallLocation"
+!macro AltUebernehmen ALT ALT_KLASSE
+  ReadRegStr $R8 HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\${ALT}" "InstallLocation"
   ${If} $R8 == ""
-    ReadRegStr $R8 HKCU "Software\Lumen" "Pfad"
+    ReadRegStr $R8 HKCU "Software\${ALT}" "Pfad"
   ${EndIf}
   ${If} $R8 == ""
-  ${AndIf} ${FileExists} "$LOCALAPPDATA\Programs\Lumen\Lumen.exe"
-    StrCpy $R8 "$LOCALAPPDATA\Programs\Lumen"
+  ${AndIf} ${FileExists} "$LOCALAPPDATA\Programs\${ALT}\${ALT}.exe"
+    StrCpy $R8 "$LOCALAPPDATA\Programs\${ALT}"
   ${EndIf}
   ${If} $R8 != ""
-  ${OrIf} ${FileExists} "$APPDATA\Lumen\*.*"
-  ${OrIf} ${FileExists} "$LOCALAPPDATA\Lumen\*.*"
-    DetailPrint "$(TextLumenGefunden)"
-    !insertmacro FensterSchliessen "${ALT_FENSTERKLASSE}"
+  ${OrIf} ${FileExists} "$APPDATA\${ALT}\*.*"
+  ${OrIf} ${FileExists} "$LOCALAPPDATA\${ALT}\*.*"
+    DetailPrint "$(TextAltGefunden) (${ALT})"
+    !insertmacro FensterSchliessen "${ALT_KLASSE}"
     ; Das WebView2 der alten App braucht einen Moment, bis es das Profil
     ; loslässt.
     Sleep 1000
     ${IfNot} ${FileExists} "$APPDATA\Bobcine\*.*"
-    ${AndIf} ${FileExists} "$APPDATA\Lumen\*.*"
+    ${AndIf} ${FileExists} "$APPDATA\${ALT}\*.*"
       ClearErrors
-      Rename "$APPDATA\Lumen" "$APPDATA\Bobcine"
+      Rename "$APPDATA\${ALT}" "$APPDATA\Bobcine"
       ${If} ${Errors}
-        DetailPrint "Lumen: $APPDATA\Lumen bleibt (die App übernimmt es beim Start)"
+        DetailPrint "${ALT}: $APPDATA\${ALT} bleibt (die App übernimmt es beim Start)"
       ${EndIf}
     ${EndIf}
     ${IfNot} ${FileExists} "$LOCALAPPDATA\Bobcine\*.*"
-    ${AndIf} ${FileExists} "$LOCALAPPDATA\Lumen\*.*"
+    ${AndIf} ${FileExists} "$LOCALAPPDATA\${ALT}\*.*"
       ClearErrors
-      Rename "$LOCALAPPDATA\Lumen" "$LOCALAPPDATA\Bobcine"
+      Rename "$LOCALAPPDATA\${ALT}" "$LOCALAPPDATA\Bobcine"
       ${If} ${Errors}
-        DetailPrint "Lumen: $LOCALAPPDATA\Lumen bleibt (die App übernimmt es beim Start)"
+        DetailPrint "${ALT}: $LOCALAPPDATA\${ALT} bleibt (die App übernimmt es beim Start)"
       ${EndIf}
     ${EndIf}
     ${If} $R8 != ""
-      Delete "$R8\Lumen.exe"
+      Delete "$R8\${ALT}.exe"
       Delete "$R8\libmpv-2.dll"
       Delete "$R8\LICENSE.txt"
       Delete "$R8\LICENSE-EXCEPTIONS.txt"
@@ -211,20 +213,22 @@ FunctionEnd
       Delete "$R8\Deinstallieren.exe"
       RMDir "$R8"
     ${EndIf}
-    ${If} ${FileExists} "$DESKTOP\Lumen.lnk"
+    ${If} ${FileExists} "$DESKTOP\${ALT}.lnk"
       StrCpy $R9 "desktop"
     ${EndIf}
-    Delete "$SMPROGRAMS\Lumen.lnk"
-    Delete "$DESKTOP\Lumen.lnk"
-    DeleteRegKey HKCU "${ALT_UNINST_KEY}"
-    DeleteRegKey HKCU "Software\Lumen"
+    Delete "$SMPROGRAMS\${ALT}.lnk"
+    Delete "$DESKTOP\${ALT}.lnk"
+    DeleteRegKey HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\${ALT}"
+    DeleteRegKey HKCU "Software\${ALT}"
   ${EndIf}
 !macroend
 
 Section "Bobcine" SecBobcine
   SectionIn RO
   !insertmacro BobcineSchliessen
-  !insertmacro LumenUebernehmen
+  StrCpy $R9 ""
+  !insertmacro AltUebernehmen "Bobine" "BobineDesktopFenster"
+  !insertmacro AltUebernehmen "Lumen" "LumenDesktopFenster"
 
   SetOutPath "$INSTDIR"
   ; Ist die Datei noch gesperrt, bietet NSIS selbst „Wiederholen" an.
@@ -240,7 +244,7 @@ Section "Bobcine" SecBobcine
 
   WriteUninstaller "$INSTDIR\Deinstallieren.exe"
   CreateShortcut "$SMPROGRAMS\Bobcine.lnk" "$INSTDIR\Bobcine.exe" "" "$INSTDIR\Bobcine.exe" 0
-  ; Hatte Lumen ein Symbol auf dem Desktop, bekommt Bobcine eines.
+  ; Hatte Bobine (oder Lumen) ein Symbol auf dem Desktop, bekommt Bobcine eines.
   ${If} $R9 == "desktop"
     CreateShortcut "$DESKTOP\Bobcine.lnk" "$INSTDIR\Bobcine.exe" "" "$INSTDIR\Bobcine.exe" 0
   ${EndIf}
@@ -250,7 +254,8 @@ Section "Bobcine" SecBobcine
   WriteRegStr HKCU "${UNINST_KEY}" "DisplayVersion" "${VERSION}"
   WriteRegStr HKCU "${UNINST_KEY}" "DisplayIcon" "$INSTDIR\Bobcine.exe,0"
   WriteRegStr HKCU "${UNINST_KEY}" "Publisher" "${HERAUSGEBER}"
-  WriteRegStr HKCU "${UNINST_KEY}" "URLInfoAbout" "${QUELLE}"
+  WriteRegStr HKCU "${UNINST_KEY}" "URLInfoAbout" "${WEBSEITE}"
+  WriteRegStr HKCU "${UNINST_KEY}" "HelpLink" "${QUELLE}"
   WriteRegStr HKCU "${UNINST_KEY}" "InstallLocation" "$INSTDIR"
   WriteRegStr HKCU "${UNINST_KEY}" "UninstallString" '"$INSTDIR\Deinstallieren.exe"'
   WriteRegStr HKCU "${UNINST_KEY}" "QuietUninstallString" '"$INSTDIR\Deinstallieren.exe" /S'

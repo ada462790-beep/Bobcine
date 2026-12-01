@@ -89,7 +89,7 @@ func starten(opt optionen) int {
 	logEinrichten(lokal, opt.selbsttest)
 	log.Printf("Bobcine für Windows %s startet", version)
 	for _, m := range uebernahme {
-		log.Printf("Daten von Lumen: %s", m)
+		log.Printf("Daten von früher (Bobine/Lumen): %s", m)
 	}
 
 	// Nur ein Fenster: Ein zweiter Start holt das erste nach vorn.
@@ -177,8 +177,9 @@ func logEinrichten(lokal, selbsttest string) {
 	if selbsttest != "" {
 		pfad = filepath.Join(selbsttest, "bobcine.log")
 	}
-	// Das Protokoll aus der Zeit, als Bobcine Lumen hiess, zog mit dem
-	// Ordner um; es wird nicht mehr gebraucht.
+	// Die Protokolle aus der Zeit, als Bobcine Bobine bzw. Lumen hiess,
+	// zogen mit dem Ordner um; sie werden nicht mehr gebraucht.
+	_ = os.Remove(filepath.Join(lokal, "bobine.log"))
 	_ = os.Remove(filepath.Join(lokal, "lumen.log"))
 	if st, err := os.Stat(pfad); err == nil && st.Size() > 1<<20 {
 		os.Remove(pfad)
@@ -273,10 +274,10 @@ func (f *fenster) systemmenue() {
 
 func (f *fenster) ueber() {
 	laufzeit, _ := webviewloader.GetAvailableCoreWebView2BrowserVersionString("")
-	text := fmt.Sprintf("Bobcine for Windows %s\nWebView2 %s\n\nFree software under the GNU Affero General Public License v3.\nSource code: https://github.com/%s", version, laufzeit, repository)
+	text := fmt.Sprintf("Bobcine for Windows %s\nWebView2 %s\n\nFree software under the GNU Affero General Public License v3.\nWebsite: %s\nSource code: https://github.com/%s", version, laufzeit, webseite, repository)
 	titel := "About Bobcine"
 	if deutsch() {
-		text = fmt.Sprintf("Bobcine für Windows %s\nWebView2 %s\n\nFreie Software unter der GNU Affero General Public License v3.\nQuelltext: https://github.com/%s", version, laufzeit, repository)
+		text = fmt.Sprintf("Bobcine für Windows %s\nWebView2 %s\n\nFreie Software unter der GNU Affero General Public License v3.\nWebseite: %s\nQuelltext: https://github.com/%s", version, laufzeit, webseite, repository)
 		titel = "Über Bobcine"
 	}
 	meldungsfenster(f.hwnd, text, titel, mbOK|mbIconInfo)
