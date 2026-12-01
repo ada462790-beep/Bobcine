@@ -42,10 +42,19 @@ Statistik.
   Wiedergabe hat dort eine eigene Zufallskennung, die sich bei jedem Abruf
   ändert, darum lässt sich auch nicht erkennen, ob zwei Wiedergaben aus
   demselben Profil kommen.
-  Die **Übersicht** der Verwaltung zeigt die Zahl nur grob: als Stufe
-  (0, 1, 5, 10, 20, 50 — „mindestens so viele") und je Fünf-Minuten-Block
-  aufgenommen, damit man an einer offen gelassenen Übersicht nicht ablesen
-  kann, wann jemand zu schauen beginnt oder aufhört.
+  **Ehrlich gesagt:** Diese Liste ist genau und aktuell — sie muss es sein,
+  denn dort beendet man eine Wiedergabe, die den Server überlastet. Wer die
+  Verwaltung öffnet, sieht also, *ob* und *wie viele* Wiedergaben in diesem
+  Moment laufen, und kann durch wiederholtes Öffnen sehen, wann eine
+  beginnt oder endet. In einem kleinen Haushalt lässt sich daraus manchmal
+  erraten, wer gerade schaut — nicht aber, was.
+  Überall sonst ist die Zahl nur grob: Die **Übersicht**, die Seite
+  **Updates** („Wiedergaben laufen") und die Seite **Downloads**
+  (laufende Umwandlungen) zeigen sie als Stufe (0, 1, 5, 10, 20, 50 —
+  „mindestens so viele"), je Fünf-Minuten-Block aufgenommen, damit man an
+  einer offen gelassenen Seite nicht ablesen kann, wann jemand zu schauen
+  beginnt oder aufhört. Nur wer ein Update startet, während etwas läuft,
+  bekommt die Rückfrage „es laufen Wiedergaben" mit der genauen Zahl.
 - **Protokoll:** Serverereignisse wie „Umwandlung gestartet · Bandbreite" oder
   „eine Datei liess sich nicht ausmessen". Dauert eine Anfrage länger als
   eine Sekunde, steht dort ihr Weg als Muster („GET /api/v1/items/{id}") mit
@@ -133,6 +142,45 @@ Protokoll kommen.
 Wenn dir das nicht reicht, ist die ehrliche Antwort: Schau auf einem Server,
 den du selbst betreibst.
 
+## Gemeinsam schauen
+
+Bei „Gemeinsam schauen" sehen alle, die mit dem Code beigetreten sind:
+
+- die **Profilnamen** aller Teilnehmer und wer Gastgeber ist,
+- den **Titel**, der läuft (jeder Teilnehmer sieht ihn ohnehin auf dem
+  eigenen Bildschirm),
+- jede **Aktion mit Namen** („Mara hat angehalten", wohin gespult wurde).
+
+Beitreten kann nur, wer den Titel auch selbst sehen darf (Bibliothek,
+Altersfreigabe). Wer ihn nicht sehen darf, bekommt dieselbe Antwort wie bei
+einem falschen Code — so verrät die Antwort nicht, dass es eine Sitzung
+gibt. Falsche Codes werden je Profil und Gerät gebremst.
+
+Der Server hält das alles **nur im Arbeitsspeicher**: kein Protokolleintrag
+mit Titel, Code oder Namen, kein Verlauf. Wenn die Sitzung endet, ist es weg
+— bis auf den Code selbst, den sich der Server noch 15 Minuten merkt (ohne
+Titel und ohne Namen), damit wer ihn gleich danach eingibt „Diese Sitzung
+ist vorbei" hört statt eines Fehlversuchs. Die Verwaltung sieht nur, wie
+viele Sitzungen laufen, nie wer mit wem was schaut. Den Fortschritt schreibt
+jedes Gerät selbst, für sein eigenes Profil, wie bei jeder Wiedergabe.
+
+## Vorbereitete Downloads
+
+Lässt du einen Download in kleinerer Qualität vorbereiten, wandelt der
+Server den Film vorher um und legt die fertige Datei in seinem
+**Datenordner** ab (`downloads-vorbereitet`). Dort liegt sie, bis du sie
+abgeholt hast (danach noch 15 Minuten), höchstens **72 Stunden**; nach
+einem Neustart wird der Ordner geleert. Die Dateien heissen zufällig und
+tragen kein echtes Datum.
+
+Die Aufträge selbst stehen nur im Arbeitsspeicher; die Verwaltung sieht nur
+Zahlen (wie viele warten, laufen, fertig sind, wie viel Platz das belegt),
+keine Titel, keine Profile. **Aber:** Wer auf den Datenordner zugreifen kann
+— etwa über eine Freigabe des NAS oder mit root —, kann eine solche Datei
+öffnen und sieht dann, welcher Film es ist (ihre Grösse und Auflösung
+verraten es ohnehin oft). Wer das nicht möchte, lädt die Originaldatei
+herunter: Die wird nicht kopiert.
+
 ## Fernzugriff über den Vermittler
 
 Wer von unterwegs schaut, geht über den Vermittler (einen kleinen Server mit
@@ -202,8 +250,10 @@ Jede Datei trägt eine Zugriffszeit: wann sie zuletzt gelesen wurde. Wer an
 die Medienfreigabe kommt, könnte daraus ablesen, welcher Film wann lief.
 Bobine öffnet Mediendateien unter Linux darum ohne diese Spur
 (`O_NOATIME`), soweit Linux es erlaubt — nur bei Dateien, die dem Benutzer
-gehören, unter dem Bobine läuft. FFmpeg (Umwandeln, Umpacken) liest die
-Dateien aber selbst. Sicher ist es erst, wenn der Medienordner mit
+gehören, unter dem Bobine läuft. FFmpeg (Umwandeln, Umpacken) und ffprobe
+(Ausmessen beim Scan und vor dem Abspielen) lesen die Dateien aber selbst,
+ohne `O_NOATIME`; ebenso die Prüfung unter Aufräumen, ob eine defekte Datei
+nur aus Nullbytes besteht. Sicher ist es erst, wenn der Medienordner mit
 `noatime` eingehängt ist; wie, steht in der README unter „Die Ordner".
 
 ## Chromecast
@@ -216,10 +266,21 @@ eigene Empfänger-App hat Bobine nicht.
 Das Telefon gibt dem Chromecast dafür:
 
 - den **Titel** des Films oder der Folge und die Adresse des Hintergrundbilds,
-- die **Adresse des Stroms** und der Untertitel. Darin steht ein
-  **Medienschlüssel**, nicht dein Token: Er öffnet nur Bilder, Videos und
-  Untertitel und läuft ab (6 Stunden nach der letzten Benutzung, spätestens
-  nach 48 Stunden, nach einem Neustart des Servers sofort).
+- die **Adresse des Stroms** und der Untertitel. Darin steht ein eigener
+  **Cast-Schlüssel**, nicht dein Token und nicht dein gewöhnlicher
+  Medienschlüssel: Er öffnet nur den Strom und die Untertitel **genau
+  dieses einen Titels** und läuft ab (eine Stunde nach der letzten
+  Benutzung, spätestens nach 12 Stunden, nach einem Neustart des Servers
+  sofort).
+- die Adresse des Hintergrundbilds mit dem **Bildschlüssel**: Er öffnet nur
+  Bilder (Poster, Hintergründe, Profilbilder) der Titel deines Profils, aber
+  keine Filme und keine Untertitel, und gilt bis zu zwei Wochen.
+
+Zum Vergleich: Der gewöhnliche Medienschlüssel, mit dem die Apps selbst
+abspielen, öffnet alle Wege unter `/stream` (Ströme, Untertitel, Downloads)
+für **alle Titel, die dein Profil sehen darf**, bis zu 48 Stunden lang (6
+Stunden nach der letzten Benutzung). Darum geht er nicht an den Chromecast.
+App-Versionen vor dieser schickten noch ihn — aktualisiere die App.
 
 Den Film holt der Chromecast selbst bei deinem Server im Heimnetz; über
 Google läuft er nicht. Was Google und der Chromecast mit dem Titel und den
@@ -243,7 +304,7 @@ Cast-Symbol drückst. Erst dann kommt das Programm, und Chrome zeigt die
 Chromecasts im Netz. Der Chromecast bekommt danach dasselbe wie von der
 Android-App, nur ohne Bild: den Titel (bei einer Folge auch den Namen der
 Serie) und die Adressen von Strom und gewähltem Untertitel mit dem
-Medienschlüssel. Die Ausnahme steht so eng wie möglich in der
+Cast-Schlüssel nur für diesen Titel. Die Ausnahme steht so eng wie möglich in der
 Content-Security-Policy der Web-App (nur die Pfade des Cast-Programms auf
 `www.gstatic.com`); ein Test im Code schlägt fehl, wenn eine andere Datei
 als `cast.js` etwas von dort lädt.

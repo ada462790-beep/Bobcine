@@ -191,14 +191,15 @@ async function starten(hilfe) {
 }
 
 async function laden(sitzung, p, basis, ab) {
-  // Ein frischer Schlüssel: der Film läuft Stunden, und der Chromecast
-  // holt die Segmente mit genau diesem.
-  await api.medienSchluessel(true);
+  // Ein eigener Schlüssel nur für diese eine Datei (HLS und Untertitel):
+  // Die Adresse geht an Googles Empfänger und soll nicht die ganze
+  // Mediathek öffnen. Er hält, solange der Chromecast Segmente holt.
+  const { key } = await api.call(`/me/cast-key?${new URLSearchParams({ datei: p.fileId })}`);
   const q = new URLSearchParams(FAEHIG);
   const ton = (p.tracks || []).filter(t => t.kind === 'audio');
   const spur = p.spur >= 0 ? p.spur : (ton[0] ? ton[0].index : -1);
   if (spur >= 0) q.set('spur', String(spur));
-  if (api.mediaKey) q.set('key', api.mediaKey);
+  if (key) q.set('key', key);
   const id = encodeURIComponent(p.fileId);
   // Immer HLS: der Default Media Receiver kennt kein MKV, und HLS lässt
   // ihn springen. Passt die Datei, packt der Server nur um.
@@ -218,7 +219,7 @@ async function laden(sitzung, p, basis, ab) {
   const anfrageSpuren = [];
   if (ut) {
     const t = new chrome.cast.media.Track(1, chrome.cast.media.TrackType.TEXT);
-    t.trackContentId = `${basis}/api/v1/stream/${id}/subtitles/${encodeURIComponent(ut.index)}.vtt?${api.keyParam()}`;
+    t.trackContentId = `${basis}/api/v1/stream/${id}/subtitles/${encodeURIComponent(ut.index)}.vtt?${new URLSearchParams({ key })}`;
     t.trackContentType = 'text/vtt';
     t.subtype = chrome.cast.media.TextTrackType.SUBTITLES;
     t.name = ut.title || ut.language || '';

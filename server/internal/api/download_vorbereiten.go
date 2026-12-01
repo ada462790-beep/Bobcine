@@ -648,7 +648,7 @@ func (s *Server) dlArgs(a *dlAuftrag, f *store.MediaFile, d *stream.BildDetails,
 
 // errDlZuGross: FFmpeg hat an der Grenze (-fs) aufgehört — die Datei
 // wäre abgeschnitten.
-var errDlZuGross = errors.New("vorbereitete datei an der grössengrenze abgeschnitten")
+var errDlZuGross = errors.New("ffmpeg_an_der_groessengrenze") // nur fürs Protokoll (Debug)
 
 // dlGroessePruefen: Hat die Ausgabe die Grenze erreicht, ist sie
 // unvollständig (FFmpeg hört dort still auf) und gilt als gescheitert.

@@ -241,6 +241,7 @@ func (s *Server) Handler() http.Handler {
 	// Hause. Von unterwegs (wo es keine Auswahl gibt) nur angemeldet.
 	mux.Handle("GET /api/v1/avatar/{id}", s.zuHauseOffen(s.avatarBild))
 	mux.Handle("GET /api/v1/me/media-key", auth(s.meinMedienSchluessel))
+	mux.Handle("GET /api/v1/me/cast-key", auth(s.meinCastSchluessel))
 	mux.Handle("GET /api/v1/news", auth(s.neuigkeiten))
 	mux.Handle("POST /api/v1/news/seen", auth(s.neuigkeitenGesehen))
 	// Derselbe Griff auch als POST. Nicht aus Beliebigkeit: auf Android
@@ -484,7 +485,7 @@ func (s *Server) requireAuth(h http.HandlerFunc) http.Handler {
 			}
 			acc, dev, err = s.st.LookupTokenHash(r.Context(), sum)
 		} else if k := r.URL.Query().Get("key"); k != "" && medienWeg(r) {
-			sum, gueltig := medien.pruefen(k)
+			sum, gueltig := medien.pruefen(k, r)
 			if !gueltig {
 				fail(w, http.StatusUnauthorized, "medienschlüssel abgelaufen")
 				return

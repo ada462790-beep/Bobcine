@@ -27,7 +27,14 @@ package api
 //     Protokoll führt zu niemandem.
 //
 // Die Apps holen ihn mit dem Token im Kopf (GET /me/media-key) und
-// erneuern ihn vor jeder Wiedergabe.
+// erneuern ihn vor jeder Wiedergabe. Er öffnet alle Ströme, Untertitel und
+// Bilder der Titel, die das Profil sehen darf.
+//
+// Für Chromecast gibt es einen eigenen, engeren Schlüssel (GET
+// /me/cast-key?datei=…): Die Adresse geht an Googles Default Media
+// Receiver, und was dort landet, soll nicht die ganze Mediathek öffnen. Er
+// gilt nur für Strom und Untertitel genau einer Datei, eine Stunde nach der
+// letzten Benutzung, höchstens zwölf Stunden.
 //
 // Dazu kommt der Bildschlüssel, nur für Bilder (Poster, Hintergründe,
 // Standbilder, Profil- und Personenbilder). Er soll über ein Neuladen der
@@ -60,12 +67,17 @@ import (
 const (
 	medienRuhe = 6 * time.Hour
 	medienMax  = 48 * time.Hour
+	castRuhe   = time.Hour
+	castMax    = 12 * time.Hour
 )
 
 type medienEintrag struct {
 	tokenHash [32]byte
 	bis       time.Time
 	spaetest  time.Time
+	ruhe      time.Duration
+	// datei: nur für diese Datei (Cast-Schlüssel); leer = alle Medienwege.
+	datei string
 }
 
 type medienSchluessel struct {
@@ -76,11 +88,19 @@ type medienSchluessel struct {
 var medien = &medienSchluessel{nach: map[string]*medienEintrag{}}
 
 func (m *medienSchluessel) ausgeben(tokenHash [32]byte) (string, time.Time) {
+	return m.ausgebenFuer(tokenHash, "")
+}
+
+// ausgebenFuer: mit datei ein Cast-Schlüssel nur für diese Datei.
+func (m *medienSchluessel) ausgebenFuer(tokenHash [32]byte, datei string) (string, time.Time) {
 	b := make([]byte, 32)
 	_, _ = rand.Read(b)
 	k := base64.RawURLEncoding.EncodeToString(b)
 	jetzt := time.Now()
-	e := &medienEintrag{tokenHash: tokenHash, bis: jetzt.Add(medienRuhe), spaetest: jetzt.Add(medienMax)}
+	e := &medienEintrag{tokenHash: tokenHash, bis: jetzt.Add(medienRuhe), spaetest: jetzt.Add(medienMax), ruhe: medienRuhe}
+	if datei != "" {
+		e = &medienEintrag{tokenHash: tokenHash, bis: jetzt.Add(castRuhe), spaetest: jetzt.Add(castMax), ruhe: castRuhe, datei: datei}
+	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	for key, alt := range m.nach {
@@ -92,8 +112,9 @@ func (m *medienSchluessel) ausgeben(tokenHash [32]byte) (string, time.Time) {
 	return k, e.bis
 }
 
-// pruefen gibt das Token-Prüfwert zum Schlüssel und verlängert ihn.
-func (m *medienSchluessel) pruefen(k string) ([32]byte, bool) {
+// pruefen gibt das Token-Prüfwert zum Schlüssel und verlängert ihn. Ein
+// Cast-Schlüssel gilt nur auf den Wegen seiner Datei (castWeg).
+func (m *medienSchluessel) pruefen(k string, r *http.Request) ([32]byte, bool) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	e, ok := m.nach[k]
@@ -102,7 +123,10 @@ func (m *medienSchluessel) pruefen(k string) ([32]byte, bool) {
 		delete(m.nach, k)
 		return [32]byte{}, false
 	}
-	if neu := jetzt.Add(medienRuhe); neu.After(e.bis) {
+	if e.datei != "" && (r == nil || !castWeg(r, e.datei)) {
+		return [32]byte{}, false
+	}
+	if neu := jetzt.Add(e.ruhe); neu.After(e.bis) {
 		e.bis = neu
 		if e.bis.After(e.spaetest) {
 			e.bis = e.spaetest
@@ -122,6 +146,45 @@ func medienWeg(r *http.Request) bool {
 		strings.HasPrefix(p, "/api/v1/stream/") || strings.HasPrefix(p, "/api/v1/wishes/poster/") ||
 		(strings.HasPrefix(p, "/api/v1/persons/") && strings.HasSuffix(p, "/bild")) ||
 		reiheFehlendPosterWeg(p)
+}
+
+// castWeg: die Wege, die ein Cast-Schlüssel öffnet — der Strom (direkt
+// oder HLS) und die Untertitel genau dieser Datei, nichts sonst (kein
+// Download, keine Bilder).
+func castWeg(r *http.Request, datei string) bool {
+	if datei == "" || strings.Contains(datei, "/") {
+		return false
+	}
+	if r.URL.Path == "/api/v1/stream/"+datei {
+		return true
+	}
+	rest, ok := strings.CutPrefix(r.URL.Path, "/api/v1/stream/"+datei+"/")
+	if !ok {
+		return false
+	}
+	return strings.HasPrefix(rest, "hls/") || strings.HasPrefix(rest, "subtitles/") || strings.HasPrefix(rest, "untertitel/")
+}
+
+// meinCastSchluessel: GET /me/cast-key?datei=… — nur mit dem Token im
+// Kopf, nur für eine Datei, die das Profil sehen darf.
+func (s *Server) meinCastSchluessel(w http.ResponseWriter, r *http.Request) {
+	h := r.Header.Get("Authorization")
+	if !strings.HasPrefix(h, "Bearer ") {
+		fail(w, http.StatusUnauthorized, "den medienschlüssel gibt es nur mit dem token im kopf")
+		return
+	}
+	f, err := s.st.File(r.Context(), r.URL.Query().Get("datei"))
+	if err != nil {
+		fail(w, http.StatusNotFound, "nicht gefunden")
+		return
+	}
+	if _, err := s.visibleItem(r, f.ItemID); err != nil {
+		fail(w, http.StatusNotFound, "nicht gefunden")
+		return
+	}
+	sum := sha256.Sum256([]byte(strings.TrimSpace(strings.TrimPrefix(h, "Bearer "))))
+	k, bis := medien.ausgebenFuer(sum, f.ID)
+	ok(w, map[string]any{"key": k, "gueltigSek": int(time.Until(bis).Seconds())})
 }
 
 // meinMedienSchluessel: GET /me/media-key — nur mit dem Token im Kopf.

@@ -266,6 +266,14 @@ class ApiClient(
     }
 
     /**
+     * Ein Schlüssel nur für Strom und Untertitel einer Datei — für den
+     * Chromecast. Die Adresse geht an Googles Default Media Receiver und soll
+     * nicht alle Titel des Profils öffnen wie der Medienschlüssel.
+     */
+    fun castSchluessel(fileId: String): String =
+        getJson("/me/cast-key", mapOf("datei" to fileId)).requiredText("key")
+
+    /**
      * Nach einer 401 auf eine Medienadresse: einmal einen neuen Schlüssel
      * holen und die Adresse damit neu bauen. Für den Bildlader, der genau
      * einmal wiederholt.
@@ -1203,9 +1211,9 @@ class ApiClient(
      * [medienSchluessel].
      */
     fun streamUrl(file: MediaFile, plan: PlaybackPlan, spur: Int = -1,
-                  profil: DeviceProfile = DeviceProfile.current): String {
+                  profil: DeviceProfile = DeviceProfile.current, schluessel: String? = null): String {
         val q = profil.query().toMutableMap()
-        stromSchluessel()?.let { q["key"] = it }
+        (schluessel ?: stromSchluessel())?.let { q["key"] = it }
         // Die gewünschte Tonspur: beim Umpacken mappt der Server genau sie.
         // Läuft die Datei direkt, kommen alle Spuren mit, und der Abspieler
         // wählt selbst — der Parameter stört dann nicht.
@@ -1232,8 +1240,8 @@ class ApiClient(
      * den Abspieler. Der Schlüssel hängt dran wie beim Strom: der Abspieler
      * holt die Datei selbst.
      */
-    fun subtitleUrl(fileId: String, index: Int): String {
-        val q = buildMap { stromSchluessel()?.let { put("key", it) } }
+    fun subtitleUrl(fileId: String, index: Int, schluessel: String? = null): String {
+        val q = buildMap { (schluessel ?: stromSchluessel())?.let { put("key", it) } }
         return url("/stream/$fileId/subtitles/$index.vtt", q)
     }
 

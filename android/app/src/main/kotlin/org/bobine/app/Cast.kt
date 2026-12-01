@@ -129,16 +129,17 @@ internal object CastHilfe {
             val stelle = alle.stelle(start.ab ?: d.item.resumeSeconds)
             val f = alle.dateien[stelle.teil]
             val plan = c.plan(f.id, DeviceProfile.chromecast)
-            // Ein frischer Schlüssel: der Film läuft Stunden.
-            c.wiedergabeSchluesselErneuern()
-            Vorbereitet(d, f, plan, stelle, alle)
+            // Ein eigener Schlüssel nur für diese Datei: Die Adressen gehen an
+            // Googles Empfänger und sollen nicht die ganze Mediathek öffnen.
+            val schluessel = c.castSchluessel(f.id)
+            Vorbereitet(d, f, plan, stelle, alle, schluessel)
         }
         val v = vorbereitet.wert ?: return vorbereitet.fehler ?: tx(R.string.zu_diesem_titel_gibt_es)
         val wahl = Spuren.vorbelegen(v.datei.tracks, model.me?.prefs ?: emptyMap(),
                                      seriesId = v.detail.seriesId ?: v.detail.item.seriesId)
         val direkt = client.istDirekt(v.datei, v.plan, DeviceProfile.chromecast)
         val adresse = CastAdresse.umschreiben(
-            client.streamUrl(v.datei, v.plan, wahl.ton, DeviceProfile.chromecast), client.baseUrl, ziel)
+            client.streamUrl(v.datei, v.plan, wahl.ton, DeviceProfile.chromecast, v.schluessel), client.baseUrl, ziel)
 
         val titel = v.detail.item
         val meta = MediaMetadata(if (titel.kind == "episode") MediaMetadata.MEDIA_TYPE_TV_SHOW
@@ -150,7 +151,7 @@ internal object CastHilfe {
         val texte = Spuren.text(v.datei.tracks)
         val spuren = texte.map { t ->
             MediaTrack.Builder(t.index.toLong() + 1, MediaTrack.TYPE_TEXT)
-                .setContentId(CastAdresse.umschreiben(client.subtitleUrl(v.datei.id, t.index), client.baseUrl, ziel))
+                .setContentId(CastAdresse.umschreiben(client.subtitleUrl(v.datei.id, t.index, v.schluessel), client.baseUrl, ziel))
                 .setContentType("text/vtt")
                 .setSubtype(MediaTrack.SUBTYPE_SUBTITLES)
                 .setName(t.anzeigename)
@@ -202,6 +203,7 @@ internal object CastHilfe {
         val plan: PlaybackPlan,
         val stelle: FilmTeile.Stelle,
         val teile: FilmTeile,
+        val schluessel: String,
     )
 
     /**
