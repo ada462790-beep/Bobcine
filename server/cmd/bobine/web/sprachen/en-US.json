@@ -1810,5 +1810,19 @@
  "Vollständig": "Complete",
  "Filmreihen filtern": "Filter collections",
  "Keine unvollständigen Reihen.": "No incomplete collections.",
- "Keine vollständigen Reihen.": "No complete collections."
+ "Keine vollständigen Reihen.": "No complete collections.",
+ "Auf Chromecast abspielen": "Play on Chromecast",
+ "Bitte noch einmal auf das Cast-Symbol drücken.": "Please press the Cast icon again.",
+ "Chromecast": "Chromecast",
+ "Chromecast an – das Cast-Symbol steht jetzt im Player": "Chromecast on – the Cast icon is now in the player",
+ "Chromecast aus": "Chromecast off",
+ "Chromecast gilt für diesen Browser. Erst wenn du im Player auf das Cast-Symbol drückst, lädt Chrome dafür ein Programm von Google (gstatic.com) — Google sieht dabei deine IP-Adresse, der Chromecast den Titel.": "Chromecast applies to this browser. Only when you press the Cast icon in the player does Chrome load a program from Google (gstatic.com) for it — Google sees your IP address, the Chromecast sees the title.",
+ "Chromecast im Browser": "Chromecast in the browser",
+ "Das Cast-Programm von Google konnte nicht geladen werden.": "Google’s Cast program could not be loaded.",
+ "Der Chromecast findet den Server unter dieser Adresse nicht. Öffne Bobine über die IP-Adresse im Heimnetz, etwa http://192.168.1.20:8097.": "The Chromecast can’t find the server at this address. Open Bobine using its IP address on your home network, such as http://192.168.1.20:8097.",
+ "Der Chromecast konnte den Titel nicht abspielen.": "The Chromecast could not play this title.",
+ "Hier weiterschauen": "Continue here",
+ "Kein Chromecast gefunden.": "No Chromecast found.",
+ "Läuft auf {geraet}": "Playing on {geraet}",
+ "Von unterwegs geht Chromecast nicht – der Chromecast erreicht den Server nur im Heimnetz.": "Chromecast doesn’t work away from home – the Chromecast can only reach the server on your home network."
 }

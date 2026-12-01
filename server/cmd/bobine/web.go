@@ -277,7 +277,13 @@ func webApp(override string) http.Handler {
 		// zusätzlich von TMDb kommen: Die Treffer bei „Anderen Titel
 		// zuweisen" sind noch nicht gespeichert, ihre Poster liegen nur dort
 		// (ohne Referer, siehe unten).
-		hd.Set("Content-Security-Policy", "default-src 'self'; script-src 'self'; "+
+		//
+		// Einzige Ausnahme bei Skripten: das Cast-Programm von Google für
+		// „Chromecast im Browser" (web/cast.js). Erlaubt sind nur seine
+		// Pfade auf www.gstatic.com (castSkripte), nicht der ganze Host.
+		// Geladen wird es nur, wenn jemand die Einstellung einschaltet und
+		// im Player auf Cast drückt — die Erlaubnis allein lädt nichts.
+		hd.Set("Content-Security-Policy", "default-src 'self'; script-src 'self' "+castSkripte+"; "+
 			"style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://image.tmdb.org; media-src 'self' blob:; "+
 			"connect-src 'self'; font-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; "+
 			"form-action 'self'; frame-ancestors 'none'")
@@ -314,6 +320,14 @@ func webApp(override string) http.Handler {
 		http.ServeContent(w, r, p, time.Time{}, bytes.NewReader(body))
 	})
 }
+
+// castSkripte: die Pfade des Google-Cast-Web-Senders, die web/cast.js
+// laden darf. cast_sender.js (Lader), cast_framework.js (nachgeladen) und
+// die Fassung für Chrome auf Android (eureka/clank). Ein Pfad mit „/" am
+// Ende erlaubt nur, was darunter liegt (CSP, Quell-Ausdruck mit Pfad).
+const castSkripte = "https://www.gstatic.com/cv/js/sender/ " +
+	"https://www.gstatic.com/cast/sdk/libs/sender/ " +
+	"https://www.gstatic.com/eureka/clank/"
 
 // nimmtGzip: versteht der Browser gepackte Antworten? „gzip;q=0" heisst nein.
 func nimmtGzip(r *http.Request) bool {

@@ -1406,6 +1406,10 @@ Fundstelle in [DRITTSOFTWARE.md](DRITTSOFTWARE.md) (englisch:
   erlaubt eine zusätzliche Erlaubnis nach AGPL §7 in
   [LICENSE-EXCEPTIONS](LICENSE-EXCEPTIONS); dort steht auch die Erlaubnis
   für App-Stores.
+- Die Web-App enthält kein Programm von Google. Nur wer in Chrome
+  „Chromecast im Browser" einschaltet (Standard: aus) und im Player auf Cast
+  drückt, lädt Googles Cast-Programm zur Laufzeit von Google
+  (siehe [DATENSCHUTZ.md](DATENSCHUTZ.md#chromecast-im-browser)).
 - Der Aktualisierer (Watchtower, Apache-2.0) ist **nicht Teil von Bobine**:
   Wer ihn einschaltet, lädt ihn selbst vom Docker Hub seines Herausgebers.
 - Poster und Beschreibungen kommen von TMDB, mit deinem eigenen Schlüssel.

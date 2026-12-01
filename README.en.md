@@ -351,6 +351,10 @@ and source in [THIRD_PARTY.md](THIRD_PARTY.md) (German:
   An additional permission under AGPL section 7 in
   [LICENSE-EXCEPTIONS](LICENSE-EXCEPTIONS) allows this; it also permits
   distribution through app stores.
+- The web app contains no Google code. Only if you turn on “Chromecast in
+  the browser” in Chrome (off by default) and press Cast in the player does
+  it load Google's Cast program from Google at runtime (see
+  [DATENSCHUTZ.md](DATENSCHUTZ.md#chromecast-im-browser), German).
 - The updater (Watchtower, Apache-2.0) is **not part of Bobine**: whoever
   enables it pulls it themselves from its publisher's Docker Hub account.
 - Posters and descriptions come from TMDB, using your own key. This product

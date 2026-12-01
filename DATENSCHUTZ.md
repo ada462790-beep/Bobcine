@@ -167,6 +167,30 @@ Chromecast — darauf hat Bobine keinen Einfluss. Wer das nicht möchte, schaut
 ohne Chromecast: Bobine schickt nichts dorthin, solange niemand „Abspielen"
 mit verbundenem Chromecast wählt.
 
+### Chromecast im Browser
+
+In der Web-App gibt es Chromecast nur in Chrome (und anderen
+Chromium-Browsern), und es ist **aus**, bis du es unter **Einstellungen ›
+Wiedergabe › Chromecast im Browser** für diesen Browser einschaltest. Der
+Grund: Das Cast-Programm für Webseiten (Google Cast Web Sender) liegt nicht
+in Bobine, sondern muss von Google geladen werden (`www.gstatic.com`). Dabei
+sieht Google deine IP-Adresse, die Uhrzeit und deinen Browser — keinen
+Titel, kein Profil (die Seite schickt keinen Referer mit).
+
+Auch eingeschaltet lädt die Seite nichts von Google, bis du im Player auf das
+Cast-Symbol drückst. Erst dann kommt das Programm, und Chrome zeigt die
+Chromecasts im Netz. Der Chromecast bekommt danach dasselbe wie von der
+Android-App, nur ohne Bild: den Titel (bei einer Folge auch den Namen der
+Serie) und die Adressen von Strom und gewähltem Untertitel mit dem
+Medienschlüssel. Die Ausnahme steht so eng wie möglich in der
+Content-Security-Policy der Web-App (nur die Pfade des Cast-Programms auf
+`www.gstatic.com`); ein Test im Code schlägt fehl, wenn eine andere Datei
+als `cast.js` etwas von dort lädt.
+
+Damit der Chromecast den Server findet, muss die Web-App über die
+IP-Adresse im Heimnetz geöffnet sein (etwa `http://192.168.1.20:8097`) oder
+über https mit einem echten Namen. Von unterwegs geht es nicht.
+
 ## Woran du das prüfen kannst
 
 Der Quelltext liegt offen. Die wichtigsten Stellen:

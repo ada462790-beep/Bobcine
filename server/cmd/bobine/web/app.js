@@ -29,6 +29,8 @@ import { U as FU, funktionenKlick, detailVerwaltung, detailUntertitel, staffelBe
 import { grenzenBearbeiten } from './konto.js';
 import { bzKontoText, bzBearbeiten, bzLaden, bzStand, bzIchZeile, bzBeimSchauen, bzSchluss, bzBand, bzTagText } from './bildschirmzeit.js';
 import { sammlungKarte } from './sammlungen.js';
+// Chromecast im Browser (eigene Datei, standardmässig aus).
+import { castKnopf, castKlick, castZeile, castFuss } from './cast.js';
 import { tastaturEinrichten } from './tastatur.js';
 // Eigene Bedienelemente (Uhrzeit, Zahl) statt der Systemoptik.
 import { zeitWahl, zahlFeld, fenster } from './fenster.js';
@@ -3245,6 +3247,7 @@ function viewPlayer() {
           aria-label="${esc(zahnradName())}" title="${esc(zahnradName())}" aria-expanded="${p.spurenOffen === 'qualitaet'}">${svg(I.zahnrad, 21, 1.9)}</button>
         <button class="btn btn-pill glass glass--clear pl-knopf pl-knopf--tempo${p.spurenOffen === 'tempo' ? ' pl-knopf--an' : ''}" data-spuren="tempo"
           aria-label="${esc(tr('Wiedergabetempo: {tempo}', { tempo: tempoText(p.tempo || 1) }))}" aria-expanded="${p.spurenOffen === 'tempo'}">${esc(tempoZahl(p.tempo || 1))}</button>
+        ${castKnopf(p)}
         ${bildImBildDa() ? `<button class="btn btn-round sm glass glass--clear pl-knopf" data-pip aria-label="${tr('Bild im Bild')}" title="${tr('Bild im Bild (P)')}">${svg(I.bildImBild, 20, 2)}</button>` : ''}
         <button class="btn btn-round sm glass glass--clear pl-knopf" data-vollbild
           aria-label="${imVollbild() ? tr('Vollbild beenden') : tr('Vollbild')}">${svg(imVollbild() ? I.vollbildAus : I.vollbild, 20, 2)}</button>
@@ -5183,7 +5186,7 @@ function viewSettings() {
               ({ name: n, an: (prefs.tonWahl === 'original' ? 'original' : 'profil') === v, attr: `data-prefwert="tonWahl:${v}"` })))}
             </div>` +
           swRow(tr('Qualität unterwegs'), null, lim.remoteQuality === 'original' ? tr('Original') : lim.remoteQuality || '1080p') +
-          tonausgabeZeile() + mpvHardwareZeile(), [tonausgabeFuss(), mpvHardwareFuss()].filter(Boolean).join(' '))}
+          tonausgabeZeile() + mpvHardwareZeile() + castZeile(), [tonausgabeFuss(), mpvHardwareFuss(), castFuss()].filter(Boolean).join(' '))}
         ${grp(tr('Profilbild'), `<div class="avatar-wahl">
             ${['av-a', 'av-b', 'av-c', 'av-d', 'av-k'].map(c => `<button class="avatar ${c}${a.avatar === c ? ' gewaehlt' : ''}" style="--av:44px;border:0" data-avatar="${c}" aria-label="${tr('Farbe {nr}', { nr: c.slice(3).toUpperCase() })}">${esc(a.name[0])}</button>`).join('')}
             ${Object.keys(FIGUREN).map(f => `<button class="avatar avatar--figur${a.avatar === 'fig-' + f ? ' gewaehlt' : ''}" style="--av:44px;border:0;background:${FIGUREN[f][0]}" data-avatar="fig-${f}" aria-label="${f}">
@@ -7020,6 +7023,8 @@ app.addEventListener('click', async e => {
   let n;
   // Handbearbeitung, Sammlungen, Übernahme, Untertitel (funktionen.js).
   if (funktionenKlick(e, { nachSpuren: spurenNachHolen })) return;
+  // Chromecast (cast.js): Knopf im Player und Schalter in den Einstellungen.
+  if ((n = hit('data-cast'))) return castKlick(n.dataset.cast, castHilfe());
 
   if ((n = hit('data-pick'))) {
     const id = n.dataset.pick;
@@ -7874,6 +7879,21 @@ app.addEventListener('click', async e => {
     return;
   }
 });
+
+/* Was cast.js vom Player braucht — mehr nicht. */
+function castHilfe() {
+  return {
+    p: S.playing, video: $('#v'), unterwegs: !!S.hello?.unterwegs,
+    meldung: toast,
+    neuZeichnen: () => { if (S.view === 'settings') render(); },
+    // Zurück vom Chromecast: an derselben Stelle im Browser weiter.
+    hierWeiter: (fileId, sek) => {
+      if (S.view !== 'player' || S.playing?.fileId !== fileId) return;
+      seekTo(sek);
+      $('#v')?.play().catch(() => {});
+    },
+  };
+}
 
 function seekTo(sec) {
   const p = S.playing, v = $('#v');
