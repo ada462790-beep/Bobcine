@@ -171,13 +171,16 @@ extension APIClient {
 public struct DownloadInfo: Codable, Sendable, Equatable {
     public let erlaubt: Bool
     public let dateien: [DownloadDatei]
+    /// Der Server kann kleinere Stufen vorbereiten (Vorbereiten.swift).
+    public let vorbereiten: Bool
 
-    public init(erlaubt: Bool, dateien: [DownloadDatei]) {
+    public init(erlaubt: Bool, dateien: [DownloadDatei], vorbereiten: Bool = false) {
         self.erlaubt = erlaubt
         self.dateien = dateien
+        self.vorbereiten = vorbereiten
     }
 
-    private enum CodingKeys: String, CodingKey { case erlaubt, dateien }
+    private enum CodingKeys: String, CodingKey { case erlaubt, dateien, vorbereiten }
 
     /// Eigens geschrieben: fehlt `dateien` oder ist es null, ist die Liste
     /// leer — ein Server, der nichts anbietet, soll keinen Lesefehler geben.
@@ -185,6 +188,7 @@ public struct DownloadInfo: Codable, Sendable, Equatable {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         erlaubt = try c.decodeIfPresent(Bool.self, forKey: .erlaubt) ?? false
         dateien = try c.decodeIfPresent([DownloadDatei].self, forKey: .dateien) ?? []
+        vorbereiten = try c.decodeIfPresent(Bool.self, forKey: .vorbereiten) ?? false
     }
 }
 
@@ -193,14 +197,17 @@ public struct DownloadDatei: Codable, Sendable, Hashable, Identifiable {
     public let dateiname: String
     public let groesse: Int64
     public let hoehe: Int?
+    /// Original und kleinere Stufen; nil bei einem älteren Server.
+    public let stufen: [DownloadStufe]?
 
     public var id: String { fileId }
 
-    public init(fileId: String, dateiname: String, groesse: Int64, hoehe: Int?) {
+    public init(fileId: String, dateiname: String, groesse: Int64, hoehe: Int?, stufen: [DownloadStufe]? = nil) {
         self.fileId = fileId
         self.dateiname = dateiname
         self.groesse = groesse
         self.hoehe = hoehe
+        self.stufen = stufen
     }
 
     /// „1080p · MKV · 7,9 GB" — für die Wahl der Fassung.

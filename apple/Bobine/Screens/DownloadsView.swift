@@ -22,6 +22,8 @@ struct DownloadKnopf: View {
     @State private var info: DownloadInfo?
     @State private var wahl = false
     @State private var fehler: String?
+    /// Die Datei, für die gerade Qualität und Dringlichkeit gewählt werden.
+    @State private var qualitaetFuer: DownloadDatei?
 
     private var downloads: Downloads { Downloads.shared }
     private var eintrag: DownloadEintrag? { downloads.katalog.fuer(itemId: item.id) }
@@ -32,7 +34,7 @@ struct DownloadKnopf: View {
                 vorhanden(eintrag)
             } else if let info, info.erlaubt, !info.dateien.isEmpty {
                 Button {
-                    if info.dateien.count > 1 { wahl = true } else { Task { await laden(info.dateien[0]) } }
+                    if info.dateien.count > 1 { wahl = true } else { waehlen(info.dateien[0]) }
                 } label: {
                     Label("Laden", systemImage: "arrow.down.circle")
                 }
@@ -41,9 +43,25 @@ struct DownloadKnopf: View {
             }
         }
         .task(id: item.id) { await infoHolen() }
+        // Solange der Server vorbereitet: ab und zu nachfragen, nur solange
+        // die Titelseite offen ist.
+        .task(id: eintrag?.zustand == .vorbereitung) {
+            while eintrag?.zustand == .vorbereitung, !Task.isCancelled {
+                if let server = session.aktiverServer, let me = session.me {
+                    await downloads.nachsehen(client: session.client, serverId: server.id, accountId: me.account.id)
+                }
+                try? await Task.sleep(for: .seconds(5))
+            }
+        }
+        .sheet(item: $qualitaetFuer) { datei in
+            QualitaetsWahl(datei: datei) { stufe, dringend in
+                qualitaetFuer = nil
+                Task { await bestellen(datei, stufe: stufe, dringend: dringend) }
+            }
+        }
         .confirmationDialog("Welche Fassung laden?", isPresented: $wahl, titleVisibility: .visible) {
             ForEach(info?.dateien ?? []) { d in
-                Button(d.beschriftung) { Task { await laden(d) } }
+                Button(d.beschriftung) { waehlen(d) }
             }
             Button("Abbrechen", role: .cancel) {}
         } message: {
@@ -72,6 +90,22 @@ struct DownloadKnopf: View {
             }
             .buttonStyle(KopfKnopf())
             .accessibilityLabel("Heruntergeladen. Antippen zum Löschen.")
+        case .vorbereitung:
+            Button {
+                downloads.loeschen(e.fileId, client: session.client)
+            } label: {
+                Label {
+                    if let p = e.vorbereitet {
+                        Text(verbatim: "\(p) %").monospacedDigit()
+                    } else {
+                        Text("In Warteschlange")
+                    }
+                } icon: {
+                    Image(systemName: "hourglass")
+                }
+            }
+            .buttonStyle(KopfKnopf())
+            .accessibilityLabel(Text("Wird auf dem Server vorbereitet. Antippen zum Abbrechen."))
         case .wartet, .laeuft:
             Button {
                 downloads.loeschen(e.fileId)
@@ -108,6 +142,26 @@ struct DownloadKnopf: View {
             // 404 (Server ohne Downloads), kein Netz, nicht erlaubt: kein
             // Knopf. Ein Fehler hier wäre nur Lärm auf der Titelseite.
             info = nil
+        }
+    }
+
+    /// Bietet der Server kleinere Stufen an, erst Qualität und Dringlichkeit
+    /// wählen; sonst gleich die Originaldatei.
+    private func waehlen(_ datei: DownloadDatei) {
+        if info?.vorbereiten == true, (datei.stufen ?? []).count > 1 {
+            qualitaetFuer = datei
+        } else {
+            Task { await laden(datei) }
+        }
+    }
+
+    private func bestellen(_ datei: DownloadDatei, stufe: DownloadStufe, dringend: Bool) async {
+        guard let server = session.aktiverServer, let me = session.me else { return }
+        let ok = await downloads.bestellen(item: item, datei: datei, stufe: stufe, dringend: dringend,
+                                           client: session.client, serverId: server.id, accountId: me.account.id)
+        if !ok, let meldung = downloads.meldung {
+            fehler = meldung
+            downloads.meldung = nil
         }
     }
 
@@ -161,7 +215,7 @@ struct DownloadsView: View {
                             .buttonStyle(.plain)
                             .contextMenu {
                                 Button("Löschen", systemImage: "trash", role: .destructive) {
-                                    downloads.loeschen(e.fileId)
+                                    downloads.loeschen(e.fileId, client: session.client)
                                 }
                             }
                     }
@@ -177,6 +231,16 @@ struct DownloadsView: View {
         }
         .navigationTitle(String(localized: "Downloads", bundle: .bobine, locale: .bobine))
         .onAppear { downloads.vorbereiten() }
+        // Vorbereitete Downloads: beim Server nachfragen, solange die Liste offen ist.
+        .task {
+            while !Task.isCancelled {
+                if let server = session.aktiverServer, let me = session.me,
+                   !downloads.katalog.offeneAuftraege(serverId: server.id, accountId: me.account.id).isEmpty {
+                    await downloads.nachsehen(client: session.client, serverId: server.id, accountId: me.account.id)
+                }
+                try? await Task.sleep(for: .seconds(5))
+            }
+        }
         .playerZeigen(item: $abspielen) { e in
             PlayerAuftrag(item: e.item, offlineDatei: e.fileId)
         }
@@ -192,7 +256,7 @@ struct DownloadsView: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text(e.anzeige).font(.body).lineLimit(2)
                 Text(unterzeile(e)).font(.caption).foregroundStyle(Theme.label2)
-                if e.zustand == .laeuft || e.zustand == .wartet {
+                if e.zustand == .laeuft || e.zustand == .wartet || e.zustand == .vorbereitung {
                     ProgressView(value: e.anteil)
                 }
                 if e.zustand == .fehler, let f = e.fehler {
@@ -210,6 +274,7 @@ struct DownloadsView: View {
         switch e.zustand {
         case .fertig: "play.circle"
         case .laeuft, .wartet: "arrow.down.circle"
+        case .vorbereitung: "hourglass" // sprache: fest
         case .fehler: "exclamationmark.triangle"
         }
     }
@@ -218,6 +283,10 @@ struct DownloadsView: View {
         var teile: [String] = []
         if let a = Fassungen.aufloesung(e.hoehe) { teile.append(a) }
         teile.append(Downloads.groesseText(max(e.groesse, e.geladen)))
+        if e.zustand == .vorbereitung {
+            teile.append(e.vorbereitet.map { String(localized: "Wird vorbereitet", bundle: .bobine, locale: .bobine) + " · \($0) %" } // sprache: fest
+                ?? String(localized: "In Warteschlange", bundle: .bobine, locale: .bobine))
+        }
         if e.zustand == .fertig, e.dauer > 0, e.stand > 1 {
             teile.append(String(localized: "noch \(Playback.clock(max(0, e.dauer - e.stand)))", bundle: .bobine, locale: .bobine))
         }
@@ -229,7 +298,86 @@ struct DownloadsView: View {
 
     private func loeschen(_ stellen: IndexSet, aus liste: [DownloadEintrag]) {
         for i in stellen where liste.indices.contains(i) {
-            downloads.loeschen(liste[i].fileId)
+            downloads.loeschen(liste[i].fileId, client: session.client)
         }
+    }
+}
+
+/// Qualität und Dringlichkeit: das Original sofort, oder eine kleinere
+/// Stufe, die der Server „dringend" (sofort) oder „hat Zeit" (nachts)
+/// vorbereitet. Der Server bietet nur Stufen bis zum Original an.
+struct QualitaetsWahl: View {
+    let datei: DownloadDatei
+    let los: (DownloadStufe, Bool) -> Void
+    @Environment(\.dismiss) private var schliessen
+    @State private var stufeId = ""
+    @State private var dringend = true
+
+    private var stufen: [DownloadStufe] { datei.stufen ?? [] }
+    private var gewaehlt: DownloadStufe? { stufen.first { $0.id == stufeId } }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section("Qualität") {
+                    Picker("Qualität", selection: $stufeId) {
+                        ForEach(stufen) { s in
+                            VStack(alignment: .leading) {
+                                if s.istOriginal { Text("Original") } else { Text(verbatim: s.id) }
+                                Text(zusatz(s)).font(.caption).foregroundStyle(.secondary)
+                            }
+                            .tag(s.id)
+                        }
+                    }
+                    .pickerStyle(.inline)
+                    .labelsHidden()
+                }
+                if gewaehlt?.istOriginal == false {
+                    Section {
+                        Picker("Wann?", selection: $dringend) {
+                            Text("Dringend").tag(true)
+                            Text("Hat Zeit").tag(false)
+                        }
+                        .pickerStyle(.segmented)
+                    } header: {
+                        Text("Wann?")
+                    } footer: {
+                        if dringend {
+                            Text("Sofort vorbereiten")
+                        } else {
+                            Text("Nachts vorbereiten, wenn der Server sonst nichts zu tun hat")
+                        }
+                    }
+                }
+            }
+            .navigationTitle(Text("Herunterladen"))
+            #if os(iOS)
+            .navigationBarTitleDisplayMode(.inline)
+            #endif
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Abbrechen") { schliessen() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Herunterladen") {
+                        if let g = gewaehlt { los(g, dringend) }
+                    }
+                    .disabled(gewaehlt == nil)
+                }
+            }
+            .onAppear {
+                if stufeId.isEmpty { stufeId = stufen.first { !$0.istOriginal }?.id ?? stufen.first?.id ?? "" }
+            }
+        }
+        .presentationDetents([.medium, .large])
+    }
+
+    private func zusatz(_ s: DownloadStufe) -> String {
+        var teile: [String] = []
+        if s.istOriginal { teile.append(String(localized: "Originaldatei, sofort", bundle: .bobine, locale: .bobine)) }
+        if s.erwartet > 0 {
+            teile.append(String(localized: "etwa \(Downloads.groesseText(s.erwartet))", bundle: .bobine, locale: .bobine))
+        }
+        return teile.joined(separator: " · ")
     }
 }

@@ -5580,6 +5580,62 @@
           }
         }
       }
+    },
+    "Der Server hat den vorbereiteten Download nicht mehr. Bitte noch einmal laden.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der Server hat den vorbereiteten Download nicht mehr. Bitte noch einmal laden."
+          }
+        },
+        "de-AT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der Server hat den vorbereiteten Download nicht mehr. Bitte noch einmal laden."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The server no longer has the prepared download. Please download it again."
+          }
+        },
+        "en-GB": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The server no longer has the prepared download. Please download it again."
+          }
+        }
+      }
+    },
+    "Das Vorbereiten auf dem Server hat nicht geklappt.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das Vorbereiten auf dem Server hat nicht geklappt."
+          }
+        },
+        "de-AT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das Vorbereiten auf dem Server hat nicht geklappt."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preparing the file on the server didn’t work."
+          }
+        },
+        "en-GB": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preparing the file on the server didn’t work."
+          }
+        }
+      }
     }
   },
   "version": "1.0"
