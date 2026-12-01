@@ -2746,6 +2746,34 @@
         }
       }
     },
+    "Auf dem anderen Gerät unter „Sitzung beitreten“ eingeben:" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auf dem anderen Gerät unter „Sitzung beitreten“ eingeben:"
+          }
+        },
+        "de-AT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auf dem anderen Gerät unter „Sitzung beitreten“ eingeben:"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "On the other device, enter this under “Join Session”:"
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "On the other device, enter this under “Join Session”:"
+          }
+        }
+      }
+    },
     "Auf der Titelseite eines Films oder einer Folge lädst du ihn für unterwegs." : {
       "localizations" : {
         "de" : {
@@ -3306,6 +3334,34 @@
         }
       }
     },
+    "Beitreten" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beitreten"
+          }
+        },
+        "de-AT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beitreten"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Join"
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Join"
+          }
+        }
+      }
+    },
     "Belegt" : {
       "localizations" : {
         "de" : {
@@ -3810,6 +3866,34 @@
         }
       }
     },
+    "Code erzeugen" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Code erzeugen"
+          }
+        },
+        "de-AT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Code erzeugen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Create Code"
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Create Code"
+          }
+        }
+      }
+    },
     "Code vom Fernseher" : {
       "localizations" : {
         "de" : {
@@ -3862,6 +3946,34 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Computer"
+          }
+        }
+      }
+    },
+    "Dabei" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dabei"
+          }
+        },
+        "de-AT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dabei"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Watching"
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Watching"
           }
         }
       }
@@ -4314,6 +4426,34 @@
         }
       }
     },
+    "Den Code zeigt das Gerät, auf dem der Film läuft, unter „Gemeinsam schauen“." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Den Code zeigt das Gerät, auf dem der Film läuft, unter „Gemeinsam schauen“."
+          }
+        },
+        "de-AT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Den Code zeigt das Gerät, auf dem der Film läuft, unter „Gemeinsam schauen“."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The device that’s playing the title shows the code under “Watch Together”."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The device that’s playing the title shows the code under “Watch Together”."
+          }
+        }
+      }
+    },
     "Den Fingerabdruck tippen die Apps ein, wenn sie den Server von unterwegs erreichen sollen. Er ist kein Geheimnis." : {
       "localizations" : {
         "de" : {
@@ -4366,6 +4506,90 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "The owner sees the title and who requested it — nothing else."
+          }
+        }
+      }
+    },
+    "Der Code gilt 15 Minuten." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Code gilt 15 Minuten."
+          }
+        },
+        "de-AT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Code gilt 15 Minuten."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The code is valid for 15 minutes."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The code is valid for 15 minutes."
+          }
+        }
+      }
+    },
+    "Der Code hat sechs Ziffern." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Code hat sechs Ziffern."
+          }
+        },
+        "de-AT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Code hat sechs Ziffern."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The code has six digits."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The code has six digits."
+          }
+        }
+      }
+    },
+    "Der Code ist abgelaufen." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Code ist abgelaufen."
+          }
+        },
+        "de-AT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Code ist abgelaufen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The code has expired."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The code has expired."
           }
         }
       }
@@ -4454,6 +4678,34 @@
         }
       }
     },
+    "Die gemeinsame Sitzung ist beendet." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die gemeinsame Sitzung ist beendet."
+          }
+        },
+        "de-AT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die gemeinsame Sitzung ist beendet."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The Watch Together session has ended."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The Watch Together session has ended."
+          }
+        }
+      }
+    },
     "Die Schlüssel werden nie wieder angezeigt — nur, ob einer eingerichtet ist." : {
       "localizations" : {
         "de" : {
@@ -4478,6 +4730,34 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Keys are never shown again — only whether one is set up."
+          }
+        }
+      }
+    },
+    "Die Sitzung ist beendet: Wer sie gestartet hat, schaut nicht mehr." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Sitzung ist beendet: Wer sie gestartet hat, schaut nicht mehr."
+          }
+        },
+        "de-AT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Sitzung ist beendet: Wer sie gestartet hat, schaut nicht mehr."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The session has ended because the person who started it stopped watching."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The session has ended because the person who started it stopped watching."
           }
         }
       }
@@ -4898,6 +5178,34 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Downloads: %lld"
+          }
+        }
+      }
+    },
+    "du" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "du"
+          }
+        },
+        "de-AT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "du"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "you"
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "you"
           }
         }
       }
@@ -6974,6 +7282,90 @@
         }
       }
     },
+    "Gemeinsam schauen" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gemeinsam schauen"
+          }
+        },
+        "de-AT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gemeinsam schauen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Watch Together"
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Watch Together"
+          }
+        }
+      }
+    },
+    "Gemeinsam schauen erlauben" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gemeinsam schauen erlauben"
+          }
+        },
+        "de-AT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gemeinsam schauen erlauben"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Allow Watch Together"
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Allow Watch Together"
+          }
+        }
+      }
+    },
+    "Gemeinsam schauen wurde ausgeschaltet." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gemeinsam schauen wurde ausgeschaltet."
+          }
+        },
+        "de-AT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gemeinsam schauen wurde ausgeschaltet."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Watch Together was turned off."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Watch Together was turned off."
+          }
+        }
+      }
+    },
     "Geprüft, aber nichts gefunden. Liegen die Dateien wirklich hier — und sind es Videodateien? Unterordner liest Bobine mit." : {
       "localizations" : {
         "de" : {
@@ -7866,6 +8258,34 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Subtitle Size"
+          }
+        }
+      }
+    },
+    "hat gestartet" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "hat gestartet"
+          }
+        },
+        "de-AT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "hat gestartet"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "started it"
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "started it"
           }
         }
       }
@@ -10477,6 +10897,34 @@
         }
       }
     },
+    "Mit einem Code schauen mehrere Profile denselben Titel gleichzeitig. Bobine merkt sich danach nichts davon. Ausschalten beendet laufende Sitzungen." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mit einem Code schauen mehrere Profile denselben Titel gleichzeitig. Bobine merkt sich danach nichts davon. Ausschalten beendet laufende Sitzungen."
+          }
+        },
+        "de-AT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mit einem Code schauen mehrere Profile denselben Titel gleichzeitig. Bobine merkt sich danach nichts davon. Ausschalten beendet laufende Sitzungen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "With a code, several profiles can watch the same title at the same time. Bobine keeps no record of it afterwards. Turning it off ends any running sessions."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "With a code, several profiles can watch the same title at the same time. Bobine keeps no record of it afterwards. Turning it off ends any running sessions."
+          }
+        }
+      }
+    },
     "Mit PIN oder Passwort kann niemand sonst im Haushalt dein Profil öffnen. Von unterwegs geht die Anmeldung nur mit Schutz." : {
       "localizations" : {
         "de" : {
@@ -11089,6 +11537,34 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "New Lock"
+          }
+        }
+      }
+    },
+    "Neuen Code zeigen" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neuen Code zeigen"
+          }
+        },
+        "de-AT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neuen Code zeigen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show New Code"
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show New Code"
           }
         }
       }
@@ -13333,6 +13809,34 @@
         }
       }
     },
+    "Schaut zusammen, jeder an seinem Gerät: Abspielen, Pause und Spulen gelten für alle." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schaut zusammen, jeder an seinem Gerät: Abspielen, Pause und Spulen gelten für alle."
+          }
+        },
+        "de-AT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schaut zusammen, jeder an seinem Gerät: Abspielen, Pause und Spulen gelten für alle."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Watch together, each on your own device: play, pause and skipping apply to everyone."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Watch together, each on your own device: play, pause and skipping apply to everyone."
+          }
+        }
+      }
+    },
     "Schutz" : {
       "localizations" : {
         "de" : {
@@ -13861,6 +14365,90 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Checking GitHub…"
+          }
+        }
+      }
+    },
+    "Sitzung beenden" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sitzung beenden"
+          }
+        },
+        "de-AT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sitzung beenden"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "End Session"
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "End Session"
+          }
+        }
+      }
+    },
+    "Sitzung beitreten" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sitzung beitreten"
+          }
+        },
+        "de-AT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sitzung beitreten"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Join Session"
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Join Session"
+          }
+        }
+      }
+    },
+    "Sitzung verlassen" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sitzung verlassen"
+          }
+        },
+        "de-AT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sitzung verlassen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Leave Session"
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Leave Session"
           }
         }
       }
@@ -15460,6 +16048,34 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Connect"
+          }
+        }
+      }
+    },
+    "Verbindet …" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verbindet …"
+          }
+        },
+        "de-AT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verbindet …"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connecting …"
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connecting …"
           }
         }
       }

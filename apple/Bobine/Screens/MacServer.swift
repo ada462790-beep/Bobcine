@@ -76,6 +76,9 @@ struct ServerEinstellungenView: View {
                         Text("Gilt für alle Profile, die unter Einstellungen keine eigene Sprache gewählt haben, und für die Anmeldung. Wer selbst eine wählt, behält sie.")
                     }
                 }
+
+                // Gemeinsam schauen an oder aus (Zusammen.swift).
+                ZusammenVerwaltungAbschnitt()
             }
 
             if let quellen {

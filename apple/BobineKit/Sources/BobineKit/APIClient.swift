@@ -301,6 +301,14 @@ public actor APIClient {
         return comps.url!
     }
 
+    /// Ein WebSocket über dieselbe Verbindung wie alle Anfragen — samt
+    /// festgenageltem Zertifikat. Für „Gemeinsam schauen" (Zusammen.swift).
+    func webSocket(_ path: String, _ query: [String: String] = [:]) -> URLSessionWebSocketTask {
+        var comps = URLComponents(url: url(path, query), resolvingAgainstBaseURL: false)!
+        comps.scheme = comps.scheme == "https" ? "wss" : "ws"  // sprache: fest (Schema)
+        return session.webSocketTask(with: comps.url!)
+    }
+
     /// `roh` schickt Bytes so, wie sie sind, mit ihrer Art — für das
     /// Profilbild, das der Server selbst verkleinert. Sonst geht `body`
     /// als JSON.

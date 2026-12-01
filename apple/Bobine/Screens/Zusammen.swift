@@ -1,0 +1,317 @@
+// Bobine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobine-Autoren
+//
+// Veröffentlicht unter der GNU Affero General Public License v3.0.
+// Der vollständige Text steht in der Datei LICENSE.
+// SPDX-License-Identifier: AGPL-3.0-only
+
+import SwiftUI
+import BobineKit
+
+// Gemeinsam schauen auf iPhone, iPad und Mac (BobineKit/Zusammen.swift).
+//
+// Im Player ein Knopf: Code erzeugen, Code und Teilnehmer sehen, beenden.
+// In der Suche „Sitzung beitreten". `zusammenAbgleich` hängt den Player an
+// die Sitzung — Abspielen, Pause und Sprünge gehen dann an alle.
+
+@MainActor private var hier: ZusammenHier { .geteilt }
+
+extension View {
+    /// Den Player der Wiedergabe an eine laufende Sitzung hängen.
+    @MainActor func zusammenAbgleich(_ playback: Playback?) -> some View {
+        modifier(ZusammenAbgleich(playback: playback))
+    }
+}
+
+@MainActor
+private struct ZusammenAbgleich: ViewModifier {
+    let playback: Playback?
+    /// Für welchen Titel dieser Player als offen gemeldet ist.
+    @State private var gemeldet: String?
+
+    private struct Kennung: Equatable {
+        let item: String?
+        let player: ObjectIdentifier?
+        let sitzung: ObjectIdentifier?
+    }
+
+    func body(content: Content) -> some View {
+        content
+            .task(id: Kennung(item: playback?.item?.id,
+                              player: playback?.player.map { ObjectIdentifier($0) },
+                              sitzung: hier.sitzung.map { ObjectIdentifier($0) })) {
+                let itemId = playback?.item?.id
+                if gemeldet != itemId {
+                    if let alt = gemeldet { hier.playerZu(alt) }
+                    if let itemId { hier.playerOffen(itemId) }
+                    gemeldet = itemId
+                }
+                guard let s = hier.sitzung, let itemId else { return }
+                // Ein anderer Titel läuft: Die Sitzung gehörte zum alten.
+                guard s.itemId == itemId else { hier.verlassen(); return }
+                s.anbinden(playback?.player)
+            }
+            .onDisappear {
+                if let g = gemeldet { hier.playerZu(g) }
+                gemeldet = nil
+            }
+            .alert(Text("Gemeinsam schauen"), isPresented: Binding(
+                get: { hier.endeGrund != nil },
+                set: { if !$0 { hier.endeGrund = nil } })) {
+                Button("OK") { hier.endeGrund = nil }
+            } message: {
+                Text(zusammenEndeText(hier.endeGrund))
+            }
+    }
+}
+
+/// Warum eine Sitzung endete, in Worten.
+func zusammenEndeText(_ grund: String?) -> LocalizedStringKey {
+    switch grund {
+    case "aus": return "Gemeinsam schauen wurde ausgeschaltet."
+    case "gastgeber": return "Die Sitzung ist beendet: Wer sie gestartet hat, schaut nicht mehr."
+    default: return "Die gemeinsame Sitzung ist beendet."
+    }
+}
+
+/// Der Knopf im Player.
+@MainActor
+struct ZusammenKnopf: View {
+    @Environment(Session.self) private var session
+    let playback: Playback
+    @State private var tafel = false
+
+    var body: some View {
+        Group {
+            if let item = playback.item, item.kind == "movie" || item.kind == "episode",
+               hier.an == true || hier.sitzung != nil {
+                let aktiv = hier.sitzung?.itemId == item.id
+                Button { tafel = true } label: {
+                    Image(systemName: aktiv ? "person.2.fill" : "person.2")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(aktiv ? Theme.accent : .white)
+                        .frame(width: 42, height: 42)
+                        .background(Circle().fill(.black.opacity(0.45)))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(Text("Gemeinsam schauen"))
+                .sheet(isPresented: $tafel) {
+                    ZusammenTafel(playback: playback).environment(session)
+                }
+            }
+        }
+        .task { await hier.anFragen(session.client) }
+    }
+}
+
+/// Code, Teilnehmer, beenden.
+@MainActor
+private struct ZusammenTafel: View {
+    @Environment(Session.self) private var session
+    @Environment(\.dismiss) private var dismiss
+    let playback: Playback
+    @State private var fehler: String?
+    @State private var laeuft = false
+
+    private var sitzung: ZusammenSitzung? {
+        hier.sitzung.flatMap { $0.itemId == playback.item?.id ? $0 : nil }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text("Gemeinsam schauen").font(.title2.weight(.semibold))
+            if let s = sitzung {
+                if s.gastgeber {
+                    if s.codeGueltig {
+                        Text("Auf dem anderen Gerät unter „Sitzung beitreten“ eingeben:")
+                            .font(.callout).foregroundStyle(Theme.label2)
+                        Text(verbatim: ZusammenSitzung.codeAnzeige(s.code))
+                            .font(.system(size: 44, weight: .bold, design: .rounded)).monospacedDigit()
+                            .accessibilityLabel(Text(verbatim: (s.code ?? "").map(String.init).joined(separator: " ")))
+                        Text("Der Code gilt 15 Minuten.").font(.caption).foregroundStyle(Theme.label2)
+                    } else {
+                        Text("Der Code ist abgelaufen.").foregroundStyle(Theme.label2)
+                        Button("Neuen Code zeigen") { s.codeAnfordern() }
+                    }
+                }
+                Text("Dabei").font(.headline)
+                if s.teilnehmer.isEmpty {
+                    Text("Verbindet …").foregroundStyle(Theme.label2)
+                }
+                ForEach(s.teilnehmer) { t in
+                    HStack(spacing: 6) {
+                        Text(verbatim: t.name)
+                        if t.gastgeber { Text("hat gestartet").foregroundStyle(Theme.label2) }
+                        if t.ich { Text("du").foregroundStyle(Theme.label2) }
+                    }
+                }
+                HStack {
+                    Button("Zurück") { dismiss() }.buttonStyle(QuietButtonStyle())
+                    Button(s.gastgeber ? "Sitzung beenden" : "Sitzung verlassen") {
+                        hier.verlassen()
+                        dismiss()
+                    }
+                    .buttonStyle(QuietButtonStyle())
+                }
+            } else {
+                Text("Schaut zusammen, jeder an seinem Gerät: Abspielen, Pause und Spulen gelten für alle.")
+                    .foregroundStyle(Theme.label2)
+                if let fehler { Text(verbatim: fehler).foregroundStyle(Theme.bad) }
+                HStack {
+                    Button("Abbrechen") { dismiss() }.buttonStyle(QuietButtonStyle())
+                    Button("Code erzeugen") { Task { await anlegen() } }
+                        .buttonStyle(QuietButtonStyle())
+                        .disabled(laeuft)
+                }
+            }
+        }
+        .padding(28)
+        .frame(minWidth: 320, maxWidth: 480, alignment: .leading)
+        .task(id: sitzung.map { ObjectIdentifier($0) }) {
+            // Als Gastgeber: einen frischen Code holen, falls der alte abgelaufen ist.
+            if let s = sitzung, s.gastgeber { s.codeAnfordern() }
+        }
+    }
+
+    private func anlegen() async {
+        guard let item = playback.item else { return }
+        laeuft = true
+        defer { laeuft = false }
+        let pos = Int64((playback.currentTime * 1000).rounded())
+        do {
+            let a = try await session.client.zusammenAnlegen(itemId: item.id, positionMs: max(0, pos),
+                                                             pausiert: !playback.isPlaying)
+            hier.starten(client: session.client, antwort: a, gastgeber: true)
+            hier.sitzung?.anbinden(playback.player)
+            fehler = nil
+        } catch {
+            fehler = error.localizedDescription
+        }
+    }
+}
+
+/// „Sitzung beitreten" — auf der Seite „Suchen".
+@MainActor
+struct ZusammenBeitretenKnopf: View {
+    @Environment(Session.self) private var session
+    @Environment(\.abspielen) private var abspielen
+    @State private var offen = false
+    /// Der Titel der Sitzung — abgespielt, sobald das Blatt zu ist.
+    @State private var titel: Item?
+
+    var body: some View {
+        Group {
+            if hier.an == true {
+                Button("Sitzung beitreten") { offen = true }
+                    .buttonStyle(QuietButtonStyle())
+                    .sheet(isPresented: $offen, onDismiss: {
+                        // Wo der Film gerade steht, übernimmt der Abgleich gleich nach dem Start.
+                        if let t = titel { abspielen?(Abspielstart(item: t)) }
+                        titel = nil
+                    }) {
+                        ZusammenBeitreten { titel = $0 }.environment(session)
+                    }
+            }
+        }
+        .task { await hier.anFragen(session.client) }
+    }
+}
+
+@MainActor
+private struct ZusammenBeitreten: View {
+    @Environment(Session.self) private var session
+    @Environment(\.dismiss) private var dismiss
+    let beigetreten: (Item) -> Void
+    @State private var code = ""
+    @State private var fehler: String?
+    @State private var laeuft = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text("Sitzung beitreten").font(.title2.weight(.semibold))
+            TextField("Code", text: $code)
+                .font(.system(size: 30, weight: .semibold, design: .rounded)).monospacedDigit()
+                #if os(iOS)
+                .textContentType(.oneTimeCode)
+                .keyboardType(.numberPad)
+                #endif
+                .onChange(of: code) { _, neu in
+                    let z = String(neu.filter(\.isNumber).prefix(6))
+                    let schoen = z.count > 3 ? String(z.prefix(3)) + " " + String(z.dropFirst(3)) : z
+                    if schoen != neu { code = schoen }
+                }
+                .onSubmit { Task { await beitreten() } }
+            Text("Den Code zeigt das Gerät, auf dem der Film läuft, unter „Gemeinsam schauen“.")
+                .font(.footnote).foregroundStyle(Theme.label2)
+            if let fehler { Text(verbatim: fehler).foregroundStyle(Theme.bad) }
+            HStack {
+                Button("Abbrechen") { dismiss() }.buttonStyle(QuietButtonStyle())
+                Button("Beitreten") { Task { await beitreten() } }
+                    .buttonStyle(QuietButtonStyle())
+                    .disabled(laeuft)
+            }
+        }
+        .padding(28)
+        .frame(minWidth: 320, maxWidth: 480, alignment: .leading)
+    }
+
+    private func beitreten() async {
+        let ziffern = code.filter(\.isNumber)
+        guard ziffern.count == 6 else {
+            fehler = String(localized: "Der Code hat sechs Ziffern.", bundle: .bobine, locale: .bobine)
+            return
+        }
+        laeuft = true
+        defer { laeuft = false }
+        do {
+            let a = try await session.client.zusammenBeitreten(code: ziffern)
+            let titel = try await session.client.item(a.itemId).item
+            hier.starten(client: session.client, antwort: a, gastgeber: false)
+            beigetreten(titel)
+            dismiss()
+        } catch {
+            fehler = error.localizedDescription
+        }
+    }
+}
+
+#if os(macOS)
+/// Verwaltung am Mac: „Gemeinsam schauen" erlauben oder abschalten. Nur
+/// der Besitzer (und wer Vollzugriff hat) darf es ändern.
+@MainActor
+struct ZusammenVerwaltungAbschnitt: View {
+    @Environment(Session.self) private var session
+    @State private var stand: ZusammenVerwaltung?
+    @State private var meldung: String?
+
+    var body: some View {
+        Section {
+            if let stand {
+                Toggle("Gemeinsam schauen erlauben", isOn: Binding(
+                    get: { stand.an },
+                    set: { neu in Task { await setzen(neu) } }))
+                if let meldung { Text(verbatim: meldung).font(.caption).foregroundStyle(Theme.bad) }
+            } else {
+                ProgressView()
+            }
+        } header: {
+            Text("Gemeinsam schauen")
+        } footer: {
+            Text("Mit einem Code schauen mehrere Profile denselben Titel gleichzeitig. Bobine merkt sich danach nichts davon. Ausschalten beendet laufende Sitzungen.")
+        }
+        .task {
+            stand = try? await session.verwaltet { try await session.client.adminZusammen() }
+        }
+    }
+
+    private func setzen(_ an: Bool) async {
+        do {
+            stand = try await session.verwaltet { try await session.client.adminZusammenSetzen(an: an) }
+            hier.an = stand?.an
+            meldung = nil
+        } catch {
+            meldung = error.localizedDescription
+        }
+    }
+}
+#endif
