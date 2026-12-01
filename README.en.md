@@ -6,8 +6,9 @@
 # Bobcine
 
 *[Deutsche, ausführliche Fassung](README.md)* — the German README is the
-complete documentation; this page is a short English summary. Bobcine was
-called **Lumen** until late 2026 — see [Lumen is now Bobcine](#lumen-is-now-bobcine).
+complete documentation; this page is a short English summary. Website:
+[bobcine.com](https://bobcine.com). Bobcine was called **Bobine** (and
+**Lumen** before that) — see [Bobine is now Bobcine](#bobine-is-now-bobcine).
 
 Bobcine is your own streaming service at home. Movies and shows from your
 own disks, on every device in the house — calm, tidy, with an interface
@@ -182,31 +183,45 @@ containers, via the router, with `X-Forwarded-For` or via the relay still
 count as away. A public IPv6 address never counts as home either — open
 Bobcine via the NAS's IPv4 address at home.
 
-### Lumen is now Bobcine
+### Bobine is now Bobcine
 
-Bobcine used to be called **Lumen** (repository `lumen-media`, image
-`ghcr.io/ada462790-beep/lumen-media`). **Existing installations keep
-running and keep getting updates** — nothing has to change right away:
+Bobcine was called **Bobine** until December 2026 (repository `Bobine`,
+image `ghcr.io/ada462790-beep/bobine`) and **Lumen** before that
+(repository `lumen-media`, image `ghcr.io/ada462790-beep/lumen-media`).
+The project website is [bobcine.com](https://bobcine.com). **Existing
+installations keep running and keep getting updates** — nothing has to
+change right away:
 
-- Every release is pushed under both image names,
-  `ghcr.io/ada462790-beep/bobcine` and `ghcr.io/ada462790-beep/lumen-media`
-  (relay: `bobcine-relay` and `lumen-media-relay`). Admin › Updates shows a
-  hint while a container still runs the old name.
-- Environment variables are now `BOBCINE_…`; the old `LUMEN_…` names still
-  work (`BOBCINE_…` wins if both are set).
-- On first start Bobcine renames `lumen.db` (with `-wal`/`-shm`) to
-  `bobcine.db` and the backups `sicherungen/lumen-N.db` to `bobcine-N.db`,
-  after closing the database cleanly. The data folder stays where it is.
-- Service and container name (`lumen`), folders and port 8097 may stay;
-  `docker exec lumen lumen zuruecksetzen` still works.
-- The Android and Apple apps have new app IDs: install the new one next to
-  the old, then uninstall the old one and add your server again. The
-  Windows app updates itself as before; the Bobcine setup takes over the
-  server list and sign-ins and removes the old Lumen app.
+- Every release is pushed (and signed) under all image names,
+  `ghcr.io/ada462790-beep/bobcine`, `…/bobine` and `…/lumen-media`
+  (relay: `bobcine-relay`, `bobine-relay` and `lumen-media-relay`), so
+  Watchtower keeps finding updates. Admin › Updates shows a hint while a
+  container still runs an old name.
+- Environment variables are now `BOBCINE_…`; the old `BOBINE_…` and
+  `LUMEN_…` names still work (`BOBCINE_…` wins, then `BOBINE_…`, then
+  `LUMEN_…`).
+- On first start Bobcine renames `bobine.db` (or `lumen.db`, with
+  `-wal`/`-shm` and companion files) to `bobcine.db` and the backups
+  `sicherungen/bobine-N.db` to `bobcine-N.db`, after closing the database
+  cleanly. The data folder stays where it is.
+- Service and container name (`bobine`, `lumen`), folders and port 8097 may
+  stay; `docker exec bobine bobine zuruecksetzen` still works.
+- Servers up to v0.1.42 check `ada462790-beep/bobine` for updates; GitHub
+  redirects the old repository address, and releases carry the packages
+  under the old names for a while, so they update without any action.
+- The Android, iPhone/iPad and Apple TV apps have new app IDs
+  (`org.bobcine.app`, `org.bobcine.tv`, `org.bobcine.app.tv`): install the
+  new one next to the old, then uninstall the old one and add your server
+  again. Invite links with `bobine://` and `lumen://` still open the new
+  app. On the Mac, the Bobcine app takes over the Bobine app's server list,
+  settings and downloads (you sign in once more). The Windows app updates
+  itself as before; the Bobcine setup takes over the server list and
+  sign-ins and removes the old Bobine (or Lumen) app and its shortcuts.
 
 To switch (one line, data stays): in your existing `docker-compose.yml`
-replace `ghcr.io/ada462790-beep/lumen-media:latest` (or the very old,
-private `ghcr.io/ada462790-beep/lumen:latest`) with
+replace `ghcr.io/ada462790-beep/bobine:latest` (or
+`ghcr.io/ada462790-beep/lumen-media:latest`, or the very old, private
+`ghcr.io/ada462790-beep/lumen:latest`) with
 `ghcr.io/ada462790-beep/bobcine:latest` and recreate the container. Don't
 copy the new template over an existing one — it uses different folders.
 
@@ -337,9 +352,9 @@ image yet); details are in the log of container `bobcine-aktualisierer`.
 Every image is signed with [cosign](https://docs.sigstore.dev/), keyless:
 GitHub attests that exactly the `abbilder.yml` workflow in this repository
 built it, and the signature is recorded in Sigstore's public transparency
-log. This covers all names — `bobcine`, `lumen-media`, `bobcine-relay` and
-`lumen-media-relay` — from the first release after this change; older
-images are unsigned.
+log. This covers all names — `bobcine`, `bobine`, `lumen-media`,
+`bobcine-relay`, `bobine-relay` and `lumen-media-relay`; images from before
+signing was introduced are unsigned.
 
 The updater (Watchtower) **cannot** verify signatures; it pulls whatever
 the tag points to (as of December 2026, including the maintained fork by

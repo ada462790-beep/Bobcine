@@ -37,7 +37,7 @@ Auf Linux ist `bobcine` dynamisch gegen die C-Bibliothek des Systems gelinkt
 Sinne der GPL. Auf Windows kommen Laufzeitteile von MinGW-w64 dazu
 (GCC Runtime Library Exception bzw. MIT/ZPL), die das erlauben.
 
-## 2. Docker-Abbild `bobcine` (früher `lumen-media`)
+## 2. Docker-Abbild `bobcine` (früher `bobine`, davor `lumen-media`)
 
 Das Abbild beruht auf **Alpine Linux 3.22** (`alpine:3.22`). Ausser der
 Bobcine-Binärdatei und `docker-start.sh` stammt alles aus den Paketen von
@@ -86,7 +86,7 @@ machen. Das Abbild nennt dafür:
 Siehe auch die offenen Punkte unten: Ein Verweis auf fremde Server erfüllt
 GPL-2.0 §3 streng genommen nicht ganz.
 
-**Vermittler-Abbild `bobcine-relay`** (früher `lumen-media-relay`): `scratch` ohne Alpine-Pakete;
+**Vermittler-Abbild `bobcine-relay`** (früher `bobine-relay`, davor `lumen-media-relay`): `scratch` ohne Alpine-Pakete;
 enthält nur `bobcine-relay` (Go, BSD-3-Clause, AGPL), `LICENSE` und
 `THIRD_PARTY.md`.
 

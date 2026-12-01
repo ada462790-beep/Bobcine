@@ -22,9 +22,11 @@ deutschen und der englischen Fassung gilt die deutsche.
   dieser Vereinbarung zustimmt.
 - **„Die Bobcine-Autoren"** sind die Personen, die das Projekt Bobcine
   betreuen und das Repository `github.com/ada462790-beep/bobcine`
-  verwalten, sowie ihre Rechtsnachfolger. Das Projekt hiess bis Ende 2026
-  „Lumen" (Repository `lumen-media`), die Autoren „die Lumen-Autoren";
-  eine damals erteilte Zustimmung gilt unverändert für Bobcine.
+  verwalten, sowie ihre Rechtsnachfolger. Das Projekt hiess bis Dezember
+  2026 „Bobine" (Repository `Bobine`), die Autoren „die Bobine-Autoren",
+  und davor bis Ende 2026 „Lumen" (Repository `lumen-media`), die Autoren
+  „die Lumen-Autoren"; eine damals erteilte Zustimmung gilt unverändert für
+  Bobcine.
 - **„Beitrag"** ist jedes urheberrechtlich geschützte Werk – Quelltext,
   Übersetzung, Text, Grafik oder anderes –, das du absichtlich zur Aufnahme
   in Bobcine einreichst, insbesondere über einen Pull-Request, ein Issue oder
@@ -129,9 +131,10 @@ prevails.
 - **"The Bobcine authors"** ("Die Bobcine-Autoren") means the people who
   maintain the Bobcine project and administer the repository
   `github.com/ada462790-beep/bobcine`, and their legal successors. The
-  project was called "Lumen" until late 2026 (repository `lumen-media`),
-  its authors "the Lumen authors"; consent given back then continues to
-  apply to Bobcine unchanged.
+  project was called "Bobine" until December 2026 (repository `Bobine`),
+  its authors "the Bobine authors", and "Lumen" before that (repository
+  `lumen-media`), its authors "the Lumen authors"; consent given back then
+  continues to apply to Bobcine unchanged.
 - **"Contribution"** means any work protected by copyright – source code,
   translation, text, graphics or anything else – that you intentionally
   submit for inclusion in Bobcine, in particular through a pull request, an

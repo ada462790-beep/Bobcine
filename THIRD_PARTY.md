@@ -37,7 +37,7 @@ the release archive, musl in the image) – System Libraries in the GPL sense.
 On Windows, MinGW-w64 runtime parts are added (GCC Runtime Library Exception
 or MIT/ZPL), which permit this.
 
-## 2. Docker image `bobcine` (formerly `lumen-media`)
+## 2. Docker image `bobcine` (formerly `bobine`, before that `lumen-media`)
 
 The image is based on **Alpine Linux 3.22** (`alpine:3.22`). Apart from the
 Bobcine binary and `docker-start.sh`, everything comes from Alpine packages.
@@ -86,7 +86,7 @@ image points to:
 See the open points below: pointing to someone else's server does not fully
 satisfy GPL-2.0 section 3 in the strict reading.
 
-**Relay image `bobcine-relay`** (formerly `lumen-media-relay`): `scratch`, no Alpine packages; contains
+**Relay image `bobcine-relay`** (formerly `bobine-relay`, before that `lumen-media-relay`): `scratch`, no Alpine packages; contains
 only `bobcine-relay` (Go, BSD-3-Clause, AGPL), `LICENSE` and `THIRD_PARTY.md`.
 
 ## 3. Web UI (`server/cmd/bobcine/web`)

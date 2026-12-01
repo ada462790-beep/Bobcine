@@ -343,6 +343,15 @@ IP-Adresse im Heimnetz (einen Namen wie `nas.local` löst das iPhone dafür
 selbst auf) oder https mit einem echten Namen. Von unterwegs geht es nicht.
 Am Mac und auf dem Apple TV gibt es kein Chromecast und kein Cast-SDK.
 
+## Die Webseite bobcine.com
+
+Bobcine hat eine Webseite, [bobcine.com](https://bobcine.com). Server und
+Apps nennen sie unter „Über Bobcine“ nur als Link: Weder der Server noch
+eine App fragen dort von selbst an — keine Abfragen, keine Statistik, keine
+Update-Prüfung. Eine Verbindung dorthin entsteht nur, wenn du den Link selbst
+anklickst. Nach neuen Fassungen sieht der Server (wenn eingeschaltet) und
+die Windows-App bei GitHub nach, nicht bei bobcine.com.
+
 ## Woran du das prüfen kannst
 
 Der Quelltext liegt offen. Die wichtigsten Stellen:

@@ -28,6 +28,7 @@ from reportlab.platypus import (Image, KeepTogether, PageBreak, Paragraph, Prefo
 HIER = os.path.dirname(os.path.abspath(__file__))
 ZIEL = os.path.join(HIER, "..", "Bobcine-Installationsanleitung.pdf")
 REPO = "https://github.com/ada462790-beep/bobcine"
+WEBSEITE = "https://bobcine.com"
 # Die Wortmarke (Spule + „Bobcine") für helle Flächen, aus
 # docs/bobcine-wortmarke.svg gerendert:
 #   rsvg-convert -h 240 docs/bobcine-wortmarke.svg -o docs/anleitung/bobcine-wortmarke.png
@@ -186,10 +187,12 @@ def inhalt():
             "Familie. Diese Anleitung führt Schritt für Schritt durch die Einrichtung "
             "auf einem Synology-NAS, ganz ohne Terminal."),
           Spacer(1, 6 * mm),
-          P(f"Quellcode, Fragen und die neueste Fassung dieser Anleitung: "
+          P(f"Webseite: <link href='{WEBSEITE}' color='#0a84ff'>{WEBSEITE}</link> · "
+            f"Quellcode, Fragen und die neueste Fassung dieser Anleitung: "
             f"<link href='{REPO}' color='#0a84ff'>{REPO}</link>"),
           Spacer(1, 8 * mm),
-          hinweis("<font face='%s'>Schon Lumen installiert?</font> Bobcine hiess früher Lumen. Eine bestehende "
+          hinweis("<font face='%s'>Schon Bobine oder Lumen installiert?</font> Bobcine hiess früher Bobine, "
+                  "davor Lumen. Eine bestehende "
                   "Installation läuft weiter und bekommt Updates wie bisher – nichts neu "
                   "einrichten. Wer umstellen will, trägt in der bestehenden docker-compose.yml "
                   "bei „image:“ <font face='%s'>ghcr.io/ada462790-beep/bobcine:latest</font> ein "
@@ -398,7 +401,7 @@ grep -qs BOBCINE_AKTUALISIERER_TOKEN /volume1/docker/bobcine/.env || \\
         "<b>Sicherung:</b> Bobcine sichert die Datenbank täglich in "
         "<font face='%s'>daten/sicherungen</font> (zwei Generationen). Wichtig zum Mitsichern, "
         "etwa mit Hyper Backup: der ganze Ordner <font face='%s'>daten</font> – vor allem "
-        "<font face='%s'>lumen.db</font>, <font face='%s'>sicherungen/</font> und, wenn du "
+        "<font face='%s'>bobcine.db</font>, <font face='%s'>sicherungen/</font> und, wenn du "
         "HTTPS oder den Fernzugriff nutzt, die beiden Zertifikatsdateien." % (MONO, MONO, MONO, MONO),
         "<b>Wiederherstellen:</b> <i>Verwaltung › Sicherung</i> zeigt jede Sicherung mit Datum und "
         "Uhrzeit.",

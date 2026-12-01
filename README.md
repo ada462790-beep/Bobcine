@@ -5,8 +5,8 @@
 
 # Bobcine
 
-*[English summary](README.en.md)* · *Bobcine hiess früher Lumen —
-[was das für bestehende Installationen heisst](#aus-lumen-wird-bobcine).*
+*[English summary](README.en.md)* · *[bobcine.com](https://bobcine.com)* · *Bobcine hiess früher Bobine, davor Lumen —
+[was das für bestehende Installationen heisst](#aus-bobine-wird-bobcine).*
 
 Dein eigener Streaming-Dienst für zu Hause. Filme und Serien von der
 eigenen Platte, auf jedem Gerät im Haus — ruhig, aufgeräumt, mit einer
@@ -56,8 +56,8 @@ für **amd64** (Intel/AMD) und **arm64** (64-Bit-ARM) — siehe
 
 Das Abbild ist öffentlich: **`ghcr.io/ada462790-beep/bobcine`**. Keine
 Anmeldung bei ghcr.io, kein Token — die mitgelieferte
-[`docker-compose.yml`](docker-compose.yml) genügt. Wer Bobcine schon mit dem
-früheren Namen Lumen betreibt: siehe [Aus Lumen wird Bobcine](#aus-lumen-wird-bobcine).
+[`docker-compose.yml`](docker-compose.yml) genügt. Wer Bobcine schon mit einem
+früheren Namen (Bobine, Lumen) betreibt: siehe [Aus Bobine wird Bobcine](#aus-bobine-wird-bobcine).
 
 ### Synology Schritt für Schritt (Container Manager, ohne SSH)
 
@@ -152,9 +152,10 @@ Reverse-Proxy), aus anderen Containern, über den Router, mit
 #### Wenn das Abbild nicht lädt
 
 - **Name prüfen:** Es heisst `ghcr.io/ada462790-beep/bobcine:latest`
-  (früher, und weiterhin gültig, `ghcr.io/ada462790-beep/lumen-media:latest`).
-  Das ganz alte Abbild `…/lumen` ohne `-media` gibt es nicht öffentlich
-  (siehe [Aus Lumen wird Bobcine](#aus-lumen-wird-bobcine)).
+  (früher, und weiterhin gültig, `ghcr.io/ada462790-beep/bobine:latest` und
+  `ghcr.io/ada462790-beep/lumen-media:latest`). Das ganz alte Abbild
+  `…/lumen` ohne `-media` gibt es nicht öffentlich
+  (siehe [Aus Bobine wird Bobcine](#aus-bobine-wird-bobcine)).
 - **„denied" oder „unauthorized"** heisst bei einem öffentlichen Abbild
   meist: Der Name ist falsch geschrieben, oder im Container Manager ist
   unter *Registry* noch eine alte Anmeldung mit abgelaufenem Token für
@@ -186,54 +187,73 @@ Aktualisieren: `sudo docker compose pull && sudo docker compose up -d`.
 - **Ohne Docker:** siehe [unten](#ohne-docker) — eine Datei, auch für
   32-Bit-ARM.
 
-### Aus Lumen wird Bobcine
+### Aus Bobine wird Bobcine
 
-Bobcine hiess bis Ende 2026 **Lumen** (Repository `lumen-media`, Abbild
-`ghcr.io/ada462790-beep/lumen-media`). **Eine bestehende Installation
-läuft unverändert weiter und bekommt weiter Updates** — nichts muss sofort
-umgestellt werden:
+Bobcine hiess bis Dezember 2026 **Bobine** (Repository `Bobine`, Abbild
+`ghcr.io/ada462790-beep/bobine`), davor bis Ende 2026 **Lumen**
+(Repository `lumen-media`, Abbild `ghcr.io/ada462790-beep/lumen-media`).
+Die Webseite des Projekts ist [bobcine.com](https://bobcine.com).
+**Eine bestehende Installation läuft unverändert weiter und bekommt weiter
+Updates** — nichts muss sofort umgestellt werden:
 
-- **Abbild:** Jede neue Fassung erscheint unter beiden Namen,
-  `ghcr.io/ada462790-beep/bobcine` und `ghcr.io/ada462790-beep/lumen-media`.
-  Der Aktualisierer und `pull_policy: always` finden Updates also auch
-  unter dem alten Namen. Läuft der Container noch unter dem alten, zeigt die
+- **Abbild:** Jede neue Fassung erscheint unter allen Namen,
+  `ghcr.io/ada462790-beep/bobcine`, `ghcr.io/ada462790-beep/bobine` und
+  `ghcr.io/ada462790-beep/lumen-media` (alle signiert). Der Aktualisierer
+  (Watchtower) und `pull_policy: always` finden Updates also auch unter
+  den alten Namen. Läuft der Container noch unter einem alten, zeigt die
   Verwaltung unter *Updates* einen Hinweis.
-- **Umgebungsvariablen:** Sie heissen jetzt `BOBCINE_…`. Die alten `LUMEN_…`
-  (etwa `LUMEN_ADDR`, `LUMEN_AKTUALISIERER_TOKEN` in der `.env`) gelten
-  weiter; steht beides da, gilt `BOBCINE_…`.
-- **Daten:** Beim ersten Start benennt Bobcine `lumen.db` (samt `-wal`/`-shm`
-  und `.vor-umbau`) in `bobcine.db` um und die Sicherungen
-  `sicherungen/lumen-N.db` in `bobcine-N.db` — vorher wird die Datenbank
-  sauber abgeschlossen. Der Datenordner selbst (`/data`, auf dem Synology
-  etwa `/volume1/docker/lumen/daten`) bleibt, wo er ist. Anmeldungen,
-  Profile und Einstellungen bleiben.
-- **Dienst- und Containername** (`lumen`), Ordnernamen und Port 8097 dürfen
-  bleiben. Auch `docker exec lumen lumen zuruecksetzen` geht weiter — im
-  Abbild liegt `lumen` als Verweis auf `bobcine`.
+- **Umgebungsvariablen:** Sie heissen jetzt `BOBCINE_…`. Die alten
+  `BOBINE_…` und `LUMEN_…` (etwa `BOBINE_ADDR`, `BOBINE_AKTUALISIERER_TOKEN`
+  in der `.env`) gelten weiter; steht mehreres da, gilt `BOBCINE_…`, dann
+  `BOBINE_…`, dann `LUMEN_…`.
+- **Daten:** Beim ersten Start benennt Bobcine `bobine.db` (oder `lumen.db`)
+  samt `-wal`/`-shm` und den Begleitern (`.vor-umbau`, `.wiederherstellen` …)
+  in `bobcine.db` um und die Sicherungen `sicherungen/bobine-N.db`
+  (`lumen-N.db`) in `bobcine-N.db` — vorher wird die Datenbank sauber
+  abgeschlossen. Der Datenordner selbst (`/data`, auf dem Synology etwa
+  `/volume1/docker/bobine/daten`) bleibt, wo er ist. Anmeldungen, Profile
+  und Einstellungen bleiben.
+- **Dienst- und Containername** (`bobine`, `lumen`), Ordnernamen und Port
+  8097 dürfen bleiben. Auch `docker exec bobine bobine zuruecksetzen` (und
+  `… lumen zuruecksetzen`) geht weiter — im Abbild liegen `bobine` und
+  `lumen` als Verweise auf `bobcine`.
+- **Update-Prüfung:** Bobcine fragt bei `ada462790-beep/bobcine` nach neuen
+  Fassungen. Server bis v0.1.42 fragen noch bei `ada462790-beep/bobine`
+  (bzw. `lumen-media`); GitHub leitet die alten Adressen nach der
+  Umbenennung des Repositorys weiter, und jede Veröffentlichung trägt die
+  Pakete eine Weile auch unter den alten Namen (`bobine-<system>`,
+  `lumen-<system>`) — sie finden ihr Update also ohne Zutun.
 - **Apps:** Die Android- und Apple-Apps heissen jetzt Bobcine und haben eine
-  neue App-Kennung. Sie lassen sich neben den alten installieren; die alte
-  danach deinstallieren. Die Serverliste wird dabei nicht übernommen —
-  Server einmal neu hinzufügen. Die **Windows-App** aktualisiert sich wie
-  gewohnt: Ihr Update-Hinweis bietet das Bobcine-Setup an, das Serverliste
-  und Anmeldungen übernimmt und die alte Lumen-App entfernt.
+  neue App-Kennung (`org.bobcine.app`, `org.bobcine.tv` bzw.
+  `org.bobcine.app.tv`). Auf Android, iPhone, iPad und Apple TV ist das eine
+  neue App: Sie lässt sich neben der alten installieren; die alte danach
+  deinstallieren. Die Serverliste wird dabei nicht übernommen — Server
+  einmal neu hinzufügen. Einladungslinks mit `bobine://` und `lumen://`
+  öffnen weiter die neue App. **Am Mac** übernimmt die Bobcine-App
+  Serverliste, Einstellungen und Downloads der Bobine-App (siehe
+  [apple/README.md](apple/README.md#mac-app-sandbox)); anmelden muss man
+  sich dort einmal neu. Die **Windows-App** aktualisiert sich wie gewohnt:
+  Ihr Update-Hinweis bietet das Bobcine-Setup an, das Serverliste und
+  Anmeldungen übernimmt und die alte Bobine- (oder Lumen-)App samt
+  Verknüpfungen entfernt.
 
 **Umstellen, wenn du magst** (eine Zeile, die Daten bleiben): in der
 bestehenden `docker-compose.yml`
 
 ```yaml
-image: ghcr.io/ada462790-beep/lumen-media:latest
+image: ghcr.io/ada462790-beep/bobine:latest
 ```
 
-ersetzen durch
+(oder `…/lumen-media:latest`) ersetzen durch
 
 ```yaml
 image: ghcr.io/ada462790-beep/bobcine:latest
 ```
 
 Sonst nichts ändern — vor allem nicht die Zeilen bei `volumes`. Auf einem
-Synology: *Container Manager › Projekt › lumen › Stoppen*, dann
+Synology: *Container Manager › Projekt › bobine › Stoppen*, dann
 *YAML-Konfiguration* bearbeiten (oder die Datei in der File Station unter
-`/docker/lumen` öffnen) und *Aktion › Erstellen*; per SSH
+`/docker/bobine` öffnen) und *Aktion › Erstellen*; per SSH
 `sudo docker compose pull && sudo docker compose up -d`. Die neue
 [`docker-compose.yml`](docker-compose.yml) **nicht** über eine bestehende
 kopieren: Sie nennt andere Ordner (`/volume1/docker/bobcine/daten`), und
@@ -247,17 +267,19 @@ Anmeldung bei ghcr.io (Container Manager › *Registry*, oder
 (`REPO_USER`/`REPO_PASS` oder die eingehängte `config.json`) und ein
 GitHub-Token nicht mehr. Das alte Abbild kann unter *Image* weg.
 
-**Vermittler:** Auch er erscheint unter beiden Namen
+**Vermittler:** Auch er erscheint unter allen Namen
 (`ghcr.io/ada462790-beep/bobcine-relay` und, wie bisher,
-`ghcr.io/ada462790-beep/lumen-media-relay`). Zum Umstellen in der
-`docker-compose.relay.yml` die `image:`-Zeile ändern und neu starten. Das
-Zertifikat und damit der Fingerabdruck bleiben; `LUMEN_RELAY_…` gilt
-weiter.
+`ghcr.io/ada462790-beep/bobine-relay` und `…/lumen-media-relay`). Zum
+Umstellen in der `docker-compose.relay.yml` die `image:`-Zeile ändern und
+neu starten. Das Zertifikat und damit der Fingerabdruck bleiben;
+`BOBINE_RELAY_…` und `LUMEN_RELAY_…` gelten weiter.
 
 **Ohne Docker:** Die Verwaltung findet das Update wie bisher (die
-Veröffentlichung trägt eine Weile auch die Pakete `lumen-<system>` von
-früher). Danach heisst das Paket `bobcine-<system>` und die Datei darin
-`bobcine`; der Datenordner bleibt. Wer `./lumen` von Hand oder als Dienst
+Veröffentlichung trägt eine Weile auch die Pakete `bobine-<system>` und
+`lumen-<system>` von früher). Danach heisst das Paket `bobcine-<system>`
+und die Datei darin `bobcine`; der Datenordner bleibt (ohne `--data`
+nimmt Bobcine einen vorhandenen Ordner `bobine` bzw. `lumen` im
+Konfigurationsordner weiter). Wer `./bobine` von Hand oder als Dienst
 startet, passt den Namen beim nächsten Mal an.
 
 ### Welches NAS passt
@@ -380,9 +402,10 @@ grep -qs BOBCINE_AKTUALISIERER_TOKEN /volume1/docker/bobcine/.env || \
   echo "BOBCINE_AKTUALISIERER_TOKEN=$(openssl rand -hex 32)" >> /volume1/docker/bobcine/.env
 ```
 
-Bei einer Installation aus der Zeit, als Bobcine Lumen hiess, liegt alles
-unter `/volume1/docker/lumen` und der Dienst heisst `lumen` — dort die
-Pfade und Namen entsprechend nehmen.
+Bei einer Installation aus der Zeit, als Bobcine Bobine (oder Lumen) hiess,
+liegt alles unter `/volume1/docker/bobine` (bzw. `/volume1/docker/lumen`)
+und der Dienst heisst `bobine` (bzw. `lumen`) — dort die Pfade und Namen
+entsprechend nehmen.
 
 Speichern, die Aufgabe markieren, *Ausführen* — danach kann sie wieder
 weg. Per SSH ist es derselbe Befehl. Es geht auch jede andere zufällige
@@ -471,9 +494,10 @@ Jedes Abbild ist mit [cosign](https://docs.sigstore.dev/) signiert — ohne
 eigenen Schlüssel: GitHub bestätigt, dass genau der Ablauf
 `abbilder.yml` in diesem Repository das Abbild gebaut hat, und die
 Signatur steht im öffentlichen Transparenzprotokoll von Sigstore. Das gilt
-für alle Namen: `bobcine`, `lumen-media`, `bobcine-relay` und
-`lumen-media-relay` (ab der ersten Fassung nach dieser Änderung; ältere
-Abbilder sind nicht signiert).
+für alle Namen: `bobcine`, `bobine`, `lumen-media`, `bobcine-relay`,
+`bobine-relay` und `lumen-media-relay` (bei `bobine` und `bobine-relay`
+seit der Umbenennung in Bobcine; Abbilder vor der Einführung der Signatur
+sind nicht signiert).
 
 Der Aktualisierer (Watchtower) kann Signaturen **nicht** prüfen — er
 zieht, was unter dem Tag liegt (Stand Dezember 2026, auch in der
@@ -992,9 +1016,10 @@ Toolkit und `gpus: all`. Was erkannt wurde, zeigt die Verwaltung unter
 ## Einstellungen (Umgebungsvariablen)
 
 Im Container stehen sie bei `environment`, ohne Docker gehen sie genauso
-(oder als Schalter, zweite Spalte). Alles ist optional. Bis zur Umbenennung
-hiessen sie `LUMEN_…` (etwa `LUMEN_ADDR`); die alten Namen gelten weiter,
-und wo beide stehen, gilt `BOBCINE_…`.
+(oder als Schalter, zweite Spalte). Alles ist optional. Vor der Umbenennung
+in Bobcine hiessen sie `BOBINE_…`, davor `LUMEN_…` (etwa `BOBINE_ADDR`,
+`LUMEN_ADDR`); die alten Namen gelten weiter, und wo mehrere stehen, gilt
+`BOBCINE_…`, dann `BOBINE_…`, dann `LUMEN_…`.
 
 | Variable | Schalter | Vorgabe | Wofür |
 |---|---|---|---|
@@ -1092,11 +1117,12 @@ vorletzten Update hebt Bobcine als `bobcine.db.vor-umbau.alt` auf. Scheitert ein
 Umbau mittendrin, steht daneben `bobcine.db.umbau-offen`; beim nächsten Start
 macht Bobcine beim erreichten Schritt weiter und lässt die Sicherung von vor
 dem Update unangetastet. Die Marke verschwindet, sobald der Umbau durch ist.
-Zurück auf eine Fassung aus der Zeit, als Bobcine noch Lumen hiess: Dort
-heisst die Datei `lumen.db` — also `bobcine.db.vor-umbau` nach
-`lumen.db.wiederherstellen` kopieren. Kommt danach wieder Bobcine, übernimmt
-es die neuere `lumen.db` und legt die ältere `bobcine.db` als
-`bobcine.db.vor-lumen` beiseite.
+Zurück auf eine Fassung aus der Zeit, als Bobcine noch Bobine hiess: Dort
+heisst die Datei `bobine.db` — also `bobcine.db.vor-umbau` nach
+`bobine.db.wiederherstellen` kopieren (aus der Lumen-Zeit entsprechend
+`lumen.db.wiederherstellen`). Kommt danach wieder Bobcine, übernimmt es die
+neuere `bobine.db` und legt die ältere `bobcine.db` als
+`bobcine.db.vor-bobine` (bzw. `.vor-lumen`) beiseite.
 
 **Auf ein neues NAS umziehen** oder nach einem Plattenausfall: Bobcine
 stoppen, den Datenordner aus Hyper Backup an dieselbe Stelle
@@ -1555,7 +1581,8 @@ vorher zu sehen, ob alles durchgeht. Die Fassung muss genau so aussehen:
 Veröffentlichen kann nur der Besitzer des Repositorys: Der Ablauf braucht
 das Geheimnis `BOBCINE_SIGNIER_SCHLUESSEL` (*Settings › Secrets and
 variables › Actions*; solange es fehlt, gilt das frühere
-`LUMEN_SIGNIER_SCHLUESSEL`). In einem Fork fehlt es, und der Ablauf bricht an
+`BOBINE_SIGNIER_SCHLUESSEL` bzw. `LUMEN_SIGNIER_SCHLUESSEL` — derselbe
+Schlüssel). In einem Fork fehlt es, und der Ablauf bricht an
 dieser Stelle mit einer klaren Meldung ab — der Rest (bauen, testen) läuft
 trotzdem.
 
@@ -1563,17 +1590,20 @@ Veröffentlicht wird erst, wenn alles durch ist: Tests, alle Plattformen,
 die Android-Apps und die Apple-Tests (die nur dann nicht, wenn ausdrücklich
 „ohne Mac" gewählt ist). `pruefsummen.txt` nennt in den ersten Zeilen die
 Fassung (`# bobcine-version: v0.1.0` und, für Server und Windows-Apps mit
-einer Lumen-Fassung, `# lumen-version: v0.1.0`) und wird mit dem Geheimnis
+einer Bobine- oder Lumen-Fassung, `# bobine-version: v0.1.0` und
+`# lumen-version: v0.1.0`) und wird mit dem Geheimnis
 unterschrieben; gleich danach prüft der Ablauf
 die Unterschrift so, wie ein Server es beim Update tut — gegen den
 öffentlichen Schlüssel, der in Bobcine eingebaut ist. Passen die beiden
 nicht zusammen, scheitert die Veröffentlichung dort und nicht später auf
 jedem Server.
 
-Für die Übergangszeit nach der Umbenennung hängt die Veröffentlichung
-zusätzlich die Server-Pakete `lumen-<system>` (Datei `lumen` darin) und das
-Windows-Setup als `Lumen-Setup-<fassung>-windows-x64.exe` an — genau danach
-suchen bestehende Lumen-Installationen. Wenn keine mehr im Umlauf sind,
+Für die Übergangszeit nach den Umbenennungen hängt die Veröffentlichung
+zusätzlich die Server-Pakete `bobine-<system>` und `lumen-<system>` (Datei
+`bobine` bzw. `lumen` darin) und das Windows-Setup als
+`Bobine-Setup-<fassung>-windows-x64.exe` und
+`Lumen-Setup-<fassung>-windows-x64.exe` an — genau danach suchen bestehende
+Bobine- und Lumen-Installationen. Wenn keine mehr im Umlauf sind,
 können diese Schritte in `release.yml` weg.
 
 Die Docker-Abbilder haben einen eigenen Ablauf (**Abbilder**). Er startet
