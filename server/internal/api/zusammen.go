@@ -1,0 +1,808 @@
+// Bobine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobine-Autoren
+//
+// Veröffentlicht unter der GNU Affero General Public License v3.0.
+// Der vollständige Text steht in der Datei LICENSE.
+// SPDX-License-Identifier: AGPL-3.0-only
+
+package api
+
+// Gemeinsam schauen: mehrere Profile schauen denselben Titel, jeder an
+// seinem Gerät, und Abspielen, Pause und Spulen gelten für alle.
+//
+//  1. Wer gerade schaut, öffnet „Gemeinsam schauen" (POST /zusammen) und
+//     bekommt einen Code aus sechs Ziffern — leicht abzutippen, auch mit
+//     der Fernbedienung.
+//  2. Andere geben ihn ein (POST /zusammen/beitreten). Beitreten darf nur,
+//     wer den Titel auch selbst sehen darf: Bibliothek, Altersfreigabe,
+//     Titel ohne Freigabe — wie überall sonst (visibleItem).
+//  3. Alle verbinden sich mit einem Einmal-Ticket per WebSocket
+//     (GET /zusammen/verbindung) und schicken sich darüber Abspielen,
+//     Pause und Sprünge. Jeder darf steuern; die letzte Aktion, die beim
+//     Server ankommt, gilt. Er stempelt sie mit seiner Uhr, und jedes
+//     Gerät rechnet daraus, wo der Film jetzt sein müsste, und springt
+//     nach, wenn es mehr als eine Sekunde daneben liegt.
+//
+// Was Bobine darüber weiss, liegt nur im Arbeitsspeicher und ist weg,
+// sobald die Sitzung endet: kein Protokolleintrag mit Titel, Code oder
+// Namen, kein Verlauf. Den Fortschritt schreibt jedes Gerät selbst, wie
+// bei jeder Wiedergabe, für sein eigenes Profil.
+//
+// Eine Sitzung endet, wenn der Gastgeber sie beendet oder eine Minute
+// weg ist, wenn niemand mehr verbunden ist, nach vier Stunden ohne jede
+// Aktion — und sofort für alle, wenn die Verwaltung die Funktion abschaltet.
+
+import (
+	"context"
+	"crypto/rand"
+	"encoding/hex"
+	"encoding/json"
+	"math/big"
+	"net/http"
+	"net/url"
+	"strings"
+	"sync"
+	"time"
+)
+
+const (
+	// zusammenSchalter: die Einstellung der Verwaltung („1" an, „0" aus).
+	zusammenSchalter = "zusammen.an"
+	// Wie lange ein Code zum Beitreten taugt. Der Gastgeber kann ihn
+	// erneuern; die Sitzung selbst läuft weiter.
+	zusammenCodeGueltig = 15 * time.Minute
+	// Ein Ticket für den WebSocket: einmal und nur kurz.
+	zusammenTicketGueltig = time.Minute
+	// So lange darf der Gastgeber weg sein (Netzwechsel, Lift), so lange
+	// darf eine Sitzung ganz leer sein.
+	zusammenGnadenfrist = time.Minute
+	// Ohne jede Aktion endet eine Sitzung nach so langer Zeit.
+	zusammenLeerlauf = 4 * time.Hour
+	// So lange darf ein Gerät am WebSocket schweigen. Die Apps schicken
+	// alle 25 Sekunden ein „ping".
+	zusammenLesefrist = 75 * time.Second
+	// Bremse: höchstens so viele falsche Codes je Konto und je Gerät in
+	// zusammenFehlFenster.
+	zusammenFehlGrenze  = 5
+	zusammenFehlFenster = 15 * time.Minute
+	// Mehr Teilnehmer nimmt eine Sitzung nicht auf.
+	zusammenHoechstens = 16
+)
+
+// zusammenStelle hält alle laufenden Sitzungen — nur im Speicher.
+type zusammenStelle struct {
+	einmal    sync.Once
+	mu        sync.Mutex
+	sitzungen map[string]*zSitzung // nach Kennung
+	nachCode  map[string]*zSitzung
+	tickets   map[string]*zTicket
+	fehl      map[string][]time.Time // Bremse: Fehlversuche je Schlüssel
+	// jetzt: die Uhr; Tests stellen sie.
+	jetzt func() time.Time
+}
+
+type zSitzung struct {
+	id     string
+	code   string
+	bis    time.Time // Code gültig bis
+	itemID string
+	// Der Gastgeber: Konto und Gerät.
+	gastKonto, gastGeraet string
+	stand                 zusammenStand
+	letzteAktion          time.Time
+	beginn                time.Time
+	// Verbunden gerade; mitglieder dürfen sich neu verbinden.
+	verbunden  map[*zTeilnehmer]bool
+	mitglieder map[string]bool // konto|gerät
+	// Seit wann der Gastgeber fehlt, seit wann niemand verbunden ist
+	// (Null: ist da).
+	gastWeg, leer time.Time
+	wecker        *time.Timer
+	beendet       bool
+}
+
+type zTeilnehmer struct {
+	konto, geraet, name string
+	ws                  *wsVerbindung
+	aus                 chan []byte
+	// Einfache Bremse gegen ein Gerät, das Befehle spuckt.
+	fenster time.Time
+	anzahl  int
+}
+
+type zTicket struct {
+	sitzung             *zSitzung
+	konto, geraet, name string
+	bis                 time.Time
+}
+
+// zusammenStand: wo der Film steht. ZeitMs ist die Uhr des Servers, zu
+// der PositionMs galt; läuft der Film, ist er seitdem weitergelaufen.
+type zusammenStand struct {
+	PositionMs int64  `json:"positionMs"`
+	Pausiert   bool   `json:"pausiert"`
+	ZeitMs     int64  `json:"zeitMs"`
+	Von        string `json:"von,omitempty"`
+}
+
+type zusammenTeilnehmer struct {
+	Name      string `json:"name"`
+	Gastgeber bool   `json:"gastgeber"`
+	Ich       bool   `json:"ich"`
+}
+
+// zusammenNachricht: alles, was über den WebSocket geht, in beide
+// Richtungen. Art sagt, welche Felder gelten.
+type zusammenNachricht struct {
+	Art        string               `json:"art"`
+	PositionMs *int64               `json:"positionMs,omitempty"`
+	Stand      *zusammenStand       `json:"stand,omitempty"`
+	Teilnehmer []zusammenTeilnehmer `json:"teilnehmer,omitempty"`
+	Code       string               `json:"code,omitempty"`
+	BisMs      int64                `json:"bisMs,omitempty"`
+	Grund      string               `json:"grund,omitempty"`
+	JetztMs    int64                `json:"jetztMs,omitempty"`
+	ItemID     string               `json:"itemId,omitempty"`
+}
+
+// zusammenAntwort: was Anlegen und Beitreten zurückgeben.
+type zusammenAntwort struct {
+	Sitzung string         `json:"sitzung"`
+	ItemID  string         `json:"itemId"`
+	Ticket  string         `json:"ticket"`
+	Code    string         `json:"code,omitempty"`
+	BisMs   int64          `json:"bisMs,omitempty"`
+	Stand   *zusammenStand `json:"stand,omitempty"`
+	JetztMs int64          `json:"jetztMs"`
+}
+
+func (z *zusammenStelle) bereit() {
+	z.einmal.Do(func() {
+		z.sitzungen = map[string]*zSitzung{}
+		z.nachCode = map[string]*zSitzung{}
+		z.tickets = map[string]*zTicket{}
+		z.fehl = map[string][]time.Time{}
+		if z.jetzt == nil {
+			z.jetzt = time.Now
+		}
+	})
+}
+
+func msVon(t time.Time) int64 { return t.UnixMilli() }
+
+// zusammenCode: sechs Ziffern, gleich verteilt.
+func zusammenCode() string {
+	var b strings.Builder
+	for i := 0; i < 6; i++ {
+		n, err := rand.Int(rand.Reader, big.NewInt(10))
+		if err != nil {
+			panic(err) // ohne Zufall keine Codes
+		}
+		b.WriteByte(byte('0' + n.Int64()))
+	}
+	return b.String()
+}
+
+func zusammenKennung() string {
+	b := make([]byte, 16)
+	if _, err := rand.Read(b); err != nil {
+		panic(err)
+	}
+	return hex.EncodeToString(b)
+}
+
+// codeSaeubern: „482 913", „482-913" → „482913". Leer, wenn es keine sechs
+// Ziffern sind.
+func codeSaeubern(roh string) string {
+	var b strings.Builder
+	for _, r := range roh {
+		switch {
+		case r >= '0' && r <= '9':
+			b.WriteRune(r)
+		case r == ' ' || r == '-' || r == ' ' || r == ' ':
+		default:
+			return ""
+		}
+	}
+	if b.Len() != 6 {
+		return ""
+	}
+	return b.String()
+}
+
+// neuerCode vergibt einen Code, den gerade keine Sitzung hat. Mit mu.
+func (z *zusammenStelle) neuerCode(s *zSitzung) {
+	if s.code != "" && z.nachCode[s.code] == s {
+		delete(z.nachCode, s.code)
+	}
+	for {
+		c := zusammenCode()
+		if _, belegt := z.nachCode[c]; !belegt {
+			s.code = c
+			break
+		}
+	}
+	s.bis = z.jetzt().Add(zusammenCodeGueltig)
+	z.nachCode[s.code] = s
+}
+
+// ticketAusgeben: mit mu.
+func (z *zusammenStelle) ticketAusgeben(s *zSitzung, konto, geraet, name string) string {
+	jetzt := z.jetzt()
+	for k, t := range z.tickets {
+		if jetzt.After(t.bis) {
+			delete(z.tickets, k)
+		}
+	}
+	k := zusammenKennung()
+	z.tickets[k] = &zTicket{sitzung: s, konto: konto, geraet: geraet, name: name, bis: jetzt.Add(zusammenTicketGueltig)}
+	return k
+}
+
+// bremsen sagt, ob dieser Absender gerade nicht raten darf, und wie lange
+// noch. Erfolge setzen nichts zurück — sonst liesse sich die Bremse mit
+// dem Code einer eigenen Sitzung immer wieder lösen.
+func (z *zusammenStelle) bremsen(schluessel ...string) (bool, time.Duration) {
+	z.mu.Lock()
+	defer z.mu.Unlock()
+	jetzt := z.jetzt()
+	if len(z.fehl) > 1000 {
+		for k, l := range z.fehl {
+			if len(l) == 0 || jetzt.Sub(l[len(l)-1]) > zusammenFehlFenster {
+				delete(z.fehl, k)
+			}
+		}
+	}
+	var warten time.Duration
+	for _, k := range schluessel {
+		l := z.fehl[k]
+		frisch := l[:0]
+		for _, t := range l {
+			if jetzt.Sub(t) < zusammenFehlFenster {
+				frisch = append(frisch, t)
+			}
+		}
+		if len(frisch) == 0 {
+			delete(z.fehl, k)
+			continue
+		}
+		z.fehl[k] = frisch
+		if len(frisch) >= zusammenFehlGrenze {
+			if d := frisch[len(frisch)-zusammenFehlGrenze].Add(zusammenFehlFenster).Sub(jetzt); d > warten {
+				warten = d
+			}
+		}
+	}
+	return warten > 0, warten
+}
+
+func (z *zusammenStelle) fehlversuch(schluessel ...string) {
+	z.mu.Lock()
+	defer z.mu.Unlock()
+	jetzt := z.jetzt()
+	for _, k := range schluessel {
+		z.fehl[k] = append(z.fehl[k], jetzt)
+	}
+}
+
+// ---------------------------------------------------------------- Lebenszeit
+
+// pruefen beendet die Sitzung, wenn eine Frist um ist, und stellt sonst
+// den Wecker auf die nächste. Mit mu.
+func (z *zusammenStelle) pruefen(s *zSitzung) {
+	if s.beendet {
+		return
+	}
+	jetzt := z.jetzt()
+	switch {
+	case !s.gastWeg.IsZero() && jetzt.Sub(s.gastWeg) >= zusammenGnadenfrist:
+		z.beenden(s, "gastgeber")
+		return
+	case !s.leer.IsZero() && jetzt.Sub(s.leer) >= zusammenGnadenfrist:
+		z.beenden(s, "leerlauf")
+		return
+	case jetzt.Sub(s.letzteAktion) >= zusammenLeerlauf:
+		z.beenden(s, "leerlauf")
+		return
+	}
+	// Ein abgelaufener Code taugt nicht mehr zum Beitreten.
+	if s.code != "" && !jetzt.Before(s.bis) && z.nachCode[s.code] == s {
+		delete(z.nachCode, s.code)
+	}
+	naechste := s.letzteAktion.Add(zusammenLeerlauf)
+	frueher := func(t time.Time) {
+		if t.Before(naechste) {
+			naechste = t
+		}
+	}
+	if !s.gastWeg.IsZero() {
+		frueher(s.gastWeg.Add(zusammenGnadenfrist))
+	}
+	if !s.leer.IsZero() {
+		frueher(s.leer.Add(zusammenGnadenfrist))
+	}
+	if z.nachCode[s.code] == s {
+		frueher(s.bis)
+	}
+	d := naechste.Sub(jetzt)
+	if d < 10*time.Millisecond {
+		d = 10 * time.Millisecond
+	}
+	if s.wecker != nil {
+		s.wecker.Stop()
+	}
+	s.wecker = time.AfterFunc(d, func() {
+		z.mu.Lock()
+		defer z.mu.Unlock()
+		z.pruefen(s)
+	})
+}
+
+// beenden räumt die Sitzung ganz weg: aus allen Tabellen, Tickets und
+// Code inklusive. Mit mu.
+func (z *zusammenStelle) beenden(s *zSitzung, grund string) {
+	if s.beendet {
+		return
+	}
+	s.beendet = true
+	if s.wecker != nil {
+		s.wecker.Stop()
+		s.wecker = nil
+	}
+	delete(z.sitzungen, s.id)
+	if z.nachCode[s.code] == s {
+		delete(z.nachCode, s.code)
+	}
+	for k, t := range z.tickets {
+		if t.sitzung == s {
+			delete(z.tickets, k)
+		}
+	}
+	nachricht, _ := json.Marshal(zusammenNachricht{Art: "ende", Grund: grund})
+	for t := range s.verbunden {
+		z.schicken(t, nachricht)
+		close(t.aus) // der Schreiber schickt den Rest und legt auf
+	}
+	s.verbunden = nil
+	s.mitglieder = nil
+}
+
+// schicken: ohne zu warten. Wer nicht mehr nachkommt, fliegt raus.
+func (z *zusammenStelle) schicken(t *zTeilnehmer, nachricht []byte) {
+	select {
+	case t.aus <- nachricht:
+	default:
+		go t.ws.schliessenMit(1008)
+	}
+}
+
+func (z *zusammenStelle) anAlle(s *zSitzung, n zusammenNachricht) {
+	n.JetztMs = msVon(z.jetzt())
+	b, _ := json.Marshal(n)
+	for t := range s.verbunden {
+		z.schicken(t, b)
+	}
+}
+
+// teilnehmerMelden: jedem die Liste, mit „ich" für ihn selbst.
+func (z *zusammenStelle) teilnehmerMelden(s *zSitzung) {
+	for t := range s.verbunden {
+		liste := make([]zusammenTeilnehmer, 0, len(s.verbunden))
+		gesehen := map[string]bool{}
+		for u := range s.verbunden {
+			// Dasselbe Gerät zweimal verbunden (neu geladen): einmal zeigen.
+			if gesehen[u.konto+"|"+u.geraet] {
+				continue
+			}
+			gesehen[u.konto+"|"+u.geraet] = true
+			liste = append(liste, zusammenTeilnehmer{Name: u.name,
+				Gastgeber: u.konto == s.gastKonto && u.geraet == s.gastGeraet,
+				Ich:       u.konto == t.konto && u.geraet == t.geraet})
+		}
+		b, _ := json.Marshal(zusammenNachricht{Art: "teilnehmer", Teilnehmer: liste, JetztMs: msVon(z.jetzt())})
+		z.schicken(t, b)
+	}
+}
+
+// alleBeenden: wenn die Verwaltung abschaltet.
+func (z *zusammenStelle) alleBeenden(grund string) {
+	z.bereit()
+	z.mu.Lock()
+	defer z.mu.Unlock()
+	for _, s := range z.sitzungen {
+		z.beenden(s, grund)
+	}
+}
+
+// ---------------------------------------------------------------- Handler
+
+func (s *Server) zusammenAn(ctx context.Context) bool {
+	return s.st.Setting(ctx, zusammenSchalter, "1") != "0"
+}
+
+func zusammenAusMelden(w http.ResponseWriter) {
+	failCode(w, http.StatusForbidden, "zusammen_aus", "Gemeinsam schauen ist auf diesem Server ausgeschaltet.")
+}
+
+// GET /zusammen: ob es die Funktion gibt — die Apps zeigen den Knopf nur dann.
+func (s *Server) zusammenStandAbfragen(w http.ResponseWriter, r *http.Request) {
+	ok(w, map[string]any{"an": s.zusammenAn(r.Context())})
+}
+
+// POST /zusammen: eine Sitzung für den Titel, der gerade läuft.
+func (s *Server) zusammenAnlegen(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		ItemID     string `json:"itemId"`
+		PositionMs int64  `json:"positionMs"`
+		Pausiert   bool   `json:"pausiert"`
+	}
+	if !readJSON(w, r, &in) {
+		return
+	}
+	if !s.zusammenAn(r.Context()) {
+		zusammenAusMelden(w)
+		return
+	}
+	it, err := s.visibleItem(r, in.ItemID)
+	if err != nil {
+		failErr(w, err)
+		return
+	}
+	if it.Kind != "movie" && it.Kind != "episode" {
+		fail(w, http.StatusBadRequest, "gemeinsam schauen geht nur mit einem Film oder einer Folge")
+		return
+	}
+	acc, geraet := accountOf(r), geraetKennung(deviceOf(r))
+	z := &s.zusammen
+	z.bereit()
+	z.mu.Lock()
+	defer z.mu.Unlock()
+	// Ein Gerät ist höchstens in einer Sitzung Gastgeber.
+	for _, alt := range z.sitzungen {
+		if alt.gastKonto == acc.ID && alt.gastGeraet == geraet {
+			z.beenden(alt, "gastgeber")
+		}
+	}
+	jetzt := z.jetzt()
+	sz := &zSitzung{id: zusammenKennung(), itemID: it.ID, gastKonto: acc.ID, gastGeraet: geraet,
+		stand:        zusammenStand{PositionMs: max(0, in.PositionMs), Pausiert: in.Pausiert, ZeitMs: msVon(jetzt)},
+		letzteAktion: jetzt, beginn: jetzt, gastWeg: jetzt, leer: jetzt,
+		verbunden: map[*zTeilnehmer]bool{}, mitglieder: map[string]bool{acc.ID + "|" + geraet: true}}
+	z.neuerCode(sz)
+	z.sitzungen[sz.id] = sz
+	ticket := z.ticketAusgeben(sz, acc.ID, geraet, acc.Name)
+	z.pruefen(sz)
+	st := sz.stand
+	ok(w, zusammenAntwort{Sitzung: sz.id, ItemID: sz.itemID, Ticket: ticket, Code: sz.code,
+		BisMs: msVon(sz.bis), Stand: &st, JetztMs: msVon(jetzt)})
+}
+
+// POST /zusammen/beitreten: mit dem Code in eine Sitzung.
+func (s *Server) zusammenBeitreten(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Code string `json:"code"`
+	}
+	if !readJSON(w, r, &in) {
+		return
+	}
+	if !s.zusammenAn(r.Context()) {
+		zusammenAusMelden(w)
+		return
+	}
+	acc, geraet := accountOf(r), geraetKennung(deviceOf(r))
+	z := &s.zusammen
+	z.bereit()
+	// Je Konto und je Gerät gebremst — nicht je Adresse: Von unterwegs
+	// kommen alle über den Vermittler, und einer allein sperrte sonst
+	// den ganzen Haushalt aus.
+	schluessel := []string{"konto:" + acc.ID}
+	if geraet != "" {
+		schluessel = append(schluessel, "geraet:"+geraet)
+	}
+	if gebremst, d := z.bremsen(schluessel...); gebremst {
+		failCode(w, http.StatusTooManyRequests, "zu_viele_versuche", wartetext(w, d))
+		return
+	}
+	code := codeSaeubern(in.Code)
+	if code == "" {
+		z.fehlversuch(schluessel...)
+		failCode(w, http.StatusBadRequest, "zusammen_code_ungueltig", "Der Code hat sechs Ziffern.")
+		return
+	}
+	z.mu.Lock()
+	sz := z.nachCode[code]
+	if sz != nil && (sz.beendet || !z.jetzt().Before(sz.bis)) {
+		sz = nil
+	}
+	itemID := ""
+	if sz != nil {
+		itemID = sz.itemID
+	}
+	z.mu.Unlock()
+	if sz == nil {
+		z.fehlversuch(schluessel...)
+		failCode(w, http.StatusNotFound, "zusammen_code_unbekannt", "Diesen Code gibt es nicht oder nicht mehr.")
+		return
+	}
+	// Ausserhalb der Sperre: das fragt die Datenbank.
+	if _, err := s.visibleItem(r, itemID); err != nil {
+		failCode(w, http.StatusForbidden, "zusammen_kein_zugriff",
+			"Diesen Titel darf dein Profil nicht ansehen. Darum kannst du hier nicht mitschauen.")
+		return
+	}
+	z.mu.Lock()
+	defer z.mu.Unlock()
+	if sz.beendet {
+		failCode(w, http.StatusNotFound, "zusammen_code_unbekannt", "Diesen Code gibt es nicht oder nicht mehr.")
+		return
+	}
+	if len(sz.mitglieder) >= zusammenHoechstens && !sz.mitglieder[acc.ID+"|"+geraet] {
+		failCode(w, http.StatusConflict, "zusammen_voll", "Diese Sitzung ist voll.")
+		return
+	}
+	sz.mitglieder[acc.ID+"|"+geraet] = true
+	ticket := z.ticketAusgeben(sz, acc.ID, geraet, acc.Name)
+	st := sz.stand
+	ok(w, zusammenAntwort{Sitzung: sz.id, ItemID: sz.itemID, Ticket: ticket, Stand: &st, JetztMs: msVon(z.jetzt())})
+}
+
+// POST /zusammen/ticket: ein neues Ticket für ein Mitglied, das die
+// Verbindung verloren hat.
+func (s *Server) zusammenTicket(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Sitzung string `json:"sitzung"`
+	}
+	if !readJSON(w, r, &in) {
+		return
+	}
+	acc, geraet := accountOf(r), geraetKennung(deviceOf(r))
+	z := &s.zusammen
+	z.bereit()
+	z.mu.Lock()
+	defer z.mu.Unlock()
+	sz := z.sitzungen[in.Sitzung]
+	if sz == nil || sz.beendet || !sz.mitglieder[acc.ID+"|"+geraet] {
+		failCode(w, http.StatusNotFound, "zusammen_vorbei", "Diese Sitzung ist vorbei.")
+		return
+	}
+	ok(w, map[string]any{"ticket": z.ticketAusgeben(sz, acc.ID, geraet, acc.Name), "jetztMs": msVon(z.jetzt())})
+}
+
+// GET /admin/zusammen und PUT /admin/zusammen: der Schalter der Verwaltung.
+func (s *Server) adminZusammen(w http.ResponseWriter, r *http.Request) {
+	s.zusammen.bereit()
+	s.zusammen.mu.Lock()
+	n := len(s.zusammen.sitzungen)
+	s.zusammen.mu.Unlock()
+	// Nur die Zahl — nie, wer mit wem was schaut.
+	ok(w, map[string]any{"an": s.zusammenAn(r.Context()), "laufend": n})
+}
+
+func (s *Server) adminZusammenSetzen(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		An bool `json:"an"`
+	}
+	if !readJSON(w, r, &in) {
+		return
+	}
+	wert := "0"
+	if in.An {
+		wert = "1"
+	}
+	if err := s.st.SetSetting(r.Context(), zusammenSchalter, wert); err != nil {
+		failErr(w, err)
+		return
+	}
+	if !in.An {
+		s.zusammen.alleBeenden("aus")
+	}
+	ok(w, map[string]any{"an": in.An, "laufend": 0})
+}
+
+// GET /zusammen/verbindung?ticket=…: der WebSocket.
+func (s *Server) zusammenVerbindung(w http.ResponseWriter, r *http.Request) {
+	// Eine fremde Webseite darf sich nicht mit dem Ticket eines Besuchers
+	// verbinden. Apps schicken keinen Origin; der Browser immer.
+	if o := r.Header.Get("Origin"); o != "" {
+		u, err := url.Parse(o)
+		if err != nil || !strings.EqualFold(u.Host, r.Host) {
+			fail(w, http.StatusForbidden, "verbindung von einer fremden seite abgelehnt")
+			return
+		}
+	}
+	z := &s.zusammen
+	z.bereit()
+	k := r.URL.Query().Get("ticket")
+	z.mu.Lock()
+	t := z.tickets[k]
+	delete(z.tickets, k)
+	z.mu.Unlock()
+	if t == nil || z.jetzt().After(t.bis) || t.sitzung == nil {
+		fail(w, http.StatusUnauthorized, "diese verbindung ist abgelaufen")
+		return
+	}
+	if !s.zusammenAn(r.Context()) {
+		zusammenAusMelden(w)
+		return
+	}
+	ws, err := wsAnnehmen(w, r)
+	if err != nil {
+		return
+	}
+	tn := &zTeilnehmer{konto: t.konto, geraet: t.geraet, name: t.name, ws: ws, aus: make(chan []byte, 32)}
+	go zusammenSchreiber(tn)
+
+	sz := t.sitzung
+	z.mu.Lock()
+	if sz.beendet {
+		z.mu.Unlock()
+		b, _ := json.Marshal(zusammenNachricht{Art: "ende", Grund: "vorbei"})
+		tn.aus <- b
+		close(tn.aus)
+		return
+	}
+	sz.verbunden[tn] = true
+	sz.leer = time.Time{}
+	if tn.konto == sz.gastKonto && tn.geraet == sz.gastGeraet {
+		sz.gastWeg = time.Time{}
+	}
+	st := sz.stand
+	jetzt := msVon(z.jetzt())
+	b, _ := json.Marshal(zusammenNachricht{Art: "stand", Stand: &st, JetztMs: jetzt, ItemID: sz.itemID})
+	z.schicken(tn, b)
+	if tn.konto == sz.gastKonto && tn.geraet == sz.gastGeraet && z.nachCode[sz.code] == sz {
+		b, _ = json.Marshal(zusammenNachricht{Art: "code", Code: sz.code, BisMs: msVon(sz.bis), JetztMs: jetzt})
+		z.schicken(tn, b)
+	}
+	z.teilnehmerMelden(sz)
+	z.pruefen(sz)
+	z.mu.Unlock()
+
+	for {
+		roh, err := ws.lesen(zusammenLesefrist)
+		if err != nil {
+			break
+		}
+		var n zusammenNachricht
+		if json.Unmarshal(roh, &n) != nil {
+			continue
+		}
+		if !z.verarbeiten(sz, tn, n) {
+			break
+		}
+	}
+
+	z.mu.Lock()
+	if !sz.beendet && sz.verbunden[tn] {
+		delete(sz.verbunden, tn)
+		close(tn.aus)
+		jetztT := z.jetzt()
+		gastDa := false
+		for u := range sz.verbunden {
+			if u.konto == sz.gastKonto && u.geraet == sz.gastGeraet {
+				gastDa = true
+			}
+		}
+		if !gastDa && sz.gastWeg.IsZero() {
+			sz.gastWeg = jetztT
+		}
+		if len(sz.verbunden) == 0 {
+			sz.leer = jetztT
+		}
+		z.teilnehmerMelden(sz)
+		z.pruefen(sz)
+	}
+	z.mu.Unlock()
+}
+
+// zusammenSchreiber schickt, was für einen Teilnehmer anliegt, und legt
+// auf, wenn sein Briefkasten geschlossen wird.
+func zusammenSchreiber(t *zTeilnehmer) {
+	for b := range t.aus {
+		if err := t.ws.senden(b); err != nil {
+			break
+		}
+	}
+	t.ws.schliessenMit(1000)
+	// Was noch im Briefkasten liegt, verfällt.
+	for range t.aus {
+	}
+}
+
+// verarbeiten nimmt eine Nachricht eines Teilnehmers an. false: auflegen.
+func (z *zusammenStelle) verarbeiten(sz *zSitzung, tn *zTeilnehmer, n zusammenNachricht) bool {
+	z.mu.Lock()
+	defer z.mu.Unlock()
+	if sz.beendet || !sz.verbunden[tn] {
+		return false
+	}
+	jetzt := z.jetzt()
+	gast := tn.konto == sz.gastKonto && tn.geraet == sz.gastGeraet
+	switch n.Art {
+	case "ping":
+		b, _ := json.Marshal(zusammenNachricht{Art: "pong", JetztMs: msVon(jetzt)})
+		z.schicken(tn, b)
+	case "play", "pause", "seek":
+		// Höchstens 20 Befehle in fünf Sekunden je Gerät.
+		if jetzt.Sub(tn.fenster) > 5*time.Second {
+			tn.fenster, tn.anzahl = jetzt, 0
+		}
+		tn.anzahl++
+		if tn.anzahl > 20 {
+			return true
+		}
+		pos := sz.stand.PositionMs
+		if !sz.stand.Pausiert {
+			pos += msVon(jetzt) - sz.stand.ZeitMs
+		}
+		if n.PositionMs != nil {
+			pos = *n.PositionMs
+		}
+		if pos < 0 {
+			pos = 0
+		}
+		if pos > 1e10 {
+			pos = 1e10
+		}
+		pausiert := sz.stand.Pausiert
+		if n.Art == "play" {
+			pausiert = false
+		} else if n.Art == "pause" {
+			pausiert = true
+		}
+		sz.stand = zusammenStand{PositionMs: pos, Pausiert: pausiert, ZeitMs: msVon(jetzt), Von: tn.name}
+		sz.letzteAktion = jetzt
+		st := sz.stand
+		z.anAlle(sz, zusammenNachricht{Art: "stand", Stand: &st, ItemID: sz.itemID})
+		z.pruefen(sz)
+	case "code":
+		if !gast {
+			return true
+		}
+		// Erneuern, wenn er abgelaufen ist oder bald abläuft.
+		if z.nachCode[sz.code] != sz || sz.bis.Sub(jetzt) < 5*time.Minute {
+			z.neuerCode(sz)
+			z.pruefen(sz)
+		}
+		b, _ := json.Marshal(zusammenNachricht{Art: "code", Code: sz.code, BisMs: msVon(sz.bis), JetztMs: msVon(jetzt)})
+		z.schicken(tn, b)
+	case "ende":
+		if gast {
+			z.beenden(sz, "gastgeber")
+			return false
+		}
+		// Ein Gast geht: nicht mehr Mitglied, kein Wiederkommen ohne Code.
+		delete(sz.mitglieder, tn.konto+"|"+tn.geraet)
+		return false
+	}
+	return true
+}
+
+// zusammenWeiche: Der WebSocket läuft an Kompression, Messung und Vorrang
+// vorbei — eine Verbindung, die stundenlang offen ist, soll weder als
+// eine sehr lange Anfrage in die Messung eingehen noch die Arbeit im
+// Hintergrund als „Bedienung" anhalten.
+func (s *Server) zusammenWeiche(mux, rest http.Handler) http.Handler {
+	direkt := s.withCommonHeaders(mux)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/api/v1/zusammen/verbindung" {
+			direkt.ServeHTTP(w, r)
+			return
+		}
+		rest.ServeHTTP(w, r)
+	})
+}
+
+// routenZusammen hängt die Wege für „Gemeinsam schauen" ein.
+func (s *Server) routenZusammen(mux *http.ServeMux) {
+	auth := s.requireAuth
+	mux.Handle("GET /api/v1/zusammen", auth(s.zusammenStandAbfragen))
+	mux.Handle("POST /api/v1/zusammen", auth(s.zusammenAnlegen))
+	mux.Handle("POST /api/v1/zusammen/beitreten", auth(s.zusammenBeitreten))
+	mux.Handle("POST /api/v1/zusammen/ticket", auth(s.zusammenTicket))
+	// Ohne Anmeldung im Kopf: Ein Browser kann beim WebSocket keinen
+	// schicken. Das Einmal-Ticket aus der Antwort oben ersetzt ihn.
+	mux.HandleFunc("GET /api/v1/zusammen/verbindung", s.zusammenVerbindung)
+	mux.Handle("GET /api/v1/admin/zusammen", s.requireAdmin(s.adminZusammen))
+	mux.Handle("PUT /api/v1/admin/zusammen", s.requireOwner(s.adminZusammenSetzen))
+}

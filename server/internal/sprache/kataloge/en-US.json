@@ -363,5 +363,15 @@
   "original: loeschen oder behalten": "original: loeschen or behalten",
   "Unbekannter Übersetzungsdienst.": "Unknown translation service.",
   "Die Adresse von LibreTranslate muss mit http:// oder https:// beginnen.": "The LibreTranslate address must start with http:// or https://.",
-  "die datenbank ist noch in benutzung": "the database is still in use"
+  "die datenbank ist noch in benutzung": "the database is still in use",
+  "Der Code hat sechs Ziffern.": "The code has six digits.",
+  "Diese Sitzung ist voll.": "This session is full.",
+  "Diese Sitzung ist vorbei.": "This session has ended.",
+  "Diesen Code gibt es nicht oder nicht mehr.": "This code doesn’t exist or has expired.",
+  "Diesen Titel darf dein Profil nicht ansehen. Darum kannst du hier nicht mitschauen.": "Your profile isn’t allowed to watch this title, so you can’t join this session.",
+  "Gemeinsam schauen ist auf diesem Server ausgeschaltet.": "Watch Together is turned off on this server.",
+  "diese verbindung ist abgelaufen": "This connection has expired.",
+  "gemeinsam schauen geht nur mit einem Film oder einer Folge": "Watch Together only works with a movie or an episode.",
+  "hier geht es nur mit WebSocket": "This only works with a WebSocket.",
+  "verbindung von einer fremden seite abgelehnt": "Connection from another website refused."
 }

@@ -377,6 +377,10 @@ func (r *recorder) WriteHeader(code int) {
 	r.ResponseWriter.WriteHeader(code)
 }
 
+// Unwrap: damit http.ResponseController darunter greifen kann — der
+// WebSocket von „Gemeinsam schauen" übernimmt die Verbindung (Hijack).
+func (r *recorder) Unwrap() http.ResponseWriter { return r.ResponseWriter }
+
 // verwaisteFrist: so lange darf eine umgewandelte Wiedergabe schweigen,
 // bevor sie als beendet gilt. Ein Gerät holt alle vier Sekunden ein
 // Segment; zwei Minuten sind also reichlich Spielraum für einen Lift, einen
