@@ -428,12 +428,13 @@ struct CastFernbedienung: View {
                 VStack(spacing: 6) {
                     Slider(value: Binding(get: { min(ziel ?? cast.stelle, cast.laenge) },
                                           set: { ziel = $0 }),
-                           in: 0...cast.laenge) { zieht in
-                        if !zieht, let z = ziel {
-                            cast.springen(zu: z)
-                            ziel = nil
-                        }
-                    }
+                           in: 0...cast.laenge,
+                           onEditingChanged: { zieht in
+                               if !zieht, let z = ziel {
+                                   cast.springen(zu: z)
+                                   ziel = nil
+                               }
+                           })
                     .tint(.white)
                     .accessibilityLabel("Spulen")
                     HStack {
