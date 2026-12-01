@@ -1165,7 +1165,7 @@ label.row > input:is([type=checkbox], [type=radio]):first-child, label.orow > in
    wo der Text steht, kräftig; rechts und oben leiser. Im Auslauf nimmt es
    ab, statt bis zum Rand zuzunehmen. */
 .lumen.light .hero-scrim { background:
-  linear-gradient(90deg, rgba(0,0,0,.38), rgba(0,0,0,.32) calc(var(--verschub, 0px) + 760px), rgba(0,0,0,0) 94%),
+  linear-gradient(90deg, rgba(0,0,0,.38), rgba(0,0,0,.32) min(calc(var(--verschub, 0px) + 760px), 62%), rgba(0,0,0,0) 96%),
   linear-gradient(180deg, rgba(0,0,0,.12) 0, rgba(0,0,0,.46) 40%, rgba(0,0,0,.6) calc(100% - var(--auslauf)), rgba(0,0,0,.4)) }
 @media (max-width: 600px) {
   /* Am Handy steht der Text über die ganze Breite. */
