@@ -114,7 +114,9 @@ function knopfAuffrischen() {
 /* ---------------------------------------------------------------- Sitzung */
 
 function senden(nachricht) {
-  if (z?.ws?.readyState === WebSocket.OPEN) z.ws.send(JSON.stringify(nachricht));
+  if (z?.ws?.readyState !== WebSocket.OPEN) return;
+  z.ws.send(JSON.stringify(nachricht));
+  if (nachricht.positionMs !== undefined) z.gesendetBis = Date.now() + 1000;
 }
 
 function verbinden(ticket) {
@@ -155,7 +157,7 @@ function starten(d, gastgeber) {
   verlassen(false);
   z = { sitzung: d.sitzung, itemId: d.itemId, gastgeber, code: d.code || '', bisMs: d.bisMs || 0,
     stand: d.stand || null, teilnehmer: [], versatz: (d.jetztMs || Date.now()) - Date.now(),
-    ruheBis: 0, letzterSprung: 0, versuche: 0, ws: null, ping: null, drift: null };
+    ruheBis: 0, gesendetBis: 0, letzterSprung: 0, versuche: 0, ws: null, ping: null, drift: null };
   const s = z;
   verbinden(d.ticket);
   s.ping = setInterval(() => senden({ art: 'ping' }), PING_MS);
@@ -195,18 +197,22 @@ function sollPosition(st) {
 function anwenden(nurDrift = false) {
   const s = z, p = A?.S?.playing, v = document.getElementById('v');
   if (!s?.stand || !p || p.itemId !== s.itemId || !v || A.S.view !== 'player') return;
-  if (nurDrift && (p.loading || s.stand.pausiert || v.paused)) return;
+  // Eben selbst gesendet: Der neue Stand ist unterwegs, der alte gilt nicht mehr.
+  if (nurDrift && (p.loading || s.stand.pausiert || v.paused || Date.now() < s.gesendetBis)) return;
   const soll = sollPosition(s.stand);
-  const ist = A.filmPos();
+  const springen = Math.abs(soll - A.filmPos()) > DRIFT_SEK && (!nurDrift || Date.now() - s.letzterSprung > DRIFT_RUHE_MS);
+  const anhalten = s.stand.pausiert && !v.paused;
+  const spielen = !s.stand.pausiert && v.paused;
+  if (!springen && !anhalten && !spielen) return;
   // Eigene Ereignisse, die das hier auslöst, nicht wieder senden.
   s.ruheBis = Date.now() + 1500;
-  if (Math.abs(soll - ist) > DRIFT_SEK && (!nurDrift || Date.now() - s.letzterSprung > DRIFT_RUHE_MS)) {
+  if (springen) {
     s.letzterSprung = Date.now();
     s.selbst = true;
     try { A.springen(soll); } finally { s.selbst = false; }
   }
-  if (s.stand.pausiert && !v.paused) v.pause();
-  else if (!s.stand.pausiert && v.paused) v.play().catch(() => {});
+  if (anhalten) v.pause();
+  else if (spielen) v.play().catch(() => {});
 }
 
 /* ---------------------------------------------------------------- Andockstellen */
