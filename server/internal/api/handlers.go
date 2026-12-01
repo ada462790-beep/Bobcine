@@ -1494,17 +1494,17 @@ func (s *Server) betroffeneFolgen(r *http.Request, it *store.Item) ([]store.Item
 
 func (s *Server) setRating(w http.ResponseWriter, r *http.Request) {
 	var in struct {
-		Stars  int  `json:"stars"`
+		Stars  *int `json:"stars"`
 		Shared bool `json:"shared"`
 	}
 	if !readJSON(w, r, &in) {
 		return
 	}
-	// 1 bis 5 Sterne; 0 löscht die Bewertung (so löschen alle Apps). Alles
-	// andere ist ein Fehler der App — früher wurde es still als Löschen
-	// verstanden.
-	if in.Stars < 0 || in.Stars > 5 {
-		fail(w, http.StatusBadRequest, "eine bewertung hat 1 bis 5 sterne (0 löscht sie)")
+	// 1 bis 5 Sterne; ein ausdrückliches 0 löscht die Bewertung (so löschen
+	// alle Apps). Alles andere — auch ein fehlendes „stars" — ist ein Fehler
+	// der App; früher wurde es still als Löschen verstanden.
+	if in.Stars == nil || *in.Stars < 0 || *in.Stars > 5 {
+		fail(w, http.StatusBadRequest, "Eine Bewertung hat 1 bis 5 Sterne (0 löscht sie).")
 		return
 	}
 	if _, err := s.visibleItem(r, r.PathValue("id")); err != nil {
@@ -1512,7 +1512,7 @@ func (s *Server) setRating(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := s.st.SetRating(r.Context(), accountOf(r).ID, r.PathValue("id"),
-		in.Stars, in.Shared); err != nil {
+		*in.Stars, in.Shared); err != nil {
 		failErr(w, err)
 		return
 	}
