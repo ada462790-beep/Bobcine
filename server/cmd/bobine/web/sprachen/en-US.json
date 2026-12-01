@@ -1810,5 +1810,20 @@
  "Vollständig": "Complete",
  "Filmreihen filtern": "Filter collections",
  "Keine unvollständigen Reihen.": "No incomplete collections.",
- "Keine vollständigen Reihen.": "No complete collections."
+ "Keine vollständigen Reihen.": "No complete collections.",
+ "Auf dem Server ist nicht genug Platz frei.": "There isn’t enough free space on the server.",
+ "Das Vorbereiten hat nicht geklappt.": "Preparing the file didn’t work.",
+ "Die Datei ist nicht mehr da.": "The file is no longer there.",
+ "Dringend": "Urgent",
+ "Hat Zeit": "No Rush",
+ "In Warteschlange": "Queued",
+ "Nachts vorbereiten, wenn der Server sonst nichts zu tun hat": "Prepare overnight, when the server has nothing else to do",
+ "Originaldatei, sofort": "Original file, right away",
+ "Sofort vorbereiten": "Prepare right away",
+ "Steht in der Warteschlange für die Nacht. Ist die Datei fertig, steht sie hier zum Herunterladen.": "Queued for tonight. Once the file is ready, you can download it here.",
+ "Vorbereitete Downloads": "Prepared Downloads",
+ "Wann?": "When?",
+ "Wird vorbereitet {n} %": "Preparing {n}%",
+ "Wird vorbereitet. Ist die Datei fertig, steht sie hier zum Herunterladen.": "Preparing. Once the file is ready, you can download it here.",
+ "etwa {gb}": "about {gb}"
 }

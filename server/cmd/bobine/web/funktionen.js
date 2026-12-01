@@ -15,6 +15,7 @@ import { sammlungKlick, zuSammlung } from './sammlungen.js';
 import { uebernahmeOeffnen } from './uebernahme.js';
 import { untertitelSuchen, untertitelVerwaltung, utStand, utStandLaden } from './untertitel.js';
 import { tr } from './sprache.js';
+import { downloadKlick } from './downloads.js';
 
 export { U } from './fenster.js';
 export { sammlungenLaden, sammlungLaden, sammlungenSeite, sammlungSeite, reiter as reihenReiter,
@@ -87,6 +88,8 @@ export function playerUntertitelEintrag(p) {
 export function funktionenKlick(e, { nachSpuren } = {}) {
   const hit = sel => e.target.closest(`[${sel}]`);
   let n;
+  // Herunterladen: mit Qualitätswahl, wenn der Server Stufen anbietet (downloads.js).
+  if ((n = hit('data-fk-download')) && downloadKlick(e, n)) return true;
   if ((n = hit('data-fk-bearbeiten'))) {
     bearbeitenOeffnen(n.dataset.fkBearbeiten, () => U.load());
     return true;

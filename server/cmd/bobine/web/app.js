@@ -2176,7 +2176,7 @@ function viewDetail() {
             const datei = dl.find(x => x.fileId === playable?.id) || dl[0];
             if (!datei) return '';
             const gb = groesse(datei.groesse);
-            return `<a class="aktion" href="${esc(api.downloadURL(datei.fileId))}" download
+            return `<a class="aktion" href="${esc(api.downloadURL(datei.fileId))}" download data-fk-download="${esc(datei.fileId)}"
               title="${esc(gb ? tr('Originaldatei herunterladen ({gb})', { gb }) : tr('Originaldatei herunterladen'))}">
               <span class="aktion-rund">${svg(I.laden, 18, 2)}</span><span class="aktion-text">${tr('Herunterladen')}</span></a>`;
           })()}
