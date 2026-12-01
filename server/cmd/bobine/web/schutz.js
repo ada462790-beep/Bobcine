@@ -35,6 +35,9 @@ export const T = texte({
   falschHilfePin: 'Falls du sie vergessen hast, kann {name} sie in der Verwaltung zurücksetzen.',
   falschHilfePasswort: 'Falls du es vergessen hast, kann {name} es in der Verwaltung zurücksetzen.',
   falschHilfeBesitzer: 'Du bist selbst der Besitzer — deine PIN lässt sich nur auf dem Server zurücksetzen: mit „bobine zuruecksetzen“, auf einer Synology über eine Aufgabe im Aufgabenplaner (Anleitung, Abschnitt „PIN vergessen“).',
+  falschHilfeBesitzerPasswort: 'Du bist selbst der Besitzer — dein Passwort lässt sich nur auf dem Server zurücksetzen: mit „bobine zuruecksetzen“, auf einer Synology über eine Aufgabe im Aufgabenplaner (Anleitung, Abschnitt „PIN vergessen“).',
+  falschPin: 'Falsche PIN.',
+  falschPasswort: 'Falsches Passwort.',
   verwaltungBrauchtSchutz: 'Bevor du die Verwaltung öffnest, schütze dein Profil mit einer PIN oder einem Passwort. Sonst könnte jeder im Haushalt mit einem Klick hinein.',
   unterwegsFrage: 'Diese Anmeldung kommt von unterwegs, nicht aus deinem Heimnetz. Gib den Code nur frei, wenn „{geraet}“ wirklich dein Gerät ist – niemand von Bobine fragt dich je nach so einem Code.',
 });
@@ -65,12 +68,19 @@ export function schutzText(art, kurz = false) {
 /* wer: der Name des Profils, das entsperrt werden soll. Ist es der
    Besitzer selbst, hilft „{Besitzer} kann es zurücksetzen" nicht — dann
    der Weg über den Server. */
-export function falschMeldung(err, wer = '') {
-  let msg = err.message || '';
+/* Falsche PIN, falsches Passwort: eine kurze Zeile, die sagt, was es
+   war. Wer helfen kann, steht in falschHilfe — die Anmeldung zeigt das
+   erst ab dem zweiten Fehlversuch, leise darunter. */
+export function falschMeldung(err) {
+  if (err.art === 'password') return T.falschPasswort;
+  if (err.art === 'pin') return T.falschPin;
+  return err.message || '';
+}
+export function falschHilfe(err, wer = '') {
   const selbst = wer && err.hilfe && wer.trim().toLocaleLowerCase() === String(err.hilfe).trim().toLocaleLowerCase();
-  if (selbst) msg += ' ' + T.falschHilfeBesitzer;
-  else if (err.hilfe) msg += ' ' + tr(err.art === 'password' ? T.falschHilfePasswort : T.falschHilfePin, { name: err.hilfe });
-  return msg;
+  if (selbst) return err.art === 'password' ? T.falschHilfeBesitzerPasswort : T.falschHilfeBesitzer;
+  if (err.hilfe) return tr(err.art === 'password' ? T.falschHilfePasswort : T.falschHilfePin, { name: err.hilfe });
+  return '';
 }
 
 /* ---------------------------------------------------------------- Dialoge */

@@ -59,7 +59,6 @@
  "{unmatched} nicht erkannt": "{unmatched} not recognised",
  "· Serien": "· TV Programmes",
  "· {n} Teile eines Films": "· {n} parts of one film",
- "Änderst du etwas am Quelltext, trag deine eigene Fundstelle über BOBINE_SOURCE_URL ein — das verlangt die Lizenz.": "If you change the source code, enter your own location via BOBINE_SOURCE_URL — the licence requires it.",
  "Zu den Favoriten hinzugefügt": "Added to Favourites",
  "Aus den Favoriten entfernt": "Removed from Favourites",
  "Wo deine Filme und Serien liegen": "Where your films and programmes are stored",
@@ -95,5 +94,7 @@
  "{n} Filme · vollständig": {
   "one": "{n} film · complete",
   "other": "{n} films · complete"
- }
+ },
+ "Fassung, Lizenz, Datenquellen": "Version, licence, data sources",
+ "Änderst du etwas am Quelltext, trag die Adresse deiner eigenen Fassung ein (BOBINE_SOURCE_URL) — das verlangt die Lizenz.": "If you change the source code, enter the address of your own version (BOBINE_SOURCE_URL) — the licence requires it."
 }

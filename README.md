@@ -640,12 +640,12 @@ meldet es als „nicht erkannt", statt still den falschen Film einzutragen.
 
 **Fassungen und Qualität.** Liegt derselbe Film mehrfach vor — etwa als
 MKV in 1080p und als alte AVI —, ist das ein Titel, nicht zwei. „Ansehen"
-spielt gleich los: mit der Fassung, die die Verwaltung als Standard
-festgelegt hat. Ist keine festgelegt, nimmt Bobine eine, die das Gerät
-ohne Umwandeln abspielen kann (etwa H.264 statt HEVC für einen Browser, der
-kein HEVC kann), sonst die mit der höchsten Auflösung. Eine andere Fassung
-wählt jede Person selbst im Player unter „Qualität" — dafür braucht es
-keine Verwaltung.
+spielt gleich los: mit der Fassung, die die Verwaltung am Computer als
+Standard festgelegt hat. Ist keine festgelegt, nimmt Bobine eine, die das
+Gerät ohne Umwandeln abspielen kann (etwa H.264 statt HEVC für einen
+Browser, der kein HEVC kann), sonst die mit der höchsten Auflösung. Eine
+andere Fassung wählt jedes Profil selbst im Player unter dem Zahnrad
+(Qualität), wie bei YouTube — dafür braucht es keine Verwaltung.
 
 **Filme in Teilen.** `Film a.avi`, `Film b.avi`, `Film c.avi` (mit oder
 ohne Jahr im Namen, sobald mindestens zwei Teile im selben Ordner liegen)

@@ -17,7 +17,7 @@
  */
 
 import { api, ApiError } from './api.js';
-import { T, altersOptionen, schutzText, falschMeldung, frage, schutzDialog, mitteilung,
+import { T, altersOptionen, schutzText, falschMeldung, falschHilfe, frage, schutzDialog, mitteilung,
   einladungsFormular, einladungsBox } from './schutz.js';
 // Handbearbeitung, Sammlungen, Übernahme aus Emby/Jellyfin, Untertitel.
 import { U as FU, funktionenKlick, detailVerwaltung, detailUntertitel, staffelBearbeiten, folgeBearbeiten,
@@ -33,7 +33,7 @@ import { sammlungKarte } from './sammlungen.js';
 import { castKnopf, castKlick, castZeile, castFuss } from './cast.js';
 import { tastaturEinrichten } from './tastatur.js';
 // Eigene Bedienelemente (Uhrzeit, Zahl) statt der Systemoptik.
-import { zeitWahl, zahlFeld, fenster } from './fenster.js';
+import { zeitWahl, zahlFeld, fenster, nurBeruehrung } from './fenster.js';
 import { wunschFeld, wunschFeldEinrichten, wunschBild, wunschZusatz, wunschVerweise, wunschImdbKnopf } from './wuensche.js';
 // Lautsprecher wählen — nur in Bobine für Windows.
 import { tonausgabeAngeboten, tonausgabeStand, tonausgabeGewaehlt, tonausgabeLaden, tonausgabeWaehlen,
@@ -461,7 +461,7 @@ function posterCard(it, hier = false) {
       ${it.finished ? `<span class="watched" aria-hidden="true">${svg(I.check, 13, 2.6)}</span>` : ''}
       ${pct > 1 && !it.finished ? `<div class="progress progress--onart"><i style="width:${pct}%"></i></div>` : ''}
     </div>
-    <div class="t-body clamp-1" style="margin-top:10px">${esc(it.title)}</div>
+    <div class="t-body clamp-2 karte-titel">${esc(it.title)}</div>
     <div class="t-sub c-2">${unter}</div>
   </button>`;
 }
@@ -495,7 +495,7 @@ function wideCard(it) {
         <span class="folge-play" aria-hidden="true">${PLAY(26)}</span>
         ${pct > 1 && !it.finished ? `<div class="progress progress--onart"><i style="width:${pct}%"></i></div>` : ''}
       </div>
-      <div class="t-body clamp-1" style="margin-top:10px">${esc(oben)}</div>
+      <div class="t-body clamp-2 karte-titel">${esc(oben)}</div>
       <div class="t-sub c-2 clamp-1">${esc(unten)}</div>
     </button>
     <button class="btn btn-round sm glass glass--clear widecard-info" data-go="detail" data-id="${esc(zurSeite)}"
@@ -718,7 +718,7 @@ function sidebar() {
   const p = S.me?.account;
   if (!p) return '';
   const items = NAV().map(([v, d, label]) =>
-    `<a href="${adresseFuer(v) || '#'}" class="nav" data-go="${v}" title=""${esc(label)}"${
+    `<a href="${adresseFuer(v) || '#'}" class="nav" data-go="${v}"${S.navZu ? ` title="${esc(label)}"` : ''}${
       S.view === v || (v === 'watchlist' && ['gesehen', 'playlists', 'playlist'].includes(S.view))
         || (v === 'collections' && ['collection', 'sammlungen', 'sammlung'].includes(S.view)) ? ' aria-current="page"' : ''}>${svg(d, 20)}${label}${
       v === 'news' && S.me.neuigkeiten ? `<span class="punkt" aria-hidden="true">${S.me.neuigkeiten > 9 ? '9+' : S.me.neuigkeiten}</span><span class="sr-only">${tr(', {n} ungelesen', { n: S.me.neuigkeiten })}</span>` : ''}</a>`).join('');
@@ -730,11 +730,11 @@ function sidebar() {
         aria-label="${S.navZu ? tr('Navigation aufklappen') : tr('Navigation zuklappen')}"
         title="${S.navZu ? tr('Aufklappen') : tr('Zuklappen')}">${svg(I.back, 18, 2)}</button>
     </div>
-    <button class="sidebar-search" data-go="search" title="${tr('Suchen')}">${svg(I.search, 16, 2)}${tr('Suchen')}</button>
+    <button class="sidebar-search" data-go="search"${S.navZu ? ` title="${tr('Suchen')}"` : ''}>${svg(I.search, 16, 2)}${tr('Suchen')}</button>
     ${items}
     <div class="sidebar-foot">
-      ${verwaltungHier() ? `<a href="${adresseFuer('admin') || '#'}" class="nav nav--quiet" data-go="admin"${ADMIN_VIEWS.includes(S.view) ? ' aria-current="page"' : ''}>${svg(I.gear, 19)}${tr('Verwaltung')}</a>` : ''}
-      <a href="${adresseFuer('settings') || '#'}" class="nav" data-go="settings"${S.view === 'settings' ? ' aria-current="page"' : ''}>
+      ${verwaltungHier() ? `<a href="${adresseFuer('admin') || '#'}" class="nav nav--quiet" data-go="admin"${S.navZu ? ` title="${tr('Verwaltung')}"` : ''}${ADMIN_VIEWS.includes(S.view) ? ' aria-current="page"' : ''}>${svg(I.gear, 19)}${tr('Verwaltung')}</a>` : ''}
+      <a href="${adresseFuer('settings') || '#'}" class="nav" data-go="settings"${S.navZu ? ` title="${esc(p.name)}"` : ''}${S.view === 'settings' ? ' aria-current="page"' : ''}>
         ${avatar(p, 28)}${esc(p.name)}</a>
     </div>
   </aside>`;
@@ -750,16 +750,17 @@ const TABS = () => [
   // In der Leiste unten ist wenig Platz: eigene, kurze Wörter („TV"
   // statt „TV Programmes").
   ['series', I.tv, tr('Tab|Serien')],
-  ['watchlist', I.mark, tr('Merkliste')],
+  // Höchstens fünf Einträge, wie auf dem iPhone üblich: die Merkliste
+  // steht unter „Ich", zuoberst.
   ['search', I.search, tr('Suchen')],
 ];
 function tabbar() {
   const p = S.me?.account;
   if (!p) return '';
-  // Listen gehören zur Merkliste (Reiter Merkliste · Gesehen · Listen),
-  // nicht zu „Ich".
+  // Merkliste, Gesehen und Listen (ein Bereich mit Reitern) erreicht man
+  // über „Ich" — dort ist die Merkliste der erste Eintrag.
   const ich = ['settings', 'wishes', 'news', 'favorites', 'collections', 'collection', 'sammlungen', 'sammlung',
-    ...ADMIN_VIEWS].includes(S.view);
+    'watchlist', 'gesehen', 'playlists', 'playlist', ...ADMIN_VIEWS].includes(S.view);
   return `<nav class="tabbar glass glass--regular" aria-label="${tr('Navigation')}">
     ${TABS().map(([v, d, label]) => `<a href="${adresseFuer(v) || '#'}" class="tab" data-go="${v}"${
       S.view === v || (v === 'watchlist' && ['gesehen', 'playlists', 'playlist'].includes(S.view)) ? ' aria-current="page"' : ''}>${svg(d, 22)}<span>${label}</span></a>`).join('')}
@@ -770,6 +771,10 @@ function tabbar() {
 }
 
 const shell = inner => `<a href="#inhalt" class="skip-link" data-skip>${tr('Zum Inhalt springen')}</a>${sidebar()}<main class="page" id="inhalt">${inner}</main>${tabbar()}`;
+/* Ein Zurück-Knopf für alle Seiten: Kapsel mit Pfeil und Wort, leicht
+   gläsern — auf dem Kopfbild wie auf glattem Grund dieselbe. */
+const zurueckKnopf = (attr = 'data-back', text = tr('Zurück'), klasse = '') =>
+  `<button class="btn zurueck glass glass--regular${klasse ? ' ' + klasse : ''}" ${attr}>${svg(I.back, 16, 2.2)}<span>${esc(text)}</span></button>`;
 const loading = text => `<div class="loading"><span class="spin"></span>${esc(text || tr('Einen Moment …'))}</div>`;
 
 /* Ladezustand als Platzhalter: der feste Titel der Seite steht schon da,
@@ -846,7 +851,7 @@ async function go(view, opts = {}) {
   // findet seine Suche wieder.
   if (view === 'search' && opts.query != null) S.query = opts.query;
   if (view !== 'search') S.query = '';
-  if (view !== vorher) { S.filter = 'Alle'; S.buchstabe = ''; S.einladungKind = false; }
+  if (view !== vorher) { S.filter = 'Alle'; S.buchstabe = ''; S.einladungKind = false; S.einstTeil = ''; }
   if (opts.filter) S.filter = opts.filter;
   // Aus dem Verlauf: Filter, Sortierung und Scrollstelle wie verlassen.
   const stand = opts.ausVerlauf ? (verlaufsStand.get(opts.schluessel) || opts.stand || null) : null;
@@ -1005,7 +1010,15 @@ async function fetchFor(view) {
       return d;
     }
     case 'detail': {
-      const d = await api.item(S.id);
+      let d = await api.item(S.id);
+      // Eine Staffel hat keine eigene Seite: Sie öffnet die Serie mit
+      // dieser Staffel (vorher stand da nur „Staffel 1" ohne Folgen).
+      if (d.item?.kind === 'season' && d.item.parentId) {
+        S.staffelWahl = { serie: d.item.parentId, staffel: S.id };
+        S.id = d.item.parentId;
+        try { history.replaceState({ ...(history.state || {}), id: S.id }, '', adresseFuer('detail', S.id)); } catch {}
+        d = await api.item(S.id);
+      }
       // Technik-Zeile und Herunterladen brauchen nur die Datei — gleich
       // mit losschicken, nicht erst nach den Folgen (eine Anfrage nach der
       // anderen kostete auf einer langsamen NAS jedes Mal eine Runde).
@@ -1090,12 +1103,12 @@ function render() {
     html = shell(`<div class="wrap wrap--flat">${leer({ symbol: S.view === 'detail' ? I.film : I.search, h1: true,
       titel: S.view === 'detail' ? tr('Diesen Titel gibt es nicht (mehr)') : tr('Das gibt es hier nicht (mehr)'),
       text: esc(tr('Vielleicht wurde der Eintrag gelöscht, oder der Link ist nicht vollständig.')),
-      aktion: `<div class="leer-knoepfe">${verlaufTiefe > 0 ? `<button class="btn btn-pill btn-pill--fill" data-back>${svg(I.back, 16, 2)}${tr('Zurück')}</button>` : ''}
+      aktion: `<div class="leer-knoepfe">${verlaufTiefe > 0 ? zurueckKnopf() : ''}
         <button class="btn btn-primary" data-go="home">${tr('Zur Startseite')}</button></div>` })}</div>`);
   } else if (S.error && !['profiles', 'unlock', 'setup', 'redeem', 'start'].includes(S.view)) {
     // Dasselbe Muster wie jeder leere Zustand: Symbol, Titel, Satz, Knopf.
     html = shell(`<div class="wrap wrap--flat">${leer({ symbol: I.wolkeAus, h1: true, titel: tr('Das hat nicht geklappt'), text: esc(S.error),
-      aktion: `<div class="leer-knoepfe">${verlaufTiefe > 0 ? `<button class="btn btn-pill btn-pill--fill" data-back>${svg(I.back, 16, 2)}${tr('Zurück')}</button>` : ''}
+      aktion: `<div class="leer-knoepfe">${verlaufTiefe > 0 ? zurueckKnopf() : ''}
         <button class="btn btn-primary" data-retry>${tr('Nochmal versuchen')}</button></div>` })}</div>`);
   } else {
     switch (S.view) {
@@ -1396,8 +1409,7 @@ function viewUnlock() {
   if (!p) return viewProfiles();
   const pin = p.lockKind === 'pin';
   return `<div class="center">
-    <button class="btn btn-round sm glass glass--regular" style="position:absolute;left:32px;top:32px;width:44px;height:44px"
-      data-go="profiles" aria-label="${tr('Zurück')}">${svg(I.back, 18, 2)}</button>
+    ${zurueckKnopf('data-go="profiles"', tr('Zurück'), 'zurueck--anmeldung')}
     ${avatar(p, 96)}
     <form id="unlockform" class="panel" style="width:min(320px,100%)">
       <div class="t-title3" style="text-align:center">${esc(p.name)}</div>
@@ -1408,6 +1420,7 @@ function viewUnlock() {
           placeholder="${pin ? '••••' : tr('Passwort')}" required autofocus></div>
       <div class="err" style="text-align:center" role="alert">${esc(S.error)}</div>
       <button class="btn btn-primary" style="height:46px">${tr('Weiter')}</button>
+      ${S.error && S.fehlversuche?.id === p.id && S.fehlversuche.hilfe ? `<p class="hint" style="text-align:center;margin:4px 0 0">${esc(S.fehlversuche.hilfe)}</p>` : ''}
     </form>
   </div>`;
 }
@@ -1473,8 +1486,8 @@ function viewHome() {
       <div class="hero-text">
         <h2 class="t-hero">${esc(heroFolge && first.seriesTitle ? first.seriesTitle : first.title)}</h2>
         <div class="t-sub c-2" style="margin-top:8px">
-          ${heroFolge ? esc(folgenName(first)) : [jahre(first), mins(first.runtimeMs), (first.genres || []).slice(0, 2).join(' · '),
-             first.imdbRating ? `★ ${note(first.imdbRating)}` : ''].filter(Boolean).join(' · ')}</div>
+          ${heroFolge ? esc(folgenName(first)) : esc([jahre(first), mins(first.runtimeMs), (first.genres || []).slice(0, 2).join(' · '),
+             first.imdbRating ? `★ ${note(first.imdbRating)}` : ''].filter(Boolean).join(' · '))}</div>
         ${first.overview ? `<p class="t-body c-2 clamp-2" style="margin-top:10px;max-width:520px">${esc(first.overview)}</p>` : ''}
         <div style="display:flex;gap:12px;margin-top:20px;flex-wrap:wrap">
           ${heroKnopf}
@@ -1839,7 +1852,7 @@ function viewPerson() {
     p.gestorben ? tr('gestorben {tag}', { tag: tag(p.gestorben) }) : ''].filter(Boolean).join(' · ');
   const quellen = (p.quellen || []).map(q => `<a href="${esc(nurHttp(q.url))}" target="_blank" rel="noopener noreferrer">${esc(q.name)}</a>`).join(', ');
   return shell(`<div class="wrap wrap--flat">
-    <button class="btn btn-pill btn-pill--fill" style="height:32px;font-size:.8125rem;gap:6px" data-back>${svg(I.back, 16, 2)}${tr('Zurück')}</button>
+    ${zurueckKnopf()}
     <div style="display:flex;gap:24px;align-items:flex-start;margin-top:14px;flex-wrap:wrap">
       ${p.bild ? `<img src="${esc(p.bild)}${tokenSuffix(p.bild)}" alt="" data-weg
         style="width:150px;height:200px;object-fit:cover;border-radius:16px;flex:none;background:var(--fill)">`
@@ -2003,7 +2016,8 @@ function viewDetail() {
     // Die Altersfreigabe als erstes Abzeichen, in derselben Form.
     if (it.ageYears != null) abz.unshift(`<span class="tech tech--alter" title="${esc(tr('Freigegeben ab {n} Jahren', { n: it.ageYears }))}">${esc(tr('ab {n}', { n: it.ageYears }))}</span>`);
     if (text.length) abz.push(`<span class="tech">${svg(I.untertitel, 13, 1.8)}${tr('Untertitel')}${utSprachen.length ? ' ' + esc(utSprachen.join(' · ')) : ''}</span>`);
-    if (d.plan) abz.push(d.plan.direct ? `<span class="tech tech--gut">${tr('Direkt abspielbar')}</span>` : `<span class="tech tech--leise">${tr('Wird umgewandelt')}</span>`);
+    // Ob dieses Gerät die Datei direkt spielt, steht leise in den
+    // technischen Angaben — als Abzeichen oben wirkte „Wird umgewandelt“ wie ein Mangel.
     return abz.length ? `<div class="technik" aria-label="${tr('Technische Daten')}">${abz.join('')}</div>` : '';
   })();
 
@@ -2086,7 +2100,7 @@ function viewDetail() {
   // Bei mehreren Fassungen: welche „Ansehen" spielt — und für Verwalter
   // der Knopf, eine andere für alle zum Standard zu machen (früher im
   // Menü „In welcher Qualität?", das es nicht mehr gibt).
-  const admin = S.me?.account?.isAdmin;
+  const admin = verwaltungHier();
   const standardZeile = f => {
     const i = fassungen.length > 1 ? fassungen.indexOf(f) : -1;
     if (i < 0) return '';
@@ -2113,6 +2127,7 @@ function viewDetail() {
         ${zeile(tr('Bild'), [f.width && f.height ? `${f.width}×${f.height}` : (f.height ? f.height + 'p' : ''), codecN(f.videoCodec), f.hdr].filter(Boolean).join(' · '))}
         ${zeile(tr('Ton'), ton.map(t => esc(spur(t))).join('<br>'))}
         ${zeile(tr('Untertitel'), ut.map(t => esc(spur(t))).join('<br>'))}
+        ${d.plan && f === files.find(x => !x.missing) ? zeile(tr('Wiedergabe'), d.plan.direct ? tr('direkt') : tr('wird umgewandelt')) : ''}
         ${zeile(tr('Datei'), [(f.container || '').toUpperCase(), groesse(f.sizeBytes),
           f.bitrate ? (f.bitrate / 1e6).toLocaleString(sprache(), { maximumFractionDigits: 1 }) + ` ${tr('Mbit/s')}` : '',
           f.durationMs ? clock(f.durationMs / 1000) : ''].filter(Boolean).join(' · '))}
@@ -2127,8 +2142,7 @@ function viewDetail() {
     <div class="hero hero--detail">
       ${artOf(it, 'wide', '100vw')}
       <div class="hero-scrim"></div>
-      <button class="btn btn-round sm glass glass--regular" style="position:absolute;top:28px;width:44px;height:44px;z-index:3"
-        data-back data-heldzurueck aria-label="${tr('Zurück')}">${svg(I.back, 18, 2)}</button>
+      ${zurueckKnopf('data-back data-heldzurueck', tr('Zurück'), 'zurueck--held')}
       <div class="hero-text">
         ${it.logo
           // Der Schriftzug aus der Sammlung („logo.png") statt des Titels als
@@ -2160,7 +2174,7 @@ function viewDetail() {
           ${resumeSec > 60 && playable ? `<button class="aktion" data-play="${it.id}" data-file="${esc(playable?.id || '')}" data-from="0">
               <span class="aktion-rund">${svg(I.vonVorn, 18, 2)}</span><span class="aktion-text">${tr('Aktion|Von vorn')}</span></button>` : ''}
           <button class="aktion" data-list="${it.onList ? 'off' : 'on'}" aria-pressed="${!!it.onList}">
-            <span class="aktion-rund">${svg(it.onList ? I.check : I.plus, 18, 2.2)}</span><span class="aktion-text">${it.onList ? tr('Gemerkt') : tr('Merken')}</span></button>
+            <span class="aktion-rund">${it.onList ? svg(I.mark, 18, 2).replace('fill="none"', 'fill="currentColor"') : svg(I.mark, 18, 2)}</span><span class="aktion-text">${it.onList ? tr('Gemerkt') : tr('Merken')}</span></button>
           ${it.kind === 'movie' || it.kind === 'series' ? `<button class="aktion herz-knopf" data-fav="${it.favorite ? 'off' : 'on'}"
               aria-pressed="${!!it.favorite}"><span class="aktion-rund">${it.favorite
                 ? svg(I.herz, 18, 2).replace('fill="none"', 'fill="currentColor"') : svg(I.herz, 18, 2)}</span><span class="aktion-text">${tr('Favorit')}</span></button>` : ''}
@@ -2207,7 +2221,7 @@ function viewDetail() {
       </div>
       <div id="zuweisen"></div>` : ''}
     <div class="detail-spalten${it.overview || (d.cast || []).length || seasons ? '' : ' detail-spalten--schmal'}" style="margin-top:34px">
-      <div>
+      <div class="detail-text">
         ${it.overview ? `<p class="t-body" style="max-width:640px;line-height:1.6">${esc(it.overview)}</p>` : ''}
         ${it.overview && d.overviewMaschinell ? `<p class="t-caption c-2" style="margin-top:6px">${tr('maschinell übersetzt')}</p>` : ''}
         ${nfoAngaben(d.nfo)}
@@ -2221,14 +2235,16 @@ function viewDetail() {
               ${p.rolle ? `<div class="t-caption c-2 clamp-1">${esc(p.rolle)}</div>` : ''}
             </button>`).join('')}</div></section>` : ''}
         ${extrasAbschnitt(it, d.extras)}
-        ${seasons ? `<section class="staffeln" style="margin-top:28px">
+      </div>
+      ${seasons ? `<div class="detail-folgen">
+        <section class="staffeln" style="margin-top:28px">
             ${seasons}
             <div class="staffel-werkzeuge">${staffelBearbeiten(d.staffel)}${staffelKnopf}</div>
             ${vorherFrage}
             <div class="group group--inset" style="margin-top:14px">${episodes
-              || `<p class="hint" style="padding:18px 16px;margin:0">${tr('In dieser Staffel liegt noch keine Folge.')}</p>`}</div></section>` : ''}
-      </div>
-      <div>
+              || `<p class="hint" style="padding:18px 16px;margin:0">${tr('In dieser Staffel liegt noch keine Folge.')}</p>`}</div></section>
+      </div>` : ''}
+      <div class="detail-seite">
         <section><div class="section-h">${tr('Deine Bewertung')}</div>
           <div class="surface" style="padding:14px 16px;border-radius:14px;display:flex;align-items:center;gap:4px">
             ${stars}
@@ -2654,7 +2670,7 @@ function spurenPanel(p) {
       html = abschnitt(tr('Tonspur'),
         ton.map((t, i) => zeile(p.spur === t.index || (p.spur < 0 && i === 0), `data-spur="${t.index}"`, spurName(t))).join(''));
     }
-    if (S.me?.account?.isAdmin && p.kind === 'episode' && p.seriesId) {
+    if (verwaltungHier() && p.kind === 'episode' && p.seriesId) {
       const m = p.introMarke;
       const vh = p.vonHand || {};
       const knopf = (attr, text) => `<button class="spur" ${attr}><span class="spur-name">${text}</span></button>`;
@@ -2701,7 +2717,7 @@ function qualitaetPanel(p, zeile, abschnitt) {
     eintrag(jetzt === 'auto', 'data-qualitaet="auto"', tr('Auto')));
   // Verwalter: die laufende Fassung für alle zum Standard machen — das,
   // was früher im Menü „In welcher Qualität?“ auf der Titelseite stand.
-  if (S.me?.account?.isAdmin && fassungen.length > 1) {
+  if (verwaltungHier() && fassungen.length > 1) {
     html += abschnitt(tr('Für alle'), fassungen[0]?.id === p.fassungId
       ? `<div class="spuren-hinweis">${tr('Diese Fassung ist der Standard.')}</div>`
       : `<button class="spur" data-pl-standard><span class="spur-name">${tr('Diese Fassung als Standard nehmen')}</span></button>`);
@@ -3214,7 +3230,7 @@ function viewPlayer() {
         ${p.sub ? `<div class="t-caption c-2 clamp-1">${esc(p.sub)}</div>` : ''}
       </div>
       ${p.mode === 'transcode'
-        ? `<span class="badge pl-umw">${tr('Wird umgewandelt')}</span>` : ''}
+        ? `<span class="pl-umw">${tr('Wird umgewandelt')}</span>` : ''}
     </div>
     ${p.spurenOffen ? spurenPanel(p) : ''}
 
@@ -3239,7 +3255,7 @@ function viewPlayer() {
             aria-label="${tr('Folgen')}" aria-expanded="${p.spurenOffen === 'folgen'}">${svg(I.folgen, 22, 2)}</button>` : ''}
         ${alleUntertitel(p).length || utStand.verfuegbar ? `<button class="btn btn-round sm glass glass--clear pl-knopf${p.spurenOffen === 'untertitel' ? ' pl-knopf--an' : ''}" data-spuren="untertitel"
           aria-label="${tr('Untertitel')}" aria-expanded="${p.spurenOffen === 'untertitel'}">${svg(I.untertitel, 22, 1.7)}</button>` : ''}
-        ${tonspuren(p).length > 1 || (S.me?.account?.isAdmin && p.kind === 'episode') ? `<button class="btn btn-round sm glass glass--clear pl-knopf${p.spurenOffen === 'ton' ? ' pl-knopf--an' : ''}" data-spuren="ton"
+        ${tonspuren(p).length > 1 || (verwaltungHier() && p.kind === 'episode') ? `<button class="btn btn-round sm glass glass--clear pl-knopf${p.spurenOffen === 'ton' ? ' pl-knopf--an' : ''}" data-spuren="ton"
           aria-label="${tr('Ton')}" aria-expanded="${p.spurenOffen === 'ton'}">${svg(I.ton, 22, 2)}</button>` : ''}
         ${p.kapitel?.length ? `<button class="btn btn-round sm glass glass--clear pl-knopf${p.spurenOffen === 'kapitel' ? ' pl-knopf--an' : ''}" data-spuren="kapitel"
           aria-label="${tr('Kapitel')}" aria-expanded="${p.spurenOffen === 'kapitel'}">${svg(I.kapitel, 21, 2)}</button>` : ''}
@@ -3787,7 +3803,7 @@ function patchChrome() {
   // „Wird umgewandelt" folgt dem Strom: nach einem Wechsel der Qualität
   // kann aus direkt umgewandelt werden und umgekehrt.
   const oben = app.querySelector('.pl-top'), umw = oben?.querySelector('.pl-umw');
-  if (p.mode === 'transcode' && oben && !umw) oben.insertAdjacentHTML('beforeend', `<span class="badge pl-umw">${tr('Wird umgewandelt')}</span>`);
+  if (p.mode === 'transcode' && oben && !umw) oben.insertAdjacentHTML('beforeend', `<span class="pl-umw">${tr('Wird umgewandelt')}</span>`);
   else if (p.mode !== 'transcode' && umw) umw.remove();
   untertitelLage();
   // Wie hoch die Leiste unten reicht: Am Handy bricht die Knopfzeile um,
@@ -4591,15 +4607,14 @@ function reiheKarte(r) {
       aria-label="${esc(r.name)}, ${esc(anzahl)}">
     <div class="reihe-stapel" aria-hidden="true">${leer}${hinten}${vorn}</div>
     ${linie}
-    <div class="t-body clamp-1 reihe-karte-name">${esc(r.name)}</div>
+    <div class="t-body clamp-2 karte-titel reihe-karte-name">${esc(r.name)}</div>
     <div class="t-sub c-2${st.bekannt && !st.fehlt ? ' reihe-vollstaendig' : ''}">${esc(anzahl)}</div>
   </button>`;
 }
 
 const kopf = (titel, unter, aktionen = '') => `
   <header>
-    <button class="btn btn-pill btn-pill--fill" style="height:32px;font-size:.8125rem;gap:6px" data-back>
-      ${svg(I.back, 16, 2)}${tr('Zurück')}</button>
+    ${zurueckKnopf()}
     <h1 class="t-large" style="margin:14px 0 0">${titel}</h1>
     <div class="t-sub c-2" style="margin-top:4px">${unter}</div>
     ${aktionen ? `<div class="kopf-aktionen">${aktionen}</div>` : ''}
@@ -4622,7 +4637,7 @@ function viewCollections() {
 function viewCollection() {
   const r = S.data;
   if (!r) return shell(`<div class="wrap">${loading()}</div>`);
-  const besitzer = S.me.account.isAdmin;
+  const besitzer = verwaltungHier();
   const naechster = r.items.find(x => !x.finished) || r.items[0];
   const gesehen = r.items.filter(x => x.finished).length;
   const unter = [tr('{n} Filme', { n: r.anzahl }),
@@ -4653,8 +4668,7 @@ function viewCollection() {
   const kopfbild = r.backdrop ? `<div class="hero" style="height:min(44vh,420px);min-height:280px">
       ${artOf({ backdrop: r.backdrop, title: r.name }, 'wide', '100vw')}<div class="hero-scrim"></div>
       <div class="hero-text" style="bottom:28px">
-        <button class="btn btn-pill btn-pill--fill" style="height:32px;font-size:.8125rem;gap:6px;margin-bottom:14px" data-back>
-          ${svg(I.back, 16, 2)}${tr('Zurück')}</button>
+        ${zurueckKnopf('data-back', tr('Zurück'), 'zurueck--abstand')}
         <h1 class="t-hero">${titel}</h1>
         <div class="t-sub c-2" style="margin-top:6px">${esc(unter)}</div>
         ${aktionen ? `<div class="kopf-aktionen">${aktionen}</div>` : ''}
@@ -4729,7 +4743,7 @@ function fehlendKarte(f) {
         ${fehlendBild(f)}
         <div class="abzeichen" aria-hidden="true"><span class="abz abz--fehlend">${esc(f.erschienen ? tr('Nicht vorhanden') : tr('Bald'))}</span></div>
       </div>
-      <div class="t-body clamp-1" style="margin-top:10px">${esc(f.titel)}</div>
+      <div class="t-body clamp-2 karte-titel">${esc(f.titel)}</div>
       <div class="t-sub c-2 clamp-1">${esc(unter)}</div>
     </button>
     <div class="fehlend-aktion" data-fehlend-aktion="${f.tmdbId}" aria-live="polite">${fehlendAktion(f)}</div>
@@ -4803,7 +4817,7 @@ function listeKarte(l) {
     : `<div class="art-none" style="color:var(--label-3)">${svg(I.liste, 34, 1.6)}</div>`;
   return `<button class="card liste-karte" data-go="playlist" data-id="${esc(l.id)}" aria-label="${esc(l.name)}">
     <div class="thumb liste-bild">${kachel}</div>
-    <div class="t-body clamp-1" style="margin-top:10px">${esc(l.name)}</div>
+    <div class="t-body clamp-2 karte-titel">${esc(l.name)}</div>
     <div class="t-sub c-2 clamp-1">${tr('{n} Titel', { n: l.anzahl })} · ${listenStatus(l)}</div>
   </button>`;
 }
@@ -4950,7 +4964,7 @@ async function zuweisenSuchen(itemId, q, year) {
     box.innerHTML = `<p class="hint" style="padding:12px 16px;margin:0">${esc(err.message)}</p>${ohne ? `
       <div style="display:flex;gap:10px;flex-wrap:wrap;padding:0 16px 12px">
         <button class="btn btn-pill btn-pill--fill" style="height:30px;font-size:.8125rem" data-kennung-merken="${esc(itemId)}" data-q="${esc(q)}">${tr('Nur die Kennung speichern')}</button>
-        ${S.me?.account?.isAdmin ? `<button class="btn btn-pill" style="height:30px;font-size:.8125rem" data-go="metadata">${tr('TMDb-Schlüssel eintragen')}</button>` : ''}</div>` : ''}`;
+        ${verwaltungHier() ? `<button class="btn btn-pill" style="height:30px;font-size:.8125rem" data-go="metadata">${tr('TMDb-Schlüssel eintragen')}</button>` : ''}</div>` : ''}`;
     return;
   }
   box.innerHTML = t.length ? t.map(x => `
@@ -4985,7 +4999,7 @@ async function listenPanel(itemId) {
       <input name="name" placeholder="${tr('Neue Liste …')}" maxlength="80" aria-label="${tr('Neue Liste')}"
         style="flex:1;min-width:0;border:0;outline:0;background:none;color:var(--label);font:inherit;font-size:1rem">
       <button class="btn btn-pill btn-pill--fill">${tr('Anlegen')}</button></form>
-    ${S.me?.account?.isAdmin ? `<button class="row orow-link" style="width:100%;min-height:50px;text-align:left" data-fk-sammlung="${esc(itemId)}">
+    ${verwaltungHier() ? `<button class="row orow-link" style="width:100%;min-height:50px;text-align:left" data-fk-sammlung="${esc(itemId)}">
         <span style="color:var(--label-2);display:flex">${svg(I.plus, 16, 2)}</span>
         <span class="t-body" style="flex:1;color:var(--accent)">${tr('Zu Sammlung hinzufügen')}</span></button>` : ''}
   </div>`, () => app.querySelector('[data-zurliste]'));
@@ -5006,6 +5020,8 @@ function wunschWegKnopf(w, verwaltung) {
 function viewWishes() {
   const list = S.data?.wishes || [];
   const owner = S.me.account.isAdmin;
+  // Annehmen, Ablehnen, fremde Wünsche löschen: nur am Computer.
+  const aktion = verwaltungHier();
   const COL = { open: ['rgba(120,120,128,.24)', 'var(--label-2)'], working: ['var(--tint-blau)', 'var(--text-blau)'],
     done: ['var(--tint-gruen)', 'var(--text-gruen)'], declined: ['var(--tint-rot)', 'var(--text-rot)'] };
   const NAME = { open: tr('offen'), working: tr('in Arbeit'), done: tr('erfüllt'), declined: tr('abgelehnt') };
@@ -5025,13 +5041,13 @@ function viewWishes() {
       <div class="wunsch-rechts">
       <span class="badge" style="border:0;background:${COL[w.state][0]};color:${COL[w.state][1]};flex:none">${NAME[w.state]}</span>
       ${wunschVerweise(w, { extern: false })}
-      ${owner && w.state !== 'done' ? '' : wunschImdbKnopf(w) + wunschWegKnopf(w, owner)}
+      ${aktion && w.state !== 'done' ? '' : wunschImdbKnopf(w) + wunschWegKnopf(w, aktion)}
       </div>
-      ${owner && w.state !== 'done' ? `<div class="wunsch-aktionen">
+      ${aktion && w.state !== 'done' ? `<div class="wunsch-aktionen">
           ${wunschImdbKnopf(w)}
           <button class="btn btn-pill btn-pill--fill" data-wishstate="${w.id}:working">${tr('Annehmen')}</button>
           <button class="btn btn-pill btn-pill--fill btn-pill--gefahr" data-wishstate="${w.id}:declined">${tr('Ablehnen')}</button>
-          ${wunschWegKnopf(w, owner)}
+          ${wunschWegKnopf(w, aktion)}
         </div>` : ''}
     </div>`).join('');
 
@@ -5156,7 +5172,34 @@ function viewSettings() {
       <button class="btn btn-pill" style="height:32px;font-size:.8125rem;background:var(--tint-rot);color:var(--text-rot);flex:none"
         data-meinstop="${esc(p.id)}">${tr('Beenden')}</button></div>`).join('');
 
-  return shell(`<div class="wrap wrap--flat" style="max-width:1100px">
+  // Auf dem Handy war das eine Liste über 3000 Pixel. Dort gibt es jetzt
+  // oben die Bereiche als Zeilen, jede öffnet ihre Einstellungen allein
+  // (S.einstTeil). Ab 601 px steht alles wie bisher in zwei Spalten — das
+  // entscheidet das CSS, darum stehen alle Gruppen immer im Dokument.
+  const TEIL = {
+    [tr('Wiedergabe')]: 'wiedergabe', [tr('Untertitel')]: 'wiedergabe',
+    [tr('Darstellung')]: 'darstellung', [tr('Sprache')]: 'darstellung',
+    [tr('Profilbild')]: 'profil', [tr('Profil schützen')]: 'profil', [tr('Bildschirmzeit')]: 'profil', [tr('Umzug')]: 'profil',
+    [tr('Privatsphäre')]: 'privat', [tr('Verlauf')]: 'privat',
+    [tr('Fernseher anmelden')]: 'geraete', [tr('Läuft gerade in deinem Profil')]: 'geraete', [tr('Geräte')]: 'geraete',
+    [tr('Über Bobine')]: 'ueber', [tr('Datenquellen und Drittsoftware')]: 'ueber',
+  };
+  const g = (title, rows, foot) => {
+    const k = TEIL[title] || 'ueber';
+    return `<div class="einst-teil${S.einstTeil === k ? ' einst-teil--offen' : ''}">${grp(title, rows, foot)}</div>`;
+  };
+  const TEILE = [
+    ['wiedergabe', tr('Wiedergabe'), tr('Folgen, Ton, Untertitel')],
+    ['darstellung', tr('Darstellung'), tr('Hell oder dunkel, Schrift, Sprache')],
+    ['profil', tr('Profil'), tr('Bild, PIN, Umzug')],
+    ['privat', tr('Privatsphäre'), tr('Bewertungen, Verlauf')],
+    ['geraete', tr('Geräte'), tr('Fernseher anmelden, abmelden')],
+    ['ueber', tr('Über Bobine'), tr('Fassung, Lizenz, Datenquellen')],
+  ];
+  const offen = TEILE.find(t => t[0] === S.einstTeil);
+  return shell(`<div class="wrap wrap--flat einst${offen ? ' einst--teil' : ''}" style="max-width:1100px">
+    ${offen ? `<div class="nur-handy einst-teil-kopf">${zurueckKnopf('data-einstteil=""', tr('Ich'))}
+      <h1 class="t-large" style="margin:14px 0 0">${esc(offen[1])}</h1></div>` : ''}
     <header class="profil-kopf">
       ${avatar(a, 64)}
       <div class="profil-kopf-name"><h1 class="t-large" style="margin:0" title="${esc(a.name)}">${esc(a.name)}</h1>
@@ -5168,16 +5211,20 @@ function viewSettings() {
       ${svg(I.lock, 18, 2.2)}<span class="t-body" style="flex:1;min-width:220px">${esc(T.verwaltungBrauchtSchutz)}</span>
       <button class="btn btn-pill btn-pill--fill" data-schutz>${tr('PIN festlegen')}</button></div>` : ''}
     <div class="nur-handy" style="margin-top:24px">
-      ${grp(tr('Mehr'), linkRow(tr('Neuigkeiten'), S.me?.neuigkeiten ? tr('{n} ungelesen', { n: S.me.neuigkeiten }) : tr('was dazugekommen ist'), 'news')
+      ${grp(tr('Mehr'), linkRow(tr('Merkliste'), tr('für später gemerkt'), 'watchlist')
+        + linkRow(tr('Neuigkeiten'), S.me?.neuigkeiten ? tr('{n} ungelesen', { n: S.me.neuigkeiten }) : tr('was dazugekommen ist'), 'news')
         + linkRow(tr('Favoriten'), tr('was dir besonders gefallen hat'), 'favorites')
         + linkRow(tr('Filmreihen'), tr('von Bobine zusammengestellt'), 'collections')
         + linkRow(tr('Listen'), tr('eigene und geteilte'), 'playlists')
         + linkRow(tr('Wünsche'), tr('ansehen und wünschen'), 'wishes')
         + (verwaltungHier() ? linkRow(tr('Verwaltung'), tr('Bibliotheken, Konten, Server'), 'admin') : ''))}
+      ${grp(tr('Einstellungen'), TEILE.map(([k, name, wert]) => `<button class="row orow-link link-zeile" data-einstteil="${k}">
+           <span class="t-body link-zeile-name">${esc(name)}</span>
+           <span class="link-zeile-wert" title="${esc(wert)}">${esc(wert)}</span>${svg(I.chev, 14, 2.4)}</button>`).join(''))}
     </div>
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(360px,100%),1fr));gap:0 40px;margin-top:30px">
       <div>
-        ${grp(tr('Wiedergabe'),
+        ${g(tr('Wiedergabe'),
           swRow(tr('Folgen automatisch weiter'), prefs.autoplay !== '0', null, 'autoplay') +
           swRow(tr('Vorspann überspringen'), prefs.skipIntro === '1', null, 'skipIntro') +
           swRow(tr('Nach drei Folgen fragen, ob du noch schaust'), prefs.nochDaFrage !== '0', null, 'nochDaFrage') +
@@ -5187,7 +5234,7 @@ function viewSettings() {
             </div>` +
           swRow(tr('Qualität unterwegs'), null, lim.remoteQuality === 'original' ? tr('Original') : lim.remoteQuality || '1080p') +
           tonausgabeZeile() + mpvHardwareZeile() + castZeile(), [tonausgabeFuss(), mpvHardwareFuss(), castFuss()].filter(Boolean).join(' '))}
-        ${grp(tr('Profilbild'), `<div class="avatar-wahl">
+        ${g(tr('Profilbild'), `<div class="avatar-wahl">
             ${['av-a', 'av-b', 'av-c', 'av-d', 'av-k'].map(c => `<button class="avatar ${c}${a.avatar === c ? ' gewaehlt' : ''}" style="--av:44px;border:0" data-avatar="${c}" aria-label="${tr('Farbe {nr}', { nr: c.slice(3).toUpperCase() })}">${esc(a.name[0])}</button>`).join('')}
             ${Object.keys(FIGUREN).map(f => `<button class="avatar avatar--figur${a.avatar === 'fig-' + f ? ' gewaehlt' : ''}" style="--av:44px;border:0;background:${FIGUREN[f][0]}" data-avatar="fig-${f}" aria-label="${f}">
               <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${FIGUREN[f][1]}</svg></button>`).join('')}
@@ -5196,19 +5243,19 @@ function viewSettings() {
               ${a.avatar === 'bild' ? `<img src="/api/v1/avatar/${esc(a.id)}?v=${S.avatarStand || 0}" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:50%">` : svg('<path d="M12 5v14M5 12h14"/>', 18, 2.2)}
               <input type="file" accept="image/*" data-avatarbild class="sr-only"></label>
           </div>`, tr('Eine Farbe, eine Figur oder ein eigenes Bild — Bobine verkleinert es auf 256 Pixel.'))}
-        ${grp(tr('Untertitel'), `<div class="row segment-zeile" style="min-height:54px"><span class="t-body" style="flex:1" id="ut-groesse">${tr('Grösse')}</span>
+        ${g(tr('Untertitel'), `<div class="row segment-zeile" style="min-height:54px"><span class="t-body" style="flex:1" id="ut-groesse">${tr('Grösse')}</span>
             ${segment(tr('Grösse der Untertitel'), [['klein', tr('Klein')], ['normal', tr('Normal')], ['gross', tr('Gross')]].map(([v, n]) =>
               ({ name: n, an: (prefs.utGroesse || 'normal') === v, attr: `data-prefwert="utGroesse:${v}"` })))}
             </div>`
           + swRow(tr('Dunkler Hintergrund hinter dem Text'), prefs.utHintergrund !== '0', null, 'utHintergrund'),
           tr('Gilt im Browser und in den Apps.'))}
-        ${grp(tr('Sprache'), `<div class="row" style="min-height:54px;gap:12px">
+        ${g(tr('Sprache'), `<div class="row" style="min-height:54px;gap:12px">
             <label for="prefsprache" class="sr-only">${tr('Sprache und Region')}</label>
             <select id="prefsprache" class="takt" data-prefsprache style="flex:1;min-width:0">
               <option value="">${tr('Wie der Server – {name}', { name: esc(sprachNameVon(S.hello?.sprache || 'de-CH')) })}</option>
               ${sprachWahl().map(s => `<option value="${esc(s.id)}" lang="${esc(s.id)}"${prefs.sprache === s.id ? ' selected' : ''}>${esc(s.name)}</option>`).join('')}
             </select></div>`, tr('Gilt für dein Profil auf allen Geräten.'))}
-        ${grp(tr('Darstellung'), `<div class="row segment-zeile" style="min-height:54px"><span class="t-body" style="flex:1">${tr('Erscheinungsbild')}</span>
+        ${g(tr('Darstellung'), `<div class="row segment-zeile" style="min-height:54px"><span class="t-body" style="flex:1">${tr('Erscheinungsbild')}</span>
             ${segment(tr('Darstellung'), [['dunkel', tr('Dunkel')], ['hell', tr('Hell')], ['auto', tr('Wie das Gerät')]].map(([v, n]) =>
               ({ name: n, an: darstellung() === v, attr: `data-darstellung="${v}"` })))}
             </div>
@@ -5216,9 +5263,9 @@ function viewSettings() {
             ${segment(tr('Textgrösse'), [['normal', tr('Normal')], ['gross', tr('Gross')], ['sehrgross', tr('Sehr gross')]].map(([v, n]) =>
               ({ name: n, an: textgroesse() === v, attr: `data-textgroesse="${v}"` })))}
             </div>`, tr('Gilt für diesen Browser. Die Schrift wächst auch mit der Textgrösse von Browser und System.'))}
-        ${a.isKid && bzStand()?.aktiv ? grp(tr('Bildschirmzeit'), bzIchZeile(),
+        ${a.isKid && bzStand()?.aktiv ? g(tr('Bildschirmzeit'), bzIchZeile(),
           bzTagText()) : ''}
-        ${grp(tr('Privatsphäre'),
+        ${g(tr('Privatsphäre'),
           swRow(tr('Bewertungen im Haushalt zeigen'), prefs.shareRatings === '1', null, 'shareRatings'),
           [a.isKid && bzStand()?.aktiv
             ? tr('Dein Verlauf und deine Bewertungen gehören dir. Die Verwaltung sieht nur ungefähr, wie viel Bildschirmzeit du heute gebraucht hast, und erst eine Weile später — nicht, was du geschaut hast, und nicht, wann.')
@@ -5227,24 +5274,24 @@ function viewSettings() {
            offenesProfil() ? tr('Ohne PIN kann jede Person zu Hause dieses Profil öffnen und alles darin sehen.') : ''].filter(Boolean).join(' '))}
       </div>
       <div>
-        ${grp(tr('Profil schützen'),
+        ${g(tr('Profil schützen'),
           `<div class="row" style="min-height:54px;gap:12px">
              <span class="t-body" style="flex:1">${esc(schutzText(a.lockKind))}</span>
              <button class="btn btn-pill btn-pill--fill" style="flex:none" data-schutz>${a.lockKind === 'none' ? tr('PIN festlegen') : tr('Ändern')}</button></div>`,
           a.isAdmin ? tr('Mit Zugang zur Verwaltung braucht dein Profil eine PIN oder ein Passwort.') : tr('Wer die PIN vergessen hat, kann sie von der Verwaltung zurücksetzen lassen.'))}
-        ${grp(tr('Umzug'), einstellungenUmzug(),
+        ${g(tr('Umzug'), einstellungenUmzug(),
           tr('Nur für dein Profil. Bobine bewahrt weder Passwort noch Zugang auf, und die Verwaltung sieht davon nichts.'))}
-        ${grp(tr('Fernseher anmelden'), `<form id="codeform" class="row" style="min-height:58px;gap:10px;flex-wrap:wrap">
+        ${g(tr('Fernseher anmelden'), `<form id="codeform" class="row" style="min-height:58px;gap:10px;flex-wrap:wrap">
             <label for="tvcode" class="t-body" style="flex:1;min-width:180px">${tr('Code vom Fernseher')}
               <span class="t-caption c-2" style="display:block">${tr('Der Fernseher meldet sich dann mit deinem Profil an.')}</span></label>
             <input id="tvcode" name="code" inputmode="numeric" autocomplete="one-time-code" placeholder="123 456" maxlength="7"
               style="width:120px;height:38px;border-radius:10px;border:0;background:var(--fill);color:var(--label);font:inherit;font-size:1.125rem;text-align:center;letter-spacing:.12em">
             <button class="btn btn-pill btn-pill--fill" type="submit">${tr('Anmelden')}</button></form>`)}
-        ${laufend ? grp(tr('Läuft gerade in deinem Profil'), laufend) : ''}
-        ${grp(tr('Geräte'), devices +
+        ${laufend ? g(tr('Läuft gerade in deinem Profil'), laufend) : ''}
+        ${g(tr('Geräte'), devices +
           `<button class="btn row" style="width:100%;justify-content:flex-start;min-height:48px;color:var(--rot)" data-signoutall>
              <span class="t-body">${tr('Überall abmelden')}</span></button>`, tr('Zuletzt aktiv steht nur auf den Tag genau da — und nur hier, in deinem Profil.'))}
-        ${grp(tr('Über Bobine'),
+        ${g(tr('Über Bobine'),
           `<div class="row" style="min-height:50px"><span class="t-body" style="flex:1">${tr('Fassung')}</span>
              <span style="color:var(--label-2);font-size:.9375rem">${esc(S.hello?.version || '')}</span></div>
            <div class="row" style="min-height:50px"><span class="t-body" style="flex:1">${tr('Lizenz')}</span>
@@ -5255,9 +5302,9 @@ function viewSettings() {
              <span style="display:inline-flex;align-items:center;gap:6px;color:var(--text-blau);font-size:.9375rem">
                ${tr('ansehen')}${svg(I.chev, 14, 2.4)}</span></a>` : ''),
           tr('Bobine ist freie Software. Du darfst sie benutzen, verändern und weitergeben — wer sie verändert und betreibt, muss seine Änderungen ebenfalls offenlegen.'))}
-        ${grp(tr('Datenquellen und Drittsoftware'), datenquellenZeilen(),
+        ${g(tr('Datenquellen und Drittsoftware'), datenquellenZeilen(),
           tr('Dieses Produkt verwendet die TMDB-API, wird aber von TMDB weder unterstützt noch zertifiziert.'))}
-        ${grp(tr('Verlauf'),
+        ${g(tr('Verlauf'),
           `<button class="btn row" style="width:100%;justify-content:flex-start;min-height:48px;color:var(--rot)" data-clearhistory>
              <span class="t-body">${tr('Verlauf löschen')}</span></button>`,
           tr('Entfernt alle Fortschritte und Haken. Die Dateien bleiben.'))}
@@ -5269,8 +5316,7 @@ function viewSettings() {
 
 const ohead = (title, sub, back = 'admin') => `
   <header>
-    ${back ? `<button class="btn btn-pill btn-pill--fill" style="height:32px;font-size:.8125rem;gap:6px;margin-bottom:14px" data-go="${back}">
-      ${svg(I.back, 16, 2)}${back === 'admin' ? tr('Verwaltung') : tr('Startseite')}</button>` : ''}
+    ${back ? zurueckKnopf(`data-go="${back}"`, back === 'admin' ? tr('Verwaltung') : tr('Startseite'), 'zurueck--abstand') : ''}
     <h1 class="t-large" style="margin:0">${esc(title)}</h1>
     <div class="t-sub c-2" style="margin-top:4px">${esc(sub)}</div>
   </header>`;
@@ -5335,10 +5381,10 @@ function fernzugriffGruppe(f) {
 function netzGrund(g) {
   const k = g.kopf || '';
   switch (g.grund) {
-    case 'festgelegt':      return tr('Die Adresse steht in BOBINE_HEIMNETZ.');
-    case 'nichtFestgelegt': return tr('Die Adresse steht nicht in BOBINE_HEIMNETZ.');
+    case 'festgelegt':      return tr('Die Adresse gehört zu deinem eingetragenen Heimnetz.');
+    case 'nichtFestgelegt': return tr('Die Adresse gehört nicht zu deinem eingetragenen Heimnetz (Eintrag BOBINE_HEIMNETZ in der docker-compose.yml).');
     case 'lumenSelbst':     return tr('Die Anfrage kommt aus dem Container von Bobine selbst.');
-    case 'rechnerSelbst':   return tr('Die Anfrage kommt vom Rechner, auf dem Bobine läuft – etwa über einen Reverse-Proxy. Das zählt nur als zu Hause, wenn die Adresse einzeln in BOBINE_HEIMNETZ steht.');
+    case 'rechnerSelbst':   return tr('Die Anfrage kommt vom Gerät, auf dem Bobine läuft – etwa über eine Weiterleitung (Reverse-Proxy). Sie zählt nur als zu Hause, wenn genau diese Adresse im Heimnetz eingetragen ist (BOBINE_HEIMNETZ).');
     case 'containerNetz':   return tr('Die Anfrage kommt aus einem anderen Container auf dem NAS, etwa einem Reverse-Proxy.');
     case 'gateway':         return tr('Die Adresse ist das Gateway eines eigenen Netzes. Dahinter kann jedes Gerät stecken, auch eines aus dem Internet.');
     case 'oeffentlich':     return tr('Keine Adresse aus dem Heimnetz.');
@@ -5408,7 +5454,7 @@ function quelltextZeile(q) {
          ${esc(wo)}${svg(I.chev, 14, 2.4)}</span></a>`,
     q.eigen
       ? tr('Diese Adresse bekommen alle zu sehen, die den Server benutzen.')
-      : tr('Änderst du etwas am Quelltext, trag deine eigene Fundstelle über BOBINE_SOURCE_URL ein — das verlangt die Lizenz.'));
+      : tr('Änderst du etwas am Quelltext, trag die Adresse deiner eigenen Fassung ein (BOBINE_SOURCE_URL) — das verlangt die Lizenz.'));
 }
 
 /* Was in der Übersicht neben „Poster und Beschreibungen" steht. Die
@@ -5439,12 +5485,12 @@ function viewAdmin() {
       ${stat(tr('Bibliotheken'), String((d.libraries || []).length),
         tr('{n} Titel', { n: (d.libraries || []).reduce((n, l) => n + l.count, 0) }))}
       ${stat(tr('Konten'), String(d.accounts || 0), tr('im Haushalt'))}
-      ${stat('FFmpeg', d.ffmpeg ? tr('vorhanden') : tr('fehlt'),
-        d.ffmpeg ? tr('Umwandeln ist möglich') : tr('nur direktes Abspielen'))}
+      ${stat(tr('Umwandeln'), d.ffmpeg ? tr('möglich') : tr('nicht möglich'),
+        d.ffmpeg ? tr('für Geräte, die eine Datei nicht direkt abspielen') : tr('nur direktes Abspielen — FFmpeg fehlt'))}
       ${d.platz && d.platz.datenMB ? stat(tr('Freier Platz'), platzText(d.platz.datenMB),
         d.platz.datenMB < 5120 ? tr('knapp — bald aufräumen') : tr('für Datenbank und Bilder')) : ''}
       ${voll() ? stat(tr('Sicherung'), d.sicherung ? tagText(d.sicherung) : tr('noch keine'),
-        tr('zwei Generationen')) : ''}
+        tr('die letzten zwei bleiben')) : ''}
     </div>
     <p class="t-sub c-2" style="margin:22px 0 0;display:flex;align-items:center;gap:8px">
       ${svg(I.lock, 14, 2.2)}${tr('Bobine zeigt nicht, wer was schaut. Verlauf und Bewertungen gehören jeder Person selbst.')}</p>
@@ -5866,13 +5912,13 @@ let aktWarten = null; // { von, seit, hinweis }
 
 function aktFehlerText(code) {
   return ({
-    token_falsch: tr('Der Aktualisierer lehnt das Token ab. BOBINE_AKTUALISIERER_TOKEN und WATCHTOWER_HTTP_API_TOKEN müssen gleich sein.'),
-    nicht_erreichbar: tr('Der Aktualisierer ist nicht erreichbar. Läuft er im selben Projekt, und stimmt BOBINE_AKTUALISIERER_URL?'),
+    token_falsch: tr('Der Aktualisierer nimmt den Schlüssel nicht an. Bei Bobine und beim Aktualisierer muss in der docker-compose.yml derselbe stehen (BOBINE_AKTUALISIERER_TOKEN und WATCHTOWER_HTTP_API_TOKEN).'),
+    nicht_erreichbar: tr('Der Aktualisierer antwortet nicht. Läuft er im selben Projekt, und stimmt seine Adresse (BOBINE_AKTUALISIERER_URL)?'),
     beschaeftigt: tr('Der Aktualisierer ist gerade mit einem anderen Update beschäftigt. Bitte in ein paar Minuten nochmal.'),
     zeit_um: tr('Der Aktualisierer hat nicht rechtzeitig geantwortet.'),
     nichts_neues: tr('Der Aktualisierer fand kein neueres Abbild — vielleicht wird es gerade noch gebaut. Später nochmal versuchen.'),
     fehlgeschlagen: tr('Der Aktualisierer konnte das Abbild nicht tauschen. Näheres in seinem Protokoll im Container Manager.'),
-    antwort_falsch: tr('Der Aktualisierer antwortet unerwartet. Zeigt BOBINE_AKTUALISIERER_URL auf Watchtower?'),
+    antwort_falsch: tr('Der Aktualisierer antwortet unerwartet. Führt die eingetragene Adresse (BOBINE_AKTUALISIERER_URL) wirklich zu Watchtower?'),
   })[code] || tr('Das hat nicht geklappt.');
 }
 
@@ -5931,7 +5977,7 @@ function viewAdminUpdate() {
   const ohneAkt = `<div class="t-caption c-2" style="margin-top:8px" data-aktanleitung>${
     tr('Im Container tauscht man das Abbild als Ganzes. Mit dem Aktualisierer — einmal in der docker-compose.yml eingerichtet — gibt es hier den Knopf „Jetzt aktualisieren“: {anleitung}.',
       { anleitung: `<a href="${esc(aktAnleitung(u))}" target="_blank" rel="noopener" class="link">${tr('so geht’s')}</a>` })}
-    ${u.aktualisiererHalb ? `<br><span style="color:var(--text-orange)">${tr('BOBINE_AKTUALISIERER_URL (als http://…) und BOBINE_AKTUALISIERER_TOKEN müssen beide gesetzt sein.')}</span>` : ''}
+    ${u.aktualisiererHalb ? `<br><span style="color:var(--text-orange)">${tr('Für den Aktualisierer fehlt noch etwas: Adresse (BOBINE_AKTUALISIERER_URL, als http://…) und Schlüssel (BOBINE_AKTUALISIERER_TOKEN) müssen beide eingetragen sein.')}</span>` : ''}
     <br>${tr('Ohne ihn: im Container Manager Projekt › Aktion › Erstellen (mit „pull_policy: always“), sonst docker compose pull && docker compose up -d.')}</div>`;
 
   let stand;
@@ -6018,7 +6064,7 @@ function viewAdminUpdate() {
       <div class="group group--inset"><div class="row" style="min-height:52px;flex-wrap:wrap;gap:10px">
         <div style="flex:1;min-width:200px"><div class="t-body">${tr('GitHub-Token')}</div>
           <div class="t-caption c-2">${u.tokenQuelle === 'umgebung'
-            ? tr('Kommt aus BOBINE_GITHUB_TOKEN (docker-compose.yml). Ein Token hier hat Vorrang — so lässt sich ein abgelaufenes ersetzen, ohne den Container anzufassen.')
+            ? tr('Steht in der docker-compose.yml (BOBINE_GITHUB_TOKEN). Ein Token hier geht vor — so lässt sich ein abgelaufenes ersetzen, ohne den Container anzufassen.')
             : u.tokenGesetzt
               ? tr('Ist eingetragen. Ein neues ersetzt das alte; es wird gespeichert, aber nie wieder angezeigt.')
               : tr('Optional — nur nötig, wenn die Updates aus einem privaten Repository kommen. Wird gespeichert, aber nie wieder angezeigt.')}</div></div>
@@ -6293,7 +6339,7 @@ function viewAdminUmwandlung() {
           <span class="t-sub c-2" style="flex:1">${esc(jetzt)} ${esc(gefunden)}${hw.ruht?.length ? ' ' + esc(`${tr('Ruht nach Fehlern:')} ` + hw.ruht.map(v => HW_NAMEN[v] || v).join(', ') + '.') : ''}</span>
           <button class="btn btn-pill" type="button" style="height:32px;font-size:.8125rem" data-hwpruefen>${tr('Neu prüfen')}</button>
         </div>
-        ${d.hardwareAusUmgebung ? `<p class="hint" style="padding:12px 16px">${esc(tr('Das Verfahren ist in der Umgebung (BOBINE_HARDWARE) festgelegt und lässt sich nur dort ändern.'))}</p>` : ''}
+        ${d.hardwareAusUmgebung ? `<p class="hint" style="padding:12px 16px">${esc(tr('Das Verfahren ist in der docker-compose.yml festgelegt (BOBINE_HARDWARE) und lässt sich nur dort ändern.'))}</p>` : ''}
       </div></section>
       <section style="margin-top:20px"><div class="group group--inset">
         <div class="row" style="min-height:52px;gap:12px">
@@ -7033,6 +7079,15 @@ app.addEventListener('click', async e => {
       catch (err) { S.error = err.message; return render(); }
     }
     S.id = id; S.view = 'unlock'; S.error = ''; return render();
+  }
+  if ((n = hit('data-einstteil')) && n.dataset.einstteil !== undefined) {
+    const vorher = S.einstTeil;
+    S.einstTeil = n.dataset.einstteil;
+    render();
+    const m = app.querySelector('main.page'); if (m) m.scrollTop = 0;
+    // Hinein: Fokus auf den Zurück-Knopf; zurück: auf die Zeile von vorhin.
+    (S.einstTeil ? app.querySelector('.einst-teil-kopf [data-einstteil]') : app.querySelector(`.link-zeile[data-einstteil="${vorher}"]`))?.focus();
+    return;
   }
   if (hit('data-navzu')) {
     S.navZu = !S.navZu;
@@ -8012,7 +8067,7 @@ async function formularAbschicken(e) {
       api.verwaltungsToken(r.token); S.sperreFehler = '';
       const z = S.sperre || {}; S.sperre = null;
       return go(z.zurueck || 'admin', { id: z.id, ersetzen: true });
-    } catch (err) { S.sperreFehler = err.code === 'falsch' ? falschMeldung(err, S.me?.account?.name || '') : err.message; return render(); }
+    } catch (err) { S.sperreFehler = err.code === 'falsch' ? falschMeldung(err) : err.message; return render(); }
   }
   if (f.id === 'lockform') {
     const kind = f.kind.value;
@@ -8089,7 +8144,7 @@ async function formularAbschicken(e) {
       return anmeldeHinweis();
     } catch (err) {
       if (err.code === 'neue_pin_noetig') return eigenePinFestlegen(err.message, neu => api.unlockName(name, geheim, neu), err.art);
-      S.error = err.code === 'falsch' ? falschMeldung(err, name) : err.message; return render();
+      S.error = err.code === 'falsch' ? falschMeldung(err) : err.message; return render();
     }
   }
   if (f.id === 'unlockform') {
@@ -8101,7 +8156,11 @@ async function formularAbschicken(e) {
       return anmeldeHinweis();
     } catch (err) {
       if (err.code === 'neue_pin_noetig') return eigenePinFestlegen(err.message, neu => api.unlock(id, geheim, neu), err.art);
-      S.error = err.code === 'falsch' ? falschMeldung(err, (S.data?.profiles || []).find(x => x.id === id)?.name || '') : err.message; return render();
+      if (err.code === 'falsch') {
+        const n = S.fehlversuche?.id === id ? S.fehlversuche.n + 1 : 1;
+        S.fehlversuche = { id, n, hilfe: n >= 2 ? falschHilfe(err, (S.data?.profiles || []).find(x => x.id === id)?.name || '') : '' };
+      }
+      S.error = err.code === 'falsch' ? falschMeldung(err) : err.message; return render();
     }
   }
 
@@ -8436,14 +8495,6 @@ const SPEICHER_ANSICHTEN = ['movies', 'series', 'search', 'person', 'collections
 
 const wenigBewegung = () => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch { return false; } };
 
-/* Ein Gerät nur mit Finger: Handy, iPad, Tablet — auch quer. Entschieden
-   wird nach der Eingabeart, nicht nach der Breite: ein iPad quer ist
-   breiter als mancher Laptop. iPadOS gibt sich als Mac aus; einen Mac mit
-   Berührungsbildschirm gibt es aber nicht. */
-function nurBeruehrung() {
-  try { if (matchMedia('(pointer: coarse) and (hover: none)').matches) return true; } catch {}
-  return /Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1;
-}
 // Die Verwaltung gibt es im Browser nur am Computer (und in der Mac-App).
 const verwaltungHier = () => !!S.me?.account?.isAdmin && !nurBeruehrung();
 

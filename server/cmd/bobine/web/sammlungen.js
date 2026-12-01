@@ -146,7 +146,7 @@ export function sammlungKarte(x) {
   const leer = !x.bild && !blaetter.length ? `<div class="reihe-blatt reihe-blatt--0"><div class="art-none"><span>${escH(x.name)}</span></div></div>` : '';
   return `<button class="card reihe-karte" data-go="sammlung" data-id="${escH(x.id)}" aria-label="${escH(x.name)}, ${titelAnzahl(x.anzahl)}">
     <div class="reihe-stapel" aria-hidden="true">${hinten}${bild}${leer}</div>
-    <div class="t-body clamp-1" style="margin-top:10px">${escH(x.name)}</div>
+    <div class="t-body clamp-2 karte-titel">${escH(x.name)}</div>
     <div class="t-sub c-2">${x.anzahl ? titelAnzahl(x.anzahl) : tr('noch leer')}</div>
   </button>`;
 }
@@ -199,7 +199,7 @@ export function sammlungSeite() {
       ${x.bild ? `<div style="position:relative;width:140px;aspect-ratio:2/3;border-radius:12px;overflow:hidden;flex:none">
           <img class="art-img" src="${escH(mitSchluessel(x.bild))}" alt=""></div>` : ''}
       <div style="flex:1;min-width:240px">
-        <button class="btn btn-pill btn-pill--fill" style="height:32px;font-size:.8125rem;gap:6px" data-back>${svg(I.back, 16, 2)}${tr('Zurück')}</button>
+        <button class="btn zurueck glass glass--regular" data-back>${svg(I.back, 16, 2.2)}<span>${tr('Zurück')}</span></button>
         <h1 class="t-large" style="margin:14px 0 0">${escH(x.name)}</h1>
         <div class="t-sub c-2" style="margin-top:4px">${escH(unter)}</div>
         ${aktionen ? `<div class="kopf-aktionen">${aktionen}</div>` : ''}
