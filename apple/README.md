@@ -152,6 +152,30 @@ Hardware-Beschleunigung, OpenSubtitles, eigene Sammlungen, Metadaten eines
 Titels von Hand bearbeiten, Updates (auch per Aktualisierer im Container),
 Sicherung und die Verwaltungssperre.
 
+## Mac: App Sandbox
+
+Die Mac-App läuft in der App Sandbox (`Signierung/Bobine-macOS.entitlements`).
+Wer von einer älteren Fassung ohne Sandbox kommt, verliert dabei nichts:
+
+- **Einstellungen und Downloads** zieht macOS beim ersten Start selbst in
+  den Container um (`~/Library/Containers/org.bobine.app/Data/…`). Was
+  umzieht, steht in `Signierung/container-migration.plist` (im Mac-Bündel
+  unter `Contents/Resources`): die Einstellungsdatei
+  `~/Library/Preferences/org.bobine.app.plist` (Serverliste, Sprache,
+  Darstellung …) und der Ordner `~/Library/Application Support/Bobine` mit
+  den Downloads samt Katalog. Downloads, die gerade liefen, beginnen neu.
+  Der Bilder-Zwischenspeicher zieht nicht mit, er füllt sich wieder.
+- **Die Anmeldung** (das Token je Server) liegt im Schlüsselbund, nicht in
+  einer Datei, und zieht darum nicht um. Mit derselben Signatur (Team-Kennung)
+  wie vorher bleibt sie lesbar. War die alte Fassung anders signiert oder ohne
+  Team gebaut, kommt die App nicht mehr an den Eintrag. Dann sagt sie das
+  beim ersten Start einmal („Bitte neu anmelden“, `SandboxUebernahme` in
+  BobineKit), statt still vor der Profilauswahl zu stehen. Einstellungen und
+  Downloads bleiben auch dann erhalten.
+
+Der Umzug geschieht nur beim ersten Start mit Sandbox, wenn der Container
+neu angelegt wird; danach verschiebt macOS nichts mehr.
+
 ## Was noch fehlt
 
 - In der Verwaltung des Macs: Bibliotheken anlegen samt Ordnerwähler, offene

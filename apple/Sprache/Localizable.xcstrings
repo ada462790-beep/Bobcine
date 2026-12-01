@@ -26888,6 +26888,90 @@
           }
         }
       }
+    },
+    "Bitte neu anmelden" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bitte neu anmelden"
+          }
+        },
+        "de-AT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bitte neu anmelden"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Please sign in again"
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Please sign in again"
+          }
+        }
+      }
+    },
+    "Verstanden" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verstanden"
+          }
+        },
+        "de-AT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verstanden"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Got it"
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Got it"
+          }
+        }
+      }
+    },
+    "Bobine läuft jetzt in der App Sandbox von macOS. Einstellungen, Serverliste und Downloads sind übernommen, die gespeicherte Anmeldung aber nicht. Bitte melde dich einmal neu an." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bobine läuft jetzt in der App Sandbox von macOS. Einstellungen, Serverliste und Downloads sind übernommen, die gespeicherte Anmeldung aber nicht. Bitte melde dich einmal neu an."
+          }
+        },
+        "de-AT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bobine läuft jetzt in der App Sandbox von macOS. Einstellungen, Serverliste und Downloads sind übernommen, die gespeicherte Anmeldung aber nicht. Bitte melde dich einmal neu an."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bobine now runs in the macOS App Sandbox. Your settings, server list and downloads have been carried over, but your saved sign-in has not. Please sign in once more."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bobine now runs in the macOS App Sandbox. Your settings, server list and downloads have been carried over, but your saved sign-in has not. Please sign in once more."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

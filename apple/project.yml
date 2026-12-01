@@ -57,6 +57,12 @@ targets:
       # Ziel eine eigene Datei, weil der Fernseher weniger Gründe braucht.
       - path: Datenschutz/Bobine
         buildPhase: resources
+      # Mac: der Umzug in die App Sandbox (Einstellungen und Downloads aus
+      # dem Benutzerordner in den Container). Nur ins Mac-Bündel —
+      # Contents/Resources ist der Ort, an dem macOS danach sucht.
+      - path: Signierung/container-migration.plist
+        buildPhase: resources
+        destinationFilters: [macOS]
     dependencies:
       - package: BobineKit
     settings:

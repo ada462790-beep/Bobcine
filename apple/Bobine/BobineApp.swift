@@ -193,5 +193,18 @@ struct RootView: View {
             }
         }
         .animation(.easeInOut(duration: 0.25), value: session.stage)
+        #if os(macOS)
+        // Der erste Start in der App Sandbox: Einstellungen und Downloads
+        // hat macOS umgezogen, die Anmeldung im Schlüsselbund nicht immer
+        // (SandboxUebernahme in BobineKit). Dann einmal sagen, warum die App
+        // nach dem Profil fragt.
+        .alert("Bitte neu anmelden", isPresented: Binding(
+            get: { session.anmeldungNachSandboxVerloren },
+            set: { session.anmeldungNachSandboxVerloren = $0 })) {
+            Button("Verstanden") {}
+        } message: {
+            Text("Bobine läuft jetzt in der App Sandbox von macOS. Einstellungen, Serverliste und Downloads sind übernommen, die gespeicherte Anmeldung aber nicht. Bitte melde dich einmal neu an.")
+        }
+        #endif
     }
 }
