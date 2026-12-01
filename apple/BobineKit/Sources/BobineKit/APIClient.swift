@@ -750,7 +750,9 @@ public actor APIClient {
     }
 
     public func item(_ id: String) async throws -> ItemDetail {
-        try await get("/items/\(id)")
+        // Mit den Fähigkeiten des Geräts: Der Server stellt dann die Fassung
+        // nach vorn, die hier ohne Umwandeln läuft (fassung_geraet.go).
+        try await get("/items/\(id)", DeviceProfile.current.query())
     }
 
     public func children(of id: String) async throws -> [Item] {
