@@ -2103,10 +2103,12 @@ function viewDetail() {
   // der Knopf, eine andere für alle zum Standard zu machen (früher im
   // Menü „In welcher Qualität?", das es nicht mehr gibt).
   const admin = verwaltungHier();
+  // „Standard" nur, wenn die Verwaltung eine Fassung festgelegt hat
+  // (preferred) — sonst nimmt Bobine einfach die beste, und das ist keine
+  // Festlegung.
   const standardZeile = f => {
-    const i = fassungen.length > 1 ? fassungen.indexOf(f) : -1;
-    if (i < 0) return '';
-    if (i === 0) return `<span class="tech" style="margin:0;flex:none">${tr('Standard')}</span>`;
+    if (fassungen.length < 2 || !fassungen.includes(f)) return '';
+    if (f.preferred) return `<span class="tech" style="margin:0;flex:none">${tr('Standard')}</span>`;
     return admin ? `<button class="btn btn-pill btn-pill--fill" style="height:28px;font-size:.75rem;flex:none" data-fassungstandard="${esc(it.id)}:${esc(f.id)}"
       title="${tr('Diese Qualität für alle als Standard nehmen')}">${tr('Als Standard')}</button>` : '';
   };
@@ -2710,7 +2712,7 @@ function qualitaetPanel(p, zeile, abschnitt) {
   if (fassungen.length > 1) {
     const namen = fassungNamen(fassungen);
     html += abschnitt(tr('Fassung'), fassungen.map((f, i) =>
-      eintrag(f.id === p.fassungId, `data-fassungwahl="${esc(f.id)}"`, namen[i], i === 0 ? tr('Standard') : '')).join(''));
+      eintrag(f.id === p.fassungId, `data-fassungwahl="${esc(f.id)}"`, namen[i], f.preferred ? tr('Standard') : '')).join(''));
   }
   const jetzt = wirksameQualitaet(p.quellHoehe);
   html += abschnitt(tr('Qualität'),
@@ -2720,7 +2722,7 @@ function qualitaetPanel(p, zeile, abschnitt) {
   // Verwalter: die laufende Fassung für alle zum Standard machen — das,
   // was früher im Menü „In welcher Qualität?“ auf der Titelseite stand.
   if (verwaltungHier() && fassungen.length > 1) {
-    html += abschnitt(tr('Für alle'), fassungen[0]?.id === p.fassungId
+    html += abschnitt(tr('Für alle'), fassungen.some(f => f.preferred && f.id === p.fassungId)
       ? `<div class="spuren-hinweis">${tr('Diese Fassung ist der Standard.')}</div>`
       : `<button class="spur" data-pl-standard><span class="spur-name">${tr('Diese Fassung als Standard nehmen')}</span></button>`);
   }
@@ -2850,8 +2852,9 @@ async function fassungAlsStandard() {
   if (!p) return;
   try {
     await api.call(`/admin/items/${encodeURIComponent(p.itemId)}/fassung`, { method: 'PUT', body: { fileId: p.fassungId } });
-    const f = p.fassungen.find(x => x.id === p.fassungId);
-    if (f) p.fassungen = [f, ...p.fassungen.filter(x => x !== f)];
+    const neu = p.fassungen.map(x => ({ ...x, preferred: x.id === p.fassungId }));
+    const f = neu.find(x => x.preferred);
+    if (f) p.fassungen = [f, ...neu.filter(x => x !== f)];
     p.spurenHtml = '';
     patchChrome();
     toast(tr('Gilt jetzt für alle'));

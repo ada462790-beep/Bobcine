@@ -240,7 +240,8 @@ public final class Playback {
             vorher = stelle.vorher
             fassungen = Fassungen.liste(detail.files)
             fassungId = erste.id
-            standardId = fassungen.first?.id
+            // Nur eine Fassung, die die Verwaltung festgelegt hat, ist „Standard“.
+            standardId = fassungen.first(where: { $0.isPreferred })?.id
 
             let planResponse = try await client.plan(fileId: file.id, profil: profil)
             guard gilt(meiner) else { return await verwerfen(meiner) }
