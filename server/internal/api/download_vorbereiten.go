@@ -225,8 +225,23 @@ type dlStufeInfo struct {
 	GroesseHEVC int64  `json:"groesseHevc,omitempty"`
 }
 
+// dlDauerMS: die Laufzeit der Datei. Fehlt sie (manche Container nennen
+// keine), aus Dateigrösse und Bitrate geschätzt; 0, wenn auch das nicht
+// geht — dann lässt sich nichts vernünftig schätzen und begrenzen, und
+// es gibt keine Stufen.
+func dlDauerMS(f *store.MediaFile) int64 {
+	if f.DurationMS > 0 {
+		return f.DurationMS
+	}
+	if f.Bitrate > 0 && f.SizeBytes > 0 {
+		return f.SizeBytes * 8 * 1000 / int64(f.Bitrate)
+	}
+	return 0
+}
+
 func dlSchaetzung(bitrate int, f *store.MediaFile) int64 {
-	if f.DurationMS <= 0 {
+	dauer := dlDauerMS(f)
+	if dauer <= 0 {
 		return 0
 	}
 	ton := 0
@@ -238,12 +253,22 @@ func dlSchaetzung(bitrate int, f *store.MediaFile) int64 {
 	if ton == 0 {
 		ton = 1
 	}
-	return int64(bitrate+ton*dlTonBitrate) * f.DurationMS / 1000 / 8
+	return int64(bitrate+ton*dlTonBitrate) * dauer / 1000 / 8
+}
+
+// dlHoechstGroesse: woran FFmpeg die Ausgabe begrenzt (-fs) — etwas Luft
+// über der Schätzung, für Kopfdaten und Bitraten-Spitzen. Ohne Schätzung
+// kein Lauf (dlStufeWaehlen bietet dann keine Stufe an).
+func dlHoechstGroesse(geschaetzt int64) int64 {
+	return geschaetzt + geschaetzt/2 + 16<<20
 }
 
 // downloadStufen: die Originaldatei und jede Stufe, die nicht grösser ist
 // als sie. Eine Stufe in derselben Auflösung gibt es nur, wenn sie
-// spürbar kleiner wird als das Original.
+// spürbar kleiner wird als das Original. Eine Stufe, deren Schätzung
+// nicht kleiner ist als die Originaldatei, gibt es nicht — und keine
+// angezeigte Schätzung ist grösser als das Original. Ohne Laufzeit (und
+// ohne Bitrate, aus der sie sich schätzen liesse) gibt es nur das Original.
 func downloadStufen(f *store.MediaFile) []dlStufeInfo {
 	raus := []dlStufeInfo{{ID: "original", Hoehe: f.Height, Bitrate: dateiBitrate(f), Groesse: f.SizeBytes}}
 	klasse := dlKlasse(f)
@@ -255,8 +280,18 @@ func downloadStufen(f *store.MediaFile) []dlStufeInfo {
 		if klasse <= st.Hoehe+8 && quelle > 0 && quelle <= st.H264*6/5 {
 			continue // gleiche Auflösung, kaum kleiner: lieber das Original
 		}
+		gross, hevc := dlSchaetzung(st.H264, f), dlSchaetzung(st.HEVC, f)
+		if gross <= 0 {
+			continue // nichts zu schätzen, nichts zu begrenzen
+		}
+		if f.SizeBytes > 0 && gross >= f.SizeBytes {
+			continue // würde nicht kleiner: lieber das Original
+		}
+		if f.SizeBytes > 0 && hevc > f.SizeBytes {
+			hevc = f.SizeBytes
+		}
 		raus = append(raus, dlStufeInfo{ID: st.ID, Hoehe: st.Hoehe, Bitrate: st.H264,
-			Groesse: dlSchaetzung(st.H264, f), GroesseHEVC: dlSchaetzung(st.HEVC, f)})
+			Groesse: gross, GroesseHEVC: hevc})
 	}
 	return raus
 }
@@ -294,14 +329,25 @@ func (s *Server) dlMoeglich() bool {
 
 // dlNaechster wählt, was als Nächstes drankommt: dringende vor „hat
 // Zeit", sonst nach Anlage. „Hat Zeit" nur nachts und nur, wenn nicht
-// schon einer läuft.
+// schon einer läuft. Ein Profil belegt mit „dringend" höchstens einen
+// Umwandlungsplatz zugleich — sonst nähme es mit zwanzig dringenden
+// Aufträgen allen anderen (auch dem Streamen) die Plätze weg.
 func dlNaechster(liste []*dlAuftrag, nacht, nachtLaeuft bool) *dlAuftrag {
+	dringendLaeuft := map[string]bool{}
+	for _, a := range liste {
+		if a.zustand == dlLaeuft && a.Dringend {
+			dringendLaeuft[a.Konto] = true
+		}
+	}
 	var best *dlAuftrag
 	for _, a := range liste {
 		if a.zustand != dlWartet {
 			continue
 		}
 		if !a.Dringend && (!nacht || nachtLaeuft) {
+			continue
+		}
+		if a.Dringend && dringendLaeuft[a.Konto] {
 			continue
 		}
 		if best == nil || (a.Dringend && !best.Dringend) ||
@@ -519,6 +565,8 @@ func (s *Server) dlBeendet(a *dlAuftrag, abgebrochen bool, err error) {
 			a.groesse = info.Size()
 		}
 		a.zustand, a.prozent, a.ablauf = dlFertig, 100, jetzt.Add(dlFrist)
+		// Erst jetzt zählt der Download zum Tageskontingent (maxDownloads).
+		downloads.vermerken(a.Konto, a.FileID)
 	}
 	v.mu.Unlock()
 	if err != nil && !abgebrochen && gibtEs {
@@ -538,10 +586,10 @@ func (s *Server) dlFFmpeg(ctx context.Context, a *dlAuftrag, f *store.MediaFile,
 	stufe := stream.StufeVoll
 	for {
 		args, verf := s.dlArgs(a, f, details, stufe, ziel)
-		err := s.dlLauf(ctx, args, !a.Dringend, f.DurationMS, fortschritt)
+		err := s.dlLauf(ctx, args, !a.Dringend, dlDauerMS(f), fortschritt)
 		if err == nil {
 			s.ff.HW.Erfolg(verf)
-			return nil
+			return dlGroessePruefen(a, ziel)
 		}
 		if ctx.Err() != nil {
 			return ctx.Err()
@@ -588,8 +636,34 @@ func (s *Server) dlArgs(a *dlAuftrag, f *store.MediaFile, d *stream.BildDetails,
 	} else {
 		args = append(args, "-max_muxing_queue_size", "4096", "-movflags", "+faststart", "-f", "mp4")
 	}
+	if a.geschaetzt > 0 {
+		// Nie mehr als etwas über der Schätzung auf die Platte schreiben —
+		// auch wenn die Laufzeit falsch gemeldet ist oder ein Kodierer die
+		// Rate nicht hält.
+		args = append(args, "-fs", strconv.FormatInt(dlHoechstGroesse(a.geschaetzt), 10))
+	}
 	args = append(args, "-map_metadata", "-1", "-progress", "pipe:1", "-nostats", "-y", ziel)
 	return args, bild.Verfahren
+}
+
+// errDlZuGross: FFmpeg hat an der Grenze (-fs) aufgehört — die Datei
+// wäre abgeschnitten.
+var errDlZuGross = errors.New("vorbereitete datei an der grössengrenze abgeschnitten")
+
+// dlGroessePruefen: Hat die Ausgabe die Grenze erreicht, ist sie
+// unvollständig (FFmpeg hört dort still auf) und gilt als gescheitert.
+func dlGroessePruefen(a *dlAuftrag, ziel string) error {
+	if a.geschaetzt <= 0 {
+		return nil
+	}
+	info, err := os.Stat(ziel)
+	if err != nil {
+		return err
+	}
+	if info.Size() >= dlHoechstGroesse(a.geschaetzt)-(1<<20) {
+		return errDlZuGross
+	}
+	return nil
 }
 
 func dlUntertitelKopierbar(codec string) bool {
@@ -851,9 +925,13 @@ func (s *Server) dlAnlegen(w http.ResponseWriter, r *http.Request) {
 		geschaetzt = dlSchaetzung(stufe.HEVC, f)
 	}
 
+	// Prüfen und Eintragen in einem Sperrabschnitt: Sonst kämen viele
+	// gleichzeitige Anfragen alle an der Platzgrenze und an den zwanzig
+	// je Profil vorbei.
 	v := s.dlv()
 	v.mu.Lock()
 	offen := 0
+	var offeneDateien []string
 	for _, a := range v.nach {
 		if a.Konto != acc.ID {
 			continue
@@ -871,6 +949,7 @@ func (s *Server) dlAnlegen(w http.ResponseWriter, r *http.Request) {
 		}
 		if a.zustand == dlWartet || a.zustand == dlLaeuft {
 			offen++
+			offeneDateien = append(offeneDateien, a.FileID)
 		}
 	}
 	if offen >= dlJeProfil {
@@ -883,13 +962,15 @@ func (s *Server) dlAnlegen(w http.ResponseWriter, r *http.Request) {
 		streamFehler(w, http.StatusInsufficientStorage, "kein_platz", "auf dem server ist gerade nicht genug platz für vorbereitete downloads")
 		return
 	}
-	v.mu.Unlock()
-	if !downloads.zaehlen(acc.ID, f.ID, lim.MaxDownloads) {
+	// Gezählt wird erst, wenn die Datei fertig ist (dlBeendet) — ein
+	// abgebrochener Auftrag kostet nichts vom Tageskontingent. Hier nur:
+	// Ginge es noch, wenn alle offenen fertig würden?
+	if !downloads.reichtNoch(acc.ID, f.ID, lim.MaxDownloads, offeneDateien) {
+		v.mu.Unlock()
 		streamFehler(w, http.StatusTooManyRequests, "zu_viele_downloads",
 			fmt.Sprintf("du hast in den letzten 24 Stunden schon %d Dateien heruntergeladen — mehr erlaubt dein profil nicht", lim.MaxDownloads))
 		return
 	}
-	v.mu.Lock()
 	v.zaehler++
 	a := &dlAuftrag{ID: "d" + dlKennung(), Konto: acc.ID, FileID: f.ID, ItemID: f.ItemID, Stufe: *stufe,
 		Dringend: in.Dringend, HEVC: hevc, Container: container, nr: v.zaehler,
@@ -959,6 +1040,13 @@ func (s *Server) dlDatei(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if r.Method != http.MethodHead && s.bildschirmzeitGesperrt(w, r) {
+		return
+	}
+	// Gezählt ist er seit dem Fertigwerden; liegt das über 24 Stunden
+	// zurück, zählt das Abholen neu — wie beim gewöhnlichen Download.
+	if r.Method != http.MethodHead && !downloads.zaehlen(acc.ID, a.FileID, lim.MaxDownloads) {
+		streamFehler(w, http.StatusTooManyRequests, "zu_viele_downloads",
+			fmt.Sprintf("du hast in den letzten 24 Stunden schon %d Dateien heruntergeladen — mehr erlaubt dein profil nicht", lim.MaxDownloads))
 		return
 	}
 	fh, err := os.Open(pfad)

@@ -83,6 +83,52 @@ func (z *downloadZaehler) zaehlen(accountID, fileID string, max int) bool {
 	return true
 }
 
+// liste (mit mu): die gezählten Downloads eines Kontos, ohne alte.
+func (z *downloadZaehler) frische(accountID string, jetzt time.Time) map[string]time.Time {
+	l := z.liste[accountID]
+	if l == nil {
+		l = map[string]time.Time{}
+		z.liste[accountID] = l
+	}
+	for k, wann := range l {
+		if jetzt.Sub(wann) > downloadFenster {
+			delete(l, k)
+		}
+	}
+	return l
+}
+
+// reichtNoch: Liesse die Grenze diesen Download noch zu, wenn auch alle
+// offenen (noch nicht gezählten) vorbereiteten Downloads offen dazukämen?
+// Zählt selbst nichts — vorbereitete Downloads zählen erst, wenn sie
+// fertig sind (vermerken); ein abgebrochener zählt nie.
+func (z *downloadZaehler) reichtNoch(accountID, fileID string, max int, offen []string) bool {
+	z.mu.Lock()
+	defer z.mu.Unlock()
+	l := z.frische(accountID, time.Now())
+	if _, schon := l[z.summe(fileID)]; schon || max <= 0 {
+		return true
+	}
+	dazu := map[string]bool{fileID: true}
+	for _, f := range offen {
+		if _, schon := l[z.summe(f)]; !schon {
+			dazu[f] = true
+		}
+	}
+	return len(l)+len(dazu) <= max
+}
+
+// vermerken zählt einen Download, der schon erlaubt war (ein fertig
+// vorbereiteter), ohne Grenze.
+func (z *downloadZaehler) vermerken(accountID, fileID string) {
+	z.mu.Lock()
+	defer z.mu.Unlock()
+	l := z.frische(accountID, time.Now())
+	if _, schon := l[z.summe(fileID)]; !schon {
+		l[z.summe(fileID)] = time.Now()
+	}
+}
+
 // downloadInfo: GET /items/{id}/download/info — darf ich, und welche
 // Dateien gibt es (Fassungen, Teile)?
 func (s *Server) downloadInfo(w http.ResponseWriter, r *http.Request) {

@@ -150,7 +150,7 @@ func TestDownloadStufenNurBisOriginal(t *testing.T) {
 
 func TestDownloadInfoNenntStufen(t *testing.T) {
 	h := newHarness(t)
-	itemID, _ := h.film("Nordlicht", 1)
+	itemID, _ := dlFilm(h, "Nordlicht", 1)
 	_, raw := h.do("GET", "/api/v1/items/"+itemID+"/download/info", "", h.tok)
 	if !strings.Contains(string(raw), `"stufen":[{"id":"original"`) || !strings.Contains(string(raw), `"id":"720p"`) ||
 		strings.Contains(string(raw), `"id":"1080p"`) || !strings.Contains(string(raw), `"vorbereiten":`) {
@@ -204,9 +204,9 @@ func TestDownloadWarteschlangeAmServer(t *testing.T) {
 	h := newHarness(t)
 	at := dlMitAttrappe(t, h)
 	uhr := dlUhr(h, time.Date(2026, 3, 4, 14, 0, 0, 0, time.Local))
-	_, f1 := h.film("Eins", 1)
-	_, f2 := h.film("Zwei", 1)
-	_, f3 := h.film("Drei", 1)
+	_, f1 := dlFilm(h, "Eins", 1)
+	_, f2 := dlFilm(h, "Zwei", 1)
+	_, f3 := dlFilm(h, "Drei", 1)
 
 	code, hz, raw := dlAnlegenTest(t, h, h.tok, f1, "720p", false)
 	if code != http.StatusAccepted || hz.Zustand != dlWartet || hz.NachtAb == nil || hz.NachtAb.Hour() != dlNachtVon {
@@ -253,7 +253,7 @@ func TestDownloadWarteschlangeAmServer(t *testing.T) {
 func TestDownloadVorbereitenUndAbholen(t *testing.T) {
 	h := newHarness(t)
 	at := dlMitAttrappe(t, h)
-	itemID, fileID := h.film("Nordlicht", 1)
+	itemID, fileID := dlFilm(h, "Nordlicht", 1)
 	code, an, raw := dlAnlegenTest(t, h, h.tok, fileID, "480p", true)
 	if code != http.StatusAccepted || an.ItemID != itemID || an.Titel != "Nordlicht" || an.Codec != "h264" {
 		t.Fatalf("anlegen: %d %s", code, raw)
@@ -307,7 +307,7 @@ func TestDownloadVorbereitenUndAbholen(t *testing.T) {
 func TestDownloadAbbrechenWaehrendDesLaufs(t *testing.T) {
 	h := newHarness(t)
 	at := dlMitAttrappe(t, h)
-	_, fileID := h.film("Nordlicht", 1)
+	_, fileID := dlFilm(h, "Nordlicht", 1)
 	_, an, _ := dlAnlegenTest(t, h, h.tok, fileID, "720p", true)
 	at.startErwarten(t)
 	if r, _ := h.do("DELETE", "/api/v1/downloads/"+an.ID, "", h.tok); r.StatusCode != http.StatusNoContent {
@@ -328,7 +328,7 @@ func TestDownloadAbbrechenWaehrendDesLaufs(t *testing.T) {
 func TestDownloadNurEigenesProfil(t *testing.T) {
 	h := newHarness(t)
 	at := dlMitAttrappe(t, h)
-	_, fileID := h.film("Geheimer Film", 1)
+	_, fileID := dlFilm(h, "Geheimer Film", 1)
 	gast := h.gast("Mara", false, h.lib.ID)
 
 	_, mein, _ := dlAnlegenTest(t, h, h.tok, fileID, "720p", true)
@@ -389,7 +389,7 @@ func TestDownloadNurEigenesProfil(t *testing.T) {
 func TestDownloadVorbereitenOhneRecht(t *testing.T) {
 	h := newHarness(t)
 	dlMitAttrappe(t, h)
-	_, fileID := h.film("Nordlicht", 1)
+	_, fileID := dlFilm(h, "Nordlicht", 1)
 	ohne := h.gast("Ohne", false, h.lib.ID)
 	accs, _ := h.st.Accounts(t.Context())
 	for _, a := range accs {
@@ -411,7 +411,7 @@ func TestDownloadVorbereitenOhneRecht(t *testing.T) {
 func TestDownloadVerwaltungAnonym(t *testing.T) {
 	h := newHarness(t)
 	at := dlMitAttrappe(t, h)
-	_, fileID := h.film("Sehr Privater Film", 1)
+	_, fileID := dlFilm(h, "Sehr Privater Film", 1)
 	gast := h.gast("Mara", false, h.lib.ID)
 	_, an, _ := dlAnlegenTest(t, h, gast, fileID, "720p", true)
 	at.startErwarten(t)
@@ -466,7 +466,7 @@ func TestDownloadAufraeumen(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(h.api.dlv().ordner, "rest.mp4")); !os.IsNotExist(err) {
 		t.Fatal("Reste eines früheren Laufs liegen noch da")
 	}
-	_, fileID := h.film("Nordlicht", 1)
+	_, fileID := dlFilm(h, "Nordlicht", 1)
 	_, an, _ := dlAnlegenTest(t, h, h.tok, fileID, "720p", true)
 	at.startErwarten(t)
 	at.weiter <- struct{}{}
@@ -502,7 +502,7 @@ func TestDownloadPlatzGrenze(t *testing.T) {
 	h := newHarness(t)
 	dlMitAttrappe(t, h)
 	h.api.dlv().platz = 1 << 20 // 1 MB
-	_, fileID := h.film("Nordlicht", 1)
+	_, fileID := dlFilm(h, "Nordlicht", 1)
 	if code, _, raw := dlAnlegenTest(t, h, h.tok, fileID, "480p", true); code != http.StatusInsufficientStorage || !strings.Contains(raw, "kein_platz") {
 		t.Fatalf("über der Grenze: %d %s", code, raw)
 	}
@@ -551,4 +551,21 @@ func TestDownloadMitFFmpeg(t *testing.T) {
 	if s := string(out); !strings.Contains(s, "h264,480") || !strings.Contains(s, "aac") {
 		t.Fatalf("Ergebnis: %s", s)
 	}
+}
+
+// dlFilm: wie h.film, aber mit der Grösse, die zu Laufzeit und Bitrate
+// passt (90 Minuten mit 8 Mbit/s) — sonst wäre jede Stufe „grösser als das
+// Original" und würde nicht angeboten. Auf der Platte bleibt die kleine Datei.
+func dlFilm(h *harness, name string, sizeMB int) (string, string) {
+	h.t.Helper()
+	itemID, fileID := h.film(name, sizeMB)
+	f, err := h.st.File(h.t.Context(), fileID)
+	if err != nil {
+		h.t.Fatal(err)
+	}
+	f.SizeBytes = int64(f.Bitrate) * f.DurationMS / 1000 / 8
+	if err := h.st.UpsertFile(h.t.Context(), f); err != nil {
+		h.t.Fatal(err)
+	}
+	return itemID, fileID
 }
