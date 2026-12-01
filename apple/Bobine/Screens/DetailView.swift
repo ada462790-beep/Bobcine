@@ -46,6 +46,9 @@ struct DetailView: View {
     @State private var zuweisen = false
     @State private var verwaltungsMeldung: String?
     @State private var holtNeu = false
+    /// Metadaten von Hand bearbeiten, zu einer Sammlung hinzufügen.
+    @State private var bearbeiten = false
+    @State private var zuSammlung = false
     #endif
 
     private var item: Item? { detail?.item }
@@ -137,6 +140,16 @@ struct DetailView: View {
             .environment(session)
         }
         .task { untertitelGeht = await UntertitelHolen.verfuegbar(session) }
+        #if os(macOS)
+        .sheet(isPresented: $bearbeiten) {
+            MetadatenBearbeitenView(itemId: itemId) { await load() }
+                .environment(session)
+        }
+        .sheet(isPresented: $zuSammlung) {
+            ZuSammlungView(itemId: itemId, titel: item?.title ?? "")
+                .environment(session)
+        }
+        #endif
     }
 
     // MARK: - Kopf
@@ -304,7 +317,7 @@ struct DetailView: View {
     private func details(_ item: Item, _ detail: ItemDetail) -> some View {
         VStack(alignment: .leading, spacing: 26) {
             #if os(macOS)
-            if session.verwaltungHier, item.kind == "movie" || item.kind == "series" {
+            if session.verwaltungHier, item.kind == "movie" || item.kind == "series" || item.kind == "episode" {
                 verwaltung(item)
             }
             #endif
@@ -457,11 +470,15 @@ struct DetailView: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 10) {
                 Text("Verwaltung:").font(.caption).foregroundStyle(Theme.label2)
-                Button(holtNeu ? "Wird neu geholt …" : "Metadaten neu laden") {
-                    Task { await metadatenNeu(item) }
+                Button("Bearbeiten …") { bearbeiten = true }
+                if item.kind == "movie" || item.kind == "series" {
+                    Button("Zu Sammlung hinzufügen …") { zuSammlung = true }
+                    Button(holtNeu ? "Wird neu geholt …" : "Metadaten neu laden") {
+                        Task { await metadatenNeu(item) }
+                    }
+                    .disabled(holtNeu)
+                    Button("Anderen Titel zuweisen") { zuweisen.toggle() }
                 }
-                .disabled(holtNeu)
-                Button("Anderen Titel zuweisen") { zuweisen.toggle() }
                 if item.matchState == "manual" {
                     Text("von Hand zugewiesen").font(.caption).foregroundStyle(Theme.label2)
                 } else if item.matchState == "unmatched" {

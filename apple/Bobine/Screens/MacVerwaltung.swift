@@ -524,6 +524,7 @@ struct KontenView: View {
         teile.append(String(localized: "\(libs) Bibliotheken", bundle: .bobine, locale: .bobine))
         teile.append(String(localized: "\(k.devices) Geräte", bundle: .bobine, locale: .bobine))
         teile.append(String(localized: "höchstens \(k.limits.maxStreams) gleichzeitig", bundle: .bobine, locale: .bobine))
+        if let bz = k.bildschirmzeit?.kontoText { teile.append(bz) }
         return teile.joined(separator: " · ")
     }
 
@@ -878,6 +879,21 @@ struct KontoRechteView: View {
             Section("Grenzen") {
                 GrenzenFelder(entwurf: $grenzen)
             }
+            // Kinderprofile: Zeitfenster und Tagesgrenze (bildschirmzeit.js).
+            if konto.isKid, konto.verwaltbar != false, let bz = konto.bildschirmzeit {
+                Section {
+                    NavigationLink {
+                        BildschirmzeitBearbeitenView(konto: konto, stand: bz) { await fertig() }
+                    } label: {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(bz.regel.aktiv ? "Eingeschaltet" : "Aus")
+                            Text(bz.standText).font(.caption).foregroundStyle(Theme.label2)
+                        }
+                    }
+                } header: {
+                    Text("Bildschirmzeit")
+                }
+            }
             // Den eigenen Schutz ändert jede Person selbst (Profil →
             // Profil schützen); der des Besitzers lässt sich hier nicht
             // zurücksetzen.
@@ -1177,6 +1193,12 @@ struct UpdatesView: View {
     @State private var arbeitet = false
     /// Laufen Wiedergaben, fragt die Ansicht vor dem Aktualisieren nach.
     @State private var trotzdemFrage = false
+    /// Der Aktualisierer holt gerade das neue Abbild: seit wann, und von
+    /// welcher Fassung aus. Die Ansicht fragt solange /hello, bis eine
+    /// andere Fassung antwortet — oder der Aktualisierer einen Fehler meldet.
+    @State private var wartetSeit: Date?
+    @State private var wartetVon = ""
+    @State private var wartetLange = false
 
     // Die Einstellungen, wie sie im Formular stehen.
     @State private var pruefen = "taeglich"
@@ -1193,7 +1215,19 @@ struct UpdatesView: View {
             }
             if let u = stand {
                 Section("Stand") {
-                    standZeile(u)
+                    if wartetSeit != nil {
+                        wartenZeile(u)
+                    } else {
+                        standZeile(u)
+                    }
+                    if u.altesAbbild == true {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("Neuer Name des Abbilds")
+                            Text("Dieser Container läuft noch unter dem früheren Abbild ghcr.io/ada462790-beep/lumen-media. Updates kommen dort weiter an. Zum Umstellen in der docker-compose.yml bei „image:“ \(u.neuesAbbild ?? "ghcr.io/ada462790-beep/bobine"):latest eintragen und das Projekt neu erstellen (Container Manager: Projekt › Aktion › Erstellen) — Daten und Einstellungen bleiben.")
+                                .font(.caption).foregroundStyle(Theme.label2)
+                                .textSelection(.enabled)
+                        }
+                    }
                     HStack(spacing: 10) {
                         Button("Jetzt prüfen") { Task { await pruefenJetzt() } }
                             .disabled(arbeitet)
@@ -1235,13 +1269,17 @@ struct UpdatesView: View {
                             .labelsHidden()
                             .fixedSize()
                     }
-                    .disabled(u.container)
+                    .disabled(u.container && !u.perAktualisierer)
                 } header: {
                     Text("Von selbst")
                 } footer: {
-                    Text(u.container
-                         ? "Läuft im Fenster eine Wiedergabe, wartet Bobine und versucht es später nochmal. Im Container aktualisiert man das Abbild von aussen — darum ist das hier aus."
-                         : "Läuft im Fenster eine Wiedergabe, wartet Bobine und versucht es später nochmal.")
+                    if u.perAktualisierer {
+                        Text("Läuft im Fenster eine Wiedergabe, wartet Bobine und versucht es später nochmal. Im Container bittet Bobine dafür den Aktualisierer.")
+                    } else if u.container {
+                        Text("Läuft im Fenster eine Wiedergabe, wartet Bobine und versucht es später nochmal. Im Container geht das nur mit dem Aktualisierer — siehe oben.")
+                    } else {
+                        Text("Läuft im Fenster eine Wiedergabe, wartet Bobine und versucht es später nochmal.")
+                    }
                 }
 
                 Section {
@@ -1312,16 +1350,18 @@ struct UpdatesView: View {
                         }
                     }
                     .font(.caption).foregroundStyle(Theme.label2)
-                    if u.container, let anleitung = u.anleitung {
-                        Text(anleitung)
-                            .font(.caption).foregroundStyle(Theme.label2)
-                            .textSelection(.enabled)
+                    if u.container, !u.perAktualisierer {
+                        ohneAktualisierer(u)
+                    }
+                    if let code = u.aktualisiererFehler {
+                        Text(AktualisiererStand.fehlerText(code))
+                            .font(.caption).foregroundStyle(Theme.bad)
                     }
                 }
                 Spacer()
-                // Im Container tauscht man das Abbild von aussen; die
-                // Anleitung steht oben.
-                if !u.container {
+                // Im Container ohne Aktualisierer tauscht man das Abbild von
+                // aussen; die Anleitung steht links.
+                if !u.container || u.perAktualisierer {
                     Button(u.laeuft ? "Läuft …" : "Jetzt aktualisieren") {
                         Task { await aktualisieren(trotzdem: false) }
                     }
@@ -1337,6 +1377,51 @@ struct UpdatesView: View {
                     Text(standText(u))
                     Text(u.fehler ?? String(localized: "zuletzt geprüft \(zeitText(u.geprueft))", bundle: .bobine, locale: .bobine))
                         .font(.caption).foregroundStyle(Theme.label2)
+                }
+            }
+        }
+    }
+
+    /// Im Container ohne Aktualisierer: wie man ihn einrichtet, und wie es
+    /// ohne ihn geht (app.js: ohneAkt).
+    @ViewBuilder
+    private func ohneAktualisierer(_ u: UpdateStand) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text("Im Container tauscht man das Abbild als Ganzes. Mit dem Aktualisierer — einmal in der docker-compose.yml eingerichtet — gibt es hier den Knopf „Jetzt aktualisieren“.")
+            if let url = anleitungsSeite(u) {
+                Link("So geht’s", destination: url)
+            }
+            if u.aktualisiererHalb == true {
+                Text("BOBINE_AKTUALISIERER_URL (als http://…) und BOBINE_AKTUALISIERER_TOKEN müssen beide gesetzt sein.")
+                    .foregroundStyle(Theme.warn)
+            }
+            Text("Ohne ihn: im Container Manager Projekt › Aktion › Erstellen (mit „pull_policy: always“), sonst docker compose pull && docker compose up -d.")
+        }
+        .font(.caption).foregroundStyle(Theme.label2)
+        .textSelection(.enabled)
+    }
+
+    /// Die Anleitung im README — auf Englisch die englische Fassung.
+    private func anleitungsSeite(_ u: UpdateStand) -> URL? {
+        var repo = u.releaseSeite
+        if repo.hasSuffix("/releases") { repo = String(repo.dropLast("/releases".count)) }
+        guard !repo.isEmpty else { return nil }
+        let englisch = Locale.bobine.identifier.hasPrefix("en")
+        return URL(string: englisch ? repo + "/blob/main/README.en.md#one-click-updates" : repo + "#updates-per-knopfdruck")
+    }
+
+    /// Während der Aktualisierer arbeitet: Kreisel und ein Satz; nach zehn
+    /// Minuten ohne neue Fassung ein Hinweis, wo man nachsieht.
+    private func wartenZeile(_ u: UpdateStand) -> some View {
+        HStack(alignment: .top, spacing: 12) {
+            ProgressView().controlSize(.small)
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Wird aktualisiert — Bobine startet gleich neu")
+                Text("Der Aktualisierer holt das neue Abbild. Diese Seite meldet sich, sobald Bobine wieder da ist.")
+                    .font(.caption).foregroundStyle(Theme.label2)
+                if wartetLange {
+                    Text("Nach zehn Minuten läuft noch immer \(wartetVon). Ist der Aktualisierer erreichbar, und gibt es das neue Abbild schon? Näheres im Protokoll unten und im Container Manager.")
+                        .font(.caption).foregroundStyle(Theme.warn)
                 }
             }
         }
@@ -1411,7 +1496,13 @@ struct UpdatesView: View {
     private func load() async {
         error = nil
         do {
-            uebernehmen(try await session.verwaltet { try await session.client.adminUpdate() })
+            let u = try await session.verwaltet { try await session.client.adminUpdate() }
+            uebernehmen(u)
+            // Ein Auftrag an den Aktualisierer läuft schon (von hier oder
+            // aus dem Browser): mitwarten.
+            if u.perAktualisierer, u.laeuft, u.aktualisiererStand != nil, wartetSeit == nil {
+                Task { await aufNeueFassungWarten(von: u.installiert) }
+            }
         } catch {
             // Steht schon ein Stand da, bleibt er — etwa während Bobine nach
             // dem Aktualisieren neu startet.
@@ -1451,6 +1542,10 @@ struct UpdatesView: View {
     }
 
     private func aktualisieren(trotzdem: Bool) async {
+        if stand?.perAktualisierer == true {
+            await perAktualisierer(trotzdem: trotzdem)
+            return
+        }
         arbeitet = true
         defer { arbeitet = false }
         do {
@@ -1464,6 +1559,56 @@ struct UpdatesView: View {
             trotzdemFrage = true
         } catch {
             meldung = Session.text(error)
+        }
+    }
+
+    /// Im Container: den Aktualisierer bitten (POST /admin/update/container).
+    /// Bobine startet dabei neu; die Seite wartet auf die neue Fassung.
+    private func perAktualisierer(trotzdem: Bool) async {
+        arbeitet = true
+        defer { arbeitet = false }
+        let von = stand?.installiert ?? ""
+        do {
+            _ = try await session.verwaltet { try await session.client.adminUpdateContainer(trotzdem: trotzdem) }
+            meldung = nil
+            Task { await aufNeueFassungWarten(von: von) }
+        } catch BobineError.server(_, 409) {
+            await load()
+            trotzdemFrage = true
+        } catch {
+            meldung = Session.text(error)
+        }
+    }
+
+    /// Fragt alle drei Sekunden /hello, bis eine andere Fassung antwortet —
+    /// oder der Aktualisierer einen Fehler gemeldet hat (app.js:
+    /// aktualisiererWarten). Nach zehn Minuten ein Hinweis; nach einer
+    /// halben Stunde gibt die Seite auf.
+    private func aufNeueFassungWarten(von: String) async {
+        guard wartetSeit == nil else { return }
+        let seit = Date()
+        wartetSeit = seit
+        wartetVon = von
+        wartetLange = false
+        defer { wartetSeit = nil }
+        try? await Task.sleep(for: .seconds(2))
+        while !Task.isCancelled, Date().timeIntervalSince(seit) < 30 * 60 {
+            let hallo = try? await session.client.hello()
+            if let v = hallo?.version, !v.isEmpty, v != von {
+                meldung = String(localized: "Bobine läuft wieder — jetzt mit \(v)", bundle: .bobine, locale: .bobine)
+                wartetSeit = nil
+                await load()
+                return
+            }
+            if hallo != nil, let u = try? await session.verwaltet({ try await session.client.adminUpdate() }) {
+                if let code = u.aktualisiererFehler {
+                    uebernehmen(u)
+                    meldung = AktualisiererStand.fehlerText(code)
+                    return
+                }
+            }
+            if Date().timeIntervalSince(seit) > 10 * 60 { wartetLange = true }
+            try? await Task.sleep(for: .seconds(3))
         }
     }
 }
