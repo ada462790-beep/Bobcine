@@ -467,11 +467,16 @@ export const api = {
     return `${url}/browser.mp4?${p}`;
   },
   /* Genau eine Datei anspielen (Aufräumen): umgepackt oder umgewandelt,
-     ohne Stand (aufraeumen_teile.go). Nur für Verwalter. */
-  anspielenURL(fileId) {
+     ohne Stand (aufraeumen_teile.go). Nur für Verwalter. Das <video> kann
+     keinen Kopf schicken; statt des Verwaltungs-Tokens steht ein Ticket nur
+     für diese Datei in der Adresse (anspielTicket). */
+  anspielTicket(fileId) {
+    return this.call(`/admin/files/${encodeURIComponent(fileId)}/anspielen`, { method: 'POST' });
+  },
+  anspielenURL(fileId, ticket) {
     const p = new URLSearchParams(browserCaps());
     if (this.mediaKey) p.set('key', this.mediaKey);
-    try { const t = sessionStorage.getItem('lumen.verwaltung'); if (t) p.set('verwaltung', t); } catch {}
+    if (ticket) p.set('anspielen', ticket);
     return `/api/v1/stream/${encodeURIComponent(fileId)}/anspielen.mp4?${p}`;
   },
   /* Warum der Strom dieses Players endete: laeuft, wiedergabe_abgelaufen,

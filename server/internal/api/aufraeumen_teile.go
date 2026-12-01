@@ -10,18 +10,101 @@ package api
 // Aufräumen: eine einzelne Datei anspielen, Teile von Hand zusammenfügen
 // oder trennen, und zu fehlenden Dateien sagen, worum es geht.
 //
+//	POST /api/v1/admin/files/{fileId}/anspielen     Ticket dafür (Verwalter)
 //	GET  /api/v1/stream/{fileId}/anspielen.mp4      genau diese Datei (Verwalter)
 //	POST /api/v1/admin/items/{id}/als-teile         {"fileIds":[…]} ein Film in Teilen
 //	POST /api/v1/admin/items/{id}/teile-trennen     „Sind verschiedene Filme"
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/hex"
 	"net/http"
 	"os"
+	"sync"
+	"time"
 
 	"bobine/internal/scan"
 	"bobine/internal/store"
 )
+
+// Anspiel-Tickets: Ein <video> kann keinen Kopf schicken. Früher stand
+// darum das Token der Verwaltungssperre in der Adresse (?verwaltung=) —
+// und damit in Verlauf, Protokollen und überall, wo die Adresse landet,
+// samt allem, was dieses Token sonst öffnet. Jetzt stellt ein
+// Verwaltungsweg (mit dem Token im Kopf) ein eigenes Ticket aus: nur für
+// diese eine Datei, nur für dieses Konto, fünf Minuten ab der letzten
+// Benutzung (Spulen holt neu) und höchstens zwei Stunden insgesamt.
+const (
+	anspielTicketGueltig = 5 * time.Minute
+	anspielTicketHoechst = 2 * time.Hour
+)
+
+type anspielTicket struct {
+	konto, datei string
+	bis, ende    time.Time
+}
+
+type anspielTickets struct {
+	mu   sync.Mutex
+	nach map[string]*anspielTicket
+}
+
+var anspielen = anspielTickets{nach: map[string]*anspielTicket{}}
+
+// ausstellen: ein neues Ticket; abgelaufene fallen dabei weg.
+func (t *anspielTickets) ausstellen(konto, datei string, jetzt time.Time) string {
+	b := make([]byte, 24)
+	_, _ = rand.Read(b)
+	k := hex.EncodeToString(b)
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	for id, a := range t.nach {
+		if !jetzt.Before(a.bis) {
+			delete(t.nach, id)
+		}
+	}
+	t.nach[k] = &anspielTicket{konto: konto, datei: datei, bis: jetzt.Add(anspielTicketGueltig), ende: jetzt.Add(anspielTicketHoechst)}
+	return k
+}
+
+// gilt: Passt das Ticket zu Konto und Datei? Verlängert es dann.
+func (t *anspielTickets) gilt(k, konto, datei string, jetzt time.Time) bool {
+	if k == "" {
+		return false
+	}
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	a := t.nach[k]
+	if a == nil || !jetzt.Before(a.bis) {
+		delete(t.nach, k)
+		return false
+	}
+	if a.konto != konto || a.datei != datei {
+		return false
+	}
+	a.bis = jetzt.Add(anspielTicketGueltig)
+	if a.bis.After(a.ende) {
+		a.bis = a.ende
+	}
+	return true
+}
+
+// adminAnspielTicket: POST /api/v1/admin/files/{fileId}/anspielen — ein
+// Ticket für dateiAnspielen (requireAdmin: Verwaltungssperre im Kopf).
+func (s *Server) adminAnspielTicket(w http.ResponseWriter, r *http.Request) {
+	f, err := s.st.File(r.Context(), r.PathValue("fileId"))
+	if err != nil {
+		failErr(w, err)
+		return
+	}
+	if _, err := s.visibleItem(r, f.ItemID); err != nil {
+		failErr(w, err)
+		return
+	}
+	ok(w, map[string]any{"ticket": anspielen.ausstellen(accountOf(r).ID, f.ID, time.Now()),
+		"gueltigSek": int(anspielTicketGueltig.Seconds())})
+}
 
 // dateiAnspielen: GET /api/v1/stream/{fileId}/anspielen.mp4 — genau diese
 // Datei im Browser, wie ein Extra: ohne Stand, ohne „Weiterschauen", ohne
@@ -32,14 +115,22 @@ import (
 //
 // Es gelten dieselben Regeln wie für jede Verwaltungsansicht (requireAdmin):
 // nur am Desktop, nur mit Profilsperre und offener Verwaltungssperre. Das
-// Token der Verwaltungssperre kommt aus dem Kopf oder — weil ein <video>
-// keinen Kopf schicken kann — aus ?verwaltung= in der Adresse.
+// Token der Verwaltungssperre kommt aus dem Kopf; ein <video> schickt
+// statt dessen ?anspielen= mit einem Ticket (adminAnspielTicket), das nur
+// diese Datei für dieses Konto öffnet.
 func (s *Server) dateiAnspielen(w http.ResponseWriter, r *http.Request) {
-	tok := r.Header.Get(kopfVerwaltung)
-	if tok == "" {
-		tok = r.URL.Query().Get("verwaltung")
-	}
-	if !s.verwaltungDarf(w, r, tok) {
+	if tk := r.URL.Query().Get("anspielen"); tk != "" {
+		a := accountOf(r)
+		if a == nil || !a.IsAdmin || !anspielen.gilt(tk, a.ID, r.PathValue("fileId"), time.Now()) {
+			fail(w, http.StatusNotFound, "nicht gefunden")
+			return
+		}
+		if d := deviceOf(r); d != nil && !verwaltungsGeraet(d.Kind) {
+			failCode(w, http.StatusForbidden, "verwaltung_nur_desktop",
+				"Die Verwaltung gibt es nur im Browser am Computer und in der Mac-App.")
+			return
+		}
+	} else if !s.verwaltungDarf(w, r, r.Header.Get(kopfVerwaltung)) {
 		return
 	}
 	f, err := s.st.File(r.Context(), r.PathValue("fileId"))

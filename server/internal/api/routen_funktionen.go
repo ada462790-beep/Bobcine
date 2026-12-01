@@ -22,6 +22,7 @@ func (s *Server) routenFunktionen(mux *http.ServeMux) {
 	// Aufräumen (aufraeumen_teile.go): eine Datei anspielen, Teile von
 	// Hand zusammenfügen oder trennen.
 	mux.Handle("GET /api/v1/stream/{fileId}/anspielen.mp4", auth(s.dateiAnspielen))
+	mux.Handle("POST /api/v1/admin/files/{fileId}/anspielen", admin(s.adminAnspielTicket))
 	mux.Handle("POST /api/v1/admin/items/{id}/als-teile", admin(s.adminAlsTeile))
 	mux.Handle("POST /api/v1/admin/items/{id}/teile-trennen", admin(s.adminTeileTrennen))
 	// Vielleicht Fassungen desselben Films (fassung_vorschlag.go).

@@ -1849,7 +1849,8 @@ function viewPerson() {
   const items = S.data?.items || [];
   const p = S.data?.info || {};
   // Lebensdaten in der Schreibweise der Sprache; nur ein Jahr bleibt ein Jahr.
-  const tag = d => { if (!d) return ''; const [j, , t] = d.split('-'); return t ? datum(d + 'T12:00:00', { day: 'numeric', month: 'long', year: 'numeric' }) : j; };
+  // Escapt: kommt von TMDb bzw. aus der Datenbank; ohne „-" stand der Wert sonst roh im HTML.
+  const tag = d => { if (!d) return ''; const [j, , t] = String(d).split('-'); return esc(t ? datum(d + 'T12:00:00', { day: 'numeric', month: 'long', year: 'numeric' }) : j); };
   const leben = [p.geboren ? (p.geburtsort ? tr('geboren {tag} in {ort}', { tag: tag(p.geboren), ort: esc(p.geburtsort) }) : tr('geboren {tag}', { tag: tag(p.geboren) })) : '',
     p.gestorben ? tr('gestorben {tag}', { tag: tag(p.gestorben) }) : ''].filter(Boolean).join(' · ');
   const quellen = (p.quellen || []).map(q => `<a href="${esc(nurHttp(q.url))}" target="_blank" rel="noopener noreferrer">${esc(q.name)}</a>`).join(', ');
@@ -7802,7 +7803,9 @@ app.addEventListener('click', async e => {
   }
   if ((n = hit('data-anspielen'))) {
     try { await api.medienSchluessel(); } catch {}
-    return extraAbspielen('', n.dataset.anspielenTitel || '', { strom: api.anspielenURL(n.dataset.anspielen) });
+    let tk;
+    try { tk = await api.anspielTicket(n.dataset.anspielen); } catch (err) { return toast(err.message); }
+    return extraAbspielen('', n.dataset.anspielenTitel || '', { strom: api.anspielenURL(n.dataset.anspielen, tk.ticket) });
   }
   if ((n = hit('data-als-teile'))) {
     const ids = (n.dataset.dateien || '').split(',').filter(Boolean);

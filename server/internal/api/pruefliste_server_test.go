@@ -72,13 +72,52 @@ func TestDateiAnspielenNurMitOffenerVerwaltung(t *testing.T) {
 		resp, raw = h.do("POST", "/api/v1/admin/unlock", `{"code":"2468"}`, h.tok)
 		_ = json.Unmarshal(raw, &tokAntwort)
 	}
+	// Ticket für die Adresse: nur über die offene Verwaltung zu haben.
+	ticketHolen := func(fileID string, kopf map[string]string) (int, string) {
+		req, _ := http.NewRequest("POST", h.srv.URL+"/api/v1/admin/files/"+fileID+"/anspielen", nil)
+		req.Header.Set("Authorization", "Bearer "+h.tok)
+		for k, v := range kopf {
+			req.Header.Set(k, v)
+		}
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		var out struct{ Ticket string }
+		_ = json.NewDecoder(resp.Body).Decode(&out)
+		return resp.StatusCode, out.Ticket
+	}
+	if c, _ := ticketHolen(fid, nil); c != http.StatusLocked {
+		t.Fatalf("Ticket ohne offene Verwaltung: %d", c)
+	}
+	c, ticket := ticketHolen(fid, map[string]string{kopfVerwaltung: tokAntwort.Token})
+	if c != 200 || ticket == "" {
+		t.Fatalf("Ticket: %d", c)
+	}
 	for _, c := range []int{
 		h.mitKopf("GET", weg, h.tok, map[string]string{kopfVerwaltung: tokAntwort.Token}),
-		h.mitKopf("GET", weg+"?verwaltung="+tokAntwort.Token, h.tok, nil),
+		h.mitKopf("GET", weg+"?anspielen="+ticket, h.tok, nil),
 	} {
 		if c == http.StatusLocked || c == http.StatusNotFound || c == http.StatusForbidden {
 			t.Fatalf("entsperrt abgewiesen: %d", c)
 		}
+	}
+	// Das Token der Verwaltung in der Adresse öffnet nichts mehr.
+	if c := h.mitKopf("GET", weg+"?verwaltung="+tokAntwort.Token, h.tok, nil); c != http.StatusLocked {
+		t.Fatalf("?verwaltung= in der Adresse: %d", c)
+	}
+	// Das Ticket gilt nur für diese Datei …
+	_, andere := h.film("Anderer Film", 1)
+	if c := h.mitKopf("GET", "/api/v1/stream/"+andere+"/anspielen.mp4?anspielen="+ticket, h.tok, nil); c != http.StatusNotFound {
+		t.Fatalf("Ticket für eine andere Datei: %d", c)
+	}
+	// … und nur kurz.
+	anspielen.mu.Lock()
+	anspielen.nach[ticket].bis = time.Now().Add(-time.Second)
+	anspielen.mu.Unlock()
+	if c := h.mitKopf("GET", weg+"?anspielen="+ticket, h.tok, nil); c != http.StatusNotFound {
+		t.Fatalf("abgelaufenes Ticket: %d", c)
 	}
 
 	// Derselbe Besitzer auf dem Fernseher: keine Verwaltung, auch nicht so.
@@ -89,13 +128,21 @@ func TestDateiAnspielenNurMitOffenerVerwaltung(t *testing.T) {
 	if resp.StatusCode != 200 || tv.Token == "" {
 		t.Fatalf("TV anmelden: %d %s", resp.StatusCode, raw)
 	}
-	if c := h.mitKopf("GET", weg+"?verwaltung="+tokAntwort.Token, tv.Token, nil); c != http.StatusForbidden {
+	if c := h.mitKopf("GET", weg, tv.Token, map[string]string{kopfVerwaltung: tokAntwort.Token}); c != http.StatusForbidden {
 		t.Fatalf("vom Fernseher angespielt: %d", c)
+	}
+	// Auch nicht mit einem Ticket eines anderen Kontos oder vom Fernseher.
+	_, ticket = ticketHolen(fid, map[string]string{kopfVerwaltung: tokAntwort.Token})
+	if c := h.mitKopf("GET", weg+"?anspielen="+ticket, tv.Token, nil); c != http.StatusForbidden {
+		t.Fatalf("Ticket vom Fernseher: %d", c)
 	}
 	// Und wer nicht verwaltet, erfährt nicht einmal, dass es das gibt.
 	gast := h.gast("Gast", false, h.lib.ID)
 	if c := h.mitKopf("GET", weg, gast, nil); c != http.StatusNotFound {
 		t.Fatalf("Gast: %d", c)
+	}
+	if c := h.mitKopf("GET", weg+"?anspielen="+ticket, gast, nil); c != http.StatusNotFound {
+		t.Fatalf("Gast mit fremdem Ticket: %d", c)
 	}
 }
 
