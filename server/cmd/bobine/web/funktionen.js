@@ -24,7 +24,7 @@ export { sammlungenLaden, sammlungLaden, sammlungenSeite, sammlungSeite, reiter 
 export { utStand, utStandLaden } from './untertitel.js';
 
 const verwalten = () => !!U.S?.me?.account?.isAdmin && amSchreibtisch();
-const klein = 'class="btn btn-pill" style="height:30px;font-size:.8125rem"';
+const klein = 'class="btn btn-pill btn-pill--fill"';
 
 /* Titelseite: weitere Knöpfe in der Zeile „Verwaltung:". */
 export function detailVerwaltung(it, imMenue = false) {
@@ -52,7 +52,7 @@ export function detailUntertitel(it, files) {
 /* Bei Serien: Staffel und Folgen bearbeiten. */
 export function staffelBearbeiten(staffelId) {
   return verwalten() && staffelId
-    ? `<button ${klein} data-fk-bearbeiten="${escH(staffelId)}" style="height:32px;font-size:.8125rem">${tr('Staffel bearbeiten')}</button>` : '';
+    ? `<button ${klein} data-fk-bearbeiten="${escH(staffelId)}" style="height:32px;font-size:.8125rem;gap:6px">${tr('Staffel bearbeiten')}</button>` : '';
 }
 export function folgeBearbeiten(folge) {
   return verwalten()

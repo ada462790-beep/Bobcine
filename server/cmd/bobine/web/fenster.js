@@ -56,7 +56,10 @@ export function fenster({ titel, klasse = '', breit = false, zu }) {
   const d = document.createElement('dialog');
   d.className = `lumen fenster${breit ? ' fenster--breit' : ''} ${klasse}`.trim();
   d.setAttribute('aria-labelledby', 'fenster-t-' + (fenster.n = (fenster.n || 0) + 1));
-  if (document.documentElement.classList.contains('hell')) d.classList.add('light');
+  /* Hell nur über hellen Seiten: Aus dem Player heraus (Gemeinsam schauen …)
+     bleibt das Fenster dunkel — sonst stünde ein weisser Kasten über dem
+     schwarzen Bild. */
+  if (document.documentElement.classList.contains('hell') && !document.querySelector('.player')) d.classList.add('light');
   d.innerHTML = `<div class="fenster-kopf">
       <h2 class="fenster-titel" id="fenster-t-${fenster.n}">${escH(titel)}</h2>
       <button type="button" class="btn btn-round sm fenster-zu" data-fenster-zu aria-label="${tr('Schliessen')}">

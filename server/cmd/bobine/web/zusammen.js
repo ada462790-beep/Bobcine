@@ -85,13 +85,14 @@ export function zusammenBeitretenKnopf() {
   if (zusammenStand.an === null) {
     // Ohne neu zu zeichnen: Das Suchfeld behält Fokus und Eingabe.
     anLaden().then(() => {
-      if (A?.S?.view === 'search' && !document.querySelector('[data-zusammen-beitreten]'))
-        document.getElementById('searchform')?.insertAdjacentHTML('beforebegin', zusammenBeitretenKnopf());
+      const leer = document.querySelector('#suchtreffer > .leer');
+      if (A?.S?.view === 'search' && leer && !document.querySelector('[data-zusammen-beitreten]'))
+        leer.insertAdjacentHTML('beforeend', `<div class="leer-aktion">${zusammenBeitretenKnopf()}</div>`);
     });
     return '';
   }
   if (!zusammenStand.an) return '';
-  return `<button type="button" class="btn btn-pill btn-pill--fill" data-zusammen-beitreten style="height:34px;gap:6px;margin:0 0 16px">
+  return `<button type="button" class="btn btn-pill btn-pill--fill" data-zusammen-beitreten style="height:40px;gap:6px">
       <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ZEICHEN}</svg>
       ${tr('Sitzung beitreten')}</button>`;
 }
