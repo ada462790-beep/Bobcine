@@ -150,22 +150,23 @@ data class Hello(
     // Ein älterer Server schickt beides nicht.
     val sprache: String? = null,
     val sprachen: List<Sprache> = emptyList(),
-    // Seit der Umbenennung von Lumen in Bobcine meldet sich der Server
-    // weiter mit "server":"Lumen" (ältere Apps sollen ihn erkennen) und
-    // zusätzlich mit "produkt":"Bobcine". Ein älterer Server schickt das
+    // Seit den Umbenennungen (Lumen → Bobine → Bobcine) meldet sich der
+    // Server weiter mit "server":"Lumen" (ältere Apps sollen ihn erkennen)
+    // und zusätzlich mit "produkt":"Bobcine" (eine Bobine-Fassung: "Bobine"). Ein älterer Server schickt das
     // Feld nicht — darum nullbar.
     val produkt: String? = null,
 ) {
     /**
-     * Meldet sich hier einer unserer Server? Akzeptiert die alte Kennung
-     * („Lumen") und die neue („Bobcine"), im Feld server wie im Feld produkt.
+     * Meldet sich hier einer unserer Server? Akzeptiert die alten Kennungen
+     * („Lumen", „Bobine") und die neue („Bobcine"), im Feld server wie im
+     * Feld produkt.
      */
     val istBobcine: Boolean
         get() = istProduktname(server) || istProduktname(produkt)
 
     companion object {
         /** Wie sich ein Server ohne eigenen Namen meldet: alt und neu. */
-        val PRODUKTNAMEN = setOf("Bobcine", "Lumen")
+        val PRODUKTNAMEN = setOf("Bobcine", "Bobine", "Lumen")
 
         fun istProduktname(s: String?): Boolean =
             s != null && PRODUKTNAMEN.any { it.equals(s.trim(), ignoreCase = true) }

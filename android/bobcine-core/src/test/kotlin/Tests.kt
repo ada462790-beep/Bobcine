@@ -1014,7 +1014,7 @@ private fun pinTests() {
     // Geraete nicht — und niemand kaeme darauf, warum.
     //   echo -n bobcine | sha256sum
     gleich("SHA-256 wie ueberall sonst",
-        "049fb9073b1fdd365e1343dede27b876e357a85ac30f21e9f83b809014d6bfa0",
+        "706fcc52659b60541159666f70f19a542158dce03d474ac5f0844de7291835d6",
         java.security.MessageDigest.getInstance("SHA-256")
             .digest("bobcine".toByteArray()).joinToString("") { "%02x".format(it) })
     pruefe("gleiche Zeichenketten gelten als gleich", Pinnen.gleichLang(blank, blank))
@@ -1779,7 +1779,7 @@ private fun serverlisteTests() {
     gleich("Standardname: „Lumen\" (älterer Server) sagt auch nichts", "x",
         Serverliste.standardName("http://x:1", Hello("Lumen", "1", true, true)))
 
-    // Umbenennung Lumen → Bobcine: ältere Server melden nur "server":"Lumen",
+    // Umbenennungen Lumen → Bobine → Bobcine: ältere Server melden nur "server":"Lumen",
     // neuere zusätzlich "produkt":"Bobcine" — beides ist einer von uns.
     pruefe("alter Server wird erkannt",
         Hello.from(Json.parse("""{"server":"Lumen","version":"1","setUp":true}""")).istBobcine)
@@ -1788,6 +1788,12 @@ private fun serverlisteTests() {
     gleich("produkt gelesen", "Bobcine", neuer.produkt)
     pruefe("reiner Bobcine-Server wird erkannt",
         Hello.from(Json.parse("""{"server":"Bobcine","version":"3","setUp":true}""")).istBobcine)
+    pruefe("Server einer Bobine-Fassung wird erkannt",
+        Hello.from(Json.parse("""{"server":"Lumen","produkt":"Bobine","version":"0.1.42","setUp":true}""")).istBobcine)
+    pruefe("Server, der sich Bobine nennt, wird erkannt",
+        Hello.from(Json.parse("""{"server":"Bobine","version":"3","setUp":true}""")).istBobcine)
+    gleich("Standardname: „Bobine\" sagt auch nichts", "x",
+        Serverliste.standardName("http://x:1", Hello("Bobine", "1", true, true)))
     pruefe("fremder Dienst wird nicht erkannt",
         !Hello.from(Json.parse("""{"server":"Emby","version":"4"}""")).istBobcine)
     gleich("Standardname: produkt Bobcine, server Lumen sagt nichts", "nas",

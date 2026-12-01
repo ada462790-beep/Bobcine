@@ -11,19 +11,23 @@ app/           Handy und Tablet (Compose)
 tv/            Android TV und Fire TV (Compose für TV)
 ```
 
-## Von Lumen zu Bobcine
+## Von Bobine (und Lumen) zu Bobcine
 
-Früher hiess das Projekt Lumen. Mit dem neuen Namen haben die Apps
-neue Kennungen: `org.bobcine.app` (Handy) und `org.bobcine.tv` (Fernseher)
-statt `org.lumen.app` und `org.lumen.tv`. Android hält sie für andere Apps:
-Bobcine lässt sich neben einer alten Lumen-App installieren, übernimmt aber
-deren gespeicherte Server und Anmeldungen nicht. Server einmal neu eintragen,
-danach die alte Lumen-App deinstallieren.
+Früher hiess das Projekt Bobine, davor Lumen. Mit dem neuen Namen haben die
+Apps neue Kennungen: `org.bobcine.app` (Handy) und `org.bobcine.tv`
+(Fernseher) statt `org.bobine.app`/`org.bobine.tv` (davor `org.lumen.app`/
+`org.lumen.tv`). Android hält sie für andere Apps: Bobcine lässt sich neben
+einer alten Bobine- oder Lumen-App installieren, übernimmt aber deren
+gespeicherte Server und Anmeldungen nicht — eine App darf die Daten einer
+anderen nicht lesen. Server einmal neu eintragen, danach die alte App
+deinstallieren. Das Gradle-Modul heisst jetzt `bobcine-core` bzw.
+`bobcine-texte` (früher `bobine-core`, `bobine-texte`).
 
 Ältere Server melden sich unter `/api/v1/hello` mit `"server":"Lumen"`,
-neuere zusätzlich mit `"produkt":"Bobcine"`; die Apps erkennen beides
-(`Hello.istBobcine`). Einladungslinks mit dem alten Schema `lumen://einladung/…`
-öffnen weiterhin die Handy-App.
+eine Bobine-Fassung zusätzlich mit `"produkt":"Bobine"`, heutige mit
+`"produkt":"Bobcine"`; die Apps erkennen alles (`Hello.istBobcine`).
+Einladungslinks mit den alten Schemata `bobine://einladung/…` und
+`lumen://einladung/…` öffnen weiterhin die Handy-App.
 
 ## Öffnen
 

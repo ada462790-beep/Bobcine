@@ -890,6 +890,17 @@ fun ProfileScreen(
                         }
                     })
             }
+            // Die Webseite des Projekts: nur ein Link, die App fragt dort nie
+            // von selbst an.
+            ListItem(
+                headlineContent = { Text(tx(R.string.webseite)) },
+                trailingContent = { Text(WEBSEITE.removePrefix("https://"), color = Bobcine.accent, fontSize = 15.sp) },
+                colors = ListItemDefaults.colors(containerColor = Bobcine.background),
+                modifier = Modifier.clickableRow {
+                    runCatching {
+                        ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(WEBSEITE)))
+                    }
+                })
             Text(
                 tx(R.string.bobcine_ist_freie_software_du) +
                     if (model.hasFfmpeg) ""
@@ -1135,3 +1146,6 @@ private fun SettingRow(label: String, value: String) {
         },
         colors = ListItemDefaults.colors(containerColor = Bobcine.background))
 }
+
+/** Die Webseite des Projekts — nur zum Antippen, nie von selbst geladen. */
+private const val WEBSEITE = "https://bobcine.com"

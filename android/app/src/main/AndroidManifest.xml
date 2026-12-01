@@ -44,7 +44,8 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="bobcine" android:host="einladung" />
-                <!-- Altes Schema aus der Zeit vor der Umbenennung. -->
+                <!-- Alte Schemata aus der Zeit vor den Umbenennungen (Bobine, Lumen). -->
+                <data android:scheme="bobine" android:host="einladung" />
                 <data android:scheme="lumen" android:host="einladung" />
             </intent-filter>
         </activity>

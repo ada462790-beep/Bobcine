@@ -24,7 +24,11 @@ plugins {
 // Passwort steht je im Quelltext.
 val releaseSignatur: Map<String, String>? = listOf(
     "BOBCINE_KEYSTORE", "BOBCINE_KEYSTORE_PASSWORT", "BOBCINE_KEY_ALIAS", "BOBCINE_KEY_PASSWORT",
-).associateWith { System.getenv(it).orEmpty() }
+).associateWith { name ->
+    // Wie früher gesetzte BOBINE_… gelten weiter (Bobcine hiess Bobine).
+    System.getenv(name)?.takeIf { it.isNotBlank() }
+        ?: System.getenv(name.replace("BOBCINE_", "BOBINE_")).orEmpty()
+}
     .takeIf { werte -> werte.values.all { it.isNotBlank() } && file(werte.getValue("BOBCINE_KEYSTORE")).isFile }
 
 android {

@@ -289,6 +289,9 @@ internal fun TvProfil(
         item { TvEinstellung(tx(R.string.fassung), wert = info.version) }
         if (info.license.isNotEmpty()) item { TvEinstellung(tx(R.string.lizenz), wert = info.license) }
         info.sourceUrl?.let { url -> item { TvEinstellung(tx(R.string.quelltext), wert = url) } }
+        // Nur angezeigt: Der Fernseher hat oft keinen Browser, und die App
+        // fragt bei der Webseite nie von selbst an.
+        item { TvEinstellung(tx(R.string.webseite), wert = "bobcine.com") }
         item {
             TvFuss(tx(R.string.bobcine_ist_freie_software_du) +
                        if (info.ffmpeg) "" else tx(R.string.ffmpeg_fehlt_auf_dem_server))

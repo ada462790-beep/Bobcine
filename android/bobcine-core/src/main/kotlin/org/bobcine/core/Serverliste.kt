@@ -97,7 +97,7 @@ class Serverliste(
          * Ein Name, solange niemand von Hand einen vergibt: der, den der
          * Besitzer dem Server gegeben hat („Mein NAS"). Hat er keinen, der
          * Rechnername aus der Adresse: „nas", „192.168.1.20" — „Bobcine" (oder
-         * „Lumen" bei älteren Servern), wie sich jeder Server meldet,
+         * „Bobine", „Lumen" bei älteren Servern), wie sich jeder Server meldet,
          * unterscheidet zwei Server nicht.
          */
         fun standardName(adresse: String, hello: Hello? = null): String {

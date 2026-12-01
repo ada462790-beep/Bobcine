@@ -152,20 +152,20 @@ class MainActivity : ComponentActivity() {
     }
 
     /**
-     * `bobcine://einladung/ABC` oder ein Link mit `?einladung=ABC`. Das alte
-     * Schema `lumen://` (vor der Umbenennung) gilt weiter.
+     * `bobcine://einladung/ABC` oder ein Link mit `?einladung=ABC`. Die alten
+     * Schemata `bobine://` und `lumen://` (vor den Umbenennungen) gelten weiter.
      */
     private fun inviteCode(intent: Intent?): String? {
         val data = intent?.data ?: return null
-        if ((data.scheme == "bobcine" || data.scheme == ALTES_SCHEMA) && data.host == "einladung") {
+        if ((data.scheme == "bobcine" || data.scheme in ALTE_SCHEMATA) && data.host == "einladung") {
             return data.lastPathSegment
         }
         return data.getQueryParameter("einladung")
     }
 }
 
-/** Einladungslinks aus der Zeit vor der Umbenennung in Bobcine. */
-private const val ALTES_SCHEMA = "lu" + "men"
+/** Einladungslinks aus der Zeit vor der Umbenennung in Bobcine (Bobine, davor Lumen). */
+private val ALTE_SCHEMATA = setOf("bo" + "bine", "lu" + "men")
 
 @Composable
 private fun Root(model: BobcineViewModel) {
