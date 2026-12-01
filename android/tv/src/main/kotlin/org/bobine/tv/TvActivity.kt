@@ -894,7 +894,8 @@ private fun TvHome(client: ApiClient, me: Me, info: TvServerInfo, onAbmelden: ()
                         onPerson = { oeffnen(TvSeite.Person(it)) },
                         onGenre = { oeffnen(TvSeite.Genre(it)) },
                         onReihe = { oeffnen(TvSeite.ReiheOffen(it.id)) },
-                        onSammlung = { oeffnen(TvSeite.SammlungOffen(it.id)) })
+                        onSammlung = { oeffnen(TvSeite.SammlungOffen(it.id)) },
+                        onZusammen = { titel, ab -> laeuft = TvAbspielen(titel, ab = ab) })
                     TvBereich.MERKLISTE -> TvMerkliste(client, merklisteGesehen, { merklisteGesehen = it },
                         onOpen = titelOeffnen) {
                         bereich = TvBereich.FILME

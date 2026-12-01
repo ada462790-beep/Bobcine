@@ -914,6 +914,10 @@ private fun TvWiedergabe(
         }
     }
 
+    // Gemeinsam schauen: Abspielen, Pause und Sprünge mit den anderen (TvZusammen.kt).
+    TvZusammenAbgleich(player, item) { (vorher * 1000).toLong() }
+    TvZusammenMeldung()
+
     Box(Modifier.fillMaxSize().background(Color.Black)
         // Rückfall: Hat die Bildfläche den Fokus nicht (Compose hielt ihn
         // irgendwo im Nichts), gehen OK und Steuerkreuz trotzdem an sie —
@@ -1078,6 +1082,8 @@ private fun TvWiedergabe(
                     modifier = fokus("qualitaet"),
                     onFocus = { leisteFokussiert = it },
                     onClick = { offen = TvFeld.QUALITAET })
+                // Gemeinsam schauen (TvZusammen.kt).
+                TvZusammenKnopf(client, item, p, { (vorher * 1000).toLong() }, onFocus = { leisteFokussiert = it })
             }
         }
 

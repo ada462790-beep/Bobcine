@@ -159,9 +159,13 @@ fun SuchScreen(
         val e = ergebnis
         when {
             q.isEmpty() -> Box(Modifier.fillMaxSize().padding(32.dp), Alignment.Center) {
-                Text(
-                    tx(R.string.tippe_los_auch_komoedie_2019),
-                    color = Bobine.label2, textAlign = TextAlign.Center)
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(
+                        tx(R.string.tippe_los_auch_komoedie_2019),
+                        color = Bobine.label2, textAlign = TextAlign.Center)
+                    // Gemeinsam schauen: mit dem Code eines anderen Geräts (Zusammen.kt).
+                    ZusammenBeitretenKnopf(model, Modifier.padding(top = 20.dp))
+                }
             }
             e == null -> StateOverlay(sucht, error)
             else -> Suchergebnisse(model, q, e, onOpen, onPerson, onGenre, onReihe, onSammlung)

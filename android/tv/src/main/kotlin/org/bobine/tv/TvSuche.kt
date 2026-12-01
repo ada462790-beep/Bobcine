@@ -59,6 +59,8 @@ internal fun TvSuche(
     onGenre: (String) -> Unit,
     onReihe: (Reihe) -> Unit = {},
     onSammlung: (Sammlung) -> Unit = {},
+    // Gemeinsam schauen: nach dem Beitreten den Titel abspielen (TvZusammen.kt).
+    onZusammen: (Item, Double) -> Unit = { _, _ -> },
 ) {
     var ergebnis by remember { mutableStateOf<Suchergebnis?>(null) }
     var sucht by remember { mutableStateOf(false) }
@@ -115,8 +117,10 @@ internal fun TvSuche(
                     modifier = Modifier.width(720.dp).focusRequester(feld))
                 Spacer(Modifier.height(10.dp))
                 when {
-                    q.isEmpty() -> Text(tx(R.string.tippe_los_auch_komoedie_2019),
-                                        color = Tv.label2, fontSize = 18.sp)
+                    q.isEmpty() -> Column {
+                        Text(tx(R.string.tippe_los_auch_komoedie_2019), color = Tv.label2, fontSize = 18.sp)
+                        TvZusammenBeitretenKnopf(client, Modifier.padding(top = 18.dp), onAbspielen = onZusammen)
+                    }
                     sucht && ergebnis == null -> Text(tx(R.string.sucht), color = Tv.label2, fontSize = 18.sp)
                     fehler != null -> Text(fehler!!, color = Tv.bad, fontSize = 18.sp)
                 }

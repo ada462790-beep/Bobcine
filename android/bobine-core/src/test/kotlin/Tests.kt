@@ -95,6 +95,7 @@ fun main(args: Array<String>) {
     neueSchnittstellenTests()
     castTests()
     spracheTests()
+    zusammenTests().let { (n, f) -> geprueft += n; fehler += f }
 
     val server = args.firstOrNull()
     if (server == "--code") {

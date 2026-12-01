@@ -44,7 +44,7 @@ import sys
 WURZEL = pathlib.Path(__file__).resolve().parent.parent
 ANDROID = WURZEL / "android"
 MODULE = ("app", "tv", "bobine-texte")
-TEXTDATEIEN = ("strings.xml", "kern.xml", "sprache.xml")
+TEXTDATEIEN = ("strings.xml", "kern.xml", "sprache.xml", "zusammen.xml")
 
 ROT, GRUEN, AUS = "\033[31m", "\033[32m", "\033[0m"
 
