@@ -683,7 +683,7 @@ class ApiClient(
         return ZusammenAntwort.from(parseOrThrow(send("POST", "/zusammen", body = body), "/zusammen"))
     }
 
-    /** Mit dem Code beitreten. 403 mit code „zusammen_kein_zugriff": der Titel ist für dieses Profil nicht freigegeben. */
+    /** Mit dem Code beitreten. 404 „zusammen_code_unbekannt": falscher Code oder Titel nicht freigegeben (bewusst gleich); 410 „zusammen_vorbei": Sitzung gerade beendet. */
     fun zusammenBeitreten(code: String): ZusammenAntwort {
         val body = JsonWriter.obj("code" to Anmeldecode.saubern(code))
         return ZusammenAntwort.from(parseOrThrow(send("POST", "/zusammen/beitreten", body = body), "/zusammen/beitreten"))

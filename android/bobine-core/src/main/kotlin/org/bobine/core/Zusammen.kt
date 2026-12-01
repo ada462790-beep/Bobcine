@@ -224,6 +224,9 @@ class ZusammenSitzung(
                     lesen(v)
                 } catch (e: IOException) {
                     // weiter unten: neu versuchen
+                } catch (e: RuntimeException) {
+                    // Kaputter Rahmen, unerwartete Antwort: wie ein Abriss behandeln,
+                    // statt den Faden mitsamt App abstürzen zu lassen.
                 } finally {
                     verbindung?.schliessen()
                     verbindung = null
@@ -322,7 +325,8 @@ class ZusammenVerbindung private constructor(
             var laenge = (b1 and 0x7F).toLong()
             if (laenge == 126L) laenge = ((lesenByte() shl 8) or lesenByte()).toLong()
             else if (laenge == 127L) { laenge = 0; repeat(8) { laenge = (laenge shl 8) or lesenByte().toLong() } }
-            if (laenge > GROESSTE) throw IOException("nachricht zu gross") // sprache: fest
+            // 64-Bit-Länge mit gesetztem obersten Bit wird negativ.
+            if (laenge < 0 || laenge > GROESSTE) throw IOException("nachricht zu gross") // sprache: fest
             val maske = if (b1 and 0x80 != 0) ByteArray(4).also { voll(it) } else null
             val inhalt = ByteArray(laenge.toInt()).also { voll(it) }
             if (maske != null) for (i in inhalt.indices) inhalt[i] = (inhalt[i].toInt() xor maske[i % 4].toInt()).toByte()

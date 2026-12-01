@@ -222,9 +222,10 @@ func TestZusammenBeitrittsrechte(t *testing.T) {
 	if resp, b, _ := h.zusammenBeitreten(mara, a.Code[:3]+" "+a.Code[3:]); resp.StatusCode != 200 || b.ItemID != itemID || b.Ticket == "" {
 		t.Fatalf("Mara darf nicht beitreten: %d %+v", resp.StatusCode, b)
 	}
-	// Ohne Freigabe der Bibliothek: nein, mit klarer Meldung.
+	// Ohne Freigabe der Bibliothek: nein — dieselbe Antwort wie bei einem
+	// falschen Code, damit sich nicht ablesen lässt, dass es ihn gibt.
 	jonas := h.gast("Jonas", false)
-	if resp, _, code := h.zusammenBeitreten(jonas, a.Code); resp.StatusCode != 403 || code != "zusammen_kein_zugriff" {
+	if resp, _, code := h.zusammenBeitreten(jonas, a.Code); resp.StatusCode != 404 || code != "zusammen_code_unbekannt" {
 		t.Fatalf("ohne Bibliothek: %d %s", resp.StatusCode, code)
 	}
 	// Kind bis 12, Film ab 16: nein.
@@ -233,7 +234,7 @@ func TestZusammenBeitrittsrechte(t *testing.T) {
 	lim, _ := h.st.Limits(ctx, kid.ID)
 	lim.MaxAge = 12
 	_ = h.st.SetLimits(ctx, kid.ID, lim)
-	if resp, _, code := h.zusammenBeitreten(kind, a.Code); resp.StatusCode != 403 || code != "zusammen_kein_zugriff" {
+	if resp, _, code := h.zusammenBeitreten(kind, a.Code); resp.StatusCode != 404 || code != "zusammen_code_unbekannt" {
 		t.Fatalf("Kind: %d %s", resp.StatusCode, code)
 	}
 	// Anlegen geht nur für einen Titel, den man selbst sieht.
@@ -377,7 +378,8 @@ func TestZusammenSynchron(t *testing.T) {
 	if !h.zusammenLeer() {
 		t.Fatal("nach dem Ende liegt noch etwas im Speicher")
 	}
-	if resp, _, code := h.zusammenBeitreten(jonas, a.Code); resp.StatusCode != 404 || code != "zusammen_code_unbekannt" {
+	// Der Code sagt noch eine Weile „vorbei" (ohne Fehlversuch).
+	if resp, _, code := h.zusammenBeitreten(jonas, a.Code); resp.StatusCode != http.StatusGone || code != "zusammen_vorbei" {
 		t.Fatalf("Code nach dem Ende: %d %s", resp.StatusCode, code)
 	}
 	// Und im Protokoll steht weder Titel noch Code noch ein Name.

@@ -15,7 +15,10 @@ package api
 //     der Fernbedienung.
 //  2. Andere geben ihn ein (POST /zusammen/beitreten). Beitreten darf nur,
 //     wer den Titel auch selbst sehen darf: Bibliothek, Altersfreigabe,
-//     Titel ohne Freigabe — wie überall sonst (visibleItem).
+//     Titel ohne Freigabe — wie überall sonst (visibleItem). Wer ihn nicht
+//     sehen darf, hört dasselbe wie bei einem falschen Code, und der
+//     Versuch zählt als Fehlversuch: Die Antwort verrät nicht, dass es
+//     den Code gibt.
 //  3. Alle verbinden sich mit einem Einmal-Ticket per WebSocket
 //     (GET /zusammen/verbindung) und schicken sich darüber Abspielen,
 //     Pause und Sprünge. Jeder darf steuern; die letzte Aktion, die beim
@@ -67,6 +70,12 @@ const (
 	zusammenFehlFenster = 15 * time.Minute
 	// Mehr Teilnehmer nimmt eine Sitzung nicht auf.
 	zusammenHoechstens = 16
+	// So viele Verbindungen gleichzeitig je Mitglied (Konto und Gerät);
+	// eine weitere verdrängt die älteste (etwa nach einem Netzwechsel).
+	zusammenVerbindungenJeMitglied = 2
+	// So lange heisst der Code einer beendeten Sitzung noch „vorbei"
+	// statt „gibt es nicht" — und zählt nicht als Fehlversuch.
+	zusammenBeendetMerken = 15 * time.Minute
 )
 
 // zusammenStelle hält alle laufenden Sitzungen — nur im Speicher.
@@ -77,6 +86,9 @@ type zusammenStelle struct {
 	nachCode  map[string]*zSitzung
 	tickets   map[string]*zTicket
 	fehl      map[string][]time.Time // Bremse: Fehlversuche je Schlüssel
+	// beendet: Codes gerade beendeter Sitzungen, wann beendet. Nur der
+	// Code, kein Titel, kein Name.
+	beendet map[string]time.Time
 	// jetzt: die Uhr; Tests stellen sie.
 	jetzt func() time.Time
 }
@@ -105,6 +117,7 @@ type zTeilnehmer struct {
 	konto, geraet, name string
 	ws                  *wsVerbindung
 	aus                 chan []byte
+	seit                time.Time // verbunden seit
 	// Einfache Bremse gegen ein Gerät, das Befehle spuckt.
 	fenster time.Time
 	anzahl  int
@@ -162,6 +175,7 @@ func (z *zusammenStelle) bereit() {
 		z.nachCode = map[string]*zSitzung{}
 		z.tickets = map[string]*zTicket{}
 		z.fehl = map[string][]time.Time{}
+		z.beendet = map[string]time.Time{}
 		if z.jetzt == nil {
 			z.jetzt = time.Now
 		}
@@ -218,6 +232,7 @@ func (z *zusammenStelle) neuerCode(s *zSitzung) {
 	for {
 		c := zusammenCode()
 		if _, belegt := z.nachCode[c]; !belegt {
+			delete(z.beendet, c)
 			s.code = c
 			break
 		}
@@ -234,28 +249,22 @@ func (z *zusammenStelle) ticketAusgeben(s *zSitzung, konto, geraet, name string)
 			delete(z.tickets, k)
 		}
 	}
+	// Je Mitglied gilt nur das neueste Ticket.
+	for k, t := range z.tickets {
+		if t.sitzung == s && t.konto == konto && t.geraet == geraet {
+			delete(z.tickets, k)
+		}
+	}
 	k := zusammenKennung()
 	z.tickets[k] = &zTicket{sitzung: s, konto: konto, geraet: geraet, name: name, bis: jetzt.Add(zusammenTicketGueltig)}
 	return k
 }
 
-// bremsen sagt, ob dieser Absender gerade nicht raten darf, und wie lange
-// noch. Erfolge setzen nichts zurück — sonst liesse sich die Bremse mit
-// dem Code einer eigenen Sitzung immer wieder lösen.
-func (z *zusammenStelle) bremsen(schluessel ...string) (bool, time.Duration) {
-	z.mu.Lock()
-	defer z.mu.Unlock()
-	jetzt := z.jetzt()
-	if len(z.fehl) > 1000 {
-		for k, l := range z.fehl {
-			if len(l) == 0 || jetzt.Sub(l[len(l)-1]) > zusammenFehlFenster {
-				delete(z.fehl, k)
-			}
-		}
-	}
-	var warten time.Duration
-	for _, k := range schluessel {
-		l := z.fehl[k]
+// fehlAufraeumen vergisst (mit mu) Fehlversuche ausserhalb des Fensters
+// und Codes beendeter Sitzungen, die länger her sind — bei jedem Zugriff,
+// ohne Hintergrundjob.
+func (z *zusammenStelle) fehlAufraeumen(jetzt time.Time) {
+	for k, l := range z.fehl {
 		frisch := l[:0]
 		for _, t := range l {
 			if jetzt.Sub(t) < zusammenFehlFenster {
@@ -264,9 +273,25 @@ func (z *zusammenStelle) bremsen(schluessel ...string) (bool, time.Duration) {
 		}
 		if len(frisch) == 0 {
 			delete(z.fehl, k)
-			continue
+		} else {
+			z.fehl[k] = frisch
 		}
-		z.fehl[k] = frisch
+	}
+	for c, t := range z.beendet {
+		if jetzt.Sub(t) >= zusammenBeendetMerken {
+			delete(z.beendet, c)
+		}
+	}
+}
+
+// gebremst (mit mu) sagt, ob dieser Absender gerade nicht raten darf, und
+// wie lange noch. Erfolge setzen nichts zurück — sonst liesse sich die
+// Bremse mit dem Code einer eigenen Sitzung immer wieder lösen.
+func (z *zusammenStelle) gebremst(jetzt time.Time, schluessel ...string) (bool, time.Duration) {
+	z.fehlAufraeumen(jetzt)
+	var warten time.Duration
+	for _, k := range schluessel {
+		frisch := z.fehl[k]
 		if len(frisch) >= zusammenFehlGrenze {
 			if d := frisch[len(frisch)-zusammenFehlGrenze].Add(zusammenFehlFenster).Sub(jetzt); d > warten {
 				warten = d
@@ -276,12 +301,29 @@ func (z *zusammenStelle) bremsen(schluessel ...string) (bool, time.Duration) {
 	return warten > 0, warten
 }
 
-func (z *zusammenStelle) fehlversuch(schluessel ...string) {
-	z.mu.Lock()
-	defer z.mu.Unlock()
-	jetzt := z.jetzt()
+// fehlversuch (mit mu) zählt einen Fehlversuch und gibt seinen Zeitpunkt
+// zurück — für fehlversuchZuruecknehmen.
+func (z *zusammenStelle) fehlversuch(jetzt time.Time, schluessel ...string) time.Time {
 	for _, k := range schluessel {
 		z.fehl[k] = append(z.fehl[k], jetzt)
+	}
+	return jetzt
+}
+
+// fehlversuchZuruecknehmen (mit mu): Ein vorsorglich gezählter Versuch
+// war doch ein Treffer.
+func (z *zusammenStelle) fehlversuchZuruecknehmen(t time.Time, schluessel ...string) {
+	for _, k := range schluessel {
+		l := z.fehl[k]
+		for i := len(l) - 1; i >= 0; i-- {
+			if l[i].Equal(t) {
+				z.fehl[k] = append(l[:i], l[i+1:]...)
+				break
+			}
+		}
+		if len(z.fehl[k]) == 0 {
+			delete(z.fehl, k)
+		}
 	}
 }
 
@@ -352,6 +394,11 @@ func (z *zusammenStelle) beenden(s *zSitzung, grund string) {
 	delete(z.sitzungen, s.id)
 	if z.nachCode[s.code] == s {
 		delete(z.nachCode, s.code)
+		// Wer den Code gleich danach eingibt, hört „vorbei" — kein
+		// Fehlversuch (zusammenBeitreten).
+		if z.beendet != nil {
+			z.beendet[s.code] = z.jetzt()
+		}
 	}
 	for k, t := range z.tickets {
 		if t.sitzung == s {
@@ -499,41 +546,59 @@ func (s *Server) zusammenBeitreten(w http.ResponseWriter, r *http.Request) {
 	if geraet != "" {
 		schluessel = append(schluessel, "geraet:"+geraet)
 	}
-	if gebremst, d := z.bremsen(schluessel...); gebremst {
+	// Prüfen und Zählen in einem Sperrabschnitt: Sonst kämen viele
+	// gleichzeitige Anfragen alle an der Bremse vorbei. Ein gültiger Code
+	// zählt vorsorglich als Fehlversuch, bis feststeht, dass das Profil
+	// den Titel sehen darf.
+	unbekannt := func() {
+		failCode(w, http.StatusNotFound, "zusammen_code_unbekannt", "Diesen Code gibt es nicht oder nicht mehr.")
+	}
+	code := codeSaeubern(in.Code)
+	z.mu.Lock()
+	jetzt := z.jetzt()
+	if gebremst, d := z.gebremst(jetzt, schluessel...); gebremst {
+		z.mu.Unlock()
 		failCode(w, http.StatusTooManyRequests, "zu_viele_versuche", wartetext(w, d))
 		return
 	}
-	code := codeSaeubern(in.Code)
 	if code == "" {
-		z.fehlversuch(schluessel...)
+		z.fehlversuch(jetzt, schluessel...)
+		z.mu.Unlock()
 		failCode(w, http.StatusBadRequest, "zusammen_code_ungueltig", "Der Code hat sechs Ziffern.")
 		return
 	}
-	z.mu.Lock()
 	sz := z.nachCode[code]
-	if sz != nil && (sz.beendet || !z.jetzt().Before(sz.bis)) {
+	if sz != nil && (sz.beendet || !jetzt.Before(sz.bis)) {
 		sz = nil
 	}
-	itemID := ""
-	if sz != nil {
-		itemID = sz.itemID
-	}
-	z.mu.Unlock()
 	if sz == nil {
-		z.fehlversuch(schluessel...)
-		failCode(w, http.StatusNotFound, "zusammen_code_unbekannt", "Diesen Code gibt es nicht oder nicht mehr.")
+		_, vorbei := z.beendet[code]
+		if !vorbei {
+			z.fehlversuch(jetzt, schluessel...)
+		}
+		z.mu.Unlock()
+		if vorbei {
+			failCode(w, http.StatusGone, "zusammen_vorbei", "Diese Sitzung ist vorbei.")
+			return
+		}
+		unbekannt()
 		return
 	}
-	// Ausserhalb der Sperre: das fragt die Datenbank.
+	itemID := sz.itemID
+	vorsorglich := z.fehlversuch(jetzt, schluessel...)
+	z.mu.Unlock()
+	// Ausserhalb der Sperre: das fragt die Datenbank. Ohne Zugriff dieselbe
+	// Antwort wie bei einem falschen Code — und der Versuch bleibt gezählt:
+	// Sonst verriete die Antwort, dass es den Code gibt.
 	if _, err := s.visibleItem(r, itemID); err != nil {
-		failCode(w, http.StatusForbidden, "zusammen_kein_zugriff",
-			"Diesen Titel darf dein Profil nicht ansehen. Darum kannst du hier nicht mitschauen.")
+		unbekannt()
 		return
 	}
 	z.mu.Lock()
 	defer z.mu.Unlock()
+	z.fehlversuchZuruecknehmen(vorsorglich, schluessel...)
 	if sz.beendet {
-		failCode(w, http.StatusNotFound, "zusammen_code_unbekannt", "Diesen Code gibt es nicht oder nicht mehr.")
+		failCode(w, http.StatusGone, "zusammen_vorbei", "Diese Sitzung ist vorbei.")
 		return
 	}
 	if len(sz.mitglieder) >= zusammenHoechstens && !sz.mitglieder[acc.ID+"|"+geraet] {
@@ -560,8 +625,20 @@ func (s *Server) zusammenTicket(w http.ResponseWriter, r *http.Request) {
 	z.bereit()
 	z.mu.Lock()
 	defer z.mu.Unlock()
+	// Gebremst wie das Beitreten: Wer fremde Sitzungskennungen probiert,
+	// zählt Fehlversuche.
+	schluessel := []string{"konto:" + acc.ID}
+	if geraet != "" {
+		schluessel = append(schluessel, "geraet:"+geraet)
+	}
+	jetzt := z.jetzt()
+	if gebremst, d := z.gebremst(jetzt, schluessel...); gebremst {
+		failCode(w, http.StatusTooManyRequests, "zu_viele_versuche", wartetext(w, d))
+		return
+	}
 	sz := z.sitzungen[in.Sitzung]
 	if sz == nil || sz.beendet || !sz.mitglieder[acc.ID+"|"+geraet] {
+		z.fehlversuch(jetzt, schluessel...)
 		failCode(w, http.StatusNotFound, "zusammen_vorbei", "Diese Sitzung ist vorbei.")
 		return
 	}
@@ -641,6 +718,27 @@ func (s *Server) zusammenVerbindung(w http.ResponseWriter, r *http.Request) {
 		close(tn.aus)
 		return
 	}
+	// Höchstens zusammenVerbindungenJeMitglied je Mitglied: Eine weitere
+	// verdrängt die älteste (die Verbindung von vor dem Netzwechsel).
+	var eigene []*zTeilnehmer
+	for u := range sz.verbunden {
+		if u.konto == tn.konto && u.geraet == tn.geraet {
+			eigene = append(eigene, u)
+		}
+	}
+	for len(eigene) >= zusammenVerbindungenJeMitglied {
+		aeltester := 0
+		for i, u := range eigene {
+			if u.seit.Before(eigene[aeltester].seit) {
+				aeltester = i
+			}
+		}
+		alt := eigene[aeltester]
+		delete(sz.verbunden, alt)
+		close(alt.aus)
+		eigene = append(eigene[:aeltester], eigene[aeltester+1:]...)
+	}
+	tn.seit = z.jetzt()
 	sz.verbunden[tn] = true
 	sz.leer = time.Time{}
 	if tn.konto == sz.gastKonto && tn.geraet == sz.gastGeraet {
