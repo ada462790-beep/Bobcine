@@ -17,6 +17,13 @@
  * möglich im schon geladenen Teil, sonst mit einem neuen Strom) und kleine
  * Abweichungen mit einem um höchstens fünf Prozent anderen Tempo.
  *
+ * Die Sitzung überdauert den Wechsel zum nächsten Titel: Startet hier die
+ * nächste Folge („Nächste Folge", Folgen-Feld, automatisch am Ende), geht
+ * „titel" an den Server, sobald ihr Strom steht — mit der Stelle und ob
+ * angehalten. Der Server prüft die Rechte jedes Mitglieds; wer die Folge
+ * nicht sehen darf, ist draussen (Grund „kein_zugriff"), alle anderen
+ * öffnen sie (zusammenWechsel in app.js) und laufen gemeinsam weiter.
+ *
  * app.js braucht davon nur ein paar Andockstellen: den Knopf im Player
  * (zusammenKnopf), das Video (zusammenVideo), Sprünge (zusammenSprung),
  * das Schliessen (zusammenPlayerZu), den Knopf auf der Suchseite und den
@@ -154,6 +161,9 @@ function verbinden(ticket) {
     if (m.jetztMs) s.versatz = m.jetztMs - Date.now();
     switch (m.art) {
       case 'stand': {
+        // Ein Stand des vorigen Titels (kam an, während hier schon der
+        // nächste startet): gilt nicht mehr.
+        if (m.itemId && m.itemId !== s.itemId) break;
         // Ein echter Wechsel (Sprung, Pause) darf sofort einen neuen Strom laden.
         const alt = s.stand;
         if (!alt || !m.stand || alt.pausiert !== m.stand.pausiert || Math.abs(sollPosition(alt) - sollPosition(m.stand)) > 0.5) s.letztesLaden = 0;
@@ -161,6 +171,7 @@ function verbinden(ticket) {
         anwenden();
         break;
       }
+      case 'titel': titelGekommen(s, m); break;
       case 'teilnehmer': s.teilnehmer = m.teilnehmer || []; tafelZeichnen(); knopfAuffrischen(); break;
       case 'code': s.code = m.code; s.bisMs = m.bisMs; tafelZeichnen(); break;
       case 'ende': beendet(m.grund); break;
@@ -186,7 +197,7 @@ function starten(d, gastgeber) {
   z = { sitzung: d.sitzung, itemId: d.itemId, gastgeber, code: d.code || '', bisMs: d.bisMs || 0,
     stand: d.stand || null, teilnehmer: [], versatz: (d.jetztMs || Date.now()) - Date.now(),
     lokalBis: 0, ruhigBis: 0, letztesLaden: 0, ladeStart: 0, ladeDauer: 1.5, tempoAn: false,
-    sucht: false, warten: null, wartenZeit: null, versucht: null, sprung: null,
+    sucht: false, warten: null, wartenZeit: null, versucht: null, sprung: null, titelOffen: false,
     versuche: 0, ws: null, ping: null, drift: null };
   const s = z;
   verbinden(d.ticket);
@@ -217,7 +228,28 @@ function beendet(grund) {
   verlassen(false);
   A?.toast(grund === 'aus' ? tr('Gemeinsam schauen wurde ausgeschaltet.')
     : grund === 'gastgeber' && warGast ? tr('Die Sitzung ist beendet: Wer sie gestartet hat, schaut nicht mehr.')
+    : grund === 'kein_zugriff' ? tr('Die Sitzung schaut jetzt einen Titel, den dein Profil nicht sehen darf. Du bist nicht mehr dabei.')
+    : grund === 'titel_abgelehnt' ? tr('Wer die Sitzung gestartet hat, darf diesen Titel nicht sehen. Du schaust ihn allein weiter.')
     : tr('Die gemeinsame Sitzung ist beendet.'));
+}
+
+/* Die Sitzung schaut einen anderen Titel (der Server hat „titel"
+   geschickt): ihn öffnen, an der Stelle der Sitzung. Ist er hier schon
+   offen (dieses Gerät hat gewechselt), gilt nur der Stand. */
+function titelGekommen(s, m) {
+  if (!m.itemId) return;
+  s.titelOffen = false;
+  s.itemId = m.itemId;
+  s.stand = m.stand || { positionMs: 0, pausiert: false, zeitMs: Date.now() + (s.versatz || 0) };
+  s.warten = null;
+  s.letztesLaden = 0;
+  s.versucht = null;
+  clearTimeout(s.sprung?.zeit);
+  s.sprung = null;
+  knopfAuffrischen();
+  if (A?.S?.playing?.itemId === s.itemId) { anwenden(); return; }
+  s.ladeStart = Date.now();
+  A?.wechseln(s.itemId, sollPosition(s.stand), !!s.stand.pausiert);
 }
 
 /* Wo der Film laut Server jetzt steht, in Sekunden. */
@@ -333,9 +365,17 @@ function springen(s, sek) {
    hinaus. */
 export function zusammenVideo(v, p) {
   if (z && z.itemId !== p.itemId) {
-    // Ein anderer Titel läuft: Die Sitzung gehört zum alten.
-    verlassen(true);
-    return;
+    // Ein anderer Titel startet hier (die nächste Folge): Die Sitzung geht
+    // mit. Gemeldet wird, sobald sein Strom steht (geladen, unten) — dann
+    // mit der Stelle, an der er wirklich beginnt. Ein Trailer oder Extra
+    // nimmt die Sitzung nicht mit.
+    if (p.kind !== 'movie' && p.kind !== 'episode') { verlassen(true); return; }
+    z.itemId = p.itemId;
+    z.titelOffen = true;
+    z.stand = null;
+    z.warten = null;
+    z.sprung = null;
+    knopfAuffrischen();
   }
   let zeit = null;
   const aktiv = () => (z && A?.S?.playing === p && p.itemId === z.itemId) ? z : null;
@@ -364,6 +404,14 @@ export function zusammenVideo(v, p) {
   const geladen = () => {
     const s = aktiv();
     if (!s) return;
+    if (s.titelOffen) {
+      if (laedtNeu(p, v) || p.loading) return;
+      s.titelOffen = false;
+      const pos = Math.round(A.filmPos() * 1000);
+      if (!senden({ art: 'titel', itemId: p.itemId, positionMs: pos, pausiert: v.paused })) { verlassen(true); return; }
+      s.stand = { positionMs: pos, pausiert: v.paused, zeitMs: Date.now() + (s.versatz || 0) };
+      return;
+    }
     // Eigener Sprung mit neuem Strom: Der steht jetzt — die Stelle melden.
     if (s.sprung && (p.strom || 0) > s.sprung.strom && !laedtNeu(p, v) && !p.loading) sprungMelden(s, A.filmPos());
     if (s.ladeStart) {
@@ -379,7 +427,7 @@ export function zusammenVideo(v, p) {
 /* Ein Sprung im Player (Sekunden des ganzen Films). */
 export function zusammenSprung(sek) {
   const s = z, p = A?.S?.playing;
-  if (!s || s.selbst || !p || p.itemId !== s.itemId) return;
+  if (!s || s.selbst || s.titelOffen || !p || p.itemId !== s.itemId) return;
   sek = Math.max(0, sek);
   s.ruhigBis = Date.now() + SPRUNG_RUHE_MS;
   s.warten = null;

@@ -1857,6 +1857,8 @@
  "Der Code ist abgelaufen.": "The code has expired.",
  "Die Sitzung ist beendet: Wer sie gestartet hat, schaut nicht mehr.": "The session has ended because the person who started it stopped watching.",
  "Die gemeinsame Sitzung ist beendet.": "The Watch Together session has ended.",
+ "Die Sitzung schaut jetzt einen Titel, den dein Profil nicht sehen darf. Du bist nicht mehr dabei.": "The session has moved on to a title your profile isn’t allowed to watch. You’re no longer part of it.",
+ "Wer die Sitzung gestartet hat, darf diesen Titel nicht sehen. Du schaust ihn allein weiter.": "The person who started the session isn’t allowed to watch this title. You’re watching it on your own now.",
  "Gemeinsam schauen": "Watch Together",
  "Gemeinsam schauen erlauben": "Allow Watch Together",
  "Gemeinsam schauen ist ausgeschaltet.": "Watch Together is off.",

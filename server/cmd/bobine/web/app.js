@@ -4597,6 +4597,20 @@ async function naechsterStarten(id, automatisch = false) {
   await startPlayer(id, null);
 }
 
+/* Gemeinsam schauen: Die Sitzung schaut jetzt einen anderen Titel (die
+   nächste Folge, auf einem anderen Gerät gestartet). Wie naechsterStarten
+   — die laufende wird abgeschlossen —, aber an der Stelle der Sitzung. */
+async function zusammenWechsel(id, sek, anhalten) {
+  naechsterWeg();
+  document.getElementById('nochda')?.remove();
+  const p = S.playing;
+  const v = $('#v');
+  if (v) { v.pause(); v.removeAttribute('src'); v.load(); }
+  S.playing = null;
+  if (p) await standAbschliessen(p);
+  await startPlayer(id, sek, null, { anhalten });
+}
+
 async function spielerAnhalten() {
   const p = S.playing;
   if (!p) return null;
@@ -9101,7 +9115,8 @@ async function boot() {
 // Die Hilfen dieser Datei für die Module der Fenster (fenster.js).
 Object.assign(FU, { S, esc, svg, I, toast, artOf, posterCard, shell, loading, go, load, render, PLAY, rueckfrage, leer });
 zusammenAnbinden({ S, toast, neuZeichnen: () => render(), filmPos: () => (S.playing ? filmPos(S.playing) : 0),
-  springen: sek => filmSprung(sek), imPuffer, einstieg, starten: (id, sek, anhalten) => startPlayer(id, sek, null, { anhalten }) });
+  springen: sek => filmSprung(sek), imPuffer, einstieg, starten: (id, sek, anhalten) => startPlayer(id, sek, null, { anhalten }),
+  wechseln: zusammenWechsel });
 
 // Wechselt die Sprache (Ich › Einstellungen, ein anderes Profil, die
 // Verwaltung), zeichnet die Oberfläche neu – ohne die Seite neu zu laden.

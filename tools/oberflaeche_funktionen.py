@@ -35,6 +35,7 @@ URL=os.environ.get("BOBINE_TEST_URL", "")
 SELBST=URL==""
 SP=os.environ.get("BOBINE_TEST_ARBEIT") or (tempfile.mkdtemp(prefix="bobine-oberflaeche-") if SELBST else ".")
 MEDIEN=SP+"/funktionen-medien/filme"
+SERIEN=SP+"/funktionen-medien/serien"
 PASSWORT="einsehrgutespasswort"
 prozesse=[]
 
@@ -77,6 +78,14 @@ def selbst_vorbereiten():
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "testsrc2=size=320x180:rate=25:duration=60",
                     "-f", "lavfi", "-i", "sine=frequency=440:duration=60", "-c:v", "libx264", "-g", "50", "-pix_fmt", "yuv420p",
                     "-c:a", "aac", "-shortest", MEDIEN+"/Lang (2021).mkv"], check=True)
+    # Für den Folgenwechsel beim gemeinsamen Schauen: eine Serie mit zwei
+    # Folgen zu je 30 Sekunden.
+    staffel=SERIEN+"/Zweiteiler/Staffel 1"
+    os.makedirs(staffel, exist_ok=True)
+    for nr in (1, 2):
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "testsrc2=size=320x180:rate=25:duration=30",
+                        "-f", "lavfi", "-i", "sine=frequency=%d:duration=30" % (330*nr), "-c:v", "libx264", "-g", "50",
+                        "-pix_fmt", "yuv420p", "-c:a", "aac", "-shortest", staffel+"/Zweiteiler S01E0%d.mkv" % nr], check=True)
     umgebung=SP+"/nachbau.env"
     if os.path.exists(umgebung): os.remove(umgebung)
     prozesse.append(subprocess.Popen([bin_+"/bobine-nachbau", umgebung]))
@@ -111,6 +120,15 @@ def selbst_vorbereiten():
         time.sleep(0.2)
     else:
         sys.exit("Der Durchlauf findet die Filme nicht — siehe "+SP+"/bobine.log")
+    serien=anfrage("POST", "/api/v1/admin/libraries", {"name":"Serien","kind":"series","path":SERIEN}, tok)
+    anfrage("POST", "/api/v1/admin/libraries/%s/scan" % serien["id"], {}, tok)
+    for _ in range(600):
+        titel=anfrage("GET", "/api/v1/items?kind=episode", None, tok)
+        liste=titel.get("items", titel) if isinstance(titel, dict) else titel
+        if len(liste)>=2: break
+        time.sleep(0.2)
+    else:
+        sys.exit("Der Durchlauf findet die Folgen nicht — siehe "+SP+"/bobine.log")
     return nb
 
 if SELBST:
@@ -378,6 +396,55 @@ with sync_playwright() as p:
         g.wait_for_timeout(3000)
         assert beieinander(True), "Gemeinsam schauen: laufen nach dem Spulen auseinander"
         pg.screenshot(path=SP+"/12-zusammen-gastgeber.png"); g.screenshot(path=SP+"/13-zusammen-gast.png")
+
+        # Folgenwechsel: Die Sitzung bleibt bestehen, wenn der Gastgeber zur
+        # nächsten Folge geht — der Gast wechselt mit, beide laufen weiter.
+        folgen=pg.evaluate("""async () => {
+          const t = localStorage.getItem('lumen.token') || sessionStorage.getItem('lumen.token');
+          const holen = async w => (await fetch('/api/v1' + w, { headers: { Authorization: 'Bearer ' + t } })).json();
+          const s = await holen('/items?kind=series');
+          const serie = (s.items || s).find(x => x.title.startsWith('Zweiteiler'));
+          if (!serie) return null;
+          const d = await holen('/items/' + serie.id);
+          const staffel = (d.seasons || [])[0];
+          if (!staffel) return null;
+          const f = await holen('/items/' + staffel.id + '/children');
+          return (f.items || f).map(x => x.id); }""")
+        if not folgen or len(folgen) < 2:
+            print("Gemeinsam schauen: keine Serie „Zweiteiler“ mit zwei Folgen — Folgenwechsel übersprungen")
+        else:
+            # Welcher Titel im Player läuft (app.js zeigt ihn im Kopf).
+            FOLGE="() => { const k = document.querySelector('.player .t-caption'); return k ? k.textContent : '' }"
+            # Beide schliessen den Film; der Gastgeber startet Folge 1 und
+            # erzeugt einen neuen Code.
+            pg.mouse.move(700,450); pg.click("[data-stop]")
+            g.mouse.move(700,450); g.click("[data-stop]")
+            pg.goto(URL+"#/titel/"+folgen[0])
+            pg.wait_for_selector("h1.t-hero, [data-play]")
+            pg.click("[data-play]")
+            pg.wait_for_selector(".player")
+            pg.wait_for_timeout(1500)
+            pg.mouse.move(700,450)
+            pg.click("[data-zusammen]")
+            pg.click("[data-zs-starten]")
+            expect(d.locator("p.tnum")).to_be_visible()
+            code="".join(ch for ch in d.locator("p.tnum").inner_text() if ch.isdigit())
+            pg.keyboard.press("Escape")
+            g.goto(URL+"#/suche")
+            g.click("[data-zusammen-beitreten]")
+            g.fill("#zs-code", code)
+            g.click("dialog.fenster .fenster-fuss button")
+            g.wait_for_selector(".player")
+            warte(lambda: beieinander(True) and "Folge 1" in g.evaluate(FOLGE), 25, "laufen bei Folge 1 nicht gemeinsam")
+            # Der Gastgeber geht zur nächsten Folge.
+            pg.mouse.move(700,450)
+            pg.click("[data-naechste-folge]")
+            warte(lambda: "Folge 2" in pg.evaluate(FOLGE) and "Folge 2" in g.evaluate(FOLGE), 25, "Gast wechselt nicht zu Folge 2")
+            warte(lambda: beieinander(True), 25, "laufen bei Folge 2 nicht gemeinsam")
+            # Und die Sitzung gilt weiter: Der Gast hält an, der Gastgeber auch.
+            g.mouse.move(700,450); g.keyboard.press("k")
+            warte(lambda: beieinander(False), 8, "Pause des Gasts gilt bei Folge 2 nicht")
+            pg.screenshot(path=SP+"/14-zusammen-folge2-gastgeber.png"); g.screenshot(path=SP+"/15-zusammen-folge2-gast.png")
         g_ctx.close()
     b.close()
 print("Seitenfehler:", fehler)
