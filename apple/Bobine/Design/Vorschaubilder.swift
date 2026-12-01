@@ -20,7 +20,7 @@ import BobineKit
 // Die Steuerung von AVKit lässt sich kein eigenes Bild unterschieben. Darum
 // legt Bobine eine eigene, schmale Leiste über das Bild, wenn es Vorschau-
 // bilder gibt — `VorschauLeiste`. Auf iPhone, iPad und Mac; auf dem
-// Fernseher siehe TVPlayer.
+// Fernseher eine eigene Spulleiste für die Siri Remote (BobineTV/TVSpulen.swift).
 
 /// Lädt die Blätter einer Datei und schneidet Kacheln daraus.
 @MainActor

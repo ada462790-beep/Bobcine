@@ -120,7 +120,12 @@ Dieselben Funktionen wie im Browser, auf jedem Gerät so, wie es dort
   iPhone, iPad und Mac gibt es im Untertitel-Feld „Untertitel suchen …";
   die geholte Spur ist sofort eingeschaltet.
 - **Vorschaubilder beim Spulen:** auf iPhone, iPad und Mac als eigene
-  Leiste über der von AVKit. Auf dem Apple TV noch nicht — siehe unten.
+  Leiste über der von AVKit. Auf dem Apple TV über „Spulen mit Vorschau" in
+  der Leiste des Players (`BobineTV/TVSpulen.swift`): links/rechts mit der
+  Siri Remote spult (schnell hintereinander immer weiter), Klicken springt,
+  Zurück bricht ab. AVKit selbst nimmt dort keine eigenen Bilder an — es zeigt
+  nur, was als I-Frame-Liste im HLS-Strom steht, und Bildlisten mit Kacheln
+  (EXT-X-IMAGES-ONLY, wie Roku sie kennt) liest AVFoundation nicht.
 - **Profil:** Profil wechseln, Ton- und Untertitelsprache, Untertitel-
   Darstellung, Folgen automatisch weiter, Vorspann überspringen,
   Profilbild, Privatsphäre, Verlauf; auf iPhone, iPad und Mac auch hell
@@ -215,9 +220,9 @@ neu angelegt wird; danach verschiebt macOS nichts mehr.
 - In der Verwaltung des Macs: Bibliotheken anlegen samt Ordnerwähler, offene
   Einladungen zurückziehen, Einladungen für Kinderprofile, Konten entfernen,
   ISO/DVD und alte Formate in MKV umwandeln — dafür der Browser
-- Vorschaubilder beim Spulen auf dem Apple TV: AVKit nimmt dort keine
-  eigenen Bilder an; es zeigt nur, was als I-Frame-Liste in der HLS-Liste
-  des Servers steht
+- Vorschaubilder direkt in der Spulleiste von AVKit auf dem Apple TV: ginge
+  nur über eine I-Frame-Liste (etwa M-JPEG in fMP4), die der Server eigens
+  schreiben müsste — bis dahin die eigene Leiste „Spulen mit Vorschau"
 - Eine Apple-Watch-Fernbedienung wäre nett, ist aber kein Muss
 
 ---

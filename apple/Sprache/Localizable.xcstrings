@@ -27224,6 +27224,62 @@
           }
         }
       }
+    },
+    "Spulen mit Vorschau" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spulen mit Vorschau"
+          }
+        },
+        "de-AT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spulen mit Vorschau"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scrub with preview"
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scrub with preview"
+          }
+        }
+      }
+    },
+    "Links und rechts spulen, Klicken springt, Zurück bricht ab." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Links und rechts spulen, Klicken springt, Zurück bricht ab."
+          }
+        },
+        "de-AT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Links und rechts spulen, Klicken springt, Zurück bricht ab."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Left and right to scrub, click to jump, Back to cancel."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Left and right to scrub, click to jump, Back to cancel."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

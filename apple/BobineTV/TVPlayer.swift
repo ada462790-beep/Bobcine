@@ -47,6 +47,10 @@ struct TVPlayerView: View {
     @State private var folgenwahl: Folgenwahl?
     /// Die Tafel von „Gemeinsam schauen" (TVZusammen.swift).
     @State private var zusammenTafel = false
+    /// Die Vorschaubilder fürs Spulen, sobald der Server welche hat, und ob
+    /// die eigene Spulleiste offen ist (TVSpulen.swift).
+    @State private var vorschau: Vorschaubilder?
+    @State private var spulen = false
 
     private var playback: Playback? { folge?.playback }
 
@@ -121,6 +125,21 @@ struct TVPlayerView: View {
             folgenwahl = wahl
             await wahl.allesLaden(fuer: jetzt, serieId: folge.playback.seriesId)
         }
+        .task(id: folge?.playback.trickplay) {
+            if let playback = folge?.playback, let info = playback.trickplay, let fileId = playback.file?.id {
+                vorschau = Vorschaubilder(client: session.client, fileId: fileId, info: info)
+            } else {
+                vorschau = nil
+                spulen = false
+            }
+        }
+        // Spulen mit Vorschaubild — eigene Leiste, weil AVKit hier keine
+        // eigenen Bilder annimmt.
+        .fullScreenCover(isPresented: $spulen) {
+            if let playback = folge?.playback, let vorschau {
+                TVSpulLeiste(playback: playback, vorschau: vorschau)
+            }
+        }
         .onDisappear { Task { await folge?.stop() } }
         // Die TV-Taste oder der Bildschirmschoner: Stand jetzt sichern.
         .onChange(of: scenePhase) { _, phase in
@@ -169,6 +188,15 @@ struct TVPlayerView: View {
             }
             elemente.append(UIMenu(title: String(localized: "Untertitel", bundle: .bobine, locale: .bobine), image: UIImage(systemName: "captions.bubble"),
                                    children: aktionen))
+        }
+
+        // Spulen mit Vorschaubildern (TVSpulen.swift) — nur, wenn der Server
+        // für diese Datei welche hat.
+        if vorschau != nil {
+            elemente.append(UIAction(title: String(localized: "Spulen mit Vorschau", bundle: .bobine, locale: .bobine),
+                                     image: UIImage(systemName: "photo.on.rectangle")) { _ in
+                Task { @MainActor in spulen = true }
+            })
         }
 
         // „Qualität" wie im Browser: Fassungen und Stufen fürs Umwandeln.
