@@ -12,6 +12,8 @@ import (
 	"path/filepath"
 	"strings"
 	"sync/atomic"
+
+	"bobine/internal/leise"
 )
 
 // datenOrdner ist der Ordner mit Datenbank, Schlüsseln und Sicherungen.
@@ -44,5 +46,6 @@ func medienOeffnen(pfad string) (*os.File, error) {
 			return nil, os.ErrPermission
 		}
 	}
-	return os.Open(pfad)
+	// Ohne Zugriffszeit-Spur (leise): Sie verriete, was wann geschaut wurde.
+	return leise.Oeffnen(pfad)
 }

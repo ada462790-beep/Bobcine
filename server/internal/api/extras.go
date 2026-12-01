@@ -28,6 +28,8 @@ import (
 	"bobine/internal/scan"
 	"bobine/internal/store"
 	"bobine/internal/stream"
+
+	"bobine/internal/leise"
 )
 
 type extraAntwort struct {
@@ -200,7 +202,7 @@ func (s *Server) extraAbspielen(w http.ResponseWriter, r *http.Request) {
 		if err != nil || !info.Mode().IsRegular() {
 			break
 		}
-		f, err := os.Open(e.Pfad)
+		f, err := leise.Oeffnen(e.Pfad)
 		if err != nil {
 			break
 		}
