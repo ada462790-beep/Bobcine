@@ -73,6 +73,10 @@ def selbst_vorbereiten():
                     "-c:a", "aac", "-shortest", muster], check=True)
     for name in ("Sonne (2020)", "American Psycho (2000)", "Apocalypse Now (1979)"):
         shutil.copy(muster, MEDIEN+"/"+name+".mkv")
+    # Für „Gemeinsam schauen": eine Minute, alle zwei Sekunden ein Schlüsselbild.
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "testsrc2=size=320x180:rate=25:duration=60",
+                    "-f", "lavfi", "-i", "sine=frequency=440:duration=60", "-c:v", "libx264", "-g", "50", "-pix_fmt", "yuv420p",
+                    "-c:a", "aac", "-shortest", MEDIEN+"/Lang (2021).mkv"], check=True)
     umgebung=SP+"/nachbau.env"
     if os.path.exists(umgebung): os.remove(umgebung)
     prozesse.append(subprocess.Popen([bin_+"/bobine-nachbau", umgebung]))
@@ -103,7 +107,7 @@ def selbst_vorbereiten():
     for _ in range(600):
         titel=anfrage("GET", "/api/v1/items?kind=movie", None, tok)
         liste=titel.get("items", titel) if isinstance(titel, dict) else titel
-        if len(liste)>=3: break
+        if len(liste)>=4: break
         time.sleep(0.2)
     else:
         sys.exit("Der Durchlauf findet die Filme nicht — siehe "+SP+"/bobine.log")
@@ -308,6 +312,73 @@ with sync_playwright() as p:
     m.click("[data-fk-uebernahme]")
     expect(m.locator("dialog.fenster [name=adresse]")).to_be_visible()
     m.screenshot(path=SP+"/10-handy-uebernahme.png")
+    ctx.close()
+
+    # 6. Gemeinsam schauen: zwei Browser bleiben beieinander — Pause,
+    # Spulen und Abspielen gelten für beide, wer auch drückt.
+    film=pg.evaluate("""async () => {
+      const t = localStorage.getItem('lumen.token') || sessionStorage.getItem('lumen.token');
+      const d = await (await fetch('/api/v1/items?kind=movie', { headers: { Authorization: 'Bearer ' + t } })).json();
+      return ((d.items || d).find(x => x.title.startsWith('Lang')) || {}).id || null; }""")
+    if not film:
+        print("Gemeinsam schauen: kein Film „Lang“ in der Mediathek — übersprungen")
+    else:
+        # Die Stelle im Film: Anfang des Stroms (t) plus Zeit darin.
+        STELLE="""() => { const v = document.querySelector('#v'); if (!v || !v.src || v.readyState < 2) return null;
+          return parseFloat(new URL(v.src).searchParams.get('t') || '0') + v.currentTime }"""
+        LAEUFT="() => { const v = document.querySelector('#v'); return !!v && !v.paused }"
+        g_ctx=b.new_context(viewport={"width":1400,"height":900})
+        g=g_ctx.new_page()
+        g.on("pageerror", lambda e: fehler.append(str(e)))
+        def warte(bed, sek, was):
+            ende=time.time()+sek
+            while time.time()<ende:
+                try:
+                    if bed(): return
+                except Exception: pass
+                g.wait_for_timeout(250)
+            raise AssertionError("Gemeinsam schauen: "+was+" — Gastgeber %r, Gast %r" % (pg.evaluate(STELLE), g.evaluate(STELLE)))
+        def beieinander(spielen, abstand=1.0):
+            a, z = pg.evaluate(STELLE), g.evaluate(STELLE)
+            return (a is not None and z is not None and abs(a-z) < abstand
+                    and pg.evaluate(LAEUFT) == spielen and g.evaluate(LAEUFT) == spielen)
+        pg.goto(URL+"#/titel/"+film)
+        pg.wait_for_selector("h1.t-hero")
+        pg.click("[data-play]")
+        pg.wait_for_selector(".player")
+        pg.wait_for_timeout(1500)
+        pg.mouse.move(700,450)
+        pg.click("[data-zusammen]")
+        pg.click("[data-zs-starten]")
+        expect(d.locator("p.tnum")).to_be_visible()
+        code="".join(ch for ch in d.locator("p.tnum").inner_text() if ch.isdigit())
+        pg.screenshot(path=SP+"/11-zusammen-code.png")
+        pg.keyboard.press("Escape")
+        anmelden(g)
+        g.goto(URL+"#/suche")
+        g.click("[data-zusammen-beitreten]")
+        g.fill("#zs-code", code)
+        g.click("dialog.fenster .fenster-fuss button")
+        g.wait_for_selector(".player")
+        warte(lambda: beieinander(True), 25, "laufen nicht gemeinsam")
+        # Der Gastgeber hält an (Taste k wie Leertaste).
+        pg.mouse.move(700,450); pg.keyboard.press("k")
+        warte(lambda: beieinander(False), 5, "Pause kommt beim Gast nicht an")
+        # Der Gast spult zehn Sekunden vor — der Gastgeber folgt.
+        vorher=pg.evaluate(STELLE)
+        g.mouse.move(700,450); g.keyboard.press("l")
+        warte(lambda: beieinander(False) and pg.evaluate(STELLE) > vorher+5, 12, "Spulen des Gasts gilt nicht beim Gastgeber")
+        # Der Gast spielt weiter — beide laufen.
+        g.keyboard.press("k")
+        warte(lambda: beieinander(True), 12, "Abspielen des Gasts gilt nicht für beide")
+        # Der Gastgeber spult, während es läuft.
+        vorher=g.evaluate(STELLE)
+        pg.keyboard.press("l")
+        warte(lambda: beieinander(True) and g.evaluate(STELLE) > vorher+5, 15, "Spulen im Lauf gilt nicht für beide")
+        g.wait_for_timeout(3000)
+        assert beieinander(True), "Gemeinsam schauen: laufen nach dem Spulen auseinander"
+        pg.screenshot(path=SP+"/12-zusammen-gastgeber.png"); g.screenshot(path=SP+"/13-zusammen-gast.png")
+        g_ctx.close()
     b.close()
 print("Seitenfehler:", fehler)
 assert not fehler

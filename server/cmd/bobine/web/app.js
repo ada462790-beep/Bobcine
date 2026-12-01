@@ -3200,6 +3200,40 @@ function filmSprung(sek) {
   startPlayer(p.itemId, Math.max(0, Math.min(sek, filmDauer(p) - 2)), p.fassungId);
 }
 
+/* Ob eine Stelle (Sekunden des ganzen Films) ohne neuen Strom erreichbar
+   ist: mpv springt in der Datei, der Browser im schon geladenen Teil. */
+function imPuffer(sek) {
+  const p = S.playing, v = $('#v');
+  if (!p || !v) return false;
+  const s = sek - filmVor(p);
+  if (s < 0 || (p.teile && s >= (p.duration || 0) - 1)) return false;
+  return !!p.mpv || imStrom(v, s - p.offset);
+}
+
+/* Ob das <video> an diese Stelle seines Stroms springen kann: Sie muss
+   geladen sein (buffered) und anspringbar (seekable). Der Strom des
+   Servers kennt keine Byte-Bereiche; Chrome meldet ihn darum als nicht
+   anspringbar (seekable 0–0) und landete bei jedem Sprung am Anfang des
+   Stroms. Firefox springt im Geladenen. */
+function imStrom(v, t) {
+  const drin = r => { for (let i = 0; r && i < r.length; i++) if (t >= r.start(i) && t <= r.end(i)) return true; return false; };
+  return drin(v.buffered) && drin(v.seekable);
+}
+
+/* Wo ein neuer Strom für diese Stelle (Sekunden des ganzen Films) wirklich
+   beginnt: beim Umpacken am Schlüsselbild davor. mpv und ein anderer Teil:
+   genau dort. */
+async function einstieg(sek) {
+  const p = S.playing;
+  if (!p || p.mpv || sek <= 0) return Math.max(0, sek);
+  const vor = filmVor(p);
+  if (p.teile && (sek < vor || sek >= vor + (p.duration || 0) - 1)) return sek;
+  try {
+    const sp = await api.seekPoint(p.fileId, sek - vor, einbrennenVon(p), qualitaetParameter(p.quellHoehe));
+    return vor + (sp?.start ?? (sek - vor));
+  } catch { return sek; }
+}
+
 function zeitleisteText(pos, total) {
   return total ? tr('{pos} von {gesamt}', { pos: clock(pos), gesamt: clock(total) }) : clock(pos);
 }
@@ -3480,6 +3514,9 @@ async function openStream(atSec, { abspielen = false, anhalten = false } = {}) {
   v.src = api.streamURL(p.fileId, p.offset, p.spur, { untertitel: einbrennenVon(p), lauf: p.lauf, qualitaet: qualitaetParameter(p.quellHoehe) });
   untertitelAnwenden();
   v.load();
+  // Während der Fragen oben lief der alte Strom weiter und schrieb seine
+  // Zeit hierher; im neuen steht der Film am Anfang.
+  p.current = 0;
   // load() setzt das Tempo zurück — nach jedem Sprung wieder anlegen.
   v.defaultPlaybackRate = v.playbackRate = p.tempo || 1;
   if (warPausiert) { p.paused = true; patchChrome(); return; }
@@ -7974,15 +8011,14 @@ function seekTo(sec) {
   // Liegt die Stelle in dem, was schon da ist, reicht ein Sprung im Video.
   // Sonst muss der Server neu ansetzen.
   //
-  // Massgeblich ist buffered — also das, was wirklich da ist.
+  // Massgeblich ist buffered — also das, was wirklich da ist —, und
+  // zugleich seekable (imStrom).
   //
-  // Weder duration noch seekable taugen: ein laufender Strom hat keine
-  // Länge, und der Browser meldet für beide gern Unendlich. Danach zu
+  // Weder duration noch seekable allein taugen: ein laufender Strom hat
+  // keine Länge, und der Browser meldet für beide gern Unendlich. Danach zu
   // gehen hiesse, jeden Sprung nach vorn für erreichbar zu halten — und
   // der Film bliebe stehen, wo er war.
-  const end = v.buffered && v.buffered.length
-    ? v.buffered.end(v.buffered.length - 1) : 0;
-  const inStream = sec >= p.offset && sec <= p.offset + end;
+  const inStream = imStrom(v, sec - p.offset);
 
   if (inStream) {
     v.currentTime = sec - p.offset;
@@ -9030,7 +9066,7 @@ async function boot() {
 // Die Hilfen dieser Datei für die Module der Fenster (fenster.js).
 Object.assign(FU, { S, esc, svg, I, toast, artOf, posterCard, shell, loading, go, load, render, PLAY, rueckfrage, leer });
 zusammenAnbinden({ S, toast, neuZeichnen: () => render(), filmPos: () => (S.playing ? filmPos(S.playing) : 0),
-  springen: sek => filmSprung(sek), starten: (id, sek, anhalten) => startPlayer(id, sek, null, { anhalten }) });
+  springen: sek => filmSprung(sek), imPuffer, einstieg, starten: (id, sek, anhalten) => startPlayer(id, sek, null, { anhalten }) });
 
 // Wechselt die Sprache (Ich › Einstellungen, ein anderes Profil, die
 // Verwaltung), zeichnet die Oberfläche neu – ohne die Seite neu zu laden.
