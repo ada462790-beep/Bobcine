@@ -38,15 +38,17 @@ val fireTv = (findProperty("fireTv") as String?)?.toBoolean() == true
 
 android {
     namespace = "org.bobine.tv"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "org.bobine.tv"
         minSdk = 26
-        // Für Fernseher verlangt Google Play targetSdk 34 — 35 reicht.
-        targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0"
+        // Für Fernseher verlangt Google Play weniger; 36 wie beim Handy,
+        // damit beide Apps dasselbe Verhalten von Android erwarten.
+        targetSdk = 36
+        // Aus dem Versions-Tag, siehe build.gradle.kts im Wurzelverzeichnis.
+        versionCode = rootProject.extra["fassungCode"] as Int
+        versionName = rootProject.extra["fassungName"] as String
         manifestPlaceholders["leanbackPflicht"] = (!fireTv).toString()
     }
 

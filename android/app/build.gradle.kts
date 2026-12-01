@@ -29,17 +29,17 @@ val releaseSignatur: Map<String, String>? = listOf(
 
 android {
     namespace = "org.bobine.app"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "org.bobine.app"
         minSdk = 26          // Android 8 — deckt praktisch jedes Gerät im Umlauf ab
         // Google Play verlangt seit dem 31.8.2026 für neue Apps und Updates
-        // targetSdk 36. Die Anhebung braucht die SDK-Plattform android-36
-        // (und ein dazu passendes Android-Gradle-Plugin) — bis dahin 35.
-        targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0"
+        // targetSdk 36 (Android 16). Das braucht AGP 8.9.1 oder neuer.
+        targetSdk = 36
+        // Aus dem Versions-Tag, siehe build.gradle.kts im Wurzelverzeichnis.
+        versionCode = rootProject.extra["fassungCode"] as Int
+        versionName = rootProject.extra["fassungName"] as String
     }
 
     signingConfigs {

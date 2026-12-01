@@ -48,6 +48,12 @@ on:
       - '.github/workflows/apps.yml'
   workflow_dispatch:
     inputs:
+      # Für ein App Bundle, das zu Google Play soll: Play verlangt einen
+      # versionCode, der mit jeder Fassung steigt. Leer = lokale Nummer 1.
+      version:
+        description: 'Fassung der Apps, etwa v0.1.0 — leer lassen = versionCode 1'
+        required: false
+        default: ''
       mac:
         description: 'Mac-Rechner (macos-latest oder macos-15-intel, wenn die arm64-Macs bei GitHub ausgelastet sind)'
         type: choice
@@ -90,6 +96,33 @@ jobs:
           # es noch einmal zu bestätigen, und scheitert nicht daran.
           yes 2>/dev/null | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses \
             >/dev/null 2>&1 || true
+          # compileSdk/targetSdk 36 (Android 16): die Plattform nachziehen,
+          # falls das Abbild sie noch nicht hat. Scheitert das, holt AGP sie
+          # beim Bau selbst — die Lizenzen sind ja angenommen.
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0" \
+            2>&1 | tail -n 3 | tee -a bau.log || true
+
+      # Fassung der Apps (versionCode/versionName, siehe android/build.gradle.kts):
+      # aus einem Tag vX.Y.Z oder aus der Eingabe von Hand. Nur über die
+      # Umgebung, nie als Ausdruck in den Skripttext.
+      - name: Fassung
+        env:
+          EINGABE: ${{ inputs.version }}
+          REF_TYP: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          V="$EINGABE"
+          if [ -z "$V" ] && [ "$REF_TYP" = "tag" ]; then V="$REF_NAME"; fi
+          if [ -z "$V" ]; then
+            echo "Keine Fassung — versionCode 1." | tee -a bau.log
+            exit 0
+          fi
+          if ! printf '%s' "$V" | grep -Eq '^v[0-9]+\.[0-9]{1,2}\.[0-9]{1,2}$'; then
+            echo "::error::Die Fassung muss so aussehen: v1.2.3"
+            exit 1
+          fi
+          echo "BOBINE_FASSUNG=$V" >> "$GITHUB_ENV"
+          echo "Fassung $V." | tee -a bau.log
 
       # Es gibt absichtlich keinen Gradle-Wrapper im Projekt: der besteht
       # aus einer JAR-Datei, und eine Binärdatei im Quelltext kann niemand

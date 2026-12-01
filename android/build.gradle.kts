@@ -26,3 +26,34 @@ plugins {
     alias(libs.plugins.kotlin.jvm) apply false
     alias(libs.plugins.compose.compiler) apply false
 }
+
+// Fassungsnummer der beiden Apps aus dem Versions-Tag.
+//
+//     gradle :app:bundleRelease -PbobineFassung=v1.2.3
+//     BOBINE_FASSUNG=v1.2.3 gradle :app:bundleRelease
+//
+// Die CI reicht den Tag durch (release.yml, apps.yml). Aus vX.Y.Z wird
+// versionCode X*10000 + Y*100 + Z und versionName X.Y.Z — so steigt der
+// versionCode mit jeder Fassung, wie Google Play es verlangt. Ohne Angabe
+// (lokal) gilt versionCode 1; eine Fassung, die nicht so aussieht, bricht
+// den Bau ab, statt still eine falsche Nummer auszuliefern.
+val fassungAngabe: String = providers.gradleProperty("bobineFassung")
+    .orElse(providers.environmentVariable("BOBINE_FASSUNG"))
+    .getOrElse("")
+    .trim()
+
+val fassungTeile: List<Int>? = if (fassungAngabe.isEmpty()) null else {
+    val treffer = Regex("""^v?(\d{1,5})\.(\d{1,2})\.(\d{1,2})$""").matchEntire(fassungAngabe)
+        ?: throw GradleException(
+            "Fassung \"$fassungAngabe\" muss so aussehen: v1.2.3 (Neben- und Flicknummer je höchstens 99)")
+    treffer.groupValues.drop(1).map { it.toInt() }
+}
+val fassungCode: Int = fassungTeile?.let { it[0] * 10000 + it[1] * 100 + it[2] } ?: 1
+val fassungName: String = fassungTeile?.joinToString(".") ?: "0.0.1-lokal"
+// Google Play nimmt nur 1 bis 2100000000.
+if (fassungCode !in 1..2_100_000_000) {
+    throw GradleException("Fassung \"$fassungAngabe\" ergibt keinen gültigen versionCode ($fassungCode)")
+}
+
+extra["fassungCode"] = fassungCode
+extra["fassungName"] = fassungName
