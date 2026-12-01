@@ -257,7 +257,8 @@ func (s *Server) pinHinweis(ctx context.Context, accountID string) (time.Time, b
 
 // profilBremse: die Schlüssel der Bremse für Rateversuche am PIN eines
 // Profils. Derselbe Zähler für Anmelden und PIN-Ändern; zusätzlich je
-// Absender.
+// Absender — von unterwegs (wo alle denselben Absender haben) statt dessen
+// die gemeinsame, grosszügige Obergrenze (quelle, bremseAussen).
 //
 // Es gibt zwei Zähler je Profil: „direkt" für Anfragen, die nachweislich
 // direkt aus dem Heimnetz kommen (nicht über den Vermittler, kein Kopf

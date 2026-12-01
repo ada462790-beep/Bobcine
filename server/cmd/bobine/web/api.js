@@ -248,7 +248,7 @@ export const api = {
 
   me()       { return this.call('/me'); },
   home()     { return this.call('/home'); },
-  item(id)   { return this.call('/items/' + encodeURIComponent(id)); },
+  item(id)   { return this.call('/items/' + encodeURIComponent(id) + '?' + browserCaps()); },
   children(id) { return this.call('/items/' + encodeURIComponent(id) + '/children'); },
 
   items({ kind, q, genre, person, sort, library, limit = 120, offset = 0 } = {}) {
@@ -471,6 +471,7 @@ export const api = {
   anspielenURL(fileId) {
     const p = new URLSearchParams(browserCaps());
     if (this.mediaKey) p.set('key', this.mediaKey);
+    try { const t = sessionStorage.getItem('lumen.verwaltung'); if (t) p.set('verwaltung', t); } catch {}
     return `/api/v1/stream/${encodeURIComponent(fileId)}/anspielen.mp4?${p}`;
   },
   /* Warum der Strom dieses Players endete: laeuft, wiedergabe_abgelaufen,

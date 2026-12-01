@@ -111,10 +111,16 @@ func (p *Pruefer) anfrage(ctx context.Context, url, accept string) (*http.Respon
 	}
 	// 403 mit aufgebrauchtem Kontingent ist kein kaputtes Token, sondern
 	// „zu oft gefragt" — das soll nicht als „Token ungültig" erscheinen.
+	// Ebenso die „zweite" Grenze (Retry-After, ohne X-RateLimit-Remaining).
+	// Ohne Token kann ein 403 ohnehin nichts mit einem Token zu tun haben:
+	// Dann ist es das Kontingent für Abfragen ohne Anmeldung (60 je Stunde
+	// und Adresse — hinter einem gemeinsamen Anschluss schnell erreicht).
 	if resp.StatusCode == 403 || resp.StatusCode == 429 {
-		if resp.Header.Get("X-RateLimit-Remaining") == "0" || resp.StatusCode == 429 {
+		begrenzt := resp.StatusCode == 429 || resp.Header.Get("X-RateLimit-Remaining") == "0" ||
+			resp.Header.Get("Retry-After") != ""
+		if begrenzt || p.Token == "" {
 			resp.Body.Close()
-			return nil, errors.New("GitHub lässt gerade keine weiteren Abfragen zu (Kontingent aufgebraucht) — in einer Stunde nochmal")
+			return nil, ErrKontingent
 		}
 	}
 	if resp.StatusCode == 401 || resp.StatusCode == 403 || (resp.StatusCode == 404 && p.Token != "") {
@@ -138,6 +144,11 @@ func (p *Pruefer) anfrage(ctx context.Context, url, accept string) (*http.Respon
 	}
 	return resp, nil
 }
+
+// ErrKontingent: GitHub lässt gerade keine weiteren Abfragen zu. Ohne
+// Token sind es 60 je Stunde und öffentlicher Adresse.
+var ErrKontingent = errors.New("GitHub lässt gerade keine weiteren Abfragen zu (Kontingent aufgebraucht) — in einer Stunde nochmal. " +
+	"Ohne Token erlaubt GitHub nur wenige Abfragen je Stunde und Internetanschluss")
 
 // ErrTokenUngueltig: GitHub nimmt das Token nicht an — meist ist es
 // abgelaufen oder hat keinen Zugriff auf das Repository.

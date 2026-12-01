@@ -126,42 +126,54 @@ func (v *verwaltungsSperre) codeFrisch(accountID, code string) bool {
 // Verwaltungssperre offen ist.
 func (s *Server) requireAdmin(h http.HandlerFunc) http.Handler {
 	return s.requireAuth(func(w http.ResponseWriter, r *http.Request) {
-		a := accountOf(r)
-		if a == nil || !a.IsAdmin {
-			// Bewusst 404 statt 403: wer nicht darf, soll nicht einmal
-			// erfahren, dass es diese Ansichten gibt.
-			fail(w, http.StatusNotFound, "nicht gefunden")
-			return
-		}
-		// Verwaltung nur am Desktop (Entscheidung des Besitzers): Ein Token,
-		// das sich beim Anmelden als Handy, Tablet oder Fernseher ausgewiesen
-		// hat, kommt nicht hinein — etwa das eines liegen gelassenen iPads.
-		// Die Art meldet das Gerät selbst; ein Browser auf einem Tablet sagt
-		// „browser" und lässt sich vom Server nicht sicher erkennen. Dort
-		// bleibt es bei der Oberfläche.
-		if d := deviceOf(r); d != nil && !verwaltungsGeraet(d.Kind) {
-			failCode(w, http.StatusForbidden, "verwaltung_nur_desktop",
-				"Die Verwaltung gibt es nur im Browser am Computer und in der Mac-App.")
-			return
-		}
-		// Ein Verwaltungsprofil ohne PIN wäre zu Hause für jeden offen: ein
-		// Klick in der Profilauswahl, und man steht in der Verwaltung. Die
-		// Oberfläche fragt dann nach einer PIN (GET /admin/lock sagt es).
-		if a.LockKind == "" || a.LockKind == "none" {
-			failCode(w, http.StatusForbidden, "profil_sperre_fehlt",
-				"Bevor du die Verwaltung öffnest, schütze dein Profil mit einer PIN oder einem Passwort.")
-			return
-		}
-		if a.AdminLock != "" && a.AdminLock != "none" && !sperre.gilt(r.Header.Get(kopfVerwaltung), a.ID) {
-			writeJSON(w, http.StatusLocked, map[string]any{
-				"error":  tr(w, "die Verwaltung ist gesperrt"),
-				"code":   "verwaltung_gesperrt",
-				"sperre": a.AdminLock,
-			})
+		if !s.verwaltungDarf(w, r, r.Header.Get(kopfVerwaltung)) {
 			return
 		}
 		h(w, r)
 	})
+}
+
+// verwaltungDarf prüft alles, was requireAdmin verlangt (Verwalter, Gerät
+// am Desktop, Profilsperre, offene Verwaltungssperre) und schreibt sonst
+// die Absage. tok ist das Token der Verwaltungssperre — normalerweise aus
+// dem Kopf; wo ein <video> keinen Kopf schicken kann (dateiAnspielen),
+// kommt es aus der Adresse.
+func (s *Server) verwaltungDarf(w http.ResponseWriter, r *http.Request, tok string) bool {
+	a := accountOf(r)
+	if a == nil || !a.IsAdmin {
+		// Bewusst 404 statt 403: wer nicht darf, soll nicht einmal
+		// erfahren, dass es diese Ansichten gibt.
+		fail(w, http.StatusNotFound, "nicht gefunden")
+		return false
+	}
+	// Verwaltung nur am Desktop (Entscheidung des Besitzers): Ein Token,
+	// das sich beim Anmelden als Handy, Tablet oder Fernseher ausgewiesen
+	// hat, kommt nicht hinein — etwa das eines liegen gelassenen iPads.
+	// Die Art meldet das Gerät selbst; ein Browser auf einem Tablet sagt
+	// „browser" und lässt sich vom Server nicht sicher erkennen. Dort
+	// bleibt es bei der Oberfläche.
+	if d := deviceOf(r); d != nil && !verwaltungsGeraet(d.Kind) {
+		failCode(w, http.StatusForbidden, "verwaltung_nur_desktop",
+			"Die Verwaltung gibt es nur im Browser am Computer und in der Mac-App.")
+		return false
+	}
+	// Ein Verwaltungsprofil ohne PIN wäre zu Hause für jeden offen: ein
+	// Klick in der Profilauswahl, und man steht in der Verwaltung. Die
+	// Oberfläche fragt dann nach einer PIN (GET /admin/lock sagt es).
+	if a.LockKind == "" || a.LockKind == "none" {
+		failCode(w, http.StatusForbidden, "profil_sperre_fehlt",
+			"Bevor du die Verwaltung öffnest, schütze dein Profil mit einer PIN oder einem Passwort.")
+		return false
+	}
+	if a.AdminLock != "" && a.AdminLock != "none" && !sperre.gilt(tok, a.ID) {
+		writeJSON(w, http.StatusLocked, map[string]any{
+			"error":  tr(w, "die Verwaltung ist gesperrt"),
+			"code":   "verwaltung_gesperrt",
+			"sperre": a.AdminLock,
+		})
+		return false
+	}
+	return true
 }
 
 // verwaltungsGeraet: Gerätearten, die die Verwaltung öffnen dürfen. Die

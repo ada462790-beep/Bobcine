@@ -337,7 +337,15 @@ func (s *Server) redeemInvite(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusBadRequest, "Von unterwegs braucht dein Profil eine PIN oder ein Passwort – ohne lässt es sich von hier aus nie öffnen.")
 		return
 	}
-	frei, warte := s.bremse.anfangen("einladung:" + quelle(r))
+	// Zu Hause je Absender; von unterwegs nur die gemeinsame Obergrenze
+	// (bremse.go) — die Codes sind lang und zufällig (80 Bit), Raten
+	// lohnt nicht, und ein gemeinsamer Zähler liesse Fremde jede
+	// Einladung von unterwegs blockieren.
+	einladungsSchluessel := "einladung:" + quelle(r)
+	if q := quelle(r); q == bremseAussen {
+		einladungsSchluessel = q
+	}
+	frei, warte := s.bremse.anfangen(einladungsSchluessel)
 	if !frei {
 		fail(w, http.StatusTooManyRequests, wartetext(w, warte))
 		return
@@ -345,7 +353,7 @@ func (s *Server) redeemInvite(w http.ResponseWriter, r *http.Request) {
 	acc, err := s.st.RedeemInvite(r.Context(), in.Code, in.Name, in.LockKind, in.Secret)
 	// Nur eine unbekannte Einladung zählt als Fehlversuch — ein zu kurzer
 	// PIN ist kein Raten.
-	s.bremse.beenden(err == nil || err.Error() != "einladung unbekannt", "einladung:"+quelle(r))
+	s.bremse.beenden(err == nil || err.Error() != "einladung unbekannt", einladungsSchluessel)
 	if err != nil {
 		failErr(w, err)
 		return
@@ -864,6 +872,9 @@ func (s *Server) item(w http.ResponseWriter, r *http.Request) {
 		files[i].Path = pfadFuer(accountOf(r), files[i].Path)
 	}
 	s.mitSpuren(r.Context(), files)
+	// Meldet das Gerät, was es kann: die direkt spielbare Fassung zuerst
+	// (fassung_geraet.go) — die Apps nehmen die erste.
+	s.fassungenFuerGeraet(r, files)
 	shared, _ := s.st.SharedRatings(r.Context(), accountOf(r).ID, it.ID)
 
 	body := map[string]any{"item": out[0], "files": files, "sharedRatings": shared}
@@ -1489,6 +1500,13 @@ func (s *Server) setRating(w http.ResponseWriter, r *http.Request) {
 	if !readJSON(w, r, &in) {
 		return
 	}
+	// 1 bis 5 Sterne; 0 löscht die Bewertung (so löschen alle Apps). Alles
+	// andere ist ein Fehler der App — früher wurde es still als Löschen
+	// verstanden.
+	if in.Stars < 0 || in.Stars > 5 {
+		fail(w, http.StatusBadRequest, "eine bewertung hat 1 bis 5 sterne (0 löscht sie)")
+		return
+	}
 	if _, err := s.visibleItem(r, r.PathValue("id")); err != nil {
 		failErr(w, err)
 		return
@@ -1603,7 +1621,9 @@ func (s *Server) adminOverview(w http.ResponseWriter, r *http.Request) {
 	// statt alle Doppel samt Dateien und alle fehlenden Dateien zu laden.
 	dups, _ := s.st.DoppelZahl(r.Context())
 	missing, _ := s.st.FehlendZahl(r.Context())
-	load := s.live.Load()
+	// Grob und nur alle fünf Minuten neu (last_grob.go): Die Übersicht
+	// soll nicht verraten, wann jemand schaut.
+	load := s.grobeLast()
 
 	var mem runtime.MemStats
 	runtime.ReadMemStats(&mem)

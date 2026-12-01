@@ -442,3 +442,34 @@ func TestAltesPaketWirdGenommen(t *testing.T) {
 		t.Fatal(AltPaketname())
 	}
 }
+
+// Ohne Token kann ein 403 nicht am Token liegen — es ist das Kontingent
+// für Abfragen ohne Anmeldung. Auch die „zweite" Grenze (Retry-After)
+// ist kein ungültiges Token; ein schlichtes 403 mit Token schon.
+func TestDreihundertDreiOhneTokenIstKontingent(t *testing.T) {
+	faelle := []struct {
+		name, token, retry string
+		kontingent         bool
+	}{
+		{"ohne Token", "", "", true},
+		{"mit Token und Retry-After", "x", "60", true},
+		{"mit Token", "x", "", false},
+	}
+	for _, f := range faelle {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if f.retry != "" {
+				w.Header().Set("Retry-After", f.retry)
+			}
+			w.WriteHeader(http.StatusForbidden)
+		}))
+		p := &Pruefer{Repo: "a/b", Version: "0.1.0", Token: f.token, API: srv.URL}
+		_, err := p.anfrage(context.Background(), srv.URL+"/repos/a/b/releases/latest", "application/json")
+		srv.Close()
+		if f.kontingent && (!errors.Is(err, ErrKontingent) || errors.Is(err, ErrTokenUngueltig)) {
+			t.Errorf("%s: %v", f.name, err)
+		}
+		if !f.kontingent && !errors.Is(err, ErrTokenUngueltig) {
+			t.Errorf("%s: %v", f.name, err)
+		}
+	}
+}

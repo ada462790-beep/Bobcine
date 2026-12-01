@@ -170,6 +170,9 @@ func (s *Store) CreateAccount(ctx context.Context, in NewAccount) (*Account, err
 		ID: newID("acc"), Name: in.Name, Avatar: in.Avatar,
 		IsOwner: in.IsOwner, IsKid: in.IsKid, LockKind: in.LockKind,
 		CreatedAt: time.Now(),
+		// Der Besitzer darf immer in die Verwaltung — so meldet ihn auch
+		// die Antwort auf /setup, nicht erst das nächste /me.
+		IsAdmin: in.IsOwner,
 	}
 	lim := in.Limits
 	if lim.MaxStreams == 0 {
