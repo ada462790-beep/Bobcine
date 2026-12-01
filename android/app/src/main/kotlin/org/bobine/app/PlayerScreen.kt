@@ -836,6 +836,9 @@ private fun Wiedergabe(
     // Läuft etwas, darf es ins Bild-im-Bild-Fenster; dort keine eigene Steuerung.
     val imFenster = imBildImBild(aktiv = player != null && fehler == null)
     Tasten(player)
+    // Gemeinsam schauen: Abspielen, Pause und Sprünge mit den anderen (Zusammen.kt).
+    ZusammenAbgleich(player, item) { (vorher * 1000).toLong() }
+    ZusammenMeldung()
 
     /** Die Abschnitte des offenen Felds. */
     fun abschnitte(feld: Offen): List<Spurabschnitt> = when (feld) {
@@ -1028,6 +1031,8 @@ private fun Wiedergabe(
         // Auf den Chromecast: das Gerüst übernimmt, sobald er verbunden ist.
         if (p != null && steuerungSichtbar && offen == null && !imFenster) {
             CastKnopf(model, Modifier.align(Alignment.TopEnd).padding(top = 34.dp, end = 8.dp))
+            ZusammenKnopf(model, item, p, { (vorher * 1000).toLong() },
+                Modifier.align(Alignment.TopEnd).padding(top = 34.dp, end = 56.dp))
         }
 
         if (umgewandelt && fehler == null && !imFenster) {

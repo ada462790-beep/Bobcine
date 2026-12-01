@@ -1,0 +1,406 @@
+// Bobine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobine-Autoren
+//
+// Veröffentlicht unter der GNU Affero General Public License v3.0.
+// Der vollständige Text steht in der Datei LICENSE.
+// SPDX-License-Identifier: AGPL-3.0-only
+
+package org.bobine.tv
+
+import android.os.Handler
+import android.os.Looper
+import android.view.KeyEvent
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.media3.common.Player
+import androidx.media3.exoplayer.ExoPlayer
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.bobine.core.ApiClient
+import org.bobine.core.BobineException
+import org.bobine.core.Item
+import org.bobine.core.Texte
+import org.bobine.core.Tx
+import org.bobine.core.ZusammenAntwort
+import org.bobine.core.ZusammenSitzung
+import org.bobine.texte.R as TR
+
+/*
+ * Gemeinsam schauen auf dem Fernseher (bobine-core/Zusammen.kt, Server
+ * api/zusammen.go). In der Leiste des Players ein Knopf: Code erzeugen und
+ * gross zeigen, Teilnehmer, beenden. In der Suche „Sitzung beitreten" mit
+ * einem Ziffernfeld — bedienbar mit dem Steuerkreuz oder den Zifferntasten
+ * der Fernbedienung.
+ */
+
+/** Die Sitzung dieses Fernsehers — höchstens eine. */
+internal object TvZusammenHier {
+    var sitzung: ZusammenSitzung? by mutableStateOf(null)
+        private set
+    var stand by mutableStateOf(0)
+        private set
+    var an: Boolean? by mutableStateOf(null)
+    var meldung: String? by mutableStateOf(null)
+
+    private val haupt = Handler(Looper.getMainLooper())
+    private val offen = HashMap<String, Int>()
+
+    fun starten(client: ApiClient, antwort: ZusammenAntwort, gastgeber: Boolean) {
+        sitzung?.verlassen()
+        sitzung = ZusammenSitzung(client, antwort, gastgeber) { s ->
+            haupt.post {
+                if (sitzung !== s) return@post
+                if (s.beendet) {
+                    meldung = when (s.endeGrund) {
+                        "aus" -> tx(TR.string.zusammen_ende_aus)
+                        "gastgeber" -> if (s.gastgeber) null else tx(TR.string.zusammen_ende_gastgeber)
+                        else -> tx(TR.string.zusammen_ende)
+                    }
+                    sitzung = null
+                }
+                stand++
+            }
+        }
+    }
+
+    fun verlassen() {
+        sitzung?.verlassen()
+        sitzung = null
+        stand++
+    }
+
+    fun playerOffen(itemId: String) { offen[itemId] = (offen[itemId] ?: 0) + 1 }
+
+    /** Kommt nicht gleich ein neuer Player für denselben Titel (Fassung, Teil), endet die Teilnahme. */
+    fun playerZu(itemId: String) {
+        offen[itemId] = (offen[itemId] ?: 1) - 1
+        haupt.postDelayed({
+            if ((offen[itemId] ?: 0) <= 0 && sitzung?.itemId == itemId) verlassen()
+        }, 2000)
+    }
+
+    suspend fun anFragen(client: ApiClient) {
+        if (an != null) return
+        an = try { withContext(Dispatchers.IO) { client.zusammenAn() } } catch (e: BobineException) { false }
+    }
+}
+
+/** Hält den Player bei der Sitzung — wie auf dem Telefon. */
+@Composable
+internal fun TvZusammenAbgleich(player: ExoPlayer?, item: Item, vorherMs: () -> Long) {
+    val s = TvZusammenHier.sitzung
+    val stand = TvZusammenHier.stand
+    val vorher by rememberUpdatedState(vorherMs)
+
+    DisposableEffect(item.id) {
+        TvZusammenHier.playerOffen(item.id)
+        onDispose { TvZusammenHier.playerZu(item.id) }
+    }
+    LaunchedEffect(item.id, s) { if (s != null && s.itemId != item.id) TvZusammenHier.verlassen() }
+
+    DisposableEffect(player, s) {
+        val p = player
+        if (p == null || s == null || s.itemId != item.id) return@DisposableEffect onDispose {}
+        val hoerer = object : Player.Listener {
+            override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+                if (reason == Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST)
+                    s.lokalGespielt(playWhenReady, vorher() + p.currentPosition)
+            }
+            override fun onPositionDiscontinuity(alt: Player.PositionInfo, neu: Player.PositionInfo, reason: Int) {
+                if (reason == Player.DISCONTINUITY_REASON_SEEK) s.lokalGesprungen(vorher() + neu.positionMs)
+            }
+        }
+        p.addListener(hoerer)
+        onDispose { p.removeListener(hoerer) }
+    }
+
+    fun anwenden(p: ExoPlayer, z: ZusammenSitzung, nurDrift: Boolean) {
+        if (nurDrift && p.playbackState != Player.STATE_READY) return
+        val a = z.abgleich(vorher() + p.currentPosition, p.playWhenReady, nurDrift)
+        a.springenMs?.let { p.seekTo(maxOf(0L, it - vorher())) }
+        a.spielen?.let { p.playWhenReady = it }
+    }
+    LaunchedEffect(player, s, stand) {
+        val p = player ?: return@LaunchedEffect
+        if (s != null && s.itemId == item.id) anwenden(p, s, nurDrift = false)
+    }
+    LaunchedEffect(player, s) {
+        val p = player ?: return@LaunchedEffect
+        if (s == null || s.itemId != item.id) return@LaunchedEffect
+        while (true) {
+            delay(2000)
+            anwenden(p, s, nurDrift = true)
+        }
+    }
+}
+
+/** Das Symbol: zwei Köpfe. */
+@Composable
+private fun TvZusammenSymbol(farbe: Color, modifier: Modifier) {
+    Canvas(modifier) {
+        val w = size.width
+        val strich = Stroke(width = w * 0.08f)
+        drawCircle(farbe, radius = w * 0.14f, center = Offset(w * 0.36f, w * 0.32f), style = strich)
+        drawCircle(farbe, radius = w * 0.11f, center = Offset(w * 0.68f, w * 0.38f), style = strich)
+        drawArc(farbe, 180f, 180f, false, topLeft = Offset(w * 0.12f, w * 0.56f),
+                size = Size(w * 0.48f, w * 0.48f), style = strich)
+        drawArc(farbe, 200f, 160f, false, topLeft = Offset(w * 0.52f, w * 0.6f),
+                size = Size(w * 0.36f, w * 0.36f), style = strich)
+    }
+}
+
+/** Der Knopf in der Leiste des Players, samt Tafel. */
+@Composable
+internal fun TvZusammenKnopf(client: ApiClient, item: Item, player: ExoPlayer?, vorherMs: () -> Long,
+                             modifier: Modifier = Modifier, onFocus: (Boolean) -> Unit) {
+    LaunchedEffect(Unit) { TvZusammenHier.anFragen(client) }
+    val s = TvZusammenHier.sitzung
+    @Suppress("UNUSED_VARIABLE") val stand = TvZusammenHier.stand
+    var tafel by remember { mutableStateOf(false) }
+    if (TvZusammenHier.an != true && s == null) return
+    if (item.kind != "movie" && item.kind != "episode") return
+    val aktiv = s != null && s.itemId == item.id
+    var fokussiert by remember { mutableStateOf(false) }
+    val name = if (aktiv) tx(TR.string.zusammen_n_dabei, s!!.teilnehmer.size) else tx(TR.string.zusammen_titel)
+    Box(
+        modifier
+            .size(60.dp)
+            .onFocusChanged { fokussiert = it.isFocused; onFocus(it.isFocused) }
+            .semantics { contentDescription = name }
+            .clickable(role = Role.Button) { tafel = true }
+            .clip(CircleShape)
+            .background(if (fokussiert) Color.White else if (aktiv) Tv.accent else Color(0x8C000000)),
+        contentAlignment = Alignment.Center,
+    ) {
+        TvZusammenSymbol(if (fokussiert) Color.Black else Color.White, Modifier.size(30.dp))
+    }
+    if (tafel) TvZusammenTafel(client, item, player, vorherMs) { tafel = false }
+}
+
+@Composable
+private fun TvZusammenTafel(client: ApiClient, item: Item, player: ExoPlayer?, vorherMs: () -> Long,
+                            onClose: () -> Unit) {
+    val s = TvZusammenHier.sitzung?.takeIf { it.itemId == item.id }
+    @Suppress("UNUSED_VARIABLE") val stand = TvZusammenHier.stand
+    var fehler by remember { mutableStateOf<String?>(null) }
+    var laeuft by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    val anfang = remember { FocusRequester() }
+    LaunchedEffect(s) {
+        if (s?.gastgeber == true) s.codeAnfordern()
+        delay(100)
+        runCatching { anfang.requestFocus() }
+    }
+
+    Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Box(Modifier.fillMaxSize()) {
+            Column(
+                Modifier.align(Alignment.Center).width(640.dp)
+                    .clip(RoundedCornerShape(28.dp)).background(Color(0xF012121A))
+                    .padding(36.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                Text(tx(TR.string.zusammen_titel), fontSize = 30.sp, fontWeight = FontWeight.SemiBold)
+                if (s == null) {
+                    Text(tx(TR.string.zusammen_erklaerung), fontSize = 19.sp, color = Tv.label2)
+                    fehler?.let { Text(it, color = Tv.bad, fontSize = 18.sp) }
+                    Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                        TvButton(tx(TR.string.zusammen_code_erzeugen), Modifier.focusRequester(anfang)) {
+                            if (laeuft) return@TvButton
+                            laeuft = true
+                            scope.launch {
+                                val pos = vorherMs() + (player?.currentPosition ?: 0L)
+                                val pausiert = player?.playWhenReady == false
+                                try {
+                                    val a = withContext(Dispatchers.IO) { client.zusammenAnlegen(item.id, pos, pausiert) }
+                                    TvZusammenHier.starten(client, a, gastgeber = true)
+                                    fehler = null
+                                } catch (e: BobineException) {
+                                    fehler = e.message
+                                }
+                                laeuft = false
+                            }
+                        }
+                        TvButton(tx(TR.string.zusammen_abbrechen)) { onClose() }
+                    }
+                } else {
+                    if (s.gastgeber) {
+                        if (s.codeGueltig) {
+                            Text(tx(TR.string.zusammen_code_dort_eingeben), fontSize = 19.sp, color = Tv.label2)
+                            Text(ZusammenSitzung.codeAnzeige(s.code), fontSize = 64.sp, fontWeight = FontWeight.Bold,
+                                 letterSpacing = 8.sp)
+                            Text(tx(TR.string.zusammen_code_gilt), fontSize = 16.sp, color = Tv.label2)
+                        } else {
+                            Text(tx(TR.string.zusammen_code_abgelaufen), fontSize = 19.sp, color = Tv.label2)
+                        }
+                    }
+                    Text(tx(TR.string.zusammen_dabei), fontSize = 21.sp, fontWeight = FontWeight.SemiBold)
+                    if (s.teilnehmer.isEmpty()) Text(tx(TR.string.zusammen_verbindet), fontSize = 19.sp, color = Tv.label2)
+                    s.teilnehmer.forEach { t ->
+                        val zusatz = listOfNotNull(
+                            tx(TR.string.zusammen_hat_gestartet).takeIf { t.gastgeber },
+                            tx(TR.string.zusammen_du).takeIf { t.ich })
+                        Text(t.name + zusatz.joinToString("") { " · $it" }, fontSize = 19.sp)
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                        TvButton(tx(R.string.zurueck), Modifier.focusRequester(anfang)) { onClose() }
+                        if (s.gastgeber && !s.codeGueltig) TvButton(tx(TR.string.zusammen_neuer_code)) { s.codeAnfordern() }
+                        TvButton(if (s.gastgeber) tx(TR.string.zusammen_beenden) else tx(TR.string.zusammen_verlassen)) {
+                            TvZusammenHier.verlassen()
+                            onClose()
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** „Sitzung beitreten" — auf der Suchseite. [onAbspielen] startet den Titel. */
+@Composable
+internal fun TvZusammenBeitretenKnopf(client: ApiClient, modifier: Modifier = Modifier,
+                                      onAbspielen: (Item, Double) -> Unit) {
+    LaunchedEffect(Unit) { TvZusammenHier.anFragen(client) }
+    var offen by remember { mutableStateOf(false) }
+    if (TvZusammenHier.an != true) return
+    TvButton(tx(TR.string.zusammen_beitreten), modifier) { offen = true }
+    if (offen) TvZusammenBeitreten(client, onClose = { offen = false }, onAbspielen = onAbspielen)
+}
+
+@Composable
+private fun TvZusammenBeitreten(client: ApiClient, onClose: () -> Unit, onAbspielen: (Item, Double) -> Unit) {
+    var ziffern by remember { mutableStateOf("") }
+    var fehler by remember { mutableStateOf<String?>(null) }
+    var laeuft by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    val anfang = remember { FocusRequester() }
+    LaunchedEffect(Unit) {
+        delay(100)
+        runCatching { anfang.requestFocus() }
+    }
+
+    fun beitreten() {
+        if (ziffern.length != 6) { fehler = Texte.t(Tx.CODE_SECHS_ZIFFERN); return }
+        if (laeuft) return
+        laeuft = true
+        scope.launch {
+            try {
+                val (antwort, titel) = withContext(Dispatchers.IO) {
+                    val a = client.zusammenBeitreten(ziffern)
+                    a to client.item(a.itemId).item
+                }
+                TvZusammenHier.starten(client, antwort, gastgeber = false)
+                val jetzt = System.currentTimeMillis()
+                val ab = antwort.stand?.let { ZusammenSitzung.sollMs(it, antwort.jetztMs - jetzt, jetzt) } ?: 0L
+                onClose()
+                onAbspielen(titel, ab / 1000.0)
+            } catch (e: BobineException) {
+                fehler = e.message
+                ziffern = ""
+            }
+            laeuft = false
+        }
+    }
+
+    fun taste(z: Char) {
+        fehler = null
+        if (ziffern.length < 6) ziffern += z
+        if (ziffern.length == 6) beitreten()
+    }
+
+    Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Box(
+            Modifier.fillMaxSize()
+                // Die Zifferntasten der Fernbedienung gehen direkt ins Feld.
+                .onPreviewKeyEvent { e ->
+                    if (e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                    val k = e.nativeKeyEvent.keyCode
+                    when (k) {
+                        in KeyEvent.KEYCODE_0..KeyEvent.KEYCODE_9 -> { taste('0' + (k - KeyEvent.KEYCODE_0)); true }
+                        in KeyEvent.KEYCODE_NUMPAD_0..KeyEvent.KEYCODE_NUMPAD_9 -> { taste('0' + (k - KeyEvent.KEYCODE_NUMPAD_0)); true }
+                        KeyEvent.KEYCODE_DEL -> { ziffern = ziffern.dropLast(1); true }
+                        else -> false
+                    }
+                },
+        ) {
+            Column(
+                Modifier.align(Alignment.Center).width(560.dp)
+                    .clip(RoundedCornerShape(28.dp)).background(Color(0xF012121A))
+                    .padding(36.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                Text(tx(TR.string.zusammen_beitreten), fontSize = 30.sp, fontWeight = FontWeight.SemiBold)
+                val anzeige = ziffern.padEnd(6, '·')
+                Text(anzeige.substring(0, 3) + " " + anzeige.substring(3), fontSize = 56.sp,
+                     fontWeight = FontWeight.Bold, letterSpacing = 8.sp,
+                     modifier = Modifier.semantics { contentDescription = ziffern })
+                Text(tx(TR.string.zusammen_code_hinweis), fontSize = 17.sp, color = Tv.label2)
+                fehler?.let { Text(it, color = Tv.bad, fontSize = 18.sp) }
+                val reihen = listOf("123", "456", "789")
+                reihen.forEachIndexed { i, reihe ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                        reihe.forEachIndexed { j, z ->
+                            TvButton(z.toString(), if (i == 0 && j == 0) Modifier.focusRequester(anfang).width(96.dp)
+                                     else Modifier.width(96.dp), gross = true) { taste(z) }
+                        }
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                    TvButton(tx(TR.string.zusammen_loeschen), Modifier.width(150.dp)) { ziffern = ziffern.dropLast(1); fehler = null }
+                    TvButton("0", Modifier.width(96.dp), gross = true) { taste('0') }
+                    TvButton(tx(TR.string.zusammen_abbrechen), Modifier.width(150.dp)) { onClose() }
+                }
+            }
+        }
+    }
+}
+
+/** Endet die Sitzung von aussen, sagt es das hier. */
+@Composable
+internal fun TvZusammenMeldung() {
+    val m = TvZusammenHier.meldung ?: return
+    val anfang = remember { FocusRequester() }
+    LaunchedEffect(m) {
+        delay(100)
+        runCatching { anfang.requestFocus() }
+    }
+    Dialog(onDismissRequest = { TvZusammenHier.meldung = null }) {
+        Column(
+            Modifier.clip(RoundedCornerShape(28.dp)).background(Color(0xF012121A)).padding(32.dp),
+            verticalArrangement = Arrangement.spacedBy(18.dp),
+        ) {
+            Text(m, fontSize = 20.sp)
+            TvButton(tx(R.string.zurueck), Modifier.focusRequester(anfang)) { TvZusammenHier.meldung = null }
+        }
+    }
+}

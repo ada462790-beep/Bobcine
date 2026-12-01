@@ -45,6 +45,8 @@ struct TVPlayerView: View {
     @State private var hinweis: String?
     /// Staffeln und Folgen für das Menü „Folgen" in der Leiste.
     @State private var folgenwahl: Folgenwahl?
+    /// Die Tafel von „Gemeinsam schauen" (TVZusammen.swift).
+    @State private var zusammenTafel = false
 
     private var playback: Playback? { folge?.playback }
 
@@ -126,6 +128,8 @@ struct TVPlayerView: View {
         }
         // Die Menü-Taste der Fernbedienung beendet die Wiedergabe.
         .onExitCommand { close() }
+        // Gemeinsam schauen: der Player hängt an der Sitzung (TVZusammen.swift).
+        .tvZusammen(playback, tafel: $zusammenTafel)
     }
 
     // MARK: - Menüs in der Leiste
@@ -172,6 +176,10 @@ struct TVPlayerView: View {
 
         // Verwaltungsaktionen (Vorspann markieren, „Diese Fassung als
         // Standard nehmen“) gibt es nur im Browser und in der Mac-App.
+        // Gemeinsam schauen (TVZusammen.swift).
+        if let zusammen = tvZusammenMenue(playback, oeffnen: { zusammenTafel = true }) {
+            elemente.append(zusammen)
+        }
         return elemente
     }
 

@@ -88,6 +88,8 @@ type Server struct {
 	reihenVorholen reihenVorholen
 	// Vorbereitete Downloads in wählbarer Qualität (download_vorbereiten.go).
 	vorbereitet dlVorbereitung
+	// Gemeinsam schauen: Sitzungen nur im Speicher (zusammen.go).
+	zusammen zusammenStelle
 }
 
 // SetzeGrund gibt den Kontext, der beim Herunterfahren endet.
@@ -435,9 +437,12 @@ func (s *Server) Handler() http.Handler {
 	// Handbearbeitung, Sammlungen, Übernahme, Untertitel (routen_funktionen.go).
 	s.routenFunktionen(mux)
 	s.routenDownloads(mux)
+	// Gemeinsam schauen (zusammen.go).
+	s.routenZusammen(mux)
 
 	// JSON und Text gepackt, wo der Client es versteht (kompression.go).
-	return kompression(s.withCommonHeaders(vorrang(s.messen(mux))))
+	// Der WebSocket von „Gemeinsam schauen" geht daran vorbei.
+	return s.zusammenWeiche(mux, kompression(s.withCommonHeaders(vorrang(s.messen(mux)))))
 }
 
 // ---------------------------------------------------------------- Anmeldung

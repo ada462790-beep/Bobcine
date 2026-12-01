@@ -85,8 +85,10 @@ def server_routen() -> set[tuple[str, str]]:
 
 
 CLIENTS = {
-    "Swift": _kit_quellen() / "APIClient.swift",
-    "Kotlin": _kern_datei("ApiClient.kt"),
+    "Swift": [_kit_quellen() / "APIClient.swift",
+              # Gemeinsam schauen: eigene Datei, eigene Aufrufe.
+              _kit_quellen() / "Zusammen.swift"],
+    "Kotlin": [_kern_datei("ApiClient.kt")],
 }
 
 
@@ -141,11 +143,12 @@ def pfade_pruefen():
     fehler = []
     print(f"  {len(routen)} Routen im Server")
 
-    for name, datei in CLIENTS.items():
-        if not datei.exists():
+    for name, dateien in CLIENTS.items():
+        dateien = [d for d in dateien if d.exists()]
+        if not dateien:
             continue
         benutzt = set()
-        for methode, pfad, nr in app_aufrufe(datei):
+        for datei, (methode, pfad, nr) in ((d, a) for d in dateien for a in app_aufrufe(d)):
             schluessel = (methode, vereinheitlichen(pfad))
             benutzt.add(schluessel)
             if schluessel not in routen and (methode, pfad) in ANGEKUENDIGT_PFADE:
@@ -188,6 +191,9 @@ def go_felder() -> dict[str, set[str]]:
 def swift_felder() -> dict[str, tuple[set[str], int]]:
     """Die Eigenschaften der Swift-Strukturen, mit Zeilennummer."""
     quelle = (_kit_quellen() / "Models.swift").read_text(encoding="utf-8")
+    # Gemeinsam schauen hat seine Modelle in einer eigenen Datei.
+    if (_kit_quellen() / "Zusammen.swift").exists():
+        quelle += "\n" + (_kit_quellen() / "Zusammen.swift").read_text(encoding="utf-8")
     zeilen = quelle.splitlines()
     ergebnis: dict[str, tuple[set[str], int]] = {}
 
@@ -213,6 +219,8 @@ def kotlin_felder() -> dict[str, tuple[set[str], int]]:
     nie, was der Server sagt. Genau das soll hier auffallen.
     """
     quelle = _kern_datei("Models.kt").read_text(encoding="utf-8")
+    if _kern_datei("Zusammen.kt").exists():
+        quelle += "\n" + _kern_datei("Zusammen.kt").read_text(encoding="utf-8")
     ergebnis: dict[str, tuple[set[str], int]] = {}
 
     for block in re.finditer(r'data class (\w+)\((.*?)\n\}', quelle, re.S):
@@ -295,6 +303,11 @@ PAARE = {
     # Eine Seite des Rasters (GET /items?seite=1) ist im Server eine map —
     # die Titel darin sind die Ansicht oben.
     "Seite": None,
+    # Gemeinsam schauen (api/zusammen.go); der Schalter der Verwaltung ist im Server eine map.
+    "ZusammenStand": "zusammenStand",
+    "ZusammenTeilnehmer": "zusammenTeilnehmer",
+    "ZusammenAntwort": "zusammenAntwort",
+    "ZusammenVerwaltung": None,
 }
 
 

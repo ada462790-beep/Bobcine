@@ -400,6 +400,8 @@ struct SuchenView: View {
                 VStack(alignment: .leading, spacing: 10) {
                     Text("Tippe los — auch „Komödie 2019“, „Filme mit Tom Hanks“ oder „Thriller 80er“.")
                         .font(.callout).foregroundStyle(Theme.label2)
+                    // Gemeinsam schauen: mit dem Code eines anderen Geräts (Zusammen.swift).
+                    ZusammenBeitretenKnopf().padding(.top, 10)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(20)

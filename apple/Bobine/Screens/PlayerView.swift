@@ -131,6 +131,13 @@ struct PlayerView: View {
         }
         .overlay(alignment: .topLeading) { closeButton }
         .overlay(alignment: .topTrailing) { transcodeBadge }
+        // Gemeinsam schauen (Zusammen.swift): der Knopf, und der Player hängt an der Sitzung.
+        .overlay(alignment: .topTrailing) {
+            if let playback, playback.laeuft, showInfo {
+                ZusammenKnopf(playback: playback).padding(.top, 58).padding(.trailing, 18)
+            }
+        }
+        .zusammenAbgleich(playback)
         .overlay(alignment: .top) { hinweisZeile }
         // Ein Tipp aufs Bild holt die eigenen Einblendungen zurück —
         // samt Schliessen-Knopf, sonst käme man auf dem iPhone nicht mehr

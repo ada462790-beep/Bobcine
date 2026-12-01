@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Bobine — eigener Streaming-Server fürs Heimnetz. AGPL-3.0-only.
+     Watch Together: English (US). -->
+<resources>
+    <string name="zusammen_titel">Watch Together</string>
+    <string name="zusammen_beitreten">Join Session</string>
+    <string name="zusammen_erklaerung">Watch together, each on your own device: play, pause and skipping apply to everyone.</string>
+    <string name="zusammen_code_erzeugen">Create Code</string>
+    <string name="zusammen_code_dort_eingeben">On the other device, enter this under “Join Session”:</string>
+    <string name="zusammen_code_gilt">The code is valid for 15 minutes.</string>
+    <string name="zusammen_code_abgelaufen">The code has expired.</string>
+    <string name="zusammen_neuer_code">Show New Code</string>
+    <string name="zusammen_dabei">Watching</string>
+    <string name="zusammen_hat_gestartet">started it</string>
+    <string name="zusammen_du">you</string>
+    <string name="zusammen_verbindet">Connecting …</string>
+    <string name="zusammen_beenden">End Session</string>
+    <string name="zusammen_verlassen">Leave Session</string>
+    <string name="zusammen_code">Code</string>
+    <string name="zusammen_code_hinweis">The device that’s playing the title shows the code under “Watch Together”.</string>
+    <string name="zusammen_beitreten_knopf">Join</string>
+    <string name="zusammen_loeschen">Delete</string>
+    <string name="zusammen_abbrechen">Cancel</string>
+    <string name="zusammen_ende_aus">Watch Together was turned off.</string>
+    <string name="zusammen_ende_gastgeber">The session has ended because the person who started it stopped watching.</string>
+    <string name="zusammen_ende">The Watch Together session has ended.</string>
+    <string name="zusammen_n_dabei">Watch Together: %1$d watching</string>
+</resources>

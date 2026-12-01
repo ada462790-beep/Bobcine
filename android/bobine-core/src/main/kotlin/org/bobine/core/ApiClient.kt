@@ -672,6 +672,34 @@ class ApiClient(
         return j["geraet"].text ?: ""
     }
 
+    // ---------------------------------------------------------- Gemeinsam schauen (Zusammen.kt)
+
+    /** Ob der Server „Gemeinsam schauen" anbietet (die Verwaltung kann es abschalten). */
+    fun zusammenAn(): Boolean = getJson("/zusammen")["an"].bool ?: false
+
+    /** Eine Sitzung für den Titel, der gerade läuft. */
+    fun zusammenAnlegen(itemId: String, positionMs: Long, pausiert: Boolean): ZusammenAntwort {
+        val body = JsonWriter.obj("itemId" to itemId, "positionMs" to positionMs, "pausiert" to pausiert)
+        return ZusammenAntwort.from(parseOrThrow(send("POST", "/zusammen", body = body), "/zusammen"))
+    }
+
+    /** Mit dem Code beitreten. 403 mit code „zusammen_kein_zugriff": der Titel ist für dieses Profil nicht freigegeben. */
+    fun zusammenBeitreten(code: String): ZusammenAntwort {
+        val body = JsonWriter.obj("code" to Anmeldecode.saubern(code))
+        return ZusammenAntwort.from(parseOrThrow(send("POST", "/zusammen/beitreten", body = body), "/zusammen/beitreten"))
+    }
+
+    /** Ein neues Ticket für den WebSocket, nach einem Abriss. */
+    fun zusammenTicket(sitzung: String): String =
+        parseOrThrow(send("POST", "/zusammen/ticket", body = JsonWriter.obj("sitzung" to sitzung)), "/zusammen/ticket")
+            .requiredText("ticket")
+
+    /** Die Adresse des WebSockets; das Ticket gilt einmal und eine Minute. */
+    internal fun zusammenAdresse(ticket: String): String = url("/zusammen/verbindung", mapOf("ticket" to ticket))
+
+    /** Das festgenagelte Zertifikat, auch für den WebSocket. */
+    internal val zertifikatPruefer: Pinnen.Pruefer? get() = gepinnt
+
     // ---------------------------------------------------------- Ich
 
     fun me(): Me = Me.from(getJson("/me"))

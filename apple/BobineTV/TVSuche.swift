@@ -40,6 +40,8 @@ struct TVSucheView: View {
                     Text("Titel, Schauspieler, Genre, Jahr — auch „Komödie 2019“, „Filme mit Tom Hanks“ oder „Thriller 80er“.")
                         .font(.title3).foregroundStyle(Theme.label2)
                         .frame(maxWidth: 1200, alignment: .leading)
+                    // Gemeinsam schauen: mit dem Code eines anderen Geräts (TVZusammen.swift).
+                    TVZusammenBeitretenKnopf { playing = Abspielstart(item: $0) }
                 } else if let error {
                     Text(error).foregroundStyle(Theme.bad)
                 } else if let ergebnis, geladenFuer == sauber || !ergebnis.leer {

@@ -32,6 +32,7 @@ import { sammlungKarte } from './sammlungen.js';
 // Chromecast im Browser (eigene Datei, standardmässig aus).
 import { castKnopf, castKlick, castZeile, castFuss } from './cast.js';
 import { tastaturEinrichten } from './tastatur.js';
+import { zusammenAnbinden, zusammenKnopf, zusammenVideo, zusammenSprung, zusammenPlayerZu, zusammenBeitretenKnopf, zusammenVerwaltung } from './zusammen.js';
 // Eigene Bedienelemente (Uhrzeit, Zahl) statt der Systemoptik.
 import { zeitWahl, zahlFeld, fenster, nurBeruehrung } from './fenster.js';
 import { wunschFeld, wunschFeldEinrichten, wunschBild, wunschZusatz, wunschVerweise, wunschImdbKnopf } from './wuensche.js';
@@ -1680,6 +1681,7 @@ function viewSearch() {
   // sonst verlöre das Feld bei jedem Buchstaben Fokus und Cursor.
   return shell(`<div class="wrap wrap--flat">
     <h1 class="t-large" style="margin:0 0 16px">${tr('Suchen')}</h1>
+    ${zusammenBeitretenKnopf()}
     <form id="searchform" class="sfield" autocomplete="off" role="search">
       ${svg(I.search, 18, 2)}
       <input id="q" name="q" type="search" enterkeyhint="search" autocapitalize="off" autocorrect="off" spellcheck="false"
@@ -3264,6 +3266,7 @@ function viewPlayer() {
         <button class="btn btn-pill glass glass--clear pl-knopf pl-knopf--tempo${p.spurenOffen === 'tempo' ? ' pl-knopf--an' : ''}" data-spuren="tempo"
           aria-label="${esc(tr('Wiedergabetempo: {tempo}', { tempo: tempoText(p.tempo || 1) }))}" aria-expanded="${p.spurenOffen === 'tempo'}">${esc(tempoZahl(p.tempo || 1))}</button>
         ${castKnopf(p)}
+        ${zusammenKnopf(p)}
         ${bildImBildDa() ? `<button class="btn btn-round sm glass glass--clear pl-knopf" data-pip aria-label="${tr('Bild im Bild')}" title="${tr('Bild im Bild (P)')}">${svg(I.bildImBild, 20, 2)}</button>` : ''}
         <button class="btn btn-round sm glass glass--clear pl-knopf" data-vollbild
           aria-label="${imVollbild() ? tr('Vollbild beenden') : tr('Vollbild')}">${svg(imVollbild() ? I.vollbildAus : I.vollbild, 20, 2)}</button>
@@ -3738,6 +3741,8 @@ function mountPlayer() {
   };
   showChrome();
   mediensitzung(p);
+  // Gemeinsam schauen hört Abspielen und Pause mit (zusammen.js).
+  zusammenVideo(v, p);
   // Der Fokus geht in den Player (auf Abspielen/Pause): Tastatur und
   // Bildschirmleser wissen so, dass er offen ist.
   app.querySelector('[data-toggle]')?.focus({ preventScroll: true });
@@ -4553,6 +4558,7 @@ async function spielerAnhalten() {
   mediensitzung(null);
   S.warteschlange = null;
   S.playing = null;
+  zusammenPlayerZu(p);
   clearTimeout(saveTimer);
   if (p.mpv) { mpvBefehl('stopp'); p.mpvBindung?.loesen(); }
   const v = $('#v');
@@ -5535,6 +5541,7 @@ function viewAdmin() {
               ${sprachWahl().map(s => `<option value="${esc(s.id)}" lang="${esc(s.id)}"${(S.hello?.sprache || 'de-CH') === s.id ? ' selected' : ''}>${esc(s.name)}</option>`).join('')}
             </select></div>`,
             tr('Gilt für die Profilauswahl, neue Geräte und alle Profile ohne eigene Wahl. Sprache und Region der Metadaten stellst du unter „Poster und Beschreibungen“ ein.')) : ''}
+        ${voll() ? zusammenVerwaltung() : ''}
         ${quelltextZeile(d.source)}
         ${d.meta && (!d.meta.tmdb?.configured || d.meta.schluessel === 'abgelehnt') ? grp(tr('Hinweis'),
           `<div class="row" style="min-height:52px">
@@ -7954,6 +7961,7 @@ function seekTo(sec) {
   const p = S.playing, v = $('#v');
   if (!p || !v) return;
   sec = Math.max(0, Math.min(sec, (p.duration || sec) - 1));
+  zusammenSprung(filmVor(p) + sec);
   // mpv springt in der Datei (und in HLS) selbst, ohne neuen Strom.
   if (p.mpv) {
     v.currentTime = sec;
@@ -9021,6 +9029,8 @@ async function boot() {
 
 // Die Hilfen dieser Datei für die Module der Fenster (fenster.js).
 Object.assign(FU, { S, esc, svg, I, toast, artOf, posterCard, shell, loading, go, load, render, PLAY, rueckfrage, leer });
+zusammenAnbinden({ S, toast, neuZeichnen: () => render(), filmPos: () => (S.playing ? filmPos(S.playing) : 0),
+  springen: sek => filmSprung(sek), starten: (id, sek, anhalten) => startPlayer(id, sek, null, { anhalten }) });
 
 // Wechselt die Sprache (Ich › Einstellungen, ein anderes Profil, die
 // Verwaltung), zeichnet die Oberfläche neu – ohne die Seite neu zu laden.
