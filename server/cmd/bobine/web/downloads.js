@@ -65,6 +65,10 @@ function originalLaden(datei) {
 export function downloadDialog(datei) {
   let lauf = 0;
   const d = fenster({ titel: tr('Herunterladen'), zu: () => clearTimeout(lauf) });
+  /* Eine kleinere Fassung ist nie grösser als das Original: Die Schätzung
+     aus der Bitrate kann bei sparsam kodierten Dateien darüber liegen. */
+  const original = (datei.stufen || []).find(s => s.id === 'original')?.groesse || datei.groesse || 0;
+  const groesse = s => (original > 0 && s.id !== 'original' ? Math.min(s.groesse || 0, original) : s.groesse);
   let gewaehlt = (datei.stufen || []).find(s => s.id !== 'original')?.id || 'original';
   let dringend = true;
 
@@ -76,7 +80,7 @@ export function downloadDialog(datei) {
   d.inhalt.innerHTML = `
     <h3 style="margin:4px 0 8px;font-size:.9375rem">${tr('Qualität')}</h3>
     <div class="wahl" data-stufen>${(datei.stufen || []).map(s => zeile('stufe', s.id, s.id === gewaehlt, stufeName(s),
-      [s.id === 'original' ? tr('Originaldatei, sofort') : '', s.groesse ? tr('etwa {gb}', { gb: gb(s.groesse) }) : '']
+      [s.id === 'original' ? tr('Originaldatei, sofort') : '', groesse(s) ? tr('etwa {gb}', { gb: gb(groesse(s)) }) : '']
         .filter(Boolean).join(' · '))).join('')}</div>
     <div data-wann>
       <h3 style="margin:16px 0 8px;font-size:.9375rem">${tr('Wann?')}</h3>
@@ -89,7 +93,7 @@ export function downloadDialog(datei) {
     <div data-liste></div>
     <div class="fenster-fuss">
       <button type="button" class="btn btn-pill" data-fenster-zu>${tr('Schliessen')}</button>
-      <button type="button" class="btn btn-pill btn-pill--fill" data-los>${tr('Herunterladen')}</button>
+      <button type="button" class="btn btn-primary" style="height:40px" data-los>${tr('Herunterladen')}</button>
     </div>`;
 
   const wannZeigen = () => { d.inhalt.querySelector('[data-wann]').hidden = gewaehlt === 'original'; };
