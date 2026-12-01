@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Bobine — eigener Streaming-Server fürs Heimnetz. AGPL-3.0-only.
+     Deutsch (Schweiz): Abschrift von values/downloads.xml, erzeugt mit
+     tools/sprache_android_pruefen.py mit dem Schalter „schreiben“.
+     Nicht von Hand ändern. -->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="Typos">
+    <string name="dl_qualitaet">Qualität</string>
+    <string name="dl_original">Original</string>
+    <string name="dl_original_sofort">Originaldatei, sofort</string>
+    <string name="dl_etwa_x">etwa %1$s</string>
+    <string name="dl_wann">Wann?</string>
+    <string name="dl_dringend">Dringend</string>
+    <string name="dl_dringend_text">Sofort vorbereiten</string>
+    <string name="dl_hat_zeit">Hat Zeit</string>
+    <string name="dl_hat_zeit_text">Nachts vorbereiten, wenn der Server sonst nichts zu tun hat</string>
+    <string name="dl_in_warteschlange">In Warteschlange</string>
+    <string name="dl_wird_vorbereitet_x">Wird vorbereitet %1$d %%</string>
+    <string name="dl_vorbereiten_gescheitert">Das Vorbereiten auf dem Server hat nicht geklappt.</string>
+    <string name="dl_auftrag_weg">Der Server hat den vorbereiteten Download nicht mehr. Bitte noch einmal herunterladen.</string>
+</resources>

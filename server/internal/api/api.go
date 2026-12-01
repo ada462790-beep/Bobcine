@@ -86,6 +86,8 @@ type Server struct {
 	// mit einem Film (reihe_einzeln.go).
 	reihenKurz     reihenTMDbKurz
 	reihenVorholen reihenVorholen
+	// Vorbereitete Downloads in wählbarer Qualität (download_vorbereiten.go).
+	vorbereitet dlVorbereitung
 }
 
 // SetzeGrund gibt den Kontext, der beim Herunterfahren endet.
@@ -432,6 +434,7 @@ func (s *Server) Handler() http.Handler {
 
 	// Handbearbeitung, Sammlungen, Übernahme, Untertitel (routen_funktionen.go).
 	s.routenFunktionen(mux)
+	s.routenDownloads(mux)
 
 	// JSON und Text gepackt, wo der Client es versteht (kompression.go).
 	return kompression(s.withCommonHeaders(vorrang(s.messen(mux))))

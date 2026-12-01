@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Bobine — eigener Streaming-Server fürs Heimnetz. AGPL-3.0-only.
+     English (United States): prepared downloads. -->
+<resources>
+    <string name="dl_qualitaet">Quality</string>
+    <string name="dl_original">Original</string>
+    <string name="dl_original_sofort">Original file, right away</string>
+    <string name="dl_etwa_x">about %1$s</string>
+    <string name="dl_wann">When?</string>
+    <string name="dl_dringend">Urgent</string>
+    <string name="dl_dringend_text">Prepare right away</string>
+    <string name="dl_hat_zeit">No Rush</string>
+    <string name="dl_hat_zeit_text">Prepare overnight, when the server has nothing else to do</string>
+    <string name="dl_in_warteschlange">Queued</string>
+    <string name="dl_wird_vorbereitet_x">Preparing %1$d%%</string>
+    <string name="dl_vorbereiten_gescheitert">Preparing the file on the server didn’t work.</string>
+    <string name="dl_auftrag_weg">The server no longer has the prepared download. Please download it again.</string>
+</resources>

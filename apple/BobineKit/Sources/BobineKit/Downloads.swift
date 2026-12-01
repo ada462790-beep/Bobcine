@@ -27,7 +27,8 @@ import Observation
 /// Ein Download.
 public struct DownloadEintrag: Codable, Identifiable, Hashable, Sendable {
     public enum Zustand: String, Codable, Sendable {
-        case wartet, laeuft, fertig, fehler
+        /// `vorbereitung`: Der Server wandelt erst um (Vorbereiten.swift).
+        case wartet, laeuft, fertig, fehler, vorbereitung
     }
 
     /// Die Datei auf dem Server — zugleich die Kennung des Downloads.
@@ -53,6 +54,14 @@ public struct DownloadEintrag: Codable, Identifiable, Hashable, Sendable {
     /// Der Stand ist offline entstanden und noch nicht beim Server.
     public var standOffen: Bool
     public let angelegt: Date
+    /// Ein vorbereiteter Download: der Auftrag beim Server. Bleibt nach dem
+    /// Laden stehen, bis der Server die Datei weggeräumt hat.
+    public var auftragId: String?
+    /// „original" oder die Stufe (720p …); nil bei älteren Einträgen.
+    public var stufe: String?
+    public var dringend: Bool?
+    /// Wie weit der Server mit dem Umwandeln ist (0–100); nil = wartet noch.
+    public var vorbereitet: Int?
 
     public var id: String { fileId }
 
@@ -78,6 +87,7 @@ public struct DownloadEintrag: Codable, Identifiable, Hashable, Sendable {
     /// 0 bis 1 — für den Balken.
     public var anteil: Double {
         if zustand == .fertig { return 1 }
+        if zustand == .vorbereitung { return Double(vorbereitet ?? 0) / 100 }
         guard groesse > 0 else { return 0 }
         return min(1, max(0, Double(geladen) / Double(groesse)))
     }
@@ -186,8 +196,40 @@ public struct DownloadKatalog: Codable, Sendable, Equatable {
 
     /// Wie viel die laufenden noch brauchen werden.
     public var nochNoetig: Int64 {
-        eintraege.filter { $0.zustand == .wartet || $0.zustand == .laeuft }
+        eintraege.filter { $0.zustand == .wartet || $0.zustand == .laeuft || $0.zustand == .vorbereitung }
             .reduce(0) { $0 + max(0, $1.groesse - $1.geladen) }
+    }
+
+    /// Der Stand beim Server, solange er umwandelt.
+    public mutating func vorbereitung(_ fileId: String, prozent: Int?) {
+        aendern(fileId) {
+            $0.zustand = .vorbereitung
+            $0.vorbereitet = prozent
+            $0.fehler = nil
+        }
+    }
+
+    /// Der Server ist fertig; die Hintergrund-Sitzung lädt jetzt.
+    public mutating func vorbereitet(_ fileId: String) {
+        aendern(fileId) {
+            $0.zustand = .wartet
+            $0.vorbereitet = 100
+        }
+    }
+
+    /// Der Server hat die Datei weggeräumt (oder es gab keinen Auftrag).
+    public mutating func auftragErledigt(_ fileId: String) {
+        aendern(fileId) { $0.auftragId = nil }
+    }
+
+    /// Was beim Server nachzufragen ist: vorbereitete Downloads dieses
+    /// Profils, die noch umgewandelt werden oder fertig, aber noch nicht
+    /// weggeräumt sind.
+    public func offeneAuftraege(serverId: String, accountId: String) -> [DownloadEintrag] {
+        eintraege.filter {
+            $0.auftragId != nil && $0.serverId == serverId && $0.accountId == accountId
+                && ($0.zustand == .vorbereitung || $0.zustand == .fertig || $0.zustand == .fehler)
+        }
     }
 
     private mutating func aendern(_ fileId: String, _ f: (inout DownloadEintrag) -> Void) {
@@ -338,6 +380,93 @@ public final class Downloads {
         auftrag.taskDescription = datei.fileId
         auftrag.resume()
         return true
+    }
+
+    /// Eine kleinere Stufe beim Server bestellen. Die Datei kommt, sobald
+    /// der Server fertig ist und `nachsehen` es merkt. false bei einem Fehler
+    /// (dann steht er in `meldung`) oder wenn es den Download schon gibt.
+    @discardableResult
+    public func bestellen(item: Item, datei: DownloadDatei, stufe: DownloadStufe, dringend: Bool,
+                          client: APIClient, serverId: String, accountId: String) async -> Bool {
+        if stufe.istOriginal {
+            return await laden(item: item, datei: datei, client: client, serverId: serverId, accountId: accountId)
+        }
+        vorbereiten()
+        if let frei = Self.freierPlatz(), stufe.erwartet > 0, stufe.erwartet + katalog.nochNoetig > frei {
+            meldung = String(localized: "Auf diesem Gerät ist nicht genug Platz frei.", bundle: .bobineKit, locale: .bobine)
+            return false
+        }
+        let auftrag: DownloadAuftrag
+        do {
+            auftrag = try await client.downloadBestellen(fileId: datei.fileId, stufe: stufe.id, dringend: dringend)
+        } catch {
+            meldung = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
+            return false
+        }
+        var eintrag = DownloadEintrag(fileId: datei.fileId, item: item, serverId: serverId,
+                                      accountId: accountId, dateiname: auftrag.dateiname,
+                                      groesse: auftrag.groesse, hoehe: stufe.hoehe)
+        eintrag.auftragId = auftrag.id
+        eintrag.stufe = stufe.id
+        eintrag.dringend = dringend
+        eintrag.zustand = .vorbereitung
+        eintrag.vorbereitet = auftrag.zustand == .laeuft ? auftrag.prozent : nil
+        guard katalog.aufnehmen(eintrag) else { return false }
+        speichern()
+        await nachsehen(client: client, serverId: serverId, accountId: accountId)
+        return true
+    }
+
+    /// Beim Server nachfragen, wie weit die vorbereiteten Downloads sind.
+    /// Fertige werden geladen, geladene beim Server weggeräumt. Aufgerufen,
+    /// solange eine Ansicht mit Downloads offen ist, und beim Öffnen der App
+    /// — nie im Hintergrund: Der Server hält fertige Dateien drei Tage bereit.
+    public func nachsehen(client: APIClient, serverId: String, accountId: String) async {
+        vorbereiten()
+        for e in katalog.offeneAuftraege(serverId: serverId, accountId: accountId) {
+            guard let id = e.auftragId else { continue }
+            if e.zustand == .fertig {
+                // Geladen: die Datei beim Server wegräumen.
+                if (try? await client.downloadAuftragLoeschen(id: id)) != nil { katalog.auftragErledigt(e.fileId) }
+                continue
+            }
+            if e.zustand == .fehler { continue }
+            let auftrag: DownloadAuftrag?
+            do {
+                auftrag = try await client.downloadAuftrag(id: id)
+            } catch {
+                break // kein Netz — später noch einmal
+            }
+            guard let auftrag else {
+                katalog.gescheitert(e.fileId, fehler: String(localized: "Der Server hat den vorbereiteten Download nicht mehr. Bitte noch einmal laden.", bundle: .bobineKit, locale: .bobine))
+                katalog.auftragErledigt(e.fileId)
+                continue
+            }
+            switch auftrag.zustand {
+            case .wartet:
+                katalog.vorbereitung(e.fileId, prozent: nil)
+            case .laeuft:
+                katalog.vorbereitung(e.fileId, prozent: auftrag.prozent)
+            case .fehler:
+                katalog.gescheitert(e.fileId, fehler: String(localized: "Das Vorbereiten auf dem Server hat nicht geklappt.", bundle: .bobineKit, locale: .bobine))
+            case .fertig:
+                guard let anfrage = await client.vorbereitetAnfrage(auftrag) else { continue }
+                katalog.vorbereitet(e.fileId)
+                let a = sitzungHolen().downloadTask(with: anfrage)
+                a.taskDescription = e.fileId
+                a.resume()
+            }
+        }
+        speichern()
+    }
+
+    /// Abbrechen oder löschen — die Datei ist danach weg. Mit `client` wird
+    /// auch ein vorbereiteter Auftrag beim Server abgebrochen.
+    public func loeschen(_ fileId: String, client: APIClient) {
+        if let id = katalog[fileId]?.auftragId {
+            Task { try? await client.downloadAuftragLoeschen(id: id) }
+        }
+        loeschen(fileId)
     }
 
     /// Abbrechen oder löschen — die Datei ist danach weg.

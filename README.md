@@ -825,7 +825,12 @@ gross".
 nach einer fertigen; Gesehen für Folge, Staffel oder ganze Serie;
 Vorschaubilder beim Spulen; Untertitel suchen und herunterladen
 (OpenSubtitles, Schlüssel in der Verwaltung); Downloads für unterwegs, wenn
-die Verwaltung sie erlaubt.
+die Verwaltung sie erlaubt — als Originaldatei oder kleiner (1080p, 720p,
+480p, nie grösser als das Original). Kleinere Fassungen bereitet der Server
+vor: „Dringend“ sofort, „Hat Zeit“ nachts zwischen 01 und 07 Uhr. Jedes
+Profil sieht nur seine eigenen Aufträge; die Verwaltung sieht nur, wie viele
+es sind und wie viel Platz sie belegen. Fertige Dateien liegen höchstens
+drei Tage bereit und verschwinden, sobald sie abgeholt sind.
 
 **Eigene Sammlungen** („Weihnachtsfilme“, „Marvel in Reihenfolge“) neben
 den automatisch erkannten Filmreihen.
@@ -999,6 +1004,7 @@ und wo beide stehen, gilt `BOBINE_…`.
 | `BOBINE_DATA` | `--data` | `/data` im Container, sonst der Konfigurationsordner des Systems | Datenbank, Poster, Zwischenspeicher, Sicherungen |
 | `BOBINE_UMWANDLUNG_DIR` | — | der Datenordner | Wohin die Zwischendateien beim Umwandeln kommen. Auf einem schwachen NAS gern in den Arbeitsspeicher: `tmpfs` (in der Compose-Datei vorbereitet) und `BOBINE_UMWANDLUNG_DIR=/umwandlung` |
 | `BOBINE_MAX_UMWANDLUNGEN` | — | nach Rechner: ohne Hardware `1` bei höchstens zwei Kernen, `2` bis sieben Kerne, darüber ein Viertel der Kerne; mit Hardware-Beschleunigung `4` (auf zwei Kernen `2`) | Wie viele Filme gleichzeitig umgewandelt werden dürfen. Auf einem ARM-NAS ohne Hardware eher `1` |
+| `BOBINE_DOWNLOAD_PLATZ_GB` | — | `50` | Wie viel Platz vorbereitete Downloads (kleinere Fassungen zum Mitnehmen) zusammen belegen dürfen. Sie liegen im Datenordner (`downloads-vorbereitet`) |
 | `BOBINE_HARDWARE` | — | `auto` | Hardware-Beschleunigung: `auto`, `aus`, `vaapi`, `qsv` oder `nvenc`. Hat Vorrang vor der Einstellung in der Verwaltung (Umwandeln) |
 | `BOBINE_VAAPI_GERAET` | — | `/dev/dri/renderD128` | Welches Grafikgerät VAAPI nutzt, falls es mehrere gibt |
 | `BOBINE_FFMPEG`, `BOBINE_FFPROBE` | `--ffmpeg`, `--ffprobe` | `ffmpeg`, `ffprobe` | Pfad zu FFmpeg (im Abbild schon dabei) |

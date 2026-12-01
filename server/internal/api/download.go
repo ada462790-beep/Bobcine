@@ -100,6 +100,8 @@ func (s *Server) downloadInfo(w http.ResponseWriter, r *http.Request) {
 		Dateiname string `json:"dateiname"`
 		Groesse   int64  `json:"groesse"`
 		Hoehe     int    `json:"hoehe"`
+		// Stufen: Original und kleinere Fassungen (download_vorbereiten.go).
+		Stufen []dlStufeInfo `json:"stufen"`
 	}
 	dateien := []datei{}
 	if lim.AllowDownload {
@@ -109,10 +111,11 @@ func (s *Server) downloadInfo(w http.ResponseWriter, r *http.Request) {
 				continue
 			}
 			dateien = append(dateien, datei{FileID: f.ID, Dateiname: filepath.Base(f.Path),
-				Groesse: f.SizeBytes, Hoehe: f.Height})
+				Groesse: f.SizeBytes, Hoehe: f.Height, Stufen: downloadStufen(&f)})
 		}
 	}
-	ok(w, map[string]any{"erlaubt": lim.AllowDownload, "dateien": dateien})
+	ok(w, map[string]any{"erlaubt": lim.AllowDownload, "dateien": dateien,
+		"vorbereiten": lim.AllowDownload && s.dlMoeglich()})
 }
 
 // bzOhneDownload: Für dieses Kinderprofil gilt eine Bildschirmzeit mit
