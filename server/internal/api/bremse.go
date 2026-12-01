@@ -24,6 +24,7 @@ package api
 
 import (
 	"net/http"
+	"strings"
 	"sync"
 	"time"
 )
@@ -31,9 +32,12 @@ import (
 type bremse struct {
 	mu   sync.Mutex
 	nach map[string]*bremsStand
-	// aussen: Zeitpunkte der Fehlversuche von unterwegs, für die gemeinsame
-	// Obergrenze (bremseAussen).
-	aussen []time.Time
+	// aussen: Zeitpunkte der Fehlversuche von unterwegs je gemeinsamer
+	// Obergrenze (Schlüssel mit „aussen:", etwa bremseAussen).
+	aussen map[string][]time.Time
+	// unterwegsFehl: Fehlversuche von unterwegs je Profil (Schlüssel mit
+	// „:unterwegs") in den letzten 24 Stunden — für unterwegsTagesGrenze.
+	unterwegsFehl map[string][]time.Time
 }
 
 // Von unterwegs kommen alle über den Vermittler (oder einen Reverse-Proxy)
@@ -41,14 +45,44 @@ type bremse struct {
 // alle: Drei Fehlversuche eines Fremden sperrten jede Anmeldung von
 // unterwegs, mit wachsender Pause bis zu einer Stunde. Darum gilt von
 // unterwegs statt des Absenders nur eine grosszügige gemeinsame
-// Obergrenze für Fehlversuche (gegen Durchprobieren über viele Profile
-// und Namen hinweg und gegen Rechenlast); gebremst wird sonst je Profil
+// Obergrenze für Fehlversuche (gegen Durchprobieren über viele Namen
+// hinweg und gegen Rechenlast); gebremst wird sonst je Profil
 // (profilBremse) bzw. je Konto. Erfolge zählen nicht und setzen nichts
 // zurück; eine laufende Anfrage reserviert hier nichts.
+//
+// Die Obergrenze ist kein Werkzeug zum Aussperren: Ist sie voll, weist
+// sie nur Versuche ab, bei denen kein bekanntes Profil und kein Konto
+// mitgebremst wird (unbekannte Profilnamen — die ohnehin nie passen).
+// Bekannte Profile laufen weiter über ihre eigene Bremse.
 const (
-	bremseAussen      = "aussen:alle"
-	aussenFenster     = 10 * time.Minute
-	aussenFehlJeFenst = 300
+	bremseAussen          = "aussen:alle"
+	bremseAussenEinladung = "aussen:einladung"
+	aussenFenster         = 10 * time.Minute
+	aussenFehlJeFenst     = 300
+)
+
+// Von unterwegs höchstens so viele Fehlversuche je Profil in 24 Stunden.
+// Danach lässt sich das Profil nur noch zu Hause anmelden — wer über viele
+// Profile hinweg PINs rät, kommt so je Profil nicht weit, und die
+// wachsende Pause allein liesse über Tage hinweg doch einige hundert
+// Versuche zu. Zu Hause gilt weiter nur die Bremse für zu Hause.
+const (
+	unterwegsTagesGrenze = 10
+	unterwegsTag         = 24 * time.Hour
+)
+
+// nurZuHauseText: die Meldung, wenn ein Profil nach zu vielen
+// Fehlversuchen von unterwegs nur noch zu Hause aufgeht.
+const nurZuHauseText = "Zu viele falsche Versuche von unterwegs – dieses Profil lässt sich für bis zu 24 Stunden nur noch zu Hause anmelden."
+
+// Warum ein Versuch abgewiesen wurde.
+type bremsGrund int
+
+const (
+	bremsFrei       bremsGrund = iota
+	bremsPause                 // eigene Pause oder es läuft schon ein Versuch
+	bremsObergrenze            // gemeinsame Obergrenze von unterwegs voll
+	bremsNurZuHause            // zu viele Fehlversuche von unterwegs in 24 h
 )
 
 type bremsStand struct {
@@ -58,7 +92,22 @@ type bremsStand struct {
 	zuletzt time.Time
 }
 
-func neueBremse() *bremse { return &bremse{nach: map[string]*bremsStand{}} }
+func neueBremse() *bremse {
+	return &bremse{nach: map[string]*bremsStand{}, aussen: map[string][]time.Time{},
+		unterwegsFehl: map[string][]time.Time{}}
+}
+
+func istObergrenze(k string) bool { return strings.HasPrefix(k, "aussen:") }
+
+// bekannterSchluessel: ein Schlüssel für ein bestimmtes Profil oder Konto
+// (nicht die gemeinsame Obergrenze, nicht ein unbekannter Profilname).
+func bekannterSchluessel(k string) bool {
+	return k != "" && !istObergrenze(k) && !strings.HasPrefix(k, "profil:?")
+}
+
+func istUnterwegsProfil(k string) bool {
+	return strings.HasPrefix(k, "profil:") && strings.HasSuffix(k, ":unterwegs")
+}
 
 // pause ist die Wartezeit nach n Fehlversuchen.
 func pause(n int) time.Duration {
@@ -75,14 +124,36 @@ func pause(n int) time.Duration {
 // anfangen reserviert einen Versuch für alle Schlüssel. Geht es nicht,
 // kommt zurück, wie lange noch zu warten ist (0 = gerade läuft schon einer).
 func (b *bremse) anfangen(schluessel ...string) (bool, time.Duration) {
+	grund, warte := b.versuchen(schluessel...)
+	return grund == bremsFrei, warte
+}
+
+// versuchen ist anfangen mit Grund der Abweisung.
+func (b *bremse) versuchen(schluessel ...string) (bremsGrund, time.Duration) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	jetzt := time.Now()
 	b.aufraeumen(jetzt)
+	bekannt := false
 	for _, k := range schluessel {
-		if k == bremseAussen {
-			if voll, warte := b.aussenVoll(jetzt); voll {
-				return false, warte
+		if bekannterSchluessel(k) {
+			bekannt = true
+		}
+	}
+	for _, k := range schluessel {
+		if istUnterwegsProfil(k) {
+			if fehl := b.tagesFehl(k, jetzt); len(fehl) >= unterwegsTagesGrenze {
+				return bremsNurZuHause, fehl[len(fehl)-unterwegsTagesGrenze].Add(unterwegsTag).Sub(jetzt)
+			}
+		}
+	}
+	for _, k := range schluessel {
+		if istObergrenze(k) {
+			if bekannt {
+				continue
+			}
+			if voll, warte := b.aussenVoll(k, jetzt); voll {
+				return bremsObergrenze, warte
 			}
 			continue
 		}
@@ -91,14 +162,14 @@ func (b *bremse) anfangen(schluessel ...string) (bool, time.Duration) {
 			continue
 		}
 		if st.laeuft {
-			return false, time.Second
+			return bremsPause, time.Second
 		}
 		if jetzt.Before(st.bis) {
-			return false, st.bis.Sub(jetzt)
+			return bremsPause, st.bis.Sub(jetzt)
 		}
 	}
 	for _, k := range schluessel {
-		if k == bremseAussen || k == "" {
+		if istObergrenze(k) || k == "" {
 			continue
 		}
 		st := b.nach[k]
@@ -108,22 +179,26 @@ func (b *bremse) anfangen(schluessel ...string) (bool, time.Duration) {
 		}
 		st.laeuft, st.zuletzt = true, jetzt
 	}
-	return true, 0
+	return bremsFrei, 0
 }
 
 // beenden gibt die Versuche frei und zählt einen Fehlversuch oder setzt
-// zurück.
+// zurück. Die Zähler von unterwegs (Obergrenze, 24 Stunden je Profil)
+// setzt ein Erfolg nicht zurück.
 func (b *bremse) beenden(erfolg bool, schluessel ...string) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	jetzt := time.Now()
 	for _, k := range schluessel {
-		if k == bremseAussen {
+		if istObergrenze(k) {
 			if !erfolg {
-				b.aussenVoll(jetzt) // räumt das Fenster auf
-				b.aussen = append(b.aussen, jetzt)
+				b.aussenVoll(k, jetzt) // räumt das Fenster auf
+				b.aussen[k] = append(b.aussen[k], jetzt)
 			}
 			continue
+		}
+		if !erfolg && istUnterwegsProfil(k) {
+			b.unterwegsFehl[k] = append(b.tagesFehl(k, jetzt), jetzt)
 		}
 		st := b.nach[k]
 		if st == nil {
@@ -139,17 +214,35 @@ func (b *bremse) beenden(erfolg bool, schluessel ...string) {
 	}
 }
 
-// aussenVoll (unter b.mu): Ist die gemeinsame Obergrenze für unterwegs
-// erreicht? Wenn ja, wie lange noch, bis der älteste Fehlversuch aus dem
-// Fenster fällt.
-func (b *bremse) aussenVoll(jetzt time.Time) (bool, time.Duration) {
-	frisch := b.aussen[:0]
-	for _, t := range b.aussen {
+// tagesFehl (unter b.mu): die Fehlversuche von unterwegs für ein Profil
+// in den letzten 24 Stunden; ältere werden dabei vergessen.
+func (b *bremse) tagesFehl(k string, jetzt time.Time) []time.Time {
+	alt := b.unterwegsFehl[k]
+	frisch := alt[:0]
+	for _, t := range alt {
+		if jetzt.Sub(t) < unterwegsTag {
+			frisch = append(frisch, t)
+		}
+	}
+	if len(frisch) == 0 {
+		delete(b.unterwegsFehl, k)
+		return nil
+	}
+	b.unterwegsFehl[k] = frisch
+	return frisch
+}
+
+// aussenVoll (unter b.mu): Ist die gemeinsame Obergrenze k erreicht? Wenn
+// ja, wie lange noch, bis der älteste Fehlversuch aus dem Fenster fällt.
+func (b *bremse) aussenVoll(k string, jetzt time.Time) (bool, time.Duration) {
+	alt := b.aussen[k]
+	frisch := alt[:0]
+	for _, t := range alt {
 		if jetzt.Sub(t) < aussenFenster {
 			frisch = append(frisch, t)
 		}
 	}
-	b.aussen = frisch
+	b.aussen[k] = frisch
 	if len(frisch) < aussenFehlJeFenst {
 		return false, 0
 	}
@@ -158,12 +251,16 @@ func (b *bremse) aussenVoll(jetzt time.Time) (bool, time.Duration) {
 
 // aufraeumen vergisst Schlüssel, die seit einem Tag ruhig sind.
 func (b *bremse) aufraeumen(jetzt time.Time) {
-	if len(b.nach) < 1000 {
-		return
+	if len(b.nach) >= 1000 {
+		for k, st := range b.nach {
+			if !st.laeuft && jetzt.Sub(st.zuletzt) > 24*time.Hour {
+				delete(b.nach, k)
+			}
+		}
 	}
-	for k, st := range b.nach {
-		if !st.laeuft && jetzt.Sub(st.zuletzt) > 24*time.Hour {
-			delete(b.nach, k)
+	if len(b.unterwegsFehl) >= 1000 {
+		for k := range b.unterwegsFehl {
+			b.tagesFehl(k, jetzt)
 		}
 	}
 }

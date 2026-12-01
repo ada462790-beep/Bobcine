@@ -1066,9 +1066,12 @@ func (s *Server) dlVerwaltung(w http.ResponseWriter, r *http.Request) {
 		nacht = &n
 	}
 	v.mu.Unlock()
+	// Laufende Umwandlungen der Wiedergaben nur grob, als Stufe aus dem
+	// Fünf-Minuten-Wert wie „Gerade aktiv" (last_grob.go); die
+	// vorbereiteten Downloads (laufend) stehen ohnehin oben.
 	umwandlungen := 0
 	if s.live != nil {
-		umwandlungen = s.live.Load().Transcodes
+		umwandlungen = s.grobeLast().Transcodes
 	}
 	ok(w, map[string]any{
 		"wartenDringend":  dringend,

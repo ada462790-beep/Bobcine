@@ -19,6 +19,7 @@ import (
 	"fmt"
 	"regexp"
 	"strings"
+	"sync"
 	"time"
 	"unicode/utf8"
 
@@ -510,6 +511,16 @@ func hashSecret(secret string) (salt, hash []byte, err error) {
 func Blindrechnen(secret string) {
 	_, _ = pbkdf2.Key(sha256.New, secret, []byte("bobine-blind-salz"), pbkdf2Rounds, 32)
 }
+
+var blindDauer = sync.OnceValue(func() time.Duration {
+	t := time.Now()
+	Blindrechnen("")
+	return time.Since(t)
+})
+
+// BlindDauer: wie lange Blindrechnen etwa dauert (einmal gemessen). Für
+// Antworten, die so lange brauchen sollen wie eine Prüfung, ohne zu rechnen.
+func BlindDauer() time.Duration { return blindDauer() }
 
 // CheckSecret prüft PIN oder Passwort in gleichbleibender Zeit.
 func (s *Store) CheckSecret(ctx context.Context, id, secret string) error {

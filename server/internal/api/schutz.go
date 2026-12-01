@@ -78,8 +78,12 @@ func (s *Server) meineSperre(w http.ResponseWriter, r *http.Request) {
 	// (profilBremse). Mit einem eigenen Zähler bekäme, wer ein offenes
 	// Profil vor sich hat, doppelt so viele Versuche am PIN.
 	schluessel := s.profilBremse(r, acc.ID, "")
-	frei, warte := s.bremse.anfangen(schluessel...)
-	if !frei {
+	grund, warte := s.bremse.versuchen(schluessel...)
+	if grund == bremsNurZuHause {
+		failCode(w, http.StatusForbidden, "nur_zu_hause_anmelden", nurZuHauseText)
+		return
+	}
+	if grund != bremsFrei {
 		fail(w, http.StatusTooManyRequests, wartetext(w, warte))
 		return
 	}
@@ -270,9 +274,10 @@ func (s *Server) pinHinweis(ctx context.Context, accountID string) (time.Time, b
 //
 // Köpfe wie X-Forwarded-For können eine Anfrage nur in den Zähler
 // „unterwegs" schieben, nie zurück in den Zähler „direkt". Wer zu Hause
-// ausgesperrt ist und den Kopf mitschickt, landet zwar im anderen Zähler,
-// bleibt aber am Zähler seines Absenders (quelle, die echte Adresse der
-// Verbindung) hängen.
+// ausgesperrt ist und den Kopf mitschickt, landet im Zähler „unterwegs"
+// — und der erlaubt je Profil höchstens unterwegsTagesGrenze
+// Fehlversuche in 24 Stunden (bremse.go); danach geht das Profil nur noch
+// zu Hause auf.
 // name: wenn das Profil (von unterwegs) nur über den Namen bekannt ist.
 func (s *Server) profilBremse(r *http.Request, id, name string) []string {
 	weg := ":direkt"

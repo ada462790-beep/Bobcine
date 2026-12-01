@@ -200,18 +200,40 @@ func TestCodeVonUnterwegs(t *testing.T) {
 	if w.Code != 202 {
 		t.Fatalf("nach dem Prüfen schon freigegeben: %d", w.Code)
 	}
-	gebremst := false
+	// Volle Liste: Die älteste offene Anfrage weicht der neuen, statt dass
+	// neue abgelehnt werden — der schon geprüfte Code bleibt aber.
+	abfragen := func(geheim string) int {
+		r := httptest.NewRequest("GET", "/api/v1/code/"+geheim, nil)
+		r.Host = "localhost"
+		w := httptest.NewRecorder()
+		aussen.ServeHTTP(w, r)
+		return w.Code
+	}
+	_, zweit := start()
 	for i := 0; i < codeAussenOffen+5; i++ {
-		if c, _ := start(); c == 429 {
-			gebremst = true
-			break
+		if c, _ := start(); c != 200 {
+			t.Fatalf("Anfrage %d bei voller Liste abgelehnt: %d", i, c)
 		}
 	}
-	if !gebremst {
-		t.Fatal("beliebig viele Codes von unterwegs")
+	if c := abfragen(zweit["geheim"].(string)); c != 410 {
+		t.Fatalf("älteste ungeprüfte Anfrage nicht verdrängt: %d", c)
+	}
+	if c := abfragen(erst["geheim"].(string)); c != 202 {
+		t.Fatalf("geprüfter Code verdrängt: %d", c)
 	}
 	codes.mu.Lock()
-	codes.nachCode, codes.nachGeh, codes.vonAussen = map[string]*codeAnfrage{}, map[string]*codeAnfrage{}, nil
+	offen := 0
+	for _, a := range codes.nachCode {
+		if a.aussen {
+			offen++
+		}
+	}
+	codes.mu.Unlock()
+	if offen > codeAussenOffen {
+		t.Fatalf("%d offene Anfragen von unterwegs", offen)
+	}
+	codes.mu.Lock()
+	codes.nachCode, codes.nachGeh = map[string]*codeAnfrage{}, map[string]*codeAnfrage{}
 	codes.mu.Unlock()
 }
 
@@ -532,8 +554,9 @@ func TestPinAendernTeiltBremse(t *testing.T) {
 	}
 }
 
-// Wer zu Hause ausgesperrt ist, kommt mit einem X-Forwarded-For-Kopf
-// nicht in einen frischen Zähler (Sicherheitsbericht N-1).
+// Wer zu Hause ausgesperrt ist, kommt mit einem X-Forwarded-For-Kopf nur
+// in den Zähler „unterwegs" des Profils — und der erlaubt höchstens
+// unterwegsTagesGrenze Fehlversuche in 24 Stunden (Sicherheitsbericht N-1).
 func TestBremseOhneUmwegUeberKopf(t *testing.T) {
 	h := newHarness(t)
 	lea, _ := h.st.CreateAccount(t.Context(), store.NewAccount{Name: "Lea", LockKind: "pin", Secret: "1234"})
@@ -556,8 +579,23 @@ func TestBremseOhneUmwegUeberKopf(t *testing.T) {
 	if c := versuch("1234", false); c != 429 {
 		t.Fatalf("zu Hause nicht gebremst: %d", c)
 	}
-	if c := versuch("1234", true); c != 429 {
-		t.Fatalf("mit X-Forwarded-For an der Bremse vorbei: %d", c)
+	for i := 0; i < unterwegsTagesGrenze; i++ {
+		h.api.bremse.mu.Lock()
+		for _, st := range h.api.bremse.nach {
+			st.bis = time.Time{}
+		}
+		h.api.bremse.mu.Unlock()
+		if c := versuch("0000", true); c != 401 {
+			t.Fatalf("Versuch %d mit X-Forwarded-For: %d", i, c)
+		}
+	}
+	h.api.bremse.mu.Lock()
+	for _, st := range h.api.bremse.nach {
+		st.bis = time.Time{}
+	}
+	h.api.bremse.mu.Unlock()
+	if c := versuch("1234", true); c != 403 {
+		t.Fatalf("mit X-Forwarded-For mehr als %d Versuche: %d", unterwegsTagesGrenze, c)
 	}
 }
 

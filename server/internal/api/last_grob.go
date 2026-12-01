@@ -17,9 +17,13 @@ package api
 // 10, 20, 50 — jeweils „mindestens so viele". Die Form bleibt dieselbe
 // (stream.Load), damit Web und Mac-App weiterlaufen.
 //
+// Derselbe Wert gilt für „wiedergaben" auf der Seite Updates
+// (/admin/update) und „umwandlungen" bei den Downloads (/admin/downloads).
+//
 // Nicht betroffen: die Liste unter „Aktive Wiedergaben" (dort beendet man
-// eine Wiedergabe, die den Server überlastet — sie muss aktuell sein und
-// zeigt ohnehin keine Personen) und die Warnung vor einem Update.
+// eine Wiedergabe, die den Server überlastet — sie muss aktuell sein;
+// DATENSCHUTZ.md sagt, was sie zeigt) und die Rückfrage vor einem Update
+// (409 „wiedergaben_laufen"), die nur kommt, wenn man aktualisiert.
 
 import (
 	"sync"

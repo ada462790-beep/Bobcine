@@ -49,6 +49,9 @@ type codeAnfrage struct {
 	// den Code freigibt, bekommt das gesagt — „gib mal diesen Code ein"
 	// ist ein beliebter Trick, um an ein fremdes Profil zu kommen.
 	aussen bool
+	// geprueft: jemand hat den Code schon eingegeben (Prüfen) — er wird
+	// nicht mehr verdrängt (aussenPlatz).
+	geprueft bool
 }
 
 type codeStelle struct {
@@ -56,46 +59,50 @@ type codeStelle struct {
 	nachCode map[string]*codeAnfrage
 	nachGeh  map[string]*codeAnfrage
 	fehl     map[string][]time.Time
-	// vonAussen: wann zuletzt Codes von unterwegs angefragt wurden. Von
-	// aussen kommen alle über denselben Weg (der Vermittler nennt die
-	// Adresse des Geräts nicht), und vor dem Koppeln hat ein Fernseher
-	// noch kein Konto — es gibt nichts, wonach sich je Gerät zählen liesse.
-	vonAussen []time.Time
 }
 
-// Von unterwegs: höchstens so viele offene Anfragen und so viele neue
-// in zehn Minuten. Ein Fernseher braucht eine. Die Grenzen sind bewusst
-// grosszügig: Sie sollen nur verhindern, dass jemand die Liste füllt, bis
-// zu Hause keiner mehr geht (die Anfragen von zu Hause zählen hier nicht)
-// — knapp bemessen, sperrte schon ein Fremder mit ein paar Dutzend
-// Anfragen jedes Koppeln von unterwegs. Raten hilft ohnehin nicht: Ein
-// Code öffnet nur das Profil dessen, der ihn freigibt, und das Freigeben
-// wird je Konto gebremst (codeFreigeben).
-const (
-	codeAussenOffen     = 60
-	codeAussenFenster   = 10 * time.Minute
-	codeAussenJeFenster = 200
-)
+// Von unterwegs: höchstens so viele offene Anfragen gleichzeitig. Ein
+// Fernseher braucht eine. Von aussen kommen alle über denselben Weg (der
+// Vermittler nennt die Adresse des Geräts nicht), und vor dem Koppeln hat
+// ein Fernseher noch kein Konto — es gibt nichts, wonach sich je Gerät
+// zählen liesse.
+//
+// Die Grenze hält die Liste klein, damit ein vertippter Code beim
+// Freigeben kaum je den eines Fremden trifft. Sie ist aber kein Werkzeug
+// zum Aussperren: Ist sie voll, weicht die älteste offene Anfrage von
+// unterwegs der neuen, statt dass jede neue abgelehnt wird. Wer dauernd
+// Codes anfragt, verkürzt so nur die Lebenszeit der eigenen und fremder
+// Codes von unterwegs — einen Code, den jemand schon zum Freigeben
+// eingegeben hat (Prüfen), verdrängt er nicht mehr. Die Anfragen von zu
+// Hause zählen hier nicht und werden nie verdrängt. Raten hilft ohnehin
+// nicht: Ein Code öffnet nur das Profil dessen, der ihn freigibt, und das
+// Freigeben wird je Konto gebremst (codeFreigeben).
+const codeAussenOffen = 60
 
-// aussenFrei prüft (unter c.mu) die Grenzen für eine Anfrage von unterwegs.
-func (c *codeStelle) aussenFrei(jetzt time.Time) bool {
-	frisch := c.vonAussen[:0]
-	for _, t := range c.vonAussen {
-		if jetzt.Sub(t) < codeAussenFenster {
-			frisch = append(frisch, t)
+// aussenPlatz macht (unter c.mu) Platz für eine Anfrage von unterwegs:
+// Ist die Grenze erreicht, fällt die älteste offene, noch nicht geprüfte
+// Anfrage von unterwegs weg. false: alle offenen sind schon geprüft.
+func (c *codeStelle) aussenPlatz(jetzt time.Time) bool {
+	offen := 0
+	var aeltester *codeAnfrage
+	for _, a := range c.nachCode {
+		if !a.aussen || a.accountID != "" || !jetzt.Before(a.bis) {
+			continue
+		}
+		offen++
+		if !a.geprueft && (aeltester == nil || a.bis.Before(aeltester.bis)) {
+			aeltester = a
 		}
 	}
-	c.vonAussen = frisch
-	if len(frisch) >= codeAussenJeFenster {
+	if offen < codeAussenOffen {
+		return true
+	}
+	if aeltester == nil {
 		return false
 	}
-	offen := 0
-	for _, a := range c.nachCode {
-		if a.aussen && a.accountID == "" && jetzt.Before(a.bis) {
-			offen++
-		}
-	}
-	return offen < codeAussenOffen
+	delete(c.nachCode, aeltester.code)
+	delete(c.nachGeh, aeltester.geheim)
+	return true
 }
 
 var codes = codeStelle{nachCode: map[string]*codeAnfrage{}, nachGeh: map[string]*codeAnfrage{}, fehl: map[string][]time.Time{}}
@@ -143,13 +150,10 @@ func (s *Server) codeStart(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusTooManyRequests, "gerade zu viele offene Anfragen")
 		return
 	}
-	if a.aussen {
-		if !codes.aussenFrei(time.Now()) {
-			codes.mu.Unlock()
-			fail(w, http.StatusTooManyRequests, "gerade zu viele Anfragen von unterwegs — bitte später noch einmal")
-			return
-		}
-		codes.vonAussen = append(codes.vonAussen, time.Now())
+	if a.aussen && !codes.aussenPlatz(time.Now()) {
+		codes.mu.Unlock()
+		fail(w, http.StatusTooManyRequests, "gerade zu viele Anfragen von unterwegs — bitte später noch einmal")
+		return
 	}
 	for {
 		a.code = sechsZiffern()
@@ -234,6 +238,7 @@ func (s *Server) codeFreigeben(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	geraet, art, aussen := a.geraet, a.art, a.aussen
+	a.geprueft = true
 	if in.Pruefen {
 		codes.mu.Unlock()
 		ok(w, map[string]any{"geraet": geraet, "art": art, "unterwegs": aussen})

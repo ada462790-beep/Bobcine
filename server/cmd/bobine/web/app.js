@@ -6046,7 +6046,7 @@ function viewAdminUpdate() {
         <div class="row" style="min-height:48px;gap:10px;flex-wrap:wrap">
           <button class="btn btn-pill btn-pill--fill zeilen-knopf" data-updpruefen>${tr('Jetzt prüfen')}</button>
           <a class="btn btn-pill btn-pill--fill zeilen-knopf" style="text-decoration:none" href="${esc(u.releaseSeite)}" target="_blank" rel="noopener">${tr('Alle Veröffentlichungen')}</a>
-          <span class="t-caption c-2" style="margin-left:auto">${u.wiedergaben ? tr('{n} Wiedergaben laufen', { n: u.wiedergaben }) : tr('gerade schaut niemand')}</span>
+          <span class="t-caption c-2" style="margin-left:auto">${u.wiedergaben ? tr('mindestens {n} Wiedergaben laufen', { n: u.wiedergaben }) : tr('gerade schaut niemand')}</span>
         </div></div></section>
 
     <form id="updform" style="margin-top:24px">

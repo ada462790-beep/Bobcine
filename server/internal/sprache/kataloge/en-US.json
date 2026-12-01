@@ -378,5 +378,6 @@
   "diese verbindung ist abgelaufen": "This connection has expired.",
   "gemeinsam schauen geht nur mit einem Film oder einer Folge": "Watch Together only works with a movie or an episode.",
   "hier geht es nur mit WebSocket": "This only works with a WebSocket.",
-  "verbindung von einer fremden seite abgelehnt": "Connection from another website refused."
+  "verbindung von einer fremden seite abgelehnt": "Connection from another website refused.",
+  "Zu viele falsche Versuche von unterwegs – dieses Profil lässt sich für bis zu 24 Stunden nur noch zu Hause anmelden.": "Too many wrong attempts from outside your home network – for up to 24 hours, this profile can only sign in at home."
 }

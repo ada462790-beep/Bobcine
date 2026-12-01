@@ -210,8 +210,20 @@ func (s *Server) unlock(w http.ResponseWriter, r *http.Request) {
 	// Gebremst wird je Profil, egal woher (profilBremse), und zusätzlich
 	// je Absender nach der echten Adresse der Verbindung.
 	schluessel := s.profilBremse(r, id, in.Name)
-	frei, warte := s.bremse.anfangen(schluessel...)
-	if !frei {
+	grund, warte := s.bremse.versuchen(schluessel...)
+	switch grund {
+	case bremsNurZuHause:
+		failCode(w, http.StatusForbidden, "nur_zu_hause_anmelden", nurZuHauseText)
+		return
+	case bremsObergrenze:
+		// Nur unbekannte Namen landen hier (bremse.go) — sie passen ohnehin
+		// nie. Dieselbe Antwort wie bei einem falschen PIN, ohne zu rechnen,
+		// damit sich an der vollen Obergrenze nicht ablesen lässt, welche
+		// Namen es gibt.
+		time.Sleep(400*time.Millisecond + store.BlindDauer())
+		failCode(w, http.StatusUnauthorized, "falsch", falsch)
+		return
+	case bremsPause:
 		fail(w, http.StatusTooManyRequests, wartetext(w, warte))
 		return
 	}
@@ -342,8 +354,8 @@ func (s *Server) redeemInvite(w http.ResponseWriter, r *http.Request) {
 	// lohnt nicht, und ein gemeinsamer Zähler liesse Fremde jede
 	// Einladung von unterwegs blockieren.
 	einladungsSchluessel := "einladung:" + quelle(r)
-	if q := quelle(r); q == bremseAussen {
-		einladungsSchluessel = q
+	if quelle(r) == bremseAussen {
+		einladungsSchluessel = bremseAussenEinladung
 	}
 	frei, warte := s.bremse.anfangen(einladungsSchluessel)
 	if !frei {

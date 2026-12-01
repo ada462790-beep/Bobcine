@@ -71,9 +71,9 @@
   "one": "{n} Wiedergabe",
   "other": "{n} Wiedergaben"
  },
- "{n} Wiedergaben laufen": {
-  "one": "{n} Wiedergabe läuft",
-  "other": "{n} Wiedergaben laufen"
+ "mindestens {n} Wiedergaben laufen": {
+  "one": "mindestens {n} Wiedergabe läuft",
+  "other": "mindestens {n} Wiedergaben laufen"
  },
  "{n} Wiedergaben laufen gerade": {
   "one": "{n} Wiedergabe läuft gerade",

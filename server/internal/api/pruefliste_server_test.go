@@ -352,10 +352,20 @@ func TestFernBremseGemeinsameObergrenze(t *testing.T) {
 		t.Fatal("vor der Obergrenze gesperrt")
 	}
 	b.beenden(false, bremseAussen)
-	frei, warte := b.anfangen(bremseAussen, "profil:x:unterwegs")
-	if frei || warte <= 0 || warte > aussenFenster {
-		t.Fatalf("Obergrenze: frei=%v warte=%v", frei, warte)
+	// Voll: abgewiesen wird nur ein unbekannter Name; ein bekanntes Profil
+	// läuft weiter über seine eigene Bremse.
+	grund, warte := b.versuchen(bremseAussen, "profil:?niemand:unterwegs")
+	if grund != bremsObergrenze || warte <= 0 || warte > aussenFenster {
+		t.Fatalf("Obergrenze: grund=%v warte=%v", grund, warte)
 	}
+	if frei, _ := b.anfangen(bremseAussen, "profil:lea:unterwegs"); !frei {
+		t.Fatal("volle Obergrenze sperrt ein bekanntes Profil aus")
+	}
+	b.beenden(true, bremseAussen, "profil:lea:unterwegs")
+	if frei, _ := b.anfangen(bremseAussen, "verwaltung:lea"); !frei {
+		t.Fatal("volle Obergrenze sperrt ein Konto aus")
+	}
+	b.beenden(true, bremseAussen, "verwaltung:lea")
 	// Ein Erfolg setzt die gemeinsame Grenze nicht zurück.
 	b.beenden(true, bremseAussen)
 	if frei, _ := b.anfangen(bremseAussen); frei {
@@ -363,8 +373,8 @@ func TestFernBremseGemeinsameObergrenze(t *testing.T) {
 	}
 	// Nach dem Fenster ist sie wieder offen.
 	b.mu.Lock()
-	for i := range b.aussen {
-		b.aussen[i] = b.aussen[i].Add(-aussenFenster)
+	for i := range b.aussen[bremseAussen] {
+		b.aussen[bremseAussen][i] = b.aussen[bremseAussen][i].Add(-aussenFenster)
 	}
 	b.mu.Unlock()
 	if frei, _ := b.anfangen(bremseAussen); !frei {
@@ -397,7 +407,7 @@ func TestKoppelnVonUnterwegsNichtSchnellVoll(t *testing.T) {
 	h := newHarness(t)
 	defer func() {
 		codes.mu.Lock()
-		codes.nachCode, codes.nachGeh, codes.vonAussen = map[string]*codeAnfrage{}, map[string]*codeAnfrage{}, nil
+		codes.nachCode, codes.nachGeh = map[string]*codeAnfrage{}, map[string]*codeAnfrage{}
 		codes.mu.Unlock()
 	}()
 	for i := 0; i < 30; i++ {

@@ -1700,9 +1700,9 @@
   "one": "{n} stream",
   "other": "{n} streams"
  },
- "{n} Wiedergaben laufen": {
-  "one": "{n} stream playing",
-  "other": "{n} streams playing"
+ "mindestens {n} Wiedergaben laufen": {
+  "one": "at least {n} stream playing",
+  "other": "at least {n} streams playing"
  },
  "{n} Wiedergaben laufen gerade": {
   "one": "{n} stream is playing right now",
