@@ -169,7 +169,7 @@ a{color:var(--accent);text-decoration:none}a:hover{color:#4aa3ff}
 .avatar{text-shadow:0 1px 3px rgba(0,0,0,.35)}
 .nav-sel-label{color:#4aa3ff}
 
-/* ===== v3.2 collapsible sidebar: 64 px icon rail, expands to 220 on hover/focus (or .is-open) ===== */
+/* ===== v3.2 collapsible sidebar: 64 px icon rail or 220 px open — per arrow (.sidebar--zu / .is-open), not per hover ===== */
 .sidebar{width:64px;padding:10px;overflow:hidden;z-index:5;transition:width .35s var(--ease),background-color .35s var(--ease)}
 .sidebar .nav,.sidebar .sidebar-search,.sidebar .sidebar-mark,.sidebar .section-h{white-space:nowrap;transition:color .25s var(--ease)}
 .sidebar .nav{padding:0 13px;flex:none}
@@ -177,16 +177,11 @@ a{color:var(--accent);text-decoration:none}a:hover{color:#4aa3ff}
 .sidebar .sidebar-search svg{flex:none;color:var(--label-2)}
 .sidebar .section-h{position:relative}
 .sidebar .section-h::after{content:"";position:absolute;left:12px;width:20px;top:50%;height:1px;background:var(--hair);opacity:0;transition:opacity .25s var(--ease)}
-/* collapsed state: labels hidden, icons stay exactly where they are */
-.sidebar:not(.is-open):not(:hover):not(:focus-within) :is(.nav,.sidebar-search,.sidebar-mark,.section-h){color:transparent}
-.sidebar:not(.is-open):not(:hover):not(:focus-within) .section-h::after{opacity:1}
-/* Von Hand zugeklappt heisst zugeklappt — auch unter der Maus. Sonst
-   klappt die Leiste beim Vorbeifahren wieder auf, und der Pfeil, den
-   man gerade gedrückt hat, scheint nichts getan zu haben. */
+/* Zugeklappt: Beschriftungen unsichtbar, die Symbole bleiben, wo sie sind — auch unter der Maus. */
 .sidebar--zu :is(.nav,.sidebar-search,.sidebar-mark,.section-h){color:transparent}
 .sidebar--zu .section-h::after{opacity:1}
 /* open state */
-.sidebar:is(.is-open,:hover,:focus-within):not(.sidebar--zu){width:220px;background:rgba(22,22,26,.86);-webkit-backdrop-filter:blur(44px) saturate(150%) brightness(.55);backdrop-filter:blur(44px) saturate(150%) brightness(.55);box-shadow:inset 0 1px 0 rgba(255,255,255,.12),inset 0 0 0 .5px rgba(255,255,255,.07),12px 0 40px rgba(0,0,0,.45)}
+.sidebar.is-open{width:220px;background:rgba(22,22,26,.86);-webkit-backdrop-filter:blur(44px) saturate(150%) brightness(.55);backdrop-filter:blur(44px) saturate(150%) brightness(.55);box-shadow:inset 0 1px 0 rgba(255,255,255,.12),inset 0 0 0 .5px rgba(255,255,255,.07),12px 0 40px rgba(0,0,0,.45)}
 @media (prefers-reduced-motion:reduce){.sidebar{transition:none}}
 
 /* ===== v3.3 watched check, personal rating, collections, playlists ===== */
@@ -214,7 +209,7 @@ a{color:var(--accent);text-decoration:none}a:hover{color:#4aa3ff}
 .lumen.light .glass::before{background:linear-gradient(180deg,rgba(255,255,255,.95),rgba(255,255,255,.25) 42%,rgba(255,255,255,.6))}
 .lumen.light .glass--regular{background:rgba(255,255,255,.66);-webkit-backdrop-filter:blur(26px) saturate(180%);backdrop-filter:blur(26px) saturate(180%)}
 .lumen.light .glass--thick{background:rgba(250,250,252,.88);-webkit-backdrop-filter:blur(44px) saturate(180%);backdrop-filter:blur(44px) saturate(180%)}
-.lumen.light .sidebar:is(.is-open,:hover,:focus-within):not(.sidebar--zu){background:rgba(250,250,252,.92)}
+.lumen.light .sidebar.is-open{background:rgba(250,250,252,.92)}
 .lumen.light .btn-primary{background:#1d1d1f;color:#fff}
 .lumen.light .star-off{color:rgba(60,60,67,.25)}
 .lumen.light .switch[aria-checked=false]{background:rgba(120,120,128,.20)}

@@ -37,9 +37,18 @@ export const U = {};
 export const escH = s => String(s ?? '').replace(/[\u202A-\u202E\u2066-\u2069]/g, '').replace(/[&<>"']/g,
   c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-/* Verwaltung nur am Schreibtisch: mit Maus oder Trackpad, nicht auf einem
-   Touch-Gerät. Dieselbe Frage, die app.js für die Vorschau stellt. */
-export const amSchreibtisch = () => matchMedia('(hover: hover) and (pointer: fine)').matches;
+/* Ein Gerät nur mit Finger: Handy, iPad, Tablet — auch quer. Entschieden
+   wird nach der Eingabeart, nicht nach der Breite: ein iPad quer ist
+   breiter als mancher Laptop. iPadOS gibt sich als Mac aus; einen Mac mit
+   Berührungsbildschirm gibt es aber nicht. */
+export function nurBeruehrung() {
+  try { if (matchMedia('(pointer: coarse) and (hover: none)').matches) return true; } catch {}
+  return /Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1;
+}
+/* Verwaltung nur am Schreibtisch: Web am Computer und die Windows-App,
+   nicht Handy oder Tablet. Eine Frage für alle Stellen (app.js fragt
+   über verwaltungHier dasselbe). */
+export const amSchreibtisch = () => !nurBeruehrung();
 
 /* fenster öffnet einen Dialog. Zurück kommt das Element; inhalt(el) füllt
    es (und darf es später neu füllen). Beim Schliessen: zu(). */
