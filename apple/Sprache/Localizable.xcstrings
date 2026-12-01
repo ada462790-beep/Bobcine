@@ -26944,6 +26944,398 @@
           }
         }
       }
+    },
+    "Bitte neu anmelden" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bitte neu anmelden"
+          }
+        },
+        "de-AT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bitte neu anmelden"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Please sign in again"
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Please sign in again"
+          }
+        }
+      }
+    },
+    "Verstanden" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verstanden"
+          }
+        },
+        "de-AT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verstanden"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Got it"
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Got it"
+          }
+        }
+      }
+    },
+    "Bobine läuft jetzt in der App Sandbox von macOS. Einstellungen, Serverliste und Downloads sind übernommen, die gespeicherte Anmeldung aber nicht. Bitte melde dich einmal neu an." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bobine läuft jetzt in der App Sandbox von macOS. Einstellungen, Serverliste und Downloads sind übernommen, die gespeicherte Anmeldung aber nicht. Bitte melde dich einmal neu an."
+          }
+        },
+        "de-AT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bobine läuft jetzt in der App Sandbox von macOS. Einstellungen, Serverliste und Downloads sind übernommen, die gespeicherte Anmeldung aber nicht. Bitte melde dich einmal neu an."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bobine now runs in the macOS App Sandbox. Your settings, server list and downloads have been carried over, but your saved sign-in has not. Please sign in once more."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bobine now runs in the macOS App Sandbox. Your settings, server list and downloads have been carried over, but your saved sign-in has not. Please sign in once more."
+          }
+        }
+      }
+    },
+    "Kein Chromecast verbunden." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kein Chromecast verbunden."
+          }
+        },
+        "de-AT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kein Chromecast verbunden."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No Chromecast connected."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No Chromecast connected."
+          }
+        }
+      }
+    },
+    "Läuft auf %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Läuft auf %@"
+          }
+        },
+        "de-AT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Läuft auf %@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Playing on %@"
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Playing on %@"
+          }
+        }
+      }
+    },
+    "Pause" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pause"
+          }
+        },
+        "de-AT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pause"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pause"
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pause"
+          }
+        }
+      }
+    },
+    "Hier weiterschauen" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hier weiterschauen"
+          }
+        },
+        "de-AT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hier weiterschauen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Continue here"
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Continue here"
+          }
+        }
+      }
+    },
+    "Auf %@ abspielen" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auf %@ abspielen"
+          }
+        },
+        "de-AT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auf %@ abspielen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Play on %@"
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Play on %@"
+          }
+        }
+      }
+    },
+    "Auf Chromecast abspielen" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auf Chromecast abspielen"
+          }
+        },
+        "de-AT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auf Chromecast abspielen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Play on Chromecast"
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Play on Chromecast"
+          }
+        }
+      }
+    },
+    "Chromecast hier nicht verfügbar" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chromecast hier nicht verfügbar"
+          }
+        },
+        "de-AT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chromecast hier nicht verfügbar"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chromecast not available here"
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chromecast not available here"
+          }
+        }
+      }
+    },
+    "Chromecast" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chromecast"
+          }
+        },
+        "de-AT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chromecast"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chromecast"
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chromecast"
+          }
+        }
+      }
+    },
+    "Das Cast-Programm von Google steckt in der App, startet aber erst, wenn du Chromecast hier einschaltest, und sucht erst nach Geräten im Heimnetz, wenn du im Player auf das Cast-Symbol tippst. Es schickt Google Diagnosedaten und Angaben dazu, wie du es bedienst. Der Chromecast bekommt den Titel und eine Adresse, die nur diesen einen Titel öffnet." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Cast-Programm von Google steckt in der App, startet aber erst, wenn du Chromecast hier einschaltest, und sucht erst nach Geräten im Heimnetz, wenn du im Player auf das Cast-Symbol tippst. Es schickt Google Diagnosedaten und Angaben dazu, wie du es bedienst. Der Chromecast bekommt den Titel und eine Adresse, die nur diesen einen Titel öffnet."
+          }
+        },
+        "de-AT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Cast-Programm von Google steckt in der App, startet aber erst, wenn du Chromecast hier einschaltest, und sucht erst nach Geräten im Heimnetz, wenn du im Player auf das Cast-Symbol tippst. Es schickt Google Diagnosedaten und Angaben dazu, wie du es bedienst. Der Chromecast bekommt den Titel und eine Adresse, die nur diesen einen Titel öffnet."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Google’s Cast software is built into the app but only starts once you turn on Chromecast here, and it only looks for devices on your home network when you tap the Cast icon in the player. It sends Google diagnostic data and information about how you use it. The Chromecast receives the title and an address that opens only this one title."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Google’s Cast software is built into the app but only starts once you turn on Chromecast here, and it only looks for devices on your home network when you tap the Cast icon in the player. It sends Google diagnostic data and information about how you use it. The Chromecast receives the title and an address that opens only this one title."
+          }
+        }
+      }
+    },
+    "Spulen mit Vorschau" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spulen mit Vorschau"
+          }
+        },
+        "de-AT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spulen mit Vorschau"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scrub with preview"
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scrub with preview"
+          }
+        }
+      }
+    },
+    "Links und rechts spulen, Klicken springt, Zurück bricht ab." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Links und rechts spulen, Klicken springt, Zurück bricht ab."
+          }
+        },
+        "de-AT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Links und rechts spulen, Klicken springt, Zurück bricht ab."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Left and right to scrub, click to jump, Back to cancel."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Left and right to scrub, click to jump, Back to cancel."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

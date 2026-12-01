@@ -87,6 +87,12 @@ public final class Playback {
         return duration
     }
 
+    /// Für eine Wiedergabe anderswo (Chromecast), die den Stand selbst
+    /// meldet: die Dauer der Teile vor dem laufenden und die Gesamtdauer —
+    /// so meint der Stand dasselbe wie hier.
+    public var vorherSekunden: Double { vorher }
+    public var gesamtSekunden: Double { gesamtDauer }
+
     // MARK: Spuren
 
     public private(set) var tonspuren: [Track] = []

@@ -6112,6 +6112,62 @@
           }
         }
       }
+    },
+    "Auf einen Chromecast schicken geht nur, wenn dein Server im selben Heimnetz erreichbar ist. Von unterwegs (über den Vermittler) kann der Chromecast den Film nicht selbst holen." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auf einen Chromecast schicken geht nur, wenn dein Server im selben Heimnetz erreichbar ist. Von unterwegs (über den Vermittler) kann der Chromecast den Film nicht selbst holen."
+          }
+        },
+        "de-AT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auf einen Chromecast schicken geht nur, wenn dein Server im selben Heimnetz erreichbar ist. Von unterwegs (über den Vermittler) kann der Chromecast den Film nicht selbst holen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You can only cast to a Chromecast when your server is reachable on the same home network. Away from home (through the relay) the Chromecast can’t fetch the film itself."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You can only cast to a Chromecast when your server is reachable on the same home network. Away from home (through the relay) the Chromecast can’t fetch the film itself."
+          }
+        }
+      }
+    },
+    "Der Chromecast findet den Server unter dieser Adresse nicht. Verbinde Bobine mit der IP-Adresse im Heimnetz, etwa http://192.168.1.20:8097." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Chromecast findet den Server unter dieser Adresse nicht. Verbinde Bobine mit der IP-Adresse im Heimnetz, etwa http://192.168.1.20:8097."
+          }
+        },
+        "de-AT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Chromecast findet den Server unter dieser Adresse nicht. Verbinde Bobine mit der IP-Adresse im Heimnetz, etwa http://192.168.1.20:8097."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The Chromecast can’t find the server at this address. Connect Bobine using its IP address on your home network, such as http://192.168.1.20:8097."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The Chromecast can’t find the server at this address. Connect Bobine using its IP address on your home network, such as http://192.168.1.20:8097."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

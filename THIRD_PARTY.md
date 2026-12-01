@@ -129,7 +129,21 @@ contains no Cast and no Google Play library.
 
 ## 5. Apple apps (`apple/`)
 
-- **No** third-party Swift packages. `BobineKit` is Bobine's own package.
+- `BobineKit` is Bobine's own package.
+- **Google Cast iOS SDK** (only in the iPhone/iPad build, not on the Mac or
+  Apple TV), see the table below. It starts only when Chromecast is turned on
+  under Settings › Playback (default: off).
+
+| Name | Version | License (SPDX) | Source | How |
+|---|---|---|---|---|
+| **Google Cast iOS SDK** (`GoogleCast.xcframework`, product `GoogleCastDynamic`) | 4.8.6 | **proprietary** (Google APIs Terms of Service and Google Cast SDK Additional Developer Terms of Service) | <https://developers.google.com/cast/docs/ios_sender>, binary from dl.google.com | built in (**iPhone/iPad only**); its own open-source notices ship inside the framework (`OpenSourceLicenses`) |
+| google-cast-ios-sdk (Swift package manifest only) | 4.8.6 | Apache-2.0 | <https://github.com/googlecast/google-cast-ios-sdk> | build only |
+| GTMSessionFetcher (dependency of the Cast SDK) | 3.x | Apache-2.0 | <https://github.com/google/gtm-session-fetcher> | built in (iPhone/iPad only) |
+
+The AGPL exception in [LICENSE-EXCEPTIONS](LICENSE-EXCEPTIONS) currently
+covers the Google Play services libraries for Android only, **not** the Cast
+SDK for iOS — see open point 6 below.
+
 - Uses only Apple system frameworks (SwiftUI, AVKit, AVFoundation,
   UIKit/AppKit, CryptoKit, Security, ImageIO, PhotosUI, Observation) – part
   of the operating system, not shipped.
@@ -165,7 +179,7 @@ whoever creates the key accepts them.
 | **OpenSubtitles** | subtitles | terms at <https://www.opensubtitles.com>, API: <https://opensubtitles.tawk.help/article/about-the-api> | Settings › "Data sources and third-party software" |
 | **GitHub** (api.github.com) | checking for new versions | GitHub Terms of Service | – |
 | TheTVDB, Trakt, IMDb | links to their pages only, no data | – | – |
-| Google Cast (Default Media Receiver) | playback on Chromecast (Android) | Google's terms, see [DATENSCHUTZ.md](DATENSCHUTZ.md#chromecast) | – |
+| Google Cast (Default Media Receiver) | playback on Chromecast (Android, iPhone/iPad, Chrome) | Google's terms, see [DATENSCHUTZ.md](DATENSCHUTZ.md#chromecast) | – |
 
 ## 8. Tools and CI
 
@@ -263,6 +277,14 @@ implemented.
    built from fixed versions by Bobine itself (`libmpv.yml`,
    `desktop/windows/mpv/bau/`), and every release carries exactly the
    source archive from that same build (see "Source of libmpv").
+6. **Cast SDK in the iPhone/iPad app.** Open. The Google Cast iOS SDK is
+   proprietary like its Android counterpart, but the additional permission
+   in LICENSE-EXCEPTIONS names only `com.google.android.gms:*` and
+   `com.google.android.datatransport:*`. Before an iOS build with Chromecast
+   is distributed, the Bobine authors should extend it, e.g. by adding "the
+   Google Cast SDK for iOS (GoogleCast.xcframework) and its dependency
+   GTMSessionFetcher" to permission 1. Until then the code stays in the
+   source; it is only linked into iPhone/iPad builds.
 
 ### Granted: additional permission for Google Play services (AGPL section 7)
 

@@ -38,6 +38,10 @@ public final class Session {
     public private(set) var license: String = ""
     public private(set) var sourceURL: URL?
     public var lastError: String?
+    /// Mac: Beim ersten Start in der App Sandbox liess sich die gespeicherte
+    /// Anmeldung nicht übernehmen (`SandboxUebernahme`). Die App sagt dann
+    /// einmal „bitte neu anmelden", statt still vor der Profilauswahl zu stehen.
+    public var anmeldungNachSandboxVerloren = false
 
     // MARK: Sprache
 
@@ -260,6 +264,13 @@ public final class Session {
     /// Der zuletzt benutzte Server kommt ohne Frage. Gibt es keinen
     /// solchen und mehr als einen gespeicherten, zeigt die App die Liste.
     public func start() async {
+        #if os(macOS)
+        // Der Schlüsselbund antwortet nicht immer sofort — abseits des Hauptfadens.
+        let store = self.store
+        if await Task.detached(operation: { SandboxUebernahme.anmeldungVerloren(store: store) }).value {
+            anmeldungNachSandboxVerloren = true
+        }
+        #endif
         listeAuffrischen()
         if let id = store.zuletztBenutzt, let letzter = server.first(where: { $0.id == id }) {
             await verbinden(letzter)

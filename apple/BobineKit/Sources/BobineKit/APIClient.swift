@@ -1054,6 +1054,35 @@ public actor APIClient {
         return url("/stream/\(file.id)/hls/master.m3u8", q)
     }
 
+    // MARK: - Chromecast
+
+    /// Ein eigener Schlüssel nur für eine Datei (GET /me/cast-key?datei=):
+    /// Die Adressen gehen an Googles Empfänger und sollen nicht die ganze
+    /// Mediathek öffnen. Er öffnet nur Strom und Untertitel dieser Datei.
+    public func castSchluessel(datei: String) async throws -> String {
+        struct Antwort: Decodable { let key: String }
+        let antwort: Antwort = try await get("/me/cast-key", ["datei": datei])
+        return antwort.key
+    }
+
+    /// Die Adresse für den Chromecast: immer HLS (der Default Media
+    /// Receiver kennt kein MKV, und HLS lässt ihn springen), mit dem Profil
+    /// des Chromecasts und dem Cast-Schlüssel — nie mit dem Medienschlüssel.
+    /// Noch mit der Serveradresse dieses Geräts; `CastAdresse.umschreiben`
+    /// macht daraus die für den Chromecast.
+    public func castStromURL(fileId: String, spur: Int?, schluessel: String) -> URL {
+        var q = DeviceProfile.chromecast.query()
+        q["key"] = schluessel
+        if let spur, spur >= 0 { q["spur"] = String(spur) }
+        return url("/stream/\(fileId)/hls/master.m3u8", q)
+    }
+
+    /// Eine Text-Untertitelspur als WebVTT für den Chromecast.
+    public func castUntertitelURL(fileId: String, spur: Int, schluessel: String) -> URL {
+        let datei = "\(spur).vtt"
+        return url("/stream/\(fileId)/subtitles/\(datei)", ["key": schluessel])
+    }
+
     /// Läuft diese Adresse über HLS? Danach richtet sich, ob der Player
     /// seine eigene Spurwahl für Untertitel anbieten kann.
     public static func istHLS(_ url: URL) -> Bool {

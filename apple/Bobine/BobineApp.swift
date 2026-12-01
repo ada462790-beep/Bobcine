@@ -42,6 +42,11 @@ struct BobineApp: App {
                     // wurde, während die App ruhte, liefert das System jetzt ab.
                     Downloads.shared.vorbereiten()
                     #endif
+                    #if os(iOS)
+                    // Chromecast nur, wenn es in den Einstellungen an ist —
+                    // sonst läuft kein Code von Google (Chromecast.swift).
+                    CastEinstellung.beimStart()
+                    #endif
                     #if DEBUG
                     // Nur für die UI-Tests (TestAnmeldung.swift).
                     if await TestAnmeldung.versuchen(session) { return }
@@ -193,5 +198,18 @@ struct RootView: View {
             }
         }
         .animation(.easeInOut(duration: 0.25), value: session.stage)
+        #if os(macOS)
+        // Der erste Start in der App Sandbox: Einstellungen und Downloads
+        // hat macOS umgezogen, die Anmeldung im Schlüsselbund nicht immer
+        // (SandboxUebernahme in BobineKit). Dann einmal sagen, warum die App
+        // nach dem Profil fragt.
+        .alert("Bitte neu anmelden", isPresented: Binding(
+            get: { session.anmeldungNachSandboxVerloren },
+            set: { session.anmeldungNachSandboxVerloren = $0 })) {
+            Button("Verstanden") {}
+        } message: {
+            Text("Bobine läuft jetzt in der App Sandbox von macOS. Einstellungen, Serverliste und Downloads sind übernommen, die gespeicherte Anmeldung aber nicht. Bitte melde dich einmal neu an.")
+        }
+        #endif
     }
 }

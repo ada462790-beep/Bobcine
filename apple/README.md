@@ -120,7 +120,12 @@ Dieselben Funktionen wie im Browser, auf jedem Gerät so, wie es dort
   iPhone, iPad und Mac gibt es im Untertitel-Feld „Untertitel suchen …";
   die geholte Spur ist sofort eingeschaltet.
 - **Vorschaubilder beim Spulen:** auf iPhone, iPad und Mac als eigene
-  Leiste über der von AVKit. Auf dem Apple TV noch nicht — siehe unten.
+  Leiste über der von AVKit. Auf dem Apple TV über „Spulen mit Vorschau" in
+  der Leiste des Players (`BobineTV/TVSpulen.swift`): links/rechts mit der
+  Siri Remote spult (schnell hintereinander immer weiter), Klicken springt,
+  Zurück bricht ab. AVKit selbst nimmt dort keine eigenen Bilder an — es zeigt
+  nur, was als I-Frame-Liste im HLS-Strom steht, und Bildlisten mit Kacheln
+  (EXT-X-IMAGES-ONLY, wie Roku sie kennt) liest AVFoundation nicht.
 - **Profil:** Profil wechseln, Ton- und Untertitelsprache, Untertitel-
   Darstellung, Folgen automatisch weiter, Vorspann überspringen,
   Profilbild, Privatsphäre, Verlauf; auf iPhone, iPad und Mac auch hell
@@ -134,6 +139,40 @@ Dieselben Funktionen wie im Browser, auf jedem Gerät so, wie es dort
   auf iPhone, iPad und Mac als „Mit Code von einem anderen Gerät".
 - **Bewegte Vorschau:** auf dem Mac beim Drüberfahren, auf dem Apple TV
   beim Fokus — auf iPhone und iPad nicht.
+- **Chromecast** (iPhone und iPad, siehe unten).
+
+## Chromecast (iPhone und iPad)
+
+Über das Google Cast SDK (Swift-Paket `google-cast-ios-sdk`, Produkt
+`GoogleCastDynamic`, fest auf 4.8.6), das `project.yml` nur fürs iOS-Ziel
+einbindet (`destinationFilters: [iOS]`); der Code steht in
+`Bobine/Screens/Chromecast.swift` hinter `#if canImport(GoogleCast) && os(iOS)`.
+Der Mac baut ohne SDK, das Apple TV auch.
+
+- **Aus, bis man es einschaltet:** Ich › Einstellungen › Wiedergabe ›
+  Chromecast, für dieses Gerät. Erst dann richtet die App das SDK ein; auch
+  dann sucht es erst nach Geräten, wenn jemand im Player auf das Cast-Symbol
+  tippt, und sein Analytics-Protokoll ist aus. Siehe DATENSCHUTZ.md.
+- **Ablauf wie im Browser und auf Android:** Default Media Receiver
+  (CC1AD845). Ein Cast-Schlüssel nur für die laufende Datei
+  (`GET /me/cast-key?datei=`), HLS mit dem Profil des Chromecasts (H.264 bis
+  1080p, AAC/MP3), der gewählte Ton, der gewählte Text-Untertitel als WebVTT,
+  als Angabe nur der Titel. Gestartet wird an der Stelle, an der der Player
+  hier steht; das Bild hier hält an. Über dem Bild liegt dann die
+  Fernbedienung: Spulen, Pause, „Hier weiterschauen" (Cast beenden, hier an
+  derselben Stelle weiter) und „Beenden". Den Stand meldet die App alle
+  zehn Sekunden, am Ende „gesehen".
+- **Nur, wo der Chromecast den Server erreicht** (`CastAdresse` in
+  BobineKit, gleiche Regeln wie `web/cast.js`): eine IP-Adresse im Heimnetz
+  — einen Namen wie `nas.local` löst die App dafür selbst auf — oder https
+  mit einem echten Namen. Von unterwegs oder unter einer fremden Adresse ist
+  das Cast-Symbol ausgegraut und sagt beim Antippen, warum.
+- **Info.plist:** `NSBonjourServices` (`_googlecast._tcp`,
+  `_CC1AD845._googlecast._tcp`) und `NSLocalNetworkUsageDescription`
+  (übersetzt in `Sprache/InfoPlist.xcstrings`).
+- **Lizenz:** Das SDK ist proprietär. Die AGPL-Ausnahme in
+  LICENSE-EXCEPTIONS nennt bisher nur die Android-Bibliotheken — offener
+  Punkt 6 in THIRD_PARTY.md, vor einer Verteilung zu klären.
 
 ## Verwaltung
 
@@ -152,16 +191,38 @@ Hardware-Beschleunigung, OpenSubtitles, eigene Sammlungen, Metadaten eines
 Titels von Hand bearbeiten, Updates (auch per Aktualisierer im Container),
 Sicherung und die Verwaltungssperre.
 
+## Mac: App Sandbox
+
+Die Mac-App läuft in der App Sandbox (`Signierung/Bobine-macOS.entitlements`).
+Wer von einer älteren Fassung ohne Sandbox kommt, verliert dabei nichts:
+
+- **Einstellungen und Downloads** zieht macOS beim ersten Start selbst in
+  den Container um (`~/Library/Containers/org.bobine.app/Data/…`). Was
+  umzieht, steht in `Signierung/container-migration.plist` (im Mac-Bündel
+  unter `Contents/Resources`): die Einstellungsdatei
+  `~/Library/Preferences/org.bobine.app.plist` (Serverliste, Sprache,
+  Darstellung …) und der Ordner `~/Library/Application Support/Bobine` mit
+  den Downloads samt Katalog. Downloads, die gerade liefen, beginnen neu.
+  Der Bilder-Zwischenspeicher zieht nicht mit, er füllt sich wieder.
+- **Die Anmeldung** (das Token je Server) liegt im Schlüsselbund, nicht in
+  einer Datei, und zieht darum nicht um. Mit derselben Signatur (Team-Kennung)
+  wie vorher bleibt sie lesbar. War die alte Fassung anders signiert oder ohne
+  Team gebaut, kommt die App nicht mehr an den Eintrag. Dann sagt sie das
+  beim ersten Start einmal („Bitte neu anmelden“, `SandboxUebernahme` in
+  BobineKit), statt still vor der Profilauswahl zu stehen. Einstellungen und
+  Downloads bleiben auch dann erhalten.
+
+Der Umzug geschieht nur beim ersten Start mit Sandbox, wenn der Container
+neu angelegt wird; danach verschiebt macOS nichts mehr.
+
 ## Was noch fehlt
 
 - In der Verwaltung des Macs: Bibliotheken anlegen samt Ordnerwähler, offene
   Einladungen zurückziehen, Einladungen für Kinderprofile, Konten entfernen,
   ISO/DVD und alte Formate in MKV umwandeln — dafür der Browser
-- Vorschaubilder beim Spulen auf dem Apple TV: AVKit nimmt dort keine
-  eigenen Bilder an; es zeigt nur, was als I-Frame-Liste in der HLS-Liste
-  des Servers steht
-- Chromecast auf iPhone und iPad (Google Cast SDK) — als Konzept
-  vorbereitet, nicht eingebaut
+- Vorschaubilder direkt in der Spulleiste von AVKit auf dem Apple TV: ginge
+  nur über eine I-Frame-Liste (etwa M-JPEG in fMP4), die der Server eigens
+  schreiben müsste — bis dahin die eigene Leiste „Spulen mit Vorschau"
 - Eine Apple-Watch-Fernbedienung wäre nett, ist aber kein Muss
 
 ---

@@ -30,6 +30,8 @@ struct SettingsView: View {
     @State private var spracheFehler: String?
     /// Wie viel Bildschirmzeit heute bleibt — nur bei Kinderprofilen.
     @State private var bildschirmzeit: Bildschirmzeit?
+    /// Chromecast (nur iPhone und iPad) — für dieses Gerät, Standard aus.
+    @AppStorage(CastEinstellung.schluessel) private var chromecast = false
 
     private var account: Account? { session.me?.account }
 
@@ -74,6 +76,15 @@ struct SettingsView: View {
                 if let limits = session.me?.limits {
                     LabeledContent("Qualität unterwegs", value: limits.remoteQuality)
                     LabeledContent("Gleichzeitig schauen", value: String(localized: "\(limits.maxStreams) Geräte", bundle: .bobine, locale: .bobine))
+                }
+            }
+
+            if CastEinstellung.moeglich {
+                Section {
+                    Toggle("Chromecast", isOn: $chromecast)
+                        .onChange(of: chromecast) { _, an in CastEinstellung.geaendert(an) }
+                } footer: {
+                    Text("Das Cast-Programm von Google steckt in der App, startet aber erst, wenn du Chromecast hier einschaltest, und sucht erst nach Geräten im Heimnetz, wenn du im Player auf das Cast-Symbol tippst. Es schickt Google Diagnosedaten und Angaben dazu, wie du es bedienst. Der Chromecast bekommt den Titel und eine Adresse, die nur diesen einen Titel öffnet.")
                 }
             }
 
