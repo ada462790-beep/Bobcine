@@ -41,9 +41,11 @@ final class VorbereitenTests: XCTestCase {
             return .init(status: 404, rumpf: #"{"error":"nicht gefunden"}"#)
         }
         let client = AntwortServer.client()
-        let a = try await XCTUnwrap(client.downloadAuftrag(id: "d1"))
+        let geholt = try await client.downloadAuftrag(id: "d1")
+        let a = try XCTUnwrap(geholt)
         XCTAssertEqual(a.zustand, .fertig)
-        let anfrage = try XCTUnwrap(await client.vorbereitetAnfrage(a))
+        let roh = await client.vorbereitetAnfrage(a)
+        let anfrage = try XCTUnwrap(roh)
         XCTAssertEqual(anfrage.url?.path, "/api/v1/stream/f_1/vorbereitet/d1")
         XCTAssertEqual(anfrage.value(forHTTPHeaderField: "Authorization"), "Bearer GEHEIM")
         XCTAssertNil(anfrage.url?.query)

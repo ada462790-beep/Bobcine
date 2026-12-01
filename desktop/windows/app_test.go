@@ -31,8 +31,8 @@ import (
 
 func TestKandidaten(t *testing.T) {
 	faelle := map[string][]string{
-		"192.168.1.10":              {"http://192.168.1.10:8097", "https://192.168.1.10"},
-		" 192.168.1.10:8097/ ":      {"http://192.168.1.10:8097"},
+		"192.168.1.10":               {"http://192.168.1.10:8097", "https://192.168.1.10"},
+		" 192.168.1.10:8097/ ":       {"http://192.168.1.10:8097"},
 		"nas:9000":                   {"http://nas:9000"},
 		"http://nas":                 {"http://nas", "http://nas:8097"},
 		"https://bobine.example.org": {"https://bobine.example.org"},
@@ -182,13 +182,13 @@ func TestWohin(t *testing.T) {
 	faelle := map[string]Weg{
 		"http://lumen.localhost/":                    WegErlauben,
 		"http://lumen.localhost/?wechseln=1":         WegErlauben,
-		"http://192.168.1.10:8097/":                 WegErlauben,
-		"http://192.168.1.10:8097/#/detail/1":       WegErlauben,
+		"http://192.168.1.10:8097/":                  WegErlauben,
+		"http://192.168.1.10:8097/#/detail/1":        WegErlauben,
 		"https://bobine.example.org:443/":            WegErlauben,
 		"https://bobine.example.org/api/v1/stream/1": WegErlauben,
 		"about:blank":                           WegErlauben,
-		"http://192.168.1.10:8098/":            WegExtern,
-		"https://192.168.1.10:8097/":           WegExtern,
+		"http://192.168.1.10:8098/":             WegExtern,
+		"https://192.168.1.10:8097/":            WegExtern,
 		"https://www.imdb.com/title/tt0133093/": WegExtern,
 		"https://www.themoviedb.org/movie/603":  WegExtern,
 		"mailto:jemand@example.org":             WegExtern,

@@ -303,6 +303,8 @@ with sync_playwright() as p:
     assert m.locator("[data-fk-bearbeiten]").count()==0, "Bearbeiten auf dem Handy"
     expect(m.locator("[data-fk-untertitel]")).to_be_visible()
     m.click(".tabbar [data-go=settings]")
+    # Auf dem Handy ist „Ich“ in Bereiche gegliedert; der Umzug steht unter Profil.
+    m.click("[data-einstteil=profil]")
     m.click("[data-fk-uebernahme]")
     expect(m.locator("dialog.fenster [name=adresse]")).to_be_visible()
     m.screenshot(path=SP+"/10-handy-uebernahme.png")
