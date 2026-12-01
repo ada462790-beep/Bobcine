@@ -11,6 +11,22 @@ plugins {
     alias(libs.plugins.compose.compiler)
 }
 
+// Feste Release-Signatur — nur, wenn die Umgebung sie mitbringt (in der CI
+// aus den Geheimnissen des Repositorys, siehe .github/workflows/apps.yml):
+//
+//   BOBINE_KEYSTORE           Pfad zur Schlüsseldatei (.jks)
+//   BOBINE_KEYSTORE_PASSWORT  Passwort der Schlüsseldatei
+//   BOBINE_KEY_ALIAS          Name des Schlüssels darin
+//   BOBINE_KEY_PASSWORT       Passwort des Schlüssels
+//
+// Fehlt eine davon, baut Gradle wie bisher: Debug signiert mit dem
+// Debug-Schlüssel, Release bleibt unsigniert. Kein Schlüssel und kein
+// Passwort steht je im Quelltext.
+val releaseSignatur: Map<String, String>? = listOf(
+    "BOBINE_KEYSTORE", "BOBINE_KEYSTORE_PASSWORT", "BOBINE_KEY_ALIAS", "BOBINE_KEY_PASSWORT",
+).associateWith { System.getenv(it).orEmpty() }
+    .takeIf { werte -> werte.values.all { it.isNotBlank() } && file(werte.getValue("BOBINE_KEYSTORE")).isFile }
+
 android {
     namespace = "org.bobine.app"
     compileSdk = 35
@@ -18,13 +34,31 @@ android {
     defaultConfig {
         applicationId = "org.bobine.app"
         minSdk = 26          // Android 8 — deckt praktisch jedes Gerät im Umlauf ab
+        // Google Play verlangt seit dem 31.8.2026 für neue Apps und Updates
+        // targetSdk 36. Die Anhebung braucht die SDK-Plattform android-36
+        // (und ein dazu passendes Android-Gradle-Plugin) — bis dahin 35.
         targetSdk = 35
         versionCode = 1
         versionName = "0.1.0"
     }
 
+    signingConfigs {
+        releaseSignatur?.let { s ->
+            create("release") {
+                storeFile = file(s.getValue("BOBINE_KEYSTORE"))
+                storePassword = s.getValue("BOBINE_KEYSTORE_PASSWORT")
+                keyAlias = s.getValue("BOBINE_KEY_ALIAS")
+                keyPassword = s.getValue("BOBINE_KEY_PASSWORT")
+            }
+        }
+    }
+
     buildTypes {
         release {
+            // Ausdrücklich: eine Release-Fassung lässt sich nicht von aussen
+            // untersuchen (Play lehnt debuggable ohnehin ab).
+            isDebuggable = false
+            signingConfigs.findByName("release")?.let { signingConfig = it }
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"),
