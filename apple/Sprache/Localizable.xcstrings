@@ -4706,6 +4706,34 @@
         }
       }
     },
+    "Die Sitzung schaut jetzt einen Titel, den dein Profil nicht sehen darf. Du bist nicht mehr dabei." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Sitzung schaut jetzt einen Titel, den dein Profil nicht sehen darf. Du bist nicht mehr dabei."
+          }
+        },
+        "de-AT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Sitzung schaut jetzt einen Titel, den dein Profil nicht sehen darf. Du bist nicht mehr dabei."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The session has moved on to a title your profile isn’t allowed to watch. You’re no longer part of it."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The session has moved on to a title your profile isn’t allowed to watch. You’re no longer part of it."
+          }
+        }
+      }
+    },
     "Die gemeinsame Sitzung ist beendet." : {
       "localizations" : {
         "de" : {
@@ -5206,6 +5234,34 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Downloads: %lld"
+          }
+        }
+      }
+    },
+    "Wer die Sitzung gestartet hat, darf diesen Titel nicht sehen. Du schaust ihn allein weiter." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wer die Sitzung gestartet hat, darf diesen Titel nicht sehen. Du schaust ihn allein weiter."
+          }
+        },
+        "de-AT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wer die Sitzung gestartet hat, darf diesen Titel nicht sehen. Du schaust ihn allein weiter."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The person who started the session isn’t allowed to watch this title. You’re watching it on your own now."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The person who started the session isn’t allowed to watch this title. You’re watching it on your own now."
           }
         }
       }

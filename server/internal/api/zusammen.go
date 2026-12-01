@@ -26,6 +26,17 @@ package api
 //     Gerät rechnet daraus, wo der Film jetzt sein müsste, und springt
 //     nach, wenn es mehr als eine Sekunde daneben liegt.
 //
+//  4. Die Sitzung überdauert den Wechsel zum nächsten Titel: Wer die
+//     nächste Folge startet (von Hand, „Nächste Folge" oder automatisch am
+//     Ende), schickt „titel" mit der neuen Kennung, der Stelle und ob
+//     angehalten. Der Server prüft für jedes Mitglied, ob es den neuen
+//     Titel sehen darf (sichtbarFuer, wie beim Beitreten). Wer nicht darf,
+//     bekommt „ende" mit dem Grund „kein_zugriff" und ist nicht mehr dabei;
+//     alle anderen bekommen „titel", öffnen ihn und laufen synchron weiter.
+//     Darf der Gastgeber den neuen Titel nicht sehen, bleibt die Sitzung
+//     beim alten, und wer gewechselt hat, schaut allein weiter
+//     („titel_abgelehnt").
+//
 // Was Bobine darüber weiss, liegt nur im Arbeitsspeicher und ist weg,
 // sobald die Sitzung endet: kein Protokolleintrag mit Titel, Code oder
 // Namen, kein Verlauf. Den Fortschritt schreibt jedes Gerät selbst, wie
@@ -149,6 +160,7 @@ type zusammenTeilnehmer struct {
 type zusammenNachricht struct {
 	Art        string               `json:"art"`
 	PositionMs *int64               `json:"positionMs,omitempty"`
+	Pausiert   *bool                `json:"pausiert,omitempty"`
 	Stand      *zusammenStand       `json:"stand,omitempty"`
 	Teilnehmer []zusammenTeilnehmer `json:"teilnehmer,omitempty"`
 	Code       string               `json:"code,omitempty"`
@@ -414,6 +426,38 @@ func (z *zusammenStelle) beenden(s *zSitzung, grund string) {
 	s.mitglieder = nil
 }
 
+// entfernen nimmt ein Mitglied (Konto und Gerät) aus der Sitzung: Seine
+// Verbindungen bekommen „ende" mit dem Grund und werden geschlossen, seine
+// Tickets verfallen. Mit mu.
+func (z *zusammenStelle) entfernen(s *zSitzung, konto, geraet, grund string) {
+	delete(s.mitglieder, konto+"|"+geraet)
+	for k, t := range z.tickets {
+		if t.sitzung == s && t.konto == konto && t.geraet == geraet {
+			delete(z.tickets, k)
+		}
+	}
+	nachricht, _ := json.Marshal(zusammenNachricht{Art: "ende", Grund: grund, JetztMs: msVon(z.jetzt())})
+	for t := range s.verbunden {
+		if t.konto == konto && t.geraet == geraet {
+			delete(s.verbunden, t)
+			z.schicken(t, nachricht)
+			close(t.aus)
+		}
+	}
+	if len(s.verbunden) == 0 && s.leer.IsZero() {
+		s.leer = z.jetzt()
+	}
+}
+
+// zuViel: höchstens 20 Befehle in fünf Sekunden je Gerät.
+func (t *zTeilnehmer) zuViel(jetzt time.Time) bool {
+	if jetzt.Sub(t.fenster) > 5*time.Second {
+		t.fenster, t.anzahl = jetzt, 0
+	}
+	t.anzahl++
+	return t.anzahl > 20
+}
+
 // schicken: ohne zu warten. Wer nicht mehr nachkommt, fliegt raus.
 func (z *zusammenStelle) schicken(t *zTeilnehmer, nachricht []byte) {
 	select {
@@ -589,12 +633,20 @@ func (s *Server) zusammenBeitreten(w http.ResponseWriter, r *http.Request) {
 	z.mu.Unlock()
 	// Ausserhalb der Sperre: das fragt die Datenbank. Ohne Zugriff dieselbe
 	// Antwort wie bei einem falschen Code — und der Versuch bleibt gezählt:
-	// Sonst verriete die Antwort, dass es den Code gibt.
-	if _, err := s.visibleItem(r, itemID); err != nil {
-		unbekannt()
-		return
+	// Sonst verriete die Antwort, dass es den Code gibt. Hat die Sitzung
+	// inzwischen den Titel gewechselt, zählt der neue.
+	for versuch := 0; ; versuch++ {
+		if _, err := s.visibleItem(r, itemID); err != nil || versuch >= 10 {
+			unbekannt()
+			return
+		}
+		z.mu.Lock()
+		if sz.beendet || sz.itemID == itemID {
+			break
+		}
+		itemID = sz.itemID
+		z.mu.Unlock()
 	}
-	z.mu.Lock()
 	defer z.mu.Unlock()
 	z.fehlversuchZuruecknehmen(vorsorglich, schluessel...)
 	if sz.beendet {
@@ -765,6 +817,13 @@ func (s *Server) zusammenVerbindung(w http.ResponseWriter, r *http.Request) {
 		if json.Unmarshal(roh, &n) != nil {
 			continue
 		}
+		if n.Art == "titel" {
+			// Fragt die Datenbank — darum hier und nicht in verarbeiten.
+			if !s.zusammenTitel(r.Context(), sz, tn, n) {
+				break
+			}
+			continue
+		}
 		if !z.verarbeiten(sz, tn, n) {
 			break
 		}
@@ -821,12 +880,7 @@ func (z *zusammenStelle) verarbeiten(sz *zSitzung, tn *zTeilnehmer, n zusammenNa
 		b, _ := json.Marshal(zusammenNachricht{Art: "pong", JetztMs: msVon(jetzt)})
 		z.schicken(tn, b)
 	case "play", "pause", "seek":
-		// Höchstens 20 Befehle in fünf Sekunden je Gerät.
-		if jetzt.Sub(tn.fenster) > 5*time.Second {
-			tn.fenster, tn.anzahl = jetzt, 0
-		}
-		tn.anzahl++
-		if tn.anzahl > 20 {
+		if tn.zuViel(jetzt) {
 			return true
 		}
 		pos := sz.stand.PositionMs
@@ -873,6 +927,105 @@ func (z *zusammenStelle) verarbeiten(sz *zSitzung, tn *zTeilnehmer, n zusammenNa
 		delete(sz.mitglieder, tn.konto+"|"+tn.geraet)
 		return false
 	}
+	return true
+}
+
+// zusammenTitel: Ein Mitglied hat den nächsten Titel gestartet (Punkt 4
+// oben). Die Rechte prüft der Server ausserhalb der Sperre, für jedes
+// Konto einmal; wer während der Prüfung dazukommt, wird nachgeprüft.
+// false: auflegen.
+func (s *Server) zusammenTitel(ctx context.Context, sz *zSitzung, tn *zTeilnehmer, n zusammenNachricht) bool {
+	z := &s.zusammen
+	z.mu.Lock()
+	if sz.beendet || !sz.verbunden[tn] {
+		z.mu.Unlock()
+		return false
+	}
+	if tn.zuViel(z.jetzt()) || n.ItemID == "" || n.ItemID == sz.itemID {
+		// Derselbe Titel: Ein anderes Gerät war schneller (alle springen
+		// am Ende zugleich weiter) — nichts zu tun.
+		z.mu.Unlock()
+		return true
+	}
+	z.mu.Unlock()
+
+	// Wer wechselt, muss den Titel selbst sehen dürfen — sonst bleibt die
+	// Sitzung, wo sie ist, und er hört, wo.
+	darf := map[string]bool{}
+	pruefe := func(konto string) bool {
+		acc, err := s.st.Account(ctx, konto)
+		if err != nil || acc == nil {
+			return false
+		}
+		_, err = s.sichtbarFuer(ctx, acc, n.ItemID)
+		return err == nil
+	}
+	it, err := s.st.Item(ctx, n.ItemID)
+	if err == nil && (it.Kind == "movie" || it.Kind == "episode") {
+		darf[tn.konto] = pruefe(tn.konto)
+	}
+	if !darf[tn.konto] {
+		z.mu.Lock()
+		defer z.mu.Unlock()
+		if sz.beendet || !sz.verbunden[tn] {
+			return false
+		}
+		st := sz.stand
+		b, _ := json.Marshal(zusammenNachricht{Art: "titel", ItemID: sz.itemID, Stand: &st, JetztMs: msVon(z.jetzt())})
+		z.schicken(tn, b)
+		return true
+	}
+	for {
+		z.mu.Lock()
+		if sz.beendet || !sz.verbunden[tn] {
+			z.mu.Unlock()
+			return false
+		}
+		var offen []string
+		for m := range sz.mitglieder {
+			konto, _, _ := strings.Cut(m, "|")
+			if _, ok := darf[konto]; !ok {
+				offen = append(offen, konto)
+			}
+		}
+		if len(offen) == 0 {
+			break // mit Sperre weiter
+		}
+		z.mu.Unlock()
+		for _, k := range offen {
+			if _, ok := darf[k]; !ok {
+				darf[k] = pruefe(k)
+			}
+		}
+	}
+	defer z.mu.Unlock()
+	jetzt := z.jetzt()
+	if !darf[sz.gastKonto] {
+		// Ohne den Gastgeber gibt es die Sitzung nicht: Sie bleibt beim
+		// alten Titel, und wer gewechselt hat, schaut allein weiter.
+		z.entfernen(sz, tn.konto, tn.geraet, "titel_abgelehnt")
+		z.teilnehmerMelden(sz)
+		z.pruefen(sz)
+		return false
+	}
+	var pos int64
+	if n.PositionMs != nil {
+		pos = min(max(*n.PositionMs, 0), 1e10)
+	}
+	pausiert := n.Pausiert != nil && *n.Pausiert
+	sz.itemID = n.ItemID
+	sz.stand = zusammenStand{PositionMs: pos, Pausiert: pausiert, ZeitMs: msVon(jetzt), Von: tn.name}
+	sz.letzteAktion = jetzt
+	for m := range sz.mitglieder {
+		konto, geraet, _ := strings.Cut(m, "|")
+		if !darf[konto] {
+			z.entfernen(sz, konto, geraet, "kein_zugriff")
+		}
+	}
+	st := sz.stand
+	z.anAlle(sz, zusammenNachricht{Art: "titel", ItemID: sz.itemID, Stand: &st})
+	z.teilnehmerMelden(sz)
+	z.pruefen(sz)
 	return true
 }
 

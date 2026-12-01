@@ -166,6 +166,12 @@ internal fun TvPlayer(
         }
     }
 
+    // Gemeinsam schauen: Ein anderes Gerät hat die Sitzung zur nächsten
+    // Folge gebracht — hier mit, an der Stelle der Sitzung (TvZusammen.kt).
+    TvZusammenWechsel(client, aktuell.id) { neu, ab ->
+        naechstes = null; startAb = null; uebernahme = null; startHinweis = null; teilAb = ab; aktuell = neu
+    }
+
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         // Ein neuer Titel bekommt einen ganz neuen Player samt Zustand.
         key(aktuell.id, teilLauf) {
@@ -951,7 +957,7 @@ private fun TvWiedergabe(
     }
 
     // Gemeinsam schauen: Abspielen, Pause und Sprünge mit den anderen (TvZusammen.kt).
-    TvZusammenAbgleich(player, item) { (vorher * 1000).toLong() }
+    TvZusammenAbgleich(player, item, ((abSekunden ?: item.resumeSeconds) * 1000).toLong()) { (vorher * 1000).toLong() }
     TvZusammenMeldung()
 
     Box(Modifier.fillMaxSize().background(Color.Black)

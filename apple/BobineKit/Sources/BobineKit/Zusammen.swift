@@ -21,6 +21,13 @@ import AVFoundation
 // stillen Sprung, wenn sie mehr als eine Sekunde daneben liegt. Den Fortschritt schreibt jedes Gerät wie immer für sein eigenes
 // Profil — dafür sorgt `Playback`, hier geschieht dazu nichts.
 //
+// Die Sitzung überdauert den nächsten Titel: Startet hier die nächste
+// Folge, meldet `titelWechseln` sie an alle. Kommt der Wechsel von einem
+// anderen Gerät, steht der neue Titel in `wechselZiel`, und die App öffnet
+// ihn. Wer ihn nicht sehen darf, bekommt vom Server „ende" mit dem Grund
+// „kein_zugriff". Stellen sind immer Gesamtstellen über alle Teile eines
+// Films (wie `Playback` sie an den Server meldet), nicht die im Teil.
+//
 // Dieselbe Logik wie in bobine-core (Zusammen.kt) und web/zusammen.js.
 
 // MARK: - Modelle
@@ -74,6 +81,7 @@ public struct ZusammenAbgleich: Equatable, Sendable {
 
 private struct ZusammenNachricht: Decodable {
     let art: String
+    let itemId: String?
     let stand: ZusammenStand?
     let teilnehmer: [ZusammenTeilnehmer]?
     let code: String?
@@ -182,7 +190,11 @@ public final class ZusammenHier {
 @Observable
 public final class ZusammenSitzung {
     public let sitzung: String
-    public let itemId: String
+    /// Der Titel der Sitzung — wechselt mit der nächsten Folge.
+    public private(set) var itemId: String
+    /// Ein Titel, zu dem ein anderes Gerät die Sitzung gebracht hat und den
+    /// die App noch öffnen muss (`titelGeoeffnet`).
+    public private(set) var wechselZiel: String?
     public let gastgeber: Bool
     public private(set) var stand: ZusammenStand?
     public private(set) var code: String?
@@ -211,6 +223,9 @@ public final class ZusammenSitzung {
     @ObservationIgnored private var drift: Task<Void, Never>?
     @ObservationIgnored private var aus = false
     #if canImport(AVFoundation)
+    @ObservationIgnored private weak var playback: Playback?
+    /// Bis dahin startet ein anderer Teil des Films — kein zweiter Start.
+    @ObservationIgnored private var teilWechselBis = Date.distantPast
     @ObservationIgnored private weak var player: AVPlayer?
     @ObservationIgnored private var rateBeobachter: NSKeyValueObservation?
     @ObservationIgnored private var sprungBeobachter: NSObjectProtocol?
@@ -277,6 +292,23 @@ public final class ZusammenSitzung {
         stand = ZusammenStand(positionMs: pos, pausiert: pausiert, zeitMs: ZusammenSitzung.jetztMs() + versatzMs)
         let text = ZusammenSitzung.text(["art": art, "positionMs": pos])  // sprache: fest (Kennung des Servers)
         Task { await senden(text) }
+    }
+
+    /// Hier startet ein anderer Titel (die nächste Folge): Die Sitzung geht
+    /// mit. Der Server prüft, wer ihn sehen darf; die anderen öffnen ihn.
+    public func titelWechseln(itemId neu: String, positionMs: Int64, pausiert: Bool) {
+        let pos = max(0, positionMs)
+        itemId = neu
+        wechselZiel = nil
+        angeglichen = false
+        stand = ZusammenStand(positionMs: pos, pausiert: pausiert, zeitMs: ZusammenSitzung.jetztMs() + versatzMs)
+        let text = ZusammenSitzung.text(["art": "titel", "itemId": neu, "positionMs": pos, "pausiert": pausiert])  // sprache: fest (Kennung des Servers)
+        Task { await senden(text) }
+    }
+
+    /// Die App hat den Titel aus `wechselZiel` geöffnet.
+    public func titelGeoeffnet(_ id: String) {
+        if wechselZiel == id { wechselZiel = nil }
     }
 
     /// Einen frischen Code holen (nur der Gastgeber).
@@ -369,8 +401,20 @@ public final class ZusammenSitzung {
         if let j = n.jetztMs { versatzMs = j - ZusammenSitzung.jetztMs() }
         switch n.art {
         case "stand":
+            // Ein Stand des vorigen Titels gilt nicht mehr.
+            if let id = n.itemId, id != itemId { break }
             if let st = n.stand { stand = st }
             abgleichen()
+        case "titel":  // sprache: fest (Kennung des Servers)
+            guard let id = n.itemId, !id.isEmpty else { break }
+            stand = n.stand ?? ZusammenStand(positionMs: 0, pausiert: false, zeitMs: n.jetztMs ?? ZusammenSitzung.jetztMs())
+            if id != itemId {
+                itemId = id
+                wechselZiel = id
+                angeglichen = false
+            } else {
+                abgleichen()
+            }
         case "teilnehmer":
             teilnehmer = n.teilnehmer ?? []
         case "code":  // sprache: fest (Kennung des Servers)
@@ -395,9 +439,21 @@ public final class ZusammenSitzung {
     // MARK: Player
 
     #if canImport(AVFoundation)
-    /// Den Player der Wiedergabe anbinden. Ein neuer Player (andere
-    /// Fassung) ersetzt den alten.
-    public func anbinden(_ neu: AVPlayer?) {
+    /// Die Wiedergabe anbinden. Ein neuer Player (andere Fassung, nächster
+    /// Teil) ersetzt den alten.
+    public func anbinden(_ wiedergabe: Playback?) {
+        playback = wiedergabe
+        anbinden(player: wiedergabe?.player)
+    }
+
+    /// Was vor dem laufenden Teil liegt, in Millisekunden — bei einer
+    /// einzelnen Datei 0.
+    private var vorherMs: Int64 {
+        guard let pb = playback, let teile = pb.teile else { return 0 }
+        return ZusammenSitzung.ms(teile.vorher(pb.teil))
+    }
+
+    private func anbinden(player neu: AVPlayer?) {
         guard neu !== player else { return }
         loesen()
         player = neu
@@ -406,14 +462,20 @@ public final class ZusammenSitzung {
         rateBeobachter = neu.observe(\.rate, options: [.new]) { [weak self] p, _ in
             let spielt = p.rate > 0
             let pos = ZusammenSitzung.ms(p.currentTime().seconds)
-            Task { @MainActor in self?.lokalGespielt(spielt, positionMs: pos) }
+            Task { @MainActor in
+                guard let self else { return }
+                self.lokalGespielt(spielt, positionMs: pos + self.vorherMs)
+            }
         }
         sprungBeobachter = NotificationCenter.default.addObserver(
             forName: AVPlayerItem.timeJumpedNotification, object: nil, queue: .main
         ) { [weak self, weak neu] n in
             guard let neu, let eintrag = n.object as? AVPlayerItem, eintrag === neu.currentItem else { return }
             let pos = ZusammenSitzung.ms(neu.currentTime().seconds)
-            Task { @MainActor in self?.lokalGesprungen(positionMs: pos) }
+            Task { @MainActor in
+                guard let self else { return }
+                self.lokalGesprungen(positionMs: pos + self.vorherMs)
+            }
         }
         // Fertig geladen: den letzten Stand anwenden, auch einen, der
         // während des Ladens kam.
@@ -449,15 +511,28 @@ public final class ZusammenSitzung {
     /// bereit ist.
     public func abgleichen() {
         guard let p = player, let st = stand else { return }
+        // Hier läuft (noch) ein anderer Titel als der der Sitzung.
+        if let pb = playback, pb.item?.id != itemId { return }
+        let vorher = vorherMs
         let bereit = p.currentItem?.status == .readyToPlay
-        let a = ZusammenSitzung.abgleich(st, versatzMs: versatzMs, istMs: ZusammenSitzung.ms(p.currentTime().seconds),
+        let a = ZusammenSitzung.abgleich(st, versatzMs: versatzMs, istMs: ZusammenSitzung.ms(p.currentTime().seconds) + vorher,
                               spielt: p.rate > 0, bereit: bereit, nachSprung: Date() < ruhigBis,
                               jetztMs: ZusammenSitzung.jetztMs())
         if let ms = a.springenMs {
             ruhigBis = Date().addingTimeInterval(3)
-            eigenerSprungMs = ms
-            eigenerSprungBis = Date().addingTimeInterval(3)
-            p.seek(to: CMTime(value: ms, timescale: 1000), toleranceBefore: .zero, toleranceAfter: .zero)
+            if let imTeil = ZusammenSitzung.imTeil(ms, vorherMs: vorher, teilMs: ZusammenSitzung.ms(playback?.duration ?? 0),
+                                                    mehrereTeile: playback?.teile?.mehrere ?? false) {
+                eigenerSprungMs = ms
+                eigenerSprungBis = Date().addingTimeInterval(3)
+                p.seek(to: CMTime(value: imTeil, timescale: 1000), toleranceBefore: .zero, toleranceAfter: .zero)
+            } else if Date() >= teilWechselBis, let pb = playback, let item = pb.item {
+                // Die Stelle liegt in einem anderen Teil: ihn dort starten,
+                // wie der Browser (filmSprung). Der neue Player wird danach
+                // angebunden und gleicht sich an.
+                teilWechselBis = Date().addingTimeInterval(8)
+                let fassung = pb.fassungId
+                Task { await pb.start(item: item, from: Double(ms) / 1000, datei: fassung) }
+            }
         }
         if let spielen = a.spielen {
             if spielen { p.play() } else { p.pause() }
@@ -497,6 +572,16 @@ public final class ZusammenSitzung {
         let grenze: Int64 = nachSprung ? 2500 : 1000
         let springen: Int64? = abs(soll - istMs) > grenze ? soll : nil
         return ZusammenAbgleich(springenMs: springen, spielen: spielen)
+    }
+
+    /// Eine Gesamtstelle (über alle Teile) als Stelle im laufenden Teil —
+    /// nil, wenn sie in einem anderen Teil liegt. Bei einer einzelnen Datei
+    /// ist die Gesamtstelle die Stelle.
+    public nonisolated static func imTeil(_ gesamtMs: Int64, vorherMs: Int64, teilMs: Int64, mehrereTeile: Bool) -> Int64? {
+        guard mehrereTeile else { return max(0, gesamtMs) }
+        let ms = gesamtMs - vorherMs
+        if ms < 0 || (teilMs > 0 && ms >= teilMs) { return nil }
+        return ms
     }
 
     /// „482913" → „482 913" zum Anzeigen.

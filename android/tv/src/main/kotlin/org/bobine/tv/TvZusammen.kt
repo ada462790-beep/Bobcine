@@ -59,7 +59,8 @@ import org.bobine.texte.R as TR
  * api/zusammen.go). In der Leiste des Players ein Knopf: Code erzeugen und
  * gross zeigen, Teilnehmer, beenden. In der Suche „Sitzung beitreten" mit
  * einem Ziffernfeld — bedienbar mit dem Steuerkreuz oder den Zifferntasten
- * der Fernbedienung.
+ * der Fernbedienung. Die nächste Folge nimmt die Sitzung mit — von hier
+ * gestartet oder von einem anderen Gerät ([TvZusammenWechsel]).
  */
 
 /** Die Sitzung dieses Fernsehers — höchstens eine. */
@@ -83,6 +84,8 @@ internal object TvZusammenHier {
                     meldung = when (s.endeGrund) {
                         "aus" -> tx(TR.string.zusammen_ende_aus)
                         "gastgeber" -> if (s.gastgeber) null else tx(TR.string.zusammen_ende_gastgeber)
+                        "kein_zugriff" -> tx(TR.string.zusammen_ende_kein_zugriff)
+                        "titel_abgelehnt" -> tx(TR.string.zusammen_ende_titel_abgelehnt)
                         else -> tx(TR.string.zusammen_ende)
                     }
                     sitzung = null
@@ -114,9 +117,9 @@ internal object TvZusammenHier {
     }
 }
 
-/** Hält den Player bei der Sitzung — wie auf dem Telefon. */
+/** Hält den Player bei der Sitzung — wie auf dem Telefon. [startMs]: wo dieser Titel beginnt. */
 @Composable
-internal fun TvZusammenAbgleich(player: ExoPlayer?, item: Item, vorherMs: () -> Long) {
+internal fun TvZusammenAbgleich(player: ExoPlayer?, item: Item, startMs: Long, vorherMs: () -> Long) {
     val s = TvZusammenHier.sitzung
     val stand = TvZusammenHier.stand
     val vorher by rememberUpdatedState(vorherMs)
@@ -125,7 +128,13 @@ internal fun TvZusammenAbgleich(player: ExoPlayer?, item: Item, vorherMs: () -> 
         TvZusammenHier.playerOffen(item.id)
         onDispose { TvZusammenHier.playerZu(item.id) }
     }
-    LaunchedEffect(item.id, s) { if (s != null && s.itemId != item.id) TvZusammenHier.verlassen() }
+    // Ein anderer Titel startet hier (die nächste Folge): Die Sitzung geht
+    // mit — ausser zu einem Trailer oder Extra.
+    LaunchedEffect(item.id, s) {
+        if (s == null || s.itemId == item.id || s.wechselZiel != null) return@LaunchedEffect
+        if (item.kind == "movie" || item.kind == "episode") s.titelWechseln(item.id, startMs, pausiert = false)
+        else TvZusammenHier.verlassen()
+    }
 
     // Den Stand des Servers übernehmen. Pause und Abspielen immer, die
     // Stelle, sobald der Player lädt oder spielt.
@@ -172,6 +181,25 @@ internal fun TvZusammenAbgleich(player: ExoPlayer?, item: Item, vorherMs: () -> 
             delay(1000)
             anwenden(p, s)
         }
+    }
+}
+
+/**
+ * Ein anderes Gerät hat die Sitzung zum nächsten Titel gebracht: ihn holen
+ * und [onWechsel] mit ihm und der Stelle der Sitzung (Sekunden) rufen.
+ */
+@Composable
+internal fun TvZusammenWechsel(client: ApiClient, aktuellId: String, onWechsel: (Item, Double) -> Unit) {
+    val s = TvZusammenHier.sitzung
+    val stand = TvZusammenHier.stand
+    val wechsel by rememberUpdatedState(onWechsel)
+    LaunchedEffect(s, stand, aktuellId) {
+        val ziel = s?.wechselZiel ?: return@LaunchedEffect
+        if (ziel == aktuellId) { s.titelGeoeffnet(ziel); return@LaunchedEffect }
+        val neu = try { withContext(Dispatchers.IO) { client.item(ziel).item } } catch (e: BobineException) { return@LaunchedEffect }
+        if (TvZusammenHier.sitzung !== s || s.wechselZiel != ziel) return@LaunchedEffect
+        s.titelGeoeffnet(ziel)
+        wechsel(neu, (s.sollMs() ?: 0L) / 1000.0)
     }
 }
 

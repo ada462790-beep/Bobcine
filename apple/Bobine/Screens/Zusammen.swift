@@ -12,44 +12,82 @@ import BobineKit
 //
 // Im Player ein Knopf: Code erzeugen, Code und Teilnehmer sehen, beenden.
 // In der Suche „Sitzung beitreten". `zusammenAbgleich` hängt den Player an
-// die Sitzung — Abspielen, Pause und Sprünge gehen dann an alle.
+// die Sitzung — Abspielen, Pause und Sprünge gehen dann an alle. Die
+// nächste Folge nimmt die Sitzung mit; startet sie ein anderes Gerät,
+// öffnet `wechseln` sie auch hier.
 
 @MainActor private var hier: ZusammenHier { .geteilt }
 
 extension View {
     /// Den Player der Wiedergabe an eine laufende Sitzung hängen.
-    @MainActor func zusammenAbgleich(_ playback: Playback?) -> some View {
-        modifier(ZusammenAbgleich(playback: playback))
+    /// `wechseln` startet einen Titel, zu dem ein anderes Gerät die Sitzung
+    /// gebracht hat.
+    @MainActor func zusammenAbgleich(_ playback: Playback?,
+                                     wechseln: @escaping @MainActor (Item) async -> Void) -> some View {
+        modifier(ZusammenAbgleich(playback: playback, wechseln: wechseln))
     }
 }
 
 @MainActor
 private struct ZusammenAbgleich: ViewModifier {
+    @Environment(Session.self) private var session
     let playback: Playback?
+    let wechseln: @MainActor (Item) async -> Void
     /// Für welchen Titel dieser Player als offen gemeldet ist.
     @State private var gemeldet: String?
+    /// Der Titel eines anderen Geräts, der hier gerade startet.
+    @State private var gestartet: String?
 
     private struct Kennung: Equatable {
         let item: String?
         let player: ObjectIdentifier?
         let sitzung: ObjectIdentifier?
+        let titel: String?
+        let ziel: String?
     }
 
     func body(content: Content) -> some View {
         content
             .task(id: Kennung(item: playback?.item?.id,
                               player: playback?.player.map { ObjectIdentifier($0) },
-                              sitzung: hier.sitzung.map { ObjectIdentifier($0) })) {
+                              sitzung: hier.sitzung.map { ObjectIdentifier($0) },
+                              titel: hier.sitzung?.itemId,
+                              ziel: hier.sitzung?.wechselZiel)) {
                 let itemId = playback?.item?.id
                 if gemeldet != itemId {
                     if let alt = gemeldet { hier.playerZu(alt) }
                     if let itemId { hier.playerOffen(itemId) }
                     gemeldet = itemId
                 }
-                guard let s = hier.sitzung, let itemId else { return }
-                // Ein anderer Titel läuft: Die Sitzung gehörte zum alten.
-                guard s.itemId == itemId else { hier.verlassen(); return }
-                s.anbinden(playback?.player)
+                guard let s = hier.sitzung, let item = playback?.item, let itemId else { return }
+                if let ziel = s.wechselZiel {
+                    if ziel == itemId {
+                        s.titelGeoeffnet(ziel)
+                    } else {
+                        // Ein anderes Gerät hat die Sitzung zum nächsten
+                        // Titel gebracht: hier mit. Nicht in dieser Aufgabe —
+                        // die bricht ab, sobald sich die Kennung ändert.
+                        guard gestartet != ziel else { return }
+                        gestartet = ziel
+                        let client = session.client
+                        Task { @MainActor in
+                            guard let neu = try? await client.item(ziel).item,
+                                  hier.sitzung === s, s.wechselZiel == ziel else {
+                                gestartet = nil
+                                return
+                            }
+                            await wechseln(neu)
+                        }
+                        return
+                    }
+                } else if s.itemId != itemId {
+                    // Hier startet ein anderer Titel (die nächste Folge): Die
+                    // Sitzung geht mit — ausser zu einem Trailer oder Extra.
+                    guard item.kind == "movie" || item.kind == "episode" else { hier.verlassen(); return }
+                    s.titelWechseln(itemId: itemId, positionMs: Int64((item.resumeSeconds * 1000).rounded()), pausiert: false)
+                }
+                gestartet = nil
+                s.anbinden(playback)
             }
             .onDisappear {
                 if let g = gemeldet { hier.playerZu(g) }
@@ -70,6 +108,8 @@ func zusammenEndeText(_ grund: String?) -> LocalizedStringKey {
     switch grund {
     case "aus": return "Gemeinsam schauen wurde ausgeschaltet."
     case "gastgeber": return "Die Sitzung ist beendet: Wer sie gestartet hat, schaut nicht mehr."
+    case "kein_zugriff": return "Die Sitzung schaut jetzt einen Titel, den dein Profil nicht sehen darf. Du bist nicht mehr dabei."
+    case "titel_abgelehnt": return "Wer die Sitzung gestartet hat, darf diesen Titel nicht sehen. Du schaust ihn allein weiter."
     default: return "Die gemeinsame Sitzung ist beendet."
     }
 }
@@ -182,7 +222,7 @@ private struct ZusammenTafel: View {
             let a = try await session.client.zusammenAnlegen(itemId: item.id, positionMs: max(0, pos),
                                                              pausiert: !playback.isPlaying)
             hier.starten(client: session.client, antwort: a, gastgeber: true)
-            hier.sitzung?.anbinden(playback.player)
+            hier.sitzung?.anbinden(playback)
             fehler = nil
         } catch {
             fehler = error.localizedDescription

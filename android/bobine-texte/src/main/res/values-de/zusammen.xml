@@ -24,5 +24,7 @@
     <string name="zusammen_ende_aus">Gemeinsam schauen wurde ausgeschaltet.</string>
     <string name="zusammen_ende_gastgeber">Die Sitzung ist beendet: Wer sie gestartet hat, schaut nicht mehr.</string>
     <string name="zusammen_ende">Die gemeinsame Sitzung ist beendet.</string>
+    <string name="zusammen_ende_kein_zugriff">Die Sitzung schaut jetzt einen Titel, den dein Profil nicht sehen darf. Du bist nicht mehr dabei.</string>
+    <string name="zusammen_ende_titel_abgelehnt">Wer die Sitzung gestartet hat, darf diesen Titel nicht sehen. Du schaust ihn allein weiter.</string>
     <string name="zusammen_n_dabei">Gemeinsam schauen: %1$d dabei</string>
 </resources>

@@ -1054,7 +1054,13 @@ func (s *Server) sichtbareIDs(r *http.Request, alle, kinds []string) (map[string
 // visibleItem holt einen Titel und prüft dabei, ob das Konto ihn sehen darf.
 // Bei Folgen und Staffeln entscheidet die Serie darüber.
 func (s *Server) visibleItem(r *http.Request, id string) (*store.Item, error) {
-	it, err := s.st.Item(r.Context(), id)
+	return s.sichtbarFuer(r.Context(), accountOf(r), id)
+}
+
+// sichtbarFuer: wie visibleItem, aber für ein bestimmtes Konto — etwa für
+// die anderen Mitglieder einer Sitzung von „Gemeinsam schauen“.
+func (s *Server) sichtbarFuer(ctx context.Context, acc *store.Account, id string) (*store.Item, error) {
+	it, err := s.st.Item(ctx, id)
 	if err != nil {
 		return nil, err
 	}
@@ -1064,14 +1070,14 @@ func (s *Server) visibleItem(r *http.Request, id string) (*store.Item, error) {
 	kette := []*store.Item{it}
 	root := it
 	for root.ParentID != "" && len(kette) < 5 {
-		p, err := s.st.Item(r.Context(), root.ParentID)
+		p, err := s.st.Item(ctx, root.ParentID)
 		if err != nil {
 			break
 		}
 		root = p
 		kette = append(kette, p)
 	}
-	q, err := s.scope(r)
+	q, err := s.sichtVon(ctx, acc)
 	if err != nil {
 		return nil, err
 	}

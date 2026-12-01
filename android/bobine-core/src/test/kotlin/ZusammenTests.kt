@@ -55,5 +55,12 @@ fun zusammenTests(): Pair<Int, List<String>> {
     // Pausiert und an der falschen Stelle: auch dann springen.
     x = ZusammenSitzung.abgleich(laeuft.copy(pausiert = true), 0, 20_000, spielt = false, bereit = true, nachSprung = false, jetzt = t0)
     pruefe("pausiert springen", x.springenMs == 60_000L && x.spielen == null)
+    // Die Sitzung wechselt zur nächsten Folge.
+    val w = ZusammenSitzung.titelLesen(Json.parse("""{"art":"titel","itemId":"f2",
+        "stand":{"positionMs":5000,"pausiert":true,"zeitMs":1700000000000,"von":"Mara"},"jetztMs":1700000000100}"""))
+    pruefe("titel gelesen", w == ("f2" to ZusammenStand(5000, true, 1700000000000, "Mara")))
+    pruefe("titel ohne Stand beginnt vorn",
+        ZusammenSitzung.titelLesen(Json.parse("""{"art":"titel","itemId":"f3","jetztMs":9}""")) == ("f3" to ZusammenStand(0, false, 9, null)))
+    pruefe("titel ohne Kennung zählt nicht", ZusammenSitzung.titelLesen(Json.parse("""{"art":"titel"}""")) == null)
     return n to f
 }

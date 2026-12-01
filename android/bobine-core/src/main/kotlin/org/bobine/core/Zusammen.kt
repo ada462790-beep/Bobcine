@@ -36,6 +36,12 @@ import kotlin.math.abs
  * mit einem stillen Sprung, wenn sie mehr als eine Sekunde daneben liegt
  * ([ZusammenSitzung.abgleich]).
  *
+ * Die Sitzung überdauert den nächsten Titel: Startet hier die nächste
+ * Folge, meldet [ZusammenSitzung.titelWechseln] sie an alle. Kommt der
+ * Wechsel von einem anderen Gerät, steht der neue Titel in
+ * [ZusammenSitzung.wechselZiel], und die App öffnet ihn. Wer ihn nicht
+ * sehen darf, bekommt vom Server „ende" mit dem Grund „kein_zugriff".
+ *
  * Hier steht, was Telefon und Fernseher gemeinsam brauchen: die Modelle,
  * ein kleiner WebSocket-Client (Android hat keinen, und eine Bibliothek
  * für ein paar Dutzend Bytes je Pause-Knopf wäre zu viel) und die Sitzung
@@ -114,7 +120,13 @@ class ZusammenSitzung(
     private val beiAenderung: (ZusammenSitzung) -> Unit,
 ) {
     val sitzung: String = antwort.sitzung
-    val itemId: String = antwort.itemId
+    /** Der Titel der Sitzung — wechselt mit der nächsten Folge. */
+    @Volatile var itemId: String = antwort.itemId
+        private set
+    /** Ein Titel, zu dem ein anderes Gerät die Sitzung gebracht hat und den
+     *  die App noch öffnen muss ([titelGeoeffnet]). */
+    @Volatile var wechselZiel: String? = null
+        private set
 
     @Volatile var stand: ZusammenStand? = antwort.stand
         private set
@@ -194,6 +206,23 @@ class ZusammenSitzung(
         senden("seek", positionMs)
     }
 
+    /**
+     * Hier startet ein anderer Titel (die nächste Folge): Die Sitzung geht
+     * mit. Der Server prüft, wer ihn sehen darf; die anderen öffnen ihn.
+     */
+    fun titelWechseln(neu: String, positionMs: Long, pausiert: Boolean) {
+        val pos = maxOf(0L, positionMs)
+        itemId = neu
+        wechselZiel = null
+        stand = ZusammenStand(pos, pausiert, System.currentTimeMillis() + versatzMs, null)
+        verbindung?.sendenStill(JsonWriter.obj("art" to "titel", "itemId" to neu, "positionMs" to pos, "pausiert" to pausiert))
+    }
+
+    /** Die App hat den Titel aus [wechselZiel] geöffnet. */
+    fun titelGeoeffnet(id: String) {
+        if (wechselZiel == id) wechselZiel = null
+    }
+
     /** Einen frischen Code holen (nur der Gastgeber). */
     fun codeAnfordern() {
         verbindung?.sendenStill(JsonWriter.obj("art" to "code"))
@@ -269,7 +298,14 @@ class ZusammenSitzung(
             val j = try { Json.parse(text) } catch (e: JsonException) { continue }
             j["jetztMs"].long?.let { versatzMs = it - System.currentTimeMillis() }
             when (j["art"].text) {
-                "stand" -> j["stand"]?.let { stand = ZusammenStand.from(it) }
+                // Ein Stand des vorigen Titels gilt nicht mehr.
+                "stand" -> j["stand"]?.takeIf { j["itemId"].text.let { id -> id == null || id == itemId } }
+                    ?.let { stand = ZusammenStand.from(it) }
+                "titel" -> {
+                    val (neu, st) = titelLesen(j) ?: continue
+                    stand = st
+                    if (neu != itemId) { itemId = neu; wechselZiel = neu }
+                }
                 "teilnehmer" -> teilnehmer = j["teilnehmer"].list.map { ZusammenTeilnehmer.from(it) }
                 "code" -> { code = j["code"].text; bisMs = j["bisMs"].long ?: 0 }
                 "ende" -> { beenden(j["grund"].text ?: "vorbei"); return }
@@ -309,6 +345,13 @@ class ZusammenSitzung(
             val grenze = if (nachSprung) DRIFT_NACH_SPRUNG_MS else DRIFT_MS
             val springen = if (abs(soll - istMs) > grenze) soll else null
             return ZusammenAbgleich(springen, spielen)
+        }
+
+        /** Eine Nachricht „titel": der neue Titel und sein Stand. */
+        fun titelLesen(j: JsonValue): Pair<String, ZusammenStand>? {
+            val id = j["itemId"].text?.takeIf { it.isNotBlank() } ?: return null
+            val st = j["stand"]?.let { ZusammenStand.from(it) } ?: ZusammenStand(0, false, j["jetztMs"].long ?: 0, null)
+            return id to st
         }
 
         /** „482913" → „482 913" zum Anzeigen. */
