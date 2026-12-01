@@ -17976,34 +17976,6 @@
         }
       }
     },
-    "aus den Kapiteln: %@–%@" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "aus den Kapiteln: %@–%@"
-          }
-        },
-        "de-AT" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "aus den Kapiteln: %@–%@"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "from the chapters: %@–%@"
-          }
-        },
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "from the chapters: %@–%@"
-          }
-        }
-      }
-    },
     "bis" : {
       "localizations" : {
         "de" : {

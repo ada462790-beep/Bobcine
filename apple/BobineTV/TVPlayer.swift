@@ -126,20 +126,12 @@ struct TVPlayerView: View {
         }
         // Die Menü-Taste der Fernbedienung beendet die Wiedergabe.
         .onExitCommand { close() }
-        // Die Verwaltungssperre: antwortet der Server beim Markieren des
-        // Vorspanns mit „gesperrt", erscheint der Entsperr-Dialog hier,
-        // über dem Player — der unter der Startseite käme nicht nach oben.
-        .sheet(isPresented: Binding(
-            get: { session.adminSperre != nil },
-            set: { if !$0 { session.adminEntsperrenAbbrechen() } })) {
-            AdminUnlockView().environment(session)
-        }
     }
 
     // MARK: - Menüs in der Leiste
 
-    /// Die Menüs rechts in der Leiste: Ton, bei direkter Wiedergabe die
-    /// Untertitel, und für die Verwaltung der Vorspann. Jedes öffnet das
+    /// Die Menüs rechts in der Leiste: Folgen, Ton, bei direkter Wiedergabe
+    /// die Untertitel und die Qualität. Jedes öffnet das
     /// dunkle Feld mit Überschrift und Haken — das baut tvOS selbst.
     private func menue(_ playback: Playback) -> [UIMenuElement] {
         var elemente: [UIMenuElement] = []
@@ -178,17 +170,13 @@ struct TVPlayerView: View {
         // „Qualität" wie im Browser: Fassungen und Stufen fürs Umwandeln.
         elemente.append(qualitaetMenue(playback))
 
-        // Den Vorspann markieren gehört zur Verwaltung — die gibt es nur im
-        // Browser und in der Mac-App; auf dem Fernseher ist das immer falsch.
-        if session.verwaltungHier, playback.kannVorspannMarkieren {
-            elemente.append(vorspannMenue(playback))
-        }
+        // Verwaltungsaktionen (Vorspann markieren, „Diese Fassung als
+        // Standard nehmen“) gibt es nur im Browser und in der Mac-App.
         return elemente
     }
 
     /// „Qualität" (Zahnrad): oben die Fassungen des Titels, darunter die
-    /// Stufen fürs Umwandeln — Original, 1080p · 8 Mbit/s … und Auto —,
-    /// für die Verwaltung „Diese Fassung als Standard nehmen". Wie im
+    /// Stufen fürs Umwandeln — Original, 1080p · 8 Mbit/s … und Auto. Wie im
     /// Browser (qualitaetPanel). Eine andere Fassung läuft an derselben
     /// Stelle weiter, mit derselben Ton- und Untertitelsprache.
     private func qualitaetMenue(_ playback: Playback) -> UIMenu {
@@ -229,19 +217,6 @@ struct TVPlayerView: View {
         })
         kinder.append(UIMenu(title: String(localized: "Qualität", bundle: .bobine, locale: .bobine),
                              options: .displayInline, children: stufen))
-        if session.verwaltungHier, fassungen.count > 1, playback.fassungId != standard {
-            kinder.append(UIMenu(title: String(localized: "Für alle", bundle: .bobine, locale: .bobine),
-                                 options: .displayInline, children: [
-                UIAction(title: String(localized: "Diese Fassung als Standard nehmen", bundle: .bobine, locale: .bobine)) { _ in
-                    Task {
-                        await verwaltet {
-                            try await playback.fassungAlsStandard()
-                            return String(localized: "Gilt jetzt für alle", bundle: .bobine, locale: .bobine)
-                        }
-                    }
-                },
-            ]))
-        }
         return UIMenu(title: String(localized: "Qualität", bundle: .bobine, locale: .bobine),
                       image: UIImage(systemName: "gearshape"), children: kinder)
     }
@@ -273,49 +248,6 @@ struct TVPlayerView: View {
                             : aktionen)
         }
         return UIMenu(title: String(localized: "Folgen", bundle: .bobine, locale: .bobine), image: UIImage(systemName: "list.bullet"), children: staffeln)
-    }
-
-    /// Der Vorspann einer Serie, für alle: Beginn merken, Ende setzen —
-    /// oder die Markierung entfernen. Der Stand steht als Zeile ohne
-    /// Wirkung darüber.
-    private func vorspannMenue(_ playback: Playback) -> UIMenu {
-        var kinder: [UIMenuElement] = []
-        if let intro = playback.intro {
-            let text = intro.vonSerie
-                ? String(localized: "markiert: \(Playback.clock(intro.von))–\(Playback.clock(intro.bis))", bundle: .bobine, locale: .bobine)
-                : String(localized: "aus den Kapiteln: \(Playback.clock(intro.von))–\(Playback.clock(intro.bis))", bundle: .bobine, locale: .bobine)
-            let stand = UIAction(title: text, attributes: .disabled) { _ in }
-            kinder.append(stand)
-        }
-        if let marke = playback.introMarke {
-            kinder.append(UIAction(title: String(localized: "Beginn bei \(Playback.clock(marke)) gemerkt", bundle: .bobine, locale: .bobine), attributes: .disabled) { _ in })
-            kinder.append(UIAction(title: String(localized: "… und endet hier", bundle: .bobine, locale: .bobine)) { _ in
-                Task {
-                    await verwaltet {
-                        try await playback.vorspannEndetHier()
-                        return String(localized: "Vorspann für die Serie markiert.", bundle: .bobine, locale: .bobine)
-                    }
-                }
-            })
-            kinder.append(UIAction(title: String(localized: "Abbrechen", bundle: .bobine, locale: .bobine)) { _ in
-                Task { @MainActor in playback.vorspannMarkeVerwerfen() }
-            })
-        } else {
-            kinder.append(UIAction(title: String(localized: "Vorspann beginnt hier", bundle: .bobine, locale: .bobine)) { _ in
-                Task { @MainActor in playback.vorspannBeginntHier() }
-            })
-        }
-        if playback.intro?.vonSerie == true {
-            kinder.append(UIAction(title: String(localized: "Markierung entfernen", bundle: .bobine, locale: .bobine), attributes: .destructive) { _ in
-                Task {
-                    await verwaltet {
-                        try await playback.vorspannEntfernen()
-                        return String(localized: "Markierung entfernt.", bundle: .bobine, locale: .bobine)
-                    }
-                }
-            })
-        }
-        return UIMenu(title: String(localized: "Vorspann (für alle)", bundle: .bobine, locale: .bobine), image: UIImage(systemName: "scissors"), children: kinder)
     }
 
     /// Die Knöpfe rechts unten: „Vorspann überspringen", und im Abspann
@@ -414,17 +346,6 @@ struct TVPlayerView: View {
     }
 
     // MARK: - Ablauf
-
-    /// Eine Verwaltungs-Aktion aus dem Menü: über die Sperre der Sitzung,
-    /// mit Rückmeldung oben im Bild.
-    private func verwaltet(_ arbeit: @escaping () async throws -> String) async {
-        do {
-            let meldung = try await session.verwaltet { try await arbeit() }
-            await melde(meldung)
-        } catch {
-            await melde(Session.text(error))
-        }
-    }
 
     private func melde(_ text: String) async {
         withAnimation { hinweis = text }
