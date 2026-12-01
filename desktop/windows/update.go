@@ -7,10 +7,10 @@
 
 package main
 
-// Der Update-Hinweis. Bobine für Windows aktualisiert sich nicht selbst:
-// Es fragt höchstens einmal am Tag bei GitHub, ob es eine neuere Fassung
-// gibt, und bietet sie dezent an. Lädt jemand sie, prüft die App sie wie
-// ein Bobine-Server sein eigenes Update (server/internal/update):
+// Der Update-Hinweis. Bobine für Windows fragt höchstens einmal am Tag bei
+// GitHub, ob es eine neuere Fassung gibt, und bietet sie dezent an. Lädt
+// jemand sie, prüft die App sie wie ein Bobine-Server sein eigenes Update
+// (server/internal/update):
 //
 //  1. Die Unterschrift unter pruefsummen.txt muss vom Schlüssel der
 //     Veröffentlichungen stammen (der öffentliche Teil steht unten).
@@ -21,6 +21,11 @@ package main
 //
 // Erst dann liegt der Installer bereit, und gestartet wird er nur auf
 // Knopfdruck — er zeigt dann seine eigenen Seiten.
+//
+// Ausser, jemand schaltet auf der Seite der App „Updates automatisch
+// installieren" ein (Standard: aus). Dann lädt die App eine neue Fassung
+// von selbst, prüft sie genauso, und installiert sie still (/S), wenn man
+// Bobine das nächste Mal beendet — nie mitten in einem Film.
 
 import (
 	"context"
@@ -316,6 +321,9 @@ type updateDatei struct {
 	Neueste         string    `json:"neueste,omitempty"`
 	Seite           string    `json:"seite,omitempty"`
 	AusgeblendetBis time.Time `json:"ausgeblendetBis,omitempty"`
+	// Automatisch: Updates selbst laden und beim Beenden still
+	// installieren. Nur die eingebaute Seite kann das umschalten.
+	Automatisch bool `json:"automatisch,omitempty"`
 }
 
 // UpdateStand ist, was die Seite über ein Update weiss.
@@ -326,7 +334,9 @@ type UpdateStand struct {
 	// Phase: angeboten, laedt, bereit, fehler.
 	Phase  string `json:"phase,omitempty"`
 	Fehler string `json:"fehler,omitempty"`
-	pfad   string
+	// Automatisch: wird beim Beenden still installiert (updateDatei).
+	Automatisch bool `json:"automatisch,omitempty"`
+	pfad        string
 }
 
 // faellig sagt, ob wieder bei GitHub gefragt werden darf.

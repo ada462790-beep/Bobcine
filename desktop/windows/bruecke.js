@@ -49,10 +49,12 @@
     da: 'Bobine {v} ist da.', laden: 'Laden', laedt: 'Bobine {v} wird geladen …',
     bereit: 'Bobine {v} ist bereit.', installieren: 'Installieren', fehler: 'Das Laden hat nicht geklappt.',
     erneut: 'Erneut', seite: 'Auf GitHub', spaeter: 'Später',
+    beimBeenden: 'Bobine {v} wird beim Beenden installiert.', jetzt: 'Jetzt installieren',
   } : {
     da: 'Bobine {v} is available.', laden: 'Download', laedt: 'Downloading Bobine {v} …',
     bereit: 'Bobine {v} is ready.', installieren: 'Install', fehler: 'The download didn’t work.',
     erneut: 'Retry', seite: 'On GitHub', spaeter: 'Later',
+    beimBeenden: 'Bobine {v} will be installed when you quit.', jetzt: 'Install Now',
   };
   let pille = null;
   let stand = null;
@@ -60,7 +62,11 @@
   function zeigeUpdate(s) {
     stand = s;
     if (!document.documentElement) return;
-    if (!s || !s.verfuegbar) { if (pille) { pille.remove(); pille = null; } return; }
+    // Automatisch (Einstellung auf der Seite der App): Laden geschieht
+    // still im Hintergrund — die Pille kommt erst, wenn das Update bereit
+    // ist oder etwas schiefging.
+    const still = s && s.automatisch && (s.phase === 'angeboten' || s.phase === 'laedt');
+    if (!s || !s.verfuegbar || still) { if (pille) { pille.remove(); pille = null; } return; }
     if (!pille) {
       pille = document.createElement('bobine-desktop-update');
       const wurzel = pille.attachShadow({ mode: 'closed' });
@@ -69,7 +75,8 @@
     }
     const w = pille._wurzel;
     const v = String(s.version || '');
-    const satz = (s.phase === 'laedt' ? T.laedt : s.phase === 'bereit' ? T.bereit : s.phase === 'fehler' ? T.fehler : T.da).replace('{v}', v);
+    const bereitText = s.automatisch ? T.beimBeenden : T.bereit;
+    const satz = (s.phase === 'laedt' ? T.laedt : s.phase === 'bereit' ? bereitText : s.phase === 'fehler' ? T.fehler : T.da).replace('{v}', v);
     w.innerHTML = `<style>
       :host { all:initial; position:fixed; right:20px; bottom:20px; z-index:2147483647; }
       .p { display:flex; align-items:center; gap:10px; padding:8px 8px 8px 16px; border-radius:999px;
@@ -102,7 +109,7 @@
       const sp = document.createElement('span'); sp.className = 'spin'; box.appendChild(sp);
       return;
     }
-    if (s.phase === 'bereit') knopf(T.installieren, 'haupt', () => frage('updateStarten'));
+    if (s.phase === 'bereit') knopf(s.automatisch ? T.jetzt : T.installieren, 'haupt', () => frage('updateStarten'));
     else if (s.phase === 'fehler') {
       knopf(T.erneut, 'haupt', () => frage('updateLaden'));
       if (s.seite) knopf(T.seite, '', () => frage('extern', { adresse: s.seite }));

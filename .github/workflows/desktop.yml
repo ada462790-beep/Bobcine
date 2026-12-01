@@ -12,6 +12,16 @@
 #   Bobine-Setup-<fassung>-windows-x64.exe   Installer (NSIS) mit libmpv, Artefakt bobine-windows-app
 #   selbsttest-windows                      Bilder und Protokoll des Selbsttests
 #
+# Authenticode: Liegen die Secrets WINDOWS_CERT_PFX (die .pfx-Datei als
+# Base64, etwa `base64 -w0 zertifikat.pfx`) und WINDOWS_CERT_PASSWORD im
+# Repository, werden Bobine.exe, der Deinstaller und der Installer mit
+# signtool signiert und mit Zeitstempel versehen. Fehlen sie (etwa bei
+# einem Pull-Request von aussen), läuft alles wie bisher, nur unsigniert.
+# Den Zeitstempeldienst kann die Repository-Variable WINDOWS_TIMESTAMP_URL
+# ändern. libmpv-2.dll bleibt unsigniert: Sie soll Byte für Byte die
+# gepinnte, nachprüfbare Datei aus libmpv.yml bleiben (Prüfsumme in
+# mpv/libmpv.txt).
+#
 # Der eigene Player braucht libmpv-2.dll (mpv, GPL-3.0-or-later). Sie ist
 # selbst gebaut (libmpv.yml, feste Quellen in desktop/windows/mpv/bau/),
 # kommt fest gepinnt mit Prüfsumme von einer eigenen Vorab-Veröffentlichung
@@ -49,6 +59,13 @@ on:
         type: string
         required: false
         default: ''
+    # Für die Authenticode-Signatur (siehe „Signatur vorbereiten"). Beide
+    # freiwillig: fehlen sie, entsteht alles wie bisher, nur unsigniert.
+    secrets:
+      WINDOWS_CERT_PFX:
+        required: false
+      WINDOWS_CERT_PASSWORD:
+        required: false
 
 # Nur lesen. Der Installer wandert als Artefakt weiter; an die
 # Veröffentlichung hängt ihn release.yml. actions: read, damit laden.sh das
@@ -99,6 +116,54 @@ jobs:
           echo "ZAHL=${V#v}" >> "$GITHUB_ENV"
           echo "DATEI=Bobine-Setup-${V#v}-windows-x64.exe" >> "$GITHUB_ENV"
 
+      # Ob signiert wird, entscheidet allein, ob die Secrets da sind. Die
+      # .pfx landet nur im Temp-Ordner des Läufers und wird am Ende
+      # gelöscht; das Passwort geht nur über die Umgebung an signtool.
+      - name: Signatur vorbereiten
+        shell: pwsh
+        env:
+          WINDOWS_CERT_PFX: ${{ secrets.WINDOWS_CERT_PFX }}
+          WINDOWS_CERT_PASSWORD: ${{ secrets.WINDOWS_CERT_PASSWORD }}
+        run: |
+          if (-not $env:WINDOWS_CERT_PFX -or -not $env:WINDOWS_CERT_PASSWORD) {
+            "Keine Secrets für Authenticode — es wird nicht signiert."
+            "SIGNIEREN=0" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+            exit 0
+          }
+          $pfx = Join-Path $env:RUNNER_TEMP 'bobine-signatur.pfx'
+          [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String(($env:WINDOWS_CERT_PFX -replace '\s', '')))
+          # Taugt die Datei mit diesem Passwort? Lieber hier scheitern als
+          # nach zehn Minuten Selbsttest.
+          try { $z = [Security.Cryptography.X509Certificates.X509Certificate2]::new($pfx, $env:WINDOWS_CERT_PASSWORD) }
+          catch { Write-Error "WINDOWS_CERT_PFX lässt sich mit WINDOWS_CERT_PASSWORD nicht öffnen."; exit 1 }
+          if (-not $z.HasPrivateKey) { Write-Error "Die .pfx enthält keinen privaten Schlüssel."; exit 1 }
+          "Zertifikat: $($z.Subject), gültig bis $($z.NotAfter)"
+          # signtool aus dem neuesten Windows SDK des Läufers.
+          $st = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\signtool.exe" -ErrorAction SilentlyContinue |
+            Sort-Object { [version]($_.Directory.Parent.Name) } | Select-Object -Last 1
+          if (-not $st) { Write-Error "signtool.exe nicht gefunden"; exit 1 }
+          # Ein Skript für alle Stellen — auch für NSIS (!uninstfinalize),
+          # das den Deinstaller beim Bauen signiert.
+          $skript = Join-Path $env:RUNNER_TEMP 'signieren.ps1'
+          @'
+          param([Parameter(Mandatory)][string]$Datei)
+          $ts = if ($env:WINDOWS_TIMESTAMP_URL) { $env:WINDOWS_TIMESTAMP_URL } else { 'http://timestamp.digicert.com' }
+          for ($i = 1; $i -le 3; $i++) {
+            & $env:SIGNTOOL sign /f $env:SIGNATUR_PFX /p $env:WINDOWS_CERT_PASSWORD /fd sha256 /tr $ts /td sha256 /d 'Bobine' $Datei
+            if ($LASTEXITCODE -eq 0) { break }
+            # Der Zeitstempeldienst ist manchmal kurz weg.
+            Start-Sleep -Seconds (5 * $i)
+          }
+          if ($LASTEXITCODE -ne 0) { Write-Error "signtool: $Datei nicht signiert"; exit 1 }
+          $s = Get-AuthenticodeSignature $Datei
+          if ($s.Status -eq 'NotSigned') { Write-Error "$Datei ist nach dem Signieren unsigniert"; exit 1 }
+          "$Datei signiert: $($s.Status) · $($s.SignerCertificate.Subject)"
+          '@ | Set-Content -Path $skript -Encoding utf8
+          "SIGNIEREN=1" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "SIGNTOOL=$($st.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "SIGNATUR_PFX=$pfx" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "SIGNATUR_SKRIPT=$skript" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
       - name: Formatierung
         run: |
           f=$(gofmt -l . || true)
@@ -128,6 +193,15 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           STRENG: ${{ inputs.version != '' && '1' || '0' }}
         run: bash mpv/laden.sh dist
+
+      # Vor dem Selbsttest: Geprüft wird so die signierte Datei.
+      - name: Bobine.exe signieren
+        if: env.SIGNIEREN == '1'
+        shell: pwsh
+        env:
+          WINDOWS_CERT_PASSWORD: ${{ secrets.WINDOWS_CERT_PASSWORD }}
+          WINDOWS_TIMESTAMP_URL: ${{ vars.WINDOWS_TIMESTAMP_URL }}
+        run: '& $env:SIGNATUR_SKRIPT dist\Bobine.exe'
 
       # Ein kleiner Testfilm für den eigenen Player: MKV mit HEVC 10 Bit,
       # AC3 5.1 (de) und AC3 Stereo (en), zwei ASS-Untertitel (de, en) —
@@ -248,10 +322,21 @@ jobs:
       - name: Installer
         shell: pwsh
         working-directory: desktop/windows/installer
+        env:
+          WINDOWS_CERT_PASSWORD: ${{ secrets.WINDOWS_CERT_PASSWORD }}
+          WINDOWS_TIMESTAMP_URL: ${{ vars.WINDOWS_TIMESTAMP_URL }}
         run: |
+          # Mit Signatur: NSIS signiert den Deinstaller, bevor er in den
+          # Installer kommt (SIGNIEREN in bobine.nsi).
+          $signieren = @()
+          if ($env:SIGNIEREN -eq '1') { $signieren = @("/DSIGNIEREN=$env:SIGNATUR_SKRIPT") }
           & $env:NSIS /V3 "/DVERSION=$env:ZAHL" "/DEXE=..\dist\Bobine.exe" "/DAUSGABE=..\dist\$env:DATEI" `
-            "/DWEBVIEW2_SETUP=MicrosoftEdgeWebview2Setup.exe" "/DLIBMPV=..\dist\libmpv-2.dll" "/DDOKU=..\..\.." bobine.nsi
+            "/DWEBVIEW2_SETUP=MicrosoftEdgeWebview2Setup.exe" "/DLIBMPV=..\dist\libmpv-2.dll" "/DDOKU=..\..\.." @signieren bobine.nsi
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if ($env:SIGNIEREN -eq '1') {
+            & $env:SIGNATUR_SKRIPT "..\dist\$env:DATEI"
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
           Get-Item "..\dist\$env:DATEI" | Format-List Name, Length
           $mb = [math]::Round((Get-Item "..\dist\$env:DATEI").Length / 1MB, 1)
           $dll = [math]::Round((Get-Item "..\dist\libmpv-2.dll").Length / 1MB, 1)
@@ -317,6 +402,11 @@ jobs:
           # Ohne Rückfrage (/S) bleiben die Daten.
           if (-not (Test-Path "$env:APPDATA\Bobine\server.json")) { Write-Error "Deinstallation löschte die Serverliste"; exit 1 }
           "Installieren und Entfernen in Ordnung."
+
+      - name: Signatur aufräumen
+        if: always()
+        shell: pwsh
+        run: if ($env:SIGNATUR_PFX) { Remove-Item -Force -ErrorAction SilentlyContinue $env:SIGNATUR_PFX }
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:

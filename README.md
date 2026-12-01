@@ -551,7 +551,10 @@ eigenen Fenster:
 - **Updates:** Höchstens einmal am Tag fragt Bobine bei GitHub nach einer
   neuen Fassung und bietet sie unten rechts an. Geladen wird nur auf
   Knopfdruck; vor dem Start prüft Bobine Unterschrift und Prüfsumme wie
-  beim Server-Update. Still im Hintergrund aktualisiert sich nichts.
+  beim Server-Update. Wer möchte, schaltet auf der Startseite der App
+  (Serverauswahl, Strg+Umschalt+S) **Updates automatisch installieren**
+  ein (Standard: aus): Dann lädt und prüft Bobine neue Fassungen selbst und
+  installiert sie still, wenn du Bobine beendest — nie mitten in einem Film.
 
 **Herunterladen:** `Bobine-Setup-<Fassung>-windows-x64.exe` unter
 [Releases](https://github.com/ada462790-beep/bobine/releases/latest).

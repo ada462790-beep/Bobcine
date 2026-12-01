@@ -165,6 +165,8 @@ func starten(opt optionen) int {
 	if f.test != nil {
 		return f.test.ergebnis()
 	}
+	// Ein geprüftes Update still installieren, falls so eingestellt.
+	app.BeimBeenden()
 	return 0
 }
 
@@ -683,6 +685,10 @@ func (f *fenster) Extern(adresse string) {
 
 func (f *fenster) InstallerStarten(pfad string) error {
 	return shellOeffnen(pfad, "")
+}
+
+func (f *fenster) InstallerStill(pfad string) error {
+	return shellOeffnen(pfad, "/S")
 }
 
 func (f *fenster) Schliessen() {

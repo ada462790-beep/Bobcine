@@ -40,6 +40,9 @@ type Host interface {
 	Skript(js string)
 	Extern(adresse string)
 	InstallerStarten(pfad string) error
+	// InstallerStill startet den Installer ohne Fenster (/S) — beim
+	// Beenden, wenn Updates automatisch installiert werden.
+	InstallerStill(pfad string) error
 	Schliessen()
 	// TonausgabeErlauben erlaubt (an) oder nimmt zurück, dass die Seite
 	// dieses Ursprungs die Audio-Ausgabegeräte sieht und wählt
@@ -273,15 +276,20 @@ func (a *App) Nachricht(quelle, roh string) {
 			antworte(nil, codeFehler{fehlerNichtErlaub})
 			return
 		}
-		a.intern(n.Art, d.Adresse, d.ID, antworte)
+		a.intern(n.Art, d.Adresse, d.ID, d.An, antworte)
 	}
 }
 
-func (a *App) intern(art, adresse, id string, antworte func(any, error)) {
+func (a *App) intern(art, adresse, id string, an bool, antworte func(any, error)) {
 	switch art {
 	case "liste":
 		server, aktiv := a.liste.Kopie()
-		antworte(map[string]any{"server": server, "aktiv": aktiv, "version": version}, nil)
+		antworte(map[string]any{"server": server, "aktiv": aktiv, "version": version,
+			"updateAutomatisch": a.updateAutomatisch()}, nil)
+	case "updateAutomatisch":
+		// Nur hier, auf der eingebauten Seite: Die Web-App eines Servers
+		// soll nicht bestimmen, was dieser Rechner installiert.
+		antworte(map[string]any{"updateAutomatisch": an}, a.updateAutomatischSetzen(an))
 	case "pruefen":
 		go func() {
 			g, err := Pruefen(context.Background(), a.http, adresse)
@@ -356,9 +364,62 @@ func (a *App) UpdatePruefen(ctx context.Context) {
 		return
 	}
 	a.mu.Lock()
-	a.stand = UpdateStand{Verfuegbar: true, Version: d.Neueste, Seite: d.Seite, Phase: "angeboten"}
+	a.stand = UpdateStand{Verfuegbar: true, Version: d.Neueste, Seite: d.Seite, Phase: "angeboten", Automatisch: d.Automatisch}
 	a.mu.Unlock()
 	a.updateMelden()
+	// Automatisch: gleich laden und prüfen. Installiert wird erst beim
+	// Beenden (BeimBeenden).
+	if d.Automatisch {
+		a.updateLaden()
+	}
+}
+
+// updateAutomatisch: ob Updates automatisch installiert werden (update.json).
+func (a *App) updateAutomatisch() bool {
+	var d updateDatei
+	_ = jsonLesen(a.updatePfad(), &d)
+	return d.Automatisch
+}
+
+// updateAutomatischSetzen schaltet das automatische Installieren um. Liegt
+// schon ein Update bereit (oder wird angeboten), gilt es sofort dafür.
+func (a *App) updateAutomatischSetzen(an bool) error {
+	var d updateDatei
+	_ = jsonLesen(a.updatePfad(), &d)
+	d.Automatisch = an
+	if err := jsonSchreiben(a.updatePfad(), d); err != nil {
+		log.Printf("Update-Einstellung nicht gespeichert: %v", err)
+		return err
+	}
+	a.mu.Lock()
+	a.stand.Automatisch = an
+	laden := an && a.stand.Verfuegbar && (a.stand.Phase == "angeboten" || a.stand.Phase == "fehler")
+	a.mu.Unlock()
+	a.updateMelden()
+	if laden {
+		go a.updateLaden()
+	}
+	return nil
+}
+
+// BeimBeenden läuft, wenn das Fenster zu ist. Liegt ein geprüftes Update
+// bereit und ist „automatisch installieren" an, startet hier der
+// Installer still (/S). Er wartet, bis Bobine wirklich zu ist (er sucht
+// das Fenster, bobine.nsi), und ersetzt dann die Dateien. Beim nächsten
+// Start läuft die neue Fassung.
+func (a *App) BeimBeenden() {
+	a.mu.Lock()
+	pfad := a.stand.pfad
+	ok := a.stand.Automatisch && a.stand.Verfuegbar && a.stand.Phase == "bereit" && pfad != ""
+	a.mu.Unlock()
+	if !ok {
+		return
+	}
+	if err := a.host.InstallerStill(pfad); err != nil {
+		log.Printf("Update still installieren: %v", err)
+		return
+	}
+	log.Printf("Update wird still installiert: %s", filepath.Base(pfad))
 }
 
 func (a *App) updateStand() UpdateStand {

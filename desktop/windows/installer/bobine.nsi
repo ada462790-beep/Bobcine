@@ -51,6 +51,13 @@ SetCompressor /SOLID lzma
 
 Name "${NAME}"
 OutFile "${AUSGABE}"
+
+; Authenticode (desktop.yml): SIGNIEREN ist der Pfad zu signieren.ps1. Dann
+; signiert NSIS den Deinstaller, bevor er in den Installer kommt (ab NSIS
+; 3.08). Den Installer selbst signiert desktop.yml danach.
+!ifdef SIGNIEREN
+  !uninstfinalize 'powershell -NoProfile -ExecutionPolicy Bypass -File "${SIGNIEREN}" "%1"' = 0
+!endif
 InstallDir "$LOCALAPPDATA\Programs\Bobine"
 InstallDirRegKey HKCU "Software\Bobine" "Pfad"
 RequestExecutionLevel user

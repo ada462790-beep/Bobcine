@@ -290,6 +290,10 @@ jobs:
       actions: read
     with:
       version: ${{ needs.pruefen.outputs.fassung }}
+    # Authenticode (freiwillig): ohne diese Secrets bleibt alles unsigniert.
+    secrets:
+      WINDOWS_CERT_PFX: ${{ secrets.WINDOWS_CERT_PFX }}
+      WINDOWS_CERT_PASSWORD: ${{ secrets.WINDOWS_CERT_PASSWORD }}
 
   veroeffentlichen:
     name: Veröffentlichung anlegen

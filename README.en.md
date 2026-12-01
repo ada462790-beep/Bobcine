@@ -78,8 +78,11 @@ shows your server's web interface in a window of its own:
 - **Links to IMDb, TMDb etc.** open in your default browser.
 - **Updates:** At most once a day Bobine asks GitHub for a newer version and
   offers it in the bottom right corner. It downloads only when you click,
-  and checks signature and checksum like the server update does. Nothing
-  updates silently.
+  and checks signature and checksum like the server update does. If you
+  like, turn on **Install updates automatically** on the app's start page
+  (server list, Ctrl+Shift+S; off by default): Bobine then downloads and
+  checks new versions itself and installs them silently when you quit
+  Bobine — never in the middle of a movie.
 
 **Download** `Bobine-Setup-<version>-windows-x64.exe` from the
 [releases](https://github.com/ada462790-beep/bobine/releases/latest).

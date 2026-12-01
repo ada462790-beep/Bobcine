@@ -101,3 +101,15 @@ body { font-family:var(--font); color:var(--label); -webkit-font-smoothing:antia
 
 .fuss { margin-top:auto; padding-top:24px; text-align:center }
 .pfeil { flex:none; color:var(--label-3) }
+
+/* Einstellungen: ein Schalter wie in der Web-App (role=switch). */
+.schalter { flex:none; width:51px; height:31px; border-radius:999px; border:0; padding:2px; cursor:pointer;
+  background:var(--fill-2); transition:background .2s; display:inline-flex; align-items:center }
+.schalter i { width:27px; height:27px; border-radius:50%; background:#fff; box-shadow:0 3px 8px rgba(0,0,0,.25);
+  transition:transform .2s }
+.schalter[aria-checked=true] { background:var(--text-gruen) }
+.schalter[aria-checked=true] i { transform:translateX(20px) }
+.schalter:focus-visible { outline:2px solid #fff; outline-offset:2px }
+.schalter:disabled { opacity:.5; cursor:default }
+.einstellungen-hinweis { margin:8px 4px 0 }
+@media (prefers-reduced-motion: reduce) { .schalter, .schalter i { transition:none } }

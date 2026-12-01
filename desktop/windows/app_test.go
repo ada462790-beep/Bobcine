@@ -214,6 +214,7 @@ type attrappe struct {
 	skripte   []string
 	extern    []string
 	gestartet string
+	still     string // InstallerStill
 	zu        bool
 	ton       []string // „ursprung an/aus"
 	spielt    string
@@ -237,6 +238,7 @@ func (a *attrappe) Extern(s string) {
 	a.extern = append(a.extern, s)
 }
 func (a *attrappe) InstallerStarten(p string) error { a.gestartet = p; return nil }
+func (a *attrappe) InstallerStill(p string) error   { a.still = p; return nil }
 func (a *attrappe) Schliessen()                     { a.zu = true }
 func (a *attrappe) TonausgabeErlauben(ursprung string, an bool, weiter func(error)) {
 	a.mu.Lock()
@@ -535,6 +537,69 @@ func TestUpdateLadenUndStarten(t *testing.T) {
 	app.Nachricht("http://lumen.localhost/", `{"id":1,"art":"updateStarten"}`)
 	if !strings.HasSuffix(h.gestartet, "Bobine-Setup-0.5.0-windows-x64.exe") || !h.zu {
 		t.Errorf("gestartet %q, zu %v", h.gestartet, h.zu)
+	}
+}
+
+// Automatisch installieren: aus, bis die eingebaute Seite es einschaltet.
+// Dann lädt die App das Update selbst und installiert es beim Beenden
+// still — nie vorher, und nie auf Wunsch der Web-App eines Servers.
+func TestUpdateAutomatischBeimBeenden(t *testing.T) {
+	alt := version
+	version = "0.4.0"
+	defer func() { version = alt }()
+	s, aufraeumen := githubAttrappe(t, "v0.5.0", []byte("MZ installer"), "")
+	defer aufraeumen()
+	h := &attrappe{}
+	app, _ := NeueApp(h, t.TempDir(), t.TempDir())
+	app.upd.API = s.URL
+
+	// Standard: aus — nur angeboten, beim Beenden passiert nichts.
+	app.UpdatePruefen(context.Background())
+	if st := app.updateStand(); st.Phase != "angeboten" || st.Automatisch {
+		t.Fatalf("Standard: %+v", st)
+	}
+	app.BeimBeenden()
+	if h.still != "" {
+		t.Fatal("ohne Einstellung still installiert")
+	}
+
+	// Die Web-App eines Servers darf es nicht einschalten.
+	if _, err := app.liste.Merken(Server{Adresse: "http://192.168.1.10:8097", Name: "NAS"}); err != nil {
+		t.Fatal(err)
+	}
+	app.Nachricht("http://192.168.1.10:8097/", `{"id":1,"art":"updateAutomatisch","daten":{"an":true}}`)
+	if an := h.letzteAntwort(t); an.OK || app.updateAutomatisch() {
+		t.Fatalf("Web-App durfte umschalten: %+v", an)
+	}
+
+	// Die eingebaute Seite schon — und es bleibt gemerkt.
+	app.Nachricht(seitenAdresse, `{"id":2,"art":"updateAutomatisch","daten":{"an":true}}`)
+	if an := h.letzteAntwort(t); !an.OK || !app.updateAutomatisch() {
+		t.Fatalf("eingebaute Seite: %+v", an)
+	}
+	app2, _ := NeueApp(h, app.ordner, app.lokal)
+	app2.upd.API = s.URL
+	if !app2.updateAutomatisch() {
+		t.Fatal("Einstellung nicht gemerkt")
+	}
+	app2.UpdatePruefen(context.Background())
+	if st := app2.updateStand(); st.Phase != "bereit" || !st.Automatisch {
+		t.Fatalf("automatisch nicht geladen: %+v", st)
+	}
+	if h.still != "" || h.gestartet != "" {
+		t.Fatal("vor dem Beenden installiert")
+	}
+	app2.BeimBeenden()
+	if !strings.HasSuffix(h.still, "Bobine-Setup-0.5.0-windows-x64.exe") {
+		t.Fatalf("beim Beenden: %q", h.still)
+	}
+
+	// Wieder aus: nichts mehr beim Beenden.
+	h.still = ""
+	app2.Nachricht(seitenAdresse, `{"id":3,"art":"updateAutomatisch","daten":{"an":false}}`)
+	app2.BeimBeenden()
+	if h.still != "" || app2.updateAutomatisch() {
+		t.Fatal("ausgeschaltet und trotzdem installiert")
 	}
 }
 

@@ -37,6 +37,10 @@ const T = DE ? {
   aktiv: 'zuletzt gewählt',
   erneut: 'Erneut versuchen',
   fuss: 'Bobine für Windows {v} · Server wechseln: Strg+Umschalt+S',
+  einstellungen: 'Einstellungen',
+  autoUpdate: 'Updates automatisch installieren',
+  autoUpdateHinweis: 'Bobine lädt neue Fassungen selbst, prüft ihre Unterschrift und installiert sie, wenn du Bobine beendest – nie mitten in einem Film. Ist das aus, bietet Bobine Updates nur an.',
+  autoUpdateFehler: 'Die Einstellung konnte nicht gespeichert werden.',
   fehler: {
     adresse_ungueltig: 'Das sieht nicht nach einer Adresse aus. Beispiel: 192.168.10.10:8097',
     nicht_erreichbar: 'Unter dieser Adresse antwortet nichts. Läuft der Server, und ist dieser Rechner im selben Netz?',
@@ -66,6 +70,10 @@ const T = DE ? {
   aktiv: 'last used',
   erneut: 'Try Again',
   fuss: 'Bobine for Windows {v} · Switch server: Ctrl+Shift+S',
+  einstellungen: 'Settings',
+  autoUpdate: 'Install updates automatically',
+  autoUpdateHinweis: 'Bobine downloads new versions itself, checks their signature and installs them when you quit Bobine – never in the middle of a movie. When this is off, Bobine only offers updates.',
+  autoUpdateFehler: 'The setting couldn’t be saved.',
   fehler: {
     adresse_ungueltig: 'That doesn’t look like an address. Example: 192.168.10.10:8097',
     nicht_erreichbar: 'Nothing answers at this address. Is the server running, and is this computer on the same network?',
@@ -87,7 +95,7 @@ const frage = (art, daten) => {
   return d._frage(art, daten);
 };
 
-const S = { server: [], aktiv: '', version: '', modus: 'liste', fragtWeg: '' };
+const S = { server: [], aktiv: '', version: '', modus: 'liste', fragtWeg: '', autoUpdate: false };
 const params = new URLSearchParams(location.search);
 
 const ICON_WEG = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
@@ -101,6 +109,10 @@ function zeichnen() {
   $('form-block').hidden = S.modus !== 'form';
   $('abbrechen').hidden = !mitListe;
   $('fuss').textContent = fuellen(T.fuss, { v: S.version || '' });
+  // Selbst gebaute Fassungen (dev) fragen nie nach Updates — dort gibt es
+  // die Einstellung nicht.
+  $('einstellungen-block').hidden = !S.version || S.version === 'dev';
+  $('auto-update').setAttribute('aria-checked', String(!!S.autoUpdate));
 
   const liste = $('liste');
   liste.replaceChildren();
@@ -181,6 +193,7 @@ async function laden() {
     S.server = d.server || [];
     S.aktiv = d.aktiv || '';
     S.version = d.version || '';
+    S.autoUpdate = !!d.updateAutomatisch;
   } catch { /* ohne Liste bleibt das Formular */ }
   zeichnen();
 }
@@ -200,6 +213,21 @@ async function entfernen(id) {
   if (params.get('id') === id) meldung('');
   zeichnen();
   if (S.modus === 'liste') fokus('#neu'); else fokus('#adresse');
+}
+
+async function autoUpdateUmschalten() {
+  const knopf = $('auto-update');
+  const an = !S.autoUpdate;
+  knopf.disabled = true;
+  try {
+    const d = await frage('updateAutomatisch', { an });
+    S.autoUpdate = !!d.updateAutomatisch;
+    meldung('');
+  } catch {
+    meldung(T.autoUpdateFehler);
+  }
+  knopf.disabled = false;
+  zeichnen();
 }
 
 async function verbinden(ev) {
@@ -232,6 +260,10 @@ function start() {
   $('verbinden').textContent = T.verbinden;
   $('abbrechen').textContent = T.abbrechen;
   $('erneut').textContent = T.erneut;
+  $('einstellungen-titel').textContent = T.einstellungen;
+  $('auto-update-label').textContent = T.autoUpdate;
+  $('auto-update-hinweis').textContent = T.autoUpdateHinweis;
+  $('auto-update').addEventListener('click', autoUpdateUmschalten);
 
   $('neu').addEventListener('click', () => { S.modus = 'form'; meldung(''); status(''); zeichnen(); fokus('#adresse'); });
   $('abbrechen').addEventListener('click', () => { S.modus = 'liste'; status(''); zeichnen(); fokus('#neu'); });
