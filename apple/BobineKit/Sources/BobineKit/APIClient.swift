@@ -1335,6 +1335,7 @@ public actor APIClient {
 
     /// Version, freier Platz, letzte Sicherung. Darf jeder, der verwaltet.
     public func adminOverview() async throws -> Uebersicht { try await get("/admin/overview") }
+    public func adminDownloads() async throws -> DownloadWarteschlange { try await get("/admin/downloads") }
 
     // MARK: - Sicherung (nur der Besitzer)
 

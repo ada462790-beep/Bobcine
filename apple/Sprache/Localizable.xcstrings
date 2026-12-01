@@ -602,6 +602,34 @@
         }
       }
     },
+    "%lld fertig, %lld warten" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld fertig, %lld warten"
+          }
+        },
+        "de-AT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld fertig, %lld warten"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld done, %lld waiting"
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld done, %lld waiting"
+          }
+        }
+      }
+    },
     "%lld Filme" : {
       "localizations" : {
         "de" : {
@@ -16720,6 +16748,34 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Start Over"
+          }
+        }
+      }
+    },
+    "Vorbereitete Downloads" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vorbereitete Downloads"
+          }
+        },
+        "de-AT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vorbereitete Downloads"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prepared Downloads"
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prepared Downloads"
           }
         }
       }

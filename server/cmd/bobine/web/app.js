@@ -1067,7 +1067,9 @@ async function fetchFor(view) {
                                 meta: await api.adminMetadata().catch(() => null),
                                 wuensche: await api.adminWishes().catch(() => null),
                                 update: voll() ? await api.adminUpdate().catch(() => null) : null,
-                                gruppen: voll() ? await api.adminGroups().catch(() => null) : null };
+                                gruppen: voll() ? await api.adminGroups().catch(() => null) : null,
+                                // Warteschlange der vorbereiteten Downloads (nur Zahlen).
+                                downloads: await api.call('/admin/downloads').catch(() => null) };
     case 'adminUpdate': return api.adminUpdate();
     case 'adminBackups': return api.adminBackups();
     case 'adminUmwandlung': return api.adminUmwandlung();
@@ -5517,6 +5519,18 @@ function metaZeile(m) {
   return m.imdb?.configured ? tr('TMDb und OMDb hinterlegt') : tr('TMDb hinterlegt');
 }
 
+/* Die Warteschlange der vorbereiteten Downloads — nur Zahlen, keine Titel
+   und keine Profile (GET /admin/downloads). */
+function downloadKachel(dl) {
+  if (!dl) return '';
+  const offen = (dl.wartenDringend || 0) + (dl.wartenHatZeit || 0) + (dl.laufend || 0);
+  const unten = !dl.moeglich ? tr('Vorbereiten ist auf diesem Server nicht möglich')
+    : [dl.wartenHatZeit ? tr('{n} warten auf die Nacht', { n: dl.wartenHatZeit }) : '',
+       dl.grenzeBytes ? tr('{belegt} von {grenze} belegt', { belegt: groesse(dl.belegtBytes) || '0 MB', grenze: groesse(dl.grenzeBytes) }) : '']
+      .filter(Boolean).join(' · ');
+  return stat(tr('Vorbereitete Downloads'), tr('{fertig} fertig, {offen} warten', { fertig: dl.fertig || 0, offen }), unten);
+}
+
 function viewAdmin() {
   const d = S.data || {};
   const c = d.cleanup || {};
@@ -5526,8 +5540,8 @@ function viewAdmin() {
   return shell(`<div class="wrap wrap--flat wrap--verwaltung">
     ${ohead(tr('Verwaltung'), `Bobine ${esc(d.version)} · ${laufzeitText(d.uptimeMs)} · ${tr('nur für dich sichtbar')}`, null)}
     <div class="kacheln" style="margin-top:28px">
-      ${stat(tr('Gerade aktiv'), tr('{n} Wiedergaben', { n: load.total || 0 }),
-        load.transcodes ? tr('{n} davon umgewandelt', { n: load.transcodes }) : tr('alle direkt'))}
+      ${stat(tr('Gerade aktiv'), load.total ? tr('mindestens {n} Wiedergaben', { n: load.total }) : tr('keine Wiedergabe'),
+        load.transcodes ? tr('mindestens {n} davon umgewandelt', { n: load.transcodes }) : tr('alle direkt'))}
       ${stat(tr('Bibliotheken'), String((d.libraries || []).length),
         tr('{n} Titel', { n: (d.libraries || []).reduce((n, l) => n + l.count, 0) }))}
       ${stat(tr('Konten'), String(d.accounts || 0), tr('im Haushalt'))}
@@ -5537,6 +5551,7 @@ function viewAdmin() {
         d.platz.datenMB < 5120 ? tr('knapp — bald aufräumen') : tr('für Datenbank und Bilder')) : ''}
       ${voll() ? stat(tr('Sicherung'), d.sicherung ? tagText(d.sicherung) : tr('noch keine'),
         tr('die letzten zwei bleiben')) : ''}
+      ${downloadKachel(d.downloads)}
     </div>
     <p class="t-sub c-2" style="margin:22px 0 0;display:flex;align-items:center;gap:8px">
       ${svg(I.lock, 14, 2.2)}${tr('Bobine zeigt nicht, wer was schaut. Verlauf und Bewertungen gehören jeder Person selbst.')}</p>
@@ -5564,7 +5579,8 @@ function viewAdmin() {
       </div>
       <div>
         ${grp(tr('System'),
-          linkRow(tr('Aktive Wiedergaben'), tr('{n} laufen', { n: load.total || 0 }), 'sessions') +
+          // Der Zähler ist bewusst grob (Stufen 0, 1, 5, 10, 20, 50 — last_grob.go).
+          linkRow(tr('Aktive Wiedergaben'), load.total ? tr('mindestens {n} laufen', { n: load.total }) : tr('keine'), 'sessions') +
           linkRow(tr('Protokoll'), tr('ansehen'), 'logs') +
           (voll() ? linkRow(tr('Updates'), updateKurz(d.update, d.version), 'adminUpdate') : '') +
           (voll() ? linkRow(tr('Sicherung'), d.sicherung ? tr('zuletzt {wann}', { wann: tagText(d.sicherung) }) : tr('noch keine'), 'adminBackups') : '') +
