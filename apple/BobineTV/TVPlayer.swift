@@ -129,7 +129,7 @@ struct TVPlayerView: View {
         // Die Menü-Taste der Fernbedienung beendet die Wiedergabe.
         .onExitCommand { close() }
         // Gemeinsam schauen: der Player hängt an der Sitzung (TVZusammen.swift).
-        .tvZusammen(playback, tafel: $zusammenTafel)
+        .tvZusammen(playback, tafel: $zusammenTafel) { await folge?.springe(zu: $0) }
     }
 
     // MARK: - Menüs in der Leiste

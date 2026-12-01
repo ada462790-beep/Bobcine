@@ -48,4 +48,20 @@ final class ZusammenTests: XCTestCase {
         a = ZusammenSitzung.abgleich(halt, versatzMs: 0, istMs: 20_000, spielt: false, bereit: true, nachSprung: false, jetztMs: t0)
         XCTAssertEqual(a, ZusammenAbgleich(springenMs: 60_000, spielen: nil), "auch pausiert an die richtige Stelle")
     }
+
+    /// Filme in Teilen: Die Sitzung rechnet über alle Teile (wie Web und
+    /// Android), der Player springt im laufenden Teil — oder gar nicht,
+    /// wenn die Stelle in einem anderen liegt (dann startet jener Teil).
+    func testStelleImTeil() {
+        XCTAssertEqual(ZusammenSitzung.imTeil(65_000, vorherMs: 0, teilMs: 0, mehrereTeile: false), 65_000)
+        XCTAssertEqual(ZusammenSitzung.imTeil(65_000, vorherMs: 3_600_000, teilMs: 0, mehrereTeile: false), 65_000,
+                       "eine einzelne Datei kennt kein Davor")
+        // Teil 2 läuft (Teil 1 dauert eine Stunde, Teil 2 eine halbe).
+        XCTAssertEqual(ZusammenSitzung.imTeil(3_700_000, vorherMs: 3_600_000, teilMs: 1_800_000, mehrereTeile: true), 100_000)
+        XCTAssertNil(ZusammenSitzung.imTeil(1_000_000, vorherMs: 3_600_000, teilMs: 1_800_000, mehrereTeile: true),
+                     "die Stelle liegt in Teil 1")
+        XCTAssertNil(ZusammenSitzung.imTeil(5_400_000, vorherMs: 3_600_000, teilMs: 1_800_000, mehrereTeile: true),
+                     "die Stelle liegt hinter Teil 2")
+        XCTAssertEqual(ZusammenSitzung.imTeil(1_000_000, vorherMs: 0, teilMs: 3_600_000, mehrereTeile: true), 1_000_000)
+    }
 }
