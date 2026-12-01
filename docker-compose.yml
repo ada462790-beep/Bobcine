@@ -21,13 +21,14 @@
 # Filme liegen — über „Durchsuchen" findest du die Ordner, die unten bei
 # „volumes" freigegeben sind.
 #
-# Schon eine Installation von früher, als Bobcine noch Lumen hiess? Dann
-# diese Datei NICHT ersetzen: In der bestehenden docker-compose.yml genügt
-# es, bei „image:" ghcr.io/ada462790-beep/bobcine:latest einzutragen —
-# Dienst- und Containername (lumen), Datenordner (/volume1/docker/lumen/
-# daten), .env und LUMEN_…-Einträge dürfen bleiben, wie sie sind. Auch
-# ohne Umstellen kommen Updates weiter an (das Abbild erscheint unter
-# beiden Namen). README.md, „Aus Lumen wird Bobcine".
+# Schon eine Installation von früher, als Bobcine noch Bobine (oder Lumen)
+# hiess? Dann diese Datei NICHT ersetzen: In der bestehenden
+# docker-compose.yml genügt es, bei „image:"
+# ghcr.io/ada462790-beep/bobcine:latest einzutragen — Dienst- und
+# Containername (bobine, lumen), Datenordner (/volume1/docker/bobine/daten),
+# .env und BOBINE_…- bzw. LUMEN_…-Einträge dürfen bleiben, wie sie sind.
+# Auch ohne Umstellen kommen Updates weiter an (das Abbild erscheint unter
+# allen Namen). README.md, „Aus Bobine wird Bobcine".
 #
 # Schon eine Installation, die mit „lumen-daten:/data" läuft? Dann diese
 # Datei NICHT einfach ersetzen — mit der neuen Vorgabe sähe Bobcine einen
@@ -40,9 +41,9 @@ services:
     # Das fertige Abbild. Statt „latest" geht auch eine feste Fassung,
     # etwa „0.1.4" oder „v0.1.4" — beide Schreibweisen gibt es.
     #
-    # Wer noch „ghcr.io/ada462790-beep/lumen-media" oder
-    # „ghcr.io/ada462790-beep/lumen" stehen hat: diese Zeile übernehmen, die
-    # Daten bleiben. Siehe README.md, „Aus Lumen wird Bobcine".
+    # Wer noch „ghcr.io/ada462790-beep/bobine", „…/lumen-media" oder
+    # „…/lumen" stehen hat: diese Zeile übernehmen, die Daten bleiben.
+    # Siehe README.md, „Aus Bobine wird Bobcine".
     image: ghcr.io/ada462790-beep/bobcine:latest
     # Bei jedem Start/Erstellen nachsehen, ob es ein neueres Abbild gibt.
     # Ohne das nimmt Docker (und der Container Manager auf dem NAS) das

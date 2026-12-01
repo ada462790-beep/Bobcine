@@ -25,7 +25,7 @@ liegt eine .txt-Datei mit den Texten, die auf dem Bildschirm standen — so
 lässt sich ein Schritt verbessern, ohne das Bild zu öffnen.
 
 Umgebung: SERVER (10.0.2.2:8097), BOBCINE_TEST_NAME, BOBCINE_TEST_PASSWORT
-(die alten LUMEN_TEST_* gelten weiter),
+(die alten BOBINE_TEST_* und LUMEN_TEST_* gelten weiter),
 ANDROID_SERIAL (optional, wie bei adb).
 """
 
@@ -45,8 +45,9 @@ AUS = sys.argv[2] if len(sys.argv) > 2 else f"fotos/android-{ART}"
 TV = ART == "tv"
 PAKET = "org.bobcine.tv" if TV else "org.bobcine.app"
 SERVER = os.environ.get("SERVER", "10.0.2.2:8097")
-NAME = os.environ.get("BOBCINE_TEST_NAME") or os.environ.get("LUMEN_TEST_NAME", "Admin")
-PASSWORT = (os.environ.get("BOBCINE_TEST_PASSWORT")
+NAME = (os.environ.get("BOBCINE_TEST_NAME") or os.environ.get("BOBINE_TEST_NAME")
+        or os.environ.get("LUMEN_TEST_NAME", "Admin"))
+PASSWORT = (os.environ.get("BOBCINE_TEST_PASSWORT") or os.environ.get("BOBINE_TEST_PASSWORT")
             or os.environ.get("LUMEN_TEST_PASSWORT", "bobcine-test-2026"))
 
 os.makedirs(AUS, exist_ok=True)
@@ -386,7 +387,7 @@ def suche_nach_unten(muster: str, max_wischer: int = 5) -> bool:
 def anmelden():
     # Vor der Anmeldung spricht die App die Sprache des Geräts — im Emulator
     # oft Englisch; am Fernseher steht nur der Platzhalter im Feld.
-    adresse_muster = r"^(Adresse|Address)$|bobcine\.local|lumen\.local|192\.168\.1\.20|^(Verbinden|Connect)$"
+    adresse_muster = r"^(Adresse|Address)$|bobcine\.local|bobine\.local|lumen\.local|192\.168\.1\.20|^(Verbinden|Connect)$"
     k = warte(adresse_muster + r"|Server hinzufügen|Add server|Mit Code|Profil hier|" + re.escape(NAME), 40)
     foto("erster-start", "" if k else "kein Anmeldebildschirm erkannt", bool(k))
     if finde(r"^Server hinzufügen$|^Add server$"):
@@ -772,7 +773,7 @@ def main():
         log = adb("logcat", "-d", "-v", "time", timeout=60)
         with open(os.path.join(AUS, "logcat-voll.txt"), "w", encoding="utf-8") as f:
             f.write(log)
-        rx = re.compile(r"FATAL|AndroidRuntime|ANR in|bobcine|lumen|" + re.escape(PAKET), re.I)
+        rx = re.compile(r"FATAL|AndroidRuntime|ANR in|bobcine|bobine|lumen|" + re.escape(PAKET), re.I)
         with open(os.path.join(AUS, "logcat.txt"), "w", encoding="utf-8") as f:
             f.writelines(z + "\n" for z in log.splitlines() if rx.search(z))
         # Nur die eigenen: im Emulator stürzt auch mal der Launcher ab.

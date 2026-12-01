@@ -23,7 +23,14 @@ import (
 // die Datei schrieb).
 func altAnlegen(t *testing.T, dir string) {
 	t.Helper()
-	st, err := Open(filepath.Join(dir, AltDateiName))
+	altAnlegenAls(t, dir, AltDateiName)
+}
+
+// altAnlegenAls: dasselbe unter einem bestimmten alten Namen (bobine.db
+// oder lumen.db).
+func altAnlegenAls(t *testing.T, dir, name string) {
+	t.Helper()
+	st, err := Open(filepath.Join(dir, name))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -35,7 +42,7 @@ func altAnlegen(t *testing.T, dir string) {
 
 	// Eine zweite Verbindung, die ohne Checkpoint „abstürzt": Die Zeile
 	// steht dann nur in lumen.db-wal.
-	db, err := sql.Open(treiberName, filepath.Join(dir, AltDateiName)+"?_journal_mode=WAL")
+	db, err := sql.Open(treiberName, filepath.Join(dir, name)+"?_journal_mode=WAL")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -50,11 +57,11 @@ func altAnlegen(t *testing.T, dir string) {
 	// zurückholen — so, als wäre der Prozess nie sauber zu Ende gekommen.
 	// Die Datei selbst ebenso: Beim Schliessen schriebe SQLite das WAL
 	// hinein, und dann stünde die Zeile nicht mehr nur im WAL.
-	wal, err := os.ReadFile(filepath.Join(dir, AltDateiName+"-wal"))
+	wal, err := os.ReadFile(filepath.Join(dir, name+"-wal"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	haupt, err := os.ReadFile(filepath.Join(dir, AltDateiName))
+	haupt, err := os.ReadFile(filepath.Join(dir, name))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -62,13 +69,13 @@ func altAnlegen(t *testing.T, dir string) {
 		t.Fatal("die Zeile steht schon in der Datei — der Test prüft so nichts")
 	}
 	db.Close()
-	if err := os.WriteFile(filepath.Join(dir, AltDateiName), haupt, 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, name), haupt, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(dir, AltDateiName+"-wal"), wal, 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, name+"-wal"), wal, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	_ = os.Remove(filepath.Join(dir, AltDateiName+"-shm"))
+	_ = os.Remove(filepath.Join(dir, name+"-shm"))
 }
 
 func TestAltNamenUebernehmen(t *testing.T) {
@@ -270,5 +277,116 @@ func TestAltNamenDoppelteSicherung(t *testing.T) {
 	}
 	if b, _ := os.ReadFile(filepath.Join(sich, "bobcine-1.db")); string(b) != "neu" {
 		t.Fatal("die neue Sicherung wurde überschrieben")
+	}
+}
+
+// Von Bobine (bobine.db) auf Bobcine: dasselbe wie von Lumen, samt WAL,
+// Begleitern und Sicherungen.
+func TestAltNamenVonBobine(t *testing.T) {
+	dir := t.TempDir()
+	altAnlegenAls(t, dir, VorigerDateiName)
+	sich := filepath.Join(dir, "sicherungen")
+	_ = os.MkdirAll(sich, 0o700)
+	for _, n := range []string{"bobine-1.db", "bobine-2.db", "bobine-neu.db"} {
+		_ = os.WriteFile(filepath.Join(sich, n), []byte(n), 0o600)
+	}
+	_ = os.WriteFile(filepath.Join(dir, VorigerDateiName+".vor-umbau"), []byte("vorher"), 0o600)
+
+	pfad, err := AltNamenUebernehmen(dir, nil)
+	if err != nil || pfad != filepath.Join(dir, DateiName) {
+		t.Fatalf("%s %v", pfad, err)
+	}
+	for _, weg := range []string{VorigerDateiName, VorigerDateiName + "-wal", VorigerDateiName + ".vor-umbau",
+		"sicherungen/bobine-1.db", "sicherungen/bobine-neu.db"} {
+		if vorhanden(filepath.Join(dir, weg)) {
+			t.Errorf("%s liegt noch da", weg)
+		}
+	}
+	if b, _ := os.ReadFile(filepath.Join(sich, "bobcine-2.db")); string(b) != "bobine-2.db" {
+		t.Errorf("Sicherung 2: %q", b)
+	}
+	if !vorhanden(filepath.Join(dir, DateiName+".vor-umbau")) {
+		t.Error(".vor-umbau nicht übernommen")
+	}
+	st, err := Open(pfad)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	if v := st.Setting(context.Background(), "server.name", ""); v != "Nur im WAL" {
+		t.Fatalf("server.name = %q — der Inhalt des WAL ging verloren", v)
+	}
+}
+
+// bobine.db und eine ältere lumen.db (die Bobine damals liegen liess):
+// bobine.db wird übernommen, lumen.db nicht angefasst.
+func TestAltNamenBobineVorLumen(t *testing.T) {
+	dir := t.TempDir()
+	st, err := Open(filepath.Join(dir, AltDateiName))
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = st.SetSetting(context.Background(), "server.name", "Lumen-Stand")
+	st.Close()
+	vorher := time.Now().Add(-time.Hour)
+	for _, e := range []string{"", "-wal", "-shm"} {
+		_ = os.Chtimes(filepath.Join(dir, AltDateiName+e), vorher, vorher)
+	}
+	st, err = Open(filepath.Join(dir, VorigerDateiName))
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = st.SetSetting(context.Background(), "server.name", "Bobine-Stand")
+	st.Close()
+
+	pfad, err := AltNamenUebernehmen(dir, nil)
+	if err != nil || pfad != filepath.Join(dir, DateiName) {
+		t.Fatalf("%s %v", pfad, err)
+	}
+	if vorhanden(filepath.Join(dir, VorigerDateiName)) || !vorhanden(filepath.Join(dir, AltDateiName)) {
+		t.Fatal("bobine.db nicht übernommen oder lumen.db angefasst")
+	}
+	st, err = Open(pfad)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	if v := st.Setting(context.Background(), "server.name", ""); v != "Bobine-Stand" {
+		t.Fatalf("server.name = %q", v)
+	}
+}
+
+// Kurz zurück auf Bobine, dann wieder Bobcine: bobine.db ist neuer und wird
+// genommen, die ältere bobcine.db liegt als bobcine.db.vor-bobine daneben.
+func TestAltNamenZurueckAufBobine(t *testing.T) {
+	dir := t.TempDir()
+	st, err := Open(filepath.Join(dir, DateiName))
+	if err != nil {
+		t.Fatal(err)
+	}
+	st.Close()
+	vorher := time.Now().Add(-time.Hour)
+	for _, e := range []string{"", "-wal", "-shm"} {
+		_ = os.Chtimes(filepath.Join(dir, DateiName+e), vorher, vorher)
+	}
+	st, err = Open(filepath.Join(dir, VorigerDateiName))
+	if err != nil {
+		t.Fatal(err)
+	}
+	st.Close()
+	if _, err := AltNamenUebernehmen(dir, nil); err != nil {
+		t.Fatal(err)
+	}
+	if vorhanden(filepath.Join(dir, VorigerDateiName)) || !vorhanden(filepath.Join(dir, DateiName+".vor-bobine")) {
+		t.Fatal("bobine.db nicht übernommen oder bobcine.db nicht beiseitegelegt")
+	}
+}
+
+func TestPfadMitBobine(t *testing.T) {
+	dir := t.TempDir()
+	_ = os.WriteFile(filepath.Join(dir, AltDateiName), nil, 0o600)
+	_ = os.WriteFile(filepath.Join(dir, VorigerDateiName), nil, 0o600)
+	if Pfad(dir) != filepath.Join(dir, VorigerDateiName) {
+		t.Fatal("bobine.db geht vor lumen.db")
 	}
 }

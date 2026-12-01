@@ -8,7 +8,8 @@
 // bobcine-signieren unterschreibt pruefsummen.txt einer Veröffentlichung.
 //
 // Läuft nur im Veröffentlichungs-Ablauf auf GitHub. Der geheime Schlüssel
-// kommt aus der Umgebung (BOBCINE_SIGNIER_SCHLUESSEL — oder wie früher LUMEN_SIGNIER_SCHLUESSEL —, die 32 Byte des
+// kommt aus der Umgebung (BOBCINE_SIGNIER_SCHLUESSEL — oder wie früher
+// BOBINE_SIGNIER_SCHLUESSEL bzw. LUMEN_SIGNIER_SCHLUESSEL —, die 32 Byte des
 // Ed25519-Seeds als Base64) und liegt nirgends sonst. Der öffentliche
 // Gegenpart ist in internal/update fest eingebaut: Ein Server setzt nur
 // ein, was mit diesem Schlüssel unterschrieben ist — auch wer Releases
@@ -25,9 +26,10 @@
 // Unterschreiben auf: Passt das Geheimnis nicht zum eingebauten Schlüssel,
 // scheitert die Veröffentlichung hier — und nicht still auf jedem Server.
 //
-// Ausserdem verlangt -pruefen dieselbe Zeile mit dem alten Namen
-// („# lumen-version: v0.1.20"): Server mit einer Lumen-Fassung suchen nur
-// diese und setzen ohne sie kein Update mehr ein.
+// Ausserdem verlangt -pruefen dieselbe Zeile mit den alten Namen
+// („# bobine-version: v0.1.20" und „# lumen-version: v0.1.20"): Server mit
+// einer Bobine- oder Lumen-Fassung suchen nur diese und setzen ohne sie kein
+// Update mehr ein.
 package main
 
 import (
@@ -64,8 +66,10 @@ func main() {
 		if err := update.PruefeSummen(summen, sig, os.Args[3]); err != nil {
 			fehler(err)
 		}
-		if alt := altFassung(summen); alt != update.SignierteFassung(summen) {
-			fehler(fmt.Errorf("pruefsummen.txt braucht auch die Zeile %q mit derselben Fassung (für Server mit einer Lumen-Fassung), gefunden: %q", update.AltFassungsPraefix+" "+os.Args[3], alt))
+		for _, praefix := range update.AltFassungsPraefixe {
+			if alt := altFassung(summen, praefix); alt != update.SignierteFassung(summen) {
+				fehler(fmt.Errorf("pruefsummen.txt braucht auch die Zeile %q mit derselben Fassung (für Server mit einer älteren Fassung unter altem Namen), gefunden: %q", praefix+" "+os.Args[3], alt))
+			}
 		}
 		fmt.Println("geprüft: Unterschrift passt zum eingebauten Schlüssel, Fassung", update.SignierteFassung(summen))
 		return
@@ -88,12 +92,13 @@ func main() {
 	fmt.Println("unterschrieben:", os.Args[1]+".sig")
 }
 
-// altFassung liest die Fassung so, wie es ein Server mit einer
-// Lumen-Fassung tut: nur die Zeile „# lumen-version:".
-func altFassung(summen []byte) string {
+// altFassung liest die Fassung so, wie es ein Server mit einer Bobine-
+// oder Lumen-Fassung tut: nur die Zeile mit seinem praefix
+// („# bobine-version:" bzw. „# lumen-version:").
+func altFassung(summen []byte, praefix string) string {
 	for _, zeile := range strings.Split(string(summen), "\n") {
 		zeile = strings.TrimSpace(zeile)
-		if v, ok := strings.CutPrefix(zeile, update.AltFassungsPraefix); ok {
+		if v, ok := strings.CutPrefix(zeile, praefix); ok {
 			return strings.TrimSpace(v)
 		}
 	}

@@ -3,16 +3,18 @@
 #
 #     git tag v0.1.0 && git push --tags
 #
-# Bobcine hiess früher Lumen. Für eine Übergangszeit hängt die
-# Veröffentlichung darum einiges zusätzlich unter dem alten Namen an —
+# Bobcine hiess früher Bobine, davor Lumen. Für eine Übergangszeit hängt
+# die Veröffentlichung darum einiges zusätzlich unter den alten Namen an —
 # bestehende Installationen suchen genau danach:
-#   - lumen-<ziel>.tar.gz/.zip (Binärdatei „lumen" darin): das Selbst-Update
-#     von Servern mit einer Lumen-Fassung (server/internal/update);
-#   - Lumen-Setup-<fassung>-windows-x64.exe: der Update-Hinweis der
-#     Windows-App einer Lumen-Fassung (dasselbe Setup wie Bobcine-Setup-…;
-#     es übernimmt die Daten und entfernt die alte App);
-#   - die Zeile „# lumen-version:" in pruefsummen.txt (neben
-#     „# bobcine-version:"): ohne sie setzen beide nichts ein.
+#   - bobine-<ziel> bzw. lumen-<ziel>.tar.gz/.zip (Binärdatei „bobine" bzw.
+#     „lumen" darin): das Selbst-Update von Servern mit einer Bobine- oder
+#     Lumen-Fassung (server/internal/update);
+#   - Bobine-Setup-/Lumen-Setup-<fassung>-windows-x64.exe: der Update-Hinweis
+#     der Windows-App einer Bobine- oder Lumen-Fassung (dasselbe Setup wie
+#     Bobcine-Setup-…; es übernimmt die Daten und entfernt die alte App);
+#   - die Zeilen „# bobine-version:" und „# lumen-version:" in
+#     pruefsummen.txt (neben „# bobcine-version:"): ohne sie setzen die
+#     alten Fassungen nichts ein.
 # Warum hier und nicht auf dem eigenen Rechner: Bobcine bindet SQLite über C
 # ein. Für jede Zielplattform braucht es darum deren C-Übersetzer — und die
 # stehen auf den Maschinen von GitHub ohnehin bereit.
@@ -193,22 +195,25 @@ jobs:
           mv "server/bobcine${ENDUNG}" "$PAKET/"
           mv "server/bobcine-relay${ENDUNG}" "$PAKET/"
           cp LICENSE LICENSE-EXCEPTIONS README.md THIRD_PARTY.md DRITTSOFTWARE.md "$PAKET/"
-          # Dasselbe noch einmal unter dem alten Namen (siehe oben): Ein
-          # Server mit einer Lumen-Fassung sucht lumen-<ziel> und darin die
-          # Datei „lumen". Es ist dieselbe Binärdatei.
-          ALT="lumen-${ZIEL}"
-          mkdir "$ALT"
-          cp "$PAKET/bobcine${ENDUNG}" "$ALT/lumen${ENDUNG}"
-          cp "$PAKET/bobcine-relay${ENDUNG}" "$ALT/lumen-relay${ENDUNG}"
-          cp LICENSE LICENSE-EXCEPTIONS README.md THIRD_PARTY.md DRITTSOFTWARE.md "$ALT/"
-          for P in "$PAKET" "$ALT"; do
+          # Dasselbe noch einmal unter den alten Namen (siehe oben): Ein
+          # Server mit einer Bobine-Fassung sucht bobine-<ziel> und darin die
+          # Datei „bobine", einer mit einer Lumen-Fassung lumen-<ziel> mit
+          # „lumen". Es ist dieselbe Binärdatei.
+          for N in bobine lumen; do
+            ALT="${N}-${ZIEL}"
+            mkdir "$ALT"
+            cp "$PAKET/bobcine${ENDUNG}" "$ALT/${N}${ENDUNG}"
+            cp "$PAKET/bobcine-relay${ENDUNG}" "$ALT/${N}-relay${ENDUNG}"
+            cp LICENSE LICENSE-EXCEPTIONS README.md THIRD_PARTY.md DRITTSOFTWARE.md "$ALT/"
+          done
+          for P in "$PAKET" "bobine-${ZIEL}" "lumen-${ZIEL}"; do
             if [ "$ENDUNG" = ".exe" ]; then
               7z a -tzip "$P.zip" "$P" > /dev/null
             else
               tar czf "$P.tar.gz" "$P"
             fi
           done
-          ls -lh "$PAKET".* "$ALT".*
+          ls -lh "$PAKET".* "bobine-${ZIEL}".* "lumen-${ZIEL}".*
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: env.AUSLASSEN != '1'
@@ -217,6 +222,8 @@ jobs:
           path: |
             bobcine-${{ matrix.ziel }}.tar.gz
             bobcine-${{ matrix.ziel }}.zip
+            bobine-${{ matrix.ziel }}.tar.gz
+            bobine-${{ matrix.ziel }}.zip
             lumen-${{ matrix.ziel }}.tar.gz
             lumen-${{ matrix.ziel }}.zip
           if-no-files-found: error
@@ -335,39 +342,41 @@ jobs:
       # Nur die Pakete (bobcine-*), nicht die Bilder des Windows-Selbsttests.
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with: { path: dateien, pattern: 'bobcine-*', merge-multiple: true }
-      # Das Windows-Setup zusätzlich unter dem alten Namen: Die Windows-App
-      # einer Lumen-Fassung sucht Lumen-Setup-<fassung>-windows-x64.exe. Es
-      # ist dasselbe Setup; es übernimmt Serverliste und Anmeldung und
-      # entfernt die alte App.
-      - name: Windows-Setup unter dem alten Namen
+      # Das Windows-Setup zusätzlich unter den alten Namen: Die Windows-App
+      # einer Bobine-Fassung sucht Bobine-Setup-<fassung>-windows-x64.exe,
+      # die einer Lumen-Fassung Lumen-Setup-…. Es ist dasselbe Setup; es
+      # übernimmt Serverliste und Anmeldung und entfernt die alte App.
+      - name: Windows-Setup unter den alten Namen
         run: |
           cd dateien
           NEU="Bobcine-Setup-${FASSUNG#v}-windows-x64.exe"
           test -f "$NEU" || { echo "::error::$NEU fehlt"; ls -l; exit 1; }
+          cp -- "$NEU" "Bobine-Setup-${FASSUNG#v}-windows-x64.exe"
           cp -- "$NEU" "Lumen-Setup-${FASSUNG#v}-windows-x64.exe"
       # Die ersten Zeilen nennen die Fassung. Sie stehen damit unter der
       # Unterschrift: eine ältere Veröffentlichung lässt sich nicht unter
       # neuem Tag wieder einspielen (internal/update, PruefeSummen). Die
-      # zweite Zeile mit dem alten Namen lesen Server und Windows-Apps mit
-      # einer Lumen-Fassung; noch ältere überlesen beide Zeilen.
+      # Zeilen mit den alten Namen lesen Server und Windows-Apps mit einer
+      # Bobine- bzw. Lumen-Fassung; noch ältere überlesen alle drei.
       - name: Prüfsummen
         run: |
           cd dateien
           sha256sum -- * > "$RUNNER_TEMP/summen.txt"
-          { echo "# bobcine-version: $FASSUNG"; echo "# lumen-version: $FASSUNG"; cat "$RUNNER_TEMP/summen.txt"; } > pruefsummen.txt
+          { echo "# bobcine-version: $FASSUNG"; echo "# bobine-version: $FASSUNG"; echo "# lumen-version: $FASSUNG"; cat "$RUNNER_TEMP/summen.txt"; } > pruefsummen.txt
           cat pruefsummen.txt && ls -lh
       # Die Unterschrift ist, woran ein Bobcine-Server beim Selbst-Update
       # erkennt, dass das Paket von hier stammt. Ohne Schlüssel keine
       # Veröffentlichung — ein Server würde sie ohnehin nicht einsetzen.
       # Das Geheimnis heisst neu BOBCINE_SIGNIER_SCHLUESSEL; solange es nicht
-      # angelegt ist, gilt das alte LUMEN_SIGNIER_SCHLUESSEL (derselbe
+      # angelegt ist, gilt BOBINE_SIGNIER_SCHLUESSEL oder das alte
+      # LUMEN_SIGNIER_SCHLUESSEL (derselbe
       # Schlüssel — der öffentliche Teil ist in internal/update eingebaut).
       - name: Unterschreiben
         env:
-          BOBCINE_SIGNIER_SCHLUESSEL: ${{ secrets.BOBCINE_SIGNIER_SCHLUESSEL || secrets.LUMEN_SIGNIER_SCHLUESSEL }}
+          BOBCINE_SIGNIER_SCHLUESSEL: ${{ secrets.BOBCINE_SIGNIER_SCHLUESSEL || secrets.BOBINE_SIGNIER_SCHLUESSEL || secrets.LUMEN_SIGNIER_SCHLUESSEL }}
         run: |
           if [ -z "$BOBCINE_SIGNIER_SCHLUESSEL" ]; then
-            echo "::error::Das Geheimnis BOBCINE_SIGNIER_SCHLUESSEL (oder LUMEN_SIGNIER_SCHLUESSEL) fehlt (Settings → Secrets → Actions)."
+            echo "::error::Das Geheimnis BOBCINE_SIGNIER_SCHLUESSEL (oder BOBINE_/LUMEN_SIGNIER_SCHLUESSEL) fehlt (Settings → Secrets → Actions)."
             exit 1
           fi
           cd server && go run -mod=vendor ./cmd/bobcine-signieren ../dateien/pruefsummen.txt

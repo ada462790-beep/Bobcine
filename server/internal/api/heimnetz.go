@@ -145,7 +145,7 @@ func netzeNeuLesen() {
 const (
 	grundFestgelegt      = "festgelegt"      // zu Hause: steht in BOBCINE_HEIMNETZ
 	grundNichtFestgelegt = "nichtFestgelegt" // unterwegs: nicht in BOBCINE_HEIMNETZ
-	grundBobcineSelbst    = "lumenSelbst"     // (Wert bleibt, die Apps kennen ihn) zu Hause: 127.0.0.1 im eigenen Container
+	grundBobcineSelbst   = "lumenSelbst"     // (Wert bleibt, die Apps kennen ihn) zu Hause: 127.0.0.1 im eigenen Container
 	grundRechnerSelbst   = "rechnerSelbst"   // unterwegs: der Rechner selbst (Proxy?)
 	grundContainerNetz   = "containerNetz"   // unterwegs: anderer Container
 	grundGateway         = "gateway"         // unterwegs: Gateway eines eigenen Netzes

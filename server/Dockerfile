@@ -49,10 +49,10 @@ RUN apk add --no-cache ffmpeg tzdata ca-certificates su-exec 7zip \
 
 COPY --from=bau /bobcine /usr/local/bin/bobcine
 COPY server/docker-start.sh /usr/local/bin/bobcine-start
-# Bobcine hiess früher Lumen. Anleitungen und Aufgaben im Synology-
-# Aufgabenplaner von damals rufen „docker exec … lumen zuruecksetzen" auf —
-# das soll weiter gehen.
-RUN ln -s bobcine /usr/local/bin/lumen
+# Bobcine hiess früher Bobine, davor Lumen. Anleitungen und Aufgaben im
+# Synology-Aufgabenplaner von damals rufen „docker exec … bobine
+# zuruecksetzen" (oder „… lumen zuruecksetzen") auf — das soll weiter gehen.
+RUN ln -s bobcine /usr/local/bin/bobine && ln -s bobcine /usr/local/bin/lumen
 
 # Die AGPL verlangt, dass der Lizenztext jede Kopie begleitet — ein Abbild
 # ist eine Kopie. Darum liegt er hier mit drin und nicht nur im Lesemich.
@@ -70,23 +70,25 @@ RUN { echo "Alpine Linux $(cat /etc/alpine-release)"; \
 LABEL org.opencontainers.image.title="Bobcine" \
       org.opencontainers.image.description="Eigener Streaming-Server fürs Heimnetz" \
       org.opencontainers.image.licenses="AGPL-3.0-only" \
-      org.opencontainers.image.source="https://github.com/ada462790-beep/bobcine"
+      org.opencontainers.image.source="https://github.com/ada462790-beep/bobcine" \
+      org.opencontainers.image.url="https://bobcine.com"
 
 # /data hält Datenbank, Bilder und Zwischenspeicher.
 # Die Filme hängt man mit :rw ein: Bobcine führt Filme in Teilen (a/b/c,
 # CD1/CD2) auf Wunsch zu einer Datei zusammen und legt den Hauptfilm einer
 # ISO oder eines DVD-Ordners als MKV daneben. Siehe README.md.
 VOLUME ["/data"]
-# Die Vorgaben stehen absichtlich unter den alten Namen (LUMEN_…): BOBCINE_…
-# hat Vorrang vor LUMEN_… (internal/umgebung). Stünde hier BOBCINE_ADDR,
-# verdeckte es ein LUMEN_ADDR=:8098 aus einer docker-compose.yml von früher.
-# So gilt: BOBCINE_… aus der Compose-Datei, sonst LUMEN_… aus der
+# Die Vorgaben stehen absichtlich unter dem ältesten Namen (LUMEN_…):
+# BOBCINE_… hat Vorrang vor BOBINE_…, das vor LUMEN_… (internal/umgebung).
+# Stünde hier BOBCINE_ADDR, verdeckte es ein BOBINE_ADDR=:8098 oder
+# LUMEN_ADDR=:8098 aus einer docker-compose.yml von früher. So gilt:
+# BOBCINE_… aus der Compose-Datei, sonst BOBINE_…, sonst LUMEN_… aus der
 # Compose-Datei, sonst diese Vorgabe.
 ENV LUMEN_DATA=/data LUMEN_ADDR=:8097
 EXPOSE 8097
 
 # Unter welchem Namen das Abbild geschoben wurde (abbilder.yml baut es
-# zusätzlich unter dem alten Namen lumen-media). Steht hier der alte, zeigt
+# zusätzlich unter den alten Namen bobine und lumen-media). Steht hier der alte, zeigt
 # die Verwaltung unter „Updates" einen Hinweis zum Umstellen.
 ARG ABBILD=ghcr.io/ada462790-beep/bobcine
 ENV BOBCINE_ABBILD=${ABBILD}
@@ -95,13 +97,13 @@ ENV BOBCINE_ABBILD=${ABBILD}
 # Datenordner passend machen kann, und gibt die Rechte dann ab. Bobcine
 # selbst läuft nie als root. Siehe server/docker-start.sh.
 
-# Der Port kommt aus BOBCINE_ADDR oder LUMEN_ADDR (wer ihn ändert, soll keinen dauerhaft
+# Der Port kommt aus BOBCINE_ADDR, BOBINE_ADDR oder LUMEN_ADDR (wer ihn ändert, soll keinen dauerhaft
 # „ungesunden" Container bekommen). Beim ersten Start nach einem Update
 # laufen Sicherung und Umbau der Datenbank — dafür die längere Anlaufzeit.
 # Hört Bobcine nur auf einer festen Adresse (BOBCINE_ADDR=192.168.1.20:8097,
 # etwa im Host-Netz), fragt die Prüfung dort; sonst 127.0.0.1.
 HEALTHCHECK --interval=30s --timeout=5s --start-period=120s \
-  CMD a="${BOBCINE_ADDR:-${LUMEN_ADDR:-:8097}}"; h="${a%:*}"; case "$h" in ""|0.0.0.0|"[::]") h=127.0.0.1;; esac; \
+  CMD a="${BOBCINE_ADDR:-${BOBINE_ADDR:-${LUMEN_ADDR:-:8097}}}"; h="${a%:*}"; case "$h" in ""|0.0.0.0|"[::]") h=127.0.0.1;; esac; \
       wget -qO- "http://$h:${a##*:}/api/v1/health" >/dev/null || exit 1
 
 ENTRYPOINT ["/usr/local/bin/bobcine-start"]

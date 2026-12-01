@@ -89,10 +89,10 @@ func Ziel(pfad string) string {
 // sie vor dem Scanner (versteckte Dateien liest er nicht).
 const TempEndung = ".bobcine-tmp.mkv"
 
-// AltTempEndung: so hiess die Endung, als Bobcine noch Lumen hiess. Reste von
-// damals gelten weiter als vorläufig (IstTemp), damit sie nicht als Film
-// erscheinen und aufgeräumt werden.
-const AltTempEndung = ".lumen-tmp.mkv"
+// AltTempEndungen: so hiess die Endung, als Bobcine noch Bobine (davor
+// Lumen) hiess. Reste von damals gelten weiter als vorläufig (IstTemp),
+// damit sie nicht als Film erscheinen und aufgeräumt werden.
+var AltTempEndungen = []string{".bobine-tmp.mkv", ".lumen-tmp.mkv"}
 
 // Temp: die vorläufige Datei im selben Ordner wie das Original — damit
 // das Umbenennen am Ende auf demselben Dateisystem bleibt (atomar).
@@ -104,7 +104,18 @@ func Temp(pfad string) string {
 // IstTemp: ist das eine vorläufige Datei dieses Pakets?
 func IstTemp(pfad string) bool {
 	b := filepath.Base(pfad)
-	return strings.HasPrefix(b, ".") && (strings.HasSuffix(b, TempEndung) || strings.HasSuffix(b, AltTempEndung))
+	if !strings.HasPrefix(b, ".") {
+		return false
+	}
+	if strings.HasSuffix(b, TempEndung) {
+		return true
+	}
+	for _, e := range AltTempEndungen {
+		if strings.HasSuffix(b, e) {
+			return true
+		}
+	}
+	return false
 }
 
 // Spur ist ein Strom der Quelle, wie ffprobe ihn sieht.

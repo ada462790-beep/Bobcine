@@ -35,7 +35,7 @@ ALLE = "--alle" in sys.argv
 
 
 def erster(*kandidaten):
-    """Der erste vorhandene Ordner — Apple-Ordner hiessen früher Lumen…"""
+    """Der erste vorhandene Ordner — Apple-Ordner hiessen früher Bobine…, davor Lumen…"""
     for k in kandidaten:
         if k.exists():
             return k
@@ -93,9 +93,9 @@ def main():
 
         # Apple
         apple = WURZEL / "apple"
-        app = erster(apple / "Bobcine", apple / "Lumen") / "Assets.xcassets/AppIcon.appiconset"
+        app = erster(apple / "Bobcine", apple / "Bobine", apple / "Lumen") / "Assets.xcassets/AppIcon.appiconset"
         ordner_kopieren(aus / "apple/AppIcon.appiconset", app, erledigt)
-        tv = erster(apple / "BobcineTV", apple / "LumenTV") / "Assets.xcassets/App Icon & Top Shelf Image.brandassets"
+        tv = erster(apple / "BobcineTV", apple / "BobineTV", apple / "LumenTV") / "Assets.xcassets/App Icon & Top Shelf Image.brandassets"
         ordner_kopieren(aus / "apple/tvOS", tv, erledigt)
 
         # Android: Handy und Fernseher

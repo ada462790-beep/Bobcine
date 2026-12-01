@@ -21,7 +21,7 @@
 # rührt dieses Skript nichts an.
 set -e
 
-DATEN="${BOBCINE_DATA:-${LUMEN_DATA:-/data}}"
+DATEN="${BOBCINE_DATA:-${BOBINE_DATA:-${LUMEN_DATA:-/data}}}"
 
 if [ "$(id -u)" = "0" ]; then
   PUID="${PUID:-1000}"

@@ -346,35 +346,38 @@ jobs:
           $dll = [math]::Round((Get-Item "..\dist\libmpv-2.dll").Length / 1MB, 1)
           "Installer: $mb MB (libmpv-2.dll ausgepackt: $dll MB)" | Tee-Object -FilePath $env:GITHUB_STEP_SUMMARY -Append
 
-      # Bobcine hiess früher Lumen. Eine Lumen-Installation, wie ihr
-      # Installer sie hinterliess (Programmordner, Verknüpfungen, Eintrag
-      # unter „Apps", Serverliste, WebView2-Profil), hinlegen — der Bobcine-
-      # Installer im nächsten Schritt muss sie übernehmen und entfernen.
-      - name: Lumen-Installation von früher hinlegen
+      # Bobcine hiess früher Bobine, davor Lumen. Eine Bobine-Installation,
+      # wie ihr Installer sie hinterliess (Programmordner, Verknüpfungen,
+      # Eintrag unter „Apps", Serverliste, WebView2-Profil), und daneben die
+      # Reste einer noch älteren Lumen-Installation (Programm, Startmenü,
+      # Eintrag) hinlegen — der Bobcine-Installer im nächsten Schritt muss
+      # die Daten von Bobine übernehmen und beide entfernen.
+      - name: Bobine- und Lumen-Installation von früher hinlegen
         shell: pwsh
         run: |
-          $alt = "$env:LOCALAPPDATA\Programs\Lumen"
-          New-Item -ItemType Directory -Force $alt | Out-Null
-          Copy-Item dist\Bobcine.exe "$alt\Lumen.exe"
-          Set-Content "$alt\Deinstallieren.exe" 'alt'
-          Set-Content "$alt\LICENSE.txt" 'alt'
           $sh = New-Object -ComObject WScript.Shell
-          foreach ($l in "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Lumen.lnk", "$([Environment]::GetFolderPath('Desktop'))\Lumen.lnk") {
-            $k = $sh.CreateShortcut($l); $k.TargetPath = "$alt\Lumen.exe"; $k.Save()
+          foreach ($n in 'Bobine', 'Lumen') {
+            $alt = "$env:LOCALAPPDATA\Programs\$n"
+            New-Item -ItemType Directory -Force $alt | Out-Null
+            Copy-Item dist\Bobcine.exe "$alt\$n.exe"
+            Set-Content "$alt\Deinstallieren.exe" 'alt'
+            Set-Content "$alt\LICENSE.txt" 'alt'
+            $k = $sh.CreateShortcut("$env:APPDATA\Microsoft\Windows\Start Menu\Programs\$n.lnk"); $k.TargetPath = "$alt\$n.exe"; $k.Save()
+            $key = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\$n"
+            New-Item -Force $key | Out-Null
+            Set-ItemProperty $key DisplayName $n
+            Set-ItemProperty $key InstallLocation $alt
+            New-Item -Force "HKCU:\Software\$n" | Out-Null
+            Set-ItemProperty "HKCU:\Software\$n" Pfad $alt
           }
-          $key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Lumen'
-          New-Item -Force $key | Out-Null
-          Set-ItemProperty $key DisplayName 'Lumen'
-          Set-ItemProperty $key InstallLocation $alt
-          New-Item -Force 'HKCU:\Software\Lumen' | Out-Null
-          Set-ItemProperty 'HKCU:\Software\Lumen' Pfad $alt
-          New-Item -ItemType Directory -Force "$env:APPDATA\Lumen", "$env:LOCALAPPDATA\Lumen\EBWebView\Default" | Out-Null
-          Set-Content "$env:APPDATA\Lumen\server.json" '[{"adresse":"http://nas-von-frueher:8097","name":"NAS von früher"}]'
-          Set-Content "$env:LOCALAPPDATA\Lumen\EBWebView\Default\Cookies" 'anmeldung'
+          $k = $sh.CreateShortcut("$([Environment]::GetFolderPath('Desktop'))\Bobine.lnk"); $k.TargetPath = "$env:LOCALAPPDATA\Programs\Bobine\Bobine.exe"; $k.Save()
+          New-Item -ItemType Directory -Force "$env:APPDATA\Bobine", "$env:LOCALAPPDATA\Bobine\EBWebView\Default" | Out-Null
+          Set-Content "$env:APPDATA\Bobine\server.json" '[{"adresse":"http://nas-von-frueher:8097","name":"NAS von früher"}]'
+          Set-Content "$env:LOCALAPPDATA\Bobine\EBWebView\Default\Cookies" 'anmeldung'
 
       # Einmal still installieren und wieder entfernen: Liegen Programm,
-      # Startmenü-Eintrag und Deinstallation da, wo sie sollen? Und ist die
-      # Lumen-Installation übernommen und weg?
+      # Startmenü-Eintrag und Deinstallation da, wo sie sollen? Und sind die
+      # Installationen von früher übernommen und weg?
       - name: Installer ausprobieren
         shell: pwsh
         run: |
@@ -387,15 +390,20 @@ jobs:
           $reg = Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Bobcine'
           "$($reg.DisplayName) $($reg.DisplayVersion)"
           & "$ziel\Bobcine.exe" --version | Out-Host
-          # Lumen: übernommen und entfernt.
+          # Bobine (Daten übernommen) und Lumen: entfernt.
           $desktop = [Environment]::GetFolderPath('Desktop')
-          foreach ($weg in "$env:LOCALAPPDATA\Programs\Lumen\Lumen.exe", "$env:LOCALAPPDATA\Programs\Lumen", "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Lumen.lnk", "$desktop\Lumen.lnk", 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Lumen', 'HKCU:\Software\Lumen', "$env:APPDATA\Lumen", "$env:LOCALAPPDATA\Lumen") {
-            if (Test-Path $weg) { Write-Error "Lumen: liegt noch da: $weg"; exit 1 }
+          foreach ($n in 'Bobine', 'Lumen') {
+            foreach ($weg in "$env:LOCALAPPDATA\Programs\$n\$n.exe", "$env:LOCALAPPDATA\Programs\$n", "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\$n.lnk", "$desktop\$n.lnk", "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\$n", "HKCU:\Software\$n") {
+              if (Test-Path $weg) { Write-Error "${n}: liegt noch da: $weg"; exit 1 }
+            }
           }
-          if (-not (Select-String -Quiet -Path "$env:APPDATA\Bobcine\server.json" -Pattern 'nas-von-frueher')) { Write-Error "Lumen: Serverliste nicht übernommen"; exit 1 }
-          if (-not (Test-Path "$env:LOCALAPPDATA\Bobcine\EBWebView\Default\Cookies")) { Write-Error "Lumen: WebView2-Profil nicht übernommen"; exit 1 }
-          if (-not (Test-Path "$desktop\Bobcine.lnk")) { Write-Error "Lumen hatte ein Desktop-Symbol, Bobcine bekam keines"; exit 1 }
-          "Lumen übernommen: Serverliste, WebView2-Profil, Desktop-Symbol; alte Installation entfernt."
+          foreach ($weg in "$env:APPDATA\Bobine", "$env:LOCALAPPDATA\Bobine") {
+            if (Test-Path $weg) { Write-Error "Bobine: Daten nicht umgezogen: $weg"; exit 1 }
+          }
+          if (-not (Select-String -Quiet -Path "$env:APPDATA\Bobcine\server.json" -Pattern 'nas-von-frueher')) { Write-Error "Bobine: Serverliste nicht übernommen"; exit 1 }
+          if (-not (Test-Path "$env:LOCALAPPDATA\Bobcine\EBWebView\Default\Cookies")) { Write-Error "Bobine: WebView2-Profil nicht übernommen"; exit 1 }
+          if (-not (Test-Path "$desktop\Bobcine.lnk")) { Write-Error "Bobine hatte ein Desktop-Symbol, Bobcine bekam keines"; exit 1 }
+          "Bobine übernommen: Serverliste, WebView2-Profil, Desktop-Symbol; alte Installationen (Bobine, Lumen) entfernt."
           # Der Deinstaller kopiert sich nach %TEMP% und kehrt sofort zurück.
           Start-Process -FilePath "$ziel\Deinstallieren.exe" -ArgumentList '/S' -Wait
           for ($i = 0; $i -lt 30 -and (Test-Path "$ziel\Bobcine.exe"); $i++) { Start-Sleep -Milliseconds 500 }

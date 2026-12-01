@@ -3,7 +3,10 @@ server/bobcine
 server/bobcine-relay
 server/dist/
 server/bobcine-data/
-# von früher, als Bobcine Lumen hiess
+# von früher, als Bobcine Bobine bzw. Lumen hiess
+server/bobine
+server/bobine-relay
+server/bobine-data/
 server/lumen
 server/lumen-relay
 server/lumen-data/
@@ -22,6 +25,7 @@ android/build/
 android/*/build/
 android/local.properties
 apple/Bobcine.xcodeproj/
+apple/Bobine.xcodeproj/
 apple/Lumen.xcodeproj/
 apple/.build/
 apple/**/.swiftpm/

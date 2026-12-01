@@ -34,11 +34,13 @@ import urllib.request
 
 BASIS = sys.argv[1].rstrip("/") if len(sys.argv) > 1 else "http://127.0.0.1:8097"
 MEDIEN = sys.argv[2] if len(sys.argv) > 2 else "/tmp/bobcine-sim/medien"
-# BOBCINE_TEST_…, sonst die Namen von früher (LUMEN_TEST_…), die die
+# BOBCINE_TEST_…, sonst die Namen von früher (BOBINE_TEST_…, LUMEN_TEST_…), die die
 # UI-Tests der Apps und simulator.yml noch setzen können. Die Vorgabe passt
 # zu tools/simulator/android_rundgang.py.
-NAME = os.environ.get("BOBCINE_TEST_NAME") or os.environ.get("LUMEN_TEST_NAME") or "Admin"
-PASSWORT = os.environ.get("BOBCINE_TEST_PASSWORT") or os.environ.get("LUMEN_TEST_PASSWORT") or "lumen-test-2026"
+NAME = (os.environ.get("BOBCINE_TEST_NAME") or os.environ.get("BOBINE_TEST_NAME")
+        or os.environ.get("LUMEN_TEST_NAME") or "Admin")
+PASSWORT = (os.environ.get("BOBCINE_TEST_PASSWORT") or os.environ.get("BOBINE_TEST_PASSWORT")
+            or os.environ.get("LUMEN_TEST_PASSWORT") or "lumen-test-2026")
 TOKEN = ""
 
 

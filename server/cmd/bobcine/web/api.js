@@ -771,8 +771,8 @@ function isHomeNetwork() {
 function deviceName() {
   const ua = navigator.userAgent;
   // Bobcine für Windows (desktop/windows) hängt „BobcineDesktop/…" an, die
-  // Fassungen von früher „LumenDesktop/…".
-  if (/(Bobcine|Lumen)Desktop\//.test(ua)) return 'Bobcine · Windows';
+  // Fassungen von früher „BobineDesktop/…" bzw. „LumenDesktop/…".
+  if (/(Bobcine|Bobine|Lumen)Desktop\//.test(ua)) return 'Bobcine · Windows';
   const browser = /Edg\//.test(ua) ? 'Edge' : /Chrome\//.test(ua) ? 'Chrome'
     : /Safari\//.test(ua) ? 'Safari' : /Firefox\//.test(ua) ? 'Firefox' : tr('Browser');
   const os = /Macintosh/.test(ua) ? 'Mac' : /Windows/.test(ua) ? 'Windows'

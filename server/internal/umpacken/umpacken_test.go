@@ -107,7 +107,8 @@ func TestNamen(t *testing.T) {
 	if got := Temp("/m/Film/Film.cd1.avi"); got != "/m/Film/.Film.cd1.bobcine-tmp.mkv" {
 		t.Error(got)
 	}
-	if !IstTemp("/m/.Film.bobcine-tmp.mkv") || IstTemp("/m/Film.mkv") || IstTemp("/m/Film.bobcine-tmp.mkv") {
+	if !IstTemp("/m/.Film.bobcine-tmp.mkv") || !IstTemp("/m/.Film.bobine-tmp.mkv") || !IstTemp("/m/.Film.lumen-tmp.mkv") ||
+		IstTemp("/m/Film.mkv") || IstTemp("/m/Film.bobcine-tmp.mkv") {
 		t.Error("IstTemp")
 	}
 	if Endung("/a/b.MPEG") != ".mpeg" || Endung("/a/b.mkv") != "" || Endung("/a/b.webm") != "" {

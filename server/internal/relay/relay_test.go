@@ -49,7 +49,7 @@ type aufbau struct {
 	TunnelAddr   string
 	Mitschnitt   *mitschnitt
 	Vermittler   *relay.Vermittler
-	BobcineZert   *x509.Certificate
+	BobcineZert  *x509.Certificate
 	Tunnel       *tunnelGriff
 	beenden      func()
 }
@@ -118,7 +118,7 @@ func stelleAuf(t *testing.T, antwort http.Handler) *aufbau {
 		TunnelAddr:   rohTunnel.Addr().String(),
 		Mitschnitt:   mit,
 		Vermittler:   v,
-		BobcineZert:   x,
+		BobcineZert:  x,
 		Tunnel:       tunnelL,
 		beenden: func() {
 			aus()

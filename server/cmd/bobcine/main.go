@@ -146,8 +146,9 @@ func run(o Optionen, log *slog.Logger) error {
 			log.Info("lange schreibsperre", "dauer", d.Round(time.Millisecond), "wo", wo)
 		}
 	}
-	// Bobcine hiess früher Lumen: lumen.db und die Sicherungen bekommen
-	// beim ersten Start die neuen Namen (store/altnamen.go).
+	// Bobcine hiess früher Bobine, davor Lumen: bobine.db bzw. lumen.db und
+	// die Sicherungen bekommen beim ersten Start die neuen Namen
+	// (store/altnamen.go).
 	dbPfad, err := store.AltNamenUebernehmen(dataDir, func(m string) { log.Info(m) })
 	if err != nil {
 		return err
@@ -449,29 +450,33 @@ func housekeeping(st *store.Store, stop <-chan struct{}) {
 
 // ---------------------------------------------------------------- Hilfen
 
-// envOr liest BOBCINE_X (oder das alte BOBCINE_X, internal/umgebung).
+// envOr liest BOBCINE_X (oder die alten BOBINE_X und LUMEN_X, internal/umgebung).
 func envOr(key, def string) string {
 	return umgebung.Oder(key, def)
 }
 
 // defaultDataDir: ohne --data und BOBCINE_DATA der Ordner für die Daten.
-// Liegt dort noch der Ordner aus der Zeit, als Bobcine Lumen hiess (und noch
-// kein neuer), wird der weiter benutzt — sonst sähe ein Update ohne Docker
-// einen leeren Datenordner.
+// Liegt dort noch der Ordner aus der Zeit, als Bobcine Bobine (oder Lumen)
+// hiess, und noch kein neuer, wird der weiter benutzt — sonst sähe ein
+// Update ohne Docker einen leeren Datenordner.
 func defaultDataDir() string {
-	neu, alt := "./bobcine-data", "./lumen-data"
+	neu, alte := "./bobcine-data", []string{"./bobine-data", "./lumen-data"}
 	if dir, err := os.UserConfigDir(); err == nil {
-		neu, alt = filepath.Join(dir, "bobcine"), filepath.Join(dir, "lumen")
+		neu, alte = filepath.Join(dir, "bobcine"), []string{filepath.Join(dir, "bobine"), filepath.Join(dir, "lumen")}
 	}
-	return datenOrdnerWahl(neu, alt)
+	return datenOrdnerWahl(neu, alte...)
 }
 
-func datenOrdnerWahl(neu, alt string) string {
+// datenOrdnerWahl: neu, wenn es ihn gibt; sonst der erste vorhandene der
+// alten Ordner (der jüngste Name zuerst); sonst neu.
+func datenOrdnerWahl(neu string, alte ...string) string {
 	if _, err := os.Stat(neu); err == nil {
 		return neu
 	}
-	if fi, err := os.Stat(alt); err == nil && fi.IsDir() {
-		return alt
+	for _, alt := range alte {
+		if fi, err := os.Stat(alt); err == nil && fi.IsDir() {
+			return alt
+		}
 	}
 	return neu
 }

@@ -224,12 +224,21 @@ func Paketname() string {
 	return "bobcine-" + runtime.GOOS + "-" + runtime.GOARCH + ext
 }
 
-// AltPaketname: so hiess das Paket, als Bobcine noch Lumen hiess. Die
-// Veröffentlichungen hängen es eine Weile zusätzlich an, damit Server mit
-// einer Lumen-Fassung ihr Update noch finden; Bobcine nimmt es nur, wenn das
-// neue fehlt.
-func AltPaketname() string {
-	return "lumen" + strings.TrimPrefix(Paketname(), "bobcine")
+// AltNamen: so hiessen Paket und Binärdatei früher, der jüngste Name
+// zuerst — Bobine, davor Lumen.
+var AltNamen = []string{"bobine", "lumen"}
+
+// AltPaketnamen: so hiess das Paket, als Bobcine noch Bobine (davor Lumen)
+// hiess. Die Veröffentlichungen hängen es eine Weile zusätzlich an, damit
+// Server mit einer Bobine- oder Lumen-Fassung ihr Update noch finden;
+// Bobcine nimmt es nur, wenn das neue fehlt.
+func AltPaketnamen() []string {
+	rest := strings.TrimPrefix(Paketname(), "bobcine")
+	namen := make([]string, 0, len(AltNamen))
+	for _, n := range AltNamen {
+		namen = append(namen, n+rest)
+	}
+	return namen
 }
 
 // Herunterladen holt das Paket für diese Plattform in den Ordner dir,
@@ -237,8 +246,11 @@ func AltPaketname() string {
 // Pfad der ausgepackten Datei.
 func (p *Pruefer) Herunterladen(ctx context.Context, r *Release, dir string) (string, error) {
 	a, ok := r.assets[Paketname()]
-	if !ok {
-		a, ok = r.assets[AltPaketname()]
+	for _, alt := range AltPaketnamen() {
+		if ok {
+			break
+		}
+		a, ok = r.assets[alt]
 	}
 	if !ok {
 		return "", fmt.Errorf("für %s/%s gibt es in %s kein Paket", runtime.GOOS, runtime.GOARCH, r.Tag)
@@ -272,10 +284,17 @@ func (p *Pruefer) Herunterladen(ctx context.Context, r *Release, dir string) (st
 	}
 
 	bin := filepath.Join(dir, "bobcine-neu"+exeExt())
-	// Im Paket heisst die Binärdatei bobcine; in einem Paket unter dem alten
-	// Namen (siehe AltPaketname) lumen.
+	// Im Paket heisst die Binärdatei bobcine; in einem Paket unter einem
+	// alten Namen (siehe AltPaketnamen) bobine oder lumen.
 	if err := auspacken(paket, "bobcine"+exeExt(), bin); err != nil {
-		if err2 := auspacken(paket, "lumen"+exeExt(), bin); err2 != nil {
+		gefunden := false
+		for _, n := range AltNamen {
+			if auspacken(paket, n+exeExt(), bin) == nil {
+				gefunden = true
+				break
+			}
+		}
+		if !gefunden {
 			return "", err
 		}
 	}
@@ -366,6 +385,7 @@ var signierSchluessel = "YqAofSZ1cBwbDGujXUZ4I7ufwml5UKphGbgawreXiHM="
 // welcher Fassung die Datei gehört:
 //
 //	# bobcine-version: v0.1.20
+//	# bobine-version: v0.1.20
 //	# lumen-version: v0.1.20
 //
 // Warum: Die Unterschrift deckt pruefsummen.txt. Stünde die Fassung nicht
@@ -375,10 +395,10 @@ var signierSchluessel = "YqAofSZ1cBwbDGujXUZ4I7ufwml5UKphGbgawreXiHM="
 // „Update" ein. Mit der Zeile gehört die Unterschrift zu genau einer
 // Fassung.
 //
-// Die zweite Zeile mit dem alten Namen steht für Server, die noch eine
-// Lumen-Fassung haben: Sie suchen genau „# lumen-version:" und setzen ohne
-// diese Zeile nichts ein. Stehen beide da, müssen sie dieselbe Fassung
-// nennen.
+// Die Zeilen mit den alten Namen stehen für Server, die noch eine Bobine-
+// oder Lumen-Fassung haben: Sie suchen genau „# bobine-version:" (bzw.
+// „# lumen-version:") und setzen ohne diese Zeile nichts ein. Stehen
+// mehrere da, müssen alle dieselbe Fassung nennen.
 //
 // Noch ältere Lumen-Fassungen lesen pruefsummen.txt Zeile für Zeile und nehmen
 // nur Zeilen mit genau zwei Feldern, deren zweites der Paketname ist. Die
@@ -387,20 +407,21 @@ var signierSchluessel = "YqAofSZ1cBwbDGujXUZ4I7ufwml5UKphGbgawreXiHM="
 // neue Veröffentlichungen weiter ein.
 const FassungsPraefix = "# bobcine-version:"
 
-// AltFassungsPraefix: dieselbe Zeile mit dem Namen von früher.
-const AltFassungsPraefix = "# lumen-version:"
+// AltFassungsPraefixe: dieselbe Zeile mit den Namen von früher (Bobine,
+// davor Lumen).
+var AltFassungsPraefixe = []string{"# bobine-version:", "# lumen-version:"}
 
 // SignierteFassung liest die Fassung aus pruefsummen.txt — leer, wenn
 // keine Zeile sie nennt (Veröffentlichungen vor dieser Regel).
 //
-// Gelesen werden beide Schreibweisen (FassungsPraefix und
-// AltFassungsPraefix). Nennen sie verschiedene Fassungen, gilt die Datei als
-// ohne Fassung — es wird dann nichts eingesetzt.
+// Gelesen werden alle Schreibweisen (FassungsPraefix und
+// AltFassungsPraefixe). Nennen sie verschiedene Fassungen, gilt die Datei
+// als ohne Fassung — es wird dann nichts eingesetzt.
 func SignierteFassung(summen []byte) string {
 	gefunden := ""
 	for _, zeile := range strings.Split(string(summen), "\n") {
 		zeile = strings.TrimSpace(zeile)
-		for _, p := range []string{FassungsPraefix, AltFassungsPraefix} {
+		for _, p := range append([]string{FassungsPraefix}, AltFassungsPraefixe...) {
 			v, ok := strings.CutPrefix(zeile, p)
 			if !ok {
 				continue

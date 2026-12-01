@@ -4,6 +4,8 @@
 server/dist/
 server/bobcine
 server/bobcine-data/
+server/bobine
+server/bobine-data/
 server/lumen
 server/lumen-data/
 server/*.db

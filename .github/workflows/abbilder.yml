@@ -190,6 +190,18 @@ jobs:
           # Alte Anleitungen: docker exec … lumen zuruecksetzen.
           docker exec m1 test -x /usr/local/bin/lumen || fehler "/usr/local/bin/lumen fehlt"
 
+          # 7) Ein Datenordner aus der Bobine-Zeit: bobine.db wird zu
+          #    bobcine.db, BOBINE_ADDR gilt weiter, „bobine zuruecksetzen"
+          #    findet sein Programm.
+          mkdir -p "$RUNNER_TEMP/d5" && sudo chown 1000:1000 "$RUNNER_TEMP/d5"
+          sudo cp "$RUNNER_TEMP/d3/bobcine.db" "$RUNNER_TEMP/d5/bobine.db" && sudo chown 1000:1000 "$RUNNER_TEMP/d5/bobine.db"
+          docker run -d --name b1 -e BOBINE_ADDR=:8100 -v "$RUNNER_TEMP/d5:/data" -p 18100:8100 bobcine-probe
+          warte 18100 || fehler "Datenordner von Bobine mit BOBINE_ADDR"
+          [ -f "$RUNNER_TEMP/d5/bobcine.db" ] || fehler "bobine.db wurde nicht zu bobcine.db"
+          [ ! -e "$RUNNER_TEMP/d5/bobine.db" ] || fehler "bobine.db liegt nach der Übernahme noch da"
+          curl -fsS http://127.0.0.1:18100/api/v1/hello | grep -q '"server":"Lumen"' || fehler "/hello nennt sich nicht mehr Lumen (alte Apps)"
+          docker exec b1 test -x /usr/local/bin/bobine || fehler "/usr/local/bin/bobine fehlt"
+
           echo "Alle Probeläufe bestanden."
 
       - name: "Bei Fehlschlag — das Protokoll als Kommentar"
@@ -208,9 +220,10 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      # Bobcine hiess früher Lumen, das Repository lumen-media. Das Abbild
-      # erscheint darum unter beiden Namen: ghcr.io/<besitzer>/bobcine (neu)
-      # und ghcr.io/<besitzer>/lumen-media (alt) — sonst fänden der
+      # Bobcine hiess früher Bobine (Repository Bobine), davor Lumen
+      # (Repository lumen-media). Das Abbild erscheint darum unter allen
+      # Namen: ghcr.io/<besitzer>/bobcine (neu), …/bobine und …/lumen-media
+      # (alt) — sonst fänden der
       # Aktualisierer und „pull_policy: always" bestehender Installationen
       # kein Update mehr. Fest verdrahtet statt github.repository, das nach
       # dem Umbenennen des Repositorys nur noch den neuen Namen kennt.
@@ -231,10 +244,27 @@ jobs:
             ghcr.io/${{ github.repository_owner }}/bobcine:${{ needs.pruefen.outputs.ohne }}
             ${{ needs.pruefen.outputs.latest == 'ja' && format('ghcr.io/{0}/bobcine:latest', github.repository_owner) || '' }}
 
+      # Dasselbe Abbild unter dem Namen aus der Bobine-Zeit (siehe unten).
+      - name: Bobcine unter dem alten Namen (bobine)
+        id: bobine
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
+        with:
+          context: .
+          file: server/Dockerfile
+          platforms: linux/amd64,linux/arm64
+          push: true
+          build-args: |
+            VERSION=${{ needs.pruefen.outputs.ohne }}
+            ABBILD=ghcr.io/${{ github.repository_owner }}/bobine
+          tags: |
+            ghcr.io/${{ github.repository_owner }}/bobine:${{ needs.pruefen.outputs.mit }}
+            ghcr.io/${{ github.repository_owner }}/bobine:${{ needs.pruefen.outputs.ohne }}
+            ${{ needs.pruefen.outputs.latest == 'ja' && format('ghcr.io/{0}/bobine:latest', github.repository_owner) || '' }}
+
       # Dasselbe Abbild unter dem alten Namen. Nur der Vermerk BOBCINE_ABBILD
       # unterscheidet sich (die letzte Schicht, alles andere kommt aus dem
       # Zwischenspeicher): Daran erkennt die Verwaltung, dass ein Container
-      # noch unter lumen-media läuft, und zeigt, wie man umstellt.
+      # noch unter bobine oder lumen-media läuft, und zeigt, wie man umstellt.
       - name: Bobcine unter dem alten Namen (lumen-media)
         id: lumen
         uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
@@ -253,7 +283,7 @@ jobs:
 
       # Der Vermittler als eigenes, winziges Abbild: kein Betriebssystem,
       # kein FFmpeg, keine Datenbank. Er reicht Bytes durch. Ebenfalls unter
-      # beiden Namen (bobcine-relay, früher lumen-media-relay).
+      # allen Namen (bobcine-relay, früher bobine-relay und lumen-media-relay).
       - name: Vermittler
         id: relay
         uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
@@ -267,6 +297,9 @@ jobs:
             ghcr.io/${{ github.repository_owner }}/bobcine-relay:${{ needs.pruefen.outputs.mit }}
             ghcr.io/${{ github.repository_owner }}/bobcine-relay:${{ needs.pruefen.outputs.ohne }}
             ${{ needs.pruefen.outputs.latest == 'ja' && format('ghcr.io/{0}/bobcine-relay:latest', github.repository_owner) || '' }}
+            ghcr.io/${{ github.repository_owner }}/bobine-relay:${{ needs.pruefen.outputs.mit }}
+            ghcr.io/${{ github.repository_owner }}/bobine-relay:${{ needs.pruefen.outputs.ohne }}
+            ${{ needs.pruefen.outputs.latest == 'ja' && format('ghcr.io/{0}/bobine-relay:latest', github.repository_owner) || '' }}
             ghcr.io/${{ github.repository_owner }}/lumen-media-relay:${{ needs.pruefen.outputs.mit }}
             ghcr.io/${{ github.repository_owner }}/lumen-media-relay:${{ needs.pruefen.outputs.ohne }}
             ${{ needs.pruefen.outputs.latest == 'ja' && format('ghcr.io/{0}/lumen-media-relay:latest', github.repository_owner) || '' }}
@@ -277,23 +310,27 @@ jobs:
       # Zertifikat aus und trägt die Signatur ins öffentliche
       # Transparenzprotokoll (Rekor) ein. Signiert wird der Digest, nicht
       # der Tag — ein Tag lässt sich umhängen, ein Digest nicht. Alle
-      # Namen: bobcine, lumen-media, bobcine-relay, lumen-media-relay.
+      # Namen: bobcine, bobine, lumen-media, bobcine-relay, bobine-relay,
+      # lumen-media-relay.
       # Prüfen: README, „Abbilder prüfen".
       - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
       - name: Abbilder signieren
         env:
           BESITZER: ${{ github.repository_owner }}
           D_BOBCINE: ${{ steps.bobcine.outputs.digest }}
+          D_BOBINE: ${{ steps.bobine.outputs.digest }}
           D_LUMEN: ${{ steps.lumen.outputs.digest }}
           D_RELAY: ${{ steps.relay.outputs.digest }}
         run: |
           set -eu
-          for d in "$D_BOBCINE" "$D_LUMEN" "$D_RELAY"; do
+          for d in "$D_BOBCINE" "$D_BOBINE" "$D_LUMEN" "$D_RELAY"; do
             printf '%s' "$d" | grep -Eq '^sha256:[0-9a-f]{64}$' || { echo "::error::Digest fehlt oder ist seltsam: $d"; exit 1; }
           done
           abbilder="ghcr.io/$BESITZER/bobcine@$D_BOBCINE
+          ghcr.io/$BESITZER/bobine@$D_BOBINE
           ghcr.io/$BESITZER/lumen-media@$D_LUMEN
           ghcr.io/$BESITZER/bobcine-relay@$D_RELAY
+          ghcr.io/$BESITZER/bobine-relay@$D_RELAY
           ghcr.io/$BESITZER/lumen-media-relay@$D_RELAY"
           for a in $abbilder; do
             # --recursive: auch die Abbilder je Plattform (amd64, arm64).

@@ -84,7 +84,7 @@ type ReihenVorhaben struct {
 	BobcineID string `json:"lumenId,omitempty"`
 	// BobcineQuelle der ergänzten Reihe.
 	BobcineQuelle string `json:"-"`
-	TMDb         string `json:"-"`
+	TMDb          string `json:"-"`
 	// Filme: alle zugeordneten Filme der Emby-Sammlung (Bobcine-IDs).
 	Filme []string `json:"-"`
 	// Neu: die Filme, die der Bobcine-Reihe fehlen.

@@ -5373,7 +5373,13 @@ function viewSettings() {
               href="${esc(quelle())}" target="_blank" rel="noopener noreferrer">
              <span class="t-body" style="flex:1">${tr('Quelltext')}</span>
              <span style="display:inline-flex;align-items:center;gap:6px;color:var(--text-blau);font-size:.9375rem">
-               ${tr('ansehen')}${svg(I.chev, 14, 2.4)}</span></a>` : ''),
+               ${tr('ansehen')}${svg(I.chev, 14, 2.4)}</span></a>` : '') +
+          // Nur ein Link: Bobcine fragt bei bobcine.com nie von selbst an.
+          `<a class="row orow-link" style="min-height:50px;text-decoration:none;color:inherit"
+              href="https://bobcine.com" target="_blank" rel="noopener noreferrer">
+             <span class="t-body" style="flex:1">${tr('Webseite')}</span>
+             <span style="display:inline-flex;align-items:center;gap:6px;color:var(--text-blau);font-size:.9375rem">
+               bobcine.com${svg(I.chev, 14, 2.4)}</span></a>`,
           tr('Bobcine ist freie Software. Du darfst sie benutzen, verändern und weitergeben — wer sie verändert und betreibt, muss seine Änderungen ebenfalls offenlegen.'))}
         ${g(tr('Datenquellen und Drittsoftware'), datenquellenZeilen(),
           tr('Dieses Produkt verwendet die TMDB-API, wird aber von TMDB weder unterstützt noch zertifiziert.'))}
@@ -6101,13 +6107,13 @@ function viewAdminUpdate() {
       </div></div>`;
   }
 
-  // Bobcine hiess früher Lumen. Das Abbild unter dem alten Namen bekommt
+  // Bobcine hiess früher Bobine, davor Lumen. Das Abbild unter dem alten Namen bekommt
   // weiter Updates; der Hinweis sagt, wie man auf den neuen umstellt.
   const altesAbbild = u.altesAbbild ? `<div class="row" style="min-height:52px;align-items:flex-start;padding-top:12px;padding-bottom:12px" data-altesabbild>
       <div style="flex:1;min-width:0">
         <div class="t-body">${tr('Neuer Name des Abbilds')}</div>
         <div class="t-sub c-2">${tr('Dieser Container läuft noch unter dem früheren Abbild {alt}. Updates kommen dort weiter an. Zum Umstellen in der docker-compose.yml bei „image:“ {neu} eintragen und das Projekt neu erstellen (Container Manager: Projekt › Aktion › Erstellen) — Daten und Einstellungen bleiben.',
-          { alt: '<code>ghcr.io/ada462790-beep/lumen-media</code>', neu: `<code>${esc(u.neuesAbbild || 'ghcr.io/ada462790-beep/bobcine')}:latest</code>` })}</div>
+          { alt: `<code>${esc(u.altesAbbildName || 'ghcr.io/ada462790-beep/bobine')}</code>`, neu: `<code>${esc(u.neuesAbbild || 'ghcr.io/ada462790-beep/bobcine')}:latest</code>` })}</div>
       </div></div>` : '';
 
   const protokoll = (u.protokoll || []).length ? (u.protokoll || []).map(p => `

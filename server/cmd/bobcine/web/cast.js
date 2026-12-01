@@ -33,7 +33,9 @@ import { api } from './api.js';
 import { tr } from './sprache.js';
 import { escH } from './fenster.js';
 
-const MERKER = 'bobcine.chromecast';
+// Schlüssel aus der Zeit, als Bobcine Bobine hiess — bleibt, damit die
+// Einstellung nach der Umbenennung erhalten ist (wie die lumen.*-Schlüssel).
+const MERKER = 'bobine.chromecast';
 // Der offizielle Lader des Web-Senders. Er holt cast_framework.js von
 // www.gstatic.com/cast/sdk/libs/sender/ nach (in der CSP freigegeben).
 const SDK = 'https://www.gstatic.com/cv/js/sender/v1/cast_sender.js?loadCastFramework=1';

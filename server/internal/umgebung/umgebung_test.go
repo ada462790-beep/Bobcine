@@ -7,10 +7,14 @@
 
 package umgebung
 
-import "testing"
+import (
+	"reflect"
+	"testing"
+)
 
 func TestNeuVorAlt(t *testing.T) {
 	t.Setenv("BOBCINE_PROBE", "")
+	t.Setenv("BOBINE_PROBE", "")
 	t.Setenv("LUMEN_PROBE", "")
 	if v, ok := Suchen("BOBCINE_PROBE"); ok || v != "" {
 		t.Fatalf("nichts gesetzt: %q %v", v, ok)
@@ -19,27 +23,40 @@ func TestNeuVorAlt(t *testing.T) {
 		t.Fatal("Vorgabe fehlt")
 	}
 
-	// Nur der alte Name (eine docker-compose.yml von früher).
-	t.Setenv("LUMEN_PROBE", "alt")
-	if Wert("BOBCINE_PROBE") != "alt" {
+	// Nur der älteste Name (eine docker-compose.yml aus der Lumen-Zeit).
+	t.Setenv("LUMEN_PROBE", "lumen")
+	if Wert("BOBCINE_PROBE") != "lumen" {
 		t.Fatal("LUMEN_PROBE wird nicht mehr gelesen")
 	}
 
-	// Beide: der neue gewinnt.
+	// BOBINE_ (aus der Bobine-Zeit) geht vor LUMEN_.
+	t.Setenv("BOBINE_PROBE", "bobine")
+	if Wert("BOBCINE_PROBE") != "bobine" {
+		t.Fatal("BOBINE_PROBE hat keinen Vorrang vor LUMEN_PROBE")
+	}
+
+	// Alle: der neue gewinnt.
 	t.Setenv("BOBCINE_PROBE", "neu")
 	if Wert("BOBCINE_PROBE") != "neu" {
 		t.Fatal("BOBCINE_PROBE hat keinen Vorrang")
 	}
 
-	// Leerer neuer Wert verdeckt den alten nicht.
+	// Leerer neuer Wert verdeckt die alten nicht.
 	t.Setenv("BOBCINE_PROBE", "")
-	if Wert("BOBCINE_PROBE") != "alt" {
-		t.Fatal("leeres BOBCINE_PROBE verdeckt LUMEN_PROBE")
+	if Wert("BOBCINE_PROBE") != "bobine" {
+		t.Fatal("leeres BOBCINE_PROBE verdeckt BOBINE_PROBE")
+	}
+	t.Setenv("BOBINE_PROBE", "")
+	if Wert("BOBCINE_PROBE") != "lumen" {
+		t.Fatal("leeres BOBINE_PROBE verdeckt LUMEN_PROBE")
 	}
 }
 
-func TestAlt(t *testing.T) {
-	if Alt("BOBCINE_DATA") != "LUMEN_DATA" || Alt("TZ") != "TZ" {
-		t.Fatal(Alt("BOBCINE_DATA"), Alt("TZ"))
+func TestAlte(t *testing.T) {
+	if got := Alte("BOBCINE_DATA"); !reflect.DeepEqual(got, []string{"BOBINE_DATA", "LUMEN_DATA"}) {
+		t.Fatal(got)
+	}
+	if Alte("TZ") != nil {
+		t.Fatal(Alte("TZ"))
 	}
 }

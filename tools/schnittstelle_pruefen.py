@@ -36,9 +36,10 @@ APPLE = WURZEL / "apple"
 ANDROID = WURZEL / "android"
 
 
-# Bobcine hiess früher Lumen; die App-Teile werden nach und nach umbenannt
-# (apple/LumenKit → BobcineKit, android/lumen-core → bobcine-core …). Der
-# Prüfer nimmt, was da ist — neuer Name zuerst.
+# Bobcine hiess früher Bobine, davor Lumen; die App-Teile hiessen
+# entsprechend (apple/BobineKit, LumenKit → BobcineKit, android/bobine-core,
+# lumen-core → bobcine-core …). Der Prüfer nimmt, was da ist — neuer Name
+# zuerst.
 def _erster(*kandidaten):
     for k in kandidaten:
         if k.exists():
@@ -47,7 +48,7 @@ def _erster(*kandidaten):
 
 
 def _kit_quellen():
-    for name in ("BobcineKit", "LumenKit"):
+    for name in ("BobcineKit", "BobineKit", "LumenKit"):
         q = APPLE / name / "Sources" / name
         if q.is_dir():
             return q
@@ -55,13 +56,13 @@ def _kit_quellen():
 
 
 def _kern_datei(name):
-    """Eine Datei aus dem Kotlin-Kern (bobcine-core oder lumen-core)."""
-    kern = _erster(ANDROID / "bobcine-core", ANDROID / "lumen-core")
+    """Eine Datei aus dem Kotlin-Kern (bobcine-core, bobine-core oder lumen-core)."""
+    kern = _erster(ANDROID / "bobcine-core", ANDROID / "bobine-core", ANDROID / "lumen-core")
     treffer = sorted((kern / "src/main/kotlin").rglob(name)) if kern.exists() else []
     return treffer[0] if treffer else kern / "src/main/kotlin" / name
 
 
-TEXTE_MODUL = _erster(ANDROID / "bobcine-texte", ANDROID / "lumen-texte").name
+TEXTE_MODUL = _erster(ANDROID / "bobcine-texte", ANDROID / "bobine-texte", ANDROID / "lumen-texte").name
 
 GRUEN, ROT, GELB, AUS = "\033[32m", "\033[31m", "\033[33m", "\033[0m"
 

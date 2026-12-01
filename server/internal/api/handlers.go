@@ -32,11 +32,12 @@ import (
 // ---------------------------------------------------------------- offen
 
 type helloBody struct {
-	// Server bleibt „Lumen", der frühere Name: Apps einer Lumen-Fassung
+	// Server bleibt „Lumen", der früheste Name: Apps einer Lumen-Fassung
 	// (etwa die Windows-App) erkennen einen Server genau daran und
-	// verweigerten sonst die Verbindung. Den heutigen Namen trägt Produkt;
-	// neue Apps nehmen beides an (server „Lumen" oder „Bobcine", produkt
-	// „Bobcine").
+	// verweigerten sonst die Verbindung; Apps einer Bobine-Fassung nehmen
+	// „Lumen" ebenfalls an. Den heutigen Namen trägt Produkt; neue Apps
+	// nehmen alles an (server „Lumen", „Bobine" oder „Bobcine", produkt
+	// „Bobine" oder „Bobcine").
 	Server  string `json:"server"`
 	Produkt string `json:"produkt"`
 	// Name: wie der Besitzer diesen Server nennt („Mein NAS") — für die

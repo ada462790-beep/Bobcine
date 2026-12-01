@@ -53,13 +53,15 @@ COPY THIRD_PARTY.md /THIRD_PARTY.md
 LABEL org.opencontainers.image.title="Bobcine Relay" \
       org.opencontainers.image.description="Macht einen Bobcine-Server von aussen erreichbar, ohne Portfreigabe" \
       org.opencontainers.image.licenses="AGPL-3.0-only" \
-      org.opencontainers.image.source="https://github.com/ada462790-beep/bobcine"
+      org.opencontainers.image.source="https://github.com/ada462790-beep/bobcine" \
+      org.opencontainers.image.url="https://bobcine.com"
 
 # /daten hält nur das selbst ausgestellte Zertifikat.
 VOLUME ["/daten"]
-# Vorgaben absichtlich unter den alten Namen (LUMEN_RELAY_…): BOBCINE_RELAY_…
-# hat Vorrang. So verdecken sie weder ein BOBCINE_RELAY_… noch ein
-# LUMEN_RELAY_… aus einer docker-compose.yml von früher.
+# Vorgaben absichtlich unter dem ältesten Namen (LUMEN_RELAY_…):
+# BOBCINE_RELAY_… und BOBINE_RELAY_… haben Vorrang. So verdecken sie weder
+# ein BOBCINE_RELAY_… noch ein BOBINE_RELAY_… oder LUMEN_RELAY_… aus einer
+# docker-compose.yml von früher.
 ENV LUMEN_RELAY_DATA=/daten \
     LUMEN_RELAY_ADDR=:8443 \
     LUMEN_RELAY_TUNNEL=:8444

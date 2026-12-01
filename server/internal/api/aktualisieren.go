@@ -40,11 +40,16 @@ const updateRepo = "ada462790-beep/bobcine"
 const NeuesAbbild = "ghcr.io/ada462790-beep/bobcine"
 
 // altesAbbild: Das Abbild trägt in BOBCINE_ABBILD den Namen, unter dem es
-// geschoben wurde (abbilder.yml baut es unter beiden Namen, unter dem alten
-// mit diesem Vermerk). Ohne Vermerk (selbst gebaut) gilt es als neu.
-func altesAbbild() bool {
-	a := strings.ToLower(umgebung.Wert("BOBCINE_ABBILD"))
-	return strings.Contains(a, "/lumen-media") || strings.HasSuffix(a, "/lumen")
+// geschoben wurde (abbilder.yml baut es unter allen Namen, unter den alten
+// — bobine, lumen-media — mit diesem Vermerk). Ohne Vermerk (selbst gebaut)
+// gilt es als neu. Zurück kommt der alte Name ohne Tag, sonst leer.
+func altesAbbild() string {
+	roh := strings.TrimSpace(umgebung.Wert("BOBCINE_ABBILD"))
+	a := strings.ToLower(roh)
+	if strings.Contains(a, "/lumen-media") || strings.HasSuffix(a, "/lumen") || strings.HasSuffix(a, "/bobine") {
+		return roh
+	}
+	return ""
 }
 
 // updateEinstellung ist, was der Besitzer festlegt.
@@ -191,11 +196,12 @@ func (s *Server) updateAntwort(ctx context.Context) map[string]any {
 		"tokenUngueltig": updStand.tokenUngueltig,
 		"releaseSeite":   "https://github.com/" + updateRepo + "/releases",
 	}
-	// Läuft der Container noch unter dem Abbild von früher (lumen-media)?
-	// Das bekommt weiter Updates, aber die Seite zeigt einen Hinweis, wie
-	// man die docker-compose.yml umstellt.
-	if updateImContainer() && altesAbbild() {
+	// Läuft der Container noch unter einem Abbild von früher (bobine,
+	// lumen-media)? Das bekommt weiter Updates, aber die Seite zeigt einen
+	// Hinweis, wie man die docker-compose.yml umstellt.
+	if alt := altesAbbild(); updateImContainer() && alt != "" {
 		out["altesAbbild"] = true
+		out["altesAbbildName"] = alt
 		out["neuesAbbild"] = NeuesAbbild
 	}
 	if !updStand.geprueft.IsZero() {

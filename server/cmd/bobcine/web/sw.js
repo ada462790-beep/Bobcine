@@ -43,8 +43,8 @@ self.addEventListener('install', e => {
 self.addEventListener('activate', e => {
   e.waitUntil((async () => {
     for (const k of await caches.keys()) {
-      // Auch die Hüllen von früher, als Bobcine noch Lumen hiess.
-      if ((k.startsWith('bobcine-huelle-') || k.startsWith('lumen-huelle-')) && k !== VORRAT) await caches.delete(k);
+      // Auch die Hüllen von früher, als Bobcine noch Bobine (davor Lumen) hiess.
+      if (['bobcine-huelle-', 'bobine-huelle-', 'lumen-huelle-'].some(p => k.startsWith(p)) && k !== VORRAT) await caches.delete(k);
     }
     await self.clients.claim();
   })());

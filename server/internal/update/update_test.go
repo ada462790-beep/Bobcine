@@ -348,98 +348,116 @@ func TestAlterLeserVerstehtNeueSummen(t *testing.T) {
 	}
 }
 
-// Bobcine hiess früher Lumen. pruefsummen.txt trägt die Fassung darum
-// zweimal: als „# bobcine-version:" und als „# lumen-version:".
-func TestFassungBeideNamen(t *testing.T) {
-	beide := []byte(FassungsPraefix + " v1.0.0\n" + AltFassungsPraefix + " v1.0.0\nabc  bobcine-linux-amd64.tar.gz\n")
-	if v := SignierteFassung(beide); v != "v1.0.0" {
-		t.Fatalf("beide Zeilen: %q", v)
+// Bobcine hiess früher Bobine, davor Lumen. pruefsummen.txt trägt die
+// Fassung darum dreimal: als „# bobcine-version:", „# bobine-version:" und
+// „# lumen-version:".
+func TestFassungAlleNamen(t *testing.T) {
+	bobine, lumen := AltFassungsPraefixe[0], AltFassungsPraefixe[1]
+	if bobine != "# bobine-version:" || lumen != "# lumen-version:" {
+		t.Fatal(AltFassungsPraefixe)
 	}
-	if v := SignierteFassung([]byte(AltFassungsPraefix + " v0.9.0\n")); v != "v0.9.0" {
-		t.Fatalf("nur die alte Zeile: %q", v)
+	alle := []byte(FassungsPraefix + " v1.0.0\n" + bobine + " v1.0.0\n" + lumen + " v1.0.0\nabc  bobcine-linux-amd64.tar.gz\n")
+	if v := SignierteFassung(alle); v != "v1.0.0" {
+		t.Fatalf("alle Zeilen: %q", v)
+	}
+	for _, p := range AltFassungsPraefixe {
+		if v := SignierteFassung([]byte(p + " v0.9.0\n")); v != "v0.9.0" {
+			t.Fatalf("nur %s: %q", p, v)
+		}
 	}
 	// Widersprechen sich die Zeilen, gilt keine Fassung — nichts einsetzen.
-	widerspruch := []byte(FassungsPraefix + " v1.0.0\n" + AltFassungsPraefix + " v0.9.0\n")
-	if v := SignierteFassung(widerspruch); v != "" {
-		t.Fatalf("Widerspruch angenommen: %q", v)
-	}
-	sig := []byte(base64.StdEncoding.EncodeToString(ed25519.Sign(testSchluessel, widerspruch)))
-	if err := PruefeSummen(widerspruch, sig, "v1.0.0"); err == nil {
-		t.Fatal("widersprüchliche Fassungszeilen wurden angenommen")
+	for _, p := range AltFassungsPraefixe {
+		widerspruch := []byte(FassungsPraefix + " v1.0.0\n" + p + " v0.9.0\n")
+		if v := SignierteFassung(widerspruch); v != "" {
+			t.Fatalf("Widerspruch angenommen: %q", v)
+		}
+		sig := []byte(base64.StdEncoding.EncodeToString(ed25519.Sign(testSchluessel, widerspruch)))
+		if err := PruefeSummen(widerspruch, sig, "v1.0.0"); err == nil {
+			t.Fatal("widersprüchliche Fassungszeilen wurden angenommen")
+		}
 	}
 
-	// Der Leser einer Lumen-Fassung (wörtlich von dort): Er sucht nur
-	// „# lumen-version:" und muss in der neuen Datei die richtige Fassung
-	// finden — sonst bekämen bestehende Server kein Update mehr.
-	lumenLeser := func(summen []byte) string {
+	// Der Leser einer Bobine- bzw. Lumen-Fassung (wörtlich von dort): Er
+	// sucht nur seine Zeile und muss in der neuen Datei die richtige
+	// Fassung finden — sonst bekämen bestehende Server kein Update mehr.
+	alterLeser := func(summen []byte, praefix string) string {
 		for _, zeile := range strings.Split(string(summen), "\n") {
 			zeile = strings.TrimSpace(zeile)
-			if v, ok := strings.CutPrefix(zeile, "# lumen-version:"); ok {
+			if v, ok := strings.CutPrefix(zeile, praefix); ok {
 				return strings.TrimSpace(v)
 			}
 		}
 		return ""
 	}
-	if v := lumenLeser(beide); v != "v1.0.0" {
-		t.Fatalf("Lumen-Leser fand %q", v)
+	for _, p := range AltFassungsPraefixe {
+		if v := alterLeser(alle, p); v != "v1.0.0" {
+			t.Fatalf("Leser für %s fand %q", p, v)
+		}
 	}
 	if n := len(strings.Fields(FassungsPraefix + " v1.2.3")); n == 2 {
 		t.Fatal("die neue Fassungszeile hat zwei Felder")
 	}
 }
 
-// Eine Veröffentlichung, die (noch) nur das Paket unter dem alten Namen
-// trägt, mit der Binärdatei „lumen" darin: Bobcine setzt es trotzdem ein.
+// Eine Veröffentlichung, die (noch) nur das Paket unter einem alten Namen
+// trägt, mit der Binärdatei „bobine" bzw. „lumen" darin: Bobcine setzt es
+// trotzdem ein.
 func TestAltesPaketWirdGenommen(t *testing.T) {
 	if Paketname() != "bobcine-linux-amd64.tar.gz" {
 		t.Skip("Test ist für linux/amd64 geschrieben")
 	}
-	inhalt := []byte("#!/bin/sh\necho alt\n")
-	var buf bytes.Buffer
-	gz := gzip.NewWriter(&buf)
-	tw := tar.NewWriter(gz)
-	if err := tw.WriteHeader(&tar.Header{Name: "lumen-linux-amd64/lumen", Mode: 0o755, Size: int64(len(inhalt)), Typeflag: tar.TypeReg}); err != nil {
-		t.Fatal(err)
+	if got := AltPaketnamen(); len(got) != 2 || got[0] != "bobine-linux-amd64.tar.gz" || got[1] != "lumen-linux-amd64.tar.gz" {
+		t.Fatal(got)
 	}
-	tw.Write(inhalt)
-	tw.Close()
-	gz.Close()
-	pk := buf.Bytes()
-	h := sha256.Sum256(pk)
-	summen := fmt.Sprintf("%s v9.9.9\n%s  %s\n", AltFassungsPraefix, hex.EncodeToString(h[:]), AltPaketname())
+	for i, name := range AltNamen {
+		paketname := AltPaketnamen()[i]
+		praefix := AltFassungsPraefixe[i]
+		t.Run(name, func(t *testing.T) {
+			inhalt := []byte("#!/bin/sh\necho " + name + "\n")
+			var buf bytes.Buffer
+			gz := gzip.NewWriter(&buf)
+			tw := tar.NewWriter(gz)
+			if err := tw.WriteHeader(&tar.Header{Name: name + "-linux-amd64/" + name, Mode: 0o755, Size: int64(len(inhalt)), Typeflag: tar.TypeReg}); err != nil {
+				t.Fatal(err)
+			}
+			tw.Write(inhalt)
+			tw.Close()
+			gz.Close()
+			pk := buf.Bytes()
+			h := sha256.Sum256(pk)
+			summen := fmt.Sprintf("%s v9.9.9\n%s  %s\n", praefix, hex.EncodeToString(h[:]), paketname)
 
-	mux := http.NewServeMux()
-	sig := ed25519.Sign(testSchluessel, []byte(summen))
-	var srv *httptest.Server
-	mux.HandleFunc("/repos/x/y/releases/latest", func(w http.ResponseWriter, r *http.Request) {
-		fmt.Fprintf(w, `{"tag_name":"v9.9.9","assets":[
-			{"name":"%s","browser_download_url":"%s/dl/paket","size":%d},
-			{"name":"pruefsummen.txt","browser_download_url":"%s/dl/summen","size":10},
-			{"name":"pruefsummen.txt.sig","browser_download_url":"%s/dl/sig","size":10}]}`,
-			AltPaketname(), srv.URL, len(pk), srv.URL, srv.URL)
-	})
-	mux.HandleFunc("/dl/paket", func(w http.ResponseWriter, r *http.Request) { w.Write(pk) })
-	mux.HandleFunc("/dl/summen", func(w http.ResponseWriter, r *http.Request) { fmt.Fprint(w, summen) })
-	mux.HandleFunc("/dl/sig", func(w http.ResponseWriter, r *http.Request) {
-		fmt.Fprintln(w, base64.StdEncoding.EncodeToString(sig))
-	})
-	srv = httptest.NewServer(mux)
-	defer srv.Close()
+			mux := http.NewServeMux()
+			sig := ed25519.Sign(testSchluessel, []byte(summen))
+			var srv *httptest.Server
+			mux.HandleFunc("/repos/x/y/releases/latest", func(w http.ResponseWriter, r *http.Request) {
+				fmt.Fprintf(w, `{"tag_name":"v9.9.9","assets":[
+					{"name":"%s","browser_download_url":"%s/dl/paket","size":%d},
+					{"name":"pruefsummen.txt","browser_download_url":"%s/dl/summen","size":10},
+					{"name":"pruefsummen.txt.sig","browser_download_url":"%s/dl/sig","size":10}]}`,
+					paketname, srv.URL, len(pk), srv.URL, srv.URL)
+			})
+			mux.HandleFunc("/dl/paket", func(w http.ResponseWriter, r *http.Request) { w.Write(pk) })
+			mux.HandleFunc("/dl/summen", func(w http.ResponseWriter, r *http.Request) { fmt.Fprint(w, summen) })
+			mux.HandleFunc("/dl/sig", func(w http.ResponseWriter, r *http.Request) {
+				fmt.Fprintln(w, base64.StdEncoding.EncodeToString(sig))
+			})
+			srv = httptest.NewServer(mux)
+			defer srv.Close()
 
-	p := &Pruefer{Repo: "x/y", Version: "0.0.1", API: srv.URL}
-	rel, err := p.Neueste(context.Background())
-	if err != nil {
-		t.Fatal(err)
-	}
-	bin, err := p.Herunterladen(context.Background(), rel, t.TempDir())
-	if err != nil {
-		t.Fatal(err)
-	}
-	if b, _ := os.ReadFile(bin); !bytes.Equal(b, inhalt) {
-		t.Fatalf("ausgepackt: %q", b)
-	}
-	if AltPaketname() != "lumen-linux-amd64.tar.gz" {
-		t.Fatal(AltPaketname())
+			p := &Pruefer{Repo: "x/y", Version: "0.0.1", API: srv.URL}
+			rel, err := p.Neueste(context.Background())
+			if err != nil {
+				t.Fatal(err)
+			}
+			bin, err := p.Herunterladen(context.Background(), rel, t.TempDir())
+			if err != nil {
+				t.Fatal(err)
+			}
+			if b, _ := os.ReadFile(bin); !bytes.Equal(b, inhalt) {
+				t.Fatalf("ausgepackt: %q", b)
+			}
+		})
 	}
 }
 
