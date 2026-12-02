@@ -5,6 +5,8 @@
 
 # Bobcine
 
+> **The source code is viewable but not free to use.** Copying, modifying, redistributing and running it yourself are not permitted without a licence. Versions up to and including v0.1.43 remain under the AGPL-3.0 (see [LICENSE](LICENSE)).
+
 *[Deutsche, ausführliche Fassung](README.md)* — the German README is the
 complete documentation; this page is a short English summary. Website:
 [bobcine.com](https://bobcine.com). Bobcine was called **Bobine** (and

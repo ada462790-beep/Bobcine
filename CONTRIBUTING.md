@@ -1,11 +1,12 @@
 # Mitarbeit an Bobcine
 
 Bobcine ist ab Version 0.1.44 **proprietäre Software** (siehe
-[LICENSE](LICENSE)). Der Quelltext ist nicht öffentlich, und Beiträge von
+[LICENSE](LICENSE)). Der Quelltext ist einsehbar, aber nicht frei nutzbar, und Beiträge von
 aussen nehmen wir **nur mit einer vorherigen schriftlichen Vereinbarung**
 an — etwa einem Arbeits- oder Werkvertrag, der die Rechte an dem Beitrag
 den Bobcine-Autoren überträgt. Pull-Requests ohne eine solche Vereinbarung
-werden ungelesen geschlossen. *English: Bobcine is proprietary software.
+werden ungelesen geschlossen. Die bisherige Beitragsvereinbarung
+([CLA.md](CLA.md)) bleibt als Archiv für Beiträge bis v0.1.43. *English: Bobcine is proprietary software.
 We only accept contributions under a prior written agreement; unsolicited
 pull requests are closed without review.*
 

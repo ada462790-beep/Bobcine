@@ -193,10 +193,14 @@ jobs:
             || { echo "Die englische Fassung der Lizenz fehlt"; exit 1; }
           test -f DRITTSOFTWARE.md || { echo "DRITTSOFTWARE.md fehlt"; exit 1; }
           # Nichts mehr, was eine fremde Fassung freigibt: die Zusatzrechte
-          # und die Beitragsvereinbarung gehörten zur AGPL.
-          for d in LICENSE-EXCEPTIONS CLA.md .github/workflows/cla.yml; do
+          # und die CLA-Prüfung gehörten zur AGPL. CLA.md bleibt nur als
+          # Archiv für die bisherigen Beiträge – mit Hinweis oben.
+          for d in LICENSE-EXCEPTIONS .github/workflows/cla.yml; do
             test ! -e "$d" || { echo "$d gehört zur alten AGPL-Fassung"; exit 1; }
           done
+          if test -e CLA.md; then
+            head -3 CLA.md | grep -q "Archiv" || { echo "CLA.md ohne Archiv-Hinweis"; exit 1; }
+          fi
 
       - name: Kein AGPL-Kopf im eigenen Code
         run: |

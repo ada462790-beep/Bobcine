@@ -5,6 +5,8 @@
 
 # Bobcine
 
+> **Der Quellcode ist einsehbar, aber nicht frei nutzbar.** Kopieren, Verändern, Weitergeben und eigenes Betreiben sind ohne Lizenz nicht erlaubt. Fassungen bis und mit v0.1.43 bleiben unter der AGPL-3.0 (siehe [LICENSE](LICENSE)).
+
 *[English summary](README.en.md)* · *[bobcine.com](https://bobcine.com)* · *Bobcine hiess früher Bobine, davor Lumen —
 [was das für bestehende Installationen heisst](#aus-bobine-wird-bobcine).*
 
