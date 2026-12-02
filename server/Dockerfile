@@ -54,22 +54,28 @@ COPY server/docker-start.sh /usr/local/bin/bobcine-start
 # zuruecksetzen" (oder „… lumen zuruecksetzen") auf — das soll weiter gehen.
 RUN ln -s bobcine /usr/local/bin/bobine && ln -s bobcine /usr/local/bin/lumen
 
-# Die AGPL verlangt, dass der Lizenztext jede Kopie begleitet — ein Abbild
-# ist eine Kopie. Darum liegt er hier mit drin und nicht nur im Lesemich.
+# Die Lizenz (EULA) liegt in jedem Abbild — sie sagt, was man mit dieser
+# Kopie darf und was nicht.
 COPY LICENSE /usr/share/licenses/bobcine/LICENSE
 # Die Bibliotheken in der Binärdatei (MIT, BSD) verlangen ihren Lizenzhinweis
 # in jeder Kopie; die Liste der Drittsoftware nennt sie samt Text. Dazu die
-# genauen Alpine-Pakete dieses Abbilds: Für FFmpeg, BusyBox und die übrigen
-# GPL-Pakete muss sich der passende Quelltext finden lassen — bei Alpine
-# (aports und distfiles) unter genau diesen Fassungen.
-COPY LICENSE-EXCEPTIONS THIRD_PARTY.md DRITTSOFTWARE.md /usr/share/licenses/bobcine/
+# genauen Alpine-Pakete dieses Abbilds: FFmpeg (GPL-Fassung von Alpine),
+# BusyBox, 7-Zip und die übrigen GPL/LGPL-Pakete sind eigene Programme, die
+# Bobcine nur als Prozess aufruft, nicht hineinlinkt. Ihre Lizenzen
+# verlangen, dass sich der passende Quelltext finden lässt — bei Alpine
+# (aports und distfiles) unter genau diesen Fassungen, dazu das Angebot über
+# quellen.yml (siehe DRITTSOFTWARE.md).
+COPY THIRD_PARTY.md DRITTSOFTWARE.md /usr/share/licenses/bobcine/
+# GPL und LGPL verlangen, dass ihr Text jede Kopie begleitet (FFmpeg, BusyBox
+# …); Alpine legt die Texte nicht in die Pakete.
+COPY lizenztexte/ /usr/share/licenses/bobcine/lizenztexte/
 RUN { echo "Alpine Linux $(cat /etc/alpine-release)"; \
       echo "Quelltext: https://distfiles.alpinelinux.org/distfiles/ und https://gitlab.alpinelinux.org/alpine/aports"; \
       echo; apk info -v | sort; } > /usr/share/licenses/bobcine/alpine-pakete.txt
 
 LABEL org.opencontainers.image.title="Bobcine" \
       org.opencontainers.image.description="Eigener Streaming-Server fürs Heimnetz" \
-      org.opencontainers.image.licenses="AGPL-3.0-only" \
+      org.opencontainers.image.licenses="LicenseRef-Bobcine-Proprietary" \
       org.opencontainers.image.source="https://github.com/ada462790-beep/bobcine" \
       org.opencontainers.image.url="https://bobcine.com"
 

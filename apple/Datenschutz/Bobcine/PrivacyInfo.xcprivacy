@@ -2,7 +2,7 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <!--
   Bobcine — eigener Streaming-Server fürs Heimnetz.
-  SPDX-License-Identifier: AGPL-3.0-only
+  SPDX-License-Identifier: LicenseRef-Bobcine-Proprietary
 
   Datenschutz-Angaben für iPhone, iPad und Mac (Ziel „Bobcine“). Geprüft am Code: Gründe nur für die APIs, die die App wirklich aufruft.
 

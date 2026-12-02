@@ -1,9 +1,8 @@
 // Bobcine — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Bobcine-Autoren
+// Copyright (C) 2026 Die Bobcine-Autoren. Alle Rechte vorbehalten.
 //
-// Veröffentlicht unter der GNU Affero General Public License v3.0.
-// Der vollständige Text steht in der Datei LICENSE.
-// SPDX-License-Identifier: AGPL-3.0-only
+// Proprietär – siehe LICENSE.
+// SPDX-License-Identifier: LicenseRef-Bobcine-Proprietary
 
 package org.bobcine.app
 
@@ -117,7 +116,6 @@ class BobcineViewModel(private val store: Serverliste) : ViewModel() {
     val serverSprachen: List<Sprache> get() = controller.serverSprachen
     val hasFfmpeg: Boolean get() = controller.hasFfmpeg
     val license: String get() = controller.license
-    val sourceUrl: String? get() = controller.sourceUrl
 
     init {
         // Eine 401 irgendwo — auch aus dem Player oder einem Bildlader, die

@@ -1,9 +1,8 @@
 // Bobcine — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Bobcine-Autoren
+// Copyright (C) 2026 Die Bobcine-Autoren. Alle Rechte vorbehalten.
 //
-// Veröffentlicht unter der GNU Affero General Public License v3.0.
-// Der vollständige Text steht in der Datei LICENSE.
-// SPDX-License-Identifier: AGPL-3.0-only
+// Proprietär – siehe LICENSE.
+// SPDX-License-Identifier: LicenseRef-Bobcine-Proprietary
 
 /* Bobcine — die Web-App.
  *
@@ -5151,16 +5150,19 @@ const grp = (title, rows, foot = '') => `
     <div class="group group--inset">${rows}</div>
     ${foot ? `<p class="t-caption c-2" style="margin:8px 16px 0">${esc(foot)}</p>` : ''}</section>`;
 
-/* Die Fundstelle des Quelltexts, aber nur wenn sie eine Web-Adresse ist.
- * Ein Server, der hier etwas anderes einträgt — javascript:, data: —, soll
- * in der Oberfläche keinen anklickbaren Link erzeugen. */
-function quelle() {
-  const raw = (S.hello?.sourceUrl || '').trim();
-  if (!raw) return '';
-  try {
-    const u = new URL(raw);
-    return (u.protocol === 'https:' || u.protocol === 'http:') ? u.href : '';
-  } catch { return ''; }
+/* Lizenz (EULA) und die Liste der Drittsoftware samt Lizenzen. Sie hängen
+ * an jeder Veröffentlichung im öffentlichen Release-Repository; „latest"
+ * zeigt immer auf die neueste. Nur Links: Bobcine fragt dort nie von
+ * selbst an. Bis v0.1.43 stand hier der Link zum Quelltext (AGPL §13). */
+const RELEASE_DATEIEN = 'https://github.com/ada462790-beep/bobcine-releases/releases/latest/download/';
+const lizenzAdresse = () => RELEASE_DATEIEN + 'LICENSE.txt';
+const drittsoftwareAdresse = () => RELEASE_DATEIEN + (sprache().startsWith('de') ? 'DRITTSOFTWARE.md' : 'THIRD_PARTY.md');
+function linkZeile(name, wert, href) {
+  return `<a class="row orow-link" style="min-height:50px;text-decoration:none;color:inherit"
+      href="${esc(href)}" target="_blank" rel="noopener noreferrer">
+     <span class="t-body" style="flex:1">${name}</span>
+     <span style="display:inline-flex;align-items:center;gap:6px;color:var(--text-blau);font-size:.9375rem">
+       ${wert}${svg(I.chev, 14, 2.4)}</span></a>`;
 }
 
 /* Woher Poster, Texte und Wertungen kommen — und wem Bobcine dafür einen
@@ -5180,7 +5182,7 @@ function datenquellenZeilen() {
     zeile('OpenSubtitles', tr('Untertitel aus opensubtitles.com, wenn die Verwaltung einen Schlüssel hinterlegt hat')) +
     zeile('FFmpeg', tr('Umwandeln und Abspielen, unter der GPL — im Docker-Abbild aus den Paketen von Alpine Linux')) +
     `<div class="row" style="min-height:50px"><span class="t-sub c-2" style="flex:1">${
-      tr('Die vollständige Liste mit Lizenzen steht in DRITTSOFTWARE.md im Quelltext.')}</span></div>` +
+      tr('Die vollständige Liste mit Lizenzen öffnet „Drittsoftware“ unter „Über Bobcine“.')}</span></div>` +
     // TMDb verlangt sein Logo im „Über"-Teil, unverändert und kleiner als
     // Bobcines eigenes. Die Datei ist TMDbs offizielles Logo (Primary short).
     `<a class="row" style="min-height:44px" href="https://www.themoviedb.org" target="_blank" rel="noopener noreferrer"
@@ -5366,21 +5368,16 @@ function viewSettings() {
              <span class="t-body">${tr('Überall abmelden')}</span></button>`, tr('Zuletzt aktiv steht nur auf den Tag genau da — und nur hier, in deinem Profil.'))}
         ${g(tr('Über Bobcine'),
           `<div class="row" style="min-height:50px"><span class="t-body" style="flex:1">${tr('Fassung')}</span>
-             <span style="color:var(--label-2);font-size:.9375rem">${esc(S.hello?.version || '')}</span></div>
-           <div class="row" style="min-height:50px"><span class="t-body" style="flex:1">${tr('Lizenz')}</span>
-             <span style="color:var(--label-2);font-size:.9375rem">${esc(S.hello?.license || 'AGPL-3.0-only')}</span></div>` +
-          (quelle() ? `<a class="row orow-link" style="min-height:50px;text-decoration:none;color:inherit"
-              href="${esc(quelle())}" target="_blank" rel="noopener noreferrer">
-             <span class="t-body" style="flex:1">${tr('Quelltext')}</span>
-             <span style="display:inline-flex;align-items:center;gap:6px;color:var(--text-blau);font-size:.9375rem">
-               ${tr('ansehen')}${svg(I.chev, 14, 2.4)}</span></a>` : '') +
+             <span style="color:var(--label-2);font-size:.9375rem">${esc(S.hello?.version || '')}</span></div>` +
+          linkZeile(tr('Lizenz'), tr('ansehen'), lizenzAdresse()) +
+          linkZeile(tr('Drittsoftware'), tr('ansehen'), drittsoftwareAdresse()) +
           // Nur ein Link: Bobcine fragt bei bobcine.com nie von selbst an.
           `<a class="row orow-link" style="min-height:50px;text-decoration:none;color:inherit"
               href="https://bobcine.com" target="_blank" rel="noopener noreferrer">
              <span class="t-body" style="flex:1">${tr('Webseite')}</span>
              <span style="display:inline-flex;align-items:center;gap:6px;color:var(--text-blau);font-size:.9375rem">
                bobcine.com${svg(I.chev, 14, 2.4)}</span></a>`,
-          tr('Bobcine ist freie Software. Du darfst sie benutzen, verändern und weitergeben — wer sie verändert und betreibt, muss seine Änderungen ebenfalls offenlegen.'))}
+          tr('Bobcine ist proprietäre Software: Du darfst die Programme für dich und deinen Haushalt benutzen, aber nicht kopieren, verändern oder weitergeben. Die genauen Bedingungen stehen in der Lizenz.'))}
         ${g(tr('Datenquellen und Drittsoftware'), datenquellenZeilen(),
           tr('Dieses Produkt verwendet die TMDB-API, wird aber von TMDB weder unterstützt noch zertifiziert.'))}
         ${g(tr('Verlauf'),
@@ -5514,28 +5511,6 @@ function netzGruppe(n) {
       : tr('Zu Hause gibt es die Profilauswahl, die Übernahme aus Emby und Jellyfin und keine Qualitätsgrenze für unterwegs.'));
 }
 
-/* §13 der AGPL verlangt, dass wer Bobcine über das Netz benutzt, an den
- * Quelltext kommt. Bobcine nennt ihn von selbst; hier steht nur, woher.
- *
- * Hier stand erst eine Warnung, solange die Voreinstellung galt. Das war
- * richtig, als dort ein Platzhalter stand. Jetzt zeigt die Voreinstellung
- * auf den echten Quelltext — und eine Warnung, die bei jedem unveränderten
- * Server angeht, lehrt nur, Warnungen zu übersehen. */
-function quelltextZeile(q) {
-  if (!q || !q.url) return '';
-  let wo = q.url;
-  try { const u = new URL(q.url); wo = u.host + u.pathname; } catch {}
-  return grp(tr('Quelltext'),
-    `<a class="row orow-link" style="min-height:50px;text-decoration:none;color:inherit"
-        href="${esc(q.url)}" target="_blank" rel="noopener noreferrer">
-       <span class="t-body" style="flex:1">${q.eigen ? tr('Deine Fassung') : tr('Unverändert')}</span>
-       <span style="display:inline-flex;align-items:center;gap:6px;color:var(--text-blau);font-size:.9375rem">
-         ${esc(wo)}${svg(I.chev, 14, 2.4)}</span></a>`,
-    q.eigen
-      ? tr('Diese Adresse bekommen alle zu sehen, die den Server benutzen.')
-      : tr('Änderst du etwas am Quelltext, trag die Adresse deiner eigenen Fassung ein (BOBCINE_SOURCE_URL) — das verlangt die Lizenz.'));
-}
-
 /* Was in der Übersicht neben „Poster und Beschreibungen" steht. Die
    Zeile soll von selbst sagen, ob noch etwas fehlt. */
 function metaZeile(m) {
@@ -5629,7 +5604,6 @@ function viewAdmin() {
             </select></div>`,
             tr('Gilt für die Profilauswahl, neue Geräte und alle Profile ohne eigene Wahl. Sprache und Region der Metadaten stellst du unter „Poster und Beschreibungen“ ein.')) : ''}
         ${voll() ? zusammenVerwaltung() : ''}
-        ${quelltextZeile(d.source)}
         ${d.meta && (!d.meta.tmdb?.configured || d.meta.schluessel === 'abgelehnt') ? grp(tr('Hinweis'),
           `<div class="row" style="min-height:52px">
              <span style="color:${d.meta.schluessel === 'abgelehnt' ? 'var(--text-rot)' : 'var(--text-orange)'};display:flex">${svg('<path d="M12 4 2.8 19.5h18.4z"/><path d="M12 10v4.5M12 17v.01"/>', 20)}</span>

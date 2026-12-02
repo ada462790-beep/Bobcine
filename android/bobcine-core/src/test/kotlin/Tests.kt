@@ -1,9 +1,8 @@
 // Bobcine — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Bobcine-Autoren
+// Copyright (C) 2026 Die Bobcine-Autoren. Alle Rechte vorbehalten.
 //
-// Veröffentlicht unter der GNU Affero General Public License v3.0.
-// Der vollständige Text steht in der Datei LICENSE.
-// SPDX-License-Identifier: AGPL-3.0-only
+// Proprietär – siehe LICENSE.
+// SPDX-License-Identifier: LicenseRef-Bobcine-Proprietary
 
 import org.bobcine.core.*
 
@@ -767,13 +766,10 @@ private fun serverTests(adresse: String) {
     pruefe("Server ist eingerichtet", hello.setUp)
     println("  Server " + hello.version)
 
-    // §13 der AGPL: wer den Dienst über das Netz benutzt, muss an den
-    // Quelltext kommen. Darum muss der Server beides von sich aus nennen —
-    // sonst zeigen die Einstellungen „Über Bobcine" nichts an.
-    pruefe("Server nennt seine Lizenz", hello.license == "AGPL-3.0-only")
-    pruefe("Server nennt die Fundstelle des Quelltexts",
-           hello.sourceUrl?.startsWith("http") == true)
-    println("  Lizenz " + hello.license + " · " + hello.sourceUrl)
+    // Seit v0.1.44 ist Bobcine proprietär; der Server nennt seine Lizenz
+    // als SPDX-Kennung und keine Fundstelle des Quelltexts mehr.
+    pruefe("Server nennt seine Lizenz", hello.license == "LicenseRef-Bobcine-Proprietary")
+    println("  Lizenz " + hello.license)
 
     val profile = client.profiles()
     pruefe("es gibt Profile", profile.isNotEmpty())
@@ -973,22 +969,15 @@ private fun uhrTests() {
 
 // ---------------------------------------------------------------- Lizenz
 
-/** Der Server nennt die Fundstelle seines Quelltexts. Daraus wird in den
- *  Einstellungen ein anklickbarer Link — also muss geprüft sein, was da
- *  steht, bevor die App ihn anbietet. */
+/** Der Server nennt seine Lizenz als SPDX-Kennung. Ein Server bis v0.1.43
+ *  schickte daneben noch „sourceUrl" (AGPL) — die App liest das nicht mehr
+ *  und kommt mit beidem zurecht, auch ganz ohne Lizenz (sehr alte Server). */
 private fun lizenzTests() {
-    gleich("GitHub-Adresse geht durch",
-        "https://github.com/jemand/bobcine", sourceLink("https://github.com/jemand/bobcine"))
-    gleich("eigener Server mit Port geht durch",
-        "http://192.168.1.9:3000/bobcine.git", sourceLink("http://192.168.1.9:3000/bobcine.git"))
-    gleich("Leerzeichen stören nicht",
-        "https://git.example.org/x", sourceLink("  https://git.example.org/x  "))
-    gleich("javascript: wird abgelehnt", null, sourceLink("javascript:alert(1)"))
-    gleich("data: wird abgelehnt", null, sourceLink("data:text/html,<b>x"))
-    gleich("file: wird abgelehnt", null, sourceLink("file:///etc/passwd"))
-    gleich("ohne Rechnernamen abgelehnt", null, sourceLink("https:///pfad"))
-    gleich("leer bleibt leer", null, sourceLink(""))
-    gleich("fehlt bleibt leer", null, sourceLink(null))
+    gleich("proprietäre Lizenz wird gelesen", "LicenseRef-Bobcine-Proprietary",
+        Hello.from(Json.parse("""{"server":"Lumen","license":"LicenseRef-Bobcine-Proprietary"}""")).license)
+    gleich("alter Server mit sourceUrl stört nicht", "AGPL-3.0-only",
+        Hello.from(Json.parse("""{"server":"Lumen","license":"AGPL-3.0-only","sourceUrl":"https://example.org/x"}""")).license)
+    gleich("ohne Lizenz bleibt leer", null, Hello.from(Json.parse("""{"server":"Lumen"}""")).license)
 }
 
 // ---------------------------------------------------------------- Pinnen

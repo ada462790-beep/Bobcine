@@ -1,7 +1,8 @@
 #!/bin/sh
 # Bobcine — eigener Streaming-Server fürs Heimnetz.
-# Copyright (C) 2026 Die Bobcine-Autoren
-# SPDX-License-Identifier: AGPL-3.0-only
+# Copyright (C) 2026 Die Bobcine-Autoren. Alle Rechte vorbehalten.
+# Proprietär – siehe LICENSE.
+# SPDX-License-Identifier: LicenseRef-Bobcine-Proprietary
 #
 # Legt den Quelltext der libmpv-2.dll, die im Installer von Bobcine für
 # Windows steckt, als Datei für die Veröffentlichung bereit. Die DLL ist
@@ -10,8 +11,8 @@
 # Commit je Paket aus desktop/windows/mpv/bau/pakete.txt), das Bau-Skript
 # und das Verzeichnis der Werkzeuge. Dieses Archiv wird hier nur geholt,
 # gegen QUELLEN_SHA256 aus desktop/windows/mpv/libmpv.txt geprüft und
-# umbenannt. Die GPL verlangt, dass dieser Quelltext mit der DLL angeboten
-# wird.
+# umbenannt. Die LGPL verlangt, dass dieser Quelltext mit der DLL angeboten
+# wird (die DLL ist eine LGPL-Fassung, siehe desktop/windows/mpv/bau/bauen.sh).
 #
 # Aufruf: tools/mpv_quellen.sh FASSUNG AUSGABE.tar.xz
 # Braucht gh (GH_TOKEN) und sha256sum. Läuft in GitHub Actions (quellen.yml).

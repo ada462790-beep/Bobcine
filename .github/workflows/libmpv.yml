@@ -1,10 +1,14 @@
 # libmpv-2.dll für Bobcine unter Windows selbst bauen — aus festen Quellen.
 #
-# Warum selbst: Die GPL verlangt, mit der DLL den *entsprechenden*
-# Quelltext anzubieten. Bei einer fertigen DLL von anderswo lässt sich
+# Warum selbst: Bobcine für Windows ist proprietär und lädt die DLL in den
+# eigenen Prozess. Das geht nur mit einer LGPL-Fassung von libmpv (mpv mit
+# -Dgpl=false, FFmpeg ohne --enable-gpl/--enable-nonfree) — fertige DLLs von
+# anderswo sind meist GPL. Und die LGPL verlangt, mit der DLL den
+# *entsprechenden* Quelltext anzubieten. Bei einer fertigen DLL lässt sich
 # nicht belegen, welcher Stand jeder Bibliothek darin steckt. Hier steht er
 # in desktop/windows/mpv/bau/pakete.txt (Tag und Commit je Paket), und
-# dieselben Bäume landen im Quellenarchiv neben der DLL.
+# dieselben Bäume landen im Quellenarchiv neben der DLL. bauen.sh bricht
+# ab, wenn mpv oder FFmpeg als GPL konfiguriert wären.
 #
 # Gebaut wird in einem per Digest gepinnten Debian-Abbild mit dem
 # MinGW-w64-GCC aus snapshot.debian.org (fester Stand, bauen.sh). Dauer

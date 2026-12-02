@@ -9,7 +9,7 @@
 behobene Fassung gibt.
 
 Stattdessen vertraulich über GitHub melden:
-**[Report a vulnerability](https://github.com/ada462790-beep/bobcine/security/advisories/new)**
+**[Report a vulnerability](https://github.com/ada462790-beep/bobcine-releases/security/advisories/new)**
 (Reiter *Security* im Repository › *Report a vulnerability*). Die Meldung
 sehen nur die Betreuer des Projekts.
 
@@ -46,7 +46,7 @@ als neue Fassung, nicht für ältere.
 
 **Please do not open a public issue, discussion or pull request.** Report
 privately through GitHub instead:
-**[Report a vulnerability](https://github.com/ada462790-beep/bobcine/security/advisories/new)**
+**[Report a vulnerability](https://github.com/ada462790-beep/bobcine-releases/security/advisories/new)**
 (*Security* tab › *Report a vulnerability*). Only the project maintainers
 can see it.
 

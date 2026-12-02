@@ -1,9 +1,8 @@
 // Bobcine — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Bobcine-Autoren
+// Copyright (C) 2026 Die Bobcine-Autoren. Alle Rechte vorbehalten.
 //
-// Veröffentlicht unter der GNU Affero General Public License v3.0.
-// Der vollständige Text steht in der Datei LICENSE.
-// SPDX-License-Identifier: AGPL-3.0-only
+// Proprietär – siehe LICENSE.
+// SPDX-License-Identifier: LicenseRef-Bobcine-Proprietary
 
 package main
 
@@ -89,7 +88,10 @@ func (v *Veroeffentlichung) installerName() string {
 }
 
 type Aktualisierer struct {
-	Repo    string
+	Repo string
+	// Ersatz: weitere Repositories, falls es unter Repo (noch) keine
+	// Veröffentlichung gibt (404).
+	Ersatz  []string
 	Version string // die laufende, ohne „v"
 	API     string // zum Testen; sonst https://api.github.com
 	HTTP    *http.Client
@@ -102,6 +104,14 @@ type Veroeffentlichung struct {
 	Seite   string            `json:"seite"`
 	dateien map[string]string // Name → Adresse zum Laden
 }
+
+func neuerAktualisierer() *Aktualisierer {
+	repo, ersatz := updateRepository()
+	return &Aktualisierer{Repo: repo, Ersatz: ersatz, Version: version}
+}
+
+// errFehlt: GitHub kennt unter diesem Repository nichts (404).
+var errFehlt = errors.New("GitHub antwortet mit 404")
 
 func (u *Aktualisierer) client() *http.Client {
 	if u.HTTP != nil {
@@ -121,6 +131,10 @@ func (u *Aktualisierer) holen(ctx context.Context, adresse, accept string) (*htt
 	if err != nil {
 		return nil, err
 	}
+	if resp.StatusCode == 404 {
+		resp.Body.Close()
+		return nil, errFehlt
+	}
 	if resp.StatusCode/100 != 2 {
 		resp.Body.Close()
 		return nil, fmt.Errorf("GitHub antwortet mit %d", resp.StatusCode)
@@ -128,13 +142,31 @@ func (u *Aktualisierer) holen(ctx context.Context, adresse, accept string) (*htt
 	return resp, nil
 }
 
-// Neueste fragt GitHub nach der neuesten Veröffentlichung.
+// Neueste fragt GitHub nach der neuesten Veröffentlichung — erst unter
+// Repo, dann, falls es dort keine gibt, unter den Ersatz-Repositories.
 func (u *Aktualisierer) Neueste(ctx context.Context) (*Veroeffentlichung, error) {
+	var erster error
+	for _, repo := range append([]string{u.Repo}, u.Ersatz...) {
+		v, err := u.neuesteVon(ctx, repo)
+		if err == nil {
+			return v, nil
+		}
+		if erster == nil {
+			erster = fmt.Errorf("%s: %w", repo, err)
+		}
+		if !errors.Is(err, errFehlt) {
+			break
+		}
+	}
+	return nil, erster
+}
+
+func (u *Aktualisierer) neuesteVon(ctx context.Context, repo string) (*Veroeffentlichung, error) {
 	api := u.API
 	if api == "" {
 		api = "https://api.github.com"
 	}
-	resp, err := u.holen(ctx, api+"/repos/"+u.Repo+"/releases/latest", "application/vnd.github+json")
+	resp, err := u.holen(ctx, api+"/repos/"+repo+"/releases/latest", "application/vnd.github+json")
 	if err != nil {
 		return nil, err
 	}

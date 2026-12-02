@@ -1,9 +1,8 @@
 // Bobcine — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Bobcine-Autoren
+// Copyright (C) 2026 Die Bobcine-Autoren. Alle Rechte vorbehalten.
 //
-// Veröffentlicht unter der GNU Affero General Public License v3.0.
-// Der vollständige Text steht in der Datei LICENSE.
-// SPDX-License-Identifier: AGPL-3.0-only
+// Proprietär – siehe LICENSE.
+// SPDX-License-Identifier: LicenseRef-Bobcine-Proprietary
 
 package org.bobcine.tv
 
@@ -287,13 +286,15 @@ internal fun TvProfil(
 
         item { TvGruppe(tx(R.string.ueber_bobcine)) }
         item { TvEinstellung(tx(R.string.fassung), wert = info.version) }
-        if (info.license.isNotEmpty()) item { TvEinstellung(tx(R.string.lizenz), wert = info.license) }
-        info.sourceUrl?.let { url -> item { TvEinstellung(tx(R.string.quelltext), wert = url) } }
+        // Lizenz und Drittsoftware liegen jeder Veröffentlichung bei. Nur
+        // angezeigt, wo — der Fernseher hat oft keinen Browser.
+        item { TvEinstellung(tx(R.string.lizenz), wert = "github.com/ada462790-beep/bobcine-releases") }
+        item { TvEinstellung(tx(R.string.drittsoftware), wert = "github.com/ada462790-beep/bobcine-releases") }
         // Nur angezeigt: Der Fernseher hat oft keinen Browser, und die App
         // fragt bei der Webseite nie von selbst an.
         item { TvEinstellung(tx(R.string.webseite), wert = "bobcine.com") }
         item {
-            TvFuss(tx(R.string.bobcine_ist_freie_software_du) +
+            TvFuss(tx(R.string.bobcine_ist_proprietaer) +
                        if (info.ffmpeg) "" else tx(R.string.ffmpeg_fehlt_auf_dem_server))
         }
         // Quellenangabe für TMDb, wie TMDb sie von Apps mit seiner

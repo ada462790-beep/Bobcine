@@ -1,9 +1,8 @@
 # Bobcine — eigener Streaming-Server fürs Heimnetz.
-# Copyright (C) 2026 Die Bobcine-Autoren
+# Copyright (C) 2026 Die Bobcine-Autoren. Alle Rechte vorbehalten.
 #
-# Veröffentlicht unter der GNU Affero General Public License v3.0.
-# Der vollständige Text steht in der Datei LICENSE.
-# SPDX-License-Identifier: AGPL-3.0-only
+# Proprietär – siehe LICENSE.
+# SPDX-License-Identifier: LicenseRef-Bobcine-Proprietary
 
 """Erzeugt docs/Bobcine-Installationsanleitung.pdf.
 
@@ -27,7 +26,9 @@ from reportlab.platypus import (Image, KeepTogether, PageBreak, Paragraph, Prefo
 
 HIER = os.path.dirname(os.path.abspath(__file__))
 ZIEL = os.path.join(HIER, "..", "Bobcine-Installationsanleitung.pdf")
-REPO = "https://github.com/ada462790-beep/bobcine"
+# Das öffentliche Release-Repository: fertige Programme, Lizenz, Liste der
+# Drittsoftware, Fragen und Fehler. Der Quelltext ist nicht öffentlich.
+REPO = "https://github.com/ada462790-beep/bobcine-releases"
 WEBSEITE = "https://bobcine.com"
 # Die Wortmarke (Spule + „Bobcine") für helle Flächen, aus
 # docs/bobcine-wortmarke.svg gerendert:
@@ -188,7 +189,7 @@ def inhalt():
             "auf einem Synology-NAS, ganz ohne Terminal."),
           Spacer(1, 6 * mm),
           P(f"Webseite: <link href='{WEBSEITE}' color='#0a84ff'>{WEBSEITE}</link> · "
-            f"Quellcode, Fragen und die neueste Fassung dieser Anleitung: "
+            f"Downloads, Fragen und die neueste Fassung dieser Anleitung: "
             f"<link href='{REPO}' color='#0a84ff'>{REPO}</link>"),
           Spacer(1, 8 * mm),
           hinweis("<font face='%s'>Schon Bobine oder Lumen installiert?</font> Bobcine hiess früher Bobine, "
@@ -198,8 +199,8 @@ def inhalt():
                   "bei „image:“ <font face='%s'>ghcr.io/ada462790-beep/bobcine:latest</font> ein "
                   "und erstellt das Projekt neu; Ordner, Daten und Einstellungen bleiben." % (FETT, MONO)),
           Spacer(1, 30 * mm),
-          P(f"Stand: {date.today().strftime('%d.%m.%Y')} · Bobcine ist freie Software unter der "
-            f"GNU AGPL-3.0.", "klein"),
+          P(f"Stand: {date.today().strftime('%d.%m.%Y')} · © 2026 Die Bobcine-Autoren. "
+            f"Alle Rechte vorbehalten.", "klein"),
           PageBreak()]
 
     # ---------------------------------------------------------- Überblick
@@ -440,14 +441,18 @@ grep -qs BOBCINE_AKTUALISIERER_TOKEN /volume1/docker/bobcine/.env || \\
 
     # ---------------------------------------------------------- Lizenzen
     s += [P("Lizenzen und fremde Software", "h1"),
-          P("<b>Bobcine</b> ist freie Software unter der GNU Affero General Public License v3.0 – "
-            "du darfst es benutzen, weitergeben und verändern; wer eine veränderte Fassung anderen "
-            "anbietet, muss deren Quellcode ebenfalls offenlegen."),
+          P("<b>Bobcine</b> ist ab Version 0.1.44 proprietäre Software (© 2026 Die Bobcine-Autoren, "
+            "alle Rechte vorbehalten). Du darfst die veröffentlichten Programme für dich und deinen "
+            "Haushalt installieren und benutzen; Kopieren, Verändern, Weitergeben und der Betrieb "
+            "für Dritte sind nicht erlaubt. Die genauen Bedingungen stehen in der Lizenz (LICENSE), "
+            "die jeder Veröffentlichung beiliegt. Fassungen bis 0.1.43 erschienen unter der "
+            "GNU AGPL-3.0 und bleiben unter dieser Lizenz."),
           P("Bobcine nutzt Software von anderen. Das Docker-Abbild enthält unter anderem "
             "<b>FFmpeg</b> und weitere Pakete aus Alpine Linux, jeweils unter ihren eigenen "
             "Lizenzen. Der optionale <b>Aktualisierer</b> (Watchtower, Apache-2.0) ist nicht Teil "
             "von Bobcine und wird separat vom Herausgeber geladen. Die vollständige Liste mit "
-            "Lizenzen und Quellen steht im Repository in <b>DRITTSOFTWARE.md</b>.")]
+            "Lizenzen und Quellen steht in <b>DRITTSOFTWARE.md</b>, die jeder Veröffentlichung "
+            "beiliegt.")]
     return s
 
 

@@ -1,9 +1,8 @@
 // Bobcine — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Bobcine-Autoren
+// Copyright (C) 2026 Die Bobcine-Autoren. Alle Rechte vorbehalten.
 //
-// Veröffentlicht unter der GNU Affero General Public License v3.0.
-// Der vollständige Text steht in der Datei LICENSE.
-// SPDX-License-Identifier: AGPL-3.0-only
+// Proprietär – siehe LICENSE.
+// SPDX-License-Identifier: LicenseRef-Bobcine-Proprietary
 
 // ressourcen legt aus dem Bobcine-Symbol an, was Windows an einer .exe
 // sehen will, und das Symbol für den Installer:
@@ -96,7 +95,7 @@ func bauen(fassung, symbolPfad, sysoPfad, icoPfad string) error {
 		version.ProductName:      "Bobcine",
 		version.FileDescription:  "Bobcine",
 		version.CompanyName:      "Die Bobcine-Autoren",
-		version.LegalCopyright:   "© 2026 Die Bobcine-Autoren · AGPL-3.0-only",
+		version.LegalCopyright:   "© 2026 Die Bobcine-Autoren. Alle Rechte vorbehalten.",
 		version.OriginalFilename: "Bobcine.exe",
 		version.InternalName:     "Bobcine",
 		version.ProductVersion:   fassung,

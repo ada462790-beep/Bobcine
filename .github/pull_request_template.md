@@ -1,6 +1,6 @@
 <!--
-Danke für deinen Beitrag! Bitte kurz ausfüllen. Englisch geht auch.
-Thanks for contributing! English is fine.
+Bitte kurz ausfüllen. Englisch geht auch. Beiträge nur mit vorheriger
+schriftlicher Vereinbarung (siehe CONTRIBUTING.md).
 -->
 
 ## Was ändert sich und warum?
@@ -17,13 +17,5 @@ Thanks for contributing! English is fine.
 
 - [ ] Sichtbare Texte stehen in allen fünf Sprachen (de-CH, de-DE, de-AT, en-US, en-GB)
 - [ ] Die Verwaltung erfährt dadurch nicht, wer was schaut (siehe CONTRIBUTING.md)
-- [ ] Neue Quelldateien tragen den AGPL-Kopf („Copyright (C) 2026 Die Bobcine-Autoren")
-
-## Beitragsvereinbarung (Pflicht)
-
-<!--
-Ohne dieses Häkchen bleibt der Ablauf „CLA" rot. Die Zeile bitte nicht
-umformulieren — nur [ ] zu [x] machen. CLA.md: https://github.com/ada462790-beep/bobcine/blob/main/CLA.md
--->
-
-- [ ] Ich habe die CLA gelesen und stimme zu (I have read and agree to the CLA)
+- [ ] Neue Quelldateien tragen den proprietären Kopf („Copyright (C) 2026 Die Bobcine-Autoren. Alle Rechte vorbehalten.")
+- [ ] Neue fremde Abhängigkeiten stehen mit Lizenz in DRITTSOFTWARE.md und THIRD_PARTY.md

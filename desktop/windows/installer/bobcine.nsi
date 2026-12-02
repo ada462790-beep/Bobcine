@@ -1,18 +1,22 @@
 ; Bobcine — eigener Streaming-Server fürs Heimnetz.
-; Copyright (C) 2026 Die Bobcine-Autoren
+; Copyright (C) 2026 Die Bobcine-Autoren. Alle Rechte vorbehalten.
 ;
-; Veröffentlicht unter der GNU Affero General Public License v3.0.
-; Der vollständige Text steht in der Datei LICENSE.
-; SPDX-License-Identifier: AGPL-3.0-only
+; Proprietär – siehe LICENSE.
+; SPDX-License-Identifier: LicenseRef-Bobcine-Proprietary
 ;
 ; Installer für Bobcine für Windows (NSIS 3).
 ;
 ;   makensis /DVERSION=0.4.0 /DEXE=..\Bobcine.exe /DAUSGABE=..\Bobcine-Setup-0.4.0-windows-x64.exe
 ;            [/DWEBVIEW2_SETUP=MicrosoftEdgeWebview2Setup.exe] [/DLIBMPV=..\libmpv-2.dll]
-;            [/DDOKU=..\..\..] bobcine.nsi
+;            [/DDOKU=..\..\..] [/DLIZENZ=lizenz.txt] bobcine.nsi
 ;
-; LIBMPV: libmpv-2.dll für den eigenen Player (mpv, GPL-3.0-or-later; siehe
-; THIRD_PARTY.md). Ohne sie spielt Bobcine im Player der Web-App.
+; LIBMPV: libmpv-2.dll für den eigenen Player (mpv als LGPL-Fassung,
+; LGPL-2.1-or-later; siehe DRITTSOFTWARE.md). Ohne sie spielt Bobcine im
+; Player der Web-App.
+;
+; LIZENZ: die Lizenz (EULA) für die Lizenzseite. NSIS liest UTF-8 nur mit
+; BOM richtig; desktop.yml legt darum eine Abschrift mit BOM an. Ohne
+; Angabe nimmt der Installer LICENSE aus DOKU.
 ;
 ; Installiert wird für den angemeldeten Benutzer nach
 ; %LOCALAPPDATA%\Programs\Bobcine — ohne Administratorrechte, ohne
@@ -36,10 +40,12 @@ SetCompressor /SOLID lzma
 !ifndef DOKU
   !define DOKU "..\..\.."
 !endif
+!ifndef LIZENZ
+  !define LIZENZ "${DOKU}\LICENSE"
+!endif
 
 !define NAME "Bobcine"
 !define HERAUSGEBER "Die Bobcine-Autoren"
-!define QUELLE "https://github.com/ada462790-beep/bobcine"
 ; Die Webseite des Projekts — nur ein Link in „Apps und Features"; weder
 ; Installer noch App rufen sie von selbst auf.
 !define WEBSEITE "https://bobcine.com"
@@ -69,7 +75,7 @@ VIProductVersion "${VERSION}.0"
 VIAddVersionKey /LANG=0 "ProductName" "Bobcine"
 VIAddVersionKey /LANG=0 "FileDescription" "Bobcine Setup"
 VIAddVersionKey /LANG=0 "CompanyName" "${HERAUSGEBER}"
-VIAddVersionKey /LANG=0 "LegalCopyright" "© 2026 ${HERAUSGEBER} · AGPL-3.0-only"
+VIAddVersionKey /LANG=0 "LegalCopyright" "© 2026 ${HERAUSGEBER}. Alle Rechte vorbehalten."
 VIAddVersionKey /LANG=0 "FileVersion" "${VERSION}"
 VIAddVersionKey /LANG=0 "ProductVersion" "${VERSION}"
 
@@ -86,6 +92,9 @@ VIAddVersionKey /LANG=0 "ProductVersion" "${VERSION}"
 !define MUI_WELCOMEPAGE_TITLE "$(TitelWillkommen)"
 !define MUI_WELCOMEPAGE_TEXT "$(TextWillkommen)"
 !insertmacro MUI_PAGE_WELCOME
+; Wer installiert, nimmt die Lizenz (EULA) an — ohne „Annehmen“ geht es
+; nicht weiter. Ohne Rückfrage (/S) gilt sie mit dem Aufruf als angenommen.
+!insertmacro MUI_PAGE_LICENSE "${LIZENZ}"
 !insertmacro MUI_PAGE_DIRECTORY
 !insertmacro MUI_PAGE_INSTFILES
 !define MUI_FINISHPAGE_TEXT "$(TextFertig)"
@@ -207,6 +216,7 @@ FunctionEnd
       Delete "$R8\${ALT}.exe"
       Delete "$R8\libmpv-2.dll"
       Delete "$R8\LICENSE.txt"
+      ; Nur in Fassungen bis v0.1.43 (damals AGPL).
       Delete "$R8\LICENSE-EXCEPTIONS.txt"
       Delete "$R8\THIRD_PARTY.md"
       Delete "$R8\DRITTSOFTWARE.md"
@@ -236,11 +246,19 @@ Section "Bobcine" SecBobcine
 !ifdef LIBMPV
   File "/oname=libmpv-2.dll" "${LIBMPV}"
 !endif
-  ; Die AGPL verlangt, dass der Lizenztext jede Kopie begleitet.
+  ; Die Lizenz und die Liste der Drittsoftware samt deren Lizenzen
+  ; begleiten jede Installation — Letzteres verlangen die Lizenzen von
+  ; libmpv, FFmpeg und den übrigen Bausteinen.
   File "/oname=LICENSE.txt" "${DOKU}\LICENSE"
-  File "/oname=LICENSE-EXCEPTIONS.txt" "${DOKU}\LICENSE-EXCEPTIONS"
+  ; Stammt aus einer Fassung bis v0.1.43 (damals AGPL), gehört nicht mehr dazu.
+  Delete "$INSTDIR\LICENSE-EXCEPTIONS.txt"
   File "/oname=THIRD_PARTY.md" "${DOKU}\THIRD_PARTY.md"
   File "/oname=DRITTSOFTWARE.md" "${DOKU}\DRITTSOFTWARE.md"
+  ; libmpv-2.dll steht unter der LGPL (Teile Apache-2.0): deren Texte, dazu
+  ; die GPL, auf die die LGPL verweist, gehören zu jeder Kopie.
+  SetOutPath "$INSTDIR\lizenztexte"
+  File "${DOKU}\lizenztexte\*.txt"
+  SetOutPath "$INSTDIR"
 
   WriteUninstaller "$INSTDIR\Deinstallieren.exe"
   CreateShortcut "$SMPROGRAMS\Bobcine.lnk" "$INSTDIR\Bobcine.exe" "" "$INSTDIR\Bobcine.exe" 0
@@ -255,7 +273,7 @@ Section "Bobcine" SecBobcine
   WriteRegStr HKCU "${UNINST_KEY}" "DisplayIcon" "$INSTDIR\Bobcine.exe,0"
   WriteRegStr HKCU "${UNINST_KEY}" "Publisher" "${HERAUSGEBER}"
   WriteRegStr HKCU "${UNINST_KEY}" "URLInfoAbout" "${WEBSEITE}"
-  WriteRegStr HKCU "${UNINST_KEY}" "HelpLink" "${QUELLE}"
+  WriteRegStr HKCU "${UNINST_KEY}" "HelpLink" "${WEBSEITE}"
   WriteRegStr HKCU "${UNINST_KEY}" "InstallLocation" "$INSTDIR"
   WriteRegStr HKCU "${UNINST_KEY}" "UninstallString" '"$INSTDIR\Deinstallieren.exe"'
   WriteRegStr HKCU "${UNINST_KEY}" "QuietUninstallString" '"$INSTDIR\Deinstallieren.exe" /S'
@@ -307,6 +325,8 @@ Section "Uninstall"
   Delete "$INSTDIR\LICENSE-EXCEPTIONS.txt"
   Delete "$INSTDIR\THIRD_PARTY.md"
   Delete "$INSTDIR\DRITTSOFTWARE.md"
+  Delete "$INSTDIR\lizenztexte\*.txt"
+  RMDir "$INSTDIR\lizenztexte"
   Delete "$INSTDIR\Deinstallieren.exe"
   RMDir "$INSTDIR"
   Delete "$SMPROGRAMS\Bobcine.lnk"

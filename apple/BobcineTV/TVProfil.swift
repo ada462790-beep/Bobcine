@@ -1,9 +1,8 @@
 // Bobcine — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Bobcine-Autoren
+// Copyright (C) 2026 Die Bobcine-Autoren. Alle Rechte vorbehalten.
 //
-// Veröffentlicht unter der GNU Affero General Public License v3.0.
-// Der vollständige Text steht in der Datei LICENSE.
-// SPDX-License-Identifier: AGPL-3.0-only
+// Proprietär – siehe LICENSE.
+// SPDX-License-Identifier: LicenseRef-Bobcine-Proprietary
 
 import SwiftUI
 import BobcineKit
@@ -182,18 +181,16 @@ struct TVProfilView: View {
 
             Section {
                 LabeledContent("Fassung", value: session.serverVersion)
-                if !session.license.isEmpty {
-                    LabeledContent("Lizenz", value: session.license)
-                }
-                if let src = session.sourceURL {
-                    LabeledContent("Quelltext", value: src.absoluteString)
-                }
+                // Lizenz und Drittsoftware liegen jeder Veröffentlichung bei.
+                // Nur angezeigt, wo — tvOS hat keinen Browser.
+                LabeledContent("Lizenz", value: ReleaseDateien.ort)
+                LabeledContent("Drittsoftware", value: ReleaseDateien.ort)
                 // Nur angezeigt: Die App fragt bei der Webseite nie von selbst an.
                 LabeledContent("Webseite", value: "bobcine.com")
             } header: {
                 Text("Über Bobcine")
             } footer: {
-                Text("Bobcine ist freie Software. Du darfst sie benutzen, verändern und weitergeben — wer sie verändert und betreibt, muss seine Änderungen ebenfalls offenlegen.")
+                Text("Bobcine ist proprietäre Software: Du darfst die Programme für dich und deinen Haushalt benutzen, aber nicht kopieren, verändern oder weitergeben. Die genauen Bedingungen stehen in der Lizenz.")
             }
 
             TMDbHinweis()

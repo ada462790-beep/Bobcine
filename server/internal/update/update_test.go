@@ -1,9 +1,8 @@
 // Bobcine — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Bobcine-Autoren
+// Copyright (C) 2026 Die Bobcine-Autoren. Alle Rechte vorbehalten.
 //
-// Veröffentlicht unter der GNU Affero General Public License v3.0.
-// Der vollständige Text steht in der Datei LICENSE.
-// SPDX-License-Identifier: AGPL-3.0-only
+// Proprietär – siehe LICENSE.
+// SPDX-License-Identifier: LicenseRef-Bobcine-Proprietary
 
 package update
 
@@ -235,6 +234,43 @@ func TestOhneVeroeffentlichungErklaert(t *testing.T) {
 	_, err := p.Neueste(context.Background())
 	if err == nil || !strings.Contains(err.Error(), "Token") || !strings.Contains(err.Error(), "noch keine Veröffentlichung") {
 		t.Fatalf("erwartet Hinweis auf fehlende Veröffentlichung und aufs Token, bekam %v", err)
+	}
+}
+
+// Gibt es das Release-Repository noch nicht (404), findet der Server die
+// Fassung im früheren Repository; gibt es beides nicht, nennt die Meldung
+// das erste. Ein anderer Fehler (Kontingent) versucht kein Ersatz-Repository.
+func TestErsatzRepository(t *testing.T) {
+	var gefragt []string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		gefragt = append(gefragt, r.URL.Path)
+		switch r.URL.Path {
+		case "/repos/alt/code/releases/latest":
+			fmt.Fprint(w, `{"tag_name":"v0.1.44","html_url":"https://example.invalid/alt/code/releases/tag/v0.1.44","assets":[]}`)
+		case "/repos/voll/kontingent/releases/latest":
+			w.Header().Set("X-RateLimit-Remaining", "0")
+			w.WriteHeader(403)
+		default:
+			w.WriteHeader(404)
+		}
+	}))
+	defer srv.Close()
+
+	p := &Pruefer{Repo: "neu/releases", Ersatz: []string{"alt/code"}, Version: "0.1.43", API: srv.URL}
+	rel, err := p.Neueste(context.Background())
+	if err != nil || rel.Version != "0.1.44" || rel.Repo != "alt/code" {
+		t.Fatalf("Ersatz nicht genommen: %+v %v", rel, err)
+	}
+
+	p = &Pruefer{Repo: "neu/releases", Ersatz: []string{"gibts/nicht"}, Version: "0.1.43", API: srv.URL}
+	if _, err := p.Neueste(context.Background()); err == nil || !strings.Contains(err.Error(), "neu/releases") {
+		t.Fatalf("Meldung soll das erste Repository nennen: %v", err)
+	}
+
+	gefragt = nil
+	p = &Pruefer{Repo: "voll/kontingent", Ersatz: []string{"alt/code"}, Version: "0.1.43", API: srv.URL}
+	if _, err := p.Neueste(context.Background()); !errors.Is(err, ErrKontingent) || len(gefragt) != 1 {
+		t.Fatalf("bei aufgebrauchtem Kontingent kein Ersatz: %v, gefragt %v", err, gefragt)
 	}
 }
 

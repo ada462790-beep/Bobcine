@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Bobcine — eigener Streaming-Server fürs Heimnetz.
-# Copyright (C) 2026 Die Bobcine-Autoren
-# SPDX-License-Identifier: AGPL-3.0-only
+# Copyright (C) 2026 Die Bobcine-Autoren. Alle Rechte vorbehalten.
+# Proprietär – siehe LICENSE.
+# SPDX-License-Identifier: LicenseRef-Bobcine-Proprietary
 #
 # Holt die gepinnte, selbst gebaute libmpv-2.dll (libmpv.txt), prüft die
 # SHA-256 und legt sie in den Zielordner — neben Bobcine.exe. Läuft im Ablauf
@@ -62,6 +63,32 @@ if [ -z "$SHA256" ]; then
 elif [ "$summe" != "$SHA256" ]; then
   echo "::error::Prüfsumme von libmpv-2.dll ($herkunft) stimmt nicht: $summe statt $SHA256"
   exit 1
+fi
+
+# Bobcine für Windows ist proprietär und lädt die DLL in den eigenen
+# Prozess — das darf nur eine LGPL-Fassung sein. Beide Bibliotheken nennen
+# ihre Lizenz in der DLL: FFmpeg als „libavutil license: …", mpv in der
+# Liste der eingeschalteten Funktionen („gpl" nur bei einem GPL-Bau). Eine
+# erkannte GPL-Fassung bricht eine Veröffentlichung (STRENG=1) ab.
+ff=$(grep -aoE 'libavutil license: [A-Za-z0-9 .,]+' "$arb/libmpv-2.dll" | head -n1 || true)
+mpvliste=$(grep -aoE 'List of enabled features: [a-z0-9 ._-]+' "$arb/libmpv-2.dll" | head -n1 || true)
+gpl=''
+case "$ff" in
+  *": GPL"* | *nonfree*) gpl="FFmpeg (${ff#libavutil license: })" ;;
+esac
+if printf '%s\n' "$mpvliste" | tr ' ' '\n' | grep -qx gpl; then
+  gpl="${gpl:+$gpl, }mpv (-Dgpl=true)"
+fi
+if [ -n "$gpl" ]; then
+  if [ "${STRENG:-0}" = 1 ]; then
+    echo "::error::libmpv-2.dll ($herkunft) ist eine GPL-Fassung: $gpl. Mit der proprietären Bobcine.exe darf sie nicht weitergegeben werden — LGPL-Fassung bauen (libmpv.yml) und pinnen (libmpv.txt)."
+    exit 1
+  fi
+  echo "::warning::libmpv-2.dll ($herkunft) ist eine GPL-Fassung: $gpl. Für eine Veröffentlichung braucht es die LGPL-Fassung (libmpv.yml, libmpv.txt)."
+elif [ -z "$ff" ] || [ -z "$mpvliste" ]; then
+  echo "::warning::Lizenz von libmpv-2.dll nicht sicher erkannt (FFmpeg: ${ff:-?}; mpv-Funktionen: ${mpvliste:+gefunden}${mpvliste:-?})."
+else
+  echo "libmpv: LGPL-Fassung (${ff#libavutil license: }, mpv ohne gpl)"
 fi
 
 mkdir -p "$ziel"

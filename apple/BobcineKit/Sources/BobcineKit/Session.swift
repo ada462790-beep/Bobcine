@@ -1,9 +1,8 @@
 // Bobcine — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Bobcine-Autoren
+// Copyright (C) 2026 Die Bobcine-Autoren. Alle Rechte vorbehalten.
 //
-// Veröffentlicht unter der GNU Affero General Public License v3.0.
-// Der vollständige Text steht in der Datei LICENSE.
-// SPDX-License-Identifier: AGPL-3.0-only
+// Proprietär – siehe LICENSE.
+// SPDX-License-Identifier: LicenseRef-Bobcine-Proprietary
 
 import Foundation
 import Observation
@@ -32,11 +31,8 @@ public final class Session {
     public private(set) var stage: Stage = .startingUp
     public private(set) var serverVersion: String = ""
     public private(set) var hasFFmpeg = true
-    /// Lizenz und Fundstelle des Quelltexts, wie der Server sie nennt. Die
-    /// AGPL verlangt, dass wer den Dienst benutzt, daran kommt — die
-    /// Einstellungen zeigen beides unter „Über Bobcine".
+    /// Die Lizenz, wie der Server sie nennt (SPDX-Kennung).
     public private(set) var license: String = ""
-    public private(set) var sourceURL: URL?
     public var lastError: String?
     /// Mac: Beim ersten Start in der App Sandbox liess sich die gespeicherte
     /// Anmeldung nicht übernehmen (`SandboxUebernahme`). Die App sagt dann
@@ -447,16 +443,14 @@ public final class Session {
 
     private func noteLicense(_ hello: Hello) {
         license = hello.license ?? ""
-        sourceURL = Self.sourceLink(hello.sourceUrl)
     }
 
-    /// Die Fundstelle des Quelltexts, aber nur wenn sie eine Web-Adresse ist.
+    /// Eine Adresse vom Server, aber nur wenn sie eine Web-Adresse ist.
     ///
-    /// Der Server sagt der App, wo ihr Quelltext liegt — das verlangt §13 der
-    /// AGPL. Nur steht dort, was der Betreiber einträgt, und das ist nicht
-    /// zwangsläufig eine Adresse. Alles andere gibt nil, dann zeigen die
-    /// Einstellungen die Zeile gar nicht erst an, statt einen Knopf
-    /// anzubieten, der etwas Unerwartetes öffnet.
+    /// Was der Server schickt (etwa die Quelle einer Personenseite), kommt
+    /// aus seiner Datenbank und ist nicht zwangsläufig eine Adresse. Alles
+    /// andere gibt nil, statt einen Knopf anzubieten, der etwas
+    /// Unerwartetes öffnet.
     nonisolated public static func sourceLink(_ raw: String?) -> URL? {
         guard let raw = raw?.trimmingCharacters(in: .whitespacesAndNewlines),
               !raw.isEmpty,

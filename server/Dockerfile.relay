@@ -1,9 +1,8 @@
 # Bobcine — eigener Streaming-Server fürs Heimnetz.
-# Copyright (C) 2026 Die Bobcine-Autoren
+# Copyright (C) 2026 Die Bobcine-Autoren. Alle Rechte vorbehalten.
 #
-# Veröffentlicht unter der GNU Affero General Public License v3.0.
-# Der vollständige Text steht in der Datei LICENSE.
-# SPDX-License-Identifier: AGPL-3.0-only
+# Proprietär – siehe LICENSE.
+# SPDX-License-Identifier: LicenseRef-Bobcine-Proprietary
 
 # Der Vermittler als Container.
 #
@@ -52,7 +51,7 @@ COPY THIRD_PARTY.md /THIRD_PARTY.md
 
 LABEL org.opencontainers.image.title="Bobcine Relay" \
       org.opencontainers.image.description="Macht einen Bobcine-Server von aussen erreichbar, ohne Portfreigabe" \
-      org.opencontainers.image.licenses="AGPL-3.0-only" \
+      org.opencontainers.image.licenses="LicenseRef-Bobcine-Proprietary" \
       org.opencontainers.image.source="https://github.com/ada462790-beep/bobcine" \
       org.opencontainers.image.url="https://bobcine.com"
 

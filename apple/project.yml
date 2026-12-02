@@ -91,7 +91,8 @@ targets:
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         PRODUCT_BUNDLE_IDENTIFIER: org.bobcine.app
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
-        INFOPLIST_KEY_NSHumanReadableCopyright: ""
+        # Steht im „Über“-Fenster des Mac.
+        INFOPLIST_KEY_NSHumanReadableCopyright: "© 2026 Die Bobcine-Autoren. Alle Rechte vorbehalten."
         # Bobcine läuft zu Hause, oft ohne Zertifikat. Ohne diese Ausnahme
         # verweigert iOS die Verbindung zum eigenen Server im Heimnetz.
         INFOPLIST_KEY_NSAppTransportSecurity_NSAllowsLocalNetworking: YES

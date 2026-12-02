@@ -5,6 +5,8 @@
 
 # Bobcine
 
+> **The source code is viewable but not free to use.** Copying, modifying, redistributing and running it yourself are not permitted without a licence. Versions up to and including v0.1.43 remain under the AGPL-3.0 (see [LICENSE](LICENSE)).
+
 *[Deutsche, ausführliche Fassung](README.md)* — the German README is the
 complete documentation; this page is a short English summary. Website:
 [bobcine.com](https://bobcine.com). Bobcine was called **Bobine** (and
@@ -12,9 +14,9 @@ complete documentation; this page is a short English summary. Website:
 
 Bobcine is your own streaming service at home. Movies and shows from your
 own disks, on every device in the house — calm, tidy, with an interface
-that looks like Apple built it. Bobcine is free software (AGPL-3.0), runs as
-a single Docker container on your NAS and needs no account, no
-subscription and no cloud.
+that looks like Apple built it. Bobcine runs as a single Docker container
+on your NAS and needs no account and no cloud. From version 0.1.44 on,
+Bobcine is proprietary software (see [License](#license)).
 
 Bobcine is deliberately a server for **movies and TV shows** only — there
 are no music or photo libraries. Music and photo libraries from older
@@ -91,7 +93,7 @@ shows your server's web interface in a window of its own:
   Bobcine — never in the middle of a movie.
 
 **Download** `Bobcine-Setup-<version>-windows-x64.exe` from the
-[releases](https://github.com/ada462790-beep/bobcine/releases/latest).
+[releases](https://github.com/ada462790-beep/bobcine-releases/releases/latest).
 The installer doesn't need administrator rights (it installs just for you
 into `%LOCALAPPDATA%\Programs\Bobcine`). If Microsoft's WebView2 Runtime is
 missing (it ships with Windows 11 and nearly every Windows 10), the
@@ -226,9 +228,12 @@ replace `ghcr.io/ada462790-beep/bobine:latest` (or
 copy the new template over an existing one — it uses different folders.
 
 Without Docker: download the package for your platform from the
-[releases](https://github.com/ada462790-beep/bobcine/releases), unpack
+[releases](https://github.com/ada462790-beep/bobcine-releases/releases), unpack
 it and run `./bobcine` (FFmpeg should be installed). The admin pages check
 for new versions and install signed updates — no GitHub token required.
+Updates come from the public release repository
+`ada462790-beep/bobcine-releases` (programs only, no source code;
+`BOBCINE_UPDATE_REPO` selects another one).
 
 **Forgot the owner PIN?** Reset it over SSH on the server:
 `sudo docker exec -it bobcine bobcine zuruecksetzen` lists the profiles,
@@ -375,19 +380,38 @@ verify` prints it as `docker-manifest-digest`).
 ## Contributing
 
 Bug reports and feature requests go to the
-[issues](https://github.com/ada462790-beep/bobcine/issues). Please
-report security vulnerabilities privately, see [SECURITY.md](SECURITY.md).
-Contributions are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md) and the
-[Contributor License Agreement](CLA.md); the
-[Code of Conduct](CODE_OF_CONDUCT.md) applies. Code comments and
-identifiers in Bobcine are German; English issues and pull requests are fine.
+[issues](https://github.com/ada462790-beep/bobcine-releases/issues) of the
+public release repository. Please report security vulnerabilities
+privately, see [SECURITY.md](SECURITY.md). Bobcine is proprietary: code
+contributions are only accepted under a prior written agreement; pull
+requests without one are closed. See [CONTRIBUTING.md](CONTRIBUTING.md);
+the [Code of Conduct](CODE_OF_CONDUCT.md) applies.
 
 ## License
 
-AGPL-3.0-only, see [LICENSE](LICENSE). Copyright (C) 2026 Die
-Bobcine-Autoren (the Bobcine authors). If you run a modified version for
-others over a network, you owe them the source — set `BOBCINE_SOURCE_URL` to
-where your version lives.
+**Proprietary.** © 2026 Die Bobcine-Autoren (the Bobcine authors). All rights
+reserved. See [LICENSE](LICENSE) (German, authoritative, with an English
+translation). You may install the published programs and use them for
+yourself and your household; copying, modifying, reverse engineering (unless
+the law permits it), circumventing license or payment checks, redistribution,
+renting, operating it as a service for others and reusing the code in other
+projects are not permitted. Third-party components keep their own licenses;
+for the LGPL library libmpv in the Windows app, the license expressly allows
+replacing it and debugging (section 5.2).
+
+**Earlier versions.** Bobcine up to and including **v0.1.43** was released
+under the GNU Affero General Public License v3.0 (AGPL-3.0-only), with
+additional permissions under section 7. Anyone who received one of those
+versions keeps the AGPL rights for exactly that version — that cannot be
+revoked. The proprietary license applies from v0.1.44.
+
+`GET /api/v1/hello` now reports the license as `LicenseRef-Bobcine-Proprietary`
+and no longer names a source location (formerly `sourceUrl` and
+`BOBCINE_SOURCE_URL`, AGPL section 13). **About Bobcine** links to the
+license and the third-party list.
+
+The LICENSE is a draft: have it reviewed by a lawyer and fill in the place
+of jurisdiction before commercial use.
 
 ### Licenses and third-party software
 
@@ -400,11 +424,13 @@ and source in [THIRD_PARTY.md](THIRD_PARTY.md) (German:
   Their license texts ship with the release archive and the Docker image.
 - FFmpeg is only executed, not linked, and keeps its own license (in the
   image: the Alpine package, GPL). The Alpine packages in an image and where
-  to get their source are listed inside it under `/usr/share/licenses/bobcine/`.
-- The Android phone app includes Google's Cast library (not open source).
-  An additional permission under AGPL section 7 in
-  [LICENSE-EXCEPTIONS](LICENSE-EXCEPTIONS) allows this; it also permits
-  distribution through app stores.
+  to get their source are listed inside it under `/usr/share/licenses/bobcine/`;
+  the source of all GPL and LGPL components is attached to every release.
+- The Windows app loads libmpv (`libmpv-2.dll`) as an **LGPL build** —
+  dynamically and replaceable, with the license texts in the `lizenztexte`
+  folder and the source attached to every release.
+- The Android phone app includes Google's Cast library, the iPhone app the
+  Google Cast SDK for iOS (both proprietary, by Google).
 - The web app contains no Google code. Only if you turn on “Chromecast in
   the browser” in Chrome (off by default) and press Cast in the player does
   it load Google's Cast program from Google at runtime (see

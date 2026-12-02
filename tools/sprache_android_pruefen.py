@@ -1,10 +1,9 @@
 #!/usr/bin/env python3
 # Bobcine — eigener Streaming-Server fürs Heimnetz.
-# Copyright (C) 2026 Die Bobcine-Autoren
+# Copyright (C) 2026 Die Bobcine-Autoren. Alle Rechte vorbehalten.
 #
-# Veröffentlicht unter der GNU Affero General Public License v3.0.
-# Der vollständige Text steht in der Datei LICENSE.
-# SPDX-License-Identifier: AGPL-3.0-only
+# Proprietär – siehe LICENSE.
+# SPDX-License-Identifier: LicenseRef-Bobcine-Proprietary
 
 """Die Sprachen der Android-Apps prüfen.
 
@@ -206,7 +205,7 @@ def abschrift(quelle: pathlib.Path) -> str:
     """values-de-rCH: die Quelle ohne Unübersetzbares, mit eigenem Kopf."""
     s = quelle.read_text(encoding="utf-8")
     s = re.sub(r'\s*<string name="\w+"[^>]*translatable="false"[^>]*>.*?</string>', "", s)
-    s = re.sub(r"<!--.*?-->", "<!-- Bobcine — eigener Streaming-Server fürs Heimnetz. AGPL-3.0-only.\n"
+    s = re.sub(r"<!--.*?-->", "<!-- Bobcine — eigener Streaming-Server fürs Heimnetz. Proprietär – siehe LICENSE.\n"
                "     Deutsch (Schweiz): Abschrift von values/" + quelle.name + ", erzeugt mit\n"
                "     tools/sprache_android_pruefen.py mit dem Schalter „schreiben“.\n"
                "     Nicht von Hand ändern. -->",

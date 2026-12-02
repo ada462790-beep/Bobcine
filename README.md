@@ -5,14 +5,17 @@
 
 # Bobcine
 
+> **Der Quellcode ist einsehbar, aber nicht frei nutzbar.** Kopieren, Verändern, Weitergeben und eigenes Betreiben sind ohne Lizenz nicht erlaubt. Fassungen bis und mit v0.1.43 bleiben unter der AGPL-3.0 (siehe [LICENSE](LICENSE)).
+
 *[English summary](README.en.md)* · *[bobcine.com](https://bobcine.com)* · *Bobcine hiess früher Bobine, davor Lumen —
 [was das für bestehende Installationen heisst](#aus-bobine-wird-bobcine).*
 
 Dein eigener Streaming-Dienst für zu Hause. Filme und Serien von der
 eigenen Platte, auf jedem Gerät im Haus — ruhig, aufgeräumt, mit einer
-Oberfläche, die aussieht, als hätte Apple sie gebaut. Bobcine ist freie
-Software (AGPL-3.0), läuft als ein einziger Docker-Container auf dem NAS
-und braucht weder Konto noch Abo noch Cloud.
+Oberfläche, die aussieht, als hätte Apple sie gebaut. Bobcine läuft als
+ein einziger Docker-Container auf dem NAS und braucht weder Konto noch
+Cloud. Ab Version 0.1.44 ist Bobcine proprietäre Software (siehe
+[Lizenz](#lizenz)).
 
 Bobcine ist bewusst ein Server für **Filme und Serien** — und nur dafür.
 Musik- und Fotobibliotheken gibt es nicht.
@@ -160,7 +163,7 @@ Reverse-Proxy), aus anderen Containern, über den Router, mit
   meist: Der Name ist falsch geschrieben, oder im Container Manager ist
   unter *Registry* noch eine alte Anmeldung mit abgelaufenem Token für
   `ghcr.io` eingetragen. Die Anmeldung entfernen, dann neu *Erstellen*.
-- **Eigenes, privates Abbild** (etwa aus einem privaten Fork): Dann braucht
+- **Eigenes, privates Abbild**: Dann braucht
   Docker eine Anmeldung bei ghcr.io mit einem Token (classic) mit nur dem
   Bereich `read:packages` — im Container Manager unter *Registry* oder per
   `sudo docker login ghcr.io -u DEIN_GITHUB_NAME`.
@@ -539,12 +542,16 @@ nach, ob es eine neue Fassung gibt, und setzt sie auf Knopfdruck oder von
 selbst in einem Zeitfenster (etwa 03:00–05:00) ein — aber nie, während
 jemand schaut. Eingesetzt wird nur, was mit dem Schlüssel der
 Veröffentlichung unterschrieben ist: `pruefsummen.txt` samt der Fassung,
-für die sie gilt. Die alte Datei bleibt als `bobcine.alt` liegen. Ein
-GitHub-Token braucht es dafür nicht — das Repository ist öffentlich.
-*Optional*, nur falls die Updates aus einem privaten Repository kommen
-sollen: ein Token, das die Veröffentlichungen lesen darf (klassisch mit
-Bereich `repo`, oder fein-granular mit Lesezugriff auf *Contents*), in der
-Verwaltung eintragen oder `BOBCINE_GITHUB_TOKEN` setzen. Im Container setzt
+für die sie gilt. Die alte Datei bleibt als `bobcine.alt` liegen. Gefragt
+wird das öffentliche Release-Repository
+[`ada462790-beep/bobcine-releases`](https://github.com/ada462790-beep/bobcine-releases)
+(nur fertige Programme, kein Quelltext; ein anderes stellt
+`BOBCINE_UPDATE_REPO` ein). Gibt es dort noch keine Veröffentlichung, sieht
+Bobcine im bisherigen Repository nach. Ein GitHub-Token braucht es dafür
+nicht. *Optional*, nur falls die Updates aus einem privaten Repository
+kommen sollen: ein Token, das die Veröffentlichungen lesen darf (klassisch
+mit Bereich `repo`, oder fein-granular mit Lesezugriff auf *Contents*), in
+der Verwaltung eintragen oder `BOBCINE_GITHUB_TOKEN` setzen. Im Container setzt
 Bobcine nichts selbst ein: dort holt der Aktualisierer das neue Abbild (siehe
 [Updates per Knopfdruck](#updates-per-knopfdruck)).
 
@@ -620,7 +627,7 @@ eigenen Fenster:
   installiert sie still, wenn du Bobcine beendest — nie mitten in einem Film.
 
 **Herunterladen:** `Bobcine-Setup-<Fassung>-windows-x64.exe` unter
-[Releases](https://github.com/ada462790-beep/bobcine/releases/latest).
+[Releases](https://github.com/ada462790-beep/bobcine-releases/releases/latest).
 Der Installer braucht keine Administratorrechte (er installiert nur für
 dich nach `%LOCALAPPDATA%\Programs\Bobcine`). Fehlt die
 WebView2-Laufzeit von Microsoft — auf Windows 11 ist sie immer da, auf
@@ -1047,8 +1054,8 @@ in Bobcine hiessen sie `BOBINE_…`, davor `LUMEN_…` (etwa `BOBINE_ADDR`,
 | `BOBCINE_GITHUB_TOKEN` | — | — | *Optional.* Die Update-Prüfung braucht kein Token; nur für Updates aus einem privaten Repository (siehe „Aktuell bleiben"). Ein Token aus der Verwaltung hat Vorrang |
 | `BOBCINE_AKTUALISIERER_URL` | — | — | Adresse des Aktualisierers für Updates per Knopfdruck im Container, etwa `http://127.0.0.1:8080` mit `network_mode: host` oder `http://bobcine-aktualisierer:8080` (ältere Vorlagen: `http://aktualisierer:8080`) im Bridge-Betrieb (siehe [Updates per Knopfdruck](#updates-per-knopfdruck)). Nur hier einstellbar, nicht in der Verwaltung |
 | `BOBCINE_AKTUALISIERER_TOKEN` | — | — | Geheimes Token für den Aktualisierer, dasselbe wie dort `WATCHTOWER_HTTP_API_TOKEN` (am besten über die Datei `.env`). Wird nie angezeigt, nie protokolliert und nie an Geräte geschickt |
-| `BOBCINE_SOURCE_URL` | — | dieses Repository | Wo der Quelltext deiner Fassung liegt (AGPL, siehe [Lizenz](#lizenz)) |
 | `BOBCINE_TMDB_URL`, `BOBCINE_TMDB_IMG_URL`, `BOBCINE_OMDB_URL` | — | die echten Dienste | Andere Adressen für die Metadaten-Quellen — nur für Tests oder einen eigenen Spiegel. Absichtlich nicht in der Verwaltung einstellbar |
+| `BOBCINE_UPDATE_REPO` | — | `ada462790-beep/bobcine-releases` | Wo die Update-Prüfung nachsieht (`owner/name` auf GitHub). Gilt auch für Bobcine für Windows |
 | `BOBCINE_UPDATE_API` | — | `https://api.github.com` | Nur für Tests |
 
 Der Vermittler (`bobcine-relay`) kennt: `BOBCINE_RELAY_SECRET` (Pflicht),
@@ -1411,9 +1418,9 @@ server/     Go — der Server, die Web-App ist mit eingebaut
 ```
 
 Eine einzige Abhängigkeit (SQLite), sonst nur die Standardbibliothek. Die
-Oberfläche steckt in der Binärdatei: wer Bobcine weitergibt, gibt eine Datei
-weiter — plus die Lizenz daneben, siehe unten. Die fertigen Pakete und das
-Docker-Abbild haben sie schon drin.
+Oberfläche steckt in der Binärdatei. Die fertigen Pakete und das
+Docker-Abbild enthalten daneben die Lizenz, die Liste der Drittsoftware und
+die Lizenztexte, siehe unten.
 
 ```
 apple/      Swift — iPhone, iPad, Mac und Apple TV
@@ -1434,39 +1441,37 @@ android/    Kotlin — Handy, Tablet, Android TV und Fire TV
 
 ## Lizenz
 
-**AGPL-3.0-only.** Der ganze Text steht in [LICENSE](LICENSE), und jede
-Quelldatei nennt ihn in der Kopfzeile.
+**Proprietär.** © 2026 Die Bobcine-Autoren. Alle Rechte vorbehalten. Der
+ganze Text (deutsch, mit englischer Übersetzung) steht in [LICENSE](LICENSE),
+und jede Quelldatei nennt ihn in der Kopfzeile
+(`SPDX-License-Identifier: LicenseRef-Bobcine-Proprietary`).
 
 Was das heisst, in Klartext:
 
-- Du darfst Bobcine benutzen, so lange und so oft du willst, privat und
-  gewerblich. Kein Schlüssel, keine Anmeldung, keine Zählung.
-- Du darfst es verändern und weitergeben — an Freunde, in ein Forum, auf
-  deine Webseite.
-- Wer es weitergibt oder betreibt, muss den Quelltext mitgeben, samt seiner
-  Änderungen, unter derselben Lizenz.
+- Du darfst die veröffentlichten Programme installieren und für dich und
+  deinen Haushalt benutzen.
+- Kopieren, Verändern, Zurückentwickeln (soweit das Gesetz es nicht
+  erlaubt), das Umgehen von Lizenz- oder Bezahlprüfungen, Weitergeben,
+  Vermieten, der Betrieb als Dienst für Dritte und die Verwendung des Codes
+  in anderen Projekten sind nicht erlaubt.
+- Für Bestandteile von Dritten gelten deren Lizenzen (siehe unten); für die
+  LGPL-Bibliothek libmpv der Windows-App erlaubt die Lizenz ausdrücklich
+  den Austausch und die Fehlersuche (Ziffer 5.2).
 
-Der letzte Punkt ist der Grund für die AGPL und nicht die GPL. Bobcine ist ein
-Dienst, den man über das Netz benutzt — bei der gewöhnlichen GPL könnte
-jemand eine verbesserte Fassung als Bezahldienst betreiben und nichts
-zurückgeben, weil er die Software nie *weitergibt*. §13 der AGPL schliesst
-das: wer Bobcine für andere über das Netz betreibt, schuldet denen den
-Quelltext.
+**Frühere Fassungen.** Bobcine bis und mit **v0.1.43** wurde unter der GNU
+Affero General Public License v3.0 (AGPL-3.0-only) veröffentlicht, mit
+zusätzlichen Erlaubnissen nach §7 (Google Cast, App-Stores). Wer eine dieser
+Fassungen erhalten hat, behält die Rechte aus der AGPL für genau diese
+Fassung — das lässt sich nicht zurücknehmen und soll es auch nicht. Die
+proprietäre Lizenz gilt ab v0.1.44.
 
-Bobcine erfüllt das von selbst. Jede Antwort von `GET /api/v1/hello` nennt die
-Lizenz und die Fundstelle, und in den Einstellungen steht unter **Über
-Bobcine** ein Link dorthin. Wenn du etwas änderst, trag deine eigene Fundstelle
-ein — sonst zeigt Bobcine auf diese hier:
+Seit der Umstellung nennt `GET /api/v1/hello` als Lizenz
+`LicenseRef-Bobcine-Proprietary` und keine Fundstelle des Quelltexts mehr
+(früher `sourceUrl` und `BOBCINE_SOURCE_URL`, AGPL §13). Unter **Über
+Bobcine** stehen Links zur Lizenz und zur Liste der Drittsoftware.
 
-```
-BOBCINE_SOURCE_URL=https://git.example.org/meine-bobcine-fassung
-```
-
-Das Urheberrecht liegt bei den Bobcine-Autoren — so steht es in jeder
-Kopfzeile: „Copyright (C) 2026 Die Bobcine-Autoren". Die AGPL gibt Rechte
-dazu, sie nimmt keine weg. Ohne Gewährleistung — wie bei jeder freien
-Software. Wer etwas beiträgt, behält das Urheberrecht an seinem Beitrag
-und stimmt der [CLA](CLA.md) zu (siehe [Mitmachen](#mitmachen)).
+Die LICENSE ist ein Entwurf: Vor kommerziellem Einsatz (Bezahlfunktionen)
+sollte sie juristisch geprüft und der Gerichtsstand eingetragen werden.
 
 ### Lizenzen und Drittsoftware
 
@@ -1481,11 +1486,13 @@ Fundstelle in [DRITTSOFTWARE.md](DRITTSOFTWARE.md) (englisch:
 - FFmpeg wird nur aufgerufen, nicht eingebaut, und bleibt unter seiner
   eigenen Lizenz (im Abbild: das Alpine-Paket, GPL). Welche Alpine-Pakete in
   einem Abbild stecken und wo ihr Quelltext liegt, steht darin unter
-  `/usr/share/licenses/bobcine/`.
-- Die Android-App enthält Googles Cast-Bibliothek (nicht quelloffen). Das
-  erlaubt eine zusätzliche Erlaubnis nach AGPL §7 in
-  [LICENSE-EXCEPTIONS](LICENSE-EXCEPTIONS); dort steht auch die Erlaubnis
-  für App-Stores.
+  `/usr/share/licenses/bobcine/`; der Quelltext aller GPL- und
+  LGPL-Bestandteile hängt an jeder Veröffentlichung.
+- Die Windows-App lädt libmpv (`libmpv-2.dll`) als **LGPL-Fassung** —
+  dynamisch und austauschbar, mit Lizenztexten im Ordner `lizenztexte` und
+  Quelltext an jeder Veröffentlichung.
+- Die Android-App enthält Googles Cast-Bibliothek, die iPhone-App das
+  Google Cast SDK für iOS (beide proprietär, von Google).
 - Die Web-App enthält kein Programm von Google. Nur wer in Chrome
   „Chromecast im Browser" einschaltet (Standard: aus) und im Player auf Cast
   drückt, lädt Googles Cast-Programm zur Laufzeit von Google
@@ -1503,24 +1510,21 @@ Fundstelle in [DRITTSOFTWARE.md](DRITTSOFTWARE.md) (englisch:
 ## Mitmachen
 
 Fehler melden und Wünsche äussern geht über die
-[Issues](https://github.com/ada462790-beep/bobcine/issues) — mit den
-Vorlagen dort. **Sicherheitslücken bitte nicht als Issue**, sondern
-vertraulich über *Security › Report a vulnerability*, siehe
-[SECURITY.md](SECURITY.md).
+[Issues](https://github.com/ada462790-beep/bobcine-releases/issues) im
+öffentlichen Release-Repository. **Sicherheitslücken bitte nicht als
+Issue**, sondern vertraulich, siehe [SECURITY.md](SECURITY.md).
 
-Beiträge sind willkommen. Wie man beiträgt, welche Prüfskripte vor einem
-Pull-Request laufen und welche Regeln gelten (deutsche Bezeichner, Port
-8097, Übersetzungen in allen fünf Sprachen, die Datenschutzregeln), steht
-in [CONTRIBUTING.md](CONTRIBUTING.md). Für jeden Pull-Request gilt die
-[CLA](CLA.md): Du behältst dein Urheberrecht und erlaubst den
-Bobcine-Autoren, deinen Beitrag auch unter anderen Lizenzen weiterzugeben.
-Im Pull-Request setzt du dafür ein Häkchen; ein kleiner Ablauf prüft es.
-Es gilt der [Verhaltenskodex](CODE_OF_CONDUCT.md).
+Bobcine ist proprietär. Beiträge am Code nehmen wir nur mit einer
+vorherigen schriftlichen Vereinbarung an; Pull-Requests ohne eine solche
+werden geschlossen. Die Regeln für alle, die mit Vereinbarung am Code
+arbeiten (deutsche Bezeichner, Port 8097, Übersetzungen in allen fünf
+Sprachen, die Datenschutzregeln, Lizenzkopf), stehen in
+[CONTRIBUTING.md](CONTRIBUTING.md). Es gilt der
+[Verhaltenskodex](CODE_OF_CONDUCT.md).
 
 **Was in einem Pull-Request läuft:** „Prüfen" (Server, Tests, Übersetzungen,
-Lizenzköpfe), „Apps übersetzen" (Android und Apple, wenn sich dort etwas
-ändert) und „CLA". Alle drei nur mit Leserechten und ohne Geheimnisse —
-ein Pull-Request aus einem Fork braucht nichts weiter.
+Lizenzköpfe) und „Apps übersetzen" (Android und Apple, wenn sich dort etwas
+ändert). Beide nur mit Leserechten und ohne Geheimnisse.
 
 ---
 
@@ -1585,6 +1589,15 @@ variables › Actions*; solange es fehlt, gilt das frühere
 Schlüssel). In einem Fork fehlt es, und der Ablauf bricht an
 dieser Stelle mit einer klaren Meldung ab — der Rest (bauen, testen) läuft
 trotzdem.
+
+**Öffentliches Release-Repository.** Ist das Geheimnis `RELEASE_REPO_TOKEN`
+angelegt (feingranulares Token mit *Contents: Read and write* nur auf
+`ada462790-beep/bobcine-releases`; ein anderes Ziel über die Variable
+`RELEASE_REPO`), legt der Ablauf dieselbe Veröffentlichung samt Prüfsummen,
+Unterschrift, `LICENSE.txt`, `DRITTSOFTWARE.md` und `THIRD_PARTY.md` auch
+dort an, und `quellen.yml` hängt die GPL/LGPL-Quellen an. Server und
+Windows-App suchen ihre Updates dort; so kann dieses Repository privat
+sein. Ohne das Geheimnis bleibt alles wie bisher.
 
 Veröffentlicht wird erst, wenn alles durch ist: Tests, alle Plattformen,
 die Android-Apps und die Apple-Tests (die nur dann nicht, wenn ausdrücklich

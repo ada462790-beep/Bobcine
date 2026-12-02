@@ -1,9 +1,8 @@
 // Bobcine — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Bobcine-Autoren
+// Copyright (C) 2026 Die Bobcine-Autoren. Alle Rechte vorbehalten.
 //
-// Veröffentlicht unter der GNU Affero General Public License v3.0.
-// Der vollständige Text steht in der Datei LICENSE.
-// SPDX-License-Identifier: AGPL-3.0-only
+// Proprietär – siehe LICENSE.
+// SPDX-License-Identifier: LicenseRef-Bobcine-Proprietary
 
 package main
 
@@ -274,10 +273,14 @@ func (f *fenster) systemmenue() {
 
 func (f *fenster) ueber() {
 	laufzeit, _ := webviewloader.GetAvailableCoreWebView2BrowserVersionString("")
-	text := fmt.Sprintf("Bobcine for Windows %s\nWebView2 %s\n\nFree software under the GNU Affero General Public License v3.\nWebsite: %s\nSource code: https://github.com/%s", version, laufzeit, webseite, repository)
+	// Lizenz und Drittsoftware liegen im Programmordner (der Installer legt
+	// sie neben Bobcine.exe). Bis v0.1.43 stand hier der Link zum Quelltext.
+	// Der Hinweis auf libmpv verlangt die LGPL (Abschnitt 4 c): Wer beim
+	// Laufen Urheberrechtsvermerke zeigt, nennt dort auch die Bibliothek.
+	text := fmt.Sprintf("Bobcine for Windows %s\nWebView2 %s\n\n© 2026 The Bobcine authors. All rights reserved.\nProprietary software.\nLicense: LICENSE.txt in the program folder\nThird-party software: THIRD_PARTY.md in the program folder\n\nThe player uses libmpv (libmpv-2.dll), licensed under the GNU LGPL; license texts are in the \"lizenztexte\" folder, its source code is attached to every release.\n\nWebsite: %s", version, laufzeit, webseite)
 	titel := "About Bobcine"
 	if deutsch() {
-		text = fmt.Sprintf("Bobcine für Windows %s\nWebView2 %s\n\nFreie Software unter der GNU Affero General Public License v3.\nWebseite: %s\nQuelltext: https://github.com/%s", version, laufzeit, webseite, repository)
+		text = fmt.Sprintf("Bobcine für Windows %s\nWebView2 %s\n\n© 2026 Die Bobcine-Autoren. Alle Rechte vorbehalten.\nProprietäre Software.\nLizenz: LICENSE.txt im Programmordner\nDrittsoftware: DRITTSOFTWARE.md im Programmordner\n\nDer Player benutzt libmpv (libmpv-2.dll) unter der GNU LGPL; die Lizenztexte liegen im Ordner „lizenztexte“, ihr Quelltext hängt an jeder Veröffentlichung.\n\nWebseite: %s", version, laufzeit, webseite)
 		titel = "Über Bobcine"
 	}
 	meldungsfenster(f.hwnd, text, titel, mbOK|mbIconInfo)

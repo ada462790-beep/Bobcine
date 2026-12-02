@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Bobcine — eigener Streaming-Server fürs Heimnetz. AGPL-3.0-only.
+<!-- Bobcine — eigener Streaming-Server fürs Heimnetz. Proprietär – siehe LICENSE.
      Gemeinsam schauen: Deutsch (Deutschland). -->
 <resources>
     <string name="zusammen_titel">Gemeinsam schauen</string>

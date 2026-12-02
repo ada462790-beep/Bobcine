@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Bobcine — eigener Streaming-Server fürs Heimnetz. AGPL-3.0-only.
+<!-- Bobcine — eigener Streaming-Server fürs Heimnetz. Proprietär – siehe LICENSE.
      Die Sprachen für Einstellungen › Apps › Sprache (ab Android 13).
      Dieselben fünf wie org.bobcine.core.Sprachen.UNTERSTUETZT; die Wahl
      gilt fürs Profil und wird beim nächsten Abgleich zum Server geschickt. -->

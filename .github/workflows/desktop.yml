@@ -334,8 +334,13 @@ jobs:
           # Installer kommt (SIGNIEREN in bobcine.nsi).
           $signieren = @()
           if ($env:SIGNIEREN -eq '1') { $signieren = @("/DSIGNIEREN=$env:SIGNATUR_SKRIPT") }
+          # Die Lizenzseite (EULA): NSIS liest UTF-8 nur mit BOM richtig und
+          # will Windows-Zeilenenden.
+          $lizenz = (Get-Content -Raw -Encoding utf8 ..\..\..\LICENSE) -replace "`r?`n", "`r`n"
+          [IO.File]::WriteAllText("$PWD\lizenz.txt", $lizenz, [Text.UTF8Encoding]::new($true))
           & $env:NSIS /V3 "/DVERSION=$env:ZAHL" "/DEXE=..\dist\Bobcine.exe" "/DAUSGABE=..\dist\$env:DATEI" `
-            "/DWEBVIEW2_SETUP=MicrosoftEdgeWebview2Setup.exe" "/DLIBMPV=..\dist\libmpv-2.dll" "/DDOKU=..\..\.." @signieren bobcine.nsi
+            "/DWEBVIEW2_SETUP=MicrosoftEdgeWebview2Setup.exe" "/DLIBMPV=..\dist\libmpv-2.dll" "/DDOKU=..\..\.." `
+            "/DLIZENZ=lizenz.txt" @signieren bobcine.nsi
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           if ($env:SIGNIEREN -eq '1') {
             & $env:SIGNATUR_SKRIPT "..\dist\$env:DATEI"
@@ -384,7 +389,7 @@ jobs:
           $p = Start-Process -FilePath "dist\$env:DATEI" -ArgumentList '/S' -PassThru -Wait
           if ($p.ExitCode -ne 0) { Write-Error "Installer: $($p.ExitCode)"; exit 1 }
           $ziel = "$env:LOCALAPPDATA\Programs\Bobcine"
-          foreach ($d in "$ziel\Bobcine.exe", "$ziel\libmpv-2.dll", "$ziel\Deinstallieren.exe", "$ziel\LICENSE.txt", "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Bobcine.lnk") {
+          foreach ($d in "$ziel\Bobcine.exe", "$ziel\libmpv-2.dll", "$ziel\Deinstallieren.exe", "$ziel\LICENSE.txt", "$ziel\DRITTSOFTWARE.md", "$ziel\lizenztexte\LGPL-3.0.txt", "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Bobcine.lnk") {
             if (-not (Test-Path $d)) { Write-Error "fehlt: $d"; exit 1 }
           }
           $reg = Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Bobcine'

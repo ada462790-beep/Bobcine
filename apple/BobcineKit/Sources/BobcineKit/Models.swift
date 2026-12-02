@@ -1,9 +1,8 @@
 // Bobcine — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Bobcine-Autoren
+// Copyright (C) 2026 Die Bobcine-Autoren. Alle Rechte vorbehalten.
 //
-// Veröffentlicht unter der GNU Affero General Public License v3.0.
-// Der vollständige Text steht in der Datei LICENSE.
-// SPDX-License-Identifier: AGPL-3.0-only
+// Proprietär – siehe LICENSE.
+// SPDX-License-Identifier: LicenseRef-Bobcine-Proprietary
 
 import Foundation
 
@@ -153,14 +152,11 @@ public struct Hello: Codable, Sendable {
     public let setUp: Bool
     public let ffmpeg: Bool
     public let uptimeMs: Int64
-    /// Bobcine steht unter der AGPL. Deren §13 verlangt, dass wer den Dienst
-    /// über das Netz benutzt, an den Quelltext kommt — darum nennt der Server
-    /// beides hier, und die Einstellungen zeigen es an.
-    ///
-    /// Wahlfrei, damit die App auch mit einem älteren Server redet, der die
-    /// zwei Felder noch nicht schickt.
+    /// Die Lizenz als SPDX-Kennung. Wahlfrei, damit die App auch mit einem
+    /// älteren Server redet, der das Feld noch nicht schickt. Bis v0.1.43
+    /// kam daneben „sourceUrl" (AGPL §13); seit Bobcine proprietär ist,
+    /// gibt es das nicht mehr.
     public let license: String?
-    public let sourceUrl: String?
     /// Der Name, den der Besitzer dem Server gegeben hat. Fehlt, wenn er
     /// keinen gesetzt hat — oder bei einem älteren Server.
     public let name: String?

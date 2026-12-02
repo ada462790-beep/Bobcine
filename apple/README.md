@@ -170,9 +170,9 @@ Der Mac baut ohne SDK, das Apple TV auch.
 - **Info.plist:** `NSBonjourServices` (`_googlecast._tcp`,
   `_CC1AD845._googlecast._tcp`) und `NSLocalNetworkUsageDescription`
   (übersetzt in `Sprache/InfoPlist.xcstrings`).
-- **Lizenz:** Das SDK ist proprietär. Die AGPL-Ausnahme in
-  LICENSE-EXCEPTIONS nennt bisher nur die Android-Bibliotheken — offener
-  Punkt 6 in THIRD_PARTY.md, vor einer Verteilung zu klären.
+- **Lizenz:** Das SDK ist proprietär (Google). Mit der proprietären
+  Bobcine-App verträgt es sich; Googles Bedingungen gelten (siehe
+  DRITTSOFTWARE.md).
 
 ## Verwaltung
 
@@ -261,4 +261,6 @@ Mit dem Namen Bobcine haben die Apps neue Kennungen: `org.bobcine.app`
 
 ---
 
-Lizenz: AGPL-3.0-only — siehe [LICENSE](../LICENSE) im Wurzelverzeichnis.
+Lizenz: proprietär, © 2026 Die Bobcine-Autoren, alle Rechte vorbehalten — siehe
+[LICENSE](../LICENSE) im Wurzelverzeichnis. Drittsoftware:
+[DRITTSOFTWARE.md](../DRITTSOFTWARE.md).

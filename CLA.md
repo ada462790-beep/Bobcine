@@ -1,3 +1,13 @@
+> **Archiv.** Diese Vereinbarung galt für Beiträge bis und mit v0.1.43, als
+> Bobcine unter der AGPL-3.0 stand. Seither ist Bobcine proprietär (siehe
+> [LICENSE](LICENSE)); öffentliche Beiträge werden nicht mehr angenommen.
+> Die Vereinbarung bleibt hier als Nachweis für die bisherigen Beiträge.
+>
+> **Archive.** This agreement applied to contributions up to and including
+> v0.1.43, while Bobcine was licensed under the AGPL-3.0. Bobcine is now
+> proprietary (see [LICENSE](LICENSE)); public contributions are no longer
+> accepted. It is kept as a record for past contributions.
+
 # Bobcine – Beitragsvereinbarung (CLA)
 
 *Fassung 1.0 vom 9. November 2026 · [English version below](#bobcine--contributor-license-agreement-cla)*

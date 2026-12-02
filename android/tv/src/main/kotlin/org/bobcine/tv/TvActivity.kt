@@ -1,9 +1,8 @@
 // Bobcine — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Bobcine-Autoren
+// Copyright (C) 2026 Die Bobcine-Autoren. Alle Rechte vorbehalten.
 //
-// Veröffentlicht unter der GNU Affero General Public License v3.0.
-// Der vollständige Text steht in der Datei LICENSE.
-// SPDX-License-Identifier: AGPL-3.0-only
+// Proprietär – siehe LICENSE.
+// SPDX-License-Identifier: LicenseRef-Bobcine-Proprietary
 
 package org.bobcine.tv
 
@@ -214,7 +213,6 @@ internal object Tv {
 internal data class TvServerInfo(
     val version: String,
     val license: String,
-    val sourceUrl: String?,
     val ffmpeg: Boolean,
     /** Wie der gewählte Server in der Serverliste heisst. */
     val serverName: String? = null,
@@ -410,7 +408,7 @@ private fun TvRoot(store: Serverliste) {
             TvHome(
                 controller.client, s.me,
                 TvServerInfo(controller.serverVersion, controller.license,
-                             controller.sourceUrl, controller.hasFfmpeg,
+                             controller.hasFfmpeg,
                              controller.aktiverServer?.name,
                              controller.serverSprache, controller.serverSprachen),
                 onAbmelden = {

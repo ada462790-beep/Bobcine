@@ -350,11 +350,24 @@ Apps nennen sie unter „Über Bobcine“ nur als Link: Weder der Server noch
 eine App fragen dort von selbst an — keine Abfragen, keine Statistik, keine
 Update-Prüfung. Eine Verbindung dorthin entsteht nur, wenn du den Link selbst
 anklickst. Nach neuen Fassungen sieht der Server (wenn eingeschaltet) und
-die Windows-App bei GitHub nach, nicht bei bobcine.com.
+die Windows-App bei GitHub nach, im öffentlichen Release-Repository
+`ada462790-beep/bobcine-releases` — nicht bei bobcine.com. Dabei geht nur
+die übliche Anfrage nach der neuesten Veröffentlichung hinaus, mit der
+Fassung im User-Agent, ohne Kennung des Servers.
+
+Ebenso nur Links sind „Lizenz“ und „Drittsoftware“ unter „Über Bobcine“:
+Sie öffnen die Dateien der neuesten Veröffentlichung auf GitHub, wenn du
+sie anklickst.
 
 ## Woran du das prüfen kannst
 
-Der Quelltext liegt offen. Die wichtigsten Stellen:
+Bis und mit v0.1.43 lag der Quelltext offen (AGPL). Ab v0.1.44 ist Bobcine
+proprietär und der Quelltext nicht mehr öffentlich; die Zusagen oben gelten
+unverändert und sind weiter durch Tests abgesichert. Was ein Server ins
+Netz schickt, lässt sich jederzeit von aussen beobachten (etwa mit einem
+Proxy oder dem Netzwerk-Protokoll des Routers). Die Tests, die die Zusagen
+festhalten — für alle, die den Quelltext einsehen dürfen, etwa für eine
+Prüfung:
 
 - `server/internal/store/privacy_test.go`: Keine Abfrage auf Fortschritt,
   Bewertungen oder Merkliste ohne festes Konto, kein Zusammenzählen über

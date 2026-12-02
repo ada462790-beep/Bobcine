@@ -1,9 +1,8 @@
 // Bobcine — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Bobcine-Autoren
+// Copyright (C) 2026 Die Bobcine-Autoren. Alle Rechte vorbehalten.
 //
-// Veröffentlicht unter der GNU Affero General Public License v3.0.
-// Der vollständige Text steht in der Datei LICENSE.
-// SPDX-License-Identifier: AGPL-3.0-only
+// Proprietär – siehe LICENSE.
+// SPDX-License-Identifier: LicenseRef-Bobcine-Proprietary
 
 package api
 
@@ -22,9 +21,11 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 	"sync"
@@ -34,7 +35,37 @@ import (
 	"bobcine/internal/update"
 )
 
-const updateRepo = "ada462790-beep/bobcine"
+// StandardUpdateRepo: das öffentliche Release-Repository. Dort liegen nur
+// die fertigen Programme, Prüfsummen und Unterschriften — kein Quelltext.
+// Das Code-Repository kann so privat sein, und Server finden ihre Updates
+// trotzdem ohne Token. BOBCINE_UPDATE_REPO (owner/name) nimmt ein anderes.
+const StandardUpdateRepo = "ada462790-beep/bobcine-releases"
+
+// fruehereUpdateRepos: Dort erschienen die Fassungen bis v0.1.43. Solange
+// es das Release-Repository noch nicht gibt (GitHub antwortet 404), sieht
+// der Server hier nach. Gilt nur ohne BOBCINE_UPDATE_REPO.
+var fruehereUpdateRepos = []string{"ada462790-beep/bobcine"}
+
+// repoMuster: owner/name, wie GitHub sie erlaubt.
+var repoMuster = regexp.MustCompile(`^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})/[A-Za-z0-9._-]{1,100}$`)
+
+var repoWarnung sync.Once
+
+// updateRepo: wo der Server nach Updates sieht, und wo sonst noch.
+func updateRepo() (repo string, ersatz []string) {
+	if r := strings.TrimSpace(umgebung.Wert("BOBCINE_UPDATE_REPO")); r != "" {
+		if repoMuster.MatchString(r) {
+			return r, nil
+		}
+		// Ein Tippfehler soll die Updates nicht stilllegen. Gemeldet wird
+		// einmal, nicht bei jedem Blick auf die Seite.
+		repoWarnung.Do(func() {
+			slog.Warn("BOBCINE_UPDATE_REPO ist keine owner/name-Angabe, Updates kommen aus dem Standard-Repository",
+				"angabe", r, "standard", StandardUpdateRepo)
+		})
+	}
+	return StandardUpdateRepo, fruehereUpdateRepos
+}
 
 // NeuesAbbild ist das Docker-Abbild unter dem heutigen Namen.
 const NeuesAbbild = "ghcr.io/ada462790-beep/bobcine"
@@ -121,7 +152,8 @@ func (s *Server) updatePruefer() *update.Pruefer {
 	}
 	// BOBCINE_UPDATE_API zeigt auf einen anderen Server — zum Ausprobieren
 	// des ganzen Ablaufs ohne GitHub.
-	return &update.Pruefer{Repo: updateRepo, Version: s.version, Token: token, API: umgebung.Wert("BOBCINE_UPDATE_API")}
+	repo, ersatz := updateRepo()
+	return &update.Pruefer{Repo: repo, Ersatz: ersatz, Version: s.version, Token: token, API: umgebung.Wert("BOBCINE_UPDATE_API")}
 }
 
 func (s *Server) updateEinstellungen(ctx context.Context) updateEinstellung {
@@ -172,6 +204,16 @@ func (s *Server) UpdatePruefen(ctx context.Context) (*update.Release, error) {
 	return r, nil
 }
 
+// updateRepoGefunden: wo die zuletzt gefundene Veröffentlichung lag, sonst
+// das eingestellte Repository. Ruft nur, wer updStand.mu hält.
+func (s *Server) updateRepoGefunden() string {
+	if r := updStand.neueste; r != nil && r.Repo != "" {
+		return r.Repo
+	}
+	repo, _ := updateRepo()
+	return repo
+}
+
 // updateAntwort ist, was die Verwaltung anzeigt.
 func (s *Server) updateAntwort(ctx context.Context) map[string]any {
 	updStand.mu.Lock()
@@ -194,7 +236,7 @@ func (s *Server) updateAntwort(ctx context.Context) map[string]any {
 		// lässt es sich hier nicht ändern) oder aus der Verwaltung.
 		"tokenQuelle":    tokenQuelle(s),
 		"tokenUngueltig": updStand.tokenUngueltig,
-		"releaseSeite":   "https://github.com/" + updateRepo + "/releases",
+		"releaseSeite":   "https://github.com/" + s.updateRepoGefunden() + "/releases",
 	}
 	// Läuft der Container noch unter einem Abbild von früher (bobine,
 	// lumen-media)? Das bekommt weiter Updates, aber die Seite zeigt einen

@@ -205,7 +205,6 @@
  "Bobcine hat sich bei {server} wieder abgemeldet und nichts davon aufbewahrt.": "Bobcine signed out of {server} again and kept none of it.",
  "Bobcine holt aus deinem bisherigen Server, was du gesehen hast, wo du stehen geblieben bist, deine Favoriten und Bewertungen — {nur}.": "Bobcine imports from your previous server what you’ve watched, where you left off, your favorites and ratings — {nur}.",
  "Bobcine hängt die Teile ohne neu zu rechnen zu einer MKV-Datei aneinander. Die Teile wandern in den Unterordner „.lumen-teile“.": "Bobcine joins the parts into one MKV file without re-encoding. The parts are moved to the subfolder “.lumen-teile”.",
- "Bobcine ist freie Software. Du darfst sie benutzen, verändern und weitergeben — wer sie verändert und betreibt, muss seine Änderungen ebenfalls offenlegen.": "Bobcine is free software. You may use, modify and share it — anyone who modifies and runs it must publish their changes as well.",
  "Bobcine läuft im Netz des NAS und sieht die echten Adressen der Geräte.": "Bobcine runs in the NAS’s network and sees the devices’ real addresses.",
  "Bobcine läuft in einem Container und sieht vom NAS nur die Ordner, die ihm freigegeben sind — in der docker-compose.yml unter „volumes“, etwa": "Bobcine runs in a container and only sees the NAS folders that are shared with it — in docker-compose.yml under “volumes”, e.g.",
  "Bobcine läuft wieder — jetzt mit {version}": "Bobcine is back — now running {version}",
@@ -269,7 +268,6 @@
  "Deine Anmeldung ist abgelaufen. Bitte melde dich wieder an.": "Your session has expired. Please sign in again.",
  "Deine Bewertung": "Your Rating",
  "Deine Bewertungen sieht der Haushalt mit deinem Namen; ausschalten nimmt auch die bisherigen zurück.": "The household sees your ratings with your name; turning this off also withdraws the earlier ones.",
- "Deine Fassung": "Your Version",
  "Deine PIN für die Verwaltung eingeben": "Enter your admin PIN",
  "Den Code aus deiner Authenticator-App eingeben": "Enter the code from your authenticator app",
  "Den ganzen Tag": "All day",
@@ -332,8 +330,6 @@
  "Die erste legt Bobcine in der Nacht an — oder jetzt gleich mit „Jetzt sichern“.": "Bobcine creates the first one overnight — or right now with “Back Up Now”.",
  "Die letzte Sicherung ist gescheitert: {fehler}": "The last backup failed: {fehler}",
  "Die neue Vorlage steht in der README.md unter „Synology Schritt für Schritt“.": "The new template is in README.md under “Synology Schritt für Schritt”.",
- "Die vollständige Liste mit Lizenzen steht in DRITTSOFTWARE.md im Quelltext.": "The full list with licenses is in THIRD_PARTY.md in the source code.",
- "Diese Adresse bekommen alle zu sehen, die den Server benutzen.": "Everyone who uses the server sees this address.",
  "Diese Anmeldung kommt von unterwegs, nicht aus deinem Heimnetz. Gib den Code nur frei, wenn „{geraet}“ wirklich dein Gerät ist – niemand von Bobcine fragt dich je nach so einem Code.": "This sign-in comes from outside your home network. Only approve the code if “{geraet}” is really your device – nobody from Bobcine will ever ask you for such a code.",
  "Diese Datei lässt sich nicht abspielen.": "This file can’t be played.",
  "Diese Einstellungen ändert nur der Besitzer des Servers.": "Only the server owner can change these settings.",
@@ -984,7 +980,6 @@
  "Qualität unterwegs": "Quality when away from home",
  "Qualität: {stufe}": "Quality: {stufe}",
  "Quelle: {quellen}": "Source: {quellen}",
- "Quelltext": "Source Code",
  "Webseite": "Website",
  "Rechte bündeln": "bundle permissions",
  "Rechte bündeln und Konten zuordnen": "Bundle permissions and assign accounts",
@@ -1179,7 +1174,6 @@
  "Untertitel vorbereiten": "Prepare subtitles",
  "Untertitel werden vorbereitet …": "Preparing subtitles …",
  "Untertitel: {name}": "Subtitles: {name}",
- "Unverändert": "Unmodified",
  "Unvollständig": "Incomplete",
  "Unvollständig zuerst": "Incomplete First",
  "Update": "Update",
@@ -1786,7 +1780,6 @@
  "Ähnliche Titel": "Similar Titles",
  "Ältere Dateiformate · {n}": "Older File Formats · {n}",
  "Ändern": "Change",
- "Änderst du etwas am Quelltext, trag die Adresse deiner eigenen Fassung ein (BOBCINE_SOURCE_URL) — das verlangt die Lizenz.": "If you change the source code, enter the address of your own version (BOBCINE_SOURCE_URL) — the license requires it.",
  "Änderung bestätigen": "Confirm change",
  "Öffentliche IPv6-Adresse": "Public IPv6 address",
  "Öffnen": "Open",
@@ -1887,5 +1880,8 @@
   "other": "{n} waiting for tonight"
  },
  "{belegt} von {grenze} belegt": "{belegt} of {grenze} used",
- "Vorbereiten ist auf diesem Server nicht möglich": "Preparing isn’t possible on this server"
+ "Vorbereiten ist auf diesem Server nicht möglich": "Preparing isn’t possible on this server",
+ "Bobcine ist proprietäre Software: Du darfst die Programme für dich und deinen Haushalt benutzen, aber nicht kopieren, verändern oder weitergeben. Die genauen Bedingungen stehen in der Lizenz.": "Bobcine is proprietary software: you may use the programs for yourself and your household, but not copy, modify or redistribute them. The exact terms are in the license.",
+ "Die vollständige Liste mit Lizenzen öffnet „Drittsoftware“ unter „Über Bobcine“.": "“Third-party software” under “About Bobcine” opens the full list with licenses.",
+ "Drittsoftware": "Third-party software"
 }

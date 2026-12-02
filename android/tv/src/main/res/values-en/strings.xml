@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Bobcine — eigener Streaming-Server fürs Heimnetz. AGPL-3.0-only.
+<!-- Bobcine — eigener Streaming-Server fürs Heimnetz. Proprietär – siehe LICENSE.
      English (United States). Gilt auch für jedes andere Englisch ausser
      dem britischen (values-en-rGB). -->
 <resources>
@@ -119,7 +119,7 @@
     <string name="listen">Playlists</string>
     <string name="lizenz">License</string>
     <string name="loeschen">Delete</string>
-    <string name="bobcine_ist_freie_software_du">Bobcine is free software. You may use, modify and share it — anyone who modifies and runs it must also publish their changes.</string>
+    <string name="bobcine_ist_proprietaer">Bobcine is proprietary software: you may use the programs for yourself and your household, but not copy, modify or redistribute them. The exact terms are in the license.</string>
     <string name="mehr">More</string>
     <string name="mehr_lesen">Read More</string>
     <string name="mehrere_server_wechseln_geht_ohne">Several servers? Switch without signing out — each one remembers its own sign-in.</string>
@@ -174,7 +174,7 @@
     <string name="profilbild">Profile Picture</string>
     <string name="profilname">Profile Name</string>
     <string name="qualitaet_unterwegs">Remote quality</string>
-    <string name="quelltext">Source Code</string>
+    <string name="drittsoftware">Third-Party Software</string>
     <string name="webseite">Website</string>
     <string name="richte_ihn_im_browser_ein">Set it up in the browser — nobody wants to type a name and password on a TV.</string>
     <string name="serie">Show</string>

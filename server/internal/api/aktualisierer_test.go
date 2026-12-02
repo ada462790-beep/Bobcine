@@ -1,9 +1,8 @@
 // Bobcine — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Bobcine-Autoren
+// Copyright (C) 2026 Die Bobcine-Autoren. Alle Rechte vorbehalten.
 //
-// Veröffentlicht unter der GNU Affero General Public License v3.0.
-// Der vollständige Text steht in der Datei LICENSE.
-// SPDX-License-Identifier: AGPL-3.0-only
+// Proprietär – siehe LICENSE.
+// SPDX-License-Identifier: LicenseRef-Bobcine-Proprietary
 
 package api
 
@@ -373,5 +372,23 @@ func TestAktualisiererImFenster(t *testing.T) {
 	}
 	if a := schritt(nachts.Add(24*time.Hour), z); a != fensterContainer || f.aufrufe.Load() != 2 {
 		t.Fatalf("nächste Nacht: %q, %d Aufrufe", a, f.aufrufe.Load())
+	}
+}
+
+// Die Update-Prüfung sieht im öffentlichen Release-Repository nach, mit
+// dem früheren Code-Repository als Ersatz. BOBCINE_UPDATE_REPO nimmt ein
+// anderes (ohne Ersatz); eine unbrauchbare Angabe legt nichts still.
+func TestUpdateRepoEinstellbar(t *testing.T) {
+	t.Setenv("BOBCINE_UPDATE_REPO", "")
+	if r, e := updateRepo(); r != StandardUpdateRepo || len(e) != 1 || e[0] != "ada462790-beep/bobcine" {
+		t.Fatalf("Vorgabe: %s %v", r, e)
+	}
+	t.Setenv("BOBCINE_UPDATE_REPO", "jemand/eigene-releases")
+	if r, e := updateRepo(); r != "jemand/eigene-releases" || e != nil {
+		t.Fatalf("eigenes: %s %v", r, e)
+	}
+	t.Setenv("BOBCINE_UPDATE_REPO", "https://github.com/x/y")
+	if r, _ := updateRepo(); r != StandardUpdateRepo {
+		t.Fatalf("unbrauchbare Angabe: %s", r)
 	}
 }

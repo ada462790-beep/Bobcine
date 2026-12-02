@@ -1,9 +1,8 @@
 // Bobcine — eigener Streaming-Server fürs Heimnetz.
-// Copyright (C) 2026 Die Bobcine-Autoren
+// Copyright (C) 2026 Die Bobcine-Autoren. Alle Rechte vorbehalten.
 //
-// Veröffentlicht unter der GNU Affero General Public License v3.0.
-// Der vollständige Text steht in der Datei LICENSE.
-// SPDX-License-Identifier: AGPL-3.0-only
+// Proprietär – siehe LICENSE.
+// SPDX-License-Identifier: LicenseRef-Bobcine-Proprietary
 
 // Bobcine für Windows — ein Fenster für die Web-App eines Bobcine-Servers.
 //
@@ -23,6 +22,8 @@ import (
 	"flag"
 	"fmt"
 	"os"
+	"regexp"
+	"strings"
 )
 
 // version kommt beim Bauen aus dem Tag der Veröffentlichung:
@@ -32,8 +33,26 @@ import (
 // „dev" heisst: selbst gebaut. Dann fragt Bobcine nie nach Updates.
 var version = "dev"
 
-// Wo die Fassungen liegen (Update-Hinweis).
-const repository = "ada462790-beep/bobcine"
+// standardRepository: wo die Fassungen liegen (Update-Hinweis) — das
+// öffentliche Release-Repository mit den fertigen Programmen, ohne
+// Quelltext. BOBCINE_UPDATE_REPO (owner/name) nimmt ein anderes.
+const standardRepository = "ada462790-beep/bobcine-releases"
+
+// fruehereRepositories: Dort erschienen die Fassungen bis v0.1.43. Solange
+// es das Release-Repository noch nicht gibt (404), sieht die App hier nach.
+var fruehereRepositories = []string{"ada462790-beep/bobcine"}
+
+// repoMuster: owner/name, wie GitHub sie erlaubt.
+var repoMuster = regexp.MustCompile(`^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})/[A-Za-z0-9._-]{1,100}$`)
+
+// updateRepository: wo die App nach Updates sieht, und wo sonst noch. Eine
+// unbrauchbare Angabe in BOBCINE_UPDATE_REPO legt die Updates nicht still.
+func updateRepository() (repo string, ersatz []string) {
+	if r := strings.TrimSpace(umgebung("BOBCINE_UPDATE_REPO")); repoMuster.MatchString(r) {
+		return r, nil
+	}
+	return standardRepository, fruehereRepositories
+}
 
 // webseite: die Webseite des Projekts. Nur zum Anzeigen (Über Bobcine) —
 // die App ruft sie nie von selbst auf.
