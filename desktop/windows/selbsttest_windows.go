@@ -135,7 +135,7 @@ func (t *selbsttest) serverStarten() error {
 		fmt.Fprint(w, text)
 	}
 	mux.HandleFunc("/api/v1/hello", func(w http.ResponseWriter, r *http.Request) {
-		json(w, 200, `{"server":"Lumen","produkt":"Bobcine","name":"Selbsttest-Server","version":"0.0.0","setUp":true,"sprache":"de-CH","license":"AGPL-3.0-only"}`)
+		json(w, 200, `{"server":"Lumen","produkt":"Bobcine","name":"Selbsttest-Server","version":"0.0.0","setUp":true,"sprache":"de-CH","license":"LicenseRef-Bobcine-Proprietary"}`)
 	})
 	mux.HandleFunc("/api/v1/profiles", func(w http.ResponseWriter, r *http.Request) {
 		json(w, 200, `[{"id":"a","name":"Anna","lockKind":"none","avatar":"av-b"},{"id":"b","name":"Ben","lockKind":"pin","avatar":"av-c"},{"id":"k","name":"Kino","lockKind":"none","isKid":true,"avatar":"fig-stern"}]`)

@@ -147,12 +147,6 @@ services:
       # - BOBCINE_MAX_UMWANDLUNGEN=1
       # - BOBCINE_UMWANDLUNG_DIR=/umwandlung
 
-      # Nur nötig, wenn du am Quelltext etwas änderst. Bobcine steht unter der
-      # AGPL: wer eine veränderte Fassung betreibt, muss den Leuten, die sie
-      # benutzen, den Quelltext zugänglich machen. Trag hier ein, wo deine
-      # Fassung liegt — Bobcine zeigt die Adresse dann in den Einstellungen an.
-      # - BOBCINE_SOURCE_URL=https://git.example.org/meine-bobcine-fassung
-
       # Optional: Die Verwaltung fragt GitHub ohne Token, ob es eine neue
       # Fassung gibt. Ein Token braucht es nur, wenn die Updates aus einem
       # privaten Repository kommen (etwa einem eigenen privaten Fork).

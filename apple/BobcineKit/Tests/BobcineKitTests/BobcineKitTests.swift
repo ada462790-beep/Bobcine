@@ -575,17 +575,25 @@ final class URLTests: XCTestCase {
 
     // MARK: - Lizenz
 
-    /// Der Server nennt die Fundstelle seines Quelltexts — §13 der AGPL. Was
-    /// dort steht, trägt der Betreiber ein, und daraus macht die App einen
-    /// anklickbaren Link. Also muss geprüft sein, was da steht.
-    func testSourceLinkOnlyAcceptsWebAddresses() {
-        XCTAssertEqual(Session.sourceLink("https://github.com/jemand/bobcine")?.absoluteString,
-                       "https://github.com/jemand/bobcine")
-        XCTAssertEqual(Session.sourceLink("http://192.168.1.9:3000/bobcine.git")?.absoluteString,
-                       "http://192.168.1.9:3000/bobcine.git")
-        XCTAssertEqual(Session.sourceLink("  https://git.example.org/x  ")?.absoluteString,
-                       "https://git.example.org/x", "Leerzeichen stören nicht")
+    /// Der Server nennt seine Lizenz als SPDX-Kennung. Ein Server bis
+    /// v0.1.43 schickte daneben „sourceUrl" (AGPL) — das liest die App nicht
+    /// mehr, und es stört auch nicht.
+    func testHelloLiestLizenz() throws {
+        let neu = try JSONDecoder().decode(Hello.self, from: Data(
+            #"{"server":"Lumen","version":"0.1.44","setUp":true,"ffmpeg":true,"uptimeMs":1,"license":"LicenseRef-Bobcine-Proprietary"}"#.utf8))
+        XCTAssertEqual(neu.license, "LicenseRef-Bobcine-Proprietary")
+        let alt = try JSONDecoder().decode(Hello.self, from: Data(
+            #"{"server":"Lumen","version":"0.1.43","setUp":true,"ffmpeg":true,"uptimeMs":1,"license":"AGPL-3.0-only","sourceUrl":"https://example.org/x"}"#.utf8))
+        XCTAssertEqual(alt.license, "AGPL-3.0-only")
+    }
 
+    /// Adressen vom Server (etwa die Quelle einer Personenseite) werden nur
+    /// als Web-Adresse zu einem Link.
+    func testSourceLinkOnlyAcceptsWebAddresses() {
+        XCTAssertEqual(Session.sourceLink("https://de.wikipedia.org/wiki/X")?.absoluteString,
+                       "https://de.wikipedia.org/wiki/X")
+        XCTAssertEqual(Session.sourceLink("  https://example.org/x  ")?.absoluteString,
+                       "https://example.org/x", "Leerzeichen stören nicht")
         XCTAssertNil(Session.sourceLink("javascript:alert(1)"))
         XCTAssertNil(Session.sourceLink("data:text/html,<b>x"))
         XCTAssertNil(Session.sourceLink("file:///etc/passwd"))

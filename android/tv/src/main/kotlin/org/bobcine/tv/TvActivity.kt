@@ -213,7 +213,6 @@ internal object Tv {
 internal data class TvServerInfo(
     val version: String,
     val license: String,
-    val sourceUrl: String?,
     val ffmpeg: Boolean,
     /** Wie der gewählte Server in der Serverliste heisst. */
     val serverName: String? = null,
@@ -409,7 +408,7 @@ private fun TvRoot(store: Serverliste) {
             TvHome(
                 controller.client, s.me,
                 TvServerInfo(controller.serverVersion, controller.license,
-                             controller.sourceUrl, controller.hasFfmpeg,
+                             controller.hasFfmpeg,
                              controller.aktiverServer?.name,
                              controller.serverSprache, controller.serverSprachen),
                 onAbmelden = {

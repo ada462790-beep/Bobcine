@@ -116,7 +116,6 @@ class BobcineViewModel(private val store: Serverliste) : ViewModel() {
     val serverSprachen: List<Sprache> get() = controller.serverSprachen
     val hasFfmpeg: Boolean get() = controller.hasFfmpeg
     val license: String get() = controller.license
-    val sourceUrl: String? get() = controller.sourceUrl
 
     init {
         // Eine 401 irgendwo — auch aus dem Player oder einem Bildlader, die

@@ -40,6 +40,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -875,17 +876,23 @@ fun ProfileScreen(
         item {
             val ctx = LocalContext.current
             SettingRow(tx(R.string.fassung), model.serverVersion)
-            if (model.license.isNotEmpty()) SettingRow(tx(R.string.lizenz), model.license)
-            model.sourceUrl?.let { url ->
+            // Lizenz (EULA) und Drittsoftware samt Lizenzen hängen an jeder
+            // Veröffentlichung im öffentlichen Release-Repository. Nur Links;
+            // bis v0.1.43 stand hier der Link zum Quelltext (AGPL §13).
+            val deutsch = LocalConfiguration.current.locales[0].language == "de"
+            for ((name, adresse) in listOf(
+                tx(R.string.lizenz) to LIZENZ,
+                tx(R.string.drittsoftware) to if (deutsch) DRITTSOFTWARE else THIRD_PARTY,
+            )) {
                 ListItem(
-                    headlineContent = { Text(tx(R.string.quelltext)) },
-                    trailingContent = { Text("ansehen", color = Bobcine.accent, fontSize = 15.sp) },
+                    headlineContent = { Text(name) },
+                    trailingContent = { Text("›", color = Bobcine.label3, fontSize = 20.sp) },
                     colors = ListItemDefaults.colors(containerColor = Bobcine.background),
                     modifier = Modifier.clickableRow {
                         // Schlägt fehl, wenn gar kein Browser da ist — dann
                         // lieber nichts tun als die App abstürzen lassen.
                         runCatching {
-                            ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                            ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(adresse)))
                         }
                     })
             }
@@ -901,7 +908,7 @@ fun ProfileScreen(
                     }
                 })
             Text(
-                tx(R.string.bobcine_ist_freie_software_du) +
+                tx(R.string.bobcine_ist_proprietaer) +
                     if (model.hasFfmpeg) ""
                     else tx(R.string.ffmpeg_fehlt_auf_dem_server),
                 color = Bobcine.label3, fontSize = 12.sp,
@@ -1148,3 +1155,7 @@ private fun SettingRow(label: String, value: String) {
 
 /** Die Webseite des Projekts — nur zum Antippen, nie von selbst geladen. */
 private const val WEBSEITE = "https://bobcine.com"
+private const val RELEASE_DATEIEN = "https://github.com/ada462790-beep/bobcine-releases/releases/latest/download/"
+private const val LIZENZ = RELEASE_DATEIEN + "LICENSE.txt"
+private const val DRITTSOFTWARE = RELEASE_DATEIEN + "DRITTSOFTWARE.md"
+private const val THIRD_PARTY = RELEASE_DATEIEN + "THIRD_PARTY.md"

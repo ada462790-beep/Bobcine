@@ -241,18 +241,17 @@ struct SettingsView: View {
 
             Section {
                 LabeledContent("Fassung", value: session.serverVersion)
-                if !session.license.isEmpty {
-                    LabeledContent("Lizenz", value: session.license)
-                }
-                if let src = session.sourceURL {
-                    Link("Quelltext ansehen", destination: src)
-                }
+                // Lizenz (EULA) und Drittsoftware samt Lizenzen hängen an
+                // jeder Veröffentlichung im öffentlichen Release-Repository.
+                // Nur Links; bis v0.1.43 stand hier der Quelltext (AGPL §13).
+                Link("Lizenz ansehen", destination: ReleaseDateien.lizenz)
+                Link("Drittsoftware ansehen", destination: ReleaseDateien.drittsoftware)
                 // Nur ein Link: Die App fragt bei der Webseite nie von selbst an.
                 Link("Webseite ansehen", destination: URL(string: "https://bobcine.com")!)
             } header: {
                 Text("Über Bobcine")
             } footer: {
-                Text(String(localized: "Bobcine ist freie Software. Du darfst sie benutzen, verändern und weitergeben — wer sie verändert und betreibt, muss seine Änderungen ebenfalls offenlegen.", bundle: .bobcine, locale: .bobcine)
+                Text(String(localized: "Bobcine ist proprietäre Software: Du darfst die Programme für dich und deinen Haushalt benutzen, aber nicht kopieren, verändern oder weitergeben. Die genauen Bedingungen stehen in der Lizenz.", bundle: .bobcine, locale: .bobcine)
                      + (session.hasFFmpeg ? "" : "\n\n" + String(localized: "FFmpeg fehlt auf dem Server, darum kann er nicht umwandeln.", bundle: .bobcine, locale: .bobcine)))
             }
 

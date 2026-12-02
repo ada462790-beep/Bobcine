@@ -137,11 +137,10 @@ data class Hello(
     val version: String,
     val setUp: Boolean,
     val ffmpeg: Boolean,
-    // Bobcine steht unter der AGPL. Deren §13 verlangt, dass wer den Dienst
-    // über das Netz benutzt, an den Quelltext kommt. Ein älterer Server
-    // schickt die zwei Felder noch nicht — darum nullbar.
+    // Die Lizenz als SPDX-Kennung. Ein älterer Server schickt das Feld
+    // nicht — darum nullbar. Bis v0.1.43 kam daneben „sourceUrl" (AGPL §13);
+    // seit Bobcine proprietär ist, gibt es das nicht mehr.
     val license: String? = null,
-    val sourceUrl: String? = null,
     // Wie der Besitzer den Server nennt („Mein NAS") — der Vorschlag für
     // die Serverliste. Leer oder fehlend, solange keiner gesetzt ist.
     val name: String? = null,
@@ -176,7 +175,6 @@ data class Hello(
             setUp = j["setUp"].bool ?: false,
             ffmpeg = j["ffmpeg"].bool ?: false,
             license = j["license"].text,
-            sourceUrl = j["sourceUrl"].text,
             name = j["name"].text?.trim()?.takeIf { it.isNotEmpty() },
             sprache = Sprachen.wirksam(j),
             sprachen = Sprachen.liste(j),

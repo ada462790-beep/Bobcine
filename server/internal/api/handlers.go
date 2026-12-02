@@ -47,12 +47,12 @@ type helloBody struct {
 	FFmpeg   bool   `json:"ffmpeg"`
 	UptimeMS int64  `json:"uptimeMs"`
 
-	// Bobcine steht unter der AGPL. Deren §13 verlangt, dass wer den Dienst
-	// über das Netz benutzt, an den Quelltext kommt — auch dann, wenn der
-	// Betreiber etwas geändert hat. Darum stehen Lizenz und Fundstelle in
-	// jeder Antwort auf die erste Frage, die eine App stellt.
-	License   string `json:"license"`
-	SourceURL string `json:"sourceUrl"`
+	// Die Lizenz als SPDX-Kennung. Bis v0.1.43 stand hier „AGPL-3.0-only“
+	// und daneben „sourceUrl“, die Fundstelle des Quelltexts (§13 der
+	// AGPL). Seit Bobcine proprietär ist, gibt es keine öffentliche
+	// Fundstelle mehr; „sourceUrl“ fehlt, und ältere Apps zeigen dann
+	// einfach keinen Quelltext-Link.
+	License string `json:"license"`
 
 	// Unterwegs: die Anfrage kommt nicht aus dem Heimnetz. Die Web-App
 	// bietet dann beim Einlösen einer Einladung kein „Ohne Schutz" an —
@@ -64,6 +64,9 @@ type helloBody struct {
 	Sprache  string            `json:"sprache"`
 	Sprachen []sprache.Sprache `json:"sprachen"`
 }
+
+// Lizenzkennung steht in /hello unter „license“ (SPDX, siehe LICENSE).
+const Lizenzkennung = "LicenseRef-Bobcine-Proprietary"
 
 // Produktname ist der Name des Servers, wie Menschen ihn lesen.
 const Produktname = "Bobcine"
@@ -80,8 +83,7 @@ func (s *Server) hello(w http.ResponseWriter, r *http.Request) {
 		FFmpeg:   s.ff != nil && s.ff.Available(),
 		UptimeMS: time.Since(s.started).Milliseconds(),
 
-		License:   "AGPL-3.0-only",
-		SourceURL: s.sourceURL,
+		License: Lizenzkennung,
 
 		Sprache:  s.serverSprache(r.Context()),
 		Sprachen: sprachAuswahl(),
@@ -1668,7 +1670,6 @@ func (s *Server) adminOverview(w http.ResponseWriter, r *http.Request) {
 		"sicherung":  s.st.Setting(r.Context(), "sicherung.zuletzt", ""),
 		"memoryMB":   mem.Sys / 1024 / 1024,
 		"goroutines": runtime.NumGoroutine(),
-		"source":     s.adminSource(),
 		// Bewusst nicht dabei: irgendetwas darüber, wer was geschaut hat.
 		"privacyNote": tr(w, "Bobcine zeigt nicht, wer was schaut."),
 	})
@@ -1689,15 +1690,6 @@ func (s *Server) adminRemote(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ok(w, s.fernzugriff())
-}
-
-// adminSource sagt, wo der Quelltext liegt und ob das eine eigene
-// Fundstelle ist oder die Voreinstellung.
-func (s *Server) adminSource() map[string]any {
-	return map[string]any{
-		"url":   s.sourceURL,
-		"eigen": s.SourceURLIstEigen(),
-	}
 }
 
 func (s *Server) adminLibraries(w http.ResponseWriter, r *http.Request) {

@@ -28,19 +28,17 @@ import (
 	"bobcine/internal/scan"
 	"bobcine/internal/store"
 	"bobcine/internal/stream"
-	"bobcine/internal/umgebung"
 	"bobcine/internal/update"
 )
 
 type Server struct {
-	st        *store.Store
-	scanner   *scan.Scanner
-	ff        *stream.FFmpeg
-	tr        *stream.Transcoder
-	live      *stream.Live
-	meta      *meta.Resolver
-	dataDir   string
-	sourceURL string
+	st      *store.Store
+	scanner *scan.Scanner
+	ff      *stream.FFmpeg
+	tr      *stream.Transcoder
+	live    *stream.Live
+	meta    *meta.Resolver
+	dataDir string
 	// fernzugriff gibt den Zustand des Vermittlers, falls einer eingerichtet
 	// ist. Die API kennt den Vermittler nicht — sie fragt nur eine Funktion,
 	// damit das Paket api nichts von Netzwerk-Tunneln wissen muss.
@@ -151,9 +149,6 @@ func New(st *store.Store, sc *scan.Scanner, ff *stream.FFmpeg, tr *stream.Transc
 	if sc != nil && live != nil {
 		sc.Bremse = func() bool { return live.Load().Transcodes > 0 }
 	}
-	// Wer den Quelltext anderswo liegen hat — etwa weil er etwas geändert
-	// hat —, trägt die Stelle über BOBCINE_SOURCE_URL ein. Das ist keine
-	// Höflichkeit, sondern was §13 der AGPL verlangt.
 	// Frühere Fassungen legten gewandelte Untertitel als Datei ab — mit
 	// Zeitstempel des ersten Abspielens. Weg damit, samt Resten.
 	if dataDir != "" {
@@ -171,10 +166,6 @@ func New(st *store.Store, sc *scan.Scanner, ff *stream.FFmpeg, tr *stream.Transc
 	if dataDir != "" && st != nil {
 		st.SetGeholteUntertitel(filepath.Join(dataDir, "untertitel-geholt"))
 	}
-	srv.sourceURL = umgebung.Wert("BOBCINE_SOURCE_URL")
-	if srv.sourceURL == "" {
-		srv.sourceURL = defaultSourceURL
-	}
 	return srv
 }
 
@@ -184,27 +175,6 @@ func (s *Server) SetResolver(r *meta.Resolver) { s.meta = r }
 
 // SetFernzugriff hinterlegt, woher der Zustand des Fernzugriffs kommt.
 func (s *Server) SetFernzugriff(f func() any) { s.fernzugriff = f }
-
-// SourceURL ist die Fundstelle des Quelltexts, wie sie ausgeliefert wird.
-func (s *Server) SourceURL() string { return s.sourceURL }
-
-// SourceURLIstEigen sagt, ob der Betreiber eine eigene Fundstelle
-// eingetragen hat. Ist das nicht so, gilt die Voreinstellung — und die
-// zeigt auf den unveränderten Quelltext, was für eine unveränderte
-// Fassung genau richtig ist.
-//
-// Hier stand vorher eine Warnung, solange die Voreinstellung galt. Das
-// war richtig, als dort ein Platzhalter stand und der Link ins Leere
-// zeigte. Jetzt zeigt er auf etwas Echtes, und eine Warnung, die bei
-// jedem unveränderten Server angeht, lehrt nur, Warnungen zu übersehen.
-func (s *Server) SourceURLIstEigen() bool {
-	return s.sourceURL != defaultSourceURL
-}
-
-// defaultSourceURL ist, wo der unveränderte Quelltext liegt. Wer etwas
-// ändert, muss seine eigene Fassung erreichbar machen — über
-// BOBCINE_SOURCE_URL. Das verlangt §13 der AGPL.
-const defaultSourceURL = "https://github.com/ada462790-beep/bobcine"
 
 // ---------------------------------------------------------------- Routen
 

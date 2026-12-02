@@ -73,12 +73,8 @@ class SessionController(
     var hasFfmpeg: Boolean = true
         private set
 
-    // Lizenz und Fundstelle des Quelltexts, wie der Server sie nennt. Die AGPL
-    // verlangt, dass wer den Dienst benutzt, daran kommt — die Einstellungen
-    // zeigen beides unter „Über Bobcine".
+    // Die Lizenz, wie der Server sie nennt (SPDX-Kennung).
     var license: String = ""
-        private set
-    var sourceUrl: String? = null
         private set
     var lastError: String? = null
         private set
@@ -92,7 +88,6 @@ class SessionController(
 
     private fun noteLicense(hello: Hello) {
         license = hello.license ?: ""
-        sourceUrl = sourceLink(hello.sourceUrl)
         serverSprache = hello.sprache
         serverSprachen = hello.sprachen
     }
@@ -567,20 +562,4 @@ fun clock(seconds: Double): String {
     val m = (total / 60) % 60
     val s = total % 60
     return if (h > 0) "%d:%02d:%02d".format(h, m, s) else "%d:%02d".format(m, s)
-}
-
-/**
- * Die Fundstelle des Quelltexts, aber nur wenn sie eine Web-Adresse ist.
- *
- * Der Server sagt der App, wo ihr Quelltext liegt — das verlangt §13 der
- * AGPL. Nur steht da, was der Betreiber einträgt, und das ist nicht
- * zwangsläufig eine Adresse. Alles andere gibt `null`, dann zeigen die
- * Einstellungen die Zeile gar nicht erst an, statt einen Knopf anzubieten,
- * der etwas Unerwartetes öffnet.
- */
-fun sourceLink(raw: String?): String? {
-    val t = raw?.trim() ?: return null
-    if (!t.startsWith("https://", true) && !t.startsWith("http://", true)) return null
-    val host = t.substringAfter("//").substringBefore('/').substringBefore('?')
-    return if (host.isEmpty()) null else t
 }

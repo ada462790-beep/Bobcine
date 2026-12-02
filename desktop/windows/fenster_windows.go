@@ -273,10 +273,12 @@ func (f *fenster) systemmenue() {
 
 func (f *fenster) ueber() {
 	laufzeit, _ := webviewloader.GetAvailableCoreWebView2BrowserVersionString("")
-	text := fmt.Sprintf("Bobcine for Windows %s\nWebView2 %s\n\nFree software under the GNU Affero General Public License v3.\nWebsite: %s\nSource code: https://github.com/%s", version, laufzeit, webseite, repository)
+	// Lizenz und Drittsoftware liegen im Programmordner (der Installer legt
+	// sie neben Bobcine.exe). Bis v0.1.43 stand hier der Link zum Quelltext.
+	text := fmt.Sprintf("Bobcine for Windows %s\nWebView2 %s\n\n© 2026 The Bobcine authors. All rights reserved.\nProprietary software.\nLicense: LICENSE.txt in the program folder\nThird-party software: THIRD_PARTY.md in the program folder\nWebsite: %s", version, laufzeit, webseite)
 	titel := "About Bobcine"
 	if deutsch() {
-		text = fmt.Sprintf("Bobcine für Windows %s\nWebView2 %s\n\nFreie Software unter der GNU Affero General Public License v3.\nWebseite: %s\nQuelltext: https://github.com/%s", version, laufzeit, webseite, repository)
+		text = fmt.Sprintf("Bobcine für Windows %s\nWebView2 %s\n\n© 2026 Die Bobcine-Autoren. Alle Rechte vorbehalten.\nProprietäre Software.\nLizenz: LICENSE.txt im Programmordner\nDrittsoftware: DRITTSOFTWARE.md im Programmordner\nWebseite: %s", version, laufzeit, webseite)
 		titel = "Über Bobcine"
 	}
 	meldungsfenster(f.hwnd, text, titel, mbOK|mbIconInfo)
