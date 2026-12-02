@@ -148,8 +148,10 @@ services:
       # - BOBCINE_UMWANDLUNG_DIR=/umwandlung
 
       # Optional: Die Verwaltung fragt GitHub ohne Token, ob es eine neue
-      # Fassung gibt. Ein Token braucht es nur, wenn die Updates aus einem
-      # privaten Repository kommen (etwa einem eigenen privaten Fork).
+      # Fassung gibt — im öffentlichen Release-Repository
+      # ada462790-beep/bobcine-releases (ein anderes: BOBCINE_UPDATE_REPO).
+      # Ein Token braucht es nur, wenn die Updates aus einem privaten
+      # Repository kommen.
       # - BOBCINE_GITHUB_TOKEN=github_pat_…
 
       # Updates per Knopfdruck (Verwaltung › Updates) über den

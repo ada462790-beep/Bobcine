@@ -18,6 +18,13 @@
 # Warum hier und nicht auf dem eigenen Rechner: Bobcine bindet SQLite über C
 # ein. Für jede Zielplattform braucht es darum deren C-Übersetzer — und die
 # stehen auf den Maschinen von GitHub ohnehin bereit.
+#
+# Mit dem Geheimnis RELEASE_REPO_TOKEN erscheint jede Veröffentlichung
+# zusätzlich im öffentlichen Release-Repository (Variable RELEASE_REPO,
+# sonst ada462790-beep/bobcine-releases) — nur Programme, Prüfsummen,
+# Unterschrift, Lizenz und Drittsoftware-Liste, kein Quelltext. Server und
+# Windows-App suchen ihre Updates dort; dieses Repository darf dann privat
+# sein. Siehe den Schritt „Ins Release-Repository" unten.
 
 name: Veröffentlichung
 

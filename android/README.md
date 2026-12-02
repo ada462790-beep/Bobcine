@@ -121,7 +121,9 @@ Versions-Tag: `-PbobcineFassung=v1.2.3` oder die Umgebungsvariable
 
 ---
 
-Lizenz: AGPL-3.0-only — siehe [LICENSE](../LICENSE) im Wurzelverzeichnis.
+Lizenz: proprietär, © 2026 Die Bobcine-Autoren, alle Rechte vorbehalten — siehe
+[LICENSE](../LICENSE) im Wurzelverzeichnis. Drittsoftware:
+[DRITTSOFTWARE.md](../DRITTSOFTWARE.md).
 
 ## Sprachen
 
