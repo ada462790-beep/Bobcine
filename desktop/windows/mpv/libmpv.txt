@@ -25,7 +25,7 @@
 # starten: Das veröffentlicht genau die geprüfte DLL. Dann TAG eintragen und
 # LAUF leeren; die Prüfsummen bleiben dieselben.
 
-TAG=libmpv-20261126
+TAG=libmpv-20261202
 LAUF=
-SHA256=a69ec288e7a2d192b09f32622e1905584e25138ad0d0672a531f1e47f6b7a26b
-QUELLEN_SHA256=21757798bcab27db3420f33c47ff8623146a0022a13c14c025df0f7576a875a7
+SHA256=ea0079c914a4ab1a390c280e7e888bbc0ba037f541c66f28fef10232c542be82
+QUELLEN_SHA256=fc7a7de8eeb70005efdfa5720a8a023bded3adcad513ec13b1a55aaffc8a0af7
