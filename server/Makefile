@@ -44,8 +44,8 @@ tidy:
 clean:
 	rm -rf $(BIN) $(RELAY) $(DIST) bobcine-data
 
-# Vom Wurzelverzeichnis aus bauen, damit LICENSE mit ins Abbild kommt —
-# die AGPL verlangt, dass der Lizenztext jede Kopie begleitet.
+# Vom Wurzelverzeichnis aus bauen, damit LICENSE und die Liste der
+# Drittsoftware mit ins Abbild kommen.
 docker:
 	docker build -f Dockerfile -t bobcine:$(VERSION) -t bobcine:latest ..
 	docker build -f Dockerfile.relay -t bobcine-relay:$(VERSION) -t bobcine-relay:latest ..
@@ -66,8 +66,9 @@ docker:
 ZIG := $(shell command -v zig 2>/dev/null)
 
 # Gebaut wird in einen eigenen Ordner je Plattform, und daraus wird ein
-# Paket mit Lizenz und Lesemich. Eine nackte Binärdatei weiterzugeben wäre
-# gegen die AGPL: der Lizenztext muss jede Kopie begleiten.
+# Paket mit Lizenz, Drittsoftware-Liste und Lesemich. Eine nackte
+# Binärdatei wäre gegen die Lizenzen der eingebauten Bibliotheken (MIT,
+# BSD): deren Hinweise müssen jede Kopie begleiten.
 define build_target
 	@echo "→ $(1)/$(2)"
 	@mkdir -p $(DIST)/$(BIN)-$(1)-$(2)
@@ -75,7 +76,7 @@ define build_target
 		go build $(GOFLAGS) -ldflags "$(LDFLAGS)" -o $(DIST)/$(BIN)-$(1)-$(2)/$(BIN)$(4) ./cmd/bobcine
 	@GOOS=$(1) GOARCH=$(2) CGO_ENABLED=0 \
 		go build $(GOFLAGS) -ldflags "$(LDFLAGS)" -o $(DIST)/$(BIN)-$(1)-$(2)/$(RELAY)$(4) ./cmd/bobcine-relay
-	@cp ../LICENSE ../README.md $(DIST)/$(BIN)-$(1)-$(2)/
+	@cp ../LICENSE ../README.md ../THIRD_PARTY.md ../DRITTSOFTWARE.md $(DIST)/$(BIN)-$(1)-$(2)/
 	@cd $(DIST) && tar czf $(BIN)-$(1)-$(2).tar.gz $(BIN)-$(1)-$(2) && rm -rf $(BIN)-$(1)-$(2)
 endef
 

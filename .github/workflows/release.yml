@@ -183,9 +183,9 @@ jobs:
             -ldflags "-s -w -X main.version=${VERSION:-dev}" \
             -o "bobcine-relay${ENDUNG}" ./cmd/bobcine-relay
 
-      # Nicht die nackte Binärdatei hochladen: die AGPL verlangt, dass der
-      # Lizenztext jede Kopie begleitet. Wer hier etwas herunterlädt, soll
-      # im selben Paket sehen, was er darf.
+      # Nicht die nackte Binärdatei hochladen: Lizenz (EULA) und die Hinweise
+      # der eingebauten Bibliotheken (MIT, BSD) begleiten jede Kopie. Wer hier
+      # etwas herunterlädt, soll im selben Paket sehen, was er darf.
       - name: Paket schnüren
         if: env.AUSLASSEN != '1'
         shell: bash
@@ -194,7 +194,7 @@ jobs:
           mkdir "$PAKET"
           mv "server/bobcine${ENDUNG}" "$PAKET/"
           mv "server/bobcine-relay${ENDUNG}" "$PAKET/"
-          cp LICENSE LICENSE-EXCEPTIONS README.md THIRD_PARTY.md DRITTSOFTWARE.md "$PAKET/"
+          cp LICENSE README.md THIRD_PARTY.md DRITTSOFTWARE.md "$PAKET/"
           # Dasselbe noch einmal unter den alten Namen (siehe oben): Ein
           # Server mit einer Bobine-Fassung sucht bobine-<ziel> und darin die
           # Datei „bobine", einer mit einer Lumen-Fassung lumen-<ziel> mit
@@ -204,7 +204,7 @@ jobs:
             mkdir "$ALT"
             cp "$PAKET/bobcine${ENDUNG}" "$ALT/${N}${ENDUNG}"
             cp "$PAKET/bobcine-relay${ENDUNG}" "$ALT/${N}-relay${ENDUNG}"
-            cp LICENSE LICENSE-EXCEPTIONS README.md THIRD_PARTY.md DRITTSOFTWARE.md "$ALT/"
+            cp LICENSE README.md THIRD_PARTY.md DRITTSOFTWARE.md "$ALT/"
           done
           for P in "$PAKET" "bobine-${ZIEL}" "lumen-${ZIEL}"; do
             if [ "$ENDUNG" = ".exe" ]; then
