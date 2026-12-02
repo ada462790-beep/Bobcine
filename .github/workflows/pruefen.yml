@@ -154,9 +154,9 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
-      # Die AGPL verlangt, dass der Lizenztext jede Kopie begleitet und
-      # dass erkennbar ist, unter welcher Lizenz eine Datei steht. Eine
-      # neue Datei ohne Kopfzeile rutscht sonst unbemerkt durch.
+      # Jede eigene Quelldatei sagt, wem sie gehört und dass sie nicht frei
+      # ist. Eine neue Datei ohne Kopfzeile — oder eine mit dem alten
+      # AGPL-Kopf aus einer Zeit vor v0.1.44 — rutscht sonst unbemerkt durch.
       - name: Kopfzeilen
         run: |
           python3 - <<'PY'
@@ -174,11 +174,11 @@ jobs:
                       pfad = os.path.join(wurzel, d)
                       gesamt += 1
                       kopf = open(pfad, encoding='utf-8', errors='replace').read(900)
-                      if 'SPDX-License-Identifier' not in kopf:
+                      if 'SPDX-License-Identifier: LicenseRef-Bobcine-Proprietary' not in kopf:
                           ohne.append(pfad)
           print(f"{gesamt - len(ohne)} von {gesamt} Quelldateien tragen die Kopfzeile")
           if ohne:
-              print("Ohne Kopfzeile:")
+              print("Ohne proprietäre Kopfzeile:")
               for p in ohne:
                   print(" ", p)
               sys.exit(1)
@@ -187,7 +187,20 @@ jobs:
       - name: LICENSE vorhanden und vollständig
         run: |
           test -f LICENSE || { echo "LICENSE fehlt"; exit 1; }
-          grep -q "GNU AFFERO GENERAL PUBLIC LICENSE" LICENSE \
-            || { echo "LICENSE ist nicht die AGPL"; exit 1; }
-          grep -q "Remote Network Interaction" LICENSE \
-            || { echo "§13 fehlt — das ist der Paragraph, wegen dem wir die AGPL haben"; exit 1; }
+          grep -q "Alle Rechte vorbehalten" LICENSE \
+            || { echo "LICENSE ist nicht die proprietäre Bobcine-Lizenz"; exit 1; }
+          grep -q "All rights reserved" LICENSE \
+            || { echo "Die englische Fassung der Lizenz fehlt"; exit 1; }
+          test -f DRITTSOFTWARE.md || { echo "DRITTSOFTWARE.md fehlt"; exit 1; }
+          # Nichts mehr, was eine fremde Fassung freigibt: die Zusatzrechte
+          # und die Beitragsvereinbarung gehörten zur AGPL.
+          for d in LICENSE-EXCEPTIONS CLA.md .github/workflows/cla.yml; do
+            test ! -e "$d" || { echo "$d gehört zur alten AGPL-Fassung"; exit 1; }
+          done
+
+      - name: Kein AGPL-Kopf im eigenen Code
+        run: |
+          if grep -rIl --exclude-dir=vendor --exclude-dir=.git --exclude-dir=build \
+               'SPDX-License-Identifier: AG[P]L' . ; then
+            echo "Diese Dateien tragen noch den AGPL-Kopf"; exit 1
+          fi

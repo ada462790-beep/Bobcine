@@ -1,7 +1,8 @@
 #!/bin/sh
 # Bobcine — eigener Streaming-Server fürs Heimnetz.
-# Copyright (C) 2026 Die Bobcine-Autoren
-# SPDX-License-Identifier: AGPL-3.0-only
+# Copyright (C) 2026 Die Bobcine-Autoren. Alle Rechte vorbehalten.
+# Proprietär – siehe LICENSE.
+# SPDX-License-Identifier: LicenseRef-Bobcine-Proprietary
 #
 # Startet Bobcine im Container — mit den Rechten, die zum Datenordner passen.
 #

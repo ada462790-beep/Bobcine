@@ -1,6 +1,7 @@
 # Bobcine — eigener Streaming-Server fürs Heimnetz.
-# Copyright (C) 2026 Die Bobcine-Autoren
-# SPDX-License-Identifier: AGPL-3.0-only
+# Copyright (C) 2026 Die Bobcine-Autoren. Alle Rechte vorbehalten.
+# Proprietär – siehe LICENSE.
+# SPDX-License-Identifier: LicenseRef-Bobcine-Proprietary
 #
 # Welche libmpv in den Installer von Bobcine für Windows kommt (laden.sh)
 # und welches Quellenarchiv dazugehört (tools/mpv_quellen.sh).

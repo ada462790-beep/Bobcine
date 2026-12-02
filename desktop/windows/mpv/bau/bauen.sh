@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Bobcine — eigener Streaming-Server fürs Heimnetz.
-# Copyright (C) 2026 Die Bobcine-Autoren
-# SPDX-License-Identifier: AGPL-3.0-only
+# Copyright (C) 2026 Die Bobcine-Autoren. Alle Rechte vorbehalten.
+# Proprietär – siehe LICENSE.
+# SPDX-License-Identifier: LicenseRef-Bobcine-Proprietary
 #
 # Baut libmpv-2.dll für Windows x86-64 selbst — aus genau den Quellen in
 # pakete.txt, mit dem MinGW-w64-GCC aus einem festen Debian-Stand — und legt

@@ -2,7 +2,7 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <!--
   Bobcine — eigener Streaming-Server fürs Heimnetz.
-  SPDX-License-Identifier: AGPL-3.0-only
+  SPDX-License-Identifier: LicenseRef-Bobcine-Proprietary
 
   Datenschutz-Angaben für Apple TV (Ziel „BobcineTV“). Den freien Speicher fragt die TV-App nicht ab (Downloads.freierPlatz ist auf tvOS ausgeblendet); attributesOfItem steckt in BobcineKit und ist mit übersetzt.
 
