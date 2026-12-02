@@ -131,7 +131,7 @@ func alterInstaller(t *testing.T, name, praefix string) {
 	var s *httptest.Server
 	s = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
-		case "/repos/" + repository + "/releases/latest":
+		case "/repos/" + standardRepository + "/releases/latest":
 			fmt.Fprintf(w, `{"tag_name":"v0.6.0","assets":[{"name":%q,"browser_download_url":%q},
 				{"name":"pruefsummen.txt","browser_download_url":%q},{"name":"pruefsummen.txt.sig","browser_download_url":%q}]}`,
 				name, s.URL+"/dl/i", s.URL+"/dl/s", s.URL+"/dl/g")
@@ -144,7 +144,7 @@ func alterInstaller(t *testing.T, name, praefix string) {
 		}
 	}))
 	defer s.Close()
-	u := &Aktualisierer{Repo: repository, Version: "0.5.0", API: s.URL}
+	u := &Aktualisierer{Repo: standardRepository, Version: "0.5.0", API: s.URL}
 	v, err := u.Neueste(context.Background())
 	if err != nil || !v.HatInstaller() {
 		t.Fatalf("%+v %v", v, err)

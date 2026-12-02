@@ -374,3 +374,21 @@ func TestAktualisiererImFenster(t *testing.T) {
 		t.Fatalf("nächste Nacht: %q, %d Aufrufe", a, f.aufrufe.Load())
 	}
 }
+
+// Die Update-Prüfung sieht im öffentlichen Release-Repository nach, mit
+// dem früheren Code-Repository als Ersatz. BOBCINE_UPDATE_REPO nimmt ein
+// anderes (ohne Ersatz); eine unbrauchbare Angabe legt nichts still.
+func TestUpdateRepoEinstellbar(t *testing.T) {
+	t.Setenv("BOBCINE_UPDATE_REPO", "")
+	if r, e := updateRepo(); r != StandardUpdateRepo || len(e) != 1 || e[0] != "ada462790-beep/bobcine" {
+		t.Fatalf("Vorgabe: %s %v", r, e)
+	}
+	t.Setenv("BOBCINE_UPDATE_REPO", "jemand/eigene-releases")
+	if r, e := updateRepo(); r != "jemand/eigene-releases" || e != nil {
+		t.Fatalf("eigenes: %s %v", r, e)
+	}
+	t.Setenv("BOBCINE_UPDATE_REPO", "https://github.com/x/y")
+	if r, _ := updateRepo(); r != StandardUpdateRepo {
+		t.Fatalf("unbrauchbare Angabe: %s", r)
+	}
+}

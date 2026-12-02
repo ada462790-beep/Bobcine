@@ -57,7 +57,10 @@ type Release struct {
 	URL       string    `json:"url"` // die Seite zum Lesen
 	Published time.Time `json:"published"`
 	Notizen   string    `json:"notizen,omitempty"`
-	assets    map[string]asset
+	// Repo: wo sie gefunden wurde (owner/name) — das Release-Repository
+	// oder, solange es das noch nicht gibt, eines aus Pruefer.Ersatz.
+	Repo   string `json:"repo"`
+	assets map[string]asset
 }
 
 type asset struct {
@@ -66,7 +69,13 @@ type asset struct {
 }
 
 type Pruefer struct {
-	Repo    string // owner/name
+	Repo string // owner/name
+	// Ersatz: weitere Repositories, falls es unter Repo (noch) keine
+	// Veröffentlichung gibt (GitHub antwortet 404). So findet ein Server
+	// seine Updates auch dann, wenn das öffentliche Release-Repository
+	// noch nicht angelegt ist und die Fassungen noch im Code-Repository
+	// erscheinen.
+	Ersatz  []string
 	Version string // die laufende, ohne „v"
 	Token   string // nur bei einem privaten Repository (etwa einem privaten Fork); sonst leer
 	HTTP    *http.Client
@@ -105,8 +114,8 @@ func (p *Pruefer) anfrage(ctx context.Context, url, accept string) (*http.Respon
 		resp.Body.Close()
 		// Ein öffentliches Repository braucht kein Token. 404 heisst dann:
 		// noch keine Veröffentlichung — oder doch ein privates (Fork).
-		return nil, errors.New("Auf GitHub gibt es zu " + p.Repo + " noch keine Veröffentlichung. " +
-			"Ist das Repository privat (etwa ein eigener Fork), braucht Bobcine ein Token (BOBCINE_GITHUB_TOKEN)")
+		return nil, fehltErr{errors.New("Auf GitHub gibt es zu " + p.Repo + " noch keine Veröffentlichung. " +
+			"Ist das Repository privat (etwa ein eigener Fork), braucht Bobcine ein Token (BOBCINE_GITHUB_TOKEN)")}
 	}
 	// 403 mit aufgebrauchtem Kontingent ist kein kaputtes Token, sondern
 	// „zu oft gefragt" — das soll nicht als „Token ungültig" erscheinen.
@@ -135,7 +144,11 @@ func (p *Pruefer) anfrage(ctx context.Context, url, accept string) (*http.Respon
 			grund = "Das Token gilt, sieht das Repository aber nicht: Beim Erstellen unter „Repository access“ das Repository " +
 				p.Repo + " auswählen und bei „Contents“ Lesezugriff geben — oder ein klassisches Token mit dem Bereich „repo“ nehmen."
 		}
-		return nil, fmt.Errorf("%w (GitHub antwortet %d). %s", ErrTokenUngueltig, resp.StatusCode, grund)
+		err := fmt.Errorf("%w (GitHub antwortet %d). %s", ErrTokenUngueltig, resp.StatusCode, grund)
+		if resp.StatusCode == 404 {
+			return nil, fehltErr{err}
+		}
+		return nil, err
 	}
 	if resp.StatusCode/100 != 2 {
 		resp.Body.Close()
@@ -155,8 +168,36 @@ var ErrTokenUngueltig = errors.New("GitHub nimmt das Token nicht an — es ist a
 	"Wer nicht Besitzer des Repositorys ist, braucht ein klassisches Token mit dem Bereich „repo“ (feingranulare Tokens gelten nur für eigene Repositories). " +
 	"In der Verwaltung unter „Updates“ ein neues eintragen")
 
-// Neueste fragt GitHub nach der neuesten Veröffentlichung.
+// fehltErr: GitHub kennt unter diesem Repository nichts (404). Nur dann
+// versucht Neueste die Ersatz-Repositories.
+type fehltErr struct{ error }
+
+func (e fehltErr) Unwrap() error { return e.error }
+
+// Neueste fragt GitHub nach der neuesten Veröffentlichung — erst unter
+// Repo, dann, falls es dort keine gibt, unter den Ersatz-Repositories.
+// Schlägt alles fehl, gilt der Fehler des ersten.
 func (p *Pruefer) Neueste(ctx context.Context) (*Release, error) {
+	var erster error
+	for _, repo := range append([]string{p.Repo}, p.Ersatz...) {
+		q := *p
+		q.Repo = repo
+		r, err := q.neuesteVon(ctx)
+		if err == nil {
+			return r, nil
+		}
+		if erster == nil {
+			erster = err
+		}
+		var f fehltErr
+		if !errors.As(err, &f) {
+			break
+		}
+	}
+	return nil, erster
+}
+
+func (p *Pruefer) neuesteVon(ctx context.Context) (*Release, error) {
 	resp, err := p.anfrage(ctx, p.api()+"/repos/"+p.Repo+"/releases/latest", "application/vnd.github+json")
 	if err != nil {
 		return nil, err
@@ -178,7 +219,7 @@ func (p *Pruefer) Neueste(ctx context.Context) (*Release, error) {
 		return nil, err
 	}
 	r := &Release{Version: strings.TrimPrefix(d.TagName, "v"), Tag: d.TagName, URL: d.HTMLURL,
-		Published: d.PublishedAt, Notizen: d.Body, assets: map[string]asset{}}
+		Published: d.PublishedAt, Notizen: d.Body, Repo: p.Repo, assets: map[string]asset{}}
 	for _, a := range d.Assets {
 		r.assets[a.Name] = asset{name: a.Name, browserURL: a.DL, apiURL: a.URL, size: a.Size}
 	}

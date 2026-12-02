@@ -237,6 +237,43 @@ func TestOhneVeroeffentlichungErklaert(t *testing.T) {
 	}
 }
 
+// Gibt es das Release-Repository noch nicht (404), findet der Server die
+// Fassung im früheren Repository; gibt es beides nicht, nennt die Meldung
+// das erste. Ein anderer Fehler (Kontingent) versucht kein Ersatz-Repository.
+func TestErsatzRepository(t *testing.T) {
+	var gefragt []string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		gefragt = append(gefragt, r.URL.Path)
+		switch r.URL.Path {
+		case "/repos/alt/code/releases/latest":
+			fmt.Fprint(w, `{"tag_name":"v0.1.44","html_url":"https://example.invalid/alt/code/releases/tag/v0.1.44","assets":[]}`)
+		case "/repos/voll/kontingent/releases/latest":
+			w.Header().Set("X-RateLimit-Remaining", "0")
+			w.WriteHeader(403)
+		default:
+			w.WriteHeader(404)
+		}
+	}))
+	defer srv.Close()
+
+	p := &Pruefer{Repo: "neu/releases", Ersatz: []string{"alt/code"}, Version: "0.1.43", API: srv.URL}
+	rel, err := p.Neueste(context.Background())
+	if err != nil || rel.Version != "0.1.44" || rel.Repo != "alt/code" {
+		t.Fatalf("Ersatz nicht genommen: %+v %v", rel, err)
+	}
+
+	p = &Pruefer{Repo: "neu/releases", Ersatz: []string{"gibts/nicht"}, Version: "0.1.43", API: srv.URL}
+	if _, err := p.Neueste(context.Background()); err == nil || !strings.Contains(err.Error(), "neu/releases") {
+		t.Fatalf("Meldung soll das erste Repository nennen: %v", err)
+	}
+
+	gefragt = nil
+	p = &Pruefer{Repo: "voll/kontingent", Ersatz: []string{"alt/code"}, Version: "0.1.43", API: srv.URL}
+	if _, err := p.Neueste(context.Background()); !errors.Is(err, ErrKontingent) || len(gefragt) != 1 {
+		t.Fatalf("bei aufgebrauchtem Kontingent kein Ersatz: %v, gefragt %v", err, gefragt)
+	}
+}
+
 func TestEinsetzenTauschtDatei(t *testing.T) {
 	// Einsetzen arbeitet auf os.Executable — das ist hier der Testlauf.
 	// Darum nur der Kern: Umbenennen in dieselbe Richtung mit kopieren().

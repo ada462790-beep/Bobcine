@@ -436,7 +436,7 @@ func githubAttrappe(t *testing.T, tag string, installer []byte, verfaelschen str
 	var s *httptest.Server
 	s = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
-		case "/repos/" + repository + "/releases/latest":
+		case "/repos/" + standardRepository + "/releases/latest":
 			fmt.Fprintf(w, `{"tag_name":%q,"html_url":"https://github.com/x/releases/%s","assets":[
 				{"name":%q,"browser_download_url":%q},
 				{"name":"pruefsummen.txt","browser_download_url":%q},
@@ -462,7 +462,7 @@ func TestInstallerLaden(t *testing.T) {
 		ok           bool
 	}{{"", true}, {"installer", false}, {"unterschrift", false}, {"fassung", false}} {
 		s, aufraeumen := githubAttrappe(t, "v0.5.0", installer, f.verfaelschen)
-		u := &Aktualisierer{Repo: repository, Version: "0.4.0", API: s.URL}
+		u := &Aktualisierer{Repo: standardRepository, Version: "0.4.0", API: s.URL}
 		v, err := u.Neueste(context.Background())
 		if err != nil || v.Version != "0.5.0" || !v.HatInstaller() {
 			t.Fatalf("Neueste: %+v %v", v, err)
@@ -656,5 +656,40 @@ func TestUnsichereUrspruenge(t *testing.T) {
 	}
 	if len(UnsichereUrspruenge(nil)) != 0 {
 		t.Error("ohne Server soll nichts dabei sein")
+	}
+}
+
+// Gibt es das Release-Repository noch nicht (404), findet die App die
+// Fassung im früheren Repository; ein anderer Fehler versucht nichts weiter.
+func TestUpdateErsatzRepository(t *testing.T) {
+	var gefragt []string
+	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		gefragt = append(gefragt, r.URL.Path)
+		switch r.URL.Path {
+		case "/repos/alt/code/releases/latest":
+			fmt.Fprint(w, `{"tag_name":"v0.1.44","assets":[]}`)
+		case "/repos/kaputt/server/releases/latest":
+			w.WriteHeader(500)
+		default:
+			w.WriteHeader(404)
+		}
+	}))
+	defer s.Close()
+	u := &Aktualisierer{Repo: "neu/releases", Ersatz: []string{"alt/code"}, Version: "0.1.43", API: s.URL}
+	if v, err := u.Neueste(context.Background()); err != nil || v.Version != "0.1.44" {
+		t.Fatalf("Ersatz nicht genommen: %+v %v", v, err)
+	}
+	gefragt = nil
+	u = &Aktualisierer{Repo: "kaputt/server", Ersatz: []string{"alt/code"}, Version: "0.1.43", API: s.URL}
+	if _, err := u.Neueste(context.Background()); err == nil || len(gefragt) != 1 {
+		t.Fatalf("bei 500 kein Ersatz: %v, gefragt %v", err, gefragt)
+	}
+	t.Setenv("BOBCINE_UPDATE_REPO", "jemand/eigene-releases")
+	if r, e := updateRepository(); r != "jemand/eigene-releases" || e != nil {
+		t.Fatalf("BOBCINE_UPDATE_REPO: %s %v", r, e)
+	}
+	t.Setenv("BOBCINE_UPDATE_REPO", "kein repo")
+	if r, _ := updateRepository(); r != standardRepository {
+		t.Fatalf("unbrauchbare Angabe: %s", r)
 	}
 }

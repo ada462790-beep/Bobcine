@@ -82,7 +82,7 @@ func NeueApp(host Host, ordner, lokal string) (*App, error) {
 		ordner: ordner,
 		lokal:  lokal,
 		http:   &http.Client{Timeout: 10 * time.Second},
-		upd:    &Aktualisierer{Repo: repository, Version: version},
+		upd:    neuerAktualisierer(),
 	}, nil
 }
 
