@@ -11,8 +11,8 @@
 # Commit je Paket aus desktop/windows/mpv/bau/pakete.txt), das Bau-Skript
 # und das Verzeichnis der Werkzeuge. Dieses Archiv wird hier nur geholt,
 # gegen QUELLEN_SHA256 aus desktop/windows/mpv/libmpv.txt geprüft und
-# umbenannt. Die GPL verlangt, dass dieser Quelltext mit der DLL angeboten
-# wird.
+# umbenannt. Die LGPL verlangt, dass dieser Quelltext mit der DLL angeboten
+# wird (die DLL ist eine LGPL-Fassung, siehe desktop/windows/mpv/bau/bauen.sh).
 #
 # Aufruf: tools/mpv_quellen.sh FASSUNG AUSGABE.tar.xz
 # Braucht gh (GH_TOKEN) und sha256sum. Läuft in GitHub Actions (quellen.yml).

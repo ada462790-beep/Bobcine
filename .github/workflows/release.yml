@@ -195,6 +195,7 @@ jobs:
           mv "server/bobcine${ENDUNG}" "$PAKET/"
           mv "server/bobcine-relay${ENDUNG}" "$PAKET/"
           cp LICENSE README.md THIRD_PARTY.md DRITTSOFTWARE.md "$PAKET/"
+          cp -R lizenztexte "$PAKET/"
           # Dasselbe noch einmal unter den alten Namen (siehe oben): Ein
           # Server mit einer Bobine-Fassung sucht bobine-<ziel> und darin die
           # Datei „bobine", einer mit einer Lumen-Fassung lumen-<ziel> mit
@@ -205,6 +206,7 @@ jobs:
             cp "$PAKET/bobcine${ENDUNG}" "$ALT/${N}${ENDUNG}"
             cp "$PAKET/bobcine-relay${ENDUNG}" "$ALT/${N}-relay${ENDUNG}"
             cp LICENSE README.md THIRD_PARTY.md DRITTSOFTWARE.md "$ALT/"
+            cp -R lizenztexte "$ALT/"
           done
           for P in "$PAKET" "bobine-${ZIEL}" "lumen-${ZIEL}"; do
             if [ "$ENDUNG" = ".exe" ]; then
@@ -353,6 +355,11 @@ jobs:
           test -f "$NEU" || { echo "::error::$NEU fehlt"; ls -l; exit 1; }
           cp -- "$NEU" "Bobine-Setup-${FASSUNG#v}-windows-x64.exe"
           cp -- "$NEU" "Lumen-Setup-${FASSUNG#v}-windows-x64.exe"
+      # Lizenz (EULA) und Drittsoftware hängen an jeder Veröffentlichung —
+      # die Apps verlinken sie unter „Über Bobcine" über
+      # …/releases/latest/download/<Datei> im Release-Repository.
+      - name: Lizenz und Drittsoftware beilegen
+        run: cp LICENSE dateien/LICENSE.txt && cp DRITTSOFTWARE.md THIRD_PARTY.md dateien/
       # Die ersten Zeilen nennen die Fassung. Sie stehen damit unter der
       # Unterschrift: eine ältere Veröffentlichung lässt sich nicht unter
       # neuem Tag wieder einspielen (internal/update, PruefeSummen). Die
@@ -397,3 +404,45 @@ jobs:
           target_commitish: ${{ github.sha }}
           files: dateien/*
           generate_release_notes: true
+
+      # Das öffentliche Release-Repository: dieselben Dateien samt
+      # Prüfsummen und Unterschrift, aber kein Quelltext. Server und
+      # Windows-App suchen ihre Updates dort (StandardUpdateRepo), und es
+      # bleibt erreichbar, wenn dieses Repository privat ist. Nur mit dem
+      # Geheimnis RELEASE_REPO_TOKEN (feingranulares Token mit „Contents:
+      # Read and write" auf genau das Release-Repository); ohne bleibt
+      # alles wie bisher. Das Release-Repository braucht mindestens einen
+      # Commit (etwa ein README), sonst lässt sich kein Tag anlegen.
+      - name: Ins Release-Repository
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_REPO_TOKEN }}
+          QUELL_TOKEN: ${{ github.token }}
+          ZIEL_REPO: ${{ vars.RELEASE_REPO || 'ada462790-beep/bobcine-releases' }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "Kein RELEASE_REPO_TOKEN — veröffentlicht nur in $GITHUB_REPOSITORY."
+            exit 0
+          fi
+          # Die Notizen von hier übernehmen: Die Verwaltung zeigt sie bei
+          # einem Update an.
+          GH_TOKEN="$QUELL_TOKEN" gh release view "$FASSUNG" -R "$GITHUB_REPOSITORY" --json body --jq .body > "$RUNNER_TEMP/notizen.md"
+          {
+            echo
+            echo "---"
+            echo "Lizenz: LICENSE.txt · Drittsoftware: DRITTSOFTWARE.md (deutsch), THIRD_PARTY.md (English)."
+            echo "Quelltext der GPL/LGPL-Bestandteile (FFmpeg im Docker-Abbild, libmpv der Windows-App):"
+            echo "bobcine-$FASSUNG-gpl-quellen.tar und bobcine-$FASSUNG-libmpv-quellen.tar.xz (kommen nach)."
+          } >> "$RUNNER_TEMP/notizen.md"
+          if gh release view "$FASSUNG" -R "$ZIEL_REPO" > /dev/null 2>&1; then
+            gh release upload "$FASSUNG" dateien/* --clobber -R "$ZIEL_REPO"
+          else
+            # „Latest" nur für die höchste Fassung — ein nachgeschobener
+            # alter Tag soll Server und Apps nicht zurücksetzen.
+            hoechste=$({ gh release list -R "$ZIEL_REPO" --limit 200 --json tagName --jq '.[].tagName'; echo "$FASSUNG"; } \
+              | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -1)
+            latest=false
+            [ "$hoechste" = "$FASSUNG" ] && latest=true
+            gh release create "$FASSUNG" dateien/* -R "$ZIEL_REPO" --title "Bobcine $FASSUNG" \
+              --notes-file "$RUNNER_TEMP/notizen.md" --latest="$latest"
+          fi
+          echo "Veröffentlicht in $ZIEL_REPO: https://github.com/$ZIEL_REPO/releases/tag/$FASSUNG" >> "$GITHUB_STEP_SUMMARY"

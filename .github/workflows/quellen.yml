@@ -1,8 +1,15 @@
 # Quelltext der GPL- und LGPL-Pakete im Docker-Abbild (FFmpeg, BusyBox …)
-# und der libmpv im Installer der Windows-App als Dateien an die
-# Veröffentlichung hängen. Die GPL verlangt, dass dieser
-# Quelltext mit dem Abbild angeboten wird. Das Abbild selbst wird dadurch
+# und der libmpv im Installer der Windows-App (LGPL) als Dateien an die
+# Veröffentlichung hängen. GPL und LGPL verlangen, dass dieser Quelltext
+# mit Abbild und Installer angeboten wird. Das Abbild selbst wird dadurch
 # nicht grösser — das Archiv liegt nur auf GitHub.
+#
+# Bobcine selbst ist proprietär; sein Quelltext ist hier nicht dabei. Das
+# Angebot muss aber öffentlich erreichbar sein, auch wenn das
+# Code-Repository privat ist: Mit dem Geheimnis RELEASE_REPO_TOKEN kommen
+# die Archive zusätzlich an dieselbe Veröffentlichung im öffentlichen
+# Release-Repository (Variable RELEASE_REPO, sonst
+# ada462790-beep/bobcine-releases).
 name: GPL-Quellen
 
 on:
@@ -11,6 +18,9 @@ on:
       version:
         type: string
         required: true
+    secrets:
+      RELEASE_REPO_TOKEN:
+        required: false
   workflow_dispatch:
     inputs:
       version:
@@ -37,7 +47,7 @@ jobs:
       - name: Quellen sammeln
         run: |
           tools/gpl_quellen.sh "ghcr.io/${GITHUB_REPOSITORY_OWNER}/bobcine:${V}" "$V" "bobcine-${V}-gpl-quellen.tar"
-      # Die libmpv-2.dll im Installer der Windows-App (GPL-3.0-or-later):
+      # Die libmpv-2.dll im Installer der Windows-App (LGPL-3.0-or-later):
       # genau die Quellen, aus denen libmpv.yml sie gebaut hat (Archiv aus
       # demselben Lauf, Prüfsumme in desktop/windows/mpv/libmpv.txt).
       - name: libmpv-Quellen (Windows-App)
@@ -48,3 +58,21 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh release upload "$V" "bobcine-${V}-gpl-quellen.tar" "bobcine-${V}-libmpv-quellen.tar.xz" --clobber -R "$GITHUB_REPOSITORY"
+      # Dasselbe an die Veröffentlichung im öffentlichen Release-Repository —
+      # nur mit dem Geheimnis RELEASE_REPO_TOKEN. Die legt release.yml an;
+      # läuft das noch (Mac-Bau), wird hier bis zu einer Stunde gewartet.
+      - name: Ans Release-Repository hängen
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_REPO_TOKEN }}
+          ZIEL_REPO: ${{ vars.RELEASE_REPO || 'ada462790-beep/bobcine-releases' }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "Kein RELEASE_REPO_TOKEN — die Quellen hängen nur an der Veröffentlichung in $GITHUB_REPOSITORY."
+            exit 0
+          fi
+          for i in $(seq 60); do
+            gh release view "$V" -R "$ZIEL_REPO" > /dev/null 2>&1 && break
+            [ "$i" = 60 ] && { echo "::error::Keine Veröffentlichung $V in $ZIEL_REPO"; exit 1; }
+            sleep 60
+          done
+          gh release upload "$V" "bobcine-${V}-gpl-quellen.tar" "bobcine-${V}-libmpv-quellen.tar.xz" --clobber -R "$ZIEL_REPO"

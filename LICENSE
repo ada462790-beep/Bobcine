@@ -73,7 +73,7 @@ TEIL A – DEUTSCH (massgebend)
     c) die Software zurückzuentwickeln, zu dekompilieren oder zu
        disassemblieren – ausser soweit das Gesetz dies trotz dieses Verbots
        ausdrücklich erlaubt (zum Beispiel zur Herstellung der
-       Interoperabilität nach Art. 21 URG);
+       Interoperabilität nach Art. 21 URG) oder Ziffer 5.2 es erlaubt;
     d) Lizenz-, Bezahl- oder Kopierschutzprüfungen zu umgehen, zu entfernen,
        zu deaktivieren oder zu manipulieren, oder dabei zu helfen;
     e) die Software oder Teile davon weiterzugeben, zu verkaufen, zu
@@ -95,11 +95,20 @@ TEIL A – DEUTSCH (massgebend)
 
 5. Drittsoftware
 
-    Die Software enthält Bestandteile von Dritten. Welche das sind, unter
+5.1 Die Software enthält Bestandteile von Dritten. Welche das sind, unter
     welcher Lizenz sie stehen und wo du deren Quelltext bekommst, steht in
-    DRITTSOFTWARE.md (deutsch) und THIRD_PARTY.md (englisch). Wo eine
-    Drittlizenz (etwa die GNU LGPL oder GPL) dir für ihren Bestandteil mehr
-    Rechte gibt, gehen diese Rechte für diesen Bestandteil vor.
+    DRITTSOFTWARE.md (deutsch) und THIRD_PARTY.md (englisch); die Texte der
+    GNU-Lizenzen und der Apache-Lizenz liegen im Ordner „lizenztexte“. Wo
+    eine Drittlizenz (etwa die GNU LGPL oder GPL) dir für ihren Bestandteil
+    mehr Rechte gibt, gehen diese Rechte für diesen Bestandteil vor.
+
+5.2 Insbesondere enthält Bobcine für Windows die Bibliothek libmpv
+    (libmpv-2.dll) unter der GNU Lesser General Public License. Abweichend
+    von Ziffer 3 darfst du diese Bibliothek durch eine eigene, veränderte
+    Fassung ersetzen und Bobcine für Windows mit ihr benutzen, und du darfst
+    Bobcine für Windows zurückentwickeln, soweit das zur Fehlersuche bei
+    solchen Änderungen nötig ist. Den Quelltext der Bibliothek erhältst du
+    wie in DRITTSOFTWARE.md beschrieben.
 
 6. Gewährleistung
 
@@ -196,7 +205,7 @@ PART B – ENGLISH (translation)
     c) reverse engineer, decompile or disassemble the Software – except to
        the extent that applicable law expressly permits this despite this
        prohibition (for example to achieve interoperability under Art. 21
-       of the Swiss Copyright Act);
+       of the Swiss Copyright Act) or section 5.2 permits it;
     d) circumvent, remove, disable or tamper with license, payment or copy
        protection checks, or help anyone do so;
     e) distribute, sell, give away, publish, offer for download, rent, lend
@@ -217,11 +226,20 @@ PART B – ENGLISH (translation)
 
 5. Third-party software
 
-    The Software contains third-party components. Which they are, which
+5.1 The Software contains third-party components. Which they are, which
     license they are under and where to get their source code is listed in
-    DRITTSOFTWARE.md (German) and THIRD_PARTY.md (English). Where a
-    third-party license (such as the GNU LGPL or GPL) grants you more rights
-    for its component, those rights take precedence for that component.
+    DRITTSOFTWARE.md (German) and THIRD_PARTY.md (English); the texts of the
+    GNU licenses and the Apache License are in the folder "lizenztexte".
+    Where a third-party license (such as the GNU LGPL or GPL) grants you
+    more rights for its component, those rights take precedence for that
+    component.
+
+5.2 In particular, Bobcine for Windows contains the library libmpv
+    (libmpv-2.dll) under the GNU Lesser General Public License. Notwithstanding
+    section 3, you may replace this library with your own modified version
+    and use Bobcine for Windows with it, and you may reverse engineer Bobcine
+    for Windows to the extent necessary for debugging such modifications.
+    You can obtain the library's source code as described in THIRD_PARTY.md.
 
 6. Warranty
 

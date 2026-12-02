@@ -345,8 +345,9 @@ jobs:
             echo "signiert und geprüft: $a"
           done
 
-  # Den Quelltext der GPL-Pakete im Abbild (FFmpeg, BusyBox …) an die
-  # Veröffentlichung hängen, wie es die GPL verlangt.
+  # Den Quelltext der GPL-Pakete im Abbild (FFmpeg, BusyBox …) und der
+  # LGPL-libmpv der Windows-App an die Veröffentlichung hängen, wie es GPL
+  # und LGPL verlangen.
   quellen:
     needs: [pruefen, abbilder]
     permissions:
@@ -355,3 +356,6 @@ jobs:
     uses: ./.github/workflows/quellen.yml
     with:
       version: ${{ needs.pruefen.outputs.mit }}
+    # Freiwillig: dann kommen die Quellen auch ans öffentliche Release-Repository.
+    secrets:
+      RELEASE_REPO_TOKEN: ${{ secrets.RELEASE_REPO_TOKEN }}

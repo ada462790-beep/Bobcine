@@ -7,9 +7,18 @@
 # Baut libmpv-2.dll für Windows x86-64 selbst — aus genau den Quellen in
 # pakete.txt, mit dem MinGW-w64-GCC aus einem festen Debian-Stand — und legt
 # daneben das Archiv mit genau diesen Quellen und diesen Bau-Dateien. Die
-# GPL verlangt, dass der *entsprechende* Quelltext mit der DLL angeboten
+# LGPL verlangt, dass der *entsprechende* Quelltext mit der DLL angeboten
 # wird; hier ist das, was gebaut wird, und das, was im Archiv liegt,
 # dasselbe Verzeichnis.
+#
+# Gebaut wird die LGPL-Fassung (mpv mit -Dgpl=false, FFmpeg ohne
+# --enable-gpl und ohne --enable-nonfree, keine GPL-only-Bibliotheken wie
+# x264 oder x265): Bobcine für Windows ist proprietär und lädt die DLL zur
+# Laufzeit in den eigenen Prozess. Das geht nur mit einer Bibliothek unter
+# der LGPL, die sich austauschen lässt — nicht mit einer unter der GPL.
+# Weil shaderc, SPIRV-Tools und SPIRV-Cross unter Apache-2.0 stehen, ist
+# die DLL als Ganzes LGPL-3.0-or-later (alle LGPL-Teile sind „or later“).
+# bauen() bricht ab, wenn doch etwas GPL-Pflichtiges hineinkäme.
 #
 # Läuft als root in einem Debian-Container (Ablauf libmpv.yml):
 #
@@ -199,6 +208,7 @@ FFMPEG_OPTIONEN=(
   --pkg-config=pkg-config --pkg-config-flags=--static
   --enable-static --disable-shared --disable-programs --disable-doc --disable-debug
   # Nichts automatisch einbauen — nur, was hier steht (LGPL, kein nonfree).
+  # Kein --enable-gpl, kein --enable-nonfree: bau_ffmpeg prüft das.
   --disable-autodetect --enable-w32threads
   --enable-d3d11va --enable-dxva2 --enable-schannel --enable-zlib --enable-libdav1d
   --disable-avdevice
@@ -213,6 +223,9 @@ bau_ffmpeg() {
   (cd "$BAU/ffmpeg" && "$SRC/ffmpeg/configure" --prefix="$PREFIX" \
     --extra-cflags="-I$PREFIX/include" --extra-ldflags="-L$PREFIX/lib" "${FFMPEG_OPTIONEN[@]}") \
     || { tail -n 60 "$BAU/ffmpeg/ffbuild/config.log"; exit 1; }
+  # LGPL-Fassung: configure hat weder GPL- noch nonfree-Teile eingeschaltet.
+  grep -q '^#define CONFIG_GPL 0$' "$BAU/ffmpeg/config.h" || fehler "FFmpeg ist als GPL konfiguriert"
+  grep -q '^#define CONFIG_NONFREE 0$' "$BAU/ffmpeg/config.h" || fehler "FFmpeg ist als nonfree konfiguriert"
   make -C "$BAU/ffmpeg" -j "$JOBS"
   make -C "$BAU/ffmpeg" install > /dev/null
   ende
@@ -296,12 +309,19 @@ bauen() {
   meson setup "$BAU/mpv" "$SRC/mpv" --cross-file "$HIER/cross.txt" --prefix "$PREFIX" --libdir lib \
     --buildtype release --default-library shared -Dprefer_static=true -Db_ndebug=true --wrap-mode nodownload \
     -Dc_link_args=-static -Dcpp_link_args=-static \
-    -Dlibmpv=true -Dcplayer=false -Dgpl=true -Dbuild-date=false -Dtests=false \
+    -Dlibmpv=true -Dcplayer=false -Dgpl=false -Dbuild-date=false -Dtests=false \
     -Dauto_features=disabled \
     -Dd3d11=enabled -Dshaderc=enabled -Dspirv-cross=enabled -Dd3d-hwaccel=enabled -Dd3d9-hwaccel=enabled \
-    -Dgl=enabled -Dgl-win32=enabled -Dgl-dxinterop=enabled -Dplain-gl=enabled -Ddirect3d=enabled \
+    -Dgl=enabled -Dgl-win32=enabled -Dgl-dxinterop=enabled -Dplain-gl=enabled -Ddirect3d=disabled \
     -Dwasapi=enabled -Dwin32-threads=enabled -Dlcms2=enabled -Dzlib=enabled -Dvector=enabled \
     | tee "$BAU/mpv-setup.log"
+  # LGPL-Fassung: „gpl" steht nicht unter den eingeschalteten Funktionen
+  # (die alte Direct3D-9-Ausgabe vo_direct3d gibt es nur mit GPL; Bobcine
+  # nimmt gpu-next/gpu über Direct3D 11).
+  if sed -n 's/.*List of enabled features: *//p' "$BAU/mpv-setup.log" | tail -n1 | tr ' ' '\n' | grep -qx gpl; then
+    fehler "mpv ist als GPL konfiguriert"
+  fi
+  grep -q '^#define HAVE_GPL 0$' "$BAU/mpv/config.h" || fehler "mpv ist als GPL konfiguriert (config.h)"
   ninja -C "$BAU/mpv" -j "$JOBS"
   ende
 
@@ -316,6 +336,16 @@ bauen() {
   if grep -Eq '^(libwinpthread|libstdc\+\+|libgcc|libssp|zlib1|libz|libdav1d|libass|libfreetype|libharfbuzz|libfribidi|liblcms2|libplacebo|libshaderc|libspirv|(av|sw)[a-z]+-[0-9]+\.dll)' "$BAU/importe.txt"; then
     fehler "libmpv-2.dll braucht fremde DLLs (siehe oben)"
   fi
+  # Dieselbe Prüfung wie laden.sh: FFmpeg und mpv nennen ihre Lizenz in
+  # der DLL. Eine GPL-Fassung darf hier nicht herauskommen.
+  local ff mpvliste
+  ff=$(grep -aoE 'libavutil license: [A-Za-z0-9 .,]+' "$AUS/libmpv-2.dll" | head -n1 || true)
+  mpvliste=$(grep -aoE 'List of enabled features: [a-z0-9 ._-]+' "$AUS/libmpv-2.dll" | head -n1 || true)
+  echo "FFmpeg: ${ff:-nicht gefunden}"
+  echo "mpv-Funktionen: ${mpvliste:-nicht gefunden}"
+  case "$ff" in *": GPL"* | *nonfree*) fehler "FFmpeg in der DLL ist keine LGPL-Fassung ($ff)" ;; esac
+  if printf '%s\n' "$mpvliste" | tr ' ' '\n' | grep -qx gpl; then fehler "mpv in der DLL ist als GPL gebaut"; fi
+  [ -n "$ff" ] && [ -n "$mpvliste" ] || echo "::warning::Lizenzangaben in der DLL nicht gefunden — laden.sh erkennt die Fassung dann nicht sicher"
   local exporte
   exporte=$($HOST-objdump -p "$AUS/libmpv-2.dll" | awk '/\[Ordinal\/Name Pointer\] Table/,/^$/' | grep -c ' mpv_' || true)
   echo "Exportierte mpv_-Funktionen: $exporte"
@@ -336,6 +366,9 @@ fertig() {
   meld "Prüfsummen und LIESMICH"
   {
     echo "libmpv-2.dll für Bobcine (Windows x86-64), selbst gebaut aus festen Quellen."
+    echo
+    echo "Lizenz: LGPL-3.0-or-later als Ganzes (mpv mit -Dgpl=false, FFmpeg ohne"
+    echo "--enable-gpl/--enable-nonfree; Einzelheiten in DRITTSOFTWARE.md von Bobcine)."
     echo
     echo "Dateien:"
     (cd "$AUS" && sha256sum libmpv-2.dll libmpv-quellen.tar.xz | sed 's/^/  /')

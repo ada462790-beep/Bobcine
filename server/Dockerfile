@@ -66,6 +66,9 @@ COPY LICENSE /usr/share/licenses/bobcine/LICENSE
 # (aports und distfiles) unter genau diesen Fassungen, dazu das Angebot über
 # quellen.yml (siehe DRITTSOFTWARE.md).
 COPY THIRD_PARTY.md DRITTSOFTWARE.md /usr/share/licenses/bobcine/
+# GPL und LGPL verlangen, dass ihr Text jede Kopie begleitet (FFmpeg, BusyBox
+# …); Alpine legt die Texte nicht in die Pakete.
+COPY lizenztexte/ /usr/share/licenses/bobcine/lizenztexte/
 RUN { echo "Alpine Linux $(cat /etc/alpine-release)"; \
       echo "Quelltext: https://distfiles.alpinelinux.org/distfiles/ und https://gitlab.alpinelinux.org/alpine/aports"; \
       echo; apk info -v | sort; } > /usr/share/licenses/bobcine/alpine-pakete.txt

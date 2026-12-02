@@ -254,6 +254,11 @@ Section "Bobcine" SecBobcine
   Delete "$INSTDIR\LICENSE-EXCEPTIONS.txt"
   File "/oname=THIRD_PARTY.md" "${DOKU}\THIRD_PARTY.md"
   File "/oname=DRITTSOFTWARE.md" "${DOKU}\DRITTSOFTWARE.md"
+  ; libmpv-2.dll steht unter der LGPL (Teile Apache-2.0): deren Texte, dazu
+  ; die GPL, auf die die LGPL verweist, gehören zu jeder Kopie.
+  SetOutPath "$INSTDIR\lizenztexte"
+  File "${DOKU}\lizenztexte\*.txt"
+  SetOutPath "$INSTDIR"
 
   WriteUninstaller "$INSTDIR\Deinstallieren.exe"
   CreateShortcut "$SMPROGRAMS\Bobcine.lnk" "$INSTDIR\Bobcine.exe" "" "$INSTDIR\Bobcine.exe" 0
@@ -320,6 +325,8 @@ Section "Uninstall"
   Delete "$INSTDIR\LICENSE-EXCEPTIONS.txt"
   Delete "$INSTDIR\THIRD_PARTY.md"
   Delete "$INSTDIR\DRITTSOFTWARE.md"
+  Delete "$INSTDIR\lizenztexte\*.txt"
+  RMDir "$INSTDIR\lizenztexte"
   Delete "$INSTDIR\Deinstallieren.exe"
   RMDir "$INSTDIR"
   Delete "$SMPROGRAMS\Bobcine.lnk"

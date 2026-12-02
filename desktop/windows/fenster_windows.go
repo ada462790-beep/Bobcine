@@ -275,10 +275,12 @@ func (f *fenster) ueber() {
 	laufzeit, _ := webviewloader.GetAvailableCoreWebView2BrowserVersionString("")
 	// Lizenz und Drittsoftware liegen im Programmordner (der Installer legt
 	// sie neben Bobcine.exe). Bis v0.1.43 stand hier der Link zum Quelltext.
-	text := fmt.Sprintf("Bobcine for Windows %s\nWebView2 %s\n\n© 2026 The Bobcine authors. All rights reserved.\nProprietary software.\nLicense: LICENSE.txt in the program folder\nThird-party software: THIRD_PARTY.md in the program folder\nWebsite: %s", version, laufzeit, webseite)
+	// Der Hinweis auf libmpv verlangt die LGPL (Abschnitt 4 c): Wer beim
+	// Laufen Urheberrechtsvermerke zeigt, nennt dort auch die Bibliothek.
+	text := fmt.Sprintf("Bobcine for Windows %s\nWebView2 %s\n\n© 2026 The Bobcine authors. All rights reserved.\nProprietary software.\nLicense: LICENSE.txt in the program folder\nThird-party software: THIRD_PARTY.md in the program folder\n\nThe player uses libmpv (libmpv-2.dll), licensed under the GNU LGPL; license texts are in the \"lizenztexte\" folder, its source code is attached to every release.\n\nWebsite: %s", version, laufzeit, webseite)
 	titel := "About Bobcine"
 	if deutsch() {
-		text = fmt.Sprintf("Bobcine für Windows %s\nWebView2 %s\n\n© 2026 Die Bobcine-Autoren. Alle Rechte vorbehalten.\nProprietäre Software.\nLizenz: LICENSE.txt im Programmordner\nDrittsoftware: DRITTSOFTWARE.md im Programmordner\nWebseite: %s", version, laufzeit, webseite)
+		text = fmt.Sprintf("Bobcine für Windows %s\nWebView2 %s\n\n© 2026 Die Bobcine-Autoren. Alle Rechte vorbehalten.\nProprietäre Software.\nLizenz: LICENSE.txt im Programmordner\nDrittsoftware: DRITTSOFTWARE.md im Programmordner\n\nDer Player benutzt libmpv (libmpv-2.dll) unter der GNU LGPL; die Lizenztexte liegen im Ordner „lizenztexte“, ihr Quelltext hängt an jeder Veröffentlichung.\n\nWebseite: %s", version, laufzeit, webseite)
 		titel = "Über Bobcine"
 	}
 	meldungsfenster(f.hwnd, text, titel, mbOK|mbIconInfo)

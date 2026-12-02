@@ -1,14 +1,42 @@
 # Drittsoftware und Datenquellen
 
-*Stand: 22. November 2026 · [English version](THIRD_PARTY.md)*
+*Stand: 2. Dezember 2026 · [English version](THIRD_PARTY.md)*
 
-Bobcine selbst steht unter der **AGPL-3.0-only** (siehe [LICENSE](LICENSE)).
-Diese Datei listet alles, was **nicht** von den Bobcine-Autoren stammt: was in
-Bobcine eingebaut ist, was in den Docker-Abbildern und Apps mitkommt, was du
-selbst getrennt beziehst, und welche Online-Dienste Bobcine abfragt.
+Bobcine selbst ist ab Version 0.1.44 **proprietär** (© 2026 Die
+Bobcine-Autoren, alle Rechte vorbehalten; siehe [LICENSE](LICENSE)).
+Fassungen bis 0.1.43 erschienen unter der AGPL-3.0-only und bleiben unter
+dieser Lizenz. Diese Datei listet alles, was **nicht** von den Bobcine-Autoren
+stammt: was in Bobcine eingebaut ist, was in den Docker-Abbildern und Apps
+mitkommt, was du selbst getrennt beziehst, und welche Online-Dienste Bobcine
+abfragt — und für jeden Baustein, ob er sich mit proprietärer Weitergabe
+verträgt und welche Pflichten daraus folgen.
 
 Die vollständigen Lizenztexte der Bibliotheken, die in der Bobcine-Binärdatei
-stecken, stehen im Anhang von [THIRD_PARTY.md](THIRD_PARTY.md#appendix-license-texts).
+stecken, stehen im Anhang von [THIRD_PARTY.md](THIRD_PARTY.md#appendix-license-texts);
+die Texte von GPL-2.0, GPL-3.0, LGPL-2.1, LGPL-3.0 und Apache-2.0 liegen
+unverändert im Ordner [`lizenztexte/`](lizenztexte/) und kommen mit jedem
+Paket, jedem Abbild und jeder Windows-Installation mit.
+
+## Übersicht: Verträglich mit proprietärer Weitergabe?
+
+| Baustein | Lizenz | Wie verbunden | Verträglich? | Pflichten und wie Bobcine sie erfüllt |
+|---|---|---|---|---|
+| Go, go-sqlite3, SQLite, go-qrcode (Server) | BSD-3-Clause, MIT, gemeinfrei | eingebaut (statisch) | ja | Lizenzhinweise in jeder Kopie: THIRD_PARTY.md liegt in Paket und Abbild |
+| go-webview2, go-winloader, x/sys (Windows) | MIT, ISC, BSD-3-Clause | eingebaut | ja | Hinweise im Installationsordner (THIRD_PARTY.md) |
+| **libmpv** (Windows, `libmpv-2.dll`) | **LGPL-3.0-or-later** als Ganzes (ab dem nächsten Bau, siehe Abschnitt 9) | dynamisch, zur Laufzeit geladen, austauschbar | **ja, nur als LGPL-Fassung** | Lizenztexte beilegen (`lizenztexte/`), Hinweis im Über-Fenster, Quelltext anbieten (`bobcine-vX-libmpv-quellen.tar.xz`), Austausch der DLL und Zurückentwickeln zur Fehlersuche erlauben (LICENSE Ziffer 5.2) |
+| FFmpeg, x264, x265, BusyBox, 7-Zip u. a. (Docker-Abbild) | GPL-2.0/3.0-or-later, GPL-2.0-only, LGPL | eigene Programme, als Prozess aufgerufen (Aggregat) | ja | Lizenztexte im Abbild, Quelltext anbieten (`bobcine-vX-gpl-quellen.tar`, schriftliches Angebot unten) |
+| AndroidX, Compose, Media3, Coil, Kotlin, Tink (Android) | Apache-2.0 | eingebaut | ja | Lizenztext und NOTICE weitergeben — offener Punkt 2 |
+| desugar_jdk_libs (Android) | GPL-2.0-only WITH Classpath-exception-2.0 | eingebaut | ja (Classpath-Ausnahme) | Hinweis und Lizenztext (`lizenztexte/GPL-2.0.txt`) |
+| Google Play services Cast (Android), Google Cast iOS SDK | proprietär (Google) | eingebaut | ja | Googles Bedingungen; mitgelieferte Open-Source-Hinweise des SDK |
+| GTMSessionFetcher (iOS) | Apache-2.0 | eingebaut | ja | wie Apache-2.0 oben |
+| Inter Display (nur Buchstabenformen in der Wortmarke) | OFL-1.1 | in Pfade umgewandelt | ja | keine Schriftdatei weitergegeben |
+| TMDB-Logo | Marke von TMDB | Bild | ja | unverändert, nach TMDBs Bedingungen |
+
+**Nichts unter GPL oder AGPL ist in Bobcines eigenen Programmcode gelinkt**,
+sobald die Windows-App mit der neuen LGPL-libmpv gebaut ist (siehe
+Abschnitt 9 und offenen Punkt 1). Bis dahin enthält die zuletzt
+veröffentlichte DLL (`libmpv-20261126`) eine GPL-Fassung von mpv — mit einer
+proprietären `Bobcine.exe` darf sie **nicht** mehr weitergegeben werden.
 
 Spalte **„Wie"**:
 
@@ -29,8 +57,10 @@ Spalte **„Wie"**:
 | SQLite (Amalgamation, in go-sqlite3 enthalten) | 3.53.4 | blessing (gemeinfrei) | <https://sqlite.org/copyright.html> | eingebaut (nur `bobcine`) | keine |
 | github.com/skip2/go-qrcode | v0.0.0-20200617195104-da1b6568686e | MIT | <https://github.com/skip2/go-qrcode> | eingebaut | wie oben; Text in `server/vendor/github.com/skip2/go-qrcode/LICENSE` |
 
-Alle Lizenzen sind mit der AGPL-3.0 vereinbar (MIT, BSD-3-Clause und
-gemeinfreie Werke dürfen in ein AGPL-Werk aufgenommen werden).
+Alle diese Lizenzen erlauben proprietäre Weitergabe. Sie verlangen nur,
+dass ihr Urheberrechts- und Lizenzhinweis jede Kopie begleitet — erfüllt:
+THIRD_PARTY.md (mit den Texten im Anhang) liegt im Release-Paket und im
+Abbild unter `/usr/share/licenses/bobcine/`.
 
 Auf Linux ist `bobcine` dynamisch gegen die C-Bibliothek des Systems gelinkt
 (glibc im Release-Paket, musl im Abbild) – das sind Systembibliotheken im
@@ -41,9 +71,15 @@ Sinne der GPL. Auf Windows kommen Laufzeitteile von MinGW-w64 dazu
 
 Das Abbild beruht auf **Alpine Linux 3.22** (`alpine:3.22`). Ausser der
 Bobcine-Binärdatei und `docker-start.sh` stammt alles aus den Paketen von
-Alpine. Bobcine ruft FFmpeg als **eigenes Programm** auf und linkt es nicht;
-FFmpeg bleibt unter seiner eigenen Lizenz (das ist ein „Aggregat" im Sinne
-der GPL, keine Verbindung zu einem Werk).
+Alpine. Bobcine ruft FFmpeg (und 7-Zip) als **eigene Programme** auf und
+linkt sie nicht; sie bleiben unter ihrer eigenen Lizenz (das ist ein
+„Aggregat" im Sinne der GPL, keine Verbindung zu einem Werk). Das gilt auch
+mit einer proprietären Bobcine-Binärdatei: Die Weitergabe ist erlaubt,
+solange Lizenztexte und Quelltext-Angebot für die GPL-Programme mitkommen.
+**Das Abbild enthält eine GPL-Fassung von FFmpeg** (Alpine baut mit
+`--enable-gpl --enable-version3`, also GPL-3.0-or-later) samt x264 und
+x265 — für ein eigenes Programm, das nur aufgerufen wird, ist das in
+Ordnung.
 
 Fassungen nach Alpine 3.22 (x86_64, Stand 12.11.2026; die genaue Liste jedes
 Abbilds liegt darin unter `/usr/share/licenses/bobcine/alpine-pakete.txt`):
@@ -72,8 +108,14 @@ Hinweis: Das Paket `onevpl-intel-gpu` gibt es in Alpine 3.22 nicht; das
 Dockerfile fällt dann auf `intel-media-driver` allein zurück.
 
 **Pflichten aus der GPL und wie Bobcine sie erfüllt.** Wer ein Abbild mit
-GPL-Programmen weitergibt, muss den dazugehörigen Quelltext zugänglich
-machen. Das Abbild nennt dafür:
+GPL-Programmen weitergibt, muss den Lizenztext beilegen und den
+dazugehörigen Quelltext zugänglich machen. Die Texte von GPL und LGPL
+liegen im Abbild unter `/usr/share/licenses/bobcine/lizenztexte/`. An jeder
+Veröffentlichung hängt `bobcine-vX-gpl-quellen.tar` mit Alpines Rezepten und
+den geprüften Quellarchiven aller GPL- und LGPL-Pakete des Abbilds
+(`quellen.yml`) — mit dem Geheimnis `RELEASE_REPO_TOKEN` auch im
+öffentlichen Release-Repository, damit das Angebot erreichbar bleibt, wenn
+das Code-Repository privat ist. Das Abbild nennt ausserdem:
 
 - die genaue Alpine-Fassung und jede Paketfassung in
   `/usr/share/licenses/bobcine/alpine-pakete.txt` (beim Bauen erzeugt),
@@ -83,18 +125,24 @@ machen. Das Abbild nennt dafür:
 - die unveränderten Quellarchive: <https://distfiles.alpinelinux.org/distfiles/v3.22/>
   (dort liegen z. B. `ffmpeg-6.1.2.tar.xz`, `x265_3.6.tar.gz`, `busybox-1.37.0.tar.bz2`).
 
-Siehe auch die offenen Punkte unten: Ein Verweis auf fremde Server erfüllt
-GPL-2.0 §3 streng genommen nicht ganz.
+**Schriftliches Angebot (GPL-2.0 §3 b, GPL-3.0 §6 b, LGPL).** Die
+Bobcine-Autoren senden jedem, der danach fragt, für mindestens drei Jahre
+nach der letzten Weitergabe einer Fassung den vollständigen entsprechenden
+Quelltext der GPL- und LGPL-Bestandteile dieser Fassung (Docker-Abbild und
+`libmpv-2.dll`) auf einem üblichen Datenträger oder zum Herunterladen, gegen
+höchstens die Kosten der Weitergabe. Anfragen über ein Issue im öffentlichen
+Release-Repository <https://github.com/ada462790-beep/bobcine-releases/issues>.
 
 **Vermittler-Abbild `bobcine-relay`** (früher `bobine-relay`, davor `lumen-media-relay`): `scratch` ohne Alpine-Pakete;
-enthält nur `bobcine-relay` (Go, BSD-3-Clause, AGPL), `LICENSE` und
-`THIRD_PARTY.md`.
+enthält nur `bobcine-relay` (eigener Code, proprietär, mit der
+Go-Standardbibliothek unter BSD-3-Clause), `LICENSE` und `THIRD_PARTY.md`.
 
 ## 3. Web-Oberfläche (`server/cmd/bobcine/web`)
 
 Keine fremden Skripte, Stylesheets, Schriften oder Bilder.
 
-- Alle Dateien tragen die Bobcine-Kopfzeile (AGPL-3.0-only).
+- Alle Dateien tragen die Bobcine-Kopfzeile (proprietär,
+  `LicenseRef-Bobcine-Proprietary`).
 - Symbole sind eigene, einfache SVG-Pfade im Code (`I = {…}` in `app.js`);
   das Bobcine-Symbol entsteht mit `tools/symbol_bauen.py`.
 - Schrift: nur ein Verweis auf Systemschriften (`-apple-system`,
@@ -123,9 +171,14 @@ Keine fremden Skripte, Stylesheets, Schriften oder Bilder.
 | JUnit | 4.13.2 | EPL-1.0 | <https://junit.org/junit4/> | nur Bau |
 | Android Gradle Plugin, Gradle, Kotlin-Compiler | 8.9.3 / – / 2.0.21 | Apache-2.0 | – | nur Bau |
 
-Apache-2.0 und die Classpath-Ausnahme sind mit der AGPL-3.0 vereinbar. Für das
-**Cast-SDK** erteilen die Bobcine-Autoren eine zusätzliche Erlaubnis nach
-AGPL §7, siehe [LICENSE-EXCEPTIONS](LICENSE-EXCEPTIONS).
+Alle Bausteine erlauben eine proprietäre App. Apache-2.0 verlangt, dass
+eine Kopie der Lizenz und die NOTICE-Dateien der Bibliotheken mit der App
+weitergegeben werden; heute verlinkt „Über Bobcine" diese Liste und die
+Lizenztexte nur (offener Punkt 2). `desugar_jdk_libs` steht unter der GPL
+mit Classpath-Ausnahme: Die Ausnahme erlaubt ausdrücklich, sie mit Code
+unter beliebiger Lizenz zu verbinden. Das **Cast-SDK** ist proprietär; mit
+der AGPL brauchte es eine zusätzliche Erlaubnis (LICENSE-EXCEPTIONS bis
+v0.1.43), mit einer proprietären App ist es kein Widerspruch mehr.
 Die TV-App enthält kein Cast und keine Google-Play-Bibliothek.
 
 ## 5. Apple-Apps (`apple/`)
@@ -141,9 +194,10 @@ Die TV-App enthält kein Cast und keine Google-Play-Bibliothek.
 | google-cast-ios-sdk (nur das Swift-Paket-Manifest) | 4.8.6 | Apache-2.0 | <https://github.com/googlecast/google-cast-ios-sdk> | nur Bau |
 | GTMSessionFetcher (Abhängigkeit des Cast-SDK) | 3.x | Apache-2.0 | <https://github.com/google/gtm-session-fetcher> | eingebaut (nur iPhone/iPad) |
 
-Die AGPL-Ausnahme in [LICENSE-EXCEPTIONS](LICENSE-EXCEPTIONS) deckt bisher
-nur die Google-Play-Bibliotheken für Android ab, **nicht** das Cast-SDK für
-iOS — siehe offenen Punkt 6 unten.
+Das proprietäre Cast-SDK und eine proprietäre App vertragen sich; der
+frühere offene Punkt (die AGPL-Ausnahme deckte das iOS-SDK nicht ab) ist
+damit erledigt. Für GTMSessionFetcher (Apache-2.0) gilt dasselbe wie für
+die Apache-Bibliotheken in Android (offener Punkt 2).
 
 - Benutzt nur Systemframeworks von Apple (SwiftUI, AVKit, AVFoundation,
   UIKit/AppKit, CryptoKit, Security, ImageIO, PhotosUI, Observation) – sie
@@ -180,7 +234,7 @@ anlegt, stimmt ihnen zu.
 | **OMDb** | IMDb- und Rotten-Tomatoes-Wertungen | Inhalte unter CC BY-NC 4.0, <https://www.omdbapi.com/legal.htm> | Einstellungen › „Datenquellen und Drittsoftware" |
 | **Wikipedia** | Kurzbiografien von Personen | Texte unter CC BY-SA 4.0, <https://foundation.wikimedia.org/wiki/Policy:Terms_of_Use> | Personenseite: „Quelle: Wikipedia" mit Link zum Artikel; Lizenz in den Einstellungen |
 | **OpenSubtitles** | Untertitel | Bedingungen auf <https://www.opensubtitles.com>, API: <https://opensubtitles.tawk.help/article/about-the-api> | Einstellungen › „Datenquellen und Drittsoftware" |
-| **GitHub** (api.github.com) | Prüfung auf neue Fassungen | GitHub-Nutzungsbedingungen | – |
+| **GitHub** (api.github.com) | Prüfung auf neue Fassungen im öffentlichen Release-Repository `ada462790-beep/bobcine-releases` (einstellbar mit `BOBCINE_UPDATE_REPO`) | GitHub-Nutzungsbedingungen | – |
 | TheTVDB, Trakt, IMDb | nur Links auf deren Seiten, keine Daten | – | – |
 | Google Cast (Default Media Receiver) | Wiedergabe auf dem Chromecast (Android, iPhone/iPad, Chrome) | Google-Bedingungen, siehe [DATENSCHUTZ.md](DATENSCHUTZ.md#chromecast) | – |
 
@@ -213,35 +267,62 @@ wird nicht ausgeliefert.
 | NSIS (Installer-Rahmen) | 3.x | zlib/libpng (einzelne Teile bzip2, CPL) | <https://nsis.sourceforge.io/License> | im Installer (der kleine Entpacker, der den Installer ausführt) | zlib verlangt keinen Hinweis in Binärdateien; genannt der Vollständigkeit halber |
 | Microsoft Edge WebView2 Runtime | Evergreen | Microsoft-Lizenz (proprietär) | <https://developer.microsoft.com/microsoft-edge/webview2/> | **getrennt** – Teil von Windows bzw. von Microsoft geladen | Bobcine liefert sie nicht aus und linkt sie nicht; sie ist eine Systemkomponente |
 | WebView2-Bootstrapper (`MicrosoftEdgeWebview2Setup.exe`) | aktuell beim Bau | Microsoft, weitergeben erlaubt (WebView2 Distribution) | <https://developer.microsoft.com/microsoft-edge/webview2/#download> | im Installer, unverändert; läuft nur, wenn WebView2 fehlt | beim Bau von Microsoft geladen und auf Microsofts Unterschrift geprüft; steht nicht im Repository |
-| libmpv (`libmpv-2.dll`: mpv mit FFmpeg, libplacebo, libass, HarfBuzz, FreeType, FriBidi, dav1d, Little CMS, shaderc mit glslang und SPIRV-Tools, SPIRV-Cross, zlib; alles statisch in einer DLL) | selbst gebaut aus festen Fassungen: [`desktop/windows/mpv/bau/pakete.txt`](desktop/windows/mpv/bau/pakete.txt) (Tag und Commit je Paket, u. a. mpv v0.42.0, FFmpeg n9.0.2, libplacebo v7.387.0); welche DLL eingebaut wird: [`desktop/windows/mpv/libmpv.txt`](desktop/windows/mpv/libmpv.txt) (Vorab-Veröffentlichung `libmpv-JJJJMMTT`, SHA-256) | **GPL-3.0-or-later** als Ganzes (mpv GPL-2.0-or-later; FFmpeg LGPL-2.1-or-later, ohne `--enable-gpl` und ohne `--enable-nonfree`; libplacebo und FriBidi LGPL-2.1-or-later; libass ISC; HarfBuzz und Little CMS MIT; FreeType FTL/GPL-2.0-or-later; dav1d BSD-2-Clause; glslang BSD-3-Clause u. a.; shaderc, SPIRV-Tools, SPIRV-Cross Apache-2.0; zlib zlib-Lizenz; dazu die MinGW-w64-Laufzeit: libgcc und libstdc++ GPL-3.0 mit GCC-Laufzeitausnahme, winpthreads MIT) | <https://github.com/mpv-player/mpv> und die Quellen in `pakete.txt` | im Installer neben `Bobcine.exe`, unverändert; `Bobcine.exe` lädt sie zur Laufzeit in den eigenen Prozess (eigener Player, `player_windows.go`) | siehe unten; gebaut in [`libmpv.yml`](.github/workflows/libmpv.yml), beim Bau der App mit Prüfsumme geladen, steht nicht im Repository |
+| libmpv (`libmpv-2.dll`: mpv mit FFmpeg, libplacebo, libass, HarfBuzz, FreeType, FriBidi, dav1d, Little CMS, shaderc mit glslang und SPIRV-Tools, SPIRV-Cross, zlib; alles statisch in einer DLL) | selbst gebaut aus festen Fassungen: [`desktop/windows/mpv/bau/pakete.txt`](desktop/windows/mpv/bau/pakete.txt) (Tag und Commit je Paket, u. a. mpv v0.42.0, FFmpeg n9.0.2, libplacebo v7.387.0); welche DLL eingebaut wird: [`desktop/windows/mpv/libmpv.txt`](desktop/windows/mpv/libmpv.txt) (Vorab-Veröffentlichung `libmpv-JJJJMMTT`, SHA-256) | **LGPL-3.0-or-later** als Ganzes, ab dem nächsten Bau (mpv mit `-Dgpl=false` LGPL-2.1-or-later; FFmpeg LGPL-2.1-or-later, ohne `--enable-gpl` und ohne `--enable-nonfree`; libplacebo und FriBidi LGPL-2.1-or-later; libass ISC; HarfBuzz und Little CMS MIT; FreeType unter der FreeType License (FTL); dav1d BSD-2-Clause; glslang BSD-3-Clause u. a. (der Bison-Parser mit Bison-Ausnahme); shaderc, SPIRV-Tools, SPIRV-Cross Apache-2.0; SPIRV-Headers MIT-artig; zlib zlib-Lizenz; dazu die MinGW-w64-Laufzeit: libgcc und libstdc++ GPL-3.0 mit GCC-Laufzeitausnahme, winpthreads MIT). Die bis jetzt gepinnte DLL `libmpv-20261126` ist noch mit `-Dgpl=true` gebaut (GPL-3.0-or-later) | <https://github.com/mpv-player/mpv> und die Quellen in `pakete.txt` | im Installer neben `Bobcine.exe`, unverändert; `Bobcine.exe` lädt sie zur Laufzeit in den eigenen Prozess (eigener Player, `mpv_windows.go`); sie lässt sich austauschen (auch über `BOBCINE_LIBMPV`) | siehe unten; gebaut in [`libmpv.yml`](.github/workflows/libmpv.yml), beim Bau der App mit Prüfsumme geladen, steht nicht im Repository |
 
-Die eingebauten Lizenzen (MIT, ISC, BSD-3-Clause) sind mit der AGPL-3.0
-vereinbar. Die WebView2-Laufzeit ist eine Komponente des Betriebssystems
-(„System Library" im Sinne der GPL): Bobcine ruft sie zur Laufzeit auf, wie
-ein Programm Windows aufruft. `go-webview2` enthält auch eine Kopie von
-Microsofts `WebView2Loader.dll`; die wird nur mit dem Bau-Schalter
-`native_webview2loader` eingebunden, den Bobcine nicht setzt — `Bobcine.exe`
-enthält sie nicht (der Lader ist in Go nachgebaut).
+Die eingebauten Lizenzen (MIT, ISC, BSD-3-Clause) erlauben eine proprietäre
+`Bobcine.exe`. Die WebView2-Laufzeit ist eine Komponente des Betriebssystems:
+Bobcine ruft sie zur Laufzeit auf, wie ein Programm Windows aufruft.
+`go-webview2` enthält auch eine Kopie von Microsofts `WebView2Loader.dll`;
+die wird nur mit dem Bau-Schalter `native_webview2loader` eingebunden, den
+Bobcine nicht setzt — `Bobcine.exe` enthält sie nicht (der Lader ist in Go
+nachgebaut).
 
-**libmpv und die AGPL.** `Bobcine.exe` lädt `libmpv-2.dll` in den eigenen
-Prozess und ruft ihre Funktionen auf — das ist, anders als bei FFmpeg im
-Docker-Abbild, ein *kombiniertes Werk*. Die AGPL-3.0 (Abschnitt 13) und die
-GPL-3.0 (Abschnitt 13) erlauben ausdrücklich, ein AGPL-Werk mit einem
-GPL-3.0-Werk zu einem Werk zu verbinden; jeder Teil behält seine Lizenz.
-Mit einer Bibliothek unter „GPL-2.0-only" ginge das nicht — die selbst
-gebaute libmpv ist als Ganzes GPL-3.0-or-later: mpv ist GPL-2.0-or-later,
-und die Apache-2.0-Teile (shaderc, SPIRV-Tools, SPIRV-Cross) lassen sich nur
-mit GPL-3.0 verbinden. FFmpeg ist ohne `--enable-gpl` und ohne
-`--enable-nonfree` gebaut, mit `--disable-autodetect`: Es kommt nur hinein,
-was in [`bauen.sh`](desktop/windows/mpv/bau/bauen.sh) steht. Bauten mit
-`--enable-nonfree` (etwa mit libfdk-aac) dürften nicht weitergegeben werden.
-Die Zusatzerlaubnisse in `LICENSE-EXCEPTIONS` gelten nur für den Bobcine-Teil,
-nicht für libmpv.
+**libmpv und die proprietäre `Bobcine.exe`.** `Bobcine.exe` lädt
+`libmpv-2.dll` in den eigenen Prozess und ruft ihre Funktionen auf — das
+ist, anders als bei FFmpeg im Docker-Abbild, ein *kombiniertes Werk*. Mit
+einer GPL-Bibliothek darf ein proprietäres Programm das nicht. Mit einer
+**LGPL**-Bibliothek schon (LGPL-3.0 Abschnitt 4, LGPL-2.1 Abschnitt 6), wenn
+
+1. sie als eigene, austauschbare DLL zur Laufzeit geladen wird (so ist es:
+   `LoadLibraryEx` auf `libmpv-2.dll` neben der `.exe`, keine Prüfsumme zur
+   Laufzeit, Pfad über `BOBCINE_LIBMPV` änderbar);
+2. jede Kopie deutlich sagt, dass libmpv darin steckt und unter der LGPL
+   steht, und GPL- und LGPL-Text beiliegen (Über-Fenster der App,
+   `lizenztexte/` im Installationsordner, diese Datei);
+3. der Quelltext der Bibliothek angeboten wird (siehe unten);
+4. die Lizenz der App den Austausch der Bibliothek und das
+   Zurückentwickeln zur Fehlersuche an solchen Änderungen nicht verbietet
+   (LICENSE Ziffer 5.2).
+
+Darum baut Bobcine libmpv als **LGPL-Fassung**: mpv mit `-Dgpl=false` (dabei
+entfällt nur die alte Direct3D-9-Ausgabe `vo_direct3d`; Bobcine nimmt
+gpu-next/gpu über Direct3D 11), FFmpeg ohne `--enable-gpl` und ohne
+`--enable-nonfree`, mit `--disable-autodetect` — es kommt nur hinein, was in
+[`bauen.sh`](desktop/windows/mpv/bau/bauen.sh) steht, also keine
+GPL-only-Bibliotheken wie x264, x265, libvidstab oder librubberband. libass
+(ISC), HarfBuzz (MIT), FreeType (FTL) und FriBidi (LGPL) sind verträglich.
+`bauen.sh` bricht ab, wenn FFmpeg (`CONFIG_GPL`, `CONFIG_NONFREE`) oder mpv
+(`HAVE_GPL`) doch als GPL konfiguriert wären, und `bauen.sh` wie `laden.sh`
+lesen die Lizenz, die FFmpeg und mpv in der DLL vermerken; der Bau einer
+Veröffentlichung bricht bei einer GPL-DLL ab. Weil shaderc, SPIRV-Tools und
+SPIRV-Cross unter Apache-2.0 stehen, die sich mit LGPL-2.1 nicht, mit
+LGPL-3.0 aber schon verbinden lassen, ist die DLL als Ganzes
+LGPL-3.0-or-later (alle LGPL-Teile erlauben „or later").
+
+FreeType verlangt unter der FTL eine Nennung in der Dokumentation:
+*Portions of this software are copyright © 2026 The FreeType Project
+(www.freetype.org). All rights reserved.*
+
+**Was noch zu tun ist (offener Punkt 1):** Die neue LGPL-DLL ist noch nicht
+gebaut und veröffentlicht. Bis dahin zeigt `libmpv.txt` auf
+`libmpv-20261126` (GPL-Fassung). Vor der ersten proprietären Veröffentlichung
+der Windows-App muss `libmpv.yml` die LGPL-Fassung bauen und veröffentlichen
+und `libmpv.txt` auf den neuen Tag zeigen — siehe offenen Punkt 1 unten.
 
 **Quelltext von libmpv.** Wer `libmpv-2.dll` weitergibt, muss den
-zugehörigen Quelltext anbieten (GPL-3.0 Abschnitt 6). Bobcine baut die DLL
-darum selbst (Ablauf [`libmpv.yml`](.github/workflows/libmpv.yml)): Jedes
-Paket ist in [`pakete.txt`](desktop/windows/mpv/bau/pakete.txt) mit Tag
+zugehörigen Quelltext anbieten (LGPL-3.0 Abschnitt 4 d, GPL-3.0 Abschnitt 6).
+Bobcine baut die DLL darum selbst (Ablauf [`libmpv.yml`](.github/workflows/libmpv.yml)):
+Jedes Paket ist in [`pakete.txt`](desktop/windows/mpv/bau/pakete.txt) mit Tag
 *und* Commit festgelegt, der Bau bricht ab, wenn ein Tag woanders hinzeigt,
 und die Werkzeuge (MinGW-w64-GCC, Binutils, Meson …) kommen aus einem
 festen Stand von Debian (Abbild per Digest, `snapshot.debian.org`).
@@ -253,76 +334,38 @@ Vorab-Veröffentlichung `libmpv-JJJJMMTT`; beide Prüfsummen stehen in
 [`libmpv.txt`](desktop/windows/mpv/libmpv.txt).
 [`tools/mpv_quellen.sh`](tools/mpv_quellen.sh) holt zu jeder
 Bobcine-Veröffentlichung genau dieses Archiv, prüft die Prüfsumme und
-`quellen.yml` hängt es als `bobcine-vX-libmpv-quellen.tar.xz` an.
+`quellen.yml` hängt es als `bobcine-vX-libmpv-quellen.tar.xz` an — mit
+`RELEASE_REPO_TOKEN` auch im öffentlichen Release-Repository (die
+Vorab-Veröffentlichungen `libmpv-JJJJMMTT` liegen im Code-Repository und
+sind nicht mehr öffentlich, wenn es privat wird).
 
-Der Installer legt neben `Bobcine.exe` auch `libmpv-2.dll`, `LICENSE.txt`,
-`LICENSE-EXCEPTIONS.txt`, `THIRD_PARTY.md` und `DRITTSOFTWARE.md` ab.
+Der Installer legt neben `Bobcine.exe` auch `libmpv-2.dll`, `LICENSE.txt`
+(die Lizenz, die er vorher als Lizenzseite zeigt), `THIRD_PARTY.md`,
+`DRITTSOFTWARE.md` und den Ordner `lizenztexte` ab.
 
 ---
 
 ## Offene Punkte (Entscheid der Bobcine-Autoren)
 
-Die folgenden Punkte sind **Vorschläge**, kein geltender Lizenztext. Nichts
-davon ist umgesetzt.
-
-1. **Cast-SDK in der Android-Handy-App.** Erledigt am 12.11.2026: Die
-   Bobcine-Autoren haben die zusätzliche Erlaubnis nach AGPL §7 erteilt
-   (Weg a), siehe [LICENSE-EXCEPTIONS](LICENSE-EXCEPTIONS).
-2. **App Store.** Erledigt am 12.11.2026: Die Bobcine-Autoren erlauben die
-   Verteilung über App-Stores, solange der Quelltext frei bleibt (zusätzliche
-   Erlaubnis nach AGPL §7, siehe [LICENSE-EXCEPTIONS](LICENSE-EXCEPTIONS)).
-3. **Quelltext der GPL-Pakete im Abbild.** Erledigt: Zu jeder
-   Veröffentlichung hängt der Ablauf `quellen.yml` das Archiv
-   `bobcine-vX-gpl-quellen.tar` mit Alpines Rezepten und den geprüften
-   Quellarchiven aller GPL- und LGPL-Pakete des Abbilds an.
-4. **TMDB-Logo.** Erledigt: klein und unverändert unter Einstellungen ›
-   Datenquellen und Drittsoftware, mit Link auf themoviedb.org.
-5. **Quelltext von libmpv (Windows-App).** Erledigt am 25.11.2026: libmpv
-   wird selbst aus festen Fassungen gebaut (`libmpv.yml`,
-   `desktop/windows/mpv/bau/`), und an jeder Veröffentlichung hängt genau
-   das Quellenarchiv aus demselben Bau (siehe „Quelltext von libmpv").
-6. **Cast-SDK in der iPhone-/iPad-App.** Offen. Das Google Cast SDK für iOS
-   ist wie das für Android proprietär, die zusätzliche Erlaubnis in
-   LICENSE-EXCEPTIONS nennt aber nur `com.google.android.gms:*` und
-   `com.google.android.datatransport:*`. Bevor ein iOS-Bau mit Chromecast
-   verteilt wird, sollten die Bobcine-Autoren sie erweitern, etwa um „das
-   Google Cast SDK für iOS (GoogleCast.xcframework) und seine Abhängigkeit
-   GTMSessionFetcher" in Erlaubnis 1. Bis dahin steht der Code im Quelltext
-   und wird nur in Bauten für iPhone und iPad eingebunden.
-
-### Erteilt: zusätzliche Erlaubnis für Google Play services (AGPL §7)
-
-Gilt seit dem 12.11.2026, siehe [LICENSE-EXCEPTIONS](LICENSE-EXCEPTIONS).
-
-> Additional permission under GNU AGPL version 3 section 7
->
-> If you modify this Program, or any covered work, by linking or combining
-> it with the Google Play services client libraries
-> (`com.google.android.gms:*`) and the Google Android Data Transport
-> libraries (`com.google.android.datatransport:*`), or a modified version
-> of those libraries, containing parts covered by the terms of the Android
-> Software Development Kit License Agreement, the licensors of this Program
-> grant you additional permission to convey the resulting work.
-> Corresponding Source for a non-source form of such a combination shall
-> not include the source code for the parts of those libraries used as well
-> as that of the covered work.
-
-### Erteilt: Ausnahme für App-Stores (AGPL §7)
-
-Gilt seit dem 12.11.2026, siehe [LICENSE-EXCEPTIONS](LICENSE-EXCEPTIONS).
-
-> Additional permission under GNU AGPL version 3 section 7
->
-> The licensors of this Program grant you additional permission to convey
-> the covered work, or a work based on it, in object code form through an
-> application store (such as Apple's App Store or Google Play) whose terms
-> of service impose usage rules, digital rights management or restrictions
-> on further distribution on recipients, provided that the Corresponding
-> Source of the conveyed work is made available to recipients free of
-> charge under the terms of this License, in the manner described in
-> section 6. Restrictions imposed by the application store are not
-> considered further restrictions under section 10 for the purposes of this
-> permission.
-
-Beide Texte gelten wörtlich so; sie stehen in
-[LICENSE-EXCEPTIONS](LICENSE-EXCEPTIONS).
+1. **LGPL-libmpv bauen und pinnen (Pflicht vor der nächsten
+   Windows-Veröffentlichung).** `libmpv.yml` auf `main` mit
+   „veroeffentlichen" laufen lassen (baut die LGPL-Fassung aus
+   `bauen.sh`), dann `desktop/windows/mpv/libmpv.txt` auf den neuen Tag
+   `libmpv-JJJJMMTT` und dessen Prüfsummen setzen. Die bisherige DLL
+   `libmpv-20261126` ist eine GPL-Fassung und darf mit einer proprietären
+   `Bobcine.exe` nicht weitergegeben werden.
+2. **Apache-Hinweise in den Mobil-Apps.** Apache-2.0 verlangt Lizenztext und
+   NOTICE-Dateien mit jeder Kopie. Heute verlinken die Apps nur auf diese
+   Liste und die Lizenztexte im Release-Repository. Sauberer wäre eine
+   Ansicht in der App (etwa mit dem Gradle-Plugin
+   `com.google.android.gms:oss-licenses-plugin` für Android und einer
+   Settings-Seite mit den Texten für iOS). Entscheid offen.
+3. **Rechtliche Prüfung der LICENSE (EULA)** vor kommerziellem Einsatz,
+   Gerichtsstand eintragen.
+4. **Erledigt durch die Umstellung:** Die früheren AGPL-Ausnahmen für das
+   Cast-SDK (Android) und für App-Stores (LICENSE-EXCEPTIONS, erteilt am
+   12.11.2026) gelten weiter für die AGPL-Fassungen bis v0.1.43; für die
+   proprietären Fassungen braucht es sie nicht. Das iOS-Cast-SDK
+   (früher offener Punkt 6) ist kein Widerspruch mehr.
+5. **Erledigt:** Quelltext der GPL-Pakete im Abbild (`quellen.yml`),
+   TMDB-Logo, selbst gebaute libmpv mit Quellenarchiv.

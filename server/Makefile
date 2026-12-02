@@ -77,6 +77,7 @@ define build_target
 	@GOOS=$(1) GOARCH=$(2) CGO_ENABLED=0 \
 		go build $(GOFLAGS) -ldflags "$(LDFLAGS)" -o $(DIST)/$(BIN)-$(1)-$(2)/$(RELAY)$(4) ./cmd/bobcine-relay
 	@cp ../LICENSE ../README.md ../THIRD_PARTY.md ../DRITTSOFTWARE.md $(DIST)/$(BIN)-$(1)-$(2)/
+	@cp -R ../lizenztexte $(DIST)/$(BIN)-$(1)-$(2)/
 	@cd $(DIST) && tar czf $(BIN)-$(1)-$(2).tar.gz $(BIN)-$(1)-$(2) && rm -rf $(BIN)-$(1)-$(2)
 endef
 
