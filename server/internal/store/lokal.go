@@ -176,12 +176,14 @@ func (s *Store) LokaleNFOSetzen(ctx context.Context, itemID string, n LokaleNFO)
 		 ON CONFLICT (item_id) DO UPDATE SET pfad = excluded.pfad,
 		   mtime = excluded.mtime, daten = excluded.daten`,
 		itemID, n.Pfad, n.MTime, n.Daten)
+	regieStand.Add(1) // die Regie der Empfehlungen neu lesen (empfehlungen.go)
 	return err
 }
 
 // LokaleNFOWeg vergisst die NFO eines Titels (sie liegt nicht mehr da).
 func (s *Store) LokaleNFOWeg(ctx context.Context, itemID string) error {
 	_, err := s.db.ExecContext(ctx, `DELETE FROM lokal_nfo WHERE item_id = ?`, itemID)
+	regieStand.Add(1)
 	return err
 }
 

@@ -142,6 +142,27 @@ Protokoll kommen.
 Wenn dir das nicht reicht, ist die ehrliche Antwort: Schau auf einem Server,
 den du selbst betreibst.
 
+## Empfehlungen („Für dich", „Weil du … geschaut hast")
+
+Die Reihen auf der Startseite rechnet Bobcine aus dem, was ohnehin in
+deinem Profil steht: was du gesehen oder angefangen hast (mit der
+laufenden Nummer von „Weiterschauen" als „wie kürzlich", keiner Uhrzeit),
+deine Sterne, Favoriten und die Merkliste — verglichen mit Genres,
+Besetzung, Regie, Filmreihe und Jahr der Titel in der Mediathek.
+
+- Gerechnet wird **nur auf deinem Server** und nur, wenn deine Startseite
+  geladen oder im Voraus gerechnet wird. Es wird nichts zusätzlich
+  gespeichert; das Ergebnis liegt höchstens als Teil deiner Startseite im
+  Arbeitsspeicher, bis sich etwas ändert.
+- Es geht **nichts nach aussen**: keine Anfrage an TMDb oder einen anderen
+  Dienst mit deinen Titeln.
+- Es wird **nicht über Profile hinweg** verglichen („Leute, die … schauten,
+  mochten auch …"). Was andere im Haushalt schauen oder bewerten, ändert an
+  deinen Empfehlungen nichts — und deines nichts an ihren.
+- Der Besitzer sieht deine Empfehlungen in der Verwaltung nicht, und
+  **kein Protokolleintrag** nennt Titel daraus.
+- Kinderprofile bekommen Empfehlungen nur aus dem, was sie sehen dürfen.
+
 ## Gemeinsam schauen
 
 Bei „Gemeinsam schauen" sehen alle, die mit dem Code beigetreten sind:

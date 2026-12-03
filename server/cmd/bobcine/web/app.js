@@ -1460,6 +1460,12 @@ function neuGedaempft(r) {
   return r.key === 'new' || neu > items.length / 3 ? items.map(x => (x.neu ? { ...x, neu: false } : x)) : items;
 }
 
+/* Wie viele Reihen vor den Filmreihen stehen: die erste — und steht
+   „Für dich" gleich unter „Weiterschauen", beide. */
+function vorDenFilmreihen(rows) {
+  return rows[0]?.key === 'resume' && rows[1]?.key === 'fuerdich' ? 2 : 1;
+}
+
 function viewHome() {
   const rows = reihenOhneWiederholung(S.data?.rows || []).map(r => ({ ...r, items: neuGedaempft(r) }));
   if (!rows.length) {
@@ -1511,9 +1517,9 @@ function viewHome() {
       <a href="#" class="titel-link" data-go="collections">${tr('Filmreihen')} ${svg(I.chev, 16, 2.4)}</a></h2>
       <div class="rail">${reihen.slice(0, 12).map(reiheKarte).join('')}</div></section>` : '';
   return shell(`<div class="wrap"><h1 class="sr-only">${tr('Startseite')}</h1>${S.me?.account?.isKid ? bzBand() : ''}${hero}
-    ${rows.slice(0, 1).map(r => rail(r.title, r.items, r.wide)).join('')}
+    ${rows.slice(0, vorDenFilmreihen(rows)).map(r => rail(r.title, r.items, r.wide)).join('')}
     ${reihenRail}
-    ${rows.slice(1).map(r => rail(r.title, r.items, r.wide)).join('')}
+    ${rows.slice(vorDenFilmreihen(rows)).map(r => rail(r.title, r.items, r.wide)).join('')}
     <div style="height:40px"></div></div>`);
 }
 
