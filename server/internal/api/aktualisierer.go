@@ -263,6 +263,9 @@ func (s *Server) aktualisiererAnstossen(ctx context.Context, rel *update.Release
 // und läuft jetzt die neue Fassung, kommt das ins Protokoll. Der letzte
 // Eintrag sagt, ob es so war.
 func (s *Server) aktualisiererNachStart(ctx context.Context) {
+	// Fehler aus der Zeit vor dieser Fassung, nach denen längst ein Update
+	// gelang (updateFehlerErledigen).
+	defer s.updateFehlerErledigen(ctx)
 	liste := s.updateProtokoll(ctx)
 	if len(liste) == 0 || liste[0].Ergebnis != "angestossen" {
 		return

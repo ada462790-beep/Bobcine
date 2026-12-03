@@ -123,6 +123,9 @@ type updateEintrag struct {
 	Ergebnis string    `json:"ergebnis"` // "ok", "fehler", "verschoben"
 	Notiz    string    `json:"notiz,omitempty"`
 	Auto     bool      `json:"auto"`
+	// Behoben: ein Fehler, nach dem ein späteres Update gelang. Er bleibt
+	// im Verlauf stehen, gilt aber nicht mehr als offener Fehler.
+	Behoben bool `json:"behoben,omitempty"`
 }
 
 // updateStand hält, was der letzte Blick auf GitHub ergeben hat.
@@ -181,6 +184,43 @@ func (s *Server) updateProtokollieren(ctx context.Context, e updateEintrag) {
 		level = "error"
 	}
 	s.st.Log(ctx, level, "update", fmt.Sprintf("Aktualisierung %s → %s: %s %s", e.Von, e.Nach, e.Ergebnis, e.Notiz))
+	if e.Ergebnis == "ok" {
+		s.updateFehlerErledigen(ctx)
+	}
+}
+
+// updateFehlerErledigen: Fehler beim Aktualisieren, nach denen ein Update
+// gelang, sind überholt. Früher standen sie weiter unter „Fehler" — etwa
+// „0.1.30 → 0.1.31: … stimmt BOBCINE_AKTUALISIERER_URL?", obwohl seither
+// ein Dutzend Updates eingesetzt wurden. Im Verlauf der Updates heissen
+// sie jetzt „behoben"; im Protokoll werden sie zur Info mit dem Vermerk,
+// welches Update danach gelang. Läuft nach jedem gelungenen Update und
+// einmal beim Start (für Fehler aus der Zeit davor).
+func (s *Server) updateFehlerErledigen(ctx context.Context) {
+	liste := s.updateProtokoll(ctx)
+	ok := -1
+	for i, e := range liste {
+		if e.Ergebnis == "ok" {
+			ok = i
+			break
+		}
+	}
+	if ok < 0 {
+		return
+	}
+	geaendert := false
+	for i := ok + 1; i < len(liste); i++ {
+		if liste[i].Ergebnis == "fehler" && !liste[i].Behoben {
+			liste[i].Behoben, geaendert = true, true
+		}
+	}
+	if geaendert {
+		raw, _ := json.Marshal(liste)
+		_ = s.st.SetSetting(ctx, "update.protokoll", string(raw))
+	}
+	gelungen := liste[ok]
+	_, _ = s.st.LogFehlerErledigen(ctx, "update", gelungen.At,
+		fmt.Sprintf("behoben – später eingesetzt: %s → %s", gelungen.Von, gelungen.Nach))
 }
 
 // UpdatePruefen sieht auf GitHub nach. Das Ergebnis bleibt im Speicher,

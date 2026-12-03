@@ -6254,9 +6254,9 @@ function viewAdminUpdate() {
     <div class="row" style="min-height:44px">
       <span class="t-caption c-2 tnum" style="flex:none;width:130px">${zeit(p.at)}</span>
       <span class="t-body" style="flex:1">${esc(p.von)} → ${esc(p.nach)}${p.auto ? ` <span class="t-caption c-2">${tr('von selbst')}</span>` : ''}</span>
-      <span class="badge" style="border:0;flex:none;background:${p.ergebnis === 'ok' ? 'var(--tint-gruen)' : p.ergebnis === 'fehler' ? 'var(--tint-rot)' : 'rgba(120,120,128,.24)'};
-        color:${p.ergebnis === 'ok' ? 'var(--text-gruen)' : p.ergebnis === 'fehler' ? 'var(--text-rot)' : 'var(--label-2)'}" title="${esc(p.notiz || '')}">
-        ${p.ergebnis === 'ok' ? tr('eingesetzt') : p.ergebnis === 'fehler' ? tr('fehlgeschlagen') : p.ergebnis === 'angestossen' ? tr('angestossen') : tr('verschoben')}</span>
+      <span class="badge" style="border:0;flex:none;background:${p.ergebnis === 'ok' ? 'var(--tint-gruen)' : p.ergebnis === 'fehler' && !p.behoben ? 'var(--tint-rot)' : 'rgba(120,120,128,.24)'};
+        color:${p.ergebnis === 'ok' ? 'var(--text-gruen)' : p.ergebnis === 'fehler' && !p.behoben ? 'var(--text-rot)' : 'var(--label-2)'}" title="${esc(p.notiz || '')}">
+        ${p.ergebnis === 'ok' ? tr('eingesetzt') : p.ergebnis === 'fehler' ? (p.behoben ? tr('fehlgeschlagen, später behoben') : tr('fehlgeschlagen')) : p.ergebnis === 'angestossen' ? tr('angestossen') : tr('verschoben')}</span>
     </div>${p.notiz ? `<div class="t-caption c-2" style="padding:0 16px 10px 146px">${esc(p.notiz)}</div>` : ''}`).join('')
     : `<p class="hint" style="padding:16px;margin:0">${tr('Noch keine Aktualisierung.')}</p>`;
 

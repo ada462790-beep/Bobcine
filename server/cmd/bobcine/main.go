@@ -431,22 +431,15 @@ func verwaisteAufraeumen(live *stream.Live, tr *stream.Transcoder,
 }
 
 func housekeeping(st *store.Store, stop <-chan struct{}) {
-	t := time.NewTicker(6 * time.Hour)
-	defer t.Stop()
-	for {
-		select {
-		case <-stop:
-			return
-		case <-t.C:
-			// Wartung: zählt als Arbeit im Hintergrund (store.Hintergrund).
-			ctx := store.Hintergrund(context.Background())
-			_ = st.TrimLog(ctx, 14*24*time.Hour)
-			// Ein Gerät, das ein halbes Jahr nicht da war, ist meist
-			// verloren, verkauft oder ersetzt. Seine Anmeldung gilt dann
-			// nicht mehr.
-			_ = st.AlteGeraeteAbmelden(ctx, 180*24*time.Hour)
-		}
+	// Einmal beim Start (die Platten laufen da ohnehin), danach nach jedem
+	// Durchlauf (api.Server.Wartung). Früher alle sechs Stunden — ein
+	// DELETE im Protokoll weckte nachts die schlafende Platte.
+	select {
+	case <-stop:
+		return
+	case <-time.After(2 * time.Minute):
 	}
+	api.WartungJetzt(store.Hintergrund(context.Background()), st)
 }
 
 // ---------------------------------------------------------------- Hilfen

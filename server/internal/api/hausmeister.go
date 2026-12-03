@@ -258,6 +258,47 @@ func (s *Server) durchlaufGesperrt(ctx context.Context, lib store.Library, vonSe
 	// „VOB-Dateien automatisch in MKV umpacken" (vob_auto.go): nur
 	// einreihen — umgepackt wird im Hintergrund, nach diesem Durchlauf.
 	s.vobAutoEinreihen(ctx, lib.ID)
+	// Protokoll kürzen, verlorene Geräte abmelden — jetzt, wo die Platten
+	// ohnehin laufen, höchstens alle sechs Stunden.
+	wartungFaellig(ctx, s.st)
+}
+
+// Aufbewahrung: Protokollzeilen 14 Tage (die Fehler darin, die ein
+// späteres Update überholt hat, stehen als Info da — updateFehlerErledigen),
+// der Verlauf der Updates 50 Einträge, Anmeldungen von Geräten, die ein
+// halbes Jahr nicht da waren, verfallen.
+const (
+	protokollAufbewahren = 14 * 24 * time.Hour
+	geraeteAufbewahren   = 180 * 24 * time.Hour
+	wartungAbstand       = 6 * time.Hour
+)
+
+var wartungZuletzt struct {
+	sync.Mutex
+	um time.Time
+}
+
+// WartungJetzt kürzt das Protokoll und meldet verlorene Geräte ab (beim
+// Start, aus main).
+func WartungJetzt(ctx context.Context, st *store.Store) {
+	wartungZuletzt.Lock()
+	wartungZuletzt.um = time.Now()
+	wartungZuletzt.Unlock()
+	_ = st.TrimLog(ctx, protokollAufbewahren)
+	// Ein Gerät, das ein halbes Jahr nicht da war, ist meist verloren,
+	// verkauft oder ersetzt. Seine Anmeldung gilt dann nicht mehr.
+	_ = st.AlteGeraeteAbmelden(ctx, geraeteAufbewahren)
+}
+
+// wartungFaellig: WartungJetzt, wenn die letzte länger als wartungAbstand
+// her ist — nach einem Durchlauf, nie in festen Abständen.
+func wartungFaellig(ctx context.Context, st *store.Store) {
+	wartungZuletzt.Lock()
+	faellig := time.Since(wartungZuletzt.um) >= wartungAbstand
+	wartungZuletzt.Unlock()
+	if faellig {
+		WartungJetzt(ctx, st)
+	}
 }
 
 // Hausmeister läuft, bis der Zusammenhang endet.

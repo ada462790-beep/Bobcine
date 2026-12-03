@@ -432,6 +432,7 @@
  "Extra": "Extra",
  "Extras · {n}": "Extras · {n}",
  "Extras-Ordner": "Extras folder",
+ "fehlgeschlagen, später behoben": "failed, fixed later",
  "FFmpeg erkennt darin auch beim zweiten, gründlicheren Versuch kein Video (abgebrochener Download, beschädigte Datei). Sie wird nicht angeboten. „Trotzdem anspielen“ zeigt, was sich davon noch lesen lässt.": "Even on a second, more thorough attempt FFmpeg finds no video in it (incomplete download, damaged file). It isn’t offered for playback. “Play Anyway” shows what can still be read.",
  "Falls Scannen nicht geht, von Hand:": "If scanning doesn’t work, enter manually:",
  "Falls du es vergessen hast, kann {name} es in der Verwaltung zurücksetzen.": "If you’ve forgotten it, {name} can reset it in Admin.",

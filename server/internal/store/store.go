@@ -1047,6 +1047,20 @@ func (s *Store) RecentLog(ctx context.Context, level string, limit int) ([]LogLi
 	return out, rows.Err()
 }
 
+// LogFehlerErledigen macht Fehler eines Bereichs, die vor bis geschrieben
+// wurden, zur Info und hängt vermerk an — für Fehler, die durch etwas
+// Späteres überholt sind (ein gelungenes Update nach einem gescheiterten).
+// Sie bleiben lesbar, stehen aber nicht mehr unter „Fehler".
+func (s *Store) LogFehlerErledigen(ctx context.Context, area string, bis time.Time, vermerk string) (int64, error) {
+	res, err := s.db.ExecContext(OhneStand(ctx),
+		`UPDATE log_line SET level = 'info', message = message || ' · ' || ?
+		  WHERE area = ? AND level = 'error' AND at <= ?`, vermerk, area, bis.Unix())
+	if err != nil {
+		return 0, err
+	}
+	return res.RowsAffected()
+}
+
 // TrimLog wirft alte Zeilen weg. Der Besitzer stellt die Aufbewahrung ein.
 func (s *Store) TrimLog(ctx context.Context, keep time.Duration) error {
 	// Wie das Schreiben ins Protokoll: ändert nichts, was eine Seite zeigt.
