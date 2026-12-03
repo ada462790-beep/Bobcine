@@ -608,6 +608,18 @@ public struct ItemDetail: Codable, Sendable {
     public let tmdbId: String?
     public var fehlendeStaffeln: [FehlendeStaffel]?
     public let fehlendeFolgen: [FehlendeFolgen]?
+    /// Bei einem Film in einer Reihe: der wievielte Teil er ist, und wie
+    /// viele die Reihe zählt — wie auf der Seite der Reihe, also samt den
+    /// Filmen, die fehlen, sobald der Server die Sammlung kennt.
+    public let reiheTeil: ReiheTeil?
+    /// Die Beschreibung ist maschinell übersetzt: welcher Dienst es war
+    /// (leer oder fehlend: nicht übersetzt). Darunter steht dann ein Hinweis.
+    public let overviewMaschinell: String?
+
+    /// Ob unter der Beschreibung „maschinell übersetzt" steht.
+    public var beschreibungMaschinell: Bool {
+        !(overviewMaschinell ?? "").isEmpty && !(item.overview ?? "").isEmpty
+    }
 
     /// Die Wertungen unter dem Titel, wie im Browser.
     public var wertungen: [Wertung] {
@@ -625,6 +637,23 @@ public struct ItemDetail: Codable, Sendable {
     public func marken(fuer fileId: String) -> (intro: Vorspann?, creditsMs: Int64?) {
         if let je = jeDatei?[fileId] { return (je.intro, je.creditsMs) }
         return (intro, creditsMs)
+    }
+}
+
+/// Der Platz eines Films in seiner Reihe (`ItemDetail.reiheTeil`).
+public struct ReiheTeil: Codable, Hashable, Sendable {
+    public let nummer: Int
+    public let gesamt: Int
+
+    public init(nummer: Int, gesamt: Int) {
+        self.nummer = nummer
+        self.gesamt = gesamt
+    }
+
+    /// „Teil 2 von 5" — nil, wenn die Angaben nicht zusammenpassen.
+    public var text: String? {
+        guard nummer >= 1, gesamt >= 2, nummer <= gesamt else { return nil }
+        return String(localized: "Teil \(nummer) von \(gesamt)", bundle: .bobcineKit, locale: .bobcine)
     }
 }
 
@@ -1623,6 +1652,166 @@ public struct Aufraeumen: Codable, Sendable {
     public let missing: [MediaFile]?
     public let unmatched: [Item]?
     public let pending: Int?
+    /// Was der letzte Durchlauf je Bibliothek mit Absicht ausgelassen hat —
+    /// darunter ISO-Dateien und DVD-/Blu-ray-Ordner (für „In MKV umwandeln").
+    public let ausgelassen: [AuslassBibliothek]?
+    /// ISO-Dateien, deren Hauptfilm schon als MKV daneben liegt.
+    public let umgewandelt: [String]?
+
+    /// ISO-Dateien und DVD-/Blu-ray-Ordner, die sich in MKV umwandeln
+    /// lassen — wie im Browser (app.js: scheibeZeile).
+    public var scheiben: [String] {
+        var out: [String] = []
+        for b in ausgelassen ?? [] {
+            for a in b.liste where a.grund == "scheibe" || a.grund == "endung" {
+                for pfad in a.pfade ?? [] where a.grund == "scheibe" || pfad.lowercased().hasSuffix(".iso") {
+                    if !out.contains(pfad) { out.append(pfad) }
+                }
+            }
+        }
+        return out
+    }
+}
+
+/// Die Auslassungen einer Bibliothek (GET /admin/cleanup, „ausgelassen").
+public struct AuslassBibliothek: Codable, Hashable, Sendable {
+    public let libraryId: String
+    public let name: String
+    public let liste: [Auslassung]
+}
+
+/// Was ausgelassen wurde und warum: „endung" (etwa .iso), „scheibe"
+/// (DVD-/Blu-ray-Ordner), „defekt" …
+public struct Auslassung: Codable, Hashable, Sendable {
+    public let grund: String
+    public let anzahl: Int
+    public let pfade: [String]?
+}
+
+/// „In MKV umwandeln" für eine ISO-Datei oder einen Scheibenordner
+/// (GET /admin/cleanup/umwandeln): ein Auftrag zur Zeit.
+public struct ScheibenStand: Codable, Hashable, Sendable {
+    public let laeuft: Bool
+    public let pfad: String?
+    public let ziel: String?
+    /// vorbereiten, auspacken, umwandeln
+    public let schritt: String?
+    public let anteil: Double
+    public let restSek: Int?
+    /// fertig, fehler, abgebrochen
+    public let ergebnis: String?
+    public let fehler: String?
+}
+
+/// Ältere Dateiformate (GET /admin/cleanup/mkv): Zählung je Format,
+/// die Dateien (höchstens 2000) und der Stand der Warteschlange.
+public struct MkvListe: Codable, Sendable {
+    public let formate: [MkvFormat]?
+    public let dateien: [MkvDatei]?
+    public let gesamt: Int
+    public let ffmpeg: Bool
+    public let stand: MkvStand?
+}
+
+public struct MkvFormat: Codable, Hashable, Sendable {
+    /// „.avi"
+    public let endung: String
+    public let anzahl: Int
+    public let bytes: Int64
+    /// Gehört zu „Alle umwandeln" (MP4/M4V nicht — die laufen direkt).
+    public let inAllen: Bool
+
+    /// „AVI"
+    public var name: String { endung.trimmingCharacters(in: CharacterSet(charactersIn: ".")).uppercased() }
+}
+
+public struct MkvDatei: Codable, Identifiable, Hashable, Sendable {
+    public let fileId: String
+    public let itemId: String
+    public let pfad: String
+    public let sizeBytes: Int64
+    public let kind: String
+    public let titel: String
+    public let jahr: Int?
+    public let serie: String?
+    public let staffel: Int?
+    public let folge: Int?
+    public let endung: String
+    public let inAllen: Bool
+
+    public var id: String { fileId }
+
+    /// „Serie · S01E02 – Titel" oder „Titel (1999)"
+    public var anzeige: String {
+        if kind == "episode" {
+            let nr = String(format: "S%02dE%02d", staffel ?? 0, folge ?? 0)
+            return [serie, "\(nr) – \(titel)"].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
+        }
+        if let jahr, jahr > 0 { return "\(titel) (\(jahr))" }
+        return titel
+    }
+
+    /// „AVI"
+    public var formatName: String { endung.trimmingCharacters(in: CharacterSet(charactersIn: ".")).uppercased() }
+}
+
+/// Die Warteschlange „In MKV umwandeln" (GET /admin/cleanup/mkv/stand).
+public struct MkvStand: Codable, Hashable, Sendable {
+    public let laeuft: Bool
+    public let aktuell: MkvAuftrag?
+    /// warten, pruefen, umpacken, kontrollieren, eintragen
+    public let schritt: String?
+    public let anteil: Double
+    public let restSek: Int?
+    public let wartend: [String]?
+    public let fertig: Int
+    public let gescheitert: Int
+    public let ergebnisse: [MkvErgebnis]?
+
+    public var offen: Int { (wartend ?? []).count + (aktuell == nil ? 0 : 1) }
+}
+
+public struct MkvAuftrag: Codable, Hashable, Sendable {
+    public let fileId: String
+    public let name: String
+}
+
+public struct MkvErgebnis: Codable, Hashable, Sendable {
+    public let fileId: String
+    /// fertig, fehler, abgebrochen
+    public let ergebnis: String
+    public let fehler: String?
+}
+
+/// Die Antwort auf POST /admin/cleanup/mkv.
+public struct MkvEingereiht: Codable, Sendable {
+    public let anzahl: Int?
+    public let status: String
+}
+
+/// Ein Ordner auf dem Server (GET /admin/browse) — zum Anklicken beim
+/// Anlegen einer Bibliothek, statt den Pfad blind zu tippen.
+public struct OrdnerEintrag: Codable, Identifiable, Hashable, Sendable {
+    public let name: String
+    public let pfad: String
+    public let leer: Bool
+    public let filme: Int
+    public let mehr: Bool?
+    public let gesperrt: Bool?
+    public let freigabe: Bool?
+
+    public var id: String { pfad }
+}
+
+/// Eine Ebene im Ordnerwähler. Ohne `pfad` (leer): die Startpunkte.
+public struct OrdnerListe: Codable, Sendable {
+    public let pfad: String
+    public let oben: String
+    public let ordner: [OrdnerEintrag]?
+    public let hier: Int?
+    public let hierMehr: Bool?
+    public let hinweis: String?
+    public let imContainer: Bool?
 }
 
 /// Eine Filmreihe in der Liste der Verwaltung — auch die aufgelösten,
@@ -1669,6 +1858,22 @@ public struct Einladung: Codable, Hashable, Sendable {
     public let code: String
     public let expiresAt: Date
     public let used: Bool
+}
+
+/// Eine offene Einladung (GET /admin/invites) — ohne Code, nur das Ende
+/// zum Wiedererkennen.
+public struct OffeneEinladung: Codable, Identifiable, Hashable, Sendable {
+    public let kennung: String
+    /// Die letzten Zeichen des Codes.
+    public let ende: String
+    public let expiresAt: Date
+    public let kinderprofil: Bool
+    public let altersgrenze: Int?
+    public let bibliotheken: Int
+    /// Wer eingeladen hat (Besitzer und Vollzugriff sehen alle).
+    public let von: String?
+
+    public var id: String { kennung }
 }
 
 public struct Device: Codable, Hashable, Sendable {

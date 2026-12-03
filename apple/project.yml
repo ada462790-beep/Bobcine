@@ -63,6 +63,12 @@ targets:
       # Ziel eine eigene Datei, weil der Fernseher weniger Gründe braucht.
       - path: Datenschutz/Bobcine
         buildPhase: resources
+      # Lizenzen der Drittsoftware (Bobcine/Design/Drittsoftware.swift):
+      # die Liste, die Hinweise des Cast-SDK und der Apache-Text.
+      - path: Lizenzen
+        buildPhase: resources
+      - path: ../lizenztexte/Apache-2.0.txt
+        buildPhase: resources
       # Mac: der Umzug in die App Sandbox (Einstellungen und Downloads aus
       # dem Benutzerordner in den Container). Nur ins Mac-Bündel —
       # Contents/Resources ist der Ort, an dem macOS danach sucht.
@@ -163,6 +169,10 @@ targets:
       - path: Sprache
         buildPhase: resources
       - path: Datenschutz/BobcineTV
+        buildPhase: resources
+      - path: Lizenzen
+        buildPhase: resources
+      - path: ../lizenztexte/Apache-2.0.txt
         buildPhase: resources
     dependencies:
       - package: BobcineKit

@@ -83,6 +83,11 @@ struct AdminView: View {
                     NavigationLink { UmwandlungView() } label: {
                         Label("Umwandeln", systemImage: "cpu")
                     }
+                    // ISO, DVD-/Blu-ray-Ordner und ältere Formate in MKV —
+                    // schreibt in die Medienordner, darum nur hier.
+                    NavigationLink { InMkvUmwandelnView() } label: {
+                        Label("In MKV umwandeln", systemImage: "arrow.triangle.2.circlepath")
+                    }
                     NavigationLink { GruppenView() } label: {
                         Label("Gruppen", systemImage: "person.3")
                     }
@@ -221,6 +226,8 @@ struct LibrariesView: View {
     /// kurz zurück.
     @State private var taktWahl: [String: String] = [:]
     @State private var taktZeit: [String: String] = [:]
+    /// „Neue Bibliothek …" ist offen.
+    @State private var anlegen = false
     #endif
 
     var body: some View {
@@ -300,17 +307,40 @@ struct LibrariesView: View {
             }
             #endif
 
+            #if os(macOS)
+            // Anlegen dürfen Besitzer und Vollzugriff (der Server nimmt es
+            // von anderen nicht an) — mit dem Ordnerwähler des Servers.
+            if session.isOwner {
+                Section {
+                    Button("Neue Bibliothek …") { anlegen = true }
+                } footer: {
+                    Text("Den Ordner wählst du auf dem Server, nicht auf diesem Mac — der Server liest die Filme.")
+                }
+            }
+            #else
             Section {
                 EmptyView()
             } footer: {
                 Text("Neue Bibliotheken legst du im Browser an — dort lässt sich der Ordner anklicken, statt den Pfad abzutippen.")
             }
+            #endif
         }
         .overlay { if loading { ProgressView() } }
         .navigationTitle(String(localized: "Bibliotheken", bundle: .bobcine, locale: .bobcine))
         .task { await load() }
         .refreshable { await load() }
         .onDisappear { takt?.cancel(); takt = nil }
+        #if os(macOS)
+        .sheet(isPresented: $anlegen) {
+            NavigationStack {
+                BibliothekAnlegenView { lib in
+                    note = String(localized: "\(lib.name) ist angelegt und wird jetzt eingelesen.", bundle: .bobcine, locale: .bobcine)
+                    await load()
+                }
+            }
+            .environment(session)
+        }
+        #endif
         .confirmationDialog("Bibliothek löschen?",
                             isPresented: Binding(get: { zuLoeschen != nil },
                                                  set: { if !$0 { zuLoeschen = nil } }),

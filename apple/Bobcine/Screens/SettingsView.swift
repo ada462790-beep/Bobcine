@@ -246,6 +246,9 @@ struct SettingsView: View {
                 // Nur Links; bis v0.1.43 stand hier der Quelltext (AGPL §13).
                 Link("Lizenz ansehen", destination: ReleaseDateien.lizenz)
                 Link("Drittsoftware ansehen", destination: ReleaseDateien.drittsoftware)
+                // Die Lizenztexte der eingebauten Pakete — in der App, nicht
+                // nur als Link (Drittsoftware.swift).
+                NavigationLink("Lizenzen der Drittsoftware") { DrittsoftwareView() }
                 // Nur ein Link: Die App fragt bei der Webseite nie von selbst an.
                 Link("Webseite ansehen", destination: URL(string: "https://bobcine.com")!)
             } header: {

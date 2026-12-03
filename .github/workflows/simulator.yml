@@ -41,6 +41,11 @@ on:
         type: choice
         options: [alle, android, apple]
         default: alle
+      geraete:
+        description: 'Apple: alle Geräte oder nur iPhone und iPad (schneller, zum Eingrenzen)'
+        type: choice
+        options: [alle, ios]
+        default: alle
   # Beim Hochschieben auf den Arbeitszweig; „[nur android]" oder
   # „[nur apple]" in der Commit-Nachricht lässt den anderen Teil aus.
   push:
@@ -243,6 +248,15 @@ jobs:
             > "$SIM/server.log" 2>&1 &
           for i in $(seq 60); do curl -fsS http://127.0.0.1:8097/api/v1/hello && break; sleep 1; done
 
+      # Die Tests von BobcineKit (Modelle, Schnittstelle, Logik ohne
+      # Oberfläche) — schnell, und rot, wenn etwas nicht stimmt.
+      - name: BobcineKit prüfen
+        working-directory: apple/BobcineKit
+        timeout-minutes: 20
+        run: |
+          set -o pipefail
+          swift test 2>&1 | tee "$RUNNER_TEMP/kit-test.log" | grep -E "error:|failed|Executed" | tail -60
+
       - name: Projekt erzeugen
         working-directory: apple
         run: xcodegen generate
@@ -287,10 +301,15 @@ jobs:
         run: |
           mkdir -p "$GITHUB_WORKSPACE/fotos/iphone"
           # Hängt die App („main thread busy"), zeigen Stichproben, woran:
-          # jede Minute eine, solange der Rundgang läuft (höchstens zwölf).
-          ( for i in $(seq -w 12); do sleep 60
-              p=$(pgrep -f '/Bobcine.app/Bobcine$' | head -1)
-              [ -n "$p" ] && sample "$p" 1 -file "$GITHUB_WORKSPACE/fotos/iphone/stichprobe-$i.txt" >/dev/null 2>&1
+          # alle 20 Sekunden eine, solange der Rundgang läuft (höchstens 60).
+          # Nach dem Prozessnamen, nicht über die Befehlszeile: der hängen die
+          # UI-Tests Startargumente an (-AppleLanguages …), daran scheiterte
+          # das frühere Muster mit „…/Bobcine.app/Bobcine$".
+          # Jede Stichprobe im Hintergrund: eine einzelne dauerte auf dem
+          # Intel-Mac Minuten und hielt sonst die nächsten auf.
+          ( for i in $(seq -w 60); do sleep 20
+              p=$(pgrep -x Bobcine | head -1)
+              [ -n "$p" ] && sample "$p" 1 -file "$GITHUB_WORKSPACE/fotos/iphone/stichprobe-$i-$(date +%H%M%S).txt" >/dev/null 2>&1 &
             done ) &
           waechter=$!
           TEST_RUNNER_SIM_FOTOS="$GITHUB_WORKSPACE/fotos/iphone" \
@@ -306,10 +325,15 @@ jobs:
         run: |
           mkdir -p "$GITHUB_WORKSPACE/fotos/ipad"
           # Hängt die App („main thread busy"), zeigen Stichproben, woran:
-          # jede Minute eine, solange der Rundgang läuft (höchstens zwölf).
-          ( for i in $(seq -w 12); do sleep 60
-              p=$(pgrep -f '/Bobcine.app/Bobcine$' | head -1)
-              [ -n "$p" ] && sample "$p" 1 -file "$GITHUB_WORKSPACE/fotos/ipad/stichprobe-$i.txt" >/dev/null 2>&1
+          # alle 20 Sekunden eine, solange der Rundgang läuft (höchstens 60).
+          # Nach dem Prozessnamen, nicht über die Befehlszeile: der hängen die
+          # UI-Tests Startargumente an (-AppleLanguages …), daran scheiterte
+          # das frühere Muster mit „…/Bobcine.app/Bobcine$".
+          # Jede Stichprobe im Hintergrund: eine einzelne dauerte auf dem
+          # Intel-Mac Minuten und hielt sonst die nächsten auf.
+          ( for i in $(seq -w 60); do sleep 20
+              p=$(pgrep -x Bobcine | head -1)
+              [ -n "$p" ] && sample "$p" 1 -file "$GITHUB_WORKSPACE/fotos/ipad/stichprobe-$i-$(date +%H%M%S).txt" >/dev/null 2>&1 &
             done ) &
           waechter=$!
           TEST_RUNNER_SIM_FOTOS="$GITHUB_WORKSPACE/fotos/ipad" \
@@ -319,6 +343,7 @@ jobs:
           kill $waechter 2>/dev/null || true
 
       - name: Apple TV — Rundgang
+        if: ${{ inputs.geraete != 'ios' }}
         working-directory: apple
         timeout-minutes: 40
         continue-on-error: true
@@ -334,6 +359,7 @@ jobs:
       # UI-Tests am Mac brauchen den Automatisierungsmodus ohne Rückfrage
       # und eine Signatur — „zum lokalen Ausführen" genügt.
       - name: Mac — Rundgang
+        if: ${{ inputs.geraete != 'ios' }}
         working-directory: apple
         timeout-minutes: 30
         continue-on-error: true
@@ -349,7 +375,7 @@ jobs:
       # Hat der UI-Test am Mac nicht geklappt: die App wenigstens starten
       # und den Bildschirm fotografieren.
       - name: Mac — Bildschirmfoto ohne UI-Test
-        if: always()
+        if: ${{ always() && inputs.geraete != 'ios' }}
         continue-on-error: true
         run: |
           ls "$GITHUB_WORKSPACE/fotos/mac"/*.png >/dev/null 2>&1 && exit 0
