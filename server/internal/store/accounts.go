@@ -637,9 +637,20 @@ func (s *Store) LookupToken(ctx context.Context, token string) (*Account, *Devic
 // LookupTokenHash ist LookupToken für den, der nur den Prüfwert kennt —
 // der Medienschlüssel merkt sich den, nicht das Token selbst.
 func (s *Store) LookupTokenHash(ctx context.Context, sum [32]byte) (*Account, *Device, error) {
+	return s.lookupTokenHash(ctx, sum, true)
+}
+
+// TokenStill ist LookupTokenHash, ohne „zuletzt gesehen" vorzumerken — für
+// Arbeit im Hintergrund im Namen eines Geräts (gemerkte Antworten im
+// Voraus rechnen, api/antwortspeicher.go). Das Gerät war ja nicht da.
+func (s *Store) TokenStill(ctx context.Context, sum [32]byte) (*Account, *Device, error) {
+	return s.lookupTokenHash(ctx, sum, false)
+}
+
+func (s *Store) lookupTokenHash(ctx context.Context, sum [32]byte, gesehen bool) (*Account, *Device, error) {
 	// Schon geprüft, und seither hat sich nichts geändert (merken.go)?
 	if e, ok := s.tokens.holen(sum); ok {
-		return s.tokenGilt(sum, e)
+		return s.tokenGilt(sum, e, gesehen)
 	}
 	stand := StandHart()
 	var d Device
@@ -663,13 +674,13 @@ func (s *Store) LookupTokenHash(ctx context.Context, sum [32]byte) (*Account, *D
 	}
 	e := tokenMerk{acc: *acc, dev: d, stand: stand}
 	s.tokens.ablegen(sum, e)
-	return s.tokenGilt(sum, e)
+	return s.tokenGilt(sum, e, gesehen)
 }
 
 // tokenGilt prüft ein gefundenes Token (gesperrt, abgelaufen) und merkt
 // „zuletzt gesehen" vor. Gibt Kopien heraus — der Speicher bleibt heil,
 // wenn jemand das Konto in der Anfrage verändert.
-func (s *Store) tokenGilt(sum [32]byte, e tokenMerk) (*Account, *Device, error) {
+func (s *Store) tokenGilt(sum [32]byte, e tokenMerk, gesehen bool) (*Account, *Device, error) {
 	if e.acc.Disabled {
 		return nil, nil, errors.New("konto gesperrt")
 	}
@@ -679,7 +690,7 @@ func (s *Store) tokenGilt(sum [32]byte, e tokenMerk) (*Account, *Device, error) 
 	// Nur der Tag, und nur einmal am Tag geschrieben: „Leas iPad zuletzt
 	// 01:47" soll nirgends stehen. Geschrieben wird nebenbei (merken.go):
 	// Die Anfrage wartet nicht auf die Schreibsperre.
-	if tag := heute(); e.dev.LastSeen.Unix() != tag {
+	if tag := heute(); gesehen && e.dev.LastSeen.Unix() != tag {
 		e.dev.LastSeen = time.Unix(tag, 0)
 		s.tokens.ablegen(sum, e)
 		s.zuletztVormerken(sum, tag)

@@ -257,6 +257,10 @@ func run(o Optionen, log *slog.Logger) error {
 	go srv.SicherungsWaechter(grund)
 	// Und zählt die Bildschirmzeit der Kinderprofile (bildschirmzeit.go).
 	go srv.BildschirmzeitWaechter(grund)
+	// Und rechnet Startseite, Reihen und Listen nach Änderungen im Voraus,
+	// damit die erste Anfrage am Morgen aus dem Speicher kommt
+	// (antwortspeicher.go).
+	go srv.AntwortenWaechter(grund)
 
 	mux := http.NewServeMux()
 	mux.Handle("/api/", srv.Handler())

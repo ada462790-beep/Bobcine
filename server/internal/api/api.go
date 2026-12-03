@@ -20,6 +20,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 	"unicode"
 	"unicode/utf8"
@@ -32,6 +33,12 @@ import (
 )
 
 type Server struct {
+	// vorwaermWeg: die Wege ohne Kompression, Vorrang und Messung — für
+	// Antworten, die im Hintergrund im Voraus gerechnet werden
+	// (antwortspeicher.go).
+	// (atomic: Handler und der Wächter laufen in verschiedenen Goroutinen.)
+	vorwaermWeg atomic.Value // http.Handler
+
 	st      *store.Store
 	scanner *scan.Scanner
 	ff      *stream.FFmpeg
@@ -421,6 +428,7 @@ func (s *Server) Handler() http.Handler {
 
 	// JSON und Text gepackt, wo der Client es versteht (kompression.go).
 	// Der WebSocket von „Gemeinsam schauen" geht daran vorbei.
+	s.vorwaermWeg.Store(s.withCommonHeaders(mux))
 	return s.zusammenWeiche(mux, kompression(s.withCommonHeaders(vorrang(s.messen(mux)))))
 }
 
@@ -451,7 +459,12 @@ func (s *Server) requireAuth(h http.HandlerFunc) http.Handler {
 		var acc *store.Account
 		var dev *store.Device
 		var err error
-		if tok := bearer(r); tok != "" {
+		if vw := vorwaermenVon(r.Context()); vw != nil {
+			// Im Voraus gerechnet (antwortspeicher.go): Konto und Gerät
+			// kommen aus dem Kontext — den setzt nur Bobcine selbst, keine
+			// Anfrage von aussen.
+			acc, dev = vw.acc, vw.dev
+		} else if tok := bearer(r); tok != "" {
 			acc, dev, err = s.st.LookupToken(r.Context(), tok)
 		} else if k := r.URL.Query().Get("key"); strings.HasPrefix(k, bildPraefix) && bildWeg(r) {
 			// Der Bildschlüssel: bleibt über Neuladen und Neustart gleich,

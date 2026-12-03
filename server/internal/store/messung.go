@@ -247,9 +247,25 @@ func standArtVon(ctx context.Context, q string) standArt {
 	}
 }
 
+// standSignal meldet (ohne zu warten, höchstens eine Meldung im Puffer),
+// dass Stand weitergerückt ist — für das Vorausrechnen gemerkter Antworten
+// (api/antwortspeicher.go), damit es nicht in festen Abständen nachsehen
+// muss.
+var standSignal = make(chan struct{}, 1)
+
+// StandSignal: Kanal, auf dem eine Meldung kommt, wenn Stand weitergerückt
+// ist (seit der letzten abgeholten).
+func StandSignal() <-chan struct{} { return standSignal }
+
 // standWeiter rückt die Stände nach einem Schreiben ausserhalb einer
 // Transaktion (oder beim Abschluss einer) weiter.
 func standWeiter(a standArt) {
+	defer func() {
+		select {
+		case standSignal <- struct{}{}:
+		default:
+		}
+	}()
 	stand.Add(1)
 	if a.hart {
 		standHart.Add(1)
