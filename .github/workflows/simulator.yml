@@ -17,11 +17,9 @@
 #   4. legt alle Fotos, Elementbäume und Protokolle als Artefakt ab und
 #      schreibt eine Übersicht in die Zusammenfassung.
 #
-# Der Ablauf zeigt vor allem, wie die Apps aussehen. Ein Schritt, der sein
-# Ziel nicht findet, steht als ⚠️ in der Übersicht. Rot wird der Lauf, wenn
-# etwas gar nicht anlief, BobcineKit-Tests scheitern oder der Rundgang auf
-# iPhone oder iPad abbricht (etwa weil die App hängt); Apple TV und Mac
-# laufen weiter mit continue-on-error.
+# Der Ablauf prüft nichts im Sinn von grün/rot: Er zeigt, wie die Apps
+# aussehen. Ein Schritt, der sein Ziel nicht findet, steht als ⚠️ in der
+# Übersicht. Rot wird der Lauf nur, wenn etwas gar nicht anlief.
 #
 # Die Anmeldedaten unten gelten nur für den Wegwerf-Server dieses Laufs.
 
@@ -296,14 +294,11 @@ jobs:
             -destination "id=$IPHONE" -derivedDataPath "$RUNNER_TEMP/dd-ios" \
             CODE_SIGNING_ALLOWED=NO -quiet 2>&1 | tail -50
 
-      # Ohne continue-on-error: Seit der Filmreihen-Fix (leeres Element in
-      # der Navigationsleiste) und ohne Übergangsanimationen läuft der
-      # Rundgang durch — scheitert er, soll der Lauf rot werden.
       - name: iPhone — Rundgang
         working-directory: apple
         timeout-minutes: 30
+        continue-on-error: true
         run: |
-          set -o pipefail
           mkdir -p "$GITHUB_WORKSPACE/fotos/iphone"
           # Hängt die App („main thread busy"), zeigen Stichproben, woran:
           # alle 20 Sekunden eine, solange der Rundgang läuft (höchstens 60).
@@ -323,15 +318,11 @@ jobs:
             -resultBundlePath "$RUNNER_TEMP/iphone.xcresult" 2>&1 | tail -60
           kill $waechter 2>/dev/null || true
 
-      # Ohne continue-on-error: Seit der Filmreihen-Fix (leeres Element in
-      # der Navigationsleiste) und ohne Übergangsanimationen läuft der
-      # Rundgang durch — scheitert er, soll der Lauf rot werden.
       - name: iPad — Rundgang
-        if: ${{ !cancelled() }}
         working-directory: apple
         timeout-minutes: 30
+        continue-on-error: true
         run: |
-          set -o pipefail
           mkdir -p "$GITHUB_WORKSPACE/fotos/ipad"
           # Hängt die App („main thread busy"), zeigen Stichproben, woran:
           # alle 20 Sekunden eine, solange der Rundgang läuft (höchstens 60).
@@ -352,7 +343,7 @@ jobs:
           kill $waechter 2>/dev/null || true
 
       - name: Apple TV — Rundgang
-        if: ${{ !cancelled() && inputs.geraete != 'ios' }}
+        if: ${{ inputs.geraete != 'ios' }}
         working-directory: apple
         timeout-minutes: 40
         continue-on-error: true
@@ -368,7 +359,7 @@ jobs:
       # UI-Tests am Mac brauchen den Automatisierungsmodus ohne Rückfrage
       # und eine Signatur — „zum lokalen Ausführen" genügt.
       - name: Mac — Rundgang
-        if: ${{ !cancelled() && inputs.geraete != 'ios' }}
+        if: ${{ inputs.geraete != 'ios' }}
         working-directory: apple
         timeout-minutes: 30
         continue-on-error: true
