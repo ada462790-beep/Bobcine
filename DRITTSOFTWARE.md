@@ -190,14 +190,17 @@ Die TV-App enthält kein Cast und keine Google-Play-Bibliothek.
 
 | Name | Version | Lizenz (SPDX) | Quelle | Wie |
 |---|---|---|---|---|
-| **Google Cast iOS SDK** (`GoogleCast.xcframework`, Produkt `GoogleCastDynamic`) | 4.8.6 | **proprietär** (Google APIs Terms of Service und Google Cast SDK Additional Developer Terms of Service) | <https://developers.google.com/cast/docs/ios_sender>, Binärdatei von dl.google.com | eingebaut (**nur iPhone/iPad**); seine eigenen Open-Source-Hinweise liegen im Framework (`OpenSourceLicenses`) |
+| **Google Cast iOS SDK** (`GoogleCast.xcframework`, Produkt `GoogleCastDynamic`) | 4.8.6 | **proprietär** (Google APIs Terms of Service und Google Cast SDK Additional Developer Terms of Service) | <https://developers.google.com/cast/docs/ios_sender>, Binärdatei von dl.google.com | eingebaut (**nur iPhone/iPad**); seine eigenen Open-Source-Hinweise (`OpenSourceLicenses` im Archiv) liegen als `apple/Lizenzen/GoogleCast-OpenSource.txt` in der App (erzeugt mit `tools/apple_cast_lizenzen.py`) |
 | google-cast-ios-sdk (nur das Swift-Paket-Manifest) | 4.8.6 | Apache-2.0 | <https://github.com/googlecast/google-cast-ios-sdk> | nur Bau |
 | GTMSessionFetcher (Abhängigkeit des Cast-SDK) | 3.x | Apache-2.0 | <https://github.com/google/gtm-session-fetcher> | eingebaut (nur iPhone/iPad) |
 
 Das proprietäre Cast-SDK und eine proprietäre App vertragen sich; der
 frühere offene Punkt (die AGPL-Ausnahme deckte das iOS-SDK nicht ab) ist
-damit erledigt. Für GTMSessionFetcher (Apache-2.0) gilt dasselbe wie für
-die Apache-Bibliotheken in Android (offener Punkt 2).
+damit erledigt. Lizenztext von GTMSessionFetcher (Apache-2.0, ohne NOTICE)
+und die Open-Source-Hinweise des Cast-SDK liegen im App-Bündel und stehen
+unter Einstellungen › Über › Lizenzen der Drittsoftware (iPhone, iPad, Mac,
+Apple TV; die Liste dazu: `apple/Lizenzen/drittsoftware.json`). Mac und
+Apple TV bauen kein Paket von Dritten ein; die Seite sagt das.
 
 - Benutzt nur Systemframeworks von Apple (SwiftUI, AVKit, AVFoundation,
   UIKit/AppKit, CryptoKit, Security, ImageIO, PhotosUI, Observation) – sie
@@ -359,7 +362,8 @@ Der Installer legt neben `Bobcine.exe` auch `libmpv-2.dll`, `LICENSE.txt`
    Liste und die Lizenztexte im Release-Repository. Sauberer wäre eine
    Ansicht in der App (etwa mit dem Gradle-Plugin
    `com.google.android.gms:oss-licenses-plugin` für Android und einer
-   Settings-Seite mit den Texten für iOS). Entscheid offen.
+   Settings-Seite mit den Texten für iOS). Apple: erledigt (Einstellungen ›
+   Über › Lizenzen der Drittsoftware, Texte im Bündel). Android: offen.
 3. **Rechtliche Prüfung der LICENSE (EULA)** vor kommerziellem Einsatz,
    Gerichtsstand eintragen.
 4. **Erledigt durch die Umstellung:** Die früheren AGPL-Ausnahmen für das

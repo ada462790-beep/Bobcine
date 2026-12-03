@@ -185,6 +185,7 @@ struct TVProfilView: View {
                 // Nur angezeigt, wo — tvOS hat keinen Browser.
                 LabeledContent("Lizenz", value: ReleaseDateien.ort)
                 LabeledContent("Drittsoftware", value: ReleaseDateien.ort)
+                NavigationLink("Lizenzen der Drittsoftware") { DrittsoftwareView() }
                 // Nur angezeigt: Die App fragt bei der Webseite nie von selbst an.
                 LabeledContent("Webseite", value: "bobcine.com")
             } header: {

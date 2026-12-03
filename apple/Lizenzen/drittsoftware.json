@@ -1,0 +1,22 @@
+{
+  "_hinweis": "Software von Dritten in den Apple-Apps (DRITTSOFTWARE.md, Abschnitt 5). Gezeigt unter Einstellungen › Über › Lizenzen der Drittsoftware, je nach Plattform: ios, macos, tvos. Texte: Dateien im App-Bündel (apple/Lizenzen, lizenztexte/).",
+  "pakete": [
+    {
+      "name": "Google Cast iOS SDK",
+      "fassung": "4.8.6",
+      "lizenz": "Google APIs Terms of Service, Google Cast SDK Additional Developer Terms of Service",
+      "quelle": "https://developers.google.com/cast/docs/ios_sender",
+      "bedingungen": "https://developers.google.com/cast/docs/terms",
+      "plattformen": ["ios"],
+      "texte": ["GoogleCast-OpenSource.txt"]
+    },
+    {
+      "name": "GTMSessionFetcher",
+      "fassung": "3.x",
+      "lizenz": "Apache-2.0",
+      "quelle": "https://github.com/google/gtm-session-fetcher",
+      "plattformen": ["ios"],
+      "texte": ["Apache-2.0.txt"]
+    }
+  ]
+}

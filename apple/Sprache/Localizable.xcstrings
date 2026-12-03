@@ -27884,6 +27884,176 @@
           }
         }
       }
+    },
+    "Lizenzen der Drittsoftware" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lizenzen der Drittsoftware"
+          }
+        },
+        "de-AT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lizenzen der Drittsoftware"
+          }
+        },
+        "de-CH" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lizenzen der Drittsoftware"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Third-party licenses"
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Third-party licences"
+          }
+        }
+      }
+    },
+    "Dazu kommen nur Systemframeworks von Apple; sie gehören zum Betriebssystem." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dazu kommen nur Systemframeworks von Apple; sie gehören zum Betriebssystem."
+          }
+        },
+        "de-AT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dazu kommen nur Systemframeworks von Apple; sie gehören zum Betriebssystem."
+          }
+        },
+        "de-CH" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dazu kommen nur Systemframeworks von Apple; sie gehören zum Betriebssystem."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apart from these, the app only uses Apple system frameworks, which are part of the operating system."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apart from these, the app only uses Apple system frameworks, which are part of the operating system."
+          }
+        }
+      }
+    },
+    "Diese App enthält keine Software von Dritten — nur Systemframeworks von Apple, die zum Betriebssystem gehören." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese App enthält keine Software von Dritten — nur Systemframeworks von Apple, die zum Betriebssystem gehören."
+          }
+        },
+        "de-AT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese App enthält keine Software von Dritten — nur Systemframeworks von Apple, die zum Betriebssystem gehören."
+          }
+        },
+        "de-CH" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese App enthält keine Software von Dritten — nur Systemframeworks von Apple, die zum Betriebssystem gehören."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This app contains no third-party software — only Apple system frameworks, which are part of the operating system."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This app contains no third-party software — only Apple system frameworks, which are part of the operating system."
+          }
+        }
+      }
+    },
+    "Website des Herausgebers" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Website des Herausgebers"
+          }
+        },
+        "de-AT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Website des Herausgebers"
+          }
+        },
+        "de-CH" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Website des Herausgebers"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Publisher’s website"
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Publisher’s website"
+          }
+        }
+      }
+    },
+    "Bedingungen des Herausgebers" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bedingungen des Herausgebers"
+          }
+        },
+        "de-AT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bedingungen des Herausgebers"
+          }
+        },
+        "de-CH" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bedingungen des Herausgebers"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Publisher’s terms"
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Publisher’s terms"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"
