@@ -44,6 +44,8 @@
     <string name="kern_download_nicht_freigegeben">Für dieses Profil sind Downloads nicht freigegeben.</string>
     <string name="kern_download_zu_viele">Es laufen gerade zu viele Downloads. Versuch es später noch einmal.</string>
     <string name="kern_download_fehler">Der Download hat nicht geklappt.</string>
+    <string name="kern_plus_noetig">Diese Funktion gehört zu Bobcine Plus – der Besitzer kann sie freischalten.</string>
+    <string name="kern_pro_noetig">Diese Funktion gehört zu Bobcine Pro – der Besitzer kann sie freischalten.</string>
     <string name="kern_seit_jahr">seit %1$s</string>
     <string name="kern_serie_x_von_y">%1$s von %2$s Folgen</string>
     <string name="kern_ab_alter">ab %1$s</string>

@@ -78,6 +78,10 @@ enum class Tx(val vorgabe: String) {
     DOWNLOAD_ZU_VIELE("Es laufen gerade zu viele Downloads. Versuch es später noch einmal."),
     DOWNLOAD_FEHLER("Der Download hat nicht geklappt."),
 
+    // Bobcine Plus und Pro (HTTP 402, Bezahlstufe.kt)
+    PLUS_NOETIG("Diese Funktion gehört zu Bobcine Plus – der Besitzer kann sie freischalten."),
+    PRO_NOETIG("Diese Funktion gehört zu Bobcine Pro – der Besitzer kann sie freischalten."),
+
     // Titel und Personen
     SEIT_JAHR("seit %1\$s"),
     SERIE_X_VON_Y("%1\$s von %2\$s Folgen"),
