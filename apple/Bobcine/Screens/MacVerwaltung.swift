@@ -443,9 +443,8 @@ struct KontenView: View {
     @State private var konten: [KontoEintrag] = []
     @State private var loading = true
     @State private var error: String?
-    @State private var link: String?
-    @State private var code: String?
-    @State private var laedtEinladung = false
+    /// Das Profil, für das „entfernen?" gerade gefragt wird.
+    @State private var zuEntfernen: KontoEintrag?
 
     var body: some View {
         List {
@@ -461,6 +460,11 @@ struct KontenView: View {
                         } label: {
                             kontoZeile(k)
                         }
+                        .contextMenu {
+                            if KontoEntfernenAbschnitt.erlaubt(k, session: session) {
+                                Button("Profil entfernen …", role: .destructive) { zuEntfernen = k }
+                            }
+                        }
                     }
                 }
             } footer: {
@@ -469,36 +473,33 @@ struct KontenView: View {
                     .font(.caption)
             }
 
-            Section {
-                Button(laedtEinladung ? "Einen Moment …" : "Einladungslink erzeugen") {
-                    Task { await einladen() }
-                }
-                .disabled(laedtEinladung)
-                if let link {
-                    LabeledContent("Link") {
-                        HStack {
-                            Text(link).font(.system(.caption, design: .monospaced)).textSelection(.enabled)
-                            Button("Kopieren") { kopieren(link) }
-                        }
-                    }
-                }
-                if let code {
-                    LabeledContent("Oder nur der Code") {
-                        HStack {
-                            Text(code).font(.system(.body, design: .monospaced)).textSelection(.enabled)
-                            Button("Kopieren") { kopieren(code) }
-                        }
-                    }
-                }
-            } header: {
-                Text("Jemanden einladen")
-            } footer: {
-                Text("Gilt sieben Tage und nur einmal. Was jemand sehen darf, stellst du danach am Konto ein — oder für mehrere zusammen unter „Gruppen“.")
-            }
+            // Einladen (auch Kinderprofile) und die offenen Einladungen
+            // mit „Zurückziehen" — MacVerwaltungMehr.swift.
+            EinladenAbschnitt()
         }
         .overlay { if konten.isEmpty { Loading(loading: loading, error: error, retry: load) } }
         .navigationTitle(String(localized: "Konten und Rechte", bundle: .bobcine, locale: .bobcine))
         .task { await load() }
+        .confirmationDialog(Text(zuEntfernen.map { String(localized: "\($0.name) entfernen?", bundle: .bobcine, locale: .bobcine) } ?? ""),
+                            isPresented: Binding(get: { zuEntfernen != nil }, set: { if !$0 { zuEntfernen = nil } }),
+                            titleVisibility: .visible, presenting: zuEntfernen) { k in
+            Button("Entfernen", role: .destructive) { Task { await entfernen(k) } }
+            Button("Abbrechen", role: .cancel) {}
+        } message: { k in
+            Text("Das Profil verschwindet von allen Geräten, samt Verlauf, Merkliste, Bewertungen und eigenen Listen. Was \(k.name) in geteilte Listen anderer gelegt hat, bleibt dort. Das lässt sich nicht rückgängig machen.")
+        }
+    }
+
+    /// „Profil entfernen …" aus dem Kontextmenü der Zeile.
+    private func entfernen(_ k: KontoEintrag) async {
+        let id = k.id
+        do {
+            try await session.verwaltet { try await session.client.adminDeleteAccount(id) }
+        } catch {
+            self.error = Session.text(error)
+        }
+        zuEntfernen = nil
+        await load()
     }
 
     private func kontoZeile(_ k: KontoEintrag) -> some View {
@@ -534,29 +535,6 @@ struct KontenView: View {
         loading = false
     }
 
-    /// Wie im Browser: eine Einladung zu allen Bibliotheken; was jemand
-    /// genau sehen darf, stellt man danach am Konto ein.
-    private func einladen() async {
-        laedtEinladung = true
-        defer { laedtEinladung = false }
-        do {
-            let libs = try await session.verwaltet { try await session.client.adminLibraries() }.map(\.id)
-            let inv = try await session.verwaltet { try await session.client.adminCreateInvite(libraries: libs) }
-            code = inv.code
-            let basis = await session.client.baseURL
-            var teile = URLComponents(url: basis, resolvingAgainstBaseURL: false)
-            teile?.path = "/"
-            teile?.queryItems = [URLQueryItem(name: "einladung", value: inv.code)]
-            link = teile?.url?.absoluteString
-        } catch {
-            self.error = Session.text(error)
-        }
-    }
-
-    private func kopieren(_ text: String) {
-        NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString(text, forType: .string)
-    }
 }
 
 // MARK: - Sicherung
@@ -898,6 +876,12 @@ struct KontoRechteView: View {
             // zurücksetzen.
             if !konto.isOwner, konto.id != session.me?.account.id {
                 SperreZuruecksetzen(konto: konto)
+            }
+            if KontoEntfernenAbschnitt.erlaubt(konto, session: session) {
+                KontoEntfernenAbschnitt(konto: konto) {
+                    await fertig()
+                    dismiss()
+                }
             }
             if let fehler {
                 Section { Text(fehler).foregroundStyle(Theme.bad) }

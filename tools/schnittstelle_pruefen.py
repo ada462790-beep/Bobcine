@@ -320,6 +320,21 @@ PAARE = {
     "ZusammenTeilnehmer": "zusammenTeilnehmer",
     "ZusammenAntwort": "zusammenAntwort",
     "ZusammenVerwaltung": None,
+    # „Teil 2 von 5" an der Titelseite eines Films (api/reihe_teil.go).
+    "ReiheTeil": "reiheTeil",
+    # Mac-Verwaltung: Ordnerwähler, offene Einladungen, In MKV umwandeln.
+    "OrdnerEintrag": "ordnerEintrag",
+    "OrdnerListe": None,          # im Server eine map
+    "OffeneEinladung": "OffeneEinladung",
+    "AuslassBibliothek": None,    # Struktur im Handler (adminCleanup)
+    "Auslassung": "Auslassung",
+    "ScheibenStand": "scheibenStand",
+    "MkvListe": None,             # im Server eine map
+    "MkvFormat": "mkvFormat",
+    "MkvDatei": ["EndungDatei", "zeile"],
+    "MkvStand": "mkvStand",
+    "MkvAuftrag": "mkvAuftrag",
+    "MkvErgebnis": "mkvZeile",
 }
 
 

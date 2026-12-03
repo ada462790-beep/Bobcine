@@ -1269,10 +1269,91 @@ public actor APIClient {
 
     /// Eine Einladung, die sieben Tage und einmal gilt — mit diesen
     /// Bibliotheken. Die Grenzen bleiben, wie der Server sie voreinstellt,
-    /// genau wie beim Knopf im Browser.
-    public func adminCreateInvite(libraries: [String], days: Int = 7) async throws -> Einladung {
-        struct Body: Encodable { let libraries: [String], limits: [String: String], days: Int }
-        return try await send("POST", "/admin/invites", body: Body(libraries: libraries, limits: [:], days: days))
+    /// genau wie beim Knopf im Browser. Für ein Kinderprofil mit
+    /// `altersgrenze` (0, 6, 12, 16): Kinder-Vorgaben, keine ungeprüften
+    /// Titel, kein Herunterladen — das setzt der Server.
+    public func adminCreateInvite(libraries: [String], days: Int = 7,
+                                  kinderprofil: Bool = false, altersgrenze: Int? = nil) async throws -> Einladung {
+        struct Body: Encodable {
+            let libraries: [String], limits: [String: String], days: Int
+            let kinderprofil: Bool, altersgrenze: Int?
+        }
+        return try await send("POST", "/admin/invites", body: Body(
+            libraries: libraries, limits: [:], days: days,
+            kinderprofil: kinderprofil, altersgrenze: kinderprofil ? altersgrenze : nil))
+    }
+
+    /// Die offenen Einladungen — ohne Code. Mitverwalter sehen nur die eigenen.
+    public func adminInvites() async throws -> [OffeneEinladung] {
+        let liste: [OffeneEinladung]? = try await get("/admin/invites")
+        return liste ?? []
+    }
+
+    /// Eine Einladung zurückziehen: Sie lässt sich danach nicht mehr einlösen.
+    public func adminInviteZurueckziehen(_ kennung: String) async throws {
+        _ = try await request("DELETE", "/admin/invites/\(kennung)")
+    }
+
+    /// Ein Profil entfernen — samt Verlauf, Merkliste, Bewertungen und
+    /// eigenen Listen. Nur Besitzer und Vollzugriff; der Server verlangt
+    /// die Bestätigung (Code der Verwaltungssperre), `Session.verwaltet`
+    /// fragt danach.
+    public func adminDeleteAccount(_ id: String) async throws {
+        _ = try await request("DELETE", "/admin/accounts/\(id)")
+    }
+
+    // MARK: - Bibliotheken anlegen
+
+    /// Die Unterordner eines Ordners auf dem Server — leer: die Startpunkte.
+    /// Nur Besitzer und Vollzugriff. Es sind Ordner des Servers, nicht des
+    /// Macs: Der Server liest die Filme, also wählt man dort.
+    public func adminBrowse(pfad: String = "") async throws -> OrdnerListe {
+        try await get("/admin/browse", pfad.isEmpty ? [:] : ["pfad": pfad])
+    }
+
+    /// Eine Bibliothek anlegen: `kind` ist „movie" oder „series". Der Server
+    /// prüft den Ordner und lehnt einen ab, der schon zu einer anderen
+    /// Bibliothek gehört.
+    public func adminCreateLibrary(name: String, kind: String, path: String, language: String) async throws -> Library {
+        struct Body: Encodable { let name: String, kind: String, path: String, language: String }
+        return try await send("POST", "/admin/libraries", body: Body(name: name, kind: kind, path: path, language: language))
+    }
+
+    // MARK: - In MKV umwandeln
+
+    /// ISO-Datei oder DVD-/Blu-ray-Ordner: Stand des einen Auftrags.
+    public func adminScheibeStand() async throws -> ScheibenStand { try await get("/admin/cleanup/umwandeln") }
+
+    /// Den Hauptfilm einer ISO-Datei oder eines Scheibenordners als MKV
+    /// daneben legen. Der Pfad stammt aus der Liste des Servers (Aufräumen).
+    public func adminScheibeUmwandeln(pfad: String) async throws -> Auftrag {
+        struct Body: Encodable { let pfad: String }
+        return try await send("POST", "/admin/cleanup/umwandeln", body: Body(pfad: pfad))
+    }
+
+    public func adminScheibeAbbrechen() async throws {
+        _ = try await request("DELETE", "/admin/cleanup/umwandeln")
+    }
+
+    /// Ältere Dateiformate (AVI, WMV, MPG …), die sich in MKV umpacken lassen.
+    public func adminMkvListe() async throws -> MkvListe { try await get("/admin/cleanup/mkv") }
+
+    public func adminMkvStand() async throws -> MkvStand { try await get("/admin/cleanup/mkv/stand") }
+
+    /// Dateien in die Warteschlange: bestimmte (`fileIds`) oder „alle"
+    /// (ohne MP4/M4V). `originalBehalten`: das Original wandert in den
+    /// Unterordner „.lumen-original" statt gelöscht zu werden.
+    public func adminMkvUmwandeln(fileIds: [String] = [], alle: Bool = false,
+                                  originalBehalten: Bool) async throws -> MkvEingereiht {
+        struct Body: Encodable { let fileIds: [String]?, alle: Bool, original: String }
+        return try await send("POST", "/admin/cleanup/mkv", body: Body(
+            fileIds: fileIds.isEmpty ? nil : fileIds, alle: alle,
+            original: originalBehalten ? "behalten" : "loeschen"))  // sprache: fest (Werte der Schnittstelle)
+    }
+
+    /// Die laufende Datei abbrechen und die Warteschlange leeren.
+    public func adminMkvAbbrechen() async throws {
+        _ = try await request("DELETE", "/admin/cleanup/mkv")
     }
 
     public func adminSessions() async throws -> Sessions { try await get("/admin/sessions") }

@@ -228,3 +228,51 @@ final class VerwaltungDecodingTests: XCTestCase {
         XCTAssertNil(t[1].year)
     }
 }
+
+// MARK: - Mac-Verwaltung: In MKV umwandeln, Einladungen, Ordnerwähler
+
+final class VerwaltungMehrTests: XCTestCase {
+
+    /// Aus den Auslassungen kommen nur ISO-Dateien (Grund „endung") und
+    /// Scheibenordner (Grund „scheibe") — jede einmal; anderes bleibt weg.
+    func testScheibenAusDenAuslassungen() throws {
+        let json = #"""
+        {"duplicates":null,"missing":null,"unmatched":null,
+         "ausgelassen":[{"libraryId":"l1","name":"Filme","liste":[
+           {"grund":"endung","anzahl":2,"pfade":["/m/Film.ISO","/m/Clip.rm"]},
+           {"grund":"scheibe","anzahl":1,"pfade":["/m/Alt (1999)"]},
+           {"grund":"defekt","anzahl":1,"pfade":["/m/kaputt.mkv"],"dateien":[{"fileId":"f","sizeBytes":3}]}]},
+          {"libraryId":"l2","name":"Mehr","liste":[{"grund":"scheibe","anzahl":1,"pfade":["/m/Alt (1999)"]}]}],
+         "umgewandelt":["/m/Film.ISO"]}
+        """#
+        let a = try JSONDecoder.bobcine.decode(Aufraeumen.self, from: Data(json.utf8))
+        XCTAssertEqual(a.scheiben, ["/m/Film.ISO", "/m/Alt (1999)"])
+        XCTAssertEqual(a.umgewandelt, ["/m/Film.ISO"])
+        // Ein älterer Server ohne die Felder: keine Scheiben.
+        let alt = try JSONDecoder.bobcine.decode(Aufraeumen.self, from: Data(#"{"duplicates":[]}"#.utf8))
+        XCTAssertTrue(alt.scheiben.isEmpty)
+    }
+
+    func testMkvListeUndStand() throws {
+        let json = #"""
+        {"formate":[{"endung":".avi","anzahl":1,"bytes":700,"inAllen":true}],
+         "dateien":[{"fileId":"f1","itemId":"i1","pfad":"/m/S/x.avi","sizeBytes":700,"kind":"episode","titel":"Pilot","serie":"Serie","staffel":1,"folge":2,"endung":".avi","inAllen":true}],
+         "gesamt":1,"ffmpeg":true,
+         "stand":{"laeuft":true,"aktuell":{"fileId":"f1","name":"x.avi"},"schritt":"umpacken","anteil":0.5,"wartend":["f2"],"fertig":3,"gescheitert":0,"ergebnisse":[]}}
+        """#
+        let l = try JSONDecoder.bobcine.decode(MkvListe.self, from: Data(json.utf8))
+        XCTAssertEqual(l.formate?.first?.name, "AVI")
+        XCTAssertEqual(l.dateien?.first?.anzeige, "Serie · S01E02 – Pilot")
+        XCTAssertEqual(l.stand?.offen, 2)
+    }
+
+    func testOffeneEinladungUndOrdner() throws {
+        let e = try JSONDecoder.bobcine.decode([OffeneEinladung].self, from: Data(
+            #"[{"kennung":"k1","ende":"NZNY","expiresAt":"2026-12-10T12:00:00Z","kinderprofil":true,"altersgrenze":6,"bibliotheken":2,"von":"Besitzer"}]"#.utf8))
+        XCTAssertEqual(e.first?.altersgrenze, 6)
+        let o = try JSONDecoder.bobcine.decode(OrdnerListe.self, from: Data(
+            #"{"pfad":"","oben":"","ordner":[{"name":"/medien","pfad":"/medien","leer":false,"filme":12,"freigabe":true}],"hinweis":"x","imContainer":true}"#.utf8))
+        XCTAssertEqual(o.ordner?.first?.filme, 12)
+        XCTAssertEqual(o.imContainer, true)
+    }
+}

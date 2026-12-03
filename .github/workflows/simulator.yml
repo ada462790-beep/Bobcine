@@ -248,6 +248,15 @@ jobs:
             > "$SIM/server.log" 2>&1 &
           for i in $(seq 60); do curl -fsS http://127.0.0.1:8097/api/v1/hello && break; sleep 1; done
 
+      # Die Tests von BobcineKit (Modelle, Schnittstelle, Logik ohne
+      # Oberfläche) — schnell, und rot, wenn etwas nicht stimmt.
+      - name: BobcineKit prüfen
+        working-directory: apple/BobcineKit
+        timeout-minutes: 20
+        run: |
+          set -o pipefail
+          swift test 2>&1 | tee "$RUNNER_TEMP/kit-test.log" | grep -E "error:|failed|Executed" | tail -60
+
       - name: Projekt erzeugen
         working-directory: apple
         run: xcodegen generate
