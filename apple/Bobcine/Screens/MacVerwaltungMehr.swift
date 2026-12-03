@@ -415,7 +415,7 @@ struct KontoEntfernenAbschnitt: View {
     @State private var fragen = false
     @State private var fehler: String?
 
-    static func erlaubt(_ konto: KontoEintrag, session: Session) -> Bool {
+    @MainActor static func erlaubt(_ konto: KontoEintrag, session: Session) -> Bool {
         session.isOwner && !konto.isOwner && konto.id != session.me?.account.id
     }
 
