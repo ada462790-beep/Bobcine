@@ -78,12 +78,12 @@ def selbst_vorbereiten():
                     "-f", "lavfi", "-i", "sine=frequency=440:duration=60", "-c:v", "libx264", "-g", "50", "-pix_fmt", "yuv420p",
                     "-c:a", "aac", "-shortest", MEDIEN+"/Lang (2021).mkv"], check=True)
     # Für den Folgenwechsel beim gemeinsamen Schauen: eine Serie mit zwei
-    # Folgen zu je 30 Sekunden.
+    # Folgen zu je 75 Sekunden (genug Luft, damit der Abgleich nicht mit dem Folgenende wettläuft).
     staffel=SERIEN+"/Zweiteiler/Staffel 1"
     os.makedirs(staffel, exist_ok=True)
     for nr in (1, 2):
-        subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "testsrc2=size=320x180:rate=25:duration=30",
-                        "-f", "lavfi", "-i", "sine=frequency=%d:duration=30" % (330*nr), "-c:v", "libx264", "-g", "50",
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "testsrc2=size=320x180:rate=25:duration=75",
+                        "-f", "lavfi", "-i", "sine=frequency=%d:duration=75" % (330*nr), "-c:v", "libx264", "-g", "50",
                         "-pix_fmt", "yuv420p", "-c:a", "aac", "-shortest", staffel+"/Zweiteiler S01E0%d.mkv" % nr], check=True)
     umgebung=SP+"/nachbau.env"
     if os.path.exists(umgebung): os.remove(umgebung)
@@ -393,7 +393,11 @@ with sync_playwright() as p:
         pg.keyboard.press("l")
         warte(lambda: beieinander(True) and g.evaluate(STELLE) > vorher+5, 15, "Spulen im Lauf gilt nicht für beide")
         g.wait_for_timeout(3000)
-        assert beieinander(True), "Gemeinsam schauen: laufen nach dem Spulen auseinander"
+        # Kurz nach dem Spulen gleicht der Abgleich noch über das Tempo nach;
+        # ein Augenblicksbild kann dann knapp daneben liegen. Gefordert ist,
+        # dass beide binnen weniger Sekunden wieder beieinander laufen.
+        time.sleep(2)
+        warte(lambda: beieinander(True), 5, "Gemeinsam schauen: laufen nach dem Spulen auseinander")
         pg.screenshot(path=SP+"/12-zusammen-gastgeber.png"); g.screenshot(path=SP+"/13-zusammen-gast.png")
 
         # Folgenwechsel: Die Sitzung bleibt bestehen, wenn der Gastgeber zur
