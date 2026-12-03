@@ -496,6 +496,9 @@ class ApiClient(
             } else {
                 throw BobcineException.Server(messageOf(antwort.text), code, codeOf(antwort.text))
             }
+            // Bobcine Plus/Pro fehlt: ein neutraler Satz statt eines Kaufhinweises.
+            Bezahlstufe.STATUS -> throw BobcineException.Server(
+                Bezahlstufe.meldung(code, codeOf(antwort.text)) ?: messageOf(antwort.text), code, codeOf(antwort.text))
             else -> throw BobcineException.Server(messageOf(antwort.text), code, codeOf(antwort.text),
                                                  feldOf(antwort.text, "art"), feldOf(antwort.text, "itemId"))
         }
@@ -1379,7 +1382,7 @@ class ApiClient(
             val code = c.responseCode
             if (code >= 400) {
                 val text = c.errorStream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() } ?: ""
-                throw BobcineException.Server(messageOf(text), code, codeOf(text))
+                throw BobcineException.Server(Bezahlstufe.meldung(code, codeOf(text)) ?: messageOf(text), code, codeOf(text))
             }
             // 206: der Server setzt fort. 200: er schickt alles — dann von vorn.
             val anhaengen = code == 206 && schon > 0

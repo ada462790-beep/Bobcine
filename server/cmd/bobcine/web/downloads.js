@@ -19,6 +19,7 @@
 import { api, ApiError } from './api.js';
 import { U, escH, fenster, meldung } from './fenster.js';
 import { tr, sprache } from './sprache.js';
+import { plusAbzeichen } from './plus.js';
 
 const gb = bytes => bytes > 0
   ? (bytes >= 1e9
@@ -77,7 +78,7 @@ export function downloadDialog(datei) {
         ${text ? `<span style="display:block;font-size:.8125rem;color:var(--label-2)">${escH(text)}</span>` : ''}</span></label>`;
 
   d.inhalt.innerHTML = `
-    <h3 style="margin:4px 0 8px;font-size:.9375rem">${tr('Qualität')}</h3>
+    <h3 style="margin:4px 0 8px;font-size:.9375rem">${tr('Qualität')}${plusAbzeichen('download_qualitaet')}</h3>
     <div class="wahl" data-stufen>${(datei.stufen || []).map(s => zeile('stufe', s.id, s.id === gewaehlt, stufeName(s),
       [s.id === 'original' ? tr('Originaldatei, sofort') : '', groesse(s) ? tr('etwa {gb}', { gb: gb(groesse(s)) }) : '']
         .filter(Boolean).join(' · '))).join('')}</div>

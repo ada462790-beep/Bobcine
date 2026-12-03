@@ -73,6 +73,10 @@ struct AdminView: View {
                 NavigationLink { ServerEinstellungenView() } label: {
                     Label("Name, Sprache, Metadaten, Fernzugriff", systemImage: "server.rack")
                 }
+                // Bobcine Plus: sehen alle mit Verwaltung, ändern nur der Besitzer.
+                NavigationLink { PlusVerwaltungView() } label: {
+                    Label("Bobcine Plus", systemImage: "star.circle")
+                }
                 // Gruppen, Updates und Sicherung nur für den Besitzer: der
                 // Server nimmt sie von Mitverwaltern gar nicht an.
                 if session.isOwner {

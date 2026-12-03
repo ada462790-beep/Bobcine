@@ -343,13 +343,42 @@ IP-Adresse im Heimnetz (einen Namen wie `nas.local` löst das iPhone dafür
 selbst auf) oder https mit einem echten Namen. Von unterwegs geht es nicht.
 Am Mac und auf dem Apple TV gibt es kein Chromecast und kein Cast-SDK.
 
+## Bobcine Plus und Pro
+
+Ein Lizenzschlüssel wird offline geprüft: Er ist unterschrieben, und der
+Server kennt den öffentlichen Schlüssel. Eintragen und Prüfen schickt nichts
+irgendwohin. Auch die Stufen (Gratis, Plus, Pro) prüft der Server selbst.
+
+Nur wenn der Besitzer in der Verwaltung **„Automatisch verlängern“**
+einschaltet (Vorgabe: aus), fragt der Server nach einem neuen Schlüssel —
+und auch dann nur, wenn ein Abo in weniger als sieben Tagen abläuft (oder
+schon abgelaufen ist), höchstens einmal am Tag, und nur, wenn ohnehin
+jemand Bobcine benutzt. Gesendet wird an `BOBCINE_LIZENZ_URL` (Vorgabe
+`https://bobcine.com/api/lizenz/erneuern`) genau das:
+
+```json
+{"lizenz": "<Lizenz-ID>"}
+```
+
+Dazu kommt, was jede Verbindung mitbringt (die IP-Adresse des Anschlusses)
+und der User-Agent `Bobcine` ohne Fassung. Nicht gesendet werden: Name des
+Servers, Server-Kennung, Profile, Anzahl Profile, was geschaut wird,
+welche Funktionen laufen. Antwortet die Adresse nicht oder mit einem
+Fehler, bleibt der alte Schlüssel, ohne Meldung. `BOBCINE_LIZENZ_URL=aus`
+schaltet die Verbindung ganz ab.
+
+Die Server-Kennung in der Verwaltung ist eine Zufallszahl dieses Servers.
+Sie verlässt den Server nur, wenn du sie selbst kopierst — etwa beim Kauf,
+damit der Schlüssel nur auf diesem Server gilt.
+
 ## Die Webseite bobcine.com
 
 Bobcine hat eine Webseite, [bobcine.com](https://bobcine.com). Server und
 Apps nennen sie unter „Über Bobcine“ nur als Link: Weder der Server noch
 eine App fragen dort von selbst an — keine Abfragen, keine Statistik, keine
 Update-Prüfung. Eine Verbindung dorthin entsteht nur, wenn du den Link selbst
-anklickst. Nach neuen Fassungen sieht der Server (wenn eingeschaltet) und
+anklickst. Einzige Ausnahme, und nur wenn du es einschaltest: „Automatisch
+verlängern“ für Bobcine Plus und Pro (siehe oben). Nach neuen Fassungen sieht der Server (wenn eingeschaltet) und
 die Windows-App bei GitHub nach, im öffentlichen Release-Repository
 `ada462790-beep/bobcine-releases` — nicht bei bobcine.com. Dabei geht nur
 die übliche Anfrage nach der neuesten Veröffentlichung hinaus, mit der

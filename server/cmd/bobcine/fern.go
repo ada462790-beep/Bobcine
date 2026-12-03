@@ -122,7 +122,7 @@ func fernzugriffStarten(ctx context.Context, o Optionen, srv *api.Server,
 		return nil, fmt.Errorf("eingang für den vermittler: %w", err)
 	}
 	fernSrv := &http.Server{
-		Handler:           api.VonAussen(h),
+		Handler:           api.VonAussen(srv.NurMitPro(h)), // Unterwegs schauen gehört zu Pro (api/lizenz.go)
 		TLSConfig:         tlsConf,
 		ReadHeaderTimeout: 10 * time.Second,
 		IdleTimeout:       120 * time.Second,

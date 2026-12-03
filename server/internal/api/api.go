@@ -91,6 +91,8 @@ type Server struct {
 	vorbereitet dlVorbereitung
 	// Gemeinsam schauen: Sitzungen nur im Speicher (zusammen.go).
 	zusammen zusammenStelle
+	// Bobcine Plus und Pro: Lizenz und Stufe (lizenz.go).
+	lz lizenzStelle
 }
 
 // SetzeGrund gibt den Kontext, der beim Herunterfahren endet.
@@ -413,6 +415,8 @@ func (s *Server) Handler() http.Handler {
 	s.routenDownloads(mux)
 	// Gemeinsam schauen (zusammen.go).
 	s.routenZusammen(mux)
+	// Bobcine Plus und Pro (lizenz.go).
+	s.routenLizenz(mux)
 
 	// JSON und Text gepackt, wo der Client es versteht (kompression.go).
 	// Der WebSocket von „Gemeinsam schauen" geht daran vorbei.

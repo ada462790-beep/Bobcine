@@ -419,6 +419,7 @@ public actor APIClient {
         "neue_pin_ungueltig", "einmalcode_abgelaufen",
         "wird_vorbereitet",  // = untertitelWirdVorbereitet
         "bildschirmzeit",    // = bildschirmzeit
+        "plus_noetig", "pro_noetig",  // Bobcine Plus/Pro fehlt (402, Lizenz.swift)
     ]
 
     /// Die Bildschirmzeit des Kinderprofils ist um (HTTP 403). Die Meldung
@@ -1566,6 +1567,12 @@ public enum BobcineError: Error, LocalizedError, Sendable {
                 String(localized: "Für dein Profil sind Downloads ausgeschaltet.", bundle: .bobcineKit, locale: .bobcine)
             case "zu_viele_downloads":
                 String(localized: "Du hast schon so viele Titel heruntergeladen, wie dein Profil darf. Lösche zuerst einen.", bundle: .bobcineKit, locale: .bobcine)
+            // Bobcine Plus/Pro: ein neutraler Satz, kein Preis, kein Link
+            // (App-Store-Regeln, siehe Lizenz.swift).
+            case "plus_noetig":
+                String(localized: "Diese Funktion gehört zu Bobcine Plus – der Besitzer kann sie freischalten.", bundle: .bobcineKit, locale: .bobcine)
+            case "pro_noetig":
+                String(localized: "Diese Funktion gehört zu Bobcine Pro – der Besitzer kann sie freischalten.", bundle: .bobcineKit, locale: .bobcine)
             default:
                 meldung
             }

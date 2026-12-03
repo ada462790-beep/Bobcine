@@ -43,6 +43,8 @@
     <string name="kern_download_nicht_freigegeben">Downloads aren’t enabled for this profile.</string>
     <string name="kern_download_zu_viele">Too many downloads are running right now. Try again later.</string>
     <string name="kern_download_fehler">The download didn’t work.</string>
+    <string name="kern_plus_noetig">This feature is part of Bobcine Plus – the owner can unlock it.</string>
+    <string name="kern_pro_noetig">This feature is part of Bobcine Pro – the owner can unlock it.</string>
     <string name="kern_seit_jahr">since %1$s</string>
     <string name="kern_serie_x_von_y">%1$s of %2$s episodes</string>
     <string name="kern_ab_alter">%1$s+</string>

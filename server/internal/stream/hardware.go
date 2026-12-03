@@ -72,6 +72,11 @@ type Hardware struct {
 	fehlFolge  map[string]int  // Fehlschläge hintereinander
 	gesperrt   map[string]time.Time
 	letzteMeld string
+
+	// Freigabe: nil oder true = Hardware darf. Sagt sie nein (ohne Bobcine
+	// Plus, api/lizenz.go), wird in Software umgewandelt. Einmal beim
+	// Start gesetzt, darf keine Sperre dieser Hardware nehmen.
+	Freigabe func() bool
 }
 
 // NeueHardware legt die Erkennung an. geraet darf leer sein, dann wird der
@@ -216,6 +221,9 @@ func (h *Hardware) aktivGesperrt() string {
 	frei := func(v string) bool {
 		bis, ok := h.gesperrt[v]
 		return h.geht[v] && (!ok || time.Now().After(bis))
+	}
+	if h.Freigabe != nil && !h.Freigabe() {
+		return ""
 	}
 	switch h.wahl {
 	case HWAus:

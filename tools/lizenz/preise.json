@@ -1,0 +1,11 @@
+{
+  "_hinweis": "Die einzige Stelle mit Preisen. Die Apps zeigen keine Preise, nur den Link „Preise auf bobcine.com“. preis: null = noch nicht festgelegt (Platzhalter). Abgerechnet wird pro Server. monate: 0 = ohne Ablauf (Einmalkauf).",
+  "waehrung": "CHF",
+  "produkte": {
+    "plus-monat": { "stufe": "plus", "monate": 1, "preis": null },
+    "plus-jahr": { "stufe": "plus", "monate": 12, "preis": null },
+    "pro-monat": { "stufe": "pro", "monate": 1, "preis": null },
+    "pro-jahr": { "stufe": "pro", "monate": 12, "preis": null },
+    "ultimate": { "stufe": "pro", "monate": 0, "preis": null }
+  }
+}

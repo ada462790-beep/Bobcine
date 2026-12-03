@@ -1020,6 +1020,79 @@ sonst mit `ls -ln /dev/dri` nachsehen). NVIDIA braucht das NVIDIA Container
 Toolkit und `gpus: all`. Was erkannt wurde, zeigt die Verwaltung unter
 „Umwandeln“; klappt etwas nicht, fällt Bobcine von selbst auf Software zurück.
 
+## Bobcine Plus und Pro
+
+Bobcine gibt es in drei Stufen, abgerechnet pro Server:
+
+| Stufe | Was dazukommt |
+|---|---|
+| **Gratis** | Heimnetz, alle Apps, bis 2 Profile |
+| **Plus** | bis 6 Profile, Kinderprofile und Bildschirmzeit, Umwandeln mit Hardware-Beschleunigung, Downloads in wählbarer Qualität |
+| **Pro** | unbegrenzt viele Profile, dazu unterwegs schauen über den Vermittler und Gemeinsam schauen |
+| **Ultimate** | Pro als Einmalkauf, ohne Ablauf |
+
+Welche Funktion zu welcher Stufe gehört, steht an einer Stelle:
+`server/internal/lizenz/stufen.go` (Tabelle `Benoetigt` und `Profilgrenze`).
+Preise stehen nirgends im Code und in keiner App — nur in
+`tools/lizenz/preise.json` (für den späteren Shop) und auf bobcine.com. Die
+Web-App und die Mac-App ausserhalb des App Store verlinken „Preise auf
+bobcine.com“; iPhone, iPad, Apple TV und Android zeigen nur den neutralen
+Hinweis, dass die Funktion zu Plus oder Pro gehört und der Besitzer sie
+freischalten kann (Store-Regeln). Für eine Mac-App aus dem App Store mit
+`SWIFT_ACTIVE_COMPILATION_CONDITIONS: BOBCINE_APP_STORE` bauen, dann fehlt
+der Link auch dort.
+
+**Die Paywall ist ausgeschaltet**, solange `BOBCINE_PAYWALL` nicht gesetzt
+ist: Dann ist alles frei wie bisher, und niemand sieht ein Abzeichen.
+Einschalten mit `BOBCINE_PAYWALL=1` — aber erst, wenn ein echter
+öffentlicher Schlüssel eingebaut ist (siehe unten).
+
+### Schlüssel eintragen
+
+Der Besitzer trägt den Lizenzschlüssel (`BOBC-…`) am Computer ein: Web-App
+oder Windows-App unter Verwaltung › „Bobcine Plus“, am Mac unter Verwaltung ›
+Bobcine Plus. Geprüft wird offline gegen den eingebauten öffentlichen
+Schlüssel; der Server muss dafür nirgends anfragen.
+
+- **Ablauf:** Ein Abo gilt bis zum Datum im Schlüssel, danach noch 30 Tage
+  Kulanz, dann gilt Gratis. Gelöscht wird nichts: Profile über der Grenze
+  bleiben und lassen sich weiter öffnen, nur neue lassen sich nicht
+  anlegen. Gesperrte Funktionen antworten an ihrem Einstiegspunkt mit HTTP
+  402 und `plus_noetig` oder `pro_noetig`; Abspielen geht immer (ohne Plus
+  wandelt Bobcine in Software statt mit Hardware um).
+- **Automatisch verlängern** (Schalter in der Verwaltung, Vorgabe aus):
+  Läuft ein Abo in weniger als sieben Tagen ab, fragt der Server höchstens
+  einmal am Tag bei `BOBCINE_LIZENZ_URL` nach einem neuen Schlüssel —
+  gesendet wird nur die Lizenz-ID. Kein Zeitgeber: Er fragt nur, wenn
+  ohnehin jemand Bobcine benutzt. Geht das nicht, bleibt es still beim alten
+  Schlüssel. Siehe [DATENSCHUTZ.md](DATENSCHUTZ.md#bobcine-plus-und-pro).
+- **Server-Bindung:** Die Verwaltung zeigt eine Server-Kennung. Wer sie
+  beim Kauf angibt, bekommt einen Schlüssel, der nur auf diesem Server gilt.
+  Ohne Kennung gilt der Schlüssel überall — eine Bindung beim Eintragen
+  bräuchte eine Verbindung zum Shop, und die verlangt Bobcine nicht.
+
+### Schlüsselpaar und Lizenzen (für den Shop)
+
+Das Werkzeug `tools/lizenz` (eigenes Go-Modul, keine Abhängigkeiten) erzeugt
+Schlüsselpaare und stellt Lizenzen aus:
+
+```sh
+cd tools/lizenz && go build -o bobcine-lizenz .
+./bobcine-lizenz schluessel -datei geheim.txt      # neues Paar; geheim.txt nie ins Repository
+./bobcine-lizenz produkte                          # Produkte aus preise.json
+BOBCINE_LIZENZ_GEHEIM=$(cat geheim.txt) ./bobcine-lizenz ausstellen -produkt plus-jahr -json
+./bobcine-lizenz ausstellen -geheim-datei geheim.txt -stufe ultimate -server ABCD-EFGH-IJKL-MNOP
+./bobcine-lizenz pruefen -oeffentlich <Base64> BOBC-…
+```
+
+Den öffentlichen Teil in `server/internal/lizenz/oeffentlicher_schluessel.txt`
+eintragen oder beim Bauen setzen:
+`go build -ldflags "-X bobcine/internal/lizenz.Schluessel=<Base64>" ./cmd/bobcine`.
+Bis dahin ist ein **Platzhalter** eingebaut, dessen geheimer Teil offen
+bekannt ist (`bobcine-lizenz ausstellen -platzhalter …` für Tests) — der
+Server warnt im Protokoll und in der Verwaltung davor. Beim Verlängern
+dieselbe ID mitgeben: `-id <Lizenz-ID> -ab <alter Ablauf>`.
+
 ## Einstellungen (Umgebungsvariablen)
 
 Im Container stehen sie bei `environment`, ohne Docker gehen sie genauso
@@ -1051,6 +1124,9 @@ in Bobcine hiessen sie `BOBINE_…`, davor `LUMEN_…` (etwa `BOBINE_ADDR`,
 | `BOBCINE_RELAY` | `--relay` | aus | Adresse des Vermittlers für den Fernzugriff, etwa `meinserver.example:8444` |
 | `BOBCINE_RELAY_SECRET` | `--relay-secret` | — | Gemeinsames Geheimnis mit dem Vermittler |
 | `BOBCINE_RELAY_FINGERPRINT` | `--relay-fingerprint` | — | Fingerabdruck des Vermittler-Zertifikats (gibt der Vermittler beim Start aus) |
+| `BOBCINE_PAYWALL` | — | aus | `1` schaltet die Stufen ein (siehe [Bobcine Plus und Pro](#bobcine-plus-und-pro)). Aus: alles frei wie bisher |
+| `BOBCINE_LIZENZ_URL` | — | `https://bobcine.com/api/lizenz/erneuern` | Wo „automatisch verlängern“ einen neuen Schlüssel holt; `aus` schaltet es ganz ab |
+| `BOBCINE_PREISE_URL` | — | `https://bobcine.com/preise` | Der Link „Preise auf bobcine.com“ in Web-App und Mac-App |
 | `BOBCINE_GITHUB_TOKEN` | — | — | *Optional.* Die Update-Prüfung braucht kein Token; nur für Updates aus einem privaten Repository (siehe „Aktuell bleiben"). Ein Token aus der Verwaltung hat Vorrang |
 | `BOBCINE_AKTUALISIERER_URL` | — | — | Adresse des Aktualisierers für Updates per Knopfdruck im Container, etwa `http://127.0.0.1:8080` mit `network_mode: host` oder `http://bobcine-aktualisierer:8080` (ältere Vorlagen: `http://aktualisierer:8080`) im Bridge-Betrieb (siehe [Updates per Knopfdruck](#updates-per-knopfdruck)). Nur hier einstellbar, nicht in der Verwaltung |
 | `BOBCINE_AKTUALISIERER_TOKEN` | — | — | Geheimes Token für den Aktualisierer, dasselbe wie dort `WATCHTOWER_HTTP_API_TOKEN` (am besten über die Datei `.env`). Wird nie angezeigt, nie protokolliert und nie an Geräte geschickt |

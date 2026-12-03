@@ -87,7 +87,9 @@ def server_routen() -> set[tuple[str, str]]:
 CLIENTS = {
     "Swift": [_kit_quellen() / "APIClient.swift",
               # Gemeinsam schauen: eigene Datei, eigene Aufrufe.
-              _kit_quellen() / "Zusammen.swift"],
+              _kit_quellen() / "Zusammen.swift",
+              # Bobcine Plus und Pro (api/lizenz.go).
+              _kit_quellen() / "Lizenz.swift"],
     "Kotlin": [_kern_datei("ApiClient.kt")],
 }
 
@@ -194,6 +196,9 @@ def swift_felder() -> dict[str, tuple[set[str], int]]:
     # Gemeinsam schauen hat seine Modelle in einer eigenen Datei.
     if (_kit_quellen() / "Zusammen.swift").exists():
         quelle += "\n" + (_kit_quellen() / "Zusammen.swift").read_text(encoding="utf-8")
+    # Bobcine Plus und Pro (api/lizenz.go) ebenso.
+    if (_kit_quellen() / "Lizenz.swift").exists():
+        quelle += "\n" + (_kit_quellen() / "Lizenz.swift").read_text(encoding="utf-8")
     # Fehlende Staffeln und Folgen einer Serie (serie_fehlend.go) ebenso.
     if (_kit_quellen() / "StaffelLuecken.swift").exists():
         quelle += "\n" + (_kit_quellen() / "StaffelLuecken.swift").read_text(encoding="utf-8")
@@ -320,6 +325,11 @@ PAARE = {
     "ZusammenTeilnehmer": "zusammenTeilnehmer",
     "ZusammenAntwort": "zusammenAntwort",
     "ZusammenVerwaltung": None,
+    # Bobcine Plus und Pro (api/lizenz.go).
+    "LizenzKurz": "lizenzKurzAntwort",
+    "LizenzProfile": "profilZahlen",
+    "LizenzDaten": "lizenzDaten",
+    "LizenzStand": ["lizenzAnsichtAntwort", "lizenzKurzAntwort"],
 }
 
 

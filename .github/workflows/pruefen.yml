@@ -76,6 +76,12 @@ jobs:
         working-directory: server
         run: CGO_ENABLED=0 go build -mod=vendor -o /tmp/bobcine-relay ./cmd/bobcine-relay
 
+      # Das Lizenzwerkzeug (bobcine-lizenz) ist ein eigenes Modul; sein
+      # Test hält das Format mit dem Server gleich.
+      - name: Lizenzwerkzeug
+        working-directory: tools/lizenz
+        run: go vet ./... && go test ./...
+
   # Data Races: dieselben Tests mit -race, als eigener Ablauf neben dem
   # obigen, damit er die übrigen Prüfungen nicht aufhält. Über alles, weil
   # die Wettläufe gerade in internal/api stecken (Bremse, Sperren,

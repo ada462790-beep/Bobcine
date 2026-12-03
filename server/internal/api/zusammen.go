@@ -46,6 +46,7 @@ package api
 // Aktion — und sofort für alle, wenn die Verwaltung die Funktion abschaltet.
 
 import (
+	"bobcine/internal/lizenz"
 	"context"
 	"crypto/rand"
 	"encoding/hex"
@@ -1047,9 +1048,11 @@ func (s *Server) zusammenWeiche(mux, rest http.Handler) http.Handler {
 func (s *Server) routenZusammen(mux *http.ServeMux) {
 	auth := s.requireAuth
 	mux.Handle("GET /api/v1/zusammen", auth(s.zusammenStandAbfragen))
-	mux.Handle("POST /api/v1/zusammen", auth(s.zusammenAnlegen))
-	mux.Handle("POST /api/v1/zusammen/beitreten", auth(s.zusammenBeitreten))
-	mux.Handle("POST /api/v1/zusammen/ticket", auth(s.zusammenTicket))
+	// Anlegen, beitreten, verbinden: gehört zu Pro (lizenz.go).
+	pro := func(h http.HandlerFunc) http.HandlerFunc { return s.nurMit(lizenz.Zusammen, h) }
+	mux.Handle("POST /api/v1/zusammen", auth(pro(s.zusammenAnlegen)))
+	mux.Handle("POST /api/v1/zusammen/beitreten", auth(pro(s.zusammenBeitreten)))
+	mux.Handle("POST /api/v1/zusammen/ticket", auth(pro(s.zusammenTicket)))
 	// Ohne Anmeldung im Kopf: Ein Browser kann beim WebSocket keinen
 	// schicken. Das Einmal-Ticket aus der Antwort oben ersetzt ihn.
 	mux.HandleFunc("GET /api/v1/zusammen/verbindung", s.zusammenVerbindung)

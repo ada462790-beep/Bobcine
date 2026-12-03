@@ -74,6 +74,8 @@ internal object KernUebersetzer : Uebersetzer {
         Tx.DOWNLOAD_NICHT_FREIGEGEBEN -> R.string.kern_download_nicht_freigegeben
         Tx.DOWNLOAD_ZU_VIELE -> R.string.kern_download_zu_viele
         Tx.DOWNLOAD_FEHLER -> R.string.kern_download_fehler
+        Tx.PLUS_NOETIG -> R.string.kern_plus_noetig
+        Tx.PRO_NOETIG -> R.string.kern_pro_noetig
         Tx.SEIT_JAHR -> R.string.kern_seit_jahr
         Tx.SERIE_X_VON_Y -> R.string.kern_serie_x_von_y
         Tx.AB_ALTER -> R.string.kern_ab_alter
