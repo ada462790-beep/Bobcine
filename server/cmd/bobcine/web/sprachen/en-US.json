@@ -1950,5 +1950,6 @@
  "abgelaufen – gilt noch bis {tag}": "expired – still valid until {tag}",
  "ohne Ablauf": "never expires",
  "{anzahl} von {grenze}": "{anzahl} of {grenze}",
- "{anzahl}, unbegrenzt": "{anzahl}, unlimited"
+ "{anzahl}, unbegrenzt": "{anzahl}, unlimited",
+ "Teil {n} von {m}": "Part {n} of {m}"
 }

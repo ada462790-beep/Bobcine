@@ -592,6 +592,11 @@ data class ItemDetail(
     val tmdbId: String? = null,
     val fehlendeStaffeln: List<FehlendeStaffel> = emptyList(),
     val fehlendeFolgen: List<FehlendeFolgen> = emptyList(),
+    // „Teil 2 von 5" bei einem Film aus einer Filmreihe (Feld reiheTeil).
+    val reiheTeil: ReiheTeil? = null,
+    // Die Beschreibung hat ein Dienst (DeepL, LibreTranslate) übersetzt —
+    // darunter steht dann leise „maschinell übersetzt".
+    val beschreibungMaschinell: Boolean = false,
 ) {
     /** Die Wertungen für die eigene Reihe unter dem Titel. */
     val wertungen: List<Titelseite.Wertung> get() = Titelseite.wertungen(item, bewertungNeutral)
@@ -627,7 +632,25 @@ data class ItemDetail(
             fehlendeStaffeln = j["fehlendeStaffeln"].list.mapNotNull { oderNullJson { FehlendeStaffel.from(it) } }
                 .filter { it.staffel > 0 },
             fehlendeFolgen = j["fehlendeFolgen"].list.mapNotNull { oderNullJson { FehlendeFolgen.from(it) } },
+            reiheTeil = ReiheTeil.from(j["reiheTeil"]),
+            // Ältere Server nennen nur den Dienst (overviewMaschinell).
+            beschreibungMaschinell = j["beschreibungMaschinell"].bool == true || j["overviewMaschinell"].text != null,
         )
+    }
+}
+
+/** Der wievielte Teil einer Filmreihe ein Film ist ([ItemDetail.reiheTeil]). */
+data class ReiheTeil(val nummer: Int, val gesamt: Int) {
+    /** „Teil 2 von 5" in der Sprache, die gerade gilt. */
+    val text: String get() = Texte.t(Tx.TEIL_X_VON_Y, nummer, gesamt)
+
+    companion object {
+        /** null, wenn das Feld fehlt oder nicht stimmen kann. */
+        fun from(j: JsonValue?): ReiheTeil? {
+            val n = j["nummer"].int ?: return null
+            val m = j["gesamt"].int ?: return null
+            return if (n in 1..m && m > 1) ReiheTeil(n, m) else null
+        }
     }
 }
 

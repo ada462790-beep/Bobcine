@@ -75,6 +75,8 @@ fun main(args: Array<String>) {
     einstellungenTests()
 
     lizenzTests()
+    drittsoftwareTests()
+    reiheTeilTests()
     pinTests()
     verwaltungTests()
     medienschluesselTests()
@@ -980,6 +982,49 @@ private fun lizenzTests() {
     gleich("alter Server mit sourceUrl stört nicht", "AGPL-3.0-only",
         Hello.from(Json.parse("""{"server":"Lumen","license":"AGPL-3.0-only","sourceUrl":"https://example.org/x"}""")).license)
     gleich("ohne Lizenz bleibt leer", null, Hello.from(Json.parse("""{"server":"Lumen"}""")).license)
+}
+
+// ---------------------------------------------------------------- Drittsoftware
+
+private fun drittsoftwareTests() {
+    val d = Drittsoftware.lesen("""
+        {"bibliotheken":[
+          {"gruppe":"com.squareup.okhttp3","artefakt":"okhttp","fassung":"4.12.0","name":"okhttp",
+           "url":"https://square.github.io/okhttp/",
+           "lizenzen":[{"name":"The Apache Software License, Version 2.0","url":"https://www.apache.org/licenses/LICENSE-2.0.txt","texte":["Apache-2.0"]}],
+           "hinweise":[{"datei":"okhttp3/internal/publicsuffix/NOTICE","text":"h1"}]},
+          {"gruppe":"androidx.core","artefakt":"core","fassung":"1.15.0","name":"Core",
+           "url":"","lizenzen":[{"name":"Apache-2.0","url":"javascript:alert(1)","texte":["Apache-2.0","Fehlt"]}],
+           "hinweise":[]}],
+         "lizenztexte":{"Apache-2.0":"Apache License\nVersion 2.0"},
+         "hinweistexte":{"h1":"Public Suffix List, MPL-2.0"}}
+    """)
+    gleich("Drittsoftware: zwei Bibliotheken", 2, d.bibliotheken.size)
+    gleich("Drittsoftware: nach Namen sortiert", "Core", d.bibliotheken[0].name)
+    val ok = d.bibliotheken[1]
+    gleich("Drittsoftware: Kennung", "com.squareup.okhttp3:okhttp 4.12.0", ok.kennung)
+    gleich("Drittsoftware: Hinweis aus hinweistexte", "Public Suffix List, MPL-2.0", ok.hinweise.single().text)
+    gleich("Drittsoftware: Lizenztext da", listOf("Apache-2.0"), ok.texte(d.lizenztexte).map { it.first })
+    gleich("Drittsoftware: unbekannter Text fällt weg", 1, d.bibliotheken[0].texte(d.lizenztexte).size)
+    gleich("Drittsoftware: kein javascript-Link", null, d.bibliotheken[0].lizenzen[0].sichereUrl)
+    pruefe("Drittsoftware: https-Link bleibt", ok.lizenzen[0].sichereUrl != null)
+    gleich("Drittsoftware: kaputtes Asset → leer", 0, Drittsoftware.lesen("{kaputt").bibliotheken.size)
+    gleich("Drittsoftware: fehlendes Asset → leer", 0, Drittsoftware.lesen(null).bibliotheken.size)
+}
+
+private fun reiheTeilTests() {
+    fun detail(zusatz: String) = ItemDetail.from(Json.parse("""
+        {"item":{"id":"it_1","libraryId":"lib_1","kind":"movie","title":"Teil zwei",
+                 "matchState":"matched","addedAt":"2026-10-23T13:35:52.1+02:00"},
+         "files":[],"sharedRatings":[]$zusatz}
+    """))
+    gleich("reiheTeil gelesen", ReiheTeil(2, 5), detail(""","reiheTeil":{"nummer":2,"gesamt":5}""").reiheTeil)
+    gleich("reiheTeil fehlt", null, detail("").reiheTeil)
+    gleich("reiheTeil unsinnig", null, detail(""","reiheTeil":{"nummer":6,"gesamt":5}""").reiheTeil)
+    gleich("reiheTeil von 1", null, detail(""","reiheTeil":{"nummer":1,"gesamt":1}""").reiheTeil)
+    pruefe("maschinell übersetzt", detail(""","beschreibungMaschinell":true""").beschreibungMaschinell)
+    pruefe("maschinell übersetzt (älterer Server)", detail(""","overviewMaschinell":"deepl"""").beschreibungMaschinell)
+    pruefe("nicht maschinell", !detail("").beschreibungMaschinell)
 }
 
 // ---------------------------------------------------------------- Pinnen

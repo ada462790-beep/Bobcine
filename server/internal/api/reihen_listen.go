@@ -8,9 +8,11 @@ package api
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 	"sync"
 
+	"bobcine/internal/meta"
 	"bobcine/internal/store"
 )
 
@@ -105,6 +107,20 @@ type reiheAntwort struct {
 	// oder solange TMDb nicht gefragt ist. Fehlend zählt nach denselben
 	// Regeln wie fehlend (Kinderprofile nur, was sie sehen dürften).
 	TeileGesamt int `json:"teileGesamt,omitempty"`
+
+	// teil: nur an der Titelseite (reiheZumTitel) — der wievielte Teil
+	// der Film ist. Geht als reiheTeil neben collection hinaus.
+	teil *reiheTeil
+}
+
+// reiheTeil: „Teil n von m" an der Titelseite eines Films
+// (GET /api/v1/items/{id}, Feld reiheTeil). Nummer ist der Rang des Films
+// in der Reihenfolge der Reihe; Gesamt sind die Teile laut Zwischenspeicher
+// von TMDb (vorhandene und für das Profil fehlende, wie teileGesamt) —
+// ohne ihn die Filme der Reihe, die das Profil sieht.
+type reiheTeil struct {
+	Nummer int `json:"nummer"`
+	Gesamt int `json:"gesamt"`
 }
 
 // zuletztNeu: das jüngste Hinzufügen unter den Titeln.
@@ -258,7 +274,38 @@ func (s *Server) reiheZumTitel(r *http.Request, itemID string) *reiheAntwort {
 	a := &reiheAntwort{ID: x.ID, Name: x.Name, Source: x.Source,
 		Anzahl: len(items), Items: items}
 	reiheBilder(x, a)
+	a.teil = s.reiheTeilVon(r, x, a, itemID)
 	return a
+}
+
+// reiheTeilVon: der wievielte Teil itemID in der Reihe ist. Liest nur den
+// Zwischenspeicher von TMDb und fragt TMDb nie — die Titelseite soll
+// nicht warten. nil, wenn der Film nicht dabei ist oder die Reihe nur
+// einen Teil hat.
+func (s *Server) reiheTeilVon(r *http.Request, x *store.Reihe, a *reiheAntwort, itemID string) *reiheTeil {
+	reihenfolge := make([]string, 0, len(a.Items))
+	for _, v := range a.Items {
+		reihenfolge = append(reihenfolge, v.ID)
+	}
+	if sammlung := x.TMDbSammlung(); sammlung != "" && s.meta != nil && s.meta.Ready() {
+		if z, err := s.st.ReiheTMDbLesen(r.Context(), sammlung); err == nil && z != nil {
+			var teile []meta.ReihenTeil
+			if json.Unmarshal([]byte(z.Daten), &teile) == nil && len(teile) > 0 {
+				if rf, _, _, gut := s.reihenfolgeBilden(r, x, a, teile); gut {
+					reihenfolge = rf
+				}
+			}
+		}
+	}
+	for i, id := range reihenfolge {
+		if id == itemID {
+			if len(reihenfolge) < 2 {
+				return nil
+			}
+			return &reiheTeil{Nummer: i + 1, Gesamt: len(reihenfolge)}
+		}
+	}
+	return nil
 }
 
 func (s *Server) adminReihen(w http.ResponseWriter, r *http.Request) {

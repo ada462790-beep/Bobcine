@@ -40,11 +40,15 @@ on:
     paths:
       - 'android/**'
       - 'apple/**'
+      # Die Lizenztexte stecken in den Android-Apps (drittsoftware.gradle.kts).
+      - 'lizenztexte/**'
       - '.github/workflows/apps.yml'
   pull_request:
     paths:
       - 'android/**'
       - 'apple/**'
+      # Die Lizenztexte stecken in den Android-Apps (drittsoftware.gradle.kts).
+      - 'lizenztexte/**'
       - '.github/workflows/apps.yml'
   workflow_dispatch:
     inputs:

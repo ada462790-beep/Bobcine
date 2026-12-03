@@ -1001,6 +1001,9 @@ a.wertung:focus-visible { outline:3px solid var(--fokus); outline-offset:3px }
 svg.wertung-rt { margin-left:6px; color:#c58a4b }
 .wertung-tmdb { display:block; height:11px; width:auto; margin-left:6px }
 .eckdaten { margin-top:10px }
+.reihe-teil { margin-top:4px }
+.reihe-teil .titel-link { color:inherit; text-decoration:underline; text-decoration-color:color-mix(in srgb, currentColor 40%, transparent); text-underline-offset:2px }
+.maschinell-hinweis { margin-top:6px; opacity:.8 }
 .tech--alter { border-color:transparent; background:var(--fill-2); color:var(--label) }
 @media (max-width: 600px) {
   .wertung { font-size:.875rem; min-height:30px; padding-right:10px }
@@ -1522,6 +1525,37 @@ img.bild-kaputt { opacity:0 }
    Handy über der letzten sichtbaren Ziffer. Der weiche Rand zeigt, dass
    es weitergeht. */
 @media (hover: none) and (pointer: coarse) { .staffel-pfeil { display:none !important } }
+
+/* Einstellungen: Körper mit Seitenleiste (nur Tablet) und den Spalten. */
+.einst-koerper { margin-top:30px }
+.einst-spalten { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(360px,100%),1fr)); gap:0 40px }
+.nur-tablet { display:none }
+/* Tablet: wie die Einstellungen auf dem iPad — links die Bereiche, rechts
+   nur der gewählte. Vorher stand hier eine sehr lange Liste in einer oder
+   zwei engen Spalten. Entscheidend ist der Platz der Seite, nicht die
+   Breite des Fensters: Bei 1024 px mit aufgeklappter Seitenleiste reicht
+   es so wenig für zwei Spalten wie bei 820 px. Ab 760 px Seitenbreite
+   (zwei Spalten à 360 px und Abstand) bleibt alles wie am Computer; am Handy gelten
+   die Bereiche mit Unterseiten (oben). */
+.einst { container:einst / inline-size }
+@media (min-width: 601px) {
+  @container einst (max-width: 759px) {
+    .einst-koerper { display:grid; grid-template-columns:minmax(180px, 220px) minmax(0, 1fr); gap:0 26px; align-items:start }
+    .nur-tablet { display:flex }
+    .einst-leiste { flex-direction:column; gap:2px; position:sticky; top:16px }
+    .einst-spalten { display:block }
+    .einst-teil:not(.einst-teil--tablet) { display:none }
+    .einst-teil--gleich .section-h { display:none }
+  }
+}
+.einst-leiste-zeile { display:flex; flex-direction:column; align-items:flex-start; gap:1px; width:100%; text-align:left;
+  border:0; border-radius:12px; padding:9px 14px; background:transparent; color:var(--label); font:inherit; cursor:pointer }
+.einst-leiste-zeile:hover { background:var(--fill) }
+.einst-leiste-zeile:focus-visible { outline:2px solid var(--fokus, var(--accent)); outline-offset:1px }
+.einst-leiste-zeile--an, .einst-leiste-zeile--an:hover { background:var(--fill-2) }
+.einst-leiste-name { font-size:.9375rem; font-weight:600 }
+.einst-leiste-wert { font-size:.75rem; color:var(--label-2); line-height:1.3 }
+@media (pointer: coarse) { .einst-leiste-zeile { min-height:48px } }
 
 /* Einstellungen am Handy: heisst die Gruppe wie der geöffnete Bereich,
    nicht noch einmal klein unter der grossen Überschrift. */

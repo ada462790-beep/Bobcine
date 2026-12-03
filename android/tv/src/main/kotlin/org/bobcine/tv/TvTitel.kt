@@ -333,6 +333,8 @@ internal fun TvTitel(
                             if (zeile.isNotEmpty()) add(zeile)
                             if (item.kind == "series") add(tx(R.string.serie))
                             if (item.kind != "series" && item.finished) add(tx(R.string.gesehen))
+                            // „Teil 2 von 5" bei einem Film aus einer Filmreihe.
+                            d?.reiheTeil?.let { add(it.text) }
                             if (l != null) add(tx(R.string.aus_x_x_von_x, l.name, platz + 1, l.items.size))
                         }.joinToString(" · "),
                         color = Tv.label2, fontSize = 18.sp)
@@ -347,6 +349,11 @@ internal fun TvTitel(
                         Text(it, color = Tv.label2, fontSize = 17.sp, lineHeight = 25.sp,
                              maxLines = 4, overflow = TextOverflow.Ellipsis,
                              modifier = Modifier.widthIn(max = 900.dp))
+                        // Von DeepL oder LibreTranslate übersetzt: leise darunter.
+                        if (d?.beschreibungMaschinell == true) {
+                            Text(tx(R.string.ut_maschinell), color = Tv.label3, fontSize = 14.sp,
+                                 modifier = Modifier.padding(top = 4.dp))
+                        }
                     }
                     Spacer(Modifier.height(26.dp))
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(14.dp),

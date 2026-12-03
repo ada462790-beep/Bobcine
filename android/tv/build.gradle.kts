@@ -10,6 +10,19 @@ plugins {
     alias(libs.plugins.compose.compiler)
 }
 
+// „Lizenzen der Drittsoftware" (Einstellungen › Über): sammelt beim Bauen
+// Lizenzen und NOTICE-Dateien aller Abhängigkeiten als Asset.
+apply(from = rootProject.file("drittsoftware.gradle.kts"))
+
+androidComponents {
+    onVariants { v ->
+        @Suppress("UNCHECKED_CAST")
+        val sammeln = (extra["drittsoftwareTask"] as (String, Configuration) -> TaskProvider<Task>)(
+            v.name, v.runtimeConfiguration)
+        v.sources.assets?.addGeneratedSourceDirectory(sammeln) { it.property("ausgabe") as DirectoryProperty }
+    }
+}
+
 // Feste Release-Signatur — nur, wenn die Umgebung sie mitbringt (in der CI
 // aus den Geheimnissen des Repositorys, siehe .github/workflows/apps.yml):
 //

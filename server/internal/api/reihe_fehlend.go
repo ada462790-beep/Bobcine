@@ -236,9 +236,33 @@ func (s *Server) reiheFehlendErgaenzen(r *http.Request, x *store.Reihe, a *reihe
 	if teile == nil {
 		return
 	}
+	reihenfolge, fehlend, fehlendeKennungen, gut := s.reihenfolgeBilden(r, x, a, teile)
+	if !gut {
+		return
+	}
+	if len(fehlend) > 0 {
+		if w, err := s.st.WuenscheZuTMDb(r.Context(), accountOf(r).ID, "movie", fehlendeKennungen); err == nil {
+			for i := range fehlend {
+				if ws, da := w[strconv.Itoa(fehlend[i].TMDbID)]; da {
+					ws := ws
+					fehlend[i].Wunsch = &ws
+				}
+			}
+		}
+	}
+	a.Reihenfolge, a.Fehlend = reihenfolge, fehlend
+}
+
+// reihenfolgeBilden: alle Filme der Sammlung in der Reihenfolge von TMDb —
+// vorhandene, die das Profil sieht, mit ihrer Kennung, fehlende als
+// „tmdb:<id>" — und die fehlenden selbst (ohne Wunsch). Vorhandene Filme,
+// die TMDb nicht zur Sammlung zählt, hängen hinten an. gut: false, wenn
+// sich das nicht sagen liess.
+func (s *Server) reihenfolgeBilden(r *http.Request, x *store.Reihe, a *reiheAntwort,
+	teile []meta.ReihenTeil) (reihenfolge []string, fehlend []reiheFehlend, fehlendeKennungen []string, gut bool) {
 	q, err := s.scope(r)
 	if err != nil {
-		return
+		return nil, nil, nil, false
 	}
 	kennungen := make([]string, 0, len(teile))
 	for _, t := range teile {
@@ -246,16 +270,14 @@ func (s *Server) reiheFehlendErgaenzen(r *http.Request, x *store.Reihe, a *reihe
 	}
 	inMediathek, err := s.st.FilmeMitTMDb(r.Context(), kennungen)
 	if err != nil {
-		return
+		return nil, nil, nil, false
 	}
 	sichtbar := make(map[string]bool, len(a.Items))
 	for _, v := range a.Items {
 		sichtbar[v.ID] = true
 	}
 	platziert := map[string]bool{}
-	reihenfolge := []string{}
-	var fehlend []reiheFehlend
-	var fehlendeKennungen []string
+	reihenfolge = []string{}
 	for _, t := range teile {
 		k := strconv.Itoa(t.TMDbID)
 		if ids := inMediathek[k]; len(ids) > 0 {
@@ -293,17 +315,7 @@ func (s *Server) reiheFehlendErgaenzen(r *http.Request, x *store.Reihe, a *reihe
 			platziert[v.ID] = true
 		}
 	}
-	if len(fehlend) > 0 {
-		if w, err := s.st.WuenscheZuTMDb(r.Context(), accountOf(r).ID, "movie", fehlendeKennungen); err == nil {
-			for i := range fehlend {
-				if ws, da := w[strconv.Itoa(fehlend[i].TMDbID)]; da {
-					ws := ws
-					fehlend[i].Wunsch = &ws
-				}
-			}
-		}
-	}
-	a.Reihenfolge, a.Fehlend = reihenfolge, fehlend
+	return reihenfolge, fehlend, fehlendeKennungen, true
 }
 
 func jahrAus(datum string) int {

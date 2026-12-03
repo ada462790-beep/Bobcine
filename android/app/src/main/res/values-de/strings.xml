@@ -211,7 +211,6 @@
     <string name="profilname">Profilname</string>
     <string name="qualitaet_unterwegs">Qualität unterwegs</string>
     <string name="quelle">"Quelle: "</string>
-    <string name="drittsoftware">Drittsoftware</string>
     <string name="webseite">Webseite</string>
     <string name="serie_nicht_mehr_als_gesehen">Serie nicht mehr als gesehen</string>
     <string name="serien">Serien</string>
@@ -321,4 +320,8 @@
     <string name="ut_nicht_genau">Die Treffer gelten für den Titel, nicht genau für diese Datei.</string>
     <string name="ut_treffer">Treffer</string>
     <string name="tmdb_hinweis">Diese App nutzt die TMDb-API, ist aber nicht von TMDb unterstützt oder zertifiziert.</string>
+    <string name="lizenzen_drittsoftware">Lizenzen der Drittsoftware</string>
+    <string name="drittsoftware_einleitung">Bobcine enthält Software anderer Autorinnen und Autoren. Hier stehen ihre Lizenzen und die Hinweise, die sie mitgeben.</string>
+    <string name="drittsoftware_leer">Die Liste fehlt in dieser Fassung der App.</string>
+    <string name="projektseite">Projektseite</string>
 </resources>
