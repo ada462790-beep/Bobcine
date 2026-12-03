@@ -183,6 +183,13 @@ export const api = {
       if (body && typeof body.wiedergaben === 'number') err.wiedergaben = body.wiedergaben;
       if (res.status === 423 && body && body.sperre) err.sperre = body.sperre;
       if (body && body.code) err.code = body.code;
+      // Bobcine Plus/Pro fehlt (402): Stufe und Funktion mitgeben, das
+      // Blatt zeigt plus.js (api.beiStufe).
+      if (res.status === 402 && (body?.code === 'plus_noetig' || body?.code === 'pro_noetig')) {
+        err.stufe = body.stufe || (body.code === 'pro_noetig' ? 'pro' : 'plus');
+        err.funktion = body.funktion || '';
+        this.beiStufe?.(err);
+      }
       // „schon_da" (Wunsch nach etwas, das in der Bibliothek steht): welcher Titel.
       if (body && body.code === 'schon_da') err.schonDa = { itemId: body.itemId || '', titel: body.titel || '', jahr: body.jahr || 0 };
       // Nach einem Zurücksetzen: womit das Profil geschützt wird (pin/password).

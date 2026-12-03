@@ -1,0 +1,25 @@
+/* Bobcine — eigener Streaming-Server fürs Heimnetz.
+ * Copyright (C) 2026 Die Bobcine-Autoren. Alle Rechte vorbehalten.
+ *
+ * Proprietär – siehe LICENSE.
+ * SPDX-License-Identifier: LicenseRef-Bobcine-Proprietary */
+
+/* Bobcine Plus und Pro (plus.js): das Abzeichen an gesperrten Funktionen
+   und das Blatt mit dem Nutzen. Dezent: kein Rot, kein Blinken — es ist
+   ein Hinweis, keine Warnung. */
+.plus-abzeichen { display: inline-flex; align-items: center; height: 18px; padding: 0 6px; margin-inline-start: 8px;
+  border-radius: 5px; font-size: .6875rem; font-weight: 650; letter-spacing: .02em; line-height: 1; vertical-align: middle;
+  background: var(--tint-blau); color: var(--text-blau); cursor: pointer; flex: none; border: 0; font-family: inherit }
+.plus-abzeichen--pro { background: var(--fill-2); color: var(--label) }
+.plus-abzeichen:focus-visible { outline: 2px solid var(--text-blau); outline-offset: 2px }
+/* Auf runden Knöpfen im Player: klein in der Ecke. */
+.pl-knopf { position: relative }
+.plus-punkt { position: absolute; top: -3px; right: -6px; margin: 0; height: 15px; padding: 0 4px; font-size: .5625rem; pointer-events: none }
+
+.plus-blatt-nutzen { margin: 10px 0 0; padding: 0; list-style: none; display: grid; gap: 8px }
+.plus-blatt-nutzen li { display: flex; gap: 10px; align-items: flex-start; line-height: 1.4 }
+.plus-blatt-nutzen svg { flex: none; margin-top: 2px; color: var(--text-gruen) }
+.plus-blatt-hinweis { margin: 14px 0 0; color: var(--label-2); font-size: .875rem; line-height: 1.45 }
+
+.plus-schluessel { flex: 1; min-width: 0; height: 36px; border: 0; border-radius: 10px; background: var(--fill);
+  color: var(--label); font: inherit; font-family: var(--mono, ui-monospace, monospace); font-size: .8125rem; padding: 0 12px }

@@ -32,6 +32,7 @@
 import { api } from './api.js';
 import { tr } from './sprache.js';
 import { escH, fenster, meldung, fehlerText, beschaeftigt } from './fenster.js';
+import { plusAbzeichen } from './plus.js';
 
 // Abweichung (Sekunden), ab der nachgesprungen wird — kurz nach einem
 // Sprung etwas mehr, damit das Gerät nicht im Kreis springt.
@@ -83,7 +84,7 @@ export function zusammenKnopf(p) {
   const n = aktiv ? z.teilnehmer.length : 0;
   return `<button class="btn btn-round sm glass glass--clear pl-knopf${aktiv ? ' pl-knopf--an' : ''}" data-zusammen
       aria-label="${escH(aktiv ? tr('Gemeinsam schauen: {n} dabei', { n }) : tr('Gemeinsam schauen'))}" title="${escH(tr('Gemeinsam schauen'))}">
-      <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ZEICHEN}</svg></button>`;
+      <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ZEICHEN}</svg>${aktiv ? '' : plusAbzeichen('zusammen', true)}</button>`;
 }
 
 /* „Sitzung beitreten" — auf der Suchseite. */
@@ -100,7 +101,7 @@ export function zusammenBeitretenKnopf() {
   if (!zusammenStand.an) return '';
   return `<button type="button" class="btn btn-pill btn-pill--fill" data-zusammen-beitreten style="height:40px;gap:6px">
       <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ZEICHEN}</svg>
-      ${tr('Sitzung beitreten')}</button>`;
+      ${tr('Sitzung beitreten')}${plusAbzeichen('zusammen', true)}</button>`;
 }
 
 /* Verwaltung: der Schalter (nur Besitzer und Vollzugriff, am Schreibtisch). */
@@ -112,7 +113,7 @@ export function zusammenVerwaltung() {
       () => { verwaltung = null; });
   }
   if (verwaltung.an === null) return '';
-  return `<section style="margin-bottom:24px"><div class="section-h">${tr('Gemeinsam schauen')}</div>
+  return `<section style="margin-bottom:24px"><div class="section-h">${tr('Gemeinsam schauen')}${plusAbzeichen('zusammen')}</div>
     <div class="group group--inset"><div class="row" style="min-height:50px">
       <span class="t-body" style="flex:1" id="zs-schalter">${tr('Gemeinsam schauen erlauben')}</span>
       <button type="button" class="switch" role="switch" aria-checked="${!!verwaltung.an}" data-zusammen-schalter aria-labelledby="zs-schalter"><i></i></button></div></div>

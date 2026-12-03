@@ -14,6 +14,7 @@
  */
 
 import { tr, texte } from './sprache.js';
+import { plusAbzeichen } from './plus.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"]/g,
   c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -211,7 +212,7 @@ export function einladungsFormular(bibliotheken, kind) {
   return `<form id="inviteform" style="display:grid;gap:14px">
     <div role="radiogroup" aria-label="${tr('Art des Profils')}" class="segment segment--wahl" style="margin:0">
       <label class="segment-knopf"><input type="radio" name="art" value="erwachsen"${kind ? '' : ' checked'} data-einladungsart>${tr('Erwachsenes Profil')}</label>
-      <label class="segment-knopf"><input type="radio" name="art" value="kind"${kind ? ' checked' : ''} data-einladungsart>${esc(T.kinderprofil)}</label>
+      <label class="segment-knopf"><input type="radio" name="art" value="kind"${kind ? ' checked' : ''} data-einladungsart>${esc(T.kinderprofil)}${plusAbzeichen('kinderprofile')}</label>
     </div>
     <div class="field" data-einladung-alter${kind ? '' : ' hidden'}><label for="ialter">${tr('Altersgrenze')}</label>
       <select id="ialter" name="alter">${altersOptionen(12, KINDERSTUFEN)}</select>

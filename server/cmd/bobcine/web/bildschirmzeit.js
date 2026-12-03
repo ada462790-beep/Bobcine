@@ -21,6 +21,7 @@
 
 import { api } from './api.js';
 import { tr } from './sprache.js';
+import { plusAbzeichen } from './plus.js';
 import { U, escH, fenster, meldung, fehlerText, beschaeftigt, zeitWahl, zahlFeld } from './fenster.js';
 
 /* ---------------------------------------------------------- Verwaltung */
@@ -100,7 +101,7 @@ export function bzBearbeiten(konto, nachher) {
     d.inhalt.innerHTML = `
       <form autocomplete="off" data-bz-form>
         <label class="wahl-check"><input type="checkbox" name="aktiv"${r.aktiv ? ' checked' : ''}>
-          <span style="flex:1">${tr('Bildschirmzeit einschalten')}</span></label>
+          <span style="flex:1">${tr('Bildschirmzeit einschalten')}${plusAbzeichen('kinderprofile')}</span></label>
         <p class="ff-hinweis" style="margin:4px 0 12px">${tr('Gezählt wird nur, solange ein Video läuft. Zwei Geräte gleichzeitig zählen einmal. Es gilt die Uhr des Servers; um Mitternacht beginnt ein neuer Tag — ausser mitten in einem Zeitfenster über Mitternacht, das zählt bis zu seinem Ende zum Vortag. Die Verwaltung sieht die Minuten nur ungefähr, in Viertelstunden, und erst eine Weile später. Mit einer Tagesgrenze gibt es keine Downloads.')}</p>
         ${tagesart('schultage', tr('Schultage (Montag bis Freitag)'), r.schultage)}
         ${tagesart('wochenende', tr('Wochenende (Samstag und Sonntag)'), r.wochenende)}

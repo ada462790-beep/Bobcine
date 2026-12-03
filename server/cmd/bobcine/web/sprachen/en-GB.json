@@ -97,5 +97,7 @@
  },
  "Fassung, Lizenz, Datenquellen": "Version, licence, data sources",
  "Bobcine ist proprietäre Software: Du darfst die Programme für dich und deinen Haushalt benutzen, aber nicht kopieren, verändern oder weitergeben. Die genauen Bedingungen stehen in der Lizenz.": "Bobcine is proprietary software: you may use the programs for yourself and your household, but not copy, modify or redistribute them. The exact terms are in the licence.",
- "Die vollständige Liste mit Lizenzen öffnet „Drittsoftware“ unter „Über Bobcine“.": "“Third-party software” under “About Bobcine” opens the full list with licences."
+ "Die vollständige Liste mit Lizenzen öffnet „Drittsoftware“ unter „Über Bobcine“.": "“Third-party software” under “About Bobcine” opens the full list with licences.",
+ "Lizenzschlüssel": "Licence key",
+ "Beim automatischen Verlängern schickt Bobcine nur die Lizenz-ID an bobcine.com – höchstens einmal am Tag und nur in der letzten Woche vor dem Ablauf.": "When renewing automatically, Bobcine sends only the licence ID to bobcine.com – at most once a day and only in the last week before it expires."
 }

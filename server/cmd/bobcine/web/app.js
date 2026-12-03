@@ -32,6 +32,8 @@ import { sammlungKarte } from './sammlungen.js';
 import { castKnopf, castKlick, castZeile, castFuss } from './cast.js';
 import { tastaturEinrichten } from './tastatur.js';
 import { zusammenAnbinden, zusammenKnopf, zusammenVideo, zusammenSprung, zusammenPlayerZu, zusammenBeitretenKnopf, zusammenVerwaltung } from './zusammen.js';
+// Bobcine Plus und Pro: Abzeichen, Blatt, Abschnitt in der Verwaltung.
+import { plusVerwaltung, plusAbzeichen, plusProfilAbzeichen } from './plus.js';
 // Eigene Bedienelemente (Uhrzeit, Zahl) statt der Systemoptik.
 import { zeitWahl, zahlFeld, fenster, nurBeruehrung } from './fenster.js';
 import { wunschFeld, wunschFeldEinrichten, wunschBild, wunschZusatz, wunschVerweise, wunschImdbKnopf, wunschTitel } from './wuensche.js';
@@ -5281,8 +5283,8 @@ const swRow = (label, on, value, key) => `
       : `<button class="switch" role="switch" aria-checked="${!!on}" ${key ? `data-pref="${key}"` : 'data-sw="1"'}
           aria-label="${esc(label)}"><i></i></button>`}</div>`;
 
-const grp = (title, rows, foot = '') => `
-  <section style="margin-bottom:24px"><div class="section-h">${esc(title)}</div>
+const grp = (title, rows, foot = '', abzeichen = '') => `
+  <section style="margin-bottom:24px"><div class="section-h">${esc(title)}${abzeichen}</div>
     <div class="group group--inset">${rows}</div>
     ${foot ? `<p class="t-caption c-2" style="margin:8px 16px 0">${esc(foot)}</p>` : ''}</section>`;
 
@@ -5541,9 +5543,9 @@ const stat = (t, v, sub, bar) => `
 
 // Eine Zeile, die weiterführt: Name links, Stand rechts (eine Zeile,
 // notfalls gekürzt), Chevron immer an derselben Stelle.
-const linkRow = (label, value, view) =>
+const linkRow = (label, value, view, abzeichen = '') =>
   `<button class="row orow-link link-zeile" data-go="${view}">
-     <span class="t-body link-zeile-name">${esc(label)}</span>
+     <span class="t-body link-zeile-name">${esc(label)}${abzeichen}</span>
      <span class="link-zeile-wert" title="${esc(value)}">${esc(value)}</span>${svg(I.chev, 14, 2.4)}</button>`;
 
 /* Der Fernzugriff in der Verwaltung.
@@ -5558,7 +5560,7 @@ function fernzugriffGruppe(f) {
       `<div class="row" style="min-height:52px">
          <span class="t-body" style="flex:1">${tr('Fernzugriff')}</span>
          <span style="color:var(--label-2);font-size:.9375rem">${tr('nicht eingerichtet')}</span></div>`,
-      f.hinweis || '');
+      f.hinweis || '', plusAbzeichen('unterwegs'));
   }
   const steht = !!f.verbunden;
   const seit = steht && f.seit
@@ -5584,7 +5586,8 @@ function fernzugriffGruppe(f) {
            <button class="btn btn-pill btn-pill--fill" style="flex:none;margin-top:2px"
                    data-kopieren="${esc(f.eigenerFingerabdruck)}">${tr('Kopieren')}</button></div>`
       : ''),
-    tr('Der Vermittler reicht nur verschlüsselte Bytes durch. Was jemand schaut, erfährt er nicht — auch wenn du ihn selbst betreibst. Den Fingerabdruck brauchen die Apps einmal, um diesen Server wiederzuerkennen.'));
+    tr('Der Vermittler reicht nur verschlüsselte Bytes durch. Was jemand schaut, erfährt er nicht — auch wenn du ihn selbst betreibst. Den Fingerabdruck brauchen die Apps einmal, um diesen Server wiederzuerkennen.'),
+    plusAbzeichen('unterwegs'));
 }
 
 /* So sieht Bobcine dieses Gerät: Adresse, zu Hause oder unterwegs, und der
@@ -5713,7 +5716,7 @@ function viewAdmin() {
           linkRow(tr('Aufräumen'),
             tr('{doppel} in Teilen · {fehlen} fehlen', { doppel: c.duplicates || 0, fehlen: c.missing || 0 }), 'cleanup'))}
         ${grp(tr('Haushalt'),
-          linkRow(tr('Konten und Rechte'), tr('{n} Personen', { n: d.accounts || 0 }), 'accounts') +
+          linkRow(tr('Konten und Rechte'), tr('{n} Personen', { n: d.accounts || 0 }), 'accounts', plusProfilAbzeichen()) +
           (voll() ? linkRow(tr('Gruppen'), d.gruppen ? tr('{n} Gruppen', { n: d.gruppen.length }) : tr('Rechte bündeln'), 'adminGroups') : '') +
           linkRow(tr('Verwaltungssperre'), sperreName(S.me.account.adminLock), 'adminLock'))}
         ${fernzugriffGruppe(d.fern)}
@@ -5726,7 +5729,7 @@ function viewAdmin() {
           linkRow(tr('Protokoll'), tr('ansehen'), 'logs') +
           (voll() ? linkRow(tr('Updates'), updateKurz(d.update, d.version), 'adminUpdate') : '') +
           (voll() ? linkRow(tr('Sicherung'), d.sicherung ? tr('zuletzt {wann}', { wann: tagText(d.sicherung) }) : tr('noch keine'), 'adminBackups') : '') +
-          (voll() ? linkRow(tr('Umwandeln'), tr('Hardware, Vorschaubilder'), 'adminUmwandlung') : ''))}
+          (voll() ? linkRow(tr('Umwandeln'), tr('Hardware, Vorschaubilder'), 'adminUmwandlung', plusAbzeichen('hardware')) : ''))}
         ${voll() ? grp(tr('Name dieses Servers'), `<form id="servernameform" class="row" style="min-height:54px;gap:10px">
             <label for="servername" class="sr-only">${tr('Name dieses Servers')}</label>
             <input id="servername" name="name" maxlength="40" value="${esc(S.hello?.name || '')}" placeholder="${tr('z. B. Mein NAS')}"
@@ -5739,6 +5742,7 @@ function viewAdmin() {
               ${sprachWahl().map(s => `<option value="${esc(s.id)}" lang="${esc(s.id)}"${(S.hello?.sprache || 'de-CH') === s.id ? ' selected' : ''}>${esc(s.name)}</option>`).join('')}
             </select></div>`,
             tr('Gilt für die Profilauswahl, neue Geräte und alle Profile ohne eigene Wahl. Sprache und Region der Metadaten stellst du unter „Poster und Beschreibungen“ ein.')) : ''}
+        ${plusVerwaltung()}
         ${voll() ? zusammenVerwaltung() : ''}
         ${d.meta && (!d.meta.tmdb?.configured || d.meta.schluessel === 'abgelehnt') ? grp(tr('Hinweis'),
           `<div class="row" style="min-height:52px">
