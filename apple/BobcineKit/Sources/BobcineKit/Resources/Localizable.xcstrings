@@ -6710,6 +6710,62 @@
           }
         }
       }
+    },
+    "Diese Funktion gehört zu Bobcine Plus – der Besitzer kann sie freischalten." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Funktion gehört zu Bobcine Plus – der Besitzer kann sie freischalten."
+          }
+        },
+        "de-AT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Funktion gehört zu Bobcine Plus – der Besitzer kann sie freischalten."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This feature is part of Bobcine Plus – the owner can unlock it."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This feature is part of Bobcine Plus – the owner can unlock it."
+          }
+        }
+      }
+    },
+    "Diese Funktion gehört zu Bobcine Pro – der Besitzer kann sie freischalten." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Funktion gehört zu Bobcine Pro – der Besitzer kann sie freischalten."
+          }
+        },
+        "de-AT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Funktion gehört zu Bobcine Pro – der Besitzer kann sie freischalten."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This feature is part of Bobcine Pro – the owner can unlock it."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This feature is part of Bobcine Pro – the owner can unlock it."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"
