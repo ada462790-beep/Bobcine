@@ -390,5 +390,6 @@
   "Dieser Schlüssel ist abgelaufen.": "This key has expired.",
   "Der eingebaute Prüfschlüssel fehlt oder ist beschädigt. Bitte Bobcine neu installieren.": "The built-in verification key is missing or damaged. Please reinstall Bobcine.",
   "Für dich": "For You",
-  "Weil du {titel} geschaut hast": "Because You Watched {titel}"
+  "Weil du {titel} geschaut hast": "Because You Watched {titel}",
+  "endung nur zusammen mit alle und einem bekannten Format": "A format only works together with “all” and a known file type"
 }
