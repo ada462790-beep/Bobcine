@@ -945,6 +945,8 @@ func (s *Server) item(w http.ResponseWriter, r *http.Request) {
 	// (texte_sprache.go): welcher Dienst sie übersetzt hat.
 	if dienst := s.st.MaschinellUebersetzt(r.Context(), it.ID); dienst != "" {
 		body["overviewMaschinell"] = dienst
+		// Dasselbe als Ja/Nein — so fragen es die Apps (Web, Android, Apple).
+		body["beschreibungMaschinell"] = true
 	}
 	s.nfoZusatz(r.Context(), it, body)
 	s.extrasZusatz(r, it, body)
@@ -958,6 +960,9 @@ func (s *Server) item(w http.ResponseWriter, r *http.Request) {
 	if it.Kind == "movie" {
 		if rh := s.reiheZumTitel(r, it.ID); rh != nil {
 			body["collection"] = rh
+			if rh.teil != nil {
+				body["reiheTeil"] = rh.teil
+			}
 		}
 	}
 	if it.Kind == "movie" || it.Kind == "series" {

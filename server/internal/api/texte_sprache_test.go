@@ -199,7 +199,14 @@ func TestUebersetzenEinstellenUndKennzeichnen(t *testing.T) {
 	_ = h.st.UpsertItem(ctx, it)
 	_ = h.st.UebersetzungMerken(ctx, id, store.Uebersetzung{Sprache: "de-DE", Quelle: "x", Text: it.Overview, Dienst: "deepl"})
 	_, raw = h.do("GET", "/api/v1/items/"+id, "", h.tok)
-	if !strings.Contains(string(raw), `"overviewMaschinell":"deepl"`) {
+	if !strings.Contains(string(raw), `"overviewMaschinell":"deepl"`) || !strings.Contains(string(raw), `"beschreibungMaschinell":true`) {
 		t.Errorf("Kennzeichnung fehlt: %s", raw)
+	}
+	// Von Hand geändert: kein Hinweis mehr.
+	it.Overview = "Selbst geschrieben."
+	_ = h.st.UpsertItem(ctx, it)
+	_, raw = h.do("GET", "/api/v1/items/"+id, "", h.tok)
+	if strings.Contains(string(raw), `"beschreibungMaschinell"`) || strings.Contains(string(raw), `"overviewMaschinell"`) {
+		t.Errorf("Hinweis trotz eigener Beschreibung: %s", raw)
 	}
 }
