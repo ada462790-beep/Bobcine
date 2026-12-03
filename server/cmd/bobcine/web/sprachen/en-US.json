@@ -1909,5 +1909,6 @@
  "Vorbereiten ist auf diesem Server nicht möglich": "Preparing isn’t possible on this server",
  "Bobcine ist proprietäre Software: Du darfst die Programme für dich und deinen Haushalt benutzen, aber nicht kopieren, verändern oder weitergeben. Die genauen Bedingungen stehen in der Lizenz.": "Bobcine is proprietary software: you may use the programs for yourself and your household, but not copy, modify or redistribute them. The exact terms are in the license.",
  "Die vollständige Liste mit Lizenzen öffnet „Drittsoftware“ unter „Über Bobcine“.": "“Third-party software” under “About Bobcine” opens the full list with licenses.",
- "Drittsoftware": "Third-party software"
+ "Drittsoftware": "Third-party software",
+ "Teil {n} von {m}": "Part {n} of {m}"
 }

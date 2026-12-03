@@ -2183,6 +2183,7 @@ function viewDetail() {
         ${d.nfo?.tagline ? `<div class="t-sub" style="margin-top:6px;font-style:italic">${esc(d.nfo.tagline)}</div>` : ''}
         ${wertungen}
         ${meta ? `<div class="t-sub c-2 eckdaten">${esc(meta)}</div>` : ''}
+        ${reiheTeilZeile(d)}
         ${technik}
         <div style="display:flex;gap:12px;margin-top:22px;flex-wrap:wrap">
           ${playable
@@ -2250,7 +2251,7 @@ function viewDetail() {
     <div class="detail-spalten${it.overview || (d.cast || []).length || seasons ? '' : ' detail-spalten--schmal'}" style="margin-top:34px">
       <div class="detail-text">
         ${it.overview ? `<p class="t-body" style="max-width:640px;line-height:1.6">${esc(it.overview)}</p>` : ''}
-        ${it.overview && d.overviewMaschinell ? `<p class="t-caption c-2" style="margin-top:6px">${tr('maschinell übersetzt')}</p>` : ''}
+        ${it.overview && (d.beschreibungMaschinell || d.overviewMaschinell) ? `<p class="t-caption c-2 maschinell-hinweis">${tr('maschinell übersetzt')}</p>` : ''}
         ${nfoAngaben(d.nfo)}
         ${(d.cast || []).length ? `<section style="margin-top:26px"><div class="section-h" style="padding-left:0">${tr('Besetzung')}</div>
           <div class="rail" style="gap:14px">${d.cast.map(p => `
@@ -2307,6 +2308,16 @@ function viewDetail() {
         <h2 class="t-title3">${tr('Ähnliche Titel')}</h2>
         <div class="rail">${d.similar.map(x => posterCard(x)).join('')}</div></section>` : ''}
     <div style="height:40px"></div></div>`);
+}
+
+/* „Teil 2 von 5" bei einem Film aus einer Filmreihe (reiheTeil vom
+   Server), mit dem Namen der Reihe als Link. Leise, unter den Eckdaten. */
+function reiheTeilZeile(d) {
+  const t = d.reiheTeil;
+  if (!t || !(t.nummer > 0) || !(t.gesamt > 1)) return '';
+  const teil = esc(tr('Teil {n} von {m}', { n: t.nummer, m: t.gesamt }));
+  return `<div class="t-sub c-2 reihe-teil">${teil}${d.collection
+    ? ` · <a href="#" class="titel-link" data-go="collection" data-id="${esc(d.collection.id)}">${esc(d.collection.name)}</a>` : ''}</div>`;
 }
 
 /* Wertungen unter dem Titel: IMDb (gelber Schriftzug als Text, Stern,
@@ -5382,8 +5393,11 @@ function viewSettings() {
 
   // Auf dem Handy war das eine Liste über 3000 Pixel. Dort gibt es jetzt
   // oben die Bereiche als Zeilen, jede öffnet ihre Einstellungen allein
-  // (S.einstTeil). Ab 601 px steht alles wie bisher in zwei Spalten — das
-  // entscheidet das CSS, darum stehen alle Gruppen immer im Dokument.
+  // (S.einstTeil). Auf dem Tablet (601–1000 px) stehen die Bereiche links
+  // als Seitenleiste und rechts der gewählte (ohne Wahl der erste) — wie
+  // die Einstellungen auf dem iPad. Ab 1001 px steht alles wie bisher in
+  // zwei Spalten. Das entscheidet das CSS, darum stehen alle Gruppen immer
+  // im Dokument.
   const TEIL = {
     [tr('Wiedergabe')]: 'wiedergabe', [tr('Untertitel')]: 'wiedergabe',
     [tr('Darstellung')]: 'darstellung', [tr('Sprache')]: 'darstellung',
@@ -5397,7 +5411,7 @@ function viewSettings() {
     // Heisst die Gruppe wie der Bereich, steht ihr Name am Handy schon gross
     // darüber — dann nicht noch einmal klein (app.css, einst-teil--gleich).
     const gleich = TEILE.some(t => t[0] === k && t[1] === title);
-    return `<div class="einst-teil${S.einstTeil === k ? ' einst-teil--offen' : ''}${gleich ? ' einst-teil--gleich' : ''}">${grp(title, rows, foot)}</div>`;
+    return `<div class="einst-teil${S.einstTeil === k ? ' einst-teil--offen' : ''}${tabletTeil === k ? ' einst-teil--tablet' : ''}${gleich ? ' einst-teil--gleich' : ''}">${grp(title, rows, foot)}</div>`;
   };
   const TEILE = [
     ['wiedergabe', tr('Wiedergabe'), tr('Folgen, Ton, Untertitel')],
@@ -5408,6 +5422,11 @@ function viewSettings() {
     ['ueber', tr('Über Bobcine'), tr('Fassung, Lizenz, Datenquellen')],
   ];
   const offen = TEILE.find(t => t[0] === S.einstTeil);
+  // Seitenleiste auf dem Tablet: Bereich links, Inhalt rechts.
+  const tabletTeil = offen ? offen[0] : TEILE[0][0];
+  const leiste = `<nav class="einst-leiste nur-tablet" aria-label="${tr('Einstellungen')}">${TEILE.map(([k, name, wert]) =>
+    `<button class="einst-leiste-zeile${tabletTeil === k ? ' einst-leiste-zeile--an' : ''}" data-einstteil="${k}"${tabletTeil === k ? ' aria-current="page"' : ''}>
+       <span class="einst-leiste-name">${esc(name)}</span><span class="einst-leiste-wert">${esc(wert)}</span></button>`).join('')}</nav>`;
   return shell(`<div class="wrap wrap--flat einst${offen ? ' einst--teil' : ''}" style="max-width:1100px">
     ${offen ? `<div class="nur-handy einst-teil-kopf">${zurueckKnopf('data-einstteil=""', tr('Ich'))}
       <h1 class="t-large" style="margin:14px 0 0">${esc(offen[1])}</h1></div>` : ''}
@@ -5433,7 +5452,8 @@ function viewSettings() {
            <span class="t-body link-zeile-name">${esc(name)}</span>
            <span class="link-zeile-wert" title="${esc(wert)}">${esc(wert)}</span>${svg(I.chev, 14, 2.4)}</button>`).join(''))}
     </div>
-    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(360px,100%),1fr));gap:0 40px;margin-top:30px">
+    <div class="einst-koerper">${leiste}
+    <div class="einst-spalten">
       <div>
         ${g(tr('Wiedergabe'),
           swRow(tr('Folgen automatisch weiter'), prefs.autoplay !== '0', null, 'autoplay') +
@@ -5521,7 +5541,7 @@ function viewSettings() {
              <span class="t-body">${tr('Verlauf löschen')}</span></button>`,
           tr('Entfernt alle Fortschritte und Haken. Die Dateien bleiben.'))}
       </div>
-    </div><div style="height:40px"></div></div>`);
+    </div></div><div style="height:40px"></div></div>`);
 }
 
 /* ---------------------------------------------------------------- Verwaltung */
@@ -7290,7 +7310,10 @@ app.addEventListener('click', async e => {
     render();
     const m = app.querySelector('main.page'); if (m) m.scrollTop = 0;
     // Hinein: Fokus auf den Zurück-Knopf; zurück: auf die Zeile von vorhin.
-    (S.einstTeil ? app.querySelector('.einst-teil-kopf [data-einstteil]') : app.querySelector(`.link-zeile[data-einstteil="${vorher}"]`))?.focus();
+    // Auf dem Tablet bleibt der Fokus in der Seitenleiste.
+    const inLeiste = !!n.closest('.einst-leiste');
+    (inLeiste ? app.querySelector(`.einst-leiste [data-einstteil="${S.einstTeil}"]`)
+      : S.einstTeil ? app.querySelector('.einst-teil-kopf [data-einstteil]') : app.querySelector(`.link-zeile[data-einstteil="${vorher}"]`))?.focus();
     return;
   }
   if (hit('data-navzu')) {
