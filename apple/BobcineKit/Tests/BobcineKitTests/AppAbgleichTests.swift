@@ -262,6 +262,15 @@ final class AppAbgleichTests: XCTestCase {
         XCTAssertEqual(Startseite.neuGedaempft(wenigNeu).filter { $0.neu == true }.count, 1)
     }
 
+    func testFuerDichVorDenFilmreihen() throws {
+        let leer: [Item] = []
+        func r(_ k: String) -> HomeRow { HomeRow(key: k, title: k, wide: nil, items: leer) }
+        XCTAssertEqual(Startseite.vorDenFilmreihen([r("resume"), r("fuerdich"), r("new")]), 2)
+        XCTAssertEqual(Startseite.vorDenFilmreihen([r("fuerdich"), r("new")]), 1)
+        XCTAssertEqual(Startseite.vorDenFilmreihen([r("resume"), r("new")]), 1)
+        XCTAssertEqual(Startseite.vorDenFilmreihen([]), 1)
+    }
+
     // MARK: Folgen davor
 
     func testDavorOffen() throws {

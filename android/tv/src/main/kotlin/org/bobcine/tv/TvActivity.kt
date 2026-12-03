@@ -1121,7 +1121,7 @@ private fun TvStartseite(
                         onFocus = { fokus = it; fokusReihe = i }, onOpen = onOpen,
                         ersterFokus = if (i == 0) ersteKarte else null)
                 }
-                if (i == 0 && reihen.isNotEmpty()) {
+                if (i == HomeRow.vorDenFilmreihen(gefuellt) - 1 && reihen.isNotEmpty()) {
                     item(key = "bobcine:filmreihen") {
                         Column(Modifier.padding(bottom = 40.dp)) {
                             Text(tx(R.string.filmreihen), fontSize = 24.sp, fontWeight = FontWeight.SemiBold)

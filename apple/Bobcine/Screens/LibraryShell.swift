@@ -270,14 +270,15 @@ struct HomeView: View {
                     HeroBanner(item: first)
                 }
                 // Wie im Browser: die erste Reihe des Servers, dann die
-                // Filmreihen, dann der Rest.
-                ForEach(rows.prefix(1)) { row in
+                // Filmreihen, dann der Rest („Für dich" bleibt unter
+                // Weiterschauen).
+                ForEach(rows.prefix(Startseite.vorDenFilmreihen(rows))) { row in
                     Rail(title: row.title, items: row.items, wide: row.isWide)
                 }
                 if !reihen.isEmpty {
                     ReihenRail(reihen: Array(reihen.prefix(12)))
                 }
-                ForEach(rows.dropFirst()) { row in
+                ForEach(rows.dropFirst(Startseite.vorDenFilmreihen(rows))) { row in
                     Rail(title: row.title, items: row.items, wide: row.isWide)
                 }
             }

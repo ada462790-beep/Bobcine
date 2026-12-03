@@ -723,6 +723,12 @@ public enum Startseite {
         return out
     }
 
+    /// Wie viele Reihen vor den Filmreihen stehen: die erste — und steht
+    /// „Für dich" gleich unter „Weiterschauen", beide (app.js: vorDenFilmreihen).
+    public static func vorDenFilmreihen(_ rows: [HomeRow]) -> Int {
+        rows.count >= 2 && rows[0].key == "resume" && rows[1].key == "fuerdich" ? 2 : 1
+    }
+
     public static func neuGedaempft(_ r: HomeRow) -> [Item] {
         let neu = r.items.filter { $0.neu == true && !$0.isSeen }.count
         guard r.key == "new" || Double(neu) > Double(r.items.count) / 3 else { return r.items }
