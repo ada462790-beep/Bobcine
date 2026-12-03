@@ -1,0 +1,218 @@
+<!doctype html>
+<!--
+  © 2026 Die Bobcine-Autoren. Alle Rechte vorbehalten.
+  SPDX-License-Identifier: LicenseRef-Bobcine-Proprietary
+  Erzeugt von tools/webseite_bauen.py – Änderungen dort vornehmen.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Guide – Bobcine</title>
+<meta name="description" content="Set up Bobcine step by step on a Synology NAS – with Container Manager, no terminal.">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#fbfbfd" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#050507" media="(prefers-color-scheme: dark)">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<link rel="canonical" href="https://bobcine.com/en/guide/">
+<link rel="alternate" hreflang="de" href="https://bobcine.com/anleitung/">
+<link rel="alternate" hreflang="en" href="https://bobcine.com/en/guide/">
+<link rel="alternate" hreflang="x-default" href="https://bobcine.com/anleitung/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Bobcine">
+<meta property="og:title" content="Guide – Bobcine">
+<meta property="og:description" content="Set up Bobcine step by step on a Synology NAS – with Container Manager, no terminal.">
+<meta property="og:url" content="https://bobcine.com/en/guide/">
+<meta property="og:image" content="https://bobcine.com/bilder/teilen.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../../favicon.ico" sizes="any">
+<link rel="icon" type="image/svg+xml" href="../../bilder/symbol.svg">
+<link rel="apple-touch-icon" href="../../apple-touch-icon.png">
+<link rel="stylesheet" href="../../assets/stil.css">
+</head>
+<body>
+<a class="springen" href="#inhalt">Skip to content</a>
+<header class="kopf">
+  <div class="breite kopf-innen">
+    <a class="marke" href="../../en/" aria-label="Bobcine – home"><picture><source media="(prefers-color-scheme: dark)" srcset="../../bilder/wortmarke-dunkel.svg"><img src="../../bilder/wortmarke.svg" alt="Bobcine" width="712" height="200"></picture></a>
+    <nav class="haupt" aria-label="Main navigation"><a href="../../en/">Overview</a><a href="../../en/download/">Download</a><a href="../../en/pricing/">Pricing</a><a href="../../en/guide/" aria-current="page">Guide</a><a href="../../en/faq/">FAQ</a><a class="sprache" href="../../anleitung/" hreflang="de" lang="de" aria-label="Deutsch">DE</a></nav>
+    <details class="menue">
+      <summary aria-label="Menu"><svg class="auf" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg class="zu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></summary>
+      <nav aria-label="Main navigation"><a href="../../en/">Overview</a><a href="../../en/download/">Download</a><a href="../../en/pricing/">Pricing</a><a href="../../en/guide/" aria-current="page">Guide</a><a href="../../en/faq/">FAQ</a><a href="../../anleitung/" hreflang="de" lang="de">Deutsch</a></nav>
+    </details>
+  </div>
+</header>
+<main id="inhalt" tabindex="-1">
+
+<section class="seitenkopf">
+  <div class="breite schmal">
+    <p class="ueber">Guide</p>
+    <h1>Set up Bobcine on a Synology</h1>
+    <p class="einleitung">Step by step with DSM 7.2 and Container Manager – no terminal needed. Setup takes about 20 minutes.</p>
+    <div class="knoepfe"><a class="knopf knopf-zweit" href="../../dateien/Bobcine-Installationsanleitung.pdf" type="application/pdf" hreflang="de"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M4 20h16"/></svg>Printable PDF (German, 130 KB)</a></div>
+  </div>
+</section>
+<section class="abschnitt" style="padding-top:0">
+  <div class="breite schmal text">
+    <nav class="inhalt-liste" aria-label="Contents"><ol><li><a href="#folders">Create the folders</a></li><li><a href="#user">Find your user number (PUID and PGID)</a></li><li><a href="#key">Key for one-click updates (optional)</a></li><li><a href="#project">Create the project in Container Manager</a></li><li><a href="#firewall">Firewall</a></li><li><a href="#first-start">First start</a></li><li><a href="#tmdb">TMDb key for artwork and descriptions</a></li><li><a href="#family">Family, apps and TV</a></li><li><a href="#updates">Updates</a></li><li><a href="#backup">Backups and forgotten PINs</a></li><li><a href="#troubleshooting">If something does not work</a></li></ol></nav>
+    
+<h2 id="you-need" style="margin-top:0">What you need</h2>
+<ul>
+<li>A Synology NAS with an Intel/AMD processor (most “+” models) or 64-bit ARM that runs <strong>Container Manager</strong> (Package Center). Which processor it has: <em>Control Panel › Info Center</em>.</li>
+<li>Your movies and shows in a shared folder, for example <strong>video</strong> (<code>/volume1/video</code>).</li>
+<li>A browser on your home network. The admin pages need a computer; on phones and tablets Bobcine is for watching.</li>
+</ul>
+<div class="hinweis"><p><strong>Tip:</strong> movies in one folder (say <strong>_movies</strong>), shows in another (<strong>_shows</strong>), each show in its own folder with subfolders <strong>Season 1</strong>, <strong>Season 2</strong>. Bobcine understands other layouts too, but this is the most reliable.</p></div>
+<div class="hinweis"><p><strong>Already running Bobine or Lumen?</strong> Bobcine used to be called Bobine, and Lumen before that. An existing installation keeps running and keeps getting updates – nothing to set up again. To switch, put <code>ghcr.io/ada462790-beep/bobcine:latest</code> after “image:” in your existing docker-compose.yml and build the project again; folders, data and settings stay.</p></div>
+
+    <section class="schritt" aria-labelledby="folders"><div class="schritt-nr" aria-hidden="true">1</div><div><h2 id="folders"><span class="vh">Step 1: </span>Create the folders</h2>
+<p>In <strong>File Station</strong>, inside the shared folder <strong>docker</strong>, create the folder <strong>bobcine</strong> and inside it <strong>daten</strong> (“data”). If there is no <strong>docker</strong> folder yet, create it under <em>Control Panel › Shared Folder</em>.</p>
+<pre tabindex="0"><code>/volume1/docker/bobcine          the project file (docker-compose.yml) lives here
+/volume1/docker/bobcine/daten    database, artwork, daily backup</code></pre></div></section><section class="schritt" aria-labelledby="user"><div class="schritt-nr" aria-hidden="true">2</div><div><h2 id="user"><span class="vh">Step 2: </span>Find your user number (PUID and PGID)</h2>
+<p>Inside the container Bobcine never runs as administrator, but as a normal user of your NAS. That user needs <strong>Read/Write</strong> access to your movie folder (write only so that Bobcine can join movies split into parts – CD1/CD2 – into one file on request; otherwise it writes nothing there).</p>
+<p>On a Synology the first user you created usually has the number <strong>1026</strong>, the group <em>users</em> is <strong>100</strong>. To be sure:</p>
+<ul>
+<li><em>Control Panel › Task Scheduler › Create › Scheduled Task › User-defined script</em>, any name, user <strong>root</strong>.</li>
+<li>Under <em>Task Settings</em> enter this script (with your NAS user name):</li>
+</ul>
+<pre tabindex="0"><code>id YOUR_NAS_USER &gt; /volume1/docker/bobcine/id.txt</code></pre>
+<ul>
+<li>Save, select the task, <em>Run</em>. Open <code>docker/bobcine/id.txt</code> in File Station: it says something like <code>uid=1026(...) gid=100(users)</code>.</li>
+<li>Then delete the task and the file.</li>
+<li>Check permissions: <em>Control Panel › Shared Folder › video › Edit › Permissions</em> – the user needs <em>Read/Write</em>.</li>
+</ul></div></section><section class="schritt" aria-labelledby="key"><div class="schritt-nr" aria-hidden="true">3</div><div><h2 id="key"><span class="vh">Step 3: </span>Key for one-click updates (optional)</h2>
+<p>Inside a container Bobcine cannot replace itself. If you want to update later with a button in the admin pages (or automatically at night), you need a small companion, the <strong>updater</strong>, and a secret key Bobcine uses to tell it. Without it everything works the same – you then update in Container Manager (step 9).</p>
+<p>Again a task in Task Scheduler (user <strong>root</strong>) creates the key, with this script:</p>
+<pre tabindex="0"><code>grep -qs BOBCINE_AKTUALISIERER_TOKEN /volume1/docker/bobcine/.env || \
+  echo "BOBCINE_AKTUALISIERER_TOKEN=$(openssl rand -hex 32)" &gt;&gt; /volume1/docker/bobcine/.env</code></pre>
+<p><em>Run</em> it once, then the task can go. <code>/volume1/docker/bobcine/.env</code> now holds a random 64-character string. Do not give this file to anyone.</p>
+<div class="hinweis"><p><strong>Third-party software:</strong> the updater is <strong>not part of Bobcine</strong>. It is <strong>Watchtower</strong> in the maintained version by Nick Fedor, published under the Apache License 2.0. Container Manager downloads it straight from its publisher (Docker Hub <code>nickfedor/watchtower</code>, source: <a href="https://github.com/nicholas-fedor/watchtower">github.com/nicholas-fedor/watchtower</a>). Only the updater gets access to Docker; with the key Bobcine can tell it exactly one thing: “update now”. It only replaces containers carrying the Bobcine label.</p></div></div></section><section class="schritt" aria-labelledby="project"><div class="schritt-nr" aria-hidden="true">4</div><div><h2 id="project"><span class="vh">Step 4: </span>Create the project in Container Manager</h2>
+<ul>
+<li><em>Container Manager › Project › Create</em>.</li>
+<li>Project name <strong>bobcine</strong>, path <strong>/docker/bobcine</strong>, source <em>Create docker-compose.yml</em>.</li>
+<li>Paste this content and adjust the places listed in the table:</li>
+</ul>
+<pre tabindex="0"><code>services:
+  bobcine:
+    image: ghcr.io/ada462790-beep/bobcine:latest
+    pull_policy: always
+    container_name: bobcine
+    restart: unless-stopped
+    labels:
+      - com.centurylinklabs.watchtower.enable=true
+    stop_grace_period: 30s
+    init: true
+    # Im Netz des NAS: nur so sieht Bobcine, wer zu Hause ist.
+    network_mode: host
+    volumes:
+      - type: bind
+        source: /volume1/docker/bobcine/daten
+        target: /data
+        bind:
+          create_host_path: false
+      - /volume1/video:/volume1/video:rw
+    environment:
+      - TZ=Europe/Zurich
+      - PUID=1026
+      - PGID=100
+      - BOBCINE_ADDR=:8097
+      - BOBCINE_AKTUALISIERER_URL=http://127.0.0.1:8080
+      - BOBCINE_AKTUALISIERER_TOKEN=${BOBCINE_AKTUALISIERER_TOKEN:-}
+
+  # Optional: der Aktualisierer für den Knopf "Jetzt aktualisieren"
+  # (Watchtower von Nick Fedor, Apache-2.0, eigenes Abbild vom Docker Hub
+  # des Herausgebers - nicht Teil von Bobcine). Ohne ihn diesen Block weglassen.
+  bobcine-aktualisierer:
+    image: nickfedor/watchtower:1.24.0
+    container_name: bobcine-aktualisierer
+    restart: unless-stopped
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    ports:
+      - "127.0.0.1:8080:8080"
+    environment:
+      - TZ=Europe/Zurich
+      - WATCHTOWER_HTTP_API_ENDPOINTS=update
+      - WATCHTOWER_HTTP_API_TOKEN=${BOBCINE_AKTUALISIERER_TOKEN:-}
+      - WATCHTOWER_LABEL_ENABLE=true
+      - WATCHTOWER_CLEANUP=true
+      - WATCHTOWER_TIMEOUT=30s
+      - WATCHTOWER_NO_STARTUP_MESSAGE=true</code></pre>
+<div class="tabelle-huelle" role="region" aria-label="What to adjust" tabindex="0"><table>
+<thead><tr><th scope="col">Line</th><th scope="col">Adjust</th></tr></thead>
+<tbody>
+<tr><td><code>/volume1/video:/volume1/video:rw</code></td><td>The path to your movies on both sides, as File Station shows it. More folders as more lines below (same indentation).</td></tr>
+<tr><td>PUID / PGID</td><td>The numbers from step 2.</td></tr>
+<tr><td>TZ</td><td>Your time zone. Matters for screen time and schedules.</td></tr>
+<tr><td>network_mode: host</td><td>Leave as is. Bobcine then runs on the NAS network and sees the real addresses of your devices – the only way it knows who is at home (profile picker, import from Emby). That is why there is no “ports:” block.</td></tr>
+<tr><td>bobcine-aktualisierer: …</td><td>Only with step 3. Without the updater, leave out the whole block from “# Optional”. If port 8080 is taken on the NAS: another number on the left (e.g. 127.0.0.1:18080:8080) and http://127.0.0.1:18080 for Bobcine.</td></tr>
+</tbody></table></div>
+<p>No Web Station portal is needed. <em>Next › Done</em> – Container Manager downloads the image and starts Bobcine.</p>
+<div class="hinweis"><p><strong>Privacy:</strong> every file records when it was last read. So that nobody can tell from the share which movie ran when, set the file access time recording to <strong>Never</strong> in the volume settings in <em>Storage Manager</em> (on Linux: <code>noatime</code> in /etc/fstab).</p></div>
+<div class="hinweis warnung"><p><strong>It does not download?</strong> Check the name <code>ghcr.io/ada462790-beep/bobcine:latest</code>. If <em>Container Manager › Registry</em> lists an old login for ghcr.io, remove it and <em>Create</em> again. The image is public and needs no login.</p></div></div></section><section class="schritt" aria-labelledby="firewall"><div class="schritt-nr" aria-hidden="true">5</div><div><h2 id="firewall"><span class="vh">Step 5: </span>Firewall</h2>
+<p>If the NAS firewall is on (<em>Control Panel › Security › Firewall</em>), add a rule under <em>Edit Rules</em>: port <strong>8097/TCP</strong>, source <strong>only your home network</strong> (e.g. <code>192.168.1.0/24</code>), <em>Allow</em>. Because Bobcine runs on the NAS network (<code>network_mode: host</code>), the firewall applies to Bobcine like to any other service – without this rule nobody reaches Bobcine while the firewall is on.</p>
+<div class="hinweis warnung"><p>Never put Bobcine on the internet unprotected and do not forward port 8097 on your router – remote access has its own safe way: the relay (or Tailscale/WireGuard).</p></div></div></section><section class="schritt" aria-labelledby="first-start"><div class="schritt-nr" aria-hidden="true">6</div><div><h2 id="first-start"><span class="vh">Step 6: </span>First start</h2>
+<p>Open <code>http://NAS-ADDRESS:8097</code> in a browser (the address is under <em>Control Panel › Network</em>).</p>
+<ul>
+<li>Pick <strong>language and region</strong> (German for Switzerland, Germany, Austria; English).</li>
+<li>Create yourself as the <strong>owner</strong>, with a PIN or password. The owner manages everything.</li>
+<li><strong>Add a library:</strong> <em>Browse</em> lists the folders you shared in the project file at the top. One library for movies, one for shows – each with its folder. With large collections the first scan takes a while.</li>
+<li>Titles that were not recognised are listed under <em>Admin › Clean up</em>, with the reason. There you can match any title by hand with <strong>Enter ID</strong>: an IMDb, TMDb or TheTVDB number, or simply paste the link from that website.</li>
+</ul></div></section><section class="schritt" aria-labelledby="tmdb"><div class="schritt-nr" aria-hidden="true">7</div><div><h2 id="tmdb"><span class="vh">Step 7: </span>TMDb key for artwork and descriptions</h2>
+<p>Posters, descriptions, cast, episode titles and the suggestions when wishing come from <strong>TMDb</strong> (The Movie Database). The key is free:</p>
+<ul>
+<li>Create an account at <a href="https://www.themoviedb.org">themoviedb.org</a>.</li>
+<li><em>Settings › API</em> – request API access (personal use).</li>
+<li>Copy the long <strong>API Read Access Token</strong> – not the short API key.</li>
+<li>Paste it in Bobcine under <em>Admin › Metadata</em>. Bobcine checks it when saving.</li>
+</ul>
+<p class="klein">It works without a key too: if NFO files and artwork from Emby, Jellyfin or Kodi sit next to your movies, Bobcine reads title, description, rating, cast and collections from them. This product uses the TMDB API but is not endorsed or certified by TMDB.</p></div></section><section class="schritt" aria-labelledby="family"><div class="schritt-nr" aria-hidden="true">8</div><div><h2 id="family"><span class="vh">Step 8: </span>Family, apps and TV</h2>
+<ul>
+<li><strong>Profiles:</strong> <em>Admin › Accounts</em> – invitations for family members, with kids' profile, age limit and libraries. Pending invitations can be seen and withdrawn there.</li>
+<li><strong>Screen time</strong> for kids: allowed times on school days and weekends, maximum per day, “a bit more today”. Bobcine enforces it itself.</li>
+<li><strong>Privacy:</strong> nobody – not even the owner – sees who watches what and when. For kids the admin pages only show roughly how much was watched today.</li>
+<li><strong>Apps:</strong> Android and Android TV connect to your NAS address; the apps for iPhone, iPad, Mac and Apple TV are coming. On the TV you sign in with a code you confirm on your phone or in a browser.</li>
+<li><strong>Windows:</strong> install <code>Bobcine-Setup-…-windows-x64.exe</code> from the <a href="https://github.com/ada462790-beep/Bobcine/releases/latest">releases page</a> (no admin rights needed) and enter the address on first launch, e.g. <code>192.168.1.10:8097</code>. If Windows warns (“Windows protected your PC”), click <strong>More info › Run anyway</strong> – the installer is not signed with a purchased certificate.</li>
+</ul></div></section><section class="schritt" aria-labelledby="updates"><div class="schritt-nr" aria-hidden="true">9</div><div><h2 id="updates"><span class="vh">Step 9: </span>Updates</h2>
+<p><strong>With the updater (step 3):</strong> when a new version is out, <em>Admin › Updates</em> shows the button <strong>Update now</strong>. Bobcine asks if someone is watching, backs up the database and restarts with the new version. <em>Update automatically</em> lets you set a time window at night – then only when nobody is watching.</p>
+<p><strong>Without the updater:</strong> <em>Container Manager › Project › bobcine › Action › Build</em>. Because the file says <code>pull_policy: always</code>, it fetches the new image; your data stays.</p>
+<p class="klein">Before every database migration Bobcine makes a backup by itself.</p></div></section><section class="schritt" aria-labelledby="backup"><div class="schritt-nr" aria-hidden="true">10</div><div><h2 id="backup"><span class="vh">Step 10: </span>Backups and forgotten PINs</h2>
+<ul>
+<li><strong>Backup:</strong> Bobcine backs up its database daily to <code>daten/sicherungen</code> (two generations). To include in your own backups, e.g. Hyper Backup: the whole <code>daten</code> folder – above all <code>bobcine.db</code>, <code>sicherungen/</code> and, if you use HTTPS or remote access, the two certificate files.</li>
+<li><strong>Restore:</strong> <em>Admin › Backup</em> lists every backup with date and time.</li>
+<li><strong>A family member forgot their PIN:</strong> <em>Admin › Accounts › Reset PIN</em>. Bobcine shows a one-time code once; with it the person sets their new PIN themselves. Their private state is deleted in the process.</li>
+<li><strong>You forgot your own owner PIN:</strong> deliberately only possible on the NAS itself – without SSH via a Task Scheduler task (user root):</li>
+</ul>
+<pre tabindex="0"><code>printf '2580\n2580\n' | /usr/local/bin/docker exec -i bobcine bobcine zuruecksetzen --konto YOUR_NAME --verwaltung \
+  &gt; /volume1/docker/bobcine/zuruecksetzen.txt 2&gt;&amp;1</code></pre>
+<p class="klein">The new PIN appears twice in the script. Run once, check <code>zuruecksetzen.txt</code> (it says “Erledigt”, done), then delete the task and the file and choose your own PIN in Bobcine right away.</p></div></section><section class="schritt" aria-labelledby="troubleshooting"><div class="schritt-nr" aria-hidden="true">11</div><div><h2 id="troubleshooting"><span class="vh">Step 11: </span>If something does not work</h2>
+<div class="tabelle-huelle" role="region" aria-label="Problems and fixes" tabindex="0"><table>
+<thead><tr><th scope="col">What you see</th><th scope="col">What helps</th></tr></thead>
+<tbody>
+<tr><td>Page does not load</td><td>Is the container running (Container Manager › Container)? Firewall rule for 8097? Right address and port?</td></tr>
+<tr><td>“Only at home on the home network” although you are at home</td><td><em>Admin › This device</em> shows which address Bobcine sees and why. If it shows a gateway such as 172.17.0.1, <code>network_mode: host</code> is missing: stop the project, replace the “ports:” block with “network_mode: host” as in step 4, then <em>Action › Build</em>.</td></tr>
+<tr><td>Library stays empty</td><td>May the PUID/PGID user read the folder? Is the folder shared under volumes? Bobcine tells you when browsing.</td></tr>
+<tr><td>No artwork, titles look like file names</td><td>TMDb key missing, or the short key instead of the long token. Clean up shows a note at the top.</td></tr>
+<tr><td>Movie listed twice or wrong</td><td>Clean up › Enter ID, or put the number into the file name, e.g. <code>My Movie (1979) {tmdb-348}</code>.</td></tr>
+<tr><td>“Update now” button missing</td><td>Updater not set up, or key missing in .env. The Updates page says what is missing.</td></tr>
+<tr><td>Something else</td><td>Log under Admin › Log. Questions and bugs: <a href="https://github.com/ada462790-beep/Bobcine/issues">GitHub</a>.</td></tr>
+</tbody></table></div></div></section>
+    <p class="klein" style="margin-top:3em">Linux, Unraid or without Docker? The <a href="../../en/download/">download page</a> has the short version; the project README covers everything in detail.</p>
+  </div>
+</section>
+
+</main>
+<footer class="fuss">
+  <div class="breite">
+    <div class="fuss-raster">
+      <div><a class="marke" href="../../en/" aria-label="Bobcine – home"><picture><source media="(prefers-color-scheme: dark)" srcset="../../bilder/wortmarke-dunkel.svg"><img src="../../bilder/wortmarke.svg" alt="Bobcine" width="712" height="200"></picture></a><p>Your own movie and TV server at home.</p></div>
+      <div><h2>Bobcine</h2><ul><li><a href="../../en/">Overview</a></li><li><a href="../../en/download/">Download</a></li><li><a href="../../en/pricing/">Pricing</a></li></ul></div><div><h2>Help</h2><ul><li><a href="../../en/guide/">Guide</a></li><li><a href="../../en/faq/">FAQ</a></li></ul></div><div><h2>Legal</h2><ul><li><a href="../../en/legal-notice/">Legal notice</a></li><li><a href="../../en/privacy/">Privacy</a></li><li><a href="../../en/license/">License</a></li></ul></div>
+    </div>
+    <div class="fuss-unten">
+      <p>© 2026 The Bobcine authors. All rights reserved.</p>
+      <p>This website sets no cookies, loads nothing from other servers and counts no one.</p>
+    </div>
+  </div>
+</footer>
+</body>
+</html>

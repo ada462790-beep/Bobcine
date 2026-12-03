@@ -1,0 +1,68 @@
+<!doctype html>
+<!--
+  © 2026 Die Bobcine-Autoren. Alle Rechte vorbehalten.
+  SPDX-License-Identifier: LicenseRef-Bobcine-Proprietary
+  Erzeugt von tools/webseite_bauen.py – Änderungen dort vornehmen.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>FAQ – Bobcine</title>
+<meta name="description" content="Answers to common questions about Bobcine: cost, hardware, privacy, apps, remote viewing.">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#fbfbfd" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#050507" media="(prefers-color-scheme: dark)">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<link rel="canonical" href="https://bobcine.com/en/faq/">
+<link rel="alternate" hreflang="de" href="https://bobcine.com/faq/">
+<link rel="alternate" hreflang="en" href="https://bobcine.com/en/faq/">
+<link rel="alternate" hreflang="x-default" href="https://bobcine.com/faq/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Bobcine">
+<meta property="og:title" content="FAQ – Bobcine">
+<meta property="og:description" content="Answers to common questions about Bobcine: cost, hardware, privacy, apps, remote viewing.">
+<meta property="og:url" content="https://bobcine.com/en/faq/">
+<meta property="og:image" content="https://bobcine.com/bilder/teilen.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../../favicon.ico" sizes="any">
+<link rel="icon" type="image/svg+xml" href="../../bilder/symbol.svg">
+<link rel="apple-touch-icon" href="../../apple-touch-icon.png">
+<link rel="stylesheet" href="../../assets/stil.css">
+</head>
+<body>
+<a class="springen" href="#inhalt">Skip to content</a>
+<header class="kopf">
+  <div class="breite kopf-innen">
+    <a class="marke" href="../../en/" aria-label="Bobcine – home"><picture><source media="(prefers-color-scheme: dark)" srcset="../../bilder/wortmarke-dunkel.svg"><img src="../../bilder/wortmarke.svg" alt="Bobcine" width="712" height="200"></picture></a>
+    <nav class="haupt" aria-label="Main navigation"><a href="../../en/">Overview</a><a href="../../en/download/">Download</a><a href="../../en/pricing/">Pricing</a><a href="../../en/guide/">Guide</a><a href="../../en/faq/" aria-current="page">FAQ</a><a class="sprache" href="../../faq/" hreflang="de" lang="de" aria-label="Deutsch">DE</a></nav>
+    <details class="menue">
+      <summary aria-label="Menu"><svg class="auf" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg class="zu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></summary>
+      <nav aria-label="Main navigation"><a href="../../en/">Overview</a><a href="../../en/download/">Download</a><a href="../../en/pricing/">Pricing</a><a href="../../en/guide/">Guide</a><a href="../../en/faq/" aria-current="page">FAQ</a><a href="../../faq/" hreflang="de" lang="de">Deutsch</a></nav>
+    </details>
+  </div>
+</header>
+<main id="inhalt" tabindex="-1">
+
+<section class="seitenkopf">
+  <div class="breite schmal"><p class="ueber">FAQ</p><h1>Frequently asked questions</h1><p class="einleitung">Short answers to what people often ask.</p></div>
+</section>
+<section class="abschnitt" style="padding-top:0">
+  <div class="breite schmal fragen"><details id="cost"><summary>How much does Bobcine cost?</summary><div class="antwort"><p>Prices are not decided yet. Four plans are planned – Free, Plus, Pro and Ultimate – and privacy is the same in every one. The <a href="../../en/pricing/">pricing</a> page shows the current state.</p></div></details><details id="account"><summary>Do I need an account with you or a cloud?</summary><div class="antwort"><p>No. Bobcine runs at your home and needs neither an account with us nor a cloud. The server only talks to the outside when you want it to: to TMDb for artwork (with your own key), to OpenSubtitles for subtitles, and once a day to GitHub to check for updates.</p></div></details><details id="hardware"><summary>What hardware does Bobcine run on?</summary><div class="antwort"><p>As a Docker container on any NAS or computer with Intel/AMD (amd64) or 64-bit ARM (arm64): Synology “+” models, Unraid, TrueNAS, Raspberry Pi 4/5 with a 64-bit system or a Linux box. Without Docker there are packages for Linux (including 32-bit ARM), macOS and Windows. Transcoding needs FFmpeg; with Intel or AMD graphics it is faster and uses less power.</p></div></details><details id="emby"><summary>How is Bobcine different from Emby, Jellyfin or Plex?</summary><div class="antwort"><p>Bobcine is deliberately just for movies and TV shows – there is no music or photos. In return you get a calm, Apple-style interface and a clear privacy promise: the admin never sees who watches what. Moving from Emby or Jellyfin brings watched state, progress and favorites; NFO files and local artwork keep working.</p></div></details><details id="owner"><summary>Can the server owner see what I watch?</summary><div class="antwort"><p>Not in Bobcine. Bobcine keeps no history, the admin pages don't show it, and there is no query for it. For running playback the admin only sees how many streams run and whether they are transcoded – not title, profile or device.</p><p>To be honest: whoever has full access to the NAS (root) can inspect running programs, open files and the database itself. That cannot be fully prevented on someone else's hardware; Bobcine keeps the traces as small as possible.</p></div></details><details id="remote"><summary>How do I watch away from home?</summary><div class="antwort"><p>Through the relay: a small program on a rented server with a public address. Your server at home dials out to it – nothing needs to be opened on your router. Bobcine encrypts by itself and the key stays at home; the relay sees no titles, names or addresses. Tailscale or WireGuard work just as well.</p></div></details><details id="devices"><summary>Which devices can I watch on?</summary><div class="antwort"><p>In the browser on any device, with the Windows app, on Android phones and tablets and on Android TV and Fire TV. The apps for iPhone, iPad, Mac and Apple TV are coming. Everything is on the <a href="../../en/download/">download page</a>.</p></div></details><details id="artwork"><summary>Where do posters and descriptions come from?</summary><div class="antwort"><p>From TMDb (The Movie Database), with your own free key – nobody in the household needs their own account. Without a key Bobcine reads NFO files and pictures next to your movies. IMDb and Rotten Tomatoes ratings can come via OMDb. This product uses the TMDB API but is not endorsed or certified by TMDB.</p></div></details><details id="opensource"><summary>Is Bobcine open source?</summary><div class="antwort"><p>No. From version 0.1.44 on, Bobcine is proprietary software: you may install and use the published programs for yourself and your household. Versions up to and including 0.1.43 remain under the GNU AGPL-3.0. The terms are in the <a href="../../en/license/">license</a>.</p></div></details><details id="windows"><summary>Windows warns when installing – is that normal?</summary><div class="antwort"><p>Yes. The installer is not signed with a purchased code signing certificate, so Windows shows “Windows protected your PC”. Click <em>More info › Run anyway</em>. To be sure, compare the checksum with <code>pruefsummen.txt</code> of the release.</p></div></details><details id="music"><summary>Is there music or photos?</summary><div class="antwort"><p>No, on purpose. Bobcine is a server for movies and TV shows – and only that.</p></div></details><details id="bobine"><summary>Bobcine used to be called Bobine or Lumen?</summary><div class="antwort"><p>Yes. An existing installation keeps running unchanged and keeps getting updates. To switch, only change the <code>image:</code> line in your <code>docker-compose.yml</code> to <code>ghcr.io/ada462790-beep/bobcine:latest</code>; data and settings stay.</p></div></details><details id="website"><summary>Does this website count its visitors?</summary><div class="antwort"><p>No. No cookies, no analytics, no fonts or scripts from other servers. What the web host logs for technical reasons is in the <a href="../../en/privacy/">privacy policy</a>.</p></div></details><p class="klein" style="margin-top:2em">No answer here? The <a href="../../en/guide/">guide</a> helps with setup; questions and bugs go to <a href="https://github.com/ada462790-beep/Bobcine/issues">GitHub</a>.</p></div>
+</section>
+
+</main>
+<footer class="fuss">
+  <div class="breite">
+    <div class="fuss-raster">
+      <div><a class="marke" href="../../en/" aria-label="Bobcine – home"><picture><source media="(prefers-color-scheme: dark)" srcset="../../bilder/wortmarke-dunkel.svg"><img src="../../bilder/wortmarke.svg" alt="Bobcine" width="712" height="200"></picture></a><p>Your own movie and TV server at home.</p></div>
+      <div><h2>Bobcine</h2><ul><li><a href="../../en/">Overview</a></li><li><a href="../../en/download/">Download</a></li><li><a href="../../en/pricing/">Pricing</a></li></ul></div><div><h2>Help</h2><ul><li><a href="../../en/guide/">Guide</a></li><li><a href="../../en/faq/">FAQ</a></li></ul></div><div><h2>Legal</h2><ul><li><a href="../../en/legal-notice/">Legal notice</a></li><li><a href="../../en/privacy/">Privacy</a></li><li><a href="../../en/license/">License</a></li></ul></div>
+    </div>
+    <div class="fuss-unten">
+      <p>© 2026 The Bobcine authors. All rights reserved.</p>
+      <p>This website sets no cookies, loads nothing from other servers and counts no one.</p>
+    </div>
+  </div>
+</footer>
+</body>
+</html>

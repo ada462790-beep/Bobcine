@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://bobcine.com/sitemap.xml

@@ -1,0 +1,159 @@
+<!doctype html>
+<!--
+  © 2026 Die Bobcine-Autoren. Alle Rechte vorbehalten.
+  SPDX-License-Identifier: LicenseRef-Bobcine-Proprietary
+  Erzeugt von tools/webseite_bauen.py – Änderungen dort vornehmen.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Download – Bobcine</title>
+<meta name="description" content="Get Bobcine: server as a Docker container (port 8097), Windows app, Android apps. Apple apps are coming.">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#fbfbfd" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#050507" media="(prefers-color-scheme: dark)">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<link rel="canonical" href="https://bobcine.com/en/download/">
+<link rel="alternate" hreflang="de" href="https://bobcine.com/download/">
+<link rel="alternate" hreflang="en" href="https://bobcine.com/en/download/">
+<link rel="alternate" hreflang="x-default" href="https://bobcine.com/download/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Bobcine">
+<meta property="og:title" content="Download – Bobcine">
+<meta property="og:description" content="Get Bobcine: server as a Docker container (port 8097), Windows app, Android apps. Apple apps are coming.">
+<meta property="og:url" content="https://bobcine.com/en/download/">
+<meta property="og:image" content="https://bobcine.com/bilder/teilen.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../../favicon.ico" sizes="any">
+<link rel="icon" type="image/svg+xml" href="../../bilder/symbol.svg">
+<link rel="apple-touch-icon" href="../../apple-touch-icon.png">
+<link rel="stylesheet" href="../../assets/stil.css">
+</head>
+<body>
+<a class="springen" href="#inhalt">Skip to content</a>
+<header class="kopf">
+  <div class="breite kopf-innen">
+    <a class="marke" href="../../en/" aria-label="Bobcine – home"><picture><source media="(prefers-color-scheme: dark)" srcset="../../bilder/wortmarke-dunkel.svg"><img src="../../bilder/wortmarke.svg" alt="Bobcine" width="712" height="200"></picture></a>
+    <nav class="haupt" aria-label="Main navigation"><a href="../../en/">Overview</a><a href="../../en/download/" aria-current="page">Download</a><a href="../../en/pricing/">Pricing</a><a href="../../en/guide/">Guide</a><a href="../../en/faq/">FAQ</a><a class="sprache" href="../../download/" hreflang="de" lang="de" aria-label="Deutsch">DE</a></nav>
+    <details class="menue">
+      <summary aria-label="Menu"><svg class="auf" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg class="zu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></summary>
+      <nav aria-label="Main navigation"><a href="../../en/">Overview</a><a href="../../en/download/" aria-current="page">Download</a><a href="../../en/pricing/">Pricing</a><a href="../../en/guide/">Guide</a><a href="../../en/faq/">FAQ</a><a href="../../download/" hreflang="de" lang="de">Deutsch</a></nav>
+    </details>
+  </div>
+</header>
+<main id="inhalt" tabindex="-1">
+
+<section class="seitenkopf">
+  <div class="breite">
+    <p class="ueber">Download</p>
+    <h1>Get Bobcine</h1>
+    <p class="einleitung">The server comes first – it runs at home on your NAS or a computer. Then you open Bobcine in a browser or in one of the apps.</p>
+  </div>
+</section>
+<section class="abschnitt" style="padding-top:0">
+  <div class="breite">
+    <div class="ladeliste">
+
+      <article class="lade" aria-labelledby="dl-docker">
+        <div class="symbol"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 12.5h16.5c.5 3.5-2.5 7-8 7-4.6 0-7.6-2.6-8.5-7z"/><path d="M5 12.5V9h3v3.5M8 12.5V9h3v3.5M11 12.5V9h3v3.5M8 9V5.5h3V9M17 11c.6-1 1.8-1.6 3.5-1.3"/></svg></div>
+        <div>
+          <p class="plakette gruen">Recommended</p>
+          <h2 id="dl-docker">Server with Docker</h2>
+          <p>The ready-made image for Intel/AMD (amd64) and 64-bit ARM (arm64) is public – no login, no token. On a Synology, paste this file into <strong>Container Manager</strong> under <em>Project › Create</em>:</p>
+          <pre tabindex="0"><code>services:
+  bobcine:
+    image: ghcr.io/ada462790-beep/bobcine:latest
+    pull_policy: always
+    container_name: bobcine
+    restart: unless-stopped
+    stop_grace_period: 30s
+    init: true
+    # On the NAS network: the only way Bobcine sees who is at home.
+    # Bobcine listens on port 8097 directly – no “ports:” block needed.
+    network_mode: host
+    volumes:
+      # Create the data folder first.
+      - type: bind
+        source: /volume1/docker/bobcine/daten
+        target: /data
+        bind:
+          create_host_path: false
+      # Your movies and shows, same path on both sides.
+      - /volume1/video:/volume1/video:rw
+    environment:
+      - TZ=Europe/Zurich          # Your time zone
+      - PUID=1026                 # User allowed to read your movies (Synology usually 1026/100)
+      - PGID=100
+      - BOBCINE_ADDR=:8097</code></pre>
+          <ol>
+            <li>Adjust the path to your movies (<code>/volume1/video</code>) and <code>PUID</code>/<code>PGID</code>.</li>
+            <li>Start it – in Container Manager with <em>Done</em>, elsewhere with <code>docker compose up -d</code>.</li>
+            <li>Open <code>http://address-of-your-nas:8097</code> in a browser and create yourself as the owner.</li>
+          </ol>
+          <div class="knoepfe"><a class="knopf knopf-zweit pfeil" href="../../en/guide/">Step by step for Synology</a></div>
+          <p class="klein">Never forward port 8097 on your router – there is the relay for remote access. Every image is signed with cosign.</p>
+        </div>
+      </article>
+
+      <article class="lade" aria-labelledby="dl-win">
+        <div class="symbol"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3.5 5.6L10.5 4.6v6.9h-7zM12.5 4.3L20.5 3v8.5h-8zM3.5 13.5h7v6.9l-7-1zM12.5 13.5h8V21l-8-1.2z"/></svg></div>
+        <div>
+          <h2 id="dl-win">Windows app</h2>
+          <p>For Windows 10 and 11 (64-bit), with its own player for MKV, HEVC, AV1, 4K and HDR, media keys and a Start menu entry. The installer needs no admin rights.</p>
+          <div class="knoepfe"><a class="knopf knopf-haupt" href="https://github.com/ada462790-beep/Bobcine/releases/latest"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M4 20h16"/></svg>Bobcine Setup for Windows</a></div>
+          <p class="klein">The file is called <code>Bobcine-Setup-…-windows-x64.exe</code>. If Windows warns on first launch (“Windows protected your PC”), click <em>More info › Run anyway</em> – the installer is not signed with a purchased certificate. The checksum is in <code>pruefsummen.txt</code> of the same release.</p>
+        </div>
+      </article>
+
+      <article class="lade" aria-labelledby="dl-android">
+        <div class="symbol"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 10.5a7 7 0 0 1 14 0V18H5z"/><path d="M7.5 5l-1.5-2M16.5 5l1.5-2"/><path d="M9.5 8h.01M14.5 8h.01"/><path d="M8 18v3M16 18v3"/></svg></div>
+        <div>
+          <h2 id="dl-android">Android, Android TV and Fire TV</h2>
+          <p>Two apps: one for phones and tablets, one for the TV. To install, allow “Install unknown apps” for your browser or file manager.</p>
+          <div class="knoepfe"><a class="knopf knopf-haupt" href="https://github.com/ada462790-beep/Bobcine/releases/latest/download/bobcine-handy.apk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M4 20h16"/></svg>Phone and tablet (APK)</a><a class="knopf knopf-zweit" href="https://github.com/ada462790-beep/Bobcine/releases/latest/download/bobcine-fernseher.apk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M4 20h16"/></svg>TV (APK)</a></div>
+          <p class="klein">Files <code>bobcine-handy.apk</code> and <code>bobcine-fernseher.apk</code> from the latest release.</p>
+        </div>
+      </article>
+
+      <article class="lade" aria-labelledby="dl-apple">
+        <div class="symbol"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="6.5" y="2.5" width="11" height="19" rx="2.5"/><path d="M10.5 18.5h3"/></svg></div>
+        <div>
+          <p class="plakette">Coming</p>
+          <h2 id="dl-apple">iPhone, iPad, Mac and Apple TV</h2>
+          <p>The apps for Apple devices are built and being prepared for the App Store. Until then Bobcine runs on every Apple device in the browser – on iPhone also as an icon on the home screen.</p>
+          <div class="knoepfe"><button class="knopf" type="button" disabled>Coming soon</button></div>
+        </div>
+      </article>
+
+      <article class="lade" aria-labelledby="dl-ohne">
+        <div class="symbol"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 2.8l8 4.4v9.6l-8 4.4-8-4.4V7.2z"/><path d="M4 7.2l8 4.4 8-4.4M12 11.6V21"/></svg></div>
+        <div>
+          <h2 id="dl-ohne">Server without Docker</h2>
+          <p>A single file, no installation: packages for Linux (amd64, arm64, 32-bit ARM), macOS (Apple silicon, Intel) and Windows. The computer only needs FFmpeg.</p>
+          <pre tabindex="0"><code>tar xzf bobcine-linux-amd64.tar.gz
+cd bobcine-linux-amd64 &amp;&amp; ./bobcine</code></pre>
+          <div class="knoepfe"><a class="knopf knopf-zweit pfeil" href="https://github.com/ada462790-beep/Bobcine/releases/latest">All packages of the latest release</a></div>
+          <p class="klein">Bobcine installs updates at the push of a button or overnight – only what is signed with the release key, and never while someone is watching.</p>
+        </div>
+      </article>
+
+    </div>
+  </div>
+</section>
+
+</main>
+<footer class="fuss">
+  <div class="breite">
+    <div class="fuss-raster">
+      <div><a class="marke" href="../../en/" aria-label="Bobcine – home"><picture><source media="(prefers-color-scheme: dark)" srcset="../../bilder/wortmarke-dunkel.svg"><img src="../../bilder/wortmarke.svg" alt="Bobcine" width="712" height="200"></picture></a><p>Your own movie and TV server at home.</p></div>
+      <div><h2>Bobcine</h2><ul><li><a href="../../en/">Overview</a></li><li><a href="../../en/download/">Download</a></li><li><a href="../../en/pricing/">Pricing</a></li></ul></div><div><h2>Help</h2><ul><li><a href="../../en/guide/">Guide</a></li><li><a href="../../en/faq/">FAQ</a></li></ul></div><div><h2>Legal</h2><ul><li><a href="../../en/legal-notice/">Legal notice</a></li><li><a href="../../en/privacy/">Privacy</a></li><li><a href="../../en/license/">License</a></li></ul></div>
+    </div>
+    <div class="fuss-unten">
+      <p>© 2026 The Bobcine authors. All rights reserved.</p>
+      <p>This website sets no cookies, loads nothing from other servers and counts no one.</p>
+    </div>
+  </div>
+</footer>
+</body>
+</html>
