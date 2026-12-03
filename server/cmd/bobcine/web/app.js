@@ -6587,6 +6587,7 @@ function viewAdminUmwandlung() {
             <span class="t-caption c-2" style="display:block">${esc(tr('Die Erkennung liest jede Folge an. Sie wartet ausserdem, solange etwas abgespielt wird.'))}</span></span>
           <button type="button" class="switch" role="switch" aria-checked="${erkennung.nurNachts !== false}" data-sw="1" data-feld="vorspann-nachts" aria-labelledby="uw-vorspann-nachts"><i></i></button></div>
       </div></section>
+      ${vorspannNichtLesbar(erkennung)}
       <section style="margin-top:20px"><div class="group group--inset">
         <div class="row" style="min-height:52px;gap:12px">
           <span style="flex:1"><span class="t-body" id="uw-vob">${tr('VOB-Dateien automatisch in MKV umpacken')}</span>
@@ -6603,6 +6604,30 @@ function viewAdminUmwandlung() {
       <div class="form-fuss"><button class="btn btn-primary" type="submit">${tr('Speichern')}</button></div>
     </form>
     <div style="height:40px"></div></div>`);
+}
+
+// Dateien, die sich für die Vorspann-Erkennung nicht lesen liessen: Serie,
+// Folge, Datei und was FFmpeg sagte. Nach einigen Versuchen versucht
+// Bobcine es erst wieder, wenn sich die Datei ändert — oder auf Knopfdruck.
+function vorspannNichtLesbar(erkennung) {
+  const liste = erkennung.nichtLesbar || [];
+  if (!liste.length) return '';
+  const zeilen = liste.map(z => {
+    const folge = `S${String(z.staffel).padStart(2, '0')}E${String(z.folge).padStart(2, '0')}`;  // sprache: fest
+    const grund = z.grund === 'timeout' ? tr('FFmpeg brauchte zu lange.') : z.grund;
+    const stand = z.aufgegeben
+      ? tr('{n} Versuche – wird erst wieder versucht, wenn sich die Datei ändert.', { n: z.versuche })
+      : tr('{n} Versuche – nächster Versuch {wann}.', { n: z.versuche, wann: z.wiederAb ? zeit(z.wiederAb) : '' });
+    return `<div class="row" style="min-height:64px;gap:12px;align-items:flex-start;padding-top:10px;padding-bottom:10px">
+      <span style="flex:1;min-width:0"><span class="t-body">${esc(z.serie || '')} · ${esc(folge)}</span>
+        <span class="t-caption c-2" style="display:block;overflow-wrap:anywhere">${esc(z.pfad || '')}</span>
+        <span class="t-caption" style="display:block;color:var(--text-rot);overflow-wrap:anywhere">${esc(grund || tr('Unbekannter Fehler'))}</span>
+        <span class="t-caption c-2" style="display:block">${esc(stand)}</span></span>
+      <button class="btn btn-pill btn-pill--fill" type="button" style="height:32px;font-size:.8125rem;flex:none" data-vorspannneu="${esc(z.fileId)}">${tr('Erneut versuchen')}</button></div>`;
+  }).join('');
+  return `<section style="margin-top:20px"><h2 class="t-title3" style="margin:0 2px 8px">${tr('Nicht lesbar für die Erkennung')}</h2>
+    <div class="group group--inset">${zeilen}</div>
+    <p class="t-caption c-2" style="margin:8px 2px 0;max-width:760px">${esc(tr('Nach {n} Fehlschlägen versucht Bobcine es nicht mehr jede Nacht. Erneut versucht wird beim nächsten Durchgang der Erkennung.', { n: erkennung.hoechstVersuche || 3 }))}</p></section>`;
 }
 
 function viewSessions() {
@@ -8121,6 +8146,11 @@ app.addEventListener('click', async e => {
     if (!(await rueckfrage({ titel: tr('Token entfernen?'), text: tr('Updates aus einem privaten Repository kommen danach nicht mehr durch.'), ja: tr('Entfernen'), gefaehrlich: true }))) return;
     try { S.data = await api.adminUpdateSettings({ ...(S.data?.einstellung || {}), token: '' }); toast(tr('Token entfernt')); return render(); }
     catch (err) { return toast(err.message); }
+  }
+  if ((n = hit('data-vorspannneu'))) {
+    try { await api.adminVorspannNeu(n.dataset.vorspannneu); toast(tr('Wird beim nächsten Durchgang erneut versucht')); }
+    catch (err) { return toast(err.message); }
+    return load();
   }
   if (hit('data-hwpruefen')) {
     try { await api.adminUmwandlungPruefen(); toast(tr('Die Hardware wird geprüft …')); } catch (err) { return toast(err.message); }

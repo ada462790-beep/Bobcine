@@ -40,10 +40,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/http"
 	"os"
+	"strings"
 	"time"
 
 	"bobcine/internal/store"
+	"bobcine/internal/stream"
 	"bobcine/internal/vorspann"
 )
 
@@ -269,7 +272,7 @@ func (s *Server) erkennungSerie(ctx context.Context, serieID string, bis time.Ti
 			} else {
 				// Auch eine Zeitüberschreitung: später noch einmal.
 				lauf.fehler++
-				_, err = s.st.ErkennungFehlgeschlagen(ctx, erg, time.Now())
+				_, err = s.st.ErkennungFehlgeschlagen(ctx, erg, time.Now(), erkennungGrund(a.err))
 			}
 			if err != nil {
 				return n, ctx.Err() == nil
@@ -355,11 +358,63 @@ func (s *Server) erkanntFuer(ctx context.Context, f *store.MediaFile) (vor *stor
 	return vor, abspannAbMS
 }
 
-// erkennungZustand: für die Verwaltung (adminUmwandlung).
+// erkennungZustand: für die Verwaltung (adminUmwandlung). nichtLesbar:
+// die Dateien, die sich zuletzt nicht untersuchen liessen, mit dem Grund
+// (was FFmpeg sagte) — nach ErkennungHoechstVersuche Fehlschlägen versucht
+// Bobcine es nicht mehr von selbst, bis sich die Datei ändert.
 func (s *Server) erkennungZustand(ctx context.Context) map[string]any {
 	z, _ := s.st.ErkennungZaehlen(ctx, vorspann.Fassung, vorspann.Mindestsicherheit)
+	fehler, err := s.st.ErkennungFehlerListe(ctx, vorspann.Fassung, 200)
+	if err != nil {
+		fehler = []store.ErkennungFehlerZeile{}
+	}
 	return map[string]any{"an": s.erkennungAn(ctx), "nurNachts": s.erkennungNurNachts(ctx), "untersucht": z.Untersucht,
-		"mitVorspann": z.MitVorspann, "mitAbspann": z.MitAbspann, "offen": z.Offen}
+		"mitVorspann": z.MitVorspann, "mitAbspann": z.MitAbspann, "offen": z.Offen,
+		"nichtLesbar": fehler, "hoechstVersuche": store.ErkennungHoechstVersuche}
+}
+
+// erkennungGrund: die Meldung von FFmpeg, kurz und ohne Pfade — die
+// letzte Zeile, die etwas sagt.
+func erkennungGrund(err error) string {
+	if err == nil {
+		return ""
+	}
+	if errors.Is(err, context.DeadlineExceeded) {
+		return "timeout"
+	}
+	text := stream.Bereinigt(strings.TrimSpace(err.Error()))
+	zeilen := strings.Split(text, "\n")
+	for i := len(zeilen) - 1; i >= 0; i-- {
+		if z := strings.TrimSpace(zeilen[i]); z != "" && z != "ffmpeg:" {
+			if i > 0 && !strings.HasPrefix(z, "ffmpeg") {
+				z = "ffmpeg: " + z
+			}
+			return z
+		}
+	}
+	return text
+}
+
+// adminVorspannNeu: POST /admin/umwandlung/vorspann/neu {"fileId": "…"} —
+// „Erneut versuchen" für eine Datei, die sich nicht untersuchen liess
+// (ohne fileId: alle). Sie kommt beim nächsten Durchgang wieder dran —
+// ab Werk in der Nacht.
+func (s *Server) adminVorspannNeu(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		FileID string `json:"fileId"`
+	}
+	if !readJSON(w, r, &in) {
+		return
+	}
+	n, err := s.st.ErkennungNeuVersuchen(r.Context(), in.FileID)
+	if err != nil {
+		failErr(w, err)
+		return
+	}
+	if n > 0 {
+		s.hintergrundAnstossen()
+	}
+	ok(w, map[string]any{"neu": n})
 }
 
 // Wie die Erkennung sich mit den Vorschaubildern abwechselt.

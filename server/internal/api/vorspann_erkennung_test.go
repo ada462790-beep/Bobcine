@@ -7,7 +7,10 @@
 package api
 
 import (
+	"context"
+	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"math"
 	"os"
@@ -543,5 +546,87 @@ func TestVorspannJeFassung(t *testing.T) {
 	}
 	if l.Intro == nil || l.Intro.VonMS != 70_000 || l.CreditsMs != 2_000_000 {
 		t.Fatalf("lange Fassung: %s", raw)
+	}
+}
+
+// Nach drei Fehlschlägen an derselben Datei hört die Erkennung auf, es
+// jede Nacht zu versuchen („2 nicht lesbar" Nacht für Nacht). Die
+// Verwaltung nennt Datei und Grund und bietet „Erneut versuchen"; ändert
+// sich die Datei, kommt sie von selbst wieder dran.
+func TestErkennungNachDreiFehlschlaegenAufgegeben(t *testing.T) {
+	h := newHarness(t)
+	ctx := t.Context()
+	if h.api.ff == nil || !h.api.ff.Available() {
+		t.Skip("kein FFmpeg")
+	}
+	_ = h.st.SetSetting(ctx, einstErkennungNachts, "0")
+	_, _, folgen := h.serie()
+	kaputt := h.folgeMitDatei(folgen[0], "kaputt.mkv", 1_500_000)
+	h.folgeMitDatei(folgen[1], "gut.mkv", 1_500_000)
+	versuche := func() (n int, stand string, wieder sql.NullInt64) {
+		_ = h.st.DB().QueryRow(`SELECT versuche, stand, wieder_ab FROM vorspann_erkannt WHERE file_id = ?`, kaputt.ID).
+			Scan(&n, &stand, &wieder)
+		return
+	}
+	for i := 1; i <= store.ErkennungHoechstVersuche; i++ {
+		_, _ = h.st.DB().Exec(`UPDATE vorspann_erkannt SET wieder_ab = 0 WHERE stand = 'fehler'`)
+		h.api.erkennungDurchgang(ctx, 0)
+		if n, _, _ := versuche(); n != i {
+			t.Fatalf("Durchgang %d: %d Versuche", i, n)
+		}
+	}
+	n, stand, wieder := versuche()
+	if stand != store.ErkanntAufgegeben || wieder.Valid {
+		t.Fatalf("nach %d Fehlschlägen: Stand %q, wieder_ab %v — erwartet aufgegeben ohne neuen Versuch", n, stand, wieder)
+	}
+	// Kein weiterer Versuch, auch wenn viel Zeit vergeht.
+	h.api.erkennungDurchgang(ctx, 0)
+	if n2, _, _ := versuche(); n2 != n {
+		t.Fatalf("aufgegebene Datei erneut gelesen: %d Versuche", n2)
+	}
+	// Die Verwaltung nennt sie, mit Grund (ohne Pfad im Grund).
+	resp, raw := h.do("GET", "/api/v1/admin/umwandlung", "", h.tok)
+	if resp.StatusCode != 200 {
+		t.Fatalf("umwandlung: %d %s", resp.StatusCode, raw)
+	}
+	var d struct {
+		VorspannErkennung struct {
+			NichtLesbar []store.ErkennungFehlerZeile
+		}
+	}
+	_ = json.Unmarshal(raw, &d)
+	// Beide Dateien bestehen aus Nullen; geprüft wird die eine.
+	l := d.VorspannErkennung.NichtLesbar
+	if len(l) == 2 && l[0].FileID != kaputt.ID {
+		l = l[1:]
+	}
+	if len(l) == 0 || l[0].FileID != kaputt.ID || !l[0].Aufgegeben || l[0].Versuche != n ||
+		l[0].Grund == "" || strings.Contains(l[0].Grund, h.root) || l[0].Pfad != kaputt.Path {
+		t.Fatalf("nicht lesbar: %+v", l)
+	}
+	// „Erneut versuchen": wieder offen, Zählung von vorn.
+	if resp, raw := h.do("POST", "/api/v1/admin/umwandlung/vorspann/neu", `{"fileId":"`+kaputt.ID+`"}`, h.tok); resp.StatusCode != 200 {
+		t.Fatalf("erneut versuchen: %d %s", resp.StatusCode, raw)
+	}
+	h.api.erkennungDurchgang(ctx, 0)
+	if n, stand, _ := versuche(); n != 1 || stand != store.ErkanntFehler {
+		t.Fatalf("nach „Erneut versuchen\": %d Versuche, %q", n, stand)
+	}
+	// Ändert sich die Datei, gilt das alte Ergebnis nicht mehr.
+	_, _ = h.st.DB().Exec(`UPDATE vorspann_erkannt SET stand = 'aufgegeben', versuche = 3, wieder_ab = NULL WHERE file_id = ?`, kaputt.ID)
+	_, _ = h.st.DB().Exec(`UPDATE media_file SET mtime = mtime + 60 WHERE id = ?`, kaputt.ID)
+	if z, _ := h.st.ErkennungZaehlen(ctx, vorspann.Fassung, vorspann.Mindestsicherheit); z.Offen == 0 {
+		t.Fatal("geänderte Datei ist nicht wieder offen")
+	}
+}
+
+func TestErkennungGrundOhnePfad(t *testing.T) {
+	err := errors.New("ffmpeg: [matroska @ 0x1] EBML header parsing failed\n/media/Serien/Geheim/S01E01.mkv: Invalid data found when processing input")
+	g := erkennungGrund(err)
+	if strings.Contains(g, "Geheim") || !strings.Contains(g, "Invalid data found") {
+		t.Fatalf("Grund: %q", g)
+	}
+	if g := erkennungGrund(context.DeadlineExceeded); g != "timeout" {
+		t.Fatalf("Zeitüberschreitung: %q", g)
 	}
 }

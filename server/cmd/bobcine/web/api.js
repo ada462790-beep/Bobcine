@@ -636,6 +636,8 @@ export const api = {
   adminUmwandlung() { return this.call('/admin/umwandlung'); },
   adminUmwandlungSetzen(e) { return this.call('/admin/umwandlung', { method: 'PUT', body: e }); },
   adminUmwandlungPruefen() { return this.call('/admin/umwandlung/pruefen', { method: 'POST' }); },
+  // Vorspann-Erkennung: eine nicht lesbare Datei erneut versuchen.
+  adminVorspannNeu(fileId) { return this.call('/admin/umwandlung/vorspann/neu', { method: 'POST', body: { fileId } }); },
   adminBackupNow() { return this.call('/admin/backups', { method: 'POST' }); },
   adminRestore(nr) { return this.call('/admin/backups/' + encodeURIComponent(nr) + '/restore', { method: 'POST' }); },
   adminStopSession(id) { return this.call('/admin/sessions/' + encodeURIComponent(id), { method: 'DELETE' }); },

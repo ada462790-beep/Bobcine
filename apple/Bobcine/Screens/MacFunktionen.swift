@@ -133,6 +133,34 @@ struct UmwandlungView: View {
                     .disabled(!vorspann)
                 }
 
+                if let liste = d.vorspannErkennung?.nichtLesbar, !liste.isEmpty {
+                    Section {
+                        ForEach(liste) { z in
+                            HStack(alignment: .top, spacing: 12) {
+                                VStack(alignment: .leading, spacing: 3) {
+                                    Text(verbatim: "\(z.serie ?? "") · S\(zweistellig(z.staffel ?? 0))E\(zweistellig(z.folge ?? 0))")  // sprache: fest (Serie und Folgennummer)
+                                    Text(verbatim: z.pfad ?? "")
+                                        .font(.caption).foregroundStyle(Theme.label2)
+                                        .textSelection(.enabled)
+                                    Text(verbatim: grundText(z))
+                                        .font(.caption).foregroundStyle(.red)
+                                    Text(versucheText(z))
+                                        .font(.caption).foregroundStyle(Theme.label2)
+                                }
+                                .fixedSize(horizontal: false, vertical: true)
+                                Spacer()
+                                Button("Erneut versuchen") { Task { await neuVersuchen(z.fileId) } }
+                                    .controlSize(.small)
+                                    .disabled(arbeitet)
+                            }
+                        }
+                    } header: {
+                        Text("Nicht lesbar für die Erkennung")
+                    } footer: {
+                        Text("Nach \(d.vorspannErkennung?.hoechstVersuche ?? 3) Fehlschlägen versucht Bobcine es nicht mehr jede Nacht. Erneut versucht wird beim nächsten Durchgang der Erkennung.")
+                    }
+                }
+
                 Section {
                     Toggle(isOn: $vob) {
                         ZweiZeilen(titel: Text("VOB-Dateien automatisch in MKV umpacken"),
@@ -245,6 +273,38 @@ struct UmwandlungView: View {
         do {
             uebernehmen(try await session.verwaltet { try await session.client.adminUmwandlungSetzen(aenderung) })
             meldung = String(localized: "Gespeichert", bundle: .bobcine, locale: .bobcine)
+        } catch {
+            meldung = Session.text(error)
+        }
+    }
+
+    private func zweistellig(_ n: Int) -> String { n < 10 ? "0\(n)" : "\(n)" }
+
+    /// Was FFmpeg sagte — oder dass es zu lange dauerte.
+    private func grundText(_ z: UmwandlungStand.NichtLesbar) -> String {
+        switch z.grund ?? "" {
+        case "": String(localized: "Unbekannter Fehler", bundle: .bobcine, locale: .bobcine)
+        case "timeout": String(localized: "FFmpeg brauchte zu lange.", bundle: .bobcine, locale: .bobcine)
+        default: z.grund ?? ""
+        }
+    }
+
+    private func versucheText(_ z: UmwandlungStand.NichtLesbar) -> String {
+        let n = z.versuche ?? 0
+        if z.aufgegeben == true {
+            return String(localized: "\(n) Versuche – wird erst wieder versucht, wenn sich die Datei ändert.", bundle: .bobcine, locale: .bobcine)
+        }
+        return String(localized: "\(n) Versuche – ein weiterer folgt.", bundle: .bobcine, locale: .bobcine)
+    }
+
+    /// „Erneut versuchen": beim nächsten Durchgang der Erkennung.
+    private func neuVersuchen(_ fileId: String) async {
+        arbeitet = true
+        defer { arbeitet = false }
+        do {
+            try await session.verwaltet { try await session.client.adminVorspannNeu(fileId: fileId) }
+            meldung = String(localized: "Wird beim nächsten Durchgang erneut versucht", bundle: .bobcine, locale: .bobcine)
+            uebernehmen(try await session.verwaltet { try await session.client.adminUmwandlung() })
         } catch {
             meldung = Session.text(error)
         }

@@ -53,13 +53,15 @@ func vorspannErkennungTabellen(db *sql.DB) error {
 	   abspann_ab_ms  INTEGER,
 	   abspann_sicher REAL,
 	   versuche       INTEGER NOT NULL DEFAULT 0, -- wie oft es hintereinander nicht ging
-	   wieder_ab      INTEGER)                     -- Unix-Sekunden: neuer Versuch ab da`)
+	   wieder_ab      INTEGER,                     -- Unix-Sekunden: neuer Versuch ab da
+	   fehler_text    TEXT)                        -- bei fehler/aufgegeben: was FFmpeg sagte (kurz, ohne Pfad)`)
 	if err != nil {
 		return err
 	}
 	for _, stmt := range []string{
 		`ALTER TABLE vorspann_erkannt ADD COLUMN versuche INTEGER NOT NULL DEFAULT 0`,
 		`ALTER TABLE vorspann_erkannt ADD COLUMN wieder_ab INTEGER`,
+		`ALTER TABLE vorspann_erkannt ADD COLUMN fehler_text TEXT`,
 	} {
 		if _, err := db.Exec(stmt); err != nil && !strings.Contains(err.Error(), "duplicate column") {
 			return err
@@ -74,7 +76,17 @@ const (
 	ErkanntEinsam  = "einsam"   // keine andere Folge zum Vergleichen — wieder, wenn eine dazukommt
 	ErkanntOhneTon = "ohne_ton" // keine Tonspur
 	ErkanntFehler  = "fehler"   // liess sich nicht lesen — wieder nach ErkennungPause oder wenn die Datei sich ändert
+	// ErkanntAufgegeben: nach ErkennungHoechstVersuche Fehlschlägen
+	// hintereinander. Kein neuer Versuch mehr, bis sich die Datei ändert
+	// (Grösse, Änderungszeit) oder jemand in der Verwaltung „Erneut
+	// versuchen" wählt (ErkennungNeuVersuchen).
+	ErkanntAufgegeben = "aufgegeben"
 )
+
+// ErkennungHoechstVersuche: so oft hintereinander wird eine Datei, die sich
+// nicht lesen lässt, versucht. Früher ging es danach wöchentlich weiter —
+// mit „2 nicht lesbar" im Protokoll, Nacht für Nacht.
+const ErkennungHoechstVersuche = 3
 
 // ErkennungPause: so lange nach dem n-ten Fehlschlag hintereinander bis
 // zum nächsten Versuch — eine Stunde, sechs, einen Tag, dann wöchentlich.
@@ -118,7 +130,12 @@ func (s *Store) ErkennungSetzen(ctx context.Context, e Erkennung) error {
 // wird „fehler" mit dem Zeitpunkt des nächsten Versuchs; war es schon beim
 // letzten Mal ein Fehler (an derselben Datei), wird die Pause länger.
 // Gibt die Zahl der Fehlschläge hintereinander zurück.
-func (s *Store) ErkennungFehlgeschlagen(ctx context.Context, e Erkennung, jetzt time.Time) (int, error) {
+//
+// grund ist die Meldung von FFmpeg (kurz, ohne Pfad) — für die Liste in
+// der Verwaltung. Nach ErkennungHoechstVersuche Fehlschlägen an derselben
+// Datei steht sie auf ErkanntAufgegeben: kein weiterer Versuch, bis sie
+// sich ändert.
+func (s *Store) ErkennungFehlgeschlagen(ctx context.Context, e Erkennung, jetzt time.Time, grund string) (int, error) {
 	var alt Erkennung
 	var versuche int
 	err := s.db.QueryRowContext(ctx,
@@ -128,15 +145,98 @@ func (s *Store) ErkennungFehlgeschlagen(ctx context.Context, e Erkennung, jetzt 
 		return 0, err
 	}
 	n := 1
-	if err == nil && alt.Stand == ErkanntFehler && alt.Groesse == e.Groesse && alt.MTime == e.MTime && alt.Fassung == e.Fassung {
+	if err == nil && (alt.Stand == ErkanntFehler || alt.Stand == ErkanntAufgegeben) &&
+		alt.Groesse == e.Groesse && alt.MTime == e.MTime && alt.Fassung == e.Fassung {
 		n = versuche + 1
 	}
 	e.Stand = ErkanntFehler
-	wieder := jetzt.Add(ErkennungPause(n)).Unix()
-	return n, s.erkennungSchreiben(ctx, e, n, &wieder)
+	var wieder *int64
+	if n >= ErkennungHoechstVersuche {
+		e.Stand = ErkanntAufgegeben
+	} else {
+		w := jetzt.Add(ErkennungPause(n)).Unix()
+		wieder = &w
+	}
+	if len(grund) > 300 {
+		grund = grund[:300] + "…"
+	}
+	return n, s.erkennungSchreibenText(ctx, e, n, wieder, grund)
+}
+
+// ErkennungFehlerZeile: eine Datei, die sich nicht untersuchen liess — für
+// die Verwaltung.
+type ErkennungFehlerZeile struct {
+	FileID     string     `json:"fileId"`
+	SerieID    string     `json:"serieId"`
+	Serie      string     `json:"serie"`
+	Staffel    int        `json:"staffel"`
+	Folge      int        `json:"folge"`
+	Pfad       string     `json:"pfad"`
+	Versuche   int        `json:"versuche"`
+	Grund      string     `json:"grund"`
+	Aufgegeben bool       `json:"aufgegeben"`
+	WiederAb   *time.Time `json:"wiederAb,omitempty"`
+}
+
+// ErkennungFehlerListe: Dateien, die sich zuletzt nicht lesen liessen und
+// seither unverändert sind — Serie, Folge, Pfad, Versuche, was FFmpeg sagte.
+func (s *Store) ErkennungFehlerListe(ctx context.Context, fassung, limit int) ([]ErkennungFehlerZeile, error) {
+	rows, err := s.db.QueryContext(ctx,
+		`SELECT v.file_id, COALESCE(se.id, ''), COALESCE(se.title, ''), COALESCE(st.season_no, 0),
+		        COALESCE(e.episode_no, 0), f.path, v.versuche, COALESCE(v.fehler_text, ''), v.stand, v.wieder_ab
+		   FROM vorspann_erkannt v
+		   JOIN media_file f ON f.id = v.file_id
+		   JOIN item e ON e.id = f.item_id
+		   LEFT JOIN item st ON st.id = e.parent_id
+		   LEFT JOIN item se ON se.id = st.parent_id
+		  WHERE v.stand IN ('fehler', 'aufgegeben') AND v.groesse = f.size_bytes AND v.mtime = f.mtime
+		    AND v.fassung = ? AND f.missing_since IS NULL
+		  ORDER BY se.sort_title, se.title, st.season_no, e.episode_no, f.path LIMIT ?`, fassung, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []ErkennungFehlerZeile{}
+	for rows.Next() {
+		var z ErkennungFehlerZeile
+		var stand string
+		var wieder sql.NullInt64
+		if err := rows.Scan(&z.FileID, &z.SerieID, &z.Serie, &z.Staffel, &z.Folge, &z.Pfad, &z.Versuche,
+			&z.Grund, &stand, &wieder); err != nil {
+			return nil, err
+		}
+		z.Aufgegeben = stand == ErkanntAufgegeben
+		if wieder.Valid && !z.Aufgegeben {
+			t := time.Unix(wieder.Int64, 0)
+			z.WiederAb = &t
+		}
+		out = append(out, z)
+	}
+	return out, rows.Err()
+}
+
+// ErkennungNeuVersuchen: „Erneut versuchen" — die Datei (fileID leer: alle,
+// die sich nicht lesen liessen) kommt beim nächsten Durchgang wieder dran,
+// mit frischer Zählung. Gibt zurück, wie viele es sind.
+func (s *Store) ErkennungNeuVersuchen(ctx context.Context, fileID string) (int64, error) {
+	q := `DELETE FROM vorspann_erkannt WHERE stand IN ('fehler', 'aufgegeben')`
+	args := []any{}
+	if fileID != "" {
+		q += ` AND file_id = ?`
+		args = append(args, fileID)
+	}
+	res, err := s.db.ExecContext(ctx, q, args...)
+	if err != nil {
+		return 0, err
+	}
+	return res.RowsAffected()
 }
 
 func (s *Store) erkennungSchreiben(ctx context.Context, e Erkennung, versuche int, wiederAb *int64) error {
+	return s.erkennungSchreibenText(ctx, e, versuche, wiederAb, "")
+}
+
+func (s *Store) erkennungSchreibenText(ctx context.Context, e Erkennung, versuche int, wiederAb *int64, fehlerText string) error {
 	nullWenn := func(sicher float64, v int64) any {
 		if sicher <= 0 {
 			return nil
@@ -151,17 +251,18 @@ func (s *Store) erkennungSchreiben(ctx context.Context, e Erkennung, versuche in
 	}
 	_, err := s.db.ExecContext(ctx,
 		`INSERT INTO vorspann_erkannt (file_id, groesse, mtime, fassung, stand, partner, folgen,
-		    intro_von_ms, intro_bis_ms, intro_sicher, abspann_ab_ms, abspann_sicher, versuche, wieder_ab)
-		 VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+		    intro_von_ms, intro_bis_ms, intro_sicher, abspann_ab_ms, abspann_sicher, versuche, wieder_ab, fehler_text)
+		 VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
 		 ON CONFLICT (file_id) DO UPDATE SET groesse = excluded.groesse, mtime = excluded.mtime,
 		    fassung = excluded.fassung, stand = excluded.stand, partner = excluded.partner,
 		    folgen = excluded.folgen, intro_von_ms = excluded.intro_von_ms,
 		    intro_bis_ms = excluded.intro_bis_ms, intro_sicher = excluded.intro_sicher,
 		    abspann_ab_ms = excluded.abspann_ab_ms, abspann_sicher = excluded.abspann_sicher,
-		    versuche = excluded.versuche, wieder_ab = excluded.wieder_ab`,
+		    versuche = excluded.versuche, wieder_ab = excluded.wieder_ab, fehler_text = excluded.fehler_text`,
 		e.FileID, e.Groesse, e.MTime, e.Fassung, e.Stand, e.Partner, e.Folgen,
 		nullWenn(e.VorspannSich, e.VorspannVonMS), nullWenn(e.VorspannSich, e.VorspannBisMS), nullSicher(e.VorspannSich),
-		nullWenn(e.AbspannSich, e.AbspannAbMS), nullSicher(e.AbspannSich), versuche, wiederAb)
+		nullWenn(e.AbspannSich, e.AbspannAbMS), nullSicher(e.AbspannSich), versuche, wiederAb,
+		sql.NullString{String: fehlerText, Valid: fehlerText != ""})
 	return err
 }
 

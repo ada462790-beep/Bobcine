@@ -71,6 +71,14 @@
   "one": "{n} Untertitelspur liegt bereit.",
   "other": "{n} Untertitelspuren liegen bereit."
  },
+ "{n} Versuche – nächster Versuch {wann}.": {
+  "one": "{n} Versuch – nächster Versuch {wann}.",
+  "other": "{n} Versuche – nächster Versuch {wann}."
+ },
+ "{n} Versuche – wird erst wieder versucht, wenn sich die Datei ändert.": {
+  "one": "{n} Versuch – wird erst wieder versucht, wenn sich die Datei ändert.",
+  "other": "{n} Versuche – wird erst wieder versucht, wenn sich die Datei ändert."
+ },
  "{n} Videos": {
   "one": "{n} Video",
   "other": "{n} Videos"

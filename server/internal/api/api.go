@@ -359,6 +359,7 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("GET /api/v1/admin/umwandlung", owner(s.adminUmwandlung))
 	mux.Handle("PUT /api/v1/admin/umwandlung", owner(s.adminUmwandlungSetzen))
 	mux.Handle("POST /api/v1/admin/umwandlung/pruefen", owner(s.adminUmwandlungPruefen))
+	mux.Handle("POST /api/v1/admin/umwandlung/vorspann/neu", owner(s.adminVorspannNeu))
 
 	// Filmreihen — von Bobcine selbst gebildet. Lesen darf jeder, was er
 	// sehen darf; umbenennen und auflösen nur der Besitzer.

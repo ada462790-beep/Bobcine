@@ -420,6 +420,7 @@
  "Erfüllt": "Fulfilled",
  "Ergänzt: {n}": "Extended: {n}",
  "Erledigt": "Done",
+ "Erneut versuchen": "Try again",
  "Erscheint am {datum}": "Releases on {datum}",
  "Erscheinungsbild": "Appearance",
  "Erscheinungsdatum": "Release date",
@@ -433,6 +434,7 @@
  "Extras · {n}": "Extras · {n}",
  "Extras-Ordner": "Extras folder",
  "fehlgeschlagen, später behoben": "failed, fixed later",
+ "FFmpeg brauchte zu lange.": "FFmpeg took too long.",
  "FFmpeg erkennt darin auch beim zweiten, gründlicheren Versuch kein Video (abgebrochener Download, beschädigte Datei). Sie wird nicht angeboten. „Trotzdem anspielen“ zeigt, was sich davon noch lesen lässt.": "Even on a second, more thorough attempt FFmpeg finds no video in it (incomplete download, damaged file). It isn’t offered for playback. “Play Anyway” shows what can still be read.",
  "Falls Scannen nicht geht, von Hand:": "If scanning doesn’t work, enter manually:",
  "Falls du es vergessen hast, kann {name} es in der Verwaltung zurücksetzen.": "If you’ve forgotten it, {name} can reset it in Admin.",
@@ -814,6 +816,8 @@
  "Mitverwalter": "Co-admin",
  "Mono": "Mono",
  "Möglich sind: IMDb-Kennung (tt…), TMDb-Nummer, TheTVDB-Nummer (tvdb:121361) oder ein Link von imdb.com, themoviedb.org oder thetvdb.com. Bei TheTVDB steht die Nummer auf der Seite der Serie unter „TheTVDB.com Series ID“.": "Accepted: an IMDb ID (tt…), a TMDb number, a TheTVDB number (tvdb:121361) or a link from imdb.com, themoviedb.org or thetvdb.com. On TheTVDB the number is on the series page under “TheTVDB.com Series ID”.",
+ "Nach {n} Fehlschlägen versucht Bobcine es nicht mehr jede Nacht. Erneut versucht wird beim nächsten Durchgang der Erkennung.": "After {n} failures Bobcine stops trying every night. A retry happens on the next detection run.",
+ "Nicht lesbar für die Erkennung": "Unreadable for detection",
  "NVIDIA NVENC": "NVIDIA NVENC",
  "Nach Anfangsbuchstaben": "By first letter",
  "Nach Jahr": "By Year",
@@ -995,6 +999,7 @@
  "Staffeln {liste}": "Seasons {liste}",
  "Staffeln {liste} da": "Seasons {liste} available",
  "Staffeln {liste} fehlen": "Seasons {liste} missing",
+ "Unbekannter Fehler": "Unknown error",
  "Webseite": "Website",
  "Rechte bündeln": "bundle permissions",
  "Rechte bündeln und Konten zuordnen": "Bundle permissions and assign accounts",
@@ -1306,6 +1311,7 @@
  "Willkommen bei Bobcine": "Welcome to Bobcine",
  "Wird aktualisiert — Bobcine startet gleich neu": "Updating — Bobcine will restart shortly",
  "Wird ausgepackt … {p} %": "Unpacking … {p} %",
+ "Wird beim nächsten Durchgang erneut versucht": "Will be retried on the next run",
  "Wird eingetragen …": "Updating the library …",
  "Wird für den Browser vorbereitet …": "Preparing for the browser …",
  "Wird geprüft …": "Checking …",
@@ -1709,6 +1715,14 @@
  "{n} Untertitelspuren liegen bereit.": {
   "one": "{n} subtitle track is ready.",
   "other": "{n} subtitle tracks are ready."
+ },
+ "{n} Versuche – nächster Versuch {wann}.": {
+  "one": "{n} attempt – next attempt {wann}.",
+  "other": "{n} attempts – next attempt {wann}."
+ },
+ "{n} Versuche – wird erst wieder versucht, wenn sich die Datei ändert.": {
+  "one": "{n} attempt – retried only when the file changes.",
+  "other": "{n} attempts – retried only when the file changes."
  },
  "{n} Videos": {
   "one": "{n} video",

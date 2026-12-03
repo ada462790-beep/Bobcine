@@ -94,6 +94,13 @@ extension APIClient {
         _ = try await request("POST", "/admin/umwandlung/pruefen")
     }
 
+    /// Vorspann-Erkennung: eine nicht lesbare Datei beim nächsten Durchgang
+    /// erneut versuchen.
+    public func adminVorspannNeu(fileId: String) async throws {
+        struct Rumpf: Encodable { let fileId: String }
+        _ = try await request("POST", "/admin/umwandlung/vorspann/neu", body: Rumpf(fileId: fileId))
+    }
+
     // MARK: - Verwaltung: Bildschirmzeit
 
     /// Die Regel eines Kinderprofils speichern. Verlangt die Bestätigung,
@@ -324,6 +331,23 @@ public struct UmwandlungStand: Codable, Sendable, Equatable {
         public let mitVorspann: Int?
         public let mitAbspann: Int?
         public let offen: Int?
+        /// Dateien, die sich nicht untersuchen liessen, mit dem Grund
+        /// (was FFmpeg sagte). Nach `hoechstVersuche` Fehlschlägen versucht
+        /// der Server es erst wieder, wenn sich die Datei ändert.
+        public let nichtLesbar: [NichtLesbar]?
+        public let hoechstVersuche: Int?
+    }
+    public struct NichtLesbar: Codable, Sendable, Equatable, Identifiable {
+        public let fileId: String
+        public let serie: String?
+        public let staffel: Int?
+        public let folge: Int?
+        public let pfad: String?
+        public let versuche: Int?
+        /// Die Meldung von FFmpeg, ohne Pfad; „timeout", wenn es zu lange dauerte.
+        public let grund: String?
+        public let aufgegeben: Bool?
+        public var id: String { fileId }
     }
 
     public let hardware: Hardware
