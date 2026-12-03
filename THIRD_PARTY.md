@@ -25,8 +25,8 @@ every image and every Windows installation.
 | go-webview2, go-winloader, x/sys (Windows) | MIT, ISC, BSD-3-Clause | built in | yes | notices in the installation folder (THIRD_PARTY.md) |
 | **libmpv** (Windows, `libmpv-2.dll`) | **LGPL-3.0-or-later** as a whole (from the next build, see section 9) | dynamic, loaded at run time, replaceable | **yes, only as an LGPL build** | ship license texts (`lizenztexte/`), notice in the About window, offer source (`bobcine-vX-libmpv-quellen.tar.xz`), allow replacing the DLL and reverse engineering for debugging (LICENSE section 5.2) |
 | FFmpeg, x264, x265, BusyBox, 7-Zip etc. (Docker image) | GPL-2.0/3.0-or-later, GPL-2.0-only, LGPL | separate programs, run as processes (aggregate) | yes | license texts in the image, offer source (`bobcine-vX-gpl-quellen.tar`, written offer below) |
-| AndroidX, Compose, Media3, Coil, Kotlin, Tink (Android) | Apache-2.0 | built in | yes | pass on license text and NOTICE files — open point 2 |
-| desugar_jdk_libs (Android) | GPL-2.0-only WITH Classpath-exception-2.0 | built in | yes (Classpath exception) | notice and license text (`lizenztexte/GPL-2.0.txt`) |
+| AndroidX, Compose, Media3, Coil, Kotlin, Tink (Android) | Apache-2.0 | built in | yes | pass on license text and NOTICE files — Android: in the app under Settings › About › “Third-Party Licenses”; iOS: open point 2 |
+| desugar_jdk_libs (Android) | GPL-2.0-only WITH Classpath-exception-2.0 | built in | yes (Classpath exception) | notice and license text (`lizenztexte/GPL-2.0.txt`, `lizenztexte/Classpath-exception-2.0.txt`), in the app under “Third-Party Licenses” |
 | Google Play services Cast (Android), Google Cast iOS SDK | proprietary (Google) | built in | yes | Google's terms; the SDK's bundled open-source notices |
 | GTMSessionFetcher (iOS) | Apache-2.0 | built in | yes | as Apache-2.0 above |
 | Inter Display (letterforms in the wordmark only) | OFL-1.1 | converted to paths | yes | no font file distributed |
@@ -171,9 +171,13 @@ No third-party scripts, stylesheets, fonts or images.
 | Android Gradle Plugin, Gradle, Kotlin compiler | 8.9.3 / – / 2.0.21 | Apache-2.0 | – | build only |
 
 All components permit a proprietary app. Apache-2.0 requires a copy of the
-license and the libraries' NOTICE files to be passed on with the app; today
-"About Bobcine" only links to this list and the license texts (open point
-2). `desugar_jdk_libs` is under the GPL with the Classpath exception, which
+license and the libraries' NOTICE files to be passed on with the app. Both
+apps therefore show them themselves under Settings › About › “Third-Party
+Licenses”: the Gradle task in `android/drittsoftware.gradle.kts` collects,
+at build time, name, version, license (from the POM) and the
+NOTICE/LICENSE/third_party_licenses files from each JAR and AAR of every
+variant's runtime dependencies and stores them, with the texts from
+`lizenztexte/`, as an asset. `desugar_jdk_libs` is under the GPL with the Classpath exception, which
 expressly permits combining it with code under any license. The **Cast
 SDK** is proprietary; under the AGPL it needed an additional permission
 (LICENSE-EXCEPTIONS up to v0.1.43), with a proprietary app there is no
@@ -345,12 +349,11 @@ its license page first), `THIRD_PARTY.md`, `DRITTSOFTWARE.md` and the folder
    `desktop/windows/mpv/libmpv.txt` to the new tag `libmpv-YYYYMMDD` and its
    checksums. The previous DLL `libmpv-20261126` is a GPL build and must not
    be distributed with a proprietary `Bobcine.exe`.
-2. **Apache notices in the mobile apps.** Apache-2.0 requires the license
-   text and NOTICE files with every copy. Today the apps only link to this
-   list and the license texts in the release repository. A cleaner way would
-   be an in-app screen (e.g. the Gradle plugin
-   `com.google.android.gms:oss-licenses-plugin` on Android and a settings
-   page with the texts on iOS). Undecided.
+2. **Apache notices in the Apple apps.** Apache-2.0 requires the license
+   text and NOTICE files with every copy. Android now shows them in the app
+   (Settings › About › “Third-Party Licenses”, generated from the Gradle
+   dependencies, `android/drittsoftware.gradle.kts`). The matching page for
+   iOS (GTMSessionFetcher) is still missing.
 3. **Legal review of the LICENSE (EULA)** before commercial use; fill in the
    place of jurisdiction.
 4. **Resolved by the switch:** the former AGPL exceptions for the Cast SDK

@@ -25,8 +25,8 @@ Paket, jedem Abbild und jeder Windows-Installation mit.
 | go-webview2, go-winloader, x/sys (Windows) | MIT, ISC, BSD-3-Clause | eingebaut | ja | Hinweise im Installationsordner (THIRD_PARTY.md) |
 | **libmpv** (Windows, `libmpv-2.dll`) | **LGPL-3.0-or-later** als Ganzes (ab dem nächsten Bau, siehe Abschnitt 9) | dynamisch, zur Laufzeit geladen, austauschbar | **ja, nur als LGPL-Fassung** | Lizenztexte beilegen (`lizenztexte/`), Hinweis im Über-Fenster, Quelltext anbieten (`bobcine-vX-libmpv-quellen.tar.xz`), Austausch der DLL und Zurückentwickeln zur Fehlersuche erlauben (LICENSE Ziffer 5.2) |
 | FFmpeg, x264, x265, BusyBox, 7-Zip u. a. (Docker-Abbild) | GPL-2.0/3.0-or-later, GPL-2.0-only, LGPL | eigene Programme, als Prozess aufgerufen (Aggregat) | ja | Lizenztexte im Abbild, Quelltext anbieten (`bobcine-vX-gpl-quellen.tar`, schriftliches Angebot unten) |
-| AndroidX, Compose, Media3, Coil, Kotlin, Tink (Android) | Apache-2.0 | eingebaut | ja | Lizenztext und NOTICE weitergeben — offener Punkt 2 |
-| desugar_jdk_libs (Android) | GPL-2.0-only WITH Classpath-exception-2.0 | eingebaut | ja (Classpath-Ausnahme) | Hinweis und Lizenztext (`lizenztexte/GPL-2.0.txt`) |
+| AndroidX, Compose, Media3, Coil, Kotlin, Tink (Android) | Apache-2.0 | eingebaut | ja | Lizenztext und NOTICE weitergeben — Android: in der App unter Einstellungen › Über › „Lizenzen der Drittsoftware“; iOS: offener Punkt 2 |
+| desugar_jdk_libs (Android) | GPL-2.0-only WITH Classpath-exception-2.0 | eingebaut | ja (Classpath-Ausnahme) | Hinweis und Lizenztext (`lizenztexte/GPL-2.0.txt`, `lizenztexte/Classpath-exception-2.0.txt`), in der App unter „Lizenzen der Drittsoftware“ |
 | Google Play services Cast (Android), Google Cast iOS SDK | proprietär (Google) | eingebaut | ja | Googles Bedingungen; mitgelieferte Open-Source-Hinweise des SDK |
 | GTMSessionFetcher (iOS) | Apache-2.0 | eingebaut | ja | wie Apache-2.0 oben |
 | Inter Display (nur Buchstabenformen in der Wortmarke) | OFL-1.1 | in Pfade umgewandelt | ja | keine Schriftdatei weitergegeben |
@@ -173,8 +173,12 @@ Keine fremden Skripte, Stylesheets, Schriften oder Bilder.
 
 Alle Bausteine erlauben eine proprietäre App. Apache-2.0 verlangt, dass
 eine Kopie der Lizenz und die NOTICE-Dateien der Bibliotheken mit der App
-weitergegeben werden; heute verlinkt „Über Bobcine" diese Liste und die
-Lizenztexte nur (offener Punkt 2). `desugar_jdk_libs` steht unter der GPL
+weitergegeben werden. Beide Apps zeigen sie darum selbst unter
+Einstellungen › Über › „Lizenzen der Drittsoftware“: Der Gradle-Task in
+`android/drittsoftware.gradle.kts` sammelt beim Bauen aus den
+Laufzeit-Abhängigkeiten jeder Variante Name, Fassung, Lizenz (aus der POM)
+und die NOTICE-/LICENSE-/third_party_licenses-Dateien aus JAR und AAR und
+legt sie mit den Texten aus `lizenztexte/` als Asset ab. `desugar_jdk_libs` steht unter der GPL
 mit Classpath-Ausnahme: Die Ausnahme erlaubt ausdrücklich, sie mit Code
 unter beliebiger Lizenz zu verbinden. Das **Cast-SDK** ist proprietär; mit
 der AGPL brauchte es eine zusätzliche Erlaubnis (LICENSE-EXCEPTIONS bis
@@ -354,12 +358,11 @@ Der Installer legt neben `Bobcine.exe` auch `libmpv-2.dll`, `LICENSE.txt`
    `libmpv-JJJJMMTT` und dessen Prüfsummen setzen. Die bisherige DLL
    `libmpv-20261126` ist eine GPL-Fassung und darf mit einer proprietären
    `Bobcine.exe` nicht weitergegeben werden.
-2. **Apache-Hinweise in den Mobil-Apps.** Apache-2.0 verlangt Lizenztext und
-   NOTICE-Dateien mit jeder Kopie. Heute verlinken die Apps nur auf diese
-   Liste und die Lizenztexte im Release-Repository. Sauberer wäre eine
-   Ansicht in der App (etwa mit dem Gradle-Plugin
-   `com.google.android.gms:oss-licenses-plugin` für Android und einer
-   Settings-Seite mit den Texten für iOS). Entscheid offen.
+2. **Apache-Hinweise in den Apple-Apps.** Apache-2.0 verlangt Lizenztext und
+   NOTICE-Dateien mit jeder Kopie. Android zeigt sie seit dieser Fassung in
+   der App (Einstellungen › Über › „Lizenzen der Drittsoftware“, erzeugt aus
+   den Gradle-Abhängigkeiten, `android/drittsoftware.gradle.kts`). Für iOS
+   (GTMSessionFetcher) fehlt die entsprechende Seite noch.
 3. **Rechtliche Prüfung der LICENSE (EULA)** vor kommerziellem Einsatz,
    Gerichtsstand eintragen.
 4. **Erledigt durch die Umstellung:** Die früheren AGPL-Ausnahmen für das

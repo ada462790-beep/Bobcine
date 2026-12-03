@@ -603,6 +603,8 @@ private sealed interface Ziel {
     data object Sperre : Ziel
     /** Was auf diesem Gerät heruntergeladen ist. */
     data object Downloads : Ziel
+    /** Einstellungen › Über › Lizenzen der Drittsoftware. */
+    data object Drittsoftware : Ziel
 }
 
 /**
@@ -626,6 +628,7 @@ private val ZielStapelSaver = listSaver<List<Ziel>, String>(
                 Ziel.FernseherAnmelden -> "fernseher:"
                 Ziel.Sperre -> "sperre:"
                 Ziel.Downloads -> "downloads:"
+                Ziel.Drittsoftware -> "drittsoftware:"
             }
         }
     },
@@ -647,6 +650,7 @@ private val ZielStapelSaver = listSaver<List<Ziel>, String>(
                 "fernseher" -> Ziel.FernseherAnmelden
                 "sperre" -> Ziel.Sperre
                 "downloads" -> Ziel.Downloads
+                "drittsoftware" -> Ziel.Drittsoftware
                 else -> null
             }
         }
@@ -853,6 +857,12 @@ private fun LibraryScaffold(model: BobcineViewModel) {
             }
             return
         }
+        Ziel.Drittsoftware -> {
+            Rand {
+                DrittsoftwareScreen(onBack = { zurueck() })
+            }
+            return
+        }
         null -> Unit
     }
 
@@ -912,6 +922,7 @@ private fun LibraryScaffold(model: BobcineViewModel) {
                 onFernseher = { oeffnen(Ziel.FernseherAnmelden) },
                 onSperre = { oeffnen(Ziel.Sperre) },
                 onDownloads = { oeffnen(Ziel.Downloads) },
+                onDrittsoftware = { oeffnen(Ziel.Drittsoftware) },
             )
         }
         }

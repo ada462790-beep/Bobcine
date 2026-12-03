@@ -40,7 +40,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -268,6 +267,15 @@ fun DetailScreen(
                 }
                 Spacer(Modifier.height(8.dp))
                 Text(Titelseite.eckdaten(item), color = Bobcine.label2, fontSize = 14.sp)
+                // „Teil 2 von 5 · Reihe" bei einem Film aus einer Filmreihe —
+                // der Name führt zur Reihe.
+                d.reiheTeil?.let { teil ->
+                    val reihe = d.collection
+                    Text(listOfNotNull(teil.text, reihe?.name).joinToString(" · "),
+                         color = Bobcine.label2, fontSize = 14.sp,
+                         modifier = Modifier.padding(top = 2.dp)
+                             .then(if (reihe != null) Modifier.clickableRow { onReihe(reihe.id) } else Modifier))
+                }
                 // Auflösung, HDR, Ton, Sprachen, Untertitel, direkt oder umgewandelt.
                 val technik = Technik.abzeichen(item, d.playable, direkt, d.files)
                 if (technik.isNotEmpty()) {
@@ -342,6 +350,11 @@ fun DetailScreen(
                 item.overview?.takeIf { it.isNotBlank() }?.let {
                     Spacer(Modifier.height(18.dp))
                     Text(it, color = Bobcine.label, fontSize = 15.sp, lineHeight = 22.sp)
+                    // Von DeepL oder LibreTranslate übersetzt: leise darunter.
+                    if (d.beschreibungMaschinell) {
+                        Text(tx(R.string.ut_maschinell), color = Bobcine.label3, fontSize = 12.sp,
+                             modifier = Modifier.padding(top = 4.dp))
+                    }
                 }
 
                 Spacer(Modifier.height(22.dp))
@@ -653,6 +666,7 @@ fun ProfileScreen(
     onFernseher: () -> Unit = {},
     onSperre: () -> Unit = {},
     onDownloads: () -> Unit = {},
+    onDrittsoftware: () -> Unit = {},
 ) {
     // Über den Zustand gelesen, nicht über model.me: nach einer Änderung
     // (Profilbild, Untertitel, Schalter) soll die Seite sie gleich zeigen.
@@ -935,26 +949,26 @@ fun ProfileScreen(
         item {
             val ctx = LocalContext.current
             SettingRow(tx(R.string.fassung), model.serverVersion)
-            // Lizenz (EULA) und Drittsoftware samt Lizenzen hängen an jeder
-            // Veröffentlichung im öffentlichen Release-Repository. Nur Links;
-            // bis v0.1.43 stand hier der Link zum Quelltext (AGPL §13).
-            val deutsch = LocalConfiguration.current.locales[0].language == "de"
-            for ((name, adresse) in listOf(
-                tx(R.string.lizenz) to LIZENZ,
-                tx(R.string.drittsoftware) to if (deutsch) DRITTSOFTWARE else THIRD_PARTY,
-            )) {
-                ListItem(
-                    headlineContent = { Text(name) },
-                    trailingContent = { Text("›", color = Bobcine.label3, fontSize = 20.sp) },
-                    colors = ListItemDefaults.colors(containerColor = Bobcine.background),
-                    modifier = Modifier.clickableRow {
-                        // Schlägt fehl, wenn gar kein Browser da ist — dann
-                        // lieber nichts tun als die App abstürzen lassen.
-                        runCatching {
-                            ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(adresse)))
-                        }
-                    })
-            }
+            // Die Lizenz (EULA) hängt an jeder Veröffentlichung im
+            // öffentlichen Release-Repository — ein Link. Die Lizenzen der
+            // Drittsoftware samt NOTICE stecken in der App selbst
+            // (Drittsoftware.kt, beim Bauen gesammelt).
+            ListItem(
+                headlineContent = { Text(tx(R.string.lizenz)) },
+                trailingContent = { Text("›", color = Bobcine.label3, fontSize = 20.sp) },
+                colors = ListItemDefaults.colors(containerColor = Bobcine.background),
+                modifier = Modifier.clickableRow {
+                    // Schlägt fehl, wenn gar kein Browser da ist — dann
+                    // lieber nichts tun als die App abstürzen lassen.
+                    runCatching {
+                        ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(LIZENZ)))
+                    }
+                })
+            ListItem(
+                headlineContent = { Text(tx(R.string.lizenzen_drittsoftware)) },
+                trailingContent = { Text("›", color = Bobcine.label3, fontSize = 20.sp) },
+                colors = ListItemDefaults.colors(containerColor = Bobcine.background),
+                modifier = Modifier.clickableRow(onDrittsoftware))
             // Die Webseite des Projekts: nur ein Link, die App fragt dort nie
             // von selbst an.
             ListItem(
@@ -1216,5 +1230,3 @@ private fun SettingRow(label: String, value: String) {
 private const val WEBSEITE = "https://bobcine.com"
 private const val RELEASE_DATEIEN = "https://github.com/ada462790-beep/bobcine-releases/releases/latest/download/"
 private const val LIZENZ = RELEASE_DATEIEN + "LICENSE.txt"
-private const val DRITTSOFTWARE = RELEASE_DATEIEN + "DRITTSOFTWARE.md"
-private const val THIRD_PARTY = RELEASE_DATEIEN + "THIRD_PARTY.md"

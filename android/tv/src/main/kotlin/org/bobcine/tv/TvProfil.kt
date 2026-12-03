@@ -68,6 +68,7 @@ internal fun TvProfil(
     onBereich: (TvBereich) -> Unit = {},
 ) {
     var sperreOffen by remember { mutableStateOf(false) }
+    var drittsoftwareOffen by remember { mutableStateOf(false) }
     var sperreUnbekannt by remember { mutableStateOf(false) }
     var geraete by remember { mutableStateOf<List<Device>?>(null) }
     var sprachwahl by remember { mutableStateOf<String?>(null) }
@@ -123,6 +124,12 @@ internal fun TvProfil(
                 hinweis = e.message
             }
         }
+    }
+
+    // Lizenzen der Drittsoftware: eine eigene Seite über dem Profil.
+    if (drittsoftwareOffen) {
+        TvDrittsoftware(onZurueck = { drittsoftwareOffen = false })
+        return
     }
 
     LazyColumn(contentPadding = PaddingValues(start = 56.dp, end = 56.dp, top = 16.dp, bottom = 64.dp)) {
@@ -286,10 +293,11 @@ internal fun TvProfil(
 
         item { TvGruppe(tx(R.string.ueber_bobcine)) }
         item { TvEinstellung(tx(R.string.fassung), wert = info.version) }
-        // Lizenz und Drittsoftware liegen jeder Veröffentlichung bei. Nur
-        // angezeigt, wo — der Fernseher hat oft keinen Browser.
+        // Die Lizenz liegt jeder Veröffentlichung bei. Nur angezeigt, wo —
+        // der Fernseher hat oft keinen Browser. Die Lizenzen der
+        // Drittsoftware stecken in der App selbst (TvDrittsoftware.kt).
         item { TvEinstellung(tx(R.string.lizenz), wert = "github.com/ada462790-beep/bobcine-releases") }
-        item { TvEinstellung(tx(R.string.drittsoftware), wert = "github.com/ada462790-beep/bobcine-releases") }
+        item { TvEinstellung(tx(R.string.lizenzen_drittsoftware)) { drittsoftwareOffen = true } }
         // Nur angezeigt: Der Fernseher hat oft keinen Browser, und die App
         // fragt bei der Webseite nie von selbst an.
         item { TvEinstellung(tx(R.string.webseite), wert = "bobcine.com") }
