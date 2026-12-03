@@ -1391,6 +1391,35 @@ func (s *Store) ArtworkFor(ctx context.Context, itemIDs []string) (map[string]ma
 	return namen, err
 }
 
+// BildDatei: ein Bild im Bilderordner und wozu es gehört.
+type BildDatei struct {
+	Kind string // poster, backdrop, landscape, thumb
+	Name string // Dateiname im Bilderordner
+}
+
+// BilderZumVorbereiten: Poster, Hintergründe, Querformate und Vorschaubilder
+// aller Titel, die neuesten zuerst — für das Verkleinern auf Vorrat nach
+// einem Durchlauf (api/bildgroesse.go). Höchstens limit.
+func (s *Store) BilderZumVorbereiten(ctx context.Context, limit int) ([]BildDatei, error) {
+	rows, err := s.db.QueryContext(ctx,
+		`SELECT a.kind, a.path FROM artwork a JOIN item i ON i.id = a.item_id
+		  WHERE a.kind IN ('poster', 'backdrop', 'landscape', 'thumb') AND a.path != ''
+		  ORDER BY i.added_at DESC, i.id LIMIT ?`, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []BildDatei
+	for rows.Next() {
+		var b BildDatei
+		if err := rows.Scan(&b.Kind, &b.Name); err != nil {
+			return nil, err
+		}
+		out = append(out, b)
+	}
+	return out, rows.Err()
+}
+
 // ArtworkMitStand ist ArtworkFor samt einem kurzen Stand je Bild: Er
 // ändert sich, sobald ein anderes Bild gilt (anderer Dateiname, andere
 // Quelle bei TMDb, eine geänderte lokale Datei). Er kommt als ?v=… in die

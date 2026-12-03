@@ -251,6 +251,9 @@ func (s *Server) durchlaufGesperrt(ctx context.Context, lib store.Library, vonSe
 	s.verwaisteBilderWeg(ctx)
 	// Neue Dateien: Vorschaubilder und Untertitel vorbereiten (hintergrund.go).
 	s.hintergrundAnstossen()
+	// Poster und Hintergründe in den gängigen Breiten verkleinern, solange
+	// die Platten laufen (bildgroesse.go: bilderAufVorrat).
+	s.bilderAufVorrat()
 	// Ist ein gewünschter Titel jetzt da, schliesst sich der Wunsch selbst.
 	if n, err := s.st.WuenscheErfuellenFuer(ctx, s.wunschSicht); err == nil && n > 0 {
 		s.st.Log(ctx, "info", "wuensche", fmt.Sprintf("%d Wunsch/Wünsche von selbst erfüllt", n))

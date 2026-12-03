@@ -261,6 +261,8 @@ func (s *Server) metadatenImHintergrund(lib string) {
 	go func() {
 		defer metaLaeuft.Store(false)
 		s.metadatenNachholen(s.hintergrund(), lib, 0)
+		// Neue Poster und Hintergründe gleich verkleinern (bildgroesse.go).
+		s.bilderAufVorrat()
 	}()
 }
 

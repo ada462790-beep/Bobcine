@@ -611,3 +611,149 @@ func (s *Server) posterVorbereiten(ids []string) {
 		}
 	})
 }
+
+// ---------------------------------------------------------------- Auf Vorrat
+
+// Nach einem Durchlauf oder Metadaten-Lauf (die Platten laufen da ohnehin)
+// werden die Bilder aller Titel in den Breiten verkleinert, in denen die
+// Oberflächen sie anfragen — nicht erst beim ersten Ansehen. Das erste
+// Verkleinern eines grossen Bildes (ein Poster aus der Sammlung mit
+// 2000 × 3000 Punkten, ein Hintergrund) dauerte auf einer NAS 1 bis 1,5 s:
+// genau die „GET /art … 1300 ms (Datenbank 0 ms)" im Protokoll. Vorher
+// wurden nur die Poster der Startseite in zwei Breiten vorbereitet.
+//
+// Gedrosselt: ein Bild nach dem anderen, mit Pause, hinter der Bedienung
+// (store.HintergrundWarten) und nicht, solange umgewandelt wird. Nie von
+// selbst in Ruhe — nur nach Läufen. Was schon da ist (oder nicht nötig,
+// weil das Original schmal genug ist), merkt sich bildVorbereitung.
+
+// vorratBreiten: je Art die Breiten, die Web (srcset in app.js), Apps
+// (ohne ?w: 780 bzw. 1920) und die Kacheln am häufigsten anfragen.
+var vorratBreiten = map[string][]int{
+	"poster":    {342, 500, 780},
+	"thumb":     {342, 500, 780},
+	"backdrop":  {780, 1280, 1920},
+	"landscape": {780, 1280, 1920},
+}
+
+const (
+	// vorratHoechstens: so viele Bilder verkleinert ein Lauf höchstens; der
+	// Rest kommt beim nächsten.
+	vorratHoechstens = 1500
+	// vorratTitel: so viele Bilder sieht ein Lauf höchstens an.
+	vorratTitel = 40000
+)
+
+// vorratPause: zwischen zwei verkleinerten Bildern (Variable für Tests).
+var vorratPause = 60 * time.Millisecond
+
+var bildVorrat struct {
+	mu     sync.Mutex
+	laeuft bool
+}
+
+// bilderAufVorrat verkleinert im Hintergrund, was noch fehlt (siehe oben).
+// Läuft schon ein Durchgang, bleibt es dabei.
+func (s *Server) bilderAufVorrat() {
+	if s.meta == nil || s.dataDir == "" {
+		return
+	}
+	bildVorrat.mu.Lock()
+	if bildVorrat.laeuft {
+		bildVorrat.mu.Unlock()
+		return
+	}
+	bildVorrat.laeuft = true
+	bildVorrat.mu.Unlock()
+	s.begleitet(func(ctx context.Context) {
+		defer func() {
+			bildVorrat.mu.Lock()
+			bildVorrat.laeuft = false
+			bildVorrat.mu.Unlock()
+		}()
+		s.bilderAufVorratJetzt(ctx)
+	})
+}
+
+// bilderAufVorratJetzt ist bilderAufVorrat ohne eigenen Hintergrund; gibt
+// zurück, wie viele Bilder neu verkleinert wurden.
+func (s *Server) bilderAufVorratJetzt(ctx context.Context) int {
+	bilder, err := s.st.BilderZumVorbereiten(ctx, vorratTitel)
+	if err != nil {
+		return 0
+	}
+	v := &bildVorbereitung
+	v.mu.Lock()
+	if v.geprueft == nil || len(v.geprueft) > 200000 {
+		v.geprueft = map[string]bool{}
+	}
+	v.mu.Unlock()
+	n := 0
+	for _, b := range bilder {
+		name := b.Name
+		if name == "" || strings.ContainsAny(name, `/\`) || strings.Contains(name, "..") {
+			continue
+		}
+		path := filepath.Join(s.meta.ArtDir(), name)
+		var info os.FileInfo
+		for _, breite := range vorratBreiten[b.Kind] {
+			if ctx.Err() != nil || n >= vorratHoechstens {
+				return n
+			}
+			if info == nil {
+				i, err := os.Stat(path)
+				if err != nil || !i.Mode().IsRegular() {
+					break
+				}
+				info = i
+			}
+			k := name + "\x00" + strconv.FormatInt(info.ModTime().UnixNano(), 10) + "\x00" + strconv.Itoa(breite)
+			v.mu.Lock()
+			schon := v.geprueft[k]
+			v.mu.Unlock()
+			if schon {
+				continue
+			}
+			// Schon verkleinert (die kleine Fassung trägt die Änderungszeit
+			// des Originals)? Dann nur merken — ohne das Original zu lesen.
+			klein := filepath.Join(s.dataDir, kleinOrdner, strconv.Itoa(breite), strings.TrimSuffix(name, filepath.Ext(name))+".jpg")
+			if ki, err := os.Stat(klein); err == nil && ki.ModTime().Equal(info.ModTime()) {
+				v.mu.Lock()
+				v.geprueft[k] = true
+				v.mu.Unlock()
+				continue
+			}
+			// Wiedergabe und Bedienung gehen vor.
+			for s.live != nil && s.live.Load().Transcodes > 0 {
+				select {
+				case <-time.After(5 * time.Second):
+				case <-ctx.Done():
+					return n
+				}
+			}
+			store.HintergrundWarten(ctx)
+			_, art, err := s.bildInBreite(ctx, path, name, info, breite)
+			if err != nil {
+				continue
+			}
+			v.mu.Lock()
+			v.geprueft[k] = true
+			v.mu.Unlock()
+			if art == "" {
+				// Das Original ist schmal genug: Für grössere Breiten gilt
+				// das erst recht.
+				break
+			}
+			n++
+			select {
+			case <-time.After(vorratPause):
+			case <-ctx.Done():
+				return n
+			}
+		}
+	}
+	if n > 0 {
+		s.log.Info("Bilder auf Vorrat verkleinert", "anzahl", n)
+	}
+	return n
+}
