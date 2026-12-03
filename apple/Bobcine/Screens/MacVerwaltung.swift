@@ -60,7 +60,7 @@ struct AdminWuenscheView: View {
             Button("Entfernen", role: .destructive) { Task { await entfernen(w) } }
             Button("Abbrechen", role: .cancel) {}
         } message: { w in
-            Text("„\(w.title)“ verschwindet für alle, die ihn sich gewünscht haben.")
+            Text("„\(w.name)“ verschwindet für alle, die ihn sich gewünscht haben.")
         }
     }
 
@@ -87,7 +87,7 @@ struct AdminWuenscheView: View {
         HStack(spacing: 12) {
             ProfilAvatar(name: w.by, avatar: w.avatar, size: 30)
             VStack(alignment: .leading, spacing: 2) {
-                Text(w.title + (w.year.map { " (\($0))" } ?? ""))
+                Text(w.name + (w.year.map { " (\($0))" } ?? ""))
                 Text(w.mine
                      ? "von \(w.by) (du) · \(w.createdAt.formatted(.dateTime.day().month().year().locale(.bobcine)))"
                      : "von \(w.by) · \(w.createdAt.formatted(.dateTime.day().month().year().locale(.bobcine)))")

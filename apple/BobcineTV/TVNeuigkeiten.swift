@@ -199,7 +199,9 @@ struct TVWuenscheView: View {
                     Text(fehler).foregroundStyle(Theme.bad)
                 }
                 if let liste = vorschlaege, !liste.isEmpty {
-                    TVWunschVorschlagReihe(vorschlaege: liste, fokus: $fokus) { v in
+                    TVWunschVorschlagReihe(vorschlaege: liste, fokus: $fokus, staffelnWaehlen: { v, nummern in
+                        Task { await wunschSchicken { try await session.client.wish(vorschlag: v, staffeln: nummern) } }
+                    }) { v in
                         Task { await wuenschen(v) }
                     }
                 }
@@ -250,9 +252,9 @@ struct TVWuenscheView: View {
             Button("Abbrechen", role: .cancel) {}
         } message: { w in
             if w.wegArt == .austreten {
-                Text("Du bist dann bei „\(w.title)“ nicht mehr dabei. Der Wunsch der anderen bleibt.")
+                Text("Du bist dann bei „\(w.name)“ nicht mehr dabei. Der Wunsch der anderen bleibt.")
             } else {
-                Text("„\(w.title)“ verschwindet aus der Liste.")
+                Text("„\(w.name)“ verschwindet aus der Liste.")
             }
         }
     }
@@ -266,7 +268,7 @@ struct TVWuenscheView: View {
     private func zeile(_ w: Wish) -> some View {
         HStack(spacing: 24) {
             VStack(alignment: .leading, spacing: 4) {
-                Text(w.title + (w.year.map { " (\($0))" } ?? "")).font(.body)
+                Text(w.name + (w.year.map { " (\($0))" } ?? "")).font(.body)
                 Text("von \(w.by)" + (w.mine ? " (du)" : "")).font(.callout).foregroundStyle(Theme.label2)
             }
             Spacer(minLength: 12)

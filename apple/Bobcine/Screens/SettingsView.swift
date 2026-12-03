@@ -521,14 +521,34 @@ struct WishesView: View {
 
             if !vorschlaege.isEmpty {
                 Section("Vorschläge") {
-                    ForEach(vorschlaege) { v in vorschlagZeile(v) }
+                    ForEach(vorschlaege) { v in
+                        vorschlagZeile(v)
+                        // Bei einer Serie, die schon da ist: je fehlender
+                        // Staffel „Staffel 2 wünschen", bei mehreren auch alle.
+                        if v.schonDa, let st = v.staffeln {
+                            ForEach(st.fehlend ?? []) { f in staffelZeile(v, f) }
+                            if (st.fehlend ?? []).count > 1, st.offen.count > 1 {
+                                Button {
+                                    Task { await staffelnWuenschen(v, st.offen.map(\.nr)) }
+                                } label: {
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Label("Alle fehlenden Staffeln wünschen", systemImage: "plus.circle")
+                                            .foregroundStyle(Theme.accent)
+                                        Text(st.offenZeile).font(.caption).foregroundStyle(Theme.label2)
+                                    }
+                                    .padding(.leading, 46)
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        }
+                    }
                 }
             }
 
             ForEach(wishes) { wish in
                 VStack(alignment: .leading, spacing: 3) {
                     HStack {
-                        Text(wish.title + (wish.year.map { " (\($0))" } ?? ""))
+                        Text(wish.name + (wish.year.map { " (\($0))" } ?? ""))
                         Spacer()
                         Text(wish.stateLabel)
                             .font(.caption.weight(.medium))
@@ -573,9 +593,9 @@ struct WishesView: View {
             Button("Abbrechen", role: .cancel) {}
         } message: { wish in
             if wish.wegArt == .austreten {
-                Text("Du bist dann bei „\(wish.title)“ nicht mehr dabei. Der Wunsch der anderen bleibt.")
+                Text("Du bist dann bei „\(wish.name)“ nicht mehr dabei. Der Wunsch der anderen bleibt.")
             } else {
-                Text("„\(wish.title)“ verschwindet aus der Liste.")
+                Text("„\(wish.name)“ verschwindet aus der Liste.")
             }
         }
         .problemAlert($problem)
@@ -599,6 +619,10 @@ struct WishesView: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(v.titel).lineLimit(2)
                 Text(v.zeile).font(.caption).foregroundStyle(Theme.label2)
+                // „Staffel 1 da · Staffel 2 fehlt" bei einer Serie, die schon da ist.
+                if v.schonDa, let stand = v.staffeln?.stand, !stand.isEmpty {
+                    Text(stand).font(.caption)
+                }
             }
             Spacer()
             if v.schonDa {
@@ -618,6 +642,61 @@ struct WishesView: View {
             .buttonStyle(.plain)
             .disabled(v.schonGewuenscht)
         }
+    }
+
+    /// „+ Staffel 2 wünschen" unter einer Serie, die schon da ist — rechts
+    /// der Stand, wenn sie schon gewünscht ist.
+    private func staffelZeile(_ v: WunschVorschlag, _ f: WunschStaffel) -> some View {
+        Button {
+            Task { await staffelnWuenschen(v, [f.nr]) }
+        } label: {
+            HStack(spacing: 10) {
+                Image(systemName: "plus.circle").foregroundStyle(Theme.accent)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(f.knopf).foregroundStyle(Theme.accent)
+                    if !f.zeile.isEmpty {
+                        Text(f.zeile).font(.caption).foregroundStyle(Theme.label2)
+                    }
+                }
+                Spacer()
+                if let w = f.wunsch {
+                    Text(w.text).font(.caption.weight(.medium)).foregroundStyle(Theme.label2)
+                } else if f.schonGewuenscht == true {
+                    Text("Schon gewünscht").font(.caption.weight(.medium)).foregroundStyle(Theme.label2)
+                }
+            }
+            .padding(.leading, 46)
+        }
+        .buttonStyle(.plain)
+    }
+
+    /// Fehlende Staffeln wünschen — eine nach der anderen, jede ist ein
+    /// eigener Wunsch (wie im Browser).
+    private func staffelnWuenschen(_ v: WunschVorschlag, _ nummern: [Int]) async {
+        hinweis = nil
+        schonDa = nil
+        var letzter: Wish?
+        var n = 0
+        do {
+            for nr in nummern {
+                letzter = try await session.client.wish(vorschlag: v, staffel: nr)
+                n += 1
+            }
+        } catch let e as BobcineError where e.schonDaItemId != nil {
+            schonDa = (e.schonDaItemId ?? "", e.errorDescription ?? "")
+        } catch {
+            problem = Session.text(error)
+        }
+        if n > 1 {
+            hinweis = String(localized: "\(n) Staffeln gewünscht", bundle: .bobcine, locale: .bobcine)
+        } else if let letzter {
+            hinweis = letzter.rueckmeldung
+        }
+        if n > 0 {
+            newTitle = ""
+            vorschlaege = []
+        }
+        await load()
     }
 
     private func wuenschen(_ v: WunschVorschlag) async {

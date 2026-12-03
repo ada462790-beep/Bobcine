@@ -168,7 +168,10 @@ struct TVSucheView: View {
                 Text(wunschFehler).foregroundStyle(Theme.bad)
             }
             if gewuenscht != sauber, let liste = vorschlaege, !liste.isEmpty {
-                TVWunschVorschlagReihe(vorschlaege: liste, fokus: $fokus) { v in
+                TVWunschVorschlagReihe(vorschlaege: liste, fokus: $fokus, staffelnWaehlen: { v, nummern in
+                    let titel = sauber
+                    Task { await wunschSchicken(titel) { try await session.client.wish(vorschlag: v, staffeln: nummern) } }
+                }) { v in
                     let titel = sauber
                     Task { await wunschSchicken(titel) { try await session.client.wish(vorschlag: v) } }
                 }

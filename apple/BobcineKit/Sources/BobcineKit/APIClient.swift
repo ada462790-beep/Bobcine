@@ -974,6 +974,44 @@ public actor APIClient {
             imdbId: v.imdbId ?? "", originaltitel: v.originaltitel ?? ""))
     }
 
+    /// Eine fehlende Staffel einer Serie wünschen, die schon da ist
+    /// (StaffelLuecken.swift) — aus den Vorschlägen. Steht die Staffel
+    /// inzwischen doch da, kommt `BobcineError.schonDa`.
+    public func wish(vorschlag v: WunschVorschlag, staffel: Int) async throws -> Wish {
+        struct Body: Encodable { let title: String, year: Int, art: String, tmdbId: String, staffel: Int }
+        return try await send("POST", "/wishes", body: Body(
+            title: v.titel, year: v.jahr ?? 0, art: "series", tmdbId: v.tmdbId, staffel: staffel))
+    }
+
+    /// Mehrere fehlende Staffeln wünschen — eine nach der anderen, jede ist
+    /// ein eigener Wunsch. Zurück kommt der letzte; der erste Fehler bricht ab.
+    public func wish(vorschlag v: WunschVorschlag, staffeln: [Int]) async throws -> Wish {
+        var letzter: Wish?
+        for nr in staffeln { letzter = try await wish(vorschlag: v, staffel: nr) }
+        guard let letzter else {
+            throw BobcineError.server(String(localized: "Das hat nicht geklappt.", bundle: .bobcineKit, locale: .bobcine), 400)
+        }
+        return letzter
+    }
+
+    /// Eine fehlende Staffel wünschen — von der Seite der Serie, mit ihrer
+    /// TMDb-Kennung. Ein älterer Server schickt keine Kennung: dann geht es nicht.
+    public func wish(serie d: ItemDetail, staffel: Int) async throws -> Wish {
+        struct Body: Encodable { let title: String, year: Int, art: String, tmdbId: String, staffel: Int }
+        guard let kennung = d.tmdbId, !kennung.isEmpty else {
+            throw BobcineError.server(String(localized: "Das hat nicht geklappt.", bundle: .bobcineKit, locale: .bobcine), 400)
+        }
+        return try await send("POST", "/wishes", body: Body(
+            title: d.item.title, year: d.item.year ?? 0, art: "series", tmdbId: kennung, staffel: staffel))
+    }
+
+    /// Das Poster einer fehlenden Staffel über Bobcine, mit dem Bildschlüssel.
+    public func staffelPosterURL(_ f: FehlendeStaffel) -> URL? {
+        guard let pfad = f.poster, pfad.hasPrefix("/api/v1/"), token != nil,
+              let q = mitBildSchluessel() else { return nil }
+        return url(String(pfad.dropFirst("/api/v1".count)), q)
+    }
+
     /// Einen fehlenden Film einer Filmreihe wünschen (Issue #3) — derselbe
     /// Aufruf wie für einen Vorschlag, mit der TMDb-Kennung als Film. Liegt
     /// er inzwischen doch in der Mediathek, kommt `BobcineError.schonDa`.

@@ -34,6 +34,8 @@ struct DetailView: View {
     /// diese Runde liest `?staffel=` nicht und setzt den Haken nur an der
     /// Serie selbst — das lässt sich von hier aus nicht erkennen.)
     @State private var staffelGesehenGeht = true
+    /// Wünsche nach fehlenden Staffeln (StaffelLuecken.swift).
+    @State private var staffelWuensche = StaffelWuensche()
     /// Nach dem Haken an einer späten Folge: auch die davor? (wie im Browser)
     @State private var vorherFrage: Item?
     /// OpenSubtitles ist eingerichtet und dieses Profil darf holen.
@@ -51,6 +53,11 @@ struct DetailView: View {
     #endif
 
     private var item: Item? { detail?.item }
+
+    /// Die Staffel-Leiste mit den fehlenden Staffeln dazwischen (ausgegraut).
+    private var eintraege: [StaffelEintrag] {
+        StaffelLuecken.eintraege(detail?.seasons ?? [], fehlend: detail?.fehlendeStaffeln ?? [])
+    }
 
     var body: some View {
         ScrollView {
@@ -97,6 +104,12 @@ struct DetailView: View {
         .navigationBarTitleDisplayMode(.inline)
         #endif
         .task { await load() }
+        // Eine gewünschte Staffel war inzwischen doch da: neu laden.
+        .onChange(of: staffelWuensche.schonDa) { _, ja in
+            guard ja else { return }
+            staffelWuensche.schonDa = false
+            Task { await load() }
+        }
         .playerZeigen(item: $start) { s in
             PlayerAuftrag(item: s.item, vonVorn: s.vonVorn, datei: s.datei)
         }
@@ -328,7 +341,7 @@ struct DetailView: View {
                 BesetzungsReihe(itemId: item.id, leute: cast)
             }
 
-            if !staffeln.isEmpty {
+            if !eintraege.isEmpty {
                 staffelTeil
             }
 
@@ -377,10 +390,10 @@ struct DetailView: View {
     /// Zahlen unter „Staffeln", ab sechzehn eine Auswahl (Staffelleiste).
     private var staffelTeil: some View {
         VStack(alignment: .leading, spacing: 12) {
-            if staffeln.count > 1 {
+            if eintraege.count > 1 {
                 staffelWahl
-            } else if let einzige = staffeln.first {
-                Text(Staffelleiste.name(einzige)).font(.headline)
+            } else if let einzige = eintraege.first {
+                Text(einzige.name).font(.headline)
             }
             if staffelGesehenGeht, let gewaehlt = staffeln.first(where: { $0.id == staffel }),
                gewaehlt.seasonNo != nil, !episodes.isEmpty {
@@ -394,15 +407,28 @@ struct DetailView: View {
                 .buttonStyle(QuietButtonStyle())
             }
             if episodes.isEmpty {
-                Text("In dieser Staffel liegt noch keine Folge.")
-                    .font(.callout).foregroundStyle(Theme.label2)
+                // Eine fehlende Staffel ist gewählt: ihre Info mit „Wünschen".
+                if let detail, let fehlt = StaffelLuecken.fehltZu(detail, staffel) {
+                    StaffelFehltInfo(staffel: fehlt, serie: detail, wuensche: staffelWuensche)
+                } else {
+                    Text("In dieser Staffel liegt noch keine Folge.")
+                        .font(.callout).foregroundStyle(Theme.label2)
+                }
             } else {
+                // Fehlende Folgen (nach TMDb) stehen blass an ihrem Platz.
+                let nr = staffeln.first(where: { $0.id == staffel })?.seasonNo
+                let zeilen = StaffelLuecken.folgenMitLuecken(episodes, staffel: nr, fehlend: detail?.fehlendeFolgen)
                 VStack(alignment: .leading, spacing: 0) {
-                    ForEach(episodes) { episode in
-                        EpisodeRow(episode: episode,
-                                   play: { start = Abspielstart(item: episode) },
-                                   gesehen: { Task { await folgeGesehen(episode) } })
-                        if episode.id != episodes.last?.id {
+                    ForEach(zeilen) { zeile in
+                        switch zeile {
+                        case .da(let episode):
+                            EpisodeRow(episode: episode,
+                                       play: { start = Abspielstart(item: episode) },
+                                       gesehen: { Task { await folgeGesehen(episode) } })
+                        case .fehlt(let folge):
+                            FehlendeFolgeZeile(folge: folge)
+                        }
+                        if zeile.id != zeilen.last?.id {
                             Divider().overlay(Theme.hairline)
                         }
                     }
@@ -413,7 +439,7 @@ struct DetailView: View {
 
     @ViewBuilder
     private var staffelWahl: some View {
-        let art = Staffelleiste.art(staffeln)
+        let art = StaffelLuecken.art(eintraege)
         if art == .auswahl {
             HStack(spacing: 12) {
                 Text("Staffeln").font(.headline)
@@ -423,7 +449,7 @@ struct DetailView: View {
                         session.staffelMerken(serie: itemId, staffel: id)
                         Task { await zeigeStaffel(id) }
                     })) {
-                    ForEach(staffeln) { st in Text(Staffelleiste.name(st)).tag(st.id) }
+                    ForEach(eintraege) { st in Text(st.name).tag(st.id) }
                 }
                 .pickerStyle(.menu)
                 .labelsHidden()
@@ -437,13 +463,15 @@ struct DetailView: View {
                 ScrollViewReader { leiste in
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: 8) {
-                            ForEach(staffeln) { st in
-                                Chip(label: Staffelleiste.knopf(st, art: art), selected: staffel == st.id) {
+                            ForEach(eintraege) { st in
+                                // Fehlende Staffeln ausgegraut, wie fehlende Filme einer Reihe.
+                                Chip(label: st.knopf(art: art), selected: staffel == st.id) {
                                     session.staffelMerken(serie: itemId, staffel: st.id)
                                     Task { await zeigeStaffel(st.id) }
                                 }
+                                .opacity(st.fehlt != nil && staffel != st.id ? 0.5 : 1)
                                 .id(st.id)
-                                .accessibilityLabel(Staffelleiste.name(st))
+                                .accessibilityLabel(st.name)
                             }
                         }
                         .padding(.horizontal, 1)
@@ -533,6 +561,12 @@ struct DetailView: View {
             // die der nächsten Folge, sonst die erste — nicht immer
             // Staffel 1, wenn man längst in Staffel 4 ist.
             var ziel = geordnet.first { $0.id == staffel }?.id
+            // Eine fehlende Staffel bleibt gewählt, solange sie fehlt.
+            if ziel == nil, StaffelLuecken.fehltZu(fresh, staffel) != nil { ziel = staffel }
+            if ziel == nil, let gemerkt = session.gemerkteStaffel(serie: itemId),
+               StaffelLuecken.istFehlend(gemerkt), StaffelLuecken.fehltZu(fresh, gemerkt) != nil {
+                ziel = gemerkt
+            }
             if ziel == nil, !geordnet.isEmpty {
                 let gemerkt = session.gemerkteStaffel(serie: itemId)
                 var weiter: Item?
@@ -548,6 +582,8 @@ struct DetailView: View {
 
     private func zeigeStaffel(_ id: String) async {
         staffel = id
+        // Eine fehlende Staffel hat beim Server keine Folgen: nur ihre Info.
+        if StaffelLuecken.istFehlend(id) { episodes = []; return }
         let folgen = AmStueck.geordnet((try? await session.client.children(of: id)) ?? [])
         if staffel == id { episodes = folgen }
     }

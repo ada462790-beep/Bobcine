@@ -177,6 +177,9 @@ public struct WunschVorschlag: Codable, Identifiable, Hashable, Sendable {
     public let schonDa: Bool
     public let itemId: String?
     public let schonGewuenscht: Bool
+    /// Bei einer Serie, die schon da ist: vorhandene, fehlende und kommende
+    /// Staffeln (StaffelLuecken.swift) — sonst nil.
+    public let staffeln: WunschStaffeln?
 
     public var id: String { art + ":" + tmdbId }
 

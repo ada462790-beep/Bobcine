@@ -194,6 +194,9 @@ def swift_felder() -> dict[str, tuple[set[str], int]]:
     # Gemeinsam schauen hat seine Modelle in einer eigenen Datei.
     if (_kit_quellen() / "Zusammen.swift").exists():
         quelle += "\n" + (_kit_quellen() / "Zusammen.swift").read_text(encoding="utf-8")
+    # Fehlende Staffeln und Folgen einer Serie (serie_fehlend.go) ebenso.
+    if (_kit_quellen() / "StaffelLuecken.swift").exists():
+        quelle += "\n" + (_kit_quellen() / "StaffelLuecken.swift").read_text(encoding="utf-8")
     zeilen = quelle.splitlines()
     ergebnis: dict[str, tuple[set[str], int]] = {}
 
@@ -221,6 +224,8 @@ def kotlin_felder() -> dict[str, tuple[set[str], int]]:
     quelle = _kern_datei("Models.kt").read_text(encoding="utf-8")
     if _kern_datei("Zusammen.kt").exists():
         quelle += "\n" + _kern_datei("Zusammen.kt").read_text(encoding="utf-8")
+    if _kern_datei("StaffelLuecken.kt").exists():
+        quelle += "\n" + _kern_datei("StaffelLuecken.kt").read_text(encoding="utf-8")
     ergebnis: dict[str, tuple[set[str], int]] = {}
 
     for block in re.finditer(r'data class (\w+)\((.*?)\n\}', quelle, re.S):
@@ -247,6 +252,13 @@ PAARE = {
     "ReiheFehlend": "reiheFehlend",
     "FehlendWunsch": "WunschStand",
     "WunschStand": "WunschStand",
+    # Fehlende Staffeln und Folgen einer Serie, Staffeln in den
+    # Wunsch-Vorschlägen (api/serie_fehlend.go).
+    "FehlendeStaffel": "staffelFehlt",
+    "FehlendeFolge": "folgeFehlt",
+    "FehlendeFolgen": "folgenFehlen",
+    "WunschStaffel": "wunschStaffel",
+    "WunschStaffeln": "wunschStaffeln",
     "Liste": ["Liste", "listeAntwort"],
     "ListenPerson": "ListenPerson",
     "MediaFile": "MediaFile",

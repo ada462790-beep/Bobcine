@@ -38,6 +38,9 @@ struct TVWunschVorschlagReihe: View {
     let vorschlaege: [WunschVorschlag]
     /// Wohin der Fokus gehen soll, wenn die Reihe nach der Eingabe kommt.
     var fokus: FocusState<String?>.Binding
+    /// Fehlende Staffeln einer Serie wünschen, die schon da ist
+    /// (StaffelLuecken.swift) — nil: keine Staffel-Knöpfe.
+    var staffelnWaehlen: ((WunschVorschlag, [Int]) -> Void)? = nil
     let waehlen: (WunschVorschlag) -> Void
 
     var body: some View {
@@ -53,7 +56,60 @@ struct TVWunschVorschlagReihe: View {
                 .padding(.vertical, 30)
                 .padding(.horizontal, 10)
             }
+            // Serien, die schon da sind, aber Staffeln fehlen: „Staffel 1 da
+            // · Staffel 2 fehlt" und je fehlender Staffel ein Knopf.
+            if let staffelnWaehlen {
+                ForEach(vorschlaege.filter { $0.schonDa && !($0.staffeln?.fehlend ?? []).isEmpty }) { v in
+                    TVStaffelVorschlaege(vorschlag: v, waehlen: staffelnWaehlen)
+                }
+            }
         }
+    }
+}
+
+/// Die fehlenden Staffeln einer Serie, die schon da ist: der Stand und
+/// „Staffel 2 wünschen" je Staffel, bei mehreren auch alle auf einmal.
+struct TVStaffelVorschlaege: View {
+    let vorschlag: WunschVorschlag
+    let waehlen: (WunschVorschlag, [Int]) -> Void
+
+    var body: some View {
+        let st = vorschlag.staffeln
+        VStack(alignment: .leading, spacing: 12) {
+            Text(verbatim: vorschlag.titel + " · " + (st?.stand ?? ""))
+                .font(.callout.weight(.medium))
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 24) {
+                    ForEach(st?.fehlend ?? []) { f in
+                        Button {
+                            if f.wunsch == nil { waehlen(vorschlag, [f.nr]) }
+                        } label: {
+                            HStack(spacing: 10) {
+                                Image(systemName: f.wunsch == nil ? "plus.circle" : "checkmark.circle.fill")
+                                Text(verbatim: f.wunsch.map { f.knopf + " · " + $0.text }
+                                     ?? (f.schonGewuenscht == true ? f.knopf + " · " + Self.schonGewuenscht : f.knopf))
+                            }
+                            .font(.callout)
+                        }
+                    }
+                    if let st, (st.fehlend ?? []).count > 1, st.offen.count > 1 {
+                        Button {
+                            waehlen(vorschlag, st.offen.map(\.nr))
+                        } label: {
+                            Label("Alle fehlenden Staffeln wünschen", systemImage: "plus.circle.fill")
+                                .font(.callout)
+                        }
+                    }
+                }
+                .padding(.vertical, 12)
+                .padding(.horizontal, 10)
+            }
+            .focusSection()
+        }
+    }
+
+    private static var schonGewuenscht: String {
+        String(localized: "Schon gewünscht", bundle: .bobcine, locale: .bobcine)
     }
 }
 

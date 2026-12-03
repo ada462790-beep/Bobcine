@@ -601,6 +601,13 @@ public struct ItemDetail: Codable, Sendable {
     /// „nfo": Die Note stammt aus einer NFO ohne Quelle; sie steht dann
     /// neutral da, ohne IMDb-Schriftzug (`Wertungen.liste`).
     public let bewertungQuelle: String?
+    /// Bei Serien mit TMDb-Kennung (StaffelLuecken.swift): die Kennung (zum
+    /// Wünschen einer Staffel), die fehlenden Staffeln (gesendet und
+    /// kommend) und je vorhandener Staffel die fehlenden Folgen. Ältere
+    /// Server schicken nichts davon.
+    public let tmdbId: String?
+    public var fehlendeStaffeln: [FehlendeStaffel]?
+    public let fehlendeFolgen: [FehlendeFolgen]?
 
     /// Die Wertungen unter dem Titel, wie im Browser.
     public var wertungen: [Wertung] {
@@ -1236,6 +1243,15 @@ public struct Wish: Codable, Identifiable, Hashable, Sendable {
     /// Nur in der Antwort aufs Wünschen: den Wunsch gab es schon (eigen
     /// oder angeschlossen) — es ist kein neuer entstanden.
     public let vorhanden: Bool?
+    /// Der Wunsch gilt dieser Staffel einer Serie („Stick – Staffel 2");
+    /// fehlt das Feld, gilt er dem ganzen Titel.
+    public let staffel: Int?
+
+    /// „Stick – Staffel 2" bei einem Wunsch für eine Staffel, sonst der Titel.
+    public var name: String {
+        guard let staffel, staffel > 0 else { return title }
+        return String(localized: "\(title) – Staffel \(staffel)", bundle: .bobcineKit, locale: .bobcine)
+    }
 
     /// Was nach dem Wünschen gemeldet wird — wie im Browser (app.js,
     /// wunschVerhalten.gewuenscht): angeschlossen, schon eigen oder neu.
