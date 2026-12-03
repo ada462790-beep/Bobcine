@@ -78,7 +78,10 @@ struct DetailView: View {
                                     Text(reihe.name).font(.title3.weight(.semibold))
                                     Image(systemName: "chevron.right").font(.subheadline.weight(.bold))
                                         .foregroundStyle(Theme.label2)
-                                    Text(reihe.anzahlText).font(.subheadline).foregroundStyle(Theme.label2)
+                                    // „Teil 2 von 5", wenn der Server es weiss — sonst
+                                    // wie viele Filme die Reihe hat.
+                                    Text(detail.reiheTeil?.text ?? reihe.anzahlText)
+                                        .font(.subheadline).foregroundStyle(Theme.label2)
                                 }
                             }
                             .buttonStyle(.plain)
@@ -334,7 +337,13 @@ struct DetailView: View {
             }
             #endif
             if let overview = item.overview, !overview.isEmpty {
-                Text(overview).font(.body).lineSpacing(3).frame(maxWidth: 680, alignment: .leading)
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(overview).font(.body).lineSpacing(3).frame(maxWidth: 680, alignment: .leading)
+                    // Wie im Browser: ein maschinell übersetzter Text sagt es.
+                    if detail.beschreibungMaschinell {
+                        Text("maschinell übersetzt").font(.caption).foregroundStyle(Theme.label2)
+                    }
+                }
             }
 
             if let cast = detail.cast, !cast.isEmpty {

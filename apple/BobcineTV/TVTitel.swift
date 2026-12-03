@@ -98,7 +98,8 @@ struct TVDetailView: View {
                                 NavigationLink {
                                     TVCollectionView(reiheId: reihe.id, name: reihe.name)
                                 } label: {
-                                    Label("\(reihe.name) · \(reihe.anzahlText)", systemImage: "square.stack")
+                                    // „Teil 2 von 5", wenn der Server es weiss.
+                                    Label("\(reihe.name) · \(reiheZusatz(reihe))", systemImage: "square.stack")
                                 }
                                 TVRail(title: String(localized: "Aus dieser Reihe", bundle: .bobcine, locale: .bobcine), items: reihe.items, focused: $nebenFokus,
                                        menu: { film in tvKartenMenue(film, session: session) { playing = $0 } })
@@ -178,12 +179,20 @@ struct TVDetailView: View {
             if let overview = item.overview, !overview.isEmpty {
                 Text(overview).font(.body).foregroundStyle(Theme.label2)
                     .lineLimit(6).frame(maxWidth: 1000, alignment: .leading)
+                if detail?.beschreibungMaschinell == true {
+                    Text("maschinell übersetzt").font(.caption).foregroundStyle(Theme.label3)
+                }
             }
             if let error {
                 Text(error).foregroundStyle(Theme.bad)
             }
         }
         .padding(.top, 60)
+    }
+
+    /// Neben dem Namen der Reihe: der wievielte Teil, sonst die Anzahl Filme.
+    private func reiheZusatz(_ reihe: Reihe) -> String {
+        detail?.reiheTeil?.text ?? reihe.anzahlText
     }
 
     /// „2019 · 1 Std. 58 Min. · ab 16 · Drama"

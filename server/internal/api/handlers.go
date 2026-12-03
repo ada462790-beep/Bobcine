@@ -958,6 +958,10 @@ func (s *Server) item(w http.ResponseWriter, r *http.Request) {
 	if it.Kind == "movie" {
 		if rh := s.reiheZumTitel(r, it.ID); rh != nil {
 			body["collection"] = rh
+			// „Teil 2 von 5" (reihe_teil.go).
+			if t := s.reiheTeilFuer(r, it.ID, rh); t != nil {
+				body["reiheTeil"] = t
+			}
 		}
 	}
 	if it.Kind == "movie" || it.Kind == "series" {

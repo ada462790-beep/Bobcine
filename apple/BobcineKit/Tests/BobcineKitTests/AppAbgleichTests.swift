@@ -90,6 +90,22 @@ final class AppAbgleichTests: XCTestCase {
         XCTAssertNil(alt.links)
     }
 
+    /// „Teil 2 von 5" und „maschinell übersetzt" aus GET /items/{id};
+    /// ein älterer Server schickt beides nicht.
+    func testReiheTeilUndMaschinell() throws {
+        let json = #"{"item":{"id":"it_1","libraryId":"lib_1","kind":"movie","title":"X","overview":"Text","matchState":"matched","addedAt":"2026-10-23T13:35:52+02:00"},"files":[],"reiheTeil":{"nummer":2,"gesamt":5},"overviewMaschinell":"deepl"}"#
+        let detail = try JSONDecoder.bobcine.decode(ItemDetail.self, from: Data(json.utf8))
+        XCTAssertEqual(detail.reiheTeil, ReiheTeil(nummer: 2, gesamt: 5))
+        XCTAssertNotNil(detail.reiheTeil?.text)
+        XCTAssertTrue(detail.beschreibungMaschinell)
+        XCTAssertNil(ReiheTeil(nummer: 3, gesamt: 2).text)
+        XCTAssertNil(ReiheTeil(nummer: 1, gesamt: 1).text)
+        let alt = try JSONDecoder.bobcine.decode(ItemDetail.self, from: Data(
+            #"{"item":{"id":"it_1","libraryId":"lib_1","kind":"movie","title":"X","matchState":"matched","addedAt":"2026-10-23T13:35:52+02:00"},"files":[]}"#.utf8))
+        XCTAssertNil(alt.reiheTeil)
+        XCTAssertFalse(alt.beschreibungMaschinell)
+    }
+
     // MARK: Sprachfassungen
 
     /// Police Academy: deutsche und englische Fassung als eigene Dateien —

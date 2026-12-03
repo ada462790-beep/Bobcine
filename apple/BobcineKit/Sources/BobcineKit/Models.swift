@@ -608,6 +608,18 @@ public struct ItemDetail: Codable, Sendable {
     public let tmdbId: String?
     public var fehlendeStaffeln: [FehlendeStaffel]?
     public let fehlendeFolgen: [FehlendeFolgen]?
+    /// Bei einem Film in einer Reihe: der wievielte Teil er ist, und wie
+    /// viele die Reihe zählt — wie auf der Seite der Reihe, also samt den
+    /// Filmen, die fehlen, sobald der Server die Sammlung kennt.
+    public let reiheTeil: ReiheTeil?
+    /// Die Beschreibung ist maschinell übersetzt: welcher Dienst es war
+    /// (leer oder fehlend: nicht übersetzt). Darunter steht dann ein Hinweis.
+    public let overviewMaschinell: String?
+
+    /// Ob unter der Beschreibung „maschinell übersetzt" steht.
+    public var beschreibungMaschinell: Bool {
+        !(overviewMaschinell ?? "").isEmpty && !(item.overview ?? "").isEmpty
+    }
 
     /// Die Wertungen unter dem Titel, wie im Browser.
     public var wertungen: [Wertung] {
@@ -625,6 +637,23 @@ public struct ItemDetail: Codable, Sendable {
     public func marken(fuer fileId: String) -> (intro: Vorspann?, creditsMs: Int64?) {
         if let je = jeDatei?[fileId] { return (je.intro, je.creditsMs) }
         return (intro, creditsMs)
+    }
+}
+
+/// Der Platz eines Films in seiner Reihe (`ItemDetail.reiheTeil`).
+public struct ReiheTeil: Codable, Hashable, Sendable {
+    public let nummer: Int
+    public let gesamt: Int
+
+    public init(nummer: Int, gesamt: Int) {
+        self.nummer = nummer
+        self.gesamt = gesamt
+    }
+
+    /// „Teil 2 von 5" — nil, wenn die Angaben nicht zusammenpassen.
+    public var text: String? {
+        guard nummer >= 1, gesamt >= 2, nummer <= gesamt else { return nil }
+        return String(localized: "Teil \(nummer) von \(gesamt)", bundle: .bobcineKit, locale: .bobcine)
     }
 }
 
