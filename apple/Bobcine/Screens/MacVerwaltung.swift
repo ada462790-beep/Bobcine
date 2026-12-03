@@ -1473,7 +1473,9 @@ struct UpdatesView: View {
     private func wiedergabenText(_ n: Int) -> String {
         switch n {
         case 0: String(localized: "gerade schaut niemand", bundle: .bobcine, locale: .bobcine)
-        default: String(localized: "\(n) Wiedergaben laufen", bundle: .bobcine, locale: .bobcine)
+        // Grob gezählt (der Server rundet und frischt selten auf) — darum
+        // „mindestens", wie im Browser.
+        default: String(localized: "mindestens \(n) Wiedergaben laufen", bundle: .bobcine, locale: .bobcine)
         }
     }
 
