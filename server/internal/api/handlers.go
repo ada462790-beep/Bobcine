@@ -7,6 +7,7 @@
 package api
 
 import (
+	"bobcine/internal/lizenz"
 	"bytes"
 	"context"
 	"errors"
@@ -362,6 +363,10 @@ func (s *Server) redeemInvite(w http.ResponseWriter, r *http.Request) {
 	frei, warte := s.bremse.anfangen(einladungsSchluessel)
 	if !frei {
 		fail(w, http.StatusTooManyRequests, wartetext(w, warte))
+		return
+	}
+	if !s.profilPlatz(w, r) {
+		s.bremse.beenden(true, einladungsSchluessel)
 		return
 	}
 	acc, err := s.st.RedeemInvite(r.Context(), in.Code, in.Name, in.LockKind, in.Secret)
@@ -2231,6 +2236,15 @@ func (s *Server) adminCreateInvite(w http.ResponseWriter, r *http.Request) {
 		Altersgrenze *int `json:"altersgrenze"`
 	}
 	if !readJSON(w, r, &in) {
+		return
+	}
+	// Kinderprofile gehören zu Plus, die Zahl der Profile hängt an der
+	// Stufe (lizenz.go).
+	if in.Kinderprofil && !s.darf(lizenz.Kinderprofile) {
+		failFunktion(w, lizenz.Kinderprofile)
+		return
+	}
+	if !s.profilPlatz(w, r) {
 		return
 	}
 	if in.Kinderprofil {

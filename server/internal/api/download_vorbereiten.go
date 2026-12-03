@@ -43,6 +43,7 @@ package api
 //     oder Pfad, nur „gescheitert".
 
 import (
+	"bobcine/internal/lizenz"
 	"bufio"
 	"context"
 	"crypto/rand"
@@ -732,7 +733,9 @@ func (d *dlLetzteZeilen) String() string {
 func (s *Server) routenDownloads(mux *http.ServeMux) {
 	auth, admin := s.requireAuth, s.requireAdmin
 	mux.Handle("GET /api/v1/downloads", auth(s.dlListe))
-	mux.Handle("POST /api/v1/downloads", auth(s.dlAnlegen))
+	// Vorbereiten in wählbarer Qualität gehört zu Plus (lizenz.go); das
+	// Original herunterladen (download.go) geht immer.
+	mux.Handle("POST /api/v1/downloads", auth(s.nurMit(lizenz.DownloadQualitaet, s.dlAnlegen)))
 	mux.Handle("GET /api/v1/downloads/{id}", auth(s.dlEiner))
 	mux.Handle("DELETE /api/v1/downloads/{id}", auth(s.dlLoeschen))
 	mux.Handle("GET /api/v1/stream/{fileId}/vorbereitet/{auftrag}", auth(s.dlDatei))

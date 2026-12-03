@@ -1,0 +1,8 @@
+# Öffentlicher Ed25519-Schlüssel für Bobcine-Lizenzen (Base64, 32 Byte).
+#
+# PLATZHALTER — nur zum Testen. Das Paar leitet sich aus einem offen
+# bekannten Satz ab (schluessel.go); jeder kann damit Lizenzen ausstellen.
+# Vor dem Einschalten der Paywall durch den echten Schlüssel ersetzen
+# (tools/lizenz: „go run . schluessel", siehe README.md, „Bobcine Plus und Pro“) oder beim
+# Bauen setzen: -ldflags "-X bobcine/internal/lizenz.Schluessel=<Base64>".
+N6UmLaelKRVGRjsE5hWDMqF/WsI3/L0tofKmM7BaR08=

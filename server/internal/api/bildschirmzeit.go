@@ -39,6 +39,7 @@ package api
 // einem blossen Zeitfenster nur innerhalb des Fensters.
 
 import (
+	"bobcine/internal/lizenz"
 	"context"
 	"errors"
 	"math"
@@ -704,6 +705,11 @@ func (s *Server) bzZiel(w http.ResponseWriter, r *http.Request) (*store.Account,
 func (s *Server) adminBildschirmzeit(w http.ResponseWriter, r *http.Request) {
 	var in store.Bildschirmzeit
 	if !readJSON(w, r, &in) {
+		return
+	}
+	// Einstellen gehört zu Plus; ausschalten geht immer (lizenz.go).
+	if in.Aktiv && !s.darf(lizenz.Kinderprofile) {
+		failFunktion(w, lizenz.Kinderprofile)
 		return
 	}
 	ziel, gilt := s.bzZiel(w, r)

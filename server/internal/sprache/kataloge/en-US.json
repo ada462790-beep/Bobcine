@@ -379,5 +379,14 @@
   "gemeinsam schauen geht nur mit einem Film oder einer Folge": "Watch Together only works with a movie or an episode.",
   "hier geht es nur mit WebSocket": "This only works with a WebSocket.",
   "verbindung von einer fremden seite abgelehnt": "Connection from another website refused.",
-  "Zu viele falsche Versuche von unterwegs – dieses Profil lässt sich für bis zu 24 Stunden nur noch zu Hause anmelden.": "Too many wrong attempts from outside your home network – for up to 24 hours, this profile can only sign in at home."
+  "Zu viele falsche Versuche von unterwegs – dieses Profil lässt sich für bis zu 24 Stunden nur noch zu Hause anmelden.": "Too many wrong attempts from outside your home network – for up to 24 hours, this profile can only sign in at home.",
+  "Diese Funktion gehört zu Bobcine Plus. Der Besitzer kann sie in der Verwaltung freischalten.": "This feature is part of Bobcine Plus. The owner can unlock it in Admin.",
+  "Diese Funktion gehört zu Bobcine Pro. Der Besitzer kann sie in der Verwaltung freischalten.": "This feature is part of Bobcine Pro. The owner can unlock it in Admin.",
+  "Mit der jetzigen Stufe sind höchstens {n} Profile möglich. Die bestehenden bleiben – für weitere braucht es eine höhere Stufe.": "The current plan allows at most {n} profiles. Existing profiles stay – adding more needs a higher plan.",
+  "Das ist kein gültiger Bobcine-Schlüssel. Bitte den ganzen Schlüssel einfügen, er beginnt mit BOBC-.": "That isn’t a valid Bobcine key. Please paste the whole key – it starts with BOBC-.",
+  "Dieser Schlüssel ist nicht von Bobcine unterschrieben.": "This key isn’t signed by Bobcine.",
+  "Dieser Schlüssel ist für eine neuere Fassung von Bobcine. Bitte zuerst aktualisieren.": "This key is for a newer version of Bobcine. Please update first.",
+  "Dieser Schlüssel gehört zu einem anderen Server.": "This key belongs to a different server.",
+  "Dieser Schlüssel ist abgelaufen.": "This key has expired.",
+  "Der eingebaute Prüfschlüssel fehlt oder ist beschädigt. Bitte Bobcine neu installieren.": "The built-in verification key is missing or damaged. Please reinstall Bobcine."
 }

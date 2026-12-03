@@ -12,6 +12,7 @@ package api
 // Verwaltung (Desktop-Browser und Mac-App).
 
 import (
+	"bobcine/internal/lizenz"
 	"context"
 	"net/http"
 	"strings"
@@ -50,6 +51,8 @@ func (s *Server) UmwandlungEinrichten(ctx context.Context) {
 		wahl = s.st.Setting(ctx, einstHardware, stream.HWAuto)
 	}
 	s.ff.HW = stream.NeueHardware(s.ff, wahl, umgebung.Wert("BOBCINE_VAAPI_GERAET"))
+	// Ohne Plus: in Software umwandeln (lizenz.go).
+	s.ff.HW.Freigabe = s.hardwareFreigabe
 	if s.tr != nil {
 		s.tr.Protokoll = func(stufe, text string) {
 			s.st.Log(context.Background(), stufe, "umwandlung", text)
@@ -137,6 +140,10 @@ func (s *Server) adminUmwandlungSetzen(w http.ResponseWriter, r *http.Request) {
 		v := strings.ToLower(strings.TrimSpace(*in.Hardware))
 		if !stream.GueltigeWahl(v) {
 			fail(w, http.StatusBadRequest, "unbekanntes verfahren — erlaubt sind auto, aus, vaapi, qsv und nvenc")
+			return
+		}
+		if v != stream.HWAus && !s.darf(lizenz.HardwareUmwandlung) {
+			failFunktion(w, lizenz.HardwareUmwandlung)
 			return
 		}
 		if hardwareAusUmgebung() != "" {
