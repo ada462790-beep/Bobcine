@@ -187,6 +187,23 @@ internal object KernUebersetzer : Uebersetzer {
         Tx.REIHE_ERSCHEINT_AM -> R.string.kern_reihe_erscheint_am
         Tx.REIHE_NOCH_NICHT_ERSCHIENEN -> R.string.kern_reihe_noch_nicht_erschienen
         Tx.WUNSCH_GEWUENSCHT -> R.string.kern_wunsch_gewuenscht
+        Tx.KOMMT_AM -> R.string.kern_kommt_am
+        Tx.NOCH_NICHT_AUSGESTRAHLT -> R.string.kern_noch_nicht_ausgestrahlt
+        Tx.STAFFEL_NICHT_VORHANDEN -> R.string.kern_staffel_nicht_vorhanden
+        Tx.STAFFEL_KOMMT_NOCH -> R.string.kern_staffel_kommt_noch
+        Tx.STAFFEL_NICHT_IN_MEDIATHEK -> R.string.kern_staffel_nicht_in_mediathek
+        Tx.STAFFEL_NOCH_NICHT_GESENDET -> R.string.kern_staffel_noch_nicht_gesendet
+        Tx.STAFFEL_DA -> R.string.kern_staffel_da
+        Tx.STAFFELN_DA -> R.string.kern_staffeln_da
+        Tx.STAFFEL_FEHLT -> R.string.kern_staffel_fehlt
+        Tx.STAFFELN_FEHLEN -> R.string.kern_staffeln_fehlen
+        Tx.STAFFEL_AB -> R.string.kern_staffel_ab
+        Tx.STAFFEL_ANGEKUENDIGT -> R.string.kern_staffel_angekuendigt
+        Tx.STAFFEL_WUENSCHEN -> R.string.kern_staffel_wuenschen
+        Tx.ALLE_STAFFELN_WUENSCHEN -> R.string.kern_alle_staffeln_wuenschen
+        Tx.STAFFELN_LISTE -> R.string.kern_staffeln_liste
+        Tx.WUNSCH_TITEL_STAFFEL -> R.string.kern_wunsch_titel_staffel
+        Tx.WUENSCHEN -> R.string.kern_wuenschen
     }
 
     private fun id(k: TxN): Int = when (k) {
@@ -199,5 +216,7 @@ internal object KernUebersetzer : Uebersetzer {
         TxN.SPRACHEN_ANZAHL -> R.plurals.kern_sprachen_anzahl
         TxN.QUALITAETEN_ANZAHL -> R.plurals.kern_qualitaeten_anzahl
         TxN.FASSUNGEN_ANZAHL -> R.plurals.kern_fassungen_anzahl
+        TxN.FOLGEN_ANZAHL -> R.plurals.kern_folgen_anzahl
+        TxN.STAFFELN_GEWUENSCHT -> R.plurals.kern_staffeln_gewuenscht
     }
 }

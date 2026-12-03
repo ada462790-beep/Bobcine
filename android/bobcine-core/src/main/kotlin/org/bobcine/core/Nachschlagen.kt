@@ -34,6 +34,9 @@ data class WunschVorschlag(
     val itemId: String?,
     // Jemand hat ihn schon gewünscht (wer, steht nicht da): wünschen heisst anschliessen.
     val schonGewuenscht: Boolean,
+    // Bei einer Serie, die schon da ist: vorhandene, fehlende und kommende
+    // Staffeln (StaffelLuecken.kt) — sonst null.
+    val staffeln: WunschStaffeln? = null,
 ) {
     val istSerie: Boolean get() = art == "series"
 
@@ -49,6 +52,7 @@ data class WunschVorschlag(
             schonDa = j["schonDa"].bool ?: false,
             itemId = j["itemId"].text?.takeIf { it.isNotBlank() },
             schonGewuenscht = j["schonGewuenscht"].bool ?: false,
+            staffeln = j["staffeln"]?.let { s -> oderNullJson { WunschStaffeln.from(s) } },
         )
     }
 }

@@ -37,9 +37,12 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.bobcine.core.BobcineException
 import org.bobcine.core.SchonDa
+import org.bobcine.core.StaffelLuecken
 import org.bobcine.core.Texte
 import org.bobcine.core.Tx
+import org.bobcine.core.TxN
 import org.bobcine.core.Wish
+import org.bobcine.core.WunschStaffel
 import org.bobcine.core.WunschVorschlaege
 import org.bobcine.core.WunschVorschlag
 import org.bobcine.core.WunschWeg
@@ -119,6 +122,29 @@ fun WuenscheScreen(model: BobcineViewModel, onBack: () -> Unit, onOpen: (String)
         }
     }
 
+    // Fehlende Staffeln einer Serie, die schon da ist (StaffelLuecken.kt):
+    // eine nach der anderen, jede ist ein eigener Wunsch.
+    fun staffelnWuenschen(v: WunschVorschlag, nummern: List<Int>) {
+        if (nummern.isEmpty()) return
+        scope.launch {
+            var n = 0
+            var letzter: Wish? = null
+            for (nr in nummern) {
+                val a = model.fetch {
+                    it.wuenschen(v.titel, v.jahr, art = "series", tmdbId = v.tmdbId.toLongOrNull(), staffel = nr)
+                } ?: break
+                schonDa = a.schonDa
+                a.wunsch?.let { letzter = it; n++ }
+            }
+            if (n > 0) {
+                eingabe = ""
+                vorschlaege = emptyList()
+                hinweis = if (n > 1) Texte.n(TxN.STAFFELN_GEWUENSCHT, n) else letzter?.rueckmeldung
+                reload++
+            }
+        }
+    }
+
     LazyColumn(contentPadding = PaddingValues(16.dp)) {
         item {
             IconButton(onClick = onBack) { Icon(Icons.Filled.ArrowBack, tx(R.string.zurueck), tint = Color.White) }
@@ -147,7 +173,21 @@ fun WuenscheScreen(model: BobcineViewModel, onBack: () -> Unit, onOpen: (String)
                 Spacer(Modifier.width(10.dp))
                 PrimaryButton(tx(R.string.wuenschen), eingabe.isNotBlank()) { wuenschen() }
             }
-            vorschlaege.forEach { v -> VorschlagZeile(model, v) { wuenschen(v) } }
+            vorschlaege.forEach { v ->
+                VorschlagZeile(model, v) { wuenschen(v) }
+                // Bei einer Serie, die schon da ist: je fehlender Staffel
+                // „Staffel 2 wünschen", bei mehreren auch alle auf einmal.
+                if (v.schonDa) {
+                    val st = v.staffeln
+                    st?.fehlend?.forEach { f -> StaffelVorschlagZeile(f) { staffelnWuenschen(v, listOf(f.nr)) } }
+                    if (st != null && st.fehlend.size > 1 && st.offen.size > 1) {
+                        StaffelVorschlagZeile(null, Texte.t(Tx.ALLE_STAFFELN_WUENSCHEN),
+                            Texte.t(Tx.STAFFELN_LISTE, StaffelLuecken.liste(st.offen.map { it.nr }))) {
+                            staffelnWuenschen(v, st.offen.map { it.nr })
+                        }
+                    }
+                }
+            }
             Text(tx(R.string.der_besitzer_sieht_den_titel),
                  color = Bobcine.label3, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
             hinweis?.let { Text(it, color = Bobcine.good, fontSize = 14.sp, modifier = Modifier.padding(top = 6.dp)) }
@@ -174,8 +214,8 @@ fun WuenscheScreen(model: BobcineViewModel, onBack: () -> Unit, onOpen: (String)
             onDismissRequest = { weg = null },
             title = { Text(tx(if (austreten) R.string.nicht_mehr_wuenschen_frage else R.string.wunsch_loeschen_frage)) },
             text = {
-                Text(if (austreten) tx(R.string.wunsch_austreten_text, w.title)
-                     else tx(R.string.wunsch_loeschen_text, w.title))
+                Text(if (austreten) tx(R.string.wunsch_austreten_text, w.name)
+                     else tx(R.string.wunsch_loeschen_text, w.name))
             },
             confirmButton = {
                 TextButton(onClick = {
@@ -214,6 +254,10 @@ private fun VorschlagZeile(model: BobcineViewModel, v: WunschVorschlag, onWahl: 
                 tx(if (v.istSerie) R.string.wv_serie else R.string.wv_film), v.originaltitel)
             Text(zusatz.joinToString(" · "), color = Bobcine.label2, fontSize = 13.sp,
                  maxLines = 1, overflow = TextOverflow.Ellipsis)
+            // „Staffel 1 da · Staffel 2 fehlt" bei einer Serie, die schon da ist.
+            v.staffeln?.stand?.takeIf { v.schonDa && it.isNotEmpty() }?.let {
+                Text(it, color = Bobcine.label, fontSize = 13.sp)
+            }
         }
         val marke = when {
             v.schonDa -> tx(R.string.wv_schon_da)
@@ -226,6 +270,42 @@ private fun VorschlagZeile(model: BobcineViewModel, v: WunschVorschlag, onWahl: 
                  fontWeight = FontWeight.SemiBold,
                  modifier = Modifier.clip(CircleShape).background(Bobcine.fill)
                      .padding(horizontal = 10.dp, vertical = 4.dp))
+        }
+    }
+}
+
+/** „+ Staffel 2 wünschen" unter einer Serie, die schon da ist — rechts der Stand, wenn sie gewünscht ist. */
+@Composable
+private fun StaffelVorschlagZeile(
+    f: WunschStaffel?,
+    titel: String = Texte.t(Tx.STAFFEL_WUENSCHEN, f?.nr ?: 0),
+    zusatz: String? = f?.let { s ->
+        listOfNotNull(s.name.takeIf { it.isNotBlank() && it != Texte.t(Tx.STAFFEL_N, s.nr) },
+            s.folgen.takeIf { it > 0 }?.let { Texte.n(TxN.FOLGEN_ANZAHL, it) }).joinToString(" · ").takeIf { it.isNotEmpty() }
+    },
+    onWahl: () -> Unit,
+) {
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(onClick = onWahl)
+            .padding(start = 24.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text("+", color = Bobcine.accent, fontSize = 16.sp, fontWeight = FontWeight.Bold,
+             modifier = Modifier.clip(CircleShape).background(Bobcine.fill).padding(horizontal = 9.dp, vertical = 1.dp))
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(titel, color = Bobcine.accent, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+            zusatz?.let { Text(it, color = Bobcine.label2, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+        }
+        val marke = when {
+            f?.wunsch != null -> f.wunsch!!.text
+            f?.schonGewuenscht == true -> tx(R.string.wv_schon_gewuenscht)
+            else -> null
+        }
+        marke?.let {
+            Spacer(Modifier.width(8.dp))
+            Text(it, color = Bobcine.label2, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
+                 modifier = Modifier.clip(CircleShape).background(Bobcine.fill).padding(horizontal = 10.dp, vertical = 4.dp))
         }
     }
 }

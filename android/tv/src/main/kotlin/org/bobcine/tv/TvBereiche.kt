@@ -8,6 +8,7 @@ package org.bobcine.tv
 
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.horizontalScroll
@@ -214,20 +215,29 @@ private fun TvNavPunkt(
 
 /** Eine Pille zum Wählen: ein Genre, eine Staffel, eine Art. Fokussiert weiss. */
 @Composable
-internal fun TvWahlPille(text: String, gewaehlt: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
+internal fun TvWahlPille(text: String, gewaehlt: Boolean, modifier: Modifier = Modifier,
+                         blass: Boolean = false, onClick: () -> Unit) {
+    // blass: eine fehlende Staffel (StaffelLuecken) — ausgegraut und
+    // dünn umrandet, aber wählbar wie jede andere.
     var fokussiert by remember { mutableStateOf(false) }
     Text(
         text, fontSize = 17.sp,
         fontWeight = if (gewaehlt) FontWeight.SemiBold else FontWeight.Normal,
-        color = if (fokussiert) Color.Black else Color.White,
+        color = when {
+            fokussiert -> Color.Black
+            blass -> Tv.label3
+            else -> Color.White
+        },
         maxLines = 1,
         modifier = modifier
             .onFocusChanged { fokussiert = it.isFocused }
             .clickable(role = Role.Button, onClick = onClick)
             .clip(CircleShape)
+            .then(if (blass && !fokussiert) Modifier.border(1.dp, Color(0x40FFFFFF), CircleShape) else Modifier)
             .background(when {
                 fokussiert -> Color.White
                 gewaehlt -> Color(0x40FFFFFF)
+                blass -> Color.Transparent
                 else -> Color(0x17FFFFFF)
             })
             .padding(horizontal = 18.dp, vertical = 8.dp))

@@ -585,6 +585,13 @@ data class ItemDetail(
     // Die Note stammt aus einer NFO ohne Quelle (bewertungQuelle „nfo"):
     // dann neutral „★ 7,4" statt als IMDb — wie im Browser.
     val bewertungNeutral: Boolean = false,
+    // Bei Serien mit TMDb-Kennung (StaffelLuecken.kt): die Kennung (zum
+    // Wünschen einer Staffel), die fehlenden Staffeln (gesendet und
+    // kommend) und je vorhandener Staffel die fehlenden Folgen. Ältere
+    // Server schicken nichts davon.
+    val tmdbId: String? = null,
+    val fehlendeStaffeln: List<FehlendeStaffel> = emptyList(),
+    val fehlendeFolgen: List<FehlendeFolgen> = emptyList(),
 ) {
     /** Die Wertungen für die eigene Reihe unter dem Titel. */
     val wertungen: List<Titelseite.Wertung> get() = Titelseite.wertungen(item, bewertungNeutral)
@@ -616,6 +623,10 @@ data class ItemDetail(
             jeDatei = (j["jeDatei"] as? JsonValue.Obj)?.fields
                 ?.mapValues { (_, v) -> VorspannDatei.from(v) } ?: emptyMap(),
             bewertungNeutral = j["bewertungQuelle"].text == "nfo",
+            tmdbId = (j["tmdbId"].text ?: j["tmdbId"].long?.toString())?.takeIf { it.isNotBlank() },
+            fehlendeStaffeln = j["fehlendeStaffeln"].list.mapNotNull { oderNullJson { FehlendeStaffel.from(it) } }
+                .filter { it.staffel > 0 },
+            fehlendeFolgen = j["fehlendeFolgen"].list.mapNotNull { oderNullJson { FehlendeFolgen.from(it) } },
         )
     }
 }
@@ -1428,6 +1439,8 @@ data class Wish(
     // Nur in der Antwort aufs Wünschen: den Wunsch gab es schon (eigen
     // oder angeschlossen) — es ist kein neuer entstanden.
     val vorhanden: Boolean = false,
+    // Der Wunsch gilt dieser Staffel einer Serie („Stick – Staffel 2"); 0 = der ganze Titel.
+    val staffel: Int = 0,
 ) {
     /**
      * Was nach dem Wünschen gemeldet wird — wie im Browser (app.js,
@@ -1463,8 +1476,11 @@ data class Wish(
     /** „von Mara" oder „von Alex (du)" */
     val vonText: String get() = if (mine) Texte.t(Tx.VON_X_DU, by) else Texte.t(Tx.VON_X, by)
 
-    /** „Dune (2021)" */
-    val titelZeile: String get() = title + (year?.takeIf { it > 0 }?.let { " ($it)" } ?: "")
+    /** „Stick – Staffel 2" bei einem Wunsch für eine Staffel, sonst der Titel. */
+    val name: String get() = if (staffel > 0) Texte.t(Tx.WUNSCH_TITEL_STAFFEL, title, staffel) else title
+
+    /** „Dune (2021)", „Stick – Staffel 2 (2025)" */
+    val titelZeile: String get() = name + (year?.takeIf { it > 0 }?.let { " ($it)" } ?: "")
 
     companion object {
         fun from(j: JsonValue?) = Wish(
@@ -1477,6 +1493,7 @@ data class Wish(
             mine = j["mine"].bool ?: false,
             dabei = j["dabei"].bool ?: false,
             vorhanden = j["vorhanden"].bool ?: false,
+            staffel = j["staffel"].int ?: 0,
         )
     }
 }

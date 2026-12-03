@@ -126,7 +126,9 @@ internal fun TvTitel(
                 // gedrückt, zurück aus dem Player), sonst die der nächsten
                 // Folge, sonst die erste. Nicht immer Staffel 1.
                 val gemerkt = client.gemerkteStaffel(ziel.item.id) ?: ziel.staffel
-                staffel = AmStueck.startStaffel(d.seasons, weiter?.parentId, gemerkt)?.id
+                // Eine fehlende Staffel (zuletzt gewählt) bleibt gewählt — wie im Browser.
+                staffel = if (StaffelLuecken.istFehlend(gemerkt) && StaffelLuecken.fehltZu(d, gemerkt) != null) gemerkt
+                          else AmStueck.startStaffel(d.seasons, weiter?.parentId, gemerkt)?.id
             }
             val datei = d.playable
             if (datei != null && direkt == null) {
@@ -140,6 +142,8 @@ internal fun TvTitel(
     }
     LaunchedEffect(staffel, stand) {
         val st = staffel ?: return@LaunchedEffect
+        // Eine fehlende Staffel hat beim Server keine Folgen: nur ihre Info.
+        if (StaffelLuecken.istFehlend(st)) { folgen = emptyList(); return@LaunchedEffect }
         folgen = try {
             AmStueck.folgenOrdnen(withContext(Dispatchers.IO) { client.children(st) })
         } catch (e: BobcineException) {
@@ -203,6 +207,31 @@ internal fun TvTitel(
     val item = d?.item ?: ziel.item
     val l = liste
     val staffeln = AmStueck.staffelnOrdnen(d?.seasons ?: emptyList())
+    // Die Leiste mit den fehlenden Staffeln dazwischen (StaffelLuecken.kt).
+    val eintraege = d?.let { StaffelLuecken.eintraege(it.seasons, it.fehlendeStaffeln) } ?: emptyList()
+    // Fehlende Staffeln wünschen: was gerade geschickt wird, was gewünscht ist.
+    var staffelLaeuft by remember { mutableStateOf(setOf<Int>()) }
+    var staffelGewuenscht by remember { mutableStateOf(mapOf<Int, WunschStand>()) }
+    var staffelMeldung by remember { mutableStateOf(mapOf<Int, String>()) }
+    fun staffelWuenschen(serie: ItemDetail, f: FehlendeStaffel) {
+        if (f.staffel in staffelLaeuft) return
+        staffelLaeuft = staffelLaeuft + f.staffel
+        staffelMeldung = staffelMeldung - f.staffel
+        scope.launch {
+            try {
+                val a = withContext(Dispatchers.IO) { client.staffelWuenschen(serie, f.staffel) }
+                a.wunsch?.let { w ->
+                    staffelGewuenscht = staffelGewuenscht + (f.staffel to WunschStand.aus(w))
+                    staffelMeldung = staffelMeldung + (f.staffel to w.rueckmeldung)
+                }
+                a.schonDa?.let { staffelMeldung = staffelMeldung + (f.staffel to it.satz); stand++ }
+            } catch (e: BobcineException) {
+                staffelMeldung = staffelMeldung + (f.staffel to (e.message ?: Texte.t(Tx.FEHLER_ALLGEMEIN)))
+            } finally {
+                staffelLaeuft = staffelLaeuft - f.staffel
+            }
+        }
+    }
     // Mehrere Fassungen desselben Films: „Abspielen" startet die Standard-
     // Fassung; eine andere wählt man im Player unter „Qualität".
 
@@ -412,31 +441,32 @@ internal fun TvTitel(
 
             // Staffeln als Pillen, darunter die Folgen der gewählten — ein
             // Druck spielt die Folge ab.
-            if (staffeln.isNotEmpty()) {
+            if (eintraege.isNotEmpty()) {
                 item(key = "bobcine:staffeln") {
                     Column(Modifier.padding(bottom = 30.dp)) {
                         // Viele Staffeln (ab sieben): nur die Zahlen, „Specials"
                         // ausgeschrieben — wie im Browser. Mit der Fernbedienung
                         // landet der Fokus beim Hineingehen auf der gewählten.
-                        val kompakt = AmStueck.staffelnKompakt(staffeln)
+                        val kompakt = StaffelLuecken.kompakt(eintraege)
                         Text(if (kompakt) Texte.t(Tx.STAFFELN) else tx(R.string.folgen_2),
                              fontSize = 24.sp, fontWeight = FontWeight.SemiBold)
                         Spacer(Modifier.height(12.dp))
-                        if (staffeln.size > 1) {
+                        if (eintraege.size > 1) {
                             val gewaehlt = remember { FocusRequester() }
                             val leiste = androidx.compose.foundation.lazy.rememberLazyListState()
-                            LaunchedEffect(staffel, staffeln.size) {
-                                val i = staffeln.indexOfFirst { it.id == staffel }
+                            LaunchedEffect(staffel, eintraege.size) {
+                                val i = eintraege.indexOfFirst { it.id == staffel }
                                 if (i >= 0) leiste.scrollToItem(maxOf(0, i - 2))
                             }
                             LazyRow(state = leiste,
                                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                                     contentPadding = PaddingValues(vertical = 6.dp, horizontal = 2.dp),
                                     modifier = Modifier.focusRestorer { gewaehlt }) {
-                                items(staffeln, key = { it.id }) { st ->
-                                    TvWahlPille(AmStueck.staffelKnopf(st, kompakt), st.id == staffel,
+                                items(eintraege, key = { it.id }) { st ->
+                                    TvWahlPille(st.knopf(kompakt), st.id == staffel,
                                                 modifier = (if (st.id == staffel) Modifier.focusRequester(gewaehlt) else Modifier)
-                                                    .semantics { contentDescription = AmStueck.staffelName(st) }) {
+                                                    .semantics { contentDescription = st.beschreibung },
+                                                blass = st.fehlt != null) {
                                         client.staffelMerken(item.id, st.id)
                                         if (staffel != st.id) { staffel = st.id; folgen = null }
                                     }
@@ -468,15 +498,29 @@ internal fun TvTitel(
                             f == null -> Box(Modifier.height(120.dp), Alignment.CenterStart) {
                                 CircularProgressIndicator(color = Tv.label2)
                             }
-                            f.isEmpty() -> Text(tx(R.string.in_dieser_staffel_liegt_noch),
-                                                color = Tv.label2, fontSize = 18.sp)
+                            f.isEmpty() -> {
+                                val fehlt = d?.let { StaffelLuecken.fehltZu(it, staffel) }
+                                if (d != null && fehlt != null) {
+                                    TvStaffelFehltInfo(client, fehlt,
+                                        wunsch = staffelGewuenscht[fehlt.staffel] ?: fehlt.wunsch,
+                                        laeuft = fehlt.staffel in staffelLaeuft,
+                                        meldung = staffelMeldung[fehlt.staffel]) { staffelWuenschen(d, fehlt) }
+                                } else {
+                                    Text(tx(R.string.in_dieser_staffel_liegt_noch), color = Tv.label2, fontSize = 18.sp)
+                                }
+                            }
                             else -> LazyRow(state = folgenLeiste,
                                             horizontalArrangement = Arrangement.spacedBy(24.dp),
                                             contentPadding = PaddingValues(vertical = 12.dp, horizontal = 4.dp),
                                             modifier = Modifier.focusRestorer {
                                                 if (fokusKarteDa) folgenFokus else FocusRequester.Default
                                             }) {
-                                items(f, key = { it.id }) { folge ->
+                                // Fehlende Folgen (nach TMDb) stehen blass an ihrem Platz.
+                                val zeilen = StaffelLuecken.folgenMitLuecken(f,
+                                    staffeln.firstOrNull { it.id == staffel }?.seasonNo, d?.fehlendeFolgen ?: emptyList())
+                                items(zeilen, key = { it.schluessel }) { zeile ->
+                                    if (zeile is FolgenZeile.Fehlt) { TvFehlendeFolgeKarte(zeile.folge); return@items }
+                                    val folge = (zeile as FolgenZeile.Da).folge
                                     if (folge.id == fokusFolge) {
                                         DisposableEffect(Unit) {
                                             fokusKarteDa = true

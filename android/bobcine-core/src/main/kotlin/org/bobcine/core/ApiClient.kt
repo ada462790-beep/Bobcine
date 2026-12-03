@@ -1137,7 +1137,7 @@ class ApiClient(
      * den Server (wunschAnlegen liest `tmdbId` als Zeichenkette).
      */
     fun wish(title: String, year: Int = 0, art: String? = null, tmdbId: Long? = null,
-             originaltitel: String? = null, imdbId: String? = null): Wish {
+             originaltitel: String? = null, imdbId: String? = null, staffel: Int? = null): Wish {
         val felder = buildList<Pair<String, Any?>> {
             add("title" to title)
             add("year" to year)
@@ -1146,6 +1146,8 @@ class ApiClient(
                 add("tmdbId" to tmdbId.toString())
                 originaltitel?.takeIf { it.isNotBlank() }?.let { add("originaltitel" to it) }
                 imdbId?.takeIf { it.isNotBlank() }?.let { add("imdbId" to it) }
+                // Eine Staffel einer Serie, die schon da ist (StaffelLuecken.kt).
+                staffel?.takeIf { it > 0 && art == "series" }?.let { add("staffel" to it) }
             }
         }
         return Wish.from(parseOrThrow(
@@ -1159,9 +1161,9 @@ class ApiClient(
      * damit die App „Ansehen" daneben stellen kann, wie der Browser.
      */
     fun wuenschen(title: String, year: Int = 0, art: String? = null, tmdbId: Long? = null,
-                  originaltitel: String? = null, imdbId: String? = null): WunschAntwort =
+                  originaltitel: String? = null, imdbId: String? = null, staffel: Int? = null): WunschAntwort =
         try {
-            WunschAntwort(wunsch = wish(title, year, art, tmdbId, originaltitel, imdbId))
+            WunschAntwort(wunsch = wish(title, year, art, tmdbId, originaltitel, imdbId, staffel))
         } catch (e: BobcineException.Server) {
             val id = e.itemId?.takeIf { it.isNotBlank() }
             if (e.status == 409 && e.code == "schon_da" && id != null)
@@ -1174,6 +1176,17 @@ class ApiClient(
      * verlassen (204). Ist der eigene schon in Arbeit oder erledigt,
      * antwortet der Server mit 409 `nicht_offen` und einem Satz dazu.
      */
+    /**
+     * Eine fehlende Staffel einer Serie wünschen — wie im Browser
+     * (staffelWuenschen). [serie] ist die Seite der Serie mit ihrer
+     * TMDb-Kennung; ohne Kennung (älterer Server) geht es nicht.
+     */
+    fun staffelWuenschen(serie: ItemDetail, staffel: Int): WunschAntwort {
+        val kennung = serie.tmdbId?.toLongOrNull()
+            ?: throw BobcineException.Server(Texte.t(Tx.FEHLER_ALLGEMEIN), 400)
+        return wuenschen(serie.item.title, serie.item.year ?: 0, art = "series", tmdbId = kennung, staffel = staffel)
+    }
+
     fun wunschLoeschen(id: String) { send("DELETE", "/wishes/${enc(id)}") }
 
     /**

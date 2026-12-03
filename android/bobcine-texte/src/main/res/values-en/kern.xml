@@ -192,4 +192,29 @@
     <string name="kern_reihe_erscheint_am">Coming %1$s</string>
     <string name="kern_reihe_noch_nicht_erschienen">Not released yet</string>
     <string name="kern_wunsch_gewuenscht">Requested</string>
+    <string name="kern_kommt_am">Coming on %1$s</string>
+    <string name="kern_noch_nicht_ausgestrahlt">Not aired yet</string>
+    <string name="kern_staffel_nicht_vorhanden">%1$s – not in your library</string>
+    <string name="kern_staffel_kommt_noch">%1$s – coming soon</string>
+    <string name="kern_staffel_nicht_in_mediathek">This season isn’t in the library.</string>
+    <string name="kern_staffel_noch_nicht_gesendet">This season hasn’t aired yet.</string>
+    <string name="kern_staffel_da">Season %1$s available</string>
+    <string name="kern_staffeln_da">Seasons %1$s available</string>
+    <string name="kern_staffel_fehlt">Season %1$s missing</string>
+    <string name="kern_staffeln_fehlen">Seasons %1$s missing</string>
+    <string name="kern_staffel_ab">Season %1$s from %2$s</string>
+    <string name="kern_staffel_angekuendigt">Season %1$s announced</string>
+    <string name="kern_staffel_wuenschen">Request season %1$s</string>
+    <string name="kern_alle_staffeln_wuenschen">Request all missing seasons</string>
+    <string name="kern_staffeln_liste">Seasons %1$s</string>
+    <string name="kern_wunsch_titel_staffel">%1$s – Season %2$s</string>
+    <string name="kern_wuenschen">Request</string>
+    <plurals name="kern_folgen_anzahl">
+        <item quantity="one">%1$d episode</item>
+        <item quantity="other">%1$d episodes</item>
+    </plurals>
+    <plurals name="kern_staffeln_gewuenscht">
+        <item quantity="one">%1$d season requested</item>
+        <item quantity="other">%1$d seasons requested</item>
+    </plurals>
 </resources>

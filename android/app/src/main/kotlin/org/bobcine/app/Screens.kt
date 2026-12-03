@@ -114,6 +114,9 @@ fun DetailScreen(
             val gemerkt = model.client.gemerkteStaffel(itemId) ?: startStaffel
             val weiter = if (d.item.kind == "series" && gemerkt == null)
                 withContext(Dispatchers.IO) { oderNull { model.client.weiterInSerie(itemId) } } else null
+            // Eine fehlende Staffel (zuletzt gewählt) bleibt gewählt — wie im Browser.
+            if (staffel == null && StaffelLuecken.istFehlend(gemerkt) && StaffelLuecken.fehltZu(d, gemerkt) != null)
+                staffel = gemerkt
             if (staffel == null) staffel = AmStueck.startStaffel(d.seasons, weiter?.parentId, gemerkt)?.id
         }
         val datei = d.playable
@@ -125,8 +128,16 @@ fun DetailScreen(
     }
     LaunchedEffect(staffel, reload) {
         val st = staffel ?: return@LaunchedEffect
+        // Eine fehlende Staffel hat beim Server keine Folgen: nur ihre Info.
+        if (StaffelLuecken.istFehlend(st)) { episodes = emptyList(); return@LaunchedEffect }
         episodes = AmStueck.folgenOrdnen(model.fetch { it.children(st) } ?: emptyList())
     }
+
+    // Fehlende Staffeln wünschen (StaffelLuecken.kt): was gerade geschickt
+    // wird, was gewünscht ist (sofort „Gewünscht"), und die Rückmeldung.
+    var staffelLaeuft by remember(itemId) { mutableStateOf(setOf<Int>()) }
+    var staffelGewuenscht by remember(itemId) { mutableStateOf(mapOf<Int, WunschStand>()) }
+    var staffelMeldung by remember(itemId) { mutableStateOf(mapOf<Int, String>()) }
 
     val d = detail
     if (d == null) {
@@ -138,6 +149,30 @@ fun DetailScreen(
     }
     val item = d.item
     val staffeln = AmStueck.staffelnOrdnen(d.seasons)
+    // Die Leiste mit den fehlenden Staffeln dazwischen (ausgegraut).
+    val eintraege = StaffelLuecken.eintraege(d.seasons, d.fehlendeStaffeln)
+
+    fun staffelWuenschen(f: FehlendeStaffel) {
+        if (f.staffel in staffelLaeuft) return
+        staffelLaeuft = staffelLaeuft + f.staffel
+        staffelMeldung = staffelMeldung - f.staffel
+        scope.launch {
+            try {
+                val a = withContext(Dispatchers.IO) { model.client.staffelWuenschen(d, f.staffel) }
+                a.wunsch?.let { w ->
+                    staffelGewuenscht = staffelGewuenscht + (f.staffel to WunschStand.aus(w))
+                    staffelMeldung = staffelMeldung + (f.staffel to w.rueckmeldung)
+                }
+                a.schonDa?.let { staffelMeldung = staffelMeldung + (f.staffel to it.satz); reload++ }
+            } catch (e: BobcineException.SignedOut) {
+                model.fetch<Unit> { throw e }
+            } catch (e: BobcineException) {
+                staffelMeldung = staffelMeldung + (f.staffel to (e.message ?: Texte.t(Tx.FEHLER_ALLGEMEIN)))
+            } finally {
+                staffelLaeuft = staffelLaeuft - f.staffel
+            }
+        }
+    }
     // Mehrere Fassungen desselben Films (MKV in 1080p, AVI in 400p):
     // „Ansehen" fragt dann zuerst nach der Qualität. Teile
     // eines Films (a/b/c) sind keine Fassungen; die laufen nacheinander.
@@ -333,15 +368,16 @@ fun DetailScreen(
         // Staffeln als Reiter, darunter die Folgen der gewählten: Bild,
         // Nummer und Name, Länge, Datum, kurze Beschreibung — was gesehen
         // ist, trägt den Haken.
-        if (staffeln.isNotEmpty()) {
+        if (eintraege.isNotEmpty()) {
             item {
                 // Viele Staffeln (ab sieben): nur die Zahlen unter der
                 // Überschrift „Staffeln", „Specials" bleibt ausgeschrieben —
-                // wie im Browser. Die gewählte rückt ins Sichtfeld.
-                val kompakt = AmStueck.staffelnKompakt(staffeln)
+                // wie im Browser. Die gewählte rückt ins Sichtfeld. Fehlende
+                // Staffeln stehen ausgegraut dazwischen.
+                val kompakt = StaffelLuecken.kompakt(eintraege)
                 val leiste = rememberLazyListState()
-                LaunchedEffect(staffel, staffeln.size) {
-                    val i = staffeln.indexOfFirst { it.id == staffel }
+                LaunchedEffect(staffel, eintraege.size) {
+                    val i = eintraege.indexOfFirst { it.id == staffel }
                     if (i >= 0) leiste.animateScrollToItem(maxOf(0, i - 1))
                 }
                 if (kompakt) {
@@ -351,18 +387,24 @@ fun DetailScreen(
                 LazyRow(state = leiste, contentPadding = PaddingValues(horizontal = 16.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         modifier = Modifier.padding(top = 6.dp, bottom = 8.dp)) {
-                    items(staffeln, key = { it.id }) { st ->
+                    items(eintraege, key = { it.id }) { st ->
+                        val fehlt = st.fehlt != null
                         FilterChip(
                             selected = staffel == st.id,
                             onClick = {
                                 model.client.staffelMerken(item.id, st.id)
                                 if (staffel != st.id) { staffel = st.id; episodes = null }
                             },
-                            label = { Text(AmStueck.staffelKnopf(st, kompakt), maxLines = 1) },
-                            modifier = Modifier.semantics { contentDescription = AmStueck.staffelName(st) },
+                            label = { Text(st.knopf(kompakt), maxLines = 1) },
+                            modifier = Modifier.semantics { contentDescription = st.beschreibung },
+                            border = if (fehlt) FilterChipDefaults.filterChipBorder(
+                                enabled = true, selected = staffel == st.id,
+                                borderColor = Bobcine.label3.copy(alpha = 0.35f),
+                                selectedBorderColor = Bobcine.label3.copy(alpha = 0.5f)) else null,
                             colors = FilterChipDefaults.filterChipColors(
-                                labelColor = Bobcine.label2, selectedContainerColor = Bobcine.fill,
-                                selectedLabelColor = Bobcine.label))
+                                labelColor = if (fehlt) Bobcine.label3 else Bobcine.label2,
+                                selectedContainerColor = Bobcine.fill,
+                                selectedLabelColor = if (fehlt) Bobcine.label2 else Bobcine.label))
                     }
                 }
             }
@@ -396,18 +438,35 @@ fun DetailScreen(
                     }
                 }
             } else if (folgen.isEmpty()) {
+                val fehlt = StaffelLuecken.fehltZu(d, staffel)
                 item {
-                    Text(tx(R.string.in_dieser_staffel_liegt_noch), color = Bobcine.label2,
-                         modifier = Modifier.padding(16.dp))
+                    if (fehlt != null) {
+                        StaffelFehltInfo(model, fehlt,
+                            wunsch = staffelGewuenscht[fehlt.staffel] ?: fehlt.wunsch,
+                            laeuft = fehlt.staffel in staffelLaeuft,
+                            meldung = staffelMeldung[fehlt.staffel],
+                            onWuenschen = { staffelWuenschen(fehlt) })
+                    } else {
+                        Text(tx(R.string.in_dieser_staffel_liegt_noch), color = Bobcine.label2,
+                             modifier = Modifier.padding(16.dp))
+                    }
                 }
             } else {
-                items(folgen, key = { "folge:" + it.id }) { episode ->
-                    EpisodeRow(model, episode,
-                        onGesehen = {
-                            model.send(onDone = { reload++ }) {
-                                if (episode.finished) it.clearFinished(episode.id) else it.markFinished(episode.id)
-                            }
-                        }) { onPlay(Abspielen(episode)) }
+                // Fehlende Folgen (nach TMDb) stehen blass an ihrem Platz.
+                val zeilen = StaffelLuecken.folgenMitLuecken(folgen, gewaehlteStaffel?.seasonNo, d.fehlendeFolgen)
+                items(zeilen, key = { it.schluessel }) { zeile ->
+                    when (zeile) {
+                        is FolgenZeile.Fehlt -> FehlendeFolgeZeile(zeile.folge)
+                        is FolgenZeile.Da -> {
+                            val episode = zeile.folge
+                            EpisodeRow(model, episode,
+                                onGesehen = {
+                                    model.send(onDone = { reload++ }) {
+                                        if (episode.finished) it.clearFinished(episode.id) else it.markFinished(episode.id)
+                                    }
+                                }) { onPlay(Abspielen(episode)) }
+                        }
+                    }
                 }
             }
             item { Spacer(Modifier.height(18.dp)) }

@@ -208,6 +208,25 @@ enum class Tx(val vorgabe: String) {
     REIHE_ERSCHEINT_AM("Erscheint am %1\$s"),
     REIHE_NOCH_NICHT_ERSCHIENEN("Noch nicht erschienen"),
     WUNSCH_GEWUENSCHT("Gewünscht"),
+
+    // Fehlende Staffeln und Folgen einer Serie (StaffelLuecken.kt)
+    KOMMT_AM("Kommt am %1\$s"),
+    NOCH_NICHT_AUSGESTRAHLT("Noch nicht ausgestrahlt"),
+    STAFFEL_NICHT_VORHANDEN("%1\$s – nicht vorhanden"),
+    STAFFEL_KOMMT_NOCH("%1\$s – kommt noch"),
+    STAFFEL_NICHT_IN_MEDIATHEK("Diese Staffel liegt nicht in der Mediathek."),
+    STAFFEL_NOCH_NICHT_GESENDET("Diese Staffel wurde noch nicht ausgestrahlt."),
+    STAFFEL_DA("Staffel %1\$s da"),
+    STAFFELN_DA("Staffeln %1\$s da"),
+    STAFFEL_FEHLT("Staffel %1\$s fehlt"),
+    STAFFELN_FEHLEN("Staffeln %1\$s fehlen"),
+    STAFFEL_AB("Staffel %1\$s ab %2\$s"),
+    STAFFEL_ANGEKUENDIGT("Staffel %1\$s angekündigt"),
+    STAFFEL_WUENSCHEN("Staffel %1\$s wünschen"),
+    ALLE_STAFFELN_WUENSCHEN("Alle fehlenden Staffeln wünschen"),
+    STAFFELN_LISTE("Staffeln %1\$s"),
+    WUNSCH_TITEL_STAFFEL("%1\$s – Staffel %2\$s"),
+    WUENSCHEN("Wünschen"),
 }
 
 /** Sätze mit Mehrzahl: [eins] für genau eins, [mehr] sonst — wie `<plurals>` in Android. */
@@ -221,6 +240,8 @@ enum class TxN(val eins: String, val mehr: String) {
     SPRACHEN_ANZAHL("%1\$d Sprache", "%1\$d Sprachen"),
     QUALITAETEN_ANZAHL("%1\$d Qualität", "%1\$d Qualitäten"),
     FASSUNGEN_ANZAHL("%1\$d Fassung", "%1\$d Fassungen"),
+    FOLGEN_ANZAHL("%1\$d Folge", "%1\$d Folgen"),
+    STAFFELN_GEWUENSCHT("%1\$d Staffel gewünscht", "%1\$d Staffeln gewünscht"),
 }
 
 /** Übersetzt Kennungen in die Sprache der Oberfläche — von der App gesetzt. */

@@ -310,6 +310,34 @@ internal fun TvWuensche(client: ApiClient, onOpen: (Item) -> Unit = {}) {
         }
     }
 
+    // Fehlende Staffeln einer Serie, die schon da ist (StaffelLuecken.kt):
+    // eine nach der anderen, jede ist ein eigener Wunsch.
+    fun staffelnWuenschen(v: WunschVorschlag, nummern: List<Int>) {
+        if (nummern.isEmpty()) return
+        scope.launch {
+            var n = 0
+            var letzter: Wish? = null
+            try {
+                for (nr in nummern) {
+                    val a = withContext(Dispatchers.IO) {
+                        client.wuenschen(v.titel, v.jahr, art = "series", tmdbId = v.tmdbId.toLongOrNull(), staffel = nr)
+                    }
+                    schonDa = a.schonDa
+                    a.wunsch?.let { letzter = it; n++ }
+                }
+                fehler = null
+            } catch (e: BobcineException) {
+                fehler = e.message
+            }
+            if (n > 0) {
+                eingabe = ""
+                vorschlaege = emptyList()
+                hinweis = if (n > 1) Texte.n(TxN.STAFFELN_GEWUENSCHT, n) else letzter?.rueckmeldung
+                stand++
+            }
+        }
+    }
+
     LazyColumn(contentPadding = PaddingValues(start = 56.dp, end = 56.dp, top = 16.dp, bottom = 48.dp)) {
         item {
             Column(Modifier.padding(bottom = 24.dp)) {
@@ -327,7 +355,28 @@ internal fun TvWuensche(client: ApiClient, onOpen: (Item) -> Unit = {}) {
                     TvButton(tx(R.string.wuenschen)) { wuenschen() }
                 }
                 Spacer(Modifier.height(8.dp))
-                vorschlaege.forEach { v -> TvVorschlagZeile(client, v) { wuenschen(v) } }
+                vorschlaege.forEach { v ->
+                    TvVorschlagZeile(client, v) { wuenschen(v) }
+                    // Bei einer Serie, die schon da ist: je fehlender Staffel
+                    // „Staffel 2 wünschen", bei mehreren auch alle auf einmal.
+                    val st = v.staffeln
+                    if (v.schonDa && st != null) {
+                        st.fehlend.forEach { f ->
+                            val zusatz = listOfNotNull(f.name.takeIf { it.isNotBlank() && it != Texte.t(Tx.STAFFEL_N, f.nr) },
+                                f.folgen.takeIf { it > 0 }?.let { Texte.n(TxN.FOLGEN_ANZAHL, it) }).joinToString(" · ")
+                            val marke = f.wunsch?.text ?: if (f.schonGewuenscht) tx(R.string.wv_schon_gewuenscht) else null
+                            TvStaffelVorschlagZeile(Texte.t(Tx.STAFFEL_WUENSCHEN, f.nr), zusatz.takeIf { it.isNotEmpty() }, marke) {
+                                staffelnWuenschen(v, listOf(f.nr))
+                            }
+                        }
+                        if (st.fehlend.size > 1 && st.offen.size > 1) {
+                            TvStaffelVorschlagZeile(Texte.t(Tx.ALLE_STAFFELN_WUENSCHEN),
+                                Texte.t(Tx.STAFFELN_LISTE, StaffelLuecken.liste(st.offen.map { it.nr })), null) {
+                                staffelnWuenschen(v, st.offen.map { it.nr })
+                            }
+                        }
+                    }
+                }
                 Text(tx(R.string.der_besitzer_sieht_den_titel),
                      color = Tv.label3, fontSize = 15.sp)
                 hinweis?.let { Text(it, color = Tv.good, fontSize = 17.sp) }
@@ -348,7 +397,7 @@ internal fun TvWuensche(client: ApiClient, onOpen: (Item) -> Unit = {}) {
         val austreten = art == WunschWeg.AUSTRETEN
         TvFrage(
             titel = tx(if (austreten) R.string.nicht_mehr_wuenschen_frage else R.string.wunsch_loeschen_frage),
-            text = if (austreten) tx(R.string.wunsch_austreten_text, w.title) else tx(R.string.wunsch_loeschen_text, w.title),
+            text = if (austreten) tx(R.string.wunsch_austreten_text, w.name) else tx(R.string.wunsch_loeschen_text, w.name),
             ja = tx(if (austreten) R.string.nicht_mehr_wuenschen else R.string.loeschen),
             onNein = { weg = null },
         ) {
@@ -396,6 +445,10 @@ private fun TvVorschlagZeile(client: ApiClient, v: WunschVorschlag, onWahl: () -
                 tx(if (v.istSerie) R.string.wv_serie else R.string.wv_film), v.originaltitel)
             Text(zusatz.joinToString(" · "), color = Tv.label2, fontSize = 15.sp,
                  maxLines = 1, overflow = TextOverflow.Ellipsis)
+            // „Staffel 1 da · Staffel 2 fehlt" bei einer Serie, die schon da ist.
+            v.staffeln?.stand?.takeIf { v.schonDa && it.isNotEmpty() }?.let {
+                Text(it, color = Color.White, fontSize = 15.sp)
+            }
         }
         val marke = when {
             v.schonDa -> tx(R.string.wv_schon_da)

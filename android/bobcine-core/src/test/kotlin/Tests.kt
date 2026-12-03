@@ -66,6 +66,7 @@ fun main(args: Array<String>) {
     titelseiteTests()
     wunschTests()
     reiheFehlendTests()
+    staffelLueckenTests()
     qualitaetTests()
     specialTests()
     fassungenTests()
@@ -3099,4 +3100,47 @@ private fun abgleichWebTests() {
     pruefe("fremder offener Wunsch: nicht löschbar", fremdOffen.wegArt == null)
     val dabei = Wish.from(Json.parse("""{"id":"w","title":"T","state":"open","by":"Kim","dabei":true}"""))
     gleich("angeschlossen: austreten", WunschWeg.AUSTRETEN, dabei.wegArt)
+}
+
+// ---------------------------------------------------------------- Fehlende Staffeln
+
+private fun staffelLueckenTests() {
+    val d = ItemDetail.from(Json.parse("""{"item":{"id":"se","kind":"series","title":"Stick","year":2025},
+        "seasons":[{"id":"s1","kind":"season","title":"Staffel 1","seasonNo":1},
+                   {"id":"s0","kind":"season","title":"Specials"},
+                   {"id":"s4","kind":"season","title":"Staffel 4","seasonNo":4}],
+        "tmdbId":"500",
+        "fehlendeStaffeln":[{"staffel":2,"name":"Staffel 2","folgen":3,"datum":"2026-05-01","erschienen":true,"poster":"/api/v1/wishes/poster/w185/s2.jpg","wunsch":null},
+                            {"staffel":4,"folgen":2,"erschienen":true,"wunsch":{"id":"w1","state":"open"}},
+                            {"staffel":3,"datum":"2099-01-01","erschienen":false,"wunsch":null}],
+        "fehlendeFolgen":[{"staffel":1,"anzahl":1,"folgen":[{"nr":3,"titel":"Drei","datum":"2025-06-11","erschienen":true},
+                                                          {"nr":5,"datum":"2099-02-01","erschienen":false}]}]}"""))
+    gleich("Staffeln: Kennung der Serie", "500", d.tmdbId)
+    gleich("Staffeln: drei fehlende", 3, d.fehlendeStaffeln.size)
+    val leiste = StaffelLuecken.eintraege(d.seasons, d.fehlendeStaffeln)
+    gleich("Staffeln: Leiste nach Nummer, Specials zuletzt", listOf("s1", "fehlt:2", "fehlt:3", "s4", "s0"), leiste.map { it.id })
+    pruefe("Staffeln: leere Staffel 4 ausgegraut", leiste.first { it.id == "s4" }.fehlt?.wunsch?.id == "w1")
+    pruefe("Staffeln: Staffel 1 nicht ausgegraut", leiste.first().fehlt == null)
+    gleich("Staffeln: fehlende Staffel zur Kennung", 2, StaffelLuecken.fehltZu(d, "fehlt:2")?.staffel)
+    gleich("Staffeln: leere Staffel zur Kennung", 4, StaffelLuecken.fehltZu(d, "s4")?.staffel)
+    pruefe("Staffeln: vorhandene Staffel fehlt nicht", StaffelLuecken.fehltZu(d, "s1") == null)
+    pruefe("Staffeln: kommende nicht wünschbar", !d.fehlendeStaffeln.first { it.staffel == 3 }.wuenschbar)
+    pruefe("Staffeln: kommende nennt das Datum", d.fehlendeStaffeln.first { it.staffel == 3 }.hinweis.contains("2099"))
+
+    val folgen = listOf(titel("e1", "episode", "Eins", 1, 1), titel("e2", "episode", "Zwei", 1, 2), titel("e4", "episode", "Vier", 1, 4))
+    val zeilen = StaffelLuecken.folgenMitLuecken(folgen, 1, d.fehlendeFolgen)
+    gleich("Staffeln: fehlende Folgen an ihrem Platz", listOf("folge:e1", "folge:e2", "fehlt:3", "folge:e4", "fehlt:5"),
+           zeilen.map { it.schluessel })
+    gleich("Staffeln: andere Staffel ohne Lücken", 3, StaffelLuecken.folgenMitLuecken(folgen, 2, d.fehlendeFolgen).size)
+
+    gleich("Staffeln: Liste kurz", "1–3, 5", StaffelLuecken.liste(listOf(5, 2, 1, 3)))
+    gleich("Staffeln: zwei nebeneinander", "1, 2", StaffelLuecken.liste(listOf(1, 2)))
+    val v = WunschVorschlag.from(Json.parse("""{"art":"series","titel":"Stick","jahr":2025,"tmdbId":"500","schonDa":true,"itemId":"se",
+        "schonGewuenscht":false,"staffeln":{"vorhanden":[1],"fehlend":[{"nr":2,"folgen":3,"schonGewuenscht":true}],"kommend":[{"nr":3}]}}"""))
+    gleich("Staffeln: Stand im Vorschlag", "Staffel 1 da · Staffel 2 fehlt · Staffel 3 angekündigt", v.staffeln?.stand)
+    pruefe("Staffeln: schon gewünscht", v.staffeln?.fehlend?.first()?.schonGewuenscht == true)
+    val w = Wish.from(Json.parse("""{"id":"w","title":"Stick","year":2025,"state":"open","staffel":2}"""))
+    gleich("Staffeln: Name des Wunschs", "Stick – Staffel 2 (2025)", w.titelZeile)
+    val alt = ItemDetail.from(Json.parse("""{"item":{"id":"x","kind":"series","title":"Alt"}}"""))
+    pruefe("Staffeln: älterer Server ohne Felder", alt.fehlendeStaffeln.isEmpty() && alt.tmdbId == null)
 }
