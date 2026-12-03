@@ -157,7 +157,11 @@ func (s *Store) ScanErgebnisSetzen(ctx context.Context, libraryID string, e Scan
 	if err != nil {
 		return err
 	}
-	_, err = s.db.ExecContext(ctx,
+	// Ohne Stand: Wann zuletzt geprüft wurde, zeigt nur die Verwaltung
+	// (frisch bei jedem Aufruf). Ein Durchlauf ohne Änderung soll keine
+	// gemerkte Startseite und keinen Zwischenspeicher der Mediathek
+	// ungültig machen.
+	_, err = s.db.ExecContext(OhneStand(ctx),
 		`UPDATE library SET last_result = ?, scanned_at = ? WHERE id = ?`,
 		string(raw), e.At.Unix(), libraryID)
 	return err

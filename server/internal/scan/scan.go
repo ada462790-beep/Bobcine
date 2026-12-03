@@ -1929,6 +1929,12 @@ func (s *Scanner) fillFromProbe(ctx context.Context, f *store.MediaFile) {
 		// Ohne FFmpeg bleiben wenigstens die Untertitel daneben nicht liegen.
 		if alt != nil {
 			altBehalten(f, &alt.Datei)
+			// Unverändert, dieselben Untertitel daneben: nichts neu
+			// schreiben (dateiSchreiben schreibt sonst die Spuren jedes Mal).
+			if alt.Gelesen && alt.Datei.SizeBytes == f.SizeBytes && alt.Datei.MTime == f.MTime &&
+				gleichePfade(alt.Daneben, daneben) {
+				return
+			}
 		}
 		f.Spuren = SpurenFuerStore(daneben)
 		f.Kapitel = []store.Chapter{}

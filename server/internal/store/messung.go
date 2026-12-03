@@ -262,6 +262,32 @@ func standWeiter(a standArt) {
 	}
 }
 
+// hatGeaendert: Hat eine schreibende Anweisung wirklich eine Zeile
+// angefasst? Ein UPDATE oder DELETE, dessen WHERE nichts trifft, ein
+// INSERT OR IGNORE, das nichts einfügt, ändert nichts, was eine Seite
+// zeigt — rückte aber früher Stand und StandMediathek weiter. Ein
+// nächtlicher Durchlauf ohne jede Änderung („leere Folgen entfernen",
+// „Verfügbarkeit nachführen", Reihen bilden) machte so alle gemerkten
+// Antworten und Zwischenspeicher ungültig, und am Morgen rechnete die
+// Startseite auf kalten Platten neu. Andere Anweisungen (CREATE, ALTER,
+// PRAGMA … = …) zählen wie bisher.
+func hatGeaendert(q string, res driver.Result) bool {
+	if res == nil {
+		return true
+	}
+	t := strings.TrimLeft(q, " \t\r\n(")
+	if len(t) < 6 {
+		return true
+	}
+	switch strings.ToUpper(t[:6]) {
+	case "INSERT", "UPDATE", "DELETE", "REPLAC":
+	default:
+		return true
+	}
+	n, err := res.RowsAffected()
+	return err != nil || n > 0
+}
+
 // schreibend: grob, ob eine Anweisung schreibt. SELECT, PRAGMA (lesend)
 // und EXPLAIN zählen nicht; im Zweifel zählt es — ein Zwischenspeicher
 // wird dann eben einmal zu oft verworfen.
@@ -274,8 +300,9 @@ func schreibend(q string) bool {
 	case "SELECT", "EXPLAI":
 		return false
 	case "PRAGMA":
-		// PRAGMA user_version = 3 schreibt; PRAGMA table_info(…) nicht.
-		return strings.Contains(q, "=")
+		// PRAGMA user_version = 3 schreibt; PRAGMA table_info(…) nicht,
+		// und PRAGMA analysis_limit = 0 stellt nur die Verbindung ein.
+		return strings.Contains(q, "=") && !strings.Contains(strings.ToLower(q), "analysis_limit")
 	}
 	// Mit vorangestelltem CTE: schreibend nur, wenn ein INSERT, UPDATE
 	// oder DELETE darin steht.
@@ -429,7 +456,7 @@ func (c *messConn) ExecContext(ctx context.Context, q string, args []driver.Name
 	d := time.Since(start)
 	m := messungVon(ctx)
 	m.zaehlen(d)
-	if err == nil && zaehltFuerStand(ctx, q) {
+	if err == nil && zaehltFuerStand(ctx, q) && hatGeaendert(q, res) {
 		a := standArtVon(ctx, q)
 		if c.txBeginn.IsZero() {
 			standWeiter(a)

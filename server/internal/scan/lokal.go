@@ -57,6 +57,18 @@ type lokalLauf struct {
 	ordner       map[string]*lokal.Ordner
 	// eigen: Gehört der Ordner einem Film allein? (je Ordner einmal)
 	eigen map[string]bool
+	// nfoGelesen: Titel, deren NFO dieser Durchlauf schon behandelt hat.
+	// Ein Film mit zwei Fassungen oder Teilen („… - 1080p.nfo" und
+	// „… - 2160p.nfo") hat zwei NFOs für denselben Titel; früher las jeder
+	// Durchlauf beide, die zweite ersetzte die erste, und beim nächsten
+	// Mal war es umgekehrt — jede Nacht „aktualisiert", der Titel neu
+	// geschrieben und, wenn die Kennungen darin verschieden waren, neu
+	// bei TMDb nachgeschlagen.
+	nfoGelesen map[string]bool
+	// bildGelesen: dasselbe für Bilder, je Titel und Art („poster" der
+	// 1080p- und der 2160p-Fassung) — sonst kopierte jeder Durchlauf das
+	// Poster neu, und alle verkleinerten Fassungen davon wurden ungültig.
+	bildGelesen map[string]bool
 }
 
 func (s *Scanner) lokalLauf(ctx context.Context, lib store.Library) *lokalLauf {
@@ -82,7 +94,7 @@ func (s *Scanner) lokalLauf(ctx context.Context, lib store.Library) *lokalLauf {
 	}
 	return &lokalLauf{s: s, lib: lib, bevorzugen: meta.NFOBevorzugt(ctx, s.st),
 		quelleBereit: bereit,
-		ordner:       map[string]*lokal.Ordner{}, eigen: map[string]bool{}}
+		ordner:       map[string]*lokal.Ordner{}, eigen: map[string]bool{}, nfoGelesen: map[string]bool{}, bildGelesen: map[string]bool{}}
 }
 
 func (l *lokalLauf) dir(p string) *lokal.Ordner {
@@ -217,11 +229,25 @@ func (l *lokalLauf) nfo(ctx context.Context, id, pfad string) {
 	if pfad == "" {
 		return
 	}
+	if l.nfoGelesen[id] {
+		return
+	}
+	alt, hatte := st.LokaleNFOZu(ctx, id)
+	// Hat der Titel schon eine NFO aus demselben Ordner, die noch da ist
+	// (die einer anderen Fassung oder eines anderen Teils), bleibt es bei
+	// ihr — gleich, welche Datei der Durchlauf zuerst sieht.
+	if hatte && alt.Pfad != pfad && filepath.Dir(alt.Pfad) == filepath.Dir(pfad) {
+		if _, err := os.Stat(alt.Pfad); err == nil {
+			pfad = alt.Pfad
+		}
+	}
 	info, err := os.Stat(pfad)
 	if err != nil {
 		return
 	}
-	alt, hatte := st.LokaleNFOZu(ctx, id)
+	if l.nfoGelesen != nil {
+		l.nfoGelesen[id] = true
+	}
 	// Unverändert — ausser die Daten stammen aus der Zeit vor der Quelle
 	// der Bewertung (lokal.NFO.BewertungQuelle): dann einmal neu lesen.
 	if hatte && alt.Pfad == pfad && alt.MTime == info.ModTime().Unix() && strings.Contains(alt.Daten, `"bewertungQuelle"`) {
@@ -233,6 +259,14 @@ func (l *lokalLauf) nfo(ctx context.Context, id, pfad string) {
 		return
 	}
 	daten, _ := json.Marshal(n)
+	if hatte && alt.Daten == string(daten) {
+		// Nur das Änderungsdatum ist neu (Emby, Kodi oder tinyMediaManager
+		// schreiben ihre NFOs beim Auffrischen neu, mit gleichem Inhalt):
+		// Datum merken, damit sie nicht jedes Mal gelesen wird — sonst
+		// nichts. Kein „aktualisiert", kein neues Schreiben des Titels.
+		_ = st.LokaleNFOSetzen(store.OhneStand(ctx), id, store.LokaleNFO{Pfad: pfad, MTime: info.ModTime().Unix(), Daten: alt.Daten})
+		return
+	}
 	if err := st.LokaleNFOSetzen(ctx, id, store.LokaleNFO{Pfad: pfad, MTime: info.ModTime().Unix(), Daten: string(daten)}); err != nil {
 		return
 	}
@@ -430,12 +464,26 @@ func (l *lokalLauf) bilder(ctx context.Context, id string, bilder map[string]str
 		if InDatenordner(pfad) {
 			continue
 		}
+		if l.bildGelesen[id+"\x00"+art] {
+			continue
+		}
+		alt, hatte := l.s.st.LokalesBildZu(ctx, id, art)
+		// Wie bei der NFO: Ein Bild aus demselben Ordner, das noch da ist,
+		// bleibt das Bild des Titels.
+		if hatte && alt.Pfad != pfad && filepath.Dir(alt.Pfad) == filepath.Dir(pfad) {
+			if i, err := os.Stat(alt.Pfad); err == nil && i.Mode().IsRegular() {
+				pfad = alt.Pfad
+			}
+		}
 		info, err := os.Stat(pfad)
 		if err != nil || !info.Mode().IsRegular() || info.Size() > 20<<20 {
 			continue
 		}
+		if l.bildGelesen != nil {
+			l.bildGelesen[id+"\x00"+art] = true
+		}
 		jetzt := store.LokalesBild{Pfad: pfad, MTime: info.ModTime().Unix(), Groesse: info.Size()}
-		if alt, ok := l.s.st.LokalesBildZu(ctx, id, art); ok && alt == jetzt {
+		if hatte && alt == jetzt {
 			continue
 		}
 		name := fmt.Sprintf("%s-%s-lokal%s", id, art, strings.ToLower(filepath.Ext(pfad)))
