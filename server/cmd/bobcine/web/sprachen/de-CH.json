@@ -222,6 +222,10 @@
   "one": "{n} Datei in MKV umwandeln?",
   "other": "Alle {n} Dateien in MKV umwandeln?"
  },
+ "Alle {n} {format}-Dateien in MKV umwandeln?": {
+  "one": "{n} {format}-Datei in MKV umwandeln?",
+  "other": "Alle {n} {format}-Dateien in MKV umwandeln?"
+ },
  "Umwandeln beendet – {n} Dateien gescheitert.": {
   "one": "Umwandeln beendet – {n} Datei gescheitert.",
   "other": "Umwandeln beendet – {n} Dateien gescheitert."

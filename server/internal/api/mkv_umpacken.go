@@ -292,10 +292,12 @@ func (s *Server) adminMkvAbbrechen(w http.ResponseWriter, r *http.Request) {
 // adminMkvUmwandeln: POST /admin/cleanup/mkv.
 func (s *Server) adminMkvUmwandeln(w http.ResponseWriter, r *http.Request) {
 	var in struct {
-		FileIDs  []string `json:"fileIds"`
-		ItemID   string   `json:"itemId"`
-		Alle     bool     `json:"alle"`
-		Original string   `json:"original"`
+		FileIDs []string `json:"fileIds"`
+		ItemID  string   `json:"itemId"`
+		Alle    bool     `json:"alle"`
+		// Endung: mit alle nur dieses Format („Alle AVI umwandeln“), z. B. ".avi".
+		Endung   string `json:"endung"`
+		Original string `json:"original"`
 	}
 	if !readJSON(w, r, &in) {
 		return
@@ -311,6 +313,14 @@ func (s *Server) adminMkvUmwandeln(w http.ResponseWriter, r *http.Request) {
 	}
 	if s.ff == nil || !s.ff.Available() {
 		fail(w, http.StatusServiceUnavailable, "ohne FFmpeg geht das nicht")
+		return
+	}
+	in.Endung = strings.ToLower(strings.TrimSpace(in.Endung))
+	if in.Endung != "" && !strings.HasPrefix(in.Endung, ".") {
+		in.Endung = "." + in.Endung
+	}
+	if in.Endung != "" && (!in.Alle || !umpacken.Endungen[in.Endung]) {
+		fail(w, http.StatusBadRequest, "endung nur zusammen mit alle und einem bekannten Format")
 		return
 	}
 	if len(in.FileIDs) > 0 && (in.Alle || in.ItemID != "") || len(in.FileIDs) > 10000 {
@@ -353,7 +363,15 @@ func (s *Server) adminMkvUmwandeln(w http.ResponseWriter, r *http.Request) {
 		for _, d := range alle {
 			// „Alle umwandeln" lässt MP4/M4V aus (umpacken.InAllen); wer
 			// beim Titel ausdrücklich umwandelt, bekommt alle.
-			if in.ItemID != "" || umpacken.InAllen(umpacken.Endung(d.Pfad)) {
+			e := umpacken.Endung(d.Pfad)
+			if in.Endung != "" {
+				// Ein Format ausdrücklich gewählt: genau dieses, auch MP4.
+				if e == in.Endung {
+					dateien = append(dateien, d)
+				}
+				continue
+			}
+			if in.ItemID != "" || umpacken.InAllen(e) {
 				dateien = append(dateien, d)
 			}
 		}

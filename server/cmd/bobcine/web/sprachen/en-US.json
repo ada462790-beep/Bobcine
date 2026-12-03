@@ -61,6 +61,12 @@
   "one": "Convert {n} file to MKV?",
   "other": "Convert all {n} files to MKV?"
  },
+ "Alle {format} umwandeln ({n})": "Convert all {format} ({n})",
+ "Alle {n} {format}-Dateien in MKV umwandeln?": {
+  "one": "Convert {n} {format} file to MKV?",
+  "other": "Convert all {n} {format} files to MKV?"
+ },
+ "Eine Datei nach der anderen, im Hintergrund und mit niedriger Priorität. Jede MKV ersetzt ihre Original-Datei in der Mediathek. Andere Formate bleiben, wie sie sind.": "One file after another, in the background at low priority. Each MKV replaces its original file in the library. Other formats stay as they are.",
  "Alles": "All",
  "Alles mit {name}": "Everything with {name}",
  "Alles, was seither geändert wurde – neue Profile, Einladungen, Einstellungen, Bewertungen und wer wo im Film stand –, geht verloren. Bobcine startet dafür neu; laufende Wiedergaben brechen ab.": "Everything changed since then – new profiles, invitations, settings, ratings and where everyone was in a film – will be lost. Bobcine restarts to do this; anything playing will stop.",

@@ -6762,7 +6762,9 @@ function mkvKopf(d, st) {
     ${laeuft ? `<span class="t-caption c-2" aria-live="polite">${esc(stand)}</span>
       <button class="btn btn-pill zeilen-knopf" data-mkv-abbrechen>${tr('Abbrechen')}</button>`
       : zahl ? `<button class="btn btn-pill btn-pill--fill zeilen-knopf" data-mkv-alle>${tr('Alle umwandeln ({n})', { n: zahl })}</button>` : ''}
-  </div>`;
+  </div>
+  ${!laeuft && (d?.formate || []).length > 1 ? `<div class="auslass-tat-zeile mkv-formate">${(d.formate || []).map(f =>
+    `<button class="btn btn-pill zeilen-knopf" data-mkv-format="${esc(f.endung)}">${tr('Alle {format} umwandeln ({n})', { format: esc(mkvFormatName(f.endung)), n: f.anzahl })}</button>`).join('')}</div>` : ''}`;
 }
 function mkvAbschnitt(d) {
   if (!d || !voll() || !(d.dateien || []).length) return '';
@@ -8109,6 +8111,14 @@ app.addEventListener('click', async e => {
     const n = (S.data?.mkv?.formate || []).filter(f => f.inAllen).reduce((a, f) => a + f.anzahl, 0);
     if (await mkvStarten({ alle: true }, tr('Alle {n} Dateien in MKV umwandeln?', { n }),
       tr('Eine Datei nach der anderen, im Hintergrund und mit niedriger Priorität – das kann Stunden dauern. Jede MKV ersetzt ihre Original-Datei in der Mediathek. MP4 und M4V bleiben, wie sie sind.'))) mkvBeobachten();
+    return;
+  }
+  if ((n = hit('data-mkv-format'))) {
+    const endung = n.dataset.mkvFormat;
+    const f = (S.data?.mkv?.formate || []).find(x => x.endung === endung);
+    const format = mkvFormatName(endung), anzahl = f?.anzahl || 0;
+    if (await mkvStarten({ alle: true, endung }, tr('Alle {n} {format}-Dateien in MKV umwandeln?', { n: anzahl, format }),
+      tr('Eine Datei nach der anderen, im Hintergrund und mit niedriger Priorität. Jede MKV ersetzt ihre Original-Datei in der Mediathek. Andere Formate bleiben, wie sie sind.'))) mkvBeobachten();
     return;
   }
   if (hit('data-mkv-abbrechen')) {

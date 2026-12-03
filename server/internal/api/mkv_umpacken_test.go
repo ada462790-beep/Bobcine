@@ -313,6 +313,30 @@ func TestMkvAlleOhneMP4UndRechte(t *testing.T) {
 	}
 }
 
+// „Alle VOB umwandeln“: nur dieses Format, die AVI bleibt.
+func TestMkvAlleEinesFormats(t *testing.T) {
+	h := newHarness(t)
+	_, avi := altFilm(t, h, "Eins (2006)", ".avi", "-c:v", "mpeg4", "-c:a", "libmp3lame")
+	_, vob := altFilm(t, h, "Drei (2008)", ".vob", "-c:v", "mpeg2video", "-c:a", "mp2")
+	for _, falsch := range []string{`{"endung":"vob"}`, `{"alle":true,"endung":".exe"}`} {
+		if resp, _ := h.do("POST", "/api/v1/admin/cleanup/mkv", falsch, h.tok); resp.StatusCode != http.StatusBadRequest {
+			t.Errorf("%s: %d", falsch, resp.StatusCode)
+		}
+	}
+	mkvStarten(t, h, `{"alle":true,"endung":"VOB"}`)
+	if z := mkvWarten(t, h, vob.ID); z.Ergebnis != "fertig" {
+		t.Fatalf("VOB: %+v", z)
+	}
+	if !gibtEs(avi.Path) {
+		t.Error("AVI wurde mit „Alle VOB“ umgewandelt")
+	}
+	for _, e := range mkvStandLesen(t, h).Ergebnisse {
+		if e.FileID == avi.ID {
+			t.Error("AVI in den Ergebnissen")
+		}
+	}
+}
+
 // Nach einem Absturz liegt die halbe MKV noch da: Der Start räumt sie
 // weg — aber nur sie, nie eine andere Datei aus dem Vermerk.
 func TestMkvVerwaisteAufraeumen(t *testing.T) {
