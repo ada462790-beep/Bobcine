@@ -235,8 +235,12 @@ struct CollectionView: View {
             // Auflösen dürfen Besitzer und Mitverwalter — sie pflegen die
             // Mediathek. Das gehört zur Verwaltung, also nur am Mac; für
             // alle anderen bleibt der Platz leer.
-            ToolbarItem(placement: .primaryAction) {
-                if session.verwaltungHier {
+            // Das `if` steht ausserhalb des ToolbarItem: ein leeres Item in
+            // der Leiste liess am iPhone die Navigationsleiste beim Öffnen
+            // der Reihe endlos neu auslegen (Hauptfaden voll, Rundgang im
+            // Simulator lief in die Zeitüberschreitung).
+            if session.verwaltungHier {
+                ToolbarItem(placement: .primaryAction) {
                     Menu {
                         Button("Reihe auflösen", role: .destructive) { confirmDissolve = true }
                     } label: {
