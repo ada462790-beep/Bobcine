@@ -301,13 +301,15 @@ jobs:
         run: |
           mkdir -p "$GITHUB_WORKSPACE/fotos/iphone"
           # Hängt die App („main thread busy"), zeigen Stichproben, woran:
-          # alle 30 Sekunden eine, solange der Rundgang läuft (höchstens 40).
+          # alle 20 Sekunden eine, solange der Rundgang läuft (höchstens 60).
           # Nach dem Prozessnamen, nicht über die Befehlszeile: der hängen die
           # UI-Tests Startargumente an (-AppleLanguages …), daran scheiterte
           # das frühere Muster mit „…/Bobcine.app/Bobcine$".
-          ( for i in $(seq -w 40); do sleep 30
+          # Jede Stichprobe im Hintergrund: eine einzelne dauerte auf dem
+          # Intel-Mac Minuten und hielt sonst die nächsten auf.
+          ( for i in $(seq -w 60); do sleep 20
               p=$(pgrep -x Bobcine | head -1)
-              [ -n "$p" ] && sample "$p" 2 -file "$GITHUB_WORKSPACE/fotos/iphone/stichprobe-$i.txt" >/dev/null 2>&1
+              [ -n "$p" ] && sample "$p" 1 -file "$GITHUB_WORKSPACE/fotos/iphone/stichprobe-$i-$(date +%H%M%S).txt" >/dev/null 2>&1 &
             done ) &
           waechter=$!
           TEST_RUNNER_SIM_FOTOS="$GITHUB_WORKSPACE/fotos/iphone" \
@@ -323,13 +325,15 @@ jobs:
         run: |
           mkdir -p "$GITHUB_WORKSPACE/fotos/ipad"
           # Hängt die App („main thread busy"), zeigen Stichproben, woran:
-          # alle 30 Sekunden eine, solange der Rundgang läuft (höchstens 40).
+          # alle 20 Sekunden eine, solange der Rundgang läuft (höchstens 60).
           # Nach dem Prozessnamen, nicht über die Befehlszeile: der hängen die
           # UI-Tests Startargumente an (-AppleLanguages …), daran scheiterte
           # das frühere Muster mit „…/Bobcine.app/Bobcine$".
-          ( for i in $(seq -w 40); do sleep 30
+          # Jede Stichprobe im Hintergrund: eine einzelne dauerte auf dem
+          # Intel-Mac Minuten und hielt sonst die nächsten auf.
+          ( for i in $(seq -w 60); do sleep 20
               p=$(pgrep -x Bobcine | head -1)
-              [ -n "$p" ] && sample "$p" 2 -file "$GITHUB_WORKSPACE/fotos/ipad/stichprobe-$i.txt" >/dev/null 2>&1
+              [ -n "$p" ] && sample "$p" 1 -file "$GITHUB_WORKSPACE/fotos/ipad/stichprobe-$i-$(date +%H%M%S).txt" >/dev/null 2>&1 &
             done ) &
           waechter=$!
           TEST_RUNNER_SIM_FOTOS="$GITHUB_WORKSPACE/fotos/ipad" \

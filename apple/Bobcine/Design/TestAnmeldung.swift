@@ -7,6 +7,9 @@
 #if DEBUG
 import Foundation
 import BobcineKit
+#if os(iOS)
+import UIKit
+#endif
 
 /// Nur in Debug-Bauten und nur für die UI-Tests des Simulator-Ablaufs
 /// (.github/workflows/simulator.yml): Stehen Server, Name und Passwort in
@@ -27,6 +30,13 @@ enum TestAnmeldung {
         let roh = ProcessInfo.processInfo.environment
         func wert(_ name: String) -> String? { roh["BOBCINE_TEST_" + name] ?? roh["BOBINE_TEST_" + name] ?? roh["LUMEN_TEST_" + name] }
         guard let adresse = wert("SERVER"), !adresse.isEmpty else { return false }
+        #if os(iOS)
+        // Im Rundgang ohne Übergangsanimationen: Auf dem Intel-Mac der CI
+        // rechnet der Simulator alles ohne Grafikkarte, jede Animation
+        // hielt den Hauptfaden zusätzlich besetzt, und XCTest wartete nach
+        // jedem Tipp auf ihr Ende.
+        UIView.setAnimationsEnabled(false)
+        #endif
         let name = wert("NAME") ?? "Admin"  // sprache: fest
         let geheim = wert("PASSWORT") ?? ""
         await session.useServer(address: adresse)
