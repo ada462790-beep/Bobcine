@@ -1228,6 +1228,11 @@ data class HomeRow(val key: String, val title: String, val wide: Boolean, val it
             wide = j["wide"].bool ?: false,
             items = j["items"].list.map { Item.from(it) },
         )
+
+        /** Wie viele Reihen vor den Filmreihen stehen: die erste — und steht
+         *  „Für dich" gleich unter „Weiterschauen", beide (app.js: vorDenFilmreihen). */
+        fun vorDenFilmreihen(rows: List<HomeRow>): Int =
+            if (rows.size >= 2 && rows[0].key == "resume" && rows[1].key == "fuerdich") 2 else 1
     }
 }
 

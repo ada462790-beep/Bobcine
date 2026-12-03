@@ -57,6 +57,9 @@ type Store struct {
 	// ihre Serie (fortschritt_abbild.go).
 	abbilder abbildSpeicher
 	baumMerk baumSpeicher
+	// merkmale: Genres, Personen und Reihen je Titel für die Empfehlungen,
+	// bis sich die Mediathek ändert (empfehlungen.go).
+	merkmale merkmalSpeicher
 	// reihenMerk: alle Filmreihen samt Filmen, bis sich die Mediathek
 	// ändert (reihen.go).
 	reihenMerk reihenSpeicher

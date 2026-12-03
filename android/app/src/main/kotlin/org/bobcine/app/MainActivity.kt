@@ -1156,7 +1156,7 @@ private fun HomeScreen(model: BobcineViewModel, liste: androidx.compose.foundati
         // sprengen — „Zufällig" ist dafür nicht gefeit.
         gefuellt.forEachIndexed { i, row ->
             item(key = "reihe:" + row.key) { Reihenzeile(model, row.title, row.items, onOpen) }
-            if (i == 0 && reihen.isNotEmpty()) {
+            if (i == HomeRow.vorDenFilmreihen(gefuellt) - 1 && reihen.isNotEmpty()) {
                 item(key = "bobcine:filmreihen") {
                     Column(Modifier.padding(bottom = 22.dp)) {
                         Row(Modifier.padding(start = 16.dp, bottom = 10.dp).clickableRow(onReihen),

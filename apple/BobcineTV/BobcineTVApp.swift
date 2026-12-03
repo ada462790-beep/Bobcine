@@ -277,8 +277,9 @@ struct TVHomeView: View {
                     // Ein Klick öffnet die Titelseite; wer gleich schauen
                     // will, drückt lang und wählt „Abspielen".
                     // Wie im Browser: die erste Reihe des Servers, dann die
-                    // Filmreihen, dann der Rest.
-                    ForEach(rows.prefix(1)) { row in
+                    // Filmreihen, dann der Rest („Für dich" bleibt unter
+                    // Weiterschauen).
+                    ForEach(rows.prefix(Startseite.vorDenFilmreihen(rows))) { row in
                         TVRail(title: row.title, items: row.items, focused: $focused, menu: { item in
                             tvKartenMenue(item, session: session) { playing = $0 }
                         })
@@ -286,7 +287,7 @@ struct TVHomeView: View {
                     if !reihen.isEmpty {
                         TVReihenRail(reihen: reihen)
                     }
-                    ForEach(rows.dropFirst()) { row in
+                    ForEach(rows.dropFirst(Startseite.vorDenFilmreihen(rows))) { row in
                         TVRail(title: row.title, items: row.items, focused: $focused, menu: { item in
                             tvKartenMenue(item, session: session) { playing = $0 }
                         })

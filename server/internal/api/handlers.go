@@ -1167,6 +1167,42 @@ func (s *Server) home(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	// Persönliche Empfehlungen (empfehlungen.go): „Für dich" gleich nach
+	// Weiterschauen, „Weil du … geschaut hast" weiter unten verteilt.
+	var weil []rohReihe
+	if empf := s.empfehlungen(r, q); len(empf) > 0 {
+		if titel, err := s.empfehlungsTitel(r.Context(), q, empf); err == nil {
+			spr := s.wirksameSprache(r.Context(), acc.ID)
+			for _, e := range empf {
+				its := make([]store.Item, 0, len(e.ids))
+				for _, id := range e.ids {
+					if it, ok := titel[id]; ok {
+						its = append(its, it)
+					}
+				}
+				if len(its) < empfehlungMindestens {
+					continue
+				}
+				if e.key == "fuerdich" {
+					roh = append(roh, rohReihe{key: e.key, title: tr(w, "Für dich"), items: its})
+					continue
+				}
+				anlass, ok := titel[e.anlass]
+				if !ok {
+					continue // nicht mehr sichtbar: kein Titel auf der Startseite
+				}
+				weil = append(weil, rohReihe{key: e.key,
+					title: tr(w, "Weil du {titel} geschaut hast", "titel", standardTitel(spr, &anlass)), items: its})
+			}
+		}
+	}
+	weilEinfuegen := func() {
+		if len(weil) > 0 {
+			roh = append(roh, weil[0])
+			weil = weil[1:]
+		}
+	}
+
 	add := func(key, title string, sort string, kinds []string, wide bool) {
 		nq := q
 		nq.Sort, nq.Kinds, nq.Limit = sort, kinds, 20
@@ -1177,6 +1213,7 @@ func (s *Server) home(w http.ResponseWriter, r *http.Request) {
 		roh = append(roh, rohReihe{key: key, title: tr(w, title), wide: wide, items: its})
 	}
 	add("new", "Neu dazugekommen", "added", nil, false)
+	weilEinfuegen()
 
 	// Noch nicht angefangen: alles, wozu dieses Konto keinen Stand hat.
 	angefangen, _ := s.st.AngefangeneIDs(r.Context(), acc.ID)
@@ -1226,6 +1263,8 @@ func (s *Server) home(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
+
+	weilEinfuegen()
 
 	// Nochmal ansehen: was dieses Konto zu Ende gesehen hat.
 	if ids, err := s.st.FertigeIDs(r.Context(), acc.ID, 20); err == nil && len(ids) > 0 {

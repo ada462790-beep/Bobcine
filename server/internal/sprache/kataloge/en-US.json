@@ -388,5 +388,7 @@
   "Dieser Schlüssel ist für eine neuere Fassung von Bobcine. Bitte zuerst aktualisieren.": "This key is for a newer version of Bobcine. Please update first.",
   "Dieser Schlüssel gehört zu einem anderen Server.": "This key belongs to a different server.",
   "Dieser Schlüssel ist abgelaufen.": "This key has expired.",
-  "Der eingebaute Prüfschlüssel fehlt oder ist beschädigt. Bitte Bobcine neu installieren.": "The built-in verification key is missing or damaged. Please reinstall Bobcine."
+  "Der eingebaute Prüfschlüssel fehlt oder ist beschädigt. Bitte Bobcine neu installieren.": "The built-in verification key is missing or damaged. Please reinstall Bobcine.",
+  "Für dich": "For You",
+  "Weil du {titel} geschaut hast": "Because You Watched {titel}"
 }
