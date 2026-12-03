@@ -21,9 +21,17 @@ import (
 	"bobcine/internal/store"
 )
 
-func init() { fehlerCodes[schonDaText] = "schon_da" }
+func init() {
+	fehlerCodes[schonDaText] = "schon_da"
+	fehlerCodes[schonDaStaffelText] = "schon_da"
+}
 
-const schonDaText = "„{titel}“ steht schon in der Bibliothek."
+const (
+	schonDaText = "„{titel}“ steht schon in der Bibliothek."
+	// Ein Wunsch für eine Staffel, von der schon Folgen da sind
+	// (serie_fehlend.go).
+	schonDaStaffelText = "Staffel {staffel} von „{titel}“ steht schon in der Bibliothek."
+)
 
 // wunschSchonDa: true, wenn der gewünschte Titel schon in einer
 // Bibliothek steht, die dieses Profil sieht — dann ist die Antwort
@@ -47,6 +55,14 @@ func (s *Server) wunschSchonDa(w http.ResponseWriter, r *http.Request, d store.W
 	if id == "" {
 		return false
 	}
+	// Ein Wunsch für eine Staffel: schon da ist er erst, wenn eine Folge
+	// dieser Staffel da ist — die Serie allein reicht nicht.
+	if d.Staffel > 0 {
+		b, err := s.st.SerieBestandVon(ctx, d.TMDbID)
+		if err != nil || !b.HatStaffel(d.Staffel) {
+			return false
+		}
+	}
 	it, err := s.st.Item(ctx, id)
 	if err != nil || it == nil {
 		return false
@@ -56,13 +72,18 @@ func (s *Server) wunschSchonDa(w http.ResponseWriter, r *http.Request, d store.W
 	if it.Year > 0 {
 		name += " (" + strconv.Itoa(it.Year) + ")"
 	}
+	satz := tr(w, schonDaText, "titel", name)
+	if d.Staffel > 0 {
+		satz = tr(w, schonDaStaffelText, "titel", name, "staffel", strconv.Itoa(d.Staffel))
+	}
 	writeJSON(w, http.StatusConflict, map[string]any{
-		"error":  satzAnfang(tr(w, schonDaText, "titel", name)),
-		"code":   "schon_da",
-		"itemId": it.ID,
-		"titel":  titel,
-		"jahr":   it.Year,
-		"art":    it.Kind,
+		"error":   satzAnfang(satz),
+		"code":    "schon_da",
+		"itemId":  it.ID,
+		"titel":   titel,
+		"jahr":    it.Year,
+		"art":     it.Kind,
+		"staffel": d.Staffel,
 	})
 	return true
 }

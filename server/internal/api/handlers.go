@@ -952,6 +952,8 @@ func (s *Server) item(w http.ResponseWriter, r *http.Request) {
 		seasons, _ := s.st.Children(r.Context(), it.ID)
 		s.standardTitelSetzen(r, seasons)
 		body["seasons"] = seasons
+		// Fehlende Staffeln und Folgen nach TMDb (serie_fehlend.go).
+		s.serieFehlendErgaenzen(r, it, body)
 	}
 	if it.Kind == "movie" {
 		if rh := s.reiheZumTitel(r, it.ID); rh != nil {

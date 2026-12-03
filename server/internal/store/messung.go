@@ -179,11 +179,13 @@ var privateTabellen = map[string]bool{
 // die sie bei jedem Aufruf frisch ausrechnet; ob sich eine Reihe mit einem
 // Film zeigt, merkt sich die API nach ReiheTMDbStand (api/reihe_einzeln.go).
 // film_sammlung (Sammlung je Film): Die Reihen im Speicher richten sich
-// nach FilmSammlungStand (film_sammlung.go).
+// nach FilmSammlungStand (film_sammlung.go). serie_tmdb (Staffeln einer
+// Serie bei TMDb) rechnen die Seite der Serie und die Vorschläge beim
+// Wünschen bei jedem Aufruf frisch (serie_fehlend.go).
 var nebenTabellen = map[string]bool{
 	"vorspann_erkannt": true, "untertitel_versuch": true, "setting": true,
 	"wish": true, "wish_dabei": true, "notice": true, "person_info": true, "log_line": true,
-	"reihe_tmdb": true, "film_sammlung": true,
+	"reihe_tmdb": true, "film_sammlung": true, "serie_tmdb": true,
 }
 
 // zielTabelle: die Tabelle, in die eine schreibende Anweisung schreibt

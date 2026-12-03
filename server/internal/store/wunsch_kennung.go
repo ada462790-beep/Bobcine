@@ -23,6 +23,7 @@ import (
 	"database/sql"
 	"errors"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -68,6 +69,9 @@ type WunschDaten struct {
 	IMDbID        string
 	Originaltitel string
 	PosterPfad    string
+	// Staffel: der Wunsch gilt dieser Staffel einer Serie (nur mit Art
+	// „series" und TMDb-Kennung, serie_fehlend.go); 0 = der ganze Titel.
+	Staffel int
 }
 
 func (d WunschDaten) mitKennung() bool { return d.TMDbID != "" || d.IMDbID != "" }
@@ -111,9 +115,9 @@ func (s *Store) WunschAnlegen(ctx context.Context, accountID string, d WunschDat
 		tag := heute()
 		id = newID("w")
 		if _, err := t.ExecContext(ctx,
-			`INSERT INTO wish (id, account_id, title, year, state, created_at, updated_at)
-			 VALUES (?,?,?,?,'open',?,?)`,
-			id, accountID, d.Titel, nullInt(d.Jahr), tag, tag); err != nil {
+			`INSERT INTO wish (id, account_id, title, year, state, created_at, updated_at, staffel)
+			 VALUES (?,?,?,?,'open',?,?,?)`,
+			id, accountID, d.Titel, nullInt(d.Jahr), tag, tag, nullInt(d.Staffel)); err != nil {
 			return err
 		}
 		return wunschKennungErgaenzen(ctx, t, id, d)
@@ -184,7 +188,7 @@ func (s *Store) wunschErgaenzen(ctx context.Context, out []Wish, accountID strin
 	}
 	rows, err := s.db.QueryContext(ctx,
 		`SELECT id, COALESCE(art,''), COALESCE(tmdb_id,''), COALESCE(imdb_id,''), COALESCE(originaltitel,''),
-		        COALESCE(poster,''), COALESCE(erfuellt_item,'')
+		        COALESCE(poster,''), COALESCE(erfuellt_item,''), COALESCE(staffel,0)
 		   FROM wish WHERE id IN (`+placeholders(len(ids))+`)`, toAny(ids)...)
 	if err != nil {
 		return nil, err
@@ -192,13 +196,13 @@ func (s *Store) wunschErgaenzen(ctx context.Context, out []Wish, accountID strin
 	for rows.Next() {
 		var id string
 		var z Wish
-		if err := rows.Scan(&id, &z.Art, &z.TMDbID, &z.IMDbID, &z.Originaltitel, &z.PosterPfad, &z.ItemID); err != nil {
+		if err := rows.Scan(&id, &z.Art, &z.TMDbID, &z.IMDbID, &z.Originaltitel, &z.PosterPfad, &z.ItemID, &z.Staffel); err != nil {
 			rows.Close()
 			return nil, err
 		}
 		w := &out[index[id]]
-		w.Art, w.TMDbID, w.IMDbID, w.Originaltitel, w.PosterPfad, w.ItemID =
-			z.Art, z.TMDbID, z.IMDbID, z.Originaltitel, z.PosterPfad, z.ItemID
+		w.Art, w.TMDbID, w.IMDbID, w.Originaltitel, w.PosterPfad, w.ItemID, w.Staffel =
+			z.Art, z.TMDbID, z.IMDbID, z.Originaltitel, z.PosterPfad, z.ItemID, z.Staffel
 	}
 	rows.Close()
 	if err := rows.Err(); err != nil {
@@ -248,11 +252,12 @@ func (s *Store) wunschErgaenzen(ctx context.Context, out []Wish, accountID strin
 }
 
 // WunschKennungen: die Kennungen aller offenen Wünsche — „movie:603",
-// „series:1399", „imdb:tt0133093". Für „wurde schon gewünscht", ohne
-// zu sagen, von wem.
+// „series:1399", „imdb:tt0133093", für eine Staffel „series:1399:s2".
+// Für „wurde schon gewünscht", ohne zu sagen, von wem. Ein Wunsch für
+// eine Staffel macht nicht die ganze Serie zu „schon gewünscht".
 func (s *Store) WunschKennungen(ctx context.Context) (map[string]bool, error) {
 	rows, err := s.db.QueryContext(ctx,
-		`SELECT COALESCE(art,''), COALESCE(tmdb_id,''), COALESCE(imdb_id,'') FROM wish
+		`SELECT COALESCE(art,''), COALESCE(tmdb_id,''), COALESCE(imdb_id,''), COALESCE(staffel,0) FROM wish
 		  WHERE state IN ('open','working') AND (tmdb_id IS NOT NULL OR imdb_id IS NOT NULL)`)
 	if err != nil {
 		return nil, err
@@ -261,8 +266,15 @@ func (s *Store) WunschKennungen(ctx context.Context) (map[string]bool, error) {
 	out := map[string]bool{}
 	for rows.Next() {
 		var art, tmdb, imdb string
-		if err := rows.Scan(&art, &tmdb, &imdb); err != nil {
+		var staffel int
+		if err := rows.Scan(&art, &tmdb, &imdb, &staffel); err != nil {
 			return nil, err
+		}
+		if staffel > 0 {
+			if tmdb != "" {
+				out[art+":"+tmdb+":s"+strconv.Itoa(staffel)] = true
+			}
+			continue
 		}
 		if tmdb != "" {
 			out[art+":"+tmdb] = true
@@ -399,7 +411,7 @@ func (s *Store) wuenscheNachKennungErfuellen(ctx context.Context, sieht WunschSi
 		   JOIN item i ON i.kind IN ('movie','series')
 		    AND ((COALESCE(w.tmdb_id,'') <> '' AND i.tmdb_id = w.tmdb_id AND (COALESCE(w.art,'') = '' OR i.kind = w.art))
 		      OR (COALESCE(w.imdb_id,'') <> '' AND i.imdb_id = w.imdb_id))
-		  WHERE w.state IN ('open','working')
+		  WHERE w.state IN ('open','working') AND COALESCE(w.staffel, 0) = 0
 		  ORDER BY w.id, i.id`)
 	if err != nil {
 		return 0, err

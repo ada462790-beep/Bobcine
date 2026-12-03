@@ -239,6 +239,8 @@ func run(o Optionen, log *slog.Logger) error {
 		srv.Nacheinander(grund, srv.ReihenBilden)
 		st.Vorwaermen(grund)
 		srv.ReihenEinzelnVorholen(grund)
+		// Die Staffeln der Serien bei TMDb (serie_fehlend.go), gedrosselt.
+		srv.SerienStaffelnVorholen(grund)
 		// Beschreibungen in falscher Sprache nachholen (texte_sprache.go).
 		srv.TexteSpracheNachholen(grund)
 	}()

@@ -83,6 +83,10 @@ type Server struct {
 	// mit einem Film (reihe_einzeln.go).
 	reihenKurz     reihenTMDbKurz
 	reihenVorholen reihenVorholen
+	// Laufende Abfragen der Staffeln von TMDb-Serien und deren Vorabholen
+	// (serie_fehlend.go).
+	serienTMDb     reihenTMDbHolen
+	serienVorholen reihenVorholen
 	// Vorbereitete Downloads in wählbarer Qualität (download_vorbereiten.go).
 	vorbereitet dlVorbereitung
 	// Gemeinsam schauen: Sitzungen nur im Speicher (zusammen.go).

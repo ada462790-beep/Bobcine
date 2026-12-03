@@ -35,6 +35,10 @@
   "one": "{n} Film",
   "other": "{n} Filme"
  },
+ "{n} Folgen": {
+  "one": "{n} Folge",
+  "other": "{n} Folgen"
+ },
  "{n} Geräte": {
   "one": "{n} Gerät",
   "other": "{n} Geräte"
@@ -58,6 +62,10 @@
  "{n} Sammlungen": {
   "one": "{n} Sammlung",
   "other": "{n} Sammlungen"
+ },
+ "{n} Staffeln gewünscht": {
+  "one": "{n} Staffel gewünscht",
+  "other": "{n} Staffeln gewünscht"
  },
  "{n} Untertitelspuren liegen bereit.": {
   "one": "{n} Untertitelspur liegt bereit.",

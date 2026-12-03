@@ -205,7 +205,11 @@ func Open(path string) (*Store, error) {
 // Sprache (reihe_fehlend.go, reiheTMDbNachruesten) — gefüllt beim
 // nächsten Holen; die Filmreihen zeigen ihn einheitlich statt der Namen
 // aus NFO oder Emby (reihen_gruppen.go). Nichts umzurechnen.
-const SchemaStand = 21
+// Stand 22: Tabelle serie_tmdb, der Zwischenspeicher der Staffeln einer
+// TMDb-Serie für fehlende Staffeln und Folgen, und wish.staffel — ein
+// Wunsch für eine bestimmte Staffel (serie_fehlend.go,
+// serieTMDbNachruesten). Neu angelegt, nichts umzurechnen.
+const SchemaStand = 22
 
 // umbauOffenEndung: die Marke neben der Datenbank, solange ein Umbau
 // nicht ganz durch ist (vorDemNachruesten).
@@ -391,7 +395,12 @@ func umbauen(db *sql.DB) error {
 	}
 	// Stand 21: Name der Sammlung im Zwischenspeicher (reiheTMDbNachruesten),
 	// nichts umzurechnen — gefüllt beim nächsten Holen.
-	return erreicht(21)
+	if err := erreicht(21); err != nil {
+		return err
+	}
+	// Stand 22: Staffeln je TMDb-Serie und Wünsche für eine Staffel
+	// (serieTMDbNachruesten), nichts umzurechnen.
+	return erreicht(22)
 }
 
 // Optimieren bringt die Statistik für den Abfrageplaner auf Stand — nach
@@ -889,6 +898,11 @@ func nachruesten(db *sql.DB) error {
 	}
 	// TMDb-Sammlung je Film (film_sammlung.go, Stand 20).
 	if err := filmSammlungNachruesten(db); err != nil {
+		return err
+	}
+	// Staffeln je TMDb-Serie, Wünsche für eine Staffel (serie_fehlend.go,
+	// Stand 22). Nach wunschKennungNachruesten: wish ist dann vollständig.
+	if err := serieTMDbNachruesten(db); err != nil {
 		return err
 	}
 	// Handbearbeitung, eigene Sammlungen, Untertitel (funktionen_schema.go).

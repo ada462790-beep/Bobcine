@@ -16,6 +16,9 @@ package api
 //     (dann gibt es „Ansehen" statt „Wünschen");
 //   - schonGewuenscht: jemand hat ihn schon gewünscht — wer, steht nicht
 //     da. Wer ihn noch einmal wünscht, schliesst sich an.
+//   - staffeln: bei einer Serie, die schon da ist, welche Staffeln
+//     vorhanden sind und welche bei TMDb noch fehlen — je fehlender
+//     Staffel, ob sie schon gewünscht ist (serie_fehlend.go).
 //
 // Kinderprofile (und jedes Profil mit Altersgrenze) sehen nur Titel, deren
 // Freigabe bei TMDb passt; ohne bekannte Freigabe nur, wenn das Profil
@@ -244,6 +247,9 @@ type wunschVorschlag struct {
 	SchonDa         bool   `json:"schonDa"`
 	ItemID          string `json:"itemId,omitempty"`
 	SchonGewuenscht bool   `json:"schonGewuenscht"`
+	// Staffeln: bei einer Serie, die schon da ist, welche Staffeln
+	// vorhanden sind und welche fehlen (serie_fehlend.go) — sonst leer.
+	Staffeln *wunschStaffeln `json:"staffeln,omitempty"`
 }
 
 // wunschPosterAdresse: die Adresse eines Posters bei Bobcine.
@@ -388,6 +394,9 @@ func (s *Server) wunschVorschlaege(w http.ResponseWriter, r *http.Request) {
 			SchonDa: daIDs[i] != "", ItemID: daIDs[i],
 			SchonGewuenscht: daIDs[i] == "" && (gewuenscht[v.Art+":"+v.TMDbID] || (v.IMDbID != "" && gewuenscht["imdb:"+v.IMDbID])),
 		})
+		if daIDs[i] != "" && v.Art == "series" {
+			out[len(out)-1].Staffeln = s.wunschStaffelnFuer(ctx, acc.ID, v.TMDbID, gewuenscht)
+		}
 	}
 	ok(w, map[string]any{"vorschlaege": out})
 }
@@ -467,6 +476,9 @@ func (s *Server) wunschAnlegen(w http.ResponseWriter, r *http.Request) {
 		// (reihe_fehlend.go) ihre Felder nennt. title/year gehen vor.
 		Titel string `json:"titel"`
 		Jahr  int    `json:"jahr"`
+		// Staffel: der Wunsch gilt dieser Staffel einer Serie (nur mit art
+		// „series" und tmdbId, serie_fehlend.go).
+		Staffel int `json:"staffel"`
 	}
 	if !readJSON(w, r, &in) {
 		return
@@ -478,7 +490,6 @@ func (s *Server) wunschAnlegen(w http.ResponseWriter, r *http.Request) {
 		in.Year = in.Jahr
 	}
 	ctx := r.Context()
-	acc := accountOf(r)
 	d := store.WunschDaten{Titel: kuerzen(strings.TrimSpace(in.Title), 200), Jahr: in.Year}
 	if d.Jahr < 0 || d.Jahr > 3000 {
 		d.Jahr = 0
@@ -494,6 +505,23 @@ func (s *Server) wunschAnlegen(w http.ResponseWriter, r *http.Request) {
 	}
 	if art == "" {
 		tmdb = "" // ohne Art ist eine TMDb-Kennung mehrdeutig
+	}
+	// Eine Staffel: nur für eine Serie, die dieses Profil schon sieht —
+	// gewünscht wird dann ein Teil von etwas, das da ist (wunschStaffelPruefen).
+	staffel := 0
+	if art == "series" && tmdb != "" && in.Staffel > 0 && in.Staffel < 1000 {
+		staffel = in.Staffel
+	}
+	if staffel > 0 {
+		var ok bool
+		if d, ok = s.wunschStaffelDaten(w, r, tmdb, staffel, in.Title); !ok {
+			return
+		}
+		if s.wunschSchonDa(w, r, d) {
+			return
+		}
+		s.wunschAnlegenFertig(w, r, d)
+		return
 	}
 	if tmdb != "" || imdb != "" {
 		d.Art, d.TMDbID, d.IMDbID = art, tmdb, imdb
@@ -547,6 +575,13 @@ func (s *Server) wunschAnlegen(w http.ResponseWriter, r *http.Request) {
 	if s.wunschSchonDa(w, r, d) {
 		return
 	}
+	s.wunschAnlegenFertig(w, r, d)
+}
+
+// wunschAnlegenFertig legt den Wunsch an und antwortet.
+func (s *Server) wunschAnlegenFertig(w http.ResponseWriter, r *http.Request, d store.WunschDaten) {
+	ctx := r.Context()
+	acc := accountOf(r)
 	wish, err := s.st.WunschAnlegen(ctx, acc.ID, d)
 	if err != nil {
 		failErr(w, err)

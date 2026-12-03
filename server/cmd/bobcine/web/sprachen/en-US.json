@@ -51,6 +51,7 @@
  "Alle dürfen mitschreiben": "Everyone can edit",
  "Alle entfernen, die länger als einen Tag fehlen": "Remove all missing for more than a day",
  "Alle fehlenden Dateien endgültig entfernen?": "Remove all missing files permanently?",
+ "Alle fehlenden Staffeln wünschen": "Request all missing seasons",
  "Alle in diesem Profil sehen das.": "Everyone using this profile can see this.",
  "Alle in diesem Profil sehen diese Liste": "Everyone using this profile can see this list",
  "Alle in diesem Profil sehen diese Liste.": "Everyone using this profile can see this list.",
@@ -336,6 +337,8 @@
  "Diese Fassung als Standard nehmen": "Make this version the default",
  "Diese Fassung ist der Standard.": "This version is the default.",
  "Diese Qualität für alle als Standard nehmen": "Make this quality the default for everyone",
+ "Diese Staffel liegt nicht in der Mediathek.": "This season isn’t in the library.",
+ "Diese Staffel wurde noch nicht ausgestrahlt.": "This season hasn’t aired yet.",
  "Diese Titel gibt es in Bobcine nicht — oder nicht in den Bibliotheken, die dein Profil sehen darf.": "These titles don’t exist in Bobcine — or not in the libraries your profile can see.",
  "Diese Titel haben keine vollständige NFO-Datei. „ID eingeben“ speichert eine Kennung auch ohne Schlüssel.": "These titles have no complete NFO file. “Enter ID” saves an ID even without a key.",
  "Diese Titel prüft der nächste Metadaten-Durchgang.": "The next metadata run checks these titles.",
@@ -477,6 +480,7 @@
  "Fingerabdruck kopiert": "Fingerprint copied",
  "Folge": "Episode",
  "Folge {episodeNo} bearbeiten": "Edit Episode {episodeNo}",
+ "Folge {n}": "Episode {n}",
  "Folgen": "Episodes",
  "Folgen automatisch weiter": "Autoplay next episode",
  "Folgen in MKV umwandeln …": "Convert Episodes to MKV …",
@@ -723,6 +727,7 @@
  "Kinderprofil": "Kids Profile",
  "Kinderprofil · bis FSK {n}": "Kids profile · up to age {n}",
  "Klein": "Small",
+ "Kommt am {datum}": "Coming on {datum}",
  "Konten": "Accounts",
  "Konten und Rechte": "Accounts and Permissions",
  "Kopie {n}": "Copy {n}",
@@ -876,6 +881,7 @@
  "Noch keine Wünsche": "No Requests Yet",
  "Noch keine. Leg oben eine an, oder auf einer Titelseite mit „Zur Liste“.": "None yet. Create one above, or use “Add to List” on a title page.",
  "Noch leer": "Still Empty",
+ "Noch nicht ausgestrahlt": "Not aired yet",
  "Noch nicht erschienen": "Not released yet",
  "Noch nicht geprüft.": "Not checked yet.",
  "Noch nichts da": "Nothing Here Yet",
@@ -980,6 +986,14 @@
  "Qualität unterwegs": "Quality when away from home",
  "Qualität: {stufe}": "Quality: {stufe}",
  "Quelle: {quellen}": "Source: {quellen}",
+ "Staffel {n} ab {datum}": "Season {n} from {datum}",
+ "Staffel {n} angekündigt": "Season {n} announced",
+ "Staffel {n} da": "Season {n} available",
+ "Staffel {n} fehlt": "Season {n} missing",
+ "Staffel {n} wünschen": "Request season {n}",
+ "Staffeln {liste}": "Seasons {liste}",
+ "Staffeln {liste} da": "Seasons {liste} available",
+ "Staffeln {liste} fehlen": "Seasons {liste} missing",
  "Webseite": "Website",
  "Rechte bündeln": "bundle permissions",
  "Rechte bündeln und Konten zuordnen": "Bundle permissions and assign accounts",
@@ -1506,6 +1520,7 @@
  "optional": "optional",
  "passt genau": "exact match",
  "schon in Bobcine": "already in Bobcine",
+ "seit {datum}": "since {datum}",
  "seit {jahr}": "since {jahr}",
  "seit {zeit}": "since {zeit}",
  "so geht’s": "here’s how",
@@ -1612,6 +1627,10 @@
   "one": "{n} movie · complete",
   "other": "{n} movies · complete"
  },
+ "{n} Folgen": {
+  "one": "{n} episode",
+  "other": "{n} episodes"
+ },
  "{n} Folgen untersucht.": {
   "one": "{n} episode analyzed.",
   "other": "{n} episodes analyzed."
@@ -1660,6 +1679,10 @@
  "{n} Staffeln": {
   "one": "{n} season",
   "other": "{n} seasons"
+ },
+ "{n} Staffeln gewünscht": {
+  "one": "{n} season requested",
+  "other": "{n} seasons requested"
  },
  "{n} Titel": {
   "one": "{n} title",
@@ -1753,9 +1776,12 @@
  },
  "{pos} von {gesamt}": "{pos} of {gesamt}",
  "{schutzOhne} Das passt für den Fernseher im Wohnzimmer, weniger für ein Profil, das nur dir gehört.": "{schutzOhne} That’s fine for the living-room TV, less so for a profile that’s just yours.",
+ "{staffel} – kommt noch": "{staffel} – coming soon",
+ "{staffel} – nicht vorhanden": "{staffel} – not in library",
  "{titel} Titel werden neu geholt — das kann dauern": "Fetching {titel} titles again — this may take a while",
  "{titel} ansehen": "Watch {titel}",
  "{titel} wünschen": "Request {titel}",
+ "{titel} – Staffel {n}": "{titel} – Season {n}",
  "{titel} – Wiedergabe": "{titel} – Playback",
  "{title} aus der Sammlung nehmen": "Remove {title} from the collection",
  "{title} nach hinten": "Move {title} back",

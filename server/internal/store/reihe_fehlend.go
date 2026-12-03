@@ -237,7 +237,7 @@ func (s *Store) WuenscheZuTMDb(ctx context.Context, accountID, art string, tmdbI
 	args := append([]any{art, accountID, accountID}, toAny(tmdbIDs)...)
 	rows, err := s.db.QueryContext(ctx,
 		`SELECT w.tmdb_id, w.id, w.state FROM wish w
-		  WHERE COALESCE(w.art, '') = ?
+		  WHERE COALESCE(w.art, '') = ? AND COALESCE(w.staffel, 0) = 0
 		    AND (w.account_id = ? OR w.id IN (SELECT wish_id FROM wish_dabei WHERE account_id = ?))
 		    AND w.tmdb_id IN (`+placeholders(len(tmdbIDs))+`)
 		  ORDER BY w.tmdb_id, CASE w.state WHEN 'open' THEN 0 WHEN 'working' THEN 1 ELSE 2 END,

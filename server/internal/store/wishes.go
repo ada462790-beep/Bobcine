@@ -37,6 +37,9 @@ type Wish struct {
 	Originaltitel string `json:"originaltitel,omitempty"`
 	PosterPfad    string `json:"-"`
 	Poster        string `json:"poster,omitempty"` // Adresse bei Bobcine, setzt die API
+	// Staffel: der Wunsch gilt dieser einen Staffel einer Serie
+	// („Stick – Staffel 2", serie_fehlend.go); 0 = der ganze Titel.
+	Staffel int `json:"staffel,omitempty"`
 	// ItemID: der Titel, der den Wunsch erfüllt hat (nur wenn sichtbar).
 	ItemID string `json:"itemId,omitempty"`
 	// Dabei: jemand anders hatte den Wunsch schon, dieses Profil hat sich
@@ -64,7 +67,7 @@ func (s *Store) CreateWish(ctx context.Context, accountID, title string, year in
 	var alt string
 	if err := s.db.QueryRowContext(ctx,
 		`SELECT id FROM wish WHERE account_id = ? AND lower(title) = lower(?)
-		    AND COALESCE(year,0) = ? AND state IN ('open','working')`,
+		    AND COALESCE(year,0) = ? AND state IN ('open','working') AND COALESCE(staffel,0) = 0`,
 		accountID, title, year).Scan(&alt); err == nil {
 		if liste, err := s.Wishes(ctx, accountID, false); err == nil {
 			for i := range liste {
@@ -185,12 +188,19 @@ func (s *Store) WuenscheErfuellenFuer(ctx context.Context, sieht WunschSicht) (i
 	if err != nil {
 		return 0, err
 	}
+	// Wünsche für eine Staffel: sobald eine Folge davon da ist
+	// (serie_fehlend.go).
+	ns, err := s.wuenscheStaffelErfuellen(ctx, sieht)
+	if err != nil {
+		return nk, err
+	}
+	nk += ns
 	rows, err := s.db.QueryContext(ctx,
 		`SELECT w.id, w.account_id, i.id FROM wish w
 		   JOIN item i ON i.kind IN ('movie', 'series')
 		    AND lower(i.title) = lower(trim(w.title))
 		    AND (COALESCE(w.year, 0) = 0 OR i.year = w.year)
-		  WHERE w.state IN ('open', 'working')
+		  WHERE w.state IN ('open', 'working') AND COALESCE(w.staffel, 0) = 0
 		  ORDER BY w.id, i.id`)
 	if err != nil {
 		return 0, err

@@ -328,6 +328,7 @@
   "einrichten geht nicht vom Rechner selbst aus — öffne Bobcine von einem anderen Gerät im Heimnetz oder setze BOBCINE_HEIMNETZ=127.0.0.1": "Setup does not work from the server machine itself — open Bobcine from another device on your home network or set BOBCINE_HEIMNETZ=127.0.0.1.",
   "kein freier name in .lumen-teile": "no free name in .lumen-teile",
   "„{titel}“ steht schon in der Bibliothek.": "“{titel}” is already in the library.",
+  "Staffel {staffel} von „{titel}“ steht schon in der Bibliothek.": "Season {staffel} of “{titel}” is already in the library.",
   "Läuft – das kann je nach Film eine Weile dauern.": "Running – depending on the film, this can take a while.",
   "auf dieser scheibe ist kein hauptfilm zu finden": "No main feature found on this disc.",
   "das ist keine iso-datei und kein dvd- oder blu-ray-ordner": "This is neither an ISO file nor a DVD or Blu-ray folder.",

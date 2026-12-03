@@ -39,7 +39,7 @@ func WunschNorm(t string) string {
 // offenerWunschZeile: was zum Vergleichen gebraucht wird.
 type offenerWunschZeile struct {
 	id, konto, titel, art, tmdb, imdb string
-	jahr                              int
+	jahr, staffel                     int
 }
 
 func (s *Store) offeneWuensche(ctx context.Context) ([]offenerWunschZeile, error) {
@@ -50,7 +50,8 @@ func (s *Store) offeneWuensche(ctx context.Context) ([]offenerWunschZeile, error
 // Transaktion (WunschAnlegen).
 func offeneWuenscheIn(ctx context.Context, q abfrager) ([]offenerWunschZeile, error) {
 	rows, err := q.QueryContext(ctx,
-		`SELECT id, account_id, title, COALESCE(year,0), COALESCE(art,''), COALESCE(tmdb_id,''), COALESCE(imdb_id,'')
+		`SELECT id, account_id, title, COALESCE(year,0), COALESCE(art,''), COALESCE(tmdb_id,''), COALESCE(imdb_id,''),
+		        COALESCE(staffel,0)
 		   FROM wish WHERE state IN ('open','working') ORDER BY created_at, rowid`)
 	if err != nil {
 		return nil, err
@@ -59,7 +60,7 @@ func offeneWuenscheIn(ctx context.Context, q abfrager) ([]offenerWunschZeile, er
 	var out []offenerWunschZeile
 	for rows.Next() {
 		var z offenerWunschZeile
-		if err := rows.Scan(&z.id, &z.konto, &z.titel, &z.jahr, &z.art, &z.tmdb, &z.imdb); err != nil {
+		if err := rows.Scan(&z.id, &z.konto, &z.titel, &z.jahr, &z.art, &z.tmdb, &z.imdb, &z.staffel); err != nil {
 			return nil, err
 		}
 		out = append(out, z)
@@ -70,7 +71,12 @@ func offeneWuenscheIn(ctx context.Context, q abfrager) ([]offenerWunschZeile, er
 // gleicherWunsch: Ist z derselbe Wunsch wie d? Kennungen gehen vor; ohne
 // gemeinsame Kennung zählen Titel (oder Originaltitel) und Jahr — aber
 // nie gegen eine andere TMDb- oder IMDb-Kennung oder eine andere Art.
+// Ein Wunsch für Staffel 2 ist nie derselbe wie einer für Staffel 3 oder
+// für die ganze Serie.
 func gleicherWunsch(z offenerWunschZeile, d WunschDaten) bool {
+	if z.staffel != d.Staffel {
+		return false
+	}
 	if d.TMDbID != "" && z.tmdb == d.TMDbID && (z.art == "" || d.Art == "" || z.art == d.Art) {
 		return true
 	}
@@ -241,7 +247,7 @@ func (s *Store) WunschGruppen(ctx context.Context) (map[string]string, error) {
 	haupt := map[string]string{}
 	var haeupter []offenerWunschZeile
 	for _, z := range alle {
-		d := WunschDaten{Titel: z.titel, Jahr: z.jahr, Art: z.art, TMDbID: z.tmdb, IMDbID: z.imdb}
+		d := WunschDaten{Titel: z.titel, Jahr: z.jahr, Art: z.art, TMDbID: z.tmdb, IMDbID: z.imdb, Staffel: z.staffel}
 		gefunden := false
 		for i := range haeupter {
 			if gleicherWunsch(haeupter[i], d) {

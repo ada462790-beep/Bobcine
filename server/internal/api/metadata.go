@@ -236,6 +236,10 @@ func (s *Server) metadatenNachholen(ctx context.Context, lib string, grenze int)
 	// NFO- und Emby-Reihen herleiten (reihe_sammlung.go). Läuft für sich
 	// weiter.
 	s.ReihenEinzelnVorholen(ctx)
+	// Die Staffeln der Serien bei TMDb, für fehlende Staffeln und Folgen
+	// (serie_fehlend.go) — nur, was älter als eine Woche ist. Läuft für
+	// sich weiter.
+	s.SerienStaffelnVorholen(ctx)
 	// Beschreibungen in falscher Sprache oder leer: gedrosselt nachholen
 	// (texte_sprache.go). Läuft für sich weiter.
 	s.TexteSpracheNachholen(ctx)
