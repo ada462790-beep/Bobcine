@@ -4697,20 +4697,26 @@ async function naechstesAnbieten(p, sekunden) {
   // Knöpfe waren auf dem Handy nicht zu erreichen — es macht Platz.
   if (p.spurenOffen) { p.spurenOffen = false; p.spurenHtml = ''; patchChrome(); }
   let rest = sekunden;
+  // Wie bei Netflix: im Abspann nur ein kleiner Knopf unten rechts, dessen
+  // Fläche sich bis zum Start füllt, und daneben „Abspann ansehen“. Die
+  // übrige Leiste bleibt verborgen — wer sie braucht, bewegt die Maus.
+  const folge = n.kind === 'episode';
+  const was = folge && n.seriesTitle ? `${n.seriesTitle} · ${folgenName(n)}` : (n.title || '');
   const box = document.createElement('div');
   box.id = 'naechster';
-  box.className = 'naechster glass glass--regular';
+  box.className = 'naechster';
   box.dataset.id = n.id;
-  box.innerHTML = `${n.id ? `<img class="naechster-bild" src="${spaeterAdresse(api.artURL(n.id, 'frame'))}" alt="" data-weg>` : ''}
-    <div class="naechster-text">
-      <div class="t-caption c-2">${tr('Als Nächstes · in')} <span data-rest>${rest}</span> s</div>
-      <div class="t-body naechster-titel">${esc(n.kind === 'episode' && n.seriesTitle ? n.seriesTitle : n.title)}</div>
-      ${n.kind === 'episode' && n.seriesTitle ? `<div class="t-sub c-2 clamp-1">${esc(folgenName(n))}</div>` : ''}</div>
-    <div class="naechster-knoepfe">
-      <button class="btn btn-pill btn-pill--fill" data-naechster-jetzt>${tr('Jetzt')}</button>
-      <button class="btn btn-pill btn-pill--fill" data-naechster-nein>${tr('Abbrechen')}</button></div>`;
+  box.innerHTML = `<button class="naechster-zu" data-naechster-nein>${tr('Abspann ansehen')}</button>
+    <button class="naechster-los" data-naechster-jetzt title="${esc(was)}" aria-label="${esc((folge ? tr('Nächste Folge') : tr('Als Nächstes')) + ': ' + was)}">
+      <span class="naechster-fuellung" aria-hidden="true"></span>
+      <span class="naechster-inhalt">${svg(I.naechste, 18, 2)}<span>${folge ? tr('Nächste Folge') : tr('Als Nächstes')}</span><span class="naechster-rest" data-rest>${rest}</span></span>
+    </button>`;
   document.querySelector('.player')?.appendChild(box);
-  showChrome(true);
+  const fuellen = () => {
+    const f = box.querySelector('.naechster-fuellung');
+    if (f) f.style.transform = `scaleX(${Math.min(1, Math.max(0, 1 - rest / sekunden))})`;
+  };
+  requestAnimationFrame(fuellen);
   naechsterTimer = setInterval(() => {
     const v = $('#v');
     // Im Abspann zählt die Zeit des Films, nicht die Uhr: wer pausiert,
@@ -4723,6 +4729,7 @@ async function naechstesAnbieten(p, sekunden) {
     }
     const z = box.querySelector('[data-rest]');
     if (z) z.textContent = String(Math.max(rest, 0));
+    fuellen();
     if (rest <= 0) { naechsterWeg(); naechsterStarten(n.id, true); }
   }, 1000);
 }

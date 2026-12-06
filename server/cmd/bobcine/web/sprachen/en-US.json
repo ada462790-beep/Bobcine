@@ -72,7 +72,6 @@
  "Alles, was seither geändert wurde – neue Profile, Einladungen, Einstellungen, Bewertungen und wer wo im Film stand –, geht verloren. Bobcine startet dafür neu; laufende Wiedergaben brechen ab.": "Everything changed since then – new profiles, invitations, settings, ratings and where everyone was in a film – will be lost. Bobcine restarts to do this; anything playing will stop.",
  "Als Fassungen eines Films zusammengelegt": "Merged as versions of one film",
  "Als Fassungen zusammenlegen": "Merge as versions",
- "Als Nächstes · in": "Up Next · in",
  "Als Standard": "Make Default",
  "Als Standard gesetzt": "Set as default",
  "Als Teile eines Films zusammengefügt": "Joined as parts of one film",
@@ -693,7 +692,6 @@
  "Jahr von": "Year from",
  "Jede Person mit Zugang zur Verwaltung setzt sich ihre eigene Sperre. Deine ist zurzeit:": "Everyone with admin access sets their own lock. Yours is currently:",
  "Jemanden einladen": "Invite Someone",
- "Jetzt": "Now",
  "Jetzt aktualisieren": "Update Now",
  "Jetzt holen": "Fetch Now",
  "Jetzt prüfen": "Check Now",
@@ -1972,5 +1970,7 @@
  "ohne Ablauf": "never expires",
  "{anzahl} von {grenze}": "{anzahl} of {grenze}",
  "{anzahl}, unbegrenzt": "{anzahl}, unlimited",
- "Teil {n} von {m}": "Part {n} of {m}"
+ "Teil {n} von {m}": "Part {n} of {m}",
+ "Als Nächstes": "Up Next",
+ "Abspann ansehen": "Watch Credits"
 }
