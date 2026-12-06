@@ -59,7 +59,6 @@ import (
 	"sync"
 	"time"
 
-	"bobcine/internal/ablage"
 	"bobcine/internal/store"
 )
 
@@ -493,8 +492,18 @@ func (s *Server) vorlagenSpeichern() {
 	}
 	vorlagenSchreibMu.Lock()
 	defer vorlagenSchreibMu.Unlock()
-	_ = ablage.Schreiben(pfad, bytes.NewReader(roh), int64(len(roh))+1)
-	_ = os.Chmod(pfad, 0o600)
+	// Gleich mit 0600 anlegen und erst dann an ihren Platz: Die Datei ist
+	// nie, auch nicht kurz, für andere lesbar.
+	tmp, err := os.CreateTemp(filepath.Dir(pfad), ".antworten-vorlagen-*")
+	if err != nil {
+		return
+	}
+	_ = tmp.Chmod(0o600)
+	_, werr := tmp.Write(roh)
+	cerr := tmp.Close()
+	if werr != nil || cerr != nil || os.Rename(tmp.Name(), pfad) != nil {
+		_ = os.Remove(tmp.Name())
+	}
 }
 
 var vorlagenSchreibMu sync.Mutex
