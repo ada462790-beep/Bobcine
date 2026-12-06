@@ -39,14 +39,16 @@ import (
 
 // Grenzen gegen einen Server, der den Speicher von Bobcine füllen will —
 // die Adresse tippt jemand ein, und was dort antwortet, muss nicht Emby
-// sein. Eine Seite mit 500 Titeln samt Pfaden und Kennungen ist ein paar
-// hundert Kilobyte gross; die Grenzen lassen echten Mediatheken viel Luft.
+// sein. Emby schickt zu jeder Datei alle Ton- und Untertitelspuren mit
+// (MediaSources); ein Titel kann so 10–30 KB gross sein. Darum kleine
+// Seiten und eine Gesamtgrenze, die auch grosse Mediatheken trägt. Gelesen
+// wird Seite für Seite: Im Speicher liegt nie mehr als eine Antwort.
 const (
 	// antwortHoechstens: eine einzelne Antwort.
-	antwortHoechstens = 4 << 20
+	antwortHoechstens = 8 << 20
 	// gesamtHoechstens: alle Antworten eines Laufs zusammen. Ohne diese
-	// Grenze könnte ein Server 100 Seiten zu je 4 MB schicken.
-	gesamtHoechstens = 64 << 20
+	// Grenze könnte ein Server endlos Seiten schicken.
+	gesamtHoechstens = 1 << 30
 	// eintraegeJeSeite: mehr als verlangt (seite) nimmt Bobcine hin, aber
 	// nicht beliebig viel mehr.
 	eintraegeJeSeite = 2 * seite
@@ -57,7 +59,7 @@ const (
 )
 
 // seite: so viele Titel je Abfrage.
-const seite = 500
+const seite = 100
 
 // ErrZuViel: Der Server hat mehr Titel geschickt, als Bobcine annimmt.
 var ErrZuViel = errors.New("der Server hat zu viele Einträge geschickt")

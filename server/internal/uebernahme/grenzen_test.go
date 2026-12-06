@@ -109,7 +109,7 @@ func TestEndloseSeiten(t *testing.T) {
 }
 
 // Viele mittelgrosse Seiten: Die Grenze für alle Antworten zusammen
-// greift, bevor 64 MB überschritten sind.
+// greift, bevor die Gesamtgrenze überschritten ist.
 func TestGesamtgrenzeBytes(t *testing.T) {
 	seiten := 0
 	s := boeser(t, func(w http.ResponseWriter, r *http.Request) {
