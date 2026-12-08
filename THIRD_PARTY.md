@@ -52,7 +52,7 @@ Column **"How"**:
 
 | Name | Version | License (SPDX) | Source | How | Obligations / met |
 |---|---|---|---|---|---|
-| Go standard library and runtime | 1.25 (build image `golang:1.25-alpine`) | BSD-3-Clause | <https://go.dev/LICENSE> | built in | Notice in every copy: text in the appendix; this file ships in the image and the release archive |
+| Go standard library and runtime | 1.27 (build image `golang:1.27-alpine`) | BSD-3-Clause | <https://go.dev/LICENSE> | built in | Notice in every copy: text in the appendix; this file ships in the image and the release archive |
 | github.com/mattn/go-sqlite3 | v1.14.52 | MIT | <https://github.com/mattn/go-sqlite3> | built in (`bobcine` only) | as above; text in `server/vendor/github.com/mattn/go-sqlite3/LICENSE` |
 | SQLite (amalgamation, bundled in go-sqlite3) | 3.53.4 | blessing (public domain) | <https://sqlite.org/copyright.html> | built in (`bobcine` only) | none |
 | github.com/skip2/go-qrcode | v0.0.0-20200617195104-da1b6568686e | MIT | <https://github.com/skip2/go-qrcode> | built in | as above; text in `server/vendor/github.com/skip2/go-qrcode/LICENSE` |
@@ -262,10 +262,10 @@ permits). No font file is shipped.
 
 | Name | Version | License (SPDX) | Source | How | Obligations / met |
 |---|---|---|---|---|---|
-| Go standard library and runtime | 1.25 | BSD-3-Clause | <https://go.dev/LICENSE> | built in (`Bobcine.exe`) | text in the appendix; THIRD_PARTY.md is installed next to the program |
+| Go standard library and runtime | 1.27 | BSD-3-Clause | <https://go.dev/LICENSE> | built in (`Bobcine.exe`) | text in the appendix; THIRD_PARTY.md is installed next to the program |
 | github.com/wailsapp/go-webview2 (packages `edge`, `webviewloader`) | v1.0.23 | MIT (`webviewloader`: ISC) | <https://github.com/wailsapp/go-webview2> | built in | texts in the appendix |
 | github.com/jchv/go-winloader | v0.0.0-20210711035445-715c2860da7e | ISC | <https://github.com/jchv/go-winloader> | built in | text in the appendix |
-| golang.org/x/sys | v0.27.0 | BSD-3-Clause | <https://go.googlesource.com/sys> | built in | same text as Go (appendix) |
+| golang.org/x/sys | v0.50.0 | BSD-3-Clause | <https://go.googlesource.com/sys> | built in | same text as Go (appendix) |
 | github.com/tc-hib/winres (with nfnt/resize, golang.org/x/image) | v0.3.1 | 0BSD-style (ISC without notice requirement); ISC; BSD-3-Clause | <https://github.com/tc-hib/winres> | build only | creates icon, manifest and version info of the `.exe` (`werkzeuge/ressourcen`) |
 | NSIS (installer framework) | 3.x | zlib/libpng (some parts bzip2, CPL) | <https://nsis.sourceforge.io/License> | in the installer (the small stub that runs it) | zlib requires no notice in binaries; listed for completeness |
 | Microsoft Edge WebView2 Runtime | Evergreen | Microsoft license (proprietary) | <https://developer.microsoft.com/microsoft-edge/webview2/> | **separate** – part of Windows or downloaded from Microsoft | Bobcine neither ships nor links it; it is a system component |

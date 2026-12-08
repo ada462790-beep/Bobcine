@@ -10,7 +10,7 @@
 # Zwei Stufen: bauen in einem vollen Go-Abbild, ausliefern in einem kleinen.
 # Was am Ende übrig bleibt, ist die Binärdatei plus FFmpeg.
 
-FROM golang:1.25-alpine AS bau
+FROM golang:1.27-alpine AS bau
 
 RUN apk add --no-cache build-base
 WORKDIR /quelle

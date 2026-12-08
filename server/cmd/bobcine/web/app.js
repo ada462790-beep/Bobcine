@@ -2159,7 +2159,7 @@ function viewDetail() {
           aria-label="${tr('Pfad kopieren')}" title="${tr('Pfad kopieren')}">${svg(I.kopieren, 15, 1.9)}</button>` : ''}
         ${standardZeile(f)}</div>
       <div class="t-caption" style="display:flex;flex-direction:column;gap:3px;margin-top:4px">
-        ${zeile(tr('Bild'), [f.width && f.height ? `${f.width}×${f.height}` : (f.height ? f.height + 'p' : ''), codecN(f.videoCodec), f.hdr].filter(Boolean).join(' · '))}
+        ${zeile(tr('Bild'), esc([f.width && f.height ? `${f.width}×${f.height}` : (f.height ? f.height + 'p' : ''), codecN(f.videoCodec), f.hdr].filter(Boolean).join(' · ')))}
         ${zeile(tr('Ton'), ton.map(t => esc(spur(t))).join('<br>'))}
         ${zeile(tr('Untertitel'), ut.map(t => esc(spur(t))).join('<br>'))}
         ${d.plan && f === files.find(x => !x.missing) ? zeile(tr('Wiedergabe'), d.plan.direct ? tr('direkt') : tr('wird umgewandelt')) : ''}
@@ -6925,8 +6925,8 @@ function viewCleanup() {
       </div>
       ${x.files.map(f => `<div style="display:flex;gap:10px;align-items:center;min-height:40px;flex-wrap:wrap">
         <span class="mono c-2 pfad-kurz" title="${esc(f.path)}">${kurzPfad(f.path)}</span>
-        <span class="t-caption c-2 tnum">${[teile ? tr('Teil {nr}', { nr: f.partNo }) : '', f.height ? f.height + 'p' : '', f.container ? f.container.toUpperCase() : '',
-          groesse(f.sizeBytes)].filter(Boolean).join(' · ')}</span>
+        <span class="t-caption c-2 tnum">${esc([teile ? tr('Teil {nr}', { nr: f.partNo }) : '', f.height ? f.height + 'p' : '', f.container ? f.container.toUpperCase() : '',
+          groesse(f.sizeBytes)].filter(Boolean).join(' · '))}</span>
         ${gleich.has(f.id) ? `<span class="badge badge--rot">${tr('doppelt — eine kann weg')}</span>` : ''}
         ${anspielKnopf(f)}
         ${teile || x.art === 'verschieden' ? '' : f.preferred
@@ -6966,7 +6966,7 @@ function viewCleanup() {
       </div>
       ${k.items.map(x => `<div style="display:flex;gap:10px;align-items:center;min-height:40px;flex-wrap:wrap">
         <span class="mono c-2" style="flex:1;min-width:240px;word-break:break-all;font-size:.75rem">${esc(x.path)}</span>
-        <span class="t-caption c-2 tnum">${[sprachName(x.sprache), mins(x.dauerMs)].filter(Boolean).join(' · ')}</span>
+        <span class="t-caption c-2 tnum">${esc([sprachName(x.sprache), mins(x.dauerMs)].filter(Boolean).join(' · '))}</span>
       </div>`).join('')}
     </div>`;
   const fassungVorschlagListe = fassungVorschlaege.map(fassungVorschlag).join('');
@@ -7085,7 +7085,7 @@ function viewCleanup() {
   const scheibeZeile = (pfad, grund, fertig) => {
     if (!voll() || !((grund === 'endung' && /\.iso$/i.test(pfad)) || grund === 'scheibe')) return '';
     clearTimeout(scheibeUhr); scheibeUhr = setTimeout(scheibeBeobachten, 0); // einmal nach dem Zeichnen
-    return pfadZeile(pfad).replace('</li>', `<div class="auslass-tat" data-scheibe-zeile="${esc(pfad)}"${(fertig || []).includes(pfad) ? ' data-scheibe-fertig' : ''}>${scheibeTat(pfad, null, (fertig || []).includes(pfad))}</div></li>`);
+    return pfadZeile(pfad).replace('</li>', () => `<div class="auslass-tat" data-scheibe-zeile="${esc(pfad)}"${(fertig || []).includes(pfad) ? ' data-scheibe-fertig' : ''}>${scheibeTat(pfad, null, (fertig || []).includes(pfad))}</div></li>`);
   };
   const ausgelassen = (d.ausgelassen || []).map(b => b.liste.map(a => {
     const [titel, grund] = AUSLASS[a.grund] || [a.grund, ''];
@@ -8004,7 +8004,7 @@ app.addEventListener('click', async e => {
       const q = await api.adminLockTOTP();
       const box = document.getElementById('totpbox');
       if (box) box.innerHTML = `<div style="display:flex;gap:18px;flex-wrap:wrap;align-items:flex-start">
-        <img src="${q.qr}" alt="${tr('QR-Code für die Authenticator-App')}" width="180" height="180" style="border-radius:12px;background:#fff;padding:6px">
+        <img src="${esc(q.qr)}" alt="${tr('QR-Code für die Authenticator-App')}" width="180" height="180" style="border-radius:12px;background:#fff;padding:6px">
         <div style="flex:1;min-width:200px" class="field">
           <span class="t-caption c-2">${tr('Falls Scannen nicht geht, von Hand:')} <span class="mono" style="user-select:all">${esc(q.geheimnis)}</span></span>
           <label for="lcode" style="margin-top:10px">${tr('Code aus der App')}</label>

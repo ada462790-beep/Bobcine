@@ -23,7 +23,7 @@ import (
 	"bobcine/internal/update"
 )
 
-const testAktToken = "geheim-0123456789abcdef0123456789abcdef"
+const testAktToken = "geheim-0123456789abcdef0123456789abcdef" // gitleaks:allow (nur Test)
 
 // falscherAktualisierer spielt Watchtower: POST /v1/update mit Bearer-Token.
 type falscherAktualisierer struct {

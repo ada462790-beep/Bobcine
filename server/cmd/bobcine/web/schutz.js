@@ -16,8 +16,10 @@
 import { tr, texte } from './sprache.js';
 import { plusAbzeichen } from './plus.js';
 
-const esc = s => String(s ?? '').replace(/[&<>"]/g,
-  c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+// Wie esc in app.js: auch ' und Steuerzeichen für die Schreibrichtung
+// (sonst liesse sich ein Name optisch umdrehen).
+const esc = s => String(s ?? '').replace(/[\u202A-\u202E\u2066-\u2069]/g, '').replace(/[&<>"']/g,
+  c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
 /* Die Texte an einer Stelle. {x} wird ersetzt. texte() übersetzt beim
    Lesen – so gilt ein Wechsel der Sprache auch für diese Tabelle. */

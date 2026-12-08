@@ -83,8 +83,9 @@ func lauf() error {
 			"Adresse für Besucher — dorthin zeigt die Adresse, die du weitergibst")
 		tunnelAddr = flag.String("tunnel", envOr("BOBCINE_RELAY_TUNNEL", ":8444"),
 			"Adresse, an der sich der Heimserver meldet")
-		geheimnis = flag.String("geheimnis", umgebung.Wert("BOBCINE_RELAY_SECRET"),
-			"gemeinsames Geheimnis — dasselbe wie im Heimserver")
+		// Ohne Vorgabe aus der Umgebung, sonst druckte „-h" das Geheimnis.
+		geheimnis = flag.String("geheimnis", "",
+			"gemeinsames Geheimnis — dasselbe wie im Heimserver (oder BOBCINE_RELAY_SECRET)")
 		datenDir = flag.String("data", envOr("BOBCINE_RELAY_DATA", "."),
 			"Ordner für das Zertifikat")
 		certPfad = flag.String("cert", umgebung.Wert("BOBCINE_RELAY_CERT"),
@@ -102,6 +103,9 @@ func lauf() error {
 		zeigVersion = flag.Bool("version", false, "Fassung ausgeben")
 	)
 	flag.Parse()
+	if *geheimnis == "" {
+		*geheimnis = umgebung.Wert("BOBCINE_RELAY_SECRET")
+	}
 
 	if *zeigVersion {
 		fmt.Println("bobcine-relay", version)

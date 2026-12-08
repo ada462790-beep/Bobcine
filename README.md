@@ -442,9 +442,9 @@ Und unter `services:` einen zweiten Dienst, auf derselben Höhe wie
       - /var/run/docker.sock:/var/run/docker.sock
     ports:
       - "127.0.0.1:8080:8080"
+    command: ["--http-api-update"]   # nur die Update-Schnittstelle (POST /v1/update)
     environment:
       - TZ=Europe/Zurich
-      - WATCHTOWER_HTTP_API_ENDPOINTS=update
       - WATCHTOWER_HTTP_API_TOKEN=${BOBCINE_AKTUALISIERER_TOKEN:-}
       - WATCHTOWER_LABEL_ENABLE=true
       - WATCHTOWER_CLEANUP=true

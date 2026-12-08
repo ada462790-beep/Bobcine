@@ -122,7 +122,7 @@ func fernzugriffStarten(ctx context.Context, o Optionen, srv *api.Server,
 		return nil, fmt.Errorf("eingang für den vermittler: %w", err)
 	}
 	fernSrv := &http.Server{
-		Handler:           api.VonAussen(srv.NurMitPro(h)), // Unterwegs schauen gehört zu Pro (api/lizenz.go)
+		Handler:           nurHTTPS(api.VonAussen(srv.NurMitPro(h))), // Unterwegs schauen gehört zu Pro (api/lizenz.go)
 		TLSConfig:         tlsConf,
 		ReadHeaderTimeout: 10 * time.Second,
 		IdleTimeout:       120 * time.Second,
@@ -175,4 +175,19 @@ func eigeneAdressen() []string {
 		out = append(out, name)
 	}
 	return out
+}
+
+// nurHTTPS sagt dem Browser unterwegs, die Adresse des Fernzugriffs nur
+// noch verschlüsselt aufzurufen (HSTS) — auch wenn jemand „http://" tippt
+// oder ein öffentliches WLAN die erste Anfrage umleiten will. Nur hier:
+// Der Name des Fernzugriffs spricht ausschliesslich HTTPS. Im Heimnetz
+// (Port 8097, unverschlüsselt) würde derselbe Kopf den Namen des NAS auf
+// HTTPS festnageln und die Oberfläche dort aussperren. Ohne
+// includeSubDomains, damit nichts anderes unter derselben Domain betroffen
+// ist.
+func nurHTTPS(h http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Strict-Transport-Security", "max-age=31536000")
+		h.ServeHTTP(w, r)
+	})
 }

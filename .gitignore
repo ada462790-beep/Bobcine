@@ -56,3 +56,19 @@ desktop/windows/selbsttest/
 # Schlüssel für die Release-Signatur gehören nie ins Repository.
 *.jks
 *.keystore
+
+# Geheimes gehört nie ins Repo: Umgebungsdateien mit Tokens, Schlüssel und
+# Zertifikate, der geheime Lizenzschlüssel (tools/lizenz schluessel -datei
+# geheim.txt), Signier- und Store-Schlüssel der Apps.
+.env
+.env.*
+!.env.beispiel
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+*.mobileprovision
+geheim.txt
+**/geheim*.txt

@@ -21,13 +21,38 @@ permissions:
 
 jobs:
 
+  sicherheit:
+    name: Sicherheit — bekannte Lücken und Geheimnisse im Verlauf
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with: { fetch-depth: 0 } # ganzer Verlauf für die Suche nach Geheimnissen
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
+        with: { go-version: '1.27' }
+      # Bekannte Lücken in Go und den Paketen — nur die, die der Code auch
+      # wirklich erreicht. Schlägt an, sobald eine neue gemeldet wird: dann
+      # Go bzw. das Paket anheben (in allen Workflows und den Dockerfiles).
+      - name: govulncheck
+        run: |
+          go install golang.org/x/vuln/cmd/govulncheck@v1.10.0
+          (cd server && govulncheck ./...)
+          (cd tools/lizenz && govulncheck ./...)
+          (cd desktop/windows && GOOS=windows govulncheck ./...)
+      # Zugangsdaten, die versehentlich eingecheckt wurden — im ganzen
+      # Verlauf, nicht nur im letzten Stand. Testwerte tragen
+      # „gitleaks:allow".
+      - name: gitleaks
+        run: |
+          go install github.com/zricethezav/gitleaks/v8@v8.30.1
+          gitleaks git --redact --no-banner .
+
   server:
     name: Server — bauen, prüfen, testen
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
-        with: { go-version: '1.25' }
+        with: { go-version: '1.27' }
 
       # Ohne FFmpeg fallen die Tests zum Umwandeln stillschweigend aus —
       # und genau die sind die aufwendigsten.
@@ -96,7 +121,7 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
-        with: { go-version: '1.25' }
+        with: { go-version: '1.27' }
       - name: FFmpeg
         run: sudo apt-get update && sudo apt-get install -y ffmpeg
       - name: Tests mit -race
@@ -113,7 +138,7 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
-        with: { go-version: '1.25' }
+        with: { go-version: '1.27' }
       - name: FFmpeg
         run: sudo apt-get update && sudo apt-get install -y ffmpeg
       - name: Playwright mit Chromium

@@ -37,6 +37,22 @@ type bremse struct {
 	// unterwegsFehl: Fehlversuche von unterwegs je Profil (Schlüssel mit
 	// „:unterwegs") in den letzten 24 Stunden — für unterwegsTagesGrenze.
 	unterwegsFehl map[string][]time.Time
+	// melden bekommt jeden Moment, in dem die Bremse greift (siehe
+	// bremsMeldung) — ausserhalb von mu. Darf nil sein.
+	melden func(bremsMeldung)
+}
+
+// bremsMeldung: Die Bremse greift — ein Profil oder Absender wird nach
+// wiederholten Fehlversuchen pausiert, ein Profil geht von unterwegs nur
+// noch zu Hause auf, oder die gemeinsame Obergrenze von unterwegs ist voll.
+// Gemeldet wird je Ereignis einmal (beim Übergang), nicht bei jedem
+// weiteren abgewiesenen Versuch, damit Durchprobieren das Protokoll nicht
+// flutet.
+type bremsMeldung struct {
+	art        string // pause | nur_zu_hause | obergrenze
+	schluessel string
+	fehl       int
+	pause      time.Duration
 }
 
 // Von unterwegs kommen alle über den Vermittler (oder einen Reverse-Proxy)
@@ -185,19 +201,25 @@ func (b *bremse) versuchen(schluessel ...string) (bremsGrund, time.Duration) {
 // zurück. Die Zähler von unterwegs (Obergrenze, 24 Stunden je Profil)
 // setzt ein Erfolg nicht zurück.
 func (b *bremse) beenden(erfolg bool, schluessel ...string) {
+	var meldungen []bremsMeldung
 	b.mu.Lock()
-	defer b.mu.Unlock()
 	jetzt := time.Now()
 	for _, k := range schluessel {
 		if istObergrenze(k) {
 			if !erfolg {
 				b.aussenVoll(k, jetzt) // räumt das Fenster auf
 				b.aussen[k] = append(b.aussen[k], jetzt)
+				if len(b.aussen[k]) == aussenFehlJeFenst {
+					meldungen = append(meldungen, bremsMeldung{art: "obergrenze", schluessel: k, fehl: aussenFehlJeFenst})
+				}
 			}
 			continue
 		}
 		if !erfolg && istUnterwegsProfil(k) {
 			b.unterwegsFehl[k] = append(b.tagesFehl(k, jetzt), jetzt)
+			if len(b.unterwegsFehl[k]) == unterwegsTagesGrenze {
+				meldungen = append(meldungen, bremsMeldung{art: "nur_zu_hause", schluessel: k, fehl: unterwegsTagesGrenze})
+			}
 		}
 		st := b.nach[k]
 		if st == nil {
@@ -210,6 +232,18 @@ func (b *bremse) beenden(erfolg bool, schluessel ...string) {
 		}
 		st.fehl++
 		st.bis = jetzt.Add(pause(st.fehl))
+		// Beim ersten Mal, wenn eine Pause greift, und danach, wenn sie die
+		// Stunde erreicht — nicht bei jeder Verdopplung dazwischen.
+		if p := pause(st.fehl); p > 0 && (st.fehl == 3 || (p == time.Hour && pause(st.fehl-1) < time.Hour)) {
+			meldungen = append(meldungen, bremsMeldung{art: "pause", schluessel: k, fehl: st.fehl, pause: p})
+		}
+	}
+	melden := b.melden
+	b.mu.Unlock()
+	if melden != nil {
+		for _, m := range meldungen {
+			melden(m)
+		}
 	}
 }
 

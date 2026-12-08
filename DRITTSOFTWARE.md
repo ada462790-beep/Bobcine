@@ -52,7 +52,7 @@ Spalte **„Wie"**:
 
 | Name | Fassung | Lizenz (SPDX) | Quelle | Wie | Pflichten / erfüllt |
 |---|---|---|---|---|---|
-| Go-Standardbibliothek und -Laufzeit | 1.25 (Bau-Abbild `golang:1.25-alpine`) | BSD-3-Clause | <https://go.dev/LICENSE> | eingebaut | Lizenzhinweis in jeder Kopie: Text im Anhang von THIRD_PARTY.md, die Datei liegt im Abbild und im Release-Paket |
+| Go-Standardbibliothek und -Laufzeit | 1.27 (Bau-Abbild `golang:1.27-alpine`) | BSD-3-Clause | <https://go.dev/LICENSE> | eingebaut | Lizenzhinweis in jeder Kopie: Text im Anhang von THIRD_PARTY.md, die Datei liegt im Abbild und im Release-Paket |
 | github.com/mattn/go-sqlite3 | v1.14.52 | MIT | <https://github.com/mattn/go-sqlite3> | eingebaut (nur `bobcine`) | wie oben; Text in `server/vendor/github.com/mattn/go-sqlite3/LICENSE` |
 | SQLite (Amalgamation, in go-sqlite3 enthalten) | 3.53.4 | blessing (gemeinfrei) | <https://sqlite.org/copyright.html> | eingebaut (nur `bobcine`) | keine |
 | github.com/skip2/go-qrcode | v0.0.0-20200617195104-da1b6568686e | MIT | <https://github.com/skip2/go-qrcode> | eingebaut | wie oben; Text in `server/vendor/github.com/skip2/go-qrcode/LICENSE` |
@@ -266,10 +266,10 @@ wird nicht ausgeliefert.
 
 | Name | Fassung | Lizenz (SPDX) | Quelle | Wie | Pflichten / erfüllt |
 |---|---|---|---|---|---|
-| Go-Standardbibliothek und -Laufzeit | 1.25 | BSD-3-Clause | <https://go.dev/LICENSE> | eingebaut (`Bobcine.exe`) | Text im Anhang; THIRD_PARTY.md liegt im Installationsordner |
+| Go-Standardbibliothek und -Laufzeit | 1.27 | BSD-3-Clause | <https://go.dev/LICENSE> | eingebaut (`Bobcine.exe`) | Text im Anhang; THIRD_PARTY.md liegt im Installationsordner |
 | github.com/wailsapp/go-webview2 (Pakete `edge`, `webviewloader`) | v1.0.23 | MIT (`webviewloader`: ISC) | <https://github.com/wailsapp/go-webview2> | eingebaut | Texte im Anhang von THIRD_PARTY.md |
 | github.com/jchv/go-winloader | v0.0.0-20210711035445-715c2860da7e | ISC | <https://github.com/jchv/go-winloader> | eingebaut | Text im Anhang von THIRD_PARTY.md |
-| golang.org/x/sys | v0.27.0 | BSD-3-Clause | <https://go.googlesource.com/sys> | eingebaut | derselbe Text wie für Go (Anhang) |
+| golang.org/x/sys | v0.50.0 | BSD-3-Clause | <https://go.googlesource.com/sys> | eingebaut | derselbe Text wie für Go (Anhang) |
 | github.com/tc-hib/winres (mit nfnt/resize, golang.org/x/image) | v0.3.1 | 0BSD-artig (ISC ohne Hinweispflicht); ISC; BSD-3-Clause | <https://github.com/tc-hib/winres> | nur Bau | legt Symbol, Manifest und Versionsangaben der `.exe` an (`werkzeuge/ressourcen`) |
 | NSIS (Installer-Rahmen) | 3.x | zlib/libpng (einzelne Teile bzip2, CPL) | <https://nsis.sourceforge.io/License> | im Installer (der kleine Entpacker, der den Installer ausführt) | zlib verlangt keinen Hinweis in Binärdateien; genannt der Vollständigkeit halber |
 | Microsoft Edge WebView2 Runtime | Evergreen | Microsoft-Lizenz (proprietär) | <https://developer.microsoft.com/microsoft-edge/webview2/> | **getrennt** – Teil von Windows bzw. von Microsoft geladen | Bobcine liefert sie nicht aus und linkt sie nicht; sie ist eine Systemkomponente |

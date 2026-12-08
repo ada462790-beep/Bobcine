@@ -243,11 +243,12 @@ services:
   #   # BOBCINE_AKTUALISIERER_URL=http://127.0.0.1:18080.
   #   ports:
   #     - "127.0.0.1:8080:8080"
+  #   # Nur die Update-Schnittstelle (POST /v1/update), auf 8080. Damit
+  #   # sind seine eigenen Zeitpläne aus. Als Startparameter: diese
+  #   # Watchtower-Fassung kennt dafür keine Umgebungsvariable.
+  #   command: ["--http-api-update"]
   #   environment:
   #     - TZ=Europe/Zurich
-  #     # Nur die Update-Schnittstelle (POST /v1/update), auf 8080.
-  #     # Damit sind seine eigenen Zeitpläne aus.
-  #     - WATCHTOWER_HTTP_API_ENDPOINTS=update
   #     - WATCHTOWER_HTTP_API_TOKEN=${BOBCINE_AKTUALISIERER_TOKEN:-}
   #     # Nur Container mit dem Label (Bobcine).
   #     - WATCHTOWER_LABEL_ENABLE=true

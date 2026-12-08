@@ -98,12 +98,18 @@ func main() {
 
 		vermittler = flag.String("relay", umgebung.Wert("BOBCINE_RELAY"),
 			"Vermittler für den Fernzugriff, etwa meinserver.example:8444")
-		relayGeheim = flag.String("relay-secret", umgebung.Wert("BOBCINE_RELAY_SECRET"),
-			"gemeinsames Geheimnis mit dem Vermittler")
+		// Ohne Vorgabe aus der Umgebung: „bobcine -h" druckt die Vorgaben
+		// aus — das Geheimnis stünde sonst im Klartext in der Hilfe (und in
+		// jedem Protokoll, das sie mitschreibt). Die Umgebung greift unten.
+		relayGeheim = flag.String("relay-secret", "",
+			"gemeinsames Geheimnis mit dem Vermittler (oder BOBCINE_RELAY_SECRET)")
 		relayFinger = flag.String("relay-fingerprint", umgebung.Wert("BOBCINE_RELAY_FINGERPRINT"),
 			"Fingerabdruck des Vermittler-Zertifikats (gibt der Vermittler beim Start aus)")
 	)
 	flag.Parse()
+	if *relayGeheim == "" {
+		*relayGeheim = umgebung.Wert("BOBCINE_RELAY_SECRET")
+	}
 
 	level := slog.LevelInfo
 	if *verbose {
