@@ -482,11 +482,7 @@ function weiterText(it) {
 
 /* Weiterschauen: ein Tipp spielt ab, an der gemerkten Stelle — dafür ist
    die Reihe da. Zur Titelseite geht es über das Info-Symbol daneben. */
-/* serienBild: In „Weiterschauen" zeigt eine Folge das Bild der Serie
-   (Querformat mit Schriftzug, sonst den Hintergrund) statt ihres
-   Standbilds; welche Folge es ist, steht darunter. In der Suche bleibt das
-   Standbild — dort sucht man die Folge. */
-function wideCard(it, serienBild = false) {
+function wideCard(it) {
   const pct = it.progress || 0;
   const oben = it.kind === 'episode' && it.seriesTitle ? it.seriesTitle : it.title;
   const unten = it.kind === 'episode'
@@ -496,13 +492,42 @@ function wideCard(it, serienBild = false) {
   return `<div class="widecard-huelle" style="position:relative">
     <button class="card widecard" data-play="${esc(it.id)}" aria-label="${esc(tr('{titel} ansehen', { titel: [oben, unten].filter(Boolean).join(', ') }))}">
       <div class="thumb thumb--wide" style="position:relative;width:300px;height:169px;border-radius:12px;overflow:hidden">
-        ${artOf(serienBild && it.kind === 'episode' && (it.seriesLandscape || it.seriesBackdrop)
-          ? { ...it, landscape: it.seriesLandscape, backdrop: it.seriesBackdrop } : it, 'quer')}
+        ${artOf(it, 'quer')}
         <span class="folge-play" aria-hidden="true">${PLAY(26)}</span>
         ${pct > 1 && !it.finished ? `<div class="progress progress--onart"><i style="width:${pct}%"></i></div>` : ''}
       </div>
       <div class="t-body clamp-2 karte-titel">${esc(oben)}</div>
       <div class="t-sub c-2 clamp-1">${esc(unten)}</div>
+    </button>
+    <button class="btn btn-round sm glass glass--clear widecard-info" data-go="detail" data-id="${esc(zurSeite)}"
+      aria-label="${tr('Mehr zu {oben}', { oben: esc(oben) })}">${svg('<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/>', 18, 2)}</button>
+  </div>`;
+}
+
+/* Weiterschauen als Poster: das Poster des Films bzw. der Serie — bei einer
+   Folge das der Serie, nicht ihr Standbild —, darunter oben der Titel bzw.
+   die Serie, unten „S1 F6 · Folgentitel". Ein Tipp spielt ab, an der
+   gemerkten Stelle; zur Titelseite geht es über das Info-Symbol. Ohne
+   Poster der Serie bleibt das Bild der Folge. */
+function weiterKarte(it) {
+  const pct = it.progress || 0;
+  const oben = it.kind === 'episode' && it.seriesTitle ? it.seriesTitle : it.title;
+  const unten = it.kind === 'episode'
+    ? [it.seriesTitle ? folgenName(it) : sfVon(it), weiterText(it)].filter(Boolean).join(' · ')
+    : [weiterText(it) || jahre(it)].filter(Boolean).join(' · ');
+  const zurSeite = it.kind === 'episode' && it.seriesId ? it.seriesId : it.id;
+  const bild = it.kind === 'episode' && it.seriesPoster
+    ? artOf({ id: it.seriesId, kind: 'series', title: oben, poster: it.seriesPoster })
+    : artOf(it);
+  return `<div class="weiter-huelle" style="position:relative">
+    <button class="card poster weiterkarte" data-play="${esc(it.id)}" aria-label="${esc(tr('{titel} ansehen', { titel: [oben, unten].filter(Boolean).join(', ') }))}">
+      <div class="thumb thumb--poster" style="position:relative;width:168px;height:252px;border-radius:12px;overflow:hidden">
+        ${bild}
+        <span class="folge-play" aria-hidden="true">${PLAY(26)}</span>
+        ${pct > 1 && !it.finished ? `<div class="progress progress--onart"><i style="width:${pct}%"></i></div>` : ''}
+      </div>
+      <div class="t-body clamp-2 karte-titel">${esc(oben)}</div>
+      <div class="t-sub c-2 clamp-2">${esc(unten)}</div>
     </button>
     <button class="btn btn-round sm glass glass--clear widecard-info" data-go="detail" data-id="${esc(zurSeite)}"
       aria-label="${tr('Mehr zu {oben}', { oben: esc(oben) })}">${svg('<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/>', 18, 2)}</button>
@@ -701,7 +726,7 @@ function reihenPfeile() {
 
 const rail = (title, items, wide) => !items.length ? '' : `
   <section class="sec"><h2 class="t-title3">${esc(title)}</h2>
-    <div class="rail">${items.map(it => wide ? wideCard(it, true) : posterCard(it)).join('')}</div></section>`;
+    <div class="rail">${items.map(it => wide ? weiterKarte(it) : posterCard(it)).join('')}</div></section>`;
 
 /* ---------------------------------------------------------------- Gerüst */
 
@@ -1740,7 +1765,7 @@ function suchTreffer() {
   // Folgen, deren Titel passt — als breite Karten, Klick spielt ab.
   const folgenHtml = folgen.length ? `<section style="margin-top:30px">
       <div class="section-h" style="padding-left:0">${tr('Folgen')}</div>
-      <div class="rail">${folgen.map(it => wideCard(it)).join('')}</div></section>` : '';
+      <div class="rail">${folgen.map(wideCard).join('')}</div></section>` : '';
   const genresHtml = genres.length ? `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:22px">${genres.map(g =>
       `<button class="tab-pill" style="background:var(--fill)" data-genre="${esc(g)}">${esc(g)}</button>`).join('')}</div>` : '';
 
@@ -6986,7 +7011,11 @@ function viewCleanup() {
   const fehlendWas = a => !a ? '' : a.kind === 'episode'
     ? `${a.serie ? esc(a.serie) + ' · ' : ''}S${zwei(a.staffel || 0)}E${zwei(a.folge || 0)} – ${esc(a.titel)}`
     : `${esc(a.titel)}${a.jahr ? ` (${a.jahr})` : ''}`;
-  const missing = (d.missing || []).map(f => {
+  // Erst, was wirklich fehlt; umbenannte (Titel weiterhin da) danach —
+  // sonst gehen drei echte Funde unter tausenden alten Namen unter.
+  const fehlendListe = (d.missing || []).slice().sort((x, y) => !!x.angabe?.ersatz - !!y.angabe?.ersatz);
+  const nUmbenannt = fehlendListe.filter(f => f.angabe?.ersatz).length;
+  const missing = fehlendListe.map(f => {
     const a = f.angabe || null;
     const ersatz = !!a?.ersatz;
     return `
@@ -7143,7 +7172,9 @@ function viewCleanup() {
     ${missing ? `<section style="margin-top:22px"><div class="section-h">${tr('Fehlende Dateien · {n}', { n: nFehlend })}</div>
       <div class="group group--inset">${missing}</div>
       <p class="t-caption c-2" style="margin:8px 16px 0">${tr('Die Titel bleiben einen Tag lang stehen – eine abgehängte Platte soll die Mediathek nicht leeren. Danach blendet Bobcine sie aus; hier lassen sie sich endgültig entfernen. Die Dateien selbst bleiben unberührt.')}</p>
-      ${voll() ? `<div style="margin:10px 16px 0"><button class="btn btn-pill btn-pill--fill btn-pill--gefahr zeilen-knopf" data-fehlende-weg-alle>${tr('Alle entfernen, die länger als einen Tag fehlen')}</button></div>` : ''}</section>` : ''}
+      <div style="margin:10px 16px 0;display:flex;gap:10px;flex-wrap:wrap">
+        ${nUmbenannt ? `<button class="btn btn-pill btn-pill--fill zeilen-knopf" data-umbenannte-austragen>${tr('Umbenannte jetzt austragen ({n})', { n: nUmbenannt })}</button>` : ''}
+        ${voll() ? `<button class="btn btn-pill btn-pill--fill btn-pill--gefahr zeilen-knopf" data-fehlende-weg-alle>${tr('Alle entfernen, die länger als einen Tag fehlen')}</button>` : ''}</div></section>` : ''}
     ${unmatched ? `<section style="margin-top:22px"><div class="section-h">${tr('Nicht erkannt · {n}', { n: nUnmatched })}</div>
       <div class="group group--inset">${unmatched}</div>
       <p class="t-caption c-2" style="margin:8px 16px 0;line-height:1.5">${tr('Hier war die Zuordnung zu unsicher. Lieber nichts als der falsche Film. „Suchen“ sucht frei bei TMDb, „ID eingeben“ nimmt eine IMDb-, TMDb- oder TheTVDB-Kennung oder einen Link. Zugewiesenes gilt als von Hand zugeordnet und bleibt so.')}
@@ -8101,6 +8132,16 @@ app.addEventListener('click', async e => {
     const [item, datei] = n.dataset.fassung.split(':');
     try { await api.call(`/admin/items/${encodeURIComponent(item)}/fassung`, { method: 'PUT', body: { fileId: datei } }); toast(tr('Als Standard gesetzt')); }
     catch (err) { toast(err.message); }
+    return load();
+  }
+  if ((n = hit('data-umbenannte-austragen'))) {
+    // Kein Rückfragen: Es geht nur um alte Zeilen, deren Titel mit einer
+    // anderen Datei da ist — Stand und Haken bleiben.
+    n.disabled = true;
+    try {
+      const r = await api.call('/admin/cleanup/umbenannte-austragen', { method: 'POST' });
+      toast(tr('{n} alte Einträge ausgetragen', { n: r?.ausgetragen || 0 }));
+    } catch (err) { toast(err.message); n.disabled = false; return; }
     return load();
   }
   if ((n = hit('data-fehlend-weg')) || (n = hit('data-fehlende-weg-alle'))) {

@@ -12,6 +12,7 @@ package api
 import (
 	"context"
 	"net/http"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
@@ -143,5 +144,39 @@ func TestArbeitssperreIstFair(t *testing.T) {
 		if got := <-reihe; got != erwartet {
 			t.Fatalf("dran war %d, erwartet %d", got, erwartet)
 		}
+	}
+}
+
+// Umbenannte gleich austragen: Eine fehlende Datei, deren Film mit einer
+// anderen Datei (gleicher Teil, gleicher Ordner) da ist, geht sofort —
+// der Titel samt Stand bleibt. Was wirklich fehlt, bleibt stehen.
+func TestUmbenannteSofortAustragen(t *testing.T) {
+	h := newHarness(t)
+	itemID, alt := h.film("Umbenannt", 1)
+	_, echtWeg := h.film("Wirklich weg", 1)
+	neu := filepath.Join(h.root, "Umbenannt (2019).mkv")
+	if err := os.WriteFile(neu, make([]byte, 1024), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := h.st.UpsertFile(t.Context(), &store.MediaFile{ItemID: itemID, Path: neu, SizeBytes: 1024, Container: "mkv"}); err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range []string{alt, echtWeg} {
+		if _, err := h.st.DB().Exec(`UPDATE media_file SET missing_since = 1 WHERE id = ?`, id); err != nil {
+			t.Fatal(err)
+		}
+	}
+	resp, raw := h.do("POST", "/api/v1/admin/cleanup/umbenannte-austragen", "", h.tok)
+	if resp.StatusCode != http.StatusOK || !strings.Contains(string(raw), `"ausgetragen":1`) {
+		t.Fatalf("austragen: %d %s", resp.StatusCode, raw)
+	}
+	if _, err := h.st.File(t.Context(), alt); err == nil {
+		t.Error("die alte Datei steht noch da")
+	}
+	if _, err := h.st.File(t.Context(), echtWeg); err != nil {
+		t.Error("die wirklich fehlende Datei wurde mit ausgetragen")
+	}
+	if _, err := h.st.Item(t.Context(), itemID); err != nil {
+		t.Error("der Titel ist weg")
 	}
 }

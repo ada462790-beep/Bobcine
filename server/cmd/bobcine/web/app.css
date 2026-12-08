@@ -121,7 +121,8 @@ html.hell, html.hell body { background:#f2f2f7 }
 .nochda { position:absolute; inset:0; z-index:9; display:flex; align-items:center; justify-content:center; background:rgba(0,0,0,.55); padding:24px }
 .nochda-karte { max-width:420px; width:100%; padding:24px; border-radius:22px; color:#fff }
 /* Weiterschauen: Abspielen auf der Karte, Info daneben */
-.widecard-huelle { flex:none }
+.widecard-huelle, .weiter-huelle { flex:none }
+.weiterkarte:hover .folge-play, .weiterkarte:focus-visible .folge-play { opacity:1 }
 .widecard:hover .folge-play, .widecard:focus-visible .folge-play { opacity:1 }
 .widecard-info { position:absolute; top:6px; right:6px; width:44px; height:44px; z-index:2; color:#fff }
 /* Haken je Folge und Rückfrage „auch die davor?" */

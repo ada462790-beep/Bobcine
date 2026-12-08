@@ -890,6 +890,31 @@ func (s *Scanner) fehlendeMitErsatz(ctx context.Context, lib store.Library) (int
 	return n, len(umbenannt)
 }
 
+// UmbenannteAustragen trägt sofort aus, was sonst erst am Ende des
+// nächsten vollständigen Durchlaufs geht: fehlende Dateien, deren Titel mit
+// einer anderen Datei da ist (fehlendeMitErsatz, mit derselben Vorsicht
+// gegen abgehängte Platten). Für die Liste „Fehlende Dateien", wenn ein
+// Umbenennen tausende alte Zeilen hinterlassen hat. nur: diese Mediatheken
+// (nil = alle).
+func (s *Scanner) UmbenannteAustragen(ctx context.Context, nur map[string]bool) (int, error) {
+	libs, err := s.st.Libraries(ctx)
+	if err != nil {
+		return 0, err
+	}
+	gesamt := 0
+	for _, lib := range libs {
+		if nur != nil && !nur[lib.ID] {
+			continue
+		}
+		if err := ctx.Err(); err != nil {
+			return gesamt, err
+		}
+		n, _ := s.fehlendeMitErsatz(ctx, lib)
+		gesamt += n
+	}
+	return gesamt, nil
+}
+
 // umbenanntGezaehlt: Der Titel hat nur eine umbenannte Datei — er zählt
 // im Ergebnis als „umbenannt", nicht zusätzlich als „aktualisiert".
 func umbenanntGezaehlt(ctx context.Context, itemID string) {

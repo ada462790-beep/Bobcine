@@ -578,11 +578,10 @@ type view struct {
 	// „Tiefsee · S1 F2 · Titel" sagen kann statt nur „Titel".
 	SeriesID    string `json:"seriesId,omitempty"`
 	SeriesTitle string `json:"seriesTitle,omitempty"`
-	// Bei Folgen: die Bilder der Serie — Querformat mit Schriftzug und
-	// Hintergrund. „Weiterschauen" zeigt die Serie statt des Standbilds
-	// der Folge (das oft wenig sagt); darunter steht trotzdem die Folge.
-	SeriesLandscape string `json:"seriesLandscape,omitempty"`
-	SeriesBackdrop  string `json:"seriesBackdrop,omitempty"`
+	// Bei Folgen: das Poster der Serie. „Weiterschauen" zeigt die Serie
+	// statt des Standbilds der Folge (das oft wenig sagt); darunter steht
+	// trotzdem die Folge.
+	SeriesPoster string `json:"seriesPoster,omitempty"`
 	// NaechsteFolge: in „Weiterschauen" die Folge nach der zuletzt
 	// gesehenen — noch nicht angefangen.
 	NaechsteFolge bool `json:"naechsteFolge,omitempty"`
@@ -680,13 +679,8 @@ func (s *Server) decorate(r *http.Request, items []store.Item) ([]view, error) {
 		}
 		if z, okZ := zuSerie[it.ID]; okZ {
 			v.SeriesID, v.SeriesTitle = z.ID, z.Titel
-			if a := serienArt[z.ID]; a != nil {
-				if a["landscape"] != "" {
-					v.SeriesLandscape = bildAdresse(z.ID, "landscape", serienArtStand[z.ID]["landscape"])
-				}
-				if a["backdrop"] != "" {
-					v.SeriesBackdrop = bildAdresse(z.ID, "backdrop", serienArtStand[z.ID]["backdrop"])
-				}
+			if a := serienArt[z.ID]; a != nil && a["poster"] != "" {
+				v.SeriesPoster = bildAdresse(z.ID, "poster", serienArtStand[z.ID]["poster"])
 			}
 		}
 		if st, okS := staende[it.ID]; okS && st.Folgen > 0 {

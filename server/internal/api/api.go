@@ -393,6 +393,7 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("GET /api/v1/admin/log", admin(s.adminLog))
 	mux.Handle("GET /api/v1/admin/cleanup", admin(s.adminCleanup))
 	mux.Handle("POST /api/v1/admin/cleanup/fehlende-entfernen", admin(s.adminFehlendeEntfernen))
+	mux.Handle("POST /api/v1/admin/cleanup/umbenannte-austragen", admin(s.adminUmbenannteAustragen))
 	mux.Handle("GET /api/v1/admin/accounts", admin(s.adminAccounts))
 	mux.Handle("POST /api/v1/admin/invites", admin(s.adminCreateInvite))
 	// Offene Einladungen sehen und zurückziehen (ein Link, der versehentlich

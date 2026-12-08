@@ -1972,5 +1972,7 @@
  "{anzahl}, unbegrenzt": "{anzahl}, unlimited",
  "Teil {n} von {m}": "Part {n} of {m}",
  "Als Nächstes": "Up Next",
- "Abspann ansehen": "Watch Credits"
+ "Abspann ansehen": "Watch Credits",
+ "Umbenannte jetzt austragen ({n})": "Clear renamed now ({n})",
+ "{n} alte Einträge ausgetragen": "{n} old entries cleared"
 }

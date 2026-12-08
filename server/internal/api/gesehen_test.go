@@ -120,9 +120,9 @@ func TestGesehenFuerSerieStaffelUndVorherige(t *testing.T) {
 	}
 
 	// Startseite: Weiterschauen bietet S2F3 an, mit Serienname und dem
-	// Querformat der Serie (die Karte zeigt die Serie, nicht das Standbild
-	// der Folge); die Serie steht nicht mehr unter „Noch nicht angefangen".
-	if err := h.st.SetArtwork(t.Context(), serie, "landscape", serie+"-landscape.jpg", ""); err != nil {
+	// Poster der Serie (die Karte zeigt die Serie, nicht das Standbild der
+	// Folge); die Serie steht nicht mehr unter „Noch nicht angefangen".
+	if err := h.st.SetArtwork(t.Context(), serie, "poster", serie+"-poster.jpg", ""); err != nil {
 		t.Fatal(err)
 	}
 	_, raw = h.do("GET", "/api/v1/home", "", h.tok)
@@ -130,11 +130,10 @@ func TestGesehenFuerSerieStaffelUndVorherige(t *testing.T) {
 		Rows []struct {
 			Key   string
 			Items []struct {
-				ID              string
-				SeriesTitle     string
-				SeriesLandscape string
-				SeriesBackdrop  string
-				NaechsteFolge   bool
+				ID            string
+				SeriesTitle   string
+				SeriesPoster  string
+				NaechsteFolge bool
 			}
 		}
 	}
@@ -143,7 +142,7 @@ func TestGesehenFuerSerieStaffelUndVorherige(t *testing.T) {
 	for _, r := range home.Rows {
 		if r.Key == "resume" {
 			if len(r.Items) != 1 || r.Items[0].ID != f[5] || r.Items[0].SeriesTitle != "Tiefsee" || !r.Items[0].NaechsteFolge ||
-				!strings.HasPrefix(r.Items[0].SeriesLandscape, "/api/v1/art/"+serie+"/landscape") || r.Items[0].SeriesBackdrop != "" {
+				!strings.HasPrefix(r.Items[0].SeriesPoster, "/api/v1/art/"+serie+"/poster") {
 				t.Fatalf("Weiterschauen: %+v", r.Items)
 			}
 			gefunden = true

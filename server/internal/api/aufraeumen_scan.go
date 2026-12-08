@@ -77,6 +77,30 @@ func (s *Server) defektGruppen(ctx context.Context, darf map[string]bool) map[st
 	return out
 }
 
+// adminUmbenannteAustragen: die fehlenden Dateien, deren Folge oder Film
+// mit einer anderen Datei da ist, sofort austragen — nicht erst beim
+// nächsten vollständigen Durchlauf. Stand und Haken hängen am Titel und
+// bleiben; die Dateien auf der Platte rührt Bobcine nicht an.
+func (s *Server) adminUmbenannteAustragen(w http.ResponseWriter, r *http.Request) {
+	nur := s.verwalteteMediatheken(r)
+	var n int
+	var err error
+	s.Nacheinander(r.Context(), func(ctx context.Context) {
+		n, err = s.scanner.UmbenannteAustragen(ctx, nur)
+		if err == nil && n > 0 {
+			err = s.st.VerfuegbarkeitNachfuehren(ctx, "")
+		}
+	})
+	if err != nil {
+		failErr(w, err)
+		return
+	}
+	if n > 0 {
+		s.st.Log(r.Context(), "info", "aufraeumen", fmt.Sprintf("%d umbenannte Dateien ausgetragen – ihr Titel ist mit einer anderen Datei da", n))
+	}
+	ok(w, map[string]int{"ausgetragen": n})
+}
+
 // adminFehlendeEntfernen trägt fehlende Dateien endgültig aus: die
 // genannten (fileIds) oder alle, die länger als einen Tag fehlen. Titel,
 // an denen danach nichts mehr hängt, verschwinden mit allem, was daran
