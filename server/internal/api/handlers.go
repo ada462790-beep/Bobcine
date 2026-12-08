@@ -578,6 +578,11 @@ type view struct {
 	// „Tiefsee · S1 F2 · Titel" sagen kann statt nur „Titel".
 	SeriesID    string `json:"seriesId,omitempty"`
 	SeriesTitle string `json:"seriesTitle,omitempty"`
+	// Bei Folgen: die Bilder der Serie — Querformat mit Schriftzug und
+	// Hintergrund. „Weiterschauen" zeigt die Serie statt des Standbilds
+	// der Folge (das oft wenig sagt); darunter steht trotzdem die Folge.
+	SeriesLandscape string `json:"seriesLandscape,omitempty"`
+	SeriesBackdrop  string `json:"seriesBackdrop,omitempty"`
 	// NaechsteFolge: in „Weiterschauen" die Folge nach der zuletzt
 	// gesehenen — noch nicht angefangen.
 	NaechsteFolge bool `json:"naechsteFolge,omitempty"`
@@ -637,6 +642,18 @@ func (s *Server) decorate(r *http.Request, items []store.Item) ([]view, error) {
 		}
 	}
 	zuSerie, _ := s.st.SerienZuFolgen(r.Context(), folgen)
+	var serienDerFolgen []string
+	gesehenSerie := map[string]bool{}
+	for _, z := range zuSerie {
+		if z.ID != "" && !gesehenSerie[z.ID] {
+			gesehenSerie[z.ID] = true
+			serienDerFolgen = append(serienDerFolgen, z.ID)
+		}
+	}
+	serienArt, serienArtStand := map[string]map[string]string{}, map[string]map[string]string{}
+	if len(serienDerFolgen) > 0 {
+		serienArt, serienArtStand, _ = s.st.ArtworkMitStand(r.Context(), serienDerFolgen)
+	}
 	bisFolge := s.st.BisFolgen(r.Context(), folgen)
 	specials := s.st.Specials(r.Context(), folgen)
 	staende, err := s.st.SerienStaende(r.Context(), acc.ID, serien)
@@ -663,6 +680,14 @@ func (s *Server) decorate(r *http.Request, items []store.Item) ([]view, error) {
 		}
 		if z, okZ := zuSerie[it.ID]; okZ {
 			v.SeriesID, v.SeriesTitle = z.ID, z.Titel
+			if a := serienArt[z.ID]; a != nil {
+				if a["landscape"] != "" {
+					v.SeriesLandscape = bildAdresse(z.ID, "landscape", serienArtStand[z.ID]["landscape"])
+				}
+				if a["backdrop"] != "" {
+					v.SeriesBackdrop = bildAdresse(z.ID, "backdrop", serienArtStand[z.ID]["backdrop"])
+				}
+			}
 		}
 		if st, okS := staende[it.ID]; okS && st.Folgen > 0 {
 			v.Gesehen, v.Folgen = st.Gesehen, st.Folgen

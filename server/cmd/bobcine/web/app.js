@@ -482,7 +482,11 @@ function weiterText(it) {
 
 /* Weiterschauen: ein Tipp spielt ab, an der gemerkten Stelle — dafür ist
    die Reihe da. Zur Titelseite geht es über das Info-Symbol daneben. */
-function wideCard(it) {
+/* serienBild: In „Weiterschauen" zeigt eine Folge das Bild der Serie
+   (Querformat mit Schriftzug, sonst den Hintergrund) statt ihres
+   Standbilds; welche Folge es ist, steht darunter. In der Suche bleibt das
+   Standbild — dort sucht man die Folge. */
+function wideCard(it, serienBild = false) {
   const pct = it.progress || 0;
   const oben = it.kind === 'episode' && it.seriesTitle ? it.seriesTitle : it.title;
   const unten = it.kind === 'episode'
@@ -492,7 +496,8 @@ function wideCard(it) {
   return `<div class="widecard-huelle" style="position:relative">
     <button class="card widecard" data-play="${esc(it.id)}" aria-label="${esc(tr('{titel} ansehen', { titel: [oben, unten].filter(Boolean).join(', ') }))}">
       <div class="thumb thumb--wide" style="position:relative;width:300px;height:169px;border-radius:12px;overflow:hidden">
-        ${artOf(it, 'quer')}
+        ${artOf(serienBild && it.kind === 'episode' && (it.seriesLandscape || it.seriesBackdrop)
+          ? { ...it, landscape: it.seriesLandscape, backdrop: it.seriesBackdrop } : it, 'quer')}
         <span class="folge-play" aria-hidden="true">${PLAY(26)}</span>
         ${pct > 1 && !it.finished ? `<div class="progress progress--onart"><i style="width:${pct}%"></i></div>` : ''}
       </div>
@@ -696,7 +701,7 @@ function reihenPfeile() {
 
 const rail = (title, items, wide) => !items.length ? '' : `
   <section class="sec"><h2 class="t-title3">${esc(title)}</h2>
-    <div class="rail">${items.map(wide ? wideCard : posterCard).join('')}</div></section>`;
+    <div class="rail">${items.map(it => wide ? wideCard(it, true) : posterCard(it)).join('')}</div></section>`;
 
 /* ---------------------------------------------------------------- Gerüst */
 
@@ -1735,7 +1740,7 @@ function suchTreffer() {
   // Folgen, deren Titel passt — als breite Karten, Klick spielt ab.
   const folgenHtml = folgen.length ? `<section style="margin-top:30px">
       <div class="section-h" style="padding-left:0">${tr('Folgen')}</div>
-      <div class="rail">${folgen.map(wideCard).join('')}</div></section>` : '';
+      <div class="rail">${folgen.map(it => wideCard(it)).join('')}</div></section>` : '';
   const genresHtml = genres.length ? `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:22px">${genres.map(g =>
       `<button class="tab-pill" style="background:var(--fill)" data-genre="${esc(g)}">${esc(g)}</button>`).join('')}</div>` : '';
 
