@@ -164,10 +164,10 @@ func TestFassungszeilenWiderspruch(t *testing.T) {
 	signierSchluessel = base64.StdEncoding.EncodeToString(pub)
 	defer func() { signierSchluessel = alt }()
 	for summen, ok := range map[string]bool{
-		"# bobcine-version: v1.0.0\n# lumen-version: v1.0.0\n":                           true,
-		"# bobcine-version: v1.0.0\n":                                                    true,
-		"# lumen-version: v1.0.0\n":                                                      true,
-		"# bobine-version: v1.0.0\n":                                                     true,
+		"# bobcine-version: v1.0.0\n# lumen-version: v1.0.0\n": true,
+		"# bobcine-version: v1.0.0\n":                          true,
+		"# lumen-version: v1.0.0\n":                            true,
+		"# bobine-version: v1.0.0\n":                           true,
 		"# bobcine-version: v1.0.0\n# bobine-version: v1.0.0\n# lumen-version: v1.0.0\n": true,
 		"# bobcine-version: v1.0.0\n# bobine-version: v0.9.0\n":                          false,
 		"# bobcine-version: v1.0.0\n# lumen-version: v0.9.0\n":                           false,
