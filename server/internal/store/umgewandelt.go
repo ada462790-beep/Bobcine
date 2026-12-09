@@ -131,17 +131,56 @@ func anderswoDa(ctx context.Context, q interface {
 	return verschobenVon(ctx, q, libID, pfad, groesse, dauer)
 }
 
+// gleicherFilmDa: Der Film der fehlenden Datei hat keine andere Datei
+// mehr, aber derselbe Film (gleiche TMDb-Kennung, beide erkannt) steht
+// ein zweites Mal in der Mediathek, mit einer vorhandenen Datei — neu
+// gekauft oder umgewandelt in einen neuen Ordner („Leon der Profi (1994)/
+// …mkv" fehlt, „Léon - Der Profi (1994)/…vob" ist da). Eindeutig oder gar
+// nicht: genau ein solcher Film.
+func gleicherFilmDa(ctx context.Context, q interface {
+	QueryContext(context.Context, string, ...any) (*sql.Rows, error)
+}, altItem string) (id, neuPfad string, err error) {
+	rows, err := q.QueryContext(ctx,
+		`SELECT b.id, MIN(f.id), MIN(f.path) FROM item a
+		   JOIN item b ON b.library_id = a.library_id AND b.kind = 'movie' AND b.id <> a.id
+		              AND b.tmdb_id = a.tmdb_id AND b.match_state IN ('matched','manual')
+		   JOIN media_file f ON f.item_id = b.id AND f.missing_since IS NULL
+		  WHERE a.id = ? AND a.kind = 'movie' AND COALESCE(a.tmdb_id,'') <> ''
+		    AND a.match_state IN ('matched','manual')
+		    AND NOT EXISTS (SELECT 1 FROM media_file g WHERE g.item_id = a.id AND g.missing_since IS NULL)
+		  GROUP BY b.id`, altItem)
+	if err != nil {
+		return "", "", err
+	}
+	defer rows.Close()
+	n := 0
+	for rows.Next() {
+		var item string
+		if err := rows.Scan(&item, &id, &neuPfad); err != nil {
+			return "", "", err
+		}
+		n++
+	}
+	if n != 1 {
+		return "", "", rows.Err()
+	}
+	return id, neuPfad, rows.Err()
+}
+
 // UmgewandeltErsatz: Pfad der umgewandelten oder verschobenen Datei zu
 // einer fehlenden ("" = keine) — für die Liste unter Aufräumen.
 func (s *Store) UmgewandeltErsatz(ctx context.Context, fileID string) string {
-	var pfad, lib string
+	var pfad, lib, item string
 	var groesse, dauer int64
 	if err := s.db.QueryRowContext(ctx,
-		`SELECT f.path, f.size_bytes, COALESCE(f.duration_ms, 0), i.library_id FROM media_file f JOIN item i ON i.id = f.item_id WHERE f.id = ?`,
-		fileID).Scan(&pfad, &groesse, &dauer, &lib); err != nil {
+		`SELECT f.path, f.size_bytes, COALESCE(f.duration_ms, 0), i.library_id, i.id FROM media_file f JOIN item i ON i.id = f.item_id WHERE f.id = ?`,
+		fileID).Scan(&pfad, &groesse, &dauer, &lib, &item); err != nil {
 		return ""
 	}
-	_, p, _ := anderswoDa(ctx, s.db, lib, pfad, groesse, dauer)
+	if _, p, _ := anderswoDa(ctx, s.db, lib, pfad, groesse, dauer); p != "" {
+		return p
+	}
+	_, p, _ := gleicherFilmDa(ctx, s.db, item)
 	return p
 }
 
@@ -213,8 +252,14 @@ func (s *Store) umgewandeltUebernehmen(ctx context.Context, libID, altID, altPfa
 			return nil // nicht (mehr) fehlend
 		}
 		neuID, _, err := anderswoDa(ctx, t, libID, altPfad, groesse, dauer)
-		if err != nil || neuID == "" {
+		if err != nil {
 			return err
+		}
+		dieselbeDatei := neuID != ""
+		if !dieselbeDatei {
+			if neuID, _, err = gleicherFilmDa(ctx, t, altItem); err != nil || neuID == "" {
+				return err
+			}
 		}
 		var neuItem, neuArt string
 		if err := t.QueryRowContext(ctx,
@@ -223,8 +268,12 @@ func (s *Store) umgewandeltUebernehmen(ctx context.Context, libID, altID, altPfa
 			return nil
 		}
 		if neuItem != altItem {
-			// Nur Gleiches zu Gleichem: Folge zu Folge, Film zu Film.
-			if neuArt != altArt {
+			// Gleiches zu Gleichem — ausser es ist nachweislich dieselbe
+			// Datei (gleich gross und lang, oder nur umgewandelt): Dann war
+			// der alte Eintrag falsch erkannt („Battlestar Galactica -
+			// Pilotfilm" als Film „Auf Messers Schneide", heute die
+			// Doppelfolge S00E01-E02 der Serie).
+			if neuArt != altArt && !dieselbeDatei {
 				return nil
 			}
 			if err := persoenlichesUmhaengen(ctx, t, altItem, neuItem, konten); err != nil {

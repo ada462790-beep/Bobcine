@@ -919,8 +919,13 @@ func (s *Scanner) fehlendeMitErsatz(ctx context.Context, lib store.Library) (int
 	}
 	// Umgewandelt („Folge.avi" fehlt, „Folge.mkv" daneben), auch wenn die
 	// neue Datei an einem anderen Titel hängt (store/umgewandelt.go).
-	if u, err := s.st.UmgewandelteAustragen(ctx, lib.ID, func(fehlt string) bool {
-		return bibDa && !leer(fehlt)
+	// Hier liegt die Datei nachweislich anderswo (oder derselbe Film): Ein
+	// leer zurückgebliebener Ordner („filme/Captain Future - Folge 01",
+	// die Datei liegt jetzt in der Serie) ist kein Grund zu warten — käme
+	// eine abgehängte Platte zurück, liest der Durchlauf sie neu ein. Nur
+	// die Mediathek selbst muss da sein.
+	if u, err := s.st.UmgewandelteAustragen(ctx, lib.ID, func(string) bool {
+		return bibDa
 	}); err != nil {
 		s.st.Log(ctx, "warn", "scan", "umgewandelte Dateien liessen sich nicht austragen: "+ohnePfad(err))
 	} else {

@@ -139,3 +139,87 @@ func must(t *testing.T, err error) {
 		t.Fatal(err)
 	}
 }
+
+// Gleicher Film (TMDb-Kennung) als zweiter Eintrag mit neuer Datei; und
+// dieselbe Datei, früher als Film erkannt, heute eine Folge.
+func TestGleicherFilmUndArtwechsel(t *testing.T) {
+	st := testStore(t)
+	ctx := context.Background()
+	acc, err := st.CreateAccount(ctx, NewAccount{Name: "A", LockKind: "pin", Secret: "1234", IsOwner: true})
+	must(t, err)
+	lib, err := st.CreateLibrary(ctx, "Alles", "movie", "/m", "de")
+	must(t, err)
+	film := func(titel, tmdb, pfad string, groesse int64) (item, datei string) {
+		t.Helper()
+		it := &Item{LibraryID: lib.ID, Kind: "movie", Title: titel, MatchState: "matched"}
+		must(t, st.UpsertItem(ctx, it))
+		if tmdb != "" {
+			if _, err := st.db.Exec(`UPDATE item SET tmdb_id = ?, match_state = 'matched' WHERE id = ?`, tmdb, it.ID); err != nil {
+				t.Fatal(err)
+			}
+		}
+		f := &MediaFile{ItemID: it.ID, Path: pfad, SizeBytes: groesse}
+		must(t, st.UpsertFile(ctx, f))
+		return it.ID, f.ID
+	}
+	fehlend := func(id string) {
+		t.Helper()
+		if _, err := st.db.Exec(`UPDATE media_file SET missing_since = 1 WHERE id = ?`, id); err != nil {
+			t.Fatal(err)
+		}
+	}
+	altLeon, altLeonDatei := film("Léon - Der Profi", "101", "/m/Leon der Profi (1994)/Léon - Der Profi (1994).mkv", 1_461_549_617)
+	neuLeon, _ := film("Léon - Der Profi", "101", "/m/Léon - Der Profi (1994)/Léon - Der Profi (1994).vob", 3_921_418_240)
+	fehlend(altLeonDatei)
+	must(t, st.SaveProgress(ctx, acc.ID, altLeon, 900_000, 7_971_393))
+
+	// Zweimal neu da: unklar, bleibt.
+	_, altDoppelt := film("Doppelt", "202", "/m/A/Doppelt.mkv", 5_000_000)
+	film("Doppelt", "202", "/m/B/Doppelt.mkv", 6_000_000)
+	film("Doppelt", "202", "/m/C/Doppelt.mkv", 7_000_000)
+	fehlend(altDoppelt)
+
+	// Ohne Kennung: kein Abgleich.
+	_, altOhne := film("Ohne", "", "/m/O/Ohne.mkv", 8_000_000)
+	film("Ohne", "", "/m/P/Ohne.mkv", 9_000_000)
+	fehlend(altOhne)
+
+	// Film → Folge, dieselbe Datei (gleich gross und lang).
+	altPilot, altPilotDatei := film("Auf Messers Schneide", "303", "/m/BSG - Pilotfilm/BSG - S00E00a & 00b.avi", 2_202_177_392)
+	se := &Item{LibraryID: lib.ID, Kind: "series", Title: "BSG", MatchState: "matched"}
+	must(t, st.UpsertItem(ctx, se))
+	sa := &Item{LibraryID: lib.ID, Kind: "season", ParentID: se.ID, SeasonNo: 0, Title: "Specials"}
+	must(t, st.UpsertItem(ctx, sa))
+	ep := &Item{LibraryID: lib.ID, Kind: "episode", ParentID: sa.ID, SeasonNo: 0, EpisodeNo: 1, Title: "Pilotfilm"}
+	must(t, st.UpsertItem(ctx, ep))
+	neuPilot := &MediaFile{ItemID: ep.ID, Path: "/m/BSG (2005)/Staffel 00/BSG - S00E01-E02 - Pilotfilm.avi", SizeBytes: 2_202_177_392}
+	must(t, st.UpsertFile(ctx, neuPilot))
+	for _, id := range []string{altPilotDatei, neuPilot.ID} {
+		if _, err := st.db.Exec(`UPDATE media_file SET duration_ms = 10_506_120 WHERE id = ?`, id); err != nil {
+			t.Fatal(err)
+		}
+	}
+	fehlend(altPilotDatei)
+
+	if p := st.UmgewandeltErsatz(ctx, altLeonDatei); p != "/m/Léon - Der Profi (1994)/Léon - Der Profi (1994).vob" {
+		t.Fatalf("Léon, Ersatz: %q", p)
+	}
+	n, err := st.UmgewandelteAustragen(ctx, lib.ID, nil)
+	if err != nil || n != 2 {
+		t.Fatalf("ausgetragen: %d %v (erwartet 2: Léon, Pilotfilm)", n, err)
+	}
+	if p, _ := st.Progress(ctx, acc.ID, neuLeon); p == nil || p.PositionMS != 900_000 {
+		t.Errorf("Léon: Stand nicht mitgewandert: %+v", p)
+	}
+	if _, err := st.Item(ctx, altLeon); err == nil {
+		t.Error("der alte Léon-Eintrag steht noch da")
+	}
+	if _, err := st.Item(ctx, altPilot); err == nil {
+		t.Error("der falsche Film-Eintrag des Pilotfilms steht noch da")
+	}
+	for _, id := range []string{altDoppelt, altOhne} {
+		if _, err := st.File(ctx, id); err != nil {
+			t.Errorf("%s wurde ausgetragen, obwohl unklar", id)
+		}
+	}
+}
