@@ -248,6 +248,8 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("POST /api/v1/items/{id}/progress", auth(s.saveProgress))
 	mux.Handle("POST /api/v1/items/{id}/finished", auth(s.markFinished))
 	mux.Handle("DELETE /api/v1/items/{id}/finished", auth(s.clearFinished))
+	mux.Handle("POST /api/v1/items/{id}/weiter-aus", auth(s.weiterAus))
+	mux.Handle("DELETE /api/v1/items/{id}/weiter-aus", auth(s.weiterAus))
 	mux.Handle("PUT /api/v1/items/{id}/rating", auth(s.setRating))
 	mux.Handle("PUT /api/v1/watchlist/{id}", auth(s.addWatchlist))
 	mux.Handle("DELETE /api/v1/watchlist/{id}", auth(s.removeWatchlist))

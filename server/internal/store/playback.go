@@ -177,7 +177,7 @@ func (s *Store) ClearAllProgress(ctx context.Context, accountID string) error {
 		for _, q := range []string{
 			`DELETE FROM progress WHERE account_id = ?`,
 			`DELETE FROM progress_reihe WHERE account_id = ?`,
-			`DELETE FROM prefs WHERE account_id = ? AND (key LIKE 'spuren:%' OR key = 'newsSeen')`,
+			`DELETE FROM prefs WHERE account_id = ? AND (key LIKE 'spuren:%' OR key = 'newsSeen' OR key = '` + PrefWeiterAus + `')`,
 		} {
 			if _, err := t.ExecContext(ctx, q, accountID); err != nil {
 				return err
@@ -270,7 +270,12 @@ func (s *Store) Weiterschauen(ctx context.Context, accountID string, limit int) 
 		}
 		return err
 	}
-	return weiterRechnen(alle, limit, folgen, geholt, holen)
+	ausgeblendet := s.weiterAusLesen(ctx, s.db, accountID)
+	aus := func(titel string, r int64) bool {
+		bis, ok := ausgeblendet[titel]
+		return ok && r <= bis
+	}
+	return weiterRechnen(alle, limit, folgen, geholt, holen, aus)
 }
 
 // weiterStand: ein Eintrag des eigenen Fortschritts mit seinem Platz in
@@ -304,8 +309,11 @@ func (s *Store) weiterStaende(ctx context.Context, accountID, serie string) ([]w
 // folgen enthält die Folgen der Serien, für die geholt[serie] gilt; holen
 // holt weitere ab dem Platz in alle, sobald eine Serie dran ist, die noch
 // fehlt.
+//
+// aus (darf nil sein): Ist der Titel — Film oder Serie — mit der Nummer
+// seiner letzten Aktivität ausgeblendet (weiter_aus.go)?
 func weiterRechnen(alle []weiterStand, limit int, folgen map[string][]FolgenStelle,
-	geholt map[string]bool, holen func(ab int) error) ([]Weiter, error) {
+	geholt map[string]bool, holen func(ab int) error, aus func(titel string, r int64) bool) ([]Weiter, error) {
 	jeItem := make(map[string]weiterStand, len(alle))
 	for _, x := range alle {
 		jeItem[x.id] = x
@@ -352,7 +360,7 @@ func weiterRechnen(alle []weiterStand, limit int, folgen map[string][]FolgenStel
 		switch {
 		case x.kind == "movie" || (x.kind == "episode" && x.serie == ""):
 			// Ein Film: angefangen (auch beim zweiten Mal), mehr als eine Minute.
-			if x.pos > 60000 {
+			if x.pos > 60000 && (aus == nil || !aus(x.id, x.r)) {
 				out = append(out, Weiter{ItemID: x.id})
 			}
 		case x.kind == "episode":
@@ -360,6 +368,10 @@ func weiterRechnen(alle []weiterStand, limit int, folgen map[string][]FolgenStel
 				continue
 			}
 			gesehen[x.serie] = true
+			// Die erste Folge einer Serie in alle ist ihre jüngste.
+			if aus != nil && aus(x.serie, x.r) {
+				continue
+			}
 			if !geholt[x.serie] {
 				if err := holen(i); err != nil {
 					return nil, err
@@ -427,7 +439,7 @@ func (s *Store) WeiterInSerieSichtbar(ctx context.Context, accountID, serieID st
 		return "", err
 	}
 	weiter, err := weiterRechnen(staende, 1, folgen, map[string]bool{serieID: true},
-		func(int) error { return nil })
+		func(int) error { return nil }, nil)
 	if err != nil {
 		return "", err
 	}

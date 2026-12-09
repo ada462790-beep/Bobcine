@@ -277,7 +277,9 @@ function ansageLeeren() {
   if (el) el.textContent = '';
 }
 
-function toast(msg) {
+/* knopf (optional): { text, tun } — ein Knopf in der Meldung, etwa
+   „Rückgängig". */
+function toast(msg, knopf = null) {
   const bereich = document.getElementById('meldungen') || document.body;
   bereich.querySelector('.toast')?.remove();
   const el = document.createElement('div');
@@ -286,6 +288,14 @@ function toast(msg) {
   el.setAttribute('role', fehler ? 'alert' : 'status');
   // Eine Meldung beginnt gross – auch eine alte, kleingeschriebene vom Server.
   el.textContent = msg ? String(msg).charAt(0).toUpperCase() + String(msg).slice(1) : msg;
+  if (knopf) {
+    const k = document.createElement('button');
+    k.type = 'button';
+    k.className = 'toast-knopf';
+    k.textContent = knopf.text;
+    k.addEventListener('click', () => { el.remove(); knopf.tun(); });
+    el.appendChild(k);
+  }
   bereich.appendChild(el);
   let zeit = null;
   const weg = ms => { clearTimeout(zeit); zeit = setTimeout(() => { el.classList.add('toast--weg'); setTimeout(() => el.remove(), 300); }, ms); };
@@ -531,6 +541,9 @@ function weiterKarte(it) {
     </button>
     <button class="btn btn-round sm glass glass--clear widecard-info" data-go="detail" data-id="${esc(zurSeite)}"
       aria-label="${tr('Mehr zu {oben}', { oben: esc(oben) })}">${svg('<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/>', 18, 2)}</button>
+    <button class="btn btn-round sm glass glass--clear weiter-aus" data-weiter-aus="${esc(it.id)}" data-weiter-name="${esc(oben)}"
+      title="${esc(tr('Aus „Weiterschauen“ entfernen'))}"
+      aria-label="${esc(tr('{titel} aus „Weiterschauen“ entfernen', { titel: oben }))}">${svg('<path d="M7 7l10 10M17 7L7 17"/>', 16, 2.2)}</button>
   </div>`;
 }
 
@@ -7646,6 +7659,27 @@ app.addEventListener('click', async e => {
   }
   if (hit('data-retry')) return load();
   if (hit('data-back')) return zurueck();
+
+  /* Weiterschauen: Titel ausblenden (Stand und Haken bleiben) */
+  if ((n = hit('data-weiter-aus'))) {
+    const id = n.dataset.weiterAus, name = n.dataset.weiterName || '';
+    const huelle = n.closest('.weiter-huelle');
+    try { await api.call(`/items/${encodeURIComponent(id)}/weiter-aus`, { method: 'POST' }); }
+    catch (err) { return toast(err.message); }
+    const reihe = huelle?.closest('section');
+    huelle?.remove();
+    if (reihe && !reihe.querySelector('.weiter-huelle')) reihe.remove();
+    // Das grosse Bild oben zeigt oft genau diesen Titel: neu laden.
+    load();
+    return toast(tr('„{titel}“ aus „Weiterschauen“ entfernt', { titel: name }), {
+      text: tr('Rückgängig'),
+      tun: async () => {
+        try { await api.call(`/items/${encodeURIComponent(id)}/weiter-aus`, { method: 'DELETE' }); }
+        catch (err) { return toast(err.message); }
+        load();
+      },
+    });
+  }
 
   /* Titelseite */
   if ((n = hit('data-play'))) {

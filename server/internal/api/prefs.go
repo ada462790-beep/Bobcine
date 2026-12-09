@@ -17,7 +17,8 @@ package api
 //   - Bekannte Schlüssel gehen immer; „spuren:<serie>" (die gemerkten
 //     Spuren je Serie) bis prefsSpurenHoechstens; alles andere, was eine
 //     App neu erfindet, bis prefsFremdeHoechstens.
-//   - Was der Server selbst setzt („hinweis.…"), kann keine App schreiben.
+//   - Was der Server selbst setzt („hinweis.…", „pflicht.…", „intern.…"),
+//     kann keine App schreiben.
 //
 // Ein Schlüssel, den es schon gibt, darf immer geändert werden — die
 // Grenzen gelten nur für neue.
@@ -84,7 +85,7 @@ func (s *Server) prefsPruefen(ctx context.Context, accountID string, neu map[str
 		if !prefSchluesselGueltig(k) {
 			return &apiFehler{status: http.StatusBadRequest, text: "Unbekannte Einstellung."}
 		}
-		if strings.HasPrefix(k, "hinweis.") || strings.HasPrefix(k, "pflicht.") {
+		if strings.HasPrefix(k, "hinweis.") || strings.HasPrefix(k, "pflicht.") || strings.HasPrefix(k, "intern.") {
 			return &apiFehler{status: http.StatusBadRequest, text: "Unbekannte Einstellung."}
 		}
 		if _, da := alt[k]; !da {

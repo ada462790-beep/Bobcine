@@ -123,6 +123,16 @@ html.hell, html.hell body { background:#f2f2f7 }
 /* Weiterschauen: Abspielen auf der Karte, Info daneben */
 .widecard-huelle, .weiter-huelle { flex:none }
 .weiterkarte:hover .folge-play, .weiterkarte:focus-visible .folge-play { opacity:1 }
+/* Ausblenden: oben links auf dem Poster; mit Maus erst beim Darüberfahren,
+   auf Touch-Geräten immer sichtbar. */
+.weiter-aus { position:absolute; top:6px; left:6px; width:36px; height:36px; z-index:2; color:#fff }
+@media (hover:hover) {
+  .weiter-huelle .weiter-aus { opacity:0; transition:opacity .15s }
+  .weiter-huelle:hover .weiter-aus, .weiter-huelle:focus-within .weiter-aus { opacity:1 }
+}
+.toast-knopf { margin-left:14px; padding:4px 10px; border:0; border-radius:999px; background:rgba(255,255,255,.18);
+  color:inherit; font:inherit; font-weight:700; cursor:pointer }
+.toast-knopf:hover { background:rgba(255,255,255,.28) }
 .widecard:hover .folge-play, .widecard:focus-visible .folge-play { opacity:1 }
 .widecard-info { position:absolute; top:6px; right:6px; width:44px; height:44px; z-index:2; color:#fff }
 /* Haken je Folge und Rückfrage „auch die davor?" */
