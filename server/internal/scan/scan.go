@@ -872,12 +872,42 @@ func (s *Scanner) fehlendeMitErsatz(ctx context.Context, lib store.Library) (int
 		}
 		return teile[0]
 	}
+	// Die Bibliothek selbst ist da und nicht leer — sonst gilt gar nichts
+	// als umbenannt.
+	bibDa := false
+	if eintraege, err := os.ReadDir(lib.Path); err == nil && len(eintraege) > 0 {
+		bibDa = true
+	}
+	weg := map[string]bool{} // oberster Ordner → gibt es nicht mehr
+	// leer: Der Ordner der fehlenden Datei steht, ist aber leer — so sieht
+	// ein Einhängepunkt ohne Platte aus.
+	leer := func(fehlt string) bool {
+		eintraege, err := os.ReadDir(filepath.Dir(fehlt))
+		return err == nil && len(eintraege) == 0
+	}
 	n, umbenannt, err := s.st.FehlendeMitErsatzAustragen(ctx, lib.ID, func(fehlt, da string) bool {
-		if info, err := os.Stat(filepath.Dir(fehlt)); err == nil && info.IsDir() {
+		o := oberster(fehlt)
+		if o != "" && o == oberster(da) {
 			return true
 		}
-		o := oberster(fehlt)
-		return o != "" && o == oberster(da)
+		if info, err := os.Stat(filepath.Dir(fehlt)); err == nil && info.IsDir() {
+			return !leer(fehlt)
+		}
+		// Der oberste Ordner der fehlenden Datei ist ganz weg (nicht bloss
+		// leer): umbenannt oder gelöscht — „Californication (2007 - 2014)"
+		// heisst jetzt „Californication (2007)". Eine abgehängte Platte
+		// lässt ihren Einhängepunkt als leeren Ordner stehen; dann bleibt
+		// es beim Alten.
+		if !bibDa || o == "" || strings.HasPrefix(o, "\x00") {
+			return false
+		}
+		fehltGanz, ok := weg[o]
+		if !ok {
+			_, err := os.Stat(filepath.Join(lib.Path, o))
+			fehltGanz = errors.Is(err, fs.ErrNotExist)
+			weg[o] = fehltGanz
+		}
+		return fehltGanz
 	})
 	if err != nil {
 		s.st.Log(ctx, "warn", "scan", "fehlende Dateien liessen sich nicht austragen: "+ohnePfad(err))
@@ -889,7 +919,9 @@ func (s *Scanner) fehlendeMitErsatz(ctx context.Context, lib store.Library) (int
 	}
 	// Umgewandelt („Folge.avi" fehlt, „Folge.mkv" daneben), auch wenn die
 	// neue Datei an einem anderen Titel hängt (store/umgewandelt.go).
-	if u, err := s.st.UmgewandelteAustragen(ctx, lib.ID); err != nil {
+	if u, err := s.st.UmgewandelteAustragen(ctx, lib.ID, func(fehlt string) bool {
+		return bibDa && !leer(fehlt)
+	}); err != nil {
 		s.st.Log(ctx, "warn", "scan", "umgewandelte Dateien liessen sich nicht austragen: "+ohnePfad(err))
 	} else {
 		n += u

@@ -341,7 +341,8 @@ func TestUmbenannteFolgeVerschwindetAusFehlend(t *testing.T) {
 }
 
 // Eine Fassung auf einer abgehängten Platte ist keine Umbenennung: Ihr
-// Ordner fehlt, und sie liegt unter einem anderen obersten Ordner.
+// Ordner ist leer (der Einhängepunkt bleibt stehen), und sie liegt unter
+// einem anderen obersten Ordner.
 func TestFehlendeFassungAndererOrdnerBleibt(t *testing.T) {
 	root := t.TempDir()
 	faelleAnlegen(t, root,
@@ -355,6 +356,9 @@ func TestFehlendeFassungAndererOrdnerBleibt(t *testing.T) {
 		t.Fatal(err)
 	}
 	if err := os.RemoveAll(filepath.Join(root, "_Louis de Funes")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(filepath.Join(root, "_Louis de Funes"), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := sc.Scan(ctx, *lib); err != nil {
@@ -391,5 +395,32 @@ func TestTeileKandidaten(t *testing.T) {
 	}
 	if k[0][0].ID != "2" || k[0][1].ID != "1" {
 		t.Errorf("Reihenfolge: %v", k[0])
+	}
+}
+
+// Ist der oberste Ordner ganz weg (umbenannt oder gelöscht, nicht bloss
+// leer wie ein Einhängepunkt), geht die fehlende Datei, sobald ihr Titel
+// eine andere hat: „Californication (2007 - 2014)" heisst jetzt
+// „Californication (2007)", die Folge darin ist neu.
+func TestFehlendeOrdnerGanzWegWirdAusgetragen(t *testing.T) {
+	root := t.TempDir()
+	faelleAnlegen(t, root,
+		"Brust oder Keule (1976)/Brust oder Keule (1976).mkv",
+		"_Louis de Funes/Brust oder Keule (1976).mkv")
+	st := faelleStore(t)
+	ctx := context.Background()
+	lib, _ := st.CreateLibrary(ctx, "Filme", "movie", root, "de")
+	sc := New(st, nil)
+	if _, err := sc.Scan(ctx, *lib); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.RemoveAll(filepath.Join(root, "_Louis de Funes")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := sc.Scan(ctx, *lib); err != nil {
+		t.Fatal(err)
+	}
+	if fehlend, _ := st.MissingFiles(ctx); len(fehlend) != 0 {
+		t.Fatalf("%d fehlende Dateien, erwartet keine: %+v", len(fehlend), fehlend)
 	}
 }

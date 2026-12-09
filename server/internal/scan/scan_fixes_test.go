@@ -558,12 +558,15 @@ func TestZaehlungNeuUndAktualisiert(t *testing.T) {
 	if res.Added != 2 || res.Updated != 0 {
 		t.Errorf("erster Durchlauf: %d neu, %d aktualisiert — erwartet 2 und 0", res.Added, res.Updated)
 	}
+	// Vorübergehend weg: aus der Mediathek hinaus (ein Umbenennen darin
+	// erkennt Bobcine als Umbenennen).
 	up := filepath.Join(wurzel, "Up (2009)")
-	_ = os.Rename(up, up+".weg")
+	draussen := filepath.Join(t.TempDir(), "Up (2009)")
+	_ = os.Rename(up, draussen)
 	if res, _ = sc.Scan(ctx, *lib); res.Missing != 1 {
 		t.Fatalf("Up fehlt nicht: %+v", res)
 	}
-	_ = os.Rename(up+".weg", up)
+	_ = os.Rename(draussen, up)
 	if res, _ = sc.Scan(ctx, *lib); res.Updated != 1 || res.Added != 0 {
 		t.Errorf("wieder aufgetaucht: %+v — erwartet 1 aktualisiert", res)
 	}

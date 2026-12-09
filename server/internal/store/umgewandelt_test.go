@@ -71,17 +71,42 @@ func TestUmgewandelteAustragen(t *testing.T) {
 	folge("Doppelt 2", "/m/B/Gleich.avi")
 	folge("Doppelt 3", "/m/C/Gleich.avi")
 	fehlend(alt4)
+	// Umbenannt und verschoben in einem (Voyager): anderer Name, aber
+	// gleiche Grösse und Laufzeit — und gleich gross ohne Laufzeit: nichts.
+	groesse = 367_075_328
+	voy, altV := folge("Voyager", "/m/Star Trek - Voyager/Staffel 03/3x16.058.Star.Trek.Voyager-Pon.Farr.avi")
+	_, neuV := folge("Voyager", "/m/Star Trek - Voyager (1995)/Staffel 03/Star Trek - Voyager - S03E16 - Pon Farr.avi")
+	for _, id := range []string{altV, neuV} {
+		if _, err := st.db.Exec(`UPDATE media_file SET duration_ms = 2_700_000 WHERE id = ?`, id); err != nil {
+			t.Fatal(err)
+		}
+	}
+	fehlend(altV)
+	_ = voy
+	groesse = 99_999_999
+	_, altOhne := folge("Ohne Laufzeit", "/m/O/alt-name.avi")
+	folge("Ohne Laufzeit 2", "/m/P/neu-name.avi")
+	fehlend(altOhne)
 	groesse = 100
 
+	if p := st.UmgewandeltErsatz(ctx, altV); p != "/m/Star Trek - Voyager (1995)/Staffel 03/Star Trek - Voyager - S03E16 - Pon Farr.avi" {
+		t.Fatalf("umbenannt+verschoben, Ersatz: %q", p)
+	}
+	if p := st.UmgewandeltErsatz(ctx, altOhne); p != "" {
+		t.Fatalf("ohne Laufzeit und anderer Name trotzdem Ersatz: %q", p)
+	}
 	if p := st.UmgewandeltErsatz(ctx, alt2); p != "/m/Chuck (2007)/Chuck - Staffel 01/Chuck - S01E02.avi" {
 		t.Fatalf("verschoben, Ersatz: %q", p)
 	}
 	if p := st.UmgewandeltErsatz(ctx, altDatei); p != "/m/Chuck (2007)/S1/Chuck - S01E01.mkv" {
 		t.Fatalf("Ersatz: %q", p)
 	}
-	n, err := st.UmgewandelteAustragen(ctx, lib.ID)
-	if err != nil || n != 3 {
-		t.Fatalf("ausgetragen: %d %v (erwartet 3: umgewandelt + zweimal verschoben)", n, err)
+	n, err := st.UmgewandelteAustragen(ctx, lib.ID, nil)
+	if err != nil || n != 4 {
+		t.Fatalf("ausgetragen: %d %v (erwartet 4: umgewandelt, zweimal verschoben, einmal umbenannt+verschoben)", n, err)
+	}
+	if _, err := st.File(ctx, altOhne); err != nil {
+		t.Error("alt-name.avi ohne Laufzeit wurde ausgetragen")
 	}
 	if _, err := st.File(ctx, alt4); err != nil {
 		t.Error("Gleich.avi wurde ausgetragen, obwohl zwei gleiche Dateien da sind")
