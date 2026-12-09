@@ -16,6 +16,11 @@ package store
 // alten Zeilen hingen aber oft an einem früher falsch erkannten Titel
 // („Chuck (2007)" als „Chuck's Day Off"), die MKV an der richtigen Serie.
 //
+// Dasselbe, wenn nur ein Ordner umbenannt wurde („Chuck - Staffel 1" →
+// „Chuck - Staffel 01"): Die Datei liegt mit gleichem Namen und auf das
+// Byte gleicher Grösse anderswo in der Mediathek. Auch dann hing die alte
+// Zeile am falschen, die neue am richtigen Titel.
+//
 // Gleicher Ordner, gleicher Name, nur eine andere Endung: Das ist dieselbe
 // Folge bzw. derselbe Film. Die alte Zeile geht, Stand, Merkliste und
 // Bewertung wandern zum Titel der neuen Datei — der ist mit den heutigen
@@ -68,10 +73,66 @@ func umgewandeltVon(ctx context.Context, q interface {
 	return id, neuPfad, rows.Err()
 }
 
-// UmgewandeltErsatz: Pfad der umgewandelten Datei zu einer fehlenden
-// ("" = keine) — für die Liste unter Aufräumen.
-func (s *Store) UmgewandeltErsatz(ctx context.Context, pfad string) string {
-	_, p, _ := umgewandeltVon(ctx, s.db, pfad)
+// verschobenGroesseMin: Darunter ist gleich gross kein Beweis (eine leere
+// oder winzige Datei gibt es oft gleich gross).
+const verschobenGroesseMin = 1 << 20
+
+// verschobenVon sucht zur fehlenden Datei eine vorhandene in derselben
+// Mediathek mit gleichem Dateinamen und gleicher Grösse — eindeutig oder
+// gar nicht.
+func verschobenVon(ctx context.Context, q interface {
+	QueryContext(context.Context, string, ...any) (*sql.Rows, error)
+}, libID, pfad string, groesse int64) (id, neuPfad string, err error) {
+	if groesse < verschobenGroesseMin || libID == "" {
+		return "", "", nil
+	}
+	rows, err := q.QueryContext(ctx,
+		`SELECT f.id, f.path FROM media_file f JOIN item i ON i.id = f.item_id
+		  WHERE f.size_bytes = ? AND f.missing_since IS NULL AND i.library_id = ?`, groesse, libID)
+	if err != nil {
+		return "", "", err
+	}
+	defer rows.Close()
+	name := filepath.Base(pfad)
+	n := 0
+	for rows.Next() {
+		var fid, p string
+		if err := rows.Scan(&fid, &p); err != nil {
+			return "", "", err
+		}
+		if p == pfad || filepath.Base(p) != name {
+			continue
+		}
+		n++
+		id, neuPfad = fid, p
+	}
+	if n != 1 {
+		return "", "", rows.Err()
+	}
+	return id, neuPfad, rows.Err()
+}
+
+// anderswoDa: umgewandelt daneben oder verschoben anderswo hin.
+func anderswoDa(ctx context.Context, q interface {
+	QueryContext(context.Context, string, ...any) (*sql.Rows, error)
+}, libID, pfad string, groesse int64) (id, neuPfad string, err error) {
+	if id, neuPfad, err = umgewandeltVon(ctx, q, pfad); err != nil || id != "" {
+		return id, neuPfad, err
+	}
+	return verschobenVon(ctx, q, libID, pfad, groesse)
+}
+
+// UmgewandeltErsatz: Pfad der umgewandelten oder verschobenen Datei zu
+// einer fehlenden ("" = keine) — für die Liste unter Aufräumen.
+func (s *Store) UmgewandeltErsatz(ctx context.Context, fileID string) string {
+	var pfad, lib string
+	var groesse int64
+	if err := s.db.QueryRowContext(ctx,
+		`SELECT f.path, f.size_bytes, i.library_id FROM media_file f JOIN item i ON i.id = f.item_id WHERE f.id = ?`,
+		fileID).Scan(&pfad, &groesse, &lib); err != nil {
+		return ""
+	}
+	_, p, _ := anderswoDa(ctx, s.db, lib, pfad, groesse)
 	return p
 }
 
@@ -80,16 +141,19 @@ func (s *Store) UmgewandeltErsatz(ctx context.Context, pfad string) string {
 // Titel der neuen Datei. Zurück: wie viele.
 func (s *Store) UmgewandelteAustragen(ctx context.Context, libID string) (int, error) {
 	rows, err := s.db.QueryContext(ctx,
-		`SELECT f.id, f.path FROM media_file f JOIN item i ON i.id = f.item_id
+		`SELECT f.id, f.path, f.size_bytes FROM media_file f JOIN item i ON i.id = f.item_id
 		  WHERE i.library_id = ? AND f.missing_since IS NOT NULL`, libID)
 	if err != nil {
 		return 0, err
 	}
-	type fehlt struct{ id, pfad string }
+	type fehlt struct {
+		id, pfad string
+		groesse  int64
+	}
 	var liste []fehlt
 	for rows.Next() {
 		var f fehlt
-		if err := rows.Scan(&f.id, &f.pfad); err != nil {
+		if err := rows.Scan(&f.id, &f.pfad, &f.groesse); err != nil {
 			rows.Close()
 			return 0, err
 		}
@@ -111,7 +175,7 @@ func (s *Store) UmgewandelteAustragen(ctx context.Context, libID string) (int, e
 		if err := ctx.Err(); err != nil {
 			return n, err
 		}
-		ok, err := s.umgewandeltUebernehmen(ctx, f.id, f.pfad, konten)
+		ok, err := s.umgewandeltUebernehmen(ctx, libID, f.id, f.pfad, f.groesse, konten)
 		if err != nil {
 			return n, err
 		}
@@ -125,7 +189,7 @@ func (s *Store) UmgewandelteAustragen(ctx context.Context, libID string) (int, e
 	return n, nil
 }
 
-func (s *Store) umgewandeltUebernehmen(ctx context.Context, altID, altPfad string, konten []string) (bool, error) {
+func (s *Store) umgewandeltUebernehmen(ctx context.Context, libID, altID, altPfad string, groesse int64, konten []string) (bool, error) {
 	erledigt := false
 	err := s.tx(ctx, func(t *sql.Tx) error {
 		var altItem, altArt string
@@ -134,7 +198,7 @@ func (s *Store) umgewandeltUebernehmen(ctx context.Context, altID, altPfad strin
 			  WHERE f.id = ? AND f.path = ? AND f.missing_since IS NOT NULL`, altID, altPfad).Scan(&altItem, &altArt); err != nil {
 			return nil // nicht (mehr) fehlend
 		}
-		neuID, _, err := umgewandeltVon(ctx, t, altPfad)
+		neuID, _, err := anderswoDa(ctx, t, libID, altPfad, groesse)
 		if err != nil || neuID == "" {
 			return err
 		}

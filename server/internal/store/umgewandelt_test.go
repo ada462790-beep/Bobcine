@@ -25,6 +25,7 @@ func TestUmgewandelteAustragen(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	groesse := int64(100)
 	folge := func(serie, pfad string) (item, datei string) {
 		t.Helper()
 		se := &Item{LibraryID: lib.ID, Kind: "series", Title: serie, MatchState: "matched"}
@@ -33,7 +34,7 @@ func TestUmgewandelteAustragen(t *testing.T) {
 		must(t, st.UpsertItem(ctx, sa))
 		e := &Item{LibraryID: lib.ID, Kind: "episode", ParentID: sa.ID, Title: "Folge", SeasonNo: 1, EpisodeNo: 1}
 		must(t, st.UpsertItem(ctx, e))
-		f := &MediaFile{ItemID: e.ID, Path: pfad, SizeBytes: 100}
+		f := &MediaFile{ItemID: e.ID, Path: pfad, SizeBytes: groesse}
 		must(t, st.UpsertFile(ctx, f))
 		return e.ID, f.ID
 	}
@@ -55,12 +56,38 @@ func TestUmgewandelteAustragen(t *testing.T) {
 	folge("Andere 2", "/m/X/Film.de.mkv")
 	folge("Andere 3", "/m/Y/Film.mkv")
 
-	if p := st.UmgewandeltErsatz(ctx, "/m/Chuck (2007)/S1/Chuck - S01E01.avi"); p != "/m/Chuck (2007)/S1/Chuck - S01E01.mkv" {
+	// Verschoben: Ordner umbenannt, Datei gleich (Name und Grösse) —
+	// zweimal, wie auf dem NAS („(2007 - 2009)" und „Staffel 1").
+	groesse = 468_549_632
+	falsch2, alt2 := folge("Chuck's Day Off", "/m/Chuck (2007 - 2009)/Chuck - Staffel 1/Chuck - S01E02.avi")
+	alt3 := &MediaFile{ItemID: falsch2, Path: "/m/Chuck (2007)/Chuck - Staffel 1/Chuck - S01E02.avi", SizeBytes: groesse}
+	must(t, st.UpsertFile(ctx, alt3))
+	richtig2, _ := folge("Chuck", "/m/Chuck (2007)/Chuck - Staffel 01/Chuck - S01E02.avi")
+	fehlend(alt2)
+	fehlend(alt3.ID)
+	must(t, st.SaveProgress(ctx, acc.ID, falsch2, 700_000, 1_300_000))
+	// Gleich gross, gleicher Name, aber zweimal da: kein eindeutiger Treffer.
+	_, alt4 := folge("Doppelt", "/m/A/Gleich.avi")
+	folge("Doppelt 2", "/m/B/Gleich.avi")
+	folge("Doppelt 3", "/m/C/Gleich.avi")
+	fehlend(alt4)
+	groesse = 100
+
+	if p := st.UmgewandeltErsatz(ctx, alt2); p != "/m/Chuck (2007)/Chuck - Staffel 01/Chuck - S01E02.avi" {
+		t.Fatalf("verschoben, Ersatz: %q", p)
+	}
+	if p := st.UmgewandeltErsatz(ctx, altDatei); p != "/m/Chuck (2007)/S1/Chuck - S01E01.mkv" {
 		t.Fatalf("Ersatz: %q", p)
 	}
 	n, err := st.UmgewandelteAustragen(ctx, lib.ID)
-	if err != nil || n != 1 {
-		t.Fatalf("ausgetragen: %d %v", n, err)
+	if err != nil || n != 3 {
+		t.Fatalf("ausgetragen: %d %v (erwartet 3: umgewandelt + zweimal verschoben)", n, err)
+	}
+	if _, err := st.File(ctx, alt4); err != nil {
+		t.Error("Gleich.avi wurde ausgetragen, obwohl zwei gleiche Dateien da sind")
+	}
+	if p, err := st.Progress(ctx, acc.ID, richtig2); err != nil || p == nil || p.PositionMS != 700_000 {
+		t.Errorf("verschoben: Stand nicht mitgewandert: %+v %v", p, err)
 	}
 	if _, err := st.File(ctx, altDatei); err == nil {
 		t.Error("die AVI-Zeile steht noch da")

@@ -73,9 +73,9 @@ func (s *Store) FehlendeAngaben(ctx context.Context, fileIDs []string) (map[stri
 				a.ErsatzPfad = ersatzFuer(d, dateien, false)
 				a.Ersatz = a.ErsatzPfad != ""
 				if !a.Ersatz {
-					// Umgewandelt, die neue Datei hängt an einem anderen
-					// Titel (umgewandelt.go).
-					a.ErsatzPfad = s.UmgewandeltErsatz(ctx, d.pfad)
+					// Umgewandelt oder verschoben, die Datei hängt an einem
+					// anderen Titel (umgewandelt.go).
+					a.ErsatzPfad = s.UmgewandeltErsatz(ctx, id)
 					a.Ersatz = a.ErsatzPfad != ""
 				}
 			}

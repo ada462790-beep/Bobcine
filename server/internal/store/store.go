@@ -845,6 +845,10 @@ func nachruesten(db *sql.DB) error {
 		`DROP INDEX IF EXISTS item_neu_seit`,
 		`CREATE INDEX IF NOT EXISTS item_neu_eltern ON item (kind, added_at, parent_id)`,
 		`CREATE INDEX IF NOT EXISTS file_fehlt ON media_file (missing_since) WHERE missing_since IS NOT NULL`,
+		// Verschobene Dateien wiederfinden: gleicher Name, gleiche Grösse
+		// (umgewandelt.go) — ohne Index ging das je fehlender Datei über
+		// alle Dateien.
+		`CREATE INDEX IF NOT EXISTS file_groesse ON media_file (size_bytes)`,
 		`CREATE INDEX IF NOT EXISTS playlist_by_account ON playlist (account_id)`,
 		`CREATE INDEX IF NOT EXISTS playlist_item_by_list ON playlist_item (playlist_id, ord)`,
 	} {
