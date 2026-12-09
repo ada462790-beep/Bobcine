@@ -887,6 +887,13 @@ func (s *Scanner) fehlendeMitErsatz(ctx context.Context, lib store.Library) (int
 	for _, id := range umbenannt {
 		umbenanntGezaehlt(ctx, id)
 	}
+	// Umgewandelt („Folge.avi" fehlt, „Folge.mkv" daneben), auch wenn die
+	// neue Datei an einem anderen Titel hängt (store/umgewandelt.go).
+	if u, err := s.st.UmgewandelteAustragen(ctx, lib.ID); err != nil {
+		s.st.Log(ctx, "warn", "scan", "umgewandelte Dateien liessen sich nicht austragen: "+ohnePfad(err))
+	} else {
+		n += u
+	}
 	return n, len(umbenannt)
 }
 
