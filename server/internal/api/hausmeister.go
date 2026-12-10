@@ -8,7 +8,6 @@ package api
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -154,6 +153,10 @@ func (s *Server) durchlaufMitAuftrag(ctx context.Context, lib store.Library, von
 	}
 	inArbeit.Delete(lib.ID)
 	arbeitMu.Unlock()
+	if !vonSelbst {
+		// Von Hand geprüft: Der Rückzug des Hausmeisters beginnt von vorn.
+		vonHandGeprueft.Store(lib.ID, time.Now())
+	}
 	if ctx.Err() == nil {
 		go s.nachholen(ctx)
 	}
@@ -199,16 +202,17 @@ func (s *Server) ArbeitAbwarten(hoechstens time.Duration) bool {
 }
 
 func (s *Server) nachholen(ctx context.Context) {
-	if s.meta == nil || !nachholenMu.TryLock() {
+	m := s.metaR()
+	if m == nil || !nachholenMu.TryLock() {
 		return
 	}
 	defer nachholenMu.Unlock()
-	s.meta.SerienZeitraeumeNachholen(ctx, 200)
-	s.meta.SerienFreigabenNachholen(ctx, 200)
-	s.meta.SerienWertungenNachholen(ctx, 300)
-	s.meta.TomatenNachholen(ctx, 300)
+	m.SerienZeitraeumeNachholen(ctx, 200)
+	m.SerienFreigabenNachholen(ctx, 200)
+	m.SerienWertungenNachholen(ctx, 300)
+	m.TomatenNachholen(ctx, 300)
 	// Poster, deren Download scheiterte, beim nächsten Mal nachholen.
-	s.meta.PosterNachholen(ctx, 100)
+	m.PosterNachholen(ctx, 100)
 }
 
 func (s *Server) durchlaufGesperrt(ctx context.Context, lib store.Library, vonSelbst bool) {
@@ -219,8 +223,8 @@ func (s *Server) durchlaufGesperrt(ctx context.Context, lib store.Library, vonSe
 		s.log.Error("scan", "library", lib.Name, "err", err)
 		return
 	}
-	if s.meta != nil && s.meta.Ready() {
-		res, err := s.meta.ResolvePending(ctx, lib.ID, 500)
+	if s.metaR() != nil && s.metaR().Ready() {
+		res, err := s.metaR().ResolvePending(ctx, lib.ID, 500)
 		if err != nil {
 			s.log.Error("metadaten", "library", lib.Name, "err", err)
 		} else if res != nil && res.Checked >= 500 {
@@ -251,6 +255,9 @@ func (s *Server) durchlaufGesperrt(ctx context.Context, lib store.Library, vonSe
 	s.verwaisteBilderWeg(ctx)
 	// Neue Dateien: Vorschaubilder und Untertitel vorbereiten (hintergrund.go).
 	s.hintergrundAnstossen()
+	// Neue Dateien: fehlende Untertitel beim nächsten Blick holen
+	// (untertitel_auto.go).
+	s.untertitelAnstossen()
 	// Poster und Hintergründe in den gängigen Breiten verkleinern, solange
 	// die Platten laufen (bildgroesse.go: bilderAufVorrat).
 	s.bilderAufVorrat()
@@ -304,6 +311,55 @@ func wartungFaellig(ctx context.Context, st *store.Store) {
 	}
 }
 
+// vonHandGeprueft: Bibliotheken, die seit dem letzten Blick des
+// Hausmeisters von Hand geprüft wurden, mit der Zeit — dann beginnt sein
+// Rückzug (versuch) von vorn.
+var vonHandGeprueft sync.Map // Kennung → time.Time
+
+// versuch: der letzte Durchlauf, den der Hausmeister für eine Bibliothek
+// anstiess, und wie oft hintereinander „zuletzt geprüft" dabei nicht
+// weiterrückte.
+type versuch struct {
+	um       time.Time
+	vorher   *time.Time
+	versuche int
+}
+
+// rueckzugAbstaende: Ging ein Durchlauf schief, ohne dass „zuletzt
+// geprüft" weiterrückte (Lesefehler, unlesbare Ordner, Datenbank
+// gesperrt), ist die Bibliothek eine Minute später wieder fällig. Dann
+// nicht jede Minute neu über die ganze Sammlung, sondern nach 15 Minuten,
+// einer Stunde, vier Stunden — danach erst wieder zur nächsten regulären
+// Planzeit. Früher ging es fest alle 15 Minuten weiter; bei dauerhaft
+// unlesbaren Ordnern liefen die Platten so rund um die Uhr.
+var rueckzugAbstaende = []time.Duration{15 * time.Minute, time.Hour, 4 * time.Hour}
+
+func gleicheZeit(a, b *time.Time) bool {
+	return (a == nil && b == nil) || (a != nil && b != nil && a.Equal(*b))
+}
+
+// nochWarten sagt, ob der Hausmeister eine fällige Bibliothek nach einem
+// gescheiterten Versuch v noch nicht wieder anfassen soll.
+func nochWarten(v versuch, da bool, lib store.Library, jetzt time.Time) bool {
+	if !da || v.versuche == 0 || !gleicheZeit(v.vorher, lib.ScannedAt) {
+		return false // erster Versuch, oder „zuletzt geprüft" rückte weiter
+	}
+	if i := v.versuche - 1; i < len(rueckzugAbstaende) {
+		return jetzt.Sub(v.um) < rueckzugAbstaende[i]
+	}
+	return !store.FaelligSeit(lib, v.um, jetzt)
+}
+
+// naechsterVersuch: was sich der Hausmeister merkt, wenn er jetzt einen
+// Durchlauf anstösst.
+func naechsterVersuch(v versuch, da bool, lib store.Library, jetzt time.Time) versuch {
+	n := 1
+	if da && v.versuche > 0 && gleicheZeit(v.vorher, lib.ScannedAt) {
+		n = v.versuche + 1
+	}
+	return versuch{um: jetzt, vorher: lib.ScannedAt, versuche: n}
+}
+
 // Hausmeister läuft, bis der Zusammenhang endet.
 func (s *Server) Hausmeister(ctx context.Context) {
 	// Nicht sofort beim Start: erst soll der Server erreichbar sein.
@@ -314,18 +370,7 @@ func (s *Server) Hausmeister(ctx context.Context) {
 	}
 	tick := time.NewTicker(time.Minute)
 	defer tick.Stop()
-	// Ging ein Durchlauf schief, ohne dass „zuletzt geprüft" weiterrückte
-	// (Fehler beim Lesen, Datenbank gesperrt), ist die Bibliothek eine
-	// Minute später wieder fällig. Dann nicht jede Minute neu über die
-	// ganze Sammlung, sondern frühestens nach einer Viertelstunde.
-	type versuch struct {
-		um     time.Time
-		vorher *time.Time
-	}
 	versucht := map[string]versuch{}
-	gleicheZeit := func(a, b *time.Time) bool {
-		return (a == nil && b == nil) || (a != nil && b != nil && a.Equal(*b))
-	}
 	for {
 		faellig, err := s.st.Faellig(ctx)
 		if err == nil {
@@ -333,17 +378,23 @@ func (s *Server) Hausmeister(ctx context.Context) {
 				if ctx.Err() != nil {
 					return
 				}
+				// Von Hand geprüft und noch immer fällig (also gescheitert):
+				// zählt als erster Versuch, der Rückzug beginnt von vorn.
+				if um, ok := vonHandGeprueft.LoadAndDelete(lib.ID); ok {
+					versucht[lib.ID] = versuch{um: um.(time.Time), vorher: lib.ScannedAt, versuche: 1}
+				}
 				if s.laeuftOderWartet(lib.ID) || pfadPruefen(lib.Path) != nil {
 					// Fehlt die Platte, wird nicht gewartet, sondern beim
 					// nächsten Mal neu geschaut — und die Zeile in der
 					// Verwaltung sagt derweil, was los ist.
 					continue
 				}
-				if v, ok := versucht[lib.ID]; ok && gleicheZeit(v.vorher, lib.ScannedAt) &&
-					time.Since(v.um) < 15*time.Minute {
+				v, da := versucht[lib.ID]
+				jetzt := time.Now()
+				if nochWarten(v, da, lib, jetzt) {
 					continue
 				}
-				versucht[lib.ID] = versuch{um: time.Now(), vorher: lib.ScannedAt}
+				versucht[lib.ID] = naechsterVersuch(v, da, lib, jetzt)
 				s.Durchlauf(ctx, lib, true)
 			}
 		}
@@ -360,6 +411,10 @@ func (s *Server) Hausmeister(ctx context.Context) {
 // der Ordner mit jedem gelöschten Film und jedem neuen Poster.
 func (s *Server) verwaisteBilderWeg(ctx context.Context) int {
 	n := 0
+	// Die Kennungen einmal lesen, statt je Datei nachzufragen. Klappt das
+	// Lesen nicht, bleibt alles liegen — lieber ein Bild zu viel als eines
+	// zu wenig.
+	var vorhanden map[string]struct{}
 	for _, ordner := range []string{s.standbildOrdner(), s.vorschauOrdner()} {
 		eintraege, err := os.ReadDir(ordner)
 		if err != nil {
@@ -369,8 +424,13 @@ func (s *Server) verwaisteBilderWeg(ctx context.Context) int {
 			if !e.Type().IsRegular() {
 				continue
 			}
+			if vorhanden == nil {
+				if vorhanden, err = s.st.ItemKennungen(ctx); err != nil {
+					return n + s.verwaisteKleineWeg()
+				}
+			}
 			id, _, _ := strings.Cut(e.Name(), ".")
-			if _, err := s.st.Item(ctx, id); errors.Is(err, store.ErrNotFound) {
+			if _, da := vorhanden[id]; !da {
 				if os.Remove(filepath.Join(ordner, e.Name())) == nil {
 					n++
 				}

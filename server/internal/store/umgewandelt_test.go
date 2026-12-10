@@ -101,7 +101,7 @@ func TestUmgewandelteAustragen(t *testing.T) {
 	if p := st.UmgewandeltErsatz(ctx, altDatei); p != "/m/Chuck (2007)/S1/Chuck - S01E01.mkv" {
 		t.Fatalf("Ersatz: %q", p)
 	}
-	n, err := st.UmgewandelteAustragen(ctx, lib.ID, nil)
+	n, err := st.UmgewandelteAustragen(ctx, lib.ID, nil, nil)
 	if err != nil || n != 4 {
 		t.Fatalf("ausgetragen: %d %v (erwartet 4: umgewandelt, zweimal verschoben, einmal umbenannt+verschoben)", n, err)
 	}
@@ -204,7 +204,7 @@ func TestGleicherFilmUndArtwechsel(t *testing.T) {
 	if p := st.UmgewandeltErsatz(ctx, altLeonDatei); p != "/m/Léon - Der Profi (1994)/Léon - Der Profi (1994).vob" {
 		t.Fatalf("Léon, Ersatz: %q", p)
 	}
-	n, err := st.UmgewandelteAustragen(ctx, lib.ID, nil)
+	n, err := st.UmgewandelteAustragen(ctx, lib.ID, nil, nil)
 	if err != nil || n != 2 {
 		t.Fatalf("ausgetragen: %d %v (erwartet 2: Léon, Pilotfilm)", n, err)
 	}
@@ -255,7 +255,7 @@ func TestVerschobenInAndereMediathek(t *testing.T) {
 	if p := st.UmgewandeltErsatz(ctx, alt.ID); p != "/medien/serien/Dune (2000)/S01/Dune - S01E01.mkv" {
 		t.Fatalf("Ersatz: %q", p)
 	}
-	n, err := st.UmgewandelteAustragen(ctx, filme.ID, nil)
+	n, err := st.UmgewandelteAustragen(ctx, filme.ID, nil, nil)
 	if err != nil || n != 1 {
 		t.Fatalf("ausgetragen: %d %v", n, err)
 	}
@@ -264,5 +264,42 @@ func TestVerschobenInAndereMediathek(t *testing.T) {
 	}
 	if _, err := st.Item(ctx, film.ID); err == nil {
 		t.Error("der leere Film steht noch da")
+	}
+}
+
+// Abgehängte Platte: „derselbe Film" (gleiche TMDb-Kennung, andere Datei)
+// trägt nur aus, wenn der Ordner wirklich weg ist — und nie bei absichtlich
+// getrennten Einträgen („keine Fassung").
+func TestGleicherFilmNurMitVorsicht(t *testing.T) {
+	st := testStore(t)
+	ctx := t.Context()
+	lib, err := st.CreateLibrary(ctx, "Filme", "movie", "/m", "de")
+	must(t, err)
+	film := func(pfad string, groesse int64) (item, datei string) {
+		t.Helper()
+		it := &Item{LibraryID: lib.ID, Kind: "movie", Title: "Léon", MatchState: "matched"}
+		must(t, st.UpsertItem(ctx, it))
+		if _, err := st.db.Exec(`UPDATE item SET tmdb_id = '101', match_state = 'matched' WHERE id = ?`, it.ID); err != nil {
+			t.Fatal(err)
+		}
+		f := &MediaFile{ItemID: it.ID, Path: pfad, SizeBytes: groesse}
+		must(t, st.UpsertFile(ctx, f))
+		return it.ID, f.ID
+	}
+	alt, altDatei := film("/m/USB/Leon (1994)/Leon.mkv", 1_000_000_000)
+	film("/m/Léon Director's Cut (1994)/Leon DC.mkv", 2_000_000_000)
+	if _, err := st.db.Exec(`UPDATE media_file SET missing_since = 1 WHERE id = ?`, altDatei); err != nil {
+		t.Fatal(err)
+	}
+	nein := func(string) bool { return false }
+	if n, err := st.UmgewandelteAustragen(ctx, lib.ID, nil, nein); err != nil || n != 0 {
+		t.Fatalf("mit Vorsicht ausgetragen: %d %v", n, err)
+	}
+	must(t, st.KeineFassungSetzen(ctx, alt))
+	if n, err := st.UmgewandelteAustragen(ctx, lib.ID, nil, nil); err != nil || n != 0 {
+		t.Fatalf("trotz „keine Fassung“ ausgetragen: %d %v", n, err)
+	}
+	if _, err := st.Item(ctx, alt); err != nil {
+		t.Error("der Eintrag ist weg")
 	}
 }

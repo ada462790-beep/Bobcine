@@ -95,7 +95,7 @@ func TestNeuesPosterNeueAdresse(t *testing.T) {
 func TestVerwaisteKleineBilderWeg(t *testing.T) {
 	h := newHarness(t)
 	id, _ := h.film("Klein", 1)
-	ordner := h.api.meta.ArtDir()
+	ordner := h.api.metaR().ArtDir()
 	_ = os.WriteFile(filepath.Join(ordner, id+"-poster.jpg"), testJPEG(t, 10, 15, color.RGBA{1, 2, 3, 255}), 0o644)
 	da := filepath.Join(h.daten, kleinOrdner, "342", id+"-poster.jpg")
 	weg := filepath.Join(h.daten, kleinOrdner, "342", id+"-poster-hand-abc.jpg")

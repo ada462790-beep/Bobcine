@@ -141,7 +141,7 @@ func TestDoppelteReihenUeberDieSchnittstelle(t *testing.T) {
 	if _, err := h.st.DB().Exec(`DELETE FROM collection WHERE source = 'tmdb'`); err != nil {
 		t.Fatal(err)
 	}
-	if err := h.st.ReiheTMDbSchreibenMitName(ctx, "1001", h.svr().meta.MetaSprache(), "Die 47 Ronin", "[]", time.Now()); err != nil {
+	if err := h.st.ReiheTMDbSchreibenMitName(ctx, "1001", h.svr().metaR().MetaSprache(), "Die 47 Ronin", "[]", time.Now()); err != nil {
 		t.Fatal(err)
 	}
 	h.svr().antworten.vergessen("/api/v1/collections")

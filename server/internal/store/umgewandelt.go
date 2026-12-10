@@ -159,7 +159,9 @@ func gleicherFilmDa(ctx context.Context, q interface {
 		  WHERE a.id = ? AND a.kind = 'movie' AND COALESCE(a.tmdb_id,'') <> ''
 		    AND a.match_state IN ('matched','manual')
 		    AND NOT EXISTS (SELECT 1 FROM media_file g WHERE g.item_id = a.id AND g.missing_since IS NULL)
-		  GROUP BY b.id`, altItem)
+		    -- Absichtlich abgetrennt („keine Fassung"): nicht wieder vereinen.
+		    AND NOT EXISTS (SELECT 1 FROM feld_sperre k WHERE k.item_id IN (a.id, b.id) AND k.feld = ?)
+		  GROUP BY b.id`, altItem, FeldKeineFassung)
 	if err != nil {
 		return "", "", err
 	}
@@ -200,7 +202,13 @@ func (s *Store) UmgewandeltErsatz(ctx context.Context, fileID string) string {
 // hängt das Persönliche an den Titel der neuen Datei. darf (nil = immer)
 // prüft je fehlender Datei, ob ihr Ordner nicht nach einer abgehängten
 // Platte aussieht. Zurück: wie viele.
-func (s *Store) UmgewandelteAustragen(ctx context.Context, libID string, darf func(fehlt string) bool) (int, error) {
+//
+// darf gilt für jede fehlende Datei; vorsicht zusätzlich für den Rückfall
+// „derselbe Film" (gleicherFilmDa), der nicht beweist, dass die Datei
+// anderswo liegt — bei einer abgehängten Platte fände er den absichtlich
+// getrennten Director's Cut und löschte den Eintrag samt Handarbeit. nil
+// heisst: erlaubt.
+func (s *Store) UmgewandelteAustragen(ctx context.Context, libID string, darf, vorsicht func(fehlt string) bool) (int, error) {
 	rows, err := s.db.QueryContext(ctx,
 		`SELECT f.id, f.path, f.size_bytes, COALESCE(f.duration_ms, 0) FROM media_file f JOIN item i ON i.id = f.item_id
 		  WHERE i.library_id = ? AND f.missing_since IS NOT NULL`, libID)
@@ -239,7 +247,8 @@ func (s *Store) UmgewandelteAustragen(ctx context.Context, libID string, darf fu
 		if darf != nil && !darf(f.pfad) {
 			continue
 		}
-		ok, err := s.umgewandeltUebernehmen(ctx, libID, f.id, f.pfad, f.groesse, f.dauer, konten)
+		gleicherFilm := vorsicht == nil || vorsicht(f.pfad)
+		ok, err := s.umgewandeltUebernehmen(ctx, libID, f.id, f.pfad, f.groesse, f.dauer, konten, gleicherFilm)
 		if err != nil {
 			return n, err
 		}
@@ -253,7 +262,7 @@ func (s *Store) UmgewandelteAustragen(ctx context.Context, libID string, darf fu
 	return n, nil
 }
 
-func (s *Store) umgewandeltUebernehmen(ctx context.Context, libID, altID, altPfad string, groesse, dauer int64, konten []string) (bool, error) {
+func (s *Store) umgewandeltUebernehmen(ctx context.Context, libID, altID, altPfad string, groesse, dauer int64, konten []string, gleicherFilm bool) (bool, error) {
 	erledigt := false
 	err := s.tx(ctx, func(t *sql.Tx) error {
 		var altItem, altArt string
@@ -268,6 +277,9 @@ func (s *Store) umgewandeltUebernehmen(ctx context.Context, libID, altID, altPfa
 		}
 		dieselbeDatei := neuID != ""
 		if !dieselbeDatei {
+			if !gleicherFilm {
+				return nil
+			}
 			if neuID, _, err = gleicherFilmDa(ctx, t, altItem); err != nil || neuID == "" {
 				return err
 			}

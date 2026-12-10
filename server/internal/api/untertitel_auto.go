@@ -31,8 +31,18 @@ import (
 var utPause = 2 * time.Second
 
 // UntertitelWaechter läuft, bis ctx endet.
+//
+// Er sieht alle zwanzig Minuten nach, macht aber nur dann einen Durchgang,
+// wenn seit dem letzten etwas Neues kam (untertitelAnstossen: ein
+// Durchlauf, eine geänderte Einstellung) — und einmal nach dem Start.
+// Früher lief der Durchgang alle zwanzig Minuten: die Abfrage nach Dateien
+// ohne Untertitel, dazu das Lesen der Dateien für den Hash, rund um die
+// Uhr, auch wenn sich nichts geändert hatte. Was das Tageslimit für heute
+// liegen liess, kommt mit dem nächsten Durchlauf dran (Vorgabe: täglich
+// um 4 Uhr) — wenn die Platten ohnehin laufen.
 func (s *Server) UntertitelWaechter(ctx context.Context) {
 	warte := 3 * time.Minute
+	z := utZustand{zuletzt: -1}
 	for {
 		select {
 		case <-ctx.Done():
@@ -40,8 +50,32 @@ func (s *Server) UntertitelWaechter(ctx context.Context) {
 		case <-time.After(warte):
 		}
 		warte = 20 * time.Minute
-		s.untertitelDurchgang(ctx)
+		s.untertitelSchritt(ctx, &z)
 	}
+}
+
+// utZustand: der Stand von utAnlass beim letzten Durchgang (-1 = noch keiner).
+type utZustand struct{ zuletzt int64 }
+
+// untertitelAnstossen: Es kann neue Arbeit für das Holen geben (neue
+// Dateien, andere Einstellungen) — der Wächter macht beim nächsten Blick
+// einen Durchgang.
+func (s *Server) untertitelAnstossen() { s.utAnlass.Add(1) }
+
+// untertitelSchritt: ein Blick des Wächters. Gibt zurück, ob ein Durchgang
+// lief.
+func (s *Server) untertitelSchritt(ctx context.Context, z *utZustand) bool {
+	anlass := s.utAnlass.Load()
+	if anlass == z.zuletzt {
+		return false
+	}
+	// Die Wiedergabe geht vor — dann beim nächsten Blick, der Anlass bleibt.
+	if s.live != nil && s.live.Load().Transcodes > 0 {
+		return false
+	}
+	s.untertitelDurchgang(ctx)
+	z.zuletzt = anlass
+	return true
 }
 
 // untertitelDurchgang holt, was das Tageslimit erlaubt. Gibt zurück, wie

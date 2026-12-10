@@ -298,8 +298,8 @@ func TestKinderschutzUeberDieSchnittstelle(t *testing.T) {
 	_ = h.st.BesetzungSetzen(ctx, hart.ID, []store.Person{{Name: "Geheime Person"}})
 	// Ein Bild liegt bereit — ohne die Prüfung käme es durch.
 	_ = h.st.SetPersonInfo(ctx, "Geheime Person", `{"bildDatei":"person-1.jpg"}`)
-	_ = os.MkdirAll(h.api.meta.ArtDir(), 0o755)
-	_ = os.WriteFile(filepath.Join(h.api.meta.ArtDir(), "person-1.jpg"), []byte("jpg"), 0o644)
+	_ = os.MkdirAll(h.api.metaR().ArtDir(), 0o755)
+	_ = os.WriteFile(filepath.Join(h.api.metaR().ArtDir(), "person-1.jpg"), []byte("jpg"), 0o644)
 	if resp, _ := h.do("GET", "/api/v1/persons/Geheime%20Person/bild", "", h.tok); resp.StatusCode != 200 {
 		t.Fatalf("Besitzer sieht das Bild nicht: %d", resp.StatusCode)
 	}

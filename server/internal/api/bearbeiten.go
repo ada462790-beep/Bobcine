@@ -401,7 +401,7 @@ func (s *Server) adminBildSetzen(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusBadRequest, "diese Bildart gibt es hier nicht")
 		return
 	}
-	if s.meta == nil {
+	if s.metaR() == nil {
 		fail(w, http.StatusServiceUnavailable, "der Bilderordner ist nicht bereit")
 		return
 	}
@@ -420,18 +420,18 @@ func (s *Server) adminBildSetzen(w http.ResponseWriter, r *http.Request) {
 		failErr(w, err)
 		return
 	}
-	name, err := bildAblegen(s.meta.ArtDir(), it.ID+"-"+kind, fertig)
+	name, err := bildAblegen(s.metaR().ArtDir(), it.ID+"-"+kind, fertig)
 	if err != nil {
 		failErr(w, err)
 		return
 	}
 	vorher, err := s.st.BildVonHand(r.Context(), it.ID, kind, name)
 	if err != nil {
-		eigenesBildWeg(s.meta.ArtDir(), name)
+		eigenesBildWeg(s.metaR().ArtDir(), name)
 		failErr(w, err)
 		return
 	}
-	eigenesBildWeg(s.meta.ArtDir(), vorher)
+	eigenesBildWeg(s.metaR().ArtDir(), vorher)
 	s.kleineFassungenWeg(vorher)
 	neu, _ := s.st.Item(r.Context(), it.ID)
 	a, err := s.bearbeitenStand(r, neu)

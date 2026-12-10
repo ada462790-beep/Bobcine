@@ -44,7 +44,11 @@ type Server struct {
 	ff      *stream.FFmpeg
 	tr      *stream.Transcoder
 	live    *stream.Live
-	meta    *meta.Resolver
+	// metaAkt: die aktuelle Metadaten-Quelle (SetResolver, metaR). Atomar,
+	// weil der Besitzer die Schlüssel ändern kann, während Durchläufe und
+	// Anfragen in anderen Goroutinen lesen — früher schrieb SetResolver
+	// das Feld ohne Sperre.
+	metaAkt atomic.Pointer[meta.Resolver]
 	dataDir string
 	// fernzugriff gibt den Zustand des Vermittlers, falls einer eingerichtet
 	// ist. Die API kennt den Vermittler nicht — sie fragt nur eine Funktion,
@@ -100,6 +104,9 @@ type Server struct {
 	zusammen zusammenStelle
 	// Bobcine Plus und Pro: Lizenz und Stufe (lizenz.go).
 	lz lizenzStelle
+	// utAnlass zählt, was dem Untertitel-Wächter neue Arbeit bringen kann
+	// (untertitel_auto.go).
+	utAnlass atomic.Int64
 }
 
 // SetzeGrund gibt den Kontext, der beim Herunterfahren endet.
@@ -154,9 +161,10 @@ func (s *Server) SetUmwandlungsOrdner(d string) { s.umwandlungDir = d }
 func New(st *store.Store, sc *scan.Scanner, ff *stream.FFmpeg, tr *stream.Transcoder,
 	live *stream.Live, mt *meta.Resolver, dataDir string, log *slog.Logger,
 	version string) *Server {
-	srv := &Server{st: st, scanner: sc, ff: ff, tr: tr, live: live, meta: mt,
+	srv := &Server{st: st, scanner: sc, ff: ff, tr: tr, live: live,
 		dataDir: dataDir, log: log, version: version, started: time.Now(), bremse: neueBremse()}
 	srv.bremse.melden = srv.bremseMelden
+	srv.metaAkt.Store(mt)
 	datenOrdnerSetzen(dataDir)
 	// Die Wiedergabe hat Vorrang: wird gerade etwas umgewandelt, geht der
 	// Durchlauf langsamer.
@@ -184,8 +192,18 @@ func New(st *store.Store, sc *scan.Scanner, ff *stream.FFmpeg, tr *stream.Transc
 }
 
 // SetResolver tauscht die Metadaten-Quelle aus, wenn der Besitzer die
-// Schlüssel ändert — ohne Neustart.
-func (s *Server) SetResolver(r *meta.Resolver) { s.meta = r }
+// Schlüssel ändert — ohne Neustart. nil wird nicht angenommen: Lesestellen
+// prüfen metaR() auf nil und rufen es danach noch einmal auf; eine Quelle,
+// die zwischendurch verschwindet, liesse sie abstürzen.
+func (s *Server) SetResolver(r *meta.Resolver) {
+	if r != nil {
+		s.metaAkt.Store(r)
+	}
+}
+
+// metaR liefert die aktuelle Metadaten-Quelle (nil, wenn keine eingerichtet
+// ist).
+func (s *Server) metaR() *meta.Resolver { return s.metaAkt.Load() }
 
 // SetFernzugriff hinterlegt, woher der Zustand des Fernzugriffs kommt.
 func (s *Server) SetFernzugriff(f func() any) { s.fernzugriff = f }

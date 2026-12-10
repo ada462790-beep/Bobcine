@@ -6684,6 +6684,9 @@ function viewAdminUmwandlung() {
           <span class="t-sub c-2" style="flex:1">${esc(jetzt)} ${esc(gefunden)}${hw.ruht?.length ? ' ' + esc(`${tr('Ruht nach Fehlern:')} ` + hw.ruht.map(v => HW_NAMEN[v] || v).join(', ') + '.') : ''}</span>
           <button class="btn btn-pill btn-pill--fill" type="button" style="height:32px;font-size:.8125rem" data-hwpruefen>${tr('Neu prüfen')}</button>
         </div>
+        ${!verfuegbar.length && hw.gruende && Object.keys(hw.gruende).some(v => v !== 'nvenc' || !/^FFmpeg kennt/.test(hw.gruende[v])) ? `<div class="t-caption c-2" style="padding:4px 16px 12px;line-height:1.5">
+          ${tr('Warum nicht:')}<br>${Object.entries(hw.gruende).filter(([, g]) => !/^FFmpeg kennt/.test(g)).map(([v, g]) => `<b>${esc(HW_NAMEN[v] || v)}</b>: <span class="mono">${esc(g)}</span>`).join('<br>')}
+          <br>${tr('Meist fehlt das Gerät im Container (devices: /dev/dri) oder der Treiber passt nicht zum Prozessor.')}</div>` : ''}
         ${d.hardwareAusUmgebung ? `<p class="hint" style="padding:12px 16px">${esc(tr('Das Verfahren ist in der docker-compose.yml festgelegt (BOBCINE_HARDWARE) und lässt sich nur dort ändern.'))}</p>` : ''}
       </div></section>
       <section style="margin-top:20px"><div class="group group--inset">
@@ -7898,15 +7901,25 @@ app.addEventListener('click', async e => {
   if ((n = hit('data-wunschweg'))) {
     const [id, art] = n.dataset.wunschweg.split(':');
     const w = (S.data?.wishes || []).find(x => x.id === id);
+    // Zusammengefasste Doppel (gleicher Titel, von anderen gewünscht) stehen
+    // nur in der Zeile, nicht in den Rohdaten — ohne sie rückten sie nach
+    // dem Löschen nach, und der Wunsch stünde scheinbar wieder da.
+    const doppel = art === 'verwaltung'
+      ? (n.closest('.orow, .row, li, [data-wunsch]')?.querySelector('[data-wunschzusammen]')?.dataset.wunschzusammen.split(':')[1] || '')
+          .split(',').filter(Boolean)
+      : [];
     const frage = art === 'dabei'
       ? { titel: tr('Nicht mehr wünschen?'), ja: tr('Nicht mehr wünschen'),
           text: tr('Du bist dann bei „{titel}“ nicht mehr dabei. Der Wunsch der anderen bleibt.', { titel: w?.title || '' }) }
       : { titel: tr('Wunsch löschen?'), ja: tr('Löschen'), gefaehrlich: true,
-          text: art === 'verwaltung' && (w?.auch?.length || w?.doppel?.length)
+          text: art === 'verwaltung' && (w?.auch?.length || doppel.length)
             ? tr('„{titel}“ verschwindet für alle, die ihn sich gewünscht haben.', { titel: w?.title || '' })
             : tr('„{titel}“ verschwindet aus der Liste.', { titel: w?.title || '' }) };
     if (!await rueckfrage(frage)) return;
-    await (art === 'verwaltung' ? api.adminWunschLoeschen(id) : api.wunschLoeschen(id)).catch(err => toast(err.message));
+    try {
+      if (art === 'verwaltung') for (const x of [id, ...doppel]) await api.adminWunschLoeschen(x);
+      else await api.wunschLoeschen(id);
+    } catch (err) { toast(err.message); }
     return load();
   }
   if ((n = hit('data-wunschzusammen'))) {

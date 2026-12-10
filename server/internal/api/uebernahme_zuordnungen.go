@@ -139,7 +139,7 @@ func (s *Server) zuordnungenPlanen(ctx context.Context, emby []uebernahme.Eintra
 // tmdbBereit: Es gibt eine Quelle mit einem Schlüssel, den TMDb (soweit
 // bekannt) annimmt.
 func (s *Server) tmdbBereit(ctx context.Context) bool {
-	return s.meta != nil && s.meta.Ready() && meta.SchluesselStand(ctx, s.st) != "abgelehnt"
+	return s.metaR() != nil && s.metaR().Ready() && meta.SchluesselStand(ctx, s.st) != "abgelehnt"
 }
 
 // schonRichtig: Der Titel ist in Bobcine schon genau diesem Eintrag
@@ -257,7 +257,7 @@ func (s *Server) zuordnungUebernehmen(ctx context.Context, z uebernahme.Zuordnun
 		kandidaten = append(kandidaten, meta.Eingabe{Quelle: "tvdb", ID: z.TVDb})
 	}
 	for _, e := range kandidaten {
-		id, err := s.meta.TMDbKennungZu(ctx, it.Kind, e)
+		id, err := s.metaR().TMDbKennungZu(ctx, it.Kind, e)
 		if errors.Is(err, meta.ErrTMDbSchluessel) {
 			meta.SchluesselAbgelehntMerken(ctx, s.st)
 			return vormerken()
@@ -267,7 +267,7 @@ func (s *Server) zuordnungUebernehmen(ctx context.Context, z uebernahme.Zuordnun
 		}
 		var zerr error
 		s.Nacheinander(ctx, func(ctx context.Context) {
-			zerr = s.meta.ZuweisenOhneFolgen(ctx, it, id)
+			zerr = s.metaR().ZuweisenOhneFolgen(ctx, it, id)
 		})
 		if zerr == nil {
 			return "uebernommen"

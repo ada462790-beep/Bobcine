@@ -461,7 +461,7 @@ func (s *Scanner) Scan(ctx context.Context, lib store.Library) (*Result, error) 
 	// oder liess sich ein grosser Teil nicht lesen, ist das, was gesehen
 	// wurde, kein Abbild der Sammlung. Dann wird gar nichts als fehlend
 	// vermerkt, und der Durchlauf gilt nicht als erledigt: Der Hausmeister
-	// versucht es nach einer Viertelstunde wieder.
+	// versucht es später wieder, mit wachsendem Abstand (hausmeister.go).
 	if m := merkerVon(ctx); m != nil {
 		m.mu.Lock()
 		unlesbar += m.lesefehler
@@ -472,7 +472,7 @@ func (s *Scanner) Scan(ctx context.Context, lib store.Library) (*Result, error) 
 		s.st.Log(ctx, "warn", "scan", fmt.Sprintf(
 			"%s: Der Ordner war während des Durchlaufs nicht vollständig lesbar "+
 				"(%d Ordner oder Dateien mit Lesefehler) — nichts als fehlend vermerkt, "+
-				"neuer Versuch in einer Viertelstunde (Liste unter Aufräumen)", lib.Name, unlesbar))
+				"neuer Versuch später, mit wachsendem Abstand (Liste unter Aufräumen)", lib.Name, unlesbar))
 		return nil, fmt.Errorf("%s: durchlauf unvollständig, %d lesefehler", lib.Name, unlesbar)
 	}
 	verschont := 0
@@ -885,19 +885,17 @@ func (s *Scanner) fehlendeMitErsatz(ctx context.Context, lib store.Library) (int
 		eintraege, err := os.ReadDir(filepath.Dir(fehlt))
 		return err == nil && len(eintraege) == 0
 	}
-	n, umbenannt, err := s.st.FehlendeMitErsatzAustragen(ctx, lib.ID, func(fehlt, da string) bool {
-		o := oberster(fehlt)
-		if o != "" && o == oberster(da) {
-			return true
-		}
+	// ordnerWeg: Der Ordner der fehlenden Datei ist wirklich fort — er
+	// steht und hat anderes darin, oder sein oberster Ordner ist ganz weg
+	// (nicht bloss leer): umbenannt oder gelöscht — „Californication (2007
+	// - 2014)" heisst jetzt „Californication (2007)". Eine abgehängte Platte
+	// lässt ihren Einhängepunkt als leeren Ordner stehen; dann bleibt es
+	// beim Alten.
+	ordnerWeg := func(fehlt string) bool {
 		if info, err := os.Stat(filepath.Dir(fehlt)); err == nil && info.IsDir() {
 			return !leer(fehlt)
 		}
-		// Der oberste Ordner der fehlenden Datei ist ganz weg (nicht bloss
-		// leer): umbenannt oder gelöscht — „Californication (2007 - 2014)"
-		// heisst jetzt „Californication (2007)". Eine abgehängte Platte
-		// lässt ihren Einhängepunkt als leeren Ordner stehen; dann bleibt
-		// es beim Alten.
+		o := oberster(fehlt)
 		if !bibDa || o == "" || strings.HasPrefix(o, "\x00") {
 			return false
 		}
@@ -908,6 +906,13 @@ func (s *Scanner) fehlendeMitErsatz(ctx context.Context, lib store.Library) (int
 			weg[o] = fehltGanz
 		}
 		return fehltGanz
+	}
+	n, umbenannt, err := s.st.FehlendeMitErsatzAustragen(ctx, lib.ID, func(fehlt, da string) bool {
+		o := oberster(fehlt)
+		if o != "" && o == oberster(da) {
+			return true
+		}
+		return ordnerWeg(fehlt)
 	})
 	if err != nil {
 		s.st.Log(ctx, "warn", "scan", "fehlende Dateien liessen sich nicht austragen: "+ohnePfad(err))
@@ -924,9 +929,11 @@ func (s *Scanner) fehlendeMitErsatz(ctx context.Context, lib store.Library) (int
 	// die Datei liegt jetzt in der Serie) ist kein Grund zu warten — käme
 	// eine abgehängte Platte zurück, liest der Durchlauf sie neu ein. Nur
 	// die Mediathek selbst muss da sein.
+	// Nur „derselbe Film" (gleiche TMDb-Kennung, andere Datei) beweist
+	// nicht, dass die Datei anderswo liegt — dafür die Vorsicht wie oben.
 	if u, err := s.st.UmgewandelteAustragen(ctx, lib.ID, func(string) bool {
 		return bibDa
-	}); err != nil {
+	}, ordnerWeg); err != nil {
 		s.st.Log(ctx, "warn", "scan", "umgewandelte Dateien liessen sich nicht austragen: "+ohnePfad(err))
 	} else {
 		n += u

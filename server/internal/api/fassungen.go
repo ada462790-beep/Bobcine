@@ -37,6 +37,12 @@ func (s *Server) adminFassungWaehlen(w http.ResponseWriter, r *http.Request) {
 	if !readJSON(w, r, &in) {
 		return
 	}
+	// Nur in Mediatheken, die man verwalten darf — und eine unbekannte
+	// Kennung ist 404, nicht 400.
+	if _, err := s.visibleItem(r, r.PathValue("id")); err != nil {
+		failErr(w, err)
+		return
+	}
 	if err := s.st.FassungWaehlen(r.Context(), r.PathValue("id"), in.FileID); err != nil {
 		fail(w, http.StatusBadRequest, err.Error())
 		return

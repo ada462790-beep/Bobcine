@@ -196,7 +196,9 @@ func (s *Store) SetScanInterval(ctx context.Context, libraryID string, minuten i
 
 // Faellig nennt die Bibliotheken, deren Durchlauf überfällig ist.
 func (s *Store) Faellig(ctx context.Context) ([]Library, error) {
-	alle, err := s.Libraries(ctx)
+	// Ohne Zahl der Titel: Der Hausmeister fragt jede Minute, und die
+	// Zählung weckte die Platten (library_schmal.go).
+	alle, err := s.LibrariesOhneZahl(ctx)
 	if err != nil {
 		return nil, err
 	}

@@ -206,7 +206,7 @@ func (s *Server) sammlungBildZeigen(w http.ResponseWriter, r *http.Request) {
 		id = r.PathValue("item") // über /api/v1/art/{item}/poster
 	}
 	x, err := s.st.Sammlung(r.Context(), id)
-	if err != nil || x.Bild == "" || s.meta == nil {
+	if err != nil || x.Bild == "" || s.metaR() == nil {
 		fail(w, http.StatusNotFound, "kein bild")
 		return
 	}
@@ -220,7 +220,7 @@ func (s *Server) sammlungBildZeigen(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusNotFound, "kein bild")
 		return
 	}
-	f, err := os.Open(filepath.Join(s.meta.ArtDir(), x.Bild))
+	f, err := os.Open(filepath.Join(s.metaR().ArtDir(), x.Bild))
 	if err != nil {
 		fail(w, http.StatusNotFound, "kein bild")
 		return
@@ -388,8 +388,8 @@ func (s *Server) adminSammlungLoeschen(w http.ResponseWriter, r *http.Request) {
 		failErr(w, err)
 		return
 	}
-	if s.meta != nil {
-		eigenesBildWeg(s.meta.ArtDir(), bild)
+	if s.metaR() != nil {
+		eigenesBildWeg(s.metaR().ArtDir(), bild)
 	}
 	w.WriteHeader(http.StatusNoContent)
 }
@@ -418,6 +418,11 @@ func (s *Server) adminSammlungTitelHinzu(w http.ResponseWriter, r *http.Request)
 }
 
 func (s *Server) adminSammlungTitelWeg(w http.ResponseWriter, r *http.Request) {
+	// Wie beim Hinzufügen: nur Titel, die man verwalten darf.
+	if _, err := s.visibleItem(r, r.PathValue("item")); err != nil {
+		failErr(w, err)
+		return
+	}
 	if err := s.st.SammlungTitelWeg(r.Context(), r.PathValue("id"), r.PathValue("item")); err != nil {
 		failErr(w, err)
 		return
@@ -453,7 +458,7 @@ func (s *Server) adminSammlungBild(w http.ResponseWriter, r *http.Request) {
 		failErr(w, err)
 		return
 	}
-	if s.meta == nil {
+	if s.metaR() == nil {
 		fail(w, http.StatusServiceUnavailable, "der Bilderordner ist nicht bereit")
 		return
 	}
@@ -468,18 +473,18 @@ func (s *Server) adminSammlungBild(w http.ResponseWriter, r *http.Request) {
 		failErr(w, err)
 		return
 	}
-	name, err := bildAblegen(s.meta.ArtDir(), id, fertig)
+	name, err := bildAblegen(s.metaR().ArtDir(), id, fertig)
 	if err != nil {
 		failErr(w, err)
 		return
 	}
 	vorher, err := s.st.SammlungBild(r.Context(), id, name)
 	if err != nil {
-		eigenesBildWeg(s.meta.ArtDir(), name)
+		eigenesBildWeg(s.metaR().ArtDir(), name)
 		failErr(w, err)
 		return
 	}
-	eigenesBildWeg(s.meta.ArtDir(), vorher)
+	eigenesBildWeg(s.metaR().ArtDir(), vorher)
 	s.sammlungZeigen(w, r)
 }
 
@@ -489,8 +494,8 @@ func (s *Server) adminSammlungBildWeg(w http.ResponseWriter, r *http.Request) {
 		failErr(w, err)
 		return
 	}
-	if s.meta != nil {
-		eigenesBildWeg(s.meta.ArtDir(), vorher)
+	if s.metaR() != nil {
+		eigenesBildWeg(s.metaR().ArtDir(), vorher)
 	}
 	w.WriteHeader(http.StatusNoContent)
 }

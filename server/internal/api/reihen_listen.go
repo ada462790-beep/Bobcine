@@ -287,7 +287,7 @@ func (s *Server) reiheTeilVon(r *http.Request, x *store.Reihe, a *reiheAntwort, 
 	for _, v := range a.Items {
 		reihenfolge = append(reihenfolge, v.ID)
 	}
-	if sammlung := x.TMDbSammlung(); sammlung != "" && s.meta != nil && s.meta.Ready() {
+	if sammlung := x.TMDbSammlung(); sammlung != "" && s.metaR() != nil && s.metaR().Ready() {
 		if z, err := s.st.ReiheTMDbLesen(r.Context(), sammlung); err == nil && z != nil {
 			var teile []meta.ReihenTeil
 			if json.Unmarshal([]byte(z.Daten), &teile) == nil && len(teile) > 0 {
@@ -322,10 +322,30 @@ func (s *Server) adminReihen(w http.ResponseWriter, r *http.Request) {
 		Anzahl int    `json:"anzahl"`
 	}
 	out := []zeile{}
+	darf := s.verwalteteMediatheken(r)
 	for _, x := range alle {
+		if darf != nil && !s.reiheVerwaltbar(r, darf, x.ItemIDs) {
+			continue
+		}
 		out = append(out, zeile{x.ID, x.Name, x.Source, x.Hidden, len(x.ItemIDs)})
 	}
 	ok(w, out)
+}
+
+// reiheVerwaltbar: Ein auf einzelne Mediatheken beschränkter Mitverwalter
+// sieht und ändert nur Reihen, deren Titel alle in seinen Mediatheken
+// liegen — sonst benennte er die Reihe eines anderen Bereichs um.
+func (s *Server) reiheVerwaltbar(r *http.Request, darf map[string]bool, ids []string) bool {
+	if len(ids) == 0 {
+		return false
+	}
+	for _, id := range ids {
+		it, err := s.st.Item(r.Context(), id)
+		if err != nil || !darf[it.LibraryID] {
+			return false
+		}
+	}
+	return true
 }
 
 func (s *Server) adminReiheAendern(w http.ResponseWriter, r *http.Request) {
@@ -335,6 +355,24 @@ func (s *Server) adminReiheAendern(w http.ResponseWriter, r *http.Request) {
 	}
 	if !readJSON(w, r, &in) {
 		return
+	}
+	if darf := s.verwalteteMediatheken(r); darf != nil {
+		alle, err := s.st.Reihen(r.Context(), true)
+		if err != nil {
+			failErr(w, err)
+			return
+		}
+		erlaubt := false
+		for _, x := range alle {
+			if x.ID == r.PathValue("id") {
+				erlaubt = s.reiheVerwaltbar(r, darf, x.ItemIDs)
+				break
+			}
+		}
+		if !erlaubt {
+			fail(w, http.StatusNotFound, "nicht gefunden")
+			return
+		}
 	}
 	if err := s.st.ReiheAendern(r.Context(), r.PathValue("id"), in.Name, in.Aufgeloest); err != nil {
 		failErr(w, err)

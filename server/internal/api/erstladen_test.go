@@ -138,7 +138,7 @@ func TestAntwortspeicherFolgtAenderungen(t *testing.T) {
 func TestPosterInPassenderBreite(t *testing.T) {
 	h := newHarness(t)
 	id, _ := h.film("Grosses Poster", 1)
-	ordner := h.api.meta.ArtDir()
+	ordner := h.api.metaR().ArtDir()
 	bild := func(name string, b, hh int) {
 		t.Helper()
 		img := image.NewRGBA(image.Rect(0, 0, b, hh))

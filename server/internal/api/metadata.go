@@ -54,7 +54,7 @@ func (s *Server) adminMetaSources(w http.ResponseWriter, r *http.Request) {
 		"nfoBevorzugen": meta.NFOBevorzugt(ctx, s.st),
 		"language":      s.st.Setting(ctx, keyLanguage, "de-DE"),
 		"region":        s.st.Setting(ctx, keyRegion, "CH"),
-		"ready":         s.meta != nil && s.meta.Ready(),
+		"ready":         s.metaR() != nil && s.metaR().Ready(),
 		// Wie es um den Schlüssel steht (fehlt, abgelehnt, ok), wie viele
 		// Titel trotzdem ein Poster haben (aus der Sammlung) und wie viele
 		// Kennungen auf einen Schlüssel warten — damit die Verwaltung den
@@ -171,7 +171,7 @@ func (s *Server) metaConfig(r *http.Request) meta.Config {
 }
 
 func (s *Server) adminResolve(w http.ResponseWriter, r *http.Request) {
-	if s.meta == nil || !s.meta.Ready() {
+	if s.metaR() == nil || !s.metaR().Ready() {
 		s.ohneSchluessel(w, r)
 		return
 	}
@@ -208,7 +208,7 @@ func (s *Server) metadatenNachholen(ctx context.Context, lib string, grenze int)
 		var res *meta.Result
 		var err error
 		s.Nacheinander(ctx, func(ctx context.Context) {
-			res, err = s.meta.ResolvePending(ctx, lib, n)
+			res, err = s.metaR().ResolvePending(ctx, lib, n)
 		})
 		if err != nil {
 			s.log.Error("metadaten", "err", err)
@@ -337,7 +337,7 @@ func (s *Server) artwork(w http.ResponseWriter, r *http.Request) {
 		}
 		name = art[it.ID][kind]
 	}
-	if name == "" || s.meta == nil {
+	if name == "" || s.metaR() == nil {
 		fail(w, http.StatusNotFound, "kein bild")
 		return
 	}
@@ -351,12 +351,12 @@ func (s *Server) artwork(w http.ResponseWriter, r *http.Request) {
 	// gleich): Beim Neuzuordnen bleibt die Adresse dieselbe, mit einem Tag
 	// sah man das falsche Bild nach der Korrektur noch bis morgen. In der
 	// Breite, die die Oberfläche braucht (?w=…, bildgroesse.go).
-	s.bildSenden(w, r, s.meta.ArtDir(), name, kind, stand)
+	s.bildSenden(w, r, s.metaR().ArtDir(), name, kind, stand)
 }
 
 func (s *Server) reihenBild(w http.ResponseWriter, r *http.Request) {
 	x, err := s.st.Reihe(r.Context(), r.PathValue("item"))
-	if err != nil || s.meta == nil {
+	if err != nil || s.metaR() == nil {
 		fail(w, http.StatusNotFound, "kein bild")
 		return
 	}
@@ -377,7 +377,7 @@ func (s *Server) reihenBild(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusNotFound, "kein bild")
 		return
 	}
-	s.bildSenden(w, r, s.meta.ArtDir(), name, r.PathValue("kind"), store.Stand())
+	s.bildSenden(w, r, s.metaR().ArtDir(), name, r.PathValue("kind"), store.Stand())
 }
 
 var metaLaeuft atomic.Bool

@@ -23,6 +23,7 @@ package stream
 // Software zurück — der Film läuft, nur langsamer.
 
 import (
+	"bytes"
 	"context"
 	"os"
 	"os/exec"
@@ -68,8 +69,9 @@ type Hardware struct {
 	geprueft   bool
 	pruefung   bool // läuft gerade
 	geht       map[string]bool
-	tonemap    map[string]bool // Tonemapping im Videoteil möglich
-	fehlFolge  map[string]int  // Fehlschläge hintereinander
+	tonemap    map[string]bool   // Tonemapping im Videoteil möglich
+	gruende    map[string]string // warum ein Verfahren nicht geht (Verwaltung)
+	fehlFolge  map[string]int    // Fehlschläge hintereinander
 	gesperrt   map[string]time.Time
 	letzteMeld string
 
@@ -142,22 +144,31 @@ func (h *Hardware) Pruefen(ctx context.Context) {
 	kann := h.ff.Faehigkeiten()
 	geht := map[string]bool{}
 	tm := map[string]bool{}
+	// Warum nicht: „Keine Hardware gefunden" allein hilft niemandem, der
+	// eine Grafikeinheit im Gerät hat — die Fehlermeldung von FFmpeg sagt,
+	// ob der Treiber fehlt oder das Gerät nicht freigegeben ist.
+	gruende := map[string]string{}
 	for _, v := range HWVerfahren {
 		if !kann.Kodierer["h264_"+v] {
+			gruende[v] = "FFmpeg kennt h264_" + v + " nicht"
 			continue
 		}
 		if (v == HWVAAPI || v == HWQSV) && !gibtEs(geraet) {
+			gruende[v] = "kein Gerät " + geraet + " (im Container nicht durchgereicht?)"
 			continue
 		}
-		if probeKodieren(ctx, h.ff.FFmpegPath, probeArgs(v, geraet, false)) {
+		if grund := probeKodieren(ctx, h.ff.FFmpegPath, probeArgs(v, geraet, false)); grund == "" {
 			geht[v] = true
 			if v != HWNVENC && kann.Filter["tonemap_vaapi"] {
-				tm[v] = probeKodieren(ctx, h.ff.FFmpegPath, probeArgs(v, geraet, true))
+				tm[v] = probeKodieren(ctx, h.ff.FFmpegPath, probeArgs(v, geraet, true)) == ""
 			}
+		} else {
+			gruende[v] = grund
 		}
 	}
 	h.mu.Lock()
 	h.geht, h.tonemap, h.geprueft, h.pruefung = geht, tm, true, false
+	h.gruende = gruende
 	h.fehlFolge = map[string]int{}
 	h.gesperrt = map[string]time.Time{}
 	h.mu.Unlock()
@@ -200,10 +211,35 @@ func probeArgs(v, geraet string, tonemap bool) []string {
 	return append(a, "-frames:v", "5", "-f", "null", "-")
 }
 
-func probeKodieren(ctx context.Context, ffmpeg string, args []string) bool {
+// probeKodieren gibt "" zurück, wenn es ging, sonst die letzte
+// Fehlerzeile von FFmpeg (gekürzt).
+func probeKodieren(ctx context.Context, ffmpeg string, args []string) string {
 	ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
 	defer cancel()
-	return exec.CommandContext(ctx, ffmpeg, args...).Run() == nil
+	var fehler bytes.Buffer
+	cmd := exec.CommandContext(ctx, ffmpeg, args...)
+	cmd.Stderr = &fehler
+	err := cmd.Run()
+	if err == nil {
+		return ""
+	}
+	if ctx.Err() != nil {
+		return "Probe hing länger als 20 s"
+	}
+	return letzteZeile(fehler.String(), err.Error())
+}
+
+// letzteZeile: die letzte nicht leere Zeile, höchstens 200 Zeichen.
+func letzteZeile(text, sonst string) string {
+	zeilen := strings.Split(strings.TrimSpace(text), "\n")
+	z := strings.TrimSpace(zeilen[len(zeilen)-1])
+	if z == "" {
+		z = sonst
+	}
+	if r := []rune(z); len(r) > 200 {
+		z = string(r[:200]) + "…"
+	}
+	return z
 }
 
 // Aktiv ist das Verfahren, mit dem jetzt umgewandelt wird — "" heisst
@@ -304,6 +340,8 @@ type HardwareZustand struct {
 	Pruefung   bool            `json:"pruefungLaeuft"`
 	Geraet     string          `json:"geraet"`
 	Gesperrt   []string        `json:"ruht,omitempty"`
+	// Warum ein Verfahren nicht geht — nur für die, die nicht gehen.
+	Gruende map[string]string `json:"gruende,omitempty"`
 }
 
 // Zustand fasst zusammen, was erkannt wurde.
@@ -322,6 +360,12 @@ func (h *Hardware) Zustand() HardwareZustand {
 		}
 		if bis, ok := h.gesperrt[v]; ok && time.Now().Before(bis) {
 			z.Gesperrt = append(z.Gesperrt, v)
+		}
+		if g := h.gruende[v]; g != "" && !h.geht[v] {
+			if z.Gruende == nil {
+				z.Gruende = map[string]string{}
+			}
+			z.Gruende[v] = g
 		}
 	}
 	return z

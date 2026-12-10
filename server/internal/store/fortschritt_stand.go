@@ -30,6 +30,7 @@ package store
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"strings"
 )
 
@@ -62,15 +63,47 @@ func (s *Store) FortschrittStand(ctx context.Context, accountID, itemID string) 
 	return stand.String
 }
 
+// fortschrittStandIn: FortschrittStand innerhalb einer Transaktion.
+func fortschrittStandIn(ctx context.Context, t *sql.Tx, accountID, itemID string) (string, error) {
+	var stand sql.NullString
+	err := t.QueryRowContext(ctx,
+		`SELECT stand FROM progress WHERE account_id = ? AND item_id = ?`, accountID, itemID).Scan(&stand)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", nil
+	}
+	return stand.String, err
+}
+
 // SaveProgressStand wie SaveProgress. Mit basis (nachgereicht) nur, wenn
 // der Marker noch basis ist — sonst bleibt alles, wie es ist. Zurück: der
 // Marker danach und ob der Stand galt.
+//
+// Vergleich, Schreiben und das Lesen des neuen Markers geschehen in einer
+// Transaktion. Früher lag der Vergleich davor: Schrieb ein anderes Gerät
+// genau dazwischen, galt der veraltete Stand trotzdem und überschrieb den
+// neueren.
 func (s *Store) SaveProgressStand(ctx context.Context, accountID, itemID string, positionMS, durationMS int64, basis *string) (string, bool, error) {
-	if basis != nil && s.FortschrittStand(ctx, accountID, itemID) != *basis {
-		return s.FortschrittStand(ctx, accountID, itemID), false, nil
-	}
-	if err := s.SaveProgress(ctx, accountID, itemID, positionMS, durationMS); err != nil {
+	stand, galt := "", true
+	err := s.tx(ctx, func(t *sql.Tx) error {
+		if basis != nil {
+			jetzt, err := fortschrittStandIn(ctx, t, accountID, itemID)
+			if err != nil {
+				return err
+			}
+			if jetzt != *basis {
+				stand, galt = jetzt, false
+				return nil
+			}
+		}
+		if err := saveProgressIn(ctx, t, accountID, itemID, positionMS, durationMS); err != nil {
+			return err
+		}
+		var err error
+		stand, err = fortschrittStandIn(ctx, t, accountID, itemID)
+		return err
+	})
+	if err != nil {
 		return "", false, err
 	}
-	return s.FortschrittStand(ctx, accountID, itemID), true, nil
+	return stand, galt, nil
 }

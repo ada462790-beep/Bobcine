@@ -53,6 +53,14 @@ const finishThreshold = 0.92
 
 // SaveProgress merkt sich, wo jemand stehen geblieben ist.
 func (s *Store) SaveProgress(ctx context.Context, accountID, itemID string, positionMS, durationMS int64) error {
+	return s.tx(ctx, func(t *sql.Tx) error {
+		return saveProgressIn(ctx, t, accountID, itemID, positionMS, durationMS)
+	})
+}
+
+// saveProgressIn schreibt den Fortschritt in einer laufenden Transaktion
+// (SaveProgress, SaveProgressStand).
+func saveProgressIn(ctx context.Context, t *sql.Tx, accountID, itemID string, positionMS, durationMS int64) error {
 	finished := durationMS > 0 && float64(positionMS)/float64(durationMS) >= finishThreshold
 	// Wer fertig ist, steht wieder am Anfang: Sonst böte die Titelseite
 	// „Weiter bei 1:28:00" an, mitten im Abspann eines gesehenen Films.
@@ -60,22 +68,20 @@ func (s *Store) SaveProgress(ctx context.Context, accountID, itemID string, posi
 	if finished {
 		positionMS = 0
 	}
-	return s.tx(ctx, func(t *sql.Tx) error {
-		reihe, err := naechsteReihe(ctx, t, accountID, itemID)
-		if err != nil {
-			return err
-		}
-		_, err = t.ExecContext(ctx,
-			`INSERT INTO progress (account_id, item_id, position_ms, duration_ms, finished, reihenfolge)
-			 VALUES (?,?,?,?,?,?)
-			 ON CONFLICT (account_id, item_id) DO UPDATE SET
-			   position_ms = excluded.position_ms,
-			   duration_ms = excluded.duration_ms,
-			   finished    = CASE WHEN excluded.finished = 1 THEN 1 ELSE progress.finished END,
-			   reihenfolge = excluded.reihenfolge`,
-			accountID, itemID, positionMS, durationMS, b2i(finished), reihe)
+	reihe, err := naechsteReihe(ctx, t, accountID, itemID)
+	if err != nil {
 		return err
-	})
+	}
+	_, err = t.ExecContext(ctx,
+		`INSERT INTO progress (account_id, item_id, position_ms, duration_ms, finished, reihenfolge)
+		 VALUES (?,?,?,?,?,?)
+		 ON CONFLICT (account_id, item_id) DO UPDATE SET
+		   position_ms = excluded.position_ms,
+		   duration_ms = excluded.duration_ms,
+		   finished    = CASE WHEN excluded.finished = 1 THEN 1 ELSE progress.finished END,
+		   reihenfolge = excluded.reihenfolge`,
+		accountID, itemID, positionMS, durationMS, b2i(finished), reihe)
+	return err
 }
 
 // naechsteReihe gibt die Nummer, unter der ein Titel in „Weiterschauen"

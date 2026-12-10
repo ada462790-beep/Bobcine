@@ -222,6 +222,9 @@ func (s *Store) ReihenNeuBilden(ctx context.Context) (int, error) {
 			}
 		}
 		alte.Close()
+		if err := alte.Err(); err != nil {
+			return err
+		}
 		for _, id := range weg {
 			if _, err := t.ExecContext(ctx, `DELETE FROM collection WHERE id = ?`, id); err != nil {
 				return err

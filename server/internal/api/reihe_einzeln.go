@@ -202,7 +202,7 @@ func (v *reihenSicht) laden(x *store.Reihe) {
 	if !v.geladen {
 		v.geladen = true
 		s := v.s
-		if s.meta == nil || !s.meta.Ready() {
+		if s.metaR() == nil || !s.metaR().Ready() {
 			return // ohne TMDb zeigt die Reihe keine fehlenden Filme
 		}
 		q, err := s.scope(v.r)
@@ -347,10 +347,10 @@ func (s *Server) reiheVorholenKandidaten(ctx context.Context, sprache string) ([
 }
 
 func (s *Server) reihenEinzelnVorholenLauf(ctx context.Context) {
-	if s.meta == nil || !s.meta.Ready() {
+	if s.metaR() == nil || !s.metaR().Ready() {
 		return
 	}
-	sprache := s.meta.MetaSprache()
+	sprache := s.metaR().MetaSprache()
 	kandidaten, err := s.reiheVorholenKandidaten(ctx, sprache)
 	if err != nil || len(kandidaten) == 0 {
 		return

@@ -134,7 +134,7 @@ func TestFilmreihenStartseiteErstAbZweiFilmen(t *testing.T) {
 func TestKleineFassungOhneOriginalZuLesen(t *testing.T) {
 	h := newHarness(t)
 	id, _ := h.film("Poster", 1)
-	ordner := h.api.meta.ArtDir()
+	ordner := h.api.metaR().ArtDir()
 	name := id + "-poster.jpg"
 	img := image.NewRGBA(image.Rect(0, 0, 1000, 1500))
 	for y := 0; y < 1500; y++ {
@@ -192,7 +192,7 @@ func TestPosterDerStartseiteVorab(t *testing.T) {
 	img := image.NewRGBA(image.Rect(0, 0, 900, 1350))
 	var buf bytes.Buffer
 	_ = jpeg.Encode(&buf, img, nil)
-	if err := os.WriteFile(filepath.Join(h.api.meta.ArtDir(), name), buf.Bytes(), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(h.api.metaR().ArtDir(), name), buf.Bytes(), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	if err := h.st.SetArtwork(t.Context(), id, "poster", name, ""); err != nil {

@@ -76,7 +76,18 @@ func (s *Server) hardwareMelden(ctx context.Context) {
 	case z.Aktiv != "":
 		s.st.Log(ctx, "info", "umwandlung", "Umgewandelt wird mit Hardware-Beschleunigung ("+strings.ToUpper(z.Aktiv)+")")
 	case z.Wahl != stream.HWAus && len(z.Verfuegbar) == 0:
-		s.st.Log(ctx, "info", "umwandlung", "Keine Hardware-Beschleunigung gefunden — umgewandelt wird in Software")
+		msg := "Keine Hardware-Beschleunigung gefunden — umgewandelt wird in Software"
+		// Mit Grund, wenn es eine Grafikeinheit gibt: Treiber, Rechte, …
+		var teile []string
+		for _, v := range stream.HWVerfahren {
+			if g := z.Gruende[v]; g != "" && !strings.HasPrefix(g, "FFmpeg kennt") {
+				teile = append(teile, strings.ToUpper(v)+": "+g)
+			}
+		}
+		if len(teile) > 0 {
+			msg += " (" + strings.Join(teile, "; ") + ")"
+		}
+		s.st.Log(ctx, "info", "umwandlung", msg)
 	}
 }
 

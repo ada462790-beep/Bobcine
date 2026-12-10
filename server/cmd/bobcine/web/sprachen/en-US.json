@@ -1989,5 +1989,7 @@
  "Metadaten von „{name}“ neu laden?": "Reload metadata for “{name}”?",
  "Mindestens eine Bibliothek – sonst sieht das neue Profil nichts.": "At least one library – otherwise the new profile sees nothing.",
  "Neu laden": "Reload",
- "Umbenannte jetzt austragen": "Remove renamed entries now"
+ "Umbenannte jetzt austragen": "Remove renamed entries now",
+ "Warum nicht:": "Why not:",
+ "Meist fehlt das Gerät im Container (devices: /dev/dri) oder der Treiber passt nicht zum Prozessor.": "Usually the device isn’t passed into the container (devices: /dev/dri) or the driver doesn’t match the processor."
 }

@@ -267,7 +267,7 @@ var jahrAmEnde = regexp.MustCompile(`^(.*\S)\s+\(?((?:19|20)\d\d)\)?$`)
 func (s *Server) wunschSprache(r *http.Request) string {
 	spr, _ := sprache.Metadaten(s.wirksameSprache(r.Context(), accountOf(r).ID))
 	if spr == "" {
-		spr = s.meta.MetaSprache()
+		spr = s.metaR().MetaSprache()
 	}
 	return spr
 }
@@ -279,7 +279,7 @@ func (s *Server) wunschVorschlaege(w http.ResponseWriter, r *http.Request) {
 	if len([]rune(suche)) > 100 {
 		suche = string([]rune(suche)[:100])
 	}
-	if s.meta == nil || !s.meta.Ready() {
+	if s.metaR() == nil || !s.metaR().Ready() {
 		ok(w, map[string]any{"vorschlaege": []wunschVorschlag{}, "ohneSchluessel": true})
 		return
 	}
@@ -309,10 +309,10 @@ func (s *Server) wunschVorschlaege(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		tctx, fertig := context.WithTimeout(ctx, 6*time.Second)
-		liste, err = s.meta.WunschSuche(tctx, text, spr)
+		liste, err = s.metaR().WunschSuche(tctx, text, spr)
 		// Nichts in der eigenen Sprache gefunden: auf Englisch.
 		if err == nil && len(liste) == 0 && !strings.HasPrefix(spr, "en") {
-			liste, err = s.meta.WunschSuche(tctx, text, "en-US")
+			liste, err = s.metaR().WunschSuche(tctx, text, "en-US")
 		}
 		fertig()
 		if err != nil {
@@ -443,7 +443,7 @@ func (s *Server) wunschDetailsFuer(ctx context.Context, konto string, liste []me
 			defer wg.Done()
 			plaetze <- struct{}{}
 			defer func() { <-plaetze }()
-			d, err := s.meta.WunschDetails(tctx, liste[i].Art, liste[i].TMDbID, spr)
+			d, err := s.metaR().WunschDetails(tctx, liste[i].Art, liste[i].TMDbID, spr)
 			if err != nil || d == nil {
 				return
 			}
@@ -531,9 +531,9 @@ func (s *Server) wunschAnlegen(w http.ResponseWriter, r *http.Request) {
 			if e, da := s.wuensche.detailHolen(art + ":" + tmdb); da && e.voll {
 				v := e.v
 				genau = &v
-			} else if s.meta != nil && s.meta.Ready() {
+			} else if s.metaR() != nil && s.metaR().Ready() {
 				tctx, fertig := context.WithTimeout(ctx, 8*time.Second)
-				v, err := s.meta.WunschDetails(tctx, art, tmdb, s.wunschSprache(r))
+				v, err := s.metaR().WunschDetails(tctx, art, tmdb, s.wunschSprache(r))
 				fertig()
 				if err == nil && v != nil {
 					s.wuensche.detailMerken(*v)
@@ -738,10 +738,10 @@ func (s *Server) wunschPosterLaden(ctx context.Context, groesse, datei string) (
 			return daten, art, nil
 		}
 	}
-	if s.meta == nil {
+	if s.metaR() == nil {
 		return nil, "", meta.ErrOhneTMDb
 	}
-	daten, art, err := s.meta.WunschPoster(ctx, groesse, datei)
+	daten, art, err := s.metaR().WunschPoster(ctx, groesse, datei)
 	if err != nil {
 		return nil, "", err
 	}

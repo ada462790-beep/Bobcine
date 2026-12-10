@@ -317,10 +317,10 @@ func (s *Server) kleineFassungenWeg(name string) {
 // verwaisteKleineWeg löscht verkleinerte Bilder, deren Original es im
 // Bilderordner nicht mehr gibt (Hausmeister nach dem Durchlauf).
 func (s *Server) verwaisteKleineWeg() int {
-	if s.meta == nil || s.dataDir == "" {
+	if s.metaR() == nil || s.dataDir == "" {
 		return 0
 	}
-	originale, err := os.ReadDir(s.meta.ArtDir())
+	originale, err := os.ReadDir(s.metaR().ArtDir())
 	if err != nil {
 		return 0
 	}
@@ -551,7 +551,7 @@ var bildVorbereitung struct {
 // soweit es noch keine kleine Fassung gibt. Läuft schon ein Durchgang,
 // bleibt es dabei.
 func (s *Server) posterVorbereiten(ids []string) {
-	if s.meta == nil || s.dataDir == "" || len(ids) == 0 {
+	if s.metaR() == nil || s.dataDir == "" || len(ids) == 0 {
 		return
 	}
 	v := &bildVorbereitung
@@ -581,7 +581,7 @@ func (s *Server) posterVorbereiten(ids []string) {
 			if name == "" || strings.ContainsAny(name, `/\`) || strings.Contains(name, "..") {
 				continue
 			}
-			path := filepath.Join(s.meta.ArtDir(), name)
+			path := filepath.Join(s.metaR().ArtDir(), name)
 			info, err := os.Stat(path)
 			if err != nil || !info.Mode().IsRegular() {
 				continue
@@ -655,7 +655,7 @@ var bildVorrat struct {
 // bilderAufVorrat verkleinert im Hintergrund, was noch fehlt (siehe oben).
 // Läuft schon ein Durchgang, bleibt es dabei.
 func (s *Server) bilderAufVorrat() {
-	if s.meta == nil || s.dataDir == "" {
+	if s.metaR() == nil || s.dataDir == "" {
 		return
 	}
 	bildVorrat.mu.Lock()
@@ -694,7 +694,7 @@ func (s *Server) bilderAufVorratJetzt(ctx context.Context) int {
 		if name == "" || strings.ContainsAny(name, `/\`) || strings.Contains(name, "..") {
 			continue
 		}
-		path := filepath.Join(s.meta.ArtDir(), name)
+		path := filepath.Join(s.metaR().ArtDir(), name)
 		var info os.FileInfo
 		for _, breite := range vorratBreiten[b.Kind] {
 			if ctx.Err() != nil || n >= vorratHoechstens {

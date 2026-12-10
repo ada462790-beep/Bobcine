@@ -82,6 +82,9 @@ func (s *Store) LeereSerienZusammenfuehren(ctx context.Context) (int, error) {
 		alle = append(alle, x)
 	}
 	rows.Close()
+	if err := rows.Err(); err != nil {
+		return 0, err
+	}
 
 	passt := func(a, b serie) bool {
 		if a.lib != b.lib {
@@ -150,8 +153,12 @@ func (s *Store) SerienZusammenfuehren(ctx context.Context) (int, error) {
 		        `+dateienDerSerie+` AS n
 		   FROM item sr
 		  WHERE sr.kind = 'series' AND COALESCE(sr.tmdb_id,'') <> ''
+		    -- Nur, was wirklich zugeordnet ist: Ein unsicherer oder
+		    -- wartender Titel trägt eine Kennung, die noch nicht gilt.
+		    AND sr.match_state IN ('matched','manual')
 		    -- Gezählt wird nur, wo es überhaupt ein Doppel gibt.
 		    AND EXISTS (SELECT 1 FROM item d WHERE d.kind = 'series' AND d.tmdb_id = sr.tmdb_id
+		                   AND d.match_state IN ('matched','manual')
 		                   AND d.library_id = sr.library_id AND d.id <> sr.id)
 		  ORDER BY sr.library_id, sr.tmdb_id, n DESC, sr.id`)
 	if err != nil {
@@ -174,6 +181,10 @@ func (s *Store) SerienZusammenfuehren(ctx context.Context) (int, error) {
 		vorige = x
 	}
 	rows.Close()
+	// Abgebrochen (Sperre, Abbruch): lieber gar nichts als eine halbe Liste.
+	if err := rows.Err(); err != nil {
+		return n, err
+	}
 	if len(paare) > 0 {
 		konten, err := s.kontenIDs(ctx)
 		if err != nil {
@@ -278,6 +289,11 @@ func (s *Store) serieUeberfuehren(ctx context.Context, alt, neu string, konten [
 			paare[a] = b
 		}
 		rows.Close()
+		// Eine halbe Liste hängte nur einen Teil um, dann ginge die alte
+		// Serie samt dem Stand der übrigen Folgen.
+		if err := rows.Err(); err != nil {
+			return err
+		}
 
 		for von, nach := range paare {
 			if err := persoenlichesUmhaengen(ctx, t, von, nach, konten); err != nil {
@@ -360,6 +376,30 @@ func persoenlichesUmhaengen(ctx context.Context, t *sql.Tx, von, nach string, ko
 		return nil
 	}
 	for _, acc := range konten {
+		// Hat das Ziel schon eine Zeile, ginge die alte mit dem Titel
+		// verloren (UPDATE OR IGNORE, dann ON DELETE CASCADE) — und mit ihr
+		// der Gesehen-Haken, wenn die neue Folge nur kurz angespielt wurde.
+		// Darum erst zusammenführen: gesehen bleibt gesehen, die Stelle
+		// kommt von der zuletzt geschauten Zeile; bei Bewertungen gilt die
+		// neuere.
+		for _, q := range []string{
+			`UPDATE progress AS n
+			    SET finished    = MAX(n.finished, o.finished),
+			        position_ms = CASE WHEN o.reihenfolge > n.reihenfolge THEN o.position_ms ELSE n.position_ms END,
+			        duration_ms = CASE WHEN o.reihenfolge > n.reihenfolge THEN o.duration_ms ELSE n.duration_ms END,
+			        reihenfolge = MAX(n.reihenfolge, o.reihenfolge)
+			   FROM progress o
+			  WHERE n.item_id = ?1 AND n.account_id = ?2 AND o.account_id = ?2 AND o.item_id = ?3`,
+			`UPDATE rating AS n
+			    SET stars = o.stars, shared = o.shared, updated_at = o.updated_at
+			   FROM rating o
+			  WHERE n.item_id = ?1 AND n.account_id = ?2 AND o.account_id = ?2 AND o.item_id = ?3
+			    AND o.updated_at > n.updated_at`,
+		} {
+			if _, err := t.ExecContext(ctx, q, nach, acc, von); err != nil {
+				return err
+			}
+		}
 		for _, q := range []string{
 			`UPDATE OR IGNORE progress SET item_id = ? WHERE account_id = ? AND item_id = ?`,
 			`UPDATE OR IGNORE watchlist SET item_id = ? WHERE account_id = ? AND item_id = ?`,
@@ -371,7 +411,15 @@ func persoenlichesUmhaengen(ctx context.Context, t *sql.Tx, von, nach string, ko
 			}
 		}
 	}
-	_, err := t.ExecContext(ctx,
-		`UPDATE OR IGNORE playlist_item SET item_id = ? WHERE item_id = ?`, nach, von)
-	return err
+	// Wiedergabelisten und eigene Sammlungen: Sonst nähme das Löschen des
+	// alten Eintrags ihn still aus „Weihnachten".
+	for _, q := range []string{
+		`UPDATE OR IGNORE playlist_item SET item_id = ? WHERE item_id = ?`,
+		`UPDATE OR IGNORE sammlung_titel SET item_id = ? WHERE item_id = ?`,
+	} {
+		if _, err := t.ExecContext(ctx, q, nach, von); err != nil {
+			return err
+		}
+	}
+	return nil
 }

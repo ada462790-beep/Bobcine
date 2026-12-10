@@ -44,7 +44,7 @@ func TestTitelseiteMitNFOUndExtras(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	h.api.scanner.BilderOrdner = h.api.meta.ArtDir()
+	h.api.scanner.BilderOrdner = h.api.metaR().ArtDir()
 	if _, err := h.api.scanner.Scan(ctx, *lib); err != nil {
 		t.Fatal(err)
 	}

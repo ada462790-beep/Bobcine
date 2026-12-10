@@ -41,7 +41,7 @@ func (h *harness) einzelReihe() (reihe, ronin string) {
 func (h *harness) teileAblegen(sammlung string, teile ...meta.ReihenTeil) {
 	h.t.Helper()
 	roh, _ := json.Marshal(teile)
-	if err := h.st.ReiheTMDbSchreiben(h.t.Context(), sammlung, h.svr().meta.MetaSprache(), string(roh), time.Now()); err != nil {
+	if err := h.st.ReiheTMDbSchreiben(h.t.Context(), sammlung, h.svr().metaR().MetaSprache(), string(roh), time.Now()); err != nil {
 		h.t.Fatal(err)
 	}
 	// Wie nach reiheTeileHolenMit: Die gemerkte Liste der Reihen verfällt.

@@ -171,10 +171,10 @@ func staffelnVergleichen(staffeln []meta.SerienStaffel, b store.SerieBestand) st
 // gar nicht); einen veralteten liefert es gleich und frischt ihn im
 // Hintergrund auf. holen=false fragt TMDb gar nicht. nil: (noch) nichts da.
 func (s *Server) serieStaffelnLesen(ctx context.Context, tmdbID string, warten time.Duration, holen bool) []meta.SerienStaffel {
-	if s.meta == nil || !s.meta.Ready() || !nurZiffern(tmdbID, 12) {
+	if s.metaR() == nil || !s.metaR().Ready() || !nurZiffern(tmdbID, 12) {
 		return nil
 	}
-	sprache := s.meta.MetaSprache()
+	sprache := s.metaR().MetaSprache()
 	z, err := s.st.SerieTMDbLesen(ctx, tmdbID)
 	if err != nil {
 		return nil
@@ -243,7 +243,7 @@ func (s *Server) serieStaffelnHolen(tmdbID, sprache string) chan struct{} {
 		}()
 		tctx, ende := context.WithTimeout(ctx, 60*time.Second)
 		defer ende()
-		mt := s.meta
+		mt := s.metaR()
 		if mt == nil {
 			return
 		}
@@ -360,10 +360,10 @@ func (s *Server) SerienStaffelnVorholen(ctx context.Context) {
 }
 
 func (s *Server) serienStaffelnVorholenLauf(ctx context.Context) {
-	if s.meta == nil || !s.meta.Ready() {
+	if s.metaR() == nil || !s.metaR().Ready() {
 		return
 	}
-	sprache := s.meta.MetaSprache()
+	sprache := s.metaR().MetaSprache()
 	alle, err := s.st.SerienTMDbKennungen(ctx)
 	if err != nil || len(alle) == 0 {
 		return

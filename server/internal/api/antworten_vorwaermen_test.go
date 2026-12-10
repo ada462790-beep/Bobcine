@@ -153,14 +153,21 @@ func TestAntwortenWaechterNachRuhe(t *testing.T) {
 
 // Eine gemerkte Antwort verfällt nicht nach Zeit: Ist nichts geschehen,
 // kommt sie auch nach Stunden aus dem Speicher, ohne Neurechnen daneben
-// (das am Morgen auf kalten Platten liefe).
+// (das am Morgen auf kalten Platten liefe) — solange es derselbe
+// Kalendertag ist (vonHeute).
 func TestAntwortVerfaelltNichtNachZeit(t *testing.T) {
 	h := newHarness(t)
 	h.film("Erster", 1)
 	h.startseitenTitel()
+	// Bis zu zwölf Stunden zurück, aber nicht vor Mitternacht.
+	jetzt := time.Now()
+	gesetzt := jetzt.Add(-12 * time.Hour)
+	if heute := time.Date(jetzt.Year(), jetzt.Month(), jetzt.Day(), 0, 0, 1, 0, time.Local); gesetzt.Before(heute) {
+		gesetzt = heute
+	}
 	h.api.antworten.mu.Lock()
 	for _, e := range h.api.antworten.m {
-		e.zeit = e.zeit.Add(-12 * time.Hour)
+		e.zeit = gesetzt
 	}
 	h.api.antworten.mu.Unlock()
 	if _, ausSpeicher := h.startseitenTitel(); !ausSpeicher {
@@ -170,7 +177,7 @@ func TestAntwortVerfaelltNichtNachZeit(t *testing.T) {
 	h.api.antworten.mu.Lock()
 	defer h.api.antworten.mu.Unlock()
 	for _, e := range h.api.antworten.m {
-		if time.Since(e.zeit) < time.Hour {
+		if e.zeit.After(gesetzt) {
 			t.Fatal("gültige Antwort wurde nach Zeit neu gerechnet")
 		}
 	}

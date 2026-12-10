@@ -398,6 +398,9 @@ func besetzungVonHand(ctx context.Context, t *sql.Tx, itemID string, leute []Per
 		bilder[strings.ToLower(n)] = b
 	}
 	rows.Close()
+	if err := rows.Err(); err != nil {
+		return err
+	}
 	if _, err := t.ExecContext(ctx, `DELETE FROM besetzung WHERE item_id = ?`, itemID); err != nil {
 		return err
 	}

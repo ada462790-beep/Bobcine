@@ -437,10 +437,9 @@ func (s *Server) updateMe(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	if err := s.st.RenameAccount(r.Context(), acc.ID, name, avatar); err != nil {
-		failErr(w, err)
-		return
-	}
+	// Erst alles prüfen, dann schreiben: Früher kamen Name und Profilbild
+	// vor der Prüfung der Einstellungen in die Datenbank — eine abgelehnte
+	// Einstellung gab 400, der neue Name war aber schon gespeichert.
 	if len(in.Prefs) > 50 {
 		fail(w, http.StatusBadRequest, "zu viele einstellungen auf einmal")
 		return
@@ -458,6 +457,13 @@ func (s *Server) updateMe(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if err := s.prefsPruefen(r.Context(), acc.ID, in.Prefs); err != nil {
+		failErr(w, err)
+		return
+	}
+	// RenameAccount prüft den Namen (gültig, nicht vergeben), bevor es
+	// schreibt; scheitert das, ist auch von den Einstellungen nichts
+	// gespeichert.
+	if err := s.st.RenameAccount(r.Context(), acc.ID, name, avatar); err != nil {
 		failErr(w, err)
 		return
 	}
@@ -1377,6 +1383,12 @@ func (s *Server) saveProgress(w http.ResponseWriter, r *http.Request) {
 	if !readJSON(w, r, &in) {
 		return
 	}
+	// Eine negative Stelle oder Länge gibt es nicht; sie verdürbe „Weiter
+	// bei …" und den Anteil, nach dem ein Titel als gesehen gilt.
+	if in.PositionMS < 0 || in.DurationMS < 0 {
+		fail(w, http.StatusBadRequest, "positionMs und durationMs dürfen nicht negativ sein")
+		return
+	}
 	if _, err := s.visibleItem(r, r.PathValue("id")); err != nil {
 		failErr(w, err)
 		return
@@ -1784,8 +1796,8 @@ func (s *Server) adminLibraries(w http.ResponseWriter, r *http.Request) {
 		if _, w := wartend.Load(l.ID); w && !e.Scanning {
 			e.Wartet = true
 		}
-		if s.meta != nil {
-			if st := s.meta.Stand(); st.Laeuft && (st.Library == "" || st.Library == l.ID) {
+		if s.metaR() != nil {
+			if st := s.metaR().Stand(); st.Laeuft && (st.Library == "" || st.Library == l.ID) {
 				e.Metadaten = &st
 			}
 		}

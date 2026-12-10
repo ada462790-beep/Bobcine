@@ -592,6 +592,9 @@ func progressOhneUhrzeit(db *sql.DB) error {
 		ids = append(ids, id)
 	}
 	konten.Close()
+	if err := konten.Err(); err != nil {
+		return err
+	}
 
 	for _, acc := range ids {
 		rows, err := db.Query(`SELECT item_id FROM progress WHERE account_id = ?
@@ -609,6 +612,9 @@ func progressOhneUhrzeit(db *sql.DB) error {
 			items = append(items, it)
 		}
 		rows.Close()
+		if err := rows.Err(); err != nil {
+			return err
+		}
 		tx, err := db.Begin()
 		if err != nil {
 			return err
@@ -845,6 +851,16 @@ func nachruesten(db *sql.DB) error {
 		`DROP INDEX IF EXISTS item_neu_seit`,
 		`CREATE INDEX IF NOT EXISTS item_neu_eltern ON item (kind, added_at, parent_id)`,
 		`CREATE INDEX IF NOT EXISTS file_fehlt ON media_file (missing_since) WHERE missing_since IS NOT NULL`,
+		// Fremdschlüssel auf item: Jedes DELETE FROM item muss diese
+		// Tabellen nach Kindern durchsuchen. Ohne Index auf item_id ging das
+		// nur dank der Statistik (Skip-Scan) schnell — ohne sie dauerte das
+		// Löschen von 2 000 Titeln bei 100 000 Fortschritts-Zeilen 10 s.
+		`CREATE INDEX IF NOT EXISTS progress_by_item ON progress (item_id)`,
+		`CREATE INDEX IF NOT EXISTS rating_by_item ON rating (item_id)`,
+		`CREATE INDEX IF NOT EXISTS favorit_by_item ON favorit (item_id)`,
+		`CREATE INDEX IF NOT EXISTS watchlist_by_item ON watchlist (item_id)`,
+		`CREATE INDEX IF NOT EXISTS playlist_item_by_item ON playlist_item (item_id)`,
+		`CREATE INDEX IF NOT EXISTS notice_by_item ON notice (item_id) WHERE item_id IS NOT NULL`,
 		// Verschobene Dateien wiederfinden: gleicher Name, gleiche Grösse
 		// (umgewandelt.go) — ohne Index ging das je fehlender Datei über
 		// alle Dateien.

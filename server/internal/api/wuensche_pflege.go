@@ -151,7 +151,7 @@ const (
 
 // wuenscheNachtragenAnstossen: im Hintergrund, wenn es Zeit ist.
 func (s *Server) wuenscheNachtragenAnstossen() {
-	if s.meta == nil || !s.meta.Ready() {
+	if s.metaR() == nil || !s.metaR().Ready() {
 		return
 	}
 	wunschNachtrag.mu.Lock()
@@ -200,14 +200,14 @@ func wunschEindeutig(titel string, jahr int, treffer []meta.Vorschlag) *meta.Vor
 // wuenscheNachtragen sucht für alte Wünsche ohne Kennung den Titel bei
 // TMDb. Zurück kommt, wie viele eine Kennung bekommen haben.
 func (s *Server) wuenscheNachtragen(ctx context.Context) (int, error) {
-	if s.meta == nil || !s.meta.Ready() {
+	if s.metaR() == nil || !s.metaR().Ready() {
 		return 0, nil
 	}
 	liste, err := s.st.WuenscheOhneKennung(ctx, 200)
 	if err != nil {
 		return 0, err
 	}
-	spr := s.meta.MetaSprache()
+	spr := s.metaR().MetaSprache()
 	n, gefragt := 0, 0
 	for _, wu := range liste {
 		if gefragt >= wunschNachtragJeLauf || ctx.Err() != nil {
@@ -231,9 +231,9 @@ func (s *Server) wuenscheNachtragen(ctx context.Context) (int, error) {
 		treffer, da := s.wuensche.sucheHolen(schluessel)
 		if !da {
 			tctx, fertig := context.WithTimeout(ctx, 8*time.Second)
-			treffer, err = s.meta.WunschSuche(tctx, titel, spr)
+			treffer, err = s.metaR().WunschSuche(tctx, titel, spr)
 			if err == nil && len(treffer) == 0 && !strings.HasPrefix(spr, "en") {
-				treffer, err = s.meta.WunschSuche(tctx, titel, "en-US")
+				treffer, err = s.metaR().WunschSuche(tctx, titel, "en-US")
 			}
 			fertig()
 			if err != nil {
@@ -248,7 +248,7 @@ func (s *Server) wuenscheNachtragen(ctx context.Context) (int, error) {
 		d := store.WunschDaten{Titel: v.Titel, Jahr: v.Jahr, Art: v.Art, TMDbID: v.TMDbID,
 			Originaltitel: wennAnders(v.Originaltitel, v.Titel), PosterPfad: v.PosterPfad}
 		tctx, fertig := context.WithTimeout(ctx, 8*time.Second)
-		if genau, err := s.meta.WunschDetails(tctx, v.Art, v.TMDbID, spr); err == nil && genau != nil {
+		if genau, err := s.metaR().WunschDetails(tctx, v.Art, v.TMDbID, spr); err == nil && genau != nil {
 			d.IMDbID = genau.IMDbID
 			if genau.PosterPfad != "" {
 				d.PosterPfad = genau.PosterPfad

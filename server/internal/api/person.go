@@ -52,9 +52,9 @@ func (s *Server) person(w http.ResponseWriter, r *http.Request) {
 	if da {
 		_ = json.Unmarshal([]byte(daten), &p)
 	}
-	if (!da || time.Since(geholt) > 30*24*time.Hour) && s.meta != nil && s.meta.Ready() {
+	if (!da || time.Since(geholt) > 30*24*time.Hour) && s.metaR() != nil && s.metaR().Ready() {
 		personHolenMu.Lock()
-		neu, err := s.meta.PersonHolen(r.Context(), name)
+		neu, err := s.metaR().PersonHolen(r.Context(), name)
 		personHolenMu.Unlock()
 		if err == nil {
 			p = *neu
@@ -96,11 +96,11 @@ func (s *Server) personBild(w http.ResponseWriter, r *http.Request) {
 	if da {
 		_ = json.Unmarshal([]byte(daten), &mitBild)
 	}
-	if !da || !personBildName.MatchString(mitBild.BildDatei) || s.meta == nil {
+	if !da || !personBildName.MatchString(mitBild.BildDatei) || s.metaR() == nil {
 		fail(w, http.StatusNotFound, "kein bild")
 		return
 	}
-	f, err := os.Open(filepath.Join(s.meta.ArtDir(), mitBild.BildDatei))
+	f, err := os.Open(filepath.Join(s.metaR().ArtDir(), mitBild.BildDatei))
 	if err != nil {
 		fail(w, http.StatusNotFound, "kein bild")
 		return

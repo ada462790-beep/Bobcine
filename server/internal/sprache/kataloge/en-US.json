@@ -241,6 +241,7 @@
   "ohne FFmpeg kann dieser server nichts für den browser vorbereiten": "Without FFmpeg this server can’t prepare anything for the browser.",
   "passwort braucht mindestens acht zeichen": "A password needs at least eight characters.",
   "pin braucht mindestens vier ziffern": "A PIN needs at least four digits.",
+  "positionMs und durationMs dürfen nicht negativ sein": "positionMs and durationMs must not be negative.",
   "pruefen: aus oder taeglich": "Check: off or daily.",
   "schon freigegeben": "Already approved.",
   "segment nicht lesbar": "Can’t read segment.",

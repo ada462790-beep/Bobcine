@@ -30,7 +30,7 @@ func TestBilderAufVorrat(t *testing.T) {
 	ablegen := func(id, kind string, b, hoehe int) string {
 		t.Helper()
 		name := id + "-" + kind + ".jpg"
-		if err := os.WriteFile(filepath.Join(h.api.meta.ArtDir(), name), testJPEG(t, b, hoehe, color.RGBA{90, 20, 20, 255}), 0o644); err != nil {
+		if err := os.WriteFile(filepath.Join(h.api.metaR().ArtDir(), name), testJPEG(t, b, hoehe, color.RGBA{90, 20, 20, 255}), 0o644); err != nil {
 			t.Fatal(err)
 		}
 		if err := h.st.SetArtwork(ctx, id, kind, name, ""); err != nil {

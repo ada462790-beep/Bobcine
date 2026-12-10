@@ -40,7 +40,7 @@ var reiheSammlungPause = time.Second
 // sammlungenNachholenLauf: ein Durchgang über alle NFO- und Emby-Reihen,
 // deren Sammlung noch offen ist.
 func (s *Server) sammlungenNachholenLauf(ctx context.Context) {
-	if s.meta == nil || !s.meta.Ready() {
+	if s.metaR() == nil || !s.metaR().Ready() {
 		return
 	}
 	offen, err := s.st.SammlungenOffen(ctx)
@@ -70,7 +70,7 @@ func (s *Server) sammlungenNachholenLauf(ctx context.Context) {
 			}
 			erste = false
 			tctx, ende := context.WithTimeout(ctx, 30*time.Second)
-			sammlung, err := s.meta.FilmSammlung(tctx, f.TMDb)
+			sammlung, err := s.metaR().FilmSammlung(tctx, f.TMDb)
 			ende()
 			if err != nil && strings.Contains(err.Error(), "nicht gefunden") {
 				// TMDb kennt den Film nicht (mehr): zählt wie ohne Sammlung.

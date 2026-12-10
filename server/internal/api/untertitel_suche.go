@@ -429,6 +429,9 @@ func (s *Server) adminUntertitelSetzen(w http.ResponseWriter, r *http.Request) {
 	if !readJSON(w, r, &in) {
 		return
 	}
+	// Andere Einstellungen: Der Wächter holt beim nächsten Blick
+	// (untertitel_auto.go).
+	defer s.untertitelAnstossen()
 	ctx := r.Context()
 	set := func(k string, v *string, n int) bool {
 		if v == nil {

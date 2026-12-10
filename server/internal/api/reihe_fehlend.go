@@ -91,10 +91,10 @@ type reiheFehlend struct {
 // einen veralteten liefert es gleich und frischt ihn im Hintergrund auf.
 // nil ohne Fehler: (noch) nichts da.
 func (s *Server) reiheTeileLesen(ctx context.Context, tmdbID string) []meta.ReihenTeil {
-	if s.meta == nil || !s.meta.Ready() {
+	if s.metaR() == nil || !s.metaR().Ready() {
 		return nil
 	}
-	sprache := s.meta.MetaSprache()
+	sprache := s.metaR().MetaSprache()
 	z, err := s.st.ReiheTMDbLesen(ctx, tmdbID)
 	if err != nil {
 		return nil
@@ -172,7 +172,7 @@ func (s *Server) reiheTeileHolenMit(tmdbID, sprache string, listeVergessen bool)
 		}()
 		tctx, ende := context.WithTimeout(ctx, 60*time.Second)
 		defer ende()
-		mt := s.meta
+		mt := s.metaR()
 		if mt == nil {
 			return
 		}
@@ -371,7 +371,7 @@ func (s *Server) reiheFehlendPoster(w http.ResponseWriter, r *http.Request) {
 	name := "rf-" + kennung + "-" + datei
 	if _, err := os.Stat(filepath.Join(ordner, name)); err != nil {
 		tctx, ende := context.WithTimeout(r.Context(), 15*time.Second)
-		daten, _, err := s.meta.ReihenPoster(tctx, datei)
+		daten, _, err := s.metaR().ReihenPoster(tctx, datei)
 		ende()
 		if err != nil {
 			fail(w, http.StatusNotFound, "kein bild")

@@ -108,10 +108,10 @@ func (s *Server) TexteSpracheNachholen(ctx context.Context) {
 }
 
 func (s *Server) texteLauf(ctx context.Context) {
-	if s.meta == nil || !s.meta.Ready() {
+	if s.metaR() == nil || !s.metaR().Ready() {
 		return
 	}
-	res := s.meta
+	res := s.metaR()
 	ziel := res.MetaSprache()
 	alle, err := s.st.TexteZumPruefen(ctx, ziel, time.Now().Add(-textNochmalNach))
 	if err != nil {

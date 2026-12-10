@@ -127,7 +127,7 @@ func TestMetadatenVonHand(t *testing.T) {
 	if !strings.Contains(name, "-hand-") {
 		t.Fatalf("Postername: %q", name)
 	}
-	f, err := os.Open(filepath.Join(h.svr().meta.ArtDir(), name))
+	f, err := os.Open(filepath.Join(h.svr().metaR().ArtDir(), name))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -138,7 +138,7 @@ func TestMetadatenVonHand(t *testing.T) {
 	}
 	// Ein zweites ersetzt das erste — die alte Datei verschwindet.
 	h.hochladen("/api/v1/admin/items/"+id+"/artwork/poster", h.tok, pngBild(t, 100, 150))
-	if _, err := os.Stat(filepath.Join(h.svr().meta.ArtDir(), name)); !os.IsNotExist(err) {
+	if _, err := os.Stat(filepath.Join(h.svr().metaR().ArtDir(), name)); !os.IsNotExist(err) {
 		t.Fatal("altes eigenes Poster liegt noch da")
 	}
 	// Kein Bild, sondern Text.

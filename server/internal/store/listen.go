@@ -278,6 +278,9 @@ func (s *Store) ListeOrdnen(ctx context.Context, ich, id string, itemIDs []strin
 			alle = append(alle, it)
 		}
 		rows.Close()
+		if err := rows.Err(); err != nil {
+			return err
+		}
 		hinten := len(itemIDs) + 1
 		for _, it := range alle {
 			p, ok := pos[it]

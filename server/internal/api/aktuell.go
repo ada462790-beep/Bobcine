@@ -43,7 +43,7 @@ func (s *Server) adminLibrarySetzen(w http.ResponseWriter, r *http.Request) {
 // adminMetadatenNeu stellt die Titel einer Bibliothek (oder aller) auf
 // „ausstehend" und holt sie neu. Von Hand zugewiesene bleiben.
 func (s *Server) adminMetadatenNeu(w http.ResponseWriter, r *http.Request) {
-	if s.meta == nil || !s.meta.Ready() {
+	if s.metaR() == nil || !s.metaR().Ready() {
 		s.ohneSchluessel(w, r)
 		return
 	}
@@ -65,7 +65,7 @@ func (s *Server) adminMetadatenNeu(w http.ResponseWriter, r *http.Request) {
 
 // adminTitelNeu holt die Metadaten eines Titels noch einmal.
 func (s *Server) adminTitelNeu(w http.ResponseWriter, r *http.Request) {
-	if s.meta == nil || !s.meta.Ready() {
+	if s.metaR() == nil || !s.metaR().Ready() {
 		s.ohneSchluessel(w, r)
 		return
 	}
@@ -74,7 +74,7 @@ func (s *Server) adminTitelNeu(w http.ResponseWriter, r *http.Request) {
 		failErr(w, err)
 		return
 	}
-	if err := s.meta.NeuLaden(r.Context(), it); err != nil {
+	if err := s.metaR().NeuLaden(r.Context(), it); err != nil {
 		failErr(w, err)
 		return
 	}
@@ -86,7 +86,7 @@ func (s *Server) adminTitelNeu(w http.ResponseWriter, r *http.Request) {
 
 // adminTitelSuchen nennt, was die Quelle zu einem Suchwort findet.
 func (s *Server) adminTitelSuchen(w http.ResponseWriter, r *http.Request) {
-	if s.meta == nil || !s.meta.Ready() {
+	if s.metaR() == nil || !s.metaR().Ready() {
 		s.ohneSchluessel(w, r)
 		return
 	}
@@ -100,7 +100,7 @@ func (s *Server) adminTitelSuchen(w http.ResponseWriter, r *http.Request) {
 		suche = it.Title
 	}
 	jahr := qInt(r, "year", 0)
-	cands, err := s.meta.Kandidaten(r.Context(), it.Kind, suche, jahr)
+	cands, err := s.metaR().Kandidaten(r.Context(), it.Kind, suche, jahr)
 	if err != nil {
 		if !kennungFehler(w, err) {
 			failErr(w, err)
@@ -124,7 +124,7 @@ func (s *Server) adminTitelSuchen(w http.ResponseWriter, r *http.Request) {
 
 // adminTitelZuweisen hängt einen Titel an den gewählten Eintrag.
 func (s *Server) adminTitelZuweisen(w http.ResponseWriter, r *http.Request) {
-	if s.meta == nil || !s.meta.Ready() {
+	if s.metaR() == nil || !s.metaR().Ready() {
 		s.ohneSchluessel(w, r)
 		return
 	}
@@ -147,7 +147,7 @@ func (s *Server) adminTitelZuweisen(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusBadRequest, "zuweisen geht für filme und serien")
 		return
 	}
-	if err := s.meta.Zuweisen(r.Context(), it, in.SourceID); err != nil {
+	if err := s.metaR().Zuweisen(r.Context(), it, in.SourceID); err != nil {
 		failErr(w, err)
 		return
 	}

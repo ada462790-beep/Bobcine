@@ -45,6 +45,12 @@ package api
 // hängen an Schreiben des Profils (StandHart), „Neu dazugekommen" am
 // Durchlauf (Stand) — beides wird bei der Änderung neu gerechnet. Die
 // Zufallsreihen wechseln mit jeder Änderung, nicht mehr alle zehn Minuten.
+//
+// Der Kalendertag zählt doch: /me nennt, was in den letzten sieben Tagen
+// neu dazukam (ungeleseneNeuigkeiten) — eine Zahl, die ohne jedes
+// Schreiben veraltet. Eine Antwort von einem früheren Tag (Ortszeit) gilt
+// darum nicht mehr (vonHeute). Meist rechnet sie der nächtliche Durchlauf
+// samt Vorwärmen ohnehin am selben Morgen neu.
 
 import (
 	"bytes"
@@ -234,7 +240,7 @@ func (s *Server) gemerkt(h http.HandlerFunc) http.HandlerFunc {
 		// Antwort fehlt oder nicht mehr gilt — und dann gleich, nicht
 		// daneben.
 		if vw := vorwaermenVon(r.Context()); vw != nil {
-			if e := s.antworten.ansehen(k); e == nil || e.stand != store.Stand() {
+			if e := s.antworten.ansehen(k); e == nil || e.stand != store.Stand() || !vonHeute(e.zeit, time.Now()) {
 				if e := s.antwortRechnen(h, w.Header().Clone(), r, k); e.status == 0 {
 					vw.gerechnet++
 				}
@@ -242,7 +248,7 @@ func (s *Server) gemerkt(h http.HandlerFunc) http.HandlerFunc {
 			return
 		}
 		s.vorlageMerken(r)
-		if e := s.antworten.holen(k); e != nil {
+		if e := s.antworten.holen(k); e != nil && vonHeute(e.zeit, time.Now()) {
 			jetzt, hart := store.Stand(), store.StandHart()
 			// Nur vom Hintergrund überholt: sofort liefern und für das
 			// nächste Mal neu rechnen.
@@ -288,6 +294,12 @@ func (s *Server) antwortRechnen(h http.HandlerFunc, kopf http.Header, r *http.Re
 		s.antworten.ablegenSeit(k, e, nr)
 	}
 	return e
+}
+
+// vonHeute: t liegt am selben Kalendertag (Ortszeit) wie jetzt.
+func vonHeute(t, jetzt time.Time) bool {
+	t, jetzt = t.Local(), jetzt.Local()
+	return t.Year() == jetzt.Year() && t.YearDay() == jetzt.YearDay()
 }
 
 func antwortSenden(w http.ResponseWriter, e *antwortEintrag) {
