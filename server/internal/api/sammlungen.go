@@ -150,9 +150,17 @@ func (s *Server) sammlungAntwortBauen(r *http.Request, x *store.Sammlung, items 
 		a.Items = a.Items[:4]
 	}
 	if accountOf(r).IsAdmin {
-		a.VonHand = x.ItemIDs
-		if a.VonHand == nil {
-			a.VonHand = []string{}
+		// Nur Kennungen von Titeln, die dieses Konto sehen darf — ein
+		// beschränkter Mitverwalter soll fremde Titel nicht erfahren.
+		a.VonHand = []string{}
+		darf := s.verwalteteMediatheken(r)
+		for _, id := range x.ItemIDs {
+			if darf != nil {
+				if it, err := s.st.Item(r.Context(), id); err != nil || !darf[it.LibraryID] {
+					continue
+				}
+			}
+			a.VonHand = append(a.VonHand, id)
 		}
 	}
 	return a
@@ -264,6 +272,42 @@ func (s *Server) sammlungsReihen(r *http.Request) []row {
 
 // ---------------------------------------------------------------- Verwaltung
 
+// sammlungVerwaltbar: Ein auf einzelne Mediatheken beschränkter
+// Mitverwalter ändert nur Sammlungen, deren Titel alle in seinen
+// Mediatheken liegen — sonst benennte er die Sammlung des Besitzers mit
+// dessen privaten Titeln um oder löschte sie.
+func (s *Server) sammlungVerwaltbar(r *http.Request, darf map[string]bool, x *store.Sammlung) bool {
+	if darf == nil {
+		return true
+	}
+	for _, id := range x.ItemIDs {
+		it, err := s.st.Item(r.Context(), id)
+		if err != nil || !darf[it.LibraryID] {
+			return false
+		}
+	}
+	return true
+}
+
+// sammlungDarf umgibt die Wege mit {id} einer Sammlung: Was der
+// Mitverwalter nicht verwalten darf, gibt es für ihn nicht (404).
+func (s *Server) sammlungDarf(h http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if darf := s.verwalteteMediatheken(r); darf != nil {
+			x, err := s.st.Sammlung(r.Context(), r.PathValue("id"))
+			if err != nil {
+				failErr(w, err)
+				return
+			}
+			if !s.sammlungVerwaltbar(r, darf, x) {
+				failErr(w, store.ErrNotFound)
+				return
+			}
+		}
+		h(w, r)
+	}
+}
+
 func (s *Server) adminSammlungen(w http.ResponseWriter, r *http.Request) {
 	alle, err := s.st.Sammlungen(r.Context())
 	if err != nil {
@@ -284,7 +328,11 @@ func (s *Server) adminSammlungen(w http.ResponseWriter, r *http.Request) {
 		Enthaelt bool   `json:"enthaelt"`
 	}
 	out := []zeile{}
+	darf := s.verwalteteMediatheken(r)
 	for _, x := range alle {
+		if !s.sammlungVerwaltbar(r, darf, &x) {
+			continue
+		}
 		out = append(out, zeile{x.ID, x.Name, len(x.ItemIDs), x.Regel != nil, drin[x.ID]})
 	}
 	ok(w, out)

@@ -46,6 +46,7 @@ export const BESTAETIGEN = [
   ['PUT', /^\/admin\/accounts\/[^/]+\/(group|rolle|limits|bildschirmzeit|sperre)$/],
   ['DELETE', /^\/admin\/accounts\/[^/]+$/],
   ['POST', /^\/admin\/backups\/[^/]+\/restore$/],
+  ['PUT', /^\/admin\/lock$/],
 ];
 const brauchtBestaetigung = (method, path) => BESTAETIGEN.some(([m, re]) => m === method && re.test(path.split('?')[0]));
 
@@ -108,7 +109,8 @@ export const api = {
     // Die Verwaltungssperre: nach dem Entsperren gibt Bobcine ein Token,
     // das nur für diesen Browser und eine Viertelstunde ohne Verwaltung
     // gilt. sessionStorage, nicht localStorage: mit dem Tab ist es weg.
-    if (path.startsWith('/admin/')) {
+    // Auch die Übernahme aus Emby: Zuordnungen schreiben in die Mediathek.
+    if (path.startsWith('/admin/') || path.startsWith('/me/uebernahme')) {
       try { const t = sessionStorage.getItem('lumen.verwaltung'); if (t) headers['X-Lumen-Admin'] = t; } catch {}
     }
     if (body !== undefined) headers['Content-Type'] = 'application/json';

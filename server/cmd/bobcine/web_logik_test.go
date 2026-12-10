@@ -169,7 +169,7 @@ func TestWebBestaetigungVorher(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	re := regexp.MustCompile(`mux\.Handle\("(\w+) /api/v1(\S+)", \w+\(s\.bestaetigt\(`)
+	re := regexp.MustCompile(`mux\.Handle\("(\w+) /api/v1(\S+)", \w+\(s\.(?:bestaetigt|sperreAendern)\(`)
 	var wege []string
 	for _, m := range re.FindAllStringSubmatch(string(roh), -1) {
 		pfad := regexp.MustCompile(`\{[^}]+\}`).ReplaceAllString(m[2], "x_1")

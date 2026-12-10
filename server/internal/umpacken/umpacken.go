@@ -41,6 +41,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"bobcine/internal/formate"
 )
 
 // Endungen: die älteren Behälter, die sich umpacken lassen — dieselben,
@@ -159,6 +161,7 @@ func Suchweite(pfad string) []string {
 // Angaben vor „-i" (stream.Eingang: Dateien mit Müll am Anfang).
 func Lesen(ctx context.Context, ffprobe, pfad string, eingang []string) (*Bestand, error) {
 	args := []string{"-v", "error"}
+	args = append(args, formate.Sperre()...)
 	args = append(args, Suchweite(pfad)...)
 	args = append(args, eingang...)
 	args = append(args, "-show_entries",
@@ -330,6 +333,9 @@ func Argumente(p *Plan, eingang []string, ziel string) []string {
 		// Alte AVI (XviD mit „packed bitstream", kaputter Index) und MPG
 		// haben oft Pakete ohne Zeitstempel; Matroska verlangt welche.
 		"-fflags", "+genpts"}
+	// Nur Behälter, die Bobcine abspielt (formate: kein DASH-Manifest
+	// unter dem Namen „Film.avi").
+	a = append(a, formate.Sperre()...)
 	a = append(a, Suchweite(p.Quelle)...)
 	a = append(a, eingang...)
 	a = append(a, "-i", p.Quelle)

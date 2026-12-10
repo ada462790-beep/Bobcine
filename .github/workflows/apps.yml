@@ -264,17 +264,19 @@ jobs:
           fi
           umask 077
           echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/bobcine-release.jks"
-          {
-            echo "BOBCINE_KEYSTORE=$RUNNER_TEMP/bobcine-release.jks"
-            echo "BOBCINE_KEYSTORE_PASSWORT=$KEYSTORE_PASSWORT"
-            echo "BOBCINE_KEY_ALIAS=$KEY_ALIAS"
-            echo "BOBCINE_KEY_PASSWORT=$KEY_PASSWORT"
-          } >> "$GITHUB_ENV"
+          # Nur der Pfad gilt für den ganzen Job. Die Passwörter bekommen
+          # allein die beiden Gradle-Schritte (env: dort) — nicht jeder
+          # spätere Schritt und jede Action mit Post-Schritt.
+          echo "BOBCINE_KEYSTORE=$RUNNER_TEMP/bobcine-release.jks" >> "$GITHUB_ENV"
           echo "Release-Signatur bereit." | tee -a bau.log
 
       # App Bundles für Google Play: Handy und Fernseher (leanback Pflicht).
       - name: App Bundles (Release)
         working-directory: android
+        env:
+          BOBCINE_KEYSTORE_PASSWORT: ${{ github.event_name != 'pull_request' && secrets.ANDROID_KEYSTORE_PASSWORT || '' }}
+          BOBCINE_KEY_ALIAS: ${{ github.event_name != 'pull_request' && secrets.ANDROID_KEY_ALIAS || '' }}
+          BOBCINE_KEY_PASSWORT: ${{ github.event_name != 'pull_request' && secrets.ANDROID_KEY_PASSWORT || '' }}
         run: |
           set -o pipefail
           gradle :app:bundleRelease :tv:bundleRelease --no-daemon 2>&1 | tee -a ../bau.log
@@ -288,6 +290,10 @@ jobs:
       # „Umbenennen", weil es die Ausgaben von :tv überschreibt.
       - name: Fire TV
         working-directory: android
+        env:
+          BOBCINE_KEYSTORE_PASSWORT: ${{ github.event_name != 'pull_request' && secrets.ANDROID_KEYSTORE_PASSWORT || '' }}
+          BOBCINE_KEY_ALIAS: ${{ github.event_name != 'pull_request' && secrets.ANDROID_KEY_ALIAS || '' }}
+          BOBCINE_KEY_PASSWORT: ${{ github.event_name != 'pull_request' && secrets.ANDROID_KEY_PASSWORT || '' }}
         run: |
           set -o pipefail
           if [ -n "${BOBCINE_KEYSTORE:-}" ]; then
@@ -298,6 +304,11 @@ jobs:
             cp tv/build/outputs/apk/debug/*.apk ../aab/bobcine-firetv-debug.apk
           fi
           ls -lh ../aab
+
+      # Den Schlüssel nicht länger als nötig auf der Platte des Läufers.
+      - name: Release-Schlüssel wegräumen
+        if: always()
+        run: rm -f "$RUNNER_TEMP/bobcine-release.jks"
 
       # Die Protokolle eines Laufs liegen bei GitHub hinter einer Adresse,
       # an die man von hier aus nicht herankommt. Die Zusammenfassung

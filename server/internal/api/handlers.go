@@ -207,6 +207,17 @@ func (s *Server) unlock(w http.ResponseWriter, r *http.Request) {
 	// Profil bestimmen: zu Hause über die Kennung aus der Auswahl, von
 	// unterwegs (wo es keine Auswahl gibt) über den Namen.
 	id := in.ProfileID
+	if aussen {
+		// Von unterwegs gibt es keine Auswahl, also nur den Namen. Eine
+		// mitgeschickte Kennung zählte sonst als „bekanntes Profil" — mit
+		// erfundenen Kennungen fiele die gemeinsame Obergrenze weg, und
+		// jeder Versuch kostete eine volle PIN-Prüfung.
+		id = ""
+	} else if id != "" {
+		if _, err := s.st.Account(r.Context(), id); err != nil {
+			id = ""
+		}
+	}
 	if id == "" && in.Name != "" {
 		id = s.profilZuName(r.Context(), in.Name)
 	}
@@ -227,7 +238,33 @@ func (s *Server) unlock(w http.ResponseWriter, r *http.Request) {
 		failCode(w, http.StatusUnauthorized, "falsch", falsch)
 		return
 	case bremsPause:
+		if aussen {
+			// Von unterwegs dieselbe Antwort wie bei einem falschen PIN:
+			// Ein „bitte warten" verriete, dass es das Profil gibt (nur
+			// bekannte Profile haben eine Pause oder einen laufenden
+			// Versuch) — so liessen sich die Namen im Haushalt aufzählen.
+			time.Sleep(400*time.Millisecond + store.BlindDauer())
+			failCode(w, http.StatusUnauthorized, "falsch", falsch)
+			return
+		}
 		fail(w, http.StatusTooManyRequests, wartetext(w, warte))
+		return
+	}
+	// Höchstens ein paar PIN-Prüfungen gleichzeitig (je 210 000 Runden
+	// PBKDF2): Viele parallele Anfragen sollen das NAS nicht auslasten.
+	select {
+	case pinPruefPlaetze <- struct{}{}:
+		defer func() { <-pinPruefPlaetze }()
+	case <-time.After(3 * time.Second):
+		s.bremse.freigeben(schluessel...)
+		if aussen {
+			failCode(w, http.StatusUnauthorized, "falsch", falsch)
+			return
+		}
+		fail(w, http.StatusTooManyRequests, wartetext(w, time.Second))
+		return
+	case <-r.Context().Done():
+		s.bremse.freigeben(schluessel...)
 		return
 	}
 	erfolg := false

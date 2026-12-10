@@ -46,23 +46,30 @@ const bildHoechstens = 20 << 20
 // Bild aus dem Heimnetz lädt man hoch. Tests setzen einen eigenen ein.
 var bildClient = netz.Client(netz.Regeln{Zeitlimit: 25 * time.Second})
 
+// eigeneBildGrenzen: was ein eigenes Bild (Poster, Hintergrund, Bild einer
+// Sammlung) höchstens und mindestens haben darf.
+var eigeneBildGrenzen = bildGrenzen{seite: 12000, klein: 32}
+
 // bildLesen nimmt ein Bild aus der Anfrage: roh im Body, als
-// Formularfeld „bild" oder als JSON {"url": "…"}.
+// Formularfeld „bild" oder als JSON {"url": "…"}. Der Kopf wird geprüft,
+// bevor der Rest gelesen ist, und die Bytes zählen gegen das gemeinsame
+// Budget, bis die Anfrage zu Ende ist (bild_einlesen.go).
 func bildLesen(w http.ResponseWriter, r *http.Request) ([]byte, error) {
 	ct := r.Header.Get("Content-Type")
 	switch {
-	case strings.HasPrefix(ct, "multipart/"):
-		r.Body = http.MaxBytesReader(w, r.Body, bildHoechstens+1<<20)
-		if err := r.ParseMultipartForm(8 << 20); err != nil {
-			return nil, &apiFehler{status: http.StatusRequestEntityTooLarge, text: "das Bild ist zu gross (höchstens 20 MB)"}
+	case istFormular(r):
+		if r.ContentLength > bildHoechstens+1<<20 {
+			return nil, bildZuGross()
 		}
-		defer func() { _ = r.MultipartForm.RemoveAll() }()
-		f, _, err := r.FormFile("bild")
+		r.Body = http.MaxBytesReader(w, r.Body, bildHoechstens+1<<20)
+		teil, err := bildTeil(r)
 		if err != nil {
+			return nil, bildZuGross()
+		}
+		if teil == nil {
 			return nil, &apiFehler{status: http.StatusBadRequest, text: "kein Bild im Feld „bild“"}
 		}
-		defer f.Close()
-		return bildRoh(f)
+		return bildRoh(r, teil, r.ContentLength)
 	case strings.HasPrefix(ct, "application/json"):
 		var in struct {
 			URL string `json:"url"`
@@ -74,15 +81,28 @@ func bildLesen(w http.ResponseWriter, r *http.Request) ([]byte, error) {
 		}
 		return bildHolen(r.Context(), in.URL)
 	default:
-		return bildRoh(http.MaxBytesReader(w, r.Body, bildHoechstens+1))
+		if r.ContentLength > bildHoechstens {
+			return nil, bildZuGross()
+		}
+		return bildRoh(r, http.MaxBytesReader(w, r.Body, bildHoechstens+1), r.ContentLength)
 	}
 }
 
-func bildRoh(rd io.Reader) ([]byte, error) {
-	raw, err := netz.Lesen(rd, bildHoechstens)
-	if err != nil || len(raw) == 0 {
-		return nil, &apiFehler{status: http.StatusRequestEntityTooLarge, text: "das Bild liess sich nicht lesen (höchstens 20 MB)"}
+func bildZuGross() error {
+	return &apiFehler{status: http.StatusRequestEntityTooLarge, text: "das Bild ist zu gross (höchstens 20 MB)"}
+}
+
+// bildRoh liest ein Bild mit Kopfprüfung und Budget. Der Anteil am Budget
+// bleibt belegt, bis die Anfrage r zu Ende ist: Die Aufrufer dekodieren
+// das Bild erst danach.
+func bildRoh(r *http.Request, rd io.Reader, erwartet int64) ([]byte, error) {
+	unlesbar := &apiFehler{status: http.StatusRequestEntityTooLarge, text: "das Bild liess sich nicht lesen (höchstens 20 MB)"}
+	raw, frei, err := bildEinlesen(r.Context(), rd, erwartet, bildEingang{
+		hoechstens: bildHoechstens, grenzen: eigeneBildGrenzen, zuGross: unlesbar, unlesbar: unlesbar})
+	if err != nil {
+		return nil, err
 	}
+	context.AfterFunc(r.Context(), frei)
 	return raw, nil
 }
 
@@ -110,12 +130,16 @@ func bildHolen(ctx context.Context, adresse string) ([]byte, error) {
 		return nil, &apiFehler{status: http.StatusBadGateway, text: "die Adresse antwortete mit {status}", werte: []any{"status", resp.StatusCode}}
 	}
 	if resp.ContentLength > bildHoechstens {
-		return nil, &apiFehler{status: http.StatusRequestEntityTooLarge, text: "das Bild ist zu gross (höchstens 20 MB)"}
+		return nil, bildZuGross()
 	}
-	raw, err := netz.Lesen(resp.Body, bildHoechstens)
+	// Auch ein geholtes Bild: Kopf zuerst, dann mit Anteil am Budget — bis
+	// die Anfrage zu Ende ist.
+	raw, frei, err := bildEinlesen(ctx, resp.Body, resp.ContentLength, bildEingang{
+		hoechstens: bildHoechstens, grenzen: eigeneBildGrenzen, zuGross: bildZuGross(), unlesbar: bildZuGross()})
 	if err != nil {
-		return nil, &apiFehler{status: http.StatusRequestEntityTooLarge, text: "das Bild ist zu gross (höchstens 20 MB)"}
+		return nil, err
 	}
+	context.AfterFunc(ctx, frei)
 	return raw, nil
 }
 
@@ -125,7 +149,7 @@ func bildHolen(ctx context.Context, adresse string) ([]byte, error) {
 // gleichzeitig).
 func bildNeuKodieren(ctx context.Context, raw []byte, maxB, maxH int) ([]byte, error) {
 	var out bytes.Buffer
-	err := bildDekodieren(ctx, raw, bildGrenzen{seite: 12000, klein: 32}, func(img image.Image) error {
+	err := bildDekodieren(ctx, raw, eigeneBildGrenzen, func(img image.Image) error {
 		return jpeg.Encode(&out, einpassen(img, maxB, maxH), &jpeg.Options{Quality: 88})
 	})
 	if err != nil {

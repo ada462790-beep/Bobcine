@@ -44,6 +44,18 @@ type Liste struct {
 
 var ErrNichtErlaubt = errors.New("das darfst du hier nicht")
 
+// Obergrenzen: Niemand braucht mehr, und ohne Grenze liesse sich die
+// Datenbank mit Listen füllen (und jede Seite, die sie zeigt, mit ihr).
+const (
+	ListenJeKonto = 200
+	TitelJeListe  = 5000
+)
+
+var (
+	ErrZuVieleListen = errors.New("mehr als 200 listen gehen nicht – bitte zuerst eine löschen")
+	ErrListeVoll     = errors.New("in eine liste passen höchstens 5000 titel")
+)
+
 const listeCols = `p.id, p.name, p.account_id, a.name, a.avatar, p.shared, p.collaborative,
 	p.created_at, (SELECT COUNT(*) FROM playlist_item pi WHERE pi.playlist_id = p.id)`
 
@@ -136,10 +148,18 @@ func (s *Store) ListeAnlegen(ctx context.Context, ich, name string) (*Liste, err
 		return nil, errors.New("der name ist zu lang")
 	}
 	id := newID("pl")
-	if _, err := s.db.ExecContext(ctx,
+	// Die Grenze in derselben Anweisung: Zwei Anfragen zugleich kommen
+	// nicht beide an der 200 vorbei.
+	res, err := s.db.ExecContext(ctx,
 		`INSERT INTO playlist (id, account_id, name, shared, collaborative, created_at)
-		 VALUES (?, ?, ?, 0, 0, ?)`, id, ich, name, heute()); err != nil { // nur der Tag
+		 SELECT ?, ?, ?, 0, 0, ?
+		  WHERE (SELECT COUNT(*) FROM playlist WHERE account_id = ?) < ?`,
+		id, ich, name, heute(), ich, ListenJeKonto) // nur der Tag
+	if err != nil {
 		return nil, err
+	}
+	if n, err := res.RowsAffected(); err == nil && n == 0 {
+		return nil, ErrZuVieleListen
 	}
 	return s.Liste(ctx, ich, id)
 }
@@ -233,11 +253,27 @@ func (s *Store) ListeHinzufuegen(ctx context.Context, ich, id, itemID string) er
 	if err := s.darfSchreiben(ctx, ich, id); err != nil {
 		return err
 	}
-	_, err := s.db.ExecContext(ctx,
+	res, err := s.db.ExecContext(ctx,
 		`INSERT INTO playlist_item (playlist_id, item_id, ord, added_by)
-		 VALUES (?, ?, COALESCE((SELECT MAX(ord) FROM playlist_item WHERE playlist_id = ?), 0) + 1, ?)
-		 ON CONFLICT (playlist_id, item_id) DO NOTHING`, id, itemID, id, ich)
-	return err
+		 SELECT ?, ?, COALESCE((SELECT MAX(ord) FROM playlist_item WHERE playlist_id = ?), 0) + 1, ?
+		  WHERE (SELECT COUNT(*) FROM playlist_item WHERE playlist_id = ?) < ?
+		 ON CONFLICT (playlist_id, item_id) DO NOTHING`, id, itemID, id, ich, id, TitelJeListe)
+	if err != nil {
+		return err
+	}
+	if n, err := res.RowsAffected(); err == nil && n == 0 {
+		// Nichts eingefügt: Entweder steht der Titel schon drin (das ist
+		// recht), oder die Liste ist voll.
+		var da int
+		if err := s.db.QueryRowContext(ctx,
+			`SELECT COUNT(*) FROM playlist_item WHERE playlist_id = ? AND item_id = ?`, id, itemID).Scan(&da); err != nil {
+			return err
+		}
+		if da == 0 {
+			return ErrListeVoll
+		}
+	}
+	return nil
 }
 
 func (s *Store) ListeEntfernen(ctx context.Context, ich, id, itemID string) error {

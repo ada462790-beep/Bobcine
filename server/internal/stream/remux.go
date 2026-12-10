@@ -33,6 +33,8 @@ import (
 	"os/exec"
 	"strconv"
 	"strings"
+
+	"bobcine/internal/formate"
 )
 
 // RemuxJob beschreibt einen Strom für den Browser.
@@ -140,6 +142,7 @@ func (f *FFmpeg) Remux(ctx context.Context, j RemuxJob) (io.ReadCloser, func(), 
 	// Spät beginnende Ton- oder Untertitelspur (VOB, MPG, TS): weiter
 	// hineinschauen, sonst kennt FFmpeg die Spurnummer nicht (suchweite.go).
 	args = append(args, f.EingangWeite(j.SourcePath, j.AudioIndex, einbrennenIndex(j.MitEinbrennen, j.Einbrennen))...)
+	args = append(args, formate.Sperre()...)
 	args = append(args, "-i", j.SourcePath)
 	// Der Strom selbst beginnt immer bei null — ein fragmentiertes MP4
 	// führt keine Lage im Film mit sich. Wo er im Film steht, steht in der
@@ -300,7 +303,7 @@ func (f *FFmpeg) KeyframeBefore(ctx context.Context, path string, sec float64) f
 	}
 
 	cmd := exec.CommandContext(ctx, f.FFprobePath,
-		"-v", "error",
+		"-v", "error", "-format_whitelist", formate.Medien,
 		"-select_streams", "v:0",
 		"-skip_frame", "nokey",
 		"-show_entries", "frame=pts_time",

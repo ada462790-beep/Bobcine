@@ -367,14 +367,12 @@ func TestFernanmeldungBremstJeProfil(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	gebremst := false
+	// Gebremst = danach kommt auch der richtige PIN nicht durch (von
+	// unterwegs ohne „bitte warten", das Profile verriete).
 	for i := 0; i < 8; i++ {
-		if c, _ := h.unterwegs("POST", "/api/v1/unlock", `{"name":"Lea","secret":"0000"}`); c == http.StatusTooManyRequests {
-			gebremst = true
-			break
-		}
+		h.unterwegs("POST", "/api/v1/unlock", `{"name":"Lea","secret":"0000"}`)
 	}
-	if !gebremst {
+	if c, _ := h.unterwegs("POST", "/api/v1/unlock", `{"name":"Lea","secret":"4711"}`); c == 200 {
 		t.Fatal("Rateversuche an Lea werden nicht gebremst")
 	}
 	// Auch unbekannte Namen von unterwegs sperren niemanden aus.
@@ -385,7 +383,7 @@ func TestFernanmeldungBremstJeProfil(t *testing.T) {
 		t.Fatalf("Tom von unterwegs ausgesperrt: %d %s", c, body)
 	}
 	// Lea bleibt gebremst, auch mit dem richtigen PIN.
-	if c, _ := h.unterwegs("POST", "/api/v1/unlock", `{"name":"Lea","secret":"4711"}`); c != http.StatusTooManyRequests {
+	if c, _ := h.unterwegs("POST", "/api/v1/unlock", `{"name":"Lea","secret":"4711"}`); c == 200 {
 		t.Fatalf("Lea nicht mehr gebremst: %d", c)
 	}
 	// Zu Hause gilt Leas eigener Zähler für zu Hause.

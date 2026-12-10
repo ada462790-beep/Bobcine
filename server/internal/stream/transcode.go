@@ -45,6 +45,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"bobcine/internal/formate"
 )
 
 // SegmentSeconds ist die Länge eines Segments beim Umwandeln. Vier
@@ -710,6 +712,7 @@ func (t *Transcoder) args(j Job, grenzen []float64, von, bis int, dir string, st
 	// Spät beginnende Ton- oder Untertitelspur (VOB, MPG, TS): weiter
 	// hineinschauen, sonst kennt FFmpeg die Spurnummer nicht (suchweite.go).
 	a = append(a, t.ff.EingangWeite(j.SourcePath, j.AudioIndex, einbrennenIndex(j.MitEinbrennen, j.Einbrennen))...)
+	a = append(a, formate.Sperre()...)
 	a = append(a, "-i", j.SourcePath)
 
 	if j.Kopie() {

@@ -14,6 +14,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"bobcine/internal/scan"
 )
 
 // Was gemeldet wurde: eine Bibliothek liess sich mit einem Pfad anlegen,
@@ -346,5 +348,35 @@ func TestBibliothekHaeltSichSelbstAktuell(t *testing.T) {
 	_, raw = h.do("GET", "/api/v1/admin/libraries", "", h.tok)
 	if !strings.Contains(string(raw), `"intervalMin":15`) || !strings.Contains(string(raw), `"lastResult"`) {
 		t.Fatalf("die Verwaltung sieht Intervall und Ergebnis nicht: %s", raw)
+	}
+}
+
+// Bobcines eigener Datenordner wird keine Mediathek und liegt in keiner —
+// auch nicht über einen Verweis.
+func TestMediathekOhneDatenordner(t *testing.T) {
+	wurzel := t.TempDir()
+	daten := filepath.Join(wurzel, "bobcine")
+	filme := filepath.Join(wurzel, "filme")
+	for _, d := range []string{daten, filme} {
+		if err := os.MkdirAll(d, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	scan.DatenordnerSchuetzen(daten)
+	t.Cleanup(func() { scan.DatenordnerSchuetzen("") })
+
+	for _, pfad := range []string{wurzel, daten, filepath.Join(daten, "teile")} {
+		_ = os.MkdirAll(pfad, 0o755)
+		if err := pfadPruefen(pfad); err == nil {
+			t.Errorf("%s: als Mediathek angenommen", pfad)
+		}
+	}
+	if err := os.Symlink(wurzel, filepath.Join(filme, "alles")); err == nil {
+		if err := pfadPruefen(filepath.Join(filme, "alles")); err == nil {
+			t.Error("Verweis auf den Ordner über dem Datenordner angenommen")
+		}
+	}
+	if err := pfadPruefen(filme); err != nil {
+		t.Errorf("Ordner neben dem Datenordner abgewiesen: %v", err)
 	}
 }

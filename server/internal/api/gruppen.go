@@ -383,8 +383,29 @@ func (s *Server) adminSperreSetzen(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.st.Log(r.Context(), "info", "verwaltung", "Eine Verwaltungssperre wurde geändert")
-	// Die Sitzung bleibt offen, damit die Person nicht gleich aussperrt wird.
+	// Andere offene Verwaltungen dieses Kontos (anderer Rechner, anderer
+	// Tab) gelten nicht mehr; nur diese Sitzung bleibt offen, damit die
+	// Person sich nicht gleich aussperrt.
+	sperre.schliessen(a.ID)
 	ok(w, map[string]any{"sperre": in.Kind, "token": sperre.token(a.ID)})
+}
+
+// sperreAendern: Die eigene Verwaltungssperre ändern verlangt den
+// bisherigen Code (oder die Profil-PIN, wenn noch keine Sperre gesetzt
+// ist) — sonst setzte jemand, der kurz an einem offenen Profil sitzt, eine
+// neue Sperre, bestätigte damit jede Rechte-Änderung (bestaetigt) und
+// sperrte den Besitzer aus. Ohne PIN und ohne Sperre gibt es nichts zu
+// bestätigen.
+func (s *Server) sperreAendern(h http.HandlerFunc) http.HandlerFunc {
+	geschuetzt := s.bestaetigt(h)
+	return func(w http.ResponseWriter, r *http.Request) {
+		a := accountOf(r)
+		if (a.AdminLock == "" || a.AdminLock == "none") && (a.LockKind == "" || a.LockKind == "none") {
+			h(w, r)
+			return
+		}
+		geschuetzt(w, r)
+	}
 }
 
 // ---------------------------------------------------------------- Gruppen

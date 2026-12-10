@@ -17,9 +17,11 @@ import (
 var geschuetzt atomic.Pointer[string]
 
 // DatenordnerSchuetzen nennt den Ordner, in den kein Verweis aus einer
-// Mediathek zeigen darf.
+// Mediathek zeigen darf. "" hebt den Schutz auf (für Tests; beim Start
+// ist der Datenordner nie leer).
 func DatenordnerSchuetzen(ordner string) {
 	if ordner == "" {
+		geschuetzt.Store(nil)
 		return
 	}
 	if echt, err := filepath.EvalSymlinks(ordner); err == nil {
@@ -55,5 +57,24 @@ func InDatenordner(pfad string) bool {
 		return true
 	}
 	rel, err := filepath.Rel(*d, ziel)
+	return err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator))
+}
+
+// EnthaeltDatenordner prüft, ob der Datenordner nach dem Auflösen aller
+// Verweise in ordner liegt — eine Mediathek „/srv" mit den Daten unter
+// „/srv/bobcine" etwa. Was sich nicht auflösen lässt, gilt als verdächtig.
+func EnthaeltDatenordner(ordner string) bool {
+	d := geschuetzt.Load()
+	if d == nil {
+		return false
+	}
+	echt, err := filepath.EvalSymlinks(ordner)
+	if err != nil {
+		return true
+	}
+	if abs, err := filepath.Abs(echt); err == nil {
+		echt = abs
+	}
+	rel, err := filepath.Rel(echt, *d)
 	return err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator))
 }

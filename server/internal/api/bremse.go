@@ -107,6 +107,10 @@ type bremsStand struct {
 	zuletzt time.Time
 }
 
+// pinPruefPlaetze: so viele PIN-Prüfungen beim Anmelden laufen höchstens
+// gleichzeitig (handlers.go, login).
+var pinPruefPlaetze = make(chan struct{}, 4)
+
 func neueBremse() *bremse {
 	return &bremse{nach: map[string]*bremsStand{}, aussen: map[string][]time.Time{},
 		unterwegsFehl: map[string][]time.Time{}}
@@ -200,6 +204,19 @@ func (b *bremse) versuchen(schluessel ...string) (bremsGrund, time.Duration) {
 // beenden gibt die Versuche frei und zählt einen Fehlversuch oder setzt
 // zurück. Die Zähler von unterwegs (Obergrenze, 24 Stunden je Profil)
 // setzt ein Erfolg nicht zurück.
+// freigeben beendet einen reservierten Versuch, ohne ihn zu zählen —
+// weder als Fehlversuch noch als Erfolg (etwa wenn er gar nicht geprüft
+// wurde).
+func (b *bremse) freigeben(schluessel ...string) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	for _, k := range schluessel {
+		if st := b.nach[k]; st != nil {
+			st.laeuft = false
+		}
+	}
+}
+
 func (b *bremse) beenden(erfolg bool, schluessel ...string) {
 	var meldungen []bremsMeldung
 	b.mu.Lock()
@@ -287,6 +304,16 @@ func (b *bremse) aufraeumen(jetzt time.Time) {
 	if len(b.nach) >= 1000 {
 		for k, st := range b.nach {
 			if !st.laeuft && jetzt.Sub(st.zuletzt) > 24*time.Hour {
+				delete(b.nach, k)
+			}
+		}
+	}
+	// Harte Grenze: Wer mit immer neuen erfundenen Namen probiert, füllte
+	// sonst den Speicher. Unbekannte Namen (profil:?…) ohne Pause gehen
+	// zuerst; bekannte Profile behalten ihren Zähler.
+	if len(b.nach) >= 10000 {
+		for k, st := range b.nach {
+			if !st.laeuft && strings.HasPrefix(k, "profil:?") && !jetzt.Before(st.bis) {
 				delete(b.nach, k)
 			}
 		}

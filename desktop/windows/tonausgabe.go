@@ -94,6 +94,12 @@ func UnsichereUrspruenge(server []Server, dazu ...string) []string {
 		if host == "localhost" || strings.HasSuffix(host, ".localhost") {
 			return
 		}
+		// Nur im Heimnetz: Ein Server im Internet über http als „sicher"
+		// zu behandeln, gäbe eingeschleustem Code dort die Rechte eines
+		// sicheren Ursprungs.
+		if !ImHeimnetz(host) {
+			return
+		}
 		if ip := net.ParseIP(host); ip != nil && ip.IsLoopback() {
 			return
 		}

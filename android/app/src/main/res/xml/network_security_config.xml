@@ -25,4 +25,15 @@
             <certificates src="system" />
         </trust-anchors>
     </base-config>
+    <!-- Die fremden Dienste, mit denen die App selbst spricht, nur
+         verschlüsselt: Ein späterer Fehler im Code soll dort nicht still im
+         Klartext laufen. Der eigene Server bleibt davon unberührt. -->
+    <domain-config cleartextTrafficPermitted="false">
+        <domain includeSubdomains="true">bobcine.com</domain>
+        <domain includeSubdomains="true">github.com</domain>
+        <domain includeSubdomains="true">githubusercontent.com</domain>
+        <domain includeSubdomains="true">themoviedb.org</domain>
+        <domain includeSubdomains="true">tmdb.org</domain>
+        <domain includeSubdomains="true">gstatic.com</domain>
+    </domain-config>
 </network-security-config>

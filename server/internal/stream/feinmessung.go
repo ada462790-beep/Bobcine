@@ -29,6 +29,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"bobcine/internal/formate"
 )
 
 // BildDetails beschreibt die erste Bildspur genauer.
@@ -96,6 +98,7 @@ func (f *FFmpeg) Feinmessung(ctx context.Context, pfad string) (*BildDetails, er
 	ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
 	defer cancel()
 	out, err := exec.CommandContext(ctx, f.FFprobePath, "-v", "error",
+		"-format_whitelist", formate.Medien,
 		"-select_streams", "v:0",
 		"-show_entries", "stream=codec_name,profile,level,pix_fmt,width,height,r_frame_rate,avg_frame_rate,"+
 			"color_transfer,color_primaries,color_space,field_order,bits_per_raw_sample:format=start_time",

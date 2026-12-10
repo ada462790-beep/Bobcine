@@ -22,7 +22,10 @@ package api
 //   - es läuft im Hintergrund, ohne Zeitgrenze der Anfrage. Die Anfrage
 //     wartet ein Weilchen; ist es dann nicht fertig, antwortet sie mit 202
 //     und dem Fortschritt, und das Gerät fragt wieder;
-//   - meist liegt die Spur ohnehin schon fertig da (hintergrund.go).
+//   - meist liegt die Spur ohnehin schon fertig da (hintergrund.go);
+//   - alle Läufe teilen sich wenige Plätze und laufen mit niedrigster
+//     Priorität; ein Auftrag, nach dem niemand mehr fragt, hört auf
+//     (untertitel_grenze.go).
 
 import (
 	"bufio"
@@ -37,14 +40,35 @@ import (
 	"sync"
 	"time"
 
+	"bobcine/internal/formate"
 	"bobcine/internal/store"
 	"bobcine/internal/stream"
 )
 
-// textUntertitelZiehen zieht die genannten Spuren in einem Durchgang.
-// niedrig: mit niedrigster Priorität (Vorbereitung im Hintergrund).
+// textUntertitelZiehen zieht die genannten Spuren in einem Durchgang —
+// sobald einer der wenigen Plätze für Untertitel frei ist.
+// niedrig: ohne Fortschritt (Vorbereitung im Hintergrund).
 // fortschritt bekommt Werte zwischen 0 und 1 (darf nil sein).
 func (s *Server) textUntertitelZiehen(ctx context.Context, f *store.MediaFile, spuren []store.Track,
+	niedrig bool, fortschritt func(float64)) (map[int][]byte, error) {
+	if s.ff == nil || !s.ff.Available() {
+		return nil, fmt.Errorf("ohne FFmpeg nur .srt-Dateien")
+	}
+	if len(spuren) == 0 {
+		return map[int][]byte{}, nil
+	}
+	frei, err := untertitelPlatz(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer frei()
+	return s.untertitelZiehenAmPlatz(ctx, f, spuren, niedrig, fortschritt)
+}
+
+// untertitelZiehenAmPlatz: wie textUntertitelZiehen, der Platz ist schon
+// belegt. Auch mit Fortschritt läuft FFmpeg mit niedrigster Priorität: Das
+// Bild der laufenden Wiedergabe geht vor.
+func (s *Server) untertitelZiehenAmPlatz(ctx context.Context, f *store.MediaFile, spuren []store.Track,
 	niedrig bool, fortschritt func(float64)) (map[int][]byte, error) {
 	if s.ff == nil || !s.ff.Available() {
 		return nil, fmt.Errorf("ohne FFmpeg nur .srt-Dateien")
@@ -68,6 +92,7 @@ func (s *Server) textUntertitelZiehen(ctx context.Context, f *store.MediaFile, s
 		"-discard:v", "all", "-discard:a", "all"}
 	// Spät beginnende Spuren (TS, VOB): weit genug hineinschauen.
 	args = append(args, s.ff.EingangWeite(f.Path, indizes...)...)
+	args = append(args, formate.Sperre()...)
 	args = append(args, "-i", f.Path)
 	for _, t := range spuren {
 		args = append(args, "-map", fmt.Sprintf("0:%d", t.Index), "-c:s", "webvtt", "-f", "webvtt",
@@ -87,7 +112,7 @@ func (s *Server) textUntertitelZiehen(ctx context.Context, f *store.MediaFile, s
 		if err != nil {
 			return nil, err
 		}
-		if err := cmd.Start(); err != nil {
+		if err := stream.NiedrigStarten(cmd); err != nil {
 			return nil, err
 		}
 		dauer := float64(f.DurationMS) * 1000 // Mikrosekunden
@@ -121,6 +146,34 @@ type vttAuftrag struct {
 	mu     sync.Mutex
 	anteil float64
 	err    error
+	// zuletzt: wann zuletzt jemand nach dem Auftrag gefragt hat.
+	zuletzt time.Time
+	// laeuft: Der Auftrag hat einen Platz und FFmpeg arbeitet.
+	laeuft bool
+}
+
+// vttLeerlauf: Fragt so lange niemand mehr nach einem Auftrag, hört er
+// auf. Das Gerät fragt alle paar Sekunden nach (Retry-After), HLS nach
+// spätestens 55 s. Eine Vorbereitung (niedrig), die schon läuft, darf zu
+// Ende laufen — sie ist für die Wiedergabe, die gerade begonnen hat.
+var (
+	vttLeerlauf        = 3 * time.Minute
+	vttLeerlaufPruefen = 15 * time.Second
+)
+
+func (a *vttAuftrag) beruehren() {
+	a.mu.Lock()
+	a.zuletzt = time.Now()
+	a.mu.Unlock()
+}
+
+func (a *vttAuftrag) verwaist(niedrig bool) bool {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if niedrig && a.laeuft {
+		return false
+	}
+	return time.Since(a.zuletzt) > vttLeerlauf
 }
 
 func (a *vttAuftrag) stand() float64 {
@@ -142,20 +195,42 @@ func (s *Server) vttAuftragFuer(f *store.MediaFile, niedrig bool) *vttAuftrag {
 	vttAuftraegeMu.Lock()
 	defer vttAuftraegeMu.Unlock()
 	if a, ok := vttAuftraege[f.ID]; ok {
+		a.beruehren()
 		return a
 	}
-	a := &vttAuftrag{fertig: make(chan struct{})}
+	a := &vttAuftrag{fertig: make(chan struct{}), zuletzt: time.Now()}
 	vttAuftraege[f.ID] = a
 	datei := *f
+	ctx, abbrechen := context.WithCancel(context.Background())
+	go func() {
+		// Wächter: Fragt niemand mehr, hört der Auftrag auf — auch wenn er
+		// noch auf einen Platz wartet.
+		t := time.NewTicker(vttLeerlaufPruefen)
+		defer t.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-t.C:
+				if a.verwaist(niedrig) {
+					abbrechen()
+					return
+				}
+			}
+		}
+	}()
 	go func() {
 		defer func() {
+			abgebrochen := ctx.Err() != nil && a.err != nil
+			abbrechen()
 			close(a.fertig)
 			// Ein gescheiterter Auftrag bleibt eine Weile stehen (sonst
 			// läuft jede Anfrage wieder in denselben Fehler), ein
 			// gelungener wird gleich vergessen — sein Ergebnis liegt im
-			// Zwischenspeicher.
+			// Zwischenspeicher. Ein verwaister (abgebrochener) auch: Wer
+			// später fragt, soll frisch beginnen.
 			warten := time.Duration(0)
-			if a.err != nil {
+			if a.err != nil && !abgebrochen {
 				warten = 10 * time.Minute
 			}
 			time.AfterFunc(warten, func() {
@@ -166,7 +241,6 @@ func (s *Server) vttAuftragFuer(f *store.MediaFile, niedrig bool) *vttAuftrag {
 				vttAuftraegeMu.Unlock()
 			})
 		}()
-		ctx := context.Background()
 		spuren, err := s.st.Spuren(ctx, datei.ID)
 		if err != nil {
 			a.err = err
@@ -180,7 +254,16 @@ func (s *Server) vttAuftragFuer(f *store.MediaFile, niedrig bool) *vttAuftrag {
 				}
 			}
 		}
-		inhalte, err := s.textUntertitelZiehen(ctx, &datei, text, niedrig, func(v float64) {
+		frei, err := untertitelPlatz(ctx)
+		if err != nil {
+			a.err = err
+			return
+		}
+		defer frei()
+		a.mu.Lock()
+		a.laeuft = true
+		a.mu.Unlock()
+		inhalte, err := s.untertitelZiehenAmPlatz(ctx, &datei, text, niedrig, func(v float64) {
 			a.mu.Lock()
 			a.anteil = v
 			a.mu.Unlock()

@@ -52,19 +52,12 @@ type bildGrenzen struct {
 // unter dem Riegel: Solange das grosse Bild im Speicher liegt (beim
 // Verkleinern und Kodieren), zählt es mit.
 func bildDekodieren(ctx context.Context, raw []byte, g bildGrenzen, weiter func(image.Image) error) error {
-	punkte := g.punkte
-	if punkte <= 0 || punkte > bildPixelHoechstens {
-		punkte = bildPixelHoechstens
-	}
 	kopf, art, err := image.DecodeConfig(bytes.NewReader(raw))
 	if err != nil {
 		return &apiFehler{status: http.StatusUnsupportedMediaType, text: "nur JPEG, PNG oder GIF"}
 	}
-	if kopf.Width <= 0 || kopf.Height <= 0 || kopf.Width > g.seite || kopf.Height > g.seite ||
-		int64(kopf.Width)*int64(kopf.Height) > int64(punkte) {
-		return &apiFehler{status: http.StatusRequestEntityTooLarge,
-			text:  "das Bild hat zu viele Bildpunkte (höchstens {n} Megapixel, {seite} Punkte je Seite)",
-			werte: []any{"n", punkte / 1_000_000, "seite", g.seite}}
+	if err := bildKopfPruefen(kopf, g); err != nil {
+		return err
 	}
 	if g.klein > 0 && (kopf.Width < g.klein || kopf.Height < g.klein) {
 		return &apiFehler{status: http.StatusBadRequest, text: "das Bild ist zu klein"}

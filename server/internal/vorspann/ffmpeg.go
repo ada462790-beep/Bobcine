@@ -17,6 +17,7 @@ import (
 	"strings"
 	"time"
 
+	"bobcine/internal/formate"
 	"bobcine/internal/stream"
 )
 
@@ -51,6 +52,7 @@ func AusDatei(ctx context.Context, ffmpeg, pfad string, ab, laenge float64) (*Ab
 	if ab > 0 {
 		args = append(args, "-ss", strconv.FormatFloat(ab, 'f', 3, 64))
 	}
+	args = append(args, formate.Sperre()...)
 	args = append(args, "-i", pfad, "-t", strconv.FormatFloat(laenge, 'f', 3, 64),
 		"-map", "0:a:0", "-vn", "-sn", "-dn", "-ac", "1", "-ar", strconv.Itoa(Abtastrate),
 		"-f", "s16le", "pipe:1")

@@ -246,6 +246,11 @@ func Kandidaten(eingabe string) ([]string, error) {
 	ohnePort := schema + "://" + bracket(host)
 	mitPort := "http://" + net.JoinHostPort(host, standardPort)
 	switch {
+	case !mitSchema && !ImHeimnetz(host):
+		// Ein Name im Internet ohne „http://": nur verschlüsselt. Sonst
+		// gingen PIN und Gerätetoken im fremden WLAN im Klartext über das
+		// Netz. Wer es wirklich will, schreibt „http://" davor.
+		return []string{"https://" + bracket(host)}, nil
 	case !mitSchema:
 		return []string{mitPort, "https://" + bracket(host)}, nil
 	case schema == "http":
@@ -253,6 +258,31 @@ func Kandidaten(eingabe string) ([]string, error) {
 	default:
 		return []string{ohnePort}, nil
 	}
+}
+
+// ImHeimnetz: Adresse oder Name gehört ins eigene Netz — private und
+// eigene IP-Bereiche (auch 100.64/10 von Tailscale), Namen ohne Punkt und
+// .local/.lan/.home.arpa/.localhost/.fritz.box/.home/.internal. Wie Adresswarnung.imHeimnetz in der
+// Android-App.
+func ImHeimnetz(host string) bool {
+	h := strings.ToLower(strings.Trim(host, "[]"))
+	if h == "localhost" || (!strings.Contains(h, ".") && !strings.Contains(h, ":")) {
+		return true
+	}
+	for _, e := range []string{".local", ".lan", ".home.arpa", ".localhost", ".fritz.box", ".home", ".internal"} {
+		if strings.HasSuffix(h, e) {
+			return true
+		}
+	}
+	ip := net.ParseIP(h)
+	if ip == nil {
+		return false
+	}
+	if ip.IsPrivate() || ip.IsLoopback() || ip.IsLinkLocalUnicast() {
+		return true
+	}
+	_, cgnat, _ := net.ParseCIDR("100.64.0.0/10")
+	return cgnat.Contains(ip)
 }
 
 // bracket setzt IPv6-Adressen in eckige Klammern (http://[fe80::1]).

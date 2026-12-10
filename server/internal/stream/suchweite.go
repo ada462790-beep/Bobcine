@@ -32,6 +32,7 @@ import (
 	"sync"
 	"time"
 
+	"bobcine/internal/formate"
 	"bobcine/internal/umpacken"
 )
 
@@ -90,6 +91,7 @@ func (f *FFmpeg) spurenZaehlen(pfad string) int {
 	ctx, ab := context.WithTimeout(context.Background(), zaehlenZeit)
 	defer ab()
 	args := append([]string{"-v", "error"}, Eingang(pfad)...)
+	args = append(args, formate.Sperre()...)
 	args = append(args, "-show_entries", "stream=index", "-of", "csv=p=0", "-i", pfad)
 	out, err := exec.CommandContext(ctx, f.FFprobePath, args...).Output()
 	if err != nil {

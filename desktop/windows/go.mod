@@ -1,6 +1,6 @@
 module bobcine-desktop
 
-go 1.26.0
+go 1.27
 
 require (
 	github.com/nfnt/resize v0.0.0-20180221191011-83c6a9932646

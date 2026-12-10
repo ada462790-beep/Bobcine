@@ -46,12 +46,13 @@ func TestProxyKeinGemeinsamerZaehler(t *testing.T) {
 	if q := quelle(req); q != bremseAussen {
 		t.Fatalf("quelle hinter dem Proxy: %q", q)
 	}
-	gebremst := false
-	for i := 0; i < 8 && !gebremst; i++ {
-		c, _ := proxyVersuch(t, h, `{"name":"Lea","secret":"0000"}`)
-		gebremst = c == http.StatusTooManyRequests
+	// Von unterwegs sagt die Bremse nicht „bitte warten" (das verriete,
+	// dass es Lea gibt), sondern lehnt ab wie ein falscher PIN — gebremst
+	// ist, wenn danach auch der richtige PIN nicht durchkommt.
+	for i := 0; i < 8; i++ {
+		proxyVersuch(t, h, `{"name":"Lea","secret":"0000"}`)
 	}
-	if !gebremst {
+	if c, _ := proxyVersuch(t, h, `{"name":"Lea","secret":"4711"}`); c == 200 {
 		t.Fatal("Rateversuche an Lea über den Proxy ungebremst")
 	}
 	if c, out := proxyVersuch(t, h, `{"name":"Tom","secret":"8642"}`); c != 200 {

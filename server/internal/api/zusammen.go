@@ -49,6 +49,7 @@ import (
 	"bobcine/internal/lizenz"
 	"context"
 	"crypto/rand"
+	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
 	"math/big"
@@ -134,10 +135,18 @@ type zTeilnehmer struct {
 	anzahl  int
 }
 
+// zusammenTokenPruefen: so oft prüft eine offene Verbindung, ob das Token
+// noch gilt (eine Variable, damit der Test nicht warten muss).
+var zusammenTokenPruefen = 20 * time.Second
+
 type zTicket struct {
 	sitzung             *zSitzung
 	konto, geraet, name string
 	bis                 time.Time
+	// token: Prüfwert des Geräte-Tokens, mit dem das Ticket geholt wurde.
+	// Die Verbindung prüft ihn regelmässig — nach dem Abmelden, Löschen
+	// des Kontos oder einer neuen PIN endet sie.
+	token [32]byte
 }
 
 // zusammenStand: wo der Film steht. ZeitMs ist die Uhr des Servers, zu
@@ -694,7 +703,11 @@ func (s *Server) zusammenTicket(w http.ResponseWriter, r *http.Request) {
 		failCode(w, http.StatusNotFound, "zusammen_vorbei", "Diese Sitzung ist vorbei.")
 		return
 	}
-	ok(w, map[string]any{"ticket": z.ticketAusgeben(sz, acc.ID, geraet, acc.Name), "jetztMs": msVon(z.jetzt())})
+	k := z.ticketAusgeben(sz, acc.ID, geraet, acc.Name)
+	if t := z.tickets[k]; t != nil {
+		t.token = sha256.Sum256([]byte(bearer(r)))
+	}
+	ok(w, map[string]any{"ticket": k, "jetztMs": msVon(z.jetzt())})
 }
 
 // GET /admin/zusammen und PUT /admin/zusammen: der Schalter der Verwaltung.
@@ -807,6 +820,28 @@ func (s *Server) zusammenVerbindung(w http.ResponseWriter, r *http.Request) {
 	z.teilnehmerMelden(sz)
 	z.pruefen(sz)
 	z.mu.Unlock()
+
+	// Gilt das Token noch? Sonst hörte ein abgemeldetes Gerät weiter mit,
+	// samt Beitrittscode beim Gastgeber.
+	fertig := make(chan struct{})
+	defer close(fertig)
+	if t.token != ([32]byte{}) {
+		go func() {
+			takt := time.NewTicker(zusammenTokenPruefen)
+			defer takt.Stop()
+			for {
+				select {
+				case <-fertig:
+					return
+				case <-takt.C:
+					if _, _, err := s.st.TokenStill(context.WithoutCancel(r.Context()), t.token); err != nil {
+						ws.schliessenMit(1008)
+						return
+					}
+				}
+			}
+		}()
+	}
 
 	for {
 		roh, err := ws.lesen(zusammenLesefrist)

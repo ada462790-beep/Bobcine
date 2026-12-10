@@ -28,6 +28,7 @@ import (
 	"context"
 	"net"
 	"net/http"
+	"net/url"
 	"strings"
 	"sync"
 	"time"
@@ -52,7 +53,11 @@ func vonAussen(r *http.Request) bool {
 }
 
 // weitergereichtKoepfe: Angaben, die ein Reverse-Proxy davor setzt.
-var weitergereichtKoepfe = []string{"X-Forwarded-For", "Forwarded", "X-Real-Ip", "X-Forwarded-Host", "Cf-Connecting-Ip"}
+// Auch die selteneren: Ein Proxy auf einem anderen Gerät im Heimnetz, der
+// nur einen davon setzt, liesse Anfragen aus dem Internet sonst als „zu
+// Hause" durch.
+var weitergereichtKoepfe = []string{"X-Forwarded-For", "Forwarded", "X-Real-Ip", "X-Forwarded-Host", "Cf-Connecting-Ip",
+	"X-Forwarded-Proto", "X-Forwarded-Server", "X-Original-Forwarded-For", "True-Client-Ip", "X-Client-Ip", "Via"}
 
 // herkunft: wie Bobcine eine Anfrage einordnet, samt Grund. Dieselbe
 // Entscheidung wie vonAussen — die Verwaltung zeigt sie nur an.
@@ -206,8 +211,40 @@ func (s *Server) nurBekannterHost(h http.HandlerFunc) http.HandlerFunc {
 					"erreicht, trägt ihn in BOBCINE_HOSTS ein.")
 			return
 		}
+		if r.Method != http.MethodGet && r.Method != http.MethodHead && fremderUrsprung(r) {
+			fail(w, http.StatusForbidden, "anfrage von einer fremden seite abgelehnt")
+			return
+		}
 		h(w, r)
 	}
+}
+
+// fremderUrsprung: Ein Browser schickte die Anfrage von einer anderen
+// Seite aus. Vor der Anmeldung schützt kein Token: Öffnete jemand im
+// Heimnetz eine bösartige Seite, solange Bobcine noch nicht eingerichtet
+// ist, könnte sie sonst die Einrichtung mit einem Passwort des Angreifers
+// abschicken (die Prüfung des Hostnamens greift bei einer IP-Adresse
+// nicht). Browser schicken bei solchen Anfragen immer Origin mit, die
+// Apps nie.
+func fremderUrsprung(r *http.Request) bool {
+	o := r.Header.Get("Origin")
+	if o == "" {
+		return false
+	}
+	u, err := url.Parse(o)
+	if err != nil || u.Host == "" {
+		return true
+	}
+	if strings.EqualFold(u.Host, r.Host) {
+		return false
+	}
+	// Ein Reverse-Proxy, der den Hostnamen umschreibt, nennt den alten
+	// in X-Forwarded-Host. Eine fremde Seite kann diesen Kopf ohne
+	// Vorabfrage nicht setzen (CORS).
+	if fh := strings.TrimSpace(strings.Split(r.Header.Get("X-Forwarded-Host"), ",")[0]); fh != "" && strings.EqualFold(u.Host, fh) {
+		return false
+	}
+	return true
 }
 
 // zuHauseOffen: zu Hause und unter einem bekannten Namen ohne Anmeldung,

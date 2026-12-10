@@ -28,6 +28,8 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+
+	"bobcine/internal/formate"
 )
 
 // Die Masse der Vorschaubilder.
@@ -175,7 +177,7 @@ func (f *FFmpeg) TrickplayErzeugenMit(ctx context.Context, quelle string, dauerM
 	} else {
 		filter = append(filter, fmt.Sprintf("tile=%dx%d", TrickplaySpalten, TrickplayZeilen))
 		cmd := exec.CommandContext(ctx, f.FFmpegPath, "-hide_banner", "-loglevel", "error", "-nostdin",
-			"-skip_frame", "nokey", "-i", quelle,
+			"-skip_frame", "nokey", "-format_whitelist", formate.Medien, "-i", quelle,
 			"-map", "0:v:0", "-an", "-sn", "-dn",
 			"-vf", strings.Join(filter, ","),
 			"-q:v", "5", "-start_number", "0", "-y",
@@ -243,7 +245,8 @@ func (f *FFmpeg) trickplaySpringen(ctx context.Context, quelle string, info *Tri
 		}
 		stelle := fmt.Sprintf("%d", i*TrickplayIntervall)
 		cmd := exec.CommandContext(ctx, f.FFmpegPath, "-hide_banner", "-loglevel", "error", "-nostdin",
-			"-skip_frame", "nokey", "-noaccurate_seek", "-ss", stelle, "-i", quelle,
+			"-skip_frame", "nokey", "-noaccurate_seek", "-ss", stelle,
+			"-format_whitelist", formate.Medien, "-i", quelle,
 			// -copyts: Das Schlüsselbild vor der Stelle hätte sonst eine
 			// negative Zeit, FFmpeg verwürfe es und läse bis zum nächsten —
 			// bei einem Remux viele Megabyte je Bild.

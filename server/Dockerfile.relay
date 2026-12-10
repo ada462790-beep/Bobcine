@@ -15,7 +15,7 @@
 # Anders als Bobcine selbst braucht er kein FFmpeg, keine Datenbank und kein
 # C: er reicht Bytes durch. Darum ohne cgo und auf einem leeren Abbild.
 
-FROM golang:1.27-alpine AS bau
+FROM golang:1.27-alpine@sha256:cf2fc05a29c7c40e7e14c6528ed5ca016d2b82daa1104c8004d9679589c7ed4d AS bau
 
 WORKDIR /quelle
 COPY server/go.mod server/go.sum ./

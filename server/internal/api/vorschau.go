@@ -24,6 +24,7 @@ import (
 	"sync"
 	"time"
 
+	"bobcine/internal/formate"
 	"bobcine/internal/store"
 	"bobcine/internal/stream"
 )
@@ -115,6 +116,7 @@ func (s *Server) vorschau(ctx context.Context, it *store.Item, webm bool) (strin
 	defer cancel()
 	args := []string{"-nostdin", "-loglevel", "error",
 		"-ss", fmt.Sprintf("%.2f", stelle),
+		"-format_whitelist", formate.Medien,
 		"-i", datei.Path,
 		"-t", fmt.Sprintf("%d", vorschauSekunden),
 		"-map", "0:v:0", "-map", "0:a:0?",

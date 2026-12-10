@@ -33,6 +33,7 @@ import (
 	"sync"
 	"time"
 
+	"bobcine/internal/formate"
 	"bobcine/internal/scan"
 	"bobcine/internal/store"
 	"bobcine/internal/stream"
@@ -120,7 +121,10 @@ func (s *Server) untertitel(w http.ResponseWriter, r *http.Request) {
 		var da bool
 		inhalt, da = vttZwischen.holen(schluessel)
 		if !da {
-			inhalt, err = s.vttErzeugen(r.Context(), f.Path, t)
+			// Fragen mehrere zugleich, wandelt nur einer (untertitel_grenze.go).
+			inhalt, err = vttEinmalig.tun(r.Context(), schluessel, func(ctx context.Context) ([]byte, error) {
+				return s.vttErzeugen(ctx, f.Path, t)
+			})
 			if err != nil {
 				s.log.Warn("untertitel", "err", stream.Bereinigt(err.Error()))
 				fail(w, http.StatusUnprocessableEntity, "diese untertitel lassen sich nicht lesen")
@@ -206,17 +210,28 @@ func (s *Server) vttSchreiben(ctx context.Context, video string, t *store.Track,
 		return fmt.Errorf("ohne FFmpeg nur .srt-Dateien")
 	}
 	quelle, mapping := video, fmt.Sprintf("0:%d", t.Index)
-	// Spät beginnende Spuren (TS, VOB): weit genug hineinschauen.
-	weite := s.ff.EingangWeite(video, t.Index)
+	// Spät beginnende Spuren (TS, VOB): weit genug hineinschauen. Gelesen
+	// wird nur als Behälter, den Bobcine abspielt (formate) …
+	vorne := append(append([]string{}, s.ff.EingangWeite(video, t.Index)...), formate.Sperre()...)
 	if t.ExternalPath != "" {
-		quelle, mapping, weite = t.ExternalPath, "0:s:0", nil
+		// … und eine Untertitel-Datei nur als Untertitel, nach ihrer
+		// Endung: Ein DASH-Manifest namens „Film.en.ass" holte sonst
+		// fremde Dateien.
+		quelle, mapping, vorne = t.ExternalPath, "0:s:0", formate.UntertitelDatei(t.ExternalPath)
 	}
+	// Ein Platz von wenigen für alle Untertitel-Läufe; wer wartet, zählt
+	// schon gegen die zwei Minuten.
 	ctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
 	defer cancel()
-	args := append([]string{"-hide_banner", "-loglevel", "error", "-nostdin", "-y"}, weite...)
+	frei, err := untertitelPlatz(ctx)
+	if err != nil {
+		return err
+	}
+	defer frei()
+	args := append([]string{"-hide_banner", "-loglevel", "error", "-nostdin", "-y"}, vorne...)
 	args = append(args, "-i", quelle, "-map", mapping, "-f", "webvtt", tmp)
 	cmd := exec.CommandContext(ctx, s.ff.FFmpegPath, args...)
-	if out, err := cmd.CombinedOutput(); err != nil {
+	if out, err := stream.Niedrig(cmd, true); err != nil {
 		return fmt.Errorf("ffmpeg: %s", strings.TrimSpace(string(out)))
 	}
 	return os.Rename(tmp, ziel)

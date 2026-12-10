@@ -57,6 +57,15 @@ func pfadPruefen(pfad string) error {
 		return fmt.Errorf("%q ist eine datei, kein ordner", pfad)
 	}
 
+	// Bobcines eigener Datenordner (Datenbank, Schlüssel, Sicherungen)
+	// darf weder die Mediathek sein noch in ihr liegen — auch nicht über
+	// einen Verweis. Der Durchlauf überspringt ihn zwar, aber eine Mediathek
+	// „/" oder „/srv" mit den Daten darunter ist sicher nicht gemeint.
+	if scan.InDatenordner(pfad) || scan.EnthaeltDatenordner(pfad) {
+		return fmt.Errorf("%q enthält bobcines eigenen datenordner (datenbank, schlüssel, sicherungen) "+
+			"oder liegt darin. wähle den ordner, in dem deine filme liegen", pfad)
+	}
+
 	// Lesen können muss der Server ihn auch — sonst merkt man es erst beim
 	// Einlesen, und dort fällt es kaum auf.
 	if !lesbar(pfad) {

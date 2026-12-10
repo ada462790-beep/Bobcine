@@ -43,14 +43,14 @@ func (s *Server) routenFunktionen(mux *http.ServeMux) {
 	mux.Handle("GET /api/v1/sammlungen/{id}/bild", auth(s.sammlungBildZeigen))
 	mux.Handle("GET /api/v1/admin/sammlungen", admin(s.adminSammlungen))
 	mux.Handle("POST /api/v1/admin/sammlungen", admin(s.adminSammlungAnlegen))
-	mux.Handle("POST /api/v1/admin/sammlungen/{id}", admin(s.adminSammlungAendern))
-	mux.Handle("PATCH /api/v1/admin/sammlungen/{id}", admin(s.adminSammlungAendern))
-	mux.Handle("DELETE /api/v1/admin/sammlungen/{id}", admin(s.adminSammlungLoeschen))
-	mux.Handle("POST /api/v1/admin/sammlungen/{id}/titel", admin(s.adminSammlungTitelHinzu))
-	mux.Handle("DELETE /api/v1/admin/sammlungen/{id}/titel/{item}", admin(s.adminSammlungTitelWeg))
-	mux.Handle("POST /api/v1/admin/sammlungen/{id}/reihenfolge", admin(s.adminSammlungOrdnen))
-	mux.Handle("POST /api/v1/admin/sammlungen/{id}/bild", admin(s.adminSammlungBild))
-	mux.Handle("DELETE /api/v1/admin/sammlungen/{id}/bild", admin(s.adminSammlungBildWeg))
+	mux.Handle("POST /api/v1/admin/sammlungen/{id}", admin(s.sammlungDarf(s.adminSammlungAendern)))
+	mux.Handle("PATCH /api/v1/admin/sammlungen/{id}", admin(s.sammlungDarf(s.adminSammlungAendern)))
+	mux.Handle("DELETE /api/v1/admin/sammlungen/{id}", admin(s.sammlungDarf(s.adminSammlungLoeschen)))
+	mux.Handle("POST /api/v1/admin/sammlungen/{id}/titel", admin(s.sammlungDarf(s.adminSammlungTitelHinzu)))
+	mux.Handle("DELETE /api/v1/admin/sammlungen/{id}/titel/{item}", admin(s.sammlungDarf(s.adminSammlungTitelWeg)))
+	mux.Handle("POST /api/v1/admin/sammlungen/{id}/reihenfolge", admin(s.sammlungDarf(s.adminSammlungOrdnen)))
+	mux.Handle("POST /api/v1/admin/sammlungen/{id}/bild", admin(s.sammlungDarf(s.adminSammlungBild)))
+	mux.Handle("DELETE /api/v1/admin/sammlungen/{id}/bild", admin(s.sammlungDarf(s.adminSammlungBildWeg)))
 
 	// Übernahme aus Emby/Jellyfin (uebernahme.go): jedes Profil nur für
 	// sich selbst. Bewusst kein admin-Weg — die Verwaltung sieht davon

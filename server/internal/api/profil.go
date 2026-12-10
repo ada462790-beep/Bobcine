@@ -32,7 +32,6 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
-	"strings"
 	"time"
 
 	"bobcine/internal/store"
@@ -70,34 +69,43 @@ func (s *Server) avatarPfad(accountID string) string {
 func (s *Server) meAvatarSetzen(w http.ResponseWriter, r *http.Request) {
 	acc := accountOf(r)
 	// Die Obergrenze gilt für den ganzen Rumpf, bevor irgendetwas gelesen
-	// wird: ParseMultipartForm legt sonst Teile über 16 MB in temporären
-	// Dateien ab — beliebig viele, beliebig gross.
+	// wird. Ein Formular wird Teil für Teil gelesen, nicht erst ganz in den
+	// Speicher oder in temporäre Dateien gelegt (bild_einlesen.go).
 	r.Body = http.MaxBytesReader(w, r.Body, avatarHoechstens+1<<20)
+	zuGross := &apiFehler{status: http.StatusRequestEntityTooLarge, text: "das bild ist zu gross (höchstens 16 MB)"}
+	if r.ContentLength > avatarHoechstens+1<<20 {
+		failErr(w, zuGross)
+		return
+	}
 	var quelle io.Reader = r.Body
-	if strings.HasPrefix(r.Header.Get("Content-Type"), "multipart/") {
-		if err := r.ParseMultipartForm(avatarHoechstens); err != nil {
-			fail(w, http.StatusRequestEntityTooLarge, "das bild ist zu gross (höchstens 16 MB)")
+	if istFormular(r) {
+		teil, err := bildTeil(r)
+		if err != nil {
+			failErr(w, zuGross)
 			return
 		}
-		defer func() { _ = r.MultipartForm.RemoveAll() }()
-		f, _, err := r.FormFile("bild")
-		if err != nil {
+		if teil == nil {
 			fail(w, http.StatusBadRequest, "kein bild im feld „bild“")
 			return
 		}
-		defer f.Close()
-		quelle = f
-	}
-	raw, err := io.ReadAll(io.LimitReader(quelle, avatarHoechstens+1))
-	if err != nil || len(raw) == 0 || len(raw) > avatarHoechstens {
-		fail(w, http.StatusBadRequest, "das bild liess sich nicht lesen (höchstens 16 MB)")
-		return
+		quelle = teil
 	}
 	// Ein Profilbild wird 256 × 256 gross; mehr als 4096 Punkte je Seite
-	// braucht kein Foto dafür. Kopf zuerst, dann dekodieren — beides in
-	// bildDekodieren, mit dem gemeinsamen Riegel für alle Bildwege.
+	// braucht kein Foto dafür. Der Kopf wird geprüft, bevor der Rest
+	// gelesen ist; der Rest nur mit einem Anteil am gemeinsamen Budget.
+	grenzen := bildGrenzen{seite: avatarSeite, punkte: avatarSeite * avatarSeite}
+	raw, frei, err := bildEinlesen(r.Context(), quelle, r.ContentLength, bildEingang{
+		hoechstens: avatarHoechstens, grenzen: grenzen, zuGross: zuGross,
+		unlesbar: &apiFehler{status: http.StatusBadRequest, text: "das bild liess sich nicht lesen (höchstens 16 MB)"},
+	})
+	if err != nil {
+		failErr(w, err)
+		return
+	}
+	defer frei()
+	// Dekodieren mit dem gemeinsamen Riegel für alle Bildwege.
 	var out bytes.Buffer
-	err = bildDekodieren(r.Context(), raw, bildGrenzen{seite: avatarSeite, punkte: avatarSeite * avatarSeite},
+	err = bildDekodieren(r.Context(), raw, grenzen,
 		func(img image.Image) error {
 			return jpeg.Encode(&out, quadratVerkleinern(img, avatarKante), &jpeg.Options{Quality: 86})
 		})

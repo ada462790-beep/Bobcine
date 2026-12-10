@@ -17,6 +17,7 @@ import (
 	"strconv"
 	"strings"
 
+	"bobcine/internal/formate"
 	"bobcine/internal/scan"
 	"bobcine/internal/umpacken"
 )
@@ -121,7 +122,10 @@ func (f *FFmpeg) Probe(ctx context.Context, path string) (*scan.Probe, error) {
 }
 
 func (f *FFmpeg) probeMit(ctx context.Context, path string, vorne []string) (*scan.Probe, error) {
-	args := append([]string{"-v", "error"}, vorne...)
+	// Nur Behälter, die Bobcine abspielt: ein DASH-Manifest unter dem
+	// Namen „Film.mkv" holte sonst Adressen aus dem Heimnetz (formate).
+	args := append([]string{"-v", "error"}, formate.Sperre()...)
+	args = append(args, vorne...)
 	args = append(args, "-print_format", "json",
 		"-show_format", "-show_streams", "-show_chapters", path)
 	cmd := exec.CommandContext(ctx, f.FFprobePath, args...)
@@ -137,6 +141,11 @@ func (f *FFmpeg) probeMit(ctx context.Context, path string, vorne []string) (*sc
 	var p probeJSON
 	if err := json.Unmarshal(out, &p); err != nil {
 		return nil, fmt.Errorf("ffprobe-ausgabe: %w", err)
+	}
+	// Eine Abspielliste (dash, hls, concat …) ist kein Film, auch wenn sie
+	// so heisst — wie eine defekte Datei behandeln.
+	if formate.Fremd(p.Format.FormatName) {
+		return nil, fmt.Errorf("ffprobe: format %q wird nicht abgespielt", p.Format.FormatName)
 	}
 
 	res := &scan.Probe{

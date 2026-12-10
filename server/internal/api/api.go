@@ -348,7 +348,7 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("POST /api/v1/admin/unlock", auth(s.adminEntsperren))
 	mux.Handle("POST /api/v1/admin/relock", auth(s.adminSperren))
 	mux.Handle("POST /api/v1/admin/lock/totp", admin(s.adminSperreTOTP))
-	mux.Handle("PUT /api/v1/admin/lock", admin(s.adminSperreSetzen))
+	mux.Handle("PUT /api/v1/admin/lock", admin(s.sperreAendern(s.adminSperreSetzen)))
 	// Gruppen: nur der Besitzer.
 	mux.Handle("GET /api/v1/admin/groups", admin(s.adminGruppen))
 	// Rechte ändern verlangt den Code noch einmal.
@@ -410,7 +410,7 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("DELETE /api/v1/playlists/{id}/items/{item}", auth(s.listeEntfernen))
 	mux.Handle("POST /api/v1/playlists/{id}/order", auth(s.listeOrdnen))
 	mux.Handle("GET /api/v1/admin/sessions", admin(s.adminSessions))
-	mux.Handle("DELETE /api/v1/admin/sessions/{id}", admin(s.adminStopSession))
+	mux.Handle("DELETE /api/v1/admin/sessions/{id}", owner(s.adminStopSession))
 	mux.Handle("GET /api/v1/admin/log", admin(s.adminLog))
 	mux.Handle("GET /api/v1/admin/cleanup", admin(s.adminCleanup))
 	mux.Handle("POST /api/v1/admin/cleanup/fehlende-entfernen", admin(s.adminFehlendeEntfernen))

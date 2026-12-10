@@ -619,11 +619,13 @@ func TestBremseUnterwegsGetrenntVonZuHause(t *testing.T) {
 		return rec.Code
 	}
 	proxy := map[string]string{"X-Forwarded-For": "203.0.113.50"}
-	gebremst := false
-	for i := 0; i < 12 && !gebremst; i++ {
-		gebremst = versuch("172.17.0.1:40000", proxy, "0000") == 429
+	// Von unterwegs antwortet die Bremse wie ein falscher PIN (401), damit
+	// sich keine Profile aufzählen lassen: gebremst = auch der richtige PIN
+	// kommt nicht durch.
+	for i := 0; i < 12; i++ {
+		versuch("172.17.0.1:40000", proxy, "0000")
 	}
-	if !gebremst {
+	if versuch("172.17.0.1:40000", proxy, "1234") == 200 {
 		t.Fatal("Rateversuche über den Reverse-Proxy ungebremst")
 	}
 	// Der Fernseher zu Hause meldet sich trotzdem an.
@@ -632,10 +634,10 @@ func TestBremseUnterwegsGetrenntVonZuHause(t *testing.T) {
 	}
 	// Von einer anderen Adresse draussen (weitergeleiteter Port) bleibt der
 	// Zähler „unterwegs" zu — auch mit einem Kopf, der „zu Hause" behauptet.
-	if c := versuch("203.0.113.9:1", nil, "1234"); c != 429 {
+	if c := versuch("203.0.113.9:1", nil, "1234"); c == 200 {
 		t.Fatalf("weitergeleiteter Port an der Bremse vorbei: %d", c)
 	}
-	if c := versuch("203.0.113.10:1", map[string]string{"X-Real-Ip": "192.168.1.20"}, "1234"); c != 429 {
+	if c := versuch("203.0.113.10:1", map[string]string{"X-Real-Ip": "192.168.1.20"}, "1234"); c == 200 {
 		t.Fatalf("Kopf holt die Anfrage in den Zähler von zu Hause: %d", c)
 	}
 }

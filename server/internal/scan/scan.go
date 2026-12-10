@@ -294,6 +294,13 @@ func (s *Scanner) Scan(ctx context.Context, lib store.Library) (*Result, error) 
 			return ctx.Err()
 		}
 		if d.IsDir() {
+			// Bobcines eigener Datenordner gehört in keine Mediathek, auch
+			// wenn sie ihn enthält (eine ältere, die pfadPruefen noch nicht
+			// abwies): Datenbank, Schlüssel und Sicherungen wären sonst
+			// Dateien, die der Durchlauf anfasst.
+			if InDatenordner(path) {
+				return filepath.SkipDir
+			}
 			if path != lib.Path && ordnerUeberspringen(d.Name(), lib.Kind) {
 				if IsExtrasDir(d.Name()) && !IstSystemOrdner(d.Name()) {
 					aus.merken(AuslassOrdner, path)

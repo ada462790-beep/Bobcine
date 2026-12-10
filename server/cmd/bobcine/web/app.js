@@ -6764,8 +6764,8 @@ function viewSessions() {
             ${s.mode === 'direct' ? tr('Direkt') : tr('Wird umgewandelt')}</span>
         </div>
       </div>
-      <button class="btn btn-pill" style="height:32px;font-size:.8125rem;background:var(--tint-rot);color:var(--text-rot);flex:none"
-        data-kill="${esc(s.id)}">${tr('Beenden')}</button>
+      ${voll() ? `<button class="btn btn-pill" style="height:32px;font-size:.8125rem;background:var(--tint-rot);color:var(--text-rot);flex:none"
+        data-kill="${esc(s.id)}">${tr('Beenden')}</button>` : ''}
     </div>`).join('');
 
   return shell(`<div class="wrap wrap--flat wrap--verwaltung">

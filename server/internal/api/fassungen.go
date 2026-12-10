@@ -24,6 +24,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"bobcine/internal/formate"
 	"bobcine/internal/scan"
 	"bobcine/internal/store"
 	"bobcine/internal/stream"
@@ -209,10 +210,16 @@ func (s *Server) teileZusammenfuehren(ctx context.Context, it *store.Item, teile
 	// oft keine Zeitstempel, und Matroska verlangt welche („Can't write
 	// packet with unknown timestamp"). Nur Bild, Ton und Untertitel: Eine
 	// Daten- oder Zeitcode-Spur (MP4, AVI) nimmt Matroska nicht, und mit
-	// „-map 0" brach FFmpeg dann ab.
-	cmd := exec.CommandContext(ctx, s.ff.FFmpegPath, "-hide_banner", "-loglevel", "error", "-nostdin",
-		"-fflags", "+genpts", "-f", "concat", "-safe", "0", "-protocol_whitelist", "file", "-i", liste.Name(),
+	// „-map 0" brach FFmpeg dann ab. Die Liste schreibt Bobcine selbst
+	// (concat); die Teile darin sind Dateien aus der Mediathek und dürfen
+	// nur Behälter sein, die Bobcine abspielt — FFmpeg reicht die Sperre an
+	// sie weiter (formate).
+	args := []string{"-hide_banner", "-loglevel", "error", "-nostdin",
+		"-fflags", "+genpts", "-f", "concat", "-safe", "0", "-protocol_whitelist", "file"}
+	args = append(args, formate.Mit("concat")...)
+	args = append(args, "-i", liste.Name(),
 		"-map", "0:v?", "-map", "0:a?", "-map", "0:s?", "-c", "copy", "-f", "matroska", "-y", tmp)
+	cmd := exec.CommandContext(ctx, s.ff.FFmpegPath, args...)
 	if out, err := stream.Niedrig(cmd, true); err != nil {
 		_ = os.Remove(tmp)
 		meldung := strings.TrimSpace(string(out))

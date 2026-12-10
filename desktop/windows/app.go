@@ -176,6 +176,28 @@ type antwort struct {
 	Fehler string `json:"fehler,omitempty"`
 }
 
+// updateUndExtern: Update-Befehle und „extern" (Herkunft schon geprüft).
+func (a *App) updateUndExtern(art, adresse string, antworte func(any, error)) {
+	switch art {
+	case "extern":
+		if w := a.Wohin(adresse); w == WegExtern || (w == WegErlauben && strings.HasPrefix(adresse, "http")) {
+			a.host.Auftrag(func() { a.host.Extern(adresse) })
+		}
+		antworte(nil, nil)
+	case "updateStand":
+		antworte(a.updateStand(), nil)
+	case "updateLaden":
+		antworte(nil, nil)
+		go a.updateLaden()
+	case "updateStarten":
+		antworte(nil, nil)
+		a.host.Auftrag(a.updateStarten)
+	case "updateSpaeter":
+		antworte(nil, nil)
+		a.updateSpaeter()
+	}
+}
+
 // Nachricht bearbeitet, was bruecke.js schickt. Läuft im Fenster-Thread;
 // was dauert (Netz), läuft nebenher und antwortet über Auftrag.
 func (a *App) Nachricht(quelle, roh string) {
@@ -234,23 +256,16 @@ func (a *App) Nachricht(quelle, roh string) {
 	case "serverWechseln":
 		antworte(nil, nil)
 		a.host.Auftrag(a.ServerWechseln)
-	case "extern":
-		if w := a.Wohin(d.Adresse); w == WegExtern || (w == WegErlauben && strings.HasPrefix(d.Adresse, "http")) {
-			adr := d.Adresse
-			a.host.Auftrag(func() { a.host.Extern(adr) })
+	case "extern", "updateStand", "updateLaden", "updateStarten", "updateSpaeter":
+		// Nur die eingebaute Seite und die Web-App eines gemerkten Servers
+		// (dort steht der Update-Knopf von bruecke.js) — keine andere Seite,
+		// die im Fenster landet, soll ein Update anstossen oder Adressen
+		// nach draussen öffnen.
+		if _, ok := a.serverUrsprung(quelle); !ok && !intern {
+			antworte(nil, codeFehler{fehlerNichtErlaub})
+			return
 		}
-		antworte(nil, nil)
-	case "updateStand":
-		antworte(a.updateStand(), nil)
-	case "updateLaden":
-		antworte(nil, nil)
-		go a.updateLaden()
-	case "updateStarten":
-		antworte(nil, nil)
-		a.host.Auftrag(a.updateStarten)
-	case "updateSpaeter":
-		antworte(nil, nil)
-		a.updateSpaeter()
+		a.updateUndExtern(n.Art, d.Adresse, antworte)
 	case "tonausgabe":
 		// Nur die Web-App eines gemerkten Servers, für ihren eigenen
 		// Ursprung — nie die eingebaute Seite, nie eine fremde.

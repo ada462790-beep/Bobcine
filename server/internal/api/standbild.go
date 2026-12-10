@@ -22,6 +22,7 @@ import (
 	"sync"
 	"time"
 
+	"bobcine/internal/formate"
 	"bobcine/internal/store"
 	"bobcine/internal/stream"
 )
@@ -338,6 +339,7 @@ func (s *Server) standbildMachen(it *store.Item) (string, error) {
 		if nurSchluessel {
 			args = append(args, "-skip_frame", "nokey")
 		}
+		args = append(args, formate.Sperre()...)
 		args = append(args, "-ss", stelle, "-i", datei.Path, "-an", "-sn", "-dn",
 			"-frames:v", "1", "-vf", "scale='min(1280,iw)':-2", "-q:v", "4", "-y", tmp)
 		cmd := exec.CommandContext(cctx, s.ff.FFmpegPath, args...)

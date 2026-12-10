@@ -48,7 +48,8 @@ func SpurenFinden(ctx context.Context, ffprobe string, p *Plan) ([]Gefunden, err
 	l := NeuerLeser(ctx, p)
 	defer l.Close()
 	cmd := exec.CommandContext(ctx, ffprobe, "-v", "error", "-probesize", strconv.Itoa(probeBytes),
-		"-analyzeduration", probeZeit, "-f", eingabeFormat(p.Art), "-i", "pipe:0",
+		"-analyzeduration", probeZeit, "-f", eingabeFormat(p.Art),
+		"-format_whitelist", eingabeFormat(p.Art), "-i", "pipe:0",
 		"-show_entries", "stream=index,id,codec_type,codec_name", "-of", "json")
 	cmd.Stdin = io.LimitReader(l, probeBytes+(64<<20))
 	var fehl bytes.Buffer
@@ -139,7 +140,7 @@ type Ausgewaehlt struct {
 func Argumente(p *Plan, spuren []Ausgewaehlt, meta, ziel string) []string {
 	a := []string{"-hide_banner", "-loglevel", "error", "-nostdin", "-y",
 		"-fflags", "+genpts", "-probesize", strconv.Itoa(probeBytes), "-analyzeduration", probeZeit,
-		"-f", eingabeFormat(p.Art), "-i", "pipe:0"}
+		"-f", eingabeFormat(p.Art), "-format_whitelist", eingabeFormat(p.Art), "-i", "pipe:0"}
 	if meta != "" {
 		a = append(a, "-f", "ffmetadata", "-i", meta)
 	}

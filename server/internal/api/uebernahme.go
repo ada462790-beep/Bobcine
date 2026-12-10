@@ -264,6 +264,11 @@ func (s *Server) uebernahmeStarten(w http.ResponseWriter, r *http.Request) {
 			"Zuordnungen übernehmen darf nur, wer die Mediathek verwaltet.")
 		return
 	}
+	// Zuordnungen und Reihen schreiben in die Mediathek: dieselben Regeln
+	// wie in der Verwaltung (Verwaltungssperre, nur am Computer, PIN).
+	if (in.Zuordnungen || in.Reihen) && !s.verwaltungDarf(w, r, r.Header.Get(kopfVerwaltung)) {
+		return
+	}
 	in.Benutzer = strings.TrimSpace(in.Benutzer)
 	if in.Benutzer == "" || len(in.Benutzer) > 200 || len(in.Passwort) > 1000 {
 		fail(w, http.StatusBadRequest, "Bitte den Benutzernamen angeben.")
@@ -519,6 +524,10 @@ func (s *Server) uebernahmeAnwenden(w http.ResponseWriter, r *http.Request) {
 		l.setzen(func(l *uebernahmeLauf) { l.Phase = "bereit" })
 		failCode(w, http.StatusForbidden, "nur_verwaltung",
 			"Zuordnungen übernehmen darf nur, wer die Mediathek verwaltet.")
+		return
+	}
+	if (mitZuordnungen || mitReihen) && !s.verwaltungDarf(w, r, r.Header.Get(kopfVerwaltung)) {
+		l.setzen(func(l *uebernahmeLauf) { l.Phase = "bereit" })
 		return
 	}
 

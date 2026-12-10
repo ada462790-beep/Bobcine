@@ -43,6 +43,7 @@ package api
 //     oder Pfad, nur „gescheitert".
 
 import (
+	"bobcine/internal/formate"
 	"bobcine/internal/lizenz"
 	"bufio"
 	"context"
@@ -622,6 +623,7 @@ func (s *Server) dlArgs(a *dlAuftrag, f *store.MediaFile, d *stream.BildDetails,
 	args = append(args, bild.VorEingang...)
 	args = append(args, stream.Eingang(f.Path)...)
 	args = append(args, s.ff.EingangWeite(f.Path)...)
+	args = append(args, formate.Sperre()...)
 	args = append(args, "-i", f.Path, "-filter_complex", bild.Filter, "-map", "[v]", "-map", "0:a?")
 	args = append(args, kodierer...)
 	args = append(args, "-c:a", "aac", "-b:a", strconv.Itoa(dlTonBitrate/1000)+"k", "-ac", "2")
