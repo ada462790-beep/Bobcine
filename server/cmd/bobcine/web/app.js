@@ -1509,6 +1509,35 @@ function vorDenFilmreihen(rows) {
   return rows[0]?.key === 'resume' && rows[1]?.key === 'fuerdich' ? 2 : 1;
 }
 
+/* Der Vorschlag oben auf der Startseite — wie bei Netflix ein Film oder
+   eine Serie, die man noch nicht angefangen hat, statt der Folge, die
+   ohnehin unter „Weiterschauen" steht. Der Reihe nach aus „Für dich",
+   „Gut bewertet", „Neu dazugekommen", „Noch nicht angefangen"; nur Titel
+   mit grossem Bild. Gewählt wird zufällig unter den ersten acht — und
+   behalten, solange die Seite offen ist und der Titel noch passt; beim
+   nächsten Öffnen kommt ein anderer. Ohne passenden Titel bleibt es beim
+   ersten der ersten Reihe. */
+// Die Überschrift über dem Titel ist die der Reihe — vom Server schon in
+// der eingestellten Sprache.
+const HELD_QUELLEN = ['fuerdich', 'top', 'new', 'unberuehrt'];
+let heldGewaehlt = null;
+function heldWahl(rows) {
+  const imWeiter = new Set((rows.find(r => r.key === 'resume')?.items || [])
+    .flatMap(i => [i.id, i.seriesId]).filter(Boolean));
+  const passt = i => (i.kind === 'movie' || i.kind === 'series') && i.backdrop
+    && !i.finished && !(i.progress > 0) && !(i.gesehen > 0) && !imWeiter.has(i.id);
+  for (const key of HELD_QUELLEN) {
+    const reihe = rows.find(r => r.key === key);
+    const kand = (reihe?.items || []).filter(passt).slice(0, 8);
+    if (!kand.length) continue;
+    const alt = heldGewaehlt && kand.find(k => k.id === heldGewaehlt);
+    const it = alt || kand[Math.floor(Math.random() * kand.length)];
+    heldGewaehlt = it.id;
+    return { it, quelle: reihe.title };
+  }
+  return null;
+}
+
 function viewHome() {
   const rows = reihenOhneWiederholung(S.data?.rows || []).map(r => ({ ...r, items: neuGedaempft(r) }));
   if (!rows.length) {
@@ -1529,7 +1558,8 @@ function viewHome() {
         ? `<button class="btn btn-primary" style="margin-top:22px" data-go="adminLibraries">${(S.me.libraries || []).length ? tr('Zu den Bibliotheken') : tr('Bibliothek anlegen')}</button>` : ''}
     </div></div>`);
   }
-  const first = rows[0].items[0];
+  const vorschlag = heldWahl(rows);
+  const first = vorschlag?.it || rows[0].items[0];
   // „Ansehen" spielt ab — bei Angefangenem an der gemerkten Stelle, bei
   // einer Serie die Folge, an der man ist. Die Titelseite gibt es daneben.
   const heroFolge = first?.kind === 'episode';
@@ -1542,7 +1572,11 @@ function viewHome() {
       ${artOf(first, 'wide', '100vw')}
       <div class="hero-scrim"></div>
       <div class="hero-text">
-        <h2 class="t-hero">${esc(heroFolge && first.seriesTitle ? first.seriesTitle : first.title)}</h2>
+        ${vorschlag ? `<div class="hero-quelle">${esc(vorschlag.quelle || '')}</div>` : ''}
+        ${vorschlag && first.logo
+          ? `<h2 class="t-hero hero-logo hero-logo--start"><img src="${esc(first.logo)}${tokenSuffix(first.logo)}" alt="${esc(first.title)}"
+              data-ersatz="${esc(first.title)}"></h2>`
+          : `<h2 class="t-hero">${esc(heroFolge && first.seriesTitle ? first.seriesTitle : first.title)}</h2>`}
         <div class="t-sub c-2" style="margin-top:8px">
           ${heroFolge ? esc(folgenName(first)) : esc([jahre(first), mins(first.runtimeMs), (first.genres || []).slice(0, 2).join(' · '),
              first.imdbRating ? `★ ${note(first.imdbRating)}` : ''].filter(Boolean).join(' · '))}</div>

@@ -1577,3 +1577,11 @@ img.bild-kaputt { opacity:0 }
   .naechster-zu, .naechster-los { height:40px; padding:0 14px; font-size:.875rem }
 }
 @media (prefers-reduced-motion: reduce) { .naechster-fuellung { transition:none } }
+
+/* Startseite: Vorschlag oben (heldWahl in app.js) — kleine Herkunft über
+   dem Titel, das Schriftzug-Logo statt des Textes, wo es eins gibt. */
+.hero-quelle { font-size:.78rem; font-weight:700; letter-spacing:.02em; color:rgba(255,255,255,.78); margin-bottom:8px }
+.hero-logo--start { margin:0 }
+.hero-logo--start img { display:block; max-width:min(420px,64%); max-height:130px; width:auto; height:auto;
+  object-fit:contain; object-position:left bottom }
+@media (max-width:700px) { .hero-logo--start img { max-height:88px; max-width:72% } }
