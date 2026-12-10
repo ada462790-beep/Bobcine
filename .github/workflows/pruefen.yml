@@ -25,9 +25,9 @@ jobs:
     name: Sicherheit — bekannte Lücken und Geheimnisse im Verlauf
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { fetch-depth: 0 } # ganzer Verlauf für die Suche nach Geheimnissen
-      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with: { go-version: '1.27' }
       # Bekannte Lücken in Go und den Paketen — nur die, die der Code auch
       # wirklich erreicht. Schlägt an, sobald eine neue gemeldet wird: dann
@@ -50,8 +50,8 @@ jobs:
     name: Server — bauen, prüfen, testen
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with: { go-version: '1.27' }
 
       # Ohne FFmpeg fallen die Tests zum Umwandeln stillschweigend aus —
@@ -119,8 +119,8 @@ jobs:
     name: Server — Data Races (go test -race)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with: { go-version: '1.27' }
       - name: FFmpeg
         run: sudo apt-get update && sudo apt-get install -y ffmpeg
@@ -136,8 +136,8 @@ jobs:
     name: Oberfläche — Abläufe im Browser
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with: { go-version: '1.27' }
       - name: FFmpeg
         run: sudo apt-get update && sudo apt-get install -y ffmpeg
@@ -152,7 +152,7 @@ jobs:
         run: /tmp/pw/bin/python tools/oberflaeche_funktionen.py
       - name: Bildschirmfotos und Protokoll
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: oberflaeche
           path: |
@@ -165,7 +165,7 @@ jobs:
     name: App und Server gegeneinander halten
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Prüfer
         run: python3 tools/schnittstelle_pruefen.py
 
@@ -183,7 +183,7 @@ jobs:
     name: Lizenz vollständig
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       # Jede eigene Quelldatei sagt, wem sie gehört und dass sie nicht frei
       # ist. Eine neue Datei ohne Kopfzeile — oder eine mit dem alten
