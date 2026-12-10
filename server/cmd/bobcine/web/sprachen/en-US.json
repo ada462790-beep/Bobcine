@@ -1980,5 +1980,14 @@
  "Hier war die Zuordnung zu unsicher. Lieber nichts als der falsche Film. „Suchen“ sucht frei bei TMDb, „ID eingeben“ nimmt eine IMDb-, TMDb- oder TheTVDB-Kennung oder einen Link. Zugewiesenes gilt als von Hand zugeordnet und bleibt so. Kennt TMDb einen Titel gar nicht, behält „So behalten“ den Namen aus dem Ordner.": "The match was too uncertain here. Better nothing than the wrong movie. “Search” searches TMDb freely, “Enter ID” takes an IMDb, TMDb or TheTVDB ID or a link. Whatever you assign counts as matched by hand and stays that way. If TMDb doesn’t know a title at all, “Keep as is” keeps the folder name.",
  "So behalten": "Keep as is",
  "Für Titel, die TMDb nicht kennt: Name aus dem Ordner behalten, Bild und Beschreibung unter „Bearbeiten“ selbst setzen.": "For titles TMDb doesn’t know: keep the folder name, set the picture and description yourself under “Edit”.",
- "„{titel}“ bleibt so – Bild und Beschreibung unter „Bearbeiten“": "“{titel}” is kept as is – picture and description under “Edit”"
+ "„{titel}“ bleibt so – Bild und Beschreibung unter „Bearbeiten“": "“{titel}” is kept as is – picture and description under “Edit”",
+ "Angelegt, aber das Einlesen startete nicht: {fehler}": "Added, but scanning didn’t start: {fehler}",
+ "Bobcine holt Poster, Beschreibungen und Zuordnung für alle {n} Titel noch einmal bei TMDb. Das kann eine Weile dauern; von Hand Zugeordnetes und selbst Bearbeitetes bleibt.": "Bobcine fetches posters, descriptions and matches for all {n} titles from TMDb again. This can take a while; manual matches and your own edits are kept.",
+ "Bobcine vergisst alle Dateien, die länger als einen Tag fehlen, samt Stand und Haken daran. Taucht eine wieder auf, wird sie neu eingelesen – das lässt sich nicht rückgängig machen.": "Bobcine forgets every file that has been missing for more than a day, along with its progress and watched marks. If one turns up again, it’s scanned anew – this can’t be undone.",
+ "Die Liste war veraltet – sie ist jetzt neu geladen. Bitte noch einmal beenden.": "The list was out of date – it has been reloaded. Please stop it again.",
+ "Gezeigt sind die ersten {n} von {gesamt}. Die Knöpfe unten wirken auf alle.": "Showing the first {n} of {gesamt}. The buttons below apply to all of them.",
+ "Metadaten von „{name}“ neu laden?": "Reload metadata for “{name}”?",
+ "Mindestens eine Bibliothek – sonst sieht das neue Profil nichts.": "At least one library – otherwise the new profile sees nothing.",
+ "Neu laden": "Reload",
+ "Umbenannte jetzt austragen": "Remove renamed entries now"
 }

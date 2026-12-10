@@ -152,9 +152,16 @@ func (s *Store) SetWishState(ctx context.Context, id, state, note string) error 
 	default:
 		return errors.New("unbekannter zustand")
 	}
+	// Ohne neue Notiz bleibt die alte — nur Bobcines eigenes „Ist jetzt in
+	// der Bibliothek" fällt weg, wenn der Wunsch nicht mehr erfüllt ist.
+	// Vorher löschte jeder Zustandswechsel die Notiz.
 	_, err := s.db.ExecContext(ctx,
-		`UPDATE wish SET state = ?, note = ?, updated_at = ? WHERE id = ?`,
-		state, nullStr(note), heute(), id)
+		`UPDATE wish SET state = ?1,
+		        note = CASE WHEN ?2 IS NOT NULL THEN ?2
+		                    WHEN note = ?5 AND ?1 <> 'done' THEN NULL
+		                    ELSE note END,
+		        updated_at = ?3 WHERE id = ?4`,
+		state, nullStr(note), heute(), id, WunschNotizErfuellt)
 	return err
 }
 

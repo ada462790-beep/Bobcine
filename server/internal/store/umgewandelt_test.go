@@ -223,3 +223,46 @@ func TestGleicherFilmUndArtwechsel(t *testing.T) {
 		}
 	}
 }
+
+// Dune und Captain Future wanderten aus der Film-Mediathek als Folgen in
+// die Serien-Mediathek — dieselbe Datei, nur woanders.
+func TestVerschobenInAndereMediathek(t *testing.T) {
+	st := testStore(t)
+	ctx := t.Context()
+	acc, err := st.CreateAccount(ctx, NewAccount{Name: "A", LockKind: "pin", Secret: "1234", IsOwner: true})
+	must(t, err)
+	filme, err := st.CreateLibrary(ctx, "Filme", "movies", "/medien/filme", "de")
+	must(t, err)
+	serien, err := st.CreateLibrary(ctx, "Serien", "series", "/medien/serien", "de")
+	must(t, err)
+	const groesse, dauer = int64(8_855_484_065), int64(5_730_625)
+	film := &Item{LibraryID: filme.ID, Kind: "movie", Title: "Dune - Teil 1", MatchState: "matched"}
+	must(t, st.UpsertItem(ctx, film))
+	alt := &MediaFile{ItemID: film.ID, Path: "/medien/filme/Dune (2000)/Dune (2000).mkv", SizeBytes: groesse, DurationMS: dauer}
+	must(t, st.UpsertFile(ctx, alt))
+	se := &Item{LibraryID: serien.ID, Kind: "series", Title: "Dune", MatchState: "matched"}
+	must(t, st.UpsertItem(ctx, se))
+	sa := &Item{LibraryID: serien.ID, Kind: "season", ParentID: se.ID, Title: "Staffel 1", SeasonNo: 1}
+	must(t, st.UpsertItem(ctx, sa))
+	folge := &Item{LibraryID: serien.ID, Kind: "episode", ParentID: sa.ID, Title: "Dune", SeasonNo: 1, EpisodeNo: 1}
+	must(t, st.UpsertItem(ctx, folge))
+	must(t, st.UpsertFile(ctx, &MediaFile{ItemID: folge.ID, Path: "/medien/serien/Dune (2000)/S01/Dune - S01E01.mkv", SizeBytes: groesse, DurationMS: dauer}))
+	if _, err := st.db.Exec(`UPDATE media_file SET missing_since = 1 WHERE id = ?`, alt.ID); err != nil {
+		t.Fatal(err)
+	}
+	must(t, st.SaveProgress(ctx, acc.ID, film.ID, 1_000_000, dauer))
+
+	if p := st.UmgewandeltErsatz(ctx, alt.ID); p != "/medien/serien/Dune (2000)/S01/Dune - S01E01.mkv" {
+		t.Fatalf("Ersatz: %q", p)
+	}
+	n, err := st.UmgewandelteAustragen(ctx, filme.ID, nil)
+	if err != nil || n != 1 {
+		t.Fatalf("ausgetragen: %d %v", n, err)
+	}
+	if p, err := st.Progress(ctx, acc.ID, folge.ID); err != nil || p == nil || p.PositionMS != 1_000_000 {
+		t.Errorf("Stand nicht mitgewandert: %+v %v", p, err)
+	}
+	if _, err := st.Item(ctx, film.ID); err == nil {
+		t.Error("der leere Film steht noch da")
+	}
+}

@@ -77,13 +77,15 @@ func umgewandeltVon(ctx context.Context, q interface {
 // oder winzige Datei gibt es oft gleich gross).
 const verschobenGroesseMin = 1 << 20
 
-// verschobenVon sucht zur fehlenden Datei eine vorhandene in derselben
-// Mediathek mit auf das Byte gleicher Grösse — eindeutig oder gar nicht.
-// Dazu muss entweder der Dateiname gleich sein (nur der Ordner wurde
-// umbenannt) oder die Laufzeit (umbenannt und verschoben in einem:
-// „3x16.058.Star.Trek.Voyager-Pon.Farr.avi" → „… - S03E16 - Pon Farr.avi").
-// Zwei Videos mit gleicher Byte-Zahl und gleicher Laufzeit sind dieselbe
-// Datei; liegt sie zweimal da, bleibt es beim Alten.
+// verschobenVon sucht zur fehlenden Datei eine vorhandene mit auf das Byte
+// gleicher Grösse — eindeutig oder gar nicht. Dazu muss entweder der
+// Dateiname gleich sein (nur der Ordner wurde umbenannt) oder die Laufzeit
+// (umbenannt und verschoben in einem: „3x16.058.Star.Trek.Voyager-Pon.Farr.avi"
+// → „… - S03E16 - Pon Farr.avi"). Zwei Videos mit gleicher Byte-Zahl und
+// gleicher Laufzeit sind dieselbe Datei; liegt sie zweimal da, bleibt es
+// beim Alten. Gesucht wird zuerst in derselben Mediathek, dann in allen —
+// „Dune - Der Wüstenplanet - Teil 1" wanderte aus den Filmen als S01E01 zu
+// den Serien, „Captain Future - Folge 01" ebenso.
 func verschobenVon(ctx context.Context, q interface {
 	QueryContext(context.Context, string, ...any) (*sql.Rows, error)
 }, libID, pfad string, groesse, dauer int64) (id, neuPfad string, err error) {
@@ -91,18 +93,19 @@ func verschobenVon(ctx context.Context, q interface {
 		return "", "", nil
 	}
 	rows, err := q.QueryContext(ctx,
-		`SELECT f.id, f.path, COALESCE(f.duration_ms, 0) FROM media_file f JOIN item i ON i.id = f.item_id
-		  WHERE f.size_bytes = ? AND f.missing_since IS NULL AND i.library_id = ?`, groesse, libID)
+		`SELECT f.id, f.path, COALESCE(f.duration_ms, 0), i.library_id FROM media_file f JOIN item i ON i.id = f.item_id
+		  WHERE f.size_bytes = ? AND f.missing_since IS NULL`, groesse)
 	if err != nil {
 		return "", "", err
 	}
 	defer rows.Close()
 	name := filepath.Base(pfad)
-	n := 0
+	type fund struct{ id, pfad string }
+	var hier, ueberall []fund
 	for rows.Next() {
-		var fid, p string
+		var fid, p, lib string
 		var d int64
-		if err := rows.Scan(&fid, &p, &d); err != nil {
+		if err := rows.Scan(&fid, &p, &d, &lib); err != nil {
 			return "", "", err
 		}
 		if p == pfad {
@@ -112,13 +115,21 @@ func verschobenVon(ctx context.Context, q interface {
 		if filepath.Base(p) != name && !gleicheDauer {
 			continue
 		}
-		n++
-		id, neuPfad = fid, p
+		ueberall = append(ueberall, fund{fid, p})
+		if lib == libID {
+			hier = append(hier, fund{fid, p})
+		}
 	}
-	if n != 1 {
-		return "", "", rows.Err()
+	if err := rows.Err(); err != nil {
+		return "", "", err
 	}
-	return id, neuPfad, rows.Err()
+	switch {
+	case len(hier) == 1:
+		return hier[0].id, hier[0].pfad, nil
+	case len(hier) == 0 && len(ueberall) == 1:
+		return ueberall[0].id, ueberall[0].pfad, nil
+	}
+	return "", "", nil
 }
 
 // anderswoDa: umgewandelt daneben oder verschoben anderswo hin.

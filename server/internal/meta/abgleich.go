@@ -64,7 +64,12 @@ var (
 	// „Die Pfeiler der Macht: Teil 2", „Dune - Der Wüstenplanet - Teil 3",
 	// „Kill Bill Part 2": Bei TMDb heissen solche Filme „Kill Bill: Vol.
 	// 2", „Dune: Part Two" oder schlicht „… 2".
-	reTeilEnde = regexp.MustCompile(`(?i)^(.{2,}?)[\s:,.\-–]+(?:teil|part|pt\.?|vol\.?|volume)\s*(\d{1,2})$`)
+	// „Stephen Kings Es", „Agatha Christies Mord im Orient-Express",
+	// „Rosamunde Pilcher: Sommer in Cornwall": Bei TMDb steht der Film meist
+	// ohne den Namen davor. Nur bekannte Namen — eine allgemeine Regel
+	// machte aus „Ocean's Eleven" ein „Eleven".
+	reNameDavor = regexp.MustCompile(`(?i)^(?:stephen king|agatha christie|rosamunde pilcher|inga lindstr(?:ö|oe|o)m|edgar wallace|tom clancy|jules verne|charles dickens|bram stoker|mary shelley|jane austen|roald dahl|dr\.? seuss|h\.? ?p\.? lovecraft|ken follett|clive barker|wes craven|john carpenter|tim burton|tyler perry|utta danella|katie fforde|nicholas sparks|dean koontz|michael crichton|astrid lindgren|enid blyton|james herbert)(?:'s|’s|s|:|\s-)?\s+(.{2,})$`)
+	reTeilEnde  = regexp.MustCompile(`(?i)^(.{2,}?)[\s:,.\-–]+(?:teil|part|pt\.?|vol\.?|volume)\s*(\d{1,2})$`)
 )
 
 var zahlEnglisch = map[string]string{"1": "One", "2": "Two", "3": "Three", "4": "Four", "5": "Five",
@@ -140,6 +145,9 @@ func Suchvarianten(titel string) []Variante {
 		// Nur der Name davor bringt Kandidaten (die ganze Reihe), zählt
 		// beim Bewerten aber nicht — sonst gewänne Teil 1 für Teil 2.
 		dazu(vorne, false)
+	}
+	if m := reNameDavor.FindStringSubmatch(basis); m != nil {
+		dazu(m[1], true)
 	}
 	if m := reUntertitel.FindStringSubmatch(basis); m != nil {
 		dazu(m[1], false)

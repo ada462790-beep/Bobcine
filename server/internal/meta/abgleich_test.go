@@ -48,6 +48,10 @@ func TestSuchvarianten(t *testing.T) {
 		gleich bool
 	}{
 		{"Avatar Extended Collector's Edition 3D", "Avatar", true},
+		// Bekannter Name davor: bei TMDb ohne
+		{"Stephen Kings Es", "Es", true},
+		{"Stephen King's Shining", "Shining", true},
+		{"Rosamunde Pilcher: Sommer in Cornwall", "Sommer in Cornwall", true},
 		// „Teil N" so, wie TMDb solche Filme nennt
 		{"Dune - Der Wüstenplanet - Teil 3", "Dune - Der Wüstenplanet 3", true},
 		{"Dune: Teil 2", "Dune: Part Two", true},
@@ -604,6 +608,23 @@ func TestZuweisenUeberKennung(t *testing.T) {
 		}
 		if err != nil || len(c) != 1 || c[0].SourceID != f.soll {
 			t.Errorf("%s %q: %+v %v, erwartet %s", f.kind, f.ein, c, err, f.soll)
+		}
+	}
+}
+
+// „Stephen Kings Es (1990)" fand nichts Sicheres, obwohl TMDb „Es (1990)"
+// als einzigen Treffer aus dem Jahr lieferte.
+func TestNameDavorWirdSicher(t *testing.T) {
+	c := []Candidate{{SourceID: "1873218", Title: "Es", Year: 1990}, {SourceID: "497", Title: "The Green Mile", Year: 1999},
+		{SourceID: "17100", Title: "Trucks - Out of Control", Year: 1997}}
+	m := BestVarianten(Suchvarianten("Stephen Kings Es"), 1990, c)
+	if !m.Sure || m.Candidate.SourceID != "1873218" {
+		t.Fatalf("erwartet sicher Es (1990), bekam %+v", m)
+	}
+	// Ohne bekannten Namen bleibt alles beim Alten.
+	for _, v := range Suchvarianten("Ocean's Eleven") {
+		if v.Text == "Eleven" {
+			t.Fatal("Ocean's Eleven darf nicht zu Eleven werden")
 		}
 	}
 }

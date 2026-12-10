@@ -946,6 +946,14 @@ function zurueck() {
 
 /* load holt, was die Ansicht braucht, und zeichnet erst dann. Ein kurzer
    Ladehinweis erscheint nur, wenn es wirklich dauert — sonst flackert es. */
+// Später neu laden — aber nur, wenn man noch auf derselben Seite steht;
+// wer inzwischen im Player oder auf einer Titelseite ist, wird nicht
+// mitten darin neu geladen.
+function nachherLaden(ms) {
+  const view = S.view, id = S.id;
+  setTimeout(() => { if (S.view === view && S.id === id) load(); }, ms);
+}
+
 async function load() {
   // Jede Anfrage bekommt eine Nummer. Kommt eine ältere Antwort an,
   // nachdem schon eine neuere unterwegs ist (schnell weitergeklickt,
@@ -1105,20 +1113,25 @@ async function fetchFor(view) {
         S.me?.account?.isKid ? bzLaden() : null]);
       return { devices, playbacks };
     }
-    case 'admin':     return { ...await api.adminOverview(),
-                                fern: await api.adminRemote().catch(() => null),
-                                // Zu Hause oder unterwegs, und warum.
-                                netz: await api.adminNetz().catch(() => null),
-                                // Damit die Übersicht sagen kann, ob ein
-                                // Schlüssel fehlt und wie viele Wünsche
-                                // offen sind — sonst muss man überall
-                                // einzeln nachsehen.
-                                meta: await api.adminMetadata().catch(() => null),
-                                wuensche: await api.adminWishes().catch(() => null),
-                                update: voll() ? await api.adminUpdate().catch(() => null) : null,
-                                gruppen: voll() ? await api.adminGroups().catch(() => null) : null,
-                                // Warteschlange der vorbereiteten Downloads (nur Zahlen).
-                                downloads: await api.call('/admin/downloads').catch(() => null) };
+    case 'admin': {
+      // Alle zugleich, nicht nacheinander — auf einer langsamen NAS summierte
+      // sich das sonst auf mehrere Sekunden.
+      const leise = p => p.catch(() => null);
+      const [ov, fern, netz, meta, wuensche, update, gruppen, downloads] = await Promise.all([
+        api.adminOverview(),
+        leise(api.adminRemote()),
+        // Zu Hause oder unterwegs, und warum.
+        leise(api.adminNetz()),
+        // Damit die Übersicht sagen kann, ob ein Schlüssel fehlt und wie
+        // viele Wünsche offen sind — sonst muss man überall einzeln nachsehen.
+        leise(api.adminMetadata()),
+        leise(api.adminWishes()),
+        voll() ? leise(api.adminUpdate()) : null,
+        voll() ? leise(api.adminGroups()) : null,
+        // Warteschlange der vorbereiteten Downloads (nur Zahlen).
+        leise(api.call('/admin/downloads'))]);
+      return { ...ov, fern, netz, meta, wuensche, update, gruppen, downloads };
+    }
     case 'adminUpdate': return api.adminUpdate();
     case 'adminBackups': return api.adminBackups();
     case 'adminUmwandlung': return api.adminUmwandlung();
@@ -5949,8 +5962,8 @@ function bibZeile(l) {
 
   const knoepfe = `<button class="btn btn-pill btn-pill--fill zeilen-knopf" data-scan="${esc(l.id)}"
          ${st.laeuft || l.wartet ? 'disabled' : ''}>${st.laeuft ? tr('läuft …') : l.wartet ? tr('wartet …') : tr('Prüfen')}</button>
-       <button class="btn btn-round sm btn-round--fill btn-round--gefahr" style="flex:none" data-del="${esc(l.id)}"
-         aria-label="${tr('Bibliothek löschen')}" title="${tr('Löschen')}">${svg(I.trash, 16)}</button>`;
+       ${voll() ? `<button class="btn btn-round sm btn-round--fill btn-round--gefahr" style="flex:none" data-del="${esc(l.id)}"
+         aria-label="${tr('Bibliothek löschen')}" title="${tr('Löschen')}">${svg(I.trash, 16)}</button>` : ''}`;
 
   return `<div style="display:flex;align-items:flex-start;gap:12px">
     <div style="flex:1;min-width:0">
@@ -6085,6 +6098,29 @@ let bibTakt = null;
 // Fehlversuche in Folge: der Takt wird dann langsamer (bis 30 s), statt
 // einen kranken Server alle 1,2 s zu fragen.
 let bibFehler = 0;
+// Was zuletzt in jeder Bibliothekszeile stand — neu gezeichnet wird nur,
+// was sich geändert hat.
+const bibGemalt = new Map();
+function bibZeilenSetzen(libs) {
+  S.data = { ...(S.data || {}), libraries: libs };
+  const liste = document.getElementById('biblist');
+  if (!liste) return;
+  // Kommt eine Bibliothek dazu oder fällt eine weg, muss die Liste neu
+  // gebaut werden; sonst genügt es, jede Zeile für sich zu füllen.
+  if (liste.querySelectorAll('[data-lib]').length !== libs.length) {
+    liste.innerHTML = bibListe(libs);
+    bibGemalt.clear();
+    return;
+  }
+  // Nie die Zeile, in der gerade jemand etwas wählt (Takt, Uhrzeit): die
+  // klappte sonst alle 1,2 s zu.
+  for (const l of libs) {
+    const z = liste.querySelector(`[data-lib="${CSS.escape(l.id)}"]`);
+    if (!z || z.contains(document.activeElement)) continue;
+    const neu = bibZeile(l);
+    if (bibGemalt.get(l.id) !== neu) { z.innerHTML = neu; bibGemalt.set(l.id, neu); }
+  }
+}
 function bibTaktAn() {
   clearTimeout(bibTakt);
   if (S.view !== 'adminLibraries') return;
@@ -6099,19 +6135,7 @@ function bibTaktAn() {
       bibFehler++;
       return bibTaktAn();
     }
-    S.data = { ...(S.data || {}), libraries: libs };
-    const liste = document.getElementById('biblist');
-    if (!liste) return;
-    // Kommt eine Bibliothek dazu oder fällt eine weg, muss die Liste neu
-    // gebaut werden; sonst genügt es, jede Zeile für sich zu füllen.
-    if (liste.querySelectorAll('[data-lib]').length !== libs.length) {
-      liste.innerHTML = bibListe(libs);
-    } else {
-      for (const l of libs) {
-        const z = liste.querySelector(`[data-lib="${CSS.escape(l.id)}"]`);
-        if (z) z.innerHTML = bibZeile(l);
-      }
-    }
+    bibZeilenSetzen(libs);
     bibTaktAn();
   }, Math.min(30000, 1200 * 2 ** bibFehler));
 }
@@ -6503,7 +6527,7 @@ function viewAdminGroups() {
     <form id="grpform" style="margin-top:24px">
       <!-- nicht name="id": das würde form.id überdecken -->
       <input type="hidden" name="gid" value="${esc(g?.id || '')}">
-      ${grp(g ? tr('„{name}“ bearbeiten', { name: esc(g.name) }) : tr('Neue Gruppe'), `
+      ${grp(g ? tr('„{name}“ bearbeiten', { name: g.name }) : tr('Neue Gruppe'), `
         <div style="padding:16px;display:grid;gap:14px">
           <div class="field"><label for="gname">${tr('Name')}</label><input id="gname" name="name" value="${esc(g?.name || '')}" placeholder="${tr('z. B. Familie, Gäste, Mitverwalter')}" required maxlength="60"></div>
           <div class="field"><label for="grecht">${tr('Rechte in der Verwaltung')}</label>
@@ -6519,6 +6543,9 @@ function viewAdminGroups() {
             <div class="field"><label for="gstreams">${tr('Gleichzeitig')}</label>${zahlFeld(`<input id="gstreams" name="maxStreams" type="number" min="1" max="20" value="${lim.maxStreams}">`)}</div>
             <div class="field"><label for="gage">${tr('Bis Altersfreigabe')}</label><select id="gage" name="maxAge">${altersOptionen(lim.maxAge)}</select></div>
             <div class="field"><label for="gdl">${tr('Downloads')}</label>${zahlFeld(`<input id="gdl" name="maxDownloads" type="number" min="0" max="500" value="${lim.maxDownloads}">`)}</div>
+            <div class="field"><label for="gqual">${tr('Qualität unterwegs')}</label>
+              <select id="gqual" name="remoteQuality">${[['480p', '480p'], ['720p', '720p'], ['1080p', '1080p'], ['original', tr('Original')]].map(([v, n]) =>
+                `<option value="${v}"${(lim.remoteQuality || '1080p') === v ? ' selected' : ''}>${n}</option>`).join('')}</select></div>
           </div>
           <div class="schalter-liste">
             <label class="schalter-zeile"><span>${tr('Ungeprüfte Titel')}</span><input type="checkbox" name="allowUnrated"${lim.allowUnrated ? ' checked' : ''}></label>
@@ -6762,7 +6789,8 @@ function viewLogs() {
       <span class="tnum c-3 log-zeit">${l.area === 'stream'
         // Störungen beim Abspielen kommen als Tageszahl, ohne Uhrzeit.
         ? datum(l.at)
-        : uhrzeitText(l.at, { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false })}</span>
+        : (new Date(l.at).toDateString() === new Date().toDateString() ? '' : datum(l.at) + ' ')
+          + uhrzeitText(l.at, { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false })}</span>
       <span class="badge log-stufe" style="background:${TAG[l.level] || TAG.info};color:${COL[l.level] || COL.info}">${esc(stufe[l.level] || l.level)}</span>
       <span class="log-bereich c-3">${esc(bereich[l.area] || l.area)}</span>
       <span class="log-text">${esc(l.message)}</span></div>`).join(''); // die Stufe färbt nur das Abzeichen
@@ -7220,9 +7248,10 @@ function viewCleanup() {
       <p class="t-caption c-2" style="margin:8px 16px 0">${tr('Verschiedene Titel im selben Ordner, gleiches Jahr, andere Tonsprache und gleiche Laufzeit – vielleicht derselbe Film in zwei Sprachen. Zusammengelegt wählt man die Sprache im Player, und der Scan trennt sie nicht wieder. „Abtrennen“ macht es rückgängig.')}</p></section>` : ''}
     ${missing ? `<section style="margin-top:22px"><div class="section-h">${tr('Fehlende Dateien · {n}', { n: nFehlend })}</div>
       <div class="group group--inset">${missing}</div>
+      ${(d.missing || []).length < nFehlend ? `<p class="t-caption c-2" style="margin:8px 16px 0">${tr('Gezeigt sind die ersten {n} von {gesamt}. Die Knöpfe unten wirken auf alle.', { n: (d.missing || []).length, gesamt: nFehlend })}</p>` : ''}
       <p class="t-caption c-2" style="margin:8px 16px 0">${tr('Die Titel bleiben einen Tag lang stehen – eine abgehängte Platte soll die Mediathek nicht leeren. Danach blendet Bobcine sie aus; hier lassen sie sich endgültig entfernen. Die Dateien selbst bleiben unberührt.')}</p>
       <div style="margin:10px 16px 0;display:flex;gap:10px;flex-wrap:wrap">
-        ${nUmbenannt ? `<button class="btn btn-pill btn-pill--fill zeilen-knopf" data-umbenannte-austragen>${tr('Umbenannte jetzt austragen ({n})', { n: nUmbenannt })}</button>` : ''}
+        ${nUmbenannt ? `<button class="btn btn-pill btn-pill--fill zeilen-knopf" data-umbenannte-austragen>${((d.missing || []).length < nFehlend ? tr('Umbenannte jetzt austragen') : tr('Umbenannte jetzt austragen ({n})', { n: nUmbenannt }))}</button>` : ''}
         ${voll() ? `<button class="btn btn-pill btn-pill--fill btn-pill--gefahr zeilen-knopf" data-fehlende-weg-alle>${tr('Alle entfernen, die länger als einen Tag fehlen')}</button>` : ''}</div></section>` : ''}
     ${unmatched ? `<section style="margin-top:22px"><div class="section-h">${tr('Nicht erkannt · {n}', { n: nUnmatched })}</div>
       <div class="group group--inset">${unmatched}</div>
@@ -7947,12 +7976,22 @@ app.addEventListener('click', async e => {
     const key = n.dataset.pref;
     const on = n.getAttribute('aria-checked') !== 'true';
     n.setAttribute('aria-checked', String(on));
+    const vorher = S.me.prefs?.[key];
     S.me.prefs = { ...(S.me.prefs || {}), [key]: on ? '1' : '0' };
-    api.updateMe({ prefs: { [key]: on ? '1' : '0' } }).catch(err => toast(err.message));
+    api.updateMe({ prefs: { [key]: on ? '1' : '0' } }).catch(err => {
+      // Nicht gespeichert: Schalter und Stand zurück, sonst zeigt er etwas,
+      // das nicht gilt.
+      n.setAttribute('aria-checked', String(!on));
+      S.me.prefs = { ...(S.me.prefs || {}), [key]: vorher };
+      toast(err.message);
+    });
     return;
   }
   if ((n = hit('data-sw'))) {
     n.setAttribute('aria-checked', String(n.getAttribute('aria-checked') !== 'true'));
+    // Unter „Umwandeln" gilt ein Schalter sofort, wie überall sonst in den
+    // Einstellungen — vorher ging er beim Verlassen der Seite still verloren.
+    n.closest('#umwandlungform')?.requestSubmit();
     return;
   }
   if ((n = hit('data-textgroesse'))) {
@@ -7989,8 +8028,10 @@ app.addEventListener('click', async e => {
   if ((n = hit('data-scan'))) {
     try { await api.adminScan(n.dataset.scan); } catch (err) { return toast(err.message); }
     // Kein Warten mehr ins Blaue: der Takt holt den Stand, und die Zeile
-    // zeigt von selbst, wie weit es ist.
-    await load();
+    // zeigt von selbst, wie weit es ist. Nur die Liste, nicht die ganze
+    // Seite — ein halb ausgefülltes „Neue Bibliothek" bleibt stehen.
+    try { bibZeilenSetzen(await api.adminLibraries()); } catch { return load(); }
+    bibTaktAn();
     return;
   }
 
@@ -8027,10 +8068,19 @@ app.addEventListener('click', async e => {
     return load();
   }
   if ((n = hit('data-metaneu'))) {
+    // Alle Titel laufen noch einmal durch TMDb und stehen bis dahin unter
+    // „Wartet" — das soll kein Versehen sein. Von Hand Zugeordnetes bleibt.
+    const lib = (S.data?.libraries || []).find(x => x.id === n.dataset.metaneu);
+    if (!(await rueckfrage({ titel: tr('Metadaten von „{name}“ neu laden?', { name: lib?.name || '' }),
+      text: tr('Bobcine holt Poster, Beschreibungen und Zuordnung für alle {n} Titel noch einmal bei TMDb. Das kann eine Weile dauern; von Hand Zugeordnetes und selbst Bearbeitetes bleibt.', { n: lib?.count ?? '' }),
+      ja: tr('Neu laden') }))) return;
     try {
       const r = await api.adminMetadataReload(n.dataset.metaneu);
       toast(tr('{titel} Titel werden neu geholt — das kann dauern', { titel: r.titel }));
-    } catch (err) { toast(err.message); }
+    } catch (err) { return toast(err.message); }
+    // Gleich den Fortschritt zeigen, nicht erst nach dem nächsten Neuladen.
+    try { bibZeilenSetzen(await api.adminLibraries()); } catch {}
+    bibTaktAn();
     return;
   }
 
@@ -8058,8 +8108,15 @@ app.addEventListener('click', async e => {
   }
   if (hit('data-updjetzt') || hit('data-updtrotzdem')) {
     const trotzdem = !!hit('data-updtrotzdem');
+    if (S.updateLaeuft) return;
+    S.updateLaeuft = true;
     try {
       const r = await api.adminUpdateRun(trotzdem);
+      // Die Rückfrage ist beantwortet; ein zweiter Klick startete erneut.
+      const frage = document.getElementById('updfrage');
+      if (frage) frage.innerHTML = '';
+      app.querySelectorAll('[data-updjetzt]').forEach(b => { b.disabled = true; });
+      setTimeout(() => { S.updateLaeuft = false; }, 60000);
       toast(tr('Bobcine {nach} wird eingesetzt — gleich startet es neu', { nach: r.nach }));
       // Scheitert das Einsetzen (kein Paket, falsche Prüfsumme), startet
       // nichts neu — dann soll das nicht nur unten im Protokoll stehen.
@@ -8077,6 +8134,7 @@ app.addEventListener('click', async e => {
       };
       setTimeout(() => nachsehen(6), 2000);
     } catch (err) {
+      S.updateLaeuft = false;
       if (err.wiedergaben) return updateFrage(err.wiedergaben);
       toast(err.message);
     }
@@ -8173,14 +8231,17 @@ app.addEventListener('click', async e => {
     feld?.focus();
     return;
   }
-  if ((n = hit('data-meinstop'))) {
-    await api.stopMyPlayback(n.dataset.meinstop).catch(err => toast(err.message));
-    toast(tr('Wiedergabe beendet'));
-    return load();
-  }
-  if ((n = hit('data-kill'))) {
-    await api.adminStopSession(n.dataset.kill).catch(err => toast(err.message));
-    toast(tr('Wiedergabe beendet'));
+  if ((n = hit('data-meinstop')) || (n = hit('data-kill'))) {
+    // Die Kennungen gelten nur kurz (stream/live.go). Ist eine abgelaufen,
+    // die Liste neu holen statt „beendet" zu melden, was weiterläuft.
+    n.disabled = true;
+    try {
+      if (n.dataset.meinstop) await api.stopMyPlayback(n.dataset.meinstop);
+      else await api.adminStopSession(n.dataset.kill);
+      toast(tr('Wiedergabe beendet'));
+    } catch (err) {
+      toast(err.status === 404 ? tr('Die Liste war veraltet – sie ist jetzt neu geladen. Bitte noch einmal beenden.') : err.message);
+    }
     return load();
   }
   if ((n = hit('data-anspielen'))) {
@@ -8226,7 +8287,8 @@ app.addEventListener('click', async e => {
   if ((n = hit('data-fehlend-weg')) || (n = hit('data-fehlende-weg-alle'))) {
     const ids = n.dataset.fehlendWeg ? [n.dataset.fehlendWeg] : [];
     if (!await rueckfrage({ titel: ids.length ? tr('Fehlende Datei endgültig entfernen?') : tr('Alle fehlenden Dateien endgültig entfernen?'),
-      text: tr('Bobcine vergisst die Datei. Taucht sie wieder auf, wird sie neu eingelesen – das lässt sich nicht rückgängig machen.'),
+      text: ids.length ? tr('Bobcine vergisst die Datei. Taucht sie wieder auf, wird sie neu eingelesen – das lässt sich nicht rückgängig machen.')
+        : tr('Bobcine vergisst alle Dateien, die länger als einen Tag fehlen, samt Stand und Haken daran. Taucht eine wieder auf, wird sie neu eingelesen – das lässt sich nicht rückgängig machen.'),
       ja: tr('Endgültig entfernen'), gefaehrlich: true })) return;
     try { await api.call('/admin/cleanup/fehlende-entfernen', { method: 'POST', body: { fileIds: ids } }); toast(tr('Endgültig entfernt')); }
     catch (err) { toast(err.message); }
@@ -8302,7 +8364,7 @@ app.addEventListener('click', async e => {
   }
   if (hit('data-hwpruefen')) {
     try { await api.adminUmwandlungPruefen(); toast(tr('Die Hardware wird geprüft …')); } catch (err) { return toast(err.message); }
-    setTimeout(load, 6000);
+    nachherLaden(6000);
     return;
   }
   if ((n = hit('data-einladung-weg'))) {
@@ -8324,7 +8386,13 @@ app.addEventListener('click', async e => {
         ja: tr('Sichern') });
       if (!ok) return;
     }
+    // Gesperrt, bis die Sicherung fertig ist: Ein Doppelklick schöbe sonst
+    // ohne Rückfrage auch die ältere, vielleicht gute Sicherung hinaus.
+    if (S.sichertGerade) return;
+    S.sichertGerade = true;
+    app.querySelectorAll('[data-sichern]').forEach(b => { b.disabled = true; });
     try { await api.adminBackupNow(); toast(tr('Gesichert')); } catch (err) { toast(err.message); }
+    finally { S.sichertGerade = false; }
     return load();
   }
   if ((n = hit('data-wiederherstellen'))) {
@@ -8343,9 +8411,9 @@ app.addEventListener('click', async e => {
   }
   if ((n = hit('data-logf'))) { S.logFilter = n.dataset.logf; return load(); }
   if (hit('data-resolve')) {
-    await api.adminResolve().catch(err => toast(err.message));
+    try { await api.adminResolve(); } catch (err) { return toast(err.message); }
     toast(tr('Metadaten werden geholt …'));
-    setTimeout(load, 4000);
+    nachherLaden(4000);
     return;
   }
 });
@@ -8438,7 +8506,10 @@ async function formularAbschicken(e) {
     const an = name => f.querySelector(`[data-feld="${name}"]`)?.getAttribute('aria-checked') === 'true';
     const e = { trickplay: an('trickplay'), untertitelVorbereiten: an('untertitel'), vorspannErkennen: an('vorspann'),
       vorspannNurNachts: an('vorspann-nachts'), vobAutoUmpacken: an('vob'), vobOriginalBehalten: an('vob-original') };
-    if (!f.hardware.disabled) e.hardware = f.hardware.value;
+    // Nur eine geänderte Wahl mitschicken: Der Server prüft die Hardware-
+    // Umwandlung gegen die Plus-Lizenz — sonst scheiterte ohne Plus jedes
+    // Speichern, auch wenn nur ein Schalter umgelegt wurde.
+    if (!f.hardware.disabled && f.hardware.value !== (S.data?.hardware?.wahl || '')) e.hardware = f.hardware.value;
     try { S.data = await api.adminUmwandlungSetzen(e); toast(tr('Gespeichert')); return render(); }
     catch (err) { return toast(err.message); }
   }
@@ -8464,6 +8535,8 @@ async function formularAbschicken(e) {
   if (f.id === 'inviteform') {
     const fd = new FormData(f);
     const kind = fd.get('art') === 'kind';
+    // Wie beim Konto: ohne Bibliothek sähe das neue Profil nichts.
+    if (!fd.getAll('lib').length) return toast(tr('Mindestens eine Bibliothek – sonst sieht das neue Profil nichts.'));
     try {
       const inv = await api.adminInvite(fd.getAll('lib'), {}, 7,
         kind ? { kinderprofil: true, altersgrenze: Number(fd.get('alter')) } : {});
@@ -8506,7 +8579,7 @@ async function formularAbschicken(e) {
     const recht = fd.get('recht');
     const g = { name: fd.get('name'), verwaltung: recht === 'verwalten' || recht === 'voll', vollzugriff: recht === 'voll', libraries: fd.getAll('lib'),
       limits: { maxStreams: Number(fd.get('maxStreams')) || 2, maxAge: Number(fd.get('maxAge')), maxDownloads: Number(fd.get('maxDownloads')) || 0,
-        allowUnrated: !!fd.get('allowUnrated'), allowTranscode: !!fd.get('allowTranscode'), allowDownload: !!fd.get('allowDownload'), remoteQuality: '1080p' } };
+        allowUnrated: !!fd.get('allowUnrated'), allowTranscode: !!fd.get('allowTranscode'), allowDownload: !!fd.get('allowDownload'), remoteQuality: String(fd.get('remoteQuality') || '1080p') } };
     // Eine Gruppe ohne Bibliothek: Wer darin ist, sieht gar nichts –
     // früher ohne jeden Hinweis (ein Kind stand dann vor „Noch nichts da").
     if (!g.libraries.length && !(await rueckfrage({ titel: tr('Keine Bibliothek gewählt'),
@@ -8589,13 +8662,15 @@ async function formularAbschicken(e) {
   if (f.id === 'searchform') { const feld = $('#q'); feld?.blur(); return sucheEingabe(feld ? feld.value : S.query, true); }
 
   if (f.id === 'libform') {
-    try {
-      const lib = await api.adminAddLibrary(f.name.value.trim(), f.kind.value, f.path.value.trim());
-      await api.adminScan(lib.id);
-      f.reset();
-      toast(tr('Angelegt — wird jetzt eingelesen'));
-      return load();
-    } catch (err) { return toast(err.message); }
+    let lib;
+    try { lib = await api.adminAddLibrary(f.name.value.trim(), f.kind.value, f.path.value.trim()); }
+    catch (err) { return toast(err.message); }
+    // Angelegt ist angelegt — auch wenn das Einlesen nicht gleich startet,
+    // gehört die Bibliothek in die Liste (sonst: „Ordner gehört schon …").
+    f.reset();
+    try { await api.adminScan(lib.id); toast(tr('Angelegt — wird jetzt eingelesen')); }
+    catch (err) { toast(tr('Angelegt, aber das Einlesen startete nicht: {fehler}', { fehler: err.message })); }
+    return load();
   }
 
   if (f.id === 'reiheform') {
@@ -8716,7 +8791,15 @@ app.addEventListener('change', async e => {
     try {
       await api.adminSetLibrary(id, { intervalMin: fest ? 1440 : Number(wahl.value), scanAt: fest ? uhr.value : '' });
       toast(fest ? tr('Bobcine sieht täglich um {value} nach', { value: uhr.value }) : Number(wahl.value) ? tr('Bobcine sieht von selbst nach') : tr('Nur noch auf Knopfdruck'));
-    } catch (err) { toast(err.message); }
+      const l = (S.data?.libraries || []).find(x => x.id === id);
+      if (l) { l.intervalMin = fest ? 1440 : Number(wahl.value); l.scanAt = fest ? uhr.value : ''; }
+    } catch (err) {
+      // Nicht gespeichert: die Zeile wieder mit dem gültigen Takt zeigen.
+      toast(err.message);
+      const l = (S.data?.libraries || []).find(x => x.id === id);
+      const zeile = z.closest('[data-lib]');
+      if (l && zeile) { const neu = bibZeile(l); zeile.innerHTML = neu; bibGemalt.set(l.id, neu); }
+    }
   }
 });
 
@@ -9108,6 +9191,16 @@ async function formularGesperrt(f, arbeit) {
     catch (e) {
       if (e?.message) letzterFehlerText = e.message;
       if (e instanceof ApiError && e.status === 401 && S.me && !String(pfad).startsWith('/admin/unlock')) sitzungAbgelaufen();
+      // Die Verwaltungssperre ist abgelaufen, während man auf einer Seite
+      // stand: Klicks zeigten sonst nur „gesperrt", ohne Weg zum Entsperren.
+      // load() leitet selbst um; dann steht S.view schon auf adminUnlock.
+      if (e instanceof ApiError && e.sperre) {
+        setTimeout(() => {
+          if (S.view === 'adminUnlock' || !ADMIN_VIEWS.includes(S.view)) return;
+          S.sperre = { art: e.sperre, zurueck: S.view, id: S.id };
+          go('adminUnlock', { ersetzen: true });
+        }, 0);
+      }
       throw e;
     }
   };

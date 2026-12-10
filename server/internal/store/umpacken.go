@@ -47,22 +47,18 @@ func (s *Store) DateienMitEndung(ctx context.Context, endungen []string, itemID 
 	if len(endungen) == 0 {
 		return nil, nil
 	}
-	var bed []string
-	var args []any
+	// Die Endung prüft Go, nicht SQLite: 27 Mal lower(substr(…)) je Datei
+	// kostete auf dem NAS bei 40 000 Dateien fast eine Sekunde.
+	passt := map[string]bool{}
 	for _, e := range endungen {
-		e = strings.ToLower(e)
-		// substr mit negativem Anfang: die letzten n Zeichen. Pfade sind
-		// UTF-8, die Endungen ASCII — gezählt wird in Zeichen, das passt.
-		bed = append(bed, `lower(substr(f.path, ?)) = ?`)
-		args = append(args, -len(e), e)
+		passt[strings.ToLower(e)] = true
 	}
+	var args []any
 	q := `SELECT f.id, f.item_id, i.library_id, f.path, f.size_bytes, i.kind, i.title,
 	             COALESCE(i.year,0), COALESCE(i.season_no,0), COALESCE(i.episode_no,0), f.part_no,
-	             COALESCE((SELECT sr.title FROM item st JOIN item sr ON sr.id = st.parent_id
-	                        WHERE i.kind = 'episode' AND st.id = i.parent_id), '')
+	             i.parent_id
 	        FROM media_file f JOIN item i ON i.id = f.item_id
-	       WHERE f.missing_since IS NULL AND COALESCE(f.defekt,'') = ''
-	         AND (` + strings.Join(bed, " OR ") + `)`
+	       WHERE f.missing_since IS NULL AND (f.defekt IS NULL OR f.defekt = '')`
 	if itemID != "" {
 		q += ` AND (i.id = ? OR i.parent_id = ?
 		           OR i.parent_id IN (SELECT st.id FROM item st WHERE st.parent_id = ?))`
@@ -75,15 +71,77 @@ func (s *Store) DateienMitEndung(ctx context.Context, endungen []string, itemID 
 	}
 	defer rows.Close()
 	var out []EndungDatei
+	staffeln := map[string]bool{}
+	var eltern []string
 	for rows.Next() {
 		var d EndungDatei
+		var parent sql.NullString
 		if err := rows.Scan(&d.FileID, &d.ItemID, &d.LibraryID, &d.Pfad, &d.Groesse, &d.Kind, &d.Titel,
-			&d.Jahr, &d.Staffel, &d.Folge, &d.PartNo, &d.Serie); err != nil {
+			&d.Jahr, &d.Staffel, &d.Folge, &d.PartNo, &parent); err != nil {
 			return nil, err
+		}
+		if !passt[endungVon(d.Pfad, passt)] {
+			continue
+		}
+		if d.Kind == "episode" && parent.Valid {
+			d.Serie = parent.String // vorerst die Staffel, unten ersetzt
+			if !staffeln[parent.String] {
+				staffeln[parent.String] = true
+				eltern = append(eltern, parent.String)
+			}
 		}
 		out = append(out, d)
 	}
-	return out, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	rows.Close()
+	// Serientitel je Staffel in einem Rutsch statt einer Unterabfrage je Folge.
+	serie := map[string]string{}
+	for len(eltern) > 0 {
+		n := min(len(eltern), 500)
+		teil := eltern[:n]
+		eltern = eltern[n:]
+		a := make([]any, len(teil))
+		for i, id := range teil {
+			a[i] = id
+		}
+		r, err := s.db.QueryContext(ctx, `SELECT st.id, sr.title FROM item st JOIN item sr ON sr.id = st.parent_id
+		   WHERE st.id IN (?`+strings.Repeat(",?", n-1)+`)`, a...)
+		if err != nil {
+			return nil, err
+		}
+		for r.Next() {
+			var id, t string
+			if err := r.Scan(&id, &t); err != nil {
+				r.Close()
+				return nil, err
+			}
+			serie[id] = t
+		}
+		r.Close()
+		if err := r.Err(); err != nil {
+			return nil, err
+		}
+	}
+	for i := range out {
+		if out[i].Serie != "" {
+			out[i].Serie = serie[out[i].Serie]
+		}
+	}
+	return out, nil
+}
+
+// endungVon: die längste der gesuchten Endungen, auf die der Pfad endet
+// („.dvr-ms" hat zwei Punkte), klein geschrieben; "" ohne Treffer.
+func endungVon(pfad string, passt map[string]bool) string {
+	klein := strings.ToLower(pfad[max(0, len(pfad)-8):])
+	for i := 0; i < len(klein); i++ {
+		if klein[i] == '.' && passt[klein[i:]] {
+			return klein[i:]
+		}
+	}
+	return ""
 }
 
 // ErrDateiVeraendert: Die Datei steht nicht mehr so in der Datenbank wie
