@@ -9,7 +9,10 @@ package store
 // Zuordnung: was die Verwaltung über nicht erkannte Titel braucht und was
 // das Übernehmen der Zuordnungen aus Emby liest.
 
-import "context"
+import (
+	"context"
+	"time"
+)
 
 // NichtErkannteZuruecksetzen stellt nicht erkannte Filme und Serien
 // wieder auf „ausstehend" — nach einer besseren Zuordnung sollen sie
@@ -80,4 +83,18 @@ func (s *Store) ZuordnungsZustaende(ctx context.Context) (map[string]string, err
 		out[id] = z
 	}
 	return out, rows.Err()
+}
+
+// SoBehalten: Ein Film oder eine Serie, die TMDb nicht kennt
+// („Heimatkrimi" vom BR gibt es nur bei TheTVDB, „Tiger Girl - Die Serie"
+// nirgends als Serie), bleibt mit dem Namen aus dem Ordner — samt Staffeln
+// und Folgen gilt er als von Hand zugeordnet. Damit fällt er aus „Ohne
+// Treffer", kein Durchlauf sucht ihn wieder, und Bild und Beschreibung
+// lassen sich unter „Bearbeiten" selbst setzen. Neu laden oder Zuweisen
+// geht danach wie bei jedem anderen Titel.
+func (s *Store) SoBehalten(ctx context.Context, id string) error {
+	_, err := s.db.ExecContext(ctx,
+		`UPDATE item SET match_state = 'manual', updated_at = ?2
+		  WHERE id IN (`+titelUndKinder+`) AND match_state IN ('unmatched','pending')`, id, time.Now().Unix())
+	return err
 }

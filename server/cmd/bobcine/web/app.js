@@ -7111,6 +7111,8 @@ function viewCleanup() {
         <div style="display:flex;gap:8px;flex:none;flex-wrap:wrap">
           <button class="btn btn-pill btn-pill--fill zeilen-knopf" data-zuo-suchen="${esc(i.id)}" data-titel="${esc(i.title)}">${tr('Suchen …')}</button>
           <button class="btn btn-pill btn-pill--fill zeilen-knopf" data-zuo-id="${esc(i.id)}">${tr('ID eingeben …')}</button>
+          ${i.matchState === 'unmatched' ? `<button class="btn btn-pill btn-pill--fill zeilen-knopf" data-zuo-behalten="${esc(i.id)}" data-titel="${esc(i.title)}"
+            title="${esc(tr('Für Titel, die TMDb nicht kennt: Name aus dem Ordner behalten, Bild und Beschreibung unter „Bearbeiten“ selbst setzen.'))}">${tr('So behalten')}</button>` : ''}
           <button class="btn btn-pill btn-pill--fill zeilen-knopf" data-go="detail" data-id="${esc(i.id)}">${tr('Öffnen')}</button>
         </div>
       </div>
@@ -7224,7 +7226,7 @@ function viewCleanup() {
         ${voll() ? `<button class="btn btn-pill btn-pill--fill btn-pill--gefahr zeilen-knopf" data-fehlende-weg-alle>${tr('Alle entfernen, die länger als einen Tag fehlen')}</button>` : ''}</div></section>` : ''}
     ${unmatched ? `<section style="margin-top:22px"><div class="section-h">${tr('Nicht erkannt · {n}', { n: nUnmatched })}</div>
       <div class="group group--inset">${unmatched}</div>
-      <p class="t-caption c-2" style="margin:8px 16px 0;line-height:1.5">${tr('Hier war die Zuordnung zu unsicher. Lieber nichts als der falsche Film. „Suchen“ sucht frei bei TMDb, „ID eingeben“ nimmt eine IMDb-, TMDb- oder TheTVDB-Kennung oder einen Link. Zugewiesenes gilt als von Hand zugeordnet und bleibt so.')}
+      <p class="t-caption c-2" style="margin:8px 16px 0;line-height:1.5">${tr('Hier war die Zuordnung zu unsicher. Lieber nichts als der falsche Film. „Suchen“ sucht frei bei TMDb, „ID eingeben“ nimmt eine IMDb-, TMDb- oder TheTVDB-Kennung oder einen Link. Zugewiesenes gilt als von Hand zugeordnet und bleibt so. Kennt TMDb einen Titel gar nicht, behält „So behalten“ den Namen aus dem Ordner.')}
         ${tr('Tipp: Eine Kennung im Ordner- oder Dateinamen, etwa „Matrix (1999) {imdb-tt0133093}“, ordnet beim nächsten Durchlauf ohne Suche zu.')}</p>
       <div style="margin:10px 16px 0"><button class="btn btn-pill btn-pill--fill zeilen-knopf" data-fk-uebernahme>${tr('Zuordnungen aus Emby oder Jellyfin übernehmen …')}</button></div></section>` : ''}
     ${ausstehend ? `<section style="margin-top:22px"><div class="section-h">${tr('Wartet auf die Zuordnung · {n}', { n: nAusstehend })}</div>
@@ -8000,6 +8002,15 @@ app.addEventListener('click', async e => {
   if ((n = hit('data-zuweisen'))) return zuweisenPanel(n.dataset.zuweisen, S.data?.item?.title || '');
   if ((n = hit('data-zuo-suchen'))) return zuweisenPanel(n.dataset.zuoSuchen, n.dataset.titel || '');
   if ((n = hit('data-zuo-id'))) return zuweisenPanel(n.dataset.zuoId, '', 'id');
+  if ((n = hit('data-zuo-behalten'))) {
+    // Kein Rückfragen: Es ändert nur den Zustand, nichts geht verloren —
+    // Zuweisen geht danach jederzeit über die Titelseite.
+    n.disabled = true;
+    try { await api.call(`/admin/items/${encodeURIComponent(n.dataset.zuoBehalten)}/metadata/behalten`, { method: 'POST' }); }
+    catch (err) { n.disabled = false; return toast(err.message); }
+    toast(tr('„{titel}“ bleibt so – Bild und Beschreibung unter „Bearbeiten“', { titel: n.dataset.titel || '' }));
+    return load();
+  }
   if ((n = hit('data-kennung-merken'))) {
     const box = zuweisenBox(n.dataset.kennungMerken)?.querySelector('[data-treffer-box]');
     try { await api.adminItemKennung(n.dataset.kennungMerken, n.dataset.q || ''); }

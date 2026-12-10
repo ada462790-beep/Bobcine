@@ -165,6 +165,26 @@ func (s *Server) adminTitelZuweisen(w http.ResponseWriter, r *http.Request) {
 	ok(w, neu)
 }
 
+// adminSoBehalten: Film oder Serie ohne Treffer bei TMDb so behalten, wie
+// er ist (store.SoBehalten) — für Titel, die TMDb schlicht nicht kennt.
+func (s *Server) adminSoBehalten(w http.ResponseWriter, r *http.Request) {
+	it, err := s.visibleItem(r, r.PathValue("id")) // nur in Mediatheken, die man verwalten darf
+	if err != nil {
+		failErr(w, err)
+		return
+	}
+	if it.Kind != "movie" && it.Kind != "series" {
+		fail(w, http.StatusBadRequest, "zuweisen geht für filme und serien")
+		return
+	}
+	if err := s.st.SoBehalten(r.Context(), it.ID); err != nil {
+		failErr(w, err)
+		return
+	}
+	meta.GrundVergessen(it.ID)
+	w.WriteHeader(http.StatusNoContent)
+}
+
 // kennungFehler beantwortet die Fehler beim Zuweisen über eine Kennung
 // oder einen Link mit einem Satz, der sagt, was zu tun ist. false: kein
 // solcher Fehler.

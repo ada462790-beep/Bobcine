@@ -311,6 +311,7 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("POST /api/v1/admin/items/{id}/metadata/reload", admin(s.adminTitelNeu))
 	mux.Handle("GET /api/v1/admin/items/{id}/metadata/search", admin(s.adminTitelSuchen))
 	mux.Handle("POST /api/v1/admin/items/{id}/metadata/assign", admin(s.adminTitelZuweisen))
+	mux.Handle("POST /api/v1/admin/items/{id}/metadata/behalten", admin(s.adminSoBehalten))
 	mux.Handle("PUT /api/v1/admin/items/{id}/intro", admin(s.adminVorspannSetzen))
 	mux.Handle("DELETE /api/v1/admin/items/{id}/intro", admin(s.adminVorspannLoeschen))
 	mux.Handle("PUT /api/v1/admin/items/{id}/abspann", admin(s.adminAbspannSetzen))

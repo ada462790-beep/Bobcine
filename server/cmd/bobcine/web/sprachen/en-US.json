@@ -631,7 +631,6 @@
   "other": "There are {n} video files here and in the subfolders."
  },
  "Hier und in den Unterordnern liegen über 200 Videodateien.": "There are more than 200 video files here and in the subfolders.",
- "Hier war die Zuordnung zu unsicher. Lieber nichts als der falsche Film. „Suchen“ sucht frei bei TMDb, „ID eingeben“ nimmt eine IMDb-, TMDb- oder TheTVDB-Kennung oder einen Link. Zugewiesenes gilt als von Hand zugeordnet und bleibt so.": "The match was too uncertain here. Better nothing than the wrong movie. “Search” searches TMDb freely, “Enter ID” takes an IMDb, TMDb or TheTVDB ID or a link. Whatever you assign counts as matched by hand and stays that way.",
  "Hinter den Kulissen": "Behind the scenes",
  "Hintergrund": "Backdrop",
  "Hintergrund gesetzt und gesperrt.": "Backdrop set and locked.",
@@ -1977,5 +1976,9 @@
  "{n} alte Einträge ausgetragen": "{n} old entries cleared",
  "Aus „Weiterschauen“ entfernen": "Remove from Continue Watching",
  "{titel} aus „Weiterschauen“ entfernen": "Remove {titel} from Continue Watching",
- "„{titel}“ aus „Weiterschauen“ entfernt": "Removed “{titel}” from Continue Watching"
+ "„{titel}“ aus „Weiterschauen“ entfernt": "Removed “{titel}” from Continue Watching",
+ "Hier war die Zuordnung zu unsicher. Lieber nichts als der falsche Film. „Suchen“ sucht frei bei TMDb, „ID eingeben“ nimmt eine IMDb-, TMDb- oder TheTVDB-Kennung oder einen Link. Zugewiesenes gilt als von Hand zugeordnet und bleibt so. Kennt TMDb einen Titel gar nicht, behält „So behalten“ den Namen aus dem Ordner.": "The match was too uncertain here. Better nothing than the wrong movie. “Search” searches TMDb freely, “Enter ID” takes an IMDb, TMDb or TheTVDB ID or a link. Whatever you assign counts as matched by hand and stays that way. If TMDb doesn’t know a title at all, “Keep as is” keeps the folder name.",
+ "So behalten": "Keep as is",
+ "Für Titel, die TMDb nicht kennt: Name aus dem Ordner behalten, Bild und Beschreibung unter „Bearbeiten“ selbst setzen.": "For titles TMDb doesn’t know: keep the folder name, set the picture and description yourself under “Edit”.",
+ "„{titel}“ bleibt so – Bild und Beschreibung unter „Bearbeiten“": "“{titel}” is kept as is – picture and description under “Edit”"
 }

@@ -63,7 +63,6 @@
  "Aus den Favoriten entfernt": "Removed from Favourites",
  "Wo deine Filme und Serien liegen": "Where your films and programmes are stored",
  "Gesehen, Weiterschauen, Favoriten, Bewertungen, Zuordnungen": "Watched, Continue Watching, favourites, ratings, matches",
- "Hier war die Zuordnung zu unsicher. Lieber nichts als der falsche Film. „Suchen“ sucht frei bei TMDb, „ID eingeben“ nimmt eine IMDb-, TMDb- oder TheTVDB-Kennung oder einen Link. Zugewiesenes gilt als von Hand zugeordnet und bleibt so.": "The match was too uncertain here. Better nothing than the wrong film. “Search” searches TMDb freely, “Enter ID” takes an IMDb, TMDb or TheTVDB ID or a link. Whatever you assign counts as matched by hand and stays that way.",
  "Kein Treffer passt gut genug — lieber nichts als der falsche Film.": "No result fits well enough — better nothing than the wrong film.",
  "Ordner wie „Extras“, „Trailers“, „Featurettes“ liest Bobcine nicht als Filme ein.": "Bobcine doesn’t read folders like “Extras”, “Trailers”, “Featurettes” as films.",
  "Der Name endet auf „-trailer“, „-sample“, „-featurette“ … oder ist nur „sample“. Heisst ein Film wirklich so, die Datei umbenennen.": "The name ends in “-trailer”, “-sample”, “-featurette” … or is just “sample”. If a film really has that name, rename the file.",
@@ -99,5 +98,6 @@
  "Bobcine ist proprietäre Software: Du darfst die Programme für dich und deinen Haushalt benutzen, aber nicht kopieren, verändern oder weitergeben. Die genauen Bedingungen stehen in der Lizenz.": "Bobcine is proprietary software: you may use the programs for yourself and your household, but not copy, modify or redistribute them. The exact terms are in the licence.",
  "Die vollständige Liste mit Lizenzen öffnet „Drittsoftware“ unter „Über Bobcine“.": "“Third-party software” under “About Bobcine” opens the full list with licences.",
  "Lizenzschlüssel": "Licence key",
- "Beim automatischen Verlängern schickt Bobcine nur die Lizenz-ID an bobcine.com – höchstens einmal am Tag und nur in der letzten Woche vor dem Ablauf.": "When renewing automatically, Bobcine sends only the licence ID to bobcine.com – at most once a day and only in the last week before it expires."
+ "Beim automatischen Verlängern schickt Bobcine nur die Lizenz-ID an bobcine.com – höchstens einmal am Tag und nur in der letzten Woche vor dem Ablauf.": "When renewing automatically, Bobcine sends only the licence ID to bobcine.com – at most once a day and only in the last week before it expires.",
+ "Hier war die Zuordnung zu unsicher. Lieber nichts als der falsche Film. „Suchen“ sucht frei bei TMDb, „ID eingeben“ nimmt eine IMDb-, TMDb- oder TheTVDB-Kennung oder einen Link. Zugewiesenes gilt als von Hand zugeordnet und bleibt so. Kennt TMDb einen Titel gar nicht, behält „So behalten“ den Namen aus dem Ordner.": "The match was too uncertain here. Better nothing than the wrong film. “Search” searches TMDb freely, “Enter ID” takes an IMDb, TMDb or TheTVDB ID or a link. Whatever you assign counts as matched by hand and stays that way. If TMDb doesn’t know a title at all, “Keep as is” keeps the folder name."
 }

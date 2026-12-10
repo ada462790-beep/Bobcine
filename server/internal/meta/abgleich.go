@@ -454,6 +454,10 @@ func grundVergessen(itemID string) {
 	gruende.Unlock()
 }
 
+// GrundVergessen: Der Titel ist erledigt (etwa „So behalten") — sein
+// gemerkter Grund gilt nicht mehr.
+func GrundVergessen(itemID string) { grundVergessen(itemID) }
+
 // GrundZu sagt, warum ein Titel nicht zugeordnet ist (ok=false: unbekannt,
 // etwa seit dem Neustart nicht mehr geprüft).
 func GrundZu(itemID string) (Grund, bool) {
