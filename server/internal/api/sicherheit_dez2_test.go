@@ -1,3 +1,9 @@
+// Bobcine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobcine-Autoren. Alle Rechte vorbehalten.
+//
+// Proprietär – siehe LICENSE.
+// SPDX-License-Identifier: LicenseRef-Bobcine-Proprietary
+
 package api
 
 import (
