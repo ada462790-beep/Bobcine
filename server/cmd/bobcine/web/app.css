@@ -267,7 +267,15 @@ button.row:hover, .orow-link:focus-visible { background:rgba(255,255,255,.05) }
           transition:background-color .2s var(--ease), color .2s var(--ease) }
 .nav-zu:hover { background:var(--fill); color:var(--label) }
 .nav-zu svg { transition:transform .35s var(--ease) }
-.sidebar--zu .sidebar-mark { display:none }
+/* Das Zeichen neben dem Namen, ein Klick führt zur Startseite. Zugeklappt
+   bleibt nur das Zeichen, der Pfeil steht darunter. */
+.sidebar-mark { display:flex; align-items:center; gap:9px; flex:1; min-width:0;
+                color:var(--label); text-decoration:none; border-radius:12px }
+.sidebar-mark:focus-visible { outline:2px solid var(--accent, #5AA0FF); outline-offset:2px }
+.sidebar-logo { flex:none; width:24px; height:24px; border-radius:6px; display:block }
+.sidebar--zu .sidebar-top { flex-direction:column; gap:6px }
+.sidebar--zu .sidebar-mark { flex:none; padding:8px; justify-content:center }
+.sidebar--zu .sidebar-mark span { display:none }
 .sidebar--zu .nav-zu { margin:0 auto }
 .sidebar--zu .nav-zu svg { transform:rotate(180deg) }
 @media (prefers-reduced-motion:reduce) { .nav-zu svg { transition:none } }

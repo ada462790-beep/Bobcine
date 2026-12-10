@@ -769,7 +769,7 @@ function sidebar() {
   return `<aside class="sidebar glass glass--regular ${S.navZu ? 'sidebar--zu' : 'is-open'}"
     aria-label="${tr('Navigation')}">
     <div class="sidebar-top">
-      <div class="sidebar-mark">Bobcine</div>
+      <a href="${adresseFuer('home') || '#'}" class="sidebar-mark" data-go="home" aria-label="${tr('Bobcine – Startseite')}"><img class="sidebar-logo" src="/favicon.svg" alt="" width="24" height="24"><span>Bobcine</span></a>
       <button class="nav-zu" data-navzu aria-expanded="${!S.navZu}"
         aria-label="${S.navZu ? tr('Navigation aufklappen') : tr('Navigation zuklappen')}"
         title="${S.navZu ? tr('Aufklappen') : tr('Zuklappen')}">${svg(I.back, 18, 2)}</button>
