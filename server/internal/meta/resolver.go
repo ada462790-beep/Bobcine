@@ -23,6 +23,7 @@ import (
 	"time"
 
 	"bobcine/internal/ablage"
+	"bobcine/internal/lokal"
 	"bobcine/internal/store"
 )
 
@@ -588,11 +589,6 @@ func (r *Resolver) ReihenBilderHolen(ctx context.Context) {
 // es die Datei gab — nach dem Zuweisen eines anderen Films trug die neue
 // Hauptrolle dann das Gesicht der alten.
 func (r *Resolver) saveCast(ctx context.Context, itemID string, c *Candidate) {
-	// Die Besetzung aus der NFO bleibt, wenn NFO-Werte vorgehen (Vorgabe):
-	// Wer sie in Emby gepflegt hat, will sie behalten.
-	if n := r.nfoZu(ctx, itemID); n != nil && len(n.Besetzung) > 0 && NFOBevorzugt(ctx, r.st) {
-		return
-	}
 	leute := make([]store.Person, 0, len(c.Cast))
 	for _, p := range c.Cast {
 		person := store.Person{Name: p.Name, Rolle: p.Rolle}
@@ -606,6 +602,16 @@ func (r *Resolver) saveCast(ctx context.Context, itemID string, c *Candidate) {
 		}
 		leute = append(leute, person)
 	}
+	// Mit NFO: Früher blieb deren Besetzung unverändert stehen, wenn NFO-
+	// Werte vorgehen — samt ihrer Reihenfolge (die Hauptrolle irgendwo
+	// zwischen „Henchman #1" und „Thug") und ohne Bilder, weil die NFO nur
+	// Adressen im Netz nennt. Jetzt geben die Hauptrollen von TMDb die
+	// Reihenfolge und die Gesichter vor; wer nur in der NFO steht, kommt
+	// dahinter und behält sein Bild aus der Sammlung (.actors).
+	if n := r.nfoZu(ctx, itemID); n != nil && len(n.Besetzung) > 0 && NFOBevorzugt(ctx, r.st) {
+		alt, _ := r.st.Besetzung(ctx, itemID)
+		leute = BesetzungZusammen(leute, n.Besetzung, alt)
+	}
 	// Keine Besetzung heisst hier meist nur: die Suche brachte keine mit.
 	// Leeren tut das Zuweisen ausdrücklich (besetzungLeeren).
 	if len(leute) == 0 {
@@ -615,6 +621,59 @@ func (r *Resolver) saveCast(ctx context.Context, itemID string, c *Candidate) {
 		return
 	}
 	r.alteCastBilderWeg(ctx, itemID)
+}
+
+// besetzungHoechstens: so viele Personen stehen höchstens an einem Titel
+// (wie beim Lesen der NFO im Scanner).
+const besetzungHoechstens = 30
+
+// BesetzungZusammen legt die Besetzung von TMDb (Reihenfolge, Bilder) und
+// die aus der NFO zusammen: erst alle von TMDb — mit der Rolle aus der NFO,
+// wo TMDb keine kennt —, dann die übrigen aus der NFO in deren
+// Reihenfolge, mit ihrem bisherigen Bild (alt, nach Namen). Ohne TMDb
+// bleibt die NFO, wie sie ist.
+func BesetzungZusammen(tmdb []store.Person, nfo []lokal.NFOPerson, alt []store.Person) []store.Person {
+	schluessel := func(s string) string { return strings.ToLower(strings.Join(strings.Fields(s), " ")) }
+	altBild := map[string]string{}
+	for _, p := range alt {
+		if p.Bild != "" {
+			altBild[schluessel(p.Name)] = p.Bild
+		}
+	}
+	nfoRolle := map[string]string{}
+	for _, p := range nfo {
+		if p.Rolle != "" {
+			nfoRolle[schluessel(p.Name)] = p.Rolle
+		}
+	}
+	out := make([]store.Person, 0, min(besetzungHoechstens, len(tmdb)+len(nfo)))
+	dabei := map[string]bool{}
+	for _, p := range tmdb {
+		k := schluessel(p.Name)
+		if k == "" || dabei[k] {
+			continue
+		}
+		if p.Rolle == "" {
+			p.Rolle = nfoRolle[k]
+		}
+		if p.Bild == "" {
+			p.Bild = altBild[k]
+		}
+		dabei[k] = true
+		out = append(out, p)
+	}
+	for _, p := range nfo {
+		if len(out) >= besetzungHoechstens {
+			break
+		}
+		k := schluessel(p.Name)
+		if k == "" || dabei[k] {
+			continue
+		}
+		dabei[k] = true
+		out = append(out, store.Person{Name: p.Name, Rolle: p.Rolle, Bild: altBild[k]})
+	}
+	return out
 }
 
 // besetzungLeeren: Beim Zuweisen eines Eintrags, zu dem TMDb niemanden

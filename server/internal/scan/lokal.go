@@ -364,8 +364,17 @@ func (l *lokalLauf) besetzung(ctx context.Context, id string, n *lokal.NFO, nfoO
 		return
 	}
 	st := l.s.st
-	if !angewendet {
-		if alt, err := st.Besetzung(ctx, id); err != nil || len(alt) > 0 {
+	if alt, err := st.Besetzung(ctx, id); err != nil {
+		return
+	} else if len(alt) > 0 {
+		if !angewendet {
+			return
+		}
+		// Bei TMDb zugeordnet: Die Besetzung legen die Metadaten aus TMDb
+		// und NFO zusammen (meta.BesetzungZusammen — Reihenfolge und Bilder
+		// der Hauptrollen von TMDb). Der Durchlauf schriebe sonst jede
+		// Nacht wieder die NFO allein darüber.
+		if src, _ := st.SourceID(ctx, id, "tmdb"); src != "" {
 			return
 		}
 	}

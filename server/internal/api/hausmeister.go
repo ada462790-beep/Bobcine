@@ -213,6 +213,9 @@ func (s *Server) nachholen(ctx context.Context) {
 	m.TomatenNachholen(ctx, 300)
 	// Poster, deren Download scheiterte, beim nächsten Mal nachholen.
 	m.PosterNachholen(ctx, 100)
+	// Besetzung nur aus der NFO (ohne Bilder, falsche Reihenfolge): mit
+	// TMDb zusammenlegen — einige hundert je Lauf, bis alle durch sind.
+	m.BesetzungNachholen(ctx, 400)
 }
 
 func (s *Server) durchlaufGesperrt(ctx context.Context, lib store.Library, vonSelbst bool) {
