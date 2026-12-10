@@ -541,6 +541,10 @@ func (s *Server) withCommonHeaders(next http.Handler) http.Handler {
 		h.Set("Referrer-Policy", "no-referrer")
 		h.Set("X-Frame-Options", "DENY")
 		h.Set("Cross-Origin-Resource-Policy", "same-origin")
+		// Die laufende Fassung (steht ohnehin in /hello): Eine offene Seite
+		// merkt daran nach einem Update, dass sie ein altes Programm zeigt,
+		// und lädt neu — ohne eigene Nachfrage.
+		h.Set("X-Bobcine-Version", s.version)
 		// Vor der Anmeldung: Sprache des Geräts oder des Servers.
 		// requireAuth ersetzt sie durch die des Profils.
 		h.Set(kopfSprache, s.anfrageSprache(r))

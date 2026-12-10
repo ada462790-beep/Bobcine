@@ -1991,5 +1991,9 @@
  "Neu laden": "Reload",
  "Umbenannte jetzt austragen": "Remove renamed entries now",
  "Warum nicht:": "Why not:",
- "Meist fehlt das Gerät im Container (devices: /dev/dri) oder der Treiber passt nicht zum Prozessor.": "Usually the device isn’t passed into the container (devices: /dev/dri) or the driver doesn’t match the processor."
+ "Meist fehlt das Gerät im Container (devices: /dev/dri) oder der Treiber passt nicht zum Prozessor.": "Usually the device isn’t passed into the container (devices: /dev/dri) or the driver doesn’t match the processor.",
+ "Bobcine {version} ist installiert – nach dem Film neu laden": "Bobcine {version} is installed – reload after the film",
+ "Jetzt neu laden": "Reload now",
+ "Bobcine {version} ist installiert – die Seite lädt neu": "Bobcine {version} is installed – reloading the page",
+ "Als Serie gibt es das bei TMDb nicht. Die Serie bekommt Bild, Beschreibung und Besetzung dieses Films; die Folgen behalten ihre Namen.": "TMDb doesn’t have this as a series. The series gets this film’s picture, description and cast; the episodes keep their names."
 }

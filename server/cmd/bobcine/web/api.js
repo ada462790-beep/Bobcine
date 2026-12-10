@@ -146,6 +146,13 @@ export const api = {
     }
     // Die Verbindung steht: liegen gebliebene Stände gleich nachreichen.
     if (ausgangOffen) setTimeout(() => this.standNachreichen(), 0);
+    // Läuft auf dem Server inzwischen eine andere Fassung (Update), zeigt
+    // diese Seite ein altes Programm — app.js lädt dann neu.
+    const fassung = res.headers.get('X-Bobcine-Version');
+    if (fassung && this.fassung && fassung !== this.fassung && !this.fassungGemeldet) {
+      this.fassungGemeldet = true;
+      window.dispatchEvent(new CustomEvent('bobcine-neue-fassung', { detail: fassung }));
+    }
 
     if (res.status === 401) {
       // Ein falscher PIN oder ein falsches Passwort ist auch 401 — aber

@@ -44,6 +44,12 @@ var lokalTabellen = []string{
 	   mtime   INTEGER NOT NULL,
 	   groesse INTEGER NOT NULL,
 	   PRIMARY KEY (item_id, art))`,
+	// Eine Serie mit den Angaben eines Films (meta/film_als_serie.go): die
+	// TMDb-Kennung des Films. Nicht in item.tmdb_id — darüber suchten die
+	// Folgen und das Nachholen der Serien eine Serie, die es nicht gibt.
+	`CREATE TABLE IF NOT EXISTS film_fuer_serie (
+	   item_id TEXT PRIMARY KEY REFERENCES item(id) ON DELETE CASCADE,
+	   tmdb    TEXT NOT NULL)`,
 }
 
 // zusatzNachruesten: Stand 17 (store.go). special und jahre an

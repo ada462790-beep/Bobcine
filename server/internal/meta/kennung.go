@@ -114,7 +114,8 @@ func (r *Resolver) TMDbKennungZu(ctx context.Context, kind string, e Eingabe) (s
 	case "tmdb":
 		if e.Art != "" && e.Art != art {
 			if art == "tv" {
-				return "", ErrFilmLinkBeiSerie
+				// Ein Film für eine Serie: geht (film_als_serie.go).
+				return filmPraefix + e.ID, nil
 			}
 			return "", ErrSerienLinkBeiFilm
 		}
@@ -137,6 +138,11 @@ func (r *Resolver) TMDbKennungZu(ctx context.Context, kind string, e Eingabe) (s
 		ids := filme
 		if art == "tv" {
 			ids = serien
+			// Die Kennung nennt keine Serie, aber einen Film („Tiger Girl"
+			// gibt es bei IMDb nur als Film): dessen Angaben für die Serie.
+			if len(ids) == 0 && len(filme) > 0 {
+				return filmPraefix + filme[0], nil
+			}
 		}
 		if len(ids) == 0 {
 			return "", ErrKennungUnbekannt
@@ -158,9 +164,15 @@ func (r *Resolver) direkterTreffer(ctx context.Context, kind, s string) (*Candid
 		return nil, true, err
 	}
 	var c *Candidate
-	if kind == "series" {
+	switch {
+	case kind == "series" && FilmFuerSerie(id):
+		c, err = r.tmdb.Details(ctx, strings.TrimPrefix(id, filmPraefix))
+		if err == nil {
+			c.SourceID = id
+		}
+	case kind == "series":
 		c, err = r.tmdb.SeriesDetails(ctx, id)
-	} else {
+	default:
 		c, err = r.tmdb.Details(ctx, id)
 	}
 	if err != nil && strings.Contains(err.Error(), "nicht gefunden") {

@@ -343,8 +343,10 @@ func TestZuweisenMitLink(t *testing.T) {
 			t.Errorf("%s: %+v %v", eingabe, c, err)
 		}
 	}
-	if _, err := r.Kandidaten(ctx, "series", "https://www.themoviedb.org/movie/42", 0); err == nil {
-		t.Error("Film-Link bei einer Serie sollte eine klare Meldung geben")
+	// Ein Film-Link bei einer Serie: dessen Angaben für die Serie
+	// (film_als_serie.go), erkennbar an „film:".
+	if c, err := r.Kandidaten(ctx, "series", "https://www.themoviedb.org/movie/42", 0); err != nil || len(c) != 1 || c[0].SourceID != "film:42" {
+		t.Errorf("Film-Link bei einer Serie: %+v %v", c, err)
 	}
 	// Ein gewöhnlicher Titel wird weiter gesucht.
 	if c, err := r.Kandidaten(ctx, "movie", "Die Bucht", 0); err != nil || len(c) != 1 {
@@ -433,5 +435,50 @@ func TestSammlungJeFilmAuchInEmbyReihe(t *testing.T) {
 	}
 	if reihe, _ := st.ReiheVon(ctx, it.ID); reihe == nil || reihe.TMDbSammlung() != "" {
 		t.Fatalf("Reihe nach dem Zuweisen: %+v", reihe)
+	}
+}
+
+// „Tiger Girl - Die Serie" gibt es bei TMDb nur als Film: Die Serie bekommt
+// dessen Angaben, behält ihren Namen, und die Folgen suchen nichts.
+func TestFilmAlsSerie(t *testing.T) {
+	srv := fakeSources(t)
+	st := testStore(t)
+	r := resolverFor(t, st, srv)
+	ctx := context.Background()
+	lib, _ := st.CreateLibrary(ctx, "Serien", "series", t.TempDir(), "de")
+	se := &store.Item{LibraryID: lib.ID, Kind: "series", Title: "Die Bucht - Die Serie", Year: 2019, MatchState: "unmatched"}
+	if err := st.UpsertItem(ctx, se); err != nil {
+		t.Fatal(err)
+	}
+	sa := &store.Item{LibraryID: lib.ID, Kind: "season", ParentID: se.ID, Title: "Staffel 1", SeasonNo: 1, MatchState: "pending"}
+	if err := st.UpsertItem(ctx, sa); err != nil {
+		t.Fatal(err)
+	}
+	ep := &store.Item{LibraryID: lib.ID, Kind: "episode", ParentID: sa.ID, Title: "Folge 1", SeasonNo: 1, EpisodeNo: 1, MatchState: "pending"}
+	if err := st.UpsertItem(ctx, ep); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.Zuweisen(ctx, se, "film:42"); err != nil {
+		t.Fatal(err)
+	}
+	if got := st.FilmFuerSerie(ctx, se.ID); got != "42" {
+		t.Fatalf("Film gemerkt: %q", got)
+	}
+	neu, _ := st.Item(ctx, se.ID)
+	if neu.Title != "Die Bucht - Die Serie" || neu.MatchState != "manual" || neu.IMDbID != "tt1234567" {
+		t.Errorf("Serie: %+v", neu)
+	}
+	if id, _ := st.SourceID(ctx, se.ID, "tmdb"); id != "" {
+		t.Errorf("tmdb_id gesetzt: %q", id)
+	}
+	if f, _ := st.Item(ctx, ep.ID); f.MatchState != "manual" {
+		t.Errorf("Folge wartet noch: %q", f.MatchState)
+	}
+	// Neu laden bleibt beim Film.
+	if err := r.NeuLaden(ctx, neu); err != nil {
+		t.Fatal(err)
+	}
+	if got := st.FilmFuerSerie(ctx, se.ID); got != "42" {
+		t.Fatalf("nach Neu laden: %q", got)
 	}
 }

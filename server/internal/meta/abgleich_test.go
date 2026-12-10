@@ -50,6 +50,7 @@ func TestSuchvarianten(t *testing.T) {
 		{"Avatar Extended Collector's Edition 3D", "Avatar", true},
 		// Bekannter Name davor: bei TMDb ohne
 		{"Stephen Kings Es", "Es", true},
+		{"Tiger Girl - Die Serie", "Tiger Girl", true},
 		{"Stephen King's Shining", "Shining", true},
 		{"Rosamunde Pilcher: Sommer in Cornwall", "Sommer in Cornwall", true},
 		// „Teil N" so, wie TMDb solche Filme nennt
@@ -592,7 +593,8 @@ func TestZuweisenUeberKennung(t *testing.T) {
 		{"series", "tvdb:81189", "1396", nil},
 		{"series", "tt0944947", "1399", nil},
 		{"series", "https://thetvdb.com/series/game-of-thrones", "", ErrTVDbOhneNummer},
-		{"series", "https://www.themoviedb.org/movie/603", "", ErrFilmLinkBeiSerie},
+		// Ein Film für eine Serie (film_als_serie.go).
+		{"series", "https://www.themoviedb.org/movie/603", "film:603", nil},
 		{"movie", "https://www.themoviedb.org/tv/1399", "", ErrSerienLinkBeiFilm},
 		{"movie", "tt9999999", "", ErrKennungUnbekannt},
 		{"movie", "tt0944947", "", ErrKennungUnbekannt}, // eine Serie, kein Film
@@ -626,5 +628,31 @@ func TestNameDavorWirdSicher(t *testing.T) {
 		if v.Text == "Eleven" {
 			t.Fatal("Ocean's Eleven darf nicht zu Eleven werden")
 		}
+	}
+}
+
+// „Kill Shot (2009)" heisst bei TMDb „Killshot" (2008): zusammengeschrieben
+// gesucht und ohne Leerzeichen verglichen, ein Jahr daneben.
+func TestZusammengeschrieben(t *testing.T) {
+	gefunden := false
+	for _, v := range Suchvarianten("Kill Shot") {
+		if v.Text == "Killshot" {
+			gefunden = true
+		}
+	}
+	if !gefunden {
+		t.Fatal("Variante „Killshot“ fehlt")
+	}
+	c := []Candidate{{SourceID: "16164", Title: "Killshot - Gnadenlose Jagd", Original: "Killshot", Year: 2008},
+		{SourceID: "1", Title: "Kill Shot", Year: 2023}}
+	m := BestVarianten(Suchvarianten("Kill Shot"), 2009, c)
+	if !m.Sure || m.Candidate.SourceID != "16164" {
+		t.Fatalf("erwartet Killshot (2008), bekam %+v", m)
+	}
+}
+
+func TestLaufzeitPasst(t *testing.T) {
+	if !laufzeitPasst(92*60_000, 90*60_000) || laufzeitPasst(120*60_000, 90*60_000) {
+		t.Fatal("Laufzeitvergleich falsch")
 	}
 }

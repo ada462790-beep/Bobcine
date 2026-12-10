@@ -165,12 +165,12 @@ func Best(guessTitle string, guessYear int, cands []Candidate) Match {
 // Film — darum multipliziert das Jahr den Titelwert, statt ihn zu ersetzen.
 func Score(guessTitle string, guessYear int, c Candidate) float64 {
 	g := normalize(guessTitle)
-	title := similarity(g, normalize(c.Title))
-	if orig := similarity(g, normalize(c.Original)); orig > title {
+	title := titelAehnlich(g, normalize(c.Title))
+	if orig := titelAehnlich(g, normalize(c.Original)); orig > title {
 		title = orig
 	}
 	for _, a := range c.Alternativ {
-		if alt := similarity(g, normalize(a)); alt > title {
+		if alt := titelAehnlich(g, normalize(a)); alt > title {
 			title = alt
 		}
 	}
@@ -203,6 +203,19 @@ func Score(guessTitle string, guessYear int, c Candidate) float64 {
 		fame = 1.0 + min(c.Popularity/500, 0.03)
 	}
 	return min(title*year*fame, 1.0)
+}
+
+// titelAehnlich: wie similarity, aber auch ohne Leerzeichen verglichen —
+// „Kill Shot" ist „Killshot", „Spider Man" ist „Spiderman".
+func titelAehnlich(a, b string) float64 {
+	s := similarity(a, b)
+	if a == "" || b == "" {
+		return s
+	}
+	if o := similarity(strings.ReplaceAll(a, " ", ""), strings.ReplaceAll(b, " ", "")); o > s {
+		return o
+	}
+	return s
 }
 
 // normalize macht Titel vergleichbar: klein, ohne Umlautunterschiede, ohne

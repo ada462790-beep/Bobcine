@@ -5294,7 +5294,9 @@ async function zuweisenSuchen(itemId, q, year) {
         ${x.poster ? `<img class="art-img" src="${esc(x.poster)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : ''}</div>
       <div style="flex:1;min-width:0">
         <div class="t-body clamp-1">${esc(x.title)}${x.year ? ` <span class="c-2">(${x.year})</span>` : ''}${
-          x.original && x.original !== x.title ? ` <span class="t-caption c-2">· ${esc(x.original)}</span>` : ''}</div>
+          x.original && x.original !== x.title ? ` <span class="t-caption c-2">· ${esc(x.original)}</span>` : ''}${
+          x.film ? ` <span class="badge" style="border:0;background:var(--fill);color:var(--label-2)">${tr('Film')}</span>` : ''}</div>
+        ${x.film ? `<div class="t-caption c-2">${tr('Als Serie gibt es das bei TMDb nicht. Die Serie bekommt Bild, Beschreibung und Besetzung dieses Films; die Folgen behalten ihre Namen.')}</div>` : ''}
         ${x.overview ? `<div class="t-caption c-2 clamp-2">${esc(x.overview)}</div>` : ''}
       </div>
       <span class="t-caption c-2" style="flex:none">${tr('Nehmen')}</span></button>`).join('')
@@ -6268,6 +6270,22 @@ function aktAnleitung(u) {
   const repo = String(u.releaseSeite || '').replace(/\/releases$/, '');
   return sprache().startsWith('en') ? repo + '/blob/main/README.en.md#one-click-updates' : repo + '#updates-per-knopfdruck';
 }
+
+// Nach einem Update läuft im Tab noch das alte Programm (die Seite lädt
+// beim Wechsel im Menü nicht neu): neue Ansichten fehlten, alte Fehler
+// blieben. Die Antworten des Servers nennen seine Fassung (api.js); weicht
+// sie ab, lädt die Seite neu — ausser mitten in einem Film, dann fragt sie.
+function neueFassungDa(e) {
+  const fassung = e?.detail || '';
+  if (S.playing) {
+    toast(tr('Bobcine {version} ist installiert – nach dem Film neu laden', { version: fassung }),
+      { text: tr('Jetzt neu laden'), tun: () => location.reload() });
+    return;
+  }
+  toast(tr('Bobcine {version} ist installiert – die Seite lädt neu', { version: fassung }));
+  setTimeout(() => location.reload(), 1500);
+}
+window.addEventListener('bobcine-neue-fassung', neueFassungDa);
 
 function aktualisiererWarten(von) {
   if (aktWarten) return;
@@ -9487,6 +9505,8 @@ async function boot() {
   try {
     const hello = await api.hello();
     S.hello = hello;
+    // Mit dieser Fassung ist die Seite geladen (neueFassungDa).
+    if (hello.version && !api.fassung) api.fassung = hello.version;
     // Noch nicht eingerichtet: die Sprache des Browsers als Vorschlag.
     if (!hello.setUp) {
       await sprachWechseln(browserSprache(), false);

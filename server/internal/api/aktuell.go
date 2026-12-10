@@ -114,10 +114,13 @@ func (s *Server) adminTitelSuchen(w http.ResponseWriter, r *http.Request) {
 		Year     int    `json:"year,omitempty"`
 		Overview string `json:"overview,omitempty"`
 		Poster   string `json:"poster,omitempty"`
+		// Film für eine Serie (meta/film_als_serie.go): Die Serie bekommt
+		// dessen Angaben, die Folgen behalten ihre Namen.
+		Film bool `json:"film,omitempty"`
 	}
 	out := []treffer{}
 	for _, c := range cands {
-		out = append(out, treffer{c.SourceID, c.Title, c.Original, c.Year, c.Overview, c.PosterURL})
+		out = append(out, treffer{c.SourceID, c.Title, c.Original, c.Year, c.Overview, c.PosterURL, meta.FilmFuerSerie(c.SourceID)})
 	}
 	ok(w, out)
 }

@@ -226,7 +226,7 @@ var errUnmatched = fmt.Errorf("nicht sicher zuzuordnen")
 // bisher nicht erkannten Filme und Serien einmal neu dran — die bessere
 // Zuordnung (abgleich.go, Kennungen im Namen) soll auch für sie gelten.
 const (
-	abgleichStand       = "2"
+	abgleichStand       = "3" // 3: Namen davor, zusammengeschrieben, Laufzeit, Film für Serie (Dez. 2026)
 	einstellungAbgleich = "meta.abgleich_stand"
 )
 
@@ -317,16 +317,24 @@ func (r *Resolver) resolveMovie(ctx context.Context, it *store.Item) error {
 			return err
 		}
 		if !m.Sure {
-			grundMerken(it.ID, grundAus(m, gesucht))
-			return r.markUnmatched(ctx, it, m)
-		}
-		quelle = m.Candidate.SourceID
+			// Zwei gleichnamige Filme aus demselben Jahr („Cora" 2024,
+			// „Wolves"): Die Laufzeit der Datei entscheidet, wenn genau einer
+			// passt.
+			if c := r.laufzeitEntscheidet(ctx, it); c != nil {
+				full, quelle = c, c.SourceID
+			} else {
+				grundMerken(it.ID, grundAus(m, gesucht))
+				return r.markUnmatched(ctx, it, m)
+			}
+		} else {
+			quelle = m.Candidate.SourceID
 
-		// Die Suche liefert nicht alles — Laufzeit, Genres und Altersfreigabe
-		// kommen erst mit den Einzelheiten.
-		full, err = r.tmdb.Details(ctx, m.Candidate.SourceID)
-		if err != nil {
-			full = m.Candidate
+			// Die Suche liefert nicht alles — Laufzeit, Genres und
+			// Altersfreigabe kommen erst mit den Einzelheiten.
+			full, err = r.tmdb.Details(ctx, m.Candidate.SourceID)
+			if err != nil {
+				full = m.Candidate
+			}
 		}
 	}
 	r.apply(it, full)
@@ -379,6 +387,13 @@ func (r *Resolver) resolveSeries(ctx context.Context, it *store.Item) error {
 			return err
 		}
 		if !m.Sure {
+			// Keine Serie bei TMDb, aber genau ein Film mit demselben Titel
+			// aus demselben Jahr („Die Ermittlung" 2024): dessen Angaben.
+			if m.Candidate == nil {
+				if film := r.filmStattSerie(ctx, it); film != "" {
+					return r.filmAlsSerie(ctx, it, film, false)
+				}
+			}
 			grundMerken(it.ID, grundAus(m, gesucht))
 			return r.markUnmatched(ctx, it, m)
 		}
@@ -826,6 +841,18 @@ func (r *Resolver) Kandidaten(ctx context.Context, kind, suche string, jahr int)
 	if err != nil {
 		return nil, err
 	}
+	// Keine Serie dieses Namens: die Filme dazu anbieten — manches gibt es
+	// bei TMDb nur als Film (film_als_serie.go). Die Kennung trägt dann
+	// „film:" davor.
+	if kind == "series" && len(cands) == 0 {
+		filme, err := r.suchen(ctx, "movie", suche, jahr)
+		if err == nil {
+			for _, f := range filme {
+				f.SourceID = filmPraefix + f.SourceID
+				cands = append(cands, f)
+			}
+		}
+	}
 	// Die wahrscheinlichsten zuerst, aber alle dabei: entschieden wird
 	// von Hand.
 	sort.SliceStable(cands, func(i, j int) bool {
@@ -856,6 +883,10 @@ func (r *Resolver) ZuweisenOhneFolgen(ctx context.Context, it *store.Item, sourc
 func (r *Resolver) zuweisen(ctx context.Context, it *store.Item, sourceID string, folgenGleich bool) error {
 	if !r.Ready() {
 		return fmt.Errorf("es ist keine Metadaten-Quelle eingerichtet")
+	}
+	// Eine Serie, die es bei TMDb nur als Film gibt (film_als_serie.go).
+	if it.Kind == "series" && FilmFuerSerie(sourceID) {
+		return r.filmAlsSerie(ctx, it, strings.TrimPrefix(sourceID, filmPraefix), true)
 	}
 	if err := tmdbKennung(sourceID); err != nil {
 		return err
@@ -901,6 +932,8 @@ func (r *Resolver) zuweisen(ctx context.Context, it *store.Item, sourceID string
 		if err != nil {
 			return err
 		}
+		// Hing sie vorher an einem Film: jetzt an einer echten Serie.
+		_ = r.st.FilmFuerSerieWeg(ctx, it.ID)
 		r.apply(it, gewaehlt)
 		r.uebersetzungAusSpeicher(ctx, it)
 		tomaten := r.wertungenHolen(ctx, it, gewaehlt.IMDbID)
@@ -949,6 +982,14 @@ func (r *Resolver) zuweisen(ctx context.Context, it *store.Item, sourceID string
 // bleibt bei seinem Eintrag: Neu geholt werden nur dessen Angaben. Sonst
 // suchte Bobcine neu und konnte die Wahl des Besitzers umwerfen.
 func (r *Resolver) NeuLaden(ctx context.Context, it *store.Item) error {
+	if it.MatchState == "manual" && it.Kind == "series" {
+		if film := r.st.FilmFuerSerie(ctx, it.ID); film != "" {
+			err := r.filmAlsSerie(ctx, it, film, true)
+			if err == nil || errors.Is(err, ErrTMDbSchluessel) || ctx.Err() != nil {
+				return err
+			}
+		}
+	}
 	if it.MatchState == "manual" && (it.Kind == "movie" || it.Kind == "series") {
 		if id, _ := r.st.SourceID(ctx, it.ID, "tmdb"); id != "" {
 			err := r.zuweisen(ctx, it, id, true)
