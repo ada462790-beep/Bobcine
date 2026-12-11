@@ -7096,6 +7096,23 @@ function viewCleanup() {
       </div>`).join('')}
     </div>`;
   const fassungVorschlagListe = fassungVorschlaege.map(fassungVorschlag).join('');
+  // Zwei Serien mit derselben TMDb-Kennung, deren Ordner verschiedene Jahre
+  // nennen („Doctor Who (1963)" und „(2005)"): vermutlich ist eine falsch
+  // erkannt. Bobcine legt sie nicht mehr still zusammen.
+  const serienDoppel = d.serienDoppel || [];
+  const serieSeite = x => `<div style="display:flex;gap:10px;align-items:center;min-height:40px;flex-wrap:wrap">
+        <span class="t-body" style="flex:none">${esc(x.titel)}${x.jahr ? ` <span class="c-2">(${x.jahr})</span>` : ''}</span>
+        <span class="t-caption c-2 tnum">${tr('{n} Folgen', { n: x.folgen })}</span>
+        <span class="mono c-2 pfad-kurz" title="${esc(x.pfad)}">${kurzPfad(x.pfad)}</span>
+        <button class="btn btn-pill zeilen-knopf" data-go="detail" data-id="${esc(x.id)}">${tr('Öffnen')}</button></div>`;
+  const serienDoppelListe = serienDoppel.map(k => `
+    <div class="orow" style="height:auto;padding:14px 16px;display:block">
+      ${serieSeite(k.a)}${serieSeite(k.b)}
+      <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:6px">
+        <button class="btn btn-pill btn-pill--fill zeilen-knopf" data-serien-doppel="zusammen" data-von="${esc(k.a.folgen <= k.b.folgen ? k.a.id : k.b.id)}" data-nach="${esc(k.a.folgen <= k.b.folgen ? k.b.id : k.a.id)}">${tr('Zusammenlegen')}</button>
+        <button class="btn btn-pill zeilen-knopf" data-serien-doppel="getrennt" data-von="${esc(k.a.id)}" data-nach="${esc(k.b.id)}">${tr('Getrennt lassen')}</button>
+      </div>
+    </div>`).join('');
   const dup = nurTeile.map(doppelZeile).join('');
   const dupFassungen = fassungen.map(doppelZeile).join('');
 
@@ -7264,6 +7281,9 @@ function viewCleanup() {
     ${dupKandidaten ? `<section style="margin-top:22px"><div class="section-h">${tr('Vielleicht Teile eines Films · {n}', { n: kandidaten.length })}</div>
       <div class="group group--inset">${dupKandidaten}</div>
       <p class="t-caption c-2" style="margin:8px 16px 0">${tr('Gleicher Name mit „Teil 1“, „Teil 2“ im selben Ordner, aber als eigene Filme geführt – meist, weil das Jahr nur bei einem steht. Zusammengefügt laufen die Teile nacheinander, und der Scan trennt sie nicht wieder. Fortsetzungen mit verschiedenen Jahren stehen hier nicht.')}</p></section>` : ''}
+    ${serienDoppelListe ? `<section style="margin-top:22px"><div class="section-h">${tr('Doppelte Serien · {n}', { n: serienDoppel.length })}</div>
+      <div class="group group--inset">${serienDoppelListe}</div>
+      <p class="t-caption c-2" style="margin:8px 16px 0">${tr('Zwei Serien, die TMDb für dieselbe hält, deren Ordner aber verschiedene Jahre nennen – vermutlich ist eine falsch erkannt. Dann „Öffnen“ und unter „Bearbeiten“ neu zuordnen, oder „Getrennt lassen“. „Zusammenlegen“ führt die kleinere in die grössere über; Stand und Haken ziehen mit.')}</p></section>` : ''}
     ${fassungVorschlagListe ? `<section style="margin-top:22px"><div class="section-h">${tr('Vielleicht Fassungen desselben Films · {n}', { n: fassungVorschlaege.length })}</div>
       <div class="group group--inset">${fassungVorschlagListe}</div>
       <p class="t-caption c-2" style="margin:8px 16px 0">${tr('Verschiedene Titel im selben Ordner, gleiches Jahr, andere Tonsprache und gleiche Laufzeit – vielleicht derselbe Film in zwei Sprachen. Zusammengelegt wählt man die Sprache im Player, und der Scan trennt sie nicht wieder. „Abtrennen“ macht es rückgängig.')}</p></section>` : ''}
@@ -8074,6 +8094,19 @@ app.addEventListener('click', async e => {
   if ((n = hit('data-zuweisen'))) return zuweisenPanel(n.dataset.zuweisen, S.data?.item?.title || '');
   if ((n = hit('data-zuo-suchen'))) return zuweisenPanel(n.dataset.zuoSuchen, n.dataset.titel || '');
   if ((n = hit('data-zuo-id'))) return zuweisenPanel(n.dataset.zuoId, '', 'id');
+  if ((n = hit('data-serien-doppel'))) {
+    const zusammen = n.dataset.serienDoppel === 'zusammen';
+    if (zusammen && !(await rueckfrage({ titel: tr('Serien zusammenlegen?'),
+      text: tr('Staffeln und Folgen der kleineren ziehen in die grössere; eine doppelte Folge wird eine weitere Fassung. Das lässt sich nicht mit einem Klick rückgängig machen.'),
+      ja: tr('Zusammenlegen') }))) return;
+    n.disabled = true;
+    try {
+      await api.call('/admin/cleanup/serien-doppel', { method: 'POST',
+        body: { von: n.dataset.von, nach: n.dataset.nach, aktion: zusammen ? 'zusammen' : 'getrennt' } });
+    } catch (err) { n.disabled = false; return toast(err.message); }
+    toast(zusammen ? tr('Zusammengelegt') : tr('Bleiben getrennt'));
+    return load();
+  }
   if ((n = hit('data-zuo-behalten'))) {
     // Kein Rückfragen: Es ändert nur den Zustand, nichts geht verloren —
     // Zuweisen geht danach jederzeit über die Titelseite.

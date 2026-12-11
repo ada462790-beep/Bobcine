@@ -276,4 +276,8 @@
     <string name="drittsoftware_einleitung">Bobcine includes software by other authors. Their licenses and the notices that come with them are listed here.</string>
     <string name="drittsoftware_leer">The list is missing from this build of the app.</string>
     <string name="projektseite">Project page</string>
+    <string name="mehr_infos">More Info</string>
+    <string name="aus_weiterschauen_entfernen">Remove from Continue Watching</string>
+    <string name="aus_weiterschauen_entfernt">Removed “%1$s” from Continue Watching</string>
+    <string name="rueckgaengig">Undo</string>
 </resources>

@@ -47,6 +47,12 @@ var lokalTabellen = []string{
 	// Eine Serie mit den Angaben eines Films (meta/film_als_serie.go): die
 	// TMDb-Kennung des Films. Nicht in item.tmdb_id — darüber suchten die
 	// Folgen und das Nachholen der Serien eine Serie, die es nicht gibt.
+	// Zwei Serien mit derselben TMDb-Kennung, die jemand ausdrücklich
+	// getrennt lassen will (Aufräumen › Doppelte Serien). a < b.
+	`CREATE TABLE IF NOT EXISTS serien_getrennt (
+	   a TEXT NOT NULL REFERENCES item(id) ON DELETE CASCADE,
+	   b TEXT NOT NULL REFERENCES item(id) ON DELETE CASCADE,
+	   PRIMARY KEY (a, b))`,
 	`CREATE TABLE IF NOT EXISTS film_fuer_serie (
 	   item_id TEXT PRIMARY KEY REFERENCES item(id) ON DELETE CASCADE,
 	   tmdb    TEXT NOT NULL)`,

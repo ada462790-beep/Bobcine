@@ -255,6 +255,9 @@ data class Item(
     val seriesTitle: String? = null,
     // In „Weiterschauen": die Folge nach der zuletzt gesehenen, noch nicht angefangen.
     val naechsteFolge: Boolean = false,
+    // Der Schriftzug (Logo, freigestellt) — aus der Sammlung oder von TMDb.
+    // Steht im Vorschlag oben auf der Startseite statt des Namens.
+    val logo: String? = null,
 ) {
     /** Wohin „Mehr Infos" führt: bei einer Folge zur Serie, sonst zum Titel selbst. */
     val seiteId: String get() = if (kind == "episode") seriesId?.takeIf { it.isNotBlank() } ?: id else id
@@ -336,6 +339,7 @@ data class Item(
         "poster" -> poster
         "backdrop" -> backdrop
         "frame" -> frame
+        "logo" -> logo
         else -> null
     }
 
@@ -405,6 +409,7 @@ data class Item(
             seriesId = j["seriesId"].text?.takeIf { it.isNotBlank() },
             seriesTitle = j["seriesTitle"].text?.takeIf { it.isNotBlank() },
             naechsteFolge = j["naechsteFolge"].bool ?: false,
+            logo = j["logo"].text?.takeIf { it.isNotBlank() },
         )
 
         /** „1 Std. 58 Min." oder „48 Min." */
@@ -1233,6 +1238,20 @@ data class HomeRow(val key: String, val title: String, val wide: Boolean, val it
          *  „Für dich" gleich unter „Weiterschauen", beide (app.js: vorDenFilmreihen). */
         fun vorDenFilmreihen(rows: List<HomeRow>): Int =
             if (rows.size >= 2 && rows[0].key == "resume" && rows[1].key == "fuerdich") 2 else 1
+
+        /** Der Schlüssel der Reihe „Weiterschauen". */
+        const val WEITERSCHAUEN = "resume"
+
+        /**
+         * Die Reihen ohne diese Karte in „Weiterschauen" — sofort nach dem
+         * Ausblenden, bis die Startseite neu geladen ist (wie im Browser,
+         * der die Karte wegnimmt). Bleibt die Reihe leer, fällt sie weg.
+         */
+        fun ohneWeiter(rows: List<HomeRow>, itemId: String): List<HomeRow> =
+            rows.mapNotNull { r ->
+                if (r.key != WEITERSCHAUEN) r
+                else r.copy(items = r.items.filterNot { it.id == itemId }).takeIf { it.items.isNotEmpty() }
+            }
     }
 }
 

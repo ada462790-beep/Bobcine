@@ -261,25 +261,35 @@ struct HomeView: View {
     @State private var reihen: [Reihe] = []
     @State private var loading = true
     @State private var error: String?
+    /// Der Vorschlag oben (Startseite.vorschlag); nil: wie bisher der erste
+    /// Titel der ersten Reihe.
+    @State private var vorschlag: Startvorschlag?
+    /// Der Hinweis unten nach „Aus „Weiterschauen“ entfernen" — mit
+    /// „Rückgängig", wie der Toast im Browser.
+    @State private var hinweis: WeiterHinweis?
 
     var body: some View {
         // Gesucht wird unter „Suchen" — ein Feld, nicht eins je Seite.
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 30) {
-                if let first = rows.first?.items.first {
+                if let vorschlag {
+                    HeroBanner(item: vorschlag.item, quelle: vorschlag.quelle)
+                } else if let first = rows.first?.items.first {
                     HeroBanner(item: first)
                 }
                 // Wie im Browser: die erste Reihe des Servers, dann die
                 // Filmreihen, dann der Rest („Für dich" bleibt unter
                 // Weiterschauen).
                 ForEach(rows.prefix(Startseite.vorDenFilmreihen(rows))) { row in
-                    Rail(title: row.title, items: row.items, wide: row.isWide)
+                    Rail(title: row.title, items: row.items, wide: row.isWide,
+                         ausWeiterschauen: ausWeiterschauen(row))
                 }
                 if !reihen.isEmpty {
                     ReihenRail(reihen: Array(reihen.prefix(12)))
                 }
                 ForEach(rows.dropFirst(Startseite.vorDenFilmreihen(rows))) { row in
-                    Rail(title: row.title, items: row.items, wide: row.isWide)
+                    Rail(title: row.title, items: row.items, wide: row.isWide,
+                         ausWeiterschauen: ausWeiterschauen(row))
                 }
             }
             .padding(.bottom, 40)
@@ -291,6 +301,23 @@ struct HomeView: View {
             } else if rows.isEmpty {
                 Loading(loading: loading, error: error, retry: load)
             }
+        }
+        .overlay(alignment: .bottom) {
+            if let hinweis {
+                WeiterHinweisLeiste(hinweis: hinweis) { id in
+                    Task { await zurueckholen(id) }
+                }
+                .padding(.horizontal, 20).padding(.bottom, 16)
+                .transition(.move(edge: .bottom).combined(with: .opacity))
+            }
+        }
+        .animation(.easeOut(duration: 0.25), value: hinweis?.id)
+        // Der Hinweis geht nach ein paar Sekunden von selbst.
+        .task(id: hinweis?.id) {
+            guard hinweis != nil else { return }
+            try? await Task.sleep(for: .seconds(6))
+            if Task.isCancelled { return }
+            hinweis = nil
         }
         .navigationTitle(String(localized: "Startseite", bundle: .bobcine, locale: .bobcine))
         #if !os(macOS)
@@ -315,6 +342,13 @@ struct HomeView: View {
         return "Sobald der Besitzer Filme hinzufügt, erscheinen sie hier."
     }
 
+    /// Nur die Reihe „Weiterschauen" bekommt im Kontextmenü „Aus
+    /// „Weiterschauen“ entfernen" — im Browser das × an der Karte.
+    private func ausWeiterschauen(_ row: HomeRow) -> (@MainActor (Item) -> Void)? {
+        guard row.key == "resume" else { return nil }
+        return { item in Task { await ausblenden(item) } }
+    }
+
     private func load() async {
         error = nil
         // Alle Reihen so, wie der Server sie schickt — keine fest
@@ -324,7 +358,13 @@ struct HomeView: View {
         // die Seite „Filmreihen" zeigt alle.
         let client = session.client
         async let filmreihen = try? client.collections(limit: Self.reihenAnzahl)
-        do { rows = Startseite.aufbereitet(try await client.home().rows) }
+        do {
+            rows = Startseite.aufbereitet(try await client.home().rows)
+            // Der Vorschlag bleibt, solange er passt — auch über Neuladen
+            // hinweg, bis die App neu startet (Session.startVorschlag).
+            vorschlag = Startseite.vorschlag(rows, bisher: session.startVorschlag)
+            if let vorschlag { session.startVorschlag = vorschlag.item.id }
+        }
         catch {
             if APIClient.istAbbruch(error) { return }
             self.error = Session.text(error)
@@ -335,55 +375,97 @@ struct HomeView: View {
         // sonst bliebe der Punkt bis zur nächsten Anmeldung alt.
         await session.refreshMe()
     }
+
+    /// Einen Titel aus „Weiterschauen" nehmen. Bei einer Folge geht die
+    /// Kennung der Folge an den Server; er nimmt die ganze Serie heraus.
+    /// Stand und Haken bleiben.
+    private func ausblenden(_ item: Item) async {
+        do {
+            try await session.client.weiterschauenAusblenden(item.id)
+        } catch {
+            if APIClient.istAbbruch(error) { return }
+            hinweis = WeiterHinweis(text: Session.text(error), rueckgaengig: nil)
+            return
+        }
+        let name = item.kind == "episode" ? (item.seriesTitle ?? item.title) : item.title
+        hinweis = WeiterHinweis(
+            text: String(localized: "„\(name)“ aus „Weiterschauen“ entfernt", bundle: .bobcine, locale: .bobcine),
+            rueckgaengig: item.id)
+        // Das grosse Bild oben kann genau diesen Titel zeigen: neu laden.
+        await load()
+    }
+
+    private func zurueckholen(_ id: String) async {
+        hinweis = nil
+        do {
+            try await session.client.weiterschauenAusblenden(id, ausblenden: false)
+        } catch {
+            if APIClient.istAbbruch(error) { return }
+            hinweis = WeiterHinweis(text: Session.text(error), rueckgaengig: nil)
+            return
+        }
+        await load()
+    }
 }
 
-/// Das grosse Bild oben: der erste Titel der ersten Reihe. Auf dem Mac
+/// Was nach dem Ausblenden unten steht: der Text und, wenn es geklappt
+/// hat, die Kennung zum Zurückholen.
+struct WeiterHinweis: Identifiable {
+    let id = UUID()
+    let text: String
+    let rueckgaengig: String?
+}
+
+/// Die Leiste unten mit dem Hinweis und „Rückgängig".
+struct WeiterHinweisLeiste: View {
+    let hinweis: WeiterHinweis
+    let zurueck: (String) -> Void
+
+    var body: some View {
+        HStack(spacing: 14) {
+            Text(hinweis.text)
+                .font(.subheadline)
+                .lineLimit(2)
+            if let id = hinweis.rueckgaengig {
+                Button("Rückgängig") { zurueck(id) }
+                    .font(.subheadline.weight(.semibold))
+                    .buttonStyle(.plain)
+                    .foregroundStyle(Theme.label)
+            }
+        }
+        .padding(.horizontal, 18).padding(.vertical, 12)
+        .background(.regularMaterial, in: Capsule())
+        .shadow(color: .black.opacity(0.25), radius: 12, y: 4)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// Das grosse Bild oben. Mit `quelle` ist es der Vorschlag
+/// (Startseite.vorschlag): darüber klein die Reihe, aus der er kommt, der
+/// Schriftzug des Titels, wenn es einen gibt, und die Knöpfe „Ansehen" und
+/// „Mehr Infos" — wie im Browser. Ohne `quelle` wie bisher der erste Titel
+/// der ersten Reihe, als Ganzes ein Link zur Titelseite. Auf dem Mac
 /// läuft nach einer Sekunde Zeiger darüber stumm ein Schnipsel aus dem
 /// Film, wie im Browser; auf iPhone und iPad nicht — dort wäre es Akku
 /// und Datenvobobcine für nichts.
 struct HeroBanner: View {
     @Environment(Session.self) private var session
+    @Environment(\.abspielen) private var abspielen
     let item: Item
+    var quelle: String? = nil
     @State private var url: URL?
+    @State private var logo: URL?
     @State private var vorschau: URL?
     @State private var zeigerDrauf = false
 
     var body: some View {
-        NavigationLink { DetailView(itemId: item.id) } label: {
-            Artwork(url: url, title: "", corner: 0)
-                .aspectRatio(16.0 / 9.0, contentMode: .fill)
-                .frame(maxWidth: .infinity)
-                .frame(maxHeight: 420)
-                .overlay { if let vorschau { StummeVorschau(url: vorschau) } }
-                .clipped()
-                .scrim()
-                .overlay(alignment: .bottomLeading) {
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text(item.title)
-                            .font(.largeTitle.weight(.bold))
-                            .lineLimit(2)
-                            .minimumScaleFactor(0.7)
-                        Text(heroZeile)
-                            .font(.subheadline).foregroundStyle(.white.opacity(0.72))
-                        if let overview = item.overview, !overview.isEmpty {
-                            Text(overview)
-                                .font(.callout).foregroundStyle(.white.opacity(0.72))
-                                .lineLimit(2).frame(maxWidth: 520, alignment: .leading)
-                        }
-                        Label("Ansehen", systemImage: "play.fill")
-                            .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(.black)
-                            .padding(.horizontal, 18).padding(.vertical, 9)
-                            .background(Capsule().fill(.white))
-                            .padding(.top, 6)
-                    }
-                    // Über dem Bild ist es immer dunkel — auch wenn die
-                    // App hell eingestellt ist. Darum fest weiss.
-                    .foregroundStyle(.white)
-                    .padding(24)
-                }
+        Group {
+            if let quelle {
+                mitKnoepfen(quelle)
+            } else {
+                ganzAlsLink
+            }
         }
-        .buttonStyle(.plain)
         .titelMenue(item)
         #if os(macOS)
         .onHover { zeigerDrauf = $0 }
@@ -394,9 +476,109 @@ struct HeroBanner: View {
             vorschau = await session.client.vorschauURL(itemId: item.id)
         }
         #endif
-        .task {
+        // Je Titel: der Vorschlag kann nach dem Neuladen ein anderer sein.
+        .task(id: item.id) {
+            vorschau = nil
             url = await session.client.artworkURL(for: item, wide: true, breite: Bildbreite.kopf)
+            if quelle != nil {
+                logo = await session.client.logoURL(for: item)
+            } else {
+                logo = nil
+            }
         }
+    }
+
+    private var bild: some View {
+        Artwork(url: url, title: "", corner: 0)
+            .aspectRatio(16.0 / 9.0, contentMode: .fill)
+            .frame(maxWidth: .infinity)
+            .frame(maxHeight: 420)
+            .overlay { if let vorschau { StummeVorschau(url: vorschau) } }
+            .clipped()
+            .scrim()
+    }
+
+    /// Wie bisher: das ganze Bild führt zur Titelseite.
+    private var ganzAlsLink: some View {
+        NavigationLink { DetailView(itemId: item.id) } label: {
+            bild.overlay(alignment: .bottomLeading) {
+                VStack(alignment: .leading, spacing: 8) {
+                    titelText
+                    angaben
+                    ansehenLabel.padding(.top, 6)
+                }
+                // Über dem Bild ist es immer dunkel — auch wenn die
+                // App hell eingestellt ist. Darum fest weiss.
+                .foregroundStyle(.white)
+                .padding(24)
+            }
+        }
+        .buttonStyle(.plain)
+    }
+
+    /// Der Vorschlag: das Bild führt zur Titelseite, darüber zwei Knöpfe.
+    /// Die Schrift lässt Tipps zum Bild durch.
+    private func mitKnoepfen(_ quelle: String) -> some View {
+        NavigationLink { DetailView(itemId: item.id) } label: { bild }
+            .buttonStyle(.plain)
+            .overlay(alignment: .bottomLeading) {
+                VStack(alignment: .leading, spacing: 8) {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text(quelle)
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(.white.opacity(0.85))
+                        if let logo {
+                            TitelLogo(url: logo, titel: item.title, maxBreite: 360, maxHoehe: 110) { titelText }
+                        } else {
+                            titelText
+                        }
+                        angaben
+                    }
+                    .allowsHitTesting(false)
+                    HStack(spacing: 12) {
+                        if let abspielen {
+                            Button { abspielen(Abspielstart(item: item)) } label: { ansehenLabel }
+                                .buttonStyle(.plain)
+                        }
+                        NavigationLink { DetailView(itemId: item.id) } label: {
+                            Text("Mehr Infos")
+                                .font(.subheadline.weight(.semibold))
+                                .padding(.horizontal, 18).padding(.vertical, 9)
+                                .background(Capsule().fill(.white.opacity(0.22)))
+                        }
+                        .buttonStyle(.plain)
+                    }
+                    .padding(.top, 6)
+                }
+                .foregroundStyle(.white)
+                .padding(24)
+            }
+    }
+
+    private var titelText: some View {
+        Text(item.title)
+            .font(.largeTitle.weight(.bold))
+            .lineLimit(2)
+            .minimumScaleFactor(0.7)
+    }
+
+    @ViewBuilder
+    private var angaben: some View {
+        Text(heroZeile)
+            .font(.subheadline).foregroundStyle(.white.opacity(0.72))
+        if let overview = item.overview, !overview.isEmpty {
+            Text(overview)
+                .font(.callout).foregroundStyle(.white.opacity(0.72))
+                .lineLimit(2).frame(maxWidth: 520, alignment: .leading)
+        }
+    }
+
+    private var ansehenLabel: some View {
+        Label("Ansehen", systemImage: "play.fill")
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(.black)
+            .padding(.horizontal, 18).padding(.vertical, 9)
+            .background(Capsule().fill(.white))
     }
 
     /// „2019 · 1 Std. 58 Min. · Drama · Mystery · ★ 7,8" — wie im Browser.
@@ -414,11 +596,13 @@ struct Rail: View {
     let items: [Item]
     var wide = false
     var hier: String? = nil
+    /// Nur in „Weiterschauen": nimmt einen Titel aus der Reihe.
+    var ausWeiterschauen: (@MainActor (Item) -> Void)? = nil
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text(title).font(.title3.weight(.semibold)).padding(.horizontal, 20)
-            RailInhalt(items: items, wide: wide, hier: hier)
+            RailInhalt(items: items, wide: wide, hier: hier, ausWeiterschauen: ausWeiterschauen)
         }
     }
 }
@@ -429,6 +613,9 @@ struct RailInhalt: View {
     let items: [Item]
     var wide = false
     var hier: String? = nil
+    /// Nur in „Weiterschauen": nimmt einen Titel aus der Reihe — im
+    /// Kontextmenü der Karte (langer Druck, am Mac Rechtsklick).
+    var ausWeiterschauen: (@MainActor (Item) -> Void)? = nil
 
     var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
@@ -438,7 +625,7 @@ struct RailInhalt: View {
                         PosterCard(item: item, wide: wide, hier: item.id == hier)
                     }
                     .buttonStyle(.plain)
-                    .titelMenue(item)
+                    .titelMenue(item, ausWeiterschauen: ausWeiterschauen == nil ? nil : { ausWeiterschauen?(item) })
                 }
             }
             .padding(.horizontal, 20)

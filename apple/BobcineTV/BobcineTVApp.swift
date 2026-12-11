@@ -252,16 +252,31 @@ struct TVHomeView: View {
     @State private var playing: Abspielstart?
     @State private var geladen = false
     @State private var fehler: String?
+    /// Der Vorschlag oben (Startseite.vorschlag), wie im Browser; nil: wie
+    /// bisher der fokussierte oder der erste Titel.
+    @State private var vorschlag: Startvorschlag?
+    /// Ging „Aus „Weiterschauen“ entfernen" schief, steht hier, warum.
+    @State private var meldung: String?
 
     var body: some View {
         ZStack(alignment: .topLeading) {
             // Das Bild des gerade fokussierten Titels im Hintergrund — so
-            // sieht man schon beim Durchblättern, worum es geht.
-            TVBackdrop(item: focused ?? rows.first?.items.first)
+            // sieht man schon beim Durchblättern, worum es geht. Steht der
+            // Fokus oben beim Vorschlag (oder noch nirgends), dessen Bild.
+            TVBackdrop(item: focused ?? vorschlag?.item ?? rows.first?.items.first)
 
             ScrollView {
                 VStack(alignment: .leading, spacing: 50) {
-                    if let item = focused ?? rows.first?.items.first {
+                    if let vorschlag {
+                        // Der Vorschlag mit „Ansehen" und „Mehr Infos" — der
+                        // erste Fokus der Seite, wie in der TV-App von Apple.
+                        // Kommt der Fokus hierher zurück, zeigt der
+                        // Hintergrund wieder ihn.
+                        TVVorschlag(vorschlag: vorschlag,
+                                    abspielen: { playing = $0 },
+                                    fokusOben: { focused = nil })
+                            .padding(.top, 60)
+                    } else if let item = focused ?? rows.first?.items.first {
                         VStack(alignment: .leading, spacing: 12) {
                             Text(item.title).font(.system(size: 62, weight: .bold)).lineLimit(2)
                             Text([item.subtitleLine, Wertungen.kurz(item) ?? ""].filter { !$0.isEmpty }.joined(separator: " · "))
@@ -282,6 +297,14 @@ struct TVHomeView: View {
                     ForEach(rows.prefix(Startseite.vorDenFilmreihen(rows))) { row in
                         TVRail(title: row.title, items: row.items, focused: $focused, menu: { item in
                             tvKartenMenue(item, session: session) { playing = $0 }
+                            // Nur in „Weiterschauen" — im Browser das × an der Karte.
+                            if row.key == "resume" {
+                                Button {
+                                    Task { await ausblenden(item) }
+                                } label: {
+                                    Label("Aus „Weiterschauen“ entfernen", systemImage: "xmark.circle")
+                                }
+                            }
                         })
                     }
                     if !reihen.isEmpty {
@@ -290,6 +313,14 @@ struct TVHomeView: View {
                     ForEach(rows.dropFirst(Startseite.vorDenFilmreihen(rows))) { row in
                         TVRail(title: row.title, items: row.items, focused: $focused, menu: { item in
                             tvKartenMenue(item, session: session) { playing = $0 }
+                            // Nur in „Weiterschauen" — im Browser das × an der Karte.
+                            if row.key == "resume" {
+                                Button {
+                                    Task { await ausblenden(item) }
+                                } label: {
+                                    Label("Aus „Weiterschauen“ entfernen", systemImage: "xmark.circle")
+                                }
+                            }
                         })
                     }
 
@@ -342,6 +373,26 @@ struct TVHomeView: View {
         .onChange(of: playing == nil) { _, zu in
             if zu { session.standGeaendert() }
         }
+        .alert("Das hat nicht geklappt", isPresented: Binding(
+            get: { meldung != nil }, set: { if !$0 { meldung = nil } })) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(meldung ?? "")
+        }
+    }
+
+    /// Einen Titel aus „Weiterschauen" nehmen (bei einer Folge die Serie —
+    /// das erledigt der Server). Stand und Haken bleiben; schaut man ihn
+    /// wieder, ist er wieder da. Danach die Startseite neu.
+    private func ausblenden(_ item: Item) async {
+        do {
+            try await session.client.weiterschauenAusblenden(item.id)
+        } catch {
+            if !APIClient.istAbbruch(error) { meldung = Session.text(error) }
+            return
+        }
+        if focused?.id == item.id { focused = nil }
+        await laden()
     }
 
     private func ladeListen() async {
@@ -358,6 +409,10 @@ struct TVHomeView: View {
             // Leere Reihen gar nicht erst zeigen: eine Überschrift ohne
             // Karten ist ein Fokus-Loch.
             rows = Startseite.aufbereitet(try await client.home().rows)
+            // Der Vorschlag bleibt, solange er passt — auch über Neuladen
+            // hinweg, bis die App neu startet (Session.startVorschlag).
+            vorschlag = Startseite.vorschlag(rows, bisher: session.startVorschlag)
+            if let vorschlag { session.startVorschlag = vorschlag.item.id }
         } catch {
             if !APIClient.istAbbruch(error) { fehler = Session.text(error) }
         }
@@ -367,6 +422,63 @@ struct TVHomeView: View {
         // Der Zähler der Neuigkeiten in der Leiste — wie im Browser
         // nebenbei aufgefrischt.
         await session.refreshMe()
+    }
+}
+
+/// Der Vorschlag oben auf der Startseite: klein die Reihe, aus der er
+/// kommt („Für dich"), der Schriftzug des Titels (sonst der Titel), die
+/// Angaben und die Knöpfe „Ansehen" und „Mehr Infos" — wie im Browser.
+struct TVVorschlag: View {
+    @Environment(Session.self) private var session
+    let vorschlag: Startvorschlag
+    let abspielen: (Abspielstart) -> Void
+    /// Ein Knopf hier hat den Fokus bekommen.
+    let fokusOben: () -> Void
+    @State private var logo: URL?
+
+    private var item: Item { vorschlag.item }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(vorschlag.quelle)
+                .font(.headline).foregroundStyle(Theme.label2)
+            if let logo {
+                TitelLogo(url: logo, titel: item.title, maxBreite: 640, maxHoehe: 180) { titel }
+            } else {
+                titel
+            }
+            Text([item.subtitleLine, Wertungen.kurz(item) ?? ""].filter { !$0.isEmpty }.joined(separator: " · "))
+                .font(.title3).foregroundStyle(Theme.label2)
+            if let overview = item.overview, !overview.isEmpty {
+                Text(overview).font(.body).foregroundStyle(Theme.label2)
+                    .lineLimit(3).frame(maxWidth: 900, alignment: .leading)
+            }
+            HStack(spacing: 30) {
+                Button {
+                    abspielen(Abspielstart(item: item))
+                } label: {
+                    Label("Ansehen", systemImage: "play.fill")
+                }
+                .onFocusChangeCompat { if $0 { fokusOben() } }
+                NavigationLink {
+                    TVDetailView(itemId: item.id, vorschau: item)
+                } label: {
+                    Text("Mehr Infos")
+                }
+                .onFocusChangeCompat { if $0 { fokusOben() } }
+            }
+            .padding(.top, 16)
+        }
+        // Die Knöpfe sind ein eigener Fokus-Bereich: von der ersten Reihe
+        // nach oben landet man hier, auch wenn darüber nichts genau steht.
+        .focusSection()
+        .task(id: item.id) {
+            logo = await session.client.logoURL(for: item)
+        }
+    }
+
+    private var titel: some View {
+        Text(item.title).font(.system(size: 62, weight: .bold)).lineLimit(2)
     }
 }
 

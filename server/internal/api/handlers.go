@@ -2153,6 +2153,7 @@ func (s *Server) adminCleanup(w http.ResponseWriter, r *http.Request) {
 		"teileKandidaten": s.teileKandidaten(r.Context(), darf), "fassungKandidaten": s.fassungKandidaten(r.Context(), darf),
 		"unmatched": anreichern(unmatched), "ausstehend": anreichern(ausstehend),
 		"ausgelassen": ausgelassen, "umgewandelt": umgewandelt,
+		"serienDoppel": s.serienDoppel(r, darf),
 		// Gesamtzahlen (die Listen sind begrenzt). Für einen
 		// beschränkten Mitverwalter zählen nur die eigenen.
 		"offen": map[string]int{"unmatched": zahlOder(darf, nUnmatched, len(unmatched)),

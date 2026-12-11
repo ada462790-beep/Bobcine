@@ -780,6 +780,14 @@ public final class Session {
 
     public func standGeaendert() { standAenderung &+= 1 }
 
+    // MARK: - Vorschlag der Startseite
+
+    /// Der Titel, der oben auf der Startseite vorgeschlagen wurde, solange
+    /// die App läuft — wie im Browser (heldGewaehlt): Neu laden behält ihn,
+    /// solange er noch passt (`Startseite.vorschlag`); beim nächsten Start
+    /// kommt ein anderer.
+    @ObservationIgnored public var startVorschlag: String?
+
     // MARK: - Gewählte Staffel
 
     /// Die zuletzt gewählte Staffel einer Serie, solange die App läuft —

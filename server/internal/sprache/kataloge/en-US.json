@@ -395,5 +395,7 @@
   "endung nur zusammen mit alle und einem bekannten Format": "A format only works together with “all” and a known file type",
   "mehr als 200 listen gehen nicht – bitte zuerst eine löschen": "You can’t have more than 200 playlists – please delete one first.",
   "in eine liste passen höchstens 5000 titel": "A playlist can hold at most 5,000 titles.",
-  "anfrage von einer fremden seite abgelehnt": "request from another site rejected"
+  "anfrage von einer fremden seite abgelehnt": "request from another site rejected",
+  "diese beiden serien sind kein doppel": "these two series are not duplicates",
+  "zusammen oder getrennt?": "merge or keep separate?"
 }

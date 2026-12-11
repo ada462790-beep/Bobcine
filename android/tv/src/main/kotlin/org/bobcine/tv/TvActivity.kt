@@ -48,6 +48,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
 import coil.compose.AsyncImage
@@ -880,6 +887,7 @@ private fun TvHome(client: ApiClient, me: Me, info: TvServerInfo, onAbmelden: ()
                     TvBereich.HOME -> TvStartseite(client, vorschau, listenStand,
                         startDaten, { startDaten = it },
                         onOpen = titelOeffnen,
+                        onPlay = { laeuft = it },
                         onReihe = { oeffnen(TvSeite.ReiheOffen(it.id)) },
                         onListe = { oeffnen(TvSeite.ListeOffen(it.id)) },
                         onListeAngelegt = { listenStand++; oeffnen(TvSeite.ListeOffen(it)) })
@@ -935,6 +943,14 @@ internal data class TvStartDaten(val reihen: List<HomeRow>, val filmreihen: List
  * Home: das Bild des fokussierten Titels gross im Hintergrund, nach einer
  * Sekunde Fokus läuft stumm ein Schnipsel daraus. Darunter alle Reihen, die
  * der Server schickt; nach der ersten die Filmreihen, am Ende die Listen.
+ *
+ * Oben steht — wie im Browser — ein Vorschlag ([Startvorschlag]): ein Film
+ * oder eine Serie, noch nicht angefangen, mit „Ansehen" und „Mehr Infos".
+ * Dort steht beim Öffnen der Fokus. Gibt es keinen, bleibt es wie bisher:
+ * oben der erste Titel, der Fokus auf der ersten Karte.
+ *
+ * Karten in „Weiterschauen": lange OK drücken oder die Menütaste öffnet
+ * „Aus „Weiterschauen" entfernen" — das × des Browsers.
  */
 @Composable
 private fun TvStartseite(
@@ -944,6 +960,7 @@ private fun TvStartseite(
     vorher: TvStartDaten?,
     onGeladen: (TvStartDaten) -> Unit,
     onOpen: (Item) -> Unit,
+    onPlay: (TvAbspielen) -> Unit,
     onReihe: (Reihe) -> Unit,
     onListe: (Liste) -> Unit,
     onListeAngelegt: (String) -> Unit,
@@ -957,6 +974,13 @@ private fun TvStartseite(
     var versuch by remember { mutableStateOf(0) }
     var neueListe by remember { mutableStateOf(false) }
     var listenHinweis by remember { mutableStateOf<String?>(null) }
+    // „Weiterschauen": für welche Karte das Menü offen ist, welche gerade
+    // ausgeblendet wurde (die Meldung mit „Rückgängig") und eine Fehlermeldung.
+    var menueFuer by remember { mutableStateOf<Item?>(null) }
+    var ausgeblendet by remember { mutableStateOf<Item?>(null) }
+    var weiterHinweis by remember { mutableStateOf<String?>(null) }
+    var rueckgaengigHatFokus by remember { mutableStateOf(false) }
+    val rueckgaengigFokus = remember { FocusRequester() }
     val scope = rememberCoroutineScope()
     // Die Scrollstelle: über das Öffnen eines Titels hinweg gerettet (der
     // Halter im Gerüst), beim ersten Öffnen ganz oben.
@@ -1017,7 +1041,65 @@ private fun TvStartseite(
     }
 
     val gefuellt = rows.filter { it.items.isNotEmpty() }
-    val gezeigt = fokus ?: gefuellt.firstOrNull()?.items?.firstOrNull()
+    // Der Vorschlag bleibt, solange die App läuft und er noch passt — auch
+    // wenn die Seite still neu lädt (etwa nach einem Film).
+    val vorschlag = remember(rows) { Startvorschlag.waehlen(rows) }
+    val held = vorschlag?.item
+    val gezeigt = fokus ?: held ?: gefuellt.firstOrNull()?.items?.firstOrNull()
+    // Mit Vorschlag zählt er als oberste Zeile (0), die Reihen darunter ab 1.
+    val versatz = if (held != null) 1 else 0
+
+    /** „Ansehen" im Vorschlag: ein Film läuft, eine Serie ab ihrer ersten offenen Folge. */
+    fun heldAnsehen(item: Item) {
+        scope.launch {
+            val start = try {
+                withContext(Dispatchers.IO) {
+                    if (item.kind == "series")
+                        Abspielfolge(client).naechstesInListe(listOf(item), 0)?.let { TvAbspielen(it.titel) }
+                    else TvAbspielen(item)
+                }
+            } catch (e: BobcineException) {
+                null
+            }
+            // Klappt das nicht, geht es zur Titelseite — dort steht, warum.
+            if (start != null) onPlay(start) else onOpen(item)
+        }
+    }
+
+    /**
+     * Eine Karte aus „Weiterschauen" nehmen, wie das × im Browser: sofort
+     * weg, die Seite lädt neu, und unten steht „Rückgängig" mit dem Fokus —
+     * die Karte, auf der er stand, gibt es ja nicht mehr.
+     */
+    fun ausWeiterschauen(item: Item) {
+        scope.launch {
+            try {
+                withContext(Dispatchers.IO) { client.weiterAusblenden(item.id) }
+            } catch (e: BobcineException) {
+                weiterHinweis = e.message
+                return@launch
+            }
+            weiterHinweis = null
+            // Die Karte unter dem Fokus gibt es nicht mehr — der Kopf soll
+            // nicht weiter ihren Titel zeigen.
+            fokus = null
+            rows = HomeRow.ohneWeiter(rows, item.id)
+            ausgeblendet = item
+            versuch++
+        }
+    }
+
+    fun wiederEinblenden(item: Item) {
+        ausgeblendet = null
+        scope.launch {
+            try {
+                withContext(Dispatchers.IO) { client.weiterEinblenden(item.id) }
+            } catch (e: BobcineException) {
+                weiterHinweis = e.message
+            }
+            versuch++
+        }
+    }
 
     /** Ganz nach oben und auf die erste Karte der ersten Reihe. */
     val eingabeArt = androidx.compose.ui.platform.LocalInputModeManager.current
@@ -1069,6 +1151,30 @@ private fun TvStartseite(
         }
     }
 
+    // Die Meldung „… entfernt · Rückgängig": hat den Fokus, bis sie nach
+    // acht Sekunden verschwindet oder „Zurück" sie schliesst; dann geht es
+    // wieder nach oben.
+    LaunchedEffect(ausgeblendet) {
+        if (ausgeblendet == null) return@LaunchedEffect
+        kotlinx.coroutines.delay(100)
+        runCatching { rueckgaengigFokus.requestFocus() }
+        kotlinx.coroutines.delay(8000)
+        val hatteFokus = rueckgaengigHatFokus
+        ausgeblendet = null
+        if (hatteFokus) nachOben()
+    }
+    androidx.activity.compose.BackHandler(enabled = ausgeblendet != null) {
+        ausgeblendet = null
+        scope.launch { nachOben() }
+    }
+
+    menueFuer?.let { karte ->
+        TvWeiterMenue(karte, onDismiss = { menueFuer = null }, onOpen = { menueFuer = null; onOpen(karte) }) {
+            menueFuer = null
+            ausWeiterschauen(karte)
+        }
+    }
+
     Box(Modifier.fillMaxSize()) {
         // Das Bild des fokussierten Titels im Hintergrund — so sieht man
         // schon beim Durchblättern, worum es geht.
@@ -1080,7 +1186,7 @@ private fun TvStartseite(
                 modifier = Modifier.fillMaxSize())
             // Nach einer Sekunde Fokus läuft stumm ein Schnipsel aus dem Film
             // über dem Bild — nur hier am Fernseher, nicht am Telefon.
-            TvVorschauBild(vorschau, client, fokus)
+            TvVorschauBild(vorschau, client, fokus ?: held)
             Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(
                 listOf(Color(0xF2050507), Color(0x8C050507), Color(0xE6050507)))))
         }
@@ -1100,8 +1206,25 @@ private fun TvStartseite(
             if (gezeigt != null) {
                 item(key = "bobcine:kopf") {
                     Column(Modifier.padding(bottom = 32.dp, end = 56.dp)) {
-                        Text(gezeigt.title, fontSize = 50.sp, fontWeight = FontWeight.Bold,
-                             maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        // Der Vorschlag: klein die Reihe, aus der er kommt,
+                        // und der Schriftzug statt des Namens, wenn es einen gibt.
+                        val vorschlagZeigen = held != null && gezeigt.id == held.id
+                        if (vorschlagZeigen && !vorschlag?.quelle.isNullOrBlank()) {
+                            Text(vorschlag?.quelle.orEmpty(), color = Tv.label2, fontSize = 20.sp,
+                                 fontWeight = FontWeight.SemiBold, maxLines = 1)
+                            Spacer(Modifier.height(6.dp))
+                        }
+                        var logoKaputt by remember(gezeigt.id) { mutableStateOf(false) }
+                        val logo = if (vorschlagZeigen && !logoKaputt) client.logoUrl(gezeigt) else null
+                        if (logo != null) {
+                            AsyncImage(model = logo, contentDescription = gezeigt.title,
+                                       contentScale = ContentScale.Fit, alignment = Alignment.BottomStart,
+                                       onError = { logoKaputt = true },
+                                       modifier = Modifier.heightIn(max = 130.dp).widthIn(max = 560.dp))
+                        } else {
+                            Text(gezeigt.title, fontSize = 50.sp, fontWeight = FontWeight.Bold,
+                                 maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        }
                         Spacer(Modifier.height(8.dp))
                         Text(gezeigt.subtitleLine, color = Tv.label2, fontSize = 18.sp)
                         gezeigt.overview?.takeIf { it.isNotBlank() }?.let {
@@ -1109,6 +1232,25 @@ private fun TvStartseite(
                             Text(it, color = Tv.label2, fontSize = 16.sp, maxLines = 3,
                                  overflow = TextOverflow.Ellipsis,
                                  modifier = Modifier.widthIn(max = 860.dp))
+                        }
+                        // „Ansehen" und „Mehr Infos" gehören zum Vorschlag.
+                        // Steht der Fokus auf einer Karte, zeigt der Kopf
+                        // deren Titel — die Knöpfe bleiben dann unsichtbar
+                        // an ihrem Platz, damit „hoch" sie wieder findet
+                        // und nichts springt.
+                        if (held != null) {
+                            val knopfFokus = Modifier.onFocusChanged {
+                                if (it.isFocused) { fokus = null; fokusReihe = 0 }
+                            }
+                            Spacer(Modifier.height(22.dp))
+                            Row(Modifier.alpha(if (fokus == null) 1f else 0f),
+                                horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+                                TvButton(
+                                    if (held.kind == "series") Titelseite.serienText(held) else Titelseite.abspielText(held),
+                                    modifier = Modifier.focusRequester(ersteKarte).then(knopfFokus),
+                                ) { heldAnsehen(held) }
+                                TvButton(tx(R.string.mehr_infos), modifier = knopfFokus) { onOpen(held) }
+                            }
                         }
                     }
                 }
@@ -1118,8 +1260,9 @@ private fun TvStartseite(
             gefuellt.forEachIndexed { i, row ->
                 item(key = "reihe:" + row.key) {
                     TvKartenReihe(client, row.title, row.items,
-                        onFocus = { fokus = it; fokusReihe = i }, onOpen = onOpen,
-                        ersterFokus = if (i == 0) ersteKarte else null)
+                        onFocus = { fokus = it; fokusReihe = i + versatz }, onOpen = onOpen,
+                        ersterFokus = if (i == 0 && held == null) ersteKarte else null,
+                        onMenue = { karte: Item -> menueFuer = karte }.takeIf { row.key == HomeRow.WEITERSCHAUEN })
                 }
                 if (i == HomeRow.vorDenFilmreihen(gefuellt) - 1 && reihen.isNotEmpty()) {
                     item(key = "bobcine:filmreihen") {
@@ -1133,7 +1276,7 @@ private fun TvStartseite(
                                         bild = client.reiheBildUrl(reihe),
                                         titel = reihe.name,
                                         zeile = reihe.anzahlText,
-                                        onFocus = { fokusReihe = 1 },
+                                        onFocus = { fokusReihe = 1 + versatz },
                                         onClick = { onReihe(reihe) })
                                 }
                             }
@@ -1175,6 +1318,33 @@ private fun TvStartseite(
             }
         }
 
+        // Nach dem Ausblenden: was weg ist, und „Rückgängig" — mit dem Fokus.
+        ausgeblendet?.let { weg ->
+            Row(Modifier.align(Alignment.BottomCenter).padding(bottom = 40.dp)
+                    .clip(RoundedCornerShape(16.dp)).background(Color(0xF012121A))
+                    .padding(start = 24.dp, end = 12.dp, top = 10.dp, bottom = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+                Text(tx(R.string.aus_weiterschauen_entfernt, weg.kartenTitel), fontSize = 20.sp,
+                     maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 700.dp))
+                TvButton(tx(R.string.rueckgaengig),
+                         modifier = Modifier.focusRequester(rueckgaengigFokus)
+                             .onFocusChanged { rueckgaengigHatFokus = it.isFocused }) { wiederEinblenden(weg) }
+            }
+        }
+        weiterHinweis?.let {
+            if (ausgeblendet == null) {
+                Text(it, color = Tv.bad, fontSize = 20.sp,
+                     modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 40.dp)
+                         .clip(RoundedCornerShape(16.dp)).background(Color(0xE612121A))
+                         .padding(horizontal = 24.dp, vertical = 14.dp))
+                LaunchedEffect(it) {
+                    kotlinx.coroutines.delay(5000)
+                    weiterHinweis = null
+                }
+            }
+        }
+
         if (beendenHinweis) {
             Text(tx(R.string.zum_beenden_nochmals_zurueck), fontSize = 20.sp,
                  modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 40.dp)
@@ -1206,6 +1376,31 @@ private fun TvStartseite(
     }
 }
 
+/**
+ * Das Menü einer Karte in „Weiterschauen" — lange OK oder die Menütaste.
+ * Der Fokus steht auf „Aus „Weiterschauen" entfernen"; „Zurück" schliesst.
+ */
+@Composable
+private fun TvWeiterMenue(karte: Item, onDismiss: () -> Unit, onOpen: () -> Unit, onEntfernen: () -> Unit) {
+    val anfang = remember { FocusRequester() }
+    LaunchedEffect(Unit) {
+        kotlinx.coroutines.delay(100)
+        runCatching { anfang.requestFocus() }
+    }
+    TvDialogRahmen(onDismiss = onDismiss) {
+        Text(karte.kartenTitel, fontSize = 28.sp, fontWeight = FontWeight.Bold,
+             maxLines = 2, overflow = TextOverflow.Ellipsis)
+        karte.folgenUnterzeile?.let {
+            Spacer(Modifier.height(4.dp))
+            Text(it, color = Tv.label2, fontSize = 17.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        Spacer(Modifier.height(16.dp))
+        TvZeile(tx(R.string.aus_weiterschauen_entfernen), modifier = Modifier.focusRequester(anfang)) { onEntfernen() }
+        TvZeile(tx(R.string.mehr_infos)) { onOpen() }
+        TvZeile(tx(R.string.abbrechen)) { onDismiss() }
+    }
+}
+
 /** Eine Reihe von Karten mit Überschrift — auf Home und auf der Titelseite. */
 @Composable
 internal fun TvKartenReihe(
@@ -1217,6 +1412,8 @@ internal fun TvKartenReihe(
     hier: String? = null,
     breite: Dp = 200.dp,
     ersterFokus: FocusRequester? = null,
+    // Lange OK oder die Menütaste auf einer Karte (etwa in „Weiterschauen").
+    onMenue: ((Item) -> Unit)? = null,
 ) {
     Column(Modifier.padding(bottom = 36.dp)) {
         Text(titel, fontSize = 24.sp, fontWeight = FontWeight.SemiBold)
@@ -1233,7 +1430,8 @@ internal fun TvKartenReihe(
                     onFocus = { onFocus(item) },
                     onClick = { onOpen(item) },
                     breite = breite,
-                    hervorgehoben = item.id == hier)
+                    hervorgehoben = item.id == hier,
+                    onMenue = onMenue?.let { m -> { m(item) } })
             }
         }
     }
@@ -1635,6 +1833,7 @@ internal fun TvHintergrund(client: ApiClient, item: Item?) {
  * Ein Titel als Karte: Poster (sonst ein Standbild), Abzeichen, Balken
  * oder Haken, Name darunter. Fokussiert wird sie grösser und weiss umrandet.
  */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 internal fun TvCard(
     client: ApiClient,
@@ -1645,9 +1844,19 @@ internal fun TvCard(
     breite: Dp = 220.dp,
     hervorgehoben: Boolean = false,
     unterzeile: String? = null,
+    // Gesetzt: lange OK drücken oder die Menütaste öffnet ein Menü
+    // (Fire-TV-Fernbedienungen haben eine, viele andere nicht).
+    onMenue: (() -> Unit)? = null,
 ) {
     var fokussiert by remember { mutableStateOf(false) }
     val skalierung by animateFloatAsState(if (fokussiert) 1.08f else 1f, label = "fokus")
+    val klick = if (onMenue == null) Modifier.clickable(role = Role.Button, onClick = onClick)
+        else Modifier
+            .onKeyEvent { e ->
+                if (e.key == Key.Menu && e.type == KeyEventType.KeyUp) { onMenue(); true } else false
+            }
+            .combinedClickable(role = Role.Button, onLongClick = onMenue,
+                               onLongClickLabel = tx(R.string.aus_weiterschauen_entfernen), onClick = onClick)
 
     Column(
         modifier
@@ -1659,7 +1868,7 @@ internal fun TvCard(
             // auch wenn die Karte nur halb im Bild ist und ihre Schrift
             // darunter noch fehlt.
             .semantics { contentDescription = item.kartenTitel }
-            .clickable(role = Role.Button, onClick = onClick)
+            .then(klick)
     ) {
         Box {
             Box(

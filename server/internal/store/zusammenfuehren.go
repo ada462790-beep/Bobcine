@@ -191,6 +191,13 @@ func (s *Store) SerienZusammenfuehren(ctx context.Context) (int, error) {
 			return n, err
 		}
 		for _, p := range paare {
+			// Nennen die Ordner verschiedene Jahre („Doctor Who (1963)" und
+			// „Doctor Who (2005)"), ist eine vermutlich falsch erkannt. Dann
+			// nicht still zusammenlegen, sondern unter Aufräumen vorschlagen
+			// (SerienDoppelVorschlaege).
+			if s.ordnerJahreWidersprechen(ctx, p[0], p[1]) {
+				continue
+			}
 			if err := s.serieUeberfuehren(ctx, p[0], p[1], konten); err != nil {
 				return n, err
 			}

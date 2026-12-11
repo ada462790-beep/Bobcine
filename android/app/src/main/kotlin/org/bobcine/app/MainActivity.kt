@@ -17,6 +17,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -1073,7 +1074,9 @@ private fun Dreiwahl(namen: List<String>, gewaehlt: Int, onChange: (Int) -> Unit
 }
 
 /**
- * Die Startseite: oben der erste Titel gross, darunter alle Reihen, die
+ * Die Startseite: oben ein Vorschlag gross ([Startvorschlag] — ein Film
+ * oder eine Serie, noch nicht angefangen, wie im Browser; ohne passenden
+ * der erste Titel), darunter alle Reihen, die
  * der Server schickt, in seiner Reihenfolge — „Weiterschauen", „Neu
  * dazugekommen", Genres, „Zufällig" und was noch kommt. Nach der ersten
  * Reihe stehen die Filmreihen, wie im Browser. Kein Schlüssel ist hier
@@ -1098,6 +1101,8 @@ private fun HomeScreen(model: BobcineViewModel, liste: androidx.compose.foundati
     var loading by remember { mutableStateOf(vorher == null) }
     var fehler by remember { mutableStateOf<String?>(null) }
     var versuch by remember { mutableStateOf(0) }
+    val scope = rememberCoroutineScope()
+    val meldungen = remember { SnackbarHostState() }
 
     LaunchedEffect(versuch) {
         val antwort = model.abfragen { it.home() }
@@ -1114,8 +1119,37 @@ private fun HomeScreen(model: BobcineViewModel, liste: androidx.compose.foundati
     }
 
     val gefuellt = rows.filter { it.items.isNotEmpty() }
-    val erster = gefuellt.firstOrNull()?.items?.firstOrNull()
+    // Der Vorschlag bleibt, solange die App läuft und er noch passt — auch
+    // wenn die Seite still neu lädt. Ohne passenden Titel der erste.
+    val vorschlag = remember(rows) { Startvorschlag.waehlen(rows) }
+    val erster = vorschlag?.item ?: gefuellt.firstOrNull()?.items?.firstOrNull()
 
+    /**
+     * Eine Karte aus „Weiterschauen" nehmen — wie das × im Browser: sofort
+     * weg, die Seite lädt neu (oben stand oft genau dieser Titel), und die
+     * Meldung bietet „Rückgängig" an.
+     */
+    fun ausWeiterschauen(item: Item) {
+        scope.launch {
+            model.abfragen { it.weiterAusblenden(item.id) }.fehler?.let {
+                meldungen.showSnackbar(it)
+                return@launch
+            }
+            rows = HomeRow.ohneWeiter(rows, item.id)
+            versuch++
+            val antwort = meldungen.showSnackbar(
+                tx(R.string.aus_weiterschauen_entfernt, item.kartenTitel),
+                actionLabel = tx(R.string.rueckgaengig),
+                withDismissAction = false,
+                duration = SnackbarDuration.Short)
+            if (antwort == SnackbarResult.ActionPerformed) {
+                model.abfragen { it.weiterEinblenden(item.id) }.fehler?.let { meldungen.showSnackbar(it) }
+                versuch++
+            }
+        }
+    }
+
+    Box(Modifier.fillMaxSize()) {
     LazyColumn(state = liste, contentPadding = PaddingValues(bottom = 16.dp)) {
         item(key = "bobcine:suche") {
             Row(Modifier.padding(start = 16.dp, end = 8.dp, top = 16.dp, bottom = 14.dp),
@@ -1138,9 +1172,8 @@ private fun HomeScreen(model: BobcineViewModel, liste: androidx.compose.foundati
             item(key = "bobcine:hero") {
                 // „Ansehen" spielt ab, wie im Browser — bei einer Serie die
                 // Folge, an der man ist. Ein Tipp aufs Bild führt zur Titelseite
-                // (bei einer Folge zur Serie).
-                val scope = rememberCoroutineScope()
-                Hero(model, erster, onClick = { onOpen(erster) }, onAnsehen = {
+                // (bei einer Folge zur Serie), beim Vorschlag auch „Mehr Infos".
+                Hero(model, erster, quelle = vorschlag?.quelle, onClick = { onOpen(erster) }, onAnsehen = {
                     if (erster.kind == "series") {
                         scope.launch {
                             model.fetch { c -> Abspielfolge(c).naechstesInListe(listOf(erster), 0) }
@@ -1155,7 +1188,12 @@ private fun HomeScreen(model: BobcineViewModel, liste: androidx.compose.foundati
         // Doppelte Titel in einer Reihe würden die Schlüssel der Liste
         // sprengen — „Zufällig" ist dafür nicht gefeit.
         gefuellt.forEachIndexed { i, row ->
-            item(key = "reihe:" + row.key) { Reihenzeile(model, row.title, row.items, onOpen) }
+            item(key = "reihe:" + row.key) {
+                // In „Weiterschauen" lässt sich eine Karte lange drücken: „Aus
+                // „Weiterschauen" entfernen" — das × des Browsers.
+                Reihenzeile(model, row.title, row.items, onOpen,
+                            onEntfernen = { t: Item -> ausWeiterschauen(t) }.takeIf { row.key == HomeRow.WEITERSCHAUEN })
+            }
             if (i == HomeRow.vorDenFilmreihen(gefuellt) - 1 && reihen.isNotEmpty()) {
                 item(key = "bobcine:filmreihen") {
                     Column(Modifier.padding(bottom = 22.dp)) {
@@ -1179,11 +1217,19 @@ private fun HomeScreen(model: BobcineViewModel, liste: androidx.compose.foundati
         if (model.isAdmin) tx(R.string.noch_nichts_da_lege_im)
         else tx(R.string.noch_nichts_da_sobald_der),
         onRetry = { loading = true; fehler = null; versuch++ })
+    SnackbarHost(meldungen, Modifier.align(Alignment.BottomCenter).padding(horizontal = 12.dp, vertical = 8.dp))
+    }
 }
 
-/** Der erste Titel gross oben: Bild, Name, eine Zeile, der Anfang der Beschreibung. */
+/**
+ * Der Titel gross oben: Bild, Name, eine Zeile, der Anfang der Beschreibung.
+ * Beim Vorschlag ([quelle] gesetzt) wie im Browser darüber klein die Reihe,
+ * aus der er kommt („Für dich"), statt des Namens der Schriftzug, wenn es
+ * einen gibt, und neben „Ansehen" noch „Mehr Infos".
+ */
 @Composable
-private fun Hero(model: BobcineViewModel, item: Item, onClick: () -> Unit, onAnsehen: () -> Unit) {
+private fun Hero(model: BobcineViewModel, item: Item, quelle: String? = null,
+                 onClick: () -> Unit, onAnsehen: () -> Unit) {
     Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 22.dp)
             .clickableRow(onClick)) {
         Artwork(model.client.wideUrl(item), item.title,
@@ -1192,8 +1238,25 @@ private fun Hero(model: BobcineViewModel, item: Item, onClick: () -> Unit, onAns
                 .background(androidx.compose.ui.graphics.Brush.verticalGradient(
                     listOf(Color.Transparent, Color(0xE6050507)))))
         Column(Modifier.align(Alignment.BottomStart).padding(16.dp)) {
-            Text(item.kartenTitel, fontSize = 26.sp, fontWeight = FontWeight.Bold, maxLines = 2,
-                 overflow = TextOverflow.Ellipsis)
+            if (!quelle.isNullOrBlank()) {
+                Text(quelle, color = Bobcine.label2, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+                     maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Spacer(Modifier.height(4.dp))
+            }
+            // Der Schriftzug, wenn es einen gibt — lädt er nicht, steht der Name da.
+            var logoKaputt by remember(item.id) { mutableStateOf(false) }
+            val logo = if (quelle != null && !logoKaputt) model.client.logoUrl(item) else null
+            if (logo != null) {
+                coil.compose.AsyncImage(
+                    model = logo, contentDescription = item.title,
+                    contentScale = androidx.compose.ui.layout.ContentScale.Fit,
+                    alignment = Alignment.BottomStart,
+                    onError = { logoKaputt = true },
+                    modifier = Modifier.padding(bottom = 6.dp).heightIn(max = 64.dp).widthIn(max = 240.dp))
+            } else {
+                Text(item.kartenTitel, fontSize = 26.sp, fontWeight = FontWeight.Bold, maxLines = 2,
+                     overflow = TextOverflow.Ellipsis)
+            }
             val zeile = item.folgenUnterzeile ?: buildList {
                 item.jahresText?.let { add(it) }
                 item.runtimeMs?.takeIf { it > 0 }?.let { add(Item.duration(it)) }
@@ -1207,11 +1270,14 @@ private fun Hero(model: BobcineViewModel, item: Item, onClick: () -> Unit, onAns
                      overflow = TextOverflow.Ellipsis)
             }
             Spacer(Modifier.height(12.dp))
-            PrimaryButton(when {
-                item.kind == "series" -> Titelseite.serienText(item)
-                item.naechsteFolge -> tx(R.string.ansehen)
-                else -> Titelseite.abspielText(item)
-            }, onClick = onAnsehen)
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                PrimaryButton(when {
+                    item.kind == "series" -> Titelseite.serienText(item)
+                    item.naechsteFolge -> tx(R.string.ansehen)
+                    else -> Titelseite.abspielText(item)
+                }, onClick = onAnsehen)
+                if (quelle != null) QuietButton(tx(R.string.mehr_infos), onClick = onClick)
+            }
         }
     }
 }
@@ -1219,7 +1285,8 @@ private fun Hero(model: BobcineViewModel, item: Item, onClick: () -> Unit, onAns
 /** Eine Reihe von Postern mit Überschrift — auf der Startseite und der Titelseite. */
 @Composable
 fun Reihenzeile(model: BobcineViewModel, titel: String, eintraege: List<Item>,
-                onOpen: (Item) -> Unit, hier: String? = null) {
+                onOpen: (Item) -> Unit, hier: String? = null,
+                onEntfernen: ((Item) -> Unit)? = null) {
     Column(Modifier.padding(bottom = 22.dp)) {
         Text(titel, fontSize = 18.sp, fontWeight = FontWeight.SemiBold,
              modifier = Modifier.padding(start = 16.dp, bottom = 10.dp))
@@ -1228,7 +1295,8 @@ fun Reihenzeile(model: BobcineViewModel, titel: String, eintraege: List<Item>,
             horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             items(eintraege.distinctBy { it.id }, key = { it.id }) { item ->
-                PosterCard(model, item, onOpen, hervorgehoben = item.id == hier)
+                PosterCard(model, item, onOpen, hervorgehoben = item.id == hier,
+                           onEntfernen = onEntfernen?.let { weg -> { weg(item) } })
             }
         }
     }
@@ -1596,11 +1664,30 @@ private fun FavoritenScreen(model: BobcineViewModel,
 }
 
 /** Ein Titel als Poster mit Namen darunter — überall gleich. */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 fun PosterCard(model: BobcineViewModel, item: Item, onOpen: (Item) -> Unit,
-               hervorgehoben: Boolean = false) {
-    Column(Modifier.width(Bobcine.posterWidth).clickableRow { onOpen(item) }) {
+               hervorgehoben: Boolean = false,
+               // In „Weiterschauen": lange drücken öffnet ein Menü mit
+               // „Aus „Weiterschauen" entfernen".
+               onEntfernen: (() -> Unit)? = null) {
+    var menue by remember { mutableStateOf(false) }
+    val klick = if (onEntfernen == null) Modifier.clickableRow { onOpen(item) }
+        else Modifier.combinedClickable(
+            role = androidx.compose.ui.semantics.Role.Button,
+            onLongClickLabel = tx(R.string.aus_weiterschauen_entfernen),
+            onLongClick = { menue = true },
+            onClick = { onOpen(item) })
+    Column(Modifier.width(Bobcine.posterWidth).then(klick)) {
         Box {
+            if (onEntfernen != null) {
+                DropdownMenu(expanded = menue, onDismissRequest = { menue = false }) {
+                    DropdownMenuItem(
+                        text = { Text(tx(R.string.aus_weiterschauen_entfernen)) },
+                        leadingIcon = { Icon(Icons.Filled.Close, contentDescription = null) },
+                        onClick = { menue = false; onEntfernen() })
+                }
+            }
             Artwork(
                 model.client.posterUrl(item), item.title,
                 Modifier.width(Bobcine.posterWidth).height(Bobcine.posterHeight)

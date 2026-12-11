@@ -325,4 +325,8 @@
     <string name="drittsoftware_einleitung">Bobcine enthält Software anderer Autorinnen und Autoren. Hier stehen ihre Lizenzen und die Hinweise, die sie mitgeben.</string>
     <string name="drittsoftware_leer">Die Liste fehlt in dieser Fassung der App.</string>
     <string name="projektseite">Projektseite</string>
+    <string name="mehr_infos">Mehr Infos</string>
+    <string name="aus_weiterschauen_entfernen">Aus „Weiterschauen“ entfernen</string>
+    <string name="aus_weiterschauen_entfernt">„%1$s“ aus „Weiterschauen“ entfernt</string>
+    <string name="rueckgaengig">Rückgängig</string>
 </resources>

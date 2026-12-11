@@ -759,6 +759,14 @@ public actor APIClient {
         try await get("/items/\(id)/children")
     }
 
+    /// Einen Titel aus „Weiterschauen" nehmen (`ausblenden: true`) oder
+    /// zurückholen (`false`) — wie das × im Browser (weiter_aus.go). Bei
+    /// einer Folge genügt ihre Kennung: der Server blendet die ganze Serie
+    /// aus. Stand und Haken bleiben; schaut man wieder, ist er wieder da.
+    public func weiterschauenAusblenden(_ id: String, ausblenden: Bool = true) async throws {
+        _ = try await request(ausblenden ? "POST" : "DELETE", "/items/\(id)/weiter-aus")
+    }
+
     /// Welche Folge „Weiterschauen" auf der Seite einer Serie startet: die
     /// angefangene oder die nächste ungesehene (ohne Specials), und wenn
     /// alles gesehen ist, die erste. nil, wenn die Serie keine reguläre

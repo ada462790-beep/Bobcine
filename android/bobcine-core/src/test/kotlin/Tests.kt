@@ -52,6 +52,7 @@ fun main(args: Array<String>) {
     reihenListenTests()
     amStueckTests()
     abgleichWebTests()
+    startvorschlagTests()
     spurenTests()
     markenTests()
     sucheTests()
@@ -2888,6 +2889,7 @@ private fun neueSchnittstellenTests() {
                 }
             }
             pfad.endsWith("/finished") -> fakeAntwort(ex, 204, "")
+            pfad.endsWith("/weiter-aus") -> fakeAntwort(ex, 204, "")
             pfad == "/api/v1/stream/fertig/trickplay" -> fakeAntwort(ex, 200,
                 """{"intervall":10,"breite":160,"hoehe":90,"spalten":5,"zeilen":5,"bilder":20,"blaetter":["/api/v1/stream/fertig/trickplay/0.jpg"]}""")
             pfad == "/api/v1/stream/wird/trickplay" -> fakeAntwort(ex, 202, "")
@@ -2930,6 +2932,12 @@ private fun neueSchnittstellenTests() {
         gleich("Staffel in der Abfrage", "POST /api/v1/items/serie1/finished?staffel=2", gesehen.last())
         client.clearFinished("folge1")
         gleich("ohne Staffel ohne Abfrage", "DELETE /api/v1/items/folge1/finished", gesehen.last())
+
+        // „Weiterschauen" ausblenden (das × im Browser) und „Rückgängig".
+        client.weiterAusblenden("folge1")
+        gleich("ausblenden", "POST /api/v1/items/folge1/weiter-aus", gesehen.last())
+        client.weiterEinblenden("folge1")
+        gleich("rückgängig", "DELETE /api/v1/items/folge1/weiter-aus", gesehen.last())
 
         val fertig = client.trickplay("fertig")
         pruefe("Trickplay bereit", fertig is TrickplayStand.Bereit)
@@ -3056,6 +3064,68 @@ fun spracheTests() {
     }
 }
 
+
+/** Der Vorschlag oben auf der Startseite (app.js: heldWahl) und das Ausblenden aus „Weiterschauen". */
+private fun startvorschlagTests() {
+    fun t(id: String, kind: String = "movie", extra: String = ""","backdrop":"/api/v1/art/$id/backdrop?v=1"""") =
+        titel("""{"id":"$id","kind":"$kind","title":"T $id"$extra}""")
+    fun reihe(key: String, titel: String, vararg items: Item) = HomeRow(key, titel, false, items.toList())
+    val zufall = kotlin.random.Random(7)
+
+    val weiter = reihe("resume", "Weiterschauen",
+        titel("""{"id":"e1","kind":"episode","title":"F","seriesId":"s1","seriesTitle":"S"}"""), t("m9"))
+    val rows = listOf(
+        weiter,
+        reihe("neu", "Irgendwas", t("x1")),
+        reihe("fuerdich", "Für dich",
+            t("s1", "series"),                                   // steht über ihre Folge in „Weiterschauen"
+            t("m9"),                                             // selbst in „Weiterschauen"
+            t("m1", extra = ""),                                 // ohne Hintergrund
+            t("m2", extra = ""","backdrop":"/b","progress":12"""), // angefangen
+            t("m3", extra = ""","backdrop":"/b","finished":true"""),
+            t("s2", "series", ""","backdrop":"/b","gesehen":2,"folgen":9"""),
+            t("e5", "episode"),                                  // keine Folgen
+            t("m4"), t("s3", "series")),
+        reihe("top", "Gut bewertet", t("m7")))
+    val w = Startvorschlag.waehlen(rows, null, zufall)
+    pruefe("nur m4 oder s3 passen", w?.item?.id in setOf("m4", "s3"))
+    gleich("Überschrift der Reihe", "Für dich", w?.quelle)
+    gleich("bisheriger bleibt", "s3", Startvorschlag.waehlen(rows, "s3", zufall)?.item?.id)
+    gleich("bisheriger, der nicht mehr passt, zählt nicht", "Für dich",
+        Startvorschlag.waehlen(rows, "m2", zufall)?.quelle)
+
+    // Ohne passende in „Für dich" weiter mit „Gut bewertet", dann „Neu", dann „Noch nicht angefangen".
+    val ohneFuerDich = listOf(reihe("fuerdich", "Für dich", t("m1", extra = "")),
+        reihe("unberuehrt", "Noch nicht angefangen", t("u1")), reihe("new", "Neu dazugekommen", t("n1")))
+    gleich("Reihenfolge der Quellen", "n1", Startvorschlag.waehlen(ohneFuerDich, null, zufall)?.item?.id)
+    pruefe("ohne Kandidaten kein Vorschlag",
+        Startvorschlag.waehlen(listOf(weiter, reihe("neu", "x", t("x1"))), null, zufall) == null)
+
+    // Gelost wird nur unter den ersten acht.
+    val viele = reihe("top", "Gut bewertet", *(1..20).map { t("v$it") }.toTypedArray())
+    val gewaehlt = (1..200).map { Startvorschlag.waehlen(listOf(viele), null, kotlin.random.Random(it))!!.item.id }.toSet()
+    pruefe("nur die ersten acht", gewaehlt.all { it.removePrefix("v").toInt() <= Startvorschlag.KANDIDATEN })
+    pruefe("und nicht immer derselbe", gewaehlt.size > 1)
+
+    // Mit Gedächtnis: neu laden wechselt nicht.
+    Startvorschlag.vergessen()
+    val erst = Startvorschlag.waehlen(listOf(viele))?.item?.id
+    pruefe("gemerkt über neu laden", (1..20).all { Startvorschlag.waehlen(listOf(viele))?.item?.id == erst })
+    Startvorschlag.vergessen()
+
+    // Logo aus dem Titel, mit Stand und ohne ?w=.
+    val mitLogo = titel("""{"id":"m","title":"M","logo":"/api/v1/art/m/logo?v=ab"}""")
+    gleich("Logo gelesen", "/api/v1/art/m/logo?v=ab", mitLogo.logo)
+    val logo = ApiClient("http://x", "TOKEN").logoUrl(mitLogo)
+    pruefe("Logo-Adresse mit Stand", logo?.contains("/api/v1/art/m/logo") == true && logo.contains("v=ab") && !logo.contains("w="))
+    pruefe("ohne Logo keine Adresse", ApiClient("http://x", "TOKEN").logoUrl(t("m")) == null)
+
+    // Ausblenden: die Karte ist sofort weg, eine leere Reihe fällt weg.
+    val danach = HomeRow.ohneWeiter(rows, "e1")
+    gleich("nur noch m9 in Weiterschauen", listOf("m9"), danach.first { it.key == "resume" }.items.map { it.id })
+    gleich("andere Reihen bleiben", rows.drop(1), danach.drop(1))
+    pruefe("leere Reihe fällt weg", HomeRow.ohneWeiter(HomeRow.ohneWeiter(rows, "e1"), "m9").none { it.key == "resume" })
+}
 
 /** Was die Web-App schon konnte und die Apps jetzt ebenso (Abgleich Android ↔ Web). */
 private fun abgleichWebTests() {

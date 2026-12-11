@@ -1996,5 +1996,13 @@
  "Jetzt neu laden": "Reload now",
  "Bobcine {version} ist installiert – die Seite lädt neu": "Bobcine {version} is installed – reloading the page",
  "Als Serie gibt es das bei TMDb nicht. Die Serie bekommt Bild, Beschreibung und Besetzung dieses Films; die Folgen behalten ihre Namen.": "TMDb doesn’t have this as a series. The series gets this film’s picture, description and cast; the episodes keep their names.",
- "Bobcine – Startseite": "Bobcine – Home"
+ "Bobcine – Startseite": "Bobcine – Home",
+ "Zusammenlegen": "Merge",
+ "Getrennt lassen": "Keep separate",
+ "Doppelte Serien · {n}": "Duplicate series · {n}",
+ "Zwei Serien, die TMDb für dieselbe hält, deren Ordner aber verschiedene Jahre nennen – vermutlich ist eine falsch erkannt. Dann „Öffnen“ und unter „Bearbeiten“ neu zuordnen, oder „Getrennt lassen“. „Zusammenlegen“ führt die kleinere in die grössere über; Stand und Haken ziehen mit.": "Two series TMDb considers the same, but whose folders name different years – one is probably matched wrongly. Then “Open” and re-match it under “Edit”, or “Keep separate”. “Merge” moves the smaller into the larger; progress and watched marks move along.",
+ "Serien zusammenlegen?": "Merge series?",
+ "Staffeln und Folgen der kleineren ziehen in die grössere; eine doppelte Folge wird eine weitere Fassung. Das lässt sich nicht mit einem Klick rückgängig machen.": "Seasons and episodes of the smaller one move into the larger; a duplicate episode becomes another version. This can’t be undone with one click.",
+ "Zusammengelegt": "Merged",
+ "Bleiben getrennt": "Kept separate"
 }

@@ -249,6 +249,17 @@ public struct Item: Codable, Identifiable, Hashable, Sendable {
     /// Poster oder Hintergrund fehlen — als Ersatz, damit nicht ein leeres
     /// Rechteck dasteht, wo es ein Bild gäbe.
     public let frame: String?
+    /// Der Schriftzug des Titels (freigestellt, „logo.png" aus der Sammlung
+    /// oder von TMDb). Der Vorschlag oben auf der Startseite zeigt ihn statt
+    /// des Titels, wie im Browser. Ein älterer Server schickt ihn nicht.
+    public let logo: String?
+
+    /// Bei Folgen: die Serie, zu der sie gehören. Damit erkennt der
+    /// Vorschlag oben auf der Startseite eine Serie, die schon unter
+    /// „Weiterschauen" steht, und der Hinweis nach dem Ausblenden nennt
+    /// die Serie statt der Folge.
+    public let seriesId: String?
+    public let seriesTitle: String?
 
     /// Wer einen Titel in eine geteilte Liste gelegt hat. Nur in den
     /// Einträgen einer Liste gesetzt, sonst immer nil.
@@ -377,6 +388,7 @@ public struct Item: Codable, Identifiable, Hashable, Sendable {
         case "poster": pfad = poster
         case "backdrop": pfad = backdrop
         case "frame": pfad = frame
+        case "logo": pfad = logo
         default: pfad = nil
         }
         guard let pfad, let teile = URLComponents(string: pfad),

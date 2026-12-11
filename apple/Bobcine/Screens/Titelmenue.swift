@@ -31,9 +31,11 @@ extension EnvironmentValues {
 }
 
 extension View {
-    /// Das Kontextmenü einer Karte: abspielen, merken.
-    func titelMenue(_ item: Item) -> some View {
-        modifier(TitelMenue(item: item))
+    /// Das Kontextmenü einer Karte: abspielen, merken. In der Reihe
+    /// „Weiterschauen" kommt mit `ausWeiterschauen` „Aus „Weiterschauen“
+    /// entfernen" dazu — im Browser das × an der Karte.
+    func titelMenue(_ item: Item, ausWeiterschauen: (@MainActor () -> Void)? = nil) -> some View {
+        modifier(TitelMenue(item: item, ausWeiterschauen: ausWeiterschauen))
     }
 }
 
@@ -41,6 +43,7 @@ private struct TitelMenue: ViewModifier {
     @Environment(Session.self) private var session
     @Environment(\.abspielen) private var abspielen
     let item: Item
+    let ausWeiterschauen: (@MainActor () -> Void)?
     /// Nach dem Merken hier weiterzählen, bis die Seite neu lädt — sonst
     /// stünde im Menü bis dahin das Falsche.
     @State private var gemerkt: Bool?
@@ -71,6 +74,14 @@ private struct TitelMenue: ViewModifier {
                 } label: {
                     Label(aufDerListe ? "Aus der Merkliste" : "Merken",
                           systemImage: aufDerListe ? "bookmark.fill" : "bookmark")
+                }
+            }
+            if let ausWeiterschauen {
+                Divider()
+                Button {
+                    ausWeiterschauen()
+                } label: {
+                    Label("Aus „Weiterschauen“ entfernen", systemImage: "xmark.circle")
                 }
             }
         }

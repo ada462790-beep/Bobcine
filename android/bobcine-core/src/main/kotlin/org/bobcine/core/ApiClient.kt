@@ -1112,6 +1112,17 @@ class ApiClient(
         send("DELETE", "/items/$id/finished", query = staffelAbfrage(staffel))
     }
 
+    /**
+     * Aus „Weiterschauen" nehmen — wie das × im Browser. Gemeint ist der
+     * ganze Titel: bei einer Folge ordnet der Server sie ihrer Serie zu.
+     * Stand und Haken bleiben; schaut man weiter, steht er wieder da
+     * (server/internal/api/weiter_aus.go).
+     */
+    fun weiterAusblenden(id: String) { send("POST", "/items/${pfadTeil(id)}/weiter-aus") }
+
+    /** „Rückgängig": den Titel wieder in „Weiterschauen" holen. */
+    fun weiterEinblenden(id: String) { send("DELETE", "/items/${pfadTeil(id)}/weiter-aus") }
+
     private fun staffelAbfrage(staffel: Int?): Map<String, String> =
         if (staffel != null) mapOf("staffel" to staffel.toString()) else emptyMap()
 
@@ -1575,6 +1586,16 @@ class ApiClient(
     fun posterUrl(item: Item, breite: Int? = Bildgroesse.posterBildpunkte): String? {
         val kind = item.posterKind
         return artworkUrl(item.id, kind, breite, Bildgroesse.stand(item.bildPfad(kind)))
+    }
+
+    /**
+     * Der Schriftzug des Titels (freigestellt, durchsichtig) — für den
+     * Vorschlag oben auf der Startseite. Null, wenn es keinen gibt. Logos
+     * rechnet der Server nicht herunter, darum ohne Breite.
+     */
+    fun logoUrl(item: Item): String? {
+        val pfad = item.logo ?: return null
+        return artworkUrl(item.id, "logo", null, Bildgroesse.stand(pfad))
     }
 
     /** Das Bild in die Breite: Hintergrund, Standbild, zur Not das Poster. */
