@@ -625,11 +625,19 @@ struct RailInhalt: View {
                         PosterCard(item: item, wide: wide, hier: item.id == hier)
                     }
                     .buttonStyle(.plain)
-                    .titelMenue(item, ausWeiterschauen: ausWeiterschauen == nil ? nil : { ausWeiterschauen?(item) })
+                    .titelMenue(item, ausWeiterschauen: entfernen(item))
                 }
             }
             .padding(.horizontal, 20)
         }
+    }
+
+    /// Der Menüeintrag „Aus „Weiterschauen“ entfernen" für eine Karte —
+    /// nur in dieser Reihe. (Als eigene Funktion: Inline als Bedingung
+    /// im Closure kam der Swift-Compiler damit nicht zurecht.)
+    private func entfernen(_ item: Item) -> (@MainActor () -> Void)? {
+        guard let ausWeiterschauen else { return nil }
+        return { ausWeiterschauen(item) }
     }
 }
 
