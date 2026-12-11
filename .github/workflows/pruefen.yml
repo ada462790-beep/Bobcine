@@ -115,6 +115,53 @@ jobs:
   # 20 Minuten, darum die lange Frist). Die zeitkritischen Tests (Drossel,
   # Standbild) messen Echtzeit und sind schon ohne -race unter Last
   # wackelig; hier sind sie ausgenommen, oben laufen sie.
+  abbild:
+    # Die Server-Tests oben laufen mit dem FFmpeg von Ubuntu. Ausgeliefert
+    # wird aber das FFmpeg aus Alpine — ein Wechsel von Alpine (etwa ein
+    # Dependabot-Vorschlag fürs Dockerfile) bringt oft eine neue
+    # Hauptfassung von FFmpeg. Darum hier: das Abbild bauen, alle Tests mit
+    # seinem FFmpeg und seiner musl laufen lassen und das fertige Abbild
+    # durch einen Rauchtest schicken (einlesen, abspielen, umwandeln, HLS,
+    # Untertitel, Standbilder).
+    name: Abbild — Tests mit seinem FFmpeg, Rauchtest
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Abbild bauen
+        run: docker build -f server/Dockerfile -t bobcine-pruefen .
+      - name: Fassungen im Abbild
+        run: |
+          docker run --rm --entrypoint sh bobcine-pruefen -c \
+            'cat /etc/alpine-release; ffmpeg -hide_banner -version | head -1; apk list --installed 2>/dev/null | sort'
+      # Go aus dem Bau-Abbild (gebaut für musl) in das fertige Abbild
+      # einhängen: so laufen die Tests genau mit dem, was ausgeliefert wird.
+      - name: Server-Tests im Abbild
+        run: |
+          bau=$(sed -n 's/^FROM \(golang:[^ ]*\) AS bau$/\1/p' server/Dockerfile)
+          docker create --name go "$bau" >/dev/null
+          docker cp go:/usr/local/go "$RUNNER_TEMP/go"
+          docker rm go >/dev/null
+          docker run --rm --user root --entrypoint sh \
+            -v "$RUNNER_TEMP/go:/usr/local/go:ro" -v "$PWD:/quelle" -w /quelle/server \
+            -e PATH=/usr/local/go/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
+            -e GOTOOLCHAIN=local -e GOFLAGS=-mod=vendor -e CGO_ENABLED=1 \
+            bobcine-pruefen -c 'apk add --no-cache -q build-base && go test -count=1 ./...'
+      - name: Rauchtest
+        run: |
+          mkdir -p "$RUNNER_TEMP/medien" "$RUNNER_TEMP/daten"
+          chmod 777 "$RUNNER_TEMP/medien" "$RUNNER_TEMP/daten"
+          sudo apt-get update -q && sudo apt-get install -y -q ffmpeg >/dev/null
+          docker run -d --name rauch --network host \
+            -e BOBCINE_ADDR=127.0.0.1:8097 -e BOBCINE_HEIMNETZ=127.0.0.1 \
+            -e BOBCINE_TMDB_URL=http://127.0.0.1:9 -e BOBCINE_TMDB_IMG_URL=http://127.0.0.1:9 \
+            -e BOBCINE_OMDB_URL=http://127.0.0.1:9 -e BOBCINE_UPDATE_API=http://127.0.0.1:9 \
+            -v "$RUNNER_TEMP/daten:/data" -v "$RUNNER_TEMP/medien:/medien" bobcine-pruefen
+          python3 tools/abbild_rauchtest.py --url http://127.0.0.1:8097 \
+            --medien /medien --ffmpeg "docker exec rauch ffmpeg"
+      - name: Protokoll des Abbilds
+        if: always()
+        run: docker logs rauch 2>&1 | tail -200 || true
+
   race:
     name: Server — Data Races (go test -race)
     runs-on: ubuntu-latest

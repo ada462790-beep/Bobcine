@@ -16,18 +16,22 @@ set -eu
 ABBILD=$1
 FASSUNG=$2
 AUSGABE=$3
-ALPINE_ZWEIG=3.22-stable
-MIRROR=https://distfiles.alpinelinux.org/distfiles/v3.22
 
 ARB=$(mktemp -d)
 mkdir -p "$ARB/quellen"
+
+# Zweig und Spiegel folgen der Alpine-Fassung im Abbild (3.25.1 → 3.25),
+# damit ein Wechsel im Dockerfile hier nichts vergessen lässt.
+docker run --rm --platform linux/amd64 --entrypoint cat "$ABBILD" /etc/alpine-release \
+  > "$ARB/alpine-release.txt"
+ALPINE=$(cut -d. -f1,2 "$ARB/alpine-release.txt")
+ALPINE_ZWEIG=$ALPINE-stable
+MIRROR=https://distfiles.alpinelinux.org/distfiles/v$ALPINE
 
 # 1. Welche Pakete stecken drin — für beide Plattformen.
 for p in linux/amd64 linux/arm64; do
   docker run --rm --platform "$p" --entrypoint apk "$ABBILD" list --installed
 done | sort -u > "$ARB/alle-pakete.txt"
-docker run --rm --platform linux/amd64 --entrypoint cat "$ABBILD" /etc/alpine-release \
-  > "$ARB/alpine-release.txt"
 
 # Zeile: name-1.2.3-r0 x86_64 {herkunft} (Lizenz) [installed]
 # Behalten: alles, dessen Lizenz GPL nennt (auch LGPL). Ausgabe: herkunft fassung
@@ -72,7 +76,7 @@ while read -r herkunft fassung; do
 done < /arb/gpl-herkunft.txt
 exit 0
 SKRIPT
-docker run --rm -e DISTFILES_MIRROR="$MIRROR" -v "$ARB:/arb" alpine:3.22 sh /arb/holen.sh
+docker run --rm -e DISTFILES_MIRROR="$MIRROR" -v "$ARB:/arb" "alpine:$ALPINE" sh /arb/holen.sh
 sudo chown -R "$(id -u):$(id -g)" "$ARB" 2>/dev/null || true
 
 # 4. Liesmich und Archiv.

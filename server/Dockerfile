@@ -10,7 +10,7 @@
 # Zwei Stufen: bauen in einem vollen Go-Abbild, ausliefern in einem kleinen.
 # Was am Ende übrig bleibt, ist die Binärdatei plus FFmpeg.
 
-FROM golang:1.27.5-alpine@sha256:373193bcdbf03ded14f4fce730caddd5fd877bebf719d7829c50a75589e45c8d AS bau
+FROM golang:1.27.5-alpine3.25@sha256:116c17d8c68fa18fe4d06e6701246279c4640780f2b45d91282fa33b3bc8e3b1 AS bau
 
 RUN apk add --no-cache build-base
 WORKDIR /quelle
@@ -28,7 +28,7 @@ RUN CGO_ENABLED=1 go build -mod=vendor -trimpath \
 
 # ---------------------------------------------------------------- ausliefern
 
-FROM alpine:3.22@sha256:49340b346798875b5592e5d420241f2f9cfba5f47e62ebb1446a1b34734e898f
+FROM alpine:3.25@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc
 
 # FFmpeg ist das Wichtigste, was Bobcine zur Laufzeit braucht. tzdata, damit
 # Zeiten in der eigenen Zeitzone stimmen; ca-certificates für die
