@@ -69,7 +69,7 @@ Sinne der GPL. Auf Windows kommen Laufzeitteile von MinGW-w64 dazu
 
 ## 2. Docker-Abbild `bobcine` (früher `bobine`, davor `lumen-media`)
 
-Das Abbild beruht auf **Alpine Linux 3.22** (`alpine:3.22`). Ausser der
+Das Abbild beruht auf **Alpine Linux 3.25** (`alpine:3.25`). Ausser der
 Bobcine-Binärdatei und `docker-start.sh` stammt alles aus den Paketen von
 Alpine. Bobcine ruft FFmpeg (und 7-Zip) als **eigene Programme** auf und
 linkt sie nicht; sie bleiben unter ihrer eigenen Lizenz (das ist ein
@@ -81,31 +81,32 @@ solange Lizenztexte und Quelltext-Angebot für die GPL-Programme mitkommen.
 x265 — für ein eigenes Programm, das nur aufgerufen wird, ist das in
 Ordnung.
 
-Fassungen nach Alpine 3.22 (x86_64, Stand 12.11.2026; die genaue Liste jedes
+Fassungen nach Alpine 3.25 (x86_64, Stand 11.12.2026; die genaue Liste jedes
 Abbilds liegt darin unter `/usr/share/licenses/bobcine/alpine-pakete.txt`):
 
 | Paket | Fassung | Lizenz laut Alpine | Wie |
 |---|---|---|---|
-| ffmpeg, ffmpeg-libav* | 6.1.2-r2 | GPL-2.0-or-later AND LGPL-2.1-or-later; gebaut mit `--enable-gpl --enable-version3` (also insgesamt **GPL-3.0-or-later**), ohne `--enable-nonfree` | im Abbild |
-| x264-libs | 0.164.3108-r0 | GPL-2.0-or-later | im Abbild (von ffmpeg gezogen) |
-| x265-libs | 3.6-r0 | GPL-2.0-or-later | im Abbild (von ffmpeg gezogen) |
+| ffmpeg, ffmpeg-libav* | 9.1-r0 | GPL-2.0-or-later AND LGPL-2.1-or-later; gebaut mit `--enable-gpl --enable-version3` (also insgesamt **GPL-3.0-or-later**), ohne `--enable-nonfree` | im Abbild |
+| x264-libs | 0.164.3108-r1 | GPL-2.0-or-later | im Abbild (von ffmpeg gezogen) |
+| x265-libs | 4.2-r0 | GPL-2.0-or-later | im Abbild (von ffmpeg gezogen) |
 | weitere Codec-Bibliotheken von ffmpeg (dav1d, aom, opus, vorbis, vpx, lame, libass …) | je nach Alpine | BSD, LGPL, MIT u. a. | im Abbild |
 | libssl3 / libcrypto3 (OpenSSL) | 3.5.x | Apache-2.0 | im Abbild |
-| 7zip (7-Zip, Programm `7zz`) | 24.09-r0 | LGPL-2.0-only laut Alpine (7-Zip selbst: LGPL-2.1-or-later, einzelne Teile BSD-3-Clause); Alpine baut ohne den RAR-Code (`DISABLE_RAR=1`), die unRAR-Einschränkung gilt darum nicht | im Abbild; Bobcine ruft es als eigenes Programm auf (ISO-Abbilder auspacken für „In MKV umwandeln“), Quelltext über `tools/gpl_quellen.sh` |
-| busybox | 1.37.0-r20 | GPL-2.0-only | im Abbild (Basis) |
-| musl | 1.2.5-r13 | MIT | im Abbild (Basis) |
-| alpine-baselayout, apk-tools | 3.7.0-r0, 2.14.13-r0 | GPL-2.0-only | im Abbild (Basis) |
+| 7zip (7-Zip, Programm `7zz`) | 26.06-r0 | LGPL-2.0-only laut Alpine (7-Zip selbst: LGPL-2.1-or-later, einzelne Teile BSD-3-Clause); Alpine baut ohne den RAR-Code (`DISABLE_RAR=1`), die unRAR-Einschränkung gilt darum nicht | im Abbild; Bobcine ruft es als eigenes Programm auf (ISO-Abbilder auspacken für „In MKV umwandeln“), Quelltext über `tools/gpl_quellen.sh` |
+| busybox | 1.38.0-r9 | GPL-2.0-only | im Abbild (Basis) |
+| musl | 1.2.6-r7 | MIT | im Abbild (Basis) |
+| alpine-baselayout, apk-tools | 3.8.0-r0, 3.0.11-r0 | GPL-2.0-only | im Abbild (Basis) |
 | zlib | 1.4-r0 | Zlib | im Abbild |
 | tzdata | 2026f-r0 | Public-Domain | im Abbild |
 | ca-certificates | 20261020-r0 | MPL-2.0 AND MIT | im Abbild |
-| su-exec | 0.2-r3 | MIT | im Abbild |
-| libva | 2.22.0-r1 | MIT | im Abbild |
-| mesa-va-gallium | 25.1.9-r0 | MIT AND SGI-B-2.0 AND BSL-1.0 | im Abbild |
-| intel-media-driver (nur x86_64) | 25.2.6-r0 | BSD-3-Clause AND MIT | im Abbild |
+| su-exec | 0.3-r0 | MIT | im Abbild |
+| libva | 2.24.1-r0 | MIT | im Abbild |
+| mesa-va-gallium | 26.3.1-r0 | MIT AND SGI-B-2.0 AND BSL-1.0 | im Abbild |
+| intel-media-driver (nur x86_64) | 26.2.4-r0 | BSD-3-Clause AND MIT | im Abbild |
 | libva-intel-driver (nur x86_64) | 2.4.1-r2 | MIT | im Abbild |
+| onevpl-intel-gpu, libvpl (nur x86_64) | 26.2.4-r0, 2.17.0-r0 | MIT | im Abbild |
 
-Hinweis: Das Paket `onevpl-intel-gpu` gibt es in Alpine 3.22 nicht; das
-Dockerfile fällt dann auf `intel-media-driver` allein zurück.
+Hinweis: Fehlt das Paket `onevpl-intel-gpu` einmal (in älteren Alpine-Fassungen
+gab es es nicht), fällt das Dockerfile auf `intel-media-driver` allein zurück.
 
 **Pflichten aus der GPL und wie Bobcine sie erfüllt.** Wer ein Abbild mit
 GPL-Programmen weitergibt, muss den Lizenztext beilegen und den
@@ -119,11 +120,11 @@ das Code-Repository privat ist. Das Abbild nennt ausserdem:
 
 - die genaue Alpine-Fassung und jede Paketfassung in
   `/usr/share/licenses/bobcine/alpine-pakete.txt` (beim Bauen erzeugt),
-- die Bauanleitungen und Patches: Alpine *aports*, Zweig `3.22-stable`,
-  <https://gitlab.alpinelinux.org/alpine/aports/-/tree/3.22-stable>
-  (Spiegel: <https://github.com/alpinelinux/aports/tree/3.22-stable>),
-- die unveränderten Quellarchive: <https://distfiles.alpinelinux.org/distfiles/v3.22/>
-  (dort liegen z. B. `ffmpeg-6.1.2.tar.xz`, `x265_3.6.tar.gz`, `busybox-1.37.0.tar.bz2`).
+- die Bauanleitungen und Patches: Alpine *aports*, Zweig `3.25-stable`,
+  <https://gitlab.alpinelinux.org/alpine/aports/-/tree/3.25-stable>
+  (Spiegel: <https://github.com/alpinelinux/aports/tree/3.25-stable>),
+- die unveränderten Quellarchive: <https://distfiles.alpinelinux.org/distfiles/v3.25/>
+  (dort liegen z. B. `ffmpeg-9.1.tar.xz`, `x265_4.2.tar.gz`, `busybox-1.38.0.tar.bz2`).
 
 **Schriftliches Angebot (GPL-2.0 §3 b, GPL-3.0 §6 b, LGPL).** Die
 Bobcine-Autoren senden jedem, der danach fragt, für mindestens drei Jahre

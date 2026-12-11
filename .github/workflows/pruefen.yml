@@ -157,7 +157,7 @@ jobs:
             -e BOBCINE_OMDB_URL=http://127.0.0.1:9 -e BOBCINE_UPDATE_API=http://127.0.0.1:9 \
             -v "$RUNNER_TEMP/daten:/data" -v "$RUNNER_TEMP/medien:/medien" bobcine-pruefen
           python3 tools/abbild_rauchtest.py --url http://127.0.0.1:8097 \
-            --medien /medien --ffmpeg "docker exec rauch ffmpeg"
+            --medien /medien --ffmpeg "docker exec -i rauch ffmpeg"
       - name: Protokoll des Abbilds
         if: always()
         run: docker logs rauch 2>&1 | tail -200 || true

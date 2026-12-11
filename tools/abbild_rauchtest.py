@@ -11,7 +11,7 @@ einlesen (ffprobe), abspielen (direkt, umgepackt, umgewandelt, HLS),
 Untertitel (eingebettet und daneben) als WebVTT, Standbilder, Download.
 
   python3 tools/abbild_rauchtest.py --url http://127.0.0.1:8097 \
-      --medien /medien --ffmpeg "docker exec rauch ffmpeg"
+      --medien /medien --ffmpeg "docker exec -i rauch ffmpeg"
 
 --medien ist der Ordner, wie ihn Server UND ffmpeg sehen (im Abbild
 eingehängt). Ohne --ffmpeg wird das ffmpeg auf diesem Rechner genommen.
@@ -31,8 +31,8 @@ fehler = []
 
 
 def ff(*args):
-    cmd = FF + ["-v", "error", "-y"] + list(args)
-    r = subprocess.run(cmd, capture_output=True, text=True)
+    cmd = FF + ["-nostdin", "-v", "error", "-y"] + list(args)
+    r = subprocess.run(cmd, capture_output=True, text=True, stdin=subprocess.DEVNULL)
     if r.returncode != 0:
         sys.exit("ffmpeg scheitert: %s\n%s" % (" ".join(cmd), r.stderr))
 
