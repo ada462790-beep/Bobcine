@@ -174,6 +174,17 @@ func Score(guessTitle string, guessYear int, c Candidate) float64 {
 			title = alt
 		}
 	}
+	// „The Attack (2018)" heisst bei TMDb „The Attack - Enter the Bunker":
+	// derselbe Titel mit Untertitel. Mit passendem Jahr fast so gut wie
+	// gleich — ohne Jahr nicht, sonst würde jede Fortsetzung zum Treffer.
+	if guessYear > 0 && c.Year == guessYear && title < 0.9 && g != "" {
+		for _, t := range []string{c.Title, c.Original} {
+			if mitUntertitel(t, guessTitle) {
+				title = 0.9
+				break
+			}
+		}
+	}
 	if title < 0.3 {
 		return title * 0.3 // hoffnungslos daneben
 	}
@@ -203,6 +214,20 @@ func Score(guessTitle string, guessYear int, c Candidate) float64 {
 		fame = 1.0 + min(c.Popularity/500, 0.03)
 	}
 	return min(title*year*fame, 1.0)
+}
+
+// mitUntertitel: kandidat ist titel plus Untertitel („X - Y", „X: Y").
+func mitUntertitel(kandidat, titel string) bool {
+	k, t := strings.TrimSpace(kandidat), strings.TrimSpace(titel)
+	if t == "" || len(k) <= len(t) {
+		return false
+	}
+	for _, trenner := range []string{" - ", " – ", ": ", " : "} {
+		if i := strings.Index(k, trenner); i > 0 && normalize(k[:i]) == normalize(t) {
+			return true
+		}
+	}
+	return false
 }
 
 // titelAehnlich: wie similarity, aber auch ohne Leerzeichen verglichen —

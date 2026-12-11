@@ -68,6 +68,10 @@ var (
 	// „Rosamunde Pilcher: Sommer in Cornwall": Bei TMDb steht der Film meist
 	// ohne den Namen davor. Nur bekannte Namen — eine allgemeine Regel
 	// machte aus „Ocean's Eleven" ein „Eleven".
+	// Artikel werden nicht mit dem Folgewort zusammengeschrieben („The
+	// Attack" ist nicht „Theattack").
+	artikel = map[string]bool{"the": true, "der": true, "die": true, "das": true, "den": true, "ein": true,
+		"eine": true, "les": true, "las": true, "los": true, "une": true, "het": true}
 	reDieSerie  = regexp.MustCompile(`(?i)^(.{2,}?)\s*[-–:]\s*(?:die serie|the series|la série|la serie|de serie)$`)
 	reNameDavor = regexp.MustCompile(`(?i)^(?:stephen king|agatha christie|rosamunde pilcher|inga lindstr(?:ö|oe|o)m|edgar wallace|tom clancy|jules verne|charles dickens|bram stoker|mary shelley|jane austen|roald dahl|dr\.? seuss|h\.? ?p\.? lovecraft|ken follett|clive barker|wes craven|john carpenter|tim burton|tyler perry|utta danella|katie fforde|nicholas sparks|dean koontz|michael crichton|astrid lindgren|enid blyton|james herbert)(?:'s|’s|s|:|\s-)?\s+(.{2,})$`)
 	reTeilEnde  = regexp.MustCompile(`(?i)^(.{2,}?)[\s:,.\-–]+(?:teil|part|pt\.?|vol\.?|volume)\s*(\d{1,2})$`)
@@ -156,7 +160,7 @@ func Suchvarianten(titel string) []Variante {
 	}
 	// Zwei Wörter, bei TMDb oft zusammengeschrieben: „Kill Shot" ist dort
 	// „Killshot". Die Suche findet sonst nur andere Filme mit Leerzeichen.
-	if w := strings.Fields(basis); len(w) == 2 && len([]rune(w[0])) >= 3 && len([]rune(w[1])) >= 3 {
+	if w := strings.Fields(basis); len(w) == 2 && len([]rune(w[0])) >= 3 && len([]rune(w[1])) >= 3 && !artikel[strings.ToLower(w[0])] {
 		dazu(w[0]+strings.ToLower(w[1][:1])+w[1][1:], true)
 	}
 	if m := reUntertitel.FindStringSubmatch(basis); m != nil {

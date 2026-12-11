@@ -226,7 +226,7 @@ var errUnmatched = fmt.Errorf("nicht sicher zuzuordnen")
 // bisher nicht erkannten Filme und Serien einmal neu dran — die bessere
 // Zuordnung (abgleich.go, Kennungen im Namen) soll auch für sie gelten.
 const (
-	abgleichStand       = "3" // 3: Namen davor, zusammengeschrieben, Laufzeit, Film für Serie (Dez. 2026)
+	abgleichStand       = "4" // 3: Namen davor, zusammengeschrieben, Laufzeit, Film für Serie; 4: Titel mit Untertitel (Dez. 2026)
 	einstellungAbgleich = "meta.abgleich_stand"
 )
 

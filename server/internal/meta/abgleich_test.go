@@ -656,3 +656,22 @@ func TestLaufzeitPasst(t *testing.T) {
 		t.Fatal("Laufzeitvergleich falsch")
 	}
 }
+
+// „The Attack (2018)" ist bei TMDb „The Attack - Enter the Bunker (2018)".
+func TestTitelMitUntertitel(t *testing.T) {
+	c := []Candidate{{SourceID: "557972", Title: "The Attack - Enter the Bunker", Year: 2018},
+		{SourceID: "919101", Title: "Attack of the Potato Clock", Year: 2018}}
+	m := BestVarianten(Suchvarianten("The Attack"), 2018, c)
+	if !m.Sure || m.Candidate.SourceID != "557972" {
+		t.Fatalf("erwartet The Attack - Enter the Bunker, bekam %+v", m)
+	}
+	// Ohne passendes Jahr nicht: sonst würde jede Fortsetzung zum Treffer.
+	if m := BestVarianten(Suchvarianten("The Attack"), 2010, c); m.Sure {
+		t.Fatalf("anderes Jahr dürfte nicht sicher sein: %+v", m)
+	}
+	for _, v := range Suchvarianten("The Attack") {
+		if v.Text == "Theattack" {
+			t.Fatal("Artikel zusammengeschrieben")
+		}
+	}
+}
