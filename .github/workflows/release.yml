@@ -100,8 +100,8 @@ jobs:
             exit 1
           fi
           echo "fassung=$V" >> "$GITHUB_OUTPUT"
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with: { go-version: '1.27' }
       - name: FFmpeg installieren
         run: sudo apt-get update && sudo apt-get install -y ffmpeg
@@ -118,7 +118,7 @@ jobs:
     # Nur diese zwei Rechner — was sonst in der Eingabe steht, zählt nicht.
     runs-on: ${{ inputs.mac == 'macos-15-intel' && 'macos-15-intel' || 'macos-latest' }}
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Tests
         working-directory: apple/BobcineKit
         run: swift test
@@ -154,9 +154,9 @@ jobs:
               cc: "clang -arch x86_64" }
           - { ziel: windows-amd64, laeuft_auf: windows-latest, goos: windows, goarch: amd64, endung: .exe }
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: env.AUSLASSEN != '1'
-      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         if: env.AUSLASSEN != '1'
         with: { go-version: '1.27' }
 
@@ -224,7 +224,7 @@ jobs:
           done
           ls -lh "$PAKET".* "bobine-${ZIEL}".* "lumen-${ZIEL}".*
 
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: env.AUSLASSEN != '1'
         with:
           name: bobcine-${{ matrix.ziel }}
@@ -258,8 +258,8 @@ jobs:
       # Leer, wenn nur gebaut wird — dann versionCode 1 (android/build.gradle.kts).
       BOBCINE_FASSUNG: ${{ needs.pruefen.outputs.fassung }}
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4.9.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: '17'
@@ -274,7 +274,7 @@ jobs:
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0" \
             >/dev/null 2>&1 || true
 
-      - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4.4.3
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
         with:
           gradle-version: '8.11.1'
 
@@ -293,7 +293,7 @@ jobs:
           cp android/tv/build/outputs/apk/debug/*.apk dateien/bobcine-fernseher.apk
           ls -lh dateien
 
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: bobcine-android
           path: dateien/*.apk
@@ -344,12 +344,12 @@ jobs:
     env:
       FASSUNG: ${{ needs.pruefen.outputs.fassung }}
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version: '1.27'
       # Nur die Pakete (bobcine-*), nicht die Bilder des Windows-Selbsttests.
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with: { path: dateien, pattern: 'bobcine-*', merge-multiple: true }
       # Das Windows-Setup zusätzlich unter den alten Namen: Die Windows-App
       # einer Bobine-Fassung sucht Bobine-Setup-<fassung>-windows-x64.exe,
@@ -400,7 +400,7 @@ jobs:
       # nicht still auf jedem Server, der das Update ablehnt.
       - name: Unterschrift prüfen
         run: cd server && go run -mod=vendor ./cmd/bobcine-signieren -pruefen ../dateien/pruefsummen.txt "$FASSUNG"
-      - uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2.6.2
+      - uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5
         with:
           # Beim Tag-Weg steht die Fassung schon im Tag; beim Weg von
           # Hand kommt sie aus der Eingabe, und der Tag wird dabei
