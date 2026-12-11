@@ -13,12 +13,17 @@
 
 plugins {
     alias(libs.plugins.android.library)
-    alias(libs.plugins.kotlin.android)
 }
 
 android {
     namespace = "org.bobcine.texte"
-    compileSdk = 36
+    // Android 17 mit Nebenstufe 2 (Paket platforms;android-37.2) — nur zum
+    // Übersetzen, ändert kein Laufzeitverhalten. Compose BOM 2026.12
+    // verlangt mindestens 37.1, core 1.19 und mediarouter 1.9 mindestens 37
+    // (AAR-Metadaten). targetSdk bleibt 36.
+    compileSdk {
+        version = release(37) { minorApiLevel = 2 }
+    }
 
     defaultConfig {
         minSdk = 26
@@ -29,15 +34,19 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
         isCoreLibraryDesugaringEnabled = true
     }
-    kotlinOptions { jvmTarget = "17" }
-
-    sourceSets["main"].kotlin.srcDirs("src/main/kotlin")
 
     lint {
         // Eine fehlende Übersetzung ist ein Fehler, keine Warnung.
         error += listOf("MissingTranslation", "ExtraTranslation", "StringFormatMatches",
                         "StringFormatCount", "MissingQuantity", "UnusedQuantity")
     }
+}
+
+// Kotlin baut AGP 9 selbst (eingebautes Kotlin) — das Plugin
+// org.jetbrains.kotlin.android ist dort verboten. Die Ziel-JVM steht
+// darum hier statt in android { kotlinOptions }.
+kotlin {
+    compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) }
 }
 
 dependencies {

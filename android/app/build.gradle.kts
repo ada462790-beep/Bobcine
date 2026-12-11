@@ -6,7 +6,6 @@
 
 plugins {
     alias(libs.plugins.android.application)
-    alias(libs.plugins.kotlin.android)
     alias(libs.plugins.compose.compiler)
 }
 
@@ -45,7 +44,13 @@ val releaseSignatur: Map<String, String>? = listOf(
 
 android {
     namespace = "org.bobcine.app"
-    compileSdk = 36
+    // Android 17 mit Nebenstufe 2 (Paket platforms;android-37.2) — nur zum
+    // Übersetzen, ändert kein Laufzeitverhalten. Compose BOM 2026.12
+    // verlangt mindestens 37.1, core 1.19 und mediarouter 1.9 mindestens 37
+    // (AAR-Metadaten). targetSdk bleibt 36.
+    compileSdk {
+        version = release(37) { minorApiLevel = 2 }
+    }
 
     defaultConfig {
         applicationId = "org.bobcine.app"
@@ -89,10 +94,7 @@ android {
         // bringt die Entzuckerung die nötigen Klassen mit.
         isCoreLibraryDesugaringEnabled = true
     }
-    kotlinOptions { jvmTarget = "17" }
     buildFeatures { compose = true }
-
-    sourceSets["main"].kotlin.srcDirs("src/main/kotlin")
 
     // Die Sprache wechselt zur Laufzeit mit dem Profil, nicht mit dem
     // Gerät. Ein App Bundle darf darum keine Sprachen weglassen — sonst
@@ -106,6 +108,13 @@ android {
         error += listOf("MissingTranslation", "ExtraTranslation", "StringFormatMatches",
                         "StringFormatCount", "MissingQuantity", "UnusedQuantity")
     }
+}
+
+// Kotlin baut AGP 9 selbst (eingebautes Kotlin) — das Plugin
+// org.jetbrains.kotlin.android ist dort verboten. Die Ziel-JVM steht
+// darum hier statt in android { kotlinOptions }.
+kotlin {
+    compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) }
 }
 
 dependencies {

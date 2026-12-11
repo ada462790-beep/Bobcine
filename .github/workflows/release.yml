@@ -270,13 +270,13 @@ jobs:
         run: |
           test -n "$ANDROID_HOME" || { echo "Kein Android-SDK im Abbild."; exit 1; }
           echo "sdk.dir=$ANDROID_HOME" > android/local.properties
-          # compileSdk/targetSdk 36: die Plattform nachziehen, falls sie fehlt.
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0" \
+          # compileSdk 37.2 (targetSdk 36): die Plattform nachziehen, falls sie fehlt.
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2" "build-tools;36.0.0" \
             >/dev/null 2>&1 || true
 
       - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
         with:
-          gradle-version: '8.11.1'
+          gradle-version: '9.6.1'
 
       - name: bobcine-core prüfen
         working-directory: android

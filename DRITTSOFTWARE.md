@@ -160,17 +160,17 @@ Keine fremden Skripte, Stylesheets, Schriften oder Bilder.
 
 | Name | Fassung | Lizenz (SPDX) | Quelle | Wie |
 |---|---|---|---|---|
-| AndroidX Core, Lifecycle, Activity, WorkManager, Security-Crypto, MediaRouter | 1.15.0 / 2.8.7 / 1.9.3 / 2.9.1 / 1.1.0 / 1.7.0 | Apache-2.0 | <https://android.googlesource.com/platform/frameworks/support> | eingebaut |
-| Jetpack Compose (UI, Material 3, Material Icons Extended) | BOM 2024.12.01 | Apache-2.0 | wie oben | eingebaut |
-| AndroidX TV (tv-foundation, tv-material) | 1.0.0-alpha11 / 1.0.0 | Apache-2.0 | wie oben | eingebaut (TV-App) |
+| AndroidX Core, Lifecycle, Activity, WorkManager, Security-Crypto, MediaRouter | 1.15.0 / 2.8.7 / 1.9.3 / 2.12.0 / 1.1.0 / 1.9.0 | Apache-2.0 | <https://android.googlesource.com/platform/frameworks/support> | eingebaut |
+| Jetpack Compose (UI, Material 3, Material Icons Extended) | BOM 2026.12.00 | Apache-2.0 | wie oben | eingebaut |
+| AndroidX TV (tv-foundation, tv-material) | 1.0.0 / 1.1.0 | Apache-2.0 | wie oben | eingebaut (TV-App) |
 | AndroidX Media3 (ExoPlayer, HLS, UI, Session) | 1.5.1 | Apache-2.0 | <https://github.com/androidx/media> | eingebaut |
 | Coil (mit OkHttp, Okio) | 2.7.0 | Apache-2.0 | <https://github.com/coil-kt/coil> | eingebaut |
-| Kotlin-Standardbibliothek, kotlinx-coroutines | 2.0.21 | Apache-2.0 | <https://github.com/JetBrains/kotlin> | eingebaut |
+| Kotlin-Standardbibliothek, kotlinx-coroutines | 2.5.0 | Apache-2.0 | <https://github.com/JetBrains/kotlin> | eingebaut |
 | Google Tink (über security-crypto) | – | Apache-2.0 | <https://github.com/tink-crypto> | eingebaut |
-| desugar_jdk_libs | 2.1.3 | GPL-2.0-only WITH Classpath-exception-2.0 | <https://github.com/google/desugar_jdk_libs> | eingebaut |
-| **Google Play services Cast Framework** (mit play-services-base, -basement, -cast, -tasks, datatransport) | 21.5.0 | **proprietär** (Android Software Development Kit License) | <https://developers.google.com/cast> | eingebaut (**nur Handy-App**) |
+| desugar_jdk_libs | 2.1.5 | GPL-2.0-only WITH Classpath-exception-2.0 | <https://github.com/google/desugar_jdk_libs> | eingebaut |
+| **Google Play services Cast Framework** (mit play-services-base, -basement, -cast, -tasks, datatransport) | 23.0.0 | **proprietär** (Android Software Development Kit License) | <https://developers.google.com/cast> | eingebaut (**nur Handy-App**) |
 | JUnit | 4.13.2 | EPL-1.0 | <https://junit.org/junit4/> | nur Bau |
-| Android Gradle Plugin, Gradle, Kotlin-Compiler | 8.9.3 / – / 2.0.21 | Apache-2.0 | – | nur Bau |
+| Android Gradle Plugin, Gradle, Kotlin-Compiler | 9.5.3 / 9.6.1 / 2.5.0 | Apache-2.0 | – | nur Bau |
 
 Alle Bausteine erlauben eine proprietäre App. Apache-2.0 verlangt, dass
 eine Kopie der Lizenz und die NOTICE-Dateien der Bibliotheken mit der App

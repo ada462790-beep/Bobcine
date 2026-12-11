@@ -45,7 +45,7 @@ sourceSets {
  * einer läuft der ganze Ablauf dagegen: anmelden, Startseite, Abspielplan,
  * Fortschritt, Merkliste, abmelden.
  */
-val pruefen by tasks.registering(JavaExec::class) {
+val pruefen = tasks.register<JavaExec>("pruefen") {
     group = "verification"
     description = "Prüft bobcine-core; mit -Pserver=… auch gegen einen laufenden Server."
     mainClass.set("TestsKt")

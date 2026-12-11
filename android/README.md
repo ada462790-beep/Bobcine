@@ -106,7 +106,8 @@ Pflicht. `minSdk 26` reicht für Fire OS 7 (API 28) und Fire OS 8 (API 30).
 
 **Ziel-API.** Google Play verlangt seit dem 31. August 2026 für neue Apps
 und Updates `targetSdk 36` (Fernseher: 34). Handy und Fernseher stehen auf
-36 (`compileSdk 36`, Android-Gradle-Plugin 8.9). Was Android 16 dabei
+36 (übersetzt wird gegen `compileSdk 37.2`, weil Compose BOM 2026.12 das
+verlangt; Android-Gradle-Plugin 9.5, Gradle 9.6). Was Android 16 dabei
 ändert und wie die Apps darauf eingestellt sind: Ränder von Kante zu Kante
 über `WindowInsets` (Systemleisten und Kamera-Aussparung), Zurück nur über
 `BackHandler`, keine festen Ausrichtungen ausser im Player (die Android 16 auf
