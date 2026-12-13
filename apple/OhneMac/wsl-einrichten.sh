@@ -32,7 +32,7 @@ fi
 schritt "Linux-Pakete (fragt einmal nach deinem Linux-Passwort)"
 sudo apt-get update -qq
 sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq \
-    curl git unzip python3 python3-yaml librsvg2-bin \
+    curl git zip unzip python3 python3-yaml librsvg2-bin \
     libimobiledevice-utils \
     binutils gnupg2 libc6-dev libcurl4-openssl-dev libedit2 libgcc-13-dev \
     libncurses-dev libpython3-dev libsqlite3-0 libstdc++-13-dev libxml2-dev \
@@ -52,7 +52,10 @@ fi
 . "$SWIFTLY_ENV"
 hash -r
 if ! swift --version 2>/dev/null | grep -q "Swift version $SWIFT_VERSION"; then
-    swiftly install "$SWIFT_VERSION" --use --assume-yes
+    # swiftly meldet fehlende Systempakete als Fehler, obwohl Swift schon
+    # installiert ist — die Pakete stehen oben; ob Swift läuft, prüft die
+    # Zeile danach.
+    swiftly install "$SWIFT_VERSION" --use --assume-yes || true
     hash -r
 fi
 swift --version | head -1
