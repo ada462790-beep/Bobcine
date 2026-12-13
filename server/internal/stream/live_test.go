@@ -50,7 +50,16 @@ func TestOwnerListingCarriesNoTitle(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// Die frischen Zufallskennungen der Liste selbst nicht mitprüfen: Hex
+	// enthält ab und zu zufällig „1080" oder „acc1" (so in CI geschehen).
+	var kennungen []AdminSession
+	if err := json.Unmarshal(raw, &kennungen); err != nil {
+		t.Fatal(err)
+	}
 	body := strings.ToLower(string(raw))
+	for _, k := range kennungen {
+		body = strings.ReplaceAll(body, strings.ToLower(k.ID), "")
+	}
 	for _, leak := range []string{"it_geheim", "f_geheim", "peinlicher", ".mkv", "/medien",
 		"mara", "wohnzimmer", "handy", "acc1", "av-b", "\"tv\"", "phone",
 		// Gründe und Qualität machen eine Wiedergabe einer Person zuordenbar.
