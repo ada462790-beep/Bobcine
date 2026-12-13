@@ -117,6 +117,26 @@ jobs:
         with:
           ref: ${{ needs.pruefen.outputs.ref }}
 
+      # „Gilt als latest?“ von oben hier noch einmal, direkt vor dem
+      # Schieben: „Fehlgeschlagene Jobs neu starten“ übernimmt die Ausgaben
+      # des alten Prüf-Jobs. Ein Neustart für eine alte Fassung, nachdem
+      # schon eine neuere draussen ist, schob sonst :latest zurück (so
+      # geschehen mit 0.1.58 nach 0.1.59 — Watchtower fand danach nichts).
+      - name: Gilt noch als latest?
+        id: latest
+        env:
+          V: ${{ needs.pruefen.outputs.mit }}
+          VORHER: ${{ needs.pruefen.outputs.latest }}
+        run: |
+          latest=
+          if [ "$VORHER" = ja ]; then
+            neueste=$(git ls-remote --tags origin 'refs/tags/v*' | sed 's#.*refs/tags/##; s#\^{}$##' \
+                        | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -uV | tail -1)
+            if [ "$V" = "$neueste" ]; then latest=ja
+            else echo "$V ist inzwischen nicht mehr die neueste Fassung ($neueste) — kein :latest."; fi
+          fi
+          echo "latest=$latest" >> "$GITHUB_OUTPUT"
+
       # Bevor irgendetwas veröffentlicht wird: das Abbild wirklich starten.
       # So, wie es bei den Leuten läuft — mit einem benannten Volume, und
       # mit einem Ordner, der jemand anderem gehört, wie auf einem NAS.
@@ -242,7 +262,7 @@ jobs:
           tags: |
             ghcr.io/${{ github.repository_owner }}/bobcine:${{ needs.pruefen.outputs.mit }}
             ghcr.io/${{ github.repository_owner }}/bobcine:${{ needs.pruefen.outputs.ohne }}
-            ${{ needs.pruefen.outputs.latest == 'ja' && format('ghcr.io/{0}/bobcine:latest', github.repository_owner) || '' }}
+            ${{ steps.latest.outputs.latest == 'ja' && format('ghcr.io/{0}/bobcine:latest', github.repository_owner) || '' }}
 
       # Dasselbe Abbild unter dem Namen aus der Bobine-Zeit (siehe unten).
       - name: Bobcine unter dem alten Namen (bobine)
@@ -259,7 +279,7 @@ jobs:
           tags: |
             ghcr.io/${{ github.repository_owner }}/bobine:${{ needs.pruefen.outputs.mit }}
             ghcr.io/${{ github.repository_owner }}/bobine:${{ needs.pruefen.outputs.ohne }}
-            ${{ needs.pruefen.outputs.latest == 'ja' && format('ghcr.io/{0}/bobine:latest', github.repository_owner) || '' }}
+            ${{ steps.latest.outputs.latest == 'ja' && format('ghcr.io/{0}/bobine:latest', github.repository_owner) || '' }}
 
       # Dasselbe Abbild unter dem alten Namen. Nur der Vermerk BOBCINE_ABBILD
       # unterscheidet sich (die letzte Schicht, alles andere kommt aus dem
@@ -279,7 +299,7 @@ jobs:
           tags: |
             ghcr.io/${{ github.repository_owner }}/lumen-media:${{ needs.pruefen.outputs.mit }}
             ghcr.io/${{ github.repository_owner }}/lumen-media:${{ needs.pruefen.outputs.ohne }}
-            ${{ needs.pruefen.outputs.latest == 'ja' && format('ghcr.io/{0}/lumen-media:latest', github.repository_owner) || '' }}
+            ${{ steps.latest.outputs.latest == 'ja' && format('ghcr.io/{0}/lumen-media:latest', github.repository_owner) || '' }}
 
       # Der Vermittler als eigenes, winziges Abbild: kein Betriebssystem,
       # kein FFmpeg, keine Datenbank. Er reicht Bytes durch. Ebenfalls unter
@@ -296,13 +316,13 @@ jobs:
           tags: |
             ghcr.io/${{ github.repository_owner }}/bobcine-relay:${{ needs.pruefen.outputs.mit }}
             ghcr.io/${{ github.repository_owner }}/bobcine-relay:${{ needs.pruefen.outputs.ohne }}
-            ${{ needs.pruefen.outputs.latest == 'ja' && format('ghcr.io/{0}/bobcine-relay:latest', github.repository_owner) || '' }}
+            ${{ steps.latest.outputs.latest == 'ja' && format('ghcr.io/{0}/bobcine-relay:latest', github.repository_owner) || '' }}
             ghcr.io/${{ github.repository_owner }}/bobine-relay:${{ needs.pruefen.outputs.mit }}
             ghcr.io/${{ github.repository_owner }}/bobine-relay:${{ needs.pruefen.outputs.ohne }}
-            ${{ needs.pruefen.outputs.latest == 'ja' && format('ghcr.io/{0}/bobine-relay:latest', github.repository_owner) || '' }}
+            ${{ steps.latest.outputs.latest == 'ja' && format('ghcr.io/{0}/bobine-relay:latest', github.repository_owner) || '' }}
             ghcr.io/${{ github.repository_owner }}/lumen-media-relay:${{ needs.pruefen.outputs.mit }}
             ghcr.io/${{ github.repository_owner }}/lumen-media-relay:${{ needs.pruefen.outputs.ohne }}
-            ${{ needs.pruefen.outputs.latest == 'ja' && format('ghcr.io/{0}/lumen-media-relay:latest', github.repository_owner) || '' }}
+            ${{ steps.latest.outputs.latest == 'ja' && format('ghcr.io/{0}/lumen-media-relay:latest', github.repository_owner) || '' }}
 
       # Signieren mit cosign, ohne eigenen Schlüssel („keyless"): GitHub
       # bestätigt per OIDC, dass genau dieser Ablauf in diesem Repository
