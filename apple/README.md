@@ -27,6 +27,12 @@ Projekt anlegen, `BobcineKit` über *File → Add Package Dependencies → Add
 Local* hinzufügen und die Ordner `Bobcine` beziehungsweise `BobcineTV` in die
 jeweiligen Ziele ziehen.
 
+## Ohne Mac (Windows/Linux)
+
+Für iPhone und iPad geht es auch ohne Mac, mit xtool unter WSL oder Linux —
+zum Entwickeln und Testen auf dem eigenen Gerät. Einrichten und bauen:
+[`OhneMac/LIESMICH.md`](OhneMac/LIESMICH.md).
+
 ## Prüfen, ohne zu bauen
 
 `BobcineKit` lässt sich ohne Xcode testen:

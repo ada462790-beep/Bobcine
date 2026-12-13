@@ -29,6 +29,13 @@ apple/Bobine.xcodeproj/
 apple/Lumen.xcodeproj/
 apple/.build/
 apple/**/.swiftpm/
+apple/BobcineKit/.build/
+# Bau ohne Mac (apple/OhneMac): Erzeugtes, xtools Ausgabe und Werkzeugdateien.
+apple/OhneMac/erzeugt/
+apple/BobcineKit/Sources/BobcineKit/Uebersetzt/
+apple/xtool/
+apple/.sourcekit-lsp/
+apple/Package.resolved
 
 # Daten und Zwischenspeicher
 *.db
