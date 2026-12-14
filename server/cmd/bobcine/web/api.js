@@ -399,8 +399,9 @@ export const api = {
   /* Vorschaubilder für die Zeitleiste. Antwortet mit dem Aufbau, mit
      { code: 'wird_erstellt' } (202), oder 404, wenn es keine gibt. */
   trickplay(fileId) { return this.call(`/stream/${encodeURIComponent(fileId)}/trickplay`); },
-  rate(id, stars, shared = false) {
-    return this.call(`/items/${encodeURIComponent(id)}/rating`, { method: 'PUT', body: { stars, shared } });
+  /* Bewertung 1–10 (0 löscht). */
+  rate(id, rating, shared = false) {
+    return this.call(`/items/${encodeURIComponent(id)}/rating`, { method: 'PUT', body: { rating, shared } });
   },
   addToList(id)      { return this.call('/watchlist/' + encodeURIComponent(id), { method: 'PUT' }); },
   removeFromList(id) { return this.call('/watchlist/' + encodeURIComponent(id), { method: 'DELETE' }); },
@@ -414,6 +415,24 @@ export const api = {
     return r;
   },
   updateMe(patch)    { return this.call('/me', { method: 'PATCH', body: patch }); },
+  /* Bewertungen mit TMDb und Trakt abgleichen, von IMDb übernehmen
+     (server: api/abgleich.go, api/imdb_import.go) — nur fürs eigene Profil. */
+  abgleichStand()           { return this.call('/me/abgleich'); },
+  abgleichVerbinden(dienst) { return this.call(`/me/abgleich/${encodeURIComponent(dienst)}/verbinden`, { method: 'POST' }); },
+  abgleichPruefen(dienst)   { return this.call(`/me/abgleich/${encodeURIComponent(dienst)}/pruefen`, { method: 'POST' }); },
+  abgleichJetzt(dienst)     { return this.call(`/me/abgleich/${encodeURIComponent(dienst)}/jetzt`, { method: 'POST' }); },
+  abgleichModus(dienst, modus) { return this.call(`/me/abgleich/${encodeURIComponent(dienst)}`, { method: 'PUT', body: { modus } }); },
+  abgleichTrennen(dienst)   { return this.call(`/me/abgleich/${encodeURIComponent(dienst)}`, { method: 'DELETE' }); },
+  /* Export „Your Ratings" von IMDb (CSV) — roh hochladen. */
+  async imdbHochladen(file, { ueberschreiben = false, wuensche = false } = {}) {
+    const q = new URLSearchParams();
+    if (ueberschreiben) q.set('ueberschreiben', '1');
+    if (wuensche) q.set('wuensche', '1');
+    const res = await fetch('/api/v1/me/abgleich/imdb?' + q, { method: 'POST',
+      headers: { Authorization: 'Bearer ' + this.token, 'Content-Type': 'text/csv', 'Accept-Language': sprache() }, body: file });
+    if (!res.ok) { let msg = tr('Das hat nicht geklappt.'); try { msg = (await res.json()).error || msg; } catch {} throw new ApiError(msg, res.status); }
+    return res.json();
+  },
   /* Eigenes Profilbild hochladen — roh, der Server verkleinert. */
   async uploadAvatar(file) {
     const res = await fetch('/api/v1/me/avatar', { method: 'POST', headers: { Authorization: 'Bearer ' + this.token, 'Content-Type': file.type || 'application/octet-stream' }, body: file });

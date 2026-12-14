@@ -57,6 +57,7 @@ Spalte **„Wie"**:
 | github.com/mattn/go-sqlite3 | v1.14.53 | MIT | <https://github.com/mattn/go-sqlite3> | eingebaut (nur `bobcine`) | wie oben; Text in `server/vendor/github.com/mattn/go-sqlite3/LICENSE` |
 | SQLite (Amalgamation, in go-sqlite3 enthalten) | 3.54.1 | blessing (gemeinfrei) | <https://sqlite.org/copyright.html> | eingebaut (nur `bobcine`) | keine |
 | github.com/skip2/go-qrcode | v0.0.0-20200617195104-da1b6568686e | MIT | <https://github.com/skip2/go-qrcode> | eingebaut | wie oben; Text in `server/vendor/github.com/skip2/go-qrcode/LICENSE` |
+| musl (C-Bibliothek, über Zig 0.17.1) | 1.2.5 | MIT | <https://musl.libc.org> | eingebaut, statisch — nur `bobcine` im Synology-Paket (SPK) | Lizenzhinweis in jeder Kopie: Text im Anhang von THIRD_PARTY.md, liegt im SPK unter `share/` |
 
 Alle diese Lizenzen erlauben proprietäre Weitergabe. Sie verlangen nur,
 dass ihr Urheberrechts- und Lizenzhinweis jede Kopie begleitet — erfüllt:
@@ -67,6 +68,16 @@ Auf Linux ist `bobcine` dynamisch gegen die C-Bibliothek des Systems gelinkt
 (glibc im Release-Paket, musl im Abbild) – das sind Systembibliotheken im
 Sinne der GPL. Auf Windows kommen Laufzeitteile von MinGW-w64 dazu
 (GCC Runtime Library Exception bzw. MIT/ZPL), die das erlauben.
+
+Ausnahme: Im **Synology-Paket** (`bobcine-vX-synology-*.spk`) ist `bobcine`
+statisch gegen musl gelinkt (MIT, Hinweis siehe oben), damit es nicht an der
+glibc von DSM hängt — bewusst nicht gegen glibc, deren LGPL bei statischem
+Linken verlangte, dass sich Bobcine neu linken lässt. Die Laufzeitteile von
+Zig (compiler-rt) stehen unter Apache-2.0 mit LLVM-Ausnahme und verlangen
+für Programme keinen Hinweis. **FFmpeg liegt nicht im SPK:** Das Paket hängt
+vom Paket „FFmpeg 8" (`ffmpeg8`) von SynoCommunity ab, das der Benutzer aus
+deren Paketquelle installiert und das SynoCommunity samt Quelltext
+weitergibt; Bobcine ruft es nur als eigenes Programm auf.
 
 ## 2. Docker-Abbild `bobcine` (früher `bobine`, davor `lumen-media`)
 
@@ -244,7 +255,9 @@ anlegt, stimmt ihnen zu.
 | **Wikipedia** | Kurzbiografien von Personen | Texte unter CC BY-SA 4.0, <https://foundation.wikimedia.org/wiki/Policy:Terms_of_Use> | Personenseite: „Quelle: Wikipedia" mit Link zum Artikel; Lizenz in den Einstellungen |
 | **OpenSubtitles** | Untertitel | Bedingungen auf <https://www.opensubtitles.com>, API: <https://opensubtitles.tawk.help/article/about-the-api> | Einstellungen › „Datenquellen und Drittsoftware" |
 | **GitHub** (api.github.com) | Prüfung auf neue Fassungen im öffentlichen Release-Repository `ada462790-beep/bobcine-releases` (einstellbar mit `BOBCINE_UPDATE_REPO`) | GitHub-Nutzungsbedingungen | – |
-| TheTVDB, Trakt, IMDb | nur Links auf deren Seiten, keine Daten | – | – |
+| **TMDB-Konto** eines Profils | Abgleich der Bewertungen (senden und holen), nur wenn das Profil sich selbst verbindet; über `api.themoviedb.org`, Anmeldung auf `www.themoviedb.org` | wie oben | Ich › Bewertungen, mit Hinweis auf öffentliche Durchschnitte und die Merkliste dort |
+| **Trakt** | Abgleich der Bewertungen eines Profils über `api.trakt.tv`, nur mit einer eigenen App des Besitzers (`BOBCINE_TRAKT_CLIENT_ID`/`BOBCINE_TRAKT_CLIENT_SECRET` oder Verwaltung › Metadaten) und wenn das Profil sich selbst verbindet | <https://trakt.tv/terms>, API: <https://trakt.docs.apiary.io> | Ich › Bewertungen |
+| TheTVDB, IMDb | nur Links auf deren Seiten, keine Daten (IMDb: Bewertungen nur als hochgeladener Export, ohne Anfrage an IMDb) | – | – |
 | Google Cast (Default Media Receiver) | Wiedergabe auf dem Chromecast (Android, iPhone/iPad, Chrome) | Google-Bedingungen, siehe [DATENSCHUTZ.md](DATENSCHUTZ.md#chromecast) | – |
 
 ## 8. Werkzeuge und CI

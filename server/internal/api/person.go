@@ -47,37 +47,53 @@ func (s *Server) person(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	var p meta.Person
-	daten, geholt, da := s.st.PersonInfo(r.Context(), name)
-	if da {
-		_ = json.Unmarshal([]byte(daten), &p)
-	}
-	if (!da || time.Since(geholt) > 30*24*time.Hour) && s.metaR() != nil && s.metaR().Ready() {
-		personHolenMu.Lock()
-		neu, err := s.metaR().PersonHolen(r.Context(), name)
-		personHolenMu.Unlock()
-		if err == nil {
-			p = *neu
-			if raw, err := json.Marshal(struct {
-				meta.Person
-				BildDatei string `json:"bildDatei,omitempty"`
-			}{p, p.BildDatei}); err == nil {
-				_ = s.st.SetPersonInfo(r.Context(), name, string(raw))
-			}
-		}
-	} else if da {
-		var mitBild struct {
-			BildDatei string `json:"bildDatei"`
-		}
-		_ = json.Unmarshal([]byte(daten), &mitBild)
-		p.BildDatei = mitBild.BildDatei
-	}
+	p := s.personLaden(r, name)
 	p.Name = name
 	a := personAntwort{Person: p}
 	if p.BildDatei != "" {
 		a.Bild = "/api/v1/persons/" + url.PathEscape(name) + "/bild"
 	}
 	ok(w, a)
+}
+
+// personLaden: die Angaben zu einer Person aus dem Zwischenspeicher —
+// und von TMDb, wenn es keine gibt oder sie älter als 30 Tage sind. Die
+// Personenseite und ihre Filmografie fragen zugleich; wer zweitens kommt,
+// wartet und nimmt dann, was der erste geholt hat.
+func (s *Server) personLaden(r *http.Request, name string) meta.Person {
+	var p meta.Person
+	daten, geholt, da := s.st.PersonInfo(r.Context(), name)
+	veraltet := !da || time.Since(geholt) > 30*24*time.Hour
+	if veraltet && s.metaR() != nil && s.metaR().Ready() {
+		personHolenMu.Lock()
+		// Inzwischen geholt (die andere Anfrage)? Dann das.
+		if d2, g2, da2 := s.st.PersonInfo(r.Context(), name); da2 && time.Since(g2) <= 30*24*time.Hour {
+			daten, da, veraltet = d2, true, false
+		}
+		if veraltet {
+			neu, err := s.metaR().PersonHolen(r.Context(), name)
+			if err == nil {
+				personHolenMu.Unlock()
+				if raw, err := json.Marshal(struct {
+					meta.Person
+					BildDatei string `json:"bildDatei,omitempty"`
+				}{*neu, neu.BildDatei}); err == nil {
+					_ = s.st.SetPersonInfo(r.Context(), name, string(raw))
+				}
+				return *neu
+			}
+		}
+		personHolenMu.Unlock()
+	}
+	if da {
+		_ = json.Unmarshal([]byte(daten), &p)
+		var mitBild struct {
+			BildDatei string `json:"bildDatei"`
+		}
+		_ = json.Unmarshal([]byte(daten), &mitBild)
+		p.BildDatei = mitBild.BildDatei
+	}
+	return p
 }
 
 // personBild: GET /api/v1/persons/{name}/bild

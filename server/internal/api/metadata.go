@@ -65,7 +65,10 @@ func (s *Server) adminMetaSources(w http.ResponseWriter, r *http.Request) {
 		"vorgemerkt": meta.VorgemerktZahl(ctx, s.st),
 		// Beschreibungen in der eingestellten Sprache: der Nachhol-Lauf
 		// und die freiwillige maschinelle Übersetzung (texte_sprache.go).
-		"texte":       s.texte.stand(),
+		"texte": s.texte.stand(),
+		// Die App für den Abgleich mit Trakt (abgleich.go) — nur, ob eine
+		// eingerichtet ist, nie das Geheimnis.
+		"trakt":       s.traktVerwaltung(ctx),
 		"uebersetzen": s.uebersetzenStand(ctx),
 		"note":        tr(w, "Gilt für alle Profile. Niemand braucht dafür ein eigenes Konto."),
 	})
@@ -82,6 +85,9 @@ func (s *Server) adminSetMetaSources(w http.ResponseWriter, r *http.Request) {
 		NFOBevorzugen *bool `json:"nfoBevorzugen"`
 		// Uebersetzen: maschinelle Übersetzung (texte_sprache.go).
 		Uebersetzen *uebersetzenEingabe `json:"uebersetzen"`
+		// Die App für den Abgleich der Bewertungen mit Trakt (abgleich.go).
+		TraktClientID     *string `json:"traktClientId"`
+		TraktClientSecret *string `json:"traktClientSecret"`
 	}
 	if !readJSON(w, r, &in) {
 		return
@@ -119,6 +125,10 @@ func (s *Server) adminSetMetaSources(w http.ResponseWriter, r *http.Request) {
 		meta.SchluesselAngenommen(ctx, s.st)
 	}
 	set(keyOMDb, in.OMDbKey)
+	if err := s.traktSetzen(ctx, in.TraktClientID, in.TraktClientSecret); err != nil {
+		failErr(w, err)
+		return
+	}
 	set(keyLanguage, in.Language)
 	set(keyRegion, in.Region)
 	if in.UseIMDb != nil {
@@ -247,6 +257,9 @@ func (s *Server) metadatenNachholen(ctx context.Context, lib string, grenze int)
 	if n, err := s.st.WuenscheErfuellenFuer(ctx, s.wunschSicht); err == nil && n > 0 {
 		s.st.Log(ctx, "info", "wuensche", fmt.Sprintf("%d Wunsch/Wünsche von selbst erfüllt", n))
 	}
+	// Bewertungen aus einem IMDb-Export, deren Titel jetzt da ist
+	// (imdb_import.go).
+	s.vorgemerkteEinloesen(ctx)
 }
 
 // haeppchenPause: Luft zwischen zwei Häppchen von metadatenNachholen.

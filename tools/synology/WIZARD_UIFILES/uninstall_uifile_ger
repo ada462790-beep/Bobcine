@@ -1,0 +1,10 @@
+[
+  {
+    "step_title": "Bobcine entfernen",
+    "items": [
+      {
+        "desc": "Beim Deinstallieren löscht DSM den Datenordner des Pakets mit — Datenbank, Profile, Gesehen-Stand, Bilder und Sicherungen. Deine Filme und Serien bleiben unberührt. Wer Bobcine später wieder einrichten will, kopiert vorher <b>/var/packages/bobcine/var/daten</b> in einen freigegebenen Ordner (per SSH: <b>sudo cp -a /var/packages/bobcine/var/daten /volume1/(Ordner)/</b>). Für ein Update nicht deinstallieren, sondern das neue SPK einfach darüber installieren."
+      }
+    ]
+  }
+]

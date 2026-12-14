@@ -98,6 +98,8 @@ type Server struct {
 	// (serie_fehlend.go).
 	serienTMDb     reihenTMDbHolen
 	serienVorholen reihenVorholen
+	// Laufende Abfragen der Filmografien von Personen (person_filmografie.go).
+	personenTMDb reihenTMDbHolen
 	// Vorbereitete Downloads in wählbarer Qualität (download_vorbereiten.go).
 	vorbereitet dlVorbereitung
 	// Gemeinsam schauen: Sitzungen nur im Speicher (zusammen.go).
@@ -110,6 +112,8 @@ type Server struct {
 	// Umwandlungs-Helfer: Kopplungscodes, Lease-Wecker, das NAS als
 	// Kodierer (helfer.go, kodier_*.go).
 	kodier kodierStelle
+	// Bewertungen mit TMDb und Trakt abgleichen (abgleich.go).
+	abgleich abgleichStelle
 }
 
 // SetzeGrund gibt den Kontext, der beim Herunterfahren endet.
@@ -274,6 +278,15 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("POST /api/v1/items/{id}/weiter-aus", auth(s.weiterAus))
 	mux.Handle("DELETE /api/v1/items/{id}/weiter-aus", auth(s.weiterAus))
 	mux.Handle("PUT /api/v1/items/{id}/rating", auth(s.setRating))
+	// Bewertungen mit TMDb und Trakt abgleichen, von IMDb übernehmen —
+	// immer nur für das eigene Profil (abgleich.go, imdb_import.go).
+	mux.Handle("GET /api/v1/me/abgleich", auth(s.abgleichStand))
+	mux.Handle("POST /api/v1/me/abgleich/imdb", auth(s.imdbImport))
+	mux.Handle("POST /api/v1/me/abgleich/{dienst}/verbinden", auth(s.abgleichVerbinden))
+	mux.Handle("POST /api/v1/me/abgleich/{dienst}/pruefen", auth(s.abgleichPruefen))
+	mux.Handle("POST /api/v1/me/abgleich/{dienst}/jetzt", auth(s.abgleichJetzt))
+	mux.Handle("PUT /api/v1/me/abgleich/{dienst}", auth(s.abgleichModus))
+	mux.Handle("DELETE /api/v1/me/abgleich/{dienst}", auth(s.abgleichTrennen))
 	mux.Handle("PUT /api/v1/watchlist/{id}", auth(s.addWatchlist))
 	mux.Handle("DELETE /api/v1/watchlist/{id}", auth(s.removeWatchlist))
 	mux.Handle("PUT /api/v1/favorites/{id}", auth(s.addFavorit))
@@ -281,6 +294,7 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("GET /api/v1/items/letters", auth(s.gemerkt(s.buchstaben)))
 	mux.Handle("GET /api/v1/persons/{name}", auth(s.person))
 	mux.Handle("GET /api/v1/persons/{name}/bild", auth(s.personBild))
+	mux.Handle("GET /api/v1/persons/{name}/filmografie", auth(s.personFilmografie))
 	mux.Handle("DELETE /api/v1/me/progress", auth(s.clearAllProgress))
 	mux.Handle("DELETE /api/v1/me/device", auth(s.meinGeraetAbmelden))
 	mux.Handle("GET /api/v1/me/playbacks", auth(s.meineWiedergaben))

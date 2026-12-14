@@ -104,7 +104,8 @@ type UebernahmeEintrag struct {
 	PositionMS int64
 	DauerMS    int64
 	Favorit    bool
-	Sterne     int
+	// Bewertung 1–10, 0 = keine.
+	Bewertung int
 }
 
 // UebernahmeErgebnis zählt, was sich geändert hat — und was schon so war.
@@ -210,12 +211,12 @@ func (s *Store) UebernahmeAnwenden(ctx context.Context, accountID string, liste 
 				erg.Favoriten++
 			}
 		}
-		if e.Sterne > 0 && e.Sterne <= 5 && arten.Bewertungen {
+		if e.Bewertung >= BewertungMin && e.Bewertung <= BewertungMax && arten.Bewertungen {
 			// Nur wenn es noch keine gibt — und nicht im Haushalt geteilt:
 			// Ob jemand Bewertungen zeigt, entscheidet die Person in Bobcine.
 			res, err := t.ExecContext(ctx,
-				`INSERT OR IGNORE INTO rating (account_id, item_id, stars, shared, updated_at) VALUES (?,?,?,0,?)`,
-				accountID, e.ItemID, e.Sterne, heute())
+				`INSERT OR IGNORE INTO rating (account_id, item_id, rating, shared, updated_at) VALUES (?,?,?,0,?)`,
+				accountID, e.ItemID, e.Bewertung, heute())
 			if err != nil {
 				return erg, err
 			}

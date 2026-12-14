@@ -231,6 +231,11 @@ struct PersonView: View {
     @State private var bioGanz = false
     @State private var loading = true
     @State private var error: String?
+    /// Weitere Filme und Serien (Issue #9) — nil, solange nichts da ist
+    /// oder der Server den Aufruf nicht kennt.
+    @State private var filmografie: Filmografie?
+    @State private var alleWeiteren = false
+    @State private var wuensche = FilmografieWuensche()
     #if os(iOS)
     @Environment(\.horizontalSizeClass) private var breite
     private var schmal: Bool { breite == .compact }
@@ -246,11 +251,17 @@ struct PersonView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 if let info { kopf(info) }
-                Text(items.count == 1 ? "1 Titel in deiner Mediathek" : "\(items.count) Titel in deiner Mediathek")
+                if !weitere.isEmpty {
+                    Text("In der Mediathek")
+                        .font(.title3.weight(.semibold))
+                        .padding(.horizontal, 20)
+                }
+                Text(alleTitel.count == 1 ? "1 Titel in deiner Mediathek" : "\(alleTitel.count) Titel in deiner Mediathek")
                     .font(.subheadline).foregroundStyle(Theme.label2)
                     .padding(.horizontal, 20)
-                PosterRaster(items: items)
+                PosterRaster(items: alleTitel)
                     .padding(.horizontal, 20)
+                if !weitere.isEmpty { weitereBereich }
             }
             .padding(.top, 8)
             .padding(.bottom, 40)
@@ -258,6 +269,55 @@ struct PersonView: View {
         .overlay { Loading(loading: loading, error: error, empty: items.isEmpty && info == nil, retry: load) }
         .navigationTitle(name)
         .task { await load() }
+    }
+
+    /// Die Titel der Mediathek — dazu Titel der Filmografie, die da sind,
+    /// bei denen die Person aber in der gespeicherten Besetzung fehlt.
+    private var alleTitel: [Item] {
+        let da = Set(items.map(\.id))
+        var dazu: [Item] = []
+        var schon = da
+        for item in filmografie?.vorhanden ?? [] where !schon.contains(item.id) {
+            schon.insert(item.id)
+            dazu.append(item)
+        }
+        return items + dazu
+    }
+
+    /// Was laut TMDb fehlt — mit den Wünschen seit dem Laden.
+    private var weitere: [FilmografieTitel] {
+        (filmografie?.fehlend ?? []).map { t in wuensche.gewuenscht[t.id].map { t.mit(wunsch: $0) } ?? t }
+    }
+
+    /// Bei langen Filmografien zuerst so viele, darunter „Alle anzeigen".
+    private static let weitereZuerst = 20
+
+    private var weitereBereich: some View {
+        let liste = weitere
+        let gezeigt = alleWeiteren ? liste : Array(liste.prefix(Self.weitereZuerst))
+        return VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Weitere Filme und Serien")
+                    .font(.title3.weight(.semibold))
+                Text("Laut TMDb — nicht in deiner Mediathek")
+                    .font(.subheadline).foregroundStyle(Theme.label2)
+            }
+            if let fehler = wuensche.fehler {
+                Text(fehler).font(.footnote).foregroundStyle(Theme.label2)
+            }
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: Theme.posterWidth, maximum: 220), spacing: 18)],
+                      alignment: .leading, spacing: 24) {
+                ForEach(gezeigt) { titel in
+                    FilmografieKarte(titel: titel, wuensche: wuensche)
+                }
+            }
+            if gezeigt.count < liste.count {
+                Button("Alle \(liste.count) anzeigen") { alleWeiteren = true }
+                    .buttonStyle(QuietButtonStyle())
+            }
+        }
+        .padding(.horizontal, 20)
+        .padding(.top, 14)
     }
 
     /// Foto links, daneben Daten und Text; auf dem schmalen iPhone bricht
@@ -338,6 +398,7 @@ struct PersonView: View {
         let client = session.client
         let wer = name
         async let angaben = try? client.person(wer)
+        async let filmo = try? client.filmografie(wer)
         do { items = try await session.client.items(person: name, sort: "title", limit: 200) }
         catch { self.error = Session.text(error) }
         if let neu = await angaben {
@@ -345,6 +406,75 @@ struct PersonView: View {
             bild = await session.client.personBildURL(neu)
         }
         loading = false
+        // Beim ersten Öffnen fragt der Server TMDb — das kann dauern; die
+        // Titel stehen schon da.
+        filmografie = await filmo
+    }
+}
+
+/// Wünsche aus der Filmografie: angelegt (dann steht sofort „Gewünscht"
+/// da), unterwegs oder gescheitert — je „art:kennung".
+@MainActor @Observable
+final class FilmografieWuensche {
+    var gewuenscht: [String: WunschStand] = [:]
+    var laeuft: Set<String> = []
+    var fehler: String?
+
+    func wuenschen(_ titel: FilmografieTitel, session: Session) async {
+        guard !laeuft.contains(titel.id) else { return }
+        laeuft.insert(titel.id)
+        defer { laeuft.remove(titel.id) }
+        fehler = nil
+        do {
+            let w = try await session.client.wish(filmografie: titel)
+            gewuenscht[titel.id] = WunschStand(w)
+        } catch {
+            fehler = Session.text(error)
+        }
+    }
+}
+
+/// Ein fehlender Titel der Filmografie: blasses Poster wie bei einer
+/// Reihe, Titel, Jahr, Rolle, darunter „Wünschen" oder der Stand des
+/// Wunschs. Abspielen lässt er sich nicht.
+struct FilmografieKarte: View {
+    let titel: FilmografieTitel
+    let wuensche: FilmografieWuensche
+    @Environment(Session.self) private var session
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 9) {
+            FehlendPoster(film: titel.film, breite: Theme.posterWidth,
+                          hoehe: Theme.posterWidth / Theme.posterRatio)
+            Text(titel.film.titel).font(.subheadline).foregroundStyle(Theme.label2).lineLimit(1)
+            if !titel.film.jahrText.isEmpty {
+                Text(titel.film.jahrText).font(.caption).foregroundStyle(Theme.label3).lineLimit(1)
+            }
+            if !titel.rollenZeile.isEmpty {
+                Text(titel.rollenZeile).font(.caption).foregroundStyle(Theme.label3).lineLimit(1)
+            }
+            if let wunsch = titel.film.wunsch {
+                Label(wunsch.text, systemImage: wunsch.abgelehnt ? "xmark.circle" : "checkmark.circle.fill")
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(wunsch.abgelehnt ? Theme.label2 : Theme.good)
+                    .lineLimit(1)
+            } else {
+                Button {
+                    Task { await wuensche.wuenschen(titel, session: session) }
+                } label: {
+                    if wuensche.laeuft.contains(titel.id) {
+                        ProgressView().controlSize(.small)
+                    } else {
+                        Label("Wünschen", systemImage: "plus")
+                    }
+                }
+                .buttonStyle(QuietButtonStyle())
+                .disabled(wuensche.laeuft.contains(titel.id))
+            }
+        }
+        .frame(width: Theme.posterWidth, alignment: .leading)
+        .help(titel.film.beschreibung ?? "")
+        .accessibilityElement(children: .contain)
     }
 }
 

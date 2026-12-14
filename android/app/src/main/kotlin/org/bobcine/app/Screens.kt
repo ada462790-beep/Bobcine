@@ -193,9 +193,9 @@ fun DetailScreen(
         }
     }
 
-    fun bewerten(sterne: Int) {
+    fun bewerten(wert: Int) {
         model.send(onDone = { reload++ }) {
-            it.rate(item.id, sterne, shared = Einstellungen.bewertungenTeilen(model.me?.prefs ?: emptyMap()))
+            it.rate(item.id, wert, shared = Einstellungen.bewertungenTeilen(model.me?.prefs ?: emptyMap()))
         }
     }
 
@@ -359,17 +359,22 @@ fun DetailScreen(
 
                 Spacer(Modifier.height(22.dp))
                 Text(tx(R.string.deine_bewertung), fontWeight = FontWeight.SemiBold)
+                // Von 1 bis 10 wie bei IMDb: zehn schmale Sterne, darunter „8/10".
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    (1..5).forEach { n ->
-                        IconButton(onClick = { bewerten(n) }) {
+                    (1..10).forEach { n ->
+                        IconButton(onClick = { bewerten(n) }, modifier = Modifier.size(32.dp)) {
                             Icon(
                                 if (item.myRating >= n) Icons.Filled.Star
                                 else Icons.Outlined.StarBorder,
-                                tx(R.string.x_von_5, n),
-                                tint = if (item.myRating >= n) Bobcine.star else Bobcine.label3)
+                                tx(R.string.x_von_10, n),
+                                tint = if (item.myRating >= n) Bobcine.star else Bobcine.label3,
+                                modifier = Modifier.size(24.dp))
                         }
                     }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
                     if (item.myRating > 0) {
+                        Text("★ " + tx(R.string.x_zehntel, item.myRating), color = Bobcine.label2, fontSize = 15.sp)
                         Spacer(Modifier.width(6.dp))
                         TextButton(onClick = { bewerten(0) }) { Text(tx(R.string.loeschen), color = Bobcine.label2) }
                     }
@@ -546,7 +551,7 @@ fun DetailScreen(
                             Avatar(r.name.take(1), r.avatar, 24.dp)
                             Spacer(Modifier.width(8.dp))
                             Text(r.name, Modifier.weight(1f))
-                            Text("★".repeat(r.stars), color = Bobcine.star)
+                            Text("★ " + tx(R.string.x_zehntel, r.rating), color = Bobcine.star)
                         }
                     }
                 }

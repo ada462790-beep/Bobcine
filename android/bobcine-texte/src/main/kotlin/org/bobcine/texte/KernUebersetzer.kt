@@ -189,6 +189,7 @@ internal object KernUebersetzer : Uebersetzer {
         Tx.REIHE_ERSCHEINT_AM -> R.string.kern_reihe_erscheint_am
         Tx.REIHE_NOCH_NICHT_ERSCHIENEN -> R.string.kern_reihe_noch_nicht_erschienen
         Tx.WUNSCH_GEWUENSCHT -> R.string.kern_wunsch_gewuenscht
+        Tx.PERSON_ROLLE -> R.string.kern_person_rolle
         Tx.KOMMT_AM -> R.string.kern_kommt_am
         Tx.NOCH_NICHT_AUSGESTRAHLT -> R.string.kern_noch_nicht_ausgestrahlt
         Tx.STAFFEL_NICHT_VORHANDEN -> R.string.kern_staffel_nicht_vorhanden

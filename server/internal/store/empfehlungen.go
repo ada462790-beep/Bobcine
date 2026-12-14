@@ -420,7 +420,7 @@ type VerlaufTitel struct {
 	// Reihe: die laufende Nummer des eigenen Fortschritts (grösser =
 	// später; keine Uhrzeit, playback.go). 0 = kein Stand.
 	Reihe     int64
-	Sterne    int // 0 = keine
+	Sterne    int // 1–5 aus der Bewertung 1–10 (SterneAus), 0 = keine
 	Favorit   bool
 	Merkliste bool
 	Tag       int64 // Tag der Sterne oder des Herzens (Unix, Mitternacht), 0 = keiner
@@ -503,7 +503,9 @@ func (s *Store) Verlauf(ctx context.Context, accountID string) (map[string]*Verl
 		}
 		return rows.Err()
 	}
-	if err := lesen(`SELECT item_id, stars, updated_at FROM rating WHERE account_id = ?`, 's'); err != nil {
+	// Die Bewertung 1–10 zählt hier als Sterne 1–5 (halbiert, x,5 nach
+	// oben): Die Gewichte der Empfehlungen sind auf fünf Stufen gerechnet.
+	if err := lesen(`SELECT item_id, (rating + 1) / 2, updated_at FROM rating WHERE account_id = ?`, 's'); err != nil {
 		return nil, err
 	}
 	if err := lesen(`SELECT item_id, 0, added_at FROM favorit WHERE account_id = ?`, 'f'); err != nil {

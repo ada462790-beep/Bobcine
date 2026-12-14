@@ -255,6 +255,19 @@
   "one": "{n} wartet auf die Nacht",
   "other": "{n} warten auf die Nacht"
  },
+ "{n} Zeilen nicht lesbar": {
+  "one": "{n} Zeile nicht lesbar",
+  "other": "{n} Zeilen nicht lesbar"
+ },
+ "{n} warten aufs Senden": {
+  "one": "{n} wartet aufs Senden",
+  "other": "{n} warten aufs Senden"
+ },
+ "Alle {n} anzeigen": "Alle {n} anzeigen",
+ "In der Mediathek": "In der Mediathek",
+ "Laut TMDb — nicht in deiner Mediathek": "Laut TMDb — nicht in deiner Mediathek",
+ "Weitere Filme und Serien": "Weitere Filme und Serien",
+ "als {rolle}": "als {rolle}",
  "Alle {n} Dateien neu kodieren": {
   "one": "{n} Datei neu kodieren",
   "other": "Alle {n} Dateien neu kodieren"

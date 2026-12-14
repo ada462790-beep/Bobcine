@@ -349,7 +349,7 @@ fun ReiheScreen(
  * ist er schon gewünscht, der Stand. Abspielen lässt er sich nicht.
  */
 @Composable
-private fun FehlendKarte(
+internal fun FehlendKarte(
     model: BobcineViewModel,
     film: FehlenderFilm,
     wunsch: WunschStand?,
@@ -358,8 +358,10 @@ private fun FehlendKarte(
     meldung: String?,
     onWuenschen: () -> Unit,
     onAnsehen: (String) -> Unit,
+    // Eine Zeile mehr unter dem Titel — auf der Personenseite die Rolle.
+    zusatz: String? = null,
 ) {
-    val beschreibung = film.titelZeile + ", " + film.hinweis
+    val beschreibung = listOfNotNull(film.titelZeile, zusatz, film.hinweis).joinToString(", ")
     Column(Modifier.width(Bobcine.posterWidth)
         .semantics(mergeDescendants = true) { contentDescription = beschreibung }) {
         Box(
@@ -385,6 +387,7 @@ private fun FehlendKarte(
         }
         Spacer(Modifier.height(7.dp))
         Text(film.titel, fontSize = 14.sp, color = Bobcine.label2, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        zusatz?.let { Text(it, fontSize = 12.sp, color = Bobcine.label3, maxLines = 1, overflow = TextOverflow.Ellipsis) }
         Text(film.hinweis, fontSize = 12.sp, color = Bobcine.label3, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Spacer(Modifier.height(6.dp))
         when {

@@ -508,22 +508,39 @@ func (s *Store) FinishedIDs(ctx context.Context, accountID string, itemIDs []str
 
 // ---------------------------------------------------------------- Bewertungen
 
+// Bewertet wird mit ganzen Zahlen von 1 bis 10 wie bei IMDb (bis Stand 22
+// waren es 1 bis 5 Sterne; bewertungAufZehn rechnet sie einmal um).
+const (
+	BewertungMin = 1
+	BewertungMax = 10
+)
+
+// SterneAus rechnet eine Bewertung 1–10 für ältere Apps in 1–5 Sterne um:
+// halbiert, x,5 nach oben (7 → 4, 1 → 1). 0 bleibt 0.
+func SterneAus(bewertung int) int {
+	if bewertung <= 0 {
+		return 0
+	}
+	return min(5, (bewertung+1)/2)
+}
+
 type Rating struct {
 	ItemID string `json:"itemId"`
-	Stars  int    `json:"stars"`
+	Rating int    `json:"rating"`
 	Shared bool   `json:"shared"`
 }
 
-func (s *Store) SetRating(ctx context.Context, accountID, itemID string, stars int, shared bool) error {
-	if stars < 1 || stars > 5 {
+// SetRating setzt die eigene Bewertung (1–10); alles andere löscht sie.
+func (s *Store) SetRating(ctx context.Context, accountID, itemID string, bewertung int, shared bool) error {
+	if bewertung < BewertungMin || bewertung > BewertungMax {
 		return s.ClearRating(ctx, accountID, itemID)
 	}
 	_, err := s.db.ExecContext(ctx,
-		`INSERT INTO rating (account_id, item_id, stars, shared, updated_at)
+		`INSERT INTO rating (account_id, item_id, rating, shared, updated_at)
 		 VALUES (?,?,?,?,?)
 		 ON CONFLICT (account_id, item_id) DO UPDATE SET
-		   stars = excluded.stars, shared = excluded.shared, updated_at = excluded.updated_at`,
-		accountID, itemID, stars, b2i(shared), heute())
+		   rating = excluded.rating, shared = excluded.shared, updated_at = excluded.updated_at`,
+		accountID, itemID, bewertung, b2i(shared), heute())
 	return err
 }
 
@@ -533,13 +550,14 @@ func (s *Store) ClearRating(ctx context.Context, accountID, itemID string) error
 	return err
 }
 
+// RatingsFor: die eigenen Bewertungen (1–10) zu den genannten Titeln.
 func (s *Store) RatingsFor(ctx context.Context, accountID string, itemIDs []string) (map[string]int, error) {
 	out := map[string]int{}
 	if len(itemIDs) == 0 {
 		return out, nil
 	}
 	rows, err := s.db.QueryContext(ctx,
-		`SELECT item_id, stars FROM rating
+		`SELECT item_id, rating FROM rating
 		  WHERE account_id = ? AND item_id IN (`+placeholders(len(itemIDs))+`)`,
 		append([]any{accountID}, toAny(itemIDs)...)...)
 	if err != nil {
@@ -558,25 +576,26 @@ func (s *Store) RatingsFor(ctx context.Context, accountID string, itemIDs []stri
 	return out, rows.Err()
 }
 
+// GeteilteBewertung: eine freigegebene Bewertung aus dem Haushalt.
+// Rating ist die Bewertung 1–10; Stars dieselbe in 1–5 Sternen für
+// ältere Apps (SterneAus).
+type GeteilteBewertung struct {
+	Name   string `json:"name"`
+	Avatar string `json:"avatar"`
+	Rating int    `json:"rating"`
+	Stars  int    `json:"stars"`
+}
+
 // SharedRatings sind die Bewertungen, die jemand ausdrücklich freigegeben hat.
 // Ohne das Häkchen taucht hier nichts auf — auch nicht für den Besitzer.
 // ich: wer fragt. Ein Gast (haushalt.go) sieht keine, und die eines Gasts
 // sieht niemand.
-func (s *Store) SharedRatings(ctx context.Context, ich, itemID string) ([]struct {
-	Name   string `json:"name"`
-	Avatar string `json:"avatar"`
-	Stars  int    `json:"stars"`
-}, error) {
-	type row = struct {
-		Name   string `json:"name"`
-		Avatar string `json:"avatar"`
-		Stars  int    `json:"stars"`
-	}
+func (s *Store) SharedRatings(ctx context.Context, ich, itemID string) ([]GeteilteBewertung, error) {
 	if s.IstGast(ctx, ich) {
-		return []row{}, nil
+		return []GeteilteBewertung{}, nil
 	}
 	rows, err := s.db.QueryContext(ctx,
-		`SELECT a.name, a.avatar, r.stars
+		`SELECT a.name, a.avatar, r.rating
 		   FROM rating r JOIN account a ON a.id = r.account_id
 		  WHERE r.item_id = ? AND r.shared = 1 AND NOT `+gastSQL("r.account_id")+`
 		  ORDER BY a.name`, itemID)
@@ -585,12 +604,13 @@ func (s *Store) SharedRatings(ctx context.Context, ich, itemID string) ([]struct
 	}
 	defer rows.Close()
 
-	out := []row{}
+	out := []GeteilteBewertung{}
 	for rows.Next() {
-		var r row
-		if err := rows.Scan(&r.Name, &r.Avatar, &r.Stars); err != nil {
+		var r GeteilteBewertung
+		if err := rows.Scan(&r.Name, &r.Avatar, &r.Rating); err != nil {
 			return nil, err
 		}
+		r.Stars = SterneAus(r.Rating)
 		out = append(out, r)
 	}
 	return out, rows.Err()

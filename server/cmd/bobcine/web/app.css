@@ -651,6 +651,16 @@ a.nav:hover:not([aria-current=page]) { background:var(--fill) }
 /* Titelseite: Sterne gross genug zum Treffen, der Klecks für „faul" */
 .stern { width:44px !important; height:44px !important; font-size:1.625rem; line-height:1; border-radius:12px }
 .stern:hover { background:var(--fill) }
+/* Bewertung 1–10: zehn schmale Sterne, umbrechend, darunter „★ 8/10". */
+.bewertung-feld { padding:12px 14px; border-radius:14px; display:flex; flex-direction:column; gap:8px }
+.sterne-zehn { display:flex; flex-wrap:wrap; gap:2px }
+.stern.stern--zehn { width:32px !important; height:36px !important; font-size:1.3rem; border-radius:8px; padding:0; background:none; border:0; cursor:pointer }
+.stern.stern--zehn:hover, .stern.stern--zehn:focus-visible { background:var(--fill) }
+.bewertung-fuss { display:flex; align-items:center; justify-content:space-between; gap:10px; min-height:28px }
+.bewertung-wert { font-size:.9375rem; color:var(--label-2); font-variant-numeric:tabular-nums }
+.abgleich-dienst { display:flex; align-items:center; gap:12px; flex-wrap:wrap }
+.abgleich-dienst .abgleich-text { flex:1; min-width:200px }
+.abgleich-code { font:600 1.5rem/1.2 ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing:.12em; user-select:all }
 .rt { white-space:nowrap }
 .rt-faul { color:#a0703c; vertical-align:-2px }
 .tech--leise { color:var(--label-2) }

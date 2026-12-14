@@ -105,7 +105,7 @@ func durchlauf(t *testing.T, art string) {
 	if u := je["heim"]; u.PositionMS != 1_200_000 || u.Gesehen {
 		t.Fatalf("Heimvideo: %+v", u)
 	}
-	if u := je["amelie"]; u.Sterne != 4 || !u.Favorit {
+	if u := je["amelie"]; u.Bewertung != 8 || !u.Favorit {
 		t.Fatalf("Amélie: %+v", u)
 	}
 	if u := je["nw"]; !u.Favorit || u.Gesehen {

@@ -212,10 +212,14 @@ func Open(path string) (*Store, error) {
 // TMDb-Serie für fehlende Staffeln und Folgen, und wish.staffel — ein
 // Wunsch für eine bestimmte Staffel (serie_fehlend.go,
 // serieTMDbNachruesten). Neu angelegt, nichts umzurechnen.
-// Stand 23: Tabellen helfer und kodier_auftrag, die Umwandlungs-Helfer
+// Stand 23: Bewertungen 1 bis 10 statt 1 bis 5 Sterne — rating.stars
+// heisst rating.rating, jede bestehende Bewertung einmal mal zwei
+// (bewertungAufZehn). Dazu die Tabellen für den Abgleich mit TMDb und
+// Trakt und den IMDb-Import (bewertung_dienste.go, neu angelegt).
+// Stand 24: Tabellen helfer und kodier_auftrag, die Umwandlungs-Helfer
 // und ihre Warteschlange (helfer.go, helferNachruesten) — neu angelegt,
 // nichts umzurechnen.
-const SchemaStand = 23
+const SchemaStand = 24
 
 // umbauOffenEndung: die Marke neben der Datenbank, solange ein Umbau
 // nicht ganz durch ist (vorDemNachruesten).
@@ -409,9 +413,19 @@ func umbauen(db *sql.DB) error {
 	if err := erreicht(22); err != nil {
 		return err
 	}
-	// Stand 23: Umwandlungs-Helfer und Kodier-Aufträge (helferNachruesten),
+	// Stand 23: Bewertungen 1 bis 10 (bewertung_dienste.go). Ob schon
+	// umgerechnet ist, sagt die Spalte selbst — darum ohne „stand < 23":
+	// Auch eine Sicherung, die von einer älteren Fassung zurückgespielt
+	// wird, kommt so sicher genau einmal dran.
+	if err := bewertungAufZehn(db); err != nil {
+		return err
+	}
+	if err := erreicht(23); err != nil {
+		return err
+	}
+	// Stand 24: Umwandlungs-Helfer und Kodier-Aufträge (helferNachruesten),
 	// nichts umzurechnen.
-	return erreicht(23)
+	return erreicht(24)
 }
 
 // Optimieren bringt die Statistik für den Abfrageplaner auf Stand — nach
@@ -936,8 +950,18 @@ func nachruesten(db *sql.DB) error {
 	if err := serieTMDbNachruesten(db); err != nil {
 		return err
 	}
-	// Umwandlungs-Helfer und ihre Aufträge (helfer.go, Stand 23).
+	// Umwandlungs-Helfer und ihre Aufträge (helfer.go, Stand 24).
 	if err := helferNachruesten(db); err != nil {
+		return err
+	}
+	// Filmografie je Person bei TMDb (person_filmografie.go) — ein
+	// Zwischenspeicher, ohne eigenen Stand.
+	if err := personFilmografieNachruesten(db); err != nil {
+		return err
+	}
+	// Abgleich mit TMDb und Trakt, IMDb-Import (bewertung_dienste.go,
+	// Stand 23).
+	if err := bewertungDiensteNachruesten(db); err != nil {
 		return err
 	}
 	// Handbearbeitung, eigene Sammlungen, Untertitel (funktionen_schema.go).

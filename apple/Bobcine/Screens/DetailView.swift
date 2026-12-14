@@ -354,7 +354,7 @@ struct DetailView: View {
                 staffelTeil
             }
 
-            RatingBar(item: item) { stars in await rate(item, stars: stars) }
+            RatingBar(item: item) { wert in await rate(item, wert: wert) }
 
             if let shared = detail.sharedRatings, !shared.isEmpty {
                 VStack(alignment: .leading, spacing: 8) {
@@ -366,7 +366,7 @@ struct DetailView: View {
                             ProfilAvatar(name: entry.name, avatar: entry.avatar, size: 26)
                             Text(entry.name)
                             Spacer()
-                            Text(String(repeating: "★", count: entry.stars))
+                            Text(verbatim: "★ \(entry.wert)/10")
                                 .foregroundStyle(Theme.star)
                         }
                     }
@@ -720,11 +720,11 @@ struct DetailView: View {
         await load()
     }
 
-    private func rate(_ item: Item, stars: Int) async {
+    private func rate(_ item: Item, wert: Int) async {
         let shares = session.me?.prefs["shareRatings"] == "1"
-        sofort { $0.myRating = stars }
+        sofort { $0.bewertungSetzen(wert) }
         do {
-            try await session.client.rate(item.id, stars: stars, shared: shares)
+            try await session.client.rate(item.id, rating: wert, shared: shares)
         } catch {
             aktionsFehler = Session.text(error)
             await load()
@@ -920,34 +920,50 @@ struct EpisodeRow: View {
 
 // MARK: - Bewertung
 
+/// Bewertet wird von 1 bis 10 wie bei IMDb: zehn schmale Sterne, darunter
+/// „★ 8/10".
 struct RatingBar: View {
     let item: Item
     let rate: (Int) async -> Void
 
+    private var wert: Int { item.eigeneBewertung }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("Deine Bewertung").font(.headline)
-            HStack(spacing: 6) {
-                ForEach(1...5, id: \.self) { n in
-                    Button {
-                        Task { await rate(n) }
-                    } label: {
-                        Image(systemName: (item.myRating ?? 0) >= n ? "star.fill" : "star")
-                            .font(.title3)
-                            .foregroundStyle((item.myRating ?? 0) >= n ? Theme.star : Theme.label3)
-                    }
-                    .buttonStyle(.plain)
-                    // Für VoiceOver: was der Knopf setzt, und welcher gilt.
-                    .accessibilityLabel(Text("\(n) von 5 Sternen"))
-                    .accessibilityAddTraits((item.myRating ?? 0) == n ? .isSelected : [])
+            HStack(spacing: 2) {
+                ForEach(1...10, id: \.self) { n in
+                    sternKnopf(n)
                 }
-                if (item.myRating ?? 0) > 0 {
+            }
+            if wert > 0 {
+                HStack(spacing: 8) {
+                    Text(verbatim: "★ \(wert)/10")
+                        .font(.subheadline)
+                        .foregroundStyle(Theme.label2)
                     Button("Löschen") { Task { await rate(0) } }
                         .font(.caption).foregroundStyle(Theme.label2).buttonStyle(.plain)
-                        .padding(.leading, 8)
                 }
             }
             Text("Nur für dich sichtbar.").font(.caption).foregroundStyle(Theme.label3)
         }
+    }
+
+    private func sternKnopf(_ n: Int) -> some View {
+        let an = wert >= n
+        let farbe: Color = an ? Theme.star : Theme.label3
+        let bild = an ? "star.fill" : "star"
+        return Button {
+            Task { await rate(n) }
+        } label: {
+            Image(systemName: bild)
+                .font(.body)
+                .foregroundStyle(farbe)
+                .frame(minWidth: 28, minHeight: 32)
+        }
+        .buttonStyle(.plain)
+        // Für VoiceOver: was der Knopf setzt, und welcher gilt.
+        .accessibilityLabel(Text("\(n) von 10"))
+        .accessibilityAddTraits(wert == n ? .isSelected : [])
     }
 }

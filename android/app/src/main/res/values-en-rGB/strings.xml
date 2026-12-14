@@ -38,4 +38,5 @@
     <string name="wv_film">Film</string>
     <string name="wv_serie">Programme</string>
     <string name="aus_weiterschauen_entfernt">Removed ‘%1$s’ from Continue Watching</string>
+    <string name="weitere_filme_und_serien">More films and programmes</string>
 </resources>

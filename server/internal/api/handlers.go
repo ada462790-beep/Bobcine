@@ -591,8 +591,11 @@ type view struct {
 	store.Item
 	Progress float64 `json:"progress,omitempty"`
 	Finished bool    `json:"finished,omitempty"`
-	MyRating int     `json:"myRating,omitempty"`
-	OnList   bool    `json:"onList,omitempty"`
+	// MyRating10: die eigene Bewertung 1–10. MyRating: dieselbe in 1–5
+	// Sternen für ältere Apps (store.SterneAus).
+	MyRating10 int  `json:"myRating10,omitempty"`
+	MyRating   int  `json:"myRating,omitempty"`
+	OnList     bool `json:"onList,omitempty"`
 	// Favorit: das Herz — nur für das eigene Profil.
 	Favorit  bool   `json:"favorite,omitempty"`
 	ResumeMS int64  `json:"resumeMs,omitempty"`
@@ -709,7 +712,8 @@ func (s *Server) decorate(r *http.Request, items []store.Item) ([]view, error) {
 	out := make([]view, len(items))
 	for i, it := range items {
 		it.Title = standardTitel(spr, &it)
-		v := view{Item: it, MyRating: ratings[it.ID], OnList: onList[it.ID], Favorit: favorit[it.ID]}
+		v := view{Item: it, MyRating10: ratings[it.ID], MyRating: store.SterneAus(ratings[it.ID]),
+			OnList: onList[it.ID], Favorit: favorit[it.ID]}
 		if p, okp := prog[it.ID]; okp {
 			v.Progress, v.Finished, v.ResumeMS = p.Percent(), p.Finished, p.PositionMS
 		}
@@ -1633,28 +1637,45 @@ func (s *Server) betroffeneFolgen(r *http.Request, it *store.Item) ([]store.Item
 
 func (s *Server) setRating(w http.ResponseWriter, r *http.Request) {
 	var in struct {
+		// Rating: 1 bis 10 (seit Issue #10).
+		Rating *int `json:"rating"`
+		// Stars: 1 bis 5 Sterne von älteren Apps — zählt doppelt (4 → 8).
 		Stars  *int `json:"stars"`
 		Shared bool `json:"shared"`
 	}
 	if !readJSON(w, r, &in) {
 		return
 	}
-	// 1 bis 5 Sterne; ein ausdrückliches 0 löscht die Bewertung (so löschen
-	// alle Apps). Alles andere — auch ein fehlendes „stars" — ist ein Fehler
-	// der App; früher wurde es still als Löschen verstanden.
-	if in.Stars == nil || *in.Stars < 0 || *in.Stars > 5 {
-		fail(w, http.StatusBadRequest, "Eine Bewertung hat 1 bis 5 Sterne (0 löscht sie).")
+	// Ein ausdrückliches 0 löscht die Bewertung (so löschen alle Apps).
+	// Alles andere ausserhalb der Skala — auch ein fehlendes „rating" und
+	// „stars" — ist ein Fehler der App; früher wurde es still als Löschen
+	// verstanden. Kommt beides, gilt „rating".
+	wert := -1
+	switch {
+	case in.Rating != nil:
+		if *in.Rating >= 0 && *in.Rating <= store.BewertungMax {
+			wert = *in.Rating
+		}
+	case in.Stars != nil:
+		if *in.Stars >= 0 && *in.Stars <= 5 {
+			wert = *in.Stars * 2
+		}
+	}
+	if wert < 0 {
+		fail(w, http.StatusBadRequest, "Eine Bewertung geht von 1 bis 10 (0 löscht sie).")
 		return
 	}
 	if _, err := s.visibleItem(r, r.PathValue("id")); err != nil {
 		failErr(w, err)
 		return
 	}
-	if err := s.st.SetRating(r.Context(), accountOf(r).ID, r.PathValue("id"),
-		*in.Stars, in.Shared); err != nil {
+	acc := accountOf(r)
+	if err := s.st.SetRating(r.Context(), acc.ID, r.PathValue("id"), wert, in.Shared); err != nil {
 		failErr(w, err)
 		return
 	}
+	// An verbundene Dienste (TMDb, Trakt) — im Hintergrund (abgleich_lauf.go).
+	s.bewertungGeaendert(r.Context(), acc.ID, r.PathValue("id"), wert, "")
 	w.WriteHeader(http.StatusNoContent)
 }
 
@@ -2223,6 +2244,9 @@ func (s *Server) adminAccounts(w http.ResponseWriter, r *http.Request) {
 		Verwaltbar bool `json:"verwaltbar"`
 		// Gast: gehört nicht zum Haushalt (store/haushalt.go).
 		Gast bool `json:"gast,omitempty"`
+		// Abgleich: mit welchen Diensten (TMDb, Trakt) das Profil seine
+		// Bewertungen abgleicht — nur ob, nie was (abgleich.go).
+		Abgleich []string `json:"abgleich,omitempty"`
 	}
 	ich := accountOf(r)
 	eigene, err := s.eigeneBibliotheken(r)
@@ -2230,6 +2254,7 @@ func (s *Server) adminAccounts(w http.ResponseWriter, r *http.Request) {
 		failErr(w, err)
 		return
 	}
+	verbunden, _ := s.st.VerbundeneDienste(r.Context())
 	out := make([]entry, 0, len(accs))
 	for _, a := range accs {
 		lim, _ := s.st.Limits(r.Context(), a.ID)
@@ -2243,7 +2268,7 @@ func (s *Server) adminAccounts(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		out = append(out, entry{a, lim, libs, len(devs), s.bildschirmzeitVerwaltung(r.Context(), &a), darf,
-			s.st.IstGast(r.Context(), a.ID)})
+			s.st.IstGast(r.Context(), a.ID), verbunden[a.ID]})
 	}
 	ok(w, out)
 }

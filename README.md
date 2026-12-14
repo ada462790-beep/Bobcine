@@ -290,7 +290,7 @@ startet, passt den Namen beim nächsten Mal an.
 | Bauart | Abbild | Beispiele |
 |---|---|---|
 | Intel/AMD (x86-64) | ✓ `amd64` | Synology „+“-Modelle wie DS220+, DS224+, DS423+, DS723+, DS920+, DS923+, DS1522+; die meisten Eigenbau-NAS, Unraid, TrueNAS |
-| 64-Bit-ARM | ✓ `arm64` | Synology mit Realtek RTD1296/RTD1619B (etwa DS218, DS220j, DS223, DS423) — sofern Synology dort den Container Manager anbietet; Raspberry Pi 4/5 mit 64-Bit-System |
+| 64-Bit-ARM | ✓ `arm64` | Synology mit Realtek RTD1296/RTD1619B (etwa DS218, DS220j, DS223, DS423) — sofern Synology dort den Container Manager anbietet, sonst als [Synology-Paket](#synology-ohne-docker-paket-zentrum); Raspberry Pi 4/5 mit 64-Bit-System |
 | 32-Bit-ARM (armv7) | ✗ | ältere Einsteigermodelle. Kein Docker-Abbild; das Paket `bobcine-linux-arm` ohne Docker geht |
 
 Welcher Prozessor drinsteckt, steht unter *Systemsteuerung › Info-Center*.
@@ -559,6 +559,54 @@ Im Paket liegt neben `bobcine` noch `bobcine-relay` — der gehört nicht hierhi
 sondern auf eine Maschine mit öffentlicher Adresse. Siehe „Von unterwegs
 schauen" weiter unten.
 
+### Synology ohne Docker (Paket-Zentrum)
+
+Bobcine gibt es auch als DSM-Paket (SPK) für **DSM 7.2 und neuer** — ohne
+Container Manager, installiert und aktualisiert im Paket-Zentrum. Zwei
+Dateien je Veröffentlichung: `bobcine-vX-synology-x86_64.spk` für
+Intel/AMD (die „+"-Modelle) und `bobcine-vX-synology-aarch64.spk` für
+64-Bit-ARM (Realtek RTD1296/RTD1619B, etwa DS218, DS220j, DS223, DS124).
+Hintergründe, Grenzen und die Antworten auf Issue #1:
+[docs/synology-paket.md](docs/synology-paket.md).
+
+**Installieren**
+
+1. *Paket-Zentrum › Einstellungen › Paketquellen › Hinzufügen*: Name
+   `SynoCommunity`, Ort `https://packages.synocommunity.com`. Dann unter
+   *Community* das Paket **FFmpeg 8** installieren (Bobcine braucht es zum
+   Umwandeln; das Paket-Zentrum verlangt es als Abhängigkeit).
+2. Das passende SPK von der
+   [Veröffentlichung](https://github.com/ada462790-beep/bobcine-releases/releases/latest)
+   herunterladen (*Systemsteuerung › Info-Center* zeigt den Prozessor).
+3. *Paket-Zentrum › Manuelle Installation › Durchsuchen* → SPK wählen →
+   Lizenz bestätigen. DSM fragt nach, weil das Paket nicht von Synology
+   stammt — mit *Ja* bestätigen.
+4. **Medienordner freigeben:** *Systemsteuerung › Freigegebener Ordner*,
+   den Ordner mit den Filmen wählen › *Bearbeiten › Berechtigungen*, oben
+   im Auswahlfeld **Systeminterner Benutzer**, bei **bobcine** *Lesen*
+   anhaken (*Lesen/Schreiben*, wenn Bobcine Filme zusammenführen oder ISOs
+   in MKV umwandeln soll). Für jeden Medienordner wiederholen.
+5. Bobcine im Hauptmenü öffnen (oder `http://NAS-Adresse:8097`), Besitzer
+   anlegen, Bibliothek hinzufügen: Der Ordnerwähler zeigt `/volume1` (und
+   weitere Volumes); gesperrte Ordner sind die ohne Leserecht aus Schritt 4.
+
+**Update:** Unter *Verwaltung › Updates* meldet Bobcine eine neue Fassung
+und verlinkt das passende SPK. Das SPK über *Manuelle Installation* darüber
+installieren — Daten und Einstellungen bleiben. Im Paket ersetzt sich
+Bobcine nie selbst; „Von selbst aktualisieren" ist dort darum aus.
+
+**Deinstallieren** löscht mit dem Paket auch dessen Datenordner
+(`/var/packages/bobcine/var/daten`: Datenbank, Profile, Gesehen-Stand,
+Sicherungen). Die Filme bleiben. Für ein Update also nie deinstallieren.
+
+**Grenzen:** Hardware-Transkodierung (`/dev/dri`) gibt DSM einem Drittpaket
+nicht von selbst — Bobcine wandelt dann mit der CPU um. Wie man den
+Paketbenutzer per SSH in die Gruppe `videodriver` aufnimmt, steht in
+[docs/synology-paket.md](docs/synology-paket.md#grenzen). Wer
+Hardware-Beschleunigung ohne Basteln will, bleibt beim Container (siehe
+[Hardware-Beschleunigung](#hardware-beschleunigung)). Eigene Einstellungen
+(`BOBCINE_…`) kommen in die Datei `/var/packages/bobcine/var/umgebung`.
+
 ### Selbst bauen
 
 ```bash
@@ -793,6 +841,15 @@ Film. Merkliste, **Gesehen** und eigene Listen liegen unter einem Reiter
 hast — nur dir. Einladen geht mit einem Link, der sieben Tage gilt und nur
 einmal. Kinderprofile sehen nur, was altersfrei ist und ausdrücklich
 geprüft wurde.
+
+**Bewertungen 1 bis 10.** Bewertet wird wie bei IMDb. Unter Ich ›
+Bewertungen übernimmt jedes Profil seine Bewertungen aus dem IMDb-Export
+(„Your Ratings", CSV) und kann sie mit **TMDb** und **Trakt** abgleichen —
+senden, holen oder beides; die neuere Bewertung gewinnt. Angemeldet wird auf
+der Seite des Dienstes, Bobcine sieht kein Passwort. Für Trakt braucht der
+Server eine eigene App (siehe `BOBCINE_TRAKT_CLIENT_ID` unten), für TMDb den
+TMDb-Schlüssel. Kinderprofile verbinden keine Dienste; die Verwaltung sieht
+nur, ob ein Profil verbunden ist. Mehr in [DATENSCHUTZ.md](DATENSCHUTZ.md).
 
 **Wünsche mit Titelvorschlägen.** Fehlt ein Film oder eine Serie, wünscht
 man ihn sich unter „Wünsche" oder direkt aus der Suche („„X" wünschen").
@@ -1121,6 +1178,7 @@ in Bobcine hiessen sie `BOBINE_…`, davor `LUMEN_…` (etwa `BOBINE_ADDR`,
 | `BOBCINE_HOSTS` | — | — | Weitere Namen, unter denen Bobcine erreichbar ist (Reverse-Proxy, DDNS wie `name.synology.me`), mit Komma getrennt. Sonst lehnt Bobcine Anmeldung und Einrichtung unter diesem Namen ab (Schutz vor DNS-Rebinding) |
 | `BOBCINE_HEIMNETZ` | — | — | Welche Netze als „zu Hause“ gelten, etwa `192.168.1.0/24,fd00::/8`. Ohne Angabe gelten private Adressen — ausser den Gateways der eigenen Netze, dem NAS selbst und anderen Containern, damit Anfragen von aussen über Docker oder einen Proxy nicht als „zu Hause“ durchgehen. Gelten Geräte im Heimnetz als „unterwegs“, zuerst in der Verwaltung unter „Dieses Gerät“ nachsehen (meist hilft `network_mode: host`, siehe [hier](#zu-hause-oder-unterwegs-docker-und-die-adressen)) |
 | `BOBCINE_OPENSUBTITLES_URL` | — | OpenSubtitles | Eigener Spiegel für den Untertitel-Download (selten nötig) |
+| `BOBCINE_TRAKT_CLIENT_ID`, `BOBCINE_TRAKT_CLIENT_SECRET` | — | — | Die eigene App bei Trakt (auf trakt.tv unter „Your API Apps“ anlegen, Redirect URI `urn:ietf:wg:oauth:2.0:oob`). Nur damit können die Profile ihre Bewertungen mit Trakt abgleichen. Geht auch in der Verwaltung (Metadaten); die Umgebung hat Vorrang |
 | `BOBCINE_RELAY` | `--relay` | aus | Adresse des Vermittlers für den Fernzugriff, etwa `meinserver.example:8444` |
 | `BOBCINE_RELAY_SECRET` | `--relay-secret` | — | Gemeinsames Geheimnis mit dem Vermittler |
 | `BOBCINE_RELAY_FINGERPRINT` | `--relay-fingerprint` | — | Fingerabdruck des Vermittler-Zertifikats (gibt der Vermittler beim Start aus) |
@@ -1131,6 +1189,7 @@ in Bobcine hiessen sie `BOBINE_…`, davor `LUMEN_…` (etwa `BOBINE_ADDR`,
 | `BOBCINE_AKTUALISIERER_URL` | — | — | Adresse des Aktualisierers für Updates per Knopfdruck im Container, etwa `http://127.0.0.1:8080` mit `network_mode: host` oder `http://bobcine-aktualisierer:8080` (ältere Vorlagen: `http://aktualisierer:8080`) im Bridge-Betrieb (siehe [Updates per Knopfdruck](#updates-per-knopfdruck)). Nur hier einstellbar, nicht in der Verwaltung |
 | `BOBCINE_AKTUALISIERER_TOKEN` | — | — | Geheimes Token für den Aktualisierer, dasselbe wie dort `WATCHTOWER_HTTP_API_TOKEN` (am besten über die Datei `.env`). Wird nie angezeigt, nie protokolliert und nie an Geräte geschickt |
 | `BOBCINE_TMDB_URL`, `BOBCINE_TMDB_IMG_URL`, `BOBCINE_OMDB_URL` | — | die echten Dienste | Andere Adressen für die Metadaten-Quellen — nur für Tests oder einen eigenen Spiegel. Absichtlich nicht in der Verwaltung einstellbar |
+| `BOBCINE_TMDB_WEB_URL`, `BOBCINE_TRAKT_URL` | — | `https://www.themoviedb.org`, `https://api.trakt.tv` | Andere Adressen für die Anmeldung bei TMDb und für Trakt (Abgleich der Bewertungen) — nur für Tests |
 | `BOBCINE_UPDATE_REPO` | — | `ada462790-beep/bobcine-releases` | Wo die Update-Prüfung nachsieht (`owner/name` auf GitHub). Gilt auch für Bobcine für Windows |
 | `BOBCINE_UPDATE_API` | — | `https://api.github.com` | Nur für Tests |
 
@@ -1705,7 +1764,8 @@ wiederholen. **Wichtig:** Wurde die Veröffentlichung von Hand gestartet
 selbst — dann ihn einmal von Hand mit derselben Fassung starten.
 
 Heraus kommt eine Seite mit allem darauf: der Server für sechs Plattformen,
-der Vermittler, beide APKs, der Windows-Installer, Prüfsummen. Die Zwischenergebnisse der Abläufe
+der Vermittler, die Synology-Pakete (`bobcine-vX-synology-x86_64.spk`,
+`-aarch64.spk`), beide APKs, der Windows-Installer, Prüfsummen. Die Zwischenergebnisse der Abläufe
 (Artefakte) bleiben nur drei Tage liegen, damit der Speicher dafür nicht
 voll läuft.
 

@@ -420,6 +420,23 @@ func (s *Store) wuenscheNachKennungErfuellen(ctx context.Context, sieht WunschSi
 	if err != nil {
 		return 0, err
 	}
+	// Ein gewünschter Film, der als Serie eingeordnet ist (film_fuer_serie,
+	// meta/film_als_serie.go): Die Serie trägt die Kennung des Films nicht
+	// in tmdb_id, erfüllt den Wunsch aber ebenso.
+	rows, err = s.db.QueryContext(ctx,
+		`SELECT w.id, w.account_id, f.item_id FROM wish w
+		   JOIN film_fuer_serie f ON f.tmdb = w.tmdb_id
+		  WHERE w.state IN ('open','working') AND COALESCE(w.staffel, 0) = 0
+		    AND COALESCE(w.tmdb_id,'') <> '' AND COALESCE(w.art,'') IN ('', 'movie')
+		  ORDER BY w.id, f.item_id`)
+	if err != nil {
+		return 0, err
+	}
+	alsSerie, err := wunschKandidaten(rows)
+	if err != nil {
+		return 0, err
+	}
+	kand = append(kand, alsSerie...)
 	n := 0
 	jetzt := heute() // nur der Tag (Datenschutz)
 	for _, k := range kand {

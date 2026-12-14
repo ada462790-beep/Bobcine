@@ -57,6 +57,7 @@ Column **"How"**:
 | github.com/mattn/go-sqlite3 | v1.14.53 | MIT | <https://github.com/mattn/go-sqlite3> | built in (`bobcine` only) | as above; text in `server/vendor/github.com/mattn/go-sqlite3/LICENSE` |
 | SQLite (amalgamation, bundled in go-sqlite3) | 3.54.1 | blessing (public domain) | <https://sqlite.org/copyright.html> | built in (`bobcine` only) | none |
 | github.com/skip2/go-qrcode | v0.0.0-20200617195104-da1b6568686e | MIT | <https://github.com/skip2/go-qrcode> | built in | as above; text in `server/vendor/github.com/skip2/go-qrcode/LICENSE` |
+| musl (C library, via Zig 0.17.1) | 1.2.5 | MIT | <https://musl.libc.org> | built in, statically — only `bobcine` in the Synology package (SPK) | license notice in every copy: text in the appendix below, ships in the SPK under `share/` |
 
 All of these licenses permit proprietary distribution. They only require
 their copyright and license notice to accompany every copy — met:
@@ -67,6 +68,16 @@ On Linux, `bobcine` links dynamically against the system C library (glibc in
 the release archive, musl in the image) – System Libraries in the GPL sense.
 On Windows, MinGW-w64 runtime parts are added (GCC Runtime Library Exception
 or MIT/ZPL), which permit this.
+
+Exception: in the **Synology package** (`bobcine-vX-synology-*.spk`),
+`bobcine` is linked statically against musl (MIT, notice above) so it does
+not depend on DSM's glibc — deliberately not against glibc, whose LGPL would
+require that Bobcine can be relinked when linked statically. Zig's runtime
+parts (compiler-rt) are Apache-2.0 with the LLVM exception and need no notice
+for compiled programs. **FFmpeg is not in the SPK:** the package depends on
+SynoCommunity's “FFmpeg 8” package (`ffmpeg8`), which the user installs from
+their package source and which SynoCommunity distributes with its source;
+Bobcine only runs it as a separate program.
 
 ## 2. Docker image `bobcine` (formerly `bobine`, before that `lumen-media`)
 
@@ -240,7 +251,9 @@ whoever creates the key accepts them.
 | **Wikipedia** | short biographies | text under CC BY-SA 4.0, <https://foundation.wikimedia.org/wiki/Policy:Terms_of_Use> | Person page: "Source: Wikipedia" with a link to the article; license named in Settings |
 | **OpenSubtitles** | subtitles | terms at <https://www.opensubtitles.com>, API: <https://opensubtitles.tawk.help/article/about-the-api> | Settings › "Data sources and third-party software" |
 | **GitHub** (api.github.com) | checking for new versions in the public release repository `ada462790-beep/bobcine-releases` (configurable with `BOBCINE_UPDATE_REPO`) | GitHub Terms of Service | – |
-| TheTVDB, Trakt, IMDb | links to their pages only, no data | – | – |
+| **TMDB account** of a profile | syncing that profile's ratings (send and fetch), only if the profile connects itself; via `api.themoviedb.org`, sign-in on `www.themoviedb.org` | as above | Me › Ratings, with a note on public averages and the watchlist there |
+| **Trakt** | syncing a profile's ratings via `api.trakt.tv`, only with the owner's own Trakt app (`BOBCINE_TRAKT_CLIENT_ID`/`BOBCINE_TRAKT_CLIENT_SECRET` or Admin › Metadata) and only if the profile connects itself | <https://trakt.tv/terms>, API: <https://trakt.docs.apiary.io> | Me › Ratings |
+| TheTVDB, IMDb | links to their pages only, no data (IMDb: ratings only as an uploaded export, no requests to IMDb) | – | – |
 | Google Cast (Default Media Receiver) | playback on Chromecast (Android, iPhone/iPad, Chrome) | Google's terms, see [DATENSCHUTZ.md](DATENSCHUTZ.md#chromecast) | – |
 
 ## 8. Tools and CI
@@ -468,6 +481,33 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
+```
+
+### musl (MIT)
+
+Only in the Synology package (statically linked into `bobcine`).
+
+```
+Copyright © 2005-2020 Rich Felker, et al.
+
+Permission is hereby granted, free of charge, to any person obtaining
+a copy of this software and associated documentation files (the
+"Software"), to deal in the Software without restriction, including
+without limitation the rights to use, copy, modify, merge, publish,
+distribute, sublicense, and/or sell copies of the Software, and to
+permit persons to whom the Software is furnished to do so, subject to
+the following conditions:
+
+The above copyright notice and this permission notice shall be
+included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.
+IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT,
+TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
+SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ```
 
 ### SQLite

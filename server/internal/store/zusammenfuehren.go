@@ -398,7 +398,7 @@ func persoenlichesUmhaengen(ctx context.Context, t *sql.Tx, von, nach string, ko
 			   FROM progress o
 			  WHERE n.item_id = ?1 AND n.account_id = ?2 AND o.account_id = ?2 AND o.item_id = ?3`,
 			`UPDATE rating AS n
-			    SET stars = o.stars, shared = o.shared, updated_at = o.updated_at
+			    SET rating = o.rating, shared = o.shared, updated_at = o.updated_at
 			   FROM rating o
 			  WHERE n.item_id = ?1 AND n.account_id = ?2 AND o.account_id = ?2 AND o.item_id = ?3
 			    AND o.updated_at > n.updated_at`,

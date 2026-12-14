@@ -1,0 +1,200 @@
+#!/bin/sh
+# Bobcine — eigener Streaming-Server fürs Heimnetz.
+# Copyright (C) 2026 Die Bobcine-Autoren. Alle Rechte vorbehalten.
+# Proprietär – siehe LICENSE.
+# SPDX-License-Identifier: LicenseRef-Bobcine-Proprietary
+#
+# Startet, stoppt und prüft Bobcine im Synology-Paket (DSM 7.2).
+#
+# DSM ruft dieses Skript als Paketbenutzer „bobcine" auf (conf/privilege,
+# run-as: package) — nie als root. Bobcine läuft darum mit genau den
+# Rechten, die dieser Benutzer hat: Leserecht auf die Medienordner gibt man
+# ihm in der Systemsteuerung (siehe docs/synology-paket.md).
+#
+# Rückgabe von „status": 0 läuft, 3 läuft nicht — so erwartet es DSM.
+#
+# Wer etwas einstellen will, was es sonst nur als Umgebungsvariable gibt
+# (Port, TLS, Fernzugriff …), legt im Datenordner des Pakets die Datei
+# „umgebung" an: je Zeile BOBCINE_NAME=wert. Gelesen werden nur Zeilen mit
+# BOBCINE_…; ausgeführt wird nichts davon.
+
+PAKET="${SYNOPKG_PKGNAME:-bobcine}"
+ZIEL="${SYNOPKG_PKGDEST:-/var/packages/$PAKET/target}"
+VAR="${SYNOPKG_PKGVAR:-/var/packages/$PAKET/var}"
+PROGRAMM="$ZIEL/bin/bobcine"
+PIDDATEI="$VAR/bobcine.pid"
+PROTOKOLL="$VAR/bobcine.log"
+UMGEBUNG="$VAR/umgebung"
+
+# Meldung für DSM: was in SYNOPKG_TEMP_LOGFILE steht, zeigt das
+# Paket-Zentrum, wenn Starten scheitert. Ausserhalb von DSM (Test) auf
+# die Standardausgabe.
+melden() {
+  if [ -n "$SYNOPKG_TEMP_LOGFILE" ]; then
+    printf '%s\n' "$1" >> "$SYNOPKG_TEMP_LOGFILE"
+  fi
+  printf '%s\n' "$1"
+}
+
+# pid_laeuft: Steht in der PID-Datei ein laufendes Bobcine? Nur die Zahl zu
+# prüfen genügte nicht: nach einem Neustart des NAS kann ein ganz anderes
+# Programm dieselbe Nummer haben.
+pid_laeuft() {
+  [ -f "$PIDDATEI" ] || return 1
+  PID=$(cat "$PIDDATEI" 2>/dev/null)
+  case "$PID" in
+    ''|*[!0-9]*) return 1 ;;
+  esac
+  kill -0 "$PID" 2>/dev/null || return 1
+  if [ -r "/proc/$PID/cmdline" ]; then
+    tr '\0' '\n' < "/proc/$PID/cmdline" | head -n 1 | grep -q 'bobcine$' || return 1
+  fi
+  return 0
+}
+
+# umgebung_lesen: BOBCINE_…-Zeilen aus $UMGEBUNG übernehmen. Nicht mit
+# „." einlesen — die Datei soll Werte setzen, keine Befehle ausführen.
+umgebung_lesen() {
+  [ -f "$UMGEBUNG" ] || return 0
+  while IFS= read -r ZEILE || [ -n "$ZEILE" ]; do
+    case "$ZEILE" in
+      BOBCINE_*=*) ;;
+      *) continue ;;
+    esac
+    NAME=${ZEILE%%=*}
+    WERT=${ZEILE#*=}
+    case "$NAME" in
+      *[!A-Z0-9_]*) continue ;;
+    esac
+    # Anführungszeichen aussen weg, wie man es aus .env-Dateien kennt.
+    case "$WERT" in
+      \"*\") WERT=${WERT#\"}; WERT=${WERT%\"} ;;
+      \'*\') WERT=${WERT#\'}; WERT=${WERT%\'} ;;
+    esac
+    export "$NAME=$WERT"
+  done < "$UMGEBUNG"
+}
+
+# ffmpeg_finden: das FFmpeg-Paket von SynoCommunity (Abhängigkeit in INFO:
+# ffmpeg8). Das FFmpeg von DSM selbst (/usr/bin/ffmpeg) nicht: Synology hat
+# daraus Decoder entfernt (HEVC, AAC …), Bobcine scheiterte damit erst
+# beim Abspielen. Eine eigene Angabe in „umgebung" geht vor.
+ffmpeg_finden() {
+  for P in ffmpeg8 ffmpeg7; do
+    if [ -z "$BOBCINE_FFMPEG" ] && [ -x "/var/packages/$P/target/bin/ffmpeg" ]; then
+      BOBCINE_FFMPEG="/var/packages/$P/target/bin/ffmpeg"
+    fi
+    if [ -z "$BOBCINE_FFPROBE" ] && [ -x "/var/packages/$P/target/bin/ffprobe" ]; then
+      BOBCINE_FFPROBE="/var/packages/$P/target/bin/ffprobe"
+    fi
+  done
+  export BOBCINE_FFMPEG BOBCINE_FFPROBE
+}
+
+starten() {
+  if pid_laeuft; then
+    return 0
+  fi
+  rm -f "$PIDDATEI"
+  if [ ! -x "$PROGRAMM" ]; then
+    melden "Bobcine fehlt im Paket ($PROGRAMM). Bitte das Paket neu installieren."
+    return 1
+  fi
+  mkdir -p "$VAR/daten" || {
+    melden "Der Datenordner $VAR/daten lässt sich nicht anlegen."
+    return 1
+  }
+
+  umgebung_lesen
+  # Daran erkennt Bobcine das Paket: Updates kommen übers Paket-Zentrum,
+  # nicht über den eingebauten Selbst-Updater (internal/api/paket.go).
+  export BOBCINE_PAKET=synology
+  export BOBCINE_DATA="${BOBCINE_DATA:-$VAR/daten}"
+  export BOBCINE_ADDR="${BOBCINE_ADDR:-:8097}"
+  ffmpeg_finden
+  if [ -n "$SYNOPKG_PKGHOME" ]; then
+    export HOME="$SYNOPKG_PKGHOME"
+  fi
+
+  # Das Protokoll nicht endlos wachsen lassen: ab 10 MB beiseite legen.
+  if [ -f "$PROTOKOLL" ] && [ "$(wc -c < "$PROTOKOLL")" -gt 10485760 ]; then
+    mv -f "$PROTOKOLL" "$PROTOKOLL.1"
+  fi
+  {
+    echo "---- $(date '+%Y-%m-%d %H:%M:%S') Start (Paket $SYNOPKG_PKGVER)"
+    echo "FFmpeg: ${BOBCINE_FFMPEG:-nicht gefunden}"
+  } >> "$PROTOKOLL"
+
+  # Eigene Sitzung, damit Bobcine vom Paket-Zentrum unabhängig weiterläuft;
+  # setsid fehlt in manchen Umgebungen, dann ohne.
+  if command -v setsid >/dev/null 2>&1; then
+    setsid "$PROGRAMM" >> "$PROTOKOLL" 2>&1 < /dev/null &
+  else
+    "$PROGRAMM" >> "$PROTOKOLL" 2>&1 < /dev/null &
+  fi
+  echo $! > "$PIDDATEI"
+
+  # Kurz warten: Bricht Bobcine gleich ab (Port belegt, Datenordner nicht
+  # beschreibbar), soll das Paket-Zentrum das sagen und nicht „läuft".
+  N=0
+  while [ $N -lt 3 ]; do
+    sleep 1
+    if ! pid_laeuft; then
+      rm -f "$PIDDATEI"
+      melden "Bobcine hat sich gleich wieder beendet. Die letzten Zeilen aus $PROTOKOLL:"
+      melden "$(tail -n 5 "$PROTOKOLL" 2>/dev/null)"
+      return 1
+    fi
+    N=$((N + 1))
+  done
+  return 0
+}
+
+stoppen() {
+  if ! pid_laeuft; then
+    rm -f "$PIDDATEI"
+    return 0
+  fi
+  kill -TERM "$PID" 2>/dev/null
+  # Bobcine räumt beim Beenden auf (laufende Umwandlungen, Arbeit im
+  # Hintergrund, Datenbank) — dafür bis zu 30 Sekunden.
+  N=0
+  while [ $N -lt 30 ] && kill -0 "$PID" 2>/dev/null; do
+    sleep 1
+    N=$((N + 1))
+  done
+  if kill -0 "$PID" 2>/dev/null; then
+    kill -KILL "$PID" 2>/dev/null
+    echo "---- $(date '+%Y-%m-%d %H:%M:%S') nach 30 s hart beendet" >> "$PROTOKOLL"
+  fi
+  rm -f "$PIDDATEI"
+  return 0
+}
+
+case "$1" in
+  start)
+    starten
+    exit $?
+    ;;
+  stop)
+    stoppen
+    exit $?
+    ;;
+  status)
+    if pid_laeuft; then
+      exit 0
+    fi
+    exit 3
+    ;;
+  log)
+    echo "$PROTOKOLL"
+    exit 0
+    ;;
+  prestart|prestop)
+    exit 0
+    ;;
+  *)
+    echo "Aufruf: $0 {start|stop|status|log}" >&2
+    exit 1
+    ;;
+esac

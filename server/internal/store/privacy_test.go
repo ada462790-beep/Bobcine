@@ -32,7 +32,9 @@ var privateTables = []string{"progress", "rating", "watchlist", "favorit",
 	"playlist", "playlist_item", "progress_reihe", "prefs", "token",
 	// Bildschirmzeit: wie lange ein Profil heute geschaut hat — kein Was,
 	// aber trotzdem nur je Profil (bildschirmzeit.go).
-	"bildschirmzeit_tag"}
+	"bildschirmzeit_tag",
+	// Abgleich mit TMDb und Trakt, IMDb-Import (bewertung_dienste.go).
+	"dienst_verbindung", "bewertung_abgleich", "bewertung_ausgang", "bewertung_vorgemerkt"}
 
 // kontoGebunden: die Abfrage legt sich auf genau ein Konto fest. Ein
 // blosses „account_id" im Text genügt nicht — „account_id IS NOT NULL"
@@ -61,6 +63,13 @@ var erlaubtOhneKonto = []struct{ datei, stueck, grund string }{
 	{"bildschirmzeit.go", "DELETE FROM bildschirmzeit_tag WHERE tag < ?", "Wartung: Zahlen vergangener Tage löschen, liest nichts"},
 	{"zusammenfuehren.go", "UPDATE OR IGNORE playlist_item SET item_id = ? WHERE item_id = ?", "Wartung: Titel umhängen, liest nichts"},
 	{"fortschritt_stand.go", "BEGIN UPDATE progress SET stand = lower(hex(randomblob(8))) WHERE rowid = NEW.rowid; END", "Trigger: nur die eben geänderte Zeile bekommt einen neuen Zufallsmarker, liest nichts"},
+	{"bewertung_dienste.go", "UPDATE rating SET rating = rating * 2", "Umbau auf 1 bis 10: gilt für jedes Konto gleich, liest nichts"},
+	{"bewertung_dienste.go", "SELECT account_id, dienst FROM dienst_verbindung ORDER BY dienst", "Verwaltung: nur ob ein Profil verbunden ist, nichts über Bewertungen"},
+	{"bewertung_dienste.go", "FROM dienst_verbindung WHERE modus != 'senden' AND geholt_am < ?", "tägliches Holen: jede Verbindung holt nur für ihr eigenes Profil"},
+	{"bewertung_dienste.go", "FROM bewertung_ausgang WHERE naechster <= ?", "Ausgang: jede Zeile geht nur an den Dienst ihres eigenen Profils"},
+	{"bewertung_dienste.go", "SELECT 1 FROM bewertung_ausgang LIMIT 1", "nur ob überhaupt etwas wartet, liest nichts"},
+	{"bewertung_dienste.go", "FROM bewertung_vorgemerkt v JOIN item i", "vorgemerkte Bewertungen: jede Zeile wird nur zur Bewertung ihres eigenen Profils"},
+	{"bewertung_dienste.go", "SELECT 1 FROM bewertung_vorgemerkt LIMIT 1", "nur ob überhaupt etwas vorgemerkt ist, liest nichts"},
 	{"token_pruefwerte.go", "SELECT hash FROM token", "nur die Prüfwerte, um einen Bildschlüssel nachzurechnen; kein Konto, kein Gerät, keine Zeit"},
 }
 

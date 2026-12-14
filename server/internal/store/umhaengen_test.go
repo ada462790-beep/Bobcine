@@ -46,7 +46,7 @@ func TestUmhaengenBehaeltHakenUndSammlung(t *testing.T) {
 		t.Error("Gesehen-Haken verloren")
 	}
 	var sterne int
-	if err := st.db.QueryRow(`SELECT stars FROM rating WHERE item_id = ?`, neu.ID).Scan(&sterne); err != nil || sterne != 5 {
+	if err := st.db.QueryRow(`SELECT rating FROM rating WHERE item_id = ?`, neu.ID).Scan(&sterne); err != nil || sterne != 5 {
 		t.Errorf("Bewertung verloren: %d %v", sterne, err)
 	}
 	var n int

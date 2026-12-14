@@ -194,6 +194,7 @@
     <string name="kern_reihe_erscheint_am">Coming %1$s</string>
     <string name="kern_reihe_noch_nicht_erschienen">Not released yet</string>
     <string name="kern_wunsch_gewuenscht">Requested</string>
+    <string name="kern_person_rolle">as %1$s</string>
     <string name="kern_kommt_am">Coming on %1$s</string>
     <string name="kern_noch_nicht_ausgestrahlt">Not aired yet</string>
     <string name="kern_staffel_nicht_vorhanden">%1$s – not in your library</string>

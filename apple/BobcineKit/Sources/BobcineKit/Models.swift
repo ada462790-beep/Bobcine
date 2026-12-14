@@ -237,6 +237,9 @@ public struct Item: Codable, Identifiable, Hashable, Sendable {
     // dieses eine Profil — niemand sonst sieht es, auch der Besitzer nicht.
     public var progress: Double?     // Prozent
     public var finished: Bool?
+    /// Die eigene Bewertung 1–10 (seit Issue #10). `myRating` ist dieselbe
+    /// in Sternen 1–5 — für ältere Apps; siehe `eigeneBewertung`.
+    public var myRating10: Int?
     public var myRating: Int?
     public var onList: Bool?
     /// Das Herz. Fehlt bei Go, wenn es nicht gesetzt ist.
@@ -583,7 +586,40 @@ public struct Vorspann: Codable, Hashable, Sendable {
 public struct SharedRating: Codable, Hashable, Sendable {
     public let name: String
     public let avatar: String
+    /// Die Bewertung 1–10. Ein älterer Server schickt nur `stars` (1–5).
+    public let rating: Int?
     public let stars: Int
+
+    /// Die Bewertung 1–10, auch von einem älteren Server.
+    public var wert: Int {
+        if let r = rating {
+            return r
+        }
+        return stars * 2
+    }
+}
+
+extension Item {
+    /// Die eigene Bewertung 1–10 (0 = keine). Ein älterer Server kennt nur
+    /// `myRating` in Sternen 1–5 — die zählen doppelt.
+    public var eigeneBewertung: Int {
+        if let r = myRating10 {
+            return r
+        }
+        return (myRating ?? 0) * 2
+    }
+
+    /// Setzt die eigene Bewertung (1–10, 0 löscht) samt den Sternen für
+    /// ältere Ansichten.
+    public mutating func bewertungSetzen(_ wert: Int) {
+        if wert > 0 {
+            myRating10 = wert
+            myRating = min(5, (wert + 1) / 2)
+        } else {
+            myRating10 = nil
+            myRating = nil
+        }
+    }
 }
 
 public struct ItemDetail: Codable, Sendable {

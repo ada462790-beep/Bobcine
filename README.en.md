@@ -258,6 +258,52 @@ and revoked under *Admin › Accounts*. Arrow keys and a TV remote's D-pad
 move focus between cards and buttons, Backspace/Back goes back, F6 jumps
 between content and navigation; text follows the browser/system text size.
 
+## Synology without Docker (Package Center)
+
+Bobcine also comes as a DSM package (SPK) for **DSM 7.2 and later** — no
+Container Manager, installed and updated in Package Center. Two files per
+release: `bobcine-vX-synology-x86_64.spk` for Intel/AMD (the “+” models)
+and `bobcine-vX-synology-aarch64.spk` for 64-bit ARM (Realtek
+RTD1296/RTD1619B, e.g. DS218, DS220j, DS223, DS124). Background, limits and
+the answers to issue #1 (German): [docs/synology-paket.md](docs/synology-paket.md).
+
+**Install**
+
+1. *Package Center › Settings › Package Sources › Add*: name
+   `SynoCommunity`, location `https://packages.synocommunity.com`. Then
+   install **FFmpeg 8** under *Community* (Bobcine needs it for transcoding;
+   Package Center requires it as a dependency).
+2. Download the matching SPK from the
+   [release](https://github.com/ada462790-beep/bobcine-releases/releases/latest)
+   (*Control Panel › Info Center* shows the processor).
+3. *Package Center › Manual Install › Browse* → pick the SPK → accept the
+   license. DSM warns because the package is not from Synology — confirm
+   with *Yes*.
+4. **Grant access to your media:** *Control Panel › Shared Folder*, select
+   the folder with your movies › *Edit › Permissions*, choose **System
+   internal user** in the drop-down at the top and tick *Read* for
+   **bobcine** (*Read/Write* if Bobcine should merge multi-part movies or
+   turn ISOs into MKV). Repeat for every media folder.
+5. Open Bobcine from the main menu (or `http://NAS-address:8097`), create
+   the owner, add a library: the folder picker shows `/volume1` (and other
+   volumes); locked folders are the ones without read access from step 4.
+
+**Update:** *Admin › Updates* reports a new version and links the matching
+SPK. Install it on top via *Manual Install* — data and settings stay.
+Inside the package Bobcine never replaces itself, so “Update automatically”
+is off there.
+
+**Uninstalling** removes the package's data folder too
+(`/var/packages/bobcine/var/daten`: database, profiles, watch history,
+backups). Your movies stay. So never uninstall to update.
+
+**Limits:** DSM does not give a third-party package hardware transcoding
+(`/dev/dri`) on its own — Bobcine then transcodes on the CPU. How to add the
+package user to the `videodriver` group via SSH is described in
+[docs/synology-paket.md](docs/synology-paket.md#grenzen). If you want
+hardware acceleration without tinkering, stay with the container. Custom
+settings (`BOBCINE_…`) go into the file `/var/packages/bobcine/var/umgebung`.
+
 ## One-click updates
 
 Inside a container Bobcine can't replace itself — the whole image is

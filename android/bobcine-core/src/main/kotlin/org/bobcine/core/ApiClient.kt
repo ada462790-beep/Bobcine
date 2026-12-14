@@ -915,6 +915,18 @@ class ApiClient(
         }
 
     /**
+     * Weitere Filme und Serien einer Person laut TMDb (Issue #9). Null,
+     * wenn der Server die Person nicht kennt oder den Aufruf noch nicht hat
+     * (404) — dann fehlt der Bereich einfach.
+     */
+    fun filmografie(name: String): Filmografie? =
+        try {
+            Filmografie.from(getJson("/persons/${pfadTeil(name)}/filmografie"))
+        } catch (e: BobcineException.Server) {
+            if (e.status == 404) null else throw e
+        }
+
+    /**
      * Die Suche: Titel, Personen, Genres und wie der Server die Eingabe
      * gedeutet hat. Mit leerer Eingabe kommt ein leeres Ergebnis zurück.
      */
@@ -1126,9 +1138,10 @@ class ApiClient(
     private fun staffelAbfrage(staffel: Int?): Map<String, String> =
         if (staffel != null) mapOf("staffel" to staffel.toString()) else emptyMap()
 
-    fun rate(id: String, stars: Int, shared: Boolean) {
+    /** Bewertung 1–10; 0 löscht sie. */
+    fun rate(id: String, rating: Int, shared: Boolean) {
         send("PUT", "/items/$id/rating",
-            body = JsonWriter.obj("stars" to stars, "shared" to shared))
+            body = JsonWriter.obj("rating" to rating, "shared" to shared))
     }
 
     fun addToWatchlist(id: String) { send("PUT", "/watchlist/$id") }

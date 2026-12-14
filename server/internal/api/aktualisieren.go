@@ -306,6 +306,17 @@ func (s *Server) updateAntwort(ctx context.Context) map[string]any {
 	if !updStand.akt.Seit.IsZero() {
 		out["aktualisiererStand"] = updStand.akt
 	}
+	// Im Synology-Paket (paket.go): kein Selbst-Einsetzen, dafür der Weg
+	// übers Paket-Zentrum — mit dem SPK, das zu diesem Gerät passt.
+	if p := imPaket(); p != "" {
+		out["paket"] = p
+		out["paketArch"] = synologyArch()
+		out["anleitung"] = paketAnleitung()
+		if r := updStand.neueste; r != nil && r.Tag != "" {
+			out["paketDatei"] = synologyPaketDatei(r.Tag)
+			out["paketLink"] = "https://github.com/" + s.updateRepoGefunden() + "/releases/download/" + r.Tag + "/" + synologyPaketDatei(r.Tag)
+		}
+	}
 	// Für die Mac-App, die den Knopf (noch) nicht hat: ein Satz, wie es
 	// im Container geht. Die Web-App baut ihren Text selbst.
 	if updateImContainer() {
@@ -375,6 +386,12 @@ func (s *Server) adminUpdateJetzt(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusPreconditionFailed, "im Container aktualisiert man das Abbild: docker compose pull && docker compose up -d")
 		return
 	}
+	// Im Synology-Paket tauscht das Paket-Zentrum die Datei, nicht Bobcine.
+	if imPaket() != "" {
+		failCode(w, http.StatusPreconditionFailed, "paket_zentrum",
+			"Im Synology-Paket spielt man das neue SPK im Paket-Zentrum ein (Manuelle Installation).")
+		return
+	}
 	if n := s.live.Load().Total; n > 0 && r.URL.Query().Get("trotzdem") != "1" {
 		writeJSON(w, http.StatusConflict, map[string]any{
 			"error":       tr(w, "es laufen Wiedergaben"),
@@ -402,6 +419,12 @@ func (s *Server) adminUpdateJetzt(w http.ResponseWriter, r *http.Request) {
 // updateEinsetzen lädt, prüft, tauscht die Binärdatei und startet neu.
 // Geht etwas schief, bleibt alles wie es war, und das Protokoll sagt warum.
 func (s *Server) updateEinsetzen(ctx context.Context, rel *update.Release, auto bool) {
+	// Auch hier, falls ein neuer Weg hierher führt: Im Synology-Paket
+	// tauscht nur das Paket-Zentrum die Datei (paket.go).
+	if imPaket() != "" {
+		s.log.Warn("update: im Synology-Paket setzt Bobcine nichts selbst ein", "nach", rel.Version)
+		return
+	}
 	updStand.mu.Lock()
 	if updStand.laeuft {
 		updStand.mu.Unlock()
@@ -502,6 +525,10 @@ const (
 // jemand, wird auf das Fenster des nächsten Tages verschoben.
 func (s *Server) fensterSchritt(ctx context.Context, jetzt time.Time, e updateEinstellung, z *waechterZustand) string {
 	if e.Auto != "fenster" || !imFenster(jetzt, e.FensterVon, e.FensterBis) {
+		return fensterNichts
+	}
+	// Im Synology-Paket setzt Bobcine nichts selbst ein (paket.go).
+	if imPaket() != "" {
 		return fensterNichts
 	}
 	container := updateImContainer()

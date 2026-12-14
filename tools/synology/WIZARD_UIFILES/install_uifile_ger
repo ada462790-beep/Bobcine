@@ -1,0 +1,16 @@
+[
+  {
+    "step_title": "Bobcine einrichten",
+    "items": [
+      {
+        "desc": "Bobcine läuft unter dem systeminternen Benutzer <b>bobcine</b>. Damit es deine Filme und Serien sieht, gib diesem Benutzer nach der Installation Leserecht auf die Medienordner: <b>Systemsteuerung › Freigegebener Ordner › (Ordner) › Bearbeiten › Berechtigungen</b>, oben <b>Systeminterner Benutzer</b> wählen, bei <b>bobcine</b> „Lesen“ anhaken."
+      },
+      {
+        "desc": "Danach öffnest du Bobcine im Hauptmenü oder unter <b>http://(NAS-Adresse):8097</b> und legst den Besitzer an. Daten und Datenbank liegen im Paket (<b>/var/packages/bobcine/var/daten</b>). Für Updates spielst du das neue SPK hier im Paket-Zentrum ein; Bobcine ersetzt sich im Paket nie selbst."
+      },
+      {
+        "desc": "Zum Umwandeln braucht Bobcine das Paket <b>FFmpeg 8</b> von SynoCommunity (Paketquelle https://packages.synocommunity.com). Hardware-Beschleunigung (/dev/dri) erlaubt DSM Drittpaketen nicht von selbst; siehe docs/synology-paket.md."
+      }
+    ]
+  }
+]

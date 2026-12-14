@@ -25,6 +25,13 @@
  "Die Datei hat die volle Grösse, enthält aber an der geprüften Stelle nur Nullen – der Download wurde nie fertig.": "Die Datei hat die volle Größe, enthält aber an der geprüften Stelle nur Nullen – der Download wurde nie fertig.",
  "Staffeln und Folgen der kleineren ziehen in die grössere; eine doppelte Folge wird eine weitere Fassung. Das lässt sich nicht mit einem Klick rückgängig machen.": "Staffeln und Folgen der kleineren ziehen in die größere; eine doppelte Folge wird eine weitere Fassung. Das lässt sich nicht mit einem Klick rückgängig machen.",
  "Zwei Serien, die TMDb für dieselbe hält, deren Ordner aber verschiedene Jahre nennen – vermutlich ist eine falsch erkannt. Dann „Öffnen“ und unter „Bearbeiten“ neu zuordnen, oder „Getrennt lassen“. „Zusammenlegen“ führt die kleinere in die grössere über; Stand und Haken ziehen mit.": "Zwei Serien, die TMDb für dieselbe hält, deren Ordner aber verschiedene Jahre nennen – vermutlich ist eine falsch erkannt. Dann „Öffnen“ und unter „Bearbeiten“ neu zuordnen, oder „Getrennt lassen“. „Zusammenlegen“ führt die kleinere in die größere über; Stand und Haken ziehen mit.",
+ "Deine Bewertungen fliessen bei {dienst} in die öffentlichen Durchschnitte ein.": "Deine Bewertungen fließen bei {dienst} in die öffentlichen Durchschnitte ein.",
+ "Die Datei ist zu gross (höchstens 8 MB).": "Die Datei ist zu groß (höchstens 8 MB).",
+ "Alle {n} anzeigen": "Alle {n} anzeigen",
+ "In der Mediathek": "In der Mediathek",
+ "Laut TMDb — nicht in deiner Mediathek": "Laut TMDb — nicht in deiner Mediathek",
+ "Weitere Filme und Serien": "Weitere Filme und Serien",
+ "als {rolle}": "als {rolle}",
  "Stufe 4: besser, grössere Dateien": "Stufe 4: besser, größere Dateien",
  "Stufe 5: beste Qualität, grosse Dateien": "Stufe 5: beste Qualität, große Dateien",
  "ausserhalb des Zeitfensters": "außerhalb des Zeitfensters"

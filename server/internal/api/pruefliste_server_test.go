@@ -219,37 +219,64 @@ func TestDirektSpielbareFassungZuerst(t *testing.T) {
 	}
 }
 
-// Bewertungen: 1–5 Sterne, 0 löscht, alles andere ist ein Fehler.
-func TestBewertungNurEinsBisFuenf(t *testing.T) {
+// Bewertungen: 1–10, 0 löscht, alles andere ist ein Fehler. Ältere Apps
+// schicken weiter „stars" (1–5) — das zählt doppelt — und lesen „myRating"
+// als Sterne.
+func TestBewertungEinsBisZehn(t *testing.T) {
 	h := newHarness(t)
 	id, _ := h.film("Bewertungsfilm", 1)
 	weg := "/api/v1/items/" + id + "/rating"
+	if resp, _ := h.do("PUT", weg, `{"rating":7}`, h.tok); resp.StatusCode != 204 {
+		t.Fatalf("7: %d", resp.StatusCode)
+	}
+	if r, _ := h.st.RatingsFor(t.Context(), h.ownerID(), []string{id}); r[id] != 7 {
+		t.Fatalf("Bewertung 7: %v", r)
+	}
+	_, raw := h.do("GET", "/api/v1/items/"+id, "", h.tok)
+	if !strings.Contains(string(raw), `"myRating10":7`) || !strings.Contains(string(raw), `"myRating":4`) {
+		t.Fatalf("Titelseite: %s", raw)
+	}
+	// Ältere App: 4 Sterne → 8.
 	if resp, _ := h.do("PUT", weg, `{"stars":4}`, h.tok); resp.StatusCode != 204 {
 		t.Fatalf("4 Sterne: %d", resp.StatusCode)
 	}
-	for _, s := range []int{6, -1, 100} {
-		if resp, _ := h.do("PUT", weg, fmt.Sprintf(`{"stars":%d}`, s), h.tok); resp.StatusCode != 400 {
-			t.Fatalf("%d Sterne: %d", s, resp.StatusCode)
+	if r, _ := h.st.RatingsFor(t.Context(), h.ownerID(), []string{id}); r[id] != 8 {
+		t.Fatalf("4 Sterne: %v", r)
+	}
+	// Kommt beides, gilt „rating".
+	if resp, _ := h.do("PUT", weg, `{"rating":3,"stars":5}`, h.tok); resp.StatusCode != 204 {
+		t.Fatalf("beides: %d", resp.StatusCode)
+	}
+	if r, _ := h.st.RatingsFor(t.Context(), h.ownerID(), []string{id}); r[id] != 3 {
+		t.Fatalf("beides: %v", r)
+	}
+	for _, roh := range []string{`{"rating":11}`, `{"rating":-1}`, `{"stars":6}`, `{"stars":-1}`, `{"stars":100}`} {
+		if resp, _ := h.do("PUT", weg, roh, h.tok); resp.StatusCode != 400 {
+			t.Fatalf("%s: %d", roh, resp.StatusCode)
 		}
 	}
-	// Ohne „stars" (etwa {} oder nur „shared"): ein Fehler, kein stilles Löschen.
-	for _, roh := range []string{`{}`, `{"shared":true}`, `{"stars":null}`} {
+	// Ohne „rating" und „stars" (etwa {} oder nur „shared"): ein Fehler,
+	// kein stilles Löschen.
+	for _, roh := range []string{`{}`, `{"shared":true}`, `{"stars":null}`, `{"rating":null}`} {
 		resp, raw := h.do("PUT", weg, roh, h.tok)
 		if resp.StatusCode != 400 {
 			t.Fatalf("%s: %d", roh, resp.StatusCode)
 		}
-		if !strings.Contains(string(raw), "Eine Bewertung hat 1 bis 5 Sterne") {
+		if !strings.Contains(string(raw), "Eine Bewertung geht von 1 bis 10") {
 			t.Fatalf("%s: Fehlertext %s", roh, raw)
 		}
 	}
-	if r, _ := h.st.RatingsFor(t.Context(), h.ownerID(), []string{id}); r[id] != 4 {
+	if r, _ := h.st.RatingsFor(t.Context(), h.ownerID(), []string{id}); r[id] != 3 {
 		t.Fatalf("Bewertung nach ungültigen Werten: %v", r)
 	}
-	if resp, _ := h.do("PUT", weg, `{"stars":0}`, h.tok); resp.StatusCode != 204 {
-		t.Fatalf("löschen: %d", resp.StatusCode)
-	}
-	if r, _ := h.st.RatingsFor(t.Context(), h.ownerID(), []string{id}); r[id] != 0 {
-		t.Fatalf("nicht gelöscht: %v", r)
+	for _, loeschen := range []string{`{"rating":0}`, `{"stars":0}`} {
+		_ = h.st.SetRating(t.Context(), h.ownerID(), id, 5, false)
+		if resp, _ := h.do("PUT", weg, loeschen, h.tok); resp.StatusCode != 204 {
+			t.Fatalf("löschen %s: %d", loeschen, resp.StatusCode)
+		}
+		if r, _ := h.st.RatingsFor(t.Context(), h.ownerID(), []string{id}); r[id] != 0 {
+			t.Fatalf("nicht gelöscht %s: %v", loeschen, r)
+		}
 	}
 }
 

@@ -28,7 +28,7 @@ import (
 	"time"
 )
 
-// helferNachruesten: Stand 23 (store.go). Zwei neue Tabellen, nichts
+// helferNachruesten: Stand 24 (store.go). Zwei neue Tabellen, nichts
 // umzurechnen. von und verfahren stehen nicht im Bauplan: Die Verwaltung
 // zeigt den Codec vor dem Neu-Kodieren und das Verfahren des Helfers —
 // nach dem Austausch steht in media_file schon der neue Codec.

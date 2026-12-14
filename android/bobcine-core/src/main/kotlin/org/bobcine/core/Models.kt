@@ -211,6 +211,7 @@ data class Item(
     // Was dem angemeldeten Profil gehört — und nur ihm.
     val progress: Double,
     val finished: Boolean,
+    /** Die eigene Bewertung 1–10 (0 = keine), wie bei IMDb. */
     val myRating: Int,
     val onList: Boolean,
     val resumeMs: Long,
@@ -388,7 +389,9 @@ data class Item(
             genres = j["genres"].strings(),
             progress = j["progress"].double ?: 0.0,
             finished = j["finished"].bool ?: false,
-            myRating = j["myRating"].int ?: 0,
+            // Seit Issue #10 bewertet Bobcine von 1 bis 10 (myRating10).
+            // Ein älterer Server liefert nur myRating in Sternen 1–5: doppelt.
+            myRating = j["myRating10"].int ?: ((j["myRating"].int ?: 0) * 2),
             onList = j["onList"].bool ?: false,
             resumeMs = j["resumeMs"].long ?: 0L,
             poster = j["poster"].text,
@@ -1070,6 +1073,79 @@ data class WunschStand(val id: String, val state: String) {
     }
 }
 
+// ---------------------------------------------------------------- Filmografie
+
+/**
+ * Weitere Filme und Serien einer Person (Issue #9,
+ * `GET /persons/{name}/filmografie`). [vorhanden]: Titel der Filmografie,
+ * die in der Mediathek stehen — auch solche, bei denen die Person in der
+ * gespeicherten Besetzung fehlt; sie gehören zu „In der Mediathek".
+ * [fehlend]: was laut TMDb fehlt, das Neueste zuerst. Ohne TMDb-Schlüssel
+ * ist [verfuegbar] falsch und beide Listen sind leer — dann fällt der
+ * Bereich weg.
+ */
+data class Filmografie(
+    val verfuegbar: Boolean = false,
+    val vorhanden: List<Item> = emptyList(),
+    val fehlend: List<FilmografieTitel> = emptyList(),
+) {
+    companion object {
+        fun from(j: JsonValue?) = Filmografie(
+            verfuegbar = j["verfuegbar"].bool ?: false,
+            vorhanden = j["vorhanden"].list.mapNotNull { oderNullJson { Item.from(it) } },
+            fehlend = j["fehlend"].list.mapNotNull { oderNullJson { FilmografieTitel.from(it) } },
+        )
+    }
+}
+
+/** Ein Film oder eine Serie aus der Filmografie, der in der Mediathek fehlt. */
+data class FilmografieTitel(
+    // „movie" oder „series"
+    val art: String,
+    val tmdbId: Long,
+    val titel: String,
+    val originaltitel: String = "",
+    val jahr: Int = 0,
+    val erscheint: String = "",
+    val erschienen: Boolean = true,
+    val poster: String? = null,
+    val rolle: String = "",
+    // Nur bei Serien: in wie vielen Folgen (0 = unbekannt).
+    val folgen: Int = 0,
+    val beschreibung: String = "",
+    val wunsch: WunschStand? = null,
+) {
+    /** „movie:123" — Filme und Serien zählen bei TMDb getrennt. */
+    val schluessel: String get() = "$art:$tmdbId"
+
+    /** „als Mara · 12 Folgen" — oder null. */
+    val rollenZeile: String?
+        get() = listOfNotNull(
+            rolle.takeIf { it.isNotBlank() }?.let { Texte.t(Tx.PERSON_ROLLE, it) },
+            folgen.takeIf { art == "series" && it > 0 }?.let { Texte.n(TxN.FOLGEN_ANZAHL, it) },
+        ).joinToString(" · ").ifEmpty { null }
+
+    /** Für die Karte, die auch fehlende Filme einer Reihe zeigt. */
+    fun alsFehlend() = FehlenderFilm(
+        tmdbId = tmdbId, titel = titel, originaltitel = originaltitel, jahr = jahr,
+        erscheint = erscheint, erschienen = erschienen, poster = poster,
+        beschreibung = beschreibung, wunsch = wunsch)
+
+    companion object {
+        fun from(j: JsonValue?): FilmografieTitel {
+            val f = FehlenderFilm.from(j)
+            return FilmografieTitel(
+                art = if (j["art"].text == "series") "series" else "movie",
+                tmdbId = f.tmdbId, titel = f.titel, originaltitel = f.originaltitel, jahr = f.jahr,
+                erscheint = f.erscheint, erschienen = f.erschienen, poster = f.poster,
+                rolle = j["rolle"].text ?: "",
+                folgen = j["folgen"].int ?: 0,
+                beschreibung = f.beschreibung, wunsch = f.wunsch,
+            )
+        }
+    }
+}
+
 // ---------------------------------------------------------------- Sammlungen
 
 /**
@@ -1215,12 +1291,14 @@ data class Liste(
     }
 }
 
-data class SharedRating(val name: String, val avatar: String, val stars: Int) {
+/** Eine freigegebene Bewertung im Haushalt: [rating] 1–10. */
+data class SharedRating(val name: String, val avatar: String, val rating: Int) {
     companion object {
         fun from(j: JsonValue?) = SharedRating(
             name = j["name"].text ?: "",
             avatar = j["avatar"].text ?: "av-a",
-            stars = j["stars"].int ?: 0,
+            // Ein älterer Server kennt nur Sterne 1–5.
+            rating = j["rating"].int ?: ((j["stars"].int ?: 0) * 2),
         )
     }
 }

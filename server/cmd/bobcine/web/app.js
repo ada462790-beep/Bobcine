@@ -28,6 +28,8 @@ import { U as FU, funktionenKlick, detailVerwaltung, detailUntertitel, staffelBe
 import { grenzenBearbeiten } from './konto.js';
 import { bzKontoText, bzBearbeiten, bzLaden, bzStand, bzIchZeile, bzBeimSchauen, bzSchluss, bzBand, bzTagText } from './bildschirmzeit.js';
 import { sammlungKarte } from './sammlungen.js';
+// Bewertungen von IMDb übernehmen, mit TMDb und Trakt abgleichen.
+import { einstellungenBewertungen, bewertungenKlick } from './bewertungen.js';
 // Chromecast im Browser (eigene Datei, standardmässig aus).
 import { castKnopf, castKlick, castZeile, castFuss } from './cast.js';
 import { tastaturEinrichten } from './tastatur.js';
@@ -1052,9 +1054,18 @@ async function fetchFor(view) {
       return api.search(S.query);
     }
     case 'person': {
-      const [items, info] = await Promise.all([api.items({ person: S.id, limit: 200 }),
-        api.call('/persons/' + encodeURIComponent(S.id)).catch(() => null)]);
-      return { items, info };
+      const id = S.id;
+      const [items, info] = await Promise.all([api.items({ person: id, limit: 200 }),
+        api.call('/persons/' + encodeURIComponent(id)).catch(() => null)]);
+      const daten = { items, info, filmografie: null };
+      // Weitere Filme und Serien (Issue #9). Beim ersten Öffnen fragt der
+      // Server TMDb — die Seite wartet nicht darauf, der Bereich kommt dazu.
+      // Ältere Server kennen den Aufruf nicht: dann bleibt er weg.
+      api.call('/persons/' + encodeURIComponent(id) + '/filmografie').then(f => {
+        daten.filmografie = f && Array.isArray(f.fehlend) ? f : null;
+        if (S.view === 'person' && S.id === id && S.data === daten) personWeitereZeichnen();
+      }).catch(() => {});
+      return daten;
     }
     case 'news': {
       const d = await api.news();
@@ -1978,10 +1989,117 @@ function viewPerson() {
         ${quellen ? `<div class="t-caption c-3" style="margin-top:10px">${tr('Quelle: {quellen}', { quellen })}${p.bioSprache && p.bioSprache !== sprache().slice(0, 2) ? ' · ' + tr('Biografie nur auf {sprache} verfügbar', { sprache: esc(sprachName(p.bioSprache)) }) : ''}</div>` : ''}
       </div>
     </div>
-    <div class="t-sub c-2" style="margin:22px 0 20px">${tr('{n} Titel in deiner Mediathek', { n: items.length })}</div>
-    ${items.length ? `<div class="grid">${items.map(posterCard).join('')}</div>`
-      : leer({ symbol: I.film, titel: tr('Keine Titel'), text: esc(tr('Zu dieser Person gibt es hier keine Titel.')) })}
+    <section id="person-mediathek">${personMediathekHtml()}</section>
+    <section id="person-weitere">${personWeitereHtml()}</section>
     <div style="height:40px"></div></div>`);
+}
+
+/* Die zwei Bereiche der Personenseite (Issue #9): „In der Mediathek" —
+   was die Person hier gespielt hat, dazu Titel der Filmografie, die da
+   sind, bei denen sie aber in der gespeicherten Besetzung fehlt — und
+   „Weitere Filme und Serien": was laut TMDb fehlt, blasser, nicht
+   abspielbar, mit „Wünschen". Bei langen Filmografien zuerst die
+   neuesten PERSON_WEITERE, darunter „Alle anzeigen". */
+const PERSON_WEITERE = 20;
+function personTitel() {
+  const items = S.data?.items || [];
+  const da = new Set(items.map(x => x.id));
+  const dazu = (S.data?.filmografie?.vorhanden || []).filter(x => x && !da.has(x.id));
+  return items.concat(dazu);
+}
+function personMediathekHtml() {
+  const items = personTitel();
+  const weitere = S.data?.filmografie?.fehlend?.length > 0;
+  return `${weitere ? `<div class="section-h" style="padding-left:0;margin-top:22px">${tr('In der Mediathek')}</div>` : ''}
+    <div class="t-sub c-2" style="margin:${weitere ? '4px' : '22px'} 0 20px">${tr('{n} Titel in deiner Mediathek', { n: items.length })}</div>
+    ${items.length ? `<div class="grid">${items.map(posterCard).join('')}</div>`
+      : leer({ symbol: I.film, titel: tr('Keine Titel'), text: esc(tr('Zu dieser Person gibt es hier keine Titel.')) })}`;
+}
+function personWeitereHtml() {
+  const liste = S.data?.filmografie?.fehlend || [];
+  if (!liste.length) return '';
+  const alle = S.personAlleFuer === S.id;
+  const gezeigt = alle ? liste : liste.slice(0, PERSON_WEITERE);
+  return `<div class="section-h" style="padding-left:0;margin-top:34px">${tr('Weitere Filme und Serien')}</div>
+    <div class="t-sub c-2" style="margin:4px 0 20px">${tr('Laut TMDb — nicht in deiner Mediathek')}</div>
+    <div class="grid">${gezeigt.map(personFehlendKarte).join('')}</div>
+    ${gezeigt.length < liste.length ? `<button type="button" class="btn btn-pill" style="margin-top:20px" data-person-alle>${tr('Alle {n} anzeigen', { n: liste.length })}</button>` : ''}`;
+}
+// Die Filmografie ist nachgekommen (oder „Alle anzeigen"): beide Bereiche
+// neu, ohne die ganze Seite.
+function personWeitereZeichnen() {
+  const oben = document.getElementById('person-mediathek'), unten = document.getElementById('person-weitere');
+  if (!oben || !unten) return;
+  oben.innerHTML = personMediathekHtml();
+  unten.innerHTML = personWeitereHtml();
+}
+const personSchluessel = f => `${f.art === 'series' ? 'series' : 'movie'}:${Number(f.tmdbId)}`;
+const personFehlendVon = k => (S.data?.filmografie?.fehlend || []).find(f => personSchluessel(f) === k);
+function personFehlendKarte(f) {
+  const k = personSchluessel(f);
+  const stand = fehlendStand(f);
+  const unter = [f.jahr || '', stand].filter(Boolean).join(' · ');
+  const rolle = [f.rolle ? tr('als {rolle}', { rolle: f.rolle }) : '',
+    f.art === 'series' && f.folgen ? tr('{n} Folgen', { n: f.folgen }) : ''].filter(Boolean).join(' · ');
+  return `<div class="card poster poster--fehlend">
+    <button type="button" class="fehlend-info" data-person-info="${esc(k)}" aria-haspopup="dialog"
+      aria-label="${esc([f.titel, rolle, stand].filter(Boolean).join(', '))}">
+      <div class="thumb thumb--poster" style="position:relative;width:168px;height:252px;border-radius:12px;overflow:hidden">
+        ${fehlendBild(f)}
+        <div class="abzeichen" aria-hidden="true"><span class="abz abz--fehlend">${esc(f.erschienen ? tr('Nicht vorhanden') : tr('Bald'))}</span></div>
+      </div>
+      <div class="t-body clamp-2 karte-titel">${esc(f.titel)}</div>
+      <div class="t-sub c-2 clamp-1">${esc(unter)}</div>
+      ${rolle ? `<div class="t-caption c-3 clamp-1">${esc(rolle)}</div>` : ''}
+    </button>
+    <div class="fehlend-aktion" data-person-aktion="${esc(k)}" aria-live="polite">${fehlendAktion(f, 'data-person-wunsch', k)}</div>
+  </div>`;
+}
+// Die kleine Info zu einem fehlenden Titel der Filmografie.
+function personFehlendInfo(k) {
+  const f = personFehlendVon(k);
+  if (!f) return;
+  const art = f.art === 'series' ? 'tv' : 'movie';
+  const d = fenster({ titel: f.titel, klasse: 'fenster--fehlend' });
+  d.inhalt.innerHTML = `<div class="fehlend-fenster">
+      <div class="thumb thumb--poster fehlend-fenster-bild">${fehlendBild(f, '120px')}</div>
+      <div class="fehlend-fenster-text">
+        ${f.originaltitel && f.originaltitel !== f.titel ? `<div class="t-sub c-2">${esc(f.originaltitel)}</div>` : ''}
+        <div class="t-sub c-2">${esc([f.jahr || '', fehlendStand(f)].filter(Boolean).join(' · '))}</div>
+        ${f.rolle || f.folgen ? `<div class="t-sub c-2">${esc([f.rolle ? tr('als {rolle}', { rolle: f.rolle }) : '',
+          f.art === 'series' && f.folgen ? tr('{n} Folgen', { n: f.folgen }) : ''].filter(Boolean).join(' · '))}</div>` : ''}
+        ${f.beschreibung ? `<p class="t-body fehlend-beschreibung">${esc(f.beschreibung)}</p>` : ''}
+        <div class="wunsch-verweise fehlend-verweise"><a class="wunsch-link" href="https://www.themoviedb.org/${art}/${Number(f.tmdbId)}" target="_blank" rel="noopener noreferrer">TMDb ↗</a></div>
+        <div class="fehlend-aktion" data-person-aktion="${esc(k)}" aria-live="polite">${fehlendAktion(f, 'data-person-wunsch', k)}</div>
+      </div></div>`;
+  d.addEventListener('click', e => {
+    const b = e.target.closest('[data-person-wunsch]');
+    if (b) personWuenschen(b);
+  });
+}
+// Wünschen über den gewöhnlichen Wunsch-Aufruf — wie bei fehlenden Filmen
+// einer Reihe; danach steht sofort „Gewünscht" da.
+async function personWuenschen(knopf) {
+  const k = knopf.dataset.personWunsch;
+  const f = personFehlendVon(k);
+  if (!f || knopf.getAttribute('aria-busy')) return;
+  const hatteFokus = document.activeElement === knopf;
+  const wurzel = knopf.closest('dialog') || document;
+  knopf.setAttribute('aria-busy', 'true');
+  knopf.disabled = true;
+  try {
+    const w = await api.wish(f.titel, f.jahr || 0, { art: f.art === 'series' ? 'series' : 'movie', tmdbId: String(f.tmdbId),
+      originaltitel: f.originaltitel && f.originaltitel !== f.titel ? f.originaltitel : '' });
+    f.wunsch = { id: w?.id || '', state: w?.state || 'open' };
+  } catch (err) {
+    knopf.disabled = false;
+    knopf.removeAttribute('aria-busy');
+    if (hatteFokus) knopf.focus();
+    if (err.schonDa?.itemId) { toast(tr('Schon da: {titel}', { titel: err.schonDa.titel || f.titel })); return load(); }
+    return toast(err.message);
+  }
+  document.querySelectorAll(`[data-person-aktion="${CSS.escape(k)}"]`).forEach(el => { el.innerHTML = fehlendAktion(f, 'data-person-wunsch', k); });
+  if (hatteFokus) wurzel.querySelector(`[data-person-aktion="${CSS.escape(k)}"] .fehlend-pille`)?.focus();
 }
 
 
@@ -2088,6 +2206,10 @@ function qualitaetName(id) {
   return s ? `${s.hoehe === 2160 ? '4K' : s.hoehe + 'p'} · ${mbit(s.bitrate)}` : tr('Auto');
 }
 
+/* Die eigene Bewertung 1–10. Ein älterer Server kennt nur myRating in
+   Sternen 1–5 — die zählen doppelt. */
+const eigeneBewertung = it => it.myRating10 || (it.myRating ? it.myRating * 2 : 0);
+
 function viewDetail() {
   const d = S.data;
   if (!d) return shell(`<div class="wrap">${loading()}</div>`);
@@ -2133,9 +2255,12 @@ function viewDetail() {
     return abz.length ? `<div class="technik" aria-label="${tr('Technische Daten')}">${abz.join('')}</div>` : '';
   })();
 
-  const stars = [1, 2, 3, 4, 5].map(n =>
-    `<button class="btn btn-round stern${(it.myRating || 0) >= n ? ' stern--an' : ''}" data-rate="${n}" aria-label="${tr('{n} von 5 Sternen', { n })}"
-      aria-pressed="${(it.myRating || 0) === n}">★</button>`).join('');
+  // Bewertet wird von 1 bis 10 wie bei IMDb (myRating10; ältere Server
+  // liefern nur myRating in Sternen 1–5).
+  const meine = eigeneBewertung(it);
+  const stars = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(n =>
+    `<button class="btn stern stern--zehn${meine >= n ? ' stern--an' : ''}" data-rate="${n}" aria-label="${tr('{n} von 10', { n })}"
+      aria-pressed="${meine === n}">★</button>`).join('');
 
   // Staffeln als Reiter, darunter die Folgen der gewählten — wie man es
   // von Emby kennt: Bild, Nummer und Name, Länge, kurze Beschreibung,
@@ -2378,10 +2503,12 @@ function viewDetail() {
       </div>` : ''}
       <div class="detail-seite">
         <section><div class="section-h">${tr('Deine Bewertung')}</div>
-          <div class="surface" style="padding:14px 16px;border-radius:14px;display:flex;align-items:center;gap:4px">
-            ${stars}
-            <span style="flex:1"></span>
-            ${it.myRating ? `<button class="btn btn-pill btn-pill--fill" style="height:28px;font-size:.75rem" data-rate="0">${tr('Löschen')}</button>` : ''}
+          <div class="surface bewertung-feld">
+            <div class="sterne-zehn" role="group" aria-label="${tr('Deine Bewertung')}">${stars}</div>
+            <div class="bewertung-fuss">
+              <span class="bewertung-wert">${meine ? `<span class="wertung-stern" aria-hidden="true">★</span> ${tr('{n}/10', { n: meine })}` : esc(tr('Noch nicht bewertet'))}</span>
+              ${meine ? `<button class="btn btn-pill btn-pill--fill" style="height:28px;font-size:.75rem" data-rate="0">${tr('Löschen')}</button>` : ''}
+            </div>
           </div>
           <p class="t-caption c-2" style="margin:8px 16px 0">${(S.me?.prefs || {}).shareRatings === '1'
             ? tr('Im Haushalt sichtbar, mit deinem Namen – abschalten unter „Ich“ › Privatsphäre.')
@@ -2391,7 +2518,7 @@ function viewDetail() {
               <div class="row" style="min-height:44px">
                 ${avatar(r, 26)}
                 <span class="t-body" style="flex:1">${esc(r.name)}</span>
-                <span style="color:var(--stern)">${'★'.repeat(r.stars)}</span></div>`).join('')}</div></section>` : ''}
+                <span class="t-body" aria-label="${tr('{n} von 10', { n: r.rating || (r.stars || 0) * 2 })}"><span style="color:var(--stern)" aria-hidden="true">★</span> ${tr('{n}/10', { n: r.rating || (r.stars || 0) * 2 })}</span></div>`).join('')}</div></section>` : ''}
         ${fileRows ? `<details class="technik-klapp" style="margin-top:22px"${verwaltungHier() ? ' open' : ''}>
             <summary class="section-h">${tr('Technische Angaben')}</summary>
             <div class="group group--inset">${fileRows}</div></details>` : ''}
@@ -5047,7 +5174,7 @@ function fehlendStand(f) {
 
 // Der Knopf „Wünschen" oder — gibt es den Wunsch schon — sein Stand.
 // Knopf und Pille sind gleich hoch: Nach dem Wünschen springt nichts.
-function fehlendAktion(f) {
+function fehlendAktion(f, attr = 'data-fehlend-wunsch', wert = f.tmdbId) {
   const w = f.wunsch;
   if (w) {
     const [text, farbe] = w.state === 'declined' ? [tr('Abgelehnt'), 'rot']
@@ -5055,7 +5182,7 @@ function fehlendAktion(f) {
       : w.state === 'working' ? [tr('In Arbeit'), 'blau'] : [tr('Gewünscht'), 'grau'];
     return `<span class="fehlend-pille fehlend-pille--${farbe}" tabindex="-1">${w.state === 'declined' ? '' : svg(I.check, 14, 2.6)}${esc(text)}</span>`;
   }
-  return `<button type="button" class="btn btn-pill btn-pill--fill" data-fehlend-wunsch="${f.tmdbId}"
+  return `<button type="button" class="btn btn-pill btn-pill--fill" ${attr}="${esc(String(wert))}"
     aria-label="${esc(tr('{titel} wünschen', { titel: f.titel }))}">${svg(I.plus, 14, 2.4)}${tr('Wünschen')}</button>`;
 }
 
@@ -5514,7 +5641,7 @@ function viewSettings() {
     [tr('Wiedergabe')]: 'wiedergabe', [tr('Untertitel')]: 'wiedergabe',
     [tr('Darstellung')]: 'darstellung', [tr('Sprache')]: 'darstellung',
     [tr('Profilbild')]: 'profil', [tr('Profil schützen')]: 'profil', [tr('Bildschirmzeit')]: 'profil', [tr('Umzug')]: 'profil',
-    [tr('Privatsphäre')]: 'privat', [tr('Verlauf')]: 'privat',
+    [tr('Privatsphäre')]: 'privat', [tr('Bewertungen')]: 'privat', [tr('Verlauf')]: 'privat',
     [tr('Fernseher anmelden')]: 'geraete', [tr('Läuft gerade in deinem Profil')]: 'geraete', [tr('Geräte')]: 'geraete',
     [tr('Über Bobcine')]: 'ueber', [tr('Datenquellen und Drittsoftware')]: 'ueber',
   };
@@ -5615,6 +5742,9 @@ function viewSettings() {
             : tr('Dein Verlauf und deine Bewertungen gehören dir. Auch der Besitzer des Servers kann nicht sehen, wann oder wie lange du etwas schaust.'),
            prefs.shareRatings === '1' ? tr('Deine Bewertungen sieht der Haushalt mit deinem Namen; ausschalten nimmt auch die bisherigen zurück.') : '',
            offenesProfil() ? tr('Ohne PIN kann jede Person zu Hause dieses Profil öffnen und alles darin sehen.') : ''].filter(Boolean).join(' '))}
+        ${g(tr('Bewertungen'), einstellungenBewertungen(a),
+          a.isKid ? tr('Bewertet wird von 1 bis 10, wie bei IMDb.')
+            : tr('Bewertet wird von 1 bis 10, wie bei IMDb. TMDb und Trakt verbindest nur du selbst; die Verwaltung sieht höchstens, dass dein Profil verbunden ist.'))}
       </div>
       <div>
         ${g(tr('Profil schützen'),
@@ -6043,6 +6173,8 @@ function bibWaehler() {
     ${zeilen || `<p class="hint" style="padding:14px 16px">${tr('Hier liegen keine Unterordner.')}</p>`}
     ${!b.pfad && b.imContainer ? `<p class="t-caption c-2" style="padding:10px 16px 12px;margin:0">
       ${tr('Bobcine läuft in einem Container und sieht vom NAS nur die Ordner, die ihm freigegeben sind — in der docker-compose.yml unter „volumes“, etwa')} <span class="mono">/volume1/video:/volume1/video:ro</span>${tr('. Fehlt einer, dort eintragen und den Container neu starten.')}</p>` : ''}
+    ${!b.pfad && b.paket === 'synology' ? `<p class="t-caption c-2" style="padding:10px 16px 12px;margin:0">
+      ${tr('Bobcine läuft als Synology-Paket unter dem systeminternen Benutzer „bobcine“. Ist ein freigegebener Ordner gesperrt: Systemsteuerung › Freigegebener Ordner › Bearbeiten › Berechtigungen › Systeminterner Benutzer › „bobcine“ › Lesen.')}</p>` : ''}
     ${b.hier ? `<p class="t-caption c-2" style="padding:10px 16px 12px;margin:0">
       ${b.hier >= 200 ? tr('Hier und in den Unterordnern liegen über 200 Videodateien.')
         : b.hierMehr ? tr('Hier und in den Unterordnern liegen mindestens {n} Videodateien.', { n: b.hier })
@@ -6345,6 +6477,13 @@ function viewAdminUpdate() {
       { anleitung: `<a href="${esc(aktAnleitung(u))}" target="_blank" rel="noopener" class="link">${tr('so geht’s')}</a>` })}
     ${u.aktualisiererHalb ? `<br><span style="color:var(--text-orange)">${tr('Für den Aktualisierer fehlt noch etwas: Adresse (BOBCINE_AKTUALISIERER_URL, als http://…) und Schlüssel (BOBCINE_AKTUALISIERER_TOKEN) müssen beide eingetragen sein.')}</span>` : ''}
     <br>${tr('Ohne ihn: im Container Manager Projekt › Aktion › Erstellen (mit „pull_policy: always“), sonst docker compose pull && docker compose up -d.')}</div>`;
+  // Im Synology-Paket tauscht das Paket-Zentrum die Datei, nicht Bobcine:
+  // kein Knopf, sondern das passende SPK und der Weg dorthin.
+  const paket = u.paket === 'synology';
+  const paketHinweis = `<div class="t-caption c-2" style="margin-top:8px" data-paketanleitung>${
+    tr('Bobcine läuft als Synology-Paket. Lade {datei} herunter und spiel es im Paket-Zentrum über „Manuelle Installation“ ein — Daten und Einstellungen bleiben.',
+      { datei: u.paketLink ? `<a href="${esc(u.paketLink)}" target="_blank" rel="noopener" class="link mono">${esc(u.paketDatei)}</a>`
+        : `<span class="mono">bobcine-…-synology-${esc(u.paketArch || '')}.spk</span>` })}</div>`;
 
   let stand;
   if (akt && (aktWarten || (u.laeuft && u.aktualisiererStand))) {
@@ -6364,9 +6503,10 @@ function viewAdminUpdate() {
         <div class="t-sub c-2">${tr('veröffentlicht {wann}', { wann: zeit(u.neueste.published) })} ·
           <a href="${esc(u.neueste.url)}" target="_blank" rel="noopener" class="link">${tr('Was sich geändert hat')}</a></div>
         ${u.container && !akt ? ohneAkt : ''}
+        ${paket ? paketHinweis : ''}
         ${aktFehler ? `<div class="t-caption" style="margin-top:8px;color:var(--text-rot)" data-aktfehler>${aktFehlerText(aktFehler)}</div>` : ''}
       </div>
-      ${u.container && !akt ? '' : `<button class="btn btn-pill btn-pill--fill" ${akt ? 'data-updcontainer' : 'data-updjetzt'} style="flex:none"${u.laeuft ? ' disabled' : ''}>
+      ${(u.container && !akt) || paket ? '' : `<button class="btn btn-pill btn-pill--fill" ${akt ? 'data-updcontainer' : 'data-updjetzt'} style="flex:none"${u.laeuft ? ' disabled' : ''}>
         ${u.laeuft ? tr('Läuft …') : tr('Jetzt aktualisieren')}</button>`}
     </div>`;
   } else {
@@ -6418,12 +6558,13 @@ function viewAdminUpdate() {
           ${uhr('pruefZeit', e.pruefZeit)}</label>
         <label class="row" style="min-height:52px;flex-wrap:wrap">
           <span class="t-body" style="flex:1">${tr('Von selbst aktualisieren')}</span>
-          <select name="auto" class="takt"${u.container && !akt ? ' disabled' : ''}><option value="aus"${e.auto !== 'fenster' ? ' selected' : ''}>${tr('aus')}</option>
+          <select name="auto" class="takt"${(u.container && !akt) || paket ? ' disabled' : ''}><option value="aus"${e.auto !== 'fenster' ? ' selected' : ''}>${tr('aus')}</option>
             <option value="fenster"${e.auto === 'fenster' ? ' selected' : ''}>${tr('nur im Zeitfenster')}</option></select>
           <span class="t-sub c-2">${tr('von')}</span>${uhr('fensterVon', e.fensterVon)}<span class="t-sub c-2">${tr('bis')}</span>${uhr('fensterBis', e.fensterBis)}</label>
         <div class="row" style="min-height:40px"><span class="t-caption c-2">${tr('Läuft im Fenster eine Wiedergabe, wartet Bobcine und versucht es später nochmal.')}
           ${u.container ? ` ${akt ? tr('Im Container bittet Bobcine dafür den Aktualisierer.')
-            : tr('Im Container geht das nur mit dem Aktualisierer — siehe oben.')}` : ''}</span></div>
+            : tr('Im Container geht das nur mit dem Aktualisierer — siehe oben.')}` : ''}
+          ${paket ? ` ${tr('Im Synology-Paket kommen Updates über das Paket-Zentrum — Bobcine sagt hier nur Bescheid.')}` : ''}</span></div>
       </div></section>
     <section style="margin-top:24px"><div class="section-h">${tr('Zugang')}</div>
       ${u.tokenUngueltig ? `<p class="t-body" style="color:var(--text-rot);margin:0 2px 10px">${tr('GitHub nimmt das Token nicht an — meist ist es abgelaufen. Trag hier ein neues ein, dann kommen die Updates wieder durch. Bist du nicht Besitzer des Repositorys, nimm ein {klassisches} Token mit dem Bereich „repo“ — feingranulare gelten nur für eigene Repositories.', { klassisches: `<b>${tr('klassisches')}</b>` })}</p>` : ''}
@@ -7376,7 +7517,7 @@ function viewAccounts() {
       <div style="flex:1;min-width:0">
         <div class="t-body">${esc(a.name)}</div>
         <div class="t-caption c-2">${a.isOwner ? tr('Besitzer') : ROLLEN_GRUPPEN[a.groupId] ? esc(rollenName(a.groupId)) : a.isKid ? esc(tr(T.kinderprofilBis, { n: a.limits.maxAge })) : tr('Haushalt')}${a.groupName && !ROLLEN_GRUPPEN[a.groupId] ? ` ${tr('· Gruppe „{groupName}“', { groupName: esc(a.groupName) })}` : ''}
-          · ${tr('{n} Bibliotheken', { n: a.libraries.length })} · ${tr('{n} Geräte', { n: a.devices })} · ${a.isOwner || a.isAdmin ? tr('ohne Grenzen') : tr('höchstens {maxStreams} gleichzeitig', { maxStreams: a.limits.maxStreams })} · ${esc(schutzText(a.lockKind, true))}${bzKontoText(a) ? ` · ${esc(bzKontoText(a))}` : ''}</div>
+          · ${tr('{n} Bibliotheken', { n: a.libraries.length })} · ${tr('{n} Geräte', { n: a.devices })} · ${a.isOwner || a.isAdmin ? tr('ohne Grenzen') : tr('höchstens {maxStreams} gleichzeitig', { maxStreams: a.limits.maxStreams })} · ${esc(schutzText(a.lockKind, true))}${bzKontoText(a) ? ` · ${esc(bzKontoText(a))}` : ''}${(a.abgleich || []).length ? ` · ${esc(tr('verbunden mit {dienste}', { dienste: a.abgleich.map(x => ({ tmdb: 'TMDb', trakt: 'Trakt' })[x] || x).join(', ') }))}` : ''}</div>
       </div>
       <div class="konto-knoepfe">
       ${a.isOwner ? `<span class="t-caption c-2 konto-rolle">${tr('alle Rechte')}</span>` : voll() ? `
@@ -7450,6 +7591,22 @@ function viewMetadata() {
           <input id="omdb" name="omdbKey" class="mono" placeholder="${d.imdb?.configured ? tr('•••••••• — hinterlegt') : tr('optional')}">
           <span class="hint">${tr('Nur für die Note am Titel; ohne ihn bleibt alles andere unverändert. Kostenlos auf {seite} — der Schlüssel kommt per E-Mail und muss über den Link darin einmal bestätigt werden.', {
               seite: '<a href="https://www.omdbapi.com/apikey.aspx" target="_blank" rel="noopener noreferrer">omdbapi.com</a>' })}</span></div>`)}
+      ${grp(tr('Trakt — Bewertungen abgleichen'),
+        `<div style="padding:16px;display:grid;grid-template-columns:minmax(0,1fr);gap:14px">
+          <div class="field"><label for="traktid">Client ID</label>
+            <input id="traktid" name="traktClientId" class="mono" autocomplete="off"${d.trakt?.ausUmgebung ? ' disabled' : ''}
+              placeholder="${d.trakt?.configured ? tr('•••••••• — hinterlegt') : tr('optional')}"></div>
+          <div class="field"><label for="traktgeheim">Client Secret</label>
+            <input id="traktgeheim" name="traktClientSecret" class="mono" autocomplete="off"${d.trakt?.ausUmgebung ? ' disabled' : ''}
+              placeholder="${d.trakt?.configured ? tr('•••••••• — hinterlegt') : tr('optional')}"></div>
+          ${d.trakt?.configured && !d.trakt?.ausUmgebung ? `<label class="row" style="gap:10px;cursor:pointer;padding:0">
+            <input type="checkbox" name="traktWeg"><span class="t-body">${tr('Trakt-App entfernen')}</span></label>` : ''}
+          <span class="hint">${d.trakt?.ausUmgebung
+            ? tr('Kommt aus der Umgebung des Servers ({namen}).', { namen: '<span class="mono">BOBCINE_TRAKT_CLIENT_ID, BOBCINE_TRAKT_CLIENT_SECRET</span>' })
+            : tr('Damit die Profile ihre Bewertungen mit Trakt abgleichen können, braucht dieser Server eine eigene App bei Trakt: auf {seite} anmelden, unter „Your API Apps“ eine neue App anlegen (als Redirect URI {uri} eintragen) und Client ID und Client Secret hier einfügen.', {
+                seite: '<a href="https://trakt.tv/oauth/applications" target="_blank" rel="noopener noreferrer">trakt.tv</a>',
+                uri: '<span class="mono">urn:ietf:wg:oauth:2.0:oob</span>' })}</span></div>`,
+        tr('Gilt für alle Profile. Verbinden kann jedes Profil nur sich selbst; Kinderprofile gar nicht.'))}
       ${grp(tr('Sprache und Region'),
         `<div style="padding:16px;display:grid;grid-template-columns:minmax(0,1fr);gap:14px">
           <div class="field"><label for="lang">${tr('Sprache der Metadaten')}</label>
@@ -7510,6 +7667,7 @@ app.addEventListener('click', async e => {
   let n;
   // Handbearbeitung, Sammlungen, Übernahme, Untertitel (funktionen.js).
   if (funktionenKlick(e, { nachSpuren: spurenNachHolen })) return;
+  if (bewertungenKlick(e)) return;
   // Chromecast (cast.js): Knopf im Player und Schalter in den Einstellungen.
   if ((n = hit('data-cast'))) return castKlick(n.dataset.cast, castHilfe());
 
@@ -7927,9 +8085,9 @@ app.addEventListener('click', async e => {
   }
   if (hit('data-vorherige-nein')) { if (S.data) S.data.vorherigeFrage = null; return render(); }
   if ((n = hit('data-rate'))) {
-    const stars = Number(n.dataset.rate);
+    const wert = Number(n.dataset.rate);
     const geteilt = (S.me.prefs || {}).shareRatings === '1';
-    try { await api.rate(S.id, stars, geteilt); toast(!stars ? tr('Bewertung gelöscht') : geteilt ? tr('Bewertung gespeichert — im Haushalt sichtbar') : tr('Bewertung gespeichert — nur für dich sichtbar')); }
+    try { await api.rate(S.id, wert, geteilt); toast(!wert ? tr('Bewertung gelöscht') : geteilt ? tr('Bewertung gespeichert — im Haushalt sichtbar') : tr('Bewertung gespeichert — nur für dich sichtbar')); }
     catch (err) { toast(err.message); }
     return load();
   }
@@ -7945,6 +8103,13 @@ app.addEventListener('click', async e => {
   }
   if ((n = hit('data-fehlend-wunsch'))) return fehlendWuenschen(n);
   if ((n = hit('data-fehlend-info'))) return fehlendInfo(Number(n.dataset.fehlendInfo));
+  if ((n = hit('data-person-wunsch'))) return personWuenschen(n);
+  if ((n = hit('data-person-info'))) return personFehlendInfo(n.dataset.personInfo);
+  if (hit('data-person-alle')) {
+    S.personAlleFuer = S.id;
+    personWeitereZeichnen();
+    return document.querySelector('#person-weitere .grid .card:nth-child(' + (PERSON_WEITERE + 1) + ') .fehlend-info')?.focus();
+  }
   if ((n = hit('data-wish'))) {
     // Statt gleich zu wünschen: das Wunschfeld mit dem Suchwort und den
     // Treffern von TMDb darunter (wuensche.js).
@@ -8793,6 +8958,11 @@ async function formularAbschicken(e) {
     const patch = { language: f.language.value, region: f.region.value, nfoBevorzugen: f.nfoBevorzugen.checked };
     if (f.tmdbKey.value.trim()) patch.tmdbKey = f.tmdbKey.value.trim();
     if (f.omdbKey.value.trim()) patch.omdbKey = f.omdbKey.value.trim();
+    if (f.traktWeg?.checked) { patch.traktClientId = ''; patch.traktClientSecret = ''; }
+    else {
+      if (f.traktClientId?.value.trim()) patch.traktClientId = f.traktClientId.value.trim();
+      if (f.traktClientSecret?.value.trim()) patch.traktClientSecret = f.traktClientSecret.value.trim();
+    }
     patch.uebersetzen = { dienst: f.uebersetzenDienst.value, libreUrl: f.libreUrl.value.trim() };
     if (f.deeplKey.value.trim()) patch.uebersetzen.deeplKey = f.deeplKey.value.trim();
     if (f.libreKey.value.trim()) patch.uebersetzen.libreKey = f.libreKey.value.trim();

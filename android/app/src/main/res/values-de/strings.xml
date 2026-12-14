@@ -273,7 +273,8 @@
     <string name="x_entfernen">„%1$s“ entfernen?</string>
     <string name="x_loeschen">„%1$s“ löschen?</string>
     <string name="x_ungelesen">%1$s ungelesen</string>
-    <string name="x_von_5">%1$s von 5</string>
+    <string name="x_von_10">%1$s von 10</string>
+    <string name="x_zehntel">%1$s/10</string>
     <string name="x_von_x">%1$s %% von %2$s</string>
     <string name="x_von_x_2">%1$s · von %2$s</string>
     <string name="x_wuenschen">„%1$s“ wünschen</string>
@@ -328,4 +329,8 @@
     <string name="aus_weiterschauen_entfernen">Aus „Weiterschauen“ entfernen</string>
     <string name="aus_weiterschauen_entfernt">„%1$s“ aus „Weiterschauen“ entfernt</string>
     <string name="rueckgaengig">Rückgängig</string>
+    <string name="alle_n_anzeigen">Alle %1$d anzeigen</string>
+    <string name="in_der_mediathek">In der Mediathek</string>
+    <string name="laut_tmdb_nicht_in_mediathek">Laut TMDb — nicht in deiner Mediathek</string>
+    <string name="weitere_filme_und_serien">Weitere Filme und Serien</string>
 </resources>

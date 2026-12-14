@@ -22,7 +22,8 @@ keine Abfrage dafür. Tests im Code schlagen fehl, sobald jemand das ändert.
 | Wo du in einem Film stehst, ob du ihn gesehen hast | für „Weiterschauen" und die Haken auf den Postern | **nein** |
 | Reihenfolge von „Weiterschauen" | eine laufende Nummer, **keine Uhrzeit**; sie zählt nur weiter, wenn du einen anderen Titel anfängst, nicht mit der Zeit, die du schaust | **nein** |
 | Marker je Fortschritt | eine **Zufallszahl**, die sich bei jeder Änderung neu würfelt — damit ein Stand, den die Web-App unterwegs nicht loswurde, beim Nachreichen nichts Neueres überschreibt; keine Uhrzeit, keine Reihenfolge, keine Dauer | **nein** |
-| Bewertungen (Sterne), mit **Tag** statt Uhrzeit | für dich; im Haushalt nur sichtbar, wenn du das Häkchen setzt | nur freigegebene, wie alle im Haushalt |
+| Bewertungen (1 bis 10), mit **Tag** statt Uhrzeit | für dich; im Haushalt nur sichtbar, wenn du das Häkchen setzt | nur freigegebene, wie alle im Haushalt |
+| Nur wenn du TMDb oder Trakt verbindest: das **Token** des Dienstes, dein Name dort, die Richtung (senden/holen), je Titel der zuletzt abgeglichene Wert mit **Tag**, und was noch gesendet werden muss | für den Abgleich deiner Bewertungen | nur, **ob** dein Profil verbunden ist — nicht das Token, nicht deinen Namen dort, keine Bewertung |
 | Merkliste und eigene Listen | für dich | **nein** |
 | Wünsche („bitte diesen Film besorgen") | damit der Besitzer sie erfüllen kann | ja, mit deinem Namen — das ist der Sinn eines Wunsches |
 | Neuigkeiten („2 neue Folgen") | für dich | **nein** |
@@ -271,6 +272,38 @@ beim Abspielen.
 Wer das nicht möchte, lässt OpenSubtitles ausgeschaltet; ohne Schlüssel
 geht keine Anfrage hinaus. Was OpenSubtitles mit den Angaben tut, regeln
 dessen Bedingungen.
+
+## Bewertungen: IMDb, TMDb und Trakt
+
+Bewertet wird von 1 bis 10. Wer möchte, holt seine Bewertungen von IMDb
+oder gleicht sie mit TMDb oder Trakt ab — **jedes Profil nur für sich**:
+
+- **IMDb** nur als Import: Du lädst den Export „Your Ratings" (CSV) hoch,
+  Bobcine ordnet ihn über die IMDb-Nummer zu und vergisst die Datei
+  danach. Es geht nichts an IMDb. Bobcine meldet sich nicht mit deinem
+  IMDb-Konto an — IMDb hat dafür keine Schnittstelle, und dein Passwort
+  soll Bobcine nicht kennen.
+- **TMDb und Trakt:** Du meldest dich auf der Seite des Dienstes an;
+  Bobcine bekommt ein Token (kein Passwort) und behält es in der Datenbank
+  im Datenordner, nur für den Benutzer lesbar, unter dem Bobcine läuft.
+  Über die Schnittstelle geht es nie hinaus. Der **Server** spricht mit
+  dem Dienst, nicht dein Gerät. Dabei gehen an TMDb (`api.themoviedb.org`)
+  bzw. Trakt (`api.trakt.tv`): die IP-Adresse deines Anschlusses zu Hause,
+  das Token und — je nach Richtung — deine Bewertungen mit TMDb- oder
+  IMDb-Kennung der Titel. Bobcine holt dort einmal am Tag deine
+  Bewertungen und schickt neue sofort.
+- Bewertungen bei TMDb und Trakt fliessen dort in **öffentliche
+  Durchschnitte** ein; TMDb nimmt einen bewerteten Titel von deiner
+  dortigen Merkliste. Was die Dienste mit den Angaben tun, regeln ihre
+  Bedingungen.
+- Den Abgleich mit Trakt gibt es nur, wenn der Besitzer eine eigene App bei
+  Trakt eingerichtet hat; für TMDb braucht es den TMDb-Schlüssel des
+  Servers. Verbinden kann **nur das Profil selbst**, nicht der Besitzer
+  für andere; **Kinderprofile** können keine Dienste verbinden. Die
+  Verwaltung zeigt nur, ob ein Profil verbunden ist.
+- **Trennen** löscht das Token in Bobcine und meldet es beim Dienst ab.
+  Setzt die Verwaltung deine PIN zurück, fallen auch Token und Abgleich-Stand
+  weg (beim Dienst abmelden kannst du dich dann dort selbst).
 
 ## Zugriffszeiten auf dem NAS
 
