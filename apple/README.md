@@ -33,6 +33,14 @@ Für iPhone und iPad geht es auch ohne Mac, mit xtool unter WSL oder Linux —
 zum Entwickeln und Testen auf dem eigenen Gerät. Einrichten und bauen:
 [`OhneMac/LIESMICH.md`](OhneMac/LIESMICH.md).
 
+## TestFlight
+
+Ohne eigenen Mac über GitHub: *Actions → TestFlight → Run workflow*. Der
+Ablauf baut auf einem Mac von GitHub, signiert für den App Store und lädt zu
+TestFlight hoch. Welche vier Geheimnisse er braucht und was in App Store
+Connect schon da sein muss, steht im Kopf von
+[`.github/workflows/testflight.yml`](../.github/workflows/testflight.yml).
+
 ## Prüfen, ohne zu bauen
 
 `BobcineKit` lässt sich ohne Xcode testen:
