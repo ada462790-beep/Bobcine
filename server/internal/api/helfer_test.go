@@ -903,9 +903,16 @@ func TestNASRechnetSelbst(t *testing.T) {
 	nasErsatz(t)
 	_ = h.st.SetSetting(t.Context(), einstKodierNAS, "immer")
 	h.kodierEinreihen(`{"fileIds":["` + f.ID + `"]}`)
+	// Der Auftrag steht schon kurz vor dem Umhängen in der Datenbank auf
+	// „fertig" (Abbrechen ist ab da nicht mehr möglich) — darum auch auf
+	// die umgehängte Datei warten.
 	bisWahr(t, "NAS fertig", func() bool {
 		l, _ := h.st.KodierListe(t.Context(), 5)
-		return len(l) == 1 && store.KodierErledigt(l[0].Status)
+		if len(l) != 1 || !store.KodierErledigt(l[0].Status) {
+			return false
+		}
+		g, _ := h.st.File(t.Context(), f.ID)
+		return l[0].Status != store.KodierFertig || (g != nil && strings.HasSuffix(g.Path, ".mkv"))
 	})
 	l, _ := h.st.KodierListe(t.Context(), 5)
 	if l[0].Status != store.KodierFertig || l[0].HelferID != store.NASHelfer || l[0].Verfahren != "software" {

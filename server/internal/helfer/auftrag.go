@@ -430,7 +430,9 @@ func (l *lauf) ablauf(ctx context.Context, dir string) error {
 	l.mu.Unlock()
 	// Selbst prüfen, bevor hochgeladen wird: Was der Server ohnehin
 	// ablehnen würde, muss nicht erst übers Netz.
-	if err := kodieren.Pruefen(ctx, l.w, a.Spuren, a.Ziel, a.DauerMS, ziel); err != nil {
+	// Mit der Quelle: eine Tonspur, die schon im Original kürzer ist (alte
+	// AVI), ist kein Fehler.
+	if err := kodieren.PruefenMitQuelle(ctx, l.w, a.Spuren, a.Ziel, a.DauerMS, quelle, ziel); err != nil {
 		if ctx.Err() != nil {
 			return context.Cause(ctx)
 		}
