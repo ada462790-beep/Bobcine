@@ -1,0 +1,115 @@
+# Bobcine — eigener Streaming-Server fürs Heimnetz.
+# Copyright (C) 2026 Die Bobcine-Autoren. Alle Rechte vorbehalten.
+#
+# Proprietär – siehe LICENSE.
+# SPDX-License-Identifier: LicenseRef-Bobcine-Proprietary
+
+# Baut die iPhone-/iPad-App (und auf Wunsch Apple TV) auf einem Mac von
+# GitHub, signiert sie für den App Store und lädt sie zu TestFlight hoch.
+# Von Hand starten: Actions → TestFlight → Run workflow.
+#
+# Braucht vier Geheimnisse (Settings → Secrets and variables → Actions):
+#
+#   APPLE_TEAM_ID    Team-Kennung, 10 Zeichen (developer.apple.com → Mitgliedschaft)
+#   ASC_KEY_ID       Schlüssel-ID des App-Store-Connect-API-Schlüssels
+#   ASC_ISSUER_ID    Issuer-ID (steht über der Schlüsselliste)
+#   ASC_KEY_P8       Inhalt der Datei AuthKey_….p8, ganz, mit BEGIN/END-Zeilen
+#
+# Der Schlüssel muss ein Team-Schlüssel mit der Rolle **Admin** sein: Nur
+# damit darf Xcode das Verteilungszertifikat und die Profile selbst anlegen.
+# In App Store Connect muss es die App mit der Bundle-ID org.bobcine.app
+# (Apple TV: org.bobcine.app.tv) schon geben — Meine Apps → + → Neue App.
+
+name: TestFlight
+
+on:
+  workflow_dispatch:
+    inputs:
+      apps:
+        description: 'Welche Apps hochladen'
+        type: choice
+        options: [iphone, appletv, beide]
+        default: iphone
+      mac:
+        description: 'Mac-Rechner (macos-15-intel, wenn die arm64-Macs ausgelastet sind)'
+        type: choice
+        options: [macos-latest, macos-15-intel, macos-26]
+        default: macos-latest
+
+permissions:
+  contents: read
+
+concurrency:
+  group: testflight
+  cancel-in-progress: false
+
+jobs:
+  hochladen:
+    name: Bauen, signieren, zu TestFlight
+    runs-on: ${{ inputs.mac }}
+    timeout-minutes: 90
+    env:
+      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      # Fortlaufende Build-Nummer: TestFlight verlangt bei jeder Fassung
+      # eine höhere. Der Lauf zählt von selbst hoch.
+      BUILDNUMMER: ${{ github.run_number }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Geheimnisse vorhanden?
+        env:
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          fehlt=""
+          for n in APPLE_TEAM_ID ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_P8; do
+            [ -n "${!n}" ] || fehlt="$fehlt $n"
+          done
+          if [ -n "$fehlt" ]; then
+            echo "::error::Es fehlen Geheimnisse:$fehlt — siehe Kopf von .github/workflows/testflight.yml"
+            exit 1
+          fi
+          mkdir -p "$RUNNER_TEMP/asc"
+          printf '%s\n' "$ASC_KEY_P8" > "$RUNNER_TEMP/asc/AuthKey_$ASC_KEY_ID.p8"
+          chmod 600 "$RUNNER_TEMP/asc/AuthKey_$ASC_KEY_ID.p8"
+
+      - name: Xcode-Fassung zeigen
+        run: xcodebuild -version
+
+      - name: XcodeGen
+        run: brew install xcodegen
+
+      - name: Projekt erzeugen
+        working-directory: apple
+        run: xcodegen generate
+
+      - name: Export-Einstellungen
+        run: |
+          cat > "$RUNNER_TEMP/ExportOptions.plist" <<EOF
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>upload</string>
+            <key>teamID</key><string>${APPLE_TEAM_ID}</string>
+            <key>signingStyle</key><string>automatic</string>
+            <key>uploadSymbols</key><true/>
+          </dict>
+          </plist>
+          EOF
+
+      - name: iPhone und iPad
+        if: inputs.apps != 'appletv'
+        working-directory: apple
+        run: ../.github/testflight-hochladen.sh Bobcine 'generic/platform=iOS'
+
+      - name: Apple TV
+        if: inputs.apps != 'iphone'
+        working-directory: apple
+        run: ../.github/testflight-hochladen.sh BobcineTV 'generic/platform=tvOS'
+
+      - name: Schlüssel wegräumen
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/asc"
