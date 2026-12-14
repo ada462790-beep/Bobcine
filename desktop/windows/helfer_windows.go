@@ -11,10 +11,12 @@ package main
 // des Benutzers (helfer.go erklärt, warum es kein Tray-Symbol gibt).
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
 	"io"
+	"log"
 	"os"
 	"os/exec"
 	"os/signal"
@@ -33,6 +35,9 @@ var (
 	pAttachConsole         = kernel32.NewProc("AttachConsole")
 	pFreeConsole           = kernel32.NewProc("FreeConsole")
 	pSetConsoleCtrlHandler = kernel32.NewProc("SetConsoleCtrlHandler")
+	// NtResumeProcess setzt alle Threads eines angehaltenen Prozesses fort.
+	// exec.Cmd gibt den Thread-Handle von CreateProcess nicht heraus.
+	pNtResumeProcess = windows.NewLazySystemDLL("ntdll.dll").NewProc("NtResumeProcess")
 )
 
 const (
@@ -41,8 +46,6 @@ const (
 )
 
 type windowsHelferSystem struct {
-	jobEinmal sync.Once
-	job       windows.Handle
 	// konsoleMu: AttachConsole gilt für den ganzen Prozess — immer nur
 	// ein Helfer zugleich.
 	konsoleMu sync.Mutex
@@ -66,25 +69,43 @@ func (s *windowsHelferSystem) befehl(ctx context.Context, exe string, args []str
 	return cmd
 }
 
-// jobHolen: ein Job-Objekt, das beim Ende der App alles darin beendet. So
-// bleibt nach einem Absturz von Bobcine kein Helfer (und kein ffmpeg, das
-// er gestartet hat) zurück. Geht das nicht, läuft der Helfer trotzdem.
-func (s *windowsHelferSystem) jobHolen() windows.Handle {
-	s.jobEinmal.Do(func() {
-		h, err := windows.CreateJobObject(nil, nil)
-		if err != nil {
-			return
+// neuerJob: ein Job-Objekt je Helfer-Start. Darin liegen der Helfer und
+// alles, was er startet (ffmpeg, ffprobe — Kinder erben den Job). Wird der
+// letzte Handle geschlossen (Helfer zu Ende, oder Bobcine stürzt ab),
+// beendet Windows alles darin (KILL_ON_JOB_CLOSE): kein verwaistes ffmpeg.
+func neuerJob() (windows.Handle, error) {
+	h, err := windows.CreateJobObject(nil, nil)
+	if err != nil {
+		return 0, err
+	}
+	var info windows.JOBOBJECT_EXTENDED_LIMIT_INFORMATION
+	info.BasicLimitInformation.LimitFlags = windows.JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
+	if _, err := windows.SetInformationJobObject(h, windows.JobObjectExtendedLimitInformation,
+		uintptr(unsafe.Pointer(&info)), uint32(unsafe.Sizeof(info))); err != nil {
+		windows.CloseHandle(h)
+		return 0, err
+	}
+	return h, nil
+}
+
+// inJobUndLos legt den angehaltenen Prozess pid in den Job und setzt ihn
+// erst dann fort — so kann er vorher nichts starten, das ausserhalb läge.
+func inJobUndLos(job windows.Handle, pid int) error {
+	h, err := windows.OpenProcess(windows.PROCESS_SET_QUOTA|windows.PROCESS_TERMINATE|windows.PROCESS_SUSPEND_RESUME,
+		false, uint32(pid))
+	if err != nil {
+		return fmt.Errorf("OpenProcess: %w", err)
+	}
+	defer windows.CloseHandle(h)
+	if job != 0 {
+		if err := windows.AssignProcessToJobObject(job, h); err != nil {
+			return fmt.Errorf("AssignProcessToJobObject: %w", err)
 		}
-		var info windows.JOBOBJECT_EXTENDED_LIMIT_INFORMATION
-		info.BasicLimitInformation.LimitFlags = windows.JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
-		if _, err := windows.SetInformationJobObject(h, windows.JobObjectExtendedLimitInformation,
-			uintptr(unsafe.Pointer(&info)), uint32(unsafe.Sizeof(info))); err != nil {
-			windows.CloseHandle(h)
-			return
-		}
-		s.job = h
-	})
-	return s.job
+	}
+	if r, _, _ := pNtResumeProcess.Call(uintptr(h)); r != 0 {
+		return fmt.Errorf("NtResumeProcess: 0x%x", r)
+	}
+	return nil
 }
 
 func (s *windowsHelferSystem) Starten(exe string, args []string, protokoll string) (helferProzess, error) {
@@ -100,25 +121,41 @@ func (s *windowsHelferSystem) Starten(exe string, args []string, protokoll strin
 			cmd.Stdout, cmd.Stderr = f, f
 		}
 	}
-	if err := cmd.Start(); err != nil {
+	// Angehalten starten, in den Job legen, dann erst fortsetzen.
+	cmd.SysProcAttr.CreationFlags |= windows.CREATE_SUSPENDED
+	job, jobErr := neuerJob()
+	if jobErr != nil {
+		log.Printf("Helfer: kein Job-Objekt (%v) — er läuft trotzdem", jobErr)
+	}
+	schliessen := func() {
 		if aus != nil {
 			aus.Close()
 		}
-		return nil, err
-	}
-	if job := s.jobHolen(); job != 0 {
-		if h, err := windows.OpenProcess(windows.PROCESS_SET_QUOTA|windows.PROCESS_TERMINATE, false, uint32(cmd.Process.Pid)); err == nil {
-			_ = windows.AssignProcessToJobObject(job, h)
-			windows.CloseHandle(h)
+		if job != 0 {
+			windows.CloseHandle(job)
 		}
 	}
-	return &windowsHelferProzess{s: s, cmd: cmd, aus: aus, ende: make(chan struct{})}, nil
+	if err := cmd.Start(); err != nil {
+		schliessen()
+		return nil, err
+	}
+	if err := inJobUndLos(job, cmd.Process.Pid); err != nil {
+		// Ohne Job lieber gar nicht als halb: hart weg, der Aufseher
+		// versucht es später noch einmal.
+		_ = cmd.Process.Kill()
+		_ = cmd.Wait()
+		schliessen()
+		return nil, err
+	}
+	return &windowsHelferProzess{s: s, cmd: cmd, aus: aus, job: job, ende: make(chan struct{})}, nil
 }
 
 type windowsHelferProzess struct {
 	s     *windowsHelferSystem
 	cmd   *exec.Cmd
 	aus   io.WriteCloser
+	jobMu sync.Mutex     // Warten schliesst den Job, Anhalten beendet ihn
+	job   windows.Handle // 0: ohne Job oder schon geschlossen
 	ende  chan struct{}
 	einst sync.Once
 }
@@ -128,8 +165,25 @@ func (p *windowsHelferProzess) Warten() error {
 	if p.aus != nil {
 		p.aus.Close()
 	}
+	// Den Job schliessen beendet, was der Helfer an ffmpeg zurückliess.
+	p.jobMu.Lock()
+	if p.job != 0 {
+		windows.CloseHandle(p.job)
+		p.job = 0
+	}
+	p.jobMu.Unlock()
 	p.einst.Do(func() { close(p.ende) })
 	return err
+}
+
+// hartBeenden: alles im Job (Helfer samt ffmpeg), sonst nur den Helfer.
+func (p *windowsHelferProzess) hartBeenden() {
+	p.jobMu.Lock()
+	defer p.jobMu.Unlock()
+	if p.job != 0 && windows.TerminateJobObject(p.job, 1) == nil {
+		return
+	}
+	_ = p.cmd.Process.Kill()
 }
 
 // Anhalten: Strg+Pause an die Prozessgruppe des Helfers (Go meldet das als
@@ -137,13 +191,13 @@ func (p *windowsHelferProzess) Warten() error {
 // warten, dann hart beenden.
 func (p *windowsHelferProzess) Anhalten(frist time.Duration) {
 	if err := p.s.strgPause(p.cmd.Process.Pid); err != nil {
-		_ = p.cmd.Process.Kill()
+		p.hartBeenden()
 		return
 	}
 	select {
 	case <-p.ende:
 	case <-time.After(frist):
-		_ = p.cmd.Process.Kill()
+		p.hartBeenden()
 	}
 }
 
@@ -173,10 +227,38 @@ func (s *windowsHelferSystem) strgPause(pid int) error {
 }
 
 // Ausfuehren: koppeln, abmelden — kurz, ohne Fenster, mit Ausgabe.
+// Auch hier im eigenen Job: Beim Koppeln probiert der Helfer die Kodierer
+// mit ffmpeg aus; läuft die Frist ab, geht alles zusammen weg.
 func (s *windowsHelferSystem) Ausfuehren(ctx context.Context, exe string, args []string) (string, error) {
 	cmd := s.befehl(ctx, exe, args)
-	out, err := cmd.CombinedOutput()
-	return string(out), err
+	var aus bytes.Buffer
+	cmd.Stdout, cmd.Stderr = &aus, &aus
+	job, err := neuerJob()
+	if err != nil {
+		log.Printf("Helfer: kein Job-Objekt (%v)", err)
+		job = 0
+	} else {
+		defer windows.CloseHandle(job)
+		cmd.SysProcAttr.CreationFlags |= windows.CREATE_SUSPENDED
+		cmd.Cancel = func() error {
+			if windows.TerminateJobObject(job, 1) == nil {
+				return nil
+			}
+			return cmd.Process.Kill()
+		}
+	}
+	if err := cmd.Start(); err != nil {
+		return "", err
+	}
+	if job != 0 {
+		if err := inJobUndLos(job, cmd.Process.Pid); err != nil {
+			_ = cmd.Process.Kill()
+			_ = cmd.Wait()
+			return aus.String(), err
+		}
+	}
+	err = cmd.Wait()
+	return aus.String(), err
 }
 
 // autostartWert: so startet Windows die App bei der Anmeldung — minimiert.

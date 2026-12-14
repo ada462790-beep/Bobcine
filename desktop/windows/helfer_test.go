@@ -389,6 +389,8 @@ func TestHelferKoppelFehler(t *testing.T) {
 		"Koppeln gescheitert: Server antwortet 404\nfehlerart=code\n":        fehlerCodeUngueltig,
 		"Koppeln gescheitert: dial tcp: i/o timeout\nfehlerart=erreichbar\n": fehlerErreichbar,
 		"Koppeln gescheitert: 402\nfehlerart=plus":                           fehlerPlusNoetig,
+		"Koppeln gescheitert: Server antwortet 429\nfehlerart=bremse":        fehlerBremse,
+		"Server antwortet 429: zu viele Versuche":                            fehlerBremse,
 		"Koppeln gescheitert: Code 404 irgendwo\nfehlerart=anderes":          fehlerHelfer,
 	}
 	for aus, soll := range faelle {

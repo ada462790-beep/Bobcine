@@ -587,6 +587,7 @@ const (
 	fehlerPlusNoetig    = "plus_noetig"
 	fehlerVeraltet      = "veraltet"
 	fehlerHelferZeit    = "zeit"
+	fehlerBremse        = "bremse" // 429: zu viele Versuche, später noch einmal
 	fehlerHelfer        = "helfer_fehler"
 	fehlerEingabe       = "eingabe"
 )
@@ -772,6 +773,8 @@ func koppelFehler(ausgabe string, err, ctxErr error) (string, string) {
 			return fehlerVeraltet, ""
 		case "erreichbar":
 			return fehlerErreichbar, ""
+		case "bremse":
+			return fehlerBremse, ""
 		}
 		return fehlerHelfer, letzteZeile(ohneFehlerart(ausgabe))
 	}
@@ -785,6 +788,8 @@ func koppelFehler(ausgabe string, err, ctxErr error) (string, string) {
 		return false
 	}
 	switch {
+	case enthaelt("429", "too many", "zu viele"):
+		return fehlerBremse, ""
 	case enthaelt("402", "plus_noetig", "bobcine plus"):
 		return fehlerPlusNoetig, ""
 	case enthaelt("426", "vertrag", "aktualisier", "update"):
