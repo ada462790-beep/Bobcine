@@ -99,5 +99,10 @@
  "Die vollständige Liste mit Lizenzen öffnet „Drittsoftware“ unter „Über Bobcine“.": "“Third-party software” under “About Bobcine” opens the full list with licences.",
  "Lizenzschlüssel": "Licence key",
  "Beim automatischen Verlängern schickt Bobcine nur die Lizenz-ID an bobcine.com – höchstens einmal am Tag und nur in der letzten Woche vor dem Ablauf.": "When renewing automatically, Bobcine sends only the licence ID to bobcine.com – at most once a day and only in the last week before it expires.",
- "Hier war die Zuordnung zu unsicher. Lieber nichts als der falsche Film. „Suchen“ sucht frei bei TMDb, „ID eingeben“ nimmt eine IMDb-, TMDb- oder TheTVDB-Kennung oder einen Link. Zugewiesenes gilt als von Hand zugeordnet und bleibt so. Kennt TMDb einen Titel gar nicht, behält „So behalten“ den Namen aus dem Ordner.": "The match was too uncertain here. Better nothing than the wrong film. “Search” searches TMDb freely, “Enter ID” takes an IMDb, TMDb or TheTVDB ID or a link. Whatever you assign counts as matched by hand and stays that way. If TMDb doesn’t know a title at all, “Keep as is” keeps the folder name."
+ "Hier war die Zuordnung zu unsicher. Lieber nichts als der falsche Film. „Suchen“ sucht frei bei TMDb, „ID eingeben“ nimmt eine IMDb-, TMDb- oder TheTVDB-Kennung oder einen Link. Zugewiesenes gilt als von Hand zugeordnet und bleibt so. Kennt TMDb einen Titel gar nicht, behält „So behalten“ den Namen aus dem Ordner.": "The match was too uncertain here. Better nothing than the wrong film. “Search” searches TMDb freely, “Enter ID” takes an IMDb, TMDb or TheTVDB ID or a link. Whatever you assign counts as matched by hand and stays that way. If TMDb doesn’t know a title at all, “Keep as is” keeps the folder name.",
+ "Alle {n} anzeigen": "Show all {n}",
+ "In der Mediathek": "In your library",
+ "Laut TMDb — nicht in deiner Mediathek": "According to TMDb — not in your library",
+ "Weitere Filme und Serien": "More films and programmes",
+ "als {rolle}": "as {rolle}"
 }

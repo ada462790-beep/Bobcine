@@ -186,6 +186,9 @@ var nebenTabellen = map[string]bool{
 	"vorspann_erkannt": true, "untertitel_versuch": true, "setting": true,
 	"wish": true, "wish_dabei": true, "notice": true, "person_info": true, "log_line": true,
 	"reihe_tmdb": true, "film_sammlung": true, "serie_tmdb": true,
+	// Filmografie einer Person bei TMDb: rechnet die Personenseite bei
+	// jedem Aufruf frisch (api/person_filmografie.go).
+	"person_filmografie": true,
 }
 
 // zielTabelle: die Tabelle, in die eine schreibende Anweisung schreibt

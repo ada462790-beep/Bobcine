@@ -195,6 +195,7 @@
     <string name="kern_reihe_erscheint_am">Erscheint am %1$s</string>
     <string name="kern_reihe_noch_nicht_erschienen">Noch nicht erschienen</string>
     <string name="kern_wunsch_gewuenscht">Gewünscht</string>
+    <string name="kern_person_rolle">als %1$s</string>
     <string name="kern_kommt_am">Kommt am %1$s</string>
     <string name="kern_noch_nicht_ausgestrahlt">Noch nicht ausgestrahlt</string>
     <string name="kern_staffel_nicht_vorhanden">%1$s – nicht vorhanden</string>

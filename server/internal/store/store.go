@@ -928,6 +928,11 @@ func nachruesten(db *sql.DB) error {
 	if err := serieTMDbNachruesten(db); err != nil {
 		return err
 	}
+	// Filmografie je Person bei TMDb (person_filmografie.go) — ein
+	// Zwischenspeicher, ohne eigenen Stand.
+	if err := personFilmografieNachruesten(db); err != nil {
+		return err
+	}
 	// Handbearbeitung, eigene Sammlungen, Untertitel (funktionen_schema.go).
 	return funktionenNachruesten(db)
 }

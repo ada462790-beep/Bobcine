@@ -329,4 +329,8 @@
     <string name="aus_weiterschauen_entfernen">Aus „Weiterschauen“ entfernen</string>
     <string name="aus_weiterschauen_entfernt">„%1$s“ aus „Weiterschauen“ entfernt</string>
     <string name="rueckgaengig">Rückgängig</string>
+    <string name="alle_n_anzeigen">Alle %1$d anzeigen</string>
+    <string name="in_der_mediathek">In der Mediathek</string>
+    <string name="laut_tmdb_nicht_in_mediathek">Laut TMDb — nicht in deiner Mediathek</string>
+    <string name="weitere_filme_und_serien">Weitere Filme und Serien</string>
 </resources>

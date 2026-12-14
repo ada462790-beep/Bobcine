@@ -25,6 +25,8 @@ import (
 	"net/http"
 	"net/url"
 	"path/filepath"
+	"regexp"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -39,6 +41,28 @@ type Person struct {
 	Geburtsort string   `json:"geburtsort,omitempty"`
 	BildDatei  string   `json:"-"` // im Bilderordner
 	Quellen    []Quelle `json:"quellen,omitempty"`
+	// TMDbID: die Kennung der Person bei TMDb (0 = nicht gefunden). Für
+	// die Filmografie (person_filmografie.go).
+	TMDbID int `json:"tmdbId,omitempty"`
+}
+
+// tmdbPersonLink: so steht TMDb unter den Quellen.
+var tmdbPersonLink = regexp.MustCompile(`^https://www\.themoviedb\.org/person/(\d{1,12})$`)
+
+// PersonTMDbID: die Kennung der Person bei TMDb — bei Angaben, die vor dem
+// Feld TMDbID gespeichert wurden, aus dem Link unter den Quellen.
+func PersonTMDbID(p Person) int {
+	if p.TMDbID > 0 {
+		return p.TMDbID
+	}
+	for _, q := range p.Quellen {
+		if m := tmdbPersonLink.FindStringSubmatch(q.URL); m != nil {
+			if n, err := strconv.Atoi(m[1]); err == nil && n > 0 {
+				return n
+			}
+		}
+	}
+	return 0
 }
 
 // Quelle: woher die Angaben stammen.
@@ -99,6 +123,7 @@ func (r *Resolver) PersonHolen(ctx context.Context, name string) (*Person, error
 				p.Bio, p.BioSprache = strings.TrimSpace(en.Biography), "en"
 			}
 		}
+		p.TMDbID = id
 		p.Quellen = append(p.Quellen, Quelle{"TMDb", fmt.Sprintf("https://www.themoviedb.org/person/%d", id)})
 		if profil != "" {
 			ziel := filepath.Join(r.artDir, fmt.Sprintf("person-%d.jpg", id))

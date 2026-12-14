@@ -2585,6 +2585,24 @@ private fun jahresTests() {
 
 /** Die Personenseite. */
 private fun personTests() {
+    // Issue #9: weitere Filme und Serien — tolerant lesen, Rolle und Folgen.
+    val fg = Filmografie.from(Json.parse("""{"verfuegbar":true,
+        "vorhanden":[{"id":"it_1","title":"Da"}],
+        "fehlend":[
+          {"art":"series","tmdbId":4004,"titel":"Hauptrolle","originaltitel":"Main Part","jahr":2020,
+           "erscheint":"2020-01-01","erschienen":true,"poster":"/api/v1/wishes/poster/w185/haupt.jpg",
+           "rolle":"Kommissarin","folgen":12,"beschreibung":"","wunsch":{"id":"w1","state":"open"}},
+          {"art":"movie","tmdbId":"3003","titel":"Kommt","erscheint":"2099-03-01","erschienen":false,
+           "rolle":"","folgen":0,"wunsch":null},
+          {"art":"movie","titel":"ohne Kennung"}]}"""))
+    pruefe("Filmografie verfügbar", fg.verfuegbar)
+    gleich("Filmografie: vorhanden", listOf("it_1"), fg.vorhanden.map { it.id })
+    gleich("Filmografie: kaputter Eintrag fällt weg", listOf("series:4004", "movie:3003"), fg.fehlend.map { it.schluessel })
+    gleich("Filmografie: Rolle und Folgen", "als Kommissarin · 12 Folgen", fg.fehlend[0].rollenZeile)
+    gleich("Filmografie: ohne Rolle", null, fg.fehlend[1].rollenZeile)
+    gleich("Filmografie: Wunsch", "open", fg.fehlend[0].wunsch?.state)
+    gleich("Filmografie: Hinweis kommend", "Erscheint am 1.3.2099", fg.fehlend[1].alsFehlend().hinweis)
+    gleich("Filmografie: leer", 0, Filmografie.from(Json.parse("{}")).fehlend.size)
     val p = PersonInfo.from(Json.parse("""{"name":"Jude Law","bio":"Ein Schauspieler.","bioSprache":"en",
         "geboren":"1972-12-29","geburtsort":"London","gestorben":"",
         "quellen":[{"name":"TMDb","url":"https://www.themoviedb.org/person/9642"},

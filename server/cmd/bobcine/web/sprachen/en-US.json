@@ -2007,5 +2007,10 @@
  "Serien zusammenlegen?": "Merge series?",
  "Staffeln und Folgen der kleineren ziehen in die grössere; eine doppelte Folge wird eine weitere Fassung. Das lässt sich nicht mit einem Klick rückgängig machen.": "Seasons and episodes of the smaller one move into the larger; a duplicate episode becomes another version. This can’t be undone with one click.",
  "Zusammengelegt": "Merged",
- "Bleiben getrennt": "Kept separate"
+ "Bleiben getrennt": "Kept separate",
+ "Alle {n} anzeigen": "Show all {n}",
+ "In der Mediathek": "In your library",
+ "Laut TMDb — nicht in deiner Mediathek": "According to TMDb — not in your library",
+ "Weitere Filme und Serien": "More movies and shows",
+ "als {rolle}": "as {rolle}"
 }

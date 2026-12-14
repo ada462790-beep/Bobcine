@@ -915,6 +915,18 @@ class ApiClient(
         }
 
     /**
+     * Weitere Filme und Serien einer Person laut TMDb (Issue #9). Null,
+     * wenn der Server die Person nicht kennt oder den Aufruf noch nicht hat
+     * (404) — dann fehlt der Bereich einfach.
+     */
+    fun filmografie(name: String): Filmografie? =
+        try {
+            Filmografie.from(getJson("/persons/${pfadTeil(name)}/filmografie"))
+        } catch (e: BobcineException.Server) {
+            if (e.status == 404) null else throw e
+        }
+
+    /**
      * Die Suche: Titel, Personen, Genres und wie der Server die Eingabe
      * gedeutet hat. Mit leerer Eingabe kommt ein leeres Ergebnis zurück.
      */

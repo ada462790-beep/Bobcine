@@ -800,6 +800,26 @@ public actor APIClient {
         return try await get("/persons/\(teil)")
     }
 
+    /// Weitere Filme und Serien einer Person laut TMDb (Issue #9). 404,
+    /// wenn sie in keinem Titel steht, den dieses Profil sehen darf — oder
+    /// wenn der Server den Aufruf noch nicht kennt.
+    public func filmografie(_ name: String) async throws -> Filmografie {
+        let teil = Self.pfadTeil(name)
+        return try await get("/persons/\(teil)/filmografie")
+    }
+
+    /// Einen fehlenden Titel der Filmografie wünschen — derselbe Aufruf
+    /// wie bei einer Reihe, mit der Art (Film oder Serie). Liegt er
+    /// inzwischen doch in der Mediathek, kommt `BobcineError.schonDa`.
+    public func wish(filmografie t: FilmografieTitel) async throws -> Wish {
+        struct Body: Encodable {
+            let title: String, year: Int, art: String, tmdbId: String, imdbId: String, originaltitel: String
+        }
+        return try await send("POST", "/wishes", body: Body(
+            title: t.film.titel, year: t.film.wunschJahr, art: t.art, tmdbId: String(t.film.tmdbId),
+            imdbId: "", originaltitel: t.film.originaltitel ?? ""))
+    }
+
     /// Das Foto zur Personenseite, mit dem Medienschlüssel. nil, wenn der
     /// Server keins hat (`bild` fehlt) oder niemand angemeldet ist.
     public func personBildURL(_ info: PersonInfo) -> URL? {

@@ -212,6 +212,8 @@ enum class Tx(val vorgabe: String) {
     REIHE_ERSCHEINT_AM("Erscheint am %1\$s"),
     REIHE_NOCH_NICHT_ERSCHIENEN("Noch nicht erschienen"),
     WUNSCH_GEWUENSCHT("Gewünscht"),
+    // Weitere Filme und Serien einer Person (Issue #9)
+    PERSON_ROLLE("als %1\$s"),
 
     // Fehlende Staffeln und Folgen einer Serie (StaffelLuecken.kt)
     KOMMT_AM("Kommt am %1\$s"),

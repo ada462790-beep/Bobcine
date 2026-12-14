@@ -328,4 +328,8 @@
     <string name="aus_weiterschauen_entfernen">Remove from Continue Watching</string>
     <string name="aus_weiterschauen_entfernt">Removed “%1$s” from Continue Watching</string>
     <string name="rueckgaengig">Undo</string>
+    <string name="alle_n_anzeigen">Show all %1$d</string>
+    <string name="in_der_mediathek">In your library</string>
+    <string name="laut_tmdb_nicht_in_mediathek">According to TMDb — not in your library</string>
+    <string name="weitere_filme_und_serien">More movies and shows</string>
 </resources>

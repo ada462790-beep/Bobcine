@@ -1050,9 +1050,18 @@ async function fetchFor(view) {
       return api.search(S.query);
     }
     case 'person': {
-      const [items, info] = await Promise.all([api.items({ person: S.id, limit: 200 }),
-        api.call('/persons/' + encodeURIComponent(S.id)).catch(() => null)]);
-      return { items, info };
+      const id = S.id;
+      const [items, info] = await Promise.all([api.items({ person: id, limit: 200 }),
+        api.call('/persons/' + encodeURIComponent(id)).catch(() => null)]);
+      const daten = { items, info, filmografie: null };
+      // Weitere Filme und Serien (Issue #9). Beim ersten Öffnen fragt der
+      // Server TMDb — die Seite wartet nicht darauf, der Bereich kommt dazu.
+      // Ältere Server kennen den Aufruf nicht: dann bleibt er weg.
+      api.call('/persons/' + encodeURIComponent(id) + '/filmografie').then(f => {
+        daten.filmografie = f && Array.isArray(f.fehlend) ? f : null;
+        if (S.view === 'person' && S.id === id && S.data === daten) personWeitereZeichnen();
+      }).catch(() => {});
+      return daten;
     }
     case 'news': {
       const d = await api.news();
@@ -1974,10 +1983,117 @@ function viewPerson() {
         ${quellen ? `<div class="t-caption c-3" style="margin-top:10px">${tr('Quelle: {quellen}', { quellen })}${p.bioSprache && p.bioSprache !== sprache().slice(0, 2) ? ' · ' + tr('Biografie nur auf {sprache} verfügbar', { sprache: esc(sprachName(p.bioSprache)) }) : ''}</div>` : ''}
       </div>
     </div>
-    <div class="t-sub c-2" style="margin:22px 0 20px">${tr('{n} Titel in deiner Mediathek', { n: items.length })}</div>
-    ${items.length ? `<div class="grid">${items.map(posterCard).join('')}</div>`
-      : leer({ symbol: I.film, titel: tr('Keine Titel'), text: esc(tr('Zu dieser Person gibt es hier keine Titel.')) })}
+    <section id="person-mediathek">${personMediathekHtml()}</section>
+    <section id="person-weitere">${personWeitereHtml()}</section>
     <div style="height:40px"></div></div>`);
+}
+
+/* Die zwei Bereiche der Personenseite (Issue #9): „In der Mediathek" —
+   was die Person hier gespielt hat, dazu Titel der Filmografie, die da
+   sind, bei denen sie aber in der gespeicherten Besetzung fehlt — und
+   „Weitere Filme und Serien": was laut TMDb fehlt, blasser, nicht
+   abspielbar, mit „Wünschen". Bei langen Filmografien zuerst die
+   neuesten PERSON_WEITERE, darunter „Alle anzeigen". */
+const PERSON_WEITERE = 20;
+function personTitel() {
+  const items = S.data?.items || [];
+  const da = new Set(items.map(x => x.id));
+  const dazu = (S.data?.filmografie?.vorhanden || []).filter(x => x && !da.has(x.id));
+  return items.concat(dazu);
+}
+function personMediathekHtml() {
+  const items = personTitel();
+  const weitere = S.data?.filmografie?.fehlend?.length > 0;
+  return `${weitere ? `<div class="section-h" style="padding-left:0;margin-top:22px">${tr('In der Mediathek')}</div>` : ''}
+    <div class="t-sub c-2" style="margin:${weitere ? '4px' : '22px'} 0 20px">${tr('{n} Titel in deiner Mediathek', { n: items.length })}</div>
+    ${items.length ? `<div class="grid">${items.map(posterCard).join('')}</div>`
+      : leer({ symbol: I.film, titel: tr('Keine Titel'), text: esc(tr('Zu dieser Person gibt es hier keine Titel.')) })}`;
+}
+function personWeitereHtml() {
+  const liste = S.data?.filmografie?.fehlend || [];
+  if (!liste.length) return '';
+  const alle = S.personAlleFuer === S.id;
+  const gezeigt = alle ? liste : liste.slice(0, PERSON_WEITERE);
+  return `<div class="section-h" style="padding-left:0;margin-top:34px">${tr('Weitere Filme und Serien')}</div>
+    <div class="t-sub c-2" style="margin:4px 0 20px">${tr('Laut TMDb — nicht in deiner Mediathek')}</div>
+    <div class="grid">${gezeigt.map(personFehlendKarte).join('')}</div>
+    ${gezeigt.length < liste.length ? `<button type="button" class="btn btn-pill" style="margin-top:20px" data-person-alle>${tr('Alle {n} anzeigen', { n: liste.length })}</button>` : ''}`;
+}
+// Die Filmografie ist nachgekommen (oder „Alle anzeigen"): beide Bereiche
+// neu, ohne die ganze Seite.
+function personWeitereZeichnen() {
+  const oben = document.getElementById('person-mediathek'), unten = document.getElementById('person-weitere');
+  if (!oben || !unten) return;
+  oben.innerHTML = personMediathekHtml();
+  unten.innerHTML = personWeitereHtml();
+}
+const personSchluessel = f => `${f.art === 'series' ? 'series' : 'movie'}:${Number(f.tmdbId)}`;
+const personFehlendVon = k => (S.data?.filmografie?.fehlend || []).find(f => personSchluessel(f) === k);
+function personFehlendKarte(f) {
+  const k = personSchluessel(f);
+  const stand = fehlendStand(f);
+  const unter = [f.jahr || '', stand].filter(Boolean).join(' · ');
+  const rolle = [f.rolle ? tr('als {rolle}', { rolle: f.rolle }) : '',
+    f.art === 'series' && f.folgen ? tr('{n} Folgen', { n: f.folgen }) : ''].filter(Boolean).join(' · ');
+  return `<div class="card poster poster--fehlend">
+    <button type="button" class="fehlend-info" data-person-info="${esc(k)}" aria-haspopup="dialog"
+      aria-label="${esc([f.titel, rolle, stand].filter(Boolean).join(', '))}">
+      <div class="thumb thumb--poster" style="position:relative;width:168px;height:252px;border-radius:12px;overflow:hidden">
+        ${fehlendBild(f)}
+        <div class="abzeichen" aria-hidden="true"><span class="abz abz--fehlend">${esc(f.erschienen ? tr('Nicht vorhanden') : tr('Bald'))}</span></div>
+      </div>
+      <div class="t-body clamp-2 karte-titel">${esc(f.titel)}</div>
+      <div class="t-sub c-2 clamp-1">${esc(unter)}</div>
+      ${rolle ? `<div class="t-caption c-3 clamp-1">${esc(rolle)}</div>` : ''}
+    </button>
+    <div class="fehlend-aktion" data-person-aktion="${esc(k)}" aria-live="polite">${fehlendAktion(f, 'data-person-wunsch', k)}</div>
+  </div>`;
+}
+// Die kleine Info zu einem fehlenden Titel der Filmografie.
+function personFehlendInfo(k) {
+  const f = personFehlendVon(k);
+  if (!f) return;
+  const art = f.art === 'series' ? 'tv' : 'movie';
+  const d = fenster({ titel: f.titel, klasse: 'fenster--fehlend' });
+  d.inhalt.innerHTML = `<div class="fehlend-fenster">
+      <div class="thumb thumb--poster fehlend-fenster-bild">${fehlendBild(f, '120px')}</div>
+      <div class="fehlend-fenster-text">
+        ${f.originaltitel && f.originaltitel !== f.titel ? `<div class="t-sub c-2">${esc(f.originaltitel)}</div>` : ''}
+        <div class="t-sub c-2">${esc([f.jahr || '', fehlendStand(f)].filter(Boolean).join(' · '))}</div>
+        ${f.rolle || f.folgen ? `<div class="t-sub c-2">${esc([f.rolle ? tr('als {rolle}', { rolle: f.rolle }) : '',
+          f.art === 'series' && f.folgen ? tr('{n} Folgen', { n: f.folgen }) : ''].filter(Boolean).join(' · '))}</div>` : ''}
+        ${f.beschreibung ? `<p class="t-body fehlend-beschreibung">${esc(f.beschreibung)}</p>` : ''}
+        <div class="wunsch-verweise fehlend-verweise"><a class="wunsch-link" href="https://www.themoviedb.org/${art}/${Number(f.tmdbId)}" target="_blank" rel="noopener noreferrer">TMDb ↗</a></div>
+        <div class="fehlend-aktion" data-person-aktion="${esc(k)}" aria-live="polite">${fehlendAktion(f, 'data-person-wunsch', k)}</div>
+      </div></div>`;
+  d.addEventListener('click', e => {
+    const b = e.target.closest('[data-person-wunsch]');
+    if (b) personWuenschen(b);
+  });
+}
+// Wünschen über den gewöhnlichen Wunsch-Aufruf — wie bei fehlenden Filmen
+// einer Reihe; danach steht sofort „Gewünscht" da.
+async function personWuenschen(knopf) {
+  const k = knopf.dataset.personWunsch;
+  const f = personFehlendVon(k);
+  if (!f || knopf.getAttribute('aria-busy')) return;
+  const hatteFokus = document.activeElement === knopf;
+  const wurzel = knopf.closest('dialog') || document;
+  knopf.setAttribute('aria-busy', 'true');
+  knopf.disabled = true;
+  try {
+    const w = await api.wish(f.titel, f.jahr || 0, { art: f.art === 'series' ? 'series' : 'movie', tmdbId: String(f.tmdbId),
+      originaltitel: f.originaltitel && f.originaltitel !== f.titel ? f.originaltitel : '' });
+    f.wunsch = { id: w?.id || '', state: w?.state || 'open' };
+  } catch (err) {
+    knopf.disabled = false;
+    knopf.removeAttribute('aria-busy');
+    if (hatteFokus) knopf.focus();
+    if (err.schonDa?.itemId) { toast(tr('Schon da: {titel}', { titel: err.schonDa.titel || f.titel })); return load(); }
+    return toast(err.message);
+  }
+  document.querySelectorAll(`[data-person-aktion="${CSS.escape(k)}"]`).forEach(el => { el.innerHTML = fehlendAktion(f, 'data-person-wunsch', k); });
+  if (hatteFokus) wurzel.querySelector(`[data-person-aktion="${CSS.escape(k)}"] .fehlend-pille`)?.focus();
 }
 
 
@@ -5042,7 +5158,7 @@ function fehlendStand(f) {
 
 // Der Knopf „Wünschen" oder — gibt es den Wunsch schon — sein Stand.
 // Knopf und Pille sind gleich hoch: Nach dem Wünschen springt nichts.
-function fehlendAktion(f) {
+function fehlendAktion(f, attr = 'data-fehlend-wunsch', wert = f.tmdbId) {
   const w = f.wunsch;
   if (w) {
     const [text, farbe] = w.state === 'declined' ? [tr('Abgelehnt'), 'rot']
@@ -5050,7 +5166,7 @@ function fehlendAktion(f) {
       : w.state === 'working' ? [tr('In Arbeit'), 'blau'] : [tr('Gewünscht'), 'grau'];
     return `<span class="fehlend-pille fehlend-pille--${farbe}" tabindex="-1">${w.state === 'declined' ? '' : svg(I.check, 14, 2.6)}${esc(text)}</span>`;
   }
-  return `<button type="button" class="btn btn-pill btn-pill--fill" data-fehlend-wunsch="${f.tmdbId}"
+  return `<button type="button" class="btn btn-pill btn-pill--fill" ${attr}="${esc(String(wert))}"
     aria-label="${esc(tr('{titel} wünschen', { titel: f.titel }))}">${svg(I.plus, 14, 2.4)}${tr('Wünschen')}</button>`;
 }
 
@@ -7938,6 +8054,13 @@ app.addEventListener('click', async e => {
   }
   if ((n = hit('data-fehlend-wunsch'))) return fehlendWuenschen(n);
   if ((n = hit('data-fehlend-info'))) return fehlendInfo(Number(n.dataset.fehlendInfo));
+  if ((n = hit('data-person-wunsch'))) return personWuenschen(n);
+  if ((n = hit('data-person-info'))) return personFehlendInfo(n.dataset.personInfo);
+  if (hit('data-person-alle')) {
+    S.personAlleFuer = S.id;
+    personWeitereZeichnen();
+    return document.querySelector('#person-weitere .grid .card:nth-child(' + (PERSON_WEITERE + 1) + ') .fehlend-info')?.focus();
+  }
   if ((n = hit('data-wish'))) {
     // Statt gleich zu wünschen: das Wunschfeld mit dem Suchwort und den
     // Treffern von TMDb darunter (wuensche.js).

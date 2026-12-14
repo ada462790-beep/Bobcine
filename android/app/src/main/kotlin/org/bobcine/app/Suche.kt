@@ -323,13 +323,18 @@ private fun GenreChip(genre: String, onClick: () -> Unit) {
 
 /**
  * Die Personenseite: Foto, Lebensdaten, Biografie und Quellen —
- * darunter, worin die Person in der eigenen Mediathek mitspielt. Kennt der
- * Server die Person nicht (oder antwortet er nicht), bleiben nur die Titel.
+ * darunter, worin die Person in der eigenen Mediathek mitspielt, und
+ * „Weitere Filme und Serien": was laut TMDb fehlt (Issue #9), blasser,
+ * nicht abspielbar, mit „Wünschen". Kennt der Server die Person nicht
+ * (oder antwortet er nicht), bleiben nur die Titel; ohne TMDb fällt der
+ * zweite Bereich weg.
  */
 @Composable
 fun PersonScreen(model: BobcineViewModel, name: String, onBack: () -> Unit, onOpen: (Item) -> Unit) {
     var items by remember(name) { mutableStateOf<List<Item>>(emptyList()) }
     var info by remember(name) { mutableStateOf<PersonInfo?>(null) }
+    var filmografie by remember(name) { mutableStateOf<Filmografie?>(null) }
+    var alle by remember(name) { mutableStateOf(false) }
     var loading by remember(name) { mutableStateOf(true) }
     val error by model.error.collectAsStateWithLifecycle()
 
@@ -343,15 +348,112 @@ fun PersonScreen(model: BobcineViewModel, name: String, onBack: () -> Unit, onOp
             oderNull { model.client.person(name) }
         }
     }
+    // Ebenso die Filmografie — beim ersten Öffnen fragt der Server TMDb.
+    LaunchedEffect(name) {
+        filmografie = withContext(Dispatchers.IO) {
+            oderNull { model.client.filmografie(name) }
+        }
+    }
 
-    Raster(
-        titel = name,
-        zeile = txn(R.plurals.titel_in_mediathek, items.size),
-        items = items, model = model, onBack = onBack, onOpen = onOpen,
-        kopf = { info?.let { p -> PersonKopf(model, p) } })
-    StateOverlay(loading && items.isEmpty(), error, items.isEmpty() && !loading,
+    // Wünschen wie bei fehlenden Filmen einer Reihe — je „art:kennung".
+    val scope = rememberCoroutineScope()
+    var laeuft by remember(name) { mutableStateOf(setOf<String>()) }
+    var gewuenscht by remember(name) { mutableStateOf(mapOf<String, WunschStand>()) }
+    var schonDa by remember(name) { mutableStateOf(mapOf<String, SchonDa>()) }
+    var meldung by remember(name) { mutableStateOf(mapOf<String, String>()) }
+
+    fun wuenschen(f: FilmografieTitel) {
+        val k = f.schluessel
+        if (k in laeuft) return
+        laeuft = laeuft + k
+        meldung = meldung - k
+        scope.launch {
+            try {
+                val a = withContext(Dispatchers.IO) {
+                    model.client.wuenschen(f.titel, f.jahr, art = f.art, tmdbId = f.tmdbId,
+                                           originaltitel = f.originaltitel)
+                }
+                a.wunsch?.let { w ->
+                    gewuenscht = gewuenscht + (k to WunschStand.aus(w))
+                    meldung = meldung + (k to w.rueckmeldung)
+                }
+                a.schonDa?.let { schonDa = schonDa + (k to it) }
+            } catch (e: BobcineException.SignedOut) {
+                model.fetch<Unit> { throw e }
+            } catch (e: BobcineException) {
+                meldung = meldung + (k to (e.message ?: Texte.t(Tx.FEHLER_ALLGEMEIN)))
+            } finally {
+                laeuft = laeuft - k
+            }
+        }
+    }
+
+    // Titel der Filmografie, die da sind, bei denen die Person aber in der
+    // gespeicherten Besetzung fehlt, gehören nach oben.
+    val oben = remember(items, filmografie) {
+        val da = items.map { it.id }.toSet()
+        items + (filmografie?.vorhanden ?: emptyList()).filter { it.id !in da }
+    }
+    val fehlend = filmografie?.fehlend ?: emptyList()
+    val gezeigt = if (alle) fehlend else fehlend.take(PERSON_WEITERE)
+
+    LazyVerticalGrid(
+        columns = GridCells.Adaptive(Bobcine.posterWidth),
+        contentPadding = PaddingValues(16.dp),
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        verticalArrangement = Arrangement.spacedBy(18.dp),
+    ) {
+        item(span = { GridItemSpan(maxLineSpan) }) {
+            Column {
+                IconButton(onClick = onBack) {
+                    Icon(Icons.Filled.ArrowBack, tx(R.string.zurueck), tint = Color.White)
+                }
+                Text(name, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.height(8.dp))
+                info?.let { p -> PersonKopf(model, p) }
+                if (fehlend.isNotEmpty()) {
+                    Text(tx(R.string.in_der_mediathek), fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+                }
+                Text(txn(R.plurals.titel_in_mediathek, oben.size), color = Bobcine.label2, fontSize = 14.sp)
+                Spacer(Modifier.height(6.dp))
+            }
+        }
+        items(oben, key = { it.id }) { item -> PosterCard(model, item, onOpen) }
+        if (fehlend.isNotEmpty()) {
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                Column(Modifier.padding(top = 18.dp)) {
+                    Text(tx(R.string.weitere_filme_und_serien), fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+                    Text(tx(R.string.laut_tmdb_nicht_in_mediathek), color = Bobcine.label2, fontSize = 14.sp)
+                }
+            }
+            items(gezeigt, key = { "fehlt:" + it.schluessel }) { f ->
+                val k = f.schluessel
+                FehlendKarte(
+                    model, f.alsFehlend(),
+                    wunsch = gewuenscht[k] ?: f.wunsch,
+                    schonDa = schonDa[k],
+                    laeuft = k in laeuft,
+                    meldung = meldung[k],
+                    onWuenschen = { wuenschen(f) },
+                    onAnsehen = { id ->
+                        scope.launch { model.fetch { it.item(id) }?.item?.let(onOpen) }
+                    },
+                    zusatz = f.rollenZeile,
+                )
+            }
+            if (gezeigt.size < fehlend.size) {
+                item(span = { GridItemSpan(maxLineSpan) }) {
+                    QuietButton(tx(R.string.alle_n_anzeigen, fehlend.size)) { alle = true }
+                }
+            }
+        }
+    }
+    StateOverlay(loading && oben.isEmpty(), error, oben.isEmpty() && fehlend.isEmpty() && !loading,
         tx(R.string.nichts_dabei_was_du_sehen))
 }
+
+/** Bei langen Filmografien zuerst so viele, darunter „Alle anzeigen". */
+private const val PERSON_WEITERE = 20
 
 /** Foto, Lebensdaten, Biografie (eingeklappt auf sechs Zeilen) und die Quellen als Links. */
 @Composable
