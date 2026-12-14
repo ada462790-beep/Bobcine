@@ -998,44 +998,75 @@ struct FolgenZeile: View {
     let action: () -> Void
     @State private var bild: URL?
 
+    // In Teile zerlegt: Als ein einziger Ausdruck brauchte der Swift-Compiler
+    // unter Linux (xtool, apple/OhneMac) zu lange zum Prüfen der Typen.
     var body: some View {
         Button(action: action) {
-            HStack(spacing: 12) {
-                Artwork(url: bild, title: folge.title, corner: 6)
-                    .frame(width: 104, height: 58)
-                    .overlay(alignment: .bottom) {
-                        if folge.percent > 1 && !folge.isSeen { ProgressStripe(percent: folge.percent) }
-                    }
-                VStack(alignment: .leading, spacing: 2) {
-                    HStack(spacing: 6) {
-                        Text(folge.folgenNummer).monospacedDigit().opacity(0.6)
-                        Text(folge.title).lineLimit(1)
-                        if folge.isSeen {
-                            Image(systemName: "checkmark").font(.caption2.weight(.bold))
-                        }
-                    }
-                    .font(.subheadline.weight(aktuell ? .semibold : .regular))
-                    Text(aktuell ? String(localized: "läuft", bundle: .bobcine, locale: .bobcine) : (folge.runtimeMs.map { Item.duration(ms: $0) } ?? ""))
-                        .font(.caption)
-                        .opacity(0.6)
-                }
-                Spacer(minLength: 0)
-            }
-            .foregroundStyle(aktuell ? Color.black : Color.white)
-            .padding(8)
-            .background(
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .fill(aktuell ? Color.white : Color.clear)
-            )
-            .contentShape(Rectangle())
+            zeile
+                .foregroundStyle(aktuell ? Color.black : Color.white)
+                .padding(8)
+                .background(
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .fill(aktuell ? Color.white : Color.clear)
+                )
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(folge.folgeBarrierefrei
-                            + (folge.isSeen ? ", " + String(localized: "gesehen", bundle: .bobcine, locale: .bobcine) : "")
-                            + (aktuell ? ", " + String(localized: "läuft", bundle: .bobcine, locale: .bobcine) : ""))
+        .accessibilityLabel(barrierefrei)
         .task(id: folge.id) {
             bild = await session.client.artworkURL(for: folge, wide: true, breite: Bildbreite.stufe(400))
         }
+    }
+
+    private var zeile: some View {
+        HStack(spacing: 12) {
+            vorschau
+            beschriftung
+            Spacer(minLength: 0)
+        }
+    }
+
+    private var vorschau: some View {
+        Artwork(url: bild, title: folge.title, corner: 6)
+            .frame(width: 104, height: 58)
+            .overlay(alignment: .bottom) {
+                if folge.percent > 1 && !folge.isSeen { ProgressStripe(percent: folge.percent) }
+            }
+    }
+
+    private var beschriftung: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(spacing: 6) {
+                Text(folge.folgenNummer).monospacedDigit().opacity(0.6)
+                Text(folge.title).lineLimit(1)
+                if folge.isSeen {
+                    Image(systemName: "checkmark").font(.caption2.weight(.bold))
+                }
+            }
+            .font(.subheadline.weight(aktuell ? .semibold : .regular))
+            Text(unterzeile)
+                .font(.caption)
+                .opacity(0.6)
+        }
+    }
+
+    private var unterzeile: String {
+        if aktuell {
+            return String(localized: "läuft", bundle: .bobcine, locale: .bobcine)
+        }
+        guard let ms = folge.runtimeMs else { return "" }
+        return Item.duration(ms: ms)
+    }
+
+    private var barrierefrei: String {
+        var text = folge.folgeBarrierefrei
+        if folge.isSeen {
+            text += ", " + String(localized: "gesehen", bundle: .bobcine, locale: .bobcine)
+        }
+        if aktuell {
+            text += ", " + String(localized: "läuft", bundle: .bobcine, locale: .bobcine)
+        }
+        return text
     }
 }
 
