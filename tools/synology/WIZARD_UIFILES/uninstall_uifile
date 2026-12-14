@@ -1,0 +1,10 @@
+[
+  {
+    "step_title": "Removing Bobcine",
+    "items": [
+      {
+        "desc": "When uninstalling, DSM also deletes the package's data folder — database, profiles, watch history, artwork and backups. Your movies and shows are not touched. If you want to set Bobcine up again later, first copy <b>/var/packages/bobcine/var/daten</b> to a shared folder (via SSH: <b>sudo cp -a /var/packages/bobcine/var/daten /volume1/(folder)/</b>). To update, do not uninstall: just install the new SPK on top."
+      }
+    ]
+  }
+]

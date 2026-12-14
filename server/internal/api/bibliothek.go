@@ -212,6 +212,9 @@ func keinZugriff(pfad string) string {
 	if imContainer() {
 		t += " Trag in der docker-compose.yml bei PUID und PGID den NAS-Benutzer ein, " +
 			"dem die Filme gehören — per SSH zeigt „id“ seine Zahlen, auf einem Synology meist 1026 und 100."
+	} else if imPaket() == paketSynology {
+		t += " Gib dem systeminternen Benutzer „bobcine“ Leserecht auf den freigegebenen Ordner: " +
+			"Systemsteuerung › Freigegebener Ordner › Bearbeiten › Berechtigungen › Systeminterner Benutzer."
 	}
 	return t
 }
@@ -260,6 +263,7 @@ func (s *Server) adminBrowse(w http.ResponseWriter, r *http.Request) {
 			"ordner":      startpunkte(s.dataDir),
 			"hinweis":     tr(w, "Von hier aus weiterklicken, oder den Pfad oben eintippen."),
 			"imContainer": imContainer(),
+			"paket":       imPaket(),
 		})
 		return
 	}
@@ -274,7 +278,10 @@ func (s *Server) adminBrowse(w http.ResponseWriter, r *http.Request) {
 
 	ordner := []ordnerEintrag{}
 	for _, e := range eintraege {
-		if !e.IsDir() || strings.HasPrefix(e.Name(), ".") {
+		// Auch die Ordner des NAS selbst nicht („@eaDir", „#recycle",
+		// auf einem Synology unter /volume1 „@appstore", „@database" …):
+		// Filme liegen dort nie, und der Durchlauf überginge sie ohnehin.
+		if !e.IsDir() || scan.IstSystemOrdner(e.Name()) {
 			continue
 		}
 		voll := filepath.Join(pfad, e.Name())
@@ -408,6 +415,12 @@ func startpunkte(datenOrdner string) []ordnerEintrag {
 	} else {
 		kandidaten = []string{"/medien", "/media", "/mnt", "/volume1", "/Volumes",
 			"/srv", "/data", "/home", "/Users", "/"}
+		// Ein Synology mit mehreren Speicherpools hat auch /volume2 …
+		// (und /volumeUSB1 für eine angesteckte Platte).
+		if weitere, _ := filepath.Glob("/volume*"); len(weitere) > 0 {
+			sort.Strings(weitere)
+			kandidaten = append(append(append([]string{}, kandidaten[:4]...), weitere...), kandidaten[4:]...)
+		}
 		if heim, err := os.UserHomeDir(); err == nil {
 			kandidaten = append([]string{heim}, kandidaten...)
 		}

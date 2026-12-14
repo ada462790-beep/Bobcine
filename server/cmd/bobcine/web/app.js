@@ -6037,6 +6037,8 @@ function bibWaehler() {
     ${zeilen || `<p class="hint" style="padding:14px 16px">${tr('Hier liegen keine Unterordner.')}</p>`}
     ${!b.pfad && b.imContainer ? `<p class="t-caption c-2" style="padding:10px 16px 12px;margin:0">
       ${tr('Bobcine läuft in einem Container und sieht vom NAS nur die Ordner, die ihm freigegeben sind — in der docker-compose.yml unter „volumes“, etwa')} <span class="mono">/volume1/video:/volume1/video:ro</span>${tr('. Fehlt einer, dort eintragen und den Container neu starten.')}</p>` : ''}
+    ${!b.pfad && b.paket === 'synology' ? `<p class="t-caption c-2" style="padding:10px 16px 12px;margin:0">
+      ${tr('Bobcine läuft als Synology-Paket unter dem systeminternen Benutzer „bobcine“. Ist ein freigegebener Ordner gesperrt: Systemsteuerung › Freigegebener Ordner › Bearbeiten › Berechtigungen › Systeminterner Benutzer › „bobcine“ › Lesen.')}</p>` : ''}
     ${b.hier ? `<p class="t-caption c-2" style="padding:10px 16px 12px;margin:0">
       ${b.hier >= 200 ? tr('Hier und in den Unterordnern liegen über 200 Videodateien.')
         : b.hierMehr ? tr('Hier und in den Unterordnern liegen mindestens {n} Videodateien.', { n: b.hier })
@@ -6339,6 +6341,13 @@ function viewAdminUpdate() {
       { anleitung: `<a href="${esc(aktAnleitung(u))}" target="_blank" rel="noopener" class="link">${tr('so geht’s')}</a>` })}
     ${u.aktualisiererHalb ? `<br><span style="color:var(--text-orange)">${tr('Für den Aktualisierer fehlt noch etwas: Adresse (BOBCINE_AKTUALISIERER_URL, als http://…) und Schlüssel (BOBCINE_AKTUALISIERER_TOKEN) müssen beide eingetragen sein.')}</span>` : ''}
     <br>${tr('Ohne ihn: im Container Manager Projekt › Aktion › Erstellen (mit „pull_policy: always“), sonst docker compose pull && docker compose up -d.')}</div>`;
+  // Im Synology-Paket tauscht das Paket-Zentrum die Datei, nicht Bobcine:
+  // kein Knopf, sondern das passende SPK und der Weg dorthin.
+  const paket = u.paket === 'synology';
+  const paketHinweis = `<div class="t-caption c-2" style="margin-top:8px" data-paketanleitung>${
+    tr('Bobcine läuft als Synology-Paket. Lade {datei} herunter und spiel es im Paket-Zentrum über „Manuelle Installation“ ein — Daten und Einstellungen bleiben.',
+      { datei: u.paketLink ? `<a href="${esc(u.paketLink)}" target="_blank" rel="noopener" class="link mono">${esc(u.paketDatei)}</a>`
+        : `<span class="mono">bobcine-…-synology-${esc(u.paketArch || '')}.spk</span>` })}</div>`;
 
   let stand;
   if (akt && (aktWarten || (u.laeuft && u.aktualisiererStand))) {
@@ -6358,9 +6367,10 @@ function viewAdminUpdate() {
         <div class="t-sub c-2">${tr('veröffentlicht {wann}', { wann: zeit(u.neueste.published) })} ·
           <a href="${esc(u.neueste.url)}" target="_blank" rel="noopener" class="link">${tr('Was sich geändert hat')}</a></div>
         ${u.container && !akt ? ohneAkt : ''}
+        ${paket ? paketHinweis : ''}
         ${aktFehler ? `<div class="t-caption" style="margin-top:8px;color:var(--text-rot)" data-aktfehler>${aktFehlerText(aktFehler)}</div>` : ''}
       </div>
-      ${u.container && !akt ? '' : `<button class="btn btn-pill btn-pill--fill" ${akt ? 'data-updcontainer' : 'data-updjetzt'} style="flex:none"${u.laeuft ? ' disabled' : ''}>
+      ${(u.container && !akt) || paket ? '' : `<button class="btn btn-pill btn-pill--fill" ${akt ? 'data-updcontainer' : 'data-updjetzt'} style="flex:none"${u.laeuft ? ' disabled' : ''}>
         ${u.laeuft ? tr('Läuft …') : tr('Jetzt aktualisieren')}</button>`}
     </div>`;
   } else {
@@ -6412,12 +6422,13 @@ function viewAdminUpdate() {
           ${uhr('pruefZeit', e.pruefZeit)}</label>
         <label class="row" style="min-height:52px;flex-wrap:wrap">
           <span class="t-body" style="flex:1">${tr('Von selbst aktualisieren')}</span>
-          <select name="auto" class="takt"${u.container && !akt ? ' disabled' : ''}><option value="aus"${e.auto !== 'fenster' ? ' selected' : ''}>${tr('aus')}</option>
+          <select name="auto" class="takt"${(u.container && !akt) || paket ? ' disabled' : ''}><option value="aus"${e.auto !== 'fenster' ? ' selected' : ''}>${tr('aus')}</option>
             <option value="fenster"${e.auto === 'fenster' ? ' selected' : ''}>${tr('nur im Zeitfenster')}</option></select>
           <span class="t-sub c-2">${tr('von')}</span>${uhr('fensterVon', e.fensterVon)}<span class="t-sub c-2">${tr('bis')}</span>${uhr('fensterBis', e.fensterBis)}</label>
         <div class="row" style="min-height:40px"><span class="t-caption c-2">${tr('Läuft im Fenster eine Wiedergabe, wartet Bobcine und versucht es später nochmal.')}
           ${u.container ? ` ${akt ? tr('Im Container bittet Bobcine dafür den Aktualisierer.')
-            : tr('Im Container geht das nur mit dem Aktualisierer — siehe oben.')}` : ''}</span></div>
+            : tr('Im Container geht das nur mit dem Aktualisierer — siehe oben.')}` : ''}
+          ${paket ? ` ${tr('Im Synology-Paket kommen Updates über das Paket-Zentrum — Bobcine sagt hier nur Bescheid.')}` : ''}</span></div>
       </div></section>
     <section style="margin-top:24px"><div class="section-h">${tr('Zugang')}</div>
       ${u.tokenUngueltig ? `<p class="t-body" style="color:var(--text-rot);margin:0 2px 10px">${tr('GitHub nimmt das Token nicht an — meist ist es abgelaufen. Trag hier ein neues ein, dann kommen die Updates wieder durch. Bist du nicht Besitzer des Repositorys, nimm ein {klassisches} Token mit dem Bereich „repo“ — feingranulare gelten nur für eigene Repositories.', { klassisches: `<b>${tr('klassisches')}</b>` })}</p>` : ''}

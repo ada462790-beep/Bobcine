@@ -1,0 +1,16 @@
+[
+  {
+    "step_title": "Setting up Bobcine",
+    "items": [
+      {
+        "desc": "Bobcine runs as the internal system user <b>bobcine</b>. So that it can see your movies and shows, give this user read access to your media folders after installing: <b>Control Panel › Shared Folder › (folder) › Edit › Permissions</b>, choose <b>System internal user</b> at the top and tick “Read” for <b>bobcine</b>."
+      },
+      {
+        "desc": "Then open Bobcine from the main menu or at <b>http://(NAS address):8097</b> and create the owner. Data and database live inside the package (<b>/var/packages/bobcine/var/daten</b>). To update, install the new SPK here in Package Center; inside the package Bobcine never replaces itself."
+      },
+      {
+        "desc": "For transcoding Bobcine needs the <b>FFmpeg 8</b> package from SynoCommunity (package source https://packages.synocommunity.com). DSM does not grant third-party packages hardware acceleration (/dev/dri) on its own; see docs/synology-paket.md."
+      }
+    ]
+  }
+]

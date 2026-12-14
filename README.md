@@ -290,7 +290,7 @@ startet, passt den Namen beim nächsten Mal an.
 | Bauart | Abbild | Beispiele |
 |---|---|---|
 | Intel/AMD (x86-64) | ✓ `amd64` | Synology „+“-Modelle wie DS220+, DS224+, DS423+, DS723+, DS920+, DS923+, DS1522+; die meisten Eigenbau-NAS, Unraid, TrueNAS |
-| 64-Bit-ARM | ✓ `arm64` | Synology mit Realtek RTD1296/RTD1619B (etwa DS218, DS220j, DS223, DS423) — sofern Synology dort den Container Manager anbietet; Raspberry Pi 4/5 mit 64-Bit-System |
+| 64-Bit-ARM | ✓ `arm64` | Synology mit Realtek RTD1296/RTD1619B (etwa DS218, DS220j, DS223, DS423) — sofern Synology dort den Container Manager anbietet, sonst als [Synology-Paket](#synology-ohne-docker-paket-zentrum); Raspberry Pi 4/5 mit 64-Bit-System |
 | 32-Bit-ARM (armv7) | ✗ | ältere Einsteigermodelle. Kein Docker-Abbild; das Paket `bobcine-linux-arm` ohne Docker geht |
 
 Welcher Prozessor drinsteckt, steht unter *Systemsteuerung › Info-Center*.
@@ -558,6 +558,54 @@ Bobcine nichts selbst ein: dort holt der Aktualisierer das neue Abbild (siehe
 Im Paket liegt neben `bobcine` noch `bobcine-relay` — der gehört nicht hierhin,
 sondern auf eine Maschine mit öffentlicher Adresse. Siehe „Von unterwegs
 schauen" weiter unten.
+
+### Synology ohne Docker (Paket-Zentrum)
+
+Bobcine gibt es auch als DSM-Paket (SPK) für **DSM 7.2 und neuer** — ohne
+Container Manager, installiert und aktualisiert im Paket-Zentrum. Zwei
+Dateien je Veröffentlichung: `bobcine-vX-synology-x86_64.spk` für
+Intel/AMD (die „+"-Modelle) und `bobcine-vX-synology-aarch64.spk` für
+64-Bit-ARM (Realtek RTD1296/RTD1619B, etwa DS218, DS220j, DS223, DS124).
+Hintergründe, Grenzen und die Antworten auf Issue #1:
+[docs/synology-paket.md](docs/synology-paket.md).
+
+**Installieren**
+
+1. *Paket-Zentrum › Einstellungen › Paketquellen › Hinzufügen*: Name
+   `SynoCommunity`, Ort `https://packages.synocommunity.com`. Dann unter
+   *Community* das Paket **FFmpeg 8** installieren (Bobcine braucht es zum
+   Umwandeln; das Paket-Zentrum verlangt es als Abhängigkeit).
+2. Das passende SPK von der
+   [Veröffentlichung](https://github.com/ada462790-beep/bobcine-releases/releases/latest)
+   herunterladen (*Systemsteuerung › Info-Center* zeigt den Prozessor).
+3. *Paket-Zentrum › Manuelle Installation › Durchsuchen* → SPK wählen →
+   Lizenz bestätigen. DSM fragt nach, weil das Paket nicht von Synology
+   stammt — mit *Ja* bestätigen.
+4. **Medienordner freigeben:** *Systemsteuerung › Freigegebener Ordner*,
+   den Ordner mit den Filmen wählen › *Bearbeiten › Berechtigungen*, oben
+   im Auswahlfeld **Systeminterner Benutzer**, bei **bobcine** *Lesen*
+   anhaken (*Lesen/Schreiben*, wenn Bobcine Filme zusammenführen oder ISOs
+   in MKV umwandeln soll). Für jeden Medienordner wiederholen.
+5. Bobcine im Hauptmenü öffnen (oder `http://NAS-Adresse:8097`), Besitzer
+   anlegen, Bibliothek hinzufügen: Der Ordnerwähler zeigt `/volume1` (und
+   weitere Volumes); gesperrte Ordner sind die ohne Leserecht aus Schritt 4.
+
+**Update:** Unter *Verwaltung › Updates* meldet Bobcine eine neue Fassung
+und verlinkt das passende SPK. Das SPK über *Manuelle Installation* darüber
+installieren — Daten und Einstellungen bleiben. Im Paket ersetzt sich
+Bobcine nie selbst; „Von selbst aktualisieren" ist dort darum aus.
+
+**Deinstallieren** löscht mit dem Paket auch dessen Datenordner
+(`/var/packages/bobcine/var/daten`: Datenbank, Profile, Gesehen-Stand,
+Sicherungen). Die Filme bleiben. Für ein Update also nie deinstallieren.
+
+**Grenzen:** Hardware-Transkodierung (`/dev/dri`) gibt DSM einem Drittpaket
+nicht von selbst — Bobcine wandelt dann mit der CPU um. Wie man den
+Paketbenutzer per SSH in die Gruppe `videodriver` aufnimmt, steht in
+[docs/synology-paket.md](docs/synology-paket.md#grenzen). Wer
+Hardware-Beschleunigung ohne Basteln will, bleibt beim Container (siehe
+[Hardware-Beschleunigung](#hardware-beschleunigung)). Eigene Einstellungen
+(`BOBCINE_…`) kommen in die Datei `/var/packages/bobcine/var/umgebung`.
 
 ### Selbst bauen
 
@@ -1705,7 +1753,8 @@ wiederholen. **Wichtig:** Wurde die Veröffentlichung von Hand gestartet
 selbst — dann ihn einmal von Hand mit derselben Fassung starten.
 
 Heraus kommt eine Seite mit allem darauf: der Server für sechs Plattformen,
-der Vermittler, beide APKs, der Windows-Installer, Prüfsummen. Die Zwischenergebnisse der Abläufe
+der Vermittler, die Synology-Pakete (`bobcine-vX-synology-x86_64.spk`,
+`-aarch64.spk`), beide APKs, der Windows-Installer, Prüfsummen. Die Zwischenergebnisse der Abläufe
 (Artefakte) bleiben nur drei Tage liegen, damit der Speicher dafür nicht
 voll läuft.
 

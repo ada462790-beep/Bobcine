@@ -241,6 +241,77 @@ jobs:
           # Artefakt-Speicher (der ist schon einmal voll gelaufen).
           retention-days: 3
 
+  # Bobcine als Synology-Paket (SPK) für DSM 7.2 — ohne Docker, zum
+  # Einspielen im Paket-Zentrum über „Manuelle Installation". Siehe
+  # tools/synology_paket.sh und docs/synology-paket.md.
+  #
+  # Eigener Bau, nicht die Datei aus „bauen": Die ist gegen die glibc von
+  # Ubuntu gelinkt, und DSM bringt eine eigene, ältere mit. Hier entsteht
+  # Bobcine statisch gegen musl (MIT; glibc statisch einzubinden verlangte
+  # nach der LGPL, dass man Bobcine neu linken kann), mit Zig als
+  # C-Übersetzer für beide Bauarten. Namensauflösung und Benutzer in Go
+  # (netgo, osusergo). So läuft die Datei auf jedem DSM 7.2. Unterschrieben
+  # wird das SPK nicht: DSM 7 nimmt Drittpakete ohne Unterschrift nach einer
+  # Rückfrage an. Geprüft werden kann es wie alles andere über
+  # pruefsummen.txt.
+  synology:
+    name: Synology ${{ matrix.bauart }}
+    needs: pruefen
+    runs-on: ubuntu-latest
+    env:
+      FASSUNG: ${{ needs.pruefen.outputs.fassung }}
+      BAUART: ${{ matrix.bauart }}
+    strategy:
+      matrix:
+        include:
+          - { bauart: x86_64,  goarch: amd64, zigziel: x86_64-linux-musl }
+          - { bauart: aarch64, goarch: arm64, zigziel: aarch64-linux-musl }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with: { go-version: '1.27', check-latest: true }
+      # rsvg-convert zeichnet die Paketsymbole aus dem Logo.
+      - name: Werkzeuge
+        run: sudo apt-get update && sudo apt-get install -y librsvg2-bin file
+      # Zig bringt musl und einen C-Übersetzer für beide Bauarten mit. Aus
+      # PyPI, mit fester Fassung und Prüfsumme — in einer eigenen Umgebung,
+      # das Python von Ubuntu nimmt nichts systemweit an.
+      - name: Zig
+        run: |
+          python3 -m venv "$RUNNER_TEMP/zig"
+          printf '%s\n' 'ziglang==0.17.1 --hash=sha256:ea6cc5d87b033cf0aedfbc8f9549a908cae6c50ac31f1698188fa48a74524b54' > "$RUNNER_TEMP/zig.txt"
+          "$RUNNER_TEMP/zig/bin/pip" install --require-hashes --only-binary=:all: -r "$RUNNER_TEMP/zig.txt"
+          ZIG="$("$RUNNER_TEMP/zig/bin/python" -c 'import os, ziglang; print(os.path.join(os.path.dirname(ziglang.__file__), "zig"))')"
+          "$ZIG" version
+          echo "ZIG=$ZIG" >> "$GITHUB_ENV"
+      - name: Bauen (statisch)
+        working-directory: server
+        env:
+          GOOS: linux
+          GOARCH: ${{ matrix.goarch }}
+          CGO_ENABLED: '1'
+          ZIGZIEL: ${{ matrix.zigziel }}
+        run: |
+          VERSION="${FASSUNG#v}"
+          CC="$ZIG cc -target $ZIGZIEL" go build -mod=vendor -trimpath \
+            -tags 'netgo osusergo sqlite_omit_load_extension' \
+            -ldflags "-s -w -X main.version=${VERSION:-dev} -linkmode external -extldflags '-static -s'" \
+            -o bobcine ./cmd/bobcine
+          file bobcine
+      - name: SPK schnüren
+        run: |
+          NAME="bobcine-${FASSUNG:-dev}-synology-${BAUART}.spk"
+          mkdir -p dateien
+          SOURCE_DATE_EPOCH="$(git log -1 --format=%ct)" \
+            tools/synology_paket.sh server/bobcine "$BAUART" "$FASSUNG" "dateien/$NAME"
+          tar -tvf "dateien/$NAME"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: bobcine-synology-${{ matrix.bauart }}
+          path: dateien/*.spk
+          if-no-files-found: error
+          retention-days: 3
+
   # Die Android-Apps gehören mit an die Veröffentlichung — sonst lädt
   # jemand ein Paket herunter und hat nur den Server.
   #
@@ -323,7 +394,7 @@ jobs:
     name: Veröffentlichung anlegen
     # Auch die Apple-Tests müssen durch sein. Fehlen dürfen sie nur, wenn
     # ausdrücklich ohne Mac veröffentlicht wird.
-    needs: [pruefen, bauen, apps, apple, windows-app]
+    needs: [pruefen, bauen, synology, apps, apple, windows-app]
     runs-on: ubuntu-latest
     # Entweder ein Versions-Tag wurde geschoben, oder jemand hat den
     # Ablauf von Hand mit einer Fassungsnummer gestartet. Ohne beides
@@ -333,6 +404,7 @@ jobs:
           && needs.pruefen.outputs.fassung != ''
           && needs.pruefen.result == 'success'
           && needs.bauen.result == 'success'
+          && needs.synology.result == 'success'
           && needs.apps.result == 'success'
           && needs.windows-app.result == 'success'
           && (needs.apple.result == 'success'
@@ -349,7 +421,8 @@ jobs:
         with:
           go-version: '1.27'
           check-latest: true
-      # Nur die Pakete (bobcine-*), nicht die Bilder des Windows-Selbsttests.
+      # Nur die Pakete (bobcine-*, auch die Synology-SPKs), nicht die Bilder
+      # des Windows-Selbsttests.
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with: { path: dateien, pattern: 'bobcine-*', merge-multiple: true }
       # Das Windows-Setup zusätzlich unter den alten Namen: Die Windows-App

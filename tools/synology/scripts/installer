@@ -1,0 +1,24 @@
+#!/bin/sh
+# Bobcine — eigener Streaming-Server fürs Heimnetz.
+# Copyright (C) 2026 Die Bobcine-Autoren. Alle Rechte vorbehalten.
+# Proprietär – siehe LICENSE.
+# SPDX-License-Identifier: LicenseRef-Bobcine-Proprietary
+#
+# Die Schritte rund ums Installieren im Synology-Paket. tools/synology_paket.sh
+# legt dieses Skript unter allen sechs Namen ab, die DSM aufruft (preinst,
+# postinst, preuninst, postuninst, preupgrade, postupgrade); was zu tun ist,
+# hängt am Namen. DSM ruft sie als Paketbenutzer auf, nicht als root.
+#
+# Absichtlich wenig: Datenbank und Einstellungen liegen in
+# $SYNOPKG_PKGVAR/daten, und den Ordner behält DSM bei einem Update von
+# selbst. Bobcine baut seine Datenbank beim ersten Start einer neuen
+# Fassung selbst um (mit Sicherung vorher).
+
+VAR="${SYNOPKG_PKGVAR:-/var/packages/${SYNOPKG_PKGNAME:-bobcine}/var}"
+
+case "$(basename "$0")" in
+  postinst|postupgrade)
+    mkdir -p "$VAR/daten"
+    ;;
+esac
+exit 0

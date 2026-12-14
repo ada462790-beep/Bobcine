@@ -1,0 +1,16 @@
+{
+  ".url": {
+    "SYNO.SDS._ThirdParty.App.bobcine": {
+      "type": "url",
+      "title": "Bobcine",
+      "desc": "Bobcine",
+      "icon": "images/bobcine-{0}.png",
+      "protocol": "http",
+      "port": "8097",
+      "url": "/",
+      "allUsers": true,
+      "grantPrivilege": "all",
+      "advanceGrantPrivilege": true
+    }
+  }
+}
