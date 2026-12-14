@@ -77,6 +77,7 @@ const (
 	helferStueckGrossText   = "Das Stück ist zu gross."
 	helferAbAngabeText      = "Bitte ab und X-Bobcine-Gesamt angeben."
 	helferNameText          = "Bitte einen Namen mit höchstens 60 Zeichen angeben."
+	helferGesamtText        = "X-Bobcine-Gesamt muss für alle Stücke gleich bleiben."
 )
 
 // kodierStelle: was zum Neu-Kodieren nur im Speicher steht.
@@ -103,6 +104,8 @@ type kodierStelle struct {
 	nasErkannt   []helferapi.Kodierer
 	// nasOhne: Ziel-Codecs, für die das NAS keinen Kodierer hat.
 	nasOhne map[string]bool
+	// frei: freier Platz je Helfer beim letzten Holen.
+	frei map[string]int64
 	// papierkorbMu: die Liste der Dateien im Papierkorb (kodier_austausch.go).
 	papierkorbMu sync.Mutex
 }
@@ -165,6 +168,12 @@ func (s *Server) nurHelfer(h func(http.ResponseWriter, *http.Request, *store.Hel
 			return
 		}
 		he, err := s.st.HelferLesen(r.Context(), id)
+		if err != nil && !errors.Is(err, store.ErrNotFound) {
+			// Die Datenbank hakt: kein 401 — sonst entkoppelte sich der
+			// Helfer, obwohl sein Schlüssel gilt.
+			fail(w, http.StatusServiceUnavailable, "datenbank antwortet nicht")
+			return
+		}
 		soll := strings.Repeat("0", sha256.Size*2)
 		if err == nil {
 			soll = he.SchluesselHash
@@ -351,6 +360,25 @@ func helferKann(f helferapi.Faehigkeiten, ziel string) bool {
 	return false
 }
 
+// kodierPlatzNoetig: so viel Platz braucht ein Helfer für den Auftrag —
+// Quelle + geschätztes Ergebnis (60 %) + 10 % Rand.
+func kodierPlatzNoetig(a *store.KodierAuftrag) int64 {
+	noetig := a.Groesse + a.Groesse*6/10
+	return noetig + noetig/10
+}
+
+// kodierFreiMerken: wie viel Platz ein Helfer beim letzten Holen hatte
+// (für das NAS: Kann ein bereiter Helfer den Auftrag überhaupt nehmen?).
+func (s *Server) kodierFreiMerken(id string, frei int64) {
+	k := &s.kodier
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	if k.frei == nil {
+		k.frei = map[string]int64{}
+	}
+	k.frei[id] = frei
+}
+
 // helferOnline: letzter Kontakt vor höchstens 2 × HalloSek.
 func helferOnline(h *store.Helfer, jetzt int64) bool {
 	return h.Zuletzt > 0 && jetzt-h.Zuletzt <= 2*helferapi.HalloSek
@@ -394,6 +422,7 @@ func (s *Server) helferHolen(w http.ResponseWriter, r *http.Request, h *store.He
 	if !helferJSON(w, r, &in) {
 		return
 	}
+	s.kodierFreiMerken(h.ID, in.FreiBytes)
 	if h.PausiertHier {
 		w.WriteHeader(http.StatusNoContent)
 		return
@@ -417,10 +446,7 @@ func (s *Server) helferHolen(w http.ResponseWriter, r *http.Request, h *store.He
 	faehig := helferFaehigkeiten(h)
 	k := &s.kodier
 	passt := func(a *store.KodierAuftrag) bool {
-		// Quelle + geschätztes Ergebnis (60 %) + 10 % Rand.
-		noetig := a.Groesse + a.Groesse*6/10
-		noetig += noetig / 10
-		if in.FreiBytes < noetig || !helferKann(faehig, a.Ziel) {
+		if in.FreiBytes < kodierPlatzNoetig(a) || !helferKann(faehig, a.Ziel) {
 			return false
 		}
 		k.mu.Lock()
@@ -544,7 +570,12 @@ func (s *Server) helferPuls(w http.ResponseWriter, r *http.Request, h *store.Hel
 		s.kodierEingangWeg(a.ID)
 		ok(w, helferapi.PulsAntwort{Weiter: false})
 		return
-	case !store.KodierLaeuft(a.Status) || a.Status == store.KodierPruefen || a.LeaseBis < jetzt:
+	case a.Status == store.KodierPruefen:
+		// Der Server prüft gerade (der Helfer wartet auf „fertig"): Die
+		// Lease spielt hier keine Rolle.
+		ok(w, helferapi.PulsAntwort{Weiter: true})
+		return
+	case !store.KodierLaeuft(a.Status) || a.LeaseBis < jetzt:
 		fail(w, http.StatusConflict, helferNichtMehrText)
 		return
 	}
@@ -587,6 +618,7 @@ func (s *Server) kodierEingangWeg(id string) {
 		return
 	}
 	_ = os.Remove(s.kodierEingang(id))
+	_ = os.Remove(strings.TrimSuffix(s.kodierEingang(id), ".mkv") + ".gesamt")
 	k := &s.kodier
 	k.mu.Lock()
 	delete(k.hochladen, id)
@@ -651,6 +683,9 @@ func (s *Server) helferErgebnis(w http.ResponseWriter, r *http.Request, h *store
 		writeJSON(w, http.StatusConflict, helferapi.ErgebnisStand{Empfangen: stand})
 		return
 	}
+	// Die Gesamtgrösse gilt ab dem ersten Stück; geprüft wird der Platz nur
+	// dann — eine später grössere Angabe fiele sonst durch.
+	gesamtPfad := strings.TrimSuffix(pfad, ".mkv") + ".gesamt"
 	if stand == 0 {
 		if err := os.MkdirAll(filepath.Dir(pfad), 0o700); err != nil {
 			failErr(w, err)
@@ -660,6 +695,13 @@ func (s *Server) helferErgebnis(w http.ResponseWriter, r *http.Request, h *store
 			failErr(w, err)
 			return
 		}
+		if err := os.WriteFile(gesamtPfad, []byte(strconv.FormatInt(gesamt, 10)), 0o600); err != nil {
+			failErr(w, err)
+			return
+		}
+	} else if b, err := os.ReadFile(gesamtPfad); err != nil || strings.TrimSpace(string(b)) != strconv.FormatInt(gesamt, 10) {
+		fail(w, http.StatusConflict, helferGesamtText)
+		return
 	}
 	erlaubt := min(int64(helferapi.StueckBytes), gesamt-stand)
 	f, err := os.OpenFile(pfad, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o600)

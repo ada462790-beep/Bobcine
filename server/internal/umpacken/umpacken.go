@@ -102,6 +102,26 @@ func Temp(pfad string) string {
 	return filepath.Join(filepath.Dir(pfad), "."+basis+TempEndung)
 }
 
+// TempFuer: die vorläufige Datei eines bestimmten Auftrags (kennung) im
+// Ordner des Originals. Temp allein bildet den Namen nur aus dem Stamm —
+// „Film.avi" und „Film.mp4" im selben Ordner teilten sich dann eine
+// vorläufige Datei, und ein Auftrag tauschte das Ergebnis des anderen ein.
+// Die Kennung macht den Namen eindeutig; erlaubt sind nur Buchstaben,
+// Ziffern, „_" und „-".
+func TempFuer(pfad, kennung string) string {
+	k := strings.Map(func(r rune) rune {
+		if r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || r == '_' || r == '-' {
+			return r
+		}
+		return -1
+	}, kennung)
+	basis := strings.TrimSuffix(filepath.Base(pfad), filepath.Ext(pfad))
+	if k == "" {
+		return Temp(pfad)
+	}
+	return filepath.Join(filepath.Dir(pfad), "."+basis+"."+k+TempEndung)
+}
+
 // IstTemp: ist das eine vorläufige Datei dieses Pakets?
 func IstTemp(pfad string) bool {
 	b := filepath.Base(pfad)

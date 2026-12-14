@@ -448,6 +448,50 @@ func (s *Store) KodierStatus(ctx context.Context, id, helferID, status, fehler s
 	return n == 1, nil
 }
 
+// KodierUebergang setzt den Zustand nur, wenn der Auftrag gerade in einem
+// der Zustände von steht (und, wenn helferID nicht leer ist, diesem Helfer
+// gehört) — in einem Schritt, damit nichts dazwischenkommt: zweimal
+// „fertig" gleichzeitig, Abbrechen während der Prüfung. Bei pruefen und
+// allem Erledigten zählt die Lease nicht mehr.
+func (s *Store) KodierUebergang(ctx context.Context, id, helferID string, von []string, nach, fehler string,
+	jetzt int64) (bool, error) {
+	if len(von) == 0 {
+		return false, nil
+	}
+	q := `UPDATE kodier_auftrag SET status = ?, fehler = ?,
+	    lease_bis = CASE WHEN ? IN ` + kodierHelferLaufend + ` THEN lease_bis ELSE 0 END,
+	    anteil = CASE WHEN ? = 'fertig' THEN 1 ELSE anteil END,
+	    rest_sek = 0, geaendert = ?
+	  WHERE id = ? AND status IN (?` + strings.Repeat(",?", len(von)-1) + `)`
+	args := []any{nach, fehler, nach, nach, jetzt, id}
+	for _, v := range von {
+		args = append(args, v)
+	}
+	if helferID != "" {
+		q += ` AND helfer_id = ?`
+		args = append(args, helferID)
+	}
+	res, err := s.db.ExecContext(ctx, q, args...)
+	if err != nil {
+		return false, err
+	}
+	n, _ := res.RowsAffected()
+	return n == 1, nil
+}
+
+// KodierHelferLaufend: die Zustände, in denen ein Helfer (oder das NAS)
+// einen Auftrag bearbeitet und seine Lease gilt.
+var KodierHelferLaufend = []string{KodierVergeben, KodierLaedt, KodierKodiert, KodierHochladen}
+
+// KodierLeasesErneuern gibt allen Aufträgen der Helfer eine Lease bis
+// mindestens bis — nach einem Neustart des Servers, damit ein Helfer, der
+// in der Zwischenzeit keinen Puls loswurde, seinen Auftrag nicht verliert.
+func (s *Store) KodierLeasesErneuern(ctx context.Context, bis int64) error {
+	_, err := s.db.ExecContext(ctx, `UPDATE kodier_auftrag SET lease_bis = ?
+	  WHERE status IN `+kodierHelferLaufend+` AND helfer_id <> ? AND lease_bis < ?`, bis, NASHelfer, bis)
+	return err
+}
+
 // KodierZurueck gibt einen laufenden Auftrag des Helfers zurück in die
 // Warteschlange. zaehlen: als gescheiterter Versuch zählen — nach
 // KodierHoechstVersuche bleibt er als Fehler mit fehlerEnde stehen. fehler

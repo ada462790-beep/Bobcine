@@ -274,3 +274,16 @@ func TestVergleichen(t *testing.T) {
 		t.Errorf("ts: %v", err)
 	}
 }
+
+// Gleicher Stamm, verschiedene Aufträge: verschiedene vorläufige Dateien,
+// die IstTemp weiter erkennt.
+func TestTempFuer(t *testing.T) {
+	a := TempFuer("/m/Film/Film.avi", "k_abc")
+	b := TempFuer("/m/Film/Film.mp4", "k_xyz")
+	if a == b || a != "/m/Film/.Film.k_abc"+TempEndung || !IstTemp(a) || !IstTemp(b) {
+		t.Errorf("%s %s", a, b)
+	}
+	if TempFuer("/m/Film.avi", "../x/y") != "/m/.Film.xy"+TempEndung {
+		t.Error(TempFuer("/m/Film.avi", "../x/y"))
+	}
+}

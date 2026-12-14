@@ -11,20 +11,29 @@ package api
 // (mkv_umpacken.go):
 //
 //  1. Das Ergebnis liegt im Datenordner (helfer-eingang/<auftrag>.mkv).
-//     SHA-256 prüfen, dann als versteckte „.Name.bobcine-tmp.mkv" neben
-//     das Original (umbenennen, auf einem anderen Volume kopieren). Ein
+//     SHA-256 prüfen, dann als versteckte „.Name.<auftrag>.bobcine-tmp.mkv"
+//     neben das Original (nie über eine vorhandene Datei: harter Verweis,
+//     auf einem anderen Volume Kopie mit O_EXCL). Die Kennung des Auftrags
+//     im Namen trennt „Film.avi" und „Film.mp4" im selben Ordner. Ein
 //     Vermerk im Datenordner nennt die Datei; nach einem Absturz räumt der
 //     Start sie weg (kodierVerwaisteAufraeumen).
 //  2. Unter schwerMu (nie neben Umpacken, Scheiben, dem NAS-Kodieren)
-//     kodieren.Pruefen: Spuren, Codec, Laufzeit, bis zum Ende lesbar.
+//     kodieren.PruefenMitQuelle: Spuren, Codec, Laufzeit, jede Bild- und
+//     Tonspur bis ans Ende, bis zum Ende lesbar. Erst jetzt wird der Name
+//     der neuen Datei gewählt — zwei Aufträge mit demselben Ziel kommen so
+//     nacheinander dran, der zweite bekommt einen freien Namen.
 //  3. Unter der Arbeitssperre (Nacheinander) den Zustand der Datei noch
-//     einmal prüfen (Pfad, Grösse, Änderungszeit) — hat sie sich
-//     verändert, wird nichts geschrieben — und austauschen:
+//     einmal prüfen (Pfad, Grösse, Änderungszeit), ob die vorläufige Datei
+//     noch die eigene ist (os.SameFile) und ob der Auftrag noch gewollt ist
+//     (in einem Schritt von „pruefen" auf „fertig" — ein Abbrechen davor
+//     verhindert den Austausch). Dann den Vermerk um Original, Papierkorb
+//     und Ziel ergänzen und austauschen:
 //     „ersetzen": die MKV an den Platz, die Datei in der Datenbank
 //     umhängen (Kennung, Gesehen-Status, Bewertung, Listen bleiben), das
-//     Original nach „.bobcine-papierkorb/" im selben Ordner. Der Scanner
-//     liest versteckte Ordner nicht; der Hausmeister leert den Papierkorb
-//     nach kodieren.papierkorb_tage.
+//     Original als „Name.<auftrag>.avi" nach „.bobcine-papierkorb/" im
+//     selben Ordner. Der Scanner liest versteckte Ordner nicht; der
+//     Hausmeister leert den Papierkorb nach kodieren.papierkorb_tage —
+//     nur die vermerkte Datei (Grösse und Zeit).
 //     „fassung": die neue Datei „Name - HEVC.mkv" daneben, gleich am
 //     selben Titel eingetragen; ein Durchlauf der Bibliothek bestätigt sie
 //     als zweite Fassung (scan: gleicher Titel nach dem Namen).
@@ -58,7 +67,7 @@ import (
 // aus einem eigenen Zweig).
 var (
 	kodierBraucht    = kodieren.BrauchtNeukodieren
-	kodierPruefen    = kodieren.Pruefen
+	kodierPruefen    = kodieren.PruefenMitQuelle
 	kodierErkennen   = kodieren.Erkennen
 	kodierWaehlen    = kodieren.Waehlen
 	kodierBildLesen  = kodieren.BildLesen
@@ -79,6 +88,9 @@ const (
 	kodierPrueffehlerText  = "die neue datei hat die prüfung nicht bestanden: {grund} – das original bleibt unverändert"
 	kodierKeinNameText     = "Für die neue Datei ist kein freier Name zu finden."
 	kodierKeinKodiererText = "Auf dem NAS ist kein Kodierer für {codec} zu finden."
+	kodierAbgebrochenText  = "Der Auftrag wurde inzwischen abgebrochen – nichts ausgetauscht."
+	kodierZielBelegtText   = "Am Ziel liegt inzwischen schon eine Datei – nichts ausgetauscht."
+	kodierTmpWegText       = "Die vorläufige Datei wurde verändert oder entfernt – nichts ausgetauscht."
 )
 
 // kodierFehlerText macht aus einem Fehler den Text, der beim Auftrag
@@ -218,32 +230,182 @@ func (s *Server) kodierWerkzeuge() kodieren.Werkzeuge {
 		VAAPIGeraet: umgebung.Wert("BOBCINE_VAAPI_GERAET")}
 }
 
-// kodierVermerk: Datei im Datenordner, die die vorläufige MKV eines
-// Auftrags nennt, solange sie im Medienordner liegt.
+// kodierVermerk: Datei im Datenordner, die nennt, was ein Auftrag gerade
+// im Medienordner angelegt oder verschoben hat — damit der Start nach
+// einem Absturz aufräumen und zurückrollen kann (kodierVerwaisteAufraeumen).
 func (s *Server) kodierVermerk(id string) string {
 	return strings.TrimSuffix(s.kodierEingang(id), ".mkv") + ".offen"
 }
 
-// kodierVerwaisteAufraeumen: Brach Bobcine mitten im Austausch ab, liegt
-// die vorläufige MKV noch im Medienordner — weg damit, nie etwas anderes.
-func (s *Server) kodierVerwaisteAufraeumen() {
-	vermerke, _ := filepath.Glob(filepath.Join(filepath.Dir(s.kodierEingang("x")), "*.offen"))
-	for _, v := range vermerke {
-		if b, err := os.ReadFile(v); err == nil {
-			for _, z := range strings.Split(string(b), "\n") {
-				if z = strings.TrimSpace(z); z != "" && filepath.IsAbs(z) && umpacken.IstTemp(z) {
-					_ = os.Remove(z)
-				}
+// kodierVermerkDaten: was im Vermerk steht. Jede Zeile „Schlüssel<TAB>Wert";
+// eine Zeile ohne Tab ist die vorläufige Datei (ältere Form).
+type kodierVermerkDaten struct {
+	tmp      string // die vorläufige MKV (eindeutig je Auftrag)
+	original string // das Original
+	korb     string // wohin das Original im Papierkorb kommt
+	ziel     string // wohin die neue Datei kommt
+	datei    string // Kennung der Datei in der Datenbank
+	neuGr    int64  // Grösse der neuen Datei (erkennen nach dem Umbenennen)
+	neuZeit  int64  // Änderungszeit der neuen Datei, ns
+}
+
+func (v kodierVermerkDaten) text() string {
+	var b strings.Builder
+	fmt.Fprintf(&b, "tmp\t%s\n", v.tmp)
+	if v.korb != "" {
+		fmt.Fprintf(&b, "original\t%s\nkorb\t%s\nziel\t%s\ndatei\t%s\nneu\t%d\t%d\n",
+			v.original, v.korb, v.ziel, v.datei, v.neuGr, v.neuZeit)
+	}
+	return b.String()
+}
+
+func kodierVermerkLesen(roh string) kodierVermerkDaten {
+	var v kodierVermerkDaten
+	for _, z := range strings.Split(roh, "\n") {
+		z = strings.TrimRight(z, "\r")
+		k, wert, mitTab := strings.Cut(z, "\t")
+		if !mitTab {
+			if z = strings.TrimSpace(z); z != "" && v.tmp == "" {
+				v.tmp = z
 			}
+			continue
 		}
-		_ = os.Remove(v)
+		switch k {
+		case "tmp":
+			v.tmp = wert
+		case "original":
+			v.original = wert
+		case "korb":
+			v.korb = wert
+		case "ziel":
+			v.ziel = wert
+		case "datei":
+			v.datei = wert
+		case "neu":
+			gr, zeit, _ := strings.Cut(wert, "\t")
+			v.neuGr, _ = strconv.ParseInt(gr, 10, 64)
+			v.neuZeit, _ = strconv.ParseInt(zeit, 10, 64)
+		}
+	}
+	return v
+}
+
+// kodierVermerkSchreiben schreibt den Vermerk atomar (temporäre Datei,
+// umbenennen) — ein halber Vermerk nach einem Stromausfall wäre schlimmer
+// als keiner.
+func (s *Server) kodierVermerkSchreiben(id string, v kodierVermerkDaten) error {
+	p := s.kodierVermerk(id)
+	if err := os.MkdirAll(filepath.Dir(p), 0o700); err != nil {
+		return err
+	}
+	tmp := p + ".neu"
+	f, err := os.OpenFile(tmp, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o600)
+	if err != nil {
+		return err
+	}
+	if _, err := f.WriteString(v.text()); err != nil {
+		f.Close()
+		return err
+	}
+	if err := f.Sync(); err != nil {
+		f.Close()
+		return err
+	}
+	if err := f.Close(); err != nil {
+		return err
+	}
+	return os.Rename(tmp, p)
+}
+
+// gleicheDatei: Ist unter pfad (ohne Verweise zu folgen) noch die Datei
+// mit dieser Grösse und Änderungszeit (ns)?
+func gleicheDatei(pfad string, groesse, zeitNs int64) bool {
+	info, err := os.Lstat(pfad)
+	return err == nil && info.Mode().IsRegular() && info.Size() == groesse && info.ModTime().UnixNano() == zeitNs
+}
+
+func gibtEsDatei(p string) bool {
+	_, err := os.Lstat(p)
+	return err == nil
+}
+
+// kodierVerwaisteAufraeumen: Brach Bobcine mitten im Austausch ab, liegen
+// Reste im Medienordner. Beim Start (New):
+//   - Die vorläufige MKV des Auftrags weg (ihr Name gehört nur ihm).
+//   - Stand der Austausch schon im Vermerk (Original → Papierkorb, neue
+//     Datei → Ziel): Ist er durch — die Datenbank nennt das Ziel, oder die
+//     neue, geprüfte Datei liegt schon am Platz des Originals —, kommt das
+//     Original in die Liste des Papierkorbs. Sonst zurückrollen: das
+//     Original an seinen Platz, wenn dort nichts liegt; die neue Datei am
+//     Ziel nur löschen, wenn das Original wieder da ist.
+func (s *Server) kodierVerwaisteAufraeumen() {
+	ctx := context.Background()
+	vermerke, _ := filepath.Glob(filepath.Join(filepath.Dir(s.kodierEingang("x")), "*.offen"))
+	for _, p := range vermerke {
+		b, err := os.ReadFile(p)
+		if err != nil {
+			continue
+		}
+		id := strings.TrimSuffix(filepath.Base(p), ".offen")
+		v := kodierVermerkLesen(string(b))
+		if v.korb != "" && filepath.IsAbs(v.korb) && filepath.IsAbs(v.original) && filepath.IsAbs(v.ziel) && imPapierkorb(v.korb) {
+			s.kodierAustauschNachholen(ctx, id, v)
+		}
+		if v.tmp != "" && filepath.IsAbs(v.tmp) && umpacken.IstTemp(v.tmp) {
+			_ = os.Remove(v.tmp)
+		}
+		_ = os.Remove(p)
 	}
 }
+
+// kodierAustauschNachholen: siehe kodierVerwaisteAufraeumen.
+func (s *Server) kodierAustauschNachholen(ctx context.Context, id string, v kodierVermerkDaten) {
+	neuAmZiel := gleicheDatei(v.ziel, v.neuGr, v.neuZeit)
+	durch := false
+	if neuAmZiel {
+		if v.ziel == v.original {
+			durch = true // die neue Datei steht schon am Platz des Originals
+		} else if s.st != nil {
+			if f, err := s.st.File(ctx, v.datei); err == nil && f.Path == v.ziel {
+				durch = true
+			}
+		}
+	}
+	jetzt := s.kodierJetzt()
+	if durch {
+		if gibtEsDatei(v.korb) {
+			s.kodierPapierkorbVermerken(v.korb)
+		}
+		if s.st != nil {
+			_, _ = s.st.KodierUebergang(ctx, id, "", []string{store.KodierPruefen, store.KodierFertig}, store.KodierFertig, "", jetzt)
+			s.st.Log(ctx, "info", "umwandlung", "Neu kodieren: ein unterbrochener Austausch wurde beim Start abgeschlossen")
+		}
+		return
+	}
+	if !gibtEsDatei(v.original) && gibtEsDatei(v.korb) {
+		_ = os.Rename(v.korb, v.original)
+		_ = os.Remove(filepath.Dir(v.korb)) // nur, wenn leer
+	}
+	if v.ziel != v.original && neuAmZiel && gibtEsDatei(v.original) && !gibtEsDatei(v.korb) {
+		_ = os.Remove(v.ziel)
+	}
+	if s.st != nil {
+		// Zurück auf „pruefen": der Start setzt ihn dann in die Warteschlange.
+		_, _ = s.st.KodierUebergang(ctx, id, "", []string{store.KodierFertig}, store.KodierPruefen, "", jetzt)
+		s.st.Log(ctx, "warn", "umwandlung", "Neu kodieren: ein unterbrochener Austausch wurde beim Start zurückgerollt")
+	}
+}
+
+// errKodierAbgebrochen: Der Auftrag wurde abgebrochen (oder gehört nicht
+// mehr diesem Helfer), bevor ausgetauscht wurde — nichts verändert.
+var errKodierAbgebrochen = &apiFehler{status: http.StatusConflict, text: kodierAbgebrochenText}
 
 // kodierFertig: der Helfer meldet „fertig" — prüfen und austauschen.
 func (s *Server) kodierFertig(ctx context.Context, a *store.KodierAuftrag, helferID string, in helferapi.FertigAnfrage) error {
 	jetzt := s.kodierJetzt()
-	if okStatus, err := s.st.KodierStatus(ctx, a.ID, helferID, store.KodierPruefen, "", jetzt); err != nil || !okStatus {
+	// Nur aus einem laufenden Zustand: Ein zweites „fertig" gleichzeitig
+	// findet den Auftrag schon in „pruefen" und läuft nicht los.
+	if okStatus, err := s.st.KodierUebergang(ctx, a.ID, helferID, store.KodierHelferLaufend, store.KodierPruefen, "", jetzt); err != nil || !okStatus {
 		if err == nil {
 			err = &apiFehler{status: http.StatusConflict, text: helferNichtMehrText}
 		}
@@ -251,6 +413,10 @@ func (s *Server) kodierFertig(ctx context.Context, a *store.KodierAuftrag, helfe
 	}
 	eingang := s.kodierEingang(a.ID)
 	scheitern := func(err error) error {
+		if errors.Is(err, errKodierAbgebrochen) {
+			s.kodierEingangWeg(a.ID)
+			return err
+		}
 		_, _ = s.st.KodierStatus(ctx, a.ID, helferID, store.KodierFehler, kodierFehlerText(err), s.kodierJetzt())
 		s.kodierEingangWeg(a.ID)
 		s.st.Log(ctx, "error", "umwandlung", "Neu kodieren gescheitert: "+stream.Bereinigt(fehlerTextVon(err)))
@@ -273,35 +439,46 @@ func (s *Server) kodierFertig(ctx context.Context, a *store.KodierAuftrag, helfe
 	if err != nil {
 		return scheitern(err)
 	}
-	ziel, err := s.kodierZielName(ctx, f, a.Ziel, a.Original)
-	if err != nil {
-		return scheitern(err)
-	}
-	tmp := umpacken.Temp(ziel)
+	// Die vorläufige Datei trägt die Kennung des Auftrags: Kein anderer
+	// Auftrag (gleicher Stamm, anderes Format) und kein Umpacken benutzt
+	// denselben Namen. Ein Rest unter diesem Namen stammt von einem
+	// früheren Versuch desselben Auftrags.
+	tmp := umpacken.TempFuer(f.Path, a.ID)
 	_ = os.Remove(tmp)
-	if err := os.WriteFile(s.kodierVermerk(a.ID), []byte(tmp+"\n"), 0o600); err != nil {
+	if err := s.kodierVermerkSchreiben(a.ID, kodierVermerkDaten{tmp: tmp}); err != nil {
 		return scheitern(err)
 	}
 	defer os.Remove(s.kodierVermerk(a.ID))
-	defer os.Remove(tmp) // nach dem Austausch gibt es sie unter diesem Namen nicht mehr
-	if err := dateiVerschieben(eingang, tmp); err != nil {
+	if err := dateiAblegen(eingang, tmp); err != nil {
 		if pe := (*os.PathError)(nil); errors.As(err, &pe) {
 			err = ordnerFehler(err)
 		}
 		return scheitern(err)
 	}
 	s.kodierEingangWeg(a.ID)
+	eigen, err := os.Lstat(tmp)
+	if err != nil {
+		return scheitern(err)
+	}
+	defer eigeneWeg(tmp, eigen) // nach dem Austausch gibt es sie unter diesem Namen nicht mehr
 
 	// Nie neben Umpacken, Scheiben oder dem NAS-Kodieren.
 	if !sperreMitKontext(ctx, &schwerMu) {
 		return context.Canceled // Bobcine fährt herunter: der Neustart setzt zurück
 	}
 	defer schwerMu.Unlock()
-	err = s.kodierEinsetzen(ctx, a, helferID, f, plan, tmp, ziel, in.Verfahren, in.Sekunden)
+	err = s.kodierEinsetzen(ctx, a, helferID, f, plan, tmp, eigen, in.Verfahren, in.Sekunden)
 	if err != nil && !errors.Is(err, context.Canceled) {
 		return scheitern(err)
 	}
 	return err
+}
+
+// eigeneWeg löscht pfad nur, wenn dort noch die eigene Datei liegt.
+func eigeneWeg(pfad string, eigen os.FileInfo) {
+	if info, err := os.Lstat(pfad); err == nil && os.SameFile(info, eigen) {
+		_ = os.Remove(pfad)
+	}
 }
 
 // sperreMitKontext wartet auf m, bis ctx endet. false: nicht bekommen.
@@ -335,11 +512,23 @@ func sha256Von(pfad string) (string, int64, error) {
 	return hex.EncodeToString(h.Sum(nil)), n, nil
 }
 
-// dateiVerschieben: umbenennen, auf ein anderes Volume kopieren.
-func dateiVerschieben(von, nach string) error {
-	err := os.Rename(von, nach)
-	if err == nil || !errors.Is(err, syscall.EXDEV) {
+// dateiAblegen legt von unter dem Namen nach ab — nur, wenn dort nichts
+// liegt (nie überschreiben): als harter Verweis und dann von weg, auf
+// einem anderen Volume als Kopie (O_EXCL). Kennt das Dateisystem keine
+// Verweise, umbenennen, wenn der Name frei ist.
+func dateiAblegen(von, nach string) error {
+	err := os.Link(von, nach)
+	if err == nil {
+		return os.Remove(von)
+	}
+	if errors.Is(err, os.ErrExist) {
 		return err
+	}
+	if !errors.Is(err, syscall.EXDEV) {
+		if gibtEsDatei(nach) {
+			return os.ErrExist
+		}
+		return os.Rename(von, nach)
 	}
 	info, err := os.Stat(von)
 	if err != nil {
@@ -353,7 +542,7 @@ func dateiVerschieben(von, nach string) error {
 		return err
 	}
 	defer q.Close()
-	z, err := os.OpenFile(nach, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o644)
+	z, err := os.OpenFile(nach, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o644)
 	if err != nil {
 		return err
 	}
@@ -372,6 +561,23 @@ func dateiVerschieben(von, nach string) error {
 		return err
 	}
 	return os.Remove(von)
+}
+
+// umbenennenWennFrei: von nach nach, aber nie über eine Datei, die dort
+// schon liegt (harter Verweis, dann von weg; ohne Verweise: umbenennen,
+// wenn der Name frei ist). Beides im selben Ordner.
+func umbenennenWennFrei(von, nach string) error {
+	err := os.Link(von, nach)
+	if err == nil {
+		return os.Remove(von)
+	}
+	if errors.Is(err, os.ErrExist) {
+		return err
+	}
+	if gibtEsDatei(nach) {
+		return os.ErrExist
+	}
+	return os.Rename(von, nach)
 }
 
 // zielZeichen: „HEVC" oder „H264" im Namen der neuen Datei.
@@ -432,17 +638,21 @@ func gleicherFilm(a, b scan.Guess) bool {
 		a.SeasonNo == b.SeasonNo && a.EpisodeNo == b.EpisodeNo && a.Edition == b.Edition
 }
 
-// kodierEinsetzen: die fertige MKV (tmp) prüfen und austauschen. Der
-// Aufrufer hält schwerMu. Zurück kommt nil, context.Canceled (nichts
-// verändert) oder ein Fehler (nichts verändert).
+// kodierEinsetzen: die fertige MKV (tmp, die eigene Datei eigen) prüfen
+// und austauschen. Der Aufrufer hält schwerMu; der Auftrag steht auf
+// „pruefen". Den Namen der neuen Datei erst hier wählen: Zwei Aufträge
+// mit demselben Ziel (Film.avi und Film.mp4 → Film.mkv) laufen unter
+// schwerMu nacheinander, der zweite bekommt einen freien Namen. Zurück
+// kommt nil, context.Canceled (nichts verändert) oder ein Fehler (nichts
+// verändert; bei errKodierAbgebrochen steht der Zustand schon).
 func (s *Server) kodierEinsetzen(ctx context.Context, a *store.KodierAuftrag, helferID string, f *store.MediaFile,
-	plan *kodierPlan, tmp, ziel, verfahren string, sekunden int) error {
+	plan *kodierPlan, tmp string, eigen os.FileInfo, verfahren string, sekunden int) error {
 	// Die neue Datei bekommt die Rechte des Originals: Auf einem NAS liest
 	// oft eine eigene Gruppe die Medienordner (Freigabe, andere Programme);
 	// eine Datei mit 0600 sähe dort niemand mehr.
 	rechteWieOriginal(tmp, f.Path)
 	kctx, kab := context.WithTimeout(ctx, 15*time.Minute)
-	err := kodierPruefen(kctx, s.kodierWerkzeuge(), plan.spuren, a.Ziel, plan.dauerMS, tmp)
+	err := kodierPruefen(kctx, s.kodierWerkzeuge(), plan.spuren, a.Ziel, plan.dauerMS, f.Path, tmp)
 	kab()
 	if err != nil {
 		if ctx.Err() != nil {
@@ -455,13 +665,24 @@ func (s *Server) kodierEinsetzen(ctx context.Context, a *store.KodierAuftrag, he
 		}
 		return &apiFehler{status: http.StatusInternalServerError, text: kodierPrueffehlerText, werte: []any{"grund", grund}}
 	}
+	// Nach dem Prüfen (Chmod ändert die Zeit nicht, aber sicher ist sicher):
+	// die eigene Datei, wie sie jetzt dasteht.
+	if info, err := os.Lstat(tmp); err != nil || !os.SameFile(info, eigen) {
+		return &apiFehler{status: http.StatusConflict, text: kodierTmpWegText}
+	} else {
+		eigen = info
+	}
+	ziel, err := s.kodierZielName(ctx, f, a.Ziel, a.Original)
+	if err != nil {
+		return err
+	}
 	neu := s.mkvMessen(ctx, tmp, ziel)
 	var beiseite string
 	var neueDatei *store.MediaFile
 	gelaufen := false
 	s.Nacheinander(ctx, func(bg context.Context) {
 		gelaufen = true
-		beiseite, neueDatei, err = s.kodierAustauschen(bg, a, tmp, ziel, neu)
+		beiseite, neueDatei, err = s.kodierAustauschen(bg, a, helferID, tmp, eigen, ziel, neu)
 	})
 	if !gelaufen {
 		return context.Canceled
@@ -469,8 +690,6 @@ func (s *Server) kodierEinsetzen(ctx context.Context, a *store.KodierAuftrag, he
 	if err != nil {
 		return err
 	}
-	jetzt := s.kodierJetzt()
-	_, _ = s.st.KodierStatus(ctx, a.ID, helferID, store.KodierFertig, "", jetzt)
 	if v := helferName(verfahren); v != "" && len(v) <= 20 {
 		_ = s.st.KodierVerfahren(ctx, a.ID, v)
 	}
@@ -499,55 +718,103 @@ func (s *Server) kodierEinsetzen(ctx context.Context, a *store.KodierAuftrag, he
 	return nil
 }
 
+// kodierPapierkorbName: wohin das Original im Papierkorb kommt. Der Name
+// trägt die Kennung des Auftrags und wird nie wiederverwendet — sonst
+// hielte der Papierkorb ein späteres Original für das frühere und löschte
+// es zu früh.
+func kodierPapierkorbName(korb, pfad, kennung string) (string, error) {
+	endung := filepath.Ext(pfad)
+	stamm := strings.TrimSuffix(filepath.Base(pfad), endung)
+	stamm = aufBytesKuerzen(stamm, maxNamenBytes-len(endung)-len(kennung)-len(". (1000)"))
+	ziel := filepath.Join(korb, stamm+"."+kennung+endung)
+	for n := 2; n <= 1000; n++ {
+		_, err := os.Lstat(ziel)
+		if errors.Is(err, os.ErrNotExist) {
+			return ziel, nil
+		}
+		if err != nil {
+			return "", err
+		}
+		ziel = filepath.Join(korb, fmt.Sprintf("%s.%s (%d)%s", stamm, kennung, n, endung))
+	}
+	return "", errors.New("kein freier name im papierkorb")
+}
+
 // kodierAustauschen: unter der Arbeitssperre, nach einer letzten Prüfung
-// der Datei. Zurück kommen der Ort des Originals im Papierkorb
-// („ersetzen") und die neue Datei, wie sie in der Datenbank steht.
-func (s *Server) kodierAustauschen(ctx context.Context, a *store.KodierAuftrag, tmp, ziel string,
-	neu *store.MediaFile) (string, *store.MediaFile, error) {
+// der Datei, der vorläufigen Datei und des Auftrags. Zurück kommen der Ort
+// des Originals im Papierkorb („ersetzen") und die neue Datei, wie sie in
+// der Datenbank steht.
+func (s *Server) kodierAustauschen(ctx context.Context, a *store.KodierAuftrag, helferID, tmp string, eigen os.FileInfo,
+	ziel string, neu *store.MediaFile) (string, *store.MediaFile, error) {
 	f, err := s.kodierDateiUnveraendert(ctx, a)
 	if err != nil {
 		return "", nil, err
 	}
-	if ziel != f.Path {
-		// Nicht überschreiben, falls inzwischen jemand eine Datei dorthin gelegt hat.
-		if _, err := os.Lstat(ziel); err == nil {
-			return "", nil, &apiFehler{status: http.StatusConflict, text: "dort liegt schon eine datei „{name}“ – schon umgewandelt?",
-				werte: []any{"name", filepath.Base(ziel)}}
-		}
+	if ziel != f.Path && gibtEsDatei(ziel) {
+		// Nicht überschreiben, falls inzwischen jemand eine Datei dorthin
+		// gelegt hat. Der Name geht weder an den Helfer noch ins Protokoll.
+		return "", nil, &apiFehler{status: http.StatusConflict, text: kodierZielBelegtText}
 	}
+	if info, err := os.Lstat(tmp); err != nil || !os.SameFile(info, eigen) {
+		return "", nil, &apiFehler{status: http.StatusConflict, text: kodierTmpWegText}
+	}
+	// Noch gewollt? In einem Schritt von „pruefen" auf „fertig": Ein
+	// Abbrechen in der Verwaltung ab jetzt findet ihn erledigt. War er
+	// schon abgebrochen, wird nichts geschrieben.
+	ok, err := s.st.KodierUebergang(ctx, a.ID, helferID, []string{store.KodierPruefen}, store.KodierFertig, "", s.kodierJetzt())
+	if err != nil {
+		return "", nil, err
+	}
+	if !ok {
+		return "", nil, errKodierAbgebrochen
+	}
+	misslungen := func(err error) error {
+		_, _ = s.st.KodierUebergang(ctx, a.ID, helferID, []string{store.KodierFertig}, store.KodierFehler,
+			kodierFehlerText(err), s.kodierJetzt())
+		return err
+	}
+
 	if a.Original == "fassung" {
-		if err := os.Rename(tmp, ziel); err != nil {
-			return "", nil, ordnerFehler(err)
+		if err := umbenennenWennFrei(tmp, ziel); err != nil {
+			if errors.Is(err, os.ErrExist) {
+				return "", nil, misslungen(&apiFehler{status: http.StatusConflict, text: kodierZielBelegtText})
+			}
+			return "", nil, misslungen(ordnerFehler(err))
 		}
 		info, err := os.Stat(ziel)
 		if err != nil {
 			_ = os.Remove(ziel)
-			return "", nil, err
+			return "", nil, misslungen(err)
 		}
 		neu.ID, neu.ItemID, neu.PartNo, neu.Edition = "", f.ItemID, f.PartNo, f.Edition
 		neu.SizeBytes, neu.MTime = info.Size(), info.ModTime().Unix()
 		if err := s.st.UpsertFile(ctx, neu); err != nil {
 			_ = os.Remove(ziel)
-			return "", nil, err
+			return "", nil, misslungen(err)
 		}
 		return "", neu, nil
 	}
 
 	ordner := filepath.Join(filepath.Dir(f.Path), kodierPapierkorb)
 	if err := os.MkdirAll(ordner, 0o755); err != nil {
-		return "", nil, ordnerFehler(err)
+		return "", nil, misslungen(ordnerFehler(err))
 	}
-	beiseite, err := beiseiteName(ordner, filepath.Dir(f.Path), f.Path)
+	beiseite, err := kodierPapierkorbName(ordner, f.Path, a.ID)
 	if err != nil {
 		_ = os.Remove(ordner) // nur, wenn leer
-		return "", nil, ordnerFehler(err)
+		return "", nil, misslungen(ordnerFehler(err))
 	}
-	// Zurückrollen: Original an seinen Platz, neue Datei weg.
+	// Vor dem ersten Umbenennen festhalten, was geschieht: Bricht Bobcine
+	// mittendrin ab, rollt der Start zurück oder schliesst ab.
+	if err := s.kodierVermerkSchreiben(a.ID, kodierVermerkDaten{tmp: tmp, original: f.Path, korb: beiseite,
+		ziel: ziel, datei: f.ID, neuGr: eigen.Size(), neuZeit: eigen.ModTime().UnixNano()}); err != nil {
+		_ = os.Remove(ordner)
+		return "", nil, misslungen(err)
+	}
+	// Zurückrollen: Original an seinen Platz, neue Datei zurück nach tmp.
 	zurueck := func() bool {
-		if ziel == f.Path {
-			_ = os.Rename(f.Path, tmp)
-		} else {
-			_ = os.Remove(ziel)
+		if info, err := os.Lstat(ziel); err == nil && os.SameFile(info, eigen) {
+			_ = os.Rename(ziel, tmp)
 		}
 		e := os.Rename(beiseite, f.Path)
 		_ = os.Remove(ordner)
@@ -557,40 +824,43 @@ func (s *Server) kodierAustauschen(ctx context.Context, a *store.KodierAuftrag, 
 		// Das Original ist schon eine MKV: erst beiseite, dann an seinen Platz.
 		if err := os.Rename(f.Path, beiseite); err != nil {
 			_ = os.Remove(ordner)
-			return "", nil, ordnerFehler(err)
+			return "", nil, misslungen(ordnerFehler(err))
 		}
-		if err := os.Rename(tmp, ziel); err != nil {
+		if err := umbenennenWennFrei(tmp, ziel); err != nil {
 			_ = os.Rename(beiseite, f.Path)
 			_ = os.Remove(ordner)
-			return "", nil, ordnerFehler(err)
+			return "", nil, misslungen(ordnerFehler(err))
 		}
 	} else {
-		if err := os.Rename(tmp, ziel); err != nil {
+		if err := umbenennenWennFrei(tmp, ziel); err != nil {
 			_ = os.Remove(ordner)
-			return "", nil, ordnerFehler(err)
+			if errors.Is(err, os.ErrExist) {
+				return "", nil, misslungen(&apiFehler{status: http.StatusConflict, text: kodierZielBelegtText})
+			}
+			return "", nil, misslungen(ordnerFehler(err))
 		}
 		if err := os.Rename(f.Path, beiseite); err != nil {
-			_ = os.Remove(ziel)
+			_ = os.Rename(ziel, tmp)
 			_ = os.Remove(ordner)
-			return "", nil, ordnerFehler(err)
+			return "", nil, misslungen(ordnerFehler(err))
 		}
 	}
 	info, err := os.Stat(ziel)
 	if err != nil {
 		zurueck()
-		return "", nil, err
+		return "", nil, misslungen(err)
 	}
 	neu.SizeBytes, neu.MTime = info.Size(), info.ModTime().Unix()
 	if err := s.st.DateiUmhaengen(ctx, f.ID, f.Path, neu); err != nil {
 		if !zurueck() {
 			// Dann bleibt die neue Datei — sie ist der ganze Film; der
 			// nächste Durchlauf nimmt sie auf.
-			return "", nil, fmt.Errorf("datenbank: %v — das original liegt in %s", err, kodierPapierkorb)
+			return "", nil, misslungen(fmt.Errorf("datenbank: %v — das original liegt in %s", err, kodierPapierkorb))
 		}
 		if errors.Is(err, store.ErrDateiVeraendert) {
-			return "", nil, &apiFehler{status: http.StatusConflict, text: kodierVeraendertText}
+			return "", nil, misslungen(&apiFehler{status: http.StatusConflict, text: kodierVeraendertText})
 		}
-		return "", nil, err
+		return "", nil, misslungen(err)
 	}
 	neu.ID, neu.ItemID = f.ID, f.ItemID
 	return beiseite, neu, nil
@@ -695,7 +965,8 @@ func dauerText(sek int) string {
 
 // ---------------------------------------------------------------- Papierkorb
 
-// kodierPapierkorbListe: was im Papierkorb liegt, je Zeile „Unix-Zeit<TAB>Pfad".
+// kodierPapierkorbListe: was im Papierkorb liegt, je Zeile
+// „Unix-Zeit<TAB>Pfad<TAB>Grösse<TAB>Änderungszeit in ns".
 func (s *Server) kodierPapierkorbListe() string {
 	basis := s.dataDir
 	if basis == "" {
@@ -704,8 +975,14 @@ func (s *Server) kodierPapierkorbListe() string {
 	return filepath.Join(basis, "kodieren-papierkorb.liste")
 }
 
+// kodierPapierkorbVermerken trägt ein Original im Papierkorb ein — mit
+// Grösse und Änderungszeit: Gelöscht wird später nur genau diese Datei.
 func (s *Server) kodierPapierkorbVermerken(pfad string) {
 	if pfad == "" {
+		return
+	}
+	info, err := os.Lstat(pfad)
+	if err != nil || !info.Mode().IsRegular() {
 		return
 	}
 	k := &s.kodier
@@ -716,7 +993,7 @@ func (s *Server) kodierPapierkorbVermerken(pfad string) {
 		return
 	}
 	defer f.Close()
-	fmt.Fprintf(f, "%d\t%s\n", s.kodierJetzt(), pfad)
+	fmt.Fprintf(f, "%d\t%s\t%d\t%d\n", s.kodierJetzt(), pfad, info.Size(), info.ModTime().UnixNano())
 }
 
 // imPapierkorb: liegt pfad wirklich in einem Papierkorb-Ordner?
@@ -725,7 +1002,10 @@ func imPapierkorb(pfad string) bool {
 }
 
 // kodierPapierkorbLeeren löscht, was länger als papierkorbTage im
-// Papierkorb liegt (Hausmeister). Leere Papierkorb-Ordner verschwinden.
+// Papierkorb liegt (Hausmeister). Steht ein Pfad mehrmals in der Liste,
+// zählt nur der jüngste Eintrag; und gelöscht wird nur, wenn dort noch
+// dieselbe Datei liegt (Grösse und Änderungszeit). Leere Papierkorb-Ordner
+// verschwinden.
 func (s *Server) kodierPapierkorbLeeren(ctx context.Context) int {
 	tage := s.kodierEinstellungen(ctx).PapierkorbTage
 	grenze := s.kodierJetzt() - int64(tage)*86400
@@ -736,26 +1016,58 @@ func (s *Server) kodierPapierkorbLeeren(ctx context.Context) int {
 	if err != nil {
 		return 0
 	}
-	var bleibt []string
-	n := 0
+	type eintrag struct {
+		zeile      string
+		zeit       int64
+		pfad       string
+		gr, zeitNs int64
+		mitDatei   bool
+	}
+	var liste []eintrag
+	juengster := map[string]int64{}
 	for _, z := range strings.Split(string(b), "\n") {
-		zeit, pfad, ok := strings.Cut(strings.TrimSpace(z), "\t")
-		t, err := strconv.ParseInt(zeit, 10, 64)
-		if !ok || err != nil || !imPapierkorb(pfad) {
+		teile := strings.Split(strings.TrimSpace(z), "\t")
+		if len(teile) < 2 {
 			continue
 		}
-		if t > grenze {
-			bleibt = append(bleibt, z)
+		t, err := strconv.ParseInt(teile[0], 10, 64)
+		if err != nil || !imPapierkorb(teile[1]) {
 			continue
 		}
-		if err := os.Remove(pfad); err == nil || errors.Is(err, os.ErrNotExist) {
+		e := eintrag{zeile: strings.TrimSpace(z), zeit: t, pfad: teile[1]}
+		if len(teile) >= 4 {
+			gr, e1 := strconv.ParseInt(teile[2], 10, 64)
+			ns, e2 := strconv.ParseInt(teile[3], 10, 64)
+			e.gr, e.zeitNs, e.mitDatei = gr, ns, e1 == nil && e2 == nil
+		}
+		liste = append(liste, e)
+		if t >= juengster[e.pfad] {
+			juengster[e.pfad] = t
+		}
+	}
+	var bleibt []string
+	erledigt := map[string]bool{}
+	n := 0
+	for _, e := range liste {
+		if e.zeit != juengster[e.pfad] || erledigt[e.pfad] {
+			continue // ein älterer Eintrag für denselben Namen: nicht mehr gültig
+		}
+		erledigt[e.pfad] = true
+		if e.zeit > grenze {
+			bleibt = append(bleibt, e.zeile)
+			continue
+		}
+		if e.mitDatei && !gleicheDatei(e.pfad, e.gr, e.zeitNs) {
+			continue // dort liegt nicht mehr das vermerkte Original
+		}
+		if err := os.Remove(e.pfad); err == nil || errors.Is(err, os.ErrNotExist) {
 			if err == nil {
 				n++
 			}
-			_ = os.Remove(filepath.Dir(pfad)) // nur, wenn leer
+			_ = os.Remove(filepath.Dir(e.pfad)) // nur, wenn leer
 			continue
 		}
-		bleibt = append(bleibt, z) // Platte weg, keine Rechte: später noch einmal
+		bleibt = append(bleibt, e.zeile) // Platte weg, keine Rechte: später noch einmal
 	}
 	neu := strings.Join(bleibt, "\n")
 	if neu != "" {
@@ -826,6 +1138,9 @@ func (s *Server) kodierFristen() {
 // Herunterfahren geprüft oder vom NAS gerechnet wurde, kommt zurück in die
 // Warteschlange; die Leases der Helfer laufen weiter.
 func (s *Server) kodierenEinrichten(ctx context.Context) {
+	// Während Bobcine stand, konnte kein Helfer einen Puls loswerden: Jede
+	// laufende Lease bekommt zuerst eine frische Frist.
+	_ = s.st.KodierLeasesErneuern(ctx, s.kodierJetzt()+helferapi.LeaseSek)
 	ids, err := s.st.KodierNachNeustart(ctx, kodierNeustartText, kodierZuOftText, s.kodierJetzt())
 	if err == nil {
 		for _, id := range ids {

@@ -326,3 +326,37 @@ func TestDateienMitBildcodecUndListe(t *testing.T) {
 		t.Fatalf("%+v %v", l, err)
 	}
 }
+
+// Übergänge nur aus den erlaubten Zuständen: Zweimal „fertig" läuft nicht
+// zweimal los, Abbrechen während der Prüfung hält den Austausch auf.
+func TestKodierUebergang(t *testing.T) {
+	s := testStore(t)
+	ctx := t.Context()
+	lib, _ := s.CreateLibrary(ctx, "Filme", "movie", "/m", "de")
+	a := kodierAuftragFuer(kodierDatei(t, s, lib, "Alt", "mpeg4"), lib.ID)
+	_, _ = s.KodierEinreihen(ctx, a)
+	_, _ = s.KodierVergeben(ctx, "h1", 10, 130, nil)
+	if ok, _ := s.KodierUebergang(ctx, a.ID, "h2", KodierHelferLaufend, KodierPruefen, "", 20); ok {
+		t.Error("fremder Helfer")
+	}
+	if ok, _ := s.KodierUebergang(ctx, a.ID, "h1", KodierHelferLaufend, KodierPruefen, "", 20); !ok {
+		t.Fatal("pruefen")
+	}
+	if ok, _ := s.KodierUebergang(ctx, a.ID, "h1", KodierHelferLaufend, KodierPruefen, "", 21); ok {
+		t.Error("pruefen → pruefen")
+	}
+	_, _ = s.KodierStatus(ctx, a.ID, "", KodierAbgebrochen, "", 22)
+	if ok, _ := s.KodierUebergang(ctx, a.ID, "h1", []string{KodierPruefen}, KodierFertig, "", 23); ok {
+		t.Error("abgebrochen → fertig")
+	}
+	// Neustart: Leases frisch.
+	b := kodierAuftragFuer(kodierDatei(t, s, lib, "Neu", "mpeg4"), lib.ID)
+	_, _ = s.KodierEinreihen(ctx, b)
+	_, _ = s.KodierVergeben(ctx, "h1", 10, 130, nil)
+	if err := s.KodierLeasesErneuern(ctx, 500); err != nil {
+		t.Fatal(err)
+	}
+	if g, _ := s.KodierLesen(ctx, b.ID); g.LeaseBis != 500 {
+		t.Errorf("Lease %d", g.LeaseBis)
+	}
+}

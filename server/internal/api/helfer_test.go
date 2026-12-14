@@ -53,7 +53,9 @@ func kodierErsatz(t *testing.T) {
 		}
 		return false
 	}
-	kodierPruefen = func(context.Context, kodieren.Werkzeuge, []helferapi.Spur, string, int64, string) error { return nil }
+	kodierPruefen = func(context.Context, kodieren.Werkzeuge, []helferapi.Spur, string, int64, string, string) error {
+		return nil
+	}
 	t.Cleanup(func() { kodierBraucht, kodierPruefen = altB, altP })
 }
 
@@ -544,7 +546,17 @@ func TestHelferErsetzen(t *testing.T) {
 		t.Errorf("zu gross: %d", resp.StatusCode)
 	}
 	haelfte := len(daten) / 2
-	h.ergebnisHochladen(anm, a.ID, daten[:haelfte], haelfte)
+	resp, raw = h.helferDo("PUT", fmt.Sprintf(helferapi.PfadErgebnis, a.ID)+"?ab=0", daten[:haelfte], anm,
+		map[string]string{helferapi.KopfGesamt: fmt.Sprint(len(daten))})
+	if resp.StatusCode != 200 {
+		t.Fatalf("erste Hälfte: %d %s", resp.StatusCode, raw)
+	}
+	// Die Gesamtgrösse darf sich danach nicht mehr ändern.
+	resp, _ = h.helferDo("PUT", fmt.Sprintf(helferapi.PfadErgebnis, a.ID)+fmt.Sprintf("?ab=%d", haelfte), daten[haelfte:], anm,
+		map[string]string{helferapi.KopfGesamt: fmt.Sprint(len(daten) + 1)})
+	if resp.StatusCode != http.StatusConflict {
+		t.Errorf("andere Gesamtgrösse: %d", resp.StatusCode)
+	}
 	// Abgerissen und neu angesetzt: der Helfer fragt nach.
 	_, raw = h.helferDo("GET", fmt.Sprintf(helferapi.PfadErgebnis, a.ID), nil, anm, nil)
 	if !strings.Contains(string(raw), fmt.Sprintf(`"empfangen":%d`, haelfte)) {
@@ -560,9 +572,9 @@ func TestHelferErsetzen(t *testing.T) {
 		t.Fatalf("Fertig: %+v", out)
 	}
 	ziel := strings.TrimSuffix(f.Path, ".avi") + ".mkv"
-	korb := filepath.Join(filepath.Dir(f.Path), kodierPapierkorb, filepath.Base(f.Path))
-	if !gibtEs(ziel) || gibtEs(f.Path) || !gibtEs(korb) || gibtEs(umpacken.Temp(ziel)) {
-		t.Fatalf("mkv=%v avi=%v korb=%v tmp=%v", gibtEs(ziel), gibtEs(f.Path), gibtEs(korb), gibtEs(umpacken.Temp(ziel)))
+	korb := korbDatei(t, f.Path, a.ID)
+	if !gibtEs(ziel) || gibtEs(f.Path) || !gibtEs(korb) || gibtEs(umpacken.TempFuer(f.Path, a.ID)) {
+		t.Fatalf("mkv=%v avi=%v korb=%v tmp=%v", gibtEs(ziel), gibtEs(f.Path), gibtEs(korb), gibtEs(umpacken.TempFuer(f.Path, a.ID)))
 	}
 	if info, err := os.Stat(ziel); err != nil || info.Mode().Perm() != 0o640 {
 		t.Errorf("Rechte der neuen Datei: %v %v, soll 0640 wie das Original", info.Mode().Perm(), err)
@@ -872,7 +884,7 @@ func TestHelferErsetztMKV(t *testing.T) {
 	if out := h.fertig(anm, a.ID, daten, ""); out.Ergebnis != "fertig" {
 		t.Fatalf("Fertig: %+v", out)
 	}
-	korb := filepath.Join(filepath.Dir(f.Path), kodierPapierkorb, filepath.Base(f.Path))
+	korb := korbDatei(t, f.Path, a.ID)
 	if b, _ := os.ReadFile(korb); !bytes.Equal(b, original) {
 		t.Error("Original nicht im Papierkorb")
 	}
@@ -888,28 +900,7 @@ func TestHelferErsetztMKV(t *testing.T) {
 func TestNASRechnetSelbst(t *testing.T) {
 	h := kodierHarness(t)
 	_, f := kodierFilm(t, h, "Nachts", "mpeg4")
-	e1, e2, e3, e4 := kodierErkennen, kodierWaehlen, kodierBildLesen, kodierAusfuehren
-	t.Cleanup(func() { kodierErkennen, kodierWaehlen, kodierBildLesen, kodierAusfuehren = e1, e2, e3, e4 })
-	kodierErkennen = func(context.Context, kodieren.Werkzeuge) ([]helferapi.Kodierer, error) {
-		return []helferapi.Kodierer{{Verfahren: "software", Codecs: []string{"hevc", "h264"}}}, nil
-	}
-	kodierWaehlen = func(l []helferapi.Kodierer, _, _ string) (helferapi.Kodierer, bool) {
-		if len(l) == 0 {
-			return helferapi.Kodierer{}, false
-		}
-		return l[0], true
-	}
-	kodierBildLesen = func(context.Context, kodieren.Werkzeuge, string, int) (kodieren.Bild, error) {
-		return kodieren.Bild{Breite: 176, Hoehe: 144, BitTiefe: 8}, nil
-	}
-	kodierAusfuehren = func(ctx context.Context, w kodieren.Werkzeuge, e kodieren.Einstellung, _ int64, melden kodieren.Fortschritt) error {
-		melden(0.5, 1)
-		out, err := exec.CommandContext(ctx, "ffmpeg", "-loglevel", "error", "-y", "-i", e.Quelle, "-c", "copy", "-f", "matroska", e.Ziel).CombinedOutput()
-		if err != nil {
-			return fmt.Errorf("%v %s", err, out)
-		}
-		return nil
-	}
+	nasErsatz(t)
 	_ = h.st.SetSetting(t.Context(), einstKodierNAS, "immer")
 	h.kodierEinreihen(`{"fileIds":["` + f.ID + `"]}`)
 	bisWahr(t, "NAS fertig", func() bool {
@@ -947,5 +938,41 @@ func TestKodierVorschaubilderNeu(t *testing.T) {
 	h.api.kodierVorbereitetesNachziehen(alt, &store.MediaFile{ID: alt.ID, SizeBytes: 50, MTime: 9, Width: 720, Height: 576, DurationMS: 60400})
 	if b, _ := os.ReadFile(quelle); string(b) != fmt.Sprintf("%s:50:9", alt.ID) {
 		t.Errorf("gleiche Bilder: %q", b)
+	}
+}
+
+// korbDatei: das Original eines Auftrags im Papierkorb („Name.<auftrag>.avi").
+func korbDatei(t *testing.T, original, auftrag string) string {
+	t.Helper()
+	endung := filepath.Ext(original)
+	return filepath.Join(filepath.Dir(original), kodierPapierkorb,
+		strings.TrimSuffix(filepath.Base(original), endung)+"."+auftrag+endung)
+}
+
+// nasErsatz: Erkennen, Wählen, Bild lesen und Kodieren für das NAS ohne
+// echtes Neu-Kodieren (die neue Datei ist die umgepackte Quelle).
+func nasErsatz(t *testing.T) {
+	t.Helper()
+	e1, e2, e3, e4 := kodierErkennen, kodierWaehlen, kodierBildLesen, kodierAusfuehren
+	t.Cleanup(func() { kodierErkennen, kodierWaehlen, kodierBildLesen, kodierAusfuehren = e1, e2, e3, e4 })
+	kodierErkennen = func(context.Context, kodieren.Werkzeuge) ([]helferapi.Kodierer, error) {
+		return []helferapi.Kodierer{{Verfahren: "software", Codecs: []string{"hevc", "h264"}}}, nil
+	}
+	kodierWaehlen = func(l []helferapi.Kodierer, _, _ string) (helferapi.Kodierer, bool) {
+		if len(l) == 0 {
+			return helferapi.Kodierer{}, false
+		}
+		return l[0], true
+	}
+	kodierBildLesen = func(context.Context, kodieren.Werkzeuge, string, int) (kodieren.Bild, error) {
+		return kodieren.Bild{Breite: 176, Hoehe: 144, BitTiefe: 8}, nil
+	}
+	kodierAusfuehren = func(ctx context.Context, w kodieren.Werkzeuge, e kodieren.Einstellung, _ int64, melden kodieren.Fortschritt) error {
+		melden(0.5, 1)
+		out, err := exec.CommandContext(ctx, "ffmpeg", "-loglevel", "error", "-y", "-i", e.Quelle, "-c", "copy", "-f", "matroska", e.Ziel).CombinedOutput()
+		if err != nil {
+			return fmt.Errorf("%v %s", err, out)
+		}
+		return nil
 	}
 }
