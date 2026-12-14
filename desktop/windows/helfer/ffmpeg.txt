@@ -1,0 +1,27 @@
+# Bobcine — eigener Streaming-Server fürs Heimnetz.
+# Copyright (C) 2026 Die Bobcine-Autoren. Alle Rechte vorbehalten.
+# Proprietär – siehe LICENSE.
+# SPDX-License-Identifier: LicenseRef-Bobcine-Proprietary
+#
+# Welches FFmpeg der Umwandlungs-Helfer der Windows-App mitbringt
+# (ffmpeg.exe und ffprobe.exe neben bobcine-helfer.exe; laden.sh).
+#
+# FFmpeg läuft als eigenes Programm, das der Helfer aufruft — wie im
+# Docker-Abbild ein Aggregat, kein Teil von Bobcine.exe. Darum darf es eine
+# GPL-Fassung sein (mit x264/x265 und den Hardware-Kodierern NVENC, QSV,
+# AMF). Pflichten: Lizenztexte beilegen (lizenztexte/, im Installer schon
+# da) und den Quelltext genau dieser Fassung anbieten (DRITTSOFTWARE.md,
+# Abschnitt 9, offener Punkt).
+#
+# URL     ZIP-Archiv eines statischen Windows-Baus (win64, gpl), dauerhaft
+#         erreichbar (eine feste Veröffentlichung, kein „latest").
+# SHA256  Prüfsumme des Archivs.
+# QUELLEN Adresse des passenden Quelltexts (für das Angebot nach der GPL).
+#
+# Leer: Der Installer kommt ohne ffmpeg.exe/ffprobe.exe; der Helfer sucht
+# FFmpeg dann im PATH. Für eine Veröffentlichung (STRENG=1) muss es gepinnt
+# sein, sobald bobcine-helfer.exe mitkommt.
+
+URL=
+SHA256=
+QUELLEN=

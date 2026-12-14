@@ -66,6 +66,8 @@ type App struct {
 	mu    sync.Mutex
 	stand UpdateStand
 	veroe *Veroeffentlichung
+
+	helfer *HelferDienst // Umwandlungs-Helfer (helfer.go)
 }
 
 func NeueApp(host Host, ordner, lokal string) (*App, error) {
@@ -83,6 +85,7 @@ func NeueApp(host Host, ordner, lokal string) (*App, error) {
 		lokal:  lokal,
 		http:   &http.Client{Timeout: 10 * time.Second},
 		upd:    neuerAktualisierer(),
+		helfer: neuerHelferDienst(helferSystemNeu(), ordner, lokal, helferProgramm()),
 	}, nil
 }
 
@@ -266,6 +269,14 @@ func (a *App) Nachricht(quelle, roh string) {
 			return
 		}
 		a.updateUndExtern(n.Art, d.Adresse, antworte)
+	case "helferStand", "helferSetzen", "helferKoppeln", "helferAbmelden":
+		// Nur die eingebaute Seite: Die Web-App eines Servers soll nicht
+		// bestimmen, ob und für wen dieser PC rechnet.
+		if !intern {
+			antworte(nil, codeFehler{fehlerNichtErlaub})
+			return
+		}
+		a.helferNachricht(n.Art, n.Daten, antworte)
 	case "tonausgabe":
 		// Nur die Web-App eines gemerkten Servers, für ihren eigenen
 		// Ursprung — nie die eingebaute Seite, nie eine fremde.
