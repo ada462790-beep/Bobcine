@@ -271,6 +271,10 @@ func (s *Server) durchlaufGesperrt(ctx context.Context, lib store.Library, vonSe
 	// „VOB-Dateien automatisch in MKV umpacken" (vob_auto.go): nur
 	// einreihen — umgepackt wird im Hintergrund, nach diesem Durchlauf.
 	s.vobAutoEinreihen(ctx, lib.ID)
+	// „Alte Filme automatisch neu kodieren" (kodier_verwaltung.go), dazu
+	// den Papierkorb der Originale leeren und alte Aufträge löschen.
+	s.kodierAutoEinreihen(ctx, lib.ID)
+	s.kodierWartung(ctx)
 	// Protokoll kürzen, verlorene Geräte abmelden — jetzt, wo die Platten
 	// ohnehin laufen, höchstens alle sechs Stunden.
 	wartungFaellig(ctx, s.st)

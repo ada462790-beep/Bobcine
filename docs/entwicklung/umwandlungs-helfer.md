@@ -144,6 +144,7 @@ Alle unter `/api/v1/admin/`. Texte kommen übersetzt (`tr`).
   `"ziel":"hevc"|"h264"`, `"original":"ersetzen"|"fassung"` (sonst aus den
   Einstellungen) → `202 {"neu":4,"umpacken":2,"nichts":1}`
   (`umpacken` = an das bestehende Umpacken weitergereicht, `nichts` = schon modern).
+  Mit `"alle":true` zusätzlich `"codec":"mpeg4"` möglich: nur Dateien mit diesem Bildcodec.
 - `PATCH kodieren/{id}` `{"prioritaet":1}` → 204
 - `POST kodieren/{id}/neu` → neu starten (`fehler`/`abgebrochen` → `wartet`, versuche=0)
 - `DELETE kodieren/{id}` → abbrechen (läuft) bzw. aus der Liste entfernen (erledigt)

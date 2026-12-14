@@ -164,6 +164,9 @@ func TestStufen(t *testing.T) {
 	if !Darf(Plus, HardwareUmwandlung) || Darf(Gratis, HardwareUmwandlung) {
 		t.Fatal("Hardware gehört zu Plus")
 	}
+	if !Darf(Plus, Helfer) || Darf(Gratis, Helfer) || Helfer != "helfer" {
+		t.Fatal("Umwandlungs-Helfer gehört zu Plus")
+	}
 	if Darf(Plus, Unterwegs) || Darf(Plus, Zusammen) || !Darf(Pro, Zusammen) {
 		t.Fatal("Unterwegs und Gemeinsam gehören zu Pro")
 	}

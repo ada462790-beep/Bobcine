@@ -160,5 +160,9 @@
   "auf dem server ist gerade nicht genug platz für vorbereitete downloads": "Auf dem Server ist gerade nicht genug Platz für vorbereitete Downloads.",
   "diese qualität gibt es für die datei nicht": "Diese Qualität gibt es für die Datei nicht.",
   "es warten schon genug downloads — lass erst welche fertig werden": "Es warten schon genug Downloads — lass erst welche fertig werden.",
-  "ohne FFmpeg kann der server nicht umwandeln — nur die originaldatei lässt sich laden": "Ohne FFmpeg kann der Server nicht umwandeln — nur die Originaldatei lässt sich laden."
+  "ohne FFmpeg kann der server nicht umwandeln — nur die originaldatei lässt sich laden": "Ohne FFmpeg kann der Server nicht umwandeln — nur die Originaldatei lässt sich laden.",
+  "der auftrag ist nicht gescheitert oder abgebrochen": "Der Auftrag ist nicht gescheitert oder abgebrochen",
+  "die neue datei hat die prüfung nicht bestanden: {grund} – das original bleibt unverändert": "Die neue Datei hat die Prüfung nicht bestanden: {grund} – das Original bleibt unverändert",
+  "für diese datei gibt es schon einen offenen auftrag": "Für diese Datei gibt es schon einen offenen Auftrag",
+  "neu kodieren gescheitert: {grund}": "Neu kodieren gescheitert: {grund}"
 }

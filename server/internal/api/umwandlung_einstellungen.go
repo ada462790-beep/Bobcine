@@ -43,6 +43,9 @@ func hardwareAusUmgebung() string {
 // UmwandlungEinrichten verdrahtet Hardware-Erkennung, Protokoll und die
 // Arbeit im Hintergrund. Einmal beim Start.
 func (s *Server) UmwandlungEinrichten(ctx context.Context) {
+	// Warteschlange der Umwandlungs-Helfer: liegen Gebliebenes zurück,
+	// Lease-Wecker stellen, das NAS planen (kodier_austausch.go).
+	s.kodierenEinrichten(ctx)
 	if s.ff == nil {
 		return
 	}
