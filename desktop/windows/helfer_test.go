@@ -385,6 +385,11 @@ func TestHelferKoppelFehler(t *testing.T) {
 		"server says 404: unknown pairing code":                       fehlerCodeUngueltig,
 		"Kopplungscode ungültig":                                      fehlerCodeUngueltig,
 		"panic: irgendwas ganz anderes\nnoch eine Zeile":              fehlerHelfer,
+		// Die maschinenlesbare Zeile geht den Stichworten vor.
+		"Koppeln gescheitert: Server antwortet 404\nfehlerart=code\n":        fehlerCodeUngueltig,
+		"Koppeln gescheitert: dial tcp: i/o timeout\nfehlerart=erreichbar\n": fehlerErreichbar,
+		"Koppeln gescheitert: 402\nfehlerart=plus":                           fehlerPlusNoetig,
+		"Koppeln gescheitert: Code 404 irgendwo\nfehlerart=anderes":          fehlerHelfer,
 	}
 	for aus, soll := range faelle {
 		if f, _ := koppelFehler(aus, errors.New("exit status 1"), nil); f != soll {
@@ -393,6 +398,9 @@ func TestHelferKoppelFehler(t *testing.T) {
 	}
 	if f, txt := koppelFehler("a\nletzte Zeile\n\n", errors.New("x"), nil); f != fehlerHelfer || txt != "letzte Zeile" {
 		t.Errorf("Text: %q %q", f, txt)
+	}
+	if f, txt := koppelFehler("Koppeln gescheitert: kaputt\nfehlerart=anderes\n", errors.New("x"), nil); f != fehlerHelfer || txt != "Koppeln gescheitert: kaputt" {
+		t.Errorf("Text mit Fehlerart: %q %q", f, txt)
 	}
 	if f, _ := koppelFehler("", errors.New("signal: killed"), context.DeadlineExceeded); f != fehlerHelferZeit {
 		t.Errorf("Zeitüberschreitung: %q", f)

@@ -10,6 +10,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net"
 	"net/http"
 	"os"
 	"runtime"
@@ -102,4 +103,38 @@ func Abmelden(ctx context.Context, konfigPfad string) error {
 	}
 	k.HelferID, k.Schluessel = "", ""
 	return SpeichereKonfig(konfigPfad, k)
+}
+
+// Fehlerarten von Koppeln, maschinenlesbar für die Windows-App: Der
+// Befehl „koppeln" schreibt bei einem Fehler zusätzlich eine Zeile
+// „fehlerart=<art>" nach stderr, damit die App nicht aus übersetzten
+// Sätzen raten muss.
+const (
+	FehlerartCode       = "code"       // Code falsch, abgelaufen oder schon benutzt
+	FehlerartPlus       = "plus"       // der Server braucht Bobcine Plus
+	FehlerartVeraltet   = "veraltet"   // der Server verlangt einen neueren Helfer
+	FehlerartErreichbar = "erreichbar" // Server nicht erreichbar
+	FehlerartBremse     = "bremse"     // zu viele Versuche, kurz warten
+	FehlerartAnderes    = "anderes"
+)
+
+// Fehlerart ordnet einen Fehler von Koppeln einer Fehlerart zu.
+func Fehlerart(err error) string {
+	switch statusVon(err) {
+	case http.StatusPaymentRequired:
+		return FehlerartPlus
+	case http.StatusUpgradeRequired:
+		return FehlerartVeraltet
+	case http.StatusTooManyRequests:
+		return FehlerartBremse
+	case http.StatusBadRequest, http.StatusUnauthorized, http.StatusForbidden, http.StatusNotFound, http.StatusGone:
+		return FehlerartCode
+	case 0:
+		var ne net.Error
+		var oe *net.OpError
+		if errors.As(err, &ne) || errors.As(err, &oe) || errors.Is(err, context.DeadlineExceeded) {
+			return FehlerartErreichbar
+		}
+	}
+	return FehlerartAnderes
 }

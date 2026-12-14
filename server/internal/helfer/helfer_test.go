@@ -13,8 +13,10 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"log"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -779,7 +781,11 @@ func TestZeitfenster(t *testing.T) {
 	if g := h.pauseGrund(k); g != GrundZeitfenster {
 		t.Error(g)
 	}
-	k.Pausiert = true
+	k.PauseWiedergabe = true
+	if g := h.pauseGrund(k); g != GrundWiedergabe {
+		t.Error(g)
+	}
+	k.Pausiert = true // die Pause von Hand geht vor
 	if g := h.pauseGrund(k); g != GrundHand {
 		t.Error(g)
 	}
@@ -904,5 +910,25 @@ func TestKleinigkeiten(t *testing.T) {
 	}
 	if e := (&StatusFehler{Code: 402}).Error(); !strings.Contains(e, "402") {
 		t.Error(e)
+	}
+}
+
+func TestFehlerart(t *testing.T) {
+	faelle := []struct {
+		err  error
+		soll string
+	}{
+		{&StatusFehler{Code: http.StatusPaymentRequired}, FehlerartPlus},
+		{&StatusFehler{Code: http.StatusUpgradeRequired}, FehlerartVeraltet},
+		{&StatusFehler{Code: http.StatusTooManyRequests}, FehlerartBremse},
+		{&StatusFehler{Code: http.StatusNotFound}, FehlerartCode},
+		{&StatusFehler{Code: http.StatusInternalServerError}, FehlerartAnderes},
+		{fmt.Errorf("holen: %w", &net.OpError{Op: "dial", Err: errors.New("connection refused")}), FehlerartErreichbar},
+		{errors.New("FFmpeg: nicht gefunden"), FehlerartAnderes},
+	}
+	for _, f := range faelle {
+		if ist := Fehlerart(f.err); ist != f.soll {
+			t.Errorf("%v → %s, soll %s", f.err, ist, f.soll)
+		}
 	}
 }

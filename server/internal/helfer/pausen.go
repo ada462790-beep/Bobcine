@@ -59,6 +59,8 @@ func (h *Helfer) pauseGrund(k Konfig) string {
 	switch {
 	case k.Pausiert:
 		return GrundHand
+	case k.PauseWiedergabe:
+		return GrundWiedergabe
 	case !imZeitfenster(k.Zeitfenster, h.jetzt()):
 		return GrundZeitfenster
 	case k.PauseBeiVollbild && h.vollbild():

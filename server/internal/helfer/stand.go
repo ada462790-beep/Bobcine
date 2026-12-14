@@ -33,6 +33,7 @@ const (
 	GrundPlatz       = "platz"
 	GrundVerwaltung  = "verwaltung" // in der Verwaltung des Servers angehalten
 	GrundPlus        = "plus"       // der Server hat kein Bobcine Plus (402)
+	GrundWiedergabe  = "wiedergabe" // die Windows-App spielt gerade einen Film
 )
 
 // StandAuftrag: der laufende Auftrag.

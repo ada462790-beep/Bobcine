@@ -59,6 +59,10 @@ type Konfig struct {
 	PauseBeiBenutzung bool        `json:"pauseBeiBenutzung"`
 	PauseBeiVollbild  bool        `json:"pauseBeiVollbild"`
 	Pausiert          bool        `json:"pausiert"`
+	// PauseWiedergabe setzt die Windows-App, solange ihr eigener Player
+	// einen Film abspielt, und nimmt es danach zurück. Getrennt von
+	// Pausiert, damit sie eine Pause von Hand nie überschreibt.
+	PauseWiedergabe bool `json:"pauseWiedergabe,omitempty"`
 }
 
 // NeueKonfig: die Vorgaben für einen frisch gekoppelten Helfer.

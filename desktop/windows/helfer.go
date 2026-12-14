@@ -756,6 +756,25 @@ func koppelFehler(ausgabe string, err, ctxErr error) (string, string) {
 	if errors.Is(ctxErr, context.DeadlineExceeded) {
 		return fehlerHelferZeit, ""
 	}
+	// Zuerst die maschinenlesbare Zeile „fehlerart=…" (helfer.Fehlerart);
+	// die Stichworte unten nur für ältere Fassungen des Helfers.
+	for _, z := range strings.Split(ausgabe, "\n") {
+		art, ok := strings.CutPrefix(strings.TrimSpace(z), "fehlerart=")
+		if !ok {
+			continue
+		}
+		switch art {
+		case "code":
+			return fehlerCodeUngueltig, ""
+		case "plus":
+			return fehlerPlusNoetig, ""
+		case "veraltet":
+			return fehlerVeraltet, ""
+		case "erreichbar":
+			return fehlerErreichbar, ""
+		}
+		return fehlerHelfer, letzteZeile(ohneFehlerart(ausgabe))
+	}
 	t := strings.ToLower(ausgabe + " " + fmt.Sprint(err))
 	enthaelt := func(w ...string) bool {
 		for _, x := range w {
@@ -777,6 +796,17 @@ func koppelFehler(ausgabe string, err, ctxErr error) (string, string) {
 		return fehlerCodeUngueltig, ""
 	}
 	return fehlerHelfer, letzteZeile(ausgabe)
+}
+
+// ohneFehlerart: die Ausgabe ohne die Zeile „fehlerart=…" (für die Anzeige).
+func ohneFehlerart(s string) string {
+	var rest []string
+	for _, z := range strings.Split(s, "\n") {
+		if !strings.HasPrefix(strings.TrimSpace(z), "fehlerart=") {
+			rest = append(rest, z)
+		}
+	}
+	return strings.Join(rest, "\n")
 }
 
 // letzteZeile: die letzte nicht leere Zeile, gekürzt — für die Anzeige.

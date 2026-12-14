@@ -167,6 +167,7 @@ func koppeln(args []string, aus, fehl io.Writer) int {
 		Name: *name, Version: version, Docker: imDocker()})
 	if err != nil {
 		fmt.Fprintf(fehl, "Koppeln gescheitert: %v\n", err)
+		fmt.Fprintf(fehl, "fehlerart=%s\n", helfer.Fehlerart(err))
 		return codeFehler
 	}
 	fmt.Fprintf(aus, "Gekoppelt mit %s als „%s“.\n", k.Server, k.Name)
