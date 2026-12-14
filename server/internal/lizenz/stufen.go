@@ -62,6 +62,9 @@ const (
 	Unterwegs Funktion = "unterwegs"
 	// Gemeinsam schauen.
 	Zusammen Funktion = "zusammen"
+	// Umwandlungs-Helfer: ein zweiter Rechner kodiert alte Filme neu
+	// (Koppeln und Aufträge holen). Ohne bleiben die Dateien, wie sie sind.
+	Helfer Funktion = "helfer"
 )
 
 // Benoetigt: welche Stufe eine Funktion mindestens braucht. Alles, was
@@ -70,6 +73,7 @@ var Benoetigt = map[Funktion]Stufe{
 	Kinderprofile:      Plus,
 	HardwareUmwandlung: Plus,
 	DownloadQualitaet:  Plus,
+	Helfer:             Plus,
 	Unterwegs:          Pro,
 	Zusammen:           Pro,
 }

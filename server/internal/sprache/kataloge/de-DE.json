@@ -10,5 +10,7 @@
   "das bild liess sich nicht lesen (höchstens 16 MB)": "das Bild ließ sich nicht lesen (höchstens 16 MB)",
   "jemandem ausserhalb deines Bereichs": "jemandem außerhalb deines Bereichs",
   "die neue datei ist mit {prozent} % der grösse des originals verdächtig klein – das original bleibt unverändert": "Die neue Datei ist mit {prozent} % der Größe des Originals verdächtig klein – das Original bleibt unverändert",
-  "die neue datei liess sich nicht prüfen: {grund} – das original bleibt unverändert": "Die neue Datei ließ sich nicht prüfen: {grund} – das Original bleibt unverändert"
+  "die neue datei liess sich nicht prüfen: {grund} – das original bleibt unverändert": "Die neue Datei ließ sich nicht prüfen: {grund} – das Original bleibt unverändert",
+  "Das Ergebnis ist grösser als dreimal die Quelle.": "Das Ergebnis ist größer als dreimal die Quelle.",
+  "Das Stück ist zu gross.": "Das Stück ist zu groß."
 }

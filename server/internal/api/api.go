@@ -107,6 +107,9 @@ type Server struct {
 	// utAnlass zählt, was dem Untertitel-Wächter neue Arbeit bringen kann
 	// (untertitel_auto.go).
 	utAnlass atomic.Int64
+	// Umwandlungs-Helfer: Kopplungscodes, Lease-Wecker, das NAS als
+	// Kodierer (helfer.go, kodier_*.go).
+	kodier kodierStelle
 }
 
 // SetzeGrund gibt den Kontext, der beim Herunterfahren endet.
@@ -176,6 +179,8 @@ func New(st *store.Store, sc *scan.Scanner, ff *stream.FFmpeg, tr *stream.Transc
 	if dataDir != "" {
 		// Halbfertige MKV eines unterbrochenen Umpackens (mkv_umpacken.go).
 		srv.mkvVerwaisteAufraeumen()
+		// Vorläufige MKV eines unterbrochenen Austauschs (kodier_austausch.go).
+		srv.kodierVerwaisteAufraeumen()
 		_ = os.RemoveAll(filepath.Join(dataDir, "untertitel"))
 		if alt, _ := filepath.Glob(filepath.Join(dataDir, "vtt-*")); alt != nil {
 			for _, p := range alt {
@@ -449,6 +454,8 @@ func (s *Server) Handler() http.Handler {
 	s.routenZusammen(mux)
 	// Bobcine Plus und Pro (lizenz.go).
 	s.routenLizenz(mux)
+	// Umwandlungs-Helfer und Neu-Kodieren (helfer.go, kodier_verwaltung.go).
+	s.routenHelfer(mux)
 
 	// JSON und Text gepackt, wo der Client es versteht (kompression.go).
 	// Der WebSocket von „Gemeinsam schauen" geht daran vorbei.

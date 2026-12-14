@@ -96,7 +96,16 @@ func (s *Store) DateienMitEndung(ctx context.Context, endungen []string, itemID 
 		return nil, err
 	}
 	rows.Close()
-	// Serientitel je Staffel in einem Rutsch statt einer Unterabfrage je Folge.
+	if err := s.serienNamenSetzen(ctx, out, eltern); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// serienNamenSetzen ersetzt bei Folgen die Kennung der Staffel in Serie
+// durch den Titel der Serie — in einem Rutsch je 500 Staffeln statt einer
+// Unterabfrage je Folge. eltern: die vorkommenden Staffeln.
+func (s *Store) serienNamenSetzen(ctx context.Context, out []EndungDatei, eltern []string) error {
 	serie := map[string]string{}
 	for len(eltern) > 0 {
 		n := min(len(eltern), 500)
@@ -109,19 +118,19 @@ func (s *Store) DateienMitEndung(ctx context.Context, endungen []string, itemID 
 		r, err := s.db.QueryContext(ctx, `SELECT st.id, sr.title FROM item st JOIN item sr ON sr.id = st.parent_id
 		   WHERE st.id IN (?`+strings.Repeat(",?", n-1)+`)`, a...)
 		if err != nil {
-			return nil, err
+			return err
 		}
 		for r.Next() {
 			var id, t string
 			if err := r.Scan(&id, &t); err != nil {
 				r.Close()
-				return nil, err
+				return err
 			}
 			serie[id] = t
 		}
 		r.Close()
 		if err := r.Err(); err != nil {
-			return nil, err
+			return err
 		}
 	}
 	for i := range out {
@@ -129,7 +138,7 @@ func (s *Store) DateienMitEndung(ctx context.Context, endungen []string, itemID 
 			out[i].Serie = serie[out[i].Serie]
 		}
 	}
-	return out, nil
+	return nil
 }
 
 // endungVon: die längste der gesuchten Endungen, auf die der Pfad endet

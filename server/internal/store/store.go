@@ -212,7 +212,10 @@ func Open(path string) (*Store, error) {
 // TMDb-Serie für fehlende Staffeln und Folgen, und wish.staffel — ein
 // Wunsch für eine bestimmte Staffel (serie_fehlend.go,
 // serieTMDbNachruesten). Neu angelegt, nichts umzurechnen.
-const SchemaStand = 22
+// Stand 23: Tabellen helfer und kodier_auftrag, die Umwandlungs-Helfer
+// und ihre Warteschlange (helfer.go, helferNachruesten) — neu angelegt,
+// nichts umzurechnen.
+const SchemaStand = 23
 
 // umbauOffenEndung: die Marke neben der Datenbank, solange ein Umbau
 // nicht ganz durch ist (vorDemNachruesten).
@@ -403,7 +406,12 @@ func umbauen(db *sql.DB) error {
 	}
 	// Stand 22: Staffeln je TMDb-Serie und Wünsche für eine Staffel
 	// (serieTMDbNachruesten), nichts umzurechnen.
-	return erreicht(22)
+	if err := erreicht(22); err != nil {
+		return err
+	}
+	// Stand 23: Umwandlungs-Helfer und Kodier-Aufträge (helferNachruesten),
+	// nichts umzurechnen.
+	return erreicht(23)
 }
 
 // Optimieren bringt die Statistik für den Abfrageplaner auf Stand — nach
@@ -926,6 +934,10 @@ func nachruesten(db *sql.DB) error {
 	// Staffeln je TMDb-Serie, Wünsche für eine Staffel (serie_fehlend.go,
 	// Stand 22). Nach wunschKennungNachruesten: wish ist dann vollständig.
 	if err := serieTMDbNachruesten(db); err != nil {
+		return err
+	}
+	// Umwandlungs-Helfer und ihre Aufträge (helfer.go, Stand 23).
+	if err := helferNachruesten(db); err != nil {
 		return err
 	}
 	// Handbearbeitung, eigene Sammlungen, Untertitel (funktionen_schema.go).
