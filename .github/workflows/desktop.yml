@@ -199,6 +199,14 @@ jobs:
           STRENG: ${{ inputs.version != '' && '1' || '0' }}
         run: bash mpv/laden.sh dist
 
+      # Der Umwandlungs-Helfer (helfer.go): bobcine-helfer.exe aus dem
+      # Server-Modul, ffmpeg.exe und ffprobe.exe aus dem gepinnten Archiv
+      # (helfer/ffmpeg.txt) — alles neben Bobcine.exe.
+      - name: Umwandlungs-Helfer
+        env:
+          STRENG: ${{ inputs.version != '' && '1' || '0' }}
+        run: bash helfer/laden.sh dist
+
       # Vor dem Selbsttest: Geprüft wird so die signierte Datei.
       - name: Bobcine.exe signieren
         if: env.SIGNIEREN == '1'
@@ -206,7 +214,12 @@ jobs:
         env:
           WINDOWS_CERT_PASSWORD: ${{ (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')) && secrets.WINDOWS_CERT_PASSWORD || '' }}
           WINDOWS_TIMESTAMP_URL: ${{ vars.WINDOWS_TIMESTAMP_URL }}
-        run: '& $env:SIGNATUR_SKRIPT dist\Bobcine.exe'
+        run: |
+          & $env:SIGNATUR_SKRIPT dist\Bobcine.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          # Der Helfer ist unser eigenes Programm und wird mit signiert;
+          # ffmpeg.exe/ffprobe.exe bleiben, wie sie aus dem Archiv kommen.
+          if (Test-Path dist\bobcine-helfer.exe) { & $env:SIGNATUR_SKRIPT dist\bobcine-helfer.exe }
 
       # Ein kleiner Testfilm für den eigenen Player: MKV mit HEVC 10 Bit,
       # AC3 5.1 (de) und AC3 Stereo (en), zwei ASS-Untertitel (de, en) —
@@ -335,13 +348,18 @@ jobs:
           # Installer kommt (SIGNIEREN in bobcine.nsi).
           $signieren = @()
           if ($env:SIGNIEREN -eq '1') { $signieren = @("/DSIGNIEREN=$env:SIGNATUR_SKRIPT") }
+          # Der Umwandlungs-Helfer, soweit helfer/laden.sh ihn gelegt hat.
+          $helfer = @()
+          foreach ($d in @(@('HELFER', 'bobcine-helfer.exe'), @('FFMPEG', 'ffmpeg.exe'), @('FFPROBE', 'ffprobe.exe'))) {
+            if (Test-Path "..\dist\$($d[1])") { $helfer += "/D$($d[0])=..\dist\$($d[1])" }
+          }
           # Die Lizenzseite (EULA): NSIS liest UTF-8 nur mit BOM richtig und
           # will Windows-Zeilenenden.
           $lizenz = (Get-Content -Raw -Encoding utf8 ..\..\..\LICENSE) -replace "`r?`n", "`r`n"
           [IO.File]::WriteAllText("$PWD\lizenz.txt", $lizenz, [Text.UTF8Encoding]::new($true))
           & $env:NSIS /V3 "/DVERSION=$env:ZAHL" "/DEXE=..\dist\Bobcine.exe" "/DAUSGABE=..\dist\$env:DATEI" `
             "/DWEBVIEW2_SETUP=MicrosoftEdgeWebview2Setup.exe" "/DLIBMPV=..\dist\libmpv-2.dll" "/DDOKU=..\..\.." `
-            "/DLIZENZ=lizenz.txt" @signieren bobcine.nsi
+            "/DLIZENZ=lizenz.txt" @signieren @helfer bobcine.nsi
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           if ($env:SIGNIEREN -eq '1') {
             & $env:SIGNATUR_SKRIPT "..\dist\$env:DATEI"
@@ -415,6 +433,9 @@ jobs:
           for ($i = 0; $i -lt 30 -and (Test-Path "$ziel\Bobcine.exe"); $i++) { Start-Sleep -Milliseconds 500 }
           if (Test-Path "$ziel\Bobcine.exe") { Write-Error "Deinstallation liess Bobcine.exe zurück"; exit 1 }
           if (Test-Path "$ziel\libmpv-2.dll") { Write-Error "Deinstallation liess libmpv-2.dll zurück"; exit 1 }
+          foreach ($d in 'bobcine-helfer.exe', 'ffmpeg.exe', 'ffprobe.exe') {
+            if (Test-Path "$ziel\$d") { Write-Error "Deinstallation liess $d zurück"; exit 1 }
+          }
           if (Test-Path "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Bobcine.lnk") { Write-Error "Startmenü-Eintrag blieb"; exit 1 }
           if (Test-Path "$desktop\Bobcine.lnk") { Write-Error "Desktop-Symbol blieb"; exit 1 }
           # Ohne Rückfrage (/S) bleiben die Daten.

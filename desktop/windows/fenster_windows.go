@@ -55,6 +55,8 @@ type fenster struct {
 	bereit   bool
 	debug    bool
 	ordner   string
+	// hintergrund: beim Anmelden an Windows gestartet — minimiert.
+	hintergrund bool
 
 	mu        sync.Mutex
 	auftraege []func()
@@ -96,6 +98,11 @@ func starten(opt optionen) int {
 		name, _ := windows.UTF16PtrFromString("Local\\BobcineDesktopEinzeln")
 		h, err := windows.CreateMutex(nil, false, name)
 		if errors.Is(err, windows.ERROR_ALREADY_EXISTS) {
+			// Beim Anmelden an Windows (--hintergrund): Läuft Bobcine
+			// schon, bleibt es, wo es ist.
+			if opt.hintergrund {
+				return 0
+			}
 			if hwnd, _, _ := pFindWindowW.Call(uintptr(unsafe.Pointer(utf16(fensterKlasse))), 0); hwnd != 0 {
 				if ikon, _, _ := pIsIconic.Call(hwnd); ikon != 0 {
 					pShowWindow.Call(hwnd, swRestore)
@@ -124,7 +131,7 @@ func starten(opt optionen) int {
 	}
 	log.Printf("WebView2 %s", laufzeit)
 
-	f := &fenster{debug: opt.debug, ordner: ordner}
+	f := &fenster{debug: opt.debug, ordner: ordner, hintergrund: opt.hintergrund && opt.selbsttest == ""}
 	f.spieler = neuerSpieler(f)
 	dasFenster = f
 	app, _ := NeueApp(f, ordner, lokal)
@@ -151,6 +158,10 @@ func starten(opt optionen) int {
 		f.test.beginnen()
 	}
 	go app.UpdatePruefen(context.Background())
+	// Der Umwandlungs-Helfer läuft, solange die App läuft (helfer.go).
+	if f.test == nil {
+		app.helfer.Starten()
+	}
 
 	var m msg
 	for {
@@ -164,6 +175,9 @@ func starten(opt optionen) int {
 	if f.test != nil {
 		return f.test.ergebnis()
 	}
+	// Erst den Helfer anhalten (er gibt seinen Auftrag zurück) — ein
+	// Update ersetzt auch bobcine-helfer.exe.
+	app.helfer.Beenden()
 	// Ein geprüftes Update still installieren, falls so eingestellt.
 	app.BeimBeenden()
 	return 0
@@ -250,6 +264,16 @@ func (f *fenster) erstellen() error {
 			lageSetzen(hwnd, l)
 			zeigen = uintptr(l.ShowCmd)
 		}
+	}
+	if f.hintergrund {
+		// Minimiert, ohne Fokus; die Lage von vorher bleibt für später.
+		l := lage(hwnd)
+		l.ShowCmd = swShowMinNoActive
+		if z, ok := LadeFenster(f.ordner); ok && z.Maximiert {
+			l.Flags = wpfRestoreToMaximized
+		}
+		lageSetzen(hwnd, l)
+		zeigen = swShowMinNoActive
 	}
 	pShowWindow.Call(hwnd, zeigen)
 	pUpdateWindow.Call(hwnd)

@@ -532,6 +532,8 @@ func (s *spieler) abspielen(ursprung string, a PlayerAuftrag) error {
 	s.aktiv = w
 	s.mu.Unlock()
 	s.videoZeigen(true)
+	// Der Umwandlungs-Helfer ruht, solange hier ein Film läuft (helfer.go).
+	s.f.app.WiedergabeLaeuft(true)
 	// Nur, was niemanden verrät: Kennungen und Art, kein Token, keine
 	// Adresse mit Abfrage.
 	log.Printf("Player: Wiedergabe %d startet (Datei %s, %s, ab %.1f s, libmpv %s, Hardware %s)", w.nr, a.FileID,
@@ -609,6 +611,7 @@ func (s *spieler) stoppen() {
 	if w == nil {
 		return
 	}
+	s.f.app.WiedergabeLaeuft(false)
 	w.schicke(func(m *mpv) { _ = m.befehl("quit") })
 	w.mu.Lock()
 	if w.m == nil {

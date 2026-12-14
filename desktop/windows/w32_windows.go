@@ -83,12 +83,15 @@ const (
 	hwndBottom              = 1
 	cwUseDefault            = ^uintptr(0x7FFFFFFF) // 0x80000000 als uintptr
 
-	swHide           = 0
-	swShowNormal     = 1
-	swShowMaximized  = 3
-	swShow           = 5
-	swShowNoActivate = 4
-	swRestore        = 9
+	swHide            = 0
+	swShowNormal      = 1
+	swShowMaximized   = 3
+	swShow            = 5
+	swShowNoActivate  = 4
+	swRestore         = 9
+	swShowMinNoActive = 7
+	// WINDOWPLACEMENT.flags: aus dem Minimieren maximiert zurückkommen.
+	wpfRestoreToMaximized = 2
 
 	wmDestroy       = 0x0002
 	wmMove          = 0x0003

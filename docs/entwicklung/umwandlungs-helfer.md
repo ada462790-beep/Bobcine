@@ -182,14 +182,24 @@ Konfiguration (JSON, nur für den Benutzer lesbar):
  "name":"Wohnzimmer-PC","arbeitsordner":"C:\\Users\\…\\AppData\\Local\\Bobcine\\Helfer",
  "verfahren":"auto","ffmpeg":"","ffprobe":"",
  "zeitfenster":{"an":false,"von":"22:00","bis":"07:00"},
- "pauseBeiBenutzung":false,"pauseBeiVollbild":true,"pausiert":false}
+ "pauseBeiBenutzung":false,"pauseBeiVollbild":true,"pausiert":false,
+ "pauseWiedergabe":false}
 ```
 
 Der Helfer liest die Datei bei jeder Änderung neu (alle 2 s auf mtime
 schauen) – so steuert die Windows-App Pause, Zeitfenster und Verfahren.
+Felder, die er nicht kennt, lässt er beim Schreiben (koppeln, abmelden)
+stehen; die App macht es umgekehrt genauso.
+
+Zwei Pausen, zwei Felder: `pausiert` setzt und löscht nur der Mensch
+(„Pausieren" in der App, Grund `hand`). `pauseWiedergabe` setzt die
+Windows-App, solange ihr eigener Player einen Film abspielt, und nimmt es
+danach zurück (Grund `wiedergabe`). Der Helfer ruht, wenn eines davon
+gesetzt ist; `hand` geht als Grund vor.
 
 Stand (JSON, schreibt der Helfer höchstens jede Sekunde nach `<konfig>.stand.json`,
-atomar über eine temporäre Datei):
+also `helfer.json.stand.json`, atomar über eine temporäre Datei; die App
+liest zur Sicherheit auch `helfer.stand.json` und nimmt den neueren):
 
 ```json
 {"zustand":"arbeitet","grund":"","verbunden":true,"server":"…","name":"…",
@@ -199,7 +209,7 @@ atomar über eine temporäre Datei):
 ```
 
 `zustand`: `bereit` (wartet auf Arbeit), `arbeitet`, `pausiert` (mit `grund`:
-`hand`, `zeitfenster`, `benutzung`, `vollbild`, `platz`, `verwaltung`),
+`hand`, `wiedergabe`, `zeitfenster`, `benutzung`, `vollbild`, `platz`, `verwaltung`),
 `getrennt` (Server nicht erreichbar), `entkoppelt` (Schlüssel widerrufen).
 
 Docker: `BOBCINE_ROLE=helfer` startet `bobcine-helfer laufen` mit

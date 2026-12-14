@@ -67,13 +67,17 @@ func main() {
 	selbsttestWeb := flag.String("selbsttest-web", "", "Ordner der Web-App (server/cmd/bobcine/web), die der Schein-Server im Selbsttest ausliefert")
 	selbsttestFilm := flag.String("selbsttest-film", "", "Testfilm (MKV), den der Schein-Server im Selbsttest für den eigenen Player ausliefert")
 	debug := flag.Bool("debug", false, "Entwicklerwerkzeuge (F12) erlauben")
+	// „Mit Windows starten" (Umwandlungs-Helfer, helfer.go): minimiert in
+	// der Taskleiste, ohne sich nach vorn zu drängen.
+	hintergrund := flag.Bool("hintergrund", false, "minimiert starten (bei der Anmeldung an Windows)")
 	flag.Parse()
 
 	if *zeigeVersion {
 		fmt.Println("Bobcine für Windows", version)
 		return
 	}
-	os.Exit(starten(optionen{selbsttest: *selbsttest, selbsttestWeb: *selbsttestWeb, selbsttestFilm: *selbsttestFilm, debug: *debug}))
+	os.Exit(starten(optionen{selbsttest: *selbsttest, selbsttestWeb: *selbsttestWeb, selbsttestFilm: *selbsttestFilm, debug: *debug,
+		hintergrund: *hintergrund}))
 }
 
 type optionen struct {
@@ -81,4 +85,5 @@ type optionen struct {
 	selbsttestWeb  string
 	selbsttestFilm string
 	debug          bool
+	hintergrund    bool
 }

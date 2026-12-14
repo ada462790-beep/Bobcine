@@ -8,11 +8,17 @@
 ;
 ;   makensis /DVERSION=0.4.0 /DEXE=..\Bobcine.exe /DAUSGABE=..\Bobcine-Setup-0.4.0-windows-x64.exe
 ;            [/DWEBVIEW2_SETUP=MicrosoftEdgeWebview2Setup.exe] [/DLIBMPV=..\libmpv-2.dll]
-;            [/DDOKU=..\..\..] [/DLIZENZ=lizenz.txt] bobcine.nsi
+;            [/DDOKU=..\..\..] [/DLIZENZ=lizenz.txt]
+;            [/DHELFER=..\bobcine-helfer.exe] [/DFFMPEG=..\ffmpeg.exe] [/DFFPROBE=..\ffprobe.exe] bobcine.nsi
 ;
 ; LIBMPV: libmpv-2.dll für den eigenen Player (mpv als LGPL-Fassung,
 ; LGPL-2.1-or-later; siehe DRITTSOFTWARE.md). Ohne sie spielt Bobcine im
 ; Player der Web-App.
+;
+; HELFER, FFMPEG, FFPROBE: der Umwandlungs-Helfer (desktop/windows/helfer.go,
+; helfer/laden.sh): bobcine-helfer.exe und FFmpeg als eigene Programme
+; neben Bobcine.exe (FFmpeg als GPL-Fassung, siehe DRITTSOFTWARE.md). Ohne
+; sie zeigt die App „Helfer fehlt in dieser Installation".
 ;
 ; LIZENZ: die Lizenz (EULA) für die Lizenzseite. NSIS liest UTF-8 nur mit
 ; BOM richtig; desktop.yml legt darum eine Abschrift mit BOM an. Ohne
@@ -161,6 +167,33 @@ FunctionEnd
 
 !macro BobcineSchliessen
   !insertmacro FensterSchliessen "${FENSTERKLASSE}"
+  !insertmacro HelferWarten
+!macroend
+
+; Der Umwandlungs-Helfer läuft als Kind von Bobcine und hört nach dem
+; Schliessen des Fensters von selbst auf — er gibt dabei seinen Auftrag
+; zurück, das dauert einen Moment. Bis zu 20 Sekunden warten (so lange,
+; bis sich bobcine-helfer.exe löschen lässt), dann hart beenden.
+!macro HelferWarten
+  ${If} ${FileExists} "$INSTDIR\bobcine-helfer.exe"
+    StrCpy $1 0
+    ${Do}
+      ClearErrors
+      Delete "$INSTDIR\bobcine-helfer.exe"
+      ${IfNot} ${Errors}
+      ${AndIfNot} ${FileExists} "$INSTDIR\bobcine-helfer.exe"
+        ${Break}
+      ${EndIf}
+      IntOp $1 $1 + 1
+      ${If} $1 > 40
+        nsExec::Exec '"$SYSDIR\taskkill.exe" /F /IM bobcine-helfer.exe'
+        Pop $0
+        Sleep 500
+        ${Break}
+      ${EndIf}
+      Sleep 500
+    ${Loop}
+  ${EndIf}
 !macroend
 
 ; Bobcine hiess früher Bobine, davor Lumen. Liegt noch eine Installation
@@ -246,6 +279,15 @@ Section "Bobcine" SecBobcine
 !ifdef LIBMPV
   File "/oname=libmpv-2.dll" "${LIBMPV}"
 !endif
+!ifdef HELFER
+  File "/oname=bobcine-helfer.exe" "${HELFER}"
+!endif
+!ifdef FFMPEG
+  File "/oname=ffmpeg.exe" "${FFMPEG}"
+!endif
+!ifdef FFPROBE
+  File "/oname=ffprobe.exe" "${FFPROBE}"
+!endif
   ; Die Lizenz und die Liste der Drittsoftware samt deren Lizenzen
   ; begleiten jede Installation — Letzteres verlangen die Lizenzen von
   ; libmpv, FFmpeg und den übrigen Bausteinen.
@@ -255,7 +297,8 @@ Section "Bobcine" SecBobcine
   File "/oname=THIRD_PARTY.md" "${DOKU}\THIRD_PARTY.md"
   File "/oname=DRITTSOFTWARE.md" "${DOKU}\DRITTSOFTWARE.md"
   ; libmpv-2.dll steht unter der LGPL (Teile Apache-2.0): deren Texte, dazu
-  ; die GPL, auf die die LGPL verweist, gehören zu jeder Kopie.
+  ; die GPL, auf die die LGPL verweist, gehören zu jeder Kopie — die GPL
+  ; auch für ffmpeg.exe und ffprobe.exe des Umwandlungs-Helfers.
   SetOutPath "$INSTDIR\lizenztexte"
   File "${DOKU}\lizenztexte\*.txt"
   SetOutPath "$INSTDIR"
@@ -321,6 +364,9 @@ Section "Uninstall"
   !insertmacro BobcineSchliessen
   Delete "$INSTDIR\Bobcine.exe"
   Delete "$INSTDIR\libmpv-2.dll"
+  Delete "$INSTDIR\bobcine-helfer.exe"
+  Delete "$INSTDIR\ffmpeg.exe"
+  Delete "$INSTDIR\ffprobe.exe"
   Delete "$INSTDIR\LICENSE.txt"
   Delete "$INSTDIR\LICENSE-EXCEPTIONS.txt"
   Delete "$INSTDIR\THIRD_PARTY.md"
@@ -333,6 +379,8 @@ Section "Uninstall"
   Delete "$DESKTOP\Bobcine.lnk"
   DeleteRegKey HKCU "${UNINST_KEY}"
   DeleteRegKey HKCU "Software\Bobcine"
+  ; „Mit Windows starten" (Umwandlungs-Helfer) zeigte auf die gelöschte .exe.
+  DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "Bobcine"
   ; Einstellungen und Anmeldungen nur auf Nachfrage — wer neu installiert,
   ; will seine Server meist behalten. Ohne Rückfrage (/S) bleiben sie.
   MessageBox MB_YESNO|MB_ICONQUESTION|MB_DEFBUTTON2 "$(TextDatenWeg)" /SD IDNO IDNO behalten
