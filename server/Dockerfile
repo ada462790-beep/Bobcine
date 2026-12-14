@@ -25,6 +25,11 @@ ARG VERSION=0.1.0
 RUN CGO_ENABLED=1 go build -mod=vendor -trimpath \
       -ldflags "-s -w -X main.version=${VERSION}" \
       -o /bobcine ./cmd/bobcine
+# Der Umwandlungs-Helfer (BOBCINE_ROLE=helfer, siehe docker-start.sh und
+# docker-compose.helfer.yml) braucht weder SQLite noch cgo.
+RUN CGO_ENABLED=0 go build -mod=vendor -trimpath \
+      -ldflags "-s -w -X main.version=${VERSION}" \
+      -o /bobcine-helfer ./cmd/bobcine-helfer
 
 # ---------------------------------------------------------------- ausliefern
 
@@ -48,6 +53,7 @@ RUN apk add --no-cache ffmpeg tzdata ca-certificates su-exec 7zip \
  && mkdir -p /data && chown bobcine:bobcine /data
 
 COPY --from=bau /bobcine /usr/local/bin/bobcine
+COPY --from=bau /bobcine-helfer /usr/local/bin/bobcine-helfer
 COPY server/docker-start.sh /usr/local/bin/bobcine-start
 # Bobcine hiess früher Bobine, davor Lumen. Anleitungen und Aufgaben im
 # Synology-Aufgabenplaner von damals rufen „docker exec … bobine
@@ -108,8 +114,16 @@ ENV BOBCINE_ABBILD=${ABBILD}
 # laufen Sicherung und Umbau der Datenbank — dafür die längere Anlaufzeit.
 # Hört Bobcine nur auf einer festen Adresse (BOBCINE_ADDR=192.168.1.20:8097,
 # etwa im Host-Netz), fragt die Prüfung dort; sonst 127.0.0.1.
+# Als Helfer (BOBCINE_ROLE=helfer) gibt es keinen Port: Gesund ist er,
+# solange er seinen Stand schreibt (mindestens alle 30 s) und nicht
+# entkoppelt wurde.
 HEALTHCHECK --interval=30s --timeout=5s --start-period=120s \
-  CMD a="${BOBCINE_ADDR:-${BOBINE_ADDR:-${LUMEN_ADDR:-:8097}}}"; h="${a%:*}"; case "$h" in ""|0.0.0.0|"[::]") h=127.0.0.1;; esac; \
-      wget -qO- "http://$h:${a##*:}/api/v1/health" >/dev/null || exit 1
+  CMD if [ "${BOBCINE_ROLE:-server}" = "helfer" ]; then \
+        s="${BOBCINE_DATA:-${BOBINE_DATA:-${LUMEN_DATA:-/data}}}/helfer.json.stand.json"; \
+        [ -n "$(find "$s" -mmin -2 2>/dev/null)" ] && ! grep -q '"zustand": "entkoppelt"' "$s" || exit 1; \
+      else \
+        a="${BOBCINE_ADDR:-${BOBINE_ADDR:-${LUMEN_ADDR:-:8097}}}"; h="${a%:*}"; case "$h" in ""|0.0.0.0|"[::]") h=127.0.0.1;; esac; \
+        wget -qO- "http://$h:${a##*:}/api/v1/health" >/dev/null || exit 1; \
+      fi
 
 ENTRYPOINT ["/usr/local/bin/bobcine-start"]

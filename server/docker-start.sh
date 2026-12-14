@@ -20,9 +20,39 @@
 #
 # Wer den Container selbst mit `user:` startet, bekommt genau das: dann
 # rührt dieses Skript nichts an.
+#
+# Mit BOBCINE_ROLE=helfer startet derselbe Container statt des Servers den
+# Umwandlungs-Helfer (bobcine-helfer): Er rechnet für einen Bobcine-Server
+# woanders alte Filme neu (docker-compose.helfer.yml). Konfiguration und
+# Arbeitsordner liegen dann im Datenordner. Beim ersten Start koppelt er
+# sich selbst, wenn BOBCINE_SERVER_URL und BOBCINE_KOPPLUNGSCODE gesetzt
+# sind.
 set -e
 
 DATEN="${BOBCINE_DATA:-${BOBINE_DATA:-${LUMEN_DATA:-/data}}}"
+ROLLE="${BOBCINE_ROLE:-server}"
+# ALS: wie die Programme laufen — „su-exec bobcine" nach dem Abgeben der
+# Rechte, sonst leer (absichtlich ohne Anführungszeichen benutzt).
+ALS=""
+
+starten() {
+  if [ "$ROLLE" = "helfer" ]; then
+    KONFIG="$DATEN/helfer.json"
+    if [ ! -f "$KONFIG" ] && [ -n "${BOBCINE_SERVER_URL:-}" ] && [ -n "${BOBCINE_KOPPLUNGSCODE:-}" ]; then
+      echo "Helfer: koppeln mit $BOBCINE_SERVER_URL …"
+      if [ -n "${BOBCINE_HELFER_NAME:-}" ]; then
+        $ALS /usr/local/bin/bobcine-helfer koppeln --server "$BOBCINE_SERVER_URL" \
+          --code "$BOBCINE_KOPPLUNGSCODE" --name "$BOBCINE_HELFER_NAME" --konfig "$KONFIG"
+      else
+        $ALS /usr/local/bin/bobcine-helfer koppeln --server "$BOBCINE_SERVER_URL" \
+          --code "$BOBCINE_KOPPLUNGSCODE" --konfig "$KONFIG"
+      fi
+    fi
+    exec $ALS /usr/local/bin/bobcine-helfer laufen --konfig "$KONFIG" \
+      --arbeitsordner "$DATEN/helfer-arbeit" "$@"
+  fi
+  exec $ALS /usr/local/bin/bobcine "$@"
+}
 
 if [ "$(id -u)" = "0" ]; then
   PUID="${PUID:-1000}"
@@ -56,7 +86,7 @@ if [ "$(id -u)" = "0" ]; then
   fi
 
   # Über den Namen, nicht die Nummer: so gelten auch die Gruppen von eben.
-  exec su-exec bobcine /usr/local/bin/bobcine "$@"
+  ALS="su-exec bobcine"
 fi
 
-exec /usr/local/bin/bobcine "$@"
+starten "$@"
