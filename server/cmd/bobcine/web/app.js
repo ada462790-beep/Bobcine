@@ -28,6 +28,8 @@ import { U as FU, funktionenKlick, detailVerwaltung, detailUntertitel, staffelBe
 import { grenzenBearbeiten } from './konto.js';
 import { bzKontoText, bzBearbeiten, bzLaden, bzStand, bzIchZeile, bzBeimSchauen, bzSchluss, bzBand, bzTagText } from './bildschirmzeit.js';
 import { sammlungKarte } from './sammlungen.js';
+// Bewertungen von IMDb übernehmen, mit TMDb und Trakt abgleichen.
+import { einstellungenBewertungen, bewertungenKlick } from './bewertungen.js';
 // Chromecast im Browser (eigene Datei, standardmässig aus).
 import { castKnopf, castKlick, castZeile, castFuss } from './cast.js';
 import { tastaturEinrichten } from './tastatur.js';
@@ -2200,6 +2202,10 @@ function qualitaetName(id) {
   return s ? `${s.hoehe === 2160 ? '4K' : s.hoehe + 'p'} · ${mbit(s.bitrate)}` : tr('Auto');
 }
 
+/* Die eigene Bewertung 1–10. Ein älterer Server kennt nur myRating in
+   Sternen 1–5 — die zählen doppelt. */
+const eigeneBewertung = it => it.myRating10 || (it.myRating ? it.myRating * 2 : 0);
+
 function viewDetail() {
   const d = S.data;
   if (!d) return shell(`<div class="wrap">${loading()}</div>`);
@@ -2245,9 +2251,12 @@ function viewDetail() {
     return abz.length ? `<div class="technik" aria-label="${tr('Technische Daten')}">${abz.join('')}</div>` : '';
   })();
 
-  const stars = [1, 2, 3, 4, 5].map(n =>
-    `<button class="btn btn-round stern${(it.myRating || 0) >= n ? ' stern--an' : ''}" data-rate="${n}" aria-label="${tr('{n} von 5 Sternen', { n })}"
-      aria-pressed="${(it.myRating || 0) === n}">★</button>`).join('');
+  // Bewertet wird von 1 bis 10 wie bei IMDb (myRating10; ältere Server
+  // liefern nur myRating in Sternen 1–5).
+  const meine = eigeneBewertung(it);
+  const stars = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(n =>
+    `<button class="btn stern stern--zehn${meine >= n ? ' stern--an' : ''}" data-rate="${n}" aria-label="${tr('{n} von 10', { n })}"
+      aria-pressed="${meine === n}">★</button>`).join('');
 
   // Staffeln als Reiter, darunter die Folgen der gewählten — wie man es
   // von Emby kennt: Bild, Nummer und Name, Länge, kurze Beschreibung,
@@ -2489,10 +2498,12 @@ function viewDetail() {
       </div>` : ''}
       <div class="detail-seite">
         <section><div class="section-h">${tr('Deine Bewertung')}</div>
-          <div class="surface" style="padding:14px 16px;border-radius:14px;display:flex;align-items:center;gap:4px">
-            ${stars}
-            <span style="flex:1"></span>
-            ${it.myRating ? `<button class="btn btn-pill btn-pill--fill" style="height:28px;font-size:.75rem" data-rate="0">${tr('Löschen')}</button>` : ''}
+          <div class="surface bewertung-feld">
+            <div class="sterne-zehn" role="group" aria-label="${tr('Deine Bewertung')}">${stars}</div>
+            <div class="bewertung-fuss">
+              <span class="bewertung-wert">${meine ? `<span class="wertung-stern" aria-hidden="true">★</span> ${tr('{n}/10', { n: meine })}` : esc(tr('Noch nicht bewertet'))}</span>
+              ${meine ? `<button class="btn btn-pill btn-pill--fill" style="height:28px;font-size:.75rem" data-rate="0">${tr('Löschen')}</button>` : ''}
+            </div>
           </div>
           <p class="t-caption c-2" style="margin:8px 16px 0">${(S.me?.prefs || {}).shareRatings === '1'
             ? tr('Im Haushalt sichtbar, mit deinem Namen – abschalten unter „Ich“ › Privatsphäre.')
@@ -2502,7 +2513,7 @@ function viewDetail() {
               <div class="row" style="min-height:44px">
                 ${avatar(r, 26)}
                 <span class="t-body" style="flex:1">${esc(r.name)}</span>
-                <span style="color:var(--stern)">${'★'.repeat(r.stars)}</span></div>`).join('')}</div></section>` : ''}
+                <span class="t-body" aria-label="${tr('{n} von 10', { n: r.rating || (r.stars || 0) * 2 })}"><span style="color:var(--stern)" aria-hidden="true">★</span> ${tr('{n}/10', { n: r.rating || (r.stars || 0) * 2 })}</span></div>`).join('')}</div></section>` : ''}
         ${fileRows ? `<details class="technik-klapp" style="margin-top:22px"${verwaltungHier() ? ' open' : ''}>
             <summary class="section-h">${tr('Technische Angaben')}</summary>
             <div class="group group--inset">${fileRows}</div></details>` : ''}
@@ -5625,7 +5636,7 @@ function viewSettings() {
     [tr('Wiedergabe')]: 'wiedergabe', [tr('Untertitel')]: 'wiedergabe',
     [tr('Darstellung')]: 'darstellung', [tr('Sprache')]: 'darstellung',
     [tr('Profilbild')]: 'profil', [tr('Profil schützen')]: 'profil', [tr('Bildschirmzeit')]: 'profil', [tr('Umzug')]: 'profil',
-    [tr('Privatsphäre')]: 'privat', [tr('Verlauf')]: 'privat',
+    [tr('Privatsphäre')]: 'privat', [tr('Bewertungen')]: 'privat', [tr('Verlauf')]: 'privat',
     [tr('Fernseher anmelden')]: 'geraete', [tr('Läuft gerade in deinem Profil')]: 'geraete', [tr('Geräte')]: 'geraete',
     [tr('Über Bobcine')]: 'ueber', [tr('Datenquellen und Drittsoftware')]: 'ueber',
   };
@@ -5726,6 +5737,9 @@ function viewSettings() {
             : tr('Dein Verlauf und deine Bewertungen gehören dir. Auch der Besitzer des Servers kann nicht sehen, wann oder wie lange du etwas schaust.'),
            prefs.shareRatings === '1' ? tr('Deine Bewertungen sieht der Haushalt mit deinem Namen; ausschalten nimmt auch die bisherigen zurück.') : '',
            offenesProfil() ? tr('Ohne PIN kann jede Person zu Hause dieses Profil öffnen und alles darin sehen.') : ''].filter(Boolean).join(' '))}
+        ${g(tr('Bewertungen'), einstellungenBewertungen(a),
+          a.isKid ? tr('Bewertet wird von 1 bis 10, wie bei IMDb.')
+            : tr('Bewertet wird von 1 bis 10, wie bei IMDb. TMDb und Trakt verbindest nur du selbst; die Verwaltung sieht höchstens, dass dein Profil verbunden ist.'))}
       </div>
       <div>
         ${g(tr('Profil schützen'),
@@ -7485,7 +7499,7 @@ function viewAccounts() {
       <div style="flex:1;min-width:0">
         <div class="t-body">${esc(a.name)}</div>
         <div class="t-caption c-2">${a.isOwner ? tr('Besitzer') : ROLLEN_GRUPPEN[a.groupId] ? esc(rollenName(a.groupId)) : a.isKid ? esc(tr(T.kinderprofilBis, { n: a.limits.maxAge })) : tr('Haushalt')}${a.groupName && !ROLLEN_GRUPPEN[a.groupId] ? ` ${tr('· Gruppe „{groupName}“', { groupName: esc(a.groupName) })}` : ''}
-          · ${tr('{n} Bibliotheken', { n: a.libraries.length })} · ${tr('{n} Geräte', { n: a.devices })} · ${a.isOwner || a.isAdmin ? tr('ohne Grenzen') : tr('höchstens {maxStreams} gleichzeitig', { maxStreams: a.limits.maxStreams })} · ${esc(schutzText(a.lockKind, true))}${bzKontoText(a) ? ` · ${esc(bzKontoText(a))}` : ''}</div>
+          · ${tr('{n} Bibliotheken', { n: a.libraries.length })} · ${tr('{n} Geräte', { n: a.devices })} · ${a.isOwner || a.isAdmin ? tr('ohne Grenzen') : tr('höchstens {maxStreams} gleichzeitig', { maxStreams: a.limits.maxStreams })} · ${esc(schutzText(a.lockKind, true))}${bzKontoText(a) ? ` · ${esc(bzKontoText(a))}` : ''}${(a.abgleich || []).length ? ` · ${esc(tr('verbunden mit {dienste}', { dienste: a.abgleich.map(x => ({ tmdb: 'TMDb', trakt: 'Trakt' })[x] || x).join(', ') }))}` : ''}</div>
       </div>
       <div class="konto-knoepfe">
       ${a.isOwner ? `<span class="t-caption c-2 konto-rolle">${tr('alle Rechte')}</span>` : voll() ? `
@@ -7559,6 +7573,22 @@ function viewMetadata() {
           <input id="omdb" name="omdbKey" class="mono" placeholder="${d.imdb?.configured ? tr('•••••••• — hinterlegt') : tr('optional')}">
           <span class="hint">${tr('Nur für die Note am Titel; ohne ihn bleibt alles andere unverändert. Kostenlos auf {seite} — der Schlüssel kommt per E-Mail und muss über den Link darin einmal bestätigt werden.', {
               seite: '<a href="https://www.omdbapi.com/apikey.aspx" target="_blank" rel="noopener noreferrer">omdbapi.com</a>' })}</span></div>`)}
+      ${grp(tr('Trakt — Bewertungen abgleichen'),
+        `<div style="padding:16px;display:grid;grid-template-columns:minmax(0,1fr);gap:14px">
+          <div class="field"><label for="traktid">Client ID</label>
+            <input id="traktid" name="traktClientId" class="mono" autocomplete="off"${d.trakt?.ausUmgebung ? ' disabled' : ''}
+              placeholder="${d.trakt?.configured ? tr('•••••••• — hinterlegt') : tr('optional')}"></div>
+          <div class="field"><label for="traktgeheim">Client Secret</label>
+            <input id="traktgeheim" name="traktClientSecret" class="mono" autocomplete="off"${d.trakt?.ausUmgebung ? ' disabled' : ''}
+              placeholder="${d.trakt?.configured ? tr('•••••••• — hinterlegt') : tr('optional')}"></div>
+          ${d.trakt?.configured && !d.trakt?.ausUmgebung ? `<label class="row" style="gap:10px;cursor:pointer;padding:0">
+            <input type="checkbox" name="traktWeg"><span class="t-body">${tr('Trakt-App entfernen')}</span></label>` : ''}
+          <span class="hint">${d.trakt?.ausUmgebung
+            ? tr('Kommt aus der Umgebung des Servers ({namen}).', { namen: '<span class="mono">BOBCINE_TRAKT_CLIENT_ID, BOBCINE_TRAKT_CLIENT_SECRET</span>' })
+            : tr('Damit die Profile ihre Bewertungen mit Trakt abgleichen können, braucht dieser Server eine eigene App bei Trakt: auf {seite} anmelden, unter „Your API Apps“ eine neue App anlegen (als Redirect URI {uri} eintragen) und Client ID und Client Secret hier einfügen.', {
+                seite: '<a href="https://trakt.tv/oauth/applications" target="_blank" rel="noopener noreferrer">trakt.tv</a>',
+                uri: '<span class="mono">urn:ietf:wg:oauth:2.0:oob</span>' })}</span></div>`,
+        tr('Gilt für alle Profile. Verbinden kann jedes Profil nur sich selbst; Kinderprofile gar nicht.'))}
       ${grp(tr('Sprache und Region'),
         `<div style="padding:16px;display:grid;grid-template-columns:minmax(0,1fr);gap:14px">
           <div class="field"><label for="lang">${tr('Sprache der Metadaten')}</label>
@@ -7619,6 +7649,7 @@ app.addEventListener('click', async e => {
   let n;
   // Handbearbeitung, Sammlungen, Übernahme, Untertitel (funktionen.js).
   if (funktionenKlick(e, { nachSpuren: spurenNachHolen })) return;
+  if (bewertungenKlick(e)) return;
   // Chromecast (cast.js): Knopf im Player und Schalter in den Einstellungen.
   if ((n = hit('data-cast'))) return castKlick(n.dataset.cast, castHilfe());
 
@@ -8036,9 +8067,9 @@ app.addEventListener('click', async e => {
   }
   if (hit('data-vorherige-nein')) { if (S.data) S.data.vorherigeFrage = null; return render(); }
   if ((n = hit('data-rate'))) {
-    const stars = Number(n.dataset.rate);
+    const wert = Number(n.dataset.rate);
     const geteilt = (S.me.prefs || {}).shareRatings === '1';
-    try { await api.rate(S.id, stars, geteilt); toast(!stars ? tr('Bewertung gelöscht') : geteilt ? tr('Bewertung gespeichert — im Haushalt sichtbar') : tr('Bewertung gespeichert — nur für dich sichtbar')); }
+    try { await api.rate(S.id, wert, geteilt); toast(!wert ? tr('Bewertung gelöscht') : geteilt ? tr('Bewertung gespeichert — im Haushalt sichtbar') : tr('Bewertung gespeichert — nur für dich sichtbar')); }
     catch (err) { toast(err.message); }
     return load();
   }
@@ -8909,6 +8940,11 @@ async function formularAbschicken(e) {
     const patch = { language: f.language.value, region: f.region.value, nfoBevorzugen: f.nfoBevorzugen.checked };
     if (f.tmdbKey.value.trim()) patch.tmdbKey = f.tmdbKey.value.trim();
     if (f.omdbKey.value.trim()) patch.omdbKey = f.omdbKey.value.trim();
+    if (f.traktWeg?.checked) { patch.traktClientId = ''; patch.traktClientSecret = ''; }
+    else {
+      if (f.traktClientId?.value.trim()) patch.traktClientId = f.traktClientId.value.trim();
+      if (f.traktClientSecret?.value.trim()) patch.traktClientSecret = f.traktClientSecret.value.trim();
+    }
     patch.uebersetzen = { dienst: f.uebersetzenDienst.value, libreUrl: f.libreUrl.value.trim() };
     if (f.deeplKey.value.trim()) patch.uebersetzen.deeplKey = f.deeplKey.value.trim();
     if (f.libreKey.value.trim()) patch.uebersetzen.libreKey = f.libreKey.value.trim();
