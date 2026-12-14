@@ -254,7 +254,9 @@ anlegt, stimmt ihnen zu.
 | **Wikipedia** | Kurzbiografien von Personen | Texte unter CC BY-SA 4.0, <https://foundation.wikimedia.org/wiki/Policy:Terms_of_Use> | Personenseite: „Quelle: Wikipedia" mit Link zum Artikel; Lizenz in den Einstellungen |
 | **OpenSubtitles** | Untertitel | Bedingungen auf <https://www.opensubtitles.com>, API: <https://opensubtitles.tawk.help/article/about-the-api> | Einstellungen › „Datenquellen und Drittsoftware" |
 | **GitHub** (api.github.com) | Prüfung auf neue Fassungen im öffentlichen Release-Repository `ada462790-beep/bobcine-releases` (einstellbar mit `BOBCINE_UPDATE_REPO`) | GitHub-Nutzungsbedingungen | – |
-| TheTVDB, Trakt, IMDb | nur Links auf deren Seiten, keine Daten | – | – |
+| **TMDB-Konto** eines Profils | Abgleich der Bewertungen (senden und holen), nur wenn das Profil sich selbst verbindet; über `api.themoviedb.org`, Anmeldung auf `www.themoviedb.org` | wie oben | Ich › Bewertungen, mit Hinweis auf öffentliche Durchschnitte und die Merkliste dort |
+| **Trakt** | Abgleich der Bewertungen eines Profils über `api.trakt.tv`, nur mit einer eigenen App des Besitzers (`BOBCINE_TRAKT_CLIENT_ID`/`BOBCINE_TRAKT_CLIENT_SECRET` oder Verwaltung › Metadaten) und wenn das Profil sich selbst verbindet | <https://trakt.tv/terms>, API: <https://trakt.docs.apiary.io> | Ich › Bewertungen |
+| TheTVDB, IMDb | nur Links auf deren Seiten, keine Daten (IMDb: Bewertungen nur als hochgeladener Export, ohne Anfrage an IMDb) | – | – |
 | Google Cast (Default Media Receiver) | Wiedergabe auf dem Chromecast (Android, iPhone/iPad, Chrome) | Google-Bedingungen, siehe [DATENSCHUTZ.md](DATENSCHUTZ.md#chromecast) | – |
 
 ## 8. Werkzeuge und CI

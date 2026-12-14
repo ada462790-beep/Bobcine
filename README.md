@@ -842,6 +842,15 @@ hast — nur dir. Einladen geht mit einem Link, der sieben Tage gilt und nur
 einmal. Kinderprofile sehen nur, was altersfrei ist und ausdrücklich
 geprüft wurde.
 
+**Bewertungen 1 bis 10.** Bewertet wird wie bei IMDb. Unter Ich ›
+Bewertungen übernimmt jedes Profil seine Bewertungen aus dem IMDb-Export
+(„Your Ratings", CSV) und kann sie mit **TMDb** und **Trakt** abgleichen —
+senden, holen oder beides; die neuere Bewertung gewinnt. Angemeldet wird auf
+der Seite des Dienstes, Bobcine sieht kein Passwort. Für Trakt braucht der
+Server eine eigene App (siehe `BOBCINE_TRAKT_CLIENT_ID` unten), für TMDb den
+TMDb-Schlüssel. Kinderprofile verbinden keine Dienste; die Verwaltung sieht
+nur, ob ein Profil verbunden ist. Mehr in [DATENSCHUTZ.md](DATENSCHUTZ.md).
+
 **Wünsche mit Titelvorschlägen.** Fehlt ein Film oder eine Serie, wünscht
 man ihn sich unter „Wünsche" oder direkt aus der Suche („„X" wünschen").
 Beim Tippen erscheinen darunter die passenden Einträge von TMDb — mit
@@ -1169,6 +1178,7 @@ in Bobcine hiessen sie `BOBINE_…`, davor `LUMEN_…` (etwa `BOBINE_ADDR`,
 | `BOBCINE_HOSTS` | — | — | Weitere Namen, unter denen Bobcine erreichbar ist (Reverse-Proxy, DDNS wie `name.synology.me`), mit Komma getrennt. Sonst lehnt Bobcine Anmeldung und Einrichtung unter diesem Namen ab (Schutz vor DNS-Rebinding) |
 | `BOBCINE_HEIMNETZ` | — | — | Welche Netze als „zu Hause“ gelten, etwa `192.168.1.0/24,fd00::/8`. Ohne Angabe gelten private Adressen — ausser den Gateways der eigenen Netze, dem NAS selbst und anderen Containern, damit Anfragen von aussen über Docker oder einen Proxy nicht als „zu Hause“ durchgehen. Gelten Geräte im Heimnetz als „unterwegs“, zuerst in der Verwaltung unter „Dieses Gerät“ nachsehen (meist hilft `network_mode: host`, siehe [hier](#zu-hause-oder-unterwegs-docker-und-die-adressen)) |
 | `BOBCINE_OPENSUBTITLES_URL` | — | OpenSubtitles | Eigener Spiegel für den Untertitel-Download (selten nötig) |
+| `BOBCINE_TRAKT_CLIENT_ID`, `BOBCINE_TRAKT_CLIENT_SECRET` | — | — | Die eigene App bei Trakt (auf trakt.tv unter „Your API Apps“ anlegen, Redirect URI `urn:ietf:wg:oauth:2.0:oob`). Nur damit können die Profile ihre Bewertungen mit Trakt abgleichen. Geht auch in der Verwaltung (Metadaten); die Umgebung hat Vorrang |
 | `BOBCINE_RELAY` | `--relay` | aus | Adresse des Vermittlers für den Fernzugriff, etwa `meinserver.example:8444` |
 | `BOBCINE_RELAY_SECRET` | `--relay-secret` | — | Gemeinsames Geheimnis mit dem Vermittler |
 | `BOBCINE_RELAY_FINGERPRINT` | `--relay-fingerprint` | — | Fingerabdruck des Vermittler-Zertifikats (gibt der Vermittler beim Start aus) |
@@ -1179,6 +1189,7 @@ in Bobcine hiessen sie `BOBINE_…`, davor `LUMEN_…` (etwa `BOBINE_ADDR`,
 | `BOBCINE_AKTUALISIERER_URL` | — | — | Adresse des Aktualisierers für Updates per Knopfdruck im Container, etwa `http://127.0.0.1:8080` mit `network_mode: host` oder `http://bobcine-aktualisierer:8080` (ältere Vorlagen: `http://aktualisierer:8080`) im Bridge-Betrieb (siehe [Updates per Knopfdruck](#updates-per-knopfdruck)). Nur hier einstellbar, nicht in der Verwaltung |
 | `BOBCINE_AKTUALISIERER_TOKEN` | — | — | Geheimes Token für den Aktualisierer, dasselbe wie dort `WATCHTOWER_HTTP_API_TOKEN` (am besten über die Datei `.env`). Wird nie angezeigt, nie protokolliert und nie an Geräte geschickt |
 | `BOBCINE_TMDB_URL`, `BOBCINE_TMDB_IMG_URL`, `BOBCINE_OMDB_URL` | — | die echten Dienste | Andere Adressen für die Metadaten-Quellen — nur für Tests oder einen eigenen Spiegel. Absichtlich nicht in der Verwaltung einstellbar |
+| `BOBCINE_TMDB_WEB_URL`, `BOBCINE_TRAKT_URL` | — | `https://www.themoviedb.org`, `https://api.trakt.tv` | Andere Adressen für die Anmeldung bei TMDb und für Trakt (Abgleich der Bewertungen) — nur für Tests |
 | `BOBCINE_UPDATE_REPO` | — | `ada462790-beep/bobcine-releases` | Wo die Update-Prüfung nachsieht (`owner/name` auf GitHub). Gilt auch für Bobcine für Windows |
 | `BOBCINE_UPDATE_API` | — | `https://api.github.com` | Nur für Tests |
 
