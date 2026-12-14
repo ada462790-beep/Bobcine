@@ -505,6 +505,12 @@ func TestHelferErsetzen(t *testing.T) {
 		t.Error("kein Wecker auf die Lease-Frist")
 	}
 
+	// Das Original ist für die Gruppe lesbar (NAS-Freigabe) — die neue Datei
+	// soll es auch sein.
+	if err := os.Chmod(f.Path, 0o640); err != nil {
+		t.Fatal(err)
+	}
+
 	// Quelle mit Range.
 	original, _ := os.ReadFile(f.Path)
 	resp, teil := h.helferDo("GET", fmt.Sprintf(helferapi.PfadQuelle, a.ID), nil, anm, map[string]string{"Range": "bytes=10-19"})
@@ -557,6 +563,9 @@ func TestHelferErsetzen(t *testing.T) {
 	korb := filepath.Join(filepath.Dir(f.Path), kodierPapierkorb, filepath.Base(f.Path))
 	if !gibtEs(ziel) || gibtEs(f.Path) || !gibtEs(korb) || gibtEs(umpacken.Temp(ziel)) {
 		t.Fatalf("mkv=%v avi=%v korb=%v tmp=%v", gibtEs(ziel), gibtEs(f.Path), gibtEs(korb), gibtEs(umpacken.Temp(ziel)))
+	}
+	if info, err := os.Stat(ziel); err != nil || info.Mode().Perm() != 0o640 {
+		t.Errorf("Rechte der neuen Datei: %v %v, soll 0640 wie das Original", info.Mode().Perm(), err)
 	}
 	if b, _ := os.ReadFile(korb); !bytes.Equal(b, original) {
 		t.Error("Original im Papierkorb verändert")

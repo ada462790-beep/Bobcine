@@ -437,6 +437,10 @@ func gleicherFilm(a, b scan.Guess) bool {
 // verändert) oder ein Fehler (nichts verändert).
 func (s *Server) kodierEinsetzen(ctx context.Context, a *store.KodierAuftrag, helferID string, f *store.MediaFile,
 	plan *kodierPlan, tmp, ziel, verfahren string, sekunden int) error {
+	// Die neue Datei bekommt die Rechte des Originals: Auf einem NAS liest
+	// oft eine eigene Gruppe die Medienordner (Freigabe, andere Programme);
+	// eine Datei mit 0600 sähe dort niemand mehr.
+	rechteWieOriginal(tmp, f.Path)
 	kctx, kab := context.WithTimeout(ctx, 15*time.Minute)
 	err := kodierPruefen(kctx, s.kodierWerkzeuge(), plan.spuren, a.Ziel, plan.dauerMS, tmp)
 	kab()

@@ -26,10 +26,7 @@ import (
 	"context"
 	"errors"
 	"os"
-	"os/exec"
 	"path/filepath"
-	"runtime"
-	"strings"
 	"sync"
 	"time"
 
@@ -266,38 +263,11 @@ func (s *Server) nasKodierer(ctx context.Context, w kodieren.Werkzeuge, ziel str
 	return gewaehlt, erkannt, ok
 }
 
-// nasWerkzeuge: ffmpeg mit niedriger Priorität. kodieren.Ausfuehren
-// startet ffmpeg selbst; unter Linux läuft es darum über ein kleines
-// Startskript im Datenordner („nice -n 19", wenn vorhanden „ionice -c 3")
-// — wie stream.Niedrig beim Umpacken. Geht das nicht, eben direkt.
+// nasWerkzeuge: ffmpeg und ffprobe des Servers. Die Priorität senkt
+// kodieren.Ausfuehren selbst (Linux: nice 19 und IO-Klasse idle, wie
+// stream.Niedrig beim Umpacken).
 func (s *Server) nasWerkzeuge() kodieren.Werkzeuge {
-	w := s.kodierWerkzeuge()
-	if runtime.GOOS != "linux" || s.dataDir == "" {
-		return w
-	}
-	nice, err := exec.LookPath("nice")
-	if err != nil {
-		return w
-	}
-	ffmpeg, err := exec.LookPath(w.FFmpeg)
-	if err != nil {
-		return w
-	}
-	zitat := func(p string) string { return "'" + strings.ReplaceAll(p, "'", `'\''`) + "'" }
-	aufruf := zitat(nice) + " -n 19 " + zitat(ffmpeg)
-	if ionice, err := exec.LookPath("ionice"); err == nil {
-		aufruf = zitat(ionice) + " -c 3 " + aufruf
-	}
-	skript := filepath.Join(s.dataDir, "kodieren-niedrig.sh")
-	inhalt := "#!/bin/sh\n# Von Bobcine angelegt: ffmpeg für das Neu-Kodieren auf dem NAS mit niedriger Priorität.\nexec " +
-		aufruf + " \"$@\"\n"
-	if b, err := os.ReadFile(skript); err != nil || string(b) != inhalt {
-		if os.WriteFile(skript, []byte(inhalt), 0o700) != nil {
-			return w
-		}
-	}
-	w.FFmpeg = skript
-	return w
+	return s.kodierWerkzeuge()
 }
 
 // nasKodieren: der Ablauf für einen Auftrag auf dem NAS.
