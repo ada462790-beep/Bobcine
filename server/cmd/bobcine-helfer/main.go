@@ -177,7 +177,7 @@ func koppeln(args []string, aus, fehl io.Writer) int {
 func laufen(args []string, fehl io.Writer) int {
 	fs := flags("laufen", fehl)
 	konfig := fs.String("konfig", "", "Konfigurationsdatei")
-	arbeit := fs.String("arbeitsordner", "", "Arbeitsordner (hat Vorrang vor der Konfiguration)")
+	arbeit := fs.String("arbeitsordner", "", "Arbeitsordner (hat Vorrang vor der Konfiguration); der Helfer arbeitet darin im Unterordner bobcine-helfer-arbeit")
 	if fs.Parse(args) != nil {
 		return codeAufruf
 	}

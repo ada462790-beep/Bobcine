@@ -59,6 +59,11 @@ type takt struct {
 	// neuer Treiber), nur ohne Auftrag.
 	erkennen time.Duration
 	stueck   int64 // Grösse eines Stücks beim Hochladen
+	// groesse: so oft beim Kodieren Ergebnisgrösse und Platz ansehen.
+	groesse time.Duration
+	// ergebnisMax: Obergrenze fürs Ergebnis, 0 = ergebnisFaktor × Quelle
+	// (nur Tests setzen sie).
+	ergebnisMax int64
 }
 
 func vorgabeTakt() takt {
@@ -72,6 +77,7 @@ func vorgabeTakt() takt {
 		netzMax:  60 * time.Second,
 		erkennen: 6 * time.Hour,
 		stueck:   helferapi.StueckBytes,
+		groesse:  time.Second,
 	}
 }
 
@@ -90,7 +96,7 @@ type Helfer struct {
 	erkennenNeu   bool // Werkzeuge haben sich geändert
 
 	stand     *standSchreiber
-	arbeit    string        // <Arbeitsordner>/auftraege
+	arbeit    string        // <Arbeitsordner>/bobcine-helfer-arbeit (arbeitsordner.go)
 	geaendert chan struct{} // Konfig neu gelesen
 
 	// System — in Tests ersetzt.
@@ -260,7 +266,9 @@ func (h *Helfer) abstand(n int) time.Duration {
 	return min(d, h.takt.netzMax)
 }
 
-// Arbeitsordner: der aus den Optionen, sonst aus der Konfiguration, sonst
+// arbeitsordner: der gewählte Ordner — der Helfer arbeitet darin nur in
+// seinem eigenen Unterordner (arbeitsordner.go). Der aus den Optionen,
+// sonst aus der Konfiguration, sonst
 // der Zwischenspeicher des Benutzers (Windows: %LOCALAPPDATA%\Bobcine\
 // Helfer), sonst neben der Konfiguration.
 func (h *Helfer) arbeitsordner(k Konfig) string {
@@ -277,18 +285,6 @@ func (h *Helfer) arbeitsordner(k Konfig) string {
 		}
 	}
 	return filepath.Join(filepath.Dir(h.opt.KonfigPfad), "helfer-arbeit")
-}
-
-// arbeitVorbereiten legt den Ordner für die Aufträge an und räumt Reste
-// eines früheren Laufs weg (Absturz, Strom weg). Weggeräumt wird nur der
-// eigene Unterordner „auftraege" — falls jemand als Arbeitsordner aus
-// Versehen „C:\" einträgt.
-func (h *Helfer) arbeitVorbereiten(k Konfig) error {
-	h.arbeit = filepath.Join(h.arbeitsordner(k), "auftraege")
-	if err := os.RemoveAll(h.arbeit); err != nil {
-		h.log.Printf("Reste im Arbeitsordner lassen sich nicht löschen: %v", err)
-	}
-	return os.MkdirAll(h.arbeit, 0o700)
 }
 
 // freiBytes im Arbeitsordner, -1 = unbekannt.
@@ -381,7 +377,7 @@ func (h *Helfer) Laufen(ctx context.Context) error {
 
 	ab()
 	wg.Wait()
-	_ = os.RemoveAll(h.arbeit)
+	aufraeumen(h.arbeit, h.log.Printf)
 	if errors.Is(err, ErrEntkoppelt) {
 		h.stand.aendern(func(s *Stand) {
 			s.Zustand, s.Grund, s.Auftrag, s.Verbunden = ZustandEntkoppelt, "", nil, true

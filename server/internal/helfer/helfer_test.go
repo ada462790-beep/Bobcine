@@ -25,6 +25,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -57,6 +58,12 @@ type spielServer struct {
 	quelleSperren   bool  // Quelle antwortet erst, wenn die Anfrage abbricht
 	quelleAbreissen int64 // erste Anfrage: nach so vielen Bytes abbrechen
 	konflikte       int   // so oft beim Hochladen 409 und Daten „verlieren“
+	quelleStroemen  bool  // Quelle ohne Content-Length (chunked)
+	beiQuelle       func()
+	fertigWarten    time.Duration // so lange „prüft“ der Server bei Fertig
+	pulsAbreissen   bool          // jeder Puls: Verbindung reisst ab
+	imFertig        bool
+	pulseImFertig   int
 
 	// Mitschrift
 	hallos         []helferapi.HalloAnfrage
@@ -170,9 +177,12 @@ func (s *spielServer) quelleH(w http.ResponseWriter, r *http.Request) {
 	s.mu.Lock()
 	s.quelleRanges = append(s.quelleRanges, r.Header.Get("Range"))
 	erste := len(s.quelleRanges) == 1
-	sperren, abreissen := s.quelleSperren, s.quelleAbreissen
+	sperren, abreissen, stroemen, bei := s.quelleSperren, s.quelleAbreissen, s.quelleStroemen, s.beiQuelle
 	s.mu.Unlock()
 	s.quelleLaeuft <- struct{}{}
+	if bei != nil {
+		bei()
+	}
 	if sperren {
 		<-r.Context().Done()
 		return
@@ -183,6 +193,12 @@ func (s *spielServer) quelleH(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer f.Close()
+	if stroemen {
+		w.WriteHeader(http.StatusOK)
+		http.NewResponseController(w).Flush()
+		_, _ = io.Copy(w, f)
+		return
+	}
 	if erste && abreissen > 0 {
 		info, _ := f.Stat()
 		w.Header().Set("Content-Length", strconv.FormatInt(info.Size(), 10))
@@ -199,8 +215,15 @@ func (s *spielServer) puls(w http.ResponseWriter, r *http.Request) {
 	_ = json.NewDecoder(r.Body).Decode(&p)
 	s.mu.Lock()
 	s.pulse = append(s.pulse, p)
-	code, weiter := s.pulsStatus, s.pulsWeiter
+	code, weiter, abreissen := s.pulsStatus, s.pulsWeiter, s.pulsAbreissen
+	if s.imFertig {
+		s.pulseImFertig++
+		code = http.StatusConflict // der Auftrag wird gerade abgeschlossen
+	}
 	s.mu.Unlock()
+	if abreissen {
+		panic(http.ErrAbortHandler)
+	}
 	if code != 0 {
 		fehlerAntwort(w, code)
 		return
@@ -264,7 +287,13 @@ func (s *spielServer) fertigH(w http.ResponseWriter, r *http.Request) {
 		daten = b.Bytes()
 	}
 	ziel := s.ergebnis
+	warten := s.fertigWarten
+	s.imFertig = true
 	s.mu.Unlock()
+	if warten > 0 {
+		time.Sleep(warten)
+	}
+	defer s.mit(func(s *spielServer) { s.imFertig = false })
 	summe := sha256.Sum256(daten)
 	if hex.EncodeToString(summe[:]) != f.SHA256 || int64(len(daten)) != f.Bytes {
 		antworten(w, http.StatusOK, helferapi.FertigAntwort{Ergebnis: "fehler", Fehler: "Prüfsumme stimmt nicht"})
@@ -334,7 +363,7 @@ func testHelfer(t *testing.T, s *spielServer) (*Helfer, string) {
 	h := Neu(Optionen{KonfigPfad: konfig, Version: "test", Log: log.New(protokoll, "", log.Lmicroseconds)})
 	h.takt = takt{konfig: 30 * time.Millisecond, pause: 30 * time.Millisecond, puls: 80 * time.Millisecond,
 		hallo: time.Second, holen: 50 * time.Millisecond, netzMin: 10 * time.Millisecond,
-		netzMax: 100 * time.Millisecond, erkennen: time.Hour, stueck: 8 << 10}
+		netzMax: 100 * time.Millisecond, erkennen: time.Hour, stueck: 8 << 10, groesse: 20 * time.Millisecond}
 	h.erkennen = func(context.Context, kodieren.Werkzeuge) ([]helferapi.Kodierer, error) {
 		return softwareKodierer(), nil
 	}
@@ -437,8 +466,11 @@ func leer(t *testing.T, dir string) {
 	if err != nil && !os.IsNotExist(err) {
 		t.Fatal(err)
 	}
-	if len(e) > 0 {
-		t.Errorf("Arbeitsordner nicht leer: %v", e)
+	for _, x := range e {
+		if x.Name() != markierung {
+			t.Errorf("Arbeitsordner nicht leer: %v", e)
+			break
+		}
 	}
 }
 
@@ -931,4 +963,281 @@ func TestFehlerart(t *testing.T) {
 			t.Errorf("%v → %s, soll %s", f.err, ist, f.soll)
 		}
 	}
+}
+
+// ---------------------------------------------------------------- Gutachten
+
+func leiseHelfer(t *testing.T, basis string) *Helfer {
+	return Neu(Optionen{KonfigPfad: filepath.Join(basis, "helfer.json"), Arbeitsordner: basis,
+		Log: log.New(io.Discard, "", 0)})
+}
+
+func schreiben(t *testing.T, pfad, inhalt string) {
+	t.Helper()
+	if err := os.MkdirAll(filepath.Dir(pfad), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(pfad, []byte(inhalt), 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func gibtEs(pfad string) bool {
+	_, err := os.Stat(pfad)
+	return err == nil
+}
+
+// 1. Der Arbeitsordner kann irgendein Ordner sein (D:\, mit eigenem
+// „Auftraege"). Der Helfer arbeitet nur in seinem markierten Unterordner
+// und löscht dort nur seine eigenen Dateien.
+func TestArbeitsordnerSicher(t *testing.T) {
+	basis := t.TempDir()
+	fremd := []string{
+		filepath.Join(basis, "Auftraege", "Rechnung.pdf"),
+		filepath.Join(basis, "auftraege", "quelle.avi"),
+		filepath.Join(basis, "auftrag-1", "quelle.avi"),
+		filepath.Join(basis, "ergebnis.mkv"),
+	}
+	for _, f := range fremd {
+		schreiben(t, f, "gehört dem Benutzer")
+	}
+	h := leiseHelfer(t, basis)
+	if err := h.arbeitVorbereiten(Konfig{}); err != nil {
+		t.Fatal(err)
+	}
+	if h.arbeit != filepath.Join(basis, ArbeitsUnterordner) || !istEigen(h.arbeit) {
+		t.Fatalf("arbeit %s", h.arbeit)
+	}
+
+	// Reste eines Absturzes — und Fremdes, das jemand hineingelegt hat.
+	eigen := []string{
+		filepath.Join(h.arbeit, "auftrag-alt", "quelle.avi"),
+		filepath.Join(h.arbeit, "auftrag-alt", "ergebnis.mkv"),
+		filepath.Join(h.arbeit, "auftrag-gemischt", "quelle.mpg"),
+	}
+	fremdInnen := []string{
+		filepath.Join(h.arbeit, "auftrag-gemischt", "notizen.txt"),
+		filepath.Join(h.arbeit, "Urlaub", "quelle.avi"),
+		filepath.Join(h.arbeit, "ergebnis.mkv"),
+	}
+	for _, f := range append(append([]string{}, eigen...), fremdInnen...) {
+		schreiben(t, f, "x")
+	}
+	if err := leiseHelfer(t, basis).arbeitVorbereiten(Konfig{}); err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range eigen {
+		if gibtEs(f) {
+			t.Errorf("Rest nicht weggeräumt: %s", f)
+		}
+	}
+	if gibtEs(filepath.Join(h.arbeit, "auftrag-alt")) {
+		t.Error("leerer Auftragsordner bleibt")
+	}
+	for _, f := range append(fremd, fremdInnen...) {
+		if !gibtEs(f) {
+			t.Errorf("fremde Datei gelöscht: %s", f)
+		}
+	}
+
+	// Ein Ordner gleichen Namens ohne Markierung gehört nicht dem Helfer.
+	basis2 := t.TempDir()
+	foto := filepath.Join(basis2, ArbeitsUnterordner, "auftrag-1", "quelle.avi")
+	schreiben(t, foto, "x")
+	if err := leiseHelfer(t, basis2).arbeitVorbereiten(Konfig{}); !errors.Is(err, errFremderOrdner) {
+		t.Errorf("fremder Ordner: %v", err)
+	}
+	if !gibtEs(foto) || istEigen(filepath.Join(basis2, ArbeitsUnterordner)) {
+		t.Error("fremder Ordner angefasst")
+	}
+
+	// Ohne Markierung räumt aufraeumen gar nichts weg.
+	ohne := t.TempDir()
+	rest := filepath.Join(ohne, "auftrag-x", "quelle.avi")
+	schreiben(t, rest, "x")
+	aufraeumen(ohne, nil)
+	if !gibtEs(rest) {
+		t.Error("ohne Markierung aufgeräumt")
+	}
+}
+
+// 2. Ein kaputter oder bösartiger Server kann die Platte nicht füllen.
+func TestGrenzenGegenKaputtenServer(t *testing.T) {
+	unbrauchbar := func(t *testing.T, groesse int64) {
+		s := neuerSpielServer(t)
+		s.quelle = filepath.Join(t.TempDir(), "egal")
+		s.auftraege = []helferapi.Auftrag{{ID: "g1", Endung: ".avi", QuelleBytes: groesse, DauerMS: 1000, Ziel: "hevc",
+			Spuren: []helferapi.Spur{{Index: 0, Art: "video", Codec: "mpeg4"}}}}
+		h, _ := testHelfer(t, s)
+		h.platz = func(string) int64 { return -1 } // Platz unbekannt: der Server entscheidet allein
+		starten(t, h)
+		f := warteAuf(t, s.fehler, "Rückgabe")
+		if f.Wiederholbar || !strings.Contains(f.Text, "Grösse") {
+			t.Errorf("Rückgabe: %+v", f)
+		}
+		s.mit(func(s *spielServer) {
+			if len(s.quelleRanges) != 0 {
+				t.Error("trotzdem geladen")
+			}
+		})
+	}
+	t.Run("ohne Grösse", func(t *testing.T) { unbrauchbar(t, 0) })
+	t.Run("riesig", func(t *testing.T) { unbrauchbar(t, 1<<50) })
+
+	t.Run("mehr als angekündigt", func(t *testing.T) {
+		for _, stroemen := range []bool{false, true} {
+			s := neuerSpielServer(t)
+			quelle, a := testQuelle(t, "g2")
+			s.quelle, s.quelleStroemen = quelle, stroemen
+			a.QuelleBytes -= 1000
+			h, konfig := testHelfer(t, s)
+			k, _ := LadeKonfig(konfig)
+			h.konfigSetzen(k)
+			ziel := filepath.Join(t.TempDir(), "quelle.avi")
+			l := &lauf{h: h, a: &a}
+			_, err := l.ladenVersuch(context.Background(), ziel, 0)
+			if err == nil || !strings.Contains(err.Error(), "mehr als angekündigt") {
+				t.Errorf("stroemen=%v: %v", stroemen, err)
+			}
+			if g := dateiGroesse(ziel); g > a.QuelleBytes {
+				t.Errorf("stroemen=%v: %d Bytes geschrieben, angekündigt %d", stroemen, g, a.QuelleBytes)
+			}
+		}
+	})
+
+	t.Run("Ergebnis zu gross", func(t *testing.T) {
+		s := neuerSpielServer(t)
+		quelle, a := testQuelle(t, "g3")
+		s.quelle, s.auftraege = quelle, []helferapi.Auftrag{a}
+		h, _ := testHelfer(t, s)
+		h.takt.ergebnisMax = 2000 // statt 3 × Quelle
+		starten(t, h)
+		f := warteAuf(t, s.fehler, "Rückgabe")
+		if f.Wiederholbar || !strings.Contains(f.Text, "grösser") {
+			t.Errorf("Rückgabe: %+v", f)
+		}
+		s.mit(func(s *spielServer) {
+			if s.puts != 0 {
+				t.Error("trotzdem hochgeladen")
+			}
+		})
+		bisWahr(t, "aufgeräumt", func() bool {
+			return !gibtEs(h.auftragOrdner("g3"))
+		})
+	})
+
+	t.Run("Platz vor dem Kodieren", func(t *testing.T) {
+		s := neuerSpielServer(t)
+		quelle, a := testQuelle(t, "g4")
+		s.quelle, s.auftraege = quelle, []helferapi.Auftrag{a}
+		h, _ := testHelfer(t, s)
+		var frei atomic.Int64
+		frei.Store(100 << 30)
+		h.platz = func(string) int64 { return frei.Load() }
+		s.beiQuelle = func() { frei.Store(a.QuelleBytes / 2) } // ein anderes Programm füllt die Platte
+		starten(t, h)
+		f := warteAuf(t, s.fehler, "Rückgabe")
+		if !f.Wiederholbar || !strings.Contains(f.Text, "Platz") {
+			t.Errorf("Rückgabe: %+v", f)
+		}
+	})
+
+	if platzVorher(maxQuelleBytes) <= 0 || platzVorher(1000) != 1760 || platzKodieren(1000) != 660 {
+		t.Error("platz-rechnung")
+	}
+}
+
+// 3. Fertig dauert länger als ein Pulsabstand: kein Puls mehr, ein 409 in
+// dieser Zeit ist kein Abbruch.
+func TestFertigDauertLaenger(t *testing.T) {
+	if fertigZeit < 5*time.Minute {
+		t.Errorf("Fertig wartet nur %v", fertigZeit)
+	}
+	s := neuerSpielServer(t)
+	quelle, a := testQuelle(t, "f1")
+	s.quelle, s.auftraege = quelle, []helferapi.Auftrag{a}
+	s.fertigWarten = 6 * 80 * time.Millisecond // sechs Pulsabstände
+	h, _ := testHelfer(t, s)
+	protokoll := &testLog{}
+	h.log = log.New(protokoll, "", 0)
+	starten(t, h)
+	f := warteAuf(t, s.fertig, "Fertig")
+	if f.Verfahren != "software" {
+		t.Errorf("%+v", f)
+	}
+	bisWahr(t, "nächstes Holen", func() bool {
+		var n int
+		s.mit(func(s *spielServer) { n = s.holen })
+		return n >= 2
+	})
+	s.mit(func(s *spielServer) {
+		if s.pulseImFertig != 0 {
+			t.Errorf("%d Pulse während Fertig", s.pulseImFertig)
+		}
+	})
+	select {
+	case x := <-s.fehler:
+		t.Errorf("Rückgabe nach Fertig: %+v", x)
+	default:
+	}
+	protokoll.mu.Lock()
+	text := protokoll.buf.String()
+	protokoll.mu.Unlock()
+	if strings.Contains(text, "abgebrochen") || !strings.Contains(text, "fertig (software") {
+		t.Errorf("Protokoll:\n%s", text)
+	}
+	if st := h.stand.lesen(); st.Fehler != "" {
+		t.Errorf("Stand: %+v", st)
+	}
+}
+
+// 4. Netzfehler im Puls (nicht 409): weiterrechnen. 409 (Lease verfallen,
+// Auftrag woanders) bricht ab — gewollt.
+func TestPulsNetzfehler(t *testing.T) {
+	t.Run("weiterrechnen", func(t *testing.T) {
+		for _, fall := range []string{"abgerissen", "503"} {
+			s := neuerSpielServer(t)
+			quelle, a := testQuelle(t, "n1")
+			s.quelle, s.auftraege = quelle, []helferapi.Auftrag{a}
+			if fall == "abgerissen" {
+				s.pulsAbreissen = true
+			} else {
+				s.pulsStatus = http.StatusServiceUnavailable
+			}
+			h, _ := testHelfer(t, s)
+			h.takt.puls = 15 * time.Millisecond
+			starten(t, h)
+			warteAuf(t, s.fertig, "Fertig trotz Netzfehlern ("+fall+")")
+			s.mit(func(s *spielServer) {
+				if len(s.pulse) == 0 {
+					t.Errorf("%s: kein Puls versucht", fall)
+				}
+			})
+			select {
+			case x := <-s.fehler:
+				t.Errorf("%s: Rückgabe %+v", fall, x)
+			default:
+			}
+		}
+	})
+	t.Run("409 bricht ab", func(t *testing.T) {
+		s := neuerSpielServer(t)
+		s.quelle = filepath.Join(t.TempDir(), "egal")
+		s.auftraege = []helferapi.Auftrag{{ID: "n2", Endung: ".avi", QuelleBytes: 1000, DauerMS: 1000, Ziel: "hevc",
+			Spuren: []helferapi.Spur{{Index: 0, Art: "video", Codec: "mpeg4"}}}}
+		s.quelleSperren = true
+		s.pulsStatus = http.StatusConflict
+		h, _ := testHelfer(t, s)
+		starten(t, h)
+		bisWahr(t, "Holen nach dem Abbruch", func() bool {
+			var n int
+			s.mit(func(s *spielServer) { n = s.holen })
+			return n >= 2
+		})
+		select {
+		case x := <-s.fehler:
+			t.Errorf("Rückgabe nach 409: %+v", x)
+		default:
+		}
+	})
 }

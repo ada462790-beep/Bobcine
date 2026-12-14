@@ -14,6 +14,20 @@ package helfer
 // der Helfer beendet wird. Abgebrochen wird über den Kontext des Auftrags
 // — ffmpeg und laufende Übertragungen enden damit sofort; der Grund steht
 // in context.Cause.
+//
+// Netz und Lease: Scheitert ein Puls am Netz (keine Verbindung, Zeitlimit,
+// 5xx), rechnet der Helfer einfach weiter — meist ist das Netz beim
+// nächsten Puls wieder da und die Lease (LeaseSek) noch nicht verfallen.
+// Ist sie doch verfallen, hat der Server den Auftrag inzwischen wieder
+// freigegeben und antwortet 409: Dann ist die Arbeit verloren und der
+// Helfer hört auf — gewollt, denn der Auftrag kann schon bei einem anderen
+// Helfer liegen. Nur 409/404 (gehört nicht mehr uns), Weiter=false und 401
+// brechen ab.
+//
+// Während „fertig" pulst der Helfer nicht mehr: Der Server rechnet dann
+// die Prüfsumme über die ganze Datei, prüft und tauscht aus — das kann
+// länger dauern als ein Pulsabstand, und ein 409 in dieser Zeit hiesse
+// nur, dass der Auftrag gerade abgeschlossen wird.
 
 import (
 	"context"
@@ -39,7 +53,30 @@ import (
 var (
 	errBeendet     = errors.New("Helfer beendet")
 	errAbgebrochen = errors.New("auftrag vom server abgebrochen")
+	errZuGross     = errors.New("ergebnis zu gross")
+	errKeinPlatz   = errors.New("platte voll")
 )
+
+// Grenzen gegen einen kaputten (oder bösartigen) Server, der sonst die
+// Platte des Helfers füllen könnte.
+const (
+	// maxQuelleBytes: grösser ist kein Film (auch kein UHD-Remux).
+	maxQuelleBytes = 1 << 40
+	// ergebnisFaktor: das Ergebnis darf höchstens so viel mal grösser
+	// werden als die Quelle — dieselbe Grenze wie beim Server (Bauplan,
+	// „Gesamtgrösse höchstens Quelle × 3").
+	ergebnisFaktor = 3
+	// minFreiKodieren: fällt der freie Platz beim Kodieren darunter, hört
+	// der Helfer auf, bevor die Platte ganz voll ist.
+	minFreiKodieren = 256 << 20
+)
+
+// platzVorher: so viel Platz braucht ein Auftrag vor dem Laden — Quelle
+// plus geschätztes Ergebnis (60 %) plus 10 % Rand, wie der Server rechnet.
+// platzKodieren: so viel braucht es nach dem Laden noch. QuelleBytes ist
+// vorher auf maxQuelleBytes begrenzt, die Rechnung kann nicht überlaufen.
+func platzVorher(q int64) int64   { return q * 176 / 100 }
+func platzKodieren(q int64) int64 { return q * 66 / 100 }
 
 // pauseFehler: ein Pausen-Grund hat den Auftrag angehalten.
 type pauseFehler struct{ grund string }
@@ -88,6 +125,12 @@ func (l *lauf) setzen(schritt string, anteil float64, rest int) {
 
 func runden(f float64) float64 { return float64(int(f*1000+0.5)) / 1000 }
 
+func (l *lauf) schrittJetzt() string {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.schritt
+}
+
 func (l *lauf) puls() helferapi.PulsAnfrage {
 	l.mu.Lock()
 	defer l.mu.Unlock()
@@ -130,9 +173,13 @@ func (h *Helfer) bearbeiten(ctx context.Context, a *helferapi.Auftrag) error {
 	k := h.konfigJetzt()
 	l := &lauf{h: h, a: a, w: Werkzeuge(k)}
 	h.log.Printf("Auftrag %s: %s → %s", a.ID, bildCodec(a), a.Ziel)
-	dir := filepath.Join(h.arbeit, sicherName(a.ID))
-	_ = os.RemoveAll(dir)
-	defer os.RemoveAll(dir)
+	dir := h.auftragOrdner(a.ID)
+	_ = auftragOrdnerLoeschen(dir)
+	defer func() {
+		if err := auftragOrdnerLoeschen(dir); err != nil {
+			h.log.Printf("Auftrag %s: Arbeitsdateien bleiben liegen (%v)", a.ID, err)
+		}
+	}()
 	l.setzen("laden", 0, 0)
 
 	// Eigener Kontext: Er endet nicht mit ctx, damit nach dem Beenden noch
@@ -149,6 +196,9 @@ func (h *Helfer) bearbeiten(ctx context.Context, a *helferapi.Auftrag) error {
 	ursache := context.Cause(jctx)
 	abbrechen(nil)
 	wg.Wait()
+	l.mu.Lock()
+	beimFertig := l.schritt == "fertig"
+	l.mu.Unlock()
 
 	if ursache != nil {
 		err = ursache
@@ -167,6 +217,10 @@ func (h *Helfer) bearbeiten(ctx context.Context, a *helferapi.Auftrag) error {
 	switch {
 	case err == nil:
 		return nil
+	case errors.Is(err, errBeendet) && beimFertig:
+		// Das Ergebnis ist schon gemeldet; der Server tauscht vielleicht
+		// gerade aus. Nichts zurückgeben — er klärt es selbst (Lease).
+		h.log.Printf("Auftrag %s: beendet, während der Server das Ergebnis prüfte", a.ID)
 	case errors.Is(err, errBeendet):
 		h.log.Printf("Auftrag %s: zurückgegeben (Helfer beendet)", a.ID)
 		melden(helferapi.FehlerAnfrage{Text: "Helfer beendet", Wiederholbar: true})
@@ -206,6 +260,7 @@ func (h *Helfer) waechter(ctx, jctx context.Context, abbrechen context.CancelCau
 	defer puls.Stop()
 	pause := time.NewTicker(h.takt.pause)
 	defer pause.Stop()
+	netzFehler := 0
 	pruefen := func() bool {
 		g := h.pauseGrund(h.konfigJetzt())
 		if g == "" {
@@ -214,7 +269,7 @@ func (h *Helfer) waechter(ctx, jctx context.Context, abbrechen context.CancelCau
 		l.mu.Lock()
 		schritt := l.schritt
 		l.mu.Unlock()
-		if schritt == "hochladen" {
+		if schritt == "hochladen" || schritt == "fertig" {
 			// Das Rechnen ist vorbei, Hochladen belastet den PC kaum —
 			// fertig machen statt die Arbeit wegzuwerfen. Die Pause
 			// beginnt danach.
@@ -239,25 +294,39 @@ func (h *Helfer) waechter(ctx, jctx context.Context, abbrechen context.CancelCau
 				return
 			}
 		case <-puls.C:
+			if l.schrittJetzt() == "fertig" {
+				continue // siehe oben: der Server schliesst gerade ab
+			}
 			pctx, ab := context.WithTimeout(jctx, 20*time.Second)
 			ant, err := h.clientJetzt().Puls(pctx, l.a.ID, l.puls())
 			ab()
 			switch {
 			case jctx.Err() != nil:
 				return
-			case err == nil && !ant.Weiter:
-				abbrechen(errAbgebrochen)
-				return
+			case l.schrittJetzt() == "fertig":
+				// Die Antwort kam, als Fertig schon unterwegs war: nicht
+				// mehr massgebend.
+				continue
+			case err == nil:
+				netzFehler = 0
+				if !ant.Weiter {
+					abbrechen(errAbgebrochen)
+					return
+				}
 			case statusVon(err) == http.StatusConflict, statusVon(err) == http.StatusNotFound:
 				abbrechen(errAbgebrochen)
 				return
 			case statusVon(err) == http.StatusUnauthorized:
 				abbrechen(ErrEntkoppelt)
 				return
-			case err != nil:
-				// Netz weg: weiterrechnen. Kommt es rechtzeitig zurück,
-				// verlängert der nächste Puls die Lease.
-				h.log.Printf("Puls: %v", err)
+			default:
+				// Netz weg, Server startet neu (5xx), Zeitlimit:
+				// weiterrechnen. Kommt es rechtzeitig zurück, verlängert
+				// der nächste Puls die Lease.
+				netzFehler++
+				if netzFehler == 1 || netzFehler%10 == 0 {
+					h.log.Printf("Auftrag %s: Puls ging nicht (%v) — rechne weiter", l.a.ID, err)
+				}
 			}
 		}
 	}
@@ -290,7 +359,10 @@ func (l *lauf) ablauf(ctx context.Context, dir string) error {
 	l.mu.Lock()
 	l.verfahren = k.Verfahren
 	l.mu.Unlock()
-	if frei := h.freiBytes(); frei >= 0 && a.QuelleBytes > 0 && frei < a.QuelleBytes*16/10*11/10 {
+	if a.QuelleBytes <= 0 || a.QuelleBytes > maxQuelleBytes {
+		return &auftragFehler{text: fmt.Sprintf("Der Server nennt keine brauchbare Grösse der Quelle (%d Bytes)", a.QuelleBytes)}
+	}
+	if frei := h.freiBytes(); frei >= 0 && frei < platzVorher(a.QuelleBytes) {
 		return &auftragFehler{text: "Zu wenig Platz auf dem Helfer", wiederholbar: true}
 	}
 
@@ -301,7 +373,11 @@ func (l *lauf) ablauf(ctx context.Context, dir string) error {
 		return err
 	}
 
-	// 2. Kodieren.
+	// 2. Kodieren. Der Platz kann beim Laden knapp geworden sein (andere
+	// Programme schreiben auch).
+	if frei := h.freiBytes(); frei >= 0 && frei < platzKodieren(a.QuelleBytes) {
+		return &auftragFehler{text: "Zu wenig Platz auf dem Helfer", wiederholbar: true}
+	}
 	l.setzen("kodieren", anteilLaden, 0)
 	bild, err := kodieren.BildLesen(ctx, l.w, quelle, bildIndex)
 	if err != nil {
@@ -317,7 +393,8 @@ func (l *lauf) ablauf(ctx context.Context, dir string) error {
 	melden := func(anteil float64, rest int) {
 		l.setzen("kodieren", anteilLaden+anteil*anteilKodieren, rest)
 	}
-	err = kodieren.Ausfuehren(ctx, l.w, e, a.DauerMS, melden)
+	grenze := l.ergebnisGrenze()
+	err = l.kodierenBegrenzt(ctx, e, grenze, melden)
 	var g *kodieren.Gescheitert
 	if errors.As(err, &g) && k.Verfahren != helferapi.VerfahrenSoftware {
 		// Die Hardware kann diese Datei nicht (Grösse, Profil, Treiber):
@@ -330,8 +407,14 @@ func (l *lauf) ablauf(ctx context.Context, dir string) error {
 			e.Kodierer = sw
 			start = time.Now()
 			l.setzen("kodieren", anteilLaden, 0)
-			err = kodieren.Ausfuehren(ctx, l.w, e, a.DauerMS, melden)
+			err = l.kodierenBegrenzt(ctx, e, grenze, melden)
 		}
+	}
+	switch {
+	case errors.Is(err, errZuGross):
+		return &auftragFehler{text: fmt.Sprintf("Das Ergebnis würde grösser als %d× die Quelle", ergebnisFaktor)}
+	case errors.Is(err, errKeinPlatz):
+		return &auftragFehler{text: "Die Platte des Helfers ist beim Kodieren voll geworden", wiederholbar: true}
 	}
 	if errors.As(err, &g) {
 		return &auftragFehler{text: "Kodieren mit " + g.Verfahren + " gescheitert", protokoll: g.Protokoll}
@@ -360,11 +443,16 @@ func (l *lauf) ablauf(ctx context.Context, dir string) error {
 	if err != nil {
 		return err
 	}
+	if groesse > grenze {
+		return &auftragFehler{text: fmt.Sprintf("Das Ergebnis ist grösser als %d× die Quelle", ergebnisFaktor)}
+	}
 	if err := l.hochladen(ctx, ziel, groesse); err != nil {
 		return err
 	}
 
-	// 4. Fertig.
+	// 4. Fertig. Ab hier kein Puls mehr (siehe oben); Client.Fertig wartet
+	// bis zu fertigZeit auf die Antwort.
+	l.setzen("fertig", 1, 0)
 	l.mu.Lock()
 	f := helferapi.FertigAnfrage{Bytes: groesse, SHA256: summe, Verfahren: l.verfahren, Sekunden: l.sekunden}
 	l.mu.Unlock()
@@ -383,11 +471,62 @@ func (l *lauf) ablauf(ctx context.Context, dir string) error {
 		if ctx.Err() != nil {
 			return context.Cause(ctx)
 		}
+		if versuch > 1 && statusVon(err) == http.StatusConflict {
+			// Der erste Versuch kam an, nur die Antwort nicht (Netz): Der
+			// Server hat den Auftrag schon abgeschlossen.
+			h.log.Printf("Auftrag %s: der Server hat das Ergebnis schon übernommen", a.ID)
+			return nil
+		}
 		if !voruebergehend(err) || versuch >= 6 {
 			return err
 		}
 		schlafen(ctx, h.abstand(versuch))
 	}
+}
+
+// ergebnisGrenze: so gross darf das Ergebnis höchstens werden.
+func (l *lauf) ergebnisGrenze() int64 {
+	if l.h.takt.ergebnisMax > 0 {
+		return l.h.takt.ergebnisMax
+	}
+	return l.a.QuelleBytes * ergebnisFaktor
+}
+
+// kodierenBegrenzt: kodieren.Ausfuehren, aber ffmpeg endet, sobald das
+// Ergebnis die Grenze überschreitet oder die Platte fast voll ist —
+// beides kann nur ein kaputter Auftrag oder ein volles Laufwerk sein.
+func (l *lauf) kodierenBegrenzt(ctx context.Context, e kodieren.Einstellung, grenze int64, melden kodieren.Fortschritt) error {
+	kctx, ab := context.WithCancelCause(ctx)
+	defer ab(nil)
+	fertig := make(chan struct{})
+	var wg sync.WaitGroup
+	wg.Go(func() {
+		t := time.NewTicker(max(l.h.takt.groesse, time.Millisecond))
+		defer t.Stop()
+		for {
+			select {
+			case <-fertig:
+				return
+			case <-t.C:
+			}
+			if dateiGroesse(e.Ziel) > grenze {
+				ab(errZuGross)
+				return
+			}
+			if frei := l.h.freiBytes(); frei >= 0 && frei < minFreiKodieren {
+				ab(errKeinPlatz)
+				return
+			}
+		}
+	})
+	err := kodieren.Ausfuehren(kctx, l.w, e, l.a.DauerMS, melden)
+	close(fertig)
+	wg.Wait()
+	if c := context.Cause(kctx); ctx.Err() == nil && (errors.Is(c, errZuGross) || errors.Is(c, errKeinPlatz)) {
+		_ = os.Remove(e.Ziel)
+		return c
+	}
+	return err
 }
 
 func pruefsumme(pfad string) (string, int64, error) {
@@ -410,10 +549,10 @@ func (l *lauf) laden(ctx context.Context, pfad string) error {
 	a := l.a
 	for versuch := 0; ; {
 		hat := dateiGroesse(pfad)
-		if a.QuelleBytes > 0 && hat == a.QuelleBytes {
+		if hat == a.QuelleBytes {
 			return nil
 		}
-		if a.QuelleBytes > 0 && hat > a.QuelleBytes {
+		if hat > a.QuelleBytes {
 			if err := os.Truncate(pfad, 0); err != nil {
 				return err
 			}
@@ -424,7 +563,7 @@ func (l *lauf) laden(ctx context.Context, pfad string) error {
 			return context.Cause(ctx)
 		}
 		if err == nil && fertig {
-			if a.QuelleBytes <= 0 || dateiGroesse(pfad) == a.QuelleBytes {
+			if dateiGroesse(pfad) == a.QuelleBytes {
 				return nil
 			}
 		}
@@ -470,16 +609,18 @@ func (l *lauf) ladenVersuch(ctx context.Context, pfad string, hat int64) (bool, 
 		flags |= os.O_TRUNC
 		hat = 0
 	}
+	gesamt := a.QuelleBytes
+	if resp.ContentLength > gesamt-hat {
+		_ = os.Truncate(pfad, 0)
+		return false, errors.New("der server liefert mehr als angekündigt")
+	}
 	f, err := os.OpenFile(pfad, flags, 0o600)
 	if err != nil {
 		return false, err
 	}
-	gesamt := a.QuelleBytes
-	var r io.Reader = resp.Body
-	if gesamt > 0 {
-		// Nie mehr als angekündigt (plus ein Byte, um es zu merken).
-		r = io.LimitReader(resp.Body, gesamt-hat+1)
-	}
+	// Nie mehr schreiben als angekündigt; ob noch mehr käme, zeigt ein
+	// Byte Vorschau danach.
+	r := io.LimitReader(resp.Body, gesamt-hat)
 	puffer := make([]byte, 256<<10)
 	geladen := hat
 	letzte := time.Now()
@@ -491,7 +632,7 @@ func (l *lauf) ladenVersuch(ctx context.Context, pfad string, hat int64) (bool, 
 				return false, werr
 			}
 			geladen += int64(n)
-			if gesamt > 0 && time.Since(letzte) > 500*time.Millisecond {
+			if time.Since(letzte) > 500*time.Millisecond {
 				l.setzen("laden", anteilLaden*float64(geladen)/float64(gesamt), 0)
 				letzte = time.Now()
 			}
@@ -507,7 +648,7 @@ func (l *lauf) ladenVersuch(ctx context.Context, pfad string, hat int64) (bool, 
 	if err := f.Close(); err != nil {
 		return false, err
 	}
-	if gesamt > 0 && geladen > gesamt {
+	if n, _ := resp.Body.Read(make([]byte, 1)); n > 0 {
 		_ = os.Truncate(pfad, 0)
 		return false, errors.New("der server liefert mehr als angekündigt")
 	}
