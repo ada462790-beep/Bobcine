@@ -19,7 +19,7 @@ type Uebernahme struct {
 	PositionMS int64
 	LaengeMS   int64
 	Favorit    bool
-	Sterne     int
+	Bewertung  int // 1–10, 0 = keine
 	zuletzt    time.Time
 }
 
@@ -46,11 +46,11 @@ func Planen(titel []Eintrag, serien map[string]Eintrag, ix *Index) Plan {
 	nach := map[string]*Uebernahme{}
 	var reihe []string
 	for _, e := range titel {
-		relevant := e.Gesehen || e.PositionMS > 0 || e.Favorit || e.Sterne > 0
+		relevant := e.Gesehen || e.PositionMS > 0 || e.Favorit || e.Bewertung > 0
 		if e.Typ == "Series" {
 			// Eine Serie ist „gesehen", wenn alle Folgen es sind — das
-			// steht schon an den Folgen. Hier zählen nur Herz und Sterne.
-			relevant = e.Favorit || e.Sterne > 0
+			// steht schon an den Folgen. Hier zählen nur Herz und Bewertung.
+			relevant = e.Favorit || e.Bewertung > 0
 		}
 		if !relevant {
 			continue
@@ -83,8 +83,8 @@ func Planen(titel []Eintrag, serien map[string]Eintrag, ix *Index) Plan {
 			u.LaengeMS = l.LaengeMS
 		}
 		u.Favorit = u.Favorit || e.Favorit
-		if e.Sterne > u.Sterne {
-			u.Sterne = e.Sterne
+		if e.Bewertung > u.Bewertung {
+			u.Bewertung = e.Bewertung
 		}
 		if e.Zuletzt.After(u.zuletzt) {
 			u.zuletzt = e.Zuletzt
@@ -102,7 +102,7 @@ func Planen(titel []Eintrag, serien map[string]Eintrag, ix *Index) Plan {
 		if u.Favorit {
 			p.Favoriten++
 		}
-		if u.Sterne > 0 {
+		if u.Bewertung > 0 {
 			p.Bewertungen++
 		}
 		p.Eintraege = append(p.Eintraege, *u)

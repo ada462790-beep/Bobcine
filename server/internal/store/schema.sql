@@ -254,7 +254,7 @@ CREATE TABLE IF NOT EXISTS progress_reihe (
 CREATE TABLE IF NOT EXISTS rating (
   account_id    TEXT NOT NULL REFERENCES account(id) ON DELETE CASCADE,
   item_id       TEXT NOT NULL REFERENCES item(id) ON DELETE CASCADE,
-  stars         INTEGER NOT NULL,                -- 1..5
+  rating        INTEGER NOT NULL,                -- 1..10 (bis Stand 22: stars 1..5)
   shared        INTEGER NOT NULL DEFAULT 0,      -- nur wenn die Person es will
   updated_at    INTEGER NOT NULL,
   PRIMARY KEY (account_id, item_id)

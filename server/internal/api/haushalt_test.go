@@ -25,7 +25,7 @@ func TestGeteilteBewertungenUndGaeste(t *testing.T) {
 		t.Fatal(err)
 	}
 	h.do("PATCH", "/api/v1/me", `{"prefs":{"shareRatings":"1"}}`, ben)
-	if resp, raw := h.do("PUT", "/api/v1/items/"+film+"/rating", `{"stars":5,"shared":true}`, ben); resp.StatusCode != 204 {
+	if resp, raw := h.do("PUT", "/api/v1/items/"+film+"/rating", `{"rating":9,"shared":true}`, ben); resp.StatusCode != 204 {
 		t.Fatalf("bewerten: %d %s", resp.StatusCode, raw)
 	}
 	h.do("PUT", "/api/v1/items/"+film+"/rating", `{"stars":2,"shared":true}`, fritz)
@@ -38,6 +38,10 @@ func TestGeteilteBewertungenUndGaeste(t *testing.T) {
 
 	_, raw := h.do("GET", "/api/v1/items/"+film, "", anna)
 	if !strings.Contains(string(raw), `"name":"Ben"`) || strings.Contains(string(raw), `"name":"Fritz"`) {
+		t.Fatalf("Anna sieht: %s", raw)
+	}
+	// Geteilt: 1–10 und für ältere Apps 1–5 Sterne.
+	if !strings.Contains(string(raw), `"rating":9,"stars":5`) {
 		t.Fatalf("Anna sieht: %s", raw)
 	}
 	_, raw = h.do("GET", "/api/v1/items/"+film, "", fritz)

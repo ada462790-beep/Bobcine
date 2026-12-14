@@ -109,6 +109,8 @@ type Server struct {
 	// utAnlass zählt, was dem Untertitel-Wächter neue Arbeit bringen kann
 	// (untertitel_auto.go).
 	utAnlass atomic.Int64
+	// Bewertungen mit TMDb und Trakt abgleichen (abgleich.go).
+	abgleich abgleichStelle
 }
 
 // SetzeGrund gibt den Kontext, der beim Herunterfahren endet.
@@ -271,6 +273,15 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("POST /api/v1/items/{id}/weiter-aus", auth(s.weiterAus))
 	mux.Handle("DELETE /api/v1/items/{id}/weiter-aus", auth(s.weiterAus))
 	mux.Handle("PUT /api/v1/items/{id}/rating", auth(s.setRating))
+	// Bewertungen mit TMDb und Trakt abgleichen, von IMDb übernehmen —
+	// immer nur für das eigene Profil (abgleich.go, imdb_import.go).
+	mux.Handle("GET /api/v1/me/abgleich", auth(s.abgleichStand))
+	mux.Handle("POST /api/v1/me/abgleich/imdb", auth(s.imdbImport))
+	mux.Handle("POST /api/v1/me/abgleich/{dienst}/verbinden", auth(s.abgleichVerbinden))
+	mux.Handle("POST /api/v1/me/abgleich/{dienst}/pruefen", auth(s.abgleichPruefen))
+	mux.Handle("POST /api/v1/me/abgleich/{dienst}/jetzt", auth(s.abgleichJetzt))
+	mux.Handle("PUT /api/v1/me/abgleich/{dienst}", auth(s.abgleichModus))
+	mux.Handle("DELETE /api/v1/me/abgleich/{dienst}", auth(s.abgleichTrennen))
 	mux.Handle("PUT /api/v1/watchlist/{id}", auth(s.addWatchlist))
 	mux.Handle("DELETE /api/v1/watchlist/{id}", auth(s.removeWatchlist))
 	mux.Handle("PUT /api/v1/favorites/{id}", auth(s.addFavorit))

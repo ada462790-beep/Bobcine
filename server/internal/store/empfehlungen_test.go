@@ -83,10 +83,10 @@ func TestMerkmaleUndVerlauf(t *testing.T) {
 	_ = st.SaveProgress(ctx, ich.ID, f1, 100, 100)
 	_ = st.SaveProgress(ctx, ich.ID, f2, 10, 100)
 	_ = st.SaveProgress(ctx, ich.ID, a, 50, 100)
-	_ = st.SetRating(ctx, ich.ID, f1, 2, false)
+	_ = st.SetRating(ctx, ich.ID, f1, 4, false)
 	_ = st.AddFavorit(ctx, ich.ID, b)
 	_ = st.SaveProgress(ctx, du.ID, b, 100, 100)
-	_ = st.SetRating(ctx, du.ID, a, 5, true)
+	_ = st.SetRating(ctx, du.ID, a, 10, true)
 
 	v, err := st.Verlauf(ctx, ich.ID)
 	if err != nil {

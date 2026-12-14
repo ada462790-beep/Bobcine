@@ -212,7 +212,11 @@ func Open(path string) (*Store, error) {
 // TMDb-Serie für fehlende Staffeln und Folgen, und wish.staffel — ein
 // Wunsch für eine bestimmte Staffel (serie_fehlend.go,
 // serieTMDbNachruesten). Neu angelegt, nichts umzurechnen.
-const SchemaStand = 22
+// Stand 23: Bewertungen 1 bis 10 statt 1 bis 5 Sterne — rating.stars
+// heisst rating.rating, jede bestehende Bewertung einmal mal zwei
+// (bewertungAufZehn). Dazu die Tabellen für den Abgleich mit TMDb und
+// Trakt und den IMDb-Import (bewertung_dienste.go, neu angelegt).
+const SchemaStand = 23
 
 // umbauOffenEndung: die Marke neben der Datenbank, solange ein Umbau
 // nicht ganz durch ist (vorDemNachruesten).
@@ -403,7 +407,17 @@ func umbauen(db *sql.DB) error {
 	}
 	// Stand 22: Staffeln je TMDb-Serie und Wünsche für eine Staffel
 	// (serieTMDbNachruesten), nichts umzurechnen.
-	return erreicht(22)
+	if err := erreicht(22); err != nil {
+		return err
+	}
+	// Stand 23: Bewertungen 1 bis 10 (bewertung_dienste.go). Ob schon
+	// umgerechnet ist, sagt die Spalte selbst — darum ohne „stand < 23":
+	// Auch eine Sicherung, die von einer älteren Fassung zurückgespielt
+	// wird, kommt so sicher genau einmal dran.
+	if err := bewertungAufZehn(db); err != nil {
+		return err
+	}
+	return erreicht(23)
 }
 
 // Optimieren bringt die Statistik für den Abfrageplaner auf Stand — nach
@@ -931,6 +945,11 @@ func nachruesten(db *sql.DB) error {
 	// Filmografie je Person bei TMDb (person_filmografie.go) — ein
 	// Zwischenspeicher, ohne eigenen Stand.
 	if err := personFilmografieNachruesten(db); err != nil {
+		return err
+	}
+	// Abgleich mit TMDb und Trakt, IMDb-Import (bewertung_dienste.go,
+	// Stand 23).
+	if err := bewertungDiensteNachruesten(db); err != nil {
 		return err
 	}
 	// Handbearbeitung, eigene Sammlungen, Untertitel (funktionen_schema.go).

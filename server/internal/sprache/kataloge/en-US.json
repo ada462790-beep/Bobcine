@@ -367,7 +367,6 @@
   "Unbekannter Übersetzungsdienst.": "Unknown translation service.",
   "Die Adresse von LibreTranslate muss mit http:// oder https:// beginnen.": "The LibreTranslate address must start with http:// or https://.",
   "die datenbank ist noch in benutzung": "the database is still in use",
-  "Eine Bewertung hat 1 bis 5 Sterne (0 löscht sie).": "A rating has 1 to 5 stars (0 removes it).",
   "auf dem server ist gerade nicht genug platz für vorbereitete downloads": "There isn’t enough space on the server for prepared downloads right now.",
   "diese qualität gibt es für die datei nicht": "This quality isn’t available for this file.",
   "es warten schon genug downloads — lass erst welche fertig werden": "Enough downloads are already waiting — let some finish first.",
@@ -398,5 +397,18 @@
   "in eine liste passen höchstens 5000 titel": "A playlist can hold at most 5,000 titles.",
   "anfrage von einer fremden seite abgelehnt": "request from another site rejected",
   "diese beiden serien sind kein doppel": "these two series are not duplicates",
-  "zusammen oder getrennt?": "merge or keep separate?"
+  "zusammen oder getrennt?": "merge or keep separate?",
+  "Das ist kein Export der IMDb-Bewertungen: Es fehlen die Spalten „Const“ und „Your Rating“.": "This isn’t an IMDb ratings export: the “Const” and “Your Rating” columns are missing.",
+  "Die Anmeldung ist abgelaufen. Bitte noch einmal verbinden.": "The sign-in has expired. Please connect again.",
+  "Die Anmeldung wurde bei Trakt abgelehnt.": "The sign-in was declined on Trakt.",
+  "Die Datei ist zu gross (höchstens 8 MB).": "The file is too large (8 MB maximum).",
+  "Eine Bewertung geht von 1 bis 10 (0 löscht sie).": "A rating goes from 1 to 10 (0 removes it).",
+  "Für TMDb fehlt auf diesem Server der Schlüssel. Der Besitzer trägt ihn unter Verwaltung › Metadaten ein.": "This server has no TMDb key. The owner can add it under Admin › Metadata.",
+  "Für Trakt ist auf diesem Server keine App eingerichtet. Der Besitzer trägt sie unter Verwaltung › Metadaten ein.": "No Trakt app is set up on this server. The owner can add it under Admin › Metadata.",
+  "Gerade läuft schon eine Übernahme. Bitte gleich noch einmal.": "An import is already running. Please try again in a moment.",
+  "Keine Datei im Feld „datei“.": "No file in the “datei” field.",
+  "Kinderprofile können keine Dienste verbinden.": "Kids profiles can’t connect services.",
+  "Modus: senden, holen oder beides.": "Mode: senden, holen or beides.",
+  "TMDb ist gerade nicht erreichbar. Bitte später noch einmal.": "TMDb can’t be reached right now. Please try again later.",
+  "Trakt ist gerade nicht erreichbar. Bitte später noch einmal.": "Trakt can’t be reached right now. Please try again later."
 }

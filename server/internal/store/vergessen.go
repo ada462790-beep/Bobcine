@@ -219,6 +219,13 @@ func privateAbfragen() []string {
 		`DELETE FROM watchlist WHERE account_id = ?`,
 		`DELETE FROM favorit WHERE account_id = ?`,
 		`DELETE FROM rating WHERE account_id = ?`,
+		// Verbindungen mit TMDb und Trakt samt Token: Wer die PIN eines
+		// anderen zurücksetzt, soll nicht mit dessen Konto bewerten oder
+		// dessen Bewertungen dort holen können (bewertung_dienste.go).
+		`DELETE FROM dienst_verbindung WHERE account_id = ?`,
+		`DELETE FROM bewertung_abgleich WHERE account_id = ?`,
+		`DELETE FROM bewertung_ausgang WHERE account_id = ?`,
+		`DELETE FROM bewertung_vorgemerkt WHERE account_id = ?`,
 		// Einträge fallen über ON DELETE CASCADE mit. (In einer Sicherung
 		// gilt ON DELETE CASCADE nur mit foreign_keys; die Einträge einer
 		// privaten Liste nennen ohnehin kein Konto.)

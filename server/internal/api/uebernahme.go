@@ -429,7 +429,7 @@ func (s *Server) uebernahmeHolen(ctx context.Context, lauf *uebernahmeLauf, sv *
 	eintraege := make([]store.UebernahmeEintrag, 0, len(plan.Eintraege))
 	for _, u := range plan.Eintraege {
 		eintraege = append(eintraege, store.UebernahmeEintrag{ItemID: u.ItemID, Gesehen: u.Gesehen,
-			PositionMS: u.PositionMS, DauerMS: u.LaengeMS, Favorit: u.Favorit, Sterne: u.Sterne})
+			PositionMS: u.PositionMS, DauerMS: u.LaengeMS, Favorit: u.Favorit, Bewertung: u.Bewertung})
 	}
 	// Probelauf: was würde sich in Bobcine tatsächlich ändern?
 	probe, err := s.st.UebernahmeAnwenden(ctx, konto, eintraege, store.UebernahmeArten{

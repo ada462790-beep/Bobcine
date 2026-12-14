@@ -28,17 +28,17 @@ func TestUebernahmeVerschlechtertNichts(t *testing.T) {
 		mustExec(t, s, `INSERT INTO item (id,library_id,kind,title,sort_title,added_at,updated_at)
 		                VALUES ('`+id+`','lib','movie','`+id+`','`+id+`',0,0)`)
 	}
-	// Vorhanden: a gesehen, b bei 50 Minuten, c mit 2 Sternen.
+	// Vorhanden: a gesehen, b bei 50 Minuten, c mit Bewertung 4.
 	_ = s.MarkFinished(ctx, ich.ID, "a", 6_000_000)
 	_ = s.SaveProgress(ctx, ich.ID, "b", 3_000_000, 6_000_000)
-	_ = s.SetRating(ctx, ich.ID, "c", 2, false)
+	_ = s.SetRating(ctx, ich.ID, "c", 4, false)
 
 	liste := []UebernahmeEintrag{
-		{ItemID: "a", PositionMS: 60_000, DauerMS: 6_000_000},               // wäre schlechter
-		{ItemID: "b", PositionMS: 1_000_000, DauerMS: 6_000_000},            // weniger weit
-		{ItemID: "c", Sterne: 5, Favorit: true},                             // Bewertung bleibt, Herz kommt
-		{ItemID: "d", Gesehen: true, DauerMS: 6_000_000},                    // neu gesehen
-		{ItemID: "e", PositionMS: 2_000_000, DauerMS: 6_000_000, Sterne: 4}, // neu angefangen
+		{ItemID: "a", PositionMS: 60_000, DauerMS: 6_000_000},                  // wäre schlechter
+		{ItemID: "b", PositionMS: 1_000_000, DauerMS: 6_000_000},               // weniger weit
+		{ItemID: "c", Bewertung: 10, Favorit: true},                            // Bewertung bleibt, Herz kommt
+		{ItemID: "d", Gesehen: true, DauerMS: 6_000_000},                       // neu gesehen
+		{ItemID: "e", PositionMS: 2_000_000, DauerMS: 6_000_000, Bewertung: 8}, // neu angefangen
 	}
 	alle := UebernahmeArten{true, true, true, true}
 
@@ -66,7 +66,7 @@ func TestUebernahmeVerschlechtertNichts(t *testing.T) {
 	if p, _ := s.Progress(ctx, ich.ID, "b"); p.PositionMS != 3_000_000 {
 		t.Fatalf("weitere Stelle überschrieben: %d", p.PositionMS)
 	}
-	if r, _ := s.RatingsFor(ctx, ich.ID, []string{"c", "e"}); r["c"] != 2 || r["e"] != 4 {
+	if r, _ := s.RatingsFor(ctx, ich.ID, []string{"c", "e"}); r["c"] != 4 || r["e"] != 8 {
 		t.Fatalf("Bewertungen: %v", r)
 	}
 	if p, _ := s.Progress(ctx, ich.ID, "d"); !p.Finished {
