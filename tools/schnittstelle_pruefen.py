@@ -643,6 +643,9 @@ def apple_kataloge() -> list[str]:
     # Umgekehrt: ein Bild, das in keiner Contents.json steht, wird nie
     # eingebaut — stiller als ein Fehler und genauso falsch.
     for bild in APPLE.rglob("*.png"):
+        # Erzeugt für den Bau ohne Mac (tools/ohne_mac_vorbereiten.py), nicht im Repo.
+        if "OhneMac/erzeugt" in bild.as_posix() or "/xtool/" in bild.as_posix():
+            continue
         inhalt = bild.parent / "Contents.json"
         if not inhalt.exists():
             fehler.append(f"{bild.relative_to(WURZEL)}: daneben fehlt eine Contents.json")

@@ -1,0 +1,28 @@
+# Bau der iPhone- und iPad-App ohne Mac mit xtool (https://xtool.sh).
+# Anleitung: OhneMac/LIESMICH.md. Bauen und aufs iPhone: OhneMac/bauen.sh
+#
+# Eigene Bundle-ID mit „.dev“: So landet die Test-App neben einer späteren
+# App-Store-Fassung (org.bobcine.app) und verbraucht deren Kennung nicht im
+# persönlichen Team der Apple-ID.
+version: 1
+bundleID: org.bobcine.app.dev
+product: Bobcine
+
+# Schreibt tools/ohne_mac_vorbereiten.py aus project.yml.
+infoPath: OhneMac/erzeugt/Info.plist
+iconPath: Bobcine/Assets.xcassets/AppIcon.appiconset/bobcine-1024.png
+
+# Alles hier landet direkt im App-Bündel, wie die Ressourcen in project.yml.
+resources:
+  # Texte aus Sprache/*.xcstrings, übersetzt von tools/ohne_mac_vorbereiten.py
+  - OhneMac/erzeugt/de-CH.lproj
+  - OhneMac/erzeugt/de.lproj
+  - OhneMac/erzeugt/de-AT.lproj
+  - OhneMac/erzeugt/en.lproj
+  - OhneMac/erzeugt/en-GB.lproj
+  # Anstelle von Bobcine/Assets.xcassets/TMDb.imageset (Image("TMDb"))
+  - OhneMac/erzeugt/TMDb.png
+  - Datenschutz/Bobcine/PrivacyInfo.xcprivacy
+  - Lizenzen/drittsoftware.json
+  - Lizenzen/GoogleCast-OpenSource.txt
+  - ../lizenztexte/Apache-2.0.txt
