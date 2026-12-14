@@ -48,6 +48,26 @@ final class DecodingTests: XCTestCase {
         XCTAssertEqual(item.percent, 0)
     }
 
+    func testBewertungEinsBisZehn() throws {
+        let json = """
+        {"id":"it_1","libraryId":"lib_1","kind":"movie","title":"Die Bucht","matchState":"matched",
+         "addedAt":"2026-10-23T13:35:52.1+02:00","myRating10":7,"myRating":4}
+        """
+        var item = try JSONDecoder.bobcine.decode(Item.self, from: Data(json.utf8))
+        XCTAssertEqual(item.eigeneBewertung, 7)
+        item.bewertungSetzen(9)
+        XCTAssertEqual(item.myRating10, 9)
+        XCTAssertEqual(item.myRating, 5)
+        item.bewertungSetzen(0)
+        XCTAssertEqual(item.eigeneBewertung, 0)
+        let geteilt = try JSONDecoder.bobcine.decode(SharedRating.self,
+            from: Data(#"{"name":"Ben","avatar":"av-b","rating":9,"stars":5}"#.utf8))
+        XCTAssertEqual(geteilt.wert, 9)
+        let alt = try JSONDecoder.bobcine.decode(SharedRating.self,
+            from: Data(#"{"name":"Ben","avatar":"av-b","stars":3}"#.utf8))
+        XCTAssertEqual(alt.wert, 6)
+    }
+
     func testItemWithPersonalState() throws {
         let full = """
         {"id":"it_1","libraryId":"lib_1","kind":"movie","title":"Die Bucht",
@@ -61,6 +81,8 @@ final class DecodingTests: XCTestCase {
         XCTAssertEqual(item.percent, 42.5, accuracy: 0.01)
         XCTAssertTrue(item.isOnList)
         XCTAssertEqual(item.myRating, 4)
+        // Ein älterer Server kennt nur Sterne: die zählen doppelt.
+        XCTAssertEqual(item.eigeneBewertung, 8)
         XCTAssertEqual(item.resumeSeconds, 1800, accuracy: 0.01)
         XCTAssertEqual(item.subtitleLine, "2019 · 1 Std. 58 Min. · ab 16 · Drama · Mystery")
     }

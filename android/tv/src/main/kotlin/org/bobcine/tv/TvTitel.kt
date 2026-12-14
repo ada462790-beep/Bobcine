@@ -428,7 +428,7 @@ internal fun TvTitel(
                             }
                         }
                         item(key = "bewerten") {
-                            TvButton(if (item.myRating > 0) "★".repeat(item.myRating) + "☆".repeat(5 - item.myRating)
+                            TvButton(if (item.myRating > 0) "★ " + tx(R.string.x_zehntel, item.myRating)
                                      else tx(R.string.bewerten)) { bewerten = true }
                         }
                         if (l != null && l.darfAendern) {
@@ -602,7 +602,7 @@ internal fun TvTitel(
                     Column(Modifier.padding(bottom = 30.dp)) {
                         Text(tx(R.string.im_haushalt), fontSize = 24.sp, fontWeight = FontWeight.SemiBold)
                         Spacer(Modifier.height(8.dp))
-                        d.sharedRatings.forEach { r -> TvEinstellung(r.name, wert = "★".repeat(r.stars)) }
+                        d.sharedRatings.forEach { r -> TvEinstellung(r.name, wert = "★ " + tx(R.string.x_zehntel, r.rating)) }
                     }
                 }
             }
@@ -625,9 +625,9 @@ internal fun TvTitel(
     }
 
     if (bewerten) {
-        TvBewerten(item.myRating, onClose = { bewerten = false }) { sterne ->
+        TvBewerten(item.myRating, onClose = { bewerten = false }) { wert ->
             bewerten = false
-            aendern { c -> c.rate(item.id, sterne, shared = Einstellungen.bewertungenTeilen(prefs)) }
+            aendern { c -> c.rate(item.id, wert, shared = Einstellungen.bewertungenTeilen(prefs)) }
         }
     }
 
@@ -757,13 +757,18 @@ private fun TvBewerten(jetzt: Int, onClose: () -> Unit, onWahl: (Int) -> Unit) {
         Text(tx(R.string.nur_fuer_dich_sichtbar_im),
              color = Tv.label2, fontSize = 16.sp)
         Spacer(Modifier.height(16.dp))
-        val start = if (jetzt in 1..5) jetzt else 5
-        (5 downTo 1).forEach { n ->
-            TvZeile(text = "★".repeat(n) + "☆".repeat(5 - n) + tx(R.string.x_von_5, n),
-                    rechts = if (n == jetzt) "✓" else "",
-                    modifier = if (n == start) Modifier.focusRequester(anfang) else Modifier) { onWahl(n) }
+        // Von 1 bis 10 wie bei IMDb; der Fokus beginnt bei der eigenen
+        // Bewertung (sonst bei 8).
+        val start = if (jetzt in 1..10) jetzt else 8
+        // Zehn Zeilen sind höher als der Bildschirm: Die Liste rollt mit dem Fokus.
+        Column(Modifier.heightIn(max = 400.dp).verticalScroll(rememberScrollState())) {
+            (10 downTo 1).forEach { n ->
+                TvZeile(text = "★".repeat(n) + "☆".repeat(10 - n) + tx(R.string.x_von_10, n),
+                        rechts = if (n == jetzt) "✓" else "",
+                        modifier = if (n == start) Modifier.focusRequester(anfang) else Modifier) { onWahl(n) }
+            }
+            if (jetzt > 0) TvZeile(text = tx(R.string.bewertung_loeschen), farbe = Tv.bad) { onWahl(0) }
         }
-        if (jetzt > 0) TvZeile(text = tx(R.string.bewertung_loeschen), farbe = Tv.bad) { onWahl(0) }
     }
 }
 

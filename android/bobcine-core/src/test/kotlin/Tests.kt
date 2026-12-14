@@ -193,12 +193,18 @@ private fun modellTests() {
          "year":2019,"runtimeMs":7080000,"ageYears":16,"genres":["Drama","Mystery"],
          "imdbRating":7.8,"imdbVotes":48213,"matchState":"matched",
          "addedAt":"2026-10-23T13:35:52.1+02:00",
-         "progress":42.5,"finished":false,"myRating":4,"onList":true,
+         "progress":42.5,"finished":false,"myRating10":7,"myRating":4,"onList":true,
          "resumeMs":1800000,"poster":"/api/v1/art/it_1/poster"}
     """))
     gleich("Fortschritt", 42.5, voll.progress)
     gleich("Merkliste", true, voll.onList)
-    gleich("Bewertung", 4, voll.myRating)
+    gleich("Bewertung 1–10", 7, voll.myRating)
+    // Ein älterer Server kennt nur Sterne 1–5: die zählen doppelt.
+    val alt = Item.from(Json.parse("""{"id":"a","libraryId":"l","kind":"movie","title":"A","myRating":4}"""))
+    gleich("Sterne vom älteren Server", 8, alt.myRating)
+    val geteilt = SharedRating.from(Json.parse("""{"name":"Ben","avatar":"av-b","rating":9,"stars":5}"""))
+    gleich("geteilte Bewertung", 9, geteilt.rating)
+    gleich("geteilt, älterer Server", 6, SharedRating.from(Json.parse("""{"name":"Ben","stars":3}""")).rating)
     gleich("Weiterschauen", 1800.0, voll.resumeSeconds)
     gleich("Untertitelzeile", "2019 · 1 Std. 58 Min. · ab 16 · Drama · Mystery",
         voll.subtitleLine)

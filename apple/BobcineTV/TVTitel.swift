@@ -464,23 +464,18 @@ struct TVDetailView: View {
 
     // MARK: Bewertung
 
-    /// Fünf Sterne, nur für dieses Profil — und darunter, was andere im
-    /// Haushalt vergeben haben, sofern sie es zeigen.
+    /// Von 1 bis 10 wie bei IMDb, nur für dieses Profil — und darunter, was
+    /// andere im Haushalt vergeben haben, sofern sie es zeigen.
     private func bewertung(_ item: Item) -> some View {
         VStack(alignment: .leading, spacing: 14) {
             Text("Deine Bewertung").font(.title2.weight(.semibold))
-            HStack(spacing: 16) {
-                ForEach(1...5, id: \.self) { n in
-                    Button {
-                        Task { await bewerten(item, sterne: n) }
-                    } label: {
-                        Image(systemName: (item.myRating ?? 0) >= n ? "star.fill" : "star")
-                            .foregroundStyle((item.myRating ?? 0) >= n ? Theme.star : Theme.label2)
-                    }
-                    .accessibilityLabel("\(n) von 5")
+            HStack(spacing: 8) {
+                ForEach(1...10, id: \.self) { n in
+                    sternKnopf(item, n)
                 }
-                if (item.myRating ?? 0) > 0 {
-                    Button("Löschen") { Task { await bewerten(item, sterne: 0) } }
+                if item.eigeneBewertung > 0 {
+                    Text(verbatim: "\(item.eigeneBewertung)/10").foregroundStyle(Theme.label2)
+                    Button("Löschen") { Task { await bewerten(item, wert: 0) } }
                 }
             }
             Text("Nur für dich sichtbar.").font(.callout).foregroundStyle(Theme.label2)
@@ -491,7 +486,7 @@ struct TVDetailView: View {
                     HStack(spacing: 16) {
                         ProfilAvatar(name: r.name, avatar: r.avatar, size: 44)
                         Text(r.name)
-                        Text(String(repeating: "★", count: r.stars)).foregroundStyle(Theme.star)
+                        Text(verbatim: "★ \(r.wert)/10").foregroundStyle(Theme.star)
                     }
                 }
             }
@@ -611,10 +606,22 @@ struct TVDetailView: View {
         }
     }
 
-    private func bewerten(_ item: Item, sterne: Int) async {
+    private func sternKnopf(_ item: Item, _ n: Int) -> some View {
+        let an = item.eigeneBewertung >= n
+        let farbe: Color = an ? Theme.star : Theme.label2
+        let bild = an ? "star.fill" : "star"
+        return Button {
+            Task { await bewerten(item, wert: n) }
+        } label: {
+            Image(systemName: bild).foregroundStyle(farbe)
+        }
+        .accessibilityLabel(Text("\(n) von 10"))
+    }
+
+    private func bewerten(_ item: Item, wert: Int) async {
         let teilen = session.me?.prefs["shareRatings"] == "1"
-        sofort { $0.myRating = sterne }
-        await aendern { try await session.client.rate(item.id, stars: sterne, shared: teilen) }
+        sofort { $0.bewertungSetzen(wert) }
+        await aendern { try await session.client.rate(item.id, rating: wert, shared: teilen) }
     }
 }
 

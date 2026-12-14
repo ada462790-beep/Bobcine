@@ -211,6 +211,7 @@ data class Item(
     // Was dem angemeldeten Profil gehört — und nur ihm.
     val progress: Double,
     val finished: Boolean,
+    /** Die eigene Bewertung 1–10 (0 = keine), wie bei IMDb. */
     val myRating: Int,
     val onList: Boolean,
     val resumeMs: Long,
@@ -388,7 +389,9 @@ data class Item(
             genres = j["genres"].strings(),
             progress = j["progress"].double ?: 0.0,
             finished = j["finished"].bool ?: false,
-            myRating = j["myRating"].int ?: 0,
+            // Seit Issue #10 bewertet Bobcine von 1 bis 10 (myRating10).
+            // Ein älterer Server liefert nur myRating in Sternen 1–5: doppelt.
+            myRating = j["myRating10"].int ?: ((j["myRating"].int ?: 0) * 2),
             onList = j["onList"].bool ?: false,
             resumeMs = j["resumeMs"].long ?: 0L,
             poster = j["poster"].text,
@@ -1288,12 +1291,14 @@ data class Liste(
     }
 }
 
-data class SharedRating(val name: String, val avatar: String, val stars: Int) {
+/** Eine freigegebene Bewertung im Haushalt: [rating] 1–10. */
+data class SharedRating(val name: String, val avatar: String, val rating: Int) {
     companion object {
         fun from(j: JsonValue?) = SharedRating(
             name = j["name"].text ?: "",
             avatar = j["avatar"].text ?: "av-a",
-            stars = j["stars"].int ?: 0,
+            // Ein älterer Server kennt nur Sterne 1–5.
+            rating = j["rating"].int ?: ((j["stars"].int ?: 0) * 2),
         )
     }
 }

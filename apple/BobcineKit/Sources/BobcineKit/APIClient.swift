@@ -954,9 +954,10 @@ public actor APIClient {
         _ = try await request("DELETE", "/items/\(id)/finished")
     }
 
-    public func rate(_ id: String, stars: Int, shared: Bool) async throws {
-        struct Body: Encodable { let stars: Int, shared: Bool }
-        _ = try await request("PUT", "/items/\(id)/rating", body: Body(stars: stars, shared: shared))
+    /// Bewertung 1–10; 0 löscht sie.
+    public func rate(_ id: String, rating: Int, shared: Bool) async throws {
+        struct Body: Encodable { let rating: Int, shared: Bool }
+        _ = try await request("PUT", "/items/\(id)/rating", body: Body(rating: rating, shared: shared))
     }
 
     public func addToWatchlist(_ id: String) async throws {

@@ -273,7 +273,8 @@
     <string name="x_entfernen">Remove “%1$s”?</string>
     <string name="x_loeschen">Delete “%1$s”?</string>
     <string name="x_ungelesen">%1$s unread</string>
-    <string name="x_von_5">%1$s of 5</string>
+    <string name="x_von_10">%1$s of 10</string>
+    <string name="x_zehntel">%1$s/10</string>
     <string name="x_von_x">%1$s%% of %2$s</string>
     <string name="x_von_x_2">%1$s · by %2$s</string>
     <string name="x_wuenschen">Request “%1$s”</string>
