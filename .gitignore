@@ -79,3 +79,8 @@ desktop/windows/selbsttest/
 *.mobileprovision
 geheim.txt
 **/geheim*.txt
+
+# Gebaute Helfer-Programme
+/server/bobcine-helfer
+/server/bobcine-helfer.exe
+/server/dist/
