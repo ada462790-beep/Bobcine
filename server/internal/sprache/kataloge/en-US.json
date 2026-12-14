@@ -427,5 +427,10 @@
   "qualitaet: 0 bis 5": "qualitaet: 0 to 5",
   "ziel: hevc oder h264": "ziel: hevc or h264",
   "codec nur zusammen mit alle und einem Codec-Namen wie mpeg4": "codec only together with alle and a codec name such as mpeg4",
-  "kein kodierer auf dem nas": "no encoder on the NAS"
+  "kein kodierer auf dem nas": "no encoder on the NAS",
+  "Am Ziel liegt inzwischen schon eine Datei – nichts ausgetauscht.": "A file already exists at the destination – nothing was replaced.",
+  "Der Auftrag wurde inzwischen abgebrochen – nichts ausgetauscht.": "The job was cancelled in the meantime – nothing was replaced.",
+  "Die vorläufige Datei wurde verändert oder entfernt – nichts ausgetauscht.": "The temporary file was changed or removed – nothing was replaced.",
+  "X-Bobcine-Gesamt muss für alle Stücke gleich bleiben.": "X-Bobcine-Gesamt must stay the same for all chunks.",
+  "kein freier name im papierkorb": "no free name in the recycle bin"
 }

@@ -225,6 +225,25 @@ func zahl(v any) (float64, bool) {
 var gezaehlteArten = []string{"video", "audio", "subtitle", "attachment"}
 
 func pruefen(ctx context.Context, w Werkzeuge, spuren []helferapi.Spur, codec string, dauerMS int64, mkv string) error {
+	return pruefenGegen(ctx, w, spuren, codec, dauerMS, "", mkv)
+}
+
+// PruefenMitQuelle prüft wie Pruefen und vergleicht dazu das Ende jeder
+// Bild- und Tonspur mit derselben Spur der Quelle. Pruefen allein verlangt,
+// dass jede Bild- und Tonspur höchstens SpurEndeSpiel vor der Laufzeit
+// endet — eine einzeln abgeschnittene Spur (60 s Bild, 8 s Ton) fiel sonst
+// nicht auf, weil die längste Spur die Laufzeit der Datei bestimmt. Alte
+// AVI haben aber manchmal schon in der Quelle eine kürzere Tonspur: Mit
+// der Quelle darf die neue Datei genau das auch haben. Ist die Laufzeit
+// der Quelle unbekannt (dauerMS 0), gilt die längste gemessene Spur der
+// Quelle.
+func PruefenMitQuelle(ctx context.Context, w Werkzeuge, spuren []helferapi.Spur, codec string, dauerMS int64,
+	quelle, mkv string) error {
+	return pruefenGegen(ctx, w, spuren, codec, dauerMS, quelle, mkv)
+}
+
+func pruefenGegen(ctx context.Context, w Werkzeuge, spuren []helferapi.Spur, codec string, dauerMS int64,
+	quelle, mkv string) error {
 	neu, err := umpacken.Lesen(ctx, ffprobeVon(w), mkv, nil)
 	if err != nil {
 		return &Abweichung{Art: "lesbar", Beschreibung: "ffprobe kann die neue datei nicht lesen: " + Bereinigen(err.Error(), mkv)}
@@ -232,7 +251,143 @@ func pruefen(ctx context.Context, w Werkzeuge, spuren []helferapi.Spur, codec st
 	if err := vergleichen(spuren, codec, dauerMS, neu); err != nil {
 		return err
 	}
-	return bisZumEnde(ctx, w, mkv, neu.DauerMS)
+	if err := bisZumEnde(ctx, w, mkv, neu.DauerMS); err != nil {
+		return err
+	}
+	return spurenVollstaendig(ctx, w, spuren, dauerMS, quelle, mkv, neu)
+}
+
+// SpurEndeSpiel: so viel früher als die Laufzeit (bzw. als dieselbe Spur
+// der Quelle) darf eine Bild- oder Tonspur enden.
+const SpurEndeSpiel = 5.0
+
+// spurFenster: so viele Sekunden vor dem Ende werden die Pakete gelesen.
+const spurFenster = 30.0
+
+// spurEnden liest die Pakete ab abSek bis zum Ende und gibt je Spur
+// (Index in der Datei) das Ende ihres letzten Pakets in Sekunden. Spuren,
+// die vor abSek enden, fehlen in der Antwort.
+func spurEnden(ctx context.Context, w Werkzeuge, pfad string, vorher []string, abSek float64) (map[int]float64, error) {
+	args := []string{"-v", "error"}
+	args = append(args, formate.Sperre()...)
+	args = append(args, vorher...)
+	args = append(args, "-read_intervals", strconv.FormatFloat(abSek, 'f', 3, 64)+"%",
+		"-show_entries", "packet=stream_index,pts_time,dts_time,duration_time", "-of", "json", "-i", pfad)
+	out, err := probeAufruf(ctx, w, args)
+	if err != nil {
+		return nil, err
+	}
+	var j struct {
+		Packets []struct {
+			Index    int    `json:"stream_index"`
+			PTS      string `json:"pts_time"`
+			DTS      string `json:"dts_time"`
+			Duration string `json:"duration_time"`
+		} `json:"packets"`
+	}
+	if err := json.Unmarshal(out, &j); err != nil {
+		return nil, err
+	}
+	enden := map[int]float64{}
+	for _, p := range j.Packets {
+		t, err := strconv.ParseFloat(p.PTS, 64)
+		if err != nil {
+			if t, err = strconv.ParseFloat(p.DTS, 64); err != nil {
+				continue
+			}
+		}
+		if d, err := strconv.ParseFloat(p.Duration, 64); err == nil && d > 0 {
+			t += d
+		}
+		if e, da := enden[p.Index]; !da || t > e {
+			enden[p.Index] = t
+		}
+	}
+	return enden, nil
+}
+
+// spurenVollstaendig: Jede Bild- und Tonspur der neuen Datei reicht bis
+// ans Ende — bis zur Laufzeit, oder (mit quelle) so weit wie dieselbe Spur
+// in der Quelle. Spuren werden je Art in ihrer Reihenfolge zugeordnet (so
+// legt Argumente sie in die MKV).
+func spurenVollstaendig(ctx context.Context, w Werkzeuge, spuren []helferapi.Spur, dauerMS int64, quelle, mkv string,
+	neu *umpacken.Bestand) error {
+	bezug := float64(dauerMS) / 1000
+	if bezug <= 0 {
+		bezug = float64(neu.DauerMS) / 1000
+	}
+	ab := math.Max(0, bezug-spurFenster)
+	endenNeu, err := spurEnden(ctx, w, mkv, nil, ab)
+	if err != nil {
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		return &Abweichung{Art: "lesbar", Beschreibung: "das ende der datei ist nicht lesbar: " + Bereinigen(err.Error(), mkv)}
+	}
+	var endenQuelle map[int]float64
+	if quelle != "" {
+		endenQuelle, err = spurEnden(ctx, w, quelle, umpacken.Suchweite(quelle), ab)
+		if err != nil {
+			if ctx.Err() != nil {
+				return ctx.Err()
+			}
+			return &Abweichung{Art: "lesbar", Beschreibung: "das ende der quelle ist nicht lesbar: " + Bereinigen(err.Error(), quelle)}
+		}
+		if dauerMS <= 0 {
+			// Unbekannte Laufzeit: die längste Spur der Quelle.
+			bezug = 0
+			for _, s := range spuren {
+				if s.Art == "video" || s.Art == "audio" {
+					bezug = math.Max(bezug, endenQuelle[s.Index])
+				}
+			}
+			if bezug <= 0 {
+				bezug = float64(neu.DauerMS) / 1000
+			}
+		}
+	}
+	// Die Spuren der neuen Datei je Art, in ihrer Reihenfolge.
+	neuJe := map[string][]int{}
+	for _, s := range neu.Spuren {
+		if (s.Art == "video" || s.Art == "audio") && !s.Titelbild {
+			neuJe[s.Art] = append(neuJe[s.Art], s.Index)
+		}
+	}
+	nr := map[string]int{}
+	for _, s := range spuren {
+		if s.Art != "video" && s.Art != "audio" {
+			continue
+		}
+		k := nr[s.Art]
+		nr[s.Art]++
+		if k >= len(neuJe[s.Art]) {
+			continue // die Zahl der Spuren prüft vergleichen
+		}
+		soll := bezug
+		if endenQuelle != nil {
+			q, da := endenQuelle[s.Index]
+			if !da {
+				// Die Spur endet schon in der Quelle früh (vor dem Fenster):
+				// Das darf die neue Datei auch.
+				continue
+			}
+			soll = math.Min(soll, q)
+		}
+		ist := endenNeu[neuJe[s.Art][k]] // 0: endet vor dem Fenster
+		if ist < soll-SpurEndeSpiel {
+			name := "bildspur"
+			if s.Art == "audio" {
+				name = "tonspur"
+			}
+			wo := fmt.Sprintf("bei %.1f s", ist)
+			if ist <= 0 {
+				wo = fmt.Sprintf("vor %.1f s", ab)
+			}
+			return &Abweichung{Art: "spurende", Soll: int64(soll * 1000), Ist: int64(ist * 1000),
+				Beschreibung: fmt.Sprintf("%s %d endet %s statt bei %.1f s", name, k+1, wo, soll)}
+		}
+	}
+	return nil
 }
 
 // vergleichen ist der Kern von Pruefen ohne ffprobe (zum Testen).
