@@ -23,7 +23,7 @@ name: FFmpeg für Windows
 on:
   push:  # VORÜBERGEHEND: Probelauf auf dem Zweig, vor dem Mergen entfernen
     branches: ['umwandlungs-helfer']
-    paths: ['.github/workflows/ffmpeg-windows.yml']
+    paths: ['.github/workflows/ffmpeg-windows.yml', 'tools/ffmpeg_windows_sammeln.sh']
   workflow_dispatch:
     inputs:
       veroeffentlichen:
