@@ -441,6 +441,22 @@ jobs:
       # …/releases/latest/download/<Datei> im Release-Repository.
       - name: Lizenz und Drittsoftware beilegen
         run: cp LICENSE dateien/LICENSE.txt && cp DRITTSOFTWARE.md THIRD_PARTY.md dateien/
+      # Vorlage für den Umwandlungs-Helfer als Docker-Container (zweiter
+      # Rechner), steht in der Anleitung als Download.
+      - name: Vorlage für den Umwandlungs-Helfer beilegen
+        run: cp docker-compose.helfer.yml dateien/
+      # Eigene Notizen zur Fassung (docs/versionen/vX.Y.Z.md), über der
+      # Liste, die GitHub aus den Pull Requests erzeugt. Fehlt die Datei,
+      # bleibt es bei der Liste.
+      - name: Notizen zur Fassung
+        env:
+          FASSUNG: ${{ needs.pruefen.outputs.fassung }}
+        run: |
+          if [ -f "docs/versionen/$FASSUNG.md" ]; then
+            cp "docs/versionen/$FASSUNG.md" "$RUNNER_TEMP/notizen-fassung.md"
+          else
+            : > "$RUNNER_TEMP/notizen-fassung.md"
+          fi
       # Die ersten Zeilen nennen die Fassung. Sie stehen damit unter der
       # Unterschrift: eine ältere Veröffentlichung lässt sich nicht unter
       # neuem Tag wieder einspielen (internal/update, PruefeSummen). Die
@@ -484,6 +500,7 @@ jobs:
           # inzwischen oben auf dem Hauptzweig liegt.
           target_commitish: ${{ github.sha }}
           files: dateien/*
+          body_path: ${{ runner.temp }}/notizen-fassung.md
           generate_release_notes: true
 
       # Das öffentliche Release-Repository: dieselben Dateien samt
@@ -511,8 +528,8 @@ jobs:
             echo
             echo "---"
             echo "Lizenz: LICENSE.txt · Drittsoftware: DRITTSOFTWARE.md (deutsch), THIRD_PARTY.md (English)."
-            echo "Quelltext der GPL/LGPL-Bestandteile (FFmpeg im Docker-Abbild, libmpv der Windows-App):"
-            echo "bobcine-$FASSUNG-gpl-quellen.tar und bobcine-$FASSUNG-libmpv-quellen.tar.xz (kommen nach)."
+            echo "Quelltext der GPL/LGPL-Bestandteile (FFmpeg im Docker-Abbild, libmpv und FFmpeg des Umwandlungs-Helfers der Windows-App):"
+            echo "bobcine-$FASSUNG-gpl-quellen.tar, bobcine-$FASSUNG-libmpv-quellen.tar.xz und bobcine-$FASSUNG-ffmpeg-windows-quellen.tar.teil00 … (in Teilen, zusammen mit cat; kommen nach)."
           } >> "$RUNNER_TEMP/notizen.md"
           if gh release view "$FASSUNG" -R "$ZIEL_REPO" > /dev/null 2>&1; then
             gh release upload "$FASSUNG" dateien/* --clobber -R "$ZIEL_REPO"

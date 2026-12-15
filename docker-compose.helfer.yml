@@ -1,0 +1,95 @@
+# Bobcine — Umwandlungs-Helfer im Container.
+#
+# Ein Helfer rechnet für deinen Bobcine-Server alte Filme neu (DivX/XviD,
+# MPEG-2, WMV, VC-1 … nach HEVC oder H.264 in MKV), damit jedes Gerät sie
+# ohne Umwandeln beim Schauen abspielt. Er läuft auf einem ANDEREN Rechner
+# als der Server — am besten einem mit Grafikkarte. Der Server bleibt der
+# Chef: Er sagt, welche Datei dran ist, prüft das Ergebnis und tauscht die
+# Datei aus. Der Helfer sieht nur Auftragsnummern, nie deine Ordner.
+#
+# Auf einem Windows-PC ist die Bobcine-App der einfachere Weg (Einstellungen
+# → Umwandlungs-Helfer). Diese Datei ist für Linux-Rechner, Unraid und
+# Ähnliches.
+#
+# So geht's:
+#
+#   1. In Bobcine: Verwaltung → Umwandeln → Helfer → „Helfer hinzufügen".
+#      Den Kopplungscode (etwa K7PM-3QXD) unten bei BOBCINE_KOPPLUNGSCODE
+#      eintragen, dazu die Adresse des Servers. Der Code gilt 10 Minuten.
+#   2. Den Ordner für die Daten des Helfers anlegen (unten bei „volumes")
+#      und hier eintragen.
+#   3. „docker compose -f docker-compose.helfer.yml up -d"
+#
+# Beim ersten Start koppelt sich der Helfer selbst und merkt sich den
+# Schlüssel im Datenordner (helfer.json). Danach braucht es den Code nicht
+# mehr — er darf stehen bleiben, wird aber nicht mehr benutzt. Zum neu
+# Koppeln helfer.json im Datenordner löschen.
+#
+# Ein Helfer braucht Bobcine Plus auf dem Server.
+#
+# Was der Helfer gerade tut, zeigt die Verwaltung — oder hier:
+#   docker logs bobcine-helfer
+#   cat /pfad/zu/helfer-daten/helfer.json.stand.json
+# Welche Kodierer er im Container findet:
+#   docker exec bobcine-helfer bobcine-helfer erkennen
+
+services:
+  bobcine-helfer:
+    # Dasselbe Abbild wie der Server; BOBCINE_ROLE macht es zum Helfer.
+    image: ghcr.io/ada462790-beep/bobcine:latest
+    pull_policy: always
+    container_name: bobcine-helfer
+    restart: unless-stopped
+    # Beim Stoppen gibt der Helfer einen laufenden Auftrag an den Server
+    # zurück (sonst merkt der es erst nach zwei Minuten).
+    stop_grace_period: 30s
+    environment:
+      - BOBCINE_ROLE=helfer
+      # Adresse des Bobcine-Servers, so wie du sie im Browser aufrufst.
+      - BOBCINE_SERVER_URL=http://192.168.1.10:8097
+      # Nur für den ersten Start nötig (siehe oben).
+      - BOBCINE_KOPPLUNGSCODE=
+      # Name in der Verwaltung (sonst der Rechnername des Containers).
+      - BOBCINE_HELFER_NAME=Keller-PC
+      # Benutzer und Gruppe, denen der Datenordner gehört (wie beim Server).
+      - PUID=1000
+      - PGID=1000
+      - TZ=Europe/Zurich
+      # Mehrere Grafikeinheiten (Intel/AMD): welche benutzt wird.
+      # - BOBCINE_VAAPI_GERAET=/dev/dri/renderD129
+    volumes:
+      # Konfiguration, Stand und Arbeitsordner. Während eines Auftrags
+      # liegen hier die Quelle und das Ergebnis — also etwa doppelt so viel
+      # Platz wie der grösste Film. Am besten eine schnelle Platte.
+      - /pfad/zu/helfer-daten:/data
+
+    # ------------------------------------------------ Grafikkarte (optional)
+    #
+    # Ohne Grafikkarte rechnet der Helfer mit dem Prozessor (libx265) —
+    # das geht überall, nur langsamer. Welche Karte er benutzen kann,
+    # probiert er beim Start selbst aus.
+    #
+    # Intel oder AMD (VAAPI, Intel auch Quick Sync): /dev/dri durchreichen.
+    # Der Container kommt von selbst in die Gruppe des Geräts.
+    # devices:
+    #   - /dev/dri:/dev/dri
+    #
+    # NVIDIA: braucht das NVIDIA Container Toolkit auf dem Rechner, dann
+    # diese Zeilen einkommentieren (Docker Compose ab 2.x) …
+    # deploy:
+    #   resources:
+    #     reservations:
+    #       devices:
+    #         - driver: nvidia
+    #           count: all
+    #           capabilities: [gpu, video]
+    # … oder, bei älteren Fassungen von Docker Compose, kürzer:
+    # gpus: all
+    # (dann zusätzlich unter environment:
+    #   - NVIDIA_DRIVER_CAPABILITIES=compute,video,utility)
+    #
+    # Wichtig für NVIDIA: Das Bobcine-Abbild beruht auf Alpine Linux, die
+    # Treiber von NVIDIA auf glibc. Ob NVENC im Container geht, zeigt
+    # „docker exec bobcine-helfer bobcine-helfer erkennen" — steht dort
+    # nur „software", den Helfer lieber direkt auf dem Rechner laufen lassen
+    # (bobcine-helfer für Linux, oder die Windows-App).

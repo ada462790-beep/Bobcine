@@ -267,5 +267,45 @@
  "In der Mediathek": "In der Mediathek",
  "Laut TMDb — nicht in deiner Mediathek": "Laut TMDb — nicht in deiner Mediathek",
  "Weitere Filme und Serien": "Weitere Filme und Serien",
- "als {rolle}": "als {rolle}"
+ "als {rolle}": "als {rolle}",
+ "Alle {n} Dateien neu kodieren": {
+  "one": "{n} Datei neu kodieren",
+  "other": "Alle {n} Dateien neu kodieren"
+ },
+ "Alle {n} Dateien neu kodieren?": {
+  "one": "{n} Datei neu kodieren?",
+  "other": "Alle {n} Dateien neu kodieren?"
+ },
+ "Alle {n} {format}-Dateien neu kodieren?": {
+  "one": "{n} {format}-Datei neu kodieren?",
+  "other": "Alle {n} {format}-Dateien neu kodieren?"
+ },
+ "Das Original kommt in den Papierkorb „.bobcine-papierkorb“ im selben Ordner und wird nach {n} Tagen gelöscht.": {
+  "one": "Das Original kommt in den Papierkorb „.bobcine-papierkorb“ im selben Ordner und wird nach {n} Tag gelöscht.",
+  "other": "Das Original kommt in den Papierkorb „.bobcine-papierkorb“ im selben Ordner und wird nach {n} Tagen gelöscht."
+ },
+ "Die neue Datei ersetzt das Original erst, wenn sie geprüft ist. Das Original liegt danach {n} Tage im Papierkorb.": {
+  "one": "Die neue Datei ersetzt das Original erst, wenn sie geprüft ist. Das Original liegt danach {n} Tag im Papierkorb.",
+  "other": "Die neue Datei ersetzt das Original erst, wenn sie geprüft ist. Das Original liegt danach {n} Tage im Papierkorb."
+ },
+ "{n} Dateien neu kodieren?": {
+  "one": "{n} Datei neu kodieren?",
+  "other": "{n} Dateien neu kodieren?"
+ },
+ "{n} Dateien · {groesse}": {
+  "one": "{n} Datei · {groesse}",
+  "other": "{n} Dateien · {groesse}"
+ },
+ "{n} läuft": {
+  "one": "{n} läuft",
+  "other": "{n} laufen"
+ },
+ "{n} warten": {
+  "one": "{n} wartet",
+  "other": "{n} warten"
+ },
+ "{n} werden nur umgepackt": {
+  "one": "{n} wird nur umgepackt",
+  "other": "{n} werden nur umgepackt"
+ }
 }

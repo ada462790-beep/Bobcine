@@ -590,7 +590,10 @@ func (s *Server) mkvEineDatei(ctx context.Context, a mkvAuftrag) error {
 		return err
 	}
 
-	tmp := umpacken.Temp(f.Path)
+	// Die vorläufige Datei trägt die Kennung der Datei: „Film.avi" und
+	// „Film.mp4" im selben Ordner (oder ein Kodier-Auftrag daneben) teilen
+	// sich so nie einen Namen.
+	tmp := umpacken.TempFuer(f.Path, f.ID)
 	_ = os.Remove(tmp) // Rest eines früheren Versuchs
 	if err := os.WriteFile(s.mkvVermerk(), []byte(tmp+"\n"), 0o600); err != nil {
 		return err
@@ -631,9 +634,18 @@ func (s *Server) mkvEineDatei(ctx context.Context, a mkvAuftrag) error {
 	// Ab hier nicht mehr abbrechen: Umhängen und Aufräumen gehen in einem
 	// Zug, am Hintergrund-Kontext, unter der Arbeitssperre.
 	l.fortschritt("eintragen", 0.99)
+	eigen, err := os.Lstat(tmp)
+	if err != nil {
+		return &apiFehler{status: http.StatusConflict, text: kodierTmpWegText}
+	}
 	neu := s.mkvMessen(s.hintergrund(), tmp, ziel)
 	var beiseite string
 	s.Nacheinander(s.hintergrund(), func(bg context.Context) {
+		// Noch die eigene vorläufige Datei? Sonst nichts austauschen.
+		if info, e := os.Lstat(tmp); e != nil || !os.SameFile(info, eigen) {
+			err = &apiFehler{status: http.StatusConflict, text: kodierTmpWegText}
+			return
+		}
 		beiseite, err = s.mkvErsetzen(bg, f, tmp, ziel, neu)
 	})
 	if err != nil {

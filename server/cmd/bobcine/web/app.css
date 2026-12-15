@@ -1603,3 +1603,28 @@ img.bild-kaputt { opacity:0 }
 .hero-logo--start img { display:block; max-width:min(420px,64%); max-height:130px; width:auto; height:auto;
   object-fit:contain; object-position:left bottom }
 @media (max-width:700px) { .hero-logo--start img { max-height:88px; max-width:72% } }
+
+/* Neu kodieren und Umwandlungs-Helfer (helfer.js). Nur Bausteine der
+   Verwaltung; neu sind der Punkt für online/offline, der grosse
+   Kopplungscode und der Regler für die Qualität. */
+.hk-punkt { width:9px; height:9px; border-radius:50%; flex:none; background:var(--label-3) }
+.hk-punkt--an { background:var(--green, var(--text-gruen)) }
+.hk-punkt--pause { background:var(--text-orange) }
+.hk-name { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+.hk-gedaempft { color:var(--label-3) }
+.hk-haken { width:18px; height:18px; flex:none; accent-color:var(--accent); margin:0 }
+.hk-datei .badge { flex:none }
+.hk-datei .tnum { flex:none; min-width:52px; text-align:right }
+.hk-codecs[hidden], [data-hk-papierkorb][hidden], [data-hk-qualregler][hidden] { display:none }
+.hk-regler { flex:1; min-width:0; accent-color:var(--accent) }
+.hk-zahl, .hk-wahl { height:34px; border:0; border-radius:10px; background:var(--fill); color:var(--label); font:inherit; padding:0 10px }
+.hk-zahl { width:76px; text-align:right }
+.hk-wahl { max-width:58%; min-width:0 }
+.hk-code { margin:18px 0 6px; text-align:center; font-family:ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size:2.5rem; line-height:1.1; font-weight:600; letter-spacing:.12em; user-select:all }
+.hk-code--alt { color:var(--label-3); text-decoration:line-through; text-decoration-thickness:2px }
+.hk-ablauf { margin:0; text-align:center; font-variant-numeric:tabular-nums }
+.hk-anleitung { display:grid; gap:14px; margin-top:20px; padding:16px; border-radius:14px; background:var(--fill) }
+.hk-umgebung { margin:0; padding:10px 12px; border-radius:10px; background:var(--fill); white-space:pre-wrap; overflow-wrap:anywhere;
+  font-size:.75rem; line-height:1.5; user-select:all }
+.hk-fenster { width:min(520px, calc(100vw - 32px)) }

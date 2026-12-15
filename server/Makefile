@@ -2,6 +2,7 @@
 #
 # make            baut Bobcine für diesen Rechner
 # make relay      baut den Vermittler für den Fernzugriff
+# make helfer     baut den Umwandlungs-Helfer für Windows und Linux
 # make test       alle Tests
 # make run        startet Bobcine mit einem Datenordner im Projekt
 # make docker     baut die Docker-Abbilder
@@ -13,9 +14,10 @@ GOFLAGS  = -mod=vendor -trimpath
 
 BIN     = bobcine
 RELAY   = bobcine-relay
+HELFER  = bobcine-helfer
 DIST    = dist
 
-.PHONY: all relay test run tidy clean docker release help
+.PHONY: all relay helfer test run tidy clean docker release help
 
 all: $(BIN)
 
@@ -31,6 +33,23 @@ relay: $(RELAY)
 $(RELAY):
 	CGO_ENABLED=0 go build $(GOFLAGS) -ldflags "$(LDFLAGS)" -o $(RELAY) ./cmd/bobcine-relay
 	@echo "Fertig: ./$(RELAY) ($$(du -h $(RELAY) | cut -f1)) — läuft auf dem Mietserver."
+
+# Der Umwandlungs-Helfer rechnet auf einem zweiten Rechner alte Filme neu
+# (docs/entwicklung/umwandlungs-helfer.md). Ohne cgo, darum ohne
+# C-Übersetzer für alle drei Plattformen baubar. Die Windows-Fassung
+# liefert die Windows-App mit (samt ffmpeg.exe und ffprobe.exe daneben).
+HELFER_ZIELE = windows/amd64 linux/amd64 linux/arm64
+
+helfer:
+	@mkdir -p $(DIST)
+	@for ziel in $(HELFER_ZIELE); do \
+		os=$${ziel%/*}; arch=$${ziel#*/}; endung=""; \
+		[ "$$os" = windows ] && endung=".exe"; \
+		echo "→ $$os/$$arch"; \
+		GOOS=$$os GOARCH=$$arch CGO_ENABLED=0 go build $(GOFLAGS) -ldflags "$(LDFLAGS)" \
+			-o $(DIST)/$(HELFER)-$$os-$$arch$$endung ./cmd/bobcine-helfer || exit 1; \
+	done
+	@ls -lh $(DIST)/$(HELFER)-*
 
 test:
 	go test $(GOFLAGS) ./...

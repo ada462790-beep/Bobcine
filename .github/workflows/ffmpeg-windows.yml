@@ -1,0 +1,81 @@
+# Bobcine — eigener Streaming-Server fürs Heimnetz.
+# Copyright (C) 2026 Die Bobcine-Autoren. Alle Rechte vorbehalten.
+# Proprietär – siehe LICENSE.
+# SPDX-License-Identifier: LicenseRef-Bobcine-Proprietary
+#
+# FFmpeg für den Umwandlungs-Helfer der Windows-App: den gepinnten Bau aus
+# desktop/windows/helfer/ffmpeg.txt (QUELLE, von BtbN/FFmpeg-Builds) samt
+# dem vollständigen Quelltext genau dieses Baus als eigene
+# Vorab-Veröffentlichung ffmpeg-windows-<BTBN_TAG> ablegen (nie „latest").
+#
+# Warum ein eigener Spiegel: BtbN löscht seine täglichen Bauten nach einigen
+# Wochen und die Monatsbauten nach etwa zwei Jahren. Der Installer lädt
+# FFmpeg bei jedem Bau (helfer/laden.sh, URL), und die GPL verlangt, den
+# Quelltext so lange anzubieten, wie wir das Programm weitergeben
+# (quellen.yml hängt ffmpeg-windows-quellen.tar an jede Veröffentlichung).
+# Muster wie libmpv.yml.
+#
+# Ablauf: von Hand starten, mit „veroeffentlichen" legt er den Tag an und
+# nennt die Werte für ffmpeg.txt (URL, QUELLEN, QUELLEN_SHA256).
+
+name: FFmpeg für Windows
+
+on:
+  workflow_dispatch:
+    inputs:
+      veroeffentlichen:
+        description: 'Als Vorab-Veröffentlichung ffmpeg-windows-… ablegen'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  sammeln:
+    name: FFmpeg und Quelltext sammeln
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    permissions:
+      contents: write   # nur für die Vorab-Veröffentlichung
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Platz schaffen
+        # Die Quellen aller Stufen aller Ziele brauchen einige GB.
+        run: sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /opt/hostedtoolcache/CodeQL && df -h .
+      - name: Sammeln
+        run: tools/ffmpeg_windows_sammeln.sh "$RUNNER_TEMP/aus"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ffmpeg-windows
+          path: |
+            ${{ runner.temp }}/aus/LIESMICH.txt
+            ${{ runner.temp }}/aus/SHA256SUMS
+          retention-days: 30
+      - name: Als Vorab-Veröffentlichung ablegen
+        if: inputs.veroeffentlichen
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag=ffmpeg-windows-$(sed -n 's/^BTBN_TAG=autobuild-\([0-9-]*\)-[0-9][0-9]-[0-9][0-9]$/\1/p' desktop/windows/helfer/ffmpeg.txt)
+          [ "$tag" != ffmpeg-windows- ] || { echo "::error::BTBN_TAG fehlt"; exit 1; }
+          cd "$RUNNER_TEMP/aus"
+          if gh release view "$tag" -R "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            echo "::error::$tag gibt es schon — nichts überschrieben."
+            exit 1
+          fi
+          gh release create "$tag" -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --latest=false \
+            --title "$tag (FFmpeg für den Umwandlungs-Helfer unter Windows)" --notes-file LIESMICH.txt \
+            ./*.zip ffmpeg-windows-quellen.tar.teil* LIESMICH.txt SHA256SUMS
+          zip=$(ls ./*.zip | head -n1); zip=${zip#./}
+          {
+            echo "### Veröffentlicht: $tag"
+            echo
+            echo "In desktop/windows/helfer/ffmpeg.txt eintragen:"
+            echo '```'
+            echo "URL=https://github.com/$GITHUB_REPOSITORY/releases/download/$tag/$zip"
+            echo "QUELLEN=https://github.com/$GITHUB_REPOSITORY/releases/download/$tag/ffmpeg-windows-quellen.tar"
+            echo "QUELLEN_SHA256=$(grep ' ffmpeg-windows-quellen.tar$' SHA256SUMS | cut -d' ' -f1)"
+            echo "QUELLEN_TEILE=$(ls ffmpeg-windows-quellen.tar.teil* | wc -l)"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

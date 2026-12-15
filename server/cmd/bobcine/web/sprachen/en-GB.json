@@ -104,5 +104,12 @@
  "In der Mediathek": "In your library",
  "Laut TMDb — nicht in deiner Mediathek": "According to TMDb — not in your library",
  "Weitere Filme und Serien": "More films and programmes",
- "als {rolle}": "as {rolle}"
+ "als {rolle}": "as {rolle}",
+ "Alle Filme haben ein modernes Bildformat. Hier gibt es nichts neu zu kodieren.": "All films use a modern video format. There’s nothing to re-encode.",
+ "Ein Helfer ist ein zweiter Rechner, am besten mit Grafikkarte. Er holt sich Filme mit alten Bildformaten, rechnet sie neu und schickt sie zurück; Bobcine prüft das Ergebnis und tauscht die Datei aus. Der Helfer sieht nur die einzelne Datei, keine Mediathek.": "A helper is a second computer, ideally with a graphics card. It fetches films with old video formats, re-encodes them and sends them back; Bobcine checks the result and swaps the file. The helper only sees the single file, never the library.",
+ "Filme mit alten Bildformaten (DivX/XviD, MPEG-2, WMV …) rechnet ein zweiter Rechner mit Grafikkarte neu – oder der Server selbst.": "Films with old video formats (DivX/XviD, MPEG-2, WMV …) are re-encoded by a second computer with a graphics card – or by the server itself.",
+ "auf dem Rechner läuft ein Film": "a film is playing on the computer",
+ "Nur, wenn kein Helfer online ist. Auf einer NAS ohne Grafikkarte dauert ein Film viele Stunden.": "Only when no helper is online. On a NAS without a graphics card, one film takes many hours.",
+ "Abgebrochen": "Cancelled",
+ "Nachts (1–7 Uhr)": "At night (1–7 am)"
 }

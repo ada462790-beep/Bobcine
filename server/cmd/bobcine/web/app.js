@@ -36,6 +36,8 @@ import { tastaturEinrichten } from './tastatur.js';
 import { zusammenAnbinden, zusammenKnopf, zusammenVideo, zusammenSprung, zusammenPlayerZu, zusammenBeitretenKnopf, zusammenVerwaltung } from './zusammen.js';
 // Bobcine Plus und Pro: Abzeichen, Blatt, Abschnitt in der Verwaltung.
 import { plusVerwaltung, plusAbzeichen, plusProfilAbzeichen } from './plus.js';
+// Neu kodieren und Umwandlungs-Helfer (eigene Seite der Verwaltung).
+import { kodierenLaden, kodierenSeite, kodierenTitelEintrag } from './helfer.js';
 // Eigene Bedienelemente (Uhrzeit, Zahl) statt der Systemoptik.
 import { zeitWahl, zahlFeld, fenster, nurBeruehrung } from './fenster.js';
 import { wunschFeld, wunschFeldEinrichten, wunschBild, wunschZusatz, wunschVerweise, wunschImdbKnopf, wunschTitel } from './wuensche.js';
@@ -212,7 +214,7 @@ const I = {
 const PLAY = s => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.8v14.4c0 .8.9 1.3 1.6.9l11.3-7.2c.6-.4.6-1.4 0-1.8L8.6 3.9C7.9 3.5 7 4 7 4.8z"/></svg>`;
 const PAUSE = s => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="4.5" width="4.2" height="15" rx="1.3"/><rect x="13.8" y="4.5" width="4.2" height="15" rx="1.3"/></svg>`;
 
-const ADMIN_VIEWS = ['admin', 'adminBackups', 'adminUmwandlung', 'adminLibraries', 'adminWishes', 'adminUpdate', 'adminGroups', 'adminLock', 'adminUnlock', 'sessions', 'logs', 'cleanup', 'accounts', 'metadata'];
+const ADMIN_VIEWS = ['admin', 'adminBackups', 'adminUmwandlung', 'adminKodieren', 'adminLibraries', 'adminWishes', 'adminUpdate', 'adminGroups', 'adminLock', 'adminUnlock', 'sessions', 'logs', 'cleanup', 'accounts', 'metadata'];
 
 /* Meldungen stehen in einer eigenen Live-Region (index.html), nicht in
    #app: der Bildschirmleser liest sie vor, aber nicht jede neue Seite.
@@ -830,7 +832,7 @@ const SEITEN_TITEL = () => ({ movies: tr('Filme'), series: tr('Serien'), watchli
   playlists: tr('Listen'), favorites: tr('Favoriten'), collections: tr('Filmreihen'), sammlungen: tr('Filmreihen'), wishes: tr('Wünsche'),
   news: tr('Neuigkeiten'), search: tr('Suchen'), admin: tr('Verwaltung'), adminLibraries: tr('Bibliotheken'), accounts: tr('Konten und Rechte'),
   adminGroups: tr('Gruppen'), logs: tr('Protokoll'), cleanup: tr('Aufräumen'), metadata: tr('Poster und Beschreibungen'),
-  adminUpdate: tr('Updates'), adminBackups: tr('Sicherung'), adminUmwandlung: tr('Umwandeln'), sessions: tr('Aktive Wiedergaben'),
+  adminUpdate: tr('Updates'), adminBackups: tr('Sicherung'), adminUmwandlung: tr('Umwandeln'), adminKodieren: tr('Neu kodieren'), sessions: tr('Aktive Wiedergaben'),
   adminWishes: tr('Wünsche'), adminLock: tr('Verwaltung sperren') });
 function ladeSkelett() {
   const v = S.view;
@@ -1146,6 +1148,7 @@ async function fetchFor(view) {
     case 'adminUpdate': return api.adminUpdate();
     case 'adminBackups': return api.adminBackups();
     case 'adminUmwandlung': return api.adminUmwandlung();
+    case 'adminKodieren': return kodierenLaden();
     case 'adminGroups': { const [groups, libraries, accounts] = await Promise.all([api.adminGroups(), api.adminLibraries(), api.adminAccounts()]); return { groups, libraries, accounts }; }
     case 'adminLock':   return api.adminLock();
     case 'adminUnlock': return api.adminLock();
@@ -1218,6 +1221,7 @@ function render() {
       case 'adminUpdate': html = viewAdminUpdate(); break;
       case 'adminBackups': html = viewAdminBackups(); break;
       case 'adminUmwandlung': html = viewAdminUmwandlung(); break;
+      case 'adminKodieren': html = viewAdminKodieren(); break;
       case 'adminGroups': html = viewAdminGroups(); break;
       case 'adminLock':   html = viewAdminLock(); break;
       case 'adminUnlock': html = viewAdminUnlock(); break;
@@ -2464,6 +2468,7 @@ function viewDetail() {
             <button role="menuitem" tabindex="-1" class="mehr-eintrag" data-zuweisen="${esc(it.id)}">${tr('Anderen Titel zuweisen')}</button>
             ${voll() && (it.kind === 'series' || files.some(f => !f.missing && /\.(avi|divx|xvid|wmv|asf|mpe?g|vob|flv|mov|mp4|m4v|ogm|3gp|ts|m2ts|mts)$/i.test(f.path || '') && !/\/(VIDEO_TS|BDMV)\//i.test(f.path || '')))
               ? `<button role="menuitem" tabindex="-1" class="mehr-eintrag" data-mkv-titel="${esc(it.id)}">${it.kind === 'series' ? tr('Folgen in MKV umwandeln …') : tr('In MKV umwandeln …')}</button>` : ''}
+            ${kodierenTitelEintrag(it, files)}
             ${detailVerwaltung(it, true)}
           </div></div>
         ${it.matchState === 'manual' ? `<span class="t-caption c-2">${tr('von Hand zugewiesen')}</span>`
@@ -5984,7 +5989,8 @@ function viewAdmin() {
           linkRow(tr('Protokoll'), tr('ansehen'), 'logs') +
           (voll() ? linkRow(tr('Updates'), updateKurz(d.update, d.version), 'adminUpdate') : '') +
           (voll() ? linkRow(tr('Sicherung'), d.sicherung ? tr('zuletzt {wann}', { wann: tagText(d.sicherung) }) : tr('noch keine'), 'adminBackups') : '') +
-          (voll() ? linkRow(tr('Umwandeln'), tr('Hardware, Vorschaubilder'), 'adminUmwandlung', plusAbzeichen('hardware')) : ''))}
+          (voll() ? linkRow(tr('Umwandeln'), tr('Hardware, Vorschaubilder'), 'adminUmwandlung', plusAbzeichen('hardware')) : '') +
+          (voll() ? linkRow(tr('Neu kodieren'), tr('Helfer, Warteschlange'), 'adminKodieren', plusAbzeichen('helfer')) : ''))}
         ${voll() ? grp(tr('Name dieses Servers'), `<form id="servernameform" class="row" style="min-height:54px;gap:10px">
             <label for="servername" class="sr-only">${tr('Name dieses Servers')}</label>
             <input id="servername" name="name" maxlength="40" value="${esc(S.hello?.name || '')}" placeholder="${tr('z. B. Mein NAS')}"
@@ -6882,7 +6888,17 @@ function viewAdminUmwandlung() {
         ${esc(tr('Vorbereitet wird mit niedrigster Priorität und nur, wenn gerade nichts umgewandelt wird.'))}</p>
       <div class="form-fuss"><button class="btn btn-primary" type="submit">${tr('Speichern')}</button></div>
     </form>
+    <section style="margin-top:8px"><div class="group group--inset">
+      ${linkRow(tr('Neu kodieren'), tr('Alte Bildformate, Umwandlungs-Helfer'), 'adminKodieren', plusAbzeichen('helfer'))}</div>
+      <p class="t-caption c-2" style="margin:8px 16px 0">${esc(tr('Filme mit alten Bildformaten (DivX/XviD, MPEG-2, WMV …) rechnet ein zweiter Rechner mit Grafikkarte neu – oder der Server selbst.'))}</p></section>
     <div style="height:40px"></div></div>`);
+}
+
+// Neu kodieren (helfer.js): Rahmen hier, Inhalt dort.
+function viewAdminKodieren() {
+  return shell(`<div class="wrap wrap--flat wrap--verwaltung">
+    ${ohead(tr('Neu kodieren'), tr('Alte Bildformate nach HEVC oder H.264 – auf einem Helfer oder dem Server'))}
+    ${kodierenSeite()}</div>`);
 }
 
 // Dateien, die sich für die Vorspann-Erkennung nicht lesen liessen: Serie,
@@ -7086,7 +7102,9 @@ function mkvAbschnitt(d) {
     </div>
     <p class="t-caption c-2" style="margin:8px 16px 0;line-height:1.5">${tr('Packt Bild, Ton, Untertitel und Kapitel ohne Neurechnen in eine MKV – nichts geht an Qualität verloren. Bobcine schreibt erst eine vorläufige Datei, prüft sie und ersetzt das Original nur, wenn alles stimmt. Stand, Gesehen und Vorschaubilder bleiben am Titel. Untertitel, NFO und Poster daneben passen weiter.')}
       ${nMp4 ? tr('MP4 und M4V laufen in jedem Browser und auf Apple-Geräten direkt – einzeln umwandeln lohnt sich nur, wenn etwas fehlt (etwa Untertitel).') : ''}
-      ${(d.gesamt || 0) > d.dateien.length ? tr('Gezeigt werden die ersten {m}; „Alle umwandeln“ nimmt alle.', { m: d.dateien.length }) : ''}</p></section>`;
+      ${(d.gesamt || 0) > d.dateien.length ? tr('Gezeigt werden die ersten {m}; „Alle umwandeln“ nimmt alle.', { m: d.dateien.length }) : ''}</p>
+    <p class="t-caption c-2" style="margin:6px 16px 0;line-height:1.5">${tr('Umpacken behält das Bild, wie es ist. Alte Bildformate wie DivX/XviD oder WMV werden erst durch Neu-Kodieren modern.')}
+      <button type="button" class="link-knopf" data-go="adminKodieren">${tr('Neu kodieren …')}</button></p></section>`;
 }
 function mkvMalen() {
   for (const n of document.querySelectorAll('[data-mkv-zeile]')) n.innerHTML = mkvZeileTat(n.dataset.mkvZeile, mkvStand);
@@ -9244,7 +9262,7 @@ const ADRESSEN = [
   ['adminUpdate', 'verwaltung/updates'], ['adminBackups', 'verwaltung/sicherung'], ['adminGroups', 'verwaltung/gruppen'],
   ['adminLock', 'verwaltung/sperre'], ['sessions', 'verwaltung/wiedergaben'], ['logs', 'verwaltung/protokoll'],
   ['cleanup', 'verwaltung/aufraeumen'], ['accounts', 'verwaltung/konten'], ['metadata', 'verwaltung/metadaten'],
-  ['adminUmwandlung', 'verwaltung/umwandeln'],
+  ['adminUmwandlung', 'verwaltung/umwandeln'], ['adminKodieren', 'verwaltung/neukodieren'],
   ['sammlungen', 'sammlungen'], ['sammlung', 'sammlung'],
 ];
 // Ansichten ohne eigene Adresse: Anmelden, Einrichten, Player und

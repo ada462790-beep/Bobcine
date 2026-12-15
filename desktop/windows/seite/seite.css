@@ -112,3 +112,33 @@ body { font-family:var(--font); color:var(--label); -webkit-font-smoothing:antia
 .schalter:disabled { opacity:.5; cursor:default }
 .einstellungen-hinweis { margin:8px 4px 0 }
 @media (prefers-reduced-motion: reduce) { .schalter, .schalter i { transition:none } }
+
+/* Umwandlungs-Helfer (seite.js). Dieselben Bausteine wie oben; neu sind
+   der Fortschrittsbalken, Auswahl- und Zeitfelder in einer Zeile. */
+#helfer-zustand > *, #helfer-form > *, #helfer-einst > .gruppe { margin-top:14px }
+.helfer-unter { margin-top:22px }
+.helfer-meldung { margin:12px 4px 0; font-size:.875rem; line-height:1.4 }
+.helfer-meldung--fehler { color:var(--text-rot) }
+.helfer-meldung--ok { color:var(--text-gruen) }
+.helfer-fehlertext { color:var(--text-rot); white-space:normal }
+.hpunkt { width:8px; height:8px; border-radius:50%; flex:none; background:var(--label-3) }
+.hpunkt--an { background:var(--text-gruen) }
+.hpunkt--pause { background:#ff9f0a }
+.umbruch { white-space:normal !important; line-height:1.35 }
+.zeile-text > .umbruch { overflow:visible }
+.helfer-auftrag .zeile-text { gap:6px }
+.fortschritt { height:4px; border-radius:2px; background:var(--fill-2); overflow:hidden }
+.fortschritt span { display:block; height:100%; background:var(--accent); transition:width .6s ease }
+.wahl, .zeit, .feld-ordner { height:36px; border:0; border-radius:10px; background:var(--fill-2); color:var(--label);
+  font:inherit; font-size:.875rem; padding:0 10px; outline:0 }
+.wahl:focus-visible, .zeit:focus-visible, .feld-ordner:focus-visible { box-shadow:0 0 0 2px var(--accent) inset }
+.field .wahl, .field input { width:100% }
+.field .wahl { height:46px; border-radius:12px; background:var(--fill); font-size:1rem; padding:0 12px }
+.wahl--schmal { max-width:55%; min-width:0; flex:none }
+.zeit { width:128px; color-scheme:dark }
+.helfer-zeiten { gap:10px; min-height:52px; justify-content:flex-end }
+.zeile--feld .zeile-text { gap:6px; padding:4px 0 }
+.feld-ordner { width:100%; font-family:ui-monospace,"Cascadia Mono",Consolas,monospace; font-size:.8125rem }
+.helfer-panel { margin-top:14px }
+.helfer-fuss { margin-top:14px; align-items:center }
+@media (prefers-reduced-motion: reduce) { .fortschritt span { transition:none } }

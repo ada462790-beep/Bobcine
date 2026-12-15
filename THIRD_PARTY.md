@@ -24,6 +24,7 @@ every image and every Windows installation.
 | Go, go-sqlite3, SQLite, go-qrcode (server) | BSD-3-Clause, MIT, public domain | built in (static) | yes | notices in every copy: THIRD_PARTY.md ships in archive and image |
 | go-webview2, go-winloader, x/sys (Windows) | MIT, ISC, BSD-3-Clause | built in | yes | notices in the installation folder (THIRD_PARTY.md) |
 | **libmpv** (Windows, `libmpv-2.dll`) | **LGPL-3.0-or-later** as a whole (from the next build, see section 9) | dynamic, loaded at run time, replaceable | **yes, only as an LGPL build** | ship license texts (`lizenztexte/`), notice in the About window, offer source (`bobcine-vX-libmpv-quellen.tar.xz`), allow replacing the DLL and reverse engineering for debugging (LICENSE section 5.2) |
+| FFmpeg for the conversion helper (Windows, `ffmpeg.exe`, `ffprobe.exe`) | GPL-3.0-or-later (static GPL build with x264, x265 etc.) | separate programs, run by the helper as processes (aggregate) | yes | ship license texts (`lizenztexte/`), offer the source of exactly this build (section 9, point 6; `bobcine-vX-ffmpeg-windows-quellen.tar.teil00` …) |
 | FFmpeg, x264, x265, BusyBox, 7-Zip etc. (Docker image) | GPL-2.0/3.0-or-later, GPL-2.0-only, LGPL | separate programs, run as processes (aggregate) | yes | license texts in the image, offer source (`bobcine-vX-gpl-quellen.tar`, written offer below) |
 | AndroidX, Compose, Media3, Coil, Kotlin, Tink (Android) | Apache-2.0 | built in | yes | pass on license text and NOTICE files — Android: in the app under Settings › About › “Third-Party Licenses”; iOS: open point 2 |
 | desugar_jdk_libs (Android) | GPL-2.0-only WITH Classpath-exception-2.0 | built in | yes (Classpath exception) | notice and license text (`lizenztexte/GPL-2.0.txt`, `lizenztexte/Classpath-exception-2.0.txt`), in the app under “Third-Party Licenses” |
@@ -282,6 +283,8 @@ permits). No font file is shipped.
 | golang.org/x/sys | v0.51.0 | BSD-3-Clause | <https://go.googlesource.com/sys> | built in | same text as Go (appendix) |
 | github.com/tc-hib/winres (with nfnt/resize, golang.org/x/image) | v0.3.1 | 0BSD-style (ISC without notice requirement); ISC; BSD-3-Clause | <https://github.com/tc-hib/winres> | build only | creates icon, manifest and version info of the `.exe` (`werkzeuge/ressourcen`) |
 | NSIS (installer framework) | 3.x | zlib/libpng (some parts bzip2, CPL) | <https://nsis.sourceforge.io/License> | in the installer (the small stub that runs it) | zlib requires no notice in binaries; listed for completeness |
+| FFmpeg for the conversion helper (`ffmpeg.exe`, `ffprobe.exe`: FFmpeg with x264, x265 and further libraries, statically built, with the NVENC, QSV and AMF hardware encoders) | pinned in [`desktop/windows/helfer/ffmpeg.txt`](desktop/windows/helfer/ffmpeg.txt) (archive and SHA-256) | **GPL-3.0-or-later** as a whole (FFmpeg with `--enable-gpl --enable-version3`; x264, x265 GPL-2.0-or-later; other libraries LGPL, BSD, MIT etc.) | <https://ffmpeg.org/> and the source address in `ffmpeg.txt` | in the installer next to `Bobcine.exe`, unmodified; **separate programs** that `bobcine-helfer.exe` starts as processes — neither `Bobcine.exe` nor the helper load them into their own process (aggregate, like FFmpeg in the Docker image) | license texts (GPL-2.0, GPL-3.0, LGPL) are in the `lizenztexte` folder; offer the source of exactly this build — `bobcine-vX-ffmpeg-windows-quellen.tar.teil00` … on every release (point 6); downloaded with checksum at build time ([`helfer/laden.sh`](desktop/windows/helfer/laden.sh)), not in the repository |
+| Conversion helper (`bobcine-helfer.exe`) | same as Bobcine | proprietary (Bobcine) | `server/cmd/bobcine-helfer` | in the installer next to `Bobcine.exe`; the app starts it as a child process | not third-party software — libraries as for the server (section 1) |
 | Microsoft Edge WebView2 Runtime | Evergreen | Microsoft license (proprietary) | <https://developer.microsoft.com/microsoft-edge/webview2/> | **separate** – part of Windows or downloaded from Microsoft | Bobcine neither ships nor links it; it is a system component |
 | WebView2 bootstrapper (`MicrosoftEdgeWebview2Setup.exe`) | current at build time | Microsoft, redistribution permitted (WebView2 distribution) | <https://developer.microsoft.com/microsoft-edge/webview2/#download> | inside the installer, unmodified; only runs if WebView2 is missing | downloaded from Microsoft at build time and checked for Microsoft's signature; not in the repository |
 | libmpv (`libmpv-2.dll`: mpv with FFmpeg, libplacebo, libass, HarfBuzz, FreeType, FriBidi, dav1d, Little CMS, shaderc with glslang and SPIRV-Tools, SPIRV-Cross, zlib; all statically linked into one DLL) | built by Bobcine from fixed versions: [`desktop/windows/mpv/bau/pakete.txt`](desktop/windows/mpv/bau/pakete.txt) (tag and commit per package, e.g. mpv v0.42.0, FFmpeg n9.0.2, libplacebo v7.387.0); which DLL goes into the installer: [`desktop/windows/mpv/libmpv.txt`](desktop/windows/mpv/libmpv.txt) (pre-release `libmpv-YYYYMMDD`, SHA-256) | **LGPL-3.0-or-later** as a whole, from the next build (mpv with `-Dgpl=false` LGPL-2.1-or-later; FFmpeg LGPL-2.1-or-later, without `--enable-gpl` and without `--enable-nonfree`; libplacebo and FriBidi LGPL-2.1-or-later; libass ISC; HarfBuzz and Little CMS MIT; FreeType under the FreeType License (FTL); dav1d BSD-2-Clause; glslang BSD-3-Clause and others (the Bison parser with the Bison exception); shaderc, SPIRV-Tools, SPIRV-Cross Apache-2.0; SPIRV-Headers MIT-style; zlib zlib license; plus the MinGW-w64 runtime: libgcc and libstdc++ GPL-3.0 with the GCC Runtime Library Exception, winpthreads MIT). The DLL pinned so far, `libmpv-20261126`, is still built with `-Dgpl=true` (GPL-3.0-or-later) | <https://github.com/mpv-player/mpv> and the sources in `pakete.txt` | in the installer next to `Bobcine.exe`, unmodified; `Bobcine.exe` loads it into its own process at run time (own player, `mpv_windows.go`); it can be replaced (also via `BOBCINE_LIBMPV`) | see below; built in [`libmpv.yml`](.github/workflows/libmpv.yml), downloaded with checksum when the app is built, not in the repository |
@@ -354,7 +357,17 @@ public once it becomes private).
 
 The installer puts `libmpv-2.dll`, `LICENSE.txt` (the license it shows as
 its license page first), `THIRD_PARTY.md`, `DRITTSOFTWARE.md` and the folder
-`lizenztexte` next to `Bobcine.exe`.
+`lizenztexte` next to `Bobcine.exe` — and, once the conversion helper ships,
+`bobcine-helfer.exe`, `ffmpeg.exe` and `ffprobe.exe`.
+
+**FFmpeg in the conversion helper.** Unlike libmpv, no Bobcine program loads
+FFmpeg into its own process: `bobcine-helfer.exe` starts `ffmpeg.exe` and
+`ffprobe.exe` as separate programs and talks to them only through
+command-line arguments, files and output — like the server in the Docker
+image. That is why a GPL build is fine here (with x264/x265 and the hardware
+encoders) without the GPL extending to Bobcine. The GPL obligations remain:
+license texts in every installation (`lizenztexte/`) and the offer of the
+complete source of exactly this build (open point 6).
 
 ---
 
@@ -379,6 +392,17 @@ its license page first), `THIRD_PARTY.md`, `DRITTSOFTWARE.md` and the folder
    longer a conflict.
 5. **Done:** source of the GPL packages in the image (`quellen.yml`), TMDB
    logo, self-built libmpv with source archive.
+6. **Done: FFmpeg for the conversion helper is pinned.** A monthly build
+   from BtbN/FFmpeg-Builds (`autobuild-2026-11-30-12-45`, FFmpeg n9.1-7,
+   win64, GPL, static, with x264, x265, NVENC, QSV and AMF, no "nonfree").
+   Archive and SHA-256 in `desktop/windows/helfer/ffmpeg.txt`. The complete
+   source of exactly this build (the FFmpeg commit, the FFmpeg-Builds build
+   scripts at the tag and every bundled library at its commit) is collected
+   once by `ffmpeg-windows.yml` (`tools/ffmpeg_windows_sammeln.sh`) and
+   published, together with a mirror of the archive, as the pre-release
+   `ffmpeg-windows-<date>`; `quellen.yml` attaches it to every release as
+   `bobcine-vX-ffmpeg-windows-quellen.tar.teil00` … (`tools/ffmpeg_quellen.sh`, with
+   checksum).
 
 ## Appendix: license texts
 
