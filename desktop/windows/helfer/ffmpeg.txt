@@ -13,15 +13,38 @@
 # da) und den Quelltext genau dieser Fassung anbieten (DRITTSOFTWARE.md,
 # Abschnitt 9, offener Punkt).
 #
-# URL     ZIP-Archiv eines statischen Windows-Baus (win64, gpl), dauerhaft
-#         erreichbar (eine feste Veröffentlichung, kein „latest").
-# SHA256  Prüfsumme des Archivs.
-# QUELLEN Adresse des passenden Quelltexts (für das Angebot nach der GPL).
+# URL     ZIP-Archiv, das der Installer lädt: unser Spiegel in der
+#         Vorab-Veröffentlichung ffmpeg-windows-<Datum> (ffmpeg-windows.yml),
+#         solange es den nicht gibt, direkt QUELLE.
+# SHA256  Prüfsumme des Archivs (gleich für Spiegel und QUELLE).
+# QUELLEN Adresse des vollständigen Quelltexts genau dieses Baus
+#         (ffmpeg-windows-quellen.tar aus ffmpeg-windows.yml).
+# QUELLEN_SHA256  dessen Prüfsumme (tools/ffmpeg_quellen.sh, quellen.yml).
+#
+# Herkunft (für tools/ffmpeg_windows_sammeln.sh):
+# QUELLE        der Bau bei BtbN/FFmpeg-Builds — ein Monatsbau (die
+#               täglichen löscht BtbN nach wenigen Wochen)
+# BTBN_TAG/BTBN_COMMIT  Tag und Commit des Bau-Repositorys
+# FFMPEG_COMMIT FFmpeg-Commit des Baus (n9.1-7-gb19b76de55)
+# ZIEL/VARIANTE/ZUSATZ  wie bei ./build.sh von FFmpeg-Builds
+#
+# Gewählt: FFmpeg 9.1 (dieselbe Hauptfassung wie im Docker-Abbild), win64,
+# GPL, statisch — mit libx264, libx265, NVENC, QSV (libvpl) und AMF, ohne
+# „nonfree"-Teile (geprüft im Archiv).
 #
 # Leer: Der Installer kommt ohne ffmpeg.exe/ffprobe.exe; der Helfer sucht
 # FFmpeg dann im PATH. Für eine Veröffentlichung (STRENG=1) muss es gepinnt
 # sein, sobald bobcine-helfer.exe mitkommt.
 
-URL=
-SHA256=
+URL=https://github.com/BtbN/FFmpeg-Builds/releases/download/autobuild-2026-11-30-12-45/ffmpeg-n9.1-7-gb19b76de55-win64-gpl-9.1.zip
+SHA256=9eed0a1d7afe36f2ecb44c03104a545c62ef87cc017f7d862ea18bffe0204a14
 QUELLEN=
+QUELLEN_SHA256=
+
+QUELLE=https://github.com/BtbN/FFmpeg-Builds/releases/download/autobuild-2026-11-30-12-45/ffmpeg-n9.1-7-gb19b76de55-win64-gpl-9.1.zip
+BTBN_TAG=autobuild-2026-11-30-12-45
+BTBN_COMMIT=c749f2e6531ef8ff4b83c5babe7af739d5243aa6
+FFMPEG_COMMIT=b19b76de5528db185d0887a931957afbb16d3194
+ZIEL=win64
+VARIANTE=gpl
+ZUSATZ=9.1

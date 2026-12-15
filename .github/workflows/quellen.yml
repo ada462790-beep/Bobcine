@@ -54,10 +54,14 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: tools/mpv_quellen.sh "$V" "bobcine-${V}-libmpv-quellen.tar.xz"
+      # FFmpeg des Umwandlungs-Helfers (Windows-App): Quelltext genau des
+      # gepinnten Baus (desktop/windows/helfer/ffmpeg.txt, ffmpeg-windows.yml).
+      - name: FFmpeg-Quellen (Umwandlungs-Helfer, Windows)
+        run: tools/ffmpeg_quellen.sh "$V" "bobcine-${V}-ffmpeg-windows-quellen.tar"
       - name: An die Veröffentlichung hängen
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release upload "$V" "bobcine-${V}-gpl-quellen.tar" "bobcine-${V}-libmpv-quellen.tar.xz" --clobber -R "$GITHUB_REPOSITORY"
+        run: gh release upload "$V" "bobcine-${V}-gpl-quellen.tar" "bobcine-${V}-libmpv-quellen.tar.xz" "bobcine-${V}-ffmpeg-windows-quellen.tar" --clobber -R "$GITHUB_REPOSITORY"
       # Dasselbe an die Veröffentlichung im öffentlichen Release-Repository —
       # nur mit dem Geheimnis RELEASE_REPO_TOKEN. Die legt release.yml an;
       # läuft das noch (Mac-Bau), wird hier bis zu einer Stunde gewartet.
@@ -75,4 +79,4 @@ jobs:
             [ "$i" = 60 ] && { echo "::error::Keine Veröffentlichung $V in $ZIEL_REPO"; exit 1; }
             sleep 60
           done
-          gh release upload "$V" "bobcine-${V}-gpl-quellen.tar" "bobcine-${V}-libmpv-quellen.tar.xz" --clobber -R "$ZIEL_REPO"
+          gh release upload "$V" "bobcine-${V}-gpl-quellen.tar" "bobcine-${V}-libmpv-quellen.tar.xz" "bobcine-${V}-ffmpeg-windows-quellen.tar" --clobber -R "$ZIEL_REPO"

@@ -786,6 +786,7 @@ VERGLEICH = {
         ("Schauen", [
             ("Direkt abspielen", "1111"),
             ("Umwandeln, mit Hardware-Beschleunigung", "0111"),
+            ("Neu kodieren: alte Filme nach HEVC/H.264, auch auf einem zweiten Rechner (Umwandlungs-Helfer)", "0111"),
             ("Filmreihen mit fehlenden Teilen, Staffeln wünschen", "0111"),
             ("Downloads in Wunschqualität", "0111"),
             ("Gemeinsam schauen", "0011"),
@@ -812,6 +813,7 @@ VERGLEICH = {
         ("Watching", [
             ("Direct play", "1111"),
             ("Transcoding, with hardware acceleration", "0111"),
+            ("Re-encode old movies to HEVC/H.264, also on a second computer (conversion helper)", "0111"),
             ("Collections with missing parts, wish for seasons", "0111"),
             ("Downloads in the quality you want", "0111"),
             ("Watch together", "0011"),

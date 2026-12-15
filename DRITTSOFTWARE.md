@@ -24,7 +24,7 @@ Paket, jedem Abbild und jeder Windows-Installation mit.
 | Go, go-sqlite3, SQLite, go-qrcode (Server) | BSD-3-Clause, MIT, gemeinfrei | eingebaut (statisch) | ja | Lizenzhinweise in jeder Kopie: THIRD_PARTY.md liegt in Paket und Abbild |
 | go-webview2, go-winloader, x/sys (Windows) | MIT, ISC, BSD-3-Clause | eingebaut | ja | Hinweise im Installationsordner (THIRD_PARTY.md) |
 | **libmpv** (Windows, `libmpv-2.dll`) | **LGPL-3.0-or-later** als Ganzes (ab dem nächsten Bau, siehe Abschnitt 9) | dynamisch, zur Laufzeit geladen, austauschbar | **ja, nur als LGPL-Fassung** | Lizenztexte beilegen (`lizenztexte/`), Hinweis im Über-Fenster, Quelltext anbieten (`bobcine-vX-libmpv-quellen.tar.xz`), Austausch der DLL und Zurückentwickeln zur Fehlersuche erlauben (LICENSE Ziffer 5.2) |
-| FFmpeg für den Umwandlungs-Helfer (Windows, `ffmpeg.exe`, `ffprobe.exe`) | GPL-3.0-or-later (statischer GPL-Bau mit x264, x265 u. a.) | eigene Programme, vom Helfer als Prozess aufgerufen (Aggregat) | ja | Lizenztexte beilegen (`lizenztexte/`), Quelltext genau dieses Baus anbieten (Abschnitt 9, offener Punkt 6) |
+| FFmpeg für den Umwandlungs-Helfer (Windows, `ffmpeg.exe`, `ffprobe.exe`) | GPL-3.0-or-later (statischer GPL-Bau mit x264, x265 u. a.) | eigene Programme, vom Helfer als Prozess aufgerufen (Aggregat) | ja | Lizenztexte beilegen (`lizenztexte/`), Quelltext genau dieses Baus anbieten (Abschnitt 9, Punkt 6; `bobcine-vX-ffmpeg-windows-quellen.tar`) |
 | FFmpeg, x264, x265, BusyBox, 7-Zip u. a. (Docker-Abbild) | GPL-2.0/3.0-or-later, GPL-2.0-only, LGPL | eigene Programme, als Prozess aufgerufen (Aggregat) | ja | Lizenztexte im Abbild, Quelltext anbieten (`bobcine-vX-gpl-quellen.tar`, schriftliches Angebot unten) |
 | AndroidX, Compose, Media3, Coil, Kotlin, Tink (Android) | Apache-2.0 | eingebaut | ja | Lizenztext und NOTICE weitergeben — Android: in der App unter Einstellungen › Über › „Lizenzen der Drittsoftware“; iOS: offener Punkt 2 |
 | desugar_jdk_libs (Android) | GPL-2.0-only WITH Classpath-exception-2.0 | eingebaut | ja (Classpath-Ausnahme) | Hinweis und Lizenztext (`lizenztexte/GPL-2.0.txt`, `lizenztexte/Classpath-exception-2.0.txt`), in der App unter „Lizenzen der Drittsoftware“ |
@@ -287,7 +287,7 @@ wird nicht ausgeliefert.
 | golang.org/x/sys | v0.51.0 | BSD-3-Clause | <https://go.googlesource.com/sys> | eingebaut | derselbe Text wie für Go (Anhang) |
 | github.com/tc-hib/winres (mit nfnt/resize, golang.org/x/image) | v0.3.1 | 0BSD-artig (ISC ohne Hinweispflicht); ISC; BSD-3-Clause | <https://github.com/tc-hib/winres> | nur Bau | legt Symbol, Manifest und Versionsangaben der `.exe` an (`werkzeuge/ressourcen`) |
 | NSIS (Installer-Rahmen) | 3.x | zlib/libpng (einzelne Teile bzip2, CPL) | <https://nsis.sourceforge.io/License> | im Installer (der kleine Entpacker, der den Installer ausführt) | zlib verlangt keinen Hinweis in Binärdateien; genannt der Vollständigkeit halber |
-| FFmpeg für den Umwandlungs-Helfer (`ffmpeg.exe`, `ffprobe.exe`: FFmpeg mit x264, x265 und weiteren Bibliotheken, statisch gebaut, mit den Hardware-Kodierern NVENC, QSV und AMF) | gepinnt in [`desktop/windows/helfer/ffmpeg.txt`](desktop/windows/helfer/ffmpeg.txt) (Archiv und SHA-256) | **GPL-3.0-or-later** als Ganzes (FFmpeg mit `--enable-gpl --enable-version3`; x264, x265 GPL-2.0-or-later; übrige Bibliotheken LGPL, BSD, MIT u. a.) | <https://ffmpeg.org/> und die Quellen-Adresse in `ffmpeg.txt` | im Installer neben `Bobcine.exe`, unverändert; **eigene Programme**, die `bobcine-helfer.exe` als Prozess startet — weder `Bobcine.exe` noch der Helfer laden sie in den eigenen Prozess (Aggregat wie FFmpeg im Docker-Abbild) | Lizenztexte (GPL-2.0, GPL-3.0, LGPL) liegen im Ordner `lizenztexte`; Quelltext genau dieses Baus anbieten — siehe offenen Punkt 6; beim Bau mit Prüfsumme geladen ([`helfer/laden.sh`](desktop/windows/helfer/laden.sh)), steht nicht im Repository |
+| FFmpeg für den Umwandlungs-Helfer (`ffmpeg.exe`, `ffprobe.exe`: FFmpeg mit x264, x265 und weiteren Bibliotheken, statisch gebaut, mit den Hardware-Kodierern NVENC, QSV und AMF) | gepinnt in [`desktop/windows/helfer/ffmpeg.txt`](desktop/windows/helfer/ffmpeg.txt) (Archiv und SHA-256) | **GPL-3.0-or-later** als Ganzes (FFmpeg mit `--enable-gpl --enable-version3`; x264, x265 GPL-2.0-or-later; übrige Bibliotheken LGPL, BSD, MIT u. a.) | <https://ffmpeg.org/> und die Quellen-Adresse in `ffmpeg.txt` | im Installer neben `Bobcine.exe`, unverändert; **eigene Programme**, die `bobcine-helfer.exe` als Prozess startet — weder `Bobcine.exe` noch der Helfer laden sie in den eigenen Prozess (Aggregat wie FFmpeg im Docker-Abbild) | Lizenztexte (GPL-2.0, GPL-3.0, LGPL) liegen im Ordner `lizenztexte`; Quelltext genau dieses Baus anbieten — `bobcine-vX-ffmpeg-windows-quellen.tar` an jeder Veröffentlichung (Punkt 6); beim Bau mit Prüfsumme geladen ([`helfer/laden.sh`](desktop/windows/helfer/laden.sh)), steht nicht im Repository |
 | Umwandlungs-Helfer (`bobcine-helfer.exe`) | wie Bobcine | proprietär (Bobcine) | `server/cmd/bobcine-helfer` | im Installer neben `Bobcine.exe`; die App startet ihn als Kindprozess | keine Drittsoftware — Bibliotheken wie beim Server (Abschnitt 1) |
 | Microsoft Edge WebView2 Runtime | Evergreen | Microsoft-Lizenz (proprietär) | <https://developer.microsoft.com/microsoft-edge/webview2/> | **getrennt** – Teil von Windows bzw. von Microsoft geladen | Bobcine liefert sie nicht aus und linkt sie nicht; sie ist eine Systemkomponente |
 | WebView2-Bootstrapper (`MicrosoftEdgeWebview2Setup.exe`) | aktuell beim Bau | Microsoft, weitergeben erlaubt (WebView2 Distribution) | <https://developer.microsoft.com/microsoft-edge/webview2/#download> | im Installer, unverändert; läuft nur, wenn WebView2 fehlt | beim Bau von Microsoft geladen und auf Microsofts Unterschrift geprüft; steht nicht im Repository |
@@ -403,10 +403,14 @@ Punkt 6).
    (früher offener Punkt 6) ist kein Widerspruch mehr.
 5. **Erledigt:** Quelltext der GPL-Pakete im Abbild (`quellen.yml`),
    TMDB-Logo, selbst gebaute libmpv mit Quellenarchiv.
-6. **FFmpeg für den Umwandlungs-Helfer pinnen (Pflicht, bevor der Helfer
-   mit der Windows-App erscheint).** Einen statischen GPL-Bau für win64
-   wählen (feste Veröffentlichung, kein „latest"), Archiv-Adresse,
-   SHA-256 und Quellen-Adresse in `desktop/windows/helfer/ffmpeg.txt`
-   eintragen und den Quelltext genau dieses Baus wie bei libmpv an jede
-   Veröffentlichung hängen (`quellen.yml`). Bis dahin bricht eine
-   Veröffentlichung mit Helfer ab (`helfer/laden.sh`, STRENG).
+6. **Erledigt: FFmpeg für den Umwandlungs-Helfer gepinnt.** Monatsbau
+   von BtbN/FFmpeg-Builds (`autobuild-2026-11-30-12-45`, FFmpeg n9.1-7,
+   win64, GPL, statisch, mit x264, x265, NVENC, QSV und AMF, ohne
+   „nonfree"). Archiv und SHA-256 in `desktop/windows/helfer/ffmpeg.txt`.
+   Den vollständigen Quelltext genau dieses Baus (FFmpeg-Commit, die
+   Bau-Skripte von FFmpeg-Builds auf dem Tag und jede eingebaute Bibliothek
+   auf ihrem Commit) sammelt `ffmpeg-windows.yml` einmal
+   (`tools/ffmpeg_windows_sammeln.sh`) und legt ihn mit einem Spiegel des
+   Archivs als Vorab-Veröffentlichung `ffmpeg-windows-<Datum>` ab;
+   `quellen.yml` hängt ihn als `bobcine-vX-ffmpeg-windows-quellen.tar` an
+   jede Veröffentlichung (`tools/ffmpeg_quellen.sh`, mit Prüfsumme).
