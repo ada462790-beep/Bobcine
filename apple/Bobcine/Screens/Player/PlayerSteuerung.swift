@@ -112,11 +112,16 @@ extension PlayerView {
         VStack(spacing: 0) {
             LinearGradient(colors: [.black.opacity(0.75), .black.opacity(0.35), .clear],
                            startPoint: .top, endPoint: .bottom)
-                .frame(height: 170)
+                // Höchstens so hoch — im Querformat am iPhone (390 pt) wären
+                // beide Verläufe zusammen sonst höher als der Bildschirm, und
+                // die Steuerung rutschte unten hinaus.
+                .frame(maxHeight: 170)
+                .layoutPriority(1)
             Spacer(minLength: 0)
             LinearGradient(colors: [.clear, .black.opacity(0.45), .black.opacity(0.85)],
                            startPoint: .top, endPoint: .bottom)
-                .frame(height: 260)
+                .frame(maxHeight: 260)
+                .layoutPriority(1)
         }
         .ignoresSafeArea()
         .allowsHitTesting(false)
