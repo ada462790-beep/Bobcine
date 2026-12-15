@@ -364,8 +364,8 @@ func testHelfer(t *testing.T, s *spielServer) (*Helfer, string) {
 	h.takt = takt{konfig: 30 * time.Millisecond, pause: 30 * time.Millisecond, puls: 80 * time.Millisecond,
 		hallo: time.Second, holen: 50 * time.Millisecond, netzMin: 10 * time.Millisecond,
 		netzMax: 100 * time.Millisecond, erkennen: time.Hour, stueck: 8 << 10, groesse: 20 * time.Millisecond}
-	h.erkennen = func(context.Context, kodieren.Werkzeuge) ([]helferapi.Kodierer, error) {
-		return softwareKodierer(), nil
+	h.erkennen = func(context.Context, kodieren.Werkzeuge) (kodieren.Ergebnis, error) {
+		return kodieren.Ergebnis{Kodierer: softwareKodierer()}, nil
 	}
 	h.benutzt = func() bool { return false }
 	h.vollbild = func() bool { return false }
@@ -452,7 +452,7 @@ func testQuelle(t *testing.T, id string) (string, helferapi.Auftrag) {
 		t.Fatal(err)
 	}
 	info, _ := os.Stat(quelle)
-	a := helferapi.Auftrag{ID: id, Endung: ".avi", QuelleBytes: info.Size(), DauerMS: b.DauerMS,
+	a := helferapi.Auftrag{ID: id, Endung: ".avi", Titel: "Der Pate (1972)", QuelleBytes: info.Size(), DauerMS: b.DauerMS,
 		Ziel: helferapi.CodecHEVC, LeaseSek: helferapi.LeaseSek}
 	for _, s := range p.Spuren {
 		a.Spuren = append(a.Spuren, helferapi.Spur{Index: s.Index, Art: s.Art, Codec: s.Codec, Neu: s.Neu})
@@ -489,11 +489,11 @@ func TestDurchlauf(t *testing.T) {
 	s.ergebnis = filepath.Join(t.TempDir(), "empfangen.mkv")
 
 	h, konfig := testHelfer(t, s)
-	h.erkennen = func(context.Context, kodieren.Werkzeuge) ([]helferapi.Kodierer, error) {
+	h.erkennen = func(context.Context, kodieren.Werkzeuge) (kodieren.Ergebnis, error) {
 		// Ein Verfahren, das FFmpeg nicht kennt, ist das „schnellste“ —
 		// es scheitert an der Datei, dann rechnet die Software.
-		return append([]helferapi.Kodierer{{Verfahren: "kaputt", Codecs: []string{"hevc"}, Tempo: 999}},
-			softwareKodierer()...), nil
+		return kodieren.Ergebnis{Kodierer: append([]helferapi.Kodierer{{Verfahren: "kaputt", Codecs: []string{"hevc"}, Tempo: 999}},
+			softwareKodierer()...)}, nil
 	}
 	ab, ende := starten(t, h)
 
@@ -542,6 +542,10 @@ func TestDurchlauf(t *testing.T) {
 	}
 	if st.Zustand != ZustandBereit || !st.Verbunden || st.Name != "Wohnzimmer-PC" || len(st.Kodierer) != 2 || st.Zeit == 0 {
 		t.Errorf("Stand: %+v", st)
+	}
+	// Hinterher sieht man, was fertig wurde (die App zeigt es).
+	if st.Zuletzt == nil || !st.Zuletzt.Ok || st.Zuletzt.Titel != "Der Pate (1972)" || st.FertigHeute != 1 {
+		t.Errorf("Zuletzt: %+v, heute %d", st.Zuletzt, st.FertigHeute)
 	}
 	if info, _ := os.Stat(StandPfad(konfig)); info != nil && info.Mode().Perm()&0o077 != 0 {
 		t.Errorf("Stand ist für andere lesbar: %v", info.Mode())

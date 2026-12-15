@@ -28,27 +28,35 @@
 # QUELLE        der Bau bei BtbN/FFmpeg-Builds — ein Monatsbau (die
 #               täglichen löscht BtbN nach wenigen Wochen)
 # BTBN_TAG/BTBN_COMMIT  Tag und Commit des Bau-Repositorys
-# FFMPEG_COMMIT FFmpeg-Commit des Baus (n9.1-7-gb19b76de55)
+# FFMPEG_COMMIT FFmpeg-Commit des Baus (n8.1.3-1018-g945159fc5b)
 # ZIEL/VARIANTE/ZUSATZ  wie bei ./build.sh von FFmpeg-Builds
 #
-# Gewählt: FFmpeg 9.1 (dieselbe Hauptfassung wie im Docker-Abbild), win64,
-# GPL, statisch — mit libx264, libx265, NVENC, QSV (libvpl) und AMF, ohne
-# „nonfree"-Teile (geprüft im Archiv).
+# Gewählt: FFmpeg 8.1, win64, GPL, statisch — mit libx264, libx265, NVENC,
+# QSV (libvpl) und AMF, ohne „nonfree"-Teile (geprüft im Archiv).
+#
+# Warum 8.1 und nicht 9.1 wie im Docker-Abbild: BtbN baut FFmpeg bis 8.1
+# mit der NVENC-Schnittstelle 13.0 (nv-codec-headers sdk/13.0, Treiber ab
+# 570.0), ab 9.0 mit 13.1 — die verlangt Treiber 610, und den gibt es für
+# die GTX-10er-Reihe (Pascal, etwa die 1080 Ti) nicht mehr (letzter Zweig
+# 580). Mit 9.1 fand der Helfer auf solchen Karten keine Grafikkarte. 13.0
+# läuft auch auf allen neueren Karten; die neuen 13.1-Funktionen braucht
+# das Neu-Kodieren nicht. Nachgesehen: ffmpeg.exe nennt „570.0" als
+# Mindesttreiber.
 #
 # Leer: Der Installer kommt ohne ffmpeg.exe/ffprobe.exe; der Helfer sucht
 # FFmpeg dann im PATH. Für eine Veröffentlichung (STRENG=1) muss es gepinnt
 # sein, sobald bobcine-helfer.exe mitkommt.
 
-URL=https://github.com/ada462790-beep/Bobcine/releases/download/ffmpeg-windows-2026-11-30/ffmpeg-n9.1-7-gb19b76de55-win64-gpl-9.1.zip
-SHA256=9eed0a1d7afe36f2ecb44c03104a545c62ef87cc017f7d862ea18bffe0204a14
-QUELLEN=https://github.com/ada462790-beep/Bobcine/releases/download/ffmpeg-windows-2026-11-30/ffmpeg-windows-quellen.tar
-QUELLEN_SHA256=bbce913d2ff3bd29bb846358174a5ba2a67346a005d5a4e4337775389cb7e69a
+URL=https://github.com/ada462790-beep/Bobcine/releases/download/ffmpeg-windows-2026-11-30-8.1/ffmpeg-n8.1.3-1018-g945159fc5b-win64-gpl-8.1.zip
+SHA256=69f58130894c67902d03a475cc3faec8ed621118f803b32a954d430035762264
+QUELLEN=https://github.com/ada462790-beep/Bobcine/releases/download/ffmpeg-windows-2026-11-30-8.1/ffmpeg-windows-quellen.tar
+QUELLEN_SHA256=7364c085c7141d5a631af592b7a4950e04aba359f93c8812d2604f90551afafb
 QUELLEN_TEILE=2
 
-QUELLE=https://github.com/BtbN/FFmpeg-Builds/releases/download/autobuild-2026-11-30-12-45/ffmpeg-n9.1-7-gb19b76de55-win64-gpl-9.1.zip
+QUELLE=https://github.com/BtbN/FFmpeg-Builds/releases/download/autobuild-2026-11-30-12-45/ffmpeg-n8.1.3-1018-g945159fc5b-win64-gpl-8.1.zip
 BTBN_TAG=autobuild-2026-11-30-12-45
 BTBN_COMMIT=c749f2e6531ef8ff4b83c5babe7af739d5243aa6
-FFMPEG_COMMIT=b19b76de5528db185d0887a931957afbb16d3194
+FFMPEG_COMMIT=945159fc5ba05803b630b64bfe62ace6d50b85ad
 ZIEL=win64
 VARIANTE=gpl
-ZUSATZ=9.1
+ZUSATZ=8.1

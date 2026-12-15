@@ -2108,8 +2108,6 @@
  "Alte Bildformate, Umwandlungs-Helfer": "Old video formats, conversion helpers",
  "Arbeitet": "Working",
  "Arbeitet an „{titel}“ · {p} %": "Working on “{titel}” · {p}%",
- "Auswahl aufheben": "Clear Selection",
- "Auswahl neu kodieren ({n})": "Re-encode Selection ({n})",
  "Automatisch neu kodieren": "Re-encode automatically",
  "Bereit": "Ready",
  "Bobcine für Windows": "Bobcine for Windows",
@@ -2118,7 +2116,6 @@
   "one": "The original goes to the trash “.bobcine-papierkorb” in the same folder and is deleted after {n} day.",
   "other": "The original goes to the trash “.bobcine-papierkorb” in the same folder and is deleted after {n} days."
  },
- "Dateien auswählen": "Select Files",
  "Den Helfer-Container mit diesen Umgebungsvariablen starten (Vorlage: docker-compose.helfer.yml):": "Start the helper container with these environment variables (template: docker-compose.helfer.yml):",
  "Der Code gilt einmal. Sobald sich der Helfer meldet, steht er in der Liste.": "The code works once. As soon as the helper checks in, it appears in the list.",
  "Der Helfer kann danach keine Aufträge mehr holen; um wieder zu helfen, muss er neu gekoppelt werden. Ein laufender Auftrag kommt zurück in die Warteschlange.": "The helper can no longer fetch jobs; to help again, it has to be paired again. A running job goes back into the queue.",
@@ -2164,7 +2161,6 @@
  "Neu kodieren: {titel}": "Re-encoding: {titel}",
  "Neu kodieren?": "Re-encode?",
  "Neu starten": "Restart",
- "Neue und vorhandene Dateien mit diesen Bildformaten reiht der Scan selbst ein.": "The scan queues new and existing files with these video formats by itself.",
  "Neuer Code": "New Code",
  "Nichts in der Warteschlange.": "Nothing in the queue.",
  "Nichts zu tun.": "Nothing to do.",
@@ -2204,7 +2200,6 @@
  "auf dem Rechner läuft ein Film": "a movie is playing on the computer",
  "auf dem Server": "on the server",
  "ausserhalb des Zeitfensters": "outside the time window",
- "auswählen und neu kodieren": "select and re-encode",
  "besser": "better",
  "der Rechner wird benutzt": "the computer is in use",
  "die letzten 30 Tage": "last 30 days",
@@ -2222,10 +2217,6 @@
  "vor {n} Min.": "{n} min ago",
  "zu wenig Platz im Arbeitsordner": "not enough space in the work folder",
  "{name} ist als Helfer gekoppelt.": "{name} is paired as a helper.",
- "{n} Dateien neu kodieren?": {
-  "one": "Re-encode {n} file?",
-  "other": "Re-encode {n} files?"
- },
  "{n} Dateien · {groesse}": {
   "one": "{n} file · {groesse}",
   "other": "{n} files · {groesse}"
@@ -2243,5 +2234,66 @@
   "one": "{n} is only remuxed",
   "other": "{n} are only remuxed"
  },
- "„{name}“ entfernen?": "Remove “{name}”?"
+ "„{name}“ entfernen?": "Remove “{name}”?",
+ "Grafiktreiber fehlt oder lässt sich nicht laden": "Graphics driver is missing or cannot be loaded",
+ "Grafiktreiber zu alt": "Graphics driver too old",
+ "Grafiktreiber zu alt (nötig: {v} oder neuer)": "Graphics driver too old (needs {v} or newer)",
+ "das FFmpeg dieses Helfers kennt das Verfahren nicht": "this helper’s FFmpeg doesn’t support this method",
+ "der Test hing": "the test got stuck",
+ "die Karte kann so nicht kodieren": "the card can’t encode this way",
+ "keine freie Kodier-Sitzung – läuft ein anderes Programm oder Remotedesktop?": "no free encoding session – is another program or Remote Desktop running?",
+ "unbekannter Fehler": "unknown error",
+ "{geraet} wird nicht benutzt: {grund}": "{geraet} is not used: {grund}",
+ "An: Dateien mit diesen Formaten kommen von selbst in die Warteschlange, auch neue.": "On: files in these formats are added to the queue automatically, new ones too.",
+ "Aus: Nur, was du selbst anklickst, wird neu kodiert.": "Off: only what you click yourself is re-encoded.",
+ "Der Server fängt gleich selbst an.": "The server will start on its own shortly.",
+ "Der Server rechnet nicht selbst (Einstellung unten).": "The server doesn’t do the work itself (setting below).",
+ "Gerade nichts zu tun": "Nothing to do right now",
+ "Grund: {grund}.": "Reason: {grund}.",
+ "Jetzt": "Now",
+ "Kein Helfer online – schalte den Helfer-PC ein und starte dort Bobcine.": "No helper online – turn on the helper PC and start Bobcine there.",
+ "Noch kein Helfer gekoppelt.": "No helper paired yet.",
+ "Sonst rechnet der Server nachts (1–7 Uhr) selbst.": "Otherwise the server does the work itself at night (1–7 am).",
+ "Startet gleich …": "Starting shortly …",
+ "Wird kodiert {p} %": "Encoding {p} %",
+ "Wird neu kodiert: {titel}": "Re-encoding: {titel}",
+ "Wird nur umgepackt (das Bild ist schon modern).": "Only remuxed (the video is already modern).",
+ "Zuletzt fertig: {titel}": "Last finished: {titel}",
+ "auf {name}": "on {name}",
+ "Änderungen gelten sofort.": "Changes apply right away.",
+ "„{titel}“ neu kodieren": "Re-encode “{titel}”",
+ "{name} holt sich den nächsten Film ({n} warten).": {
+  "one": "{name} is picking up the next movie ({n} waiting).",
+  "other": "{name} is picking up the next movie ({n} waiting)."
+ },
+ "{n} Dateien warten": {
+  "one": "{n} file waiting",
+  "other": "{n} files waiting"
+ },
+ "{n} Dateien warten – {name} ist pausiert": {
+  "one": "{n} file waiting – {name} is paused",
+  "other": "{n} files waiting – {name} is paused"
+ },
+ "Danach: {n} warten": {
+  "one": "Up next: {n} waiting",
+  "other": "Up next: {n} waiting"
+ },
+ "{n} Dateien haben ein altes Bildformat. Unten bei einer Datei auf „Neu kodieren“ klicken oder die Automatik einschalten.": {
+  "one": "{n} file has an old video format. Click “Re-encode” on it below or turn on the automatic mode.",
+  "other": "{n} files have an old video format. Click “Re-encode” on a file below or turn on the automatic mode."
+ },
+ "{n} gescheitert – Grund unter „Erledigt“ in der Warteschlange.": {
+  "one": "{n} failed – see the reason under “Done” in the queue.",
+  "other": "{n} failed – see the reason under “Done” in the queue."
+ },
+ "Automatik an: {n} Dateien in die Warteschlange gestellt": {
+  "one": "Automatic mode on: {n} file added to the queue",
+  "other": "Automatic mode on: {n} files added to the queue"
+ },
+ "Alle Filme haben ein modernes Bildformat.": "All movies have a modern video format.",
+ "Gescheitert: {titel}": "Failed: {titel}",
+ "Das Original ist unverändert.": "The original is unchanged.",
+ "Bobcine darf in „{namen}“ nicht schreiben": "Bobcine may not write to “{namen}”",
+ "Neu kodierte Filme lassen sich dort nicht einsetzen. Auf dem NAS der Gruppe von Bobcine Lesen und Schreiben geben und die Medienordner in Docker mit :rw einbinden (nicht :ro).": "Re-encoded movies can’t be put in place there. On the NAS, give Bobcine’s group read and write access and mount the media folders in Docker with :rw (not :ro).",
+ "Versuch {n} von {max} gescheitert: {fehler}": "Attempt {n} of {max} failed: {fehler}"
 }

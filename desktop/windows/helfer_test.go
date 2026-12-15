@@ -182,6 +182,16 @@ func TestHelferStandLesen(t *testing.T) {
 	if !standAlt(s, jetzt.Add(time.Minute)) {
 		t.Error("70 s alter Stand gilt nicht als alt")
 	}
+	// Fehlversuche kommen bis zur Seite durch (sonst sieht man nicht,
+	// warum der Prozessor rechnet).
+	urStand, _ := os.ReadFile(konfig + ".stand.json")
+	os.WriteFile(konfig+".stand.json", []byte(`{"zustand":"bereit","kodierer":[{"verfahren":"software","codecs":["hevc"]}],"gewaehlt":"software",
+	 "fehlversuche":[{"verfahren":"nvenc","geraet":"NVIDIA GeForce GTX 1080 Ti","grund":"treiber_alt","treiber":"610.00","text":"Driver does not support the required nvenc API version."}],"zeit":1765740000}`), 0o600)
+	if f, ok := standLesen(konfig); !ok || len(f.Fehlversuche) != 1 || f.Fehlversuche[0].Grund != "treiber_alt" || f.Fehlversuche[0].Treiber != "610.00" ||
+		f.Fehlversuche[0].Geraet != "NVIDIA GeForce GTX 1080 Ti" {
+		t.Fatalf("Fehlversuche: %+v", f)
+	}
+	os.WriteFile(konfig+".stand.json", urStand, 0o600)
 	// Die andere Schreibweise (helfer.stand.json): der neuere gewinnt.
 	os.WriteFile(filepath.Join(dir, "helfer.stand.json"), []byte(`{"zustand":"pausiert","grund":"zeitfenster","zeit":1765740005}`), 0o600)
 	if s, _ := standLesen(konfig); s.Zustand != "pausiert" || s.Grund != "zeitfenster" {
@@ -456,5 +466,18 @@ func TestHelferBruecke(t *testing.T) {
 	app.Nachricht(seitenAdresse, `{"id":10,"art":"helferKoppeln","daten":{"serverId":"gibtsnicht","code":"K7PM-3QXD"}}`)
 	if an := h.letzteAntwort(t); an.OK || an.ID != 10 {
 		t.Errorf("Koppeln mit unbekanntem Server: %+v", an)
+	}
+}
+
+// Systemmenü „Umwandlungs-Helfer …": die eingebaute Seite, gleich beim Helfer.
+func TestHelferZeigen(t *testing.T) {
+	h := &attrappe{}
+	app, _ := NeueApp(h, t.TempDir(), t.TempDir())
+	app.HelferZeigen()
+	if len(h.navigiert) != 1 || h.navigiert[0] != seitenAdresse+"?wechseln=1&helfer=1" {
+		t.Fatalf("navigiert: %v", h.navigiert)
+	}
+	if app.Wohin(h.navigiert[0]) != WegErlauben {
+		t.Error("die Adresse bleibt nicht im Fenster")
 	}
 }

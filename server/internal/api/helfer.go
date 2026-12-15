@@ -326,6 +326,7 @@ func (s *Server) helferKoppeln(w http.ResponseWriter, r *http.Request) {
 	if name == "" {
 		name = "Helfer"
 	}
+	fehlversucheKappen(&in.Faehigkeiten)
 	faehig, _ := json.Marshal(in.Faehigkeiten)
 	jetzt := s.kodierJetzt()
 	h := &store.Helfer{Name: name, SchluesselHash: schluesselHash(schluessel), Faehigkeiten: string(faehig),
@@ -339,6 +340,28 @@ func (s *Server) helferKoppeln(w http.ResponseWriter, r *http.Request) {
 	ok(w, helferapi.KoppelnAntwort{HelferID: h.ID, Schluessel: schluessel,
 		ServerName: s.st.Setting(r.Context(), "server.name", "")})
 	s.nasPlanen()
+}
+
+// fehlversucheKappen: Die Gründe kommen vom Helfer und landen in der
+// Verwaltung — nur so viel, wie zur Anzeige nötig ist.
+func fehlversucheKappen(f *helferapi.Faehigkeiten) {
+	if len(f.Fehlversuche) > 8 {
+		f.Fehlversuche = f.Fehlversuche[:8]
+	}
+	kurz := func(s string, n int) string {
+		if r := []rune(s); len(r) > n {
+			return string(r[:n]) + "…"
+		}
+		return s
+	}
+	for i := range f.Fehlversuche {
+		v := &f.Fehlversuche[i]
+		v.Verfahren = kurz(v.Verfahren, 20)
+		v.Geraet = kurz(v.Geraet, 120)
+		v.Grund = kurz(v.Grund, 20)
+		v.Treiber = kurz(v.Treiber, 20)
+		v.Text = kurz(v.Text, 700)
+	}
 }
 
 // helferFaehigkeiten liest, was ein Helfer bei Hallo zuletzt meldete.
@@ -394,6 +417,7 @@ func (s *Server) helferHallo(w http.ResponseWriter, r *http.Request, h *store.He
 		fail(w, http.StatusUpgradeRequired, helferVertragText)
 		return
 	}
+	fehlversucheKappen(&in.Faehigkeiten)
 	faehig, _ := json.Marshal(in.Faehigkeiten)
 	grund := ""
 	if in.Pausiert {
@@ -477,7 +501,7 @@ func (s *Server) helferHolen(w http.ResponseWriter, r *http.Request, h *store.He
 }
 
 // kodierAuftragFuerHelfer: was ein Helfer über den Auftrag erfährt — nie
-// ein Pfad, nie ein Titel.
+// ein Pfad; den Titel nur zur Anzeige.
 func (s *Server) kodierAuftragFuerHelfer(ctx context.Context, a *store.KodierAuftrag) (*helferapi.Auftrag, error) {
 	if _, err := s.kodierDateiUnveraendert(ctx, a); err != nil {
 		return nil, err
@@ -487,7 +511,11 @@ func (s *Server) kodierAuftragFuerHelfer(ctx context.Context, a *store.KodierAuf
 		return nil, err
 	}
 	dauer := plan.dauerMS
-	return &helferapi.Auftrag{ID: a.ID, Endung: strings.ToLower(filepath.Ext(a.Pfad)), QuelleBytes: a.Groesse,
+	titel := ""
+	if kind, t, jahr, serie, staffel, folge, err := s.st.KodierTitelDaten(ctx, a.ItemID); err == nil {
+		titel = kodierTitel(kind, t, jahr, serie, staffel, folge)
+	}
+	return &helferapi.Auftrag{ID: a.ID, Endung: strings.ToLower(filepath.Ext(a.Pfad)), Titel: titel, QuelleBytes: a.Groesse,
 		DauerMS: dauer, Ziel: a.Ziel, Qualitaet: s.kodierEinstellungen(ctx).Qualitaet, Spuren: plan.spuren,
 		LeaseSek: helferapi.LeaseSek}, nil
 }
@@ -770,7 +798,14 @@ func (s *Server) helferFehler(w http.ResponseWriter, r *http.Request, h *store.H
 		fail(w, http.StatusConflict, helferNichtMehrText)
 		return
 	}
-	text := helferName(in.Text)
+	// Nicht helferName (das kürzt auf die Länge eines Namens — von „die
+	// datei endet bei … statt bei …" blieb nur „die datei e").
+	text := strings.TrimSpace(strings.Map(func(r rune) rune {
+		if unicode.IsControl(r) {
+			return ' '
+		}
+		return r
+	}, in.Text))
 	if r := []rune(text); len(r) > 300 {
 		text = string(r[:300])
 	}

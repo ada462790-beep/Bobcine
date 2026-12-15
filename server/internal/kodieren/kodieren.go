@@ -62,6 +62,19 @@ func Erkennen(ctx context.Context, w Werkzeuge) ([]helferapi.Kodierer, error) {
 	return erkennen(ctx, w, plattform())
 }
 
+// Ergebnis: was Erkennen gefunden hat, samt den Grafikkarten, die da sind,
+// aber nicht kodieren konnten (mit Grund).
+type Ergebnis struct {
+	Kodierer     []helferapi.Kodierer
+	Fehlversuche []helferapi.Fehlversuch
+}
+
+// ErkennenGenau: wie Erkennen, sagt aber auch, warum eine vorhandene
+// Grafikkarte nicht benutzt wird.
+func ErkennenGenau(ctx context.Context, w Werkzeuge) (Ergebnis, error) {
+	return erkennenGenau(ctx, w, plattform())
+}
+
 // Waehlen: aus den erkannten Kodierern den zu benutzenden — wunsch ("" oder
 // "auto" = den ersten, also schnellsten, der ziel kann; sonst genau dieses
 // Verfahren, falls erkannt). ok=false: keiner kann ziel.

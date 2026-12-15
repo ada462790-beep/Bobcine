@@ -13,15 +13,17 @@
  * Warteschlange und tauscht die Datei aus (Bauplan:
  * docs/entwicklung/umwandlungs-helfer.md, Abschnitt „Verwaltungs-API").
  *
- * Eine Seite der Verwaltung (adminKodieren) mit vier Teilen: Helfer,
- * Warteschlange, was neu kodiert werden kann, Einstellungen. app.js lädt
+ * Eine Seite der Verwaltung (adminKodieren): oben, was gerade passiert
+ * (und warum nichts, wenn nichts passiert), dann Warteschlange, Helfer,
+ * was neu kodiert werden kann (mit der Automatik), Einstellungen. Die
+ * Einstellungen speichern sich sofort — ein Schalter, der erst nach einem
+ * Knopf ganz unten gilt, sieht aus, als täte er nichts. app.js lädt
  * die Daten (kodierenLaden) und rahmt die Seite (kodierenSeite); alles
  * andere — Klicks, Formular, Nachfragen — lebt hier.
  *
- * Nachgefragt wird nur, solange die Seite offen und sichtbar ist und etwas
- * läuft oder wartet (alle paar Sekunden); dabei werden nur die Teile neu
- * gezeichnet, die sich ändern. Die Einstellungen bleiben, wie sie gerade
- * getippt werden. */
+ * Nachgefragt wird, solange die Seite offen und sichtbar ist: alle paar
+ * Sekunden, wenn etwas läuft oder gleich anfängt, sonst selten. Dabei
+ * werden nur die Teile neu gezeichnet, die sich ändern. */
 
 import { api } from './api.js';
 import { tr, texte, zahl, datumZeit } from './sprache.js';
@@ -58,6 +60,15 @@ const GRUND = texte({
   vollbild: 'ein Spiel oder Vollbild läuft', platz: 'zu wenig Platz im Arbeitsordner', verwaltung: 'hier in der Verwaltung pausiert',
   wiedergabe: 'auf dem Rechner läuft ein Film',
 });
+// Warum eine Grafikkarte des Helfers nicht kodiert (helferapi.Grund…).
+const FEHLGRUND = texte({
+  treiber_alt: 'Grafiktreiber zu alt', kein_treiber: 'Grafiktreiber fehlt oder lässt sich nicht laden',
+  nicht_faehig: 'die Karte kann so nicht kodieren', besetzt: 'keine freie Kodier-Sitzung – läuft ein anderes Programm oder Remotedesktop?',
+  zeit: 'der Test hing', ffmpeg: 'das FFmpeg dieses Helfers kennt das Verfahren nicht', unbekannt: 'unbekannter Fehler',
+});
+const fehlgrund = f => (f.grund === 'treiber_alt' && f.treiber
+  ? tr('Grafiktreiber zu alt (nötig: {v} oder neuer)', { v: f.treiber })
+  : FEHLGRUND[f.grund] || FEHLGRUND.unbekannt);
 const LAEUFT = new Set(['vergeben', 'laedt', 'kodiert', 'hochladen', 'pruefen']);
 const ERLEDIGT = new Set(['fertig', 'fehler', 'abgebrochen']);
 
@@ -82,7 +93,6 @@ export async function kodierenLaden() {
     leise(api.call('/admin/helfer')), leise(api.call('/admin/kodieren')),
     leise(api.call('/admin/kodieren/kandidaten')), leise(api.call('/admin/kodieren/einstellungen'))]);
   entwurf = einstellungen && !einstellungen.fehler ? { ...einstellungen, autoCodecs: [...(einstellungen.autoCodecs || [])] } : null;
-  auswahl.clear();
   return { helfer, kodieren, kandidaten, einstellungen };
 }
 
@@ -95,20 +105,22 @@ export function kodierenSeite() {
   const d = daten();
   // Nach dem Zeichnen: nachfragen, falls etwas läuft (sonst nichts).
   if (U.S?.view === ANSICHT) setTimeout(() => beobachten(), 0);
+  dateienStand = dateienSchluessel();
   if (d.helfer?.status === 404 && d.kodieren?.status === 404) {
     return `<div class="group group--inset" style="margin-top:24px"><div class="row" style="min-height:56px">
       <span class="t-sub c-2">${escH(tr('Dieser Server kennt das Neu-Kodieren noch nicht. Bitte Bobcine aktualisieren.'))}</span></div></div>`;
   }
   return `${plusHinweis()}
-    <section style="margin-top:24px" aria-labelledby="hk-h-helfer">
+    <section style="margin-top:24px" aria-labelledby="hk-h-jetzt" aria-live="polite" data-hk-status>${statusTeil()}</section>
+    <section style="margin-top:26px" aria-labelledby="hk-h-schlange">
+      <div data-hk-schlange>${warteschlange()}</div>
+    </section>
+    <section style="margin-top:26px" aria-labelledby="hk-h-helfer">
       <div class="section-h" id="hk-h-helfer">${escH(tr('Helfer'))}</div>
       <div data-hk-helfer>${helferListe()}</div>
       <p class="t-caption c-2" style="margin:8px 16px 0;line-height:1.5">${escH(tr('Ein Helfer ist ein zweiter Rechner, am besten mit Grafikkarte. Er holt sich Filme mit alten Bildformaten, rechnet sie neu und schickt sie zurück; Bobcine prüft das Ergebnis und tauscht die Datei aus. Der Helfer sieht nur die einzelne Datei, keine Mediathek.'))}</p>
     </section>
-    <section style="margin-top:26px" aria-labelledby="hk-h-schlange">
-      <div data-hk-schlange>${warteschlange()}</div>
-    </section>
-    <section style="margin-top:26px" aria-labelledby="hk-h-kandidaten">${kandidatenTeil()}</section>
+    <section style="margin-top:26px" aria-labelledby="hk-h-kandidaten" data-hk-kandidaten>${kandidatenTeil()}</section>
     <section style="margin-top:26px" aria-labelledby="hk-h-einst" data-hk-einst>${einstellungenTeil()}</section>
     <div style="height:40px"></div>`;
 }
@@ -119,6 +131,95 @@ function plusHinweis() {
     <span style="flex:1;min-width:0"><span class="t-body">${escH(tr('Umwandlungs-Helfer gehören zu Bobcine Plus'))}${plusAbzeichen('helfer')}</span>
       <span class="t-caption c-2" style="display:block">${escH(tr('Ohne Plus lassen sich keine Helfer koppeln. Die Warteschlange und die Einstellungen bleiben sichtbar.'))}</span></span>
     <button type="button" class="btn btn-pill btn-pill--fill zeilen-knopf" data-plus-blatt="helfer">${escH(tr('Mehr erfahren'))}</button></div></div>`;
+}
+
+/* ---------------------------------------------------------------- Jetzt */
+
+// Wer gerade arbeiten könnte: online und nicht pausiert.
+const bereiteHelfer = () => (daten().helfer?.helfer || []).filter(h => h.online && !h.pausiert && !h.pausiertHier);
+
+// Was gerade passiert — und wenn nichts passiert, warum. Das ist die
+// Antwort auf „macht er es jetzt?", darum steht es zuoberst.
+function statusTeil() {
+  const d = daten();
+  const titel = `<div class="section-h" id="hk-h-jetzt">${escH(tr('Jetzt'))}</div>`;
+  if (d.kodieren?.fehler) return '';
+  const alle = d.kodieren?.auftraege || [];
+  const z = d.kodieren?.zaehler || {};
+  const laufend = alle.filter(a => LAEUFT.has(a.status));
+  const helfer = d.helfer?.helfer || [];
+  const bereit = bereiteHelfer();
+  const nas = d.einstellungen?.nasRechnet || 'nachts';
+  const kandidaten = d.kandidaten?.gesamt || 0;
+  const zeile = (punkt, kopf, unter = '', knopf = '') => `<div class="row" style="min-height:64px;gap:12px">
+      <span class="hk-punkt hk-punkt--${punkt}" aria-hidden="true"></span>
+      <span style="flex:1;min-width:0"><span class="t-body" style="display:block;font-weight:600">${escH(kopf)}</span>
+        ${unter ? `<span class="t-caption c-2" style="display:block;line-height:1.45">${escH(unter)}</span>` : ''}</span>${knopf}</div>`;
+  const teile = [];
+
+  // 0. Darf Bobcine in die Medienordner schreiben? Sonst rechnet ein Helfer
+  // umsonst: Der fertige Film lässt sich nicht einsetzen.
+  const gesperrt = d.kodieren?.schreibgeschuetzt || [];
+  if (gesperrt.length) {
+    teile.push(`<div class="row" style="min-height:64px;gap:12px">
+      <span class="hk-punkt" style="background:var(--text-rot)" aria-hidden="true"></span>
+      <span style="flex:1;min-width:0"><span class="t-body" style="display:block;font-weight:600">${escH(tr('Bobcine darf in „{namen}“ nicht schreiben', { namen: gesperrt.join(', ') }))}</span>
+        <span class="t-caption auslass-fehler" style="display:block;line-height:1.45">${escH(tr('Neu kodierte Filme lassen sich dort nicht einsetzen. Auf dem NAS der Gruppe von Bobcine Lesen und Schreiben geben und die Medienordner in Docker mit :rw einbinden (nicht :ro).'))}</span></span></div>`);
+  }
+
+  // 1. Es läuft etwas: gross, mit Fortschritt.
+  for (const a of laufend) {
+    const p = Math.round((a.anteil || 0) * 100);
+    const wo = a.helfer === 'NAS' || a.helfer === 'nas' ? tr('auf dem Server') : a.helfer ? tr('auf {name}', { name: a.helfer }) : '';
+    const unter = [`${SCHRITT[a.status] || a.status} ${p} %`, restText(a.restSek), wo, a.verfahren ? verfahrenName(a.verfahren) : ''].filter(Boolean).join(' · ');
+    teile.push(`<div class="row hk-jetzt" style="gap:12px;align-items:flex-start;padding-top:14px;padding-bottom:14px">
+      <span class="hk-punkt hk-punkt--an hk-punkt--laeuft" aria-hidden="true" style="margin-top:6px"></span>
+      <span style="flex:1;min-width:0">
+        <span class="t-body" style="display:block;font-weight:600">${escH(tr('Wird neu kodiert: {titel}', { titel: a.titel || a.name || '' }))}</span>
+        <span class="auslass-fortschritt" style="display:block;margin-top:8px" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${p}" aria-label="${escH(tr('Neu kodieren: {titel}', { titel: a.titel || a.name || '' }))}"><span style="width:${p}%"></span></span>
+        <span class="t-caption c-2" style="display:block;margin-top:6px">${escH(unter)}</span></span></div>`);
+  }
+  // 2. Es wartet etwas, und niemand rechnet gerade: sagen, warum.
+  if (z.wartet && !laufend.length) {
+    const n = z.wartet;
+    if (bereit.length) {
+      teile.push(zeile('an', tr('Startet gleich …'), tr('{name} holt sich den nächsten Film ({n} warten).', { name: bereit[0].name || tr('Helfer'), n })));
+    } else if (helfer.some(h => h.online)) {
+      const h = helfer.find(x => x.online);
+      const grund = h.pausiertHier ? GRUND.verwaltung : GRUND[h.grund] || h.grund || GRUND.hand;
+      teile.push(zeile('pause', tr('{n} Dateien warten – {name} ist pausiert', { n, name: h.name || tr('Helfer') }), tr('Grund: {grund}.', { grund })));
+    } else {
+      const ohne = !helfer.length ? tr('Noch kein Helfer gekoppelt.') : tr('Kein Helfer online – schalte den Helfer-PC ein und starte dort Bobcine.');
+      const nasText = { nie: tr('Der Server rechnet nicht selbst (Einstellung unten).'), nachts: tr('Sonst rechnet der Server nachts (1–7 Uhr) selbst.'),
+        immer: tr('Der Server fängt gleich selbst an.') }[nas] || '';
+      teile.push(zeile('pause', tr('{n} Dateien warten', { n }), `${ohne} ${nasText}`.trim(),
+        !helfer.length && voll() && !ohnePlus() ? `<button type="button" class="btn btn-pill btn-pill--fill zeilen-knopf" data-hk-hinzufuegen>${escH(tr('Helfer hinzufügen'))}</button>` : ''));
+    }
+  } else if (z.wartet) {
+    teile.push(`<div class="row" style="min-height:44px"><span class="t-caption c-2">${escH(tr('Danach: {n} warten', { n: z.wartet }))}</span></div>`);
+  }
+  // 3. Nichts zu tun.
+  if (!laufend.length && !z.wartet) {
+    const fertig = alle.filter(a => a.status === 'fertig').sort((a, b) => (b.erstellt || 0) - (a.erstellt || 0))[0];
+    const unter = kandidaten
+      ? tr('{n} Dateien haben ein altes Bildformat. Unten bei einer Datei auf „Neu kodieren“ klicken oder die Automatik einschalten.', { n: kandidaten })
+      : tr('Alle Filme haben ein modernes Bildformat.');
+    teile.push(zeile('aus', tr('Gerade nichts zu tun'), [unter, fertig ? tr('Zuletzt fertig: {titel}', { titel: fertig.titel || fertig.name || '' }) : ''].filter(Boolean).join(' ')));
+  }
+  // Der letzte erledigte Auftrag gescheitert? Dann den Grund gleich hier —
+  // sonst denkt man, der Film sei einfach verschwunden.
+  const letzter = alle.filter(a => ERLEDIGT.has(a.status))[0];
+  if (letzter && letzter.status === 'fehler') {
+    teile.push(`<div class="row" style="min-height:52px;gap:12px">
+      <span class="hk-punkt" style="background:var(--text-rot)" aria-hidden="true"></span>
+      <span style="flex:1;min-width:0"><span class="t-body" style="display:block">${escH(tr('Gescheitert: {titel}', { titel: letzter.titel || letzter.name || '' }))}</span>
+        <span class="t-caption auslass-fehler" style="display:block;overflow-wrap:anywhere">${escH(letzter.fehler || tr('unbekannter Fehler'))}</span>
+        <span class="t-caption c-2" style="display:block">${escH(tr('Das Original ist unverändert.'))}</span></span>
+      ${voll() ? `<button type="button" class="btn btn-pill btn-pill--fill zeilen-knopf" data-hk-neu="${escH(letzter.id)}">${escH(tr('Neu starten'))}</button>` : ''}</div>`);
+  } else if (z.fehler) {
+    teile.push(`<div class="row" style="min-height:44px"><span class="t-caption auslass-fehler">${escH(tr('{n} gescheitert – Grund unter „Erledigt“ in der Warteschlange.', { n: z.fehler }))}</span></div>`);
+  }
+  return `${titel}<div class="group group--inset">${teile.join('')}</div>`;
 }
 
 /* ---------------------------------------------------------------- Helfer */
@@ -135,6 +236,10 @@ function helferZeile(h, auftraege) {
   const k = (h.kodierer || []).find(x => x.verfahren === h.gewaehlt) || (h.kodierer || [])[0];
   const geraet = [k?.geraet || (h.docker ? tr('Docker') : ''), (k?.codecs || []).map(codecName).join(', '),
     h.gewaehlt ? verfahrenName(h.gewaehlt) : ''].filter(Boolean).join(' · ');
+  // Karten, die da sind, aber nicht kodieren — sonst rätselt man, warum
+  // der Prozessor rechnet.
+  const fehl = (h.fehlversuche || []).map(f => `<span class="t-caption auslass-fehler" style="display:block"${f.text ? ` title="${escH(f.text)}"` : ''}>${
+    escH(tr('{geraet} wird nicht benutzt: {grund}', { geraet: f.geraet || verfahrenName(f.verfahren), grund: fehlgrund(f) }))}</span>`).join('');
   const a = h.auftrag ? auftraege.find(x => x.id === h.auftrag) : null;
   let zustand;
   if (!h.online) zustand = tr('offline · {wann}', { wann: zuletztText(h.zuletzt) });
@@ -151,6 +256,7 @@ function helferZeile(h, auftraege) {
     <span style="flex:1;min-width:0">
       <span class="t-body hk-name">${escH(h.name || tr('Helfer'))}</span>
       ${geraet ? `<span class="t-caption c-2" style="display:block">${escH(geraet)}</span>` : ''}
+      ${fehl}
       <span class="t-caption ${h.online && !h.pausiert && !h.pausiertHier ? 'c-2' : 'hk-gedaempft'}" style="display:block">${escH(zustand)}</span></span>
     <div class="mehr-huelle">
       <button class="btn btn-round sm btn-round--fill" data-mehrmenue aria-haspopup="menu" aria-expanded="false" aria-controls="${escH(id)}"
@@ -198,7 +304,8 @@ function auftragZeile(a) {
   if (a.status === 'wartet') {
     return `<div class="orow hk-auftrag" style="height:auto;padding:10px 16px;gap:10px">
       <div style="flex:1;min-width:0"><div class="t-body">${titel}</div>
-        <div class="t-caption c-2">${escH([SCHRITT.wartet, von, a.prioritaet ? tr('Priorität {n}', { n: a.prioritaet }) : ''].filter(Boolean).join(' · '))}</div></div>
+        <div class="t-caption c-2">${escH([SCHRITT.wartet, von, a.prioritaet ? tr('Priorität {n}', { n: a.prioritaet }) : ''].filter(Boolean).join(' · '))}</div>
+        ${a.versuche && a.fehler ? `<div class="t-caption auslass-fehler" style="margin-top:2px;overflow-wrap:anywhere">${escH(tr('Versuch {n} von {max} gescheitert: {fehler}', { n: a.versuche, max: 3, fehler: a.fehler }))}</div>` : ''}</div>
       <button type="button" class="btn btn-round sm btn-round--fill" data-hk-prio="${escH(a.id)}" data-um="1" aria-label="${escH(tr('Weiter nach vorn'))}" title="${escH(tr('Weiter nach vorn'))}">${svg('<path d="M6 15l6-6 6 6"/>', 16, 2.2)}</button>
       <button type="button" class="btn btn-round sm btn-round--fill" data-hk-prio="${escH(a.id)}" data-um="-1" aria-label="${escH(tr('Weiter nach hinten'))}" title="${escH(tr('Weiter nach hinten'))}">${svg('<path d="M6 9l6 6 6-6"/>', 16, 2.2)}</button>
       <button type="button" class="btn btn-pill btn-pill--fill zeilen-knopf" data-hk-abbrechen="${escH(a.id)}">${escH(tr('Entfernen'))}</button></div>`;
@@ -236,7 +343,32 @@ function warteschlange() {
 
 /* ---------------------------------------------------------------- Kandidaten */
 
-const auswahl = new Set();
+// Ob die Liste der einzelnen Dateien offen ist (bleibt beim Nachzeichnen).
+let dateienOffen = true;
+
+// Dateien mit offenem Auftrag (wartet oder läuft): statt des Knopfs ein
+// Hinweis, damit man sieht, dass der Klick angekommen ist.
+const offeneDateien = () => new Map((daten().kodieren?.auftraege || []).filter(a => !ERLEDIGT.has(a.status)).map(a => [a.fileId, a]));
+
+// Die Automatik gehört zu den alten Bildformaten — hier sieht man, was sie
+// erfassen würde, und sie gilt sofort.
+function automatikZeilen() {
+  const g = daten().einstellungen;
+  if (!entwurf && g && !g.fehler) entwurf = { ...g, autoCodecs: [...(g.autoCodecs || [])] };
+  const e = entwurf;
+  if (!e) return '';
+  const aus = voll() ? '' : ' disabled';
+  const vorhanden = (daten().kandidaten?.codecs || []).map(c => c.codec);
+  const codecs = [...new Set([...AUTO_VORSCHLAG, ...vorhanden, ...(e.autoCodecs || [])])];
+  return `<div class="row" style="min-height:60px;gap:12px">
+      <span style="flex:1;min-width:0"><span class="t-body" id="hk-auto">${escH(tr('Automatisch neu kodieren'))}</span>
+        <span class="t-caption c-2" style="display:block">${escH(e.auto
+          ? tr('An: Dateien mit diesen Formaten kommen von selbst in die Warteschlange, auch neue.')
+          : tr('Aus: Nur, was du selbst anklickst, wird neu kodiert.'))}</span></span>
+      <button type="button" class="switch" role="switch" aria-checked="${!!e.auto}" data-hk-schalter="auto" aria-labelledby="hk-auto"${aus}><i></i></button></div>
+    <div class="row hk-codecs" data-hk-autocodecs${e.auto ? '' : ' hidden'} style="flex-wrap:wrap;gap:8px 16px">
+      ${codecs.map(c => `<label class="t-sub" style="display:inline-flex;gap:6px;align-items:center"><input type="checkbox" class="hk-haken" data-hk-autocodec="${escH(c)}"${(e.autoCodecs || []).includes(c) ? ' checked' : ''}${aus}> ${escH(codecName(c))}</label>`).join('')}</div>`;
+}
 
 function kandidatenTeil() {
   const k = daten().kandidaten || {};
@@ -244,37 +376,41 @@ function kandidatenTeil() {
   if (k.fehler) return titel + (k.status === 404 ? '' : `<div class="group group--inset"><div class="row"><span class="t-caption auslass-fehler">${escH(k.fehler)}</span></div></div>`);
   const dateien = k.dateien || [];
   if (!dateien.length && !(k.codecs || []).length) {
-    return titel + `<div class="group group--inset"><div class="row" style="min-height:52px"><span class="t-sub c-2">${escH(tr('Alle Filme haben ein modernes Bildformat. Hier gibt es nichts neu zu kodieren.'))}</span></div></div>`;
+    return titel + `<div class="group group--inset">${automatikZeilen()}<div class="row" style="min-height:52px"><span class="t-sub c-2">${escH(tr('Alle Filme haben ein modernes Bildformat. Hier gibt es nichts neu zu kodieren.'))}</span></div></div>`;
   }
+  const offen = offeneDateien();
   const codecs = (k.codecs || []).map(c => `<div class="row" style="min-height:52px;gap:12px">
       <span style="flex:1;min-width:0"><span class="t-body">${escH(c.name || codecName(c.codec))}</span>
         <span class="t-caption c-2" style="display:block">${escH(tr('{n} Dateien · {groesse}', { n: c.anzahl || 0, groesse: groesse(c.bytes) }))}</span></span>
       ${voll() ? `<button type="button" class="btn btn-pill btn-pill--fill zeilen-knopf" data-hk-codec="${escH(c.codec)}">${escH(tr('Alle neu kodieren'))}</button>` : ''}</div>`).join('');
-  const zeile = f => `<label class="orow hk-datei" style="height:auto;padding:10px 16px;gap:12px;cursor:pointer">
-      ${voll() ? `<input type="checkbox" class="hk-haken" data-hk-wahl="${escH(f.fileId)}"${auswahl.has(f.fileId) ? ' checked' : ''}>` : ''}
+  // Jede Datei mit eigenem Knopf: ein Klick, und sie steht in der Warteschlange.
+  const zeile = f => {
+    const a = offen.get(f.fileId);
+    const rechts = a ? `<span class="badge ${LAEUFT.has(a.status) ? 'badge--gruen' : 'badge--blau'}">${escH(LAEUFT.has(a.status)
+      ? tr('Wird kodiert {p} %', { p: Math.round((a.anteil || 0) * 100) }) : tr('In der Warteschlange'))}</span>`
+      : voll() ? `<button type="button" class="btn btn-pill btn-pill--fill zeilen-knopf" data-hk-datei="${escH(f.fileId)}"
+          aria-label="${escH(tr('„{titel}“ neu kodieren', { titel: f.titel || f.name || '' }))}">${escH(tr('Neu kodieren'))}</button>` : '';
+    return `<div class="orow hk-datei" style="height:auto;padding:10px 16px;gap:12px">
       <span style="flex:1;min-width:0"><span class="t-body" style="display:block">${escH(f.titel || f.name)}</span>
         <span class="mono c-2 pfad-kurz" style="display:block" title="${escH(f.name)}">${escH(f.name || '')}</span></span>
       <span class="badge badge--grau">${escH(codecName(f.codec))}</span>
-      <span class="t-caption c-2 tnum">${escH(groesse(f.bytes))}</span></label>`;
+      <span class="t-caption c-2 tnum">${escH(groesse(f.bytes))}</span>
+      ${rechts}</div>`;
+  };
   return `${titel}<div class="group group--inset">
+      ${automatikZeilen()}
       ${codecs}
-      ${voll() && k.gesamt ? `<div class="row" style="min-height:52px"><button type="button" class="btn btn-pill btn-pill--fill zeilen-knopf" data-hk-alle>${escH(tr('Alle {n} Dateien neu kodieren', { n: k.gesamt }))}</button></div>` : ''}
-      ${dateien.length ? `<details class="auslass">
+      ${voll() && k.gesamt && (k.codecs || []).length > 1 ? `<div class="row" style="min-height:52px"><button type="button" class="btn btn-pill btn-pill--fill zeilen-knopf" data-hk-alle>${escH(tr('Alle {n} Dateien neu kodieren', { n: k.gesamt }))}</button></div>` : ''}
+      ${dateien.length ? `<details class="auslass" data-hk-dateien${dateienOffen ? ' open' : ''}>
         <summary class="auslass-kopf">
           <span class="auslass-chev" aria-hidden="true">${svg('<path d="M9 5l7 7-7 7"/>', 13, 2.6)}</span>
           <span class="t-body auslass-titel">${escH(tr('Einzelne Dateien'))}</span>
-          <span class="t-caption c-2 auslass-ort">${escH(tr('auswählen und neu kodieren'))}</span>
           <span class="auslass-zahl">${dateien.length}</span></summary>
-        <div>${dateien.map(zeile).join('')}
-          ${voll() ? `<div class="row" style="min-height:52px;gap:10px;position:sticky;bottom:0" data-hk-auswahlzeile>${auswahlKnopf()}</div>` : ''}</div></details>` : ''}
+        <div>${dateien.map(zeile).join('')}</div></details>` : ''}
     </div>
     <p class="t-caption c-2" style="margin:8px 16px 0;line-height:1.5">${escH(tr('Diese Dateien lassen sich nicht nur umpacken: Das Bild wird neu gerechnet, nach HEVC oder H.264 in MKV. Ton, Untertitel und Kapitel bleiben. Bobcine prüft die neue Datei, bevor sie das Original ersetzt; Gesehen-Status, Bewertung und Listen bleiben am Titel.'))}
       ${(k.gesamt || 0) > dateien.length ? escH(tr('Gezeigt werden die ersten {m}.', { m: dateien.length })) : ''}</p>`;
 }
-
-const auswahlKnopf = () => `<button type="button" class="btn btn-pill btn-pill--fill zeilen-knopf" data-hk-auswahl${auswahl.size ? '' : ' disabled'}>${escH(auswahl.size
-  ? tr('Auswahl neu kodieren ({n})', { n: auswahl.size }) : tr('Dateien auswählen'))}</button>
-  ${auswahl.size ? `<button type="button" class="btn btn-pill zeilen-knopf" data-hk-auswahl-weg>${escH(tr('Auswahl aufheben'))}</button>` : ''}`;
 
 /* ---------------------------------------------------------------- Einstellungen */
 
@@ -294,16 +430,8 @@ function einstellungenTeil() {
   }
   const darf = voll();
   const aus = darf ? '' : ' disabled';
-  const vorhanden = (daten().kandidaten?.codecs || []).map(c => c.codec);
-  const codecs = [...new Set([...AUTO_VORSCHLAG, ...vorhanden, ...(e.autoCodecs || [])])];
   const qual = e.qualitaet || 0;
   return `${titel}<form id="hkform" class="group group--inset">
-    <div class="row" style="min-height:56px;gap:12px">
-      <span style="flex:1;min-width:0"><span class="t-body" id="hk-auto">${escH(tr('Automatisch neu kodieren'))}</span>
-        <span class="t-caption c-2" style="display:block">${escH(tr('Neue und vorhandene Dateien mit diesen Bildformaten reiht der Scan selbst ein.'))}</span></span>
-      <button type="button" class="switch" role="switch" aria-checked="${!!e.auto}" data-hk-schalter="auto" aria-labelledby="hk-auto"${aus}><i></i></button></div>
-    <div class="row hk-codecs" data-hk-autocodecs${e.auto ? '' : ' hidden'} style="flex-wrap:wrap;gap:8px 16px">
-      ${codecs.map(c => `<label class="t-sub" style="display:inline-flex;gap:6px;align-items:center"><input type="checkbox" data-hk-autocodec="${escH(c)}"${(e.autoCodecs || []).includes(c) ? ' checked' : ''}${aus}> ${escH(codecName(c))}</label>`).join('')}</div>
     <div class="row" style="min-height:56px;gap:12px;flex-wrap:wrap">
       <span class="t-body" style="flex:1 1 180px">${escH(tr('Ziel'))}</span>
       ${segment(tr('Ziel'), 'ziel', e.ziel || 'hevc', [['hevc', tr('HEVC (empfohlen)')], ['h264', tr('H.264 (ältere Geräte)')]])}</div>
@@ -330,7 +458,7 @@ function einstellungenTeil() {
         ${[['nie', tr('Nie')], ['nachts', tr('Nachts (1–7 Uhr)')], ['immer', tr('Immer')]].map(([v, n]) =>
           `<option value="${v}"${(e.nasRechnet || 'nachts') === v ? ' selected' : ''}>${escH(n)}</option>`).join('')}</select></div>
   </form>
-  ${darf ? `<div class="form-fuss"><button type="button" class="btn btn-primary" data-hk-speichern>${escH(tr('Speichern'))}</button></div>` : ''}`;
+  ${darf ? `<p class="t-caption c-2" style="margin:8px 16px 0">${escH(tr('Änderungen gelten sofort.'))}</p>` : ''}`;
 }
 
 const qualText = q => !q ? tr('Sieht aus wie das Original, bei meist deutlich kleinerer Datei.')
@@ -352,25 +480,36 @@ function teilMalen(sel, html) {
   el.innerHTML = html;
   if (fokus) el.querySelector(`[${fokus.name}="${CSS.escape(fokus.value)}"]`)?.focus();
 }
+// Welche Dateien gerade einen offenen Auftrag haben (und wie weit): ändert
+// sich das, bekommen die Knöpfe in der Dateiliste den neuen Stand.
+let dateienStand = '';
+const dateienSchluessel = () => [...offeneDateien().values()].map(a => `${a.fileId}:${a.status}:${Math.round((a.anteil || 0) * 20)}`).join(',');
 function malen() {
   if (U.S?.view !== ANSICHT) return;
+  teilMalen('[data-hk-status]', statusTeil());
   teilMalen('[data-hk-helfer]', helferListe());
   teilMalen('[data-hk-schlange]', warteschlange());
+  const k = dateienSchluessel();
+  if (k !== dateienStand) {
+    dateienStand = k;
+    teilMalen('[data-hk-kandidaten]', kandidatenTeil());
+  }
 }
 
 /* ---------------------------------------------------------------- Nachfragen */
 
 let uhr = 0;
 const TAKT = 3000;
+// Passiert gerade nichts, trotzdem ab und zu nachsehen: ein Helfer kann
+// online kommen, die Automatik etwas einreihen.
+const TAKT_RUHIG = 15000;
 
-// Läuft etwas, oder wartet etwas auf einen Helfer, der online ist? Nur dann
-// lohnt sich das Nachfragen.
+// Läuft etwas, oder fängt gleich etwas an? Dann oft nachfragen.
 function lohnt() {
   const d = daten();
   const z = d.kodieren?.zaehler || {};
   if (z.laeuft) return true;
-  const online = (d.helfer?.helfer || []).some(h => h.online && !h.pausiert && !h.pausiertHier);
-  return !!z.wartet && (online || d.einstellungen?.nasRechnet === 'immer');
+  return !!z.wartet && (bereiteHelfer().length > 0 || d.einstellungen?.nasRechnet === 'immer');
 }
 
 async function beobachten({ sofort = false } = {}) {
@@ -385,7 +524,7 @@ async function beobachten({ sofort = false } = {}) {
     malen();
     if (k && (k.zaehler?.fertig || 0) > vorher) U.toast?.(tr('Fertig neu kodiert.'));
   }
-  if (lohnt()) uhr = setTimeout(() => beobachten({ sofort: true }), TAKT);
+  uhr = setTimeout(() => beobachten({ sofort: true }), lohnt() ? TAKT : TAKT_RUHIG);
 }
 if (typeof document !== 'undefined') {
   document.addEventListener('visibilitychange', () => { if (!document.hidden && U.S?.view === ANSICHT) beobachten({ sofort: true }); });
@@ -513,7 +652,6 @@ async function einreihen(body, { titel, text }) {
 }
 
 async function nachEinreihen() {
-  auswahl.clear();
   if (U.S?.view === ANSICHT) {
     const [k, ka] = await Promise.all([api.call('/admin/kodieren').catch(() => null), api.call('/admin/kodieren/kandidaten').catch(() => null)]);
     if (k) U.S.data.kodieren = k;
@@ -612,18 +750,14 @@ async function klick(e) {
       text: tr('Eine Datei nach der anderen, auf einem Helfer oder dem Server. Das kann Tage dauern.') })) nachEinreihen();
     return;
   }
-  if (hit('data-hk-auswahl')) {
-    if (!auswahl.size) return;
-    if (await einreihen({ fileIds: [...auswahl] }, { titel: tr('{n} Dateien neu kodieren?', { n: auswahl.size }),
-      text: tr('Eine Datei nach der anderen, auf einem Helfer oder dem Server.') })) nachEinreihen();
-    return;
-  }
-  if (hit('data-hk-auswahl-weg')) {
-    auswahl.clear();
-    for (const el of document.querySelectorAll('[data-hk-wahl]')) el.checked = false;
-    const z = document.querySelector('[data-hk-auswahlzeile]');
-    if (z) z.innerHTML = auswahlKnopf();
-    return;
+  // Eine einzelne Datei: ohne Rückfrage, gleich in die Warteschlange.
+  if ((n = hit('data-hk-datei'))) {
+    n.disabled = true;
+    try {
+      const r = await api.call('/admin/kodieren', { method: 'POST', body: { fileIds: [n.dataset.hkDatei] } });
+      U.toast?.(r?.neu ? tr('In der Warteschlange') : r?.umpacken ? tr('Wird nur umgepackt (das Bild ist schon modern).') : tr('Nichts zu tun.'));
+    } catch (err) { U.toast?.(err.message); n.disabled = false; return; }
+    return nachEinreihen();
   }
   if (!entwurf) return;
   if ((n = hit('data-hk-schalter'))) {
@@ -632,18 +766,19 @@ async function klick(e) {
     entwurf.auto = an;
     const reihe = document.querySelector('[data-hk-autocodecs]');
     if (reihe) reihe.hidden = !an;
-    return;
+    return speichern({ auto: an, autoCodecs: entwurf.autoCodecs || [] });
   }
   if ((n = hit('data-hk-seg'))) {
     const feld = n.dataset.hkSeg, wert = n.dataset.wert;
     for (const b of n.parentElement.querySelectorAll('[data-hk-seg]')) b.setAttribute('aria-pressed', String(b === n));
-    if (feld === 'ziel') entwurf.ziel = wert;
+    if (feld === 'ziel') { entwurf.ziel = wert; speichern({ ziel: wert }); }
     if (feld === 'original') {
       entwurf.original = wert;
       const pk = document.querySelector('[data-hk-papierkorb]');
       if (pk) pk.hidden = wert !== 'ersetzen';
       const tx = document.querySelector('[data-hk-originaltext]');
       if (tx) tx.textContent = originalText(entwurf);
+      speichern({ original: wert });
     }
     if (feld === 'qualmodus') {
       const regler = document.querySelector('[data-hk-qual]');
@@ -652,44 +787,70 @@ async function klick(e) {
       if (zeile) zeile.hidden = wert !== 'eigen';
       const tx = document.querySelector('[data-hk-qualtext]');
       if (tx) tx.textContent = qualText(entwurf.qualitaet);
+      speichern({ qualitaet: entwurf.qualitaet });
     }
-    return;
   }
-  if (hit('data-hk-speichern')) {
-    const e2 = { ...entwurf, papierkorbTage: Math.min(365, Math.max(1, Math.round(Number(entwurf.papierkorbTage) || 14))) };
+}
+
+// Speichern, sobald sich etwas ändert (nur die geänderten Felder). Hat die
+// Automatik dabei Dateien eingereiht, sagt es das und zeigt sie gleich.
+let speichernUhr = 0, speichernWartet = {};
+function speichern(felder, { gleich = true } = {}) {
+  Object.assign(speichernWartet, felder);
+  clearTimeout(speichernUhr);
+  speichernUhr = setTimeout(async () => {
+    const body = speichernWartet;
+    speichernWartet = {};
     try {
-      const neu = await api.call('/admin/kodieren/einstellungen', { method: 'PUT', body: e2 });
-      U.S.data.einstellungen = neu && typeof neu === 'object' && 'ziel' in neu ? neu : e2;
-      entwurf = { ...U.S.data.einstellungen, autoCodecs: [...(U.S.data.einstellungen.autoCodecs || [])] };
+      const neu = await api.call('/admin/kodieren/einstellungen', { method: 'PUT', body });
+      if (neu && typeof neu === 'object' && 'ziel' in neu) {
+        const { eingereiht = 0, ...e } = neu;
+        if (U.S?.view === ANSICHT) U.S.data.einstellungen = e;
+        if (eingereiht > 0) {
+          U.toast?.(tr('Automatik an: {n} Dateien in die Warteschlange gestellt', { n: eingereiht }));
+          return nachEinreihen();
+        }
+      }
       U.toast?.(tr('Gespeichert'));
-    } catch (err) { U.toast?.(err.message); }
-  }
+      if (U.S?.view === ANSICHT) teilMalen('[data-hk-status]', statusTeil());
+    } catch (err) {
+      U.toast?.(err.message);
+      // Zurück auf den gespeicherten Stand, damit die Seite nicht lügt.
+      const g = daten().einstellungen;
+      if (g && !g.fehler) entwurf = { ...g, autoCodecs: [...(g.autoCodecs || [])] };
+      U.render?.();
+    }
+  }, gleich ? 0 : 500);
 }
 
 function eingabe(e) {
   const t = e.target;
   if (!(t instanceof HTMLElement) || U.S?.view !== ANSICHT) return;
-  if (t.matches('[data-hk-wahl]')) {
-    if (t.checked) auswahl.add(t.dataset.hkWahl); else auswahl.delete(t.dataset.hkWahl);
-    const z = document.querySelector('[data-hk-auswahlzeile]');
-    if (z) z.innerHTML = auswahlKnopf();
-    return;
-  }
   if (!entwurf) return;
+  // „input" zeigt nur an, gespeichert wird bei „change" (Regler losgelassen,
+  // Zahl fertig getippt).
+  const fertig = e.type === 'change';
   if (t.matches('[data-hk-autocodec]')) {
+    if (!fertig) return;
     const c = t.dataset.hkAutocodec;
     entwurf.autoCodecs = (entwurf.autoCodecs || []).filter(x => x !== c);
     if (t.checked) entwurf.autoCodecs.push(c);
+    speichern({ autoCodecs: entwurf.autoCodecs }, { gleich: false });
   } else if (t.matches('[data-hk-qual]')) {
     entwurf.qualitaet = Number(t.value);
     const tx = document.querySelector('[data-hk-qualtext]');
     if (tx) tx.textContent = qualText(entwurf.qualitaet);
+    if (fertig) speichern({ qualitaet: entwurf.qualitaet }, { gleich: false });
   } else if (t.matches('[data-hk-tage]')) {
-    entwurf.papierkorbTage = Number(t.value) || 14;
+    const tage = Math.round(Number(t.value));
+    entwurf.papierkorbTage = tage >= 1 && tage <= 365 ? tage : entwurf.papierkorbTage || 14;
     const tx = document.querySelector('[data-hk-originaltext]');
     if (tx) tx.textContent = originalText(entwurf);
+    if (fertig) speichern({ papierkorbTage: entwurf.papierkorbTage }, { gleich: false });
   } else if (t.matches('[data-hk-nas]')) {
+    if (!fertig) return;
     entwurf.nasRechnet = t.value;
+    speichern({ nasRechnet: t.value });
   }
 }
 
@@ -700,6 +861,7 @@ if (typeof document !== 'undefined' && document.addEventListener) {
   // Ob „Erledigt" offen ist, bleibt beim Nachzeichnen.
   document.addEventListener('toggle', e => {
     if (e.target instanceof HTMLDetailsElement && e.target.matches('[data-hk-erledigt]')) erledigtOffen = e.target.open;
+    if (e.target instanceof HTMLDetailsElement && e.target.matches('[data-hk-dateien]')) dateienOffen = e.target.open;
   }, true);
   // Enter im Formular speichert nicht aus Versehen (es gibt kein submit).
   document.addEventListener('submit', e => { if (e.target?.id === 'hkform') e.preventDefault(); }, true);

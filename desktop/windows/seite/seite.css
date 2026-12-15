@@ -123,6 +123,10 @@ body { font-family:var(--font); color:var(--label); -webkit-font-smoothing:antia
 .helfer-fehlertext { color:var(--text-rot); white-space:normal }
 .hpunkt { width:8px; height:8px; border-radius:50%; flex:none; background:var(--label-3) }
 .hpunkt--an { background:var(--text-gruen) }
+/* Rechnet gerade: der Punkt atmet, damit man es auch aus dem Augenwinkel sieht. */
+.hpunkt--laeuft { animation:hpuls 1.6s ease-in-out infinite }
+@keyframes hpuls { 0%,100% { opacity:1; box-shadow:0 0 0 0 rgba(48,209,88,.5) } 50% { opacity:.55; box-shadow:0 0 0 5px rgba(48,209,88,0) } }
+@media (prefers-reduced-motion:reduce) { .hpunkt--laeuft { animation:none } }
 .hpunkt--pause { background:#ff9f0a }
 .umbruch { white-space:normal !important; line-height:1.35 }
 .zeile-text > .umbruch { overflow:visible }

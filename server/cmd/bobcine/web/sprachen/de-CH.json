@@ -288,10 +288,6 @@
   "one": "Die neue Datei ersetzt das Original erst, wenn sie geprüft ist. Das Original liegt danach {n} Tag im Papierkorb.",
   "other": "Die neue Datei ersetzt das Original erst, wenn sie geprüft ist. Das Original liegt danach {n} Tage im Papierkorb."
  },
- "{n} Dateien neu kodieren?": {
-  "one": "{n} Datei neu kodieren?",
-  "other": "{n} Dateien neu kodieren?"
- },
  "{n} Dateien · {groesse}": {
   "one": "{n} Datei · {groesse}",
   "other": "{n} Dateien · {groesse}"
@@ -307,5 +303,29 @@
  "{n} werden nur umgepackt": {
   "one": "{n} wird nur umgepackt",
   "other": "{n} werden nur umgepackt"
+ },
+ "{name} holt sich den nächsten Film ({n} warten).": {
+  "one": "{name} holt sich den nächsten Film ({n} wartet).",
+  "other": "{name} holt sich den nächsten Film ({n} warten)."
+ },
+ "{n} Dateien warten": {
+  "one": "{n} Datei wartet",
+  "other": "{n} Dateien warten"
+ },
+ "{n} Dateien warten – {name} ist pausiert": {
+  "one": "{n} Datei wartet – {name} ist pausiert",
+  "other": "{n} Dateien warten – {name} ist pausiert"
+ },
+ "Danach: {n} warten": {
+  "one": "Danach: {n} wartet",
+  "other": "Danach: {n} warten"
+ },
+ "{n} Dateien haben ein altes Bildformat. Unten bei einer Datei auf „Neu kodieren“ klicken oder die Automatik einschalten.": {
+  "one": "{n} Datei hat ein altes Bildformat. Unten bei der Datei auf „Neu kodieren“ klicken oder die Automatik einschalten.",
+  "other": "{n} Dateien haben ein altes Bildformat. Unten bei einer Datei auf „Neu kodieren“ klicken oder die Automatik einschalten."
+ },
+ "Automatik an: {n} Dateien in die Warteschlange gestellt": {
+  "one": "Automatik an: {n} Datei in die Warteschlange gestellt",
+  "other": "Automatik an: {n} Dateien in die Warteschlange gestellt"
  }
 }

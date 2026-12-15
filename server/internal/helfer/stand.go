@@ -39,10 +39,29 @@ const (
 // StandAuftrag: der laufende Auftrag.
 type StandAuftrag struct {
 	ID        string  `json:"id"`
-	Schritt   string  `json:"schritt"` // laden, kodieren, hochladen
+	Titel     string  `json:"titel,omitempty"` // vom Server, nur zur Anzeige
+	Schritt   string  `json:"schritt"`         // laden, kodieren, hochladen
 	Anteil    float64 `json:"anteil"`
 	RestSek   int     `json:"restSek"`
 	Verfahren string  `json:"verfahren"`
+}
+
+// StandZuletzt: der zuletzt abgeschlossene Auftrag — damit man auch
+// hinterher sieht, dass der Helfer etwas getan hat.
+type StandZuletzt struct {
+	Titel  string `json:"titel,omitempty"`
+	Zeit   int64  `json:"zeit"` // Unix-Sekunden
+	Ok     bool   `json:"ok"`
+	Fehler string `json:"fehler,omitempty"`
+}
+
+// fertigZaehlen zählt einen fertigen Film für heute (Ortszeit).
+func (s *Stand) fertigZaehlen(jetzt time.Time) {
+	tag := jetzt.Format("2006-01-02")
+	if s.HeuteTag != tag {
+		s.HeuteTag, s.FertigHeute = tag, 0
+	}
+	s.FertigHeute++
 }
 
 // Stand: was der Helfer gerade tut, für die Windows-App (Format im
@@ -55,9 +74,17 @@ type Stand struct {
 	Name      string               `json:"name"`
 	Kodierer  []helferapi.Kodierer `json:"kodierer"`
 	Gewaehlt  string               `json:"gewaehlt"`
-	Auftrag   *StandAuftrag        `json:"auftrag"`
-	Fehler    string               `json:"fehler"`
-	Zeit      int64                `json:"zeit"`
+	// Fehlversuche: Grafikkarten, die da sind, aber nicht kodieren
+	// konnten, mit Grund (die App zeigt ihn an).
+	Fehlversuche []helferapi.Fehlversuch `json:"fehlversuche,omitempty"`
+	Auftrag      *StandAuftrag           `json:"auftrag"`
+	Fehler       string                  `json:"fehler"`
+	// Zuletzt: der letzte abgeschlossene Auftrag; FertigHeute: wie viele
+	// Filme am Tag HeuteTag fertig wurden (seit der Helfer läuft).
+	Zuletzt     *StandZuletzt `json:"zuletzt,omitempty"`
+	FertigHeute int           `json:"fertigHeute,omitempty"`
+	HeuteTag    string        `json:"heuteTag,omitempty"`
+	Zeit        int64         `json:"zeit"`
 }
 
 // standSchreiber hält den Stand und schreibt ihn höchstens einmal je

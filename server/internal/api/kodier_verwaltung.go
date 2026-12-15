@@ -26,6 +26,9 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
+	"syscall"
+	"time"
 
 	"bobcine/internal/helferapi"
 	"bobcine/internal/lizenz"
@@ -209,12 +212,24 @@ func (s *Server) adminKodierEinstellungenSetzen(w http.ResponseWriter, r *http.R
 	k.mu.Lock()
 	k.nasErkannt, k.nasOhne = nil, nil
 	k.mu.Unlock()
-	// Eben eingeschaltet: nicht bis zum nächsten Durchlauf warten.
-	if in.Auto != nil && *in.Auto && !vorher {
-		s.kodierAutoEinreihen(s.hintergrund(), "")
+	// Eben eingeschaltet (oder bei laufender Automatik ein Format dazu):
+	// nicht bis zum nächsten Durchlauf warten — und sagen, wie viele
+	// Dateien jetzt in der Warteschlange stehen, damit man sieht, dass
+	// etwas passiert.
+	eingereiht := 0
+	jetztAuto := s.kodierEinstellungen(ctx).Auto
+	if jetztAuto && ((in.Auto != nil && *in.Auto && !vorher) || in.AutoCodecs != nil) {
+		eingereiht = s.kodierAutoEinreihen(ctx, "")
 	}
 	s.nasPlanen()
-	ok(w, s.kodierEinstellungen(ctx))
+	ok(w, kodierEinstAntwort{kodierEinst: s.kodierEinstellungen(ctx), Eingereiht: eingereiht})
+}
+
+// kodierEinstAntwort: die Einstellungen nach dem Speichern, dazu, wie viele
+// Dateien die Automatik eben eingereiht hat.
+type kodierEinstAntwort struct {
+	kodierEinst
+	Eingereiht int `json:"eingereiht"`
 }
 
 // kodierErlaubt: Stücke einer DVD, Blu-ray-Ordner und Dateien im
@@ -522,6 +537,9 @@ type kodierAuftragJSON struct {
 	Fehler     string  `json:"fehler"`
 	Prioritaet int     `json:"prioritaet"`
 	Erstellt   int64   `json:"erstellt"`
+	// Versuche: so oft ist der Auftrag schon gescheitert und kam zurück
+	// (Fehler sagt dann, warum der letzte Versuch scheiterte).
+	Versuche int `json:"versuche"`
 }
 
 // adminKodieren: GET /admin/kodieren.
@@ -542,7 +560,7 @@ func (s *Server) adminKodieren(w http.ResponseWriter, r *http.Request) {
 			Titel: kodierTitel(z.Kind, z.Titel, z.Jahr, z.Serie, z.Staffel, z.Folge), Name: dateiName(z.Pfad),
 			Von: z.Von, Ziel: z.Ziel, Original: z.Original, Status: z.Status, Anteil: z.Anteil, RestSek: z.RestSek,
 			Helfer: helfer, Verfahren: z.Verfahren, Fehler: kodierFehlerAnzeigen(w, z.Fehler),
-			Prioritaet: z.Prioritaet, Erstellt: z.Erstellt})
+			Prioritaet: z.Prioritaet, Erstellt: z.Erstellt, Versuche: z.Versuche})
 	}
 	z, err := s.st.KodierZaehler(ctx)
 	if err != nil {
@@ -556,7 +574,63 @@ func (s *Server) adminKodieren(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	ok(w, map[string]any{"auftraege": out, "zaehler": map[string]int{
-		"wartet": z[store.KodierWartet], "laeuft": laeuft, "fertig": z[store.KodierFertig], "fehler": z[store.KodierFehler]}})
+		"wartet": z[store.KodierWartet], "laeuft": laeuft, "fertig": z[store.KodierFertig], "fehler": z[store.KodierFehler]},
+		"schreibgeschuetzt": s.kodierSchreibgeschuetzt(ctx)})
+}
+
+// Schreibprobe: Darf Bobcine in den Ordnern der Bibliotheken schreiben?
+// Sonst rechnet ein Helfer stundenlang, und am Ende lässt sich der Film
+// nicht einsetzen (Medien mit :ro eingebunden, NAS-Gruppe nur mit
+// Leserecht). Gemerkt für ein paar Minuten — die Seite fragt oft.
+var schreibprobe struct {
+	mu  sync.Mutex
+	bis map[string]time.Time
+	ok  map[string]bool
+}
+
+const schreibprobeDauer = 5 * time.Minute
+
+// ordnerBeschreibbar legt eine versteckte Probedatei an und löscht sie
+// gleich wieder. Nur ein klares „schreibgeschützt" oder „keine Rechte"
+// zählt; fehlt der Ordner (Platte weg), sagt das der Scan.
+func ordnerBeschreibbar(dir string) bool {
+	f, err := os.CreateTemp(dir, ".bobcine-schreibprobe-*")
+	if err != nil {
+		return !(errors.Is(err, syscall.EROFS) || errors.Is(err, os.ErrPermission))
+	}
+	name := f.Name()
+	_ = f.Close()
+	_ = os.Remove(name)
+	return true
+}
+
+// kodierSchreibgeschuetzt: die Namen der Bibliotheken, in deren Ordner
+// Bobcine nicht schreiben darf.
+func (s *Server) kodierSchreibgeschuetzt(ctx context.Context) []string {
+	libs, err := s.st.Libraries(ctx)
+	out := []string{}
+	if err != nil {
+		return out
+	}
+	jetzt := time.Now()
+	schreibprobe.mu.Lock()
+	defer schreibprobe.mu.Unlock()
+	if schreibprobe.bis == nil {
+		schreibprobe.bis, schreibprobe.ok = map[string]time.Time{}, map[string]bool{}
+	}
+	for _, l := range libs {
+		if l.Path == "" {
+			continue
+		}
+		if jetzt.After(schreibprobe.bis[l.Path]) {
+			schreibprobe.ok[l.Path] = ordnerBeschreibbar(l.Path)
+			schreibprobe.bis[l.Path] = jetzt.Add(schreibprobeDauer)
+		}
+		if !schreibprobe.ok[l.Path] {
+			out = append(out, l.Name)
+		}
+	}
+	return out
 }
 
 // adminKodierAendern: PATCH /admin/kodieren/{id} {"prioritaet": 1}.
@@ -650,7 +724,9 @@ type helferJSONZeile struct {
 	Grund        string               `json:"grund"`
 	Gewaehlt     string               `json:"gewaehlt"`
 	Kodierer     []helferapi.Kodierer `json:"kodierer"`
-	Auftrag      string               `json:"auftrag"`
+	// Fehlversuche: Grafikkarten, die da sind, aber nicht kodieren (Grund).
+	Fehlversuche []helferapi.Fehlversuch `json:"fehlversuche"`
+	Auftrag      string                  `json:"auftrag"`
 }
 
 // adminHelfer: GET /admin/helfer.
@@ -668,9 +744,12 @@ func (s *Server) adminHelfer(w http.ResponseWriter, r *http.Request) {
 		f := helferFaehigkeiten(h)
 		z := helferJSONZeile{ID: h.ID, Name: h.Name, System: f.System, Version: f.Version, Docker: f.Docker,
 			Online: helferOnline(h, jetzt), Zuletzt: h.Zuletzt, Pausiert: h.PausiertHier || h.PausiertDort,
-			PausiertHier: h.PausiertHier, Grund: h.Grund, Gewaehlt: f.Gewaehlt, Kodierer: f.Kodierer}
+			PausiertHier: h.PausiertHier, Grund: h.Grund, Gewaehlt: f.Gewaehlt, Kodierer: f.Kodierer, Fehlversuche: f.Fehlversuche}
 		if z.Kodierer == nil {
 			z.Kodierer = []helferapi.Kodierer{}
+		}
+		if z.Fehlversuche == nil {
+			z.Fehlversuche = []helferapi.Fehlversuch{}
 		}
 		if a, err := s.st.KodierLaufendVon(ctx, h.ID); err == nil && a != nil {
 			z.Auftrag = a.ID

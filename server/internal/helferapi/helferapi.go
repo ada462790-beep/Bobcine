@@ -96,6 +96,32 @@ type Kodierer struct {
 	Tempo float64 `json:"tempo,omitempty"`
 }
 
+// Gründe, warum eine vorhandene Grafikkarte beim Probe-Kodieren scheiterte
+// (Fehlversuch.Grund).
+const (
+	GrundTreiberAlt  = "treiber_alt"  // Treiber älter, als dieses FFmpeg verlangt
+	GrundKeinTreiber = "kein_treiber" // Treiber oder Laufzeit fehlt (DLL nicht ladbar)
+	GrundNichtFaehig = "nicht_faehig" // die Karte kann so nicht kodieren
+	GrundBesetzt     = "besetzt"      // keine freie Kodier-Sitzung (anderes Programm, Remotedesktop)
+	GrundZeit        = "zeit"         // Probe-Kodieren hing
+	GrundFFmpeg      = "ffmpeg"       // dieses FFmpeg kennt das Verfahren nicht
+	GrundUnbekannt   = "unbekannt"
+)
+
+// Fehlversuch: eine Grafikkarte, die da ist, aber beim Probe-Kodieren
+// nicht kodieren konnte — damit die Verwaltung und die Windows-App sagen
+// können, warum doch der Prozessor rechnet.
+type Fehlversuch struct {
+	Verfahren string `json:"verfahren"`        // nvenc, qsv, amf, vaapi
+	Geraet    string `json:"geraet,omitempty"` // Name der Karte, sofern bekannt
+	Grund     string `json:"grund"`            // Grund…
+	// Treiber: die Mindestfassung des Treibers, die FFmpeg nennt (nur bei
+	// GrundTreiberAlt, wenn FFmpeg sie sagt), z. B. „570.0".
+	Treiber string `json:"treiber,omitempty"`
+	// Text: kurzer, bereinigter Ausschnitt aus der Fehlerausgabe von FFmpeg.
+	Text string `json:"text,omitempty"`
+}
+
 // Faehigkeiten: was ein Helfer mitbringt.
 type Faehigkeiten struct {
 	Name     string     `json:"name"`    // vom Helfer vorgeschlagen (Rechnername), in der Verwaltung änderbar
@@ -106,6 +132,9 @@ type Faehigkeiten struct {
 	// Gewaehlt: das Verfahren, das der Helfer benutzt (automatisch das
 	// schnellste oder von Hand festgelegt).
 	Gewaehlt string `json:"gewaehlt"`
+	// Fehlversuche: vorhandene Grafikkarten, die nicht kodieren konnten
+	// (nur zur Anzeige; ältere Helfer schicken das Feld nicht).
+	Fehlversuche []Fehlversuch `json:"fehlversuche,omitempty"`
 	// Docker: läuft im Container (nur zur Anzeige).
 	Docker bool `json:"docker,omitempty"`
 }
@@ -164,8 +193,13 @@ type Spur struct {
 type Auftrag struct {
 	ID string `json:"id"`
 	// Endung der Quelle („.avi"): damit der Helfer seine Kopie gleich
-	// nennt und FFmpeg das Format leichter erkennt. Nie ein Pfad, nie ein Titel.
-	Endung      string `json:"endung"`
+	// nennt und FFmpeg das Format leichter erkennt. Nie ein Pfad.
+	Endung string `json:"endung"`
+	// Titel: „Der Pate (1972)" oder „Serie – S01E02", nur zur Anzeige auf
+	// dem Helfer (sonst sieht dort niemand, woran er rechnet). Der Helfer
+	// gehört dem Besitzer des Servers; Ordner und Dateinamen bleiben
+	// trotzdem auf dem Server.
+	Titel       string `json:"titel,omitempty"`
 	QuelleBytes int64  `json:"quelleBytes"`
 	DauerMS     int64  `json:"dauerMs"`
 	// Ziel: Codec der Bildspur in der neuen MKV (hevc oder h264).

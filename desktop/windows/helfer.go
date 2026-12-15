@@ -155,29 +155,53 @@ type HelferKodierer struct {
 	Tempo     float64  `json:"tempo,omitempty"`
 }
 
+// HelferFehlversuch: eine Grafikkarte, die da ist, aber beim
+// Probe-Kodieren scheiterte (wie helferapi.Fehlversuch im Server-Modul).
+type HelferFehlversuch struct {
+	Verfahren string `json:"verfahren"`
+	Geraet    string `json:"geraet,omitempty"`
+	Grund     string `json:"grund"`
+	Treiber   string `json:"treiber,omitempty"`
+	Text      string `json:"text,omitempty"`
+}
+
 // HelferAuftragStand: der Auftrag, an dem der Helfer gerade rechnet. Ohne
 // Titel — den kennt der Helfer nicht.
 type HelferAuftragStand struct {
 	ID        string  `json:"id"`
+	Titel     string  `json:"titel,omitempty"` // vom Server, nur zur Anzeige
 	Schritt   string  `json:"schritt"`
 	Anteil    float64 `json:"anteil"`
 	RestSek   int     `json:"restSek"`
 	Verfahren string  `json:"verfahren"`
 }
 
+// HelferZuletzt: der zuletzt abgeschlossene Auftrag.
+type HelferZuletzt struct {
+	Titel  string `json:"titel,omitempty"`
+	Zeit   int64  `json:"zeit"`
+	Ok     bool   `json:"ok"`
+	Fehler string `json:"fehler,omitempty"`
+}
+
 // HelferStand: was der Helfer höchstens jede Sekunde nach
 // <konfig>.stand.json schreibt.
 type HelferStand struct {
-	Zustand   string              `json:"zustand"` // bereit, arbeitet, pausiert, getrennt, entkoppelt
-	Grund     string              `json:"grund"`
-	Verbunden bool                `json:"verbunden"`
-	Server    string              `json:"server"`
-	Name      string              `json:"name"`
-	Kodierer  []HelferKodierer    `json:"kodierer"`
-	Gewaehlt  string              `json:"gewaehlt"`
-	Auftrag   *HelferAuftragStand `json:"auftrag"`
-	Fehler    string              `json:"fehler"`
-	Zeit      int64               `json:"zeit"`
+	Zustand   string           `json:"zustand"` // bereit, arbeitet, pausiert, getrennt, entkoppelt
+	Grund     string           `json:"grund"`
+	Verbunden bool             `json:"verbunden"`
+	Server    string           `json:"server"`
+	Name      string           `json:"name"`
+	Kodierer  []HelferKodierer `json:"kodierer"`
+	Gewaehlt  string           `json:"gewaehlt"`
+	// Fehlversuche: Karten, die nicht kodieren konnten, mit Grund.
+	Fehlversuche []HelferFehlversuch `json:"fehlversuche,omitempty"`
+	Auftrag      *HelferAuftragStand `json:"auftrag"`
+	Fehler       string              `json:"fehler"`
+	Zuletzt      *HelferZuletzt      `json:"zuletzt,omitempty"`
+	FertigHeute  int                 `json:"fertigHeute,omitempty"`
+	HeuteTag     string              `json:"heuteTag,omitempty"`
+	Zeit         int64               `json:"zeit"`
 }
 
 // standPfade: wo der Stand liegt. Der Bauplan sagt „<konfig>.stand.json" —

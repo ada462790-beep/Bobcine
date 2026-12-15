@@ -393,7 +393,7 @@ complete source of exactly this build (open point 6).
 5. **Done:** source of the GPL packages in the image (`quellen.yml`), TMDB
    logo, self-built libmpv with source archive.
 6. **Done: FFmpeg for the conversion helper is pinned.** A monthly build
-   from BtbN/FFmpeg-Builds (`autobuild-2026-11-30-12-45`, FFmpeg n9.1-7,
+   from BtbN/FFmpeg-Builds (`autobuild-2026-11-30-12-45`, FFmpeg n8.1.3 (NVENC API 13.0, driver 570 or newer — also works on GTX 10 series cards),
    win64, GPL, static, with x264, x265, NVENC, QSV and AMF, no "nonfree").
    Archive and SHA-256 in `desktop/windows/helfer/ffmpeg.txt`. The complete
    source of exactly this build (the FFmpeg commit, the FFmpeg-Builds build

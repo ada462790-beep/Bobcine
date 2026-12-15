@@ -121,6 +121,7 @@ Alle unter `/api/v1/admin/`. Texte kommen übersetzt (`tr`).
     "docker":false,"online":true,"zuletzt":1765740000,"pausiert":false,
     "pausiertHier":false,"grund":"","gewaehlt":"nvenc",
     "kodierer":[{"verfahren":"nvenc","geraet":"NVIDIA GeForce RTX 3060","codecs":["hevc","h264"],"tempo":412.5}],
+    "fehlversuche":[],
     "auftrag":"<auftragId oder leer>"}],
    "plus":true}
   ```
@@ -161,6 +162,11 @@ Alle unter `/api/v1/admin/`. Texte kommen übersetzt (`tr`).
   kein Helfer online ist) | `immer` (wenn kein Helfer online ist).
   `auto`: neue und vorhandene Dateien mit einem dieser Codecs reiht der Scan
   automatisch ein (wie `vob_auto.go`).
+  `PUT` nimmt nur die Felder, die mitkommen (die Seite speichert jede
+  Änderung sofort), und antwortet mit den Einstellungen plus `eingereiht`:
+  Wird `auto` eingeschaltet (oder ändern sich bei laufender Automatik die
+  Codecs), reiht der Server die passenden Dateien gleich ein und sagt, wie
+  viele — die Seite zeigt es und lädt die Warteschlange neu.
 
 Einstellungs-Schlüssel in `setting`: `kodieren.auto`, `kodieren.auto_codecs`,
 `kodieren.ziel`, `kodieren.qualitaet`, `kodieren.original`,
@@ -205,9 +211,24 @@ liest zur Sicherheit auch `helfer.stand.json` und nimmt den neueren):
 ```json
 {"zustand":"arbeitet","grund":"","verbunden":true,"server":"…","name":"…",
  "kodierer":[…],"gewaehlt":"nvenc",
- "auftrag":{"id":"…","schritt":"kodieren","anteil":0.42,"restSek":640,"verfahren":"nvenc"},
+ "fehlversuche":[{"verfahren":"amf","geraet":"AMD Radeon …","grund":"treiber_alt","treiber":"…","text":"…"}],
+ "auftrag":{"id":"…","titel":"Der Pate (1972)","schritt":"kodieren","anteil":0.42,"restSek":640,"verfahren":"nvenc"},
+ "zuletzt":{"titel":"Matrix (1999)","zeit":1765739000,"ok":true},"fertigHeute":2,"heuteTag":"2026-12-15",
  "fehler":"","zeit":1765740000}
 ```
+
+`fehlversuche`: Grafikkarten, die im Rechner stecken (Windows: WMI, Linux:
+nvidia-smi bzw. das Render-Gerät), beim Probe-Kodieren aber scheiterten — mit
+Grund (`treiber_alt`, `kein_treiber`, `nicht_faehig`, `besetzt`, `zeit`,
+`ffmpeg`, `unbekannt`), bei `treiber_alt` der Mindesttreiber, den FFmpeg
+nennt. Dieselbe Liste geht in `Faehigkeiten.fehlversuche` an den Server;
+Verwaltung und App zeigen „… wird nicht benutzt: Grafiktreiber zu alt".
+`auftrag.titel` schickt der Server mit dem Auftrag (`Auftrag.titel`), nur zur
+Anzeige — Pfade bleiben auf dem Server.
+
+Das Windows-FFmpeg ist ein Bau mit NVENC-Schnittstelle 13.0 (FFmpeg 8.1,
+Treiber ab 570): Ab FFmpeg 9 verlangt NVENC Treiber 610, die es für die
+GTX-10er-Reihe (Pascal) nicht mehr gibt.
 
 `zustand`: `bereit` (wartet auf Arbeit), `arbeitet`, `pausiert` (mit `grund`:
 `hand`, `wiedergabe`, `zeitfenster`, `benutzung`, `vollbild`, `platz`, `verwaltung`),

@@ -674,6 +674,18 @@ func (s *Store) KodierListe(ctx context.Context, erledigt int) ([]KodierZeile, e
 	return append(offen, fertig...), nil
 }
 
+// KodierTitelDaten: Art, Titel, Jahr, Serie, Staffel und Folge zum Titel
+// eines Auftrags (für die Anzeige auf dem Helfer).
+func (s *Store) KodierTitelDaten(ctx context.Context, itemID string) (kind, titel string, jahr int, serie string, staffel, folge int, err error) {
+	err = s.db.QueryRowContext(ctx, `SELECT COALESCE(i.kind,''), COALESCE(i.title,''), COALESCE(i.year,0),
+	     COALESCE(sr.title,''), COALESCE(i.season_no,0), COALESCE(i.episode_no,0)
+	  FROM item i
+	  LEFT JOIN item st ON st.id = i.parent_id AND i.kind = 'episode'
+	  LEFT JOIN item sr ON sr.id = st.parent_id
+	 WHERE i.id = ?`, itemID).Scan(&kind, &titel, &jahr, &serie, &staffel, &folge)
+	return
+}
+
 // KodierZaehler: Aufträge je Zustand.
 func (s *Store) KodierZaehler(ctx context.Context) (map[string]int, error) {
 	rows, err := s.db.QueryContext(ctx, `SELECT status, count(*) FROM kodier_auftrag GROUP BY status`)

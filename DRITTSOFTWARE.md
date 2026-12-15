@@ -404,7 +404,7 @@ Punkt 6).
 5. **Erledigt:** Quelltext der GPL-Pakete im Abbild (`quellen.yml`),
    TMDB-Logo, selbst gebaute libmpv mit Quellenarchiv.
 6. **Erledigt: FFmpeg für den Umwandlungs-Helfer gepinnt.** Monatsbau
-   von BtbN/FFmpeg-Builds (`autobuild-2026-11-30-12-45`, FFmpeg n9.1-7,
+   von BtbN/FFmpeg-Builds (`autobuild-2026-11-30-12-45`, FFmpeg n8.1.3 (NVENC-Schnittstelle 13.0, Treiber ab 570 — läuft auch auf der GTX-10er-Reihe),
    win64, GPL, statisch, mit x264, x265, NVENC, QSV und AMF, ohne
    „nonfree"). Archiv und SHA-256 in `desktop/windows/helfer/ffmpeg.txt`.
    Den vollständigen Quelltext genau dieses Baus (FFmpeg-Commit, die
