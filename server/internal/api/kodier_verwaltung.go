@@ -650,7 +650,9 @@ type helferJSONZeile struct {
 	Grund        string               `json:"grund"`
 	Gewaehlt     string               `json:"gewaehlt"`
 	Kodierer     []helferapi.Kodierer `json:"kodierer"`
-	Auftrag      string               `json:"auftrag"`
+	// Fehlversuche: Grafikkarten, die da sind, aber nicht kodieren (Grund).
+	Fehlversuche []helferapi.Fehlversuch `json:"fehlversuche"`
+	Auftrag      string                  `json:"auftrag"`
 }
 
 // adminHelfer: GET /admin/helfer.
@@ -668,9 +670,12 @@ func (s *Server) adminHelfer(w http.ResponseWriter, r *http.Request) {
 		f := helferFaehigkeiten(h)
 		z := helferJSONZeile{ID: h.ID, Name: h.Name, System: f.System, Version: f.Version, Docker: f.Docker,
 			Online: helferOnline(h, jetzt), Zuletzt: h.Zuletzt, Pausiert: h.PausiertHier || h.PausiertDort,
-			PausiertHier: h.PausiertHier, Grund: h.Grund, Gewaehlt: f.Gewaehlt, Kodierer: f.Kodierer}
+			PausiertHier: h.PausiertHier, Grund: h.Grund, Gewaehlt: f.Gewaehlt, Kodierer: f.Kodierer, Fehlversuche: f.Fehlversuche}
 		if z.Kodierer == nil {
 			z.Kodierer = []helferapi.Kodierer{}
+		}
+		if z.Fehlversuche == nil {
+			z.Fehlversuche = []helferapi.Fehlversuch{}
 		}
 		if a, err := s.st.KodierLaufendVon(ctx, h.ID); err == nil && a != nil {
 			z.Auftrag = a.ID

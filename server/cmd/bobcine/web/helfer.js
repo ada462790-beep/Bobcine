@@ -58,6 +58,15 @@ const GRUND = texte({
   vollbild: 'ein Spiel oder Vollbild läuft', platz: 'zu wenig Platz im Arbeitsordner', verwaltung: 'hier in der Verwaltung pausiert',
   wiedergabe: 'auf dem Rechner läuft ein Film',
 });
+// Warum eine Grafikkarte des Helfers nicht kodiert (helferapi.Grund…).
+const FEHLGRUND = texte({
+  treiber_alt: 'Grafiktreiber zu alt', kein_treiber: 'Grafiktreiber fehlt oder lässt sich nicht laden',
+  nicht_faehig: 'die Karte kann so nicht kodieren', besetzt: 'keine freie Kodier-Sitzung – läuft ein anderes Programm oder Remotedesktop?',
+  zeit: 'der Test hing', ffmpeg: 'das FFmpeg dieses Helfers kennt das Verfahren nicht', unbekannt: 'unbekannter Fehler',
+});
+const fehlgrund = f => (f.grund === 'treiber_alt' && f.treiber
+  ? tr('Grafiktreiber zu alt (nötig: {v} oder neuer)', { v: f.treiber })
+  : FEHLGRUND[f.grund] || FEHLGRUND.unbekannt);
 const LAEUFT = new Set(['vergeben', 'laedt', 'kodiert', 'hochladen', 'pruefen']);
 const ERLEDIGT = new Set(['fertig', 'fehler', 'abgebrochen']);
 
@@ -135,6 +144,10 @@ function helferZeile(h, auftraege) {
   const k = (h.kodierer || []).find(x => x.verfahren === h.gewaehlt) || (h.kodierer || [])[0];
   const geraet = [k?.geraet || (h.docker ? tr('Docker') : ''), (k?.codecs || []).map(codecName).join(', '),
     h.gewaehlt ? verfahrenName(h.gewaehlt) : ''].filter(Boolean).join(' · ');
+  // Karten, die da sind, aber nicht kodieren — sonst rätselt man, warum
+  // der Prozessor rechnet.
+  const fehl = (h.fehlversuche || []).map(f => `<span class="t-caption auslass-fehler" style="display:block"${f.text ? ` title="${escH(f.text)}"` : ''}>${
+    escH(tr('{geraet} wird nicht benutzt: {grund}', { geraet: f.geraet || verfahrenName(f.verfahren), grund: fehlgrund(f) }))}</span>`).join('');
   const a = h.auftrag ? auftraege.find(x => x.id === h.auftrag) : null;
   let zustand;
   if (!h.online) zustand = tr('offline · {wann}', { wann: zuletztText(h.zuletzt) });
@@ -151,6 +164,7 @@ function helferZeile(h, auftraege) {
     <span style="flex:1;min-width:0">
       <span class="t-body hk-name">${escH(h.name || tr('Helfer'))}</span>
       ${geraet ? `<span class="t-caption c-2" style="display:block">${escH(geraet)}</span>` : ''}
+      ${fehl}
       <span class="t-caption ${h.online && !h.pausiert && !h.pausiertHier ? 'c-2' : 'hk-gedaempft'}" style="display:block">${escH(zustand)}</span></span>
     <div class="mehr-huelle">
       <button class="btn btn-round sm btn-round--fill" data-mehrmenue aria-haspopup="menu" aria-expanded="false" aria-controls="${escH(id)}"

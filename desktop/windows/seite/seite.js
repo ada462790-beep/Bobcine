@@ -66,6 +66,13 @@ const T = DE ? {
     schritt: { laden: 'Lädt …', kodieren: 'Kodiert …', hochladen: 'Lädt hoch …' },
     rest: 'noch etwa {n} Min.', restKurz: 'noch knapp eine Minute', restStd: 'noch etwa {n} Std.',
     mit: 'Mit {server}', geraet: 'Grafikkarte: {geraet}', prozessor: 'Prozessor (keine Grafikkarte gefunden)',
+    prozessorKurz: 'Prozessor', nichtBenutzt: '{geraet} wird nicht benutzt: {grund}',
+    fehlgrund: {
+      treiber_alt: 'Grafiktreiber zu alt – bitte aktualisieren', treiber_alt_v: 'Grafiktreiber zu alt (nötig: {v} oder neuer) – bitte aktualisieren',
+      kein_treiber: 'Grafiktreiber fehlt oder lässt sich nicht laden', nicht_faehig: 'die Karte kann so nicht kodieren',
+      besetzt: 'keine freie Kodier-Sitzung – läuft ein anderes Programm oder Remotedesktop?', zeit: 'der Test hing',
+      ffmpeg: 'das mitgelieferte FFmpeg kennt das Verfahren nicht', unbekannt: 'unbekannter Fehler',
+    },
     pausieren: 'Pausieren', weiter: 'Weiter',
     einstellungen: 'Einstellungen des Helfers',
     zeitfenster: 'Nur in einem Zeitfenster', von: 'von', bis: 'bis',
@@ -147,6 +154,13 @@ const T = DE ? {
     schritt: { laden: 'Downloading …', kodieren: 'Encoding …', hochladen: 'Uploading …' },
     rest: 'about {n} min left', restKurz: 'less than a minute left', restStd: 'about {n} hr left',
     mit: 'With {server}', geraet: 'Graphics: {geraet}', prozessor: 'CPU (no graphics card found)',
+    prozessorKurz: 'CPU', nichtBenutzt: '{geraet} is not used: {grund}',
+    fehlgrund: {
+      treiber_alt: 'graphics driver too old – please update', treiber_alt_v: 'graphics driver too old (needs {v} or newer) – please update',
+      kein_treiber: 'graphics driver is missing or cannot be loaded', nicht_faehig: 'the card can’t encode this way',
+      besetzt: 'no free encoding session – is another program or Remote Desktop running?', zeit: 'the test got stuck',
+      ffmpeg: 'the bundled FFmpeg doesn’t support this method', unbekannt: 'unknown error',
+    },
     pausieren: 'Pause', weiter: 'Resume',
     einstellungen: 'Helper Settings',
     zeitfenster: 'Only within a time window', von: 'from', bis: 'to',
@@ -470,7 +484,8 @@ function helferZeichnen() {
   helferZustandZeichnen(d, zustand);
   // Aufbau der Formulare: nur neu, wenn er sich ändert und niemand darin tippt.
   const kodierer = (d.stand && d.stand.kodierer || []).map(k => k.verfahren + ':' + (k.geraet || '')).join(',');
-  const aufbau = JSON.stringify([koppelnZeigen, d.gekoppelt, S.server.map(s => s.id), kodierer, H.fragtTrennen, H.koppelnLaeuft]);
+  const fehlv = (d.stand && d.stand.fehlversuche || []).map(f => f.verfahren + ':' + f.grund).join(',');
+  const aufbau = JSON.stringify([koppelnZeigen, d.gekoppelt, S.server.map(s => s.id), kodierer, fehlv, H.fragtTrennen, H.koppelnLaeuft]);
   const tippt = block.contains(document.activeElement) && /^(INPUT|SELECT)$/.test(document.activeElement.tagName);
   if (aufbau !== H.aufbau && !tippt) {
     H.aufbau = aufbau;
@@ -499,9 +514,20 @@ function helferZustandZeichnen(d, ziel) {
   const unter = [fuellen(T.helfer.mit, { server: serverName(d.server) })];
   if (st) {
     const k = (st.kodierer || []).find(x => x.verfahren === st.gewaehlt) || (st.kodierer || [])[0];
-    unter.push(k && k.verfahren !== 'software' ? fuellen(T.helfer.geraet, { geraet: [k.geraet, k.verfahren.toUpperCase()].filter(Boolean).join(' · ') }) : T.helfer.prozessor);
+    const fehl = st.fehlversuche || [];
+    unter.push(k && k.verfahren !== 'software' ? fuellen(T.helfer.geraet, { geraet: [k.geraet, k.verfahren.toUpperCase()].filter(Boolean).join(' · ') })
+      : fehl.length ? T.helfer.prozessorKurz : T.helfer.prozessor);
   }
   for (const u of unter) text.append(el('span', 't-caption c-2', u));
+  // Karten, die da sind, aber nicht kodieren: mit Grund, damit man weiss,
+  // warum der Prozessor rechnet (z. B. Treiber zu alt).
+  for (const f of (st && st.fehlversuche) || []) {
+    const g = f.grund === 'treiber_alt' && f.treiber ? fuellen(T.helfer.fehlgrund.treiber_alt_v, { v: f.treiber })
+      : T.helfer.fehlgrund[f.grund] || T.helfer.fehlgrund.unbekannt;
+    const z = el('span', 't-caption helfer-fehlertext', fuellen(T.helfer.nichtBenutzt, { geraet: f.geraet || String(f.verfahren || '').toUpperCase(), grund: g }));
+    if (f.text) z.title = f.text;
+    text.append(z);
+  }
   kopf.append(punkt, text);
   if (d.an) {
     const k = knopf(d.handPause ? T.helfer.weiter : T.helfer.pausieren, 'btn btn-pill btn-pill--fill', () => helferSetzen({ pausiert: !d.handPause }));

@@ -326,6 +326,7 @@ func (s *Server) helferKoppeln(w http.ResponseWriter, r *http.Request) {
 	if name == "" {
 		name = "Helfer"
 	}
+	fehlversucheKappen(&in.Faehigkeiten)
 	faehig, _ := json.Marshal(in.Faehigkeiten)
 	jetzt := s.kodierJetzt()
 	h := &store.Helfer{Name: name, SchluesselHash: schluesselHash(schluessel), Faehigkeiten: string(faehig),
@@ -339,6 +340,28 @@ func (s *Server) helferKoppeln(w http.ResponseWriter, r *http.Request) {
 	ok(w, helferapi.KoppelnAntwort{HelferID: h.ID, Schluessel: schluessel,
 		ServerName: s.st.Setting(r.Context(), "server.name", "")})
 	s.nasPlanen()
+}
+
+// fehlversucheKappen: Die Gründe kommen vom Helfer und landen in der
+// Verwaltung — nur so viel, wie zur Anzeige nötig ist.
+func fehlversucheKappen(f *helferapi.Faehigkeiten) {
+	if len(f.Fehlversuche) > 8 {
+		f.Fehlversuche = f.Fehlversuche[:8]
+	}
+	kurz := func(s string, n int) string {
+		if r := []rune(s); len(r) > n {
+			return string(r[:n]) + "…"
+		}
+		return s
+	}
+	for i := range f.Fehlversuche {
+		v := &f.Fehlversuche[i]
+		v.Verfahren = kurz(v.Verfahren, 20)
+		v.Geraet = kurz(v.Geraet, 120)
+		v.Grund = kurz(v.Grund, 20)
+		v.Treiber = kurz(v.Treiber, 20)
+		v.Text = kurz(v.Text, 700)
+	}
 }
 
 // helferFaehigkeiten liest, was ein Helfer bei Hallo zuletzt meldete.
@@ -394,6 +417,7 @@ func (s *Server) helferHallo(w http.ResponseWriter, r *http.Request, h *store.He
 		fail(w, http.StatusUpgradeRequired, helferVertragText)
 		return
 	}
+	fehlversucheKappen(&in.Faehigkeiten)
 	faehig, _ := json.Marshal(in.Faehigkeiten)
 	grund := ""
 	if in.Pausiert {

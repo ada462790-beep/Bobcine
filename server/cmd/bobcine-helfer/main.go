@@ -33,6 +33,7 @@ import (
 	"time"
 
 	"bobcine/internal/helfer"
+	"bobcine/internal/helferapi"
 	"bobcine/internal/kodieren"
 )
 
@@ -122,9 +123,11 @@ func erkennen(args []string, aus, fehl io.Writer) int {
 	ctx, ab := signalKontext()
 	defer ab()
 	w := helfer.Werkzeuge(helfer.Konfig{FFmpeg: *ffmpeg, FFprobe: *ffprobe})
-	k, err := kodieren.Erkennen(ctx, w)
+	erg, err := kodieren.ErkennenGenau(ctx, w)
+	k := erg.Kodierer
 	if err != nil {
 		fmt.Fprintf(fehl, "Erkennen gescheitert: %v\n", err)
+		fehlversucheAusgeben(fehl, erg.Fehlversuche)
 		return codeFehler
 	}
 	if *alsJSON {
@@ -143,7 +146,43 @@ func erkennen(args []string, aus, fehl io.Writer) int {
 		fmt.Fprintf(tw, "%s\t%s\t%s\t%.0f Bilder/s\n", x.Verfahren, geraet, strings.Join(x.Codecs, ", "), x.Tempo)
 	}
 	_ = tw.Flush()
+	fehlversucheAusgeben(aus, erg.Fehlversuche)
 	return 0
+}
+
+// fehlversucheAusgeben: Grafikkarten, die da sind, aber nicht kodieren.
+func fehlversucheAusgeben(aus io.Writer, fehl []helferapi.Fehlversuch) {
+	for _, f := range fehl {
+		geraet := f.Geraet
+		if geraet == "" {
+			geraet = f.Verfahren
+		}
+		fmt.Fprintf(aus, "\nNicht benutzt: %s (%s) – %s\n", geraet, f.Verfahren, grundText(f))
+		if f.Text != "" {
+			fmt.Fprintf(aus, "  FFmpeg: %s\n", strings.ReplaceAll(f.Text, "\n", "\n          "))
+		}
+	}
+}
+
+func grundText(f helferapi.Fehlversuch) string {
+	switch f.Grund {
+	case helferapi.GrundTreiberAlt:
+		if f.Treiber != "" {
+			return "Treiber zu alt für dieses FFmpeg (nötig: " + f.Treiber + " oder neuer)"
+		}
+		return "Treiber zu alt für dieses FFmpeg"
+	case helferapi.GrundKeinTreiber:
+		return "Treiber fehlt oder lässt sich nicht laden"
+	case helferapi.GrundNichtFaehig:
+		return "die Karte kann so nicht kodieren"
+	case helferapi.GrundBesetzt:
+		return "keine freie Kodier-Sitzung (anderes Programm oder Remotedesktop?)"
+	case helferapi.GrundZeit:
+		return "Probe-Kodieren hing"
+	case helferapi.GrundFFmpeg:
+		return "dieses FFmpeg kennt das Verfahren nicht"
+	}
+	return "unbekannter Fehler"
 }
 
 func koppeln(args []string, aus, fehl io.Writer) int {

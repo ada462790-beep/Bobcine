@@ -93,7 +93,8 @@ type Helfer struct {
 	konfigGroesse int64
 	client        *Client
 	kodierer      []helferapi.Kodierer
-	erkennenNeu   bool // Werkzeuge haben sich geändert
+	fehlversuche  []helferapi.Fehlversuch // Karten, die nicht kodieren konnten
+	erkennenNeu   bool                    // Werkzeuge haben sich geändert
 
 	stand     *standSchreiber
 	arbeit    string        // <Arbeitsordner>/bobcine-helfer-arbeit (arbeitsordner.go)
@@ -104,7 +105,7 @@ type Helfer struct {
 	benutzt  func() bool
 	vollbild func() bool
 	platz    func(string) int64
-	erkennen func(context.Context, kodieren.Werkzeuge) ([]helferapi.Kodierer, error)
+	erkennen func(context.Context, kodieren.Werkzeuge) (kodieren.Ergebnis, error)
 }
 
 // Neu legt einen Helfer an; Laufen startet ihn.
@@ -114,7 +115,7 @@ func Neu(opt Optionen) *Helfer {
 		l = log.New(os.Stderr, "", log.LstdFlags)
 	}
 	return &Helfer{opt: opt, log: l, takt: vorgabeTakt(), geaendert: make(chan struct{}, 1),
-		stand: neuerStandSchreiber(StandPfad(opt.KonfigPfad)), jetzt: time.Now, benutzt: benutzt, vollbild: vollbild, platz: freierPlatz, erkennen: kodieren.Erkennen}
+		stand: neuerStandSchreiber(StandPfad(opt.KonfigPfad)), jetzt: time.Now, benutzt: benutzt, vollbild: vollbild, platz: freierPlatz, erkennen: kodieren.ErkennenGenau}
 }
 
 // Werkzeuge: ffmpeg und ffprobe aus der Konfiguration, sonst neben dem
@@ -170,6 +171,12 @@ func (h *Helfer) kodiererJetzt() []helferapi.Kodierer {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	return append([]helferapi.Kodierer(nil), h.kodierer...)
+}
+
+func (h *Helfer) fehlversucheJetzt() []helferapi.Fehlversuch {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return append([]helferapi.Fehlversuch(nil), h.fehlversuche...)
 }
 
 // konfigSetzen übernimmt eine (neu gelesene) Konfiguration.
@@ -316,21 +323,26 @@ func (h *Helfer) faehigkeiten() helferapi.Faehigkeiten {
 	}
 	return helferapi.Faehigkeiten{Name: name, System: runtime.GOOS + "/" + runtime.GOARCH,
 		Version: h.opt.Version, Vertrag: helferapi.Version, Kodierer: kod,
-		Gewaehlt: gewaehltAus(kod, k.Verfahren), Docker: h.opt.Docker}
+		Gewaehlt: gewaehltAus(kod, k.Verfahren), Fehlversuche: h.fehlversucheJetzt(), Docker: h.opt.Docker}
 }
 
 // kodiererErkennen probiert die Kodierer (neu) aus. true = anders als
 // vorher.
 func (h *Helfer) kodiererErkennen(ctx context.Context) bool {
 	k := h.konfigJetzt()
-	kod, err := h.erkennen(ctx, Werkzeuge(k))
+	erg, err := h.erkennen(ctx, Werkzeuge(k))
+	kod := erg.Kodierer
 	if err != nil && ctx.Err() == nil {
 		h.log.Printf("Kodierer erkennen: %v", err)
 	}
+	for _, f := range erg.Fehlversuche {
+		h.log.Printf("Grafikkarte %s (%s) kodiert nicht: %s %s", f.Geraet, f.Verfahren, f.Grund, f.Text)
+	}
 	h.mu.Lock()
-	alt, _ := json.Marshal(h.kodierer)
-	neu, _ := json.Marshal(kod)
+	alt, _ := json.Marshal([]any{h.kodierer, h.fehlversuche})
+	neu, _ := json.Marshal([]any{kod, erg.Fehlversuche})
 	h.kodierer = kod
+	h.fehlversuche = erg.Fehlversuche
 	h.erkennenNeu = false
 	h.mu.Unlock()
 	h.stand.aendern(func(s *Stand) {
@@ -338,6 +350,7 @@ func (h *Helfer) kodiererErkennen(ctx context.Context) bool {
 		if s.Kodierer == nil {
 			s.Kodierer = []helferapi.Kodierer{}
 		}
+		s.Fehlversuche = erg.Fehlversuche
 		s.Gewaehlt = gewaehltAus(kod, k.Verfahren)
 		if err != nil {
 			s.Fehler = "FFmpeg: " + err.Error()

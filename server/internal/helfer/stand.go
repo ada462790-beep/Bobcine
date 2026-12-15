@@ -55,9 +55,12 @@ type Stand struct {
 	Name      string               `json:"name"`
 	Kodierer  []helferapi.Kodierer `json:"kodierer"`
 	Gewaehlt  string               `json:"gewaehlt"`
-	Auftrag   *StandAuftrag        `json:"auftrag"`
-	Fehler    string               `json:"fehler"`
-	Zeit      int64                `json:"zeit"`
+	// Fehlversuche: Grafikkarten, die da sind, aber nicht kodieren
+	// konnten, mit Grund (die App zeigt ihn an).
+	Fehlversuche []helferapi.Fehlversuch `json:"fehlversuche,omitempty"`
+	Auftrag      *StandAuftrag           `json:"auftrag"`
+	Fehler       string                  `json:"fehler"`
+	Zeit         int64                   `json:"zeit"`
 }
 
 // standSchreiber hält den Stand und schreibt ihn höchstens einmal je
