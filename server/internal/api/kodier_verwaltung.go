@@ -26,6 +26,9 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
+	"syscall"
+	"time"
 
 	"bobcine/internal/helferapi"
 	"bobcine/internal/lizenz"
@@ -568,7 +571,63 @@ func (s *Server) adminKodieren(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	ok(w, map[string]any{"auftraege": out, "zaehler": map[string]int{
-		"wartet": z[store.KodierWartet], "laeuft": laeuft, "fertig": z[store.KodierFertig], "fehler": z[store.KodierFehler]}})
+		"wartet": z[store.KodierWartet], "laeuft": laeuft, "fertig": z[store.KodierFertig], "fehler": z[store.KodierFehler]},
+		"schreibgeschuetzt": s.kodierSchreibgeschuetzt(ctx)})
+}
+
+// Schreibprobe: Darf Bobcine in den Ordnern der Bibliotheken schreiben?
+// Sonst rechnet ein Helfer stundenlang, und am Ende lässt sich der Film
+// nicht einsetzen (Medien mit :ro eingebunden, NAS-Gruppe nur mit
+// Leserecht). Gemerkt für ein paar Minuten — die Seite fragt oft.
+var schreibprobe struct {
+	mu  sync.Mutex
+	bis map[string]time.Time
+	ok  map[string]bool
+}
+
+const schreibprobeDauer = 5 * time.Minute
+
+// ordnerBeschreibbar legt eine versteckte Probedatei an und löscht sie
+// gleich wieder. Nur ein klares „schreibgeschützt" oder „keine Rechte"
+// zählt; fehlt der Ordner (Platte weg), sagt das der Scan.
+func ordnerBeschreibbar(dir string) bool {
+	f, err := os.CreateTemp(dir, ".bobcine-schreibprobe-*")
+	if err != nil {
+		return !(errors.Is(err, syscall.EROFS) || errors.Is(err, os.ErrPermission))
+	}
+	name := f.Name()
+	_ = f.Close()
+	_ = os.Remove(name)
+	return true
+}
+
+// kodierSchreibgeschuetzt: die Namen der Bibliotheken, in deren Ordner
+// Bobcine nicht schreiben darf.
+func (s *Server) kodierSchreibgeschuetzt(ctx context.Context) []string {
+	libs, err := s.st.Libraries(ctx)
+	out := []string{}
+	if err != nil {
+		return out
+	}
+	jetzt := time.Now()
+	schreibprobe.mu.Lock()
+	defer schreibprobe.mu.Unlock()
+	if schreibprobe.bis == nil {
+		schreibprobe.bis, schreibprobe.ok = map[string]time.Time{}, map[string]bool{}
+	}
+	for _, l := range libs {
+		if l.Path == "" {
+			continue
+		}
+		if jetzt.After(schreibprobe.bis[l.Path]) {
+			schreibprobe.ok[l.Path] = ordnerBeschreibbar(l.Path)
+			schreibprobe.bis[l.Path] = jetzt.Add(schreibprobeDauer)
+		}
+		if !schreibprobe.ok[l.Path] {
+			out = append(out, l.Name)
+		}
+	}
+	return out
 }
 
 // adminKodierAendern: PATCH /admin/kodieren/{id} {"prioritaet": 1}.

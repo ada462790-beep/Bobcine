@@ -157,6 +157,16 @@ function statusTeil() {
         ${unter ? `<span class="t-caption c-2" style="display:block;line-height:1.45">${escH(unter)}</span>` : ''}</span>${knopf}</div>`;
   const teile = [];
 
+  // 0. Darf Bobcine in die Medienordner schreiben? Sonst rechnet ein Helfer
+  // umsonst: Der fertige Film lässt sich nicht einsetzen.
+  const gesperrt = d.kodieren?.schreibgeschuetzt || [];
+  if (gesperrt.length) {
+    teile.push(`<div class="row" style="min-height:64px;gap:12px">
+      <span class="hk-punkt" style="background:var(--text-rot)" aria-hidden="true"></span>
+      <span style="flex:1;min-width:0"><span class="t-body" style="display:block;font-weight:600">${escH(tr('Bobcine darf in „{namen}“ nicht schreiben', { namen: gesperrt.join(', ') }))}</span>
+        <span class="t-caption auslass-fehler" style="display:block;line-height:1.45">${escH(tr('Neu kodierte Filme lassen sich dort nicht einsetzen. Auf dem NAS der Gruppe von Bobcine Lesen und Schreiben geben und die Medienordner in Docker mit :rw einbinden (nicht :ro).'))}</span></span></div>`);
+  }
+
   // 1. Es läuft etwas: gross, mit Fortschritt.
   for (const a of laufend) {
     const p = Math.round((a.anteil || 0) * 100);
@@ -196,7 +206,17 @@ function statusTeil() {
       : tr('Alle Filme haben ein modernes Bildformat.');
     teile.push(zeile('aus', tr('Gerade nichts zu tun'), [unter, fertig ? tr('Zuletzt fertig: {titel}', { titel: fertig.titel || fertig.name || '' }) : ''].filter(Boolean).join(' ')));
   }
-  if (z.fehler) {
+  // Der letzte erledigte Auftrag gescheitert? Dann den Grund gleich hier —
+  // sonst denkt man, der Film sei einfach verschwunden.
+  const letzter = alle.filter(a => ERLEDIGT.has(a.status))[0];
+  if (letzter && letzter.status === 'fehler') {
+    teile.push(`<div class="row" style="min-height:52px;gap:12px">
+      <span class="hk-punkt" style="background:var(--text-rot)" aria-hidden="true"></span>
+      <span style="flex:1;min-width:0"><span class="t-body" style="display:block">${escH(tr('Gescheitert: {titel}', { titel: letzter.titel || letzter.name || '' }))}</span>
+        <span class="t-caption auslass-fehler" style="display:block;overflow-wrap:anywhere">${escH(letzter.fehler || tr('unbekannter Fehler'))}</span>
+        <span class="t-caption c-2" style="display:block">${escH(tr('Das Original ist unverändert.'))}</span></span>
+      ${voll() ? `<button type="button" class="btn btn-pill btn-pill--fill zeilen-knopf" data-hk-neu="${escH(letzter.id)}">${escH(tr('Neu starten'))}</button>` : ''}</div>`);
+  } else if (z.fehler) {
     teile.push(`<div class="row" style="min-height:44px"><span class="t-caption auslass-fehler">${escH(tr('{n} gescheitert – Grund unter „Erledigt“ in der Warteschlange.', { n: z.fehler }))}</span></div>`);
   }
   return `${titel}<div class="group group--inset">${teile.join('')}</div>`;

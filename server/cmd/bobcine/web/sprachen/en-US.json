@@ -2290,5 +2290,9 @@
   "one": "Automatic mode on: {n} file added to the queue",
   "other": "Automatic mode on: {n} files added to the queue"
  },
- "Alle Filme haben ein modernes Bildformat.": "All movies have a modern video format."
+ "Alle Filme haben ein modernes Bildformat.": "All movies have a modern video format.",
+ "Gescheitert: {titel}": "Failed: {titel}",
+ "Das Original ist unverändert.": "The original is unchanged.",
+ "Bobcine darf in „{namen}“ nicht schreiben": "Bobcine may not write to “{namen}”",
+ "Neu kodierte Filme lassen sich dort nicht einsetzen. Auf dem NAS der Gruppe von Bobcine Lesen und Schreiben geben und die Medienordner in Docker mit :rw einbinden (nicht :ro).": "Re-encoded movies can’t be put in place there. On the NAS, give Bobcine’s group read and write access and mount the media folders in Docker with :rw (not :ro)."
 }
