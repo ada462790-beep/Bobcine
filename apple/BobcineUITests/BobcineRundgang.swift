@@ -91,6 +91,9 @@ final class BobcineRundgang: Rundgang {
                 }
                 zurueck()
             }
+            // Das Raster lädt nur, was in der Nähe ist: nach Person und
+            // Titelseiten erst wieder an den Anfang.
+            nachOben(4)
             if schritt("film-der-pate", "^Der Pate.*") { zurueck() }
         }
         // Filmreihen: am iPhone über die Zeile auf der Startseite, an iPad

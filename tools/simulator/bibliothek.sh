@@ -91,17 +91,37 @@ video_spuren() {
 }
 
 # bild <ausgabe> <breite> <höhe> <farbe> <text>
+# Breite Bilder (Hintergründe) bleiben ohne Schrift: Der Titel stand sonst
+# mitten im Bild — in den Apps genau unter den Knöpfen, und er sah aus wie
+# ein falsch gesetzter Schriftzug. Den Schriftzug gibt es eigens (logo).
 bild() {
   local out="$1" w="$2" h="$3" farbe="$4" text="$5"
   mkdir -p "$(dirname "$out")"
   local filter="drawbox=x=0:y=ih*0.62:w=iw:h=ih*0.38:color=black@0.45:t=fill"
-  if [ -n "$SCHRIFT" ]; then
+  if [ "$w" -gt "$h" ]; then
+    filter="drawbox=x=0:y=ih*0.62:w=iw:h=ih*0.38:color=black@0.25:t=fill"
+  elif [ -n "$SCHRIFT" ]; then
     local t="${text//:/\\:}"; t="${t//\'/}"
     filter="$filter,drawtext=fontfile='$SCHRIFT':text='$t':fontcolor=white:fontsize=h/14:x=(w-text_w)/2:y=h*0.72"
   fi
   ffmpeg -nostdin -y -loglevel error -f lavfi -i "color=c=$farbe:s=${w}x${h}" \
     -vf "$filter" -frames:v 1 "$out" 2>/dev/null \
   || ffmpeg -nostdin -y -loglevel error -f lavfi -i "color=c=$farbe:s=${w}x${h}" -frames:v 1 "$out"
+}
+
+# logo <ausgabe> <text> — ein freigestellter Schriftzug (logo.png) wie aus
+# einer Sammlung: durchsichtig, Schrift in Gelb. Damit zeigen Startseite und
+# Titelseite den Schriftzug an der Stelle des Titels.
+logo() {
+  local out="$1" text="$2"
+  [ -n "$SCHRIFT" ] || return 0
+  mkdir -p "$(dirname "$out")"
+  local t="${text//:/\\:}"; t="${t//\'/}"
+  # Ungefähr so breit wie die Schrift, damit links kein leerer Rand bleibt.
+  local breite=$(( ${#text} * 90 + 40 ))
+  ffmpeg -nostdin -y -loglevel error -f lavfi -i "color=c=black@0.0:s=${breite}x180,format=rgba" \
+    -vf "drawtext=fontfile='$SCHRIFT':text='$t':fontcolor=0xF5C518:fontsize=130:x=12:y=(h-text_h)/2:borderw=4:bordercolor=black" \
+    -frames:v 1 "$out" 2>/dev/null || true
 }
 
 # film_nfo <pfad> <titel> <jahr> <imdb-note> <stimmen> <fsk> <reihe> <genre> <inhalt> [imdb-id]
@@ -139,6 +159,7 @@ film_nfo "$d/Batman Begins (2005).nfo" "Batman Begins" 2005 8.2 1650000 "FSK 12"
   "The Dark Knight Collection" "Action" "Bruce Wayne kehrt nach Gotham zurück und wird zu Batman." tt0372784
 bild "$d/poster.jpg" 400 600 0x1c2b4a "Batman Begins"
 bild "$d/fanart.jpg" 1280 720 0x1c2b4a "Batman Begins"
+logo "$d/logo.png" "Batman Begins"
 d="$F/The Dark Knight Collection/The Dark Knight (2008)"
 video_spuren "$d/The Dark Knight (2008).mkv"
 film_nfo "$d/The Dark Knight (2008).nfo" "The Dark Knight" 2008 9.0 2900000 "FSK 16" \
@@ -161,6 +182,7 @@ film_nfo "$d/movie.nfo" "Avatar – Aufbruch nach Pandora" 2009 7.9 1400000 "FSK
   "" "Science-Fiction" "Ein querschnittsgelähmter Marine wird auf den Mond Pandora geschickt." tt0499549
 bild "$d/poster.jpg" 400 600 0x0d4f6b "Avatar"
 bild "$d/fanart.jpg" 1280 720 0x0d4f6b "Avatar"
+logo "$d/logo.png" "Avatar"
 
 # --- Tonspuren und Untertitel in der Datei
 d="$F/Der Pate (1972)"
@@ -178,6 +200,7 @@ film_nfo "$d/Inception (2010).nfo" "Inception" 2010 8.8 2500000 "FSK 12" \
   "" "Science-Fiction" "Ein Dieb, der Geheimnisse aus Träumen stiehlt, soll einen Gedanken einpflanzen." tt1375666
 bild "$d/poster.jpg" 400 600 0x3b3b5c "Inception"
 bild "$d/fanart.jpg" 1280 720 0x3b3b5c "Inception"
+logo "$d/logo.png" "Inception"
 
 # --- Weiterschauen (einrichten.py setzt den Fortschritt)
 d="$F/Interstellar (2014)"
@@ -186,6 +209,7 @@ film_nfo "$d/Interstellar (2014).nfo" "Interstellar" 2014 8.7 2200000 "FSK 12" \
   "" "Science-Fiction" "Eine Gruppe von Forschern reist durch ein Wurmloch, um die Menschheit zu retten." tt0816692
 bild "$d/poster.jpg" 400 600 0x2b1f0f "Interstellar"
 bild "$d/fanart.jpg" 1280 720 0x2b1f0f "Interstellar"
+logo "$d/logo.png" "Interstellar"
 
 # --- Faule Tomate, langer Titel
 d="$F/Catwoman (2004)"
