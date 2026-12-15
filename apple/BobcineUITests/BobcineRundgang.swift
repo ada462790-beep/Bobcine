@@ -201,9 +201,13 @@ final class BobcineRundgang: Rundgang {
         let start = warte("^(Startseite|Home|Weiterschauen|Continue Watching)$", 45)
         Thread.sleep(forTimeInterval: 4)
         foto("start", start == nil ? "keine Startseite nach der Anmeldung" : "", ok: start != nil)
-        // „Weiterschauen" spielt beim Tipp gleich ab.
-        if schritt("wiedergabe", "^Interstellar, .*", warten: 8) {
-            playerRundgang()
+        // „Weiterschauen" spielt beim Tipp gleich ab. Steht Interstellar dort
+        // nicht mehr (am iPad nach dem Lauf am iPhone, derselbe Server),
+        // über die Suche.
+        if warte("^Interstellar, .*", 5) != nil {
+            if schritt("wiedergabe", "^Interstellar, .*", warten: 8) { playerRundgang() }
+        } else if suchen("Interstellar"), schritt("film-interstellar", "^Interstellar.*") {
+            if schritt("wiedergabe", abspielenMuster, warten: 8) { playerRundgang() }
         }
         // Untertitel und Ton: Der Pate hat zwei Tonspuren und Untertitel.
         if suchen("Der Pate"), schritt("film-der-pate", "^Der Pate.*") {
@@ -212,11 +216,10 @@ final class BobcineRundgang: Rundgang {
             }
         }
         // Eine Folge: Titel „S1 F1 · …", Serie darunter, Folgen.
-        if bereich("serien", "^(Serien|Shows|TV Shows)$") {
-            if schritt("serie-dark", "^Dark.*") {
-                if schritt("folge-wiedergabe", abspielenMuster, warten: 6) {
-                    folgeRundgang()
-                }
+        // Über die Suche — im Raster der Serien lag Dark am iPad ausserhalb.
+        if suchen("Dark"), schritt("serie-dark", "^Dark(,.*)?$") {
+            if schritt("folge-wiedergabe", abspielenMuster, warten: 6) {
+                folgeRundgang()
             }
         }
         berichtAnhaengen()
