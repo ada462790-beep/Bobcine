@@ -501,7 +501,7 @@ func (s *Server) helferHolen(w http.ResponseWriter, r *http.Request, h *store.He
 }
 
 // kodierAuftragFuerHelfer: was ein Helfer über den Auftrag erfährt — nie
-// ein Pfad, nie ein Titel.
+// ein Pfad; den Titel nur zur Anzeige.
 func (s *Server) kodierAuftragFuerHelfer(ctx context.Context, a *store.KodierAuftrag) (*helferapi.Auftrag, error) {
 	if _, err := s.kodierDateiUnveraendert(ctx, a); err != nil {
 		return nil, err
@@ -511,7 +511,11 @@ func (s *Server) kodierAuftragFuerHelfer(ctx context.Context, a *store.KodierAuf
 		return nil, err
 	}
 	dauer := plan.dauerMS
-	return &helferapi.Auftrag{ID: a.ID, Endung: strings.ToLower(filepath.Ext(a.Pfad)), QuelleBytes: a.Groesse,
+	titel := ""
+	if kind, t, jahr, serie, staffel, folge, err := s.st.KodierTitelDaten(ctx, a.ItemID); err == nil {
+		titel = kodierTitel(kind, t, jahr, serie, staffel, folge)
+	}
+	return &helferapi.Auftrag{ID: a.ID, Endung: strings.ToLower(filepath.Ext(a.Pfad)), Titel: titel, QuelleBytes: a.Groesse,
 		DauerMS: dauer, Ziel: a.Ziel, Qualitaet: s.kodierEinstellungen(ctx).Qualitaet, Spuren: plan.spuren,
 		LeaseSek: helferapi.LeaseSek}, nil
 }

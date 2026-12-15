@@ -468,3 +468,16 @@ func TestHelferBruecke(t *testing.T) {
 		t.Errorf("Koppeln mit unbekanntem Server: %+v", an)
 	}
 }
+
+// Systemmenü „Umwandlungs-Helfer …": die eingebaute Seite, gleich beim Helfer.
+func TestHelferZeigen(t *testing.T) {
+	h := &attrappe{}
+	app, _ := NeueApp(h, t.TempDir(), t.TempDir())
+	app.HelferZeigen()
+	if len(h.navigiert) != 1 || h.navigiert[0] != seitenAdresse+"?wechseln=1&helfer=1" {
+		t.Fatalf("navigiert: %v", h.navigiert)
+	}
+	if app.Wohin(h.navigiert[0]) != WegErlauben {
+		t.Error("die Adresse bleibt nicht im Fenster")
+	}
+}

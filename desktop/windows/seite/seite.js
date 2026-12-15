@@ -54,8 +54,8 @@ const T = DE ? {
     koppelt: 'Koppelt …',
     gekoppelt: 'Gekoppelt.',
     zustand: {
-      aus: 'Ausgeschaltet', startet: 'Startet …', neustart: 'Startet neu …', bereit: 'Bereit – wartet auf Arbeit',
-      arbeitet: 'Arbeitet', getrennt: 'Keine Verbindung zum Server', entkoppelt: 'Auf dem Server entfernt – bitte neu koppeln',
+      aus: 'Ausgeschaltet', startet: 'Startet …', neustart: 'Startet neu …', bereit: 'Bereit – gerade nichts zu tun',
+      arbeitet: 'Rechnet gerade', getrennt: 'Keine Verbindung zum Server', entkoppelt: 'Auf dem Server entfernt – bitte neu koppeln',
       pausiert: 'Pausiert – {grund}',
     },
     grund: {
@@ -66,7 +66,10 @@ const T = DE ? {
     schritt: { laden: 'Lädt …', kodieren: 'Kodiert …', hochladen: 'Lädt hoch …' },
     rest: 'noch etwa {n} Min.', restKurz: 'noch knapp eine Minute', restStd: 'noch etwa {n} Std.',
     mit: 'Mit {server}', geraet: 'Grafikkarte: {geraet}', prozessor: 'Prozessor (keine Grafikkarte gefunden)',
-    prozessorKurz: 'Prozessor', nichtBenutzt: '{geraet} wird nicht benutzt: {grund}',
+    prozessorKurz: 'Rechnet mit dem Prozessor', zitat: '„{t}“', nichtBenutzt: '{geraet} wird nicht benutzt: {grund}',
+    rechnet: 'Rechnet: {titel}', bereitHinweis: 'Keine Filme in der Warteschlange. Filme einreihen: in Bobcine unter Verwaltung › Neu kodieren.',
+    zuletzt: 'Zuletzt fertig: {titel} · {wann}', zuletztFehler: 'Zuletzt gescheitert: {titel} · {wann}', heute: 'Heute {n} fertig',
+    gerade: 'gerade eben', vorMin: 'vor {n} Min.', vorStd: 'vor {n} Std.', einFilm: 'ein Film',
     fehlgrund: {
       treiber_alt: 'Grafiktreiber zu alt – bitte aktualisieren', treiber_alt_v: 'Grafiktreiber zu alt (nötig: {v} oder neuer) – bitte aktualisieren',
       kein_treiber: 'Grafiktreiber fehlt oder lässt sich nicht laden', nicht_faehig: 'die Karte kann so nicht kodieren',
@@ -142,8 +145,8 @@ const T = DE ? {
     koppelt: 'Pairing …',
     gekoppelt: 'Paired.',
     zustand: {
-      aus: 'Turned off', startet: 'Starting …', neustart: 'Restarting …', bereit: 'Ready – waiting for work',
-      arbeitet: 'Working', getrennt: 'No connection to the server', entkoppelt: 'Removed on the server – please pair again',
+      aus: 'Turned off', startet: 'Starting …', neustart: 'Restarting …', bereit: 'Ready – nothing to do right now',
+      arbeitet: 'Working now', getrennt: 'No connection to the server', entkoppelt: 'Removed on the server – please pair again',
       pausiert: 'Paused – {grund}',
     },
     grund: {
@@ -154,7 +157,10 @@ const T = DE ? {
     schritt: { laden: 'Downloading …', kodieren: 'Encoding …', hochladen: 'Uploading …' },
     rest: 'about {n} min left', restKurz: 'less than a minute left', restStd: 'about {n} hr left',
     mit: 'With {server}', geraet: 'Graphics: {geraet}', prozessor: 'CPU (no graphics card found)',
-    prozessorKurz: 'CPU', nichtBenutzt: '{geraet} is not used: {grund}',
+    prozessorKurz: 'Using the CPU', zitat: '“{t}”', nichtBenutzt: '{geraet} is not used: {grund}',
+    rechnet: 'Encoding: {titel}', bereitHinweis: 'No movies in the queue. To add some: in Bobcine under Admin › Re-encode.',
+    zuletzt: 'Last finished: {titel} · {wann}', zuletztFehler: 'Last failed: {titel} · {wann}', heute: '{n} finished today',
+    gerade: 'just now', vorMin: '{n} min ago', vorStd: '{n} hr ago', einFilm: 'a movie',
     fehlgrund: {
       treiber_alt: 'graphics driver too old – please update', treiber_alt_v: 'graphics driver too old (needs {v} or newer) – please update',
       kein_treiber: 'graphics driver is missing or cannot be loaded', nicht_faehig: 'the card can’t encode this way',
@@ -389,6 +395,11 @@ function start() {
 
   laden().then(() => {
     helferLaden();
+    // Systemmenü „Umwandlungs-Helfer …": gleich dorthin.
+    if (params.get('helfer') === '1' && !$('helfer-block').hidden) {
+      $('helfer-block').scrollIntoView({ block: 'start' });
+      $('helfer-an').focus({ preventScroll: true });
+    }
     // Kam die Seite, weil ein Server nicht lud? Dann sagen, welcher.
     const art = params.get('fehler'), id = params.get('id');
     const s = S.server.find(x => x.id === id);
@@ -462,7 +473,16 @@ function zustandText(d) {
   if (d.stand && d.stand.zustand === 'entkoppelt' && !d.laeuft) return T.helfer.zustand.entkoppelt;
   if (d.pausiert) return fuellen(T.helfer.zustand.pausiert, { grund: T.helfer.grund[d.grund] || d.grund || T.helfer.grund.hand });
   if (!d.laeuft || !st) return d.abstuerze ? T.helfer.zustand.neustart : T.helfer.zustand.startet;
+  if (st.zustand === 'arbeitet' && st.auftrag) return fuellen(T.helfer.rechnet, { titel: st.auftrag.titel ? fuellen(T.helfer.zitat, { t: st.auftrag.titel }) : T.helfer.einFilm });
   return T.helfer.zustand[st.zustand] || st.zustand;
+}
+
+// „vor 5 Min." für den zuletzt fertigen Film.
+function vorText(sek) {
+  const vor = Math.max(0, Date.now() / 1000 - (sek || 0));
+  if (vor < 90) return T.helfer.gerade;
+  if (vor < 5400) return fuellen(T.helfer.vorMin, { n: Math.round(vor / 60) });
+  return fuellen(T.helfer.vorStd, { n: Math.round(vor / 3600) });
 }
 
 function helferZeichnen() {
@@ -506,7 +526,8 @@ function helferZustandZeichnen(d, ziel) {
   const kopf = el('div', 'zeile');
   const st = d.stand && !d.standAlt ? d.stand : null;
   const arbeitet = d.an && !d.pausiert && st && st.zustand === 'arbeitet';
-  const punkt = el('span', 'hpunkt ' + (!d.an || !d.laeuft ? '' : d.pausiert || (st && st.zustand !== 'bereit' && st.zustand !== 'arbeitet') ? 'hpunkt--pause' : 'hpunkt--an'));
+  const punkt = el('span', 'hpunkt ' + (!d.an || !d.laeuft ? '' : d.pausiert || (st && st.zustand !== 'bereit' && st.zustand !== 'arbeitet') ? 'hpunkt--pause'
+    : arbeitet ? 'hpunkt--an hpunkt--laeuft' : 'hpunkt--an'));
   punkt.setAttribute('aria-hidden', 'true');
   const text = el('span', 'zeile-text');
   const titel = el('span', 't-headline', zustandText(d));
@@ -548,6 +569,27 @@ function helferZustandZeichnen(d, ziel) {
       a.verfahren ? a.verfahren.toUpperCase() : ''].filter(Boolean).join(' · ')));
     zeile.append(box);
     gruppe.append(zeile);
+  }
+  // Nichts zu tun: sagen, dass das an der leeren Warteschlange liegt (und
+  // wo man Filme einreiht) — sonst sieht „Bereit" aus wie „geht nicht".
+  if (d.an && !d.pausiert && st && st.zustand === 'bereit') {
+    const z = el('div', 'zeile');
+    z.append(el('span', 't-caption c-2', T.helfer.bereitHinweis));
+    gruppe.append(z);
+  }
+  // Was zuletzt fertig wurde: Beweis, dass er etwas tut.
+  if (st && st.zuletzt) {
+    const zl = st.zuletzt;
+    const z = el('div', 'zeile');
+    const box = el('div', 'zeile-text');
+    box.append(el('span', 't-caption ' + (zl.ok ? 'c-2' : 'helfer-fehlertext'),
+      fuellen(zl.ok ? T.helfer.zuletzt : T.helfer.zuletztFehler, { titel: zl.titel ? fuellen(T.helfer.zitat, { t: zl.titel }) : T.helfer.einFilm, wann: vorText(zl.zeit) })));
+    // heuteTag ist das Datum des Helfers in Ortszeit (JJJJ-MM-TT).
+    if (st.fertigHeute && st.heuteTag === new Date().toLocaleDateString('sv-SE')) {
+      box.append(el('span', 't-caption c-2', fuellen(T.helfer.heute, { n: st.fertigHeute })));
+    }
+    z.append(box);
+    gruppe.append(z);
   }
   if (st && st.fehler) {
     const z = el('div', 'zeile');

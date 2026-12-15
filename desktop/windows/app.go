@@ -164,6 +164,12 @@ func (a *App) ServerWechseln() {
 	a.host.Navigieren(seitenAdresse + "?wechseln=1")
 }
 
+// HelferZeigen öffnet die eingebaute Seite beim Umwandlungs-Helfer
+// (Systemmenü „Umwandlungs-Helfer …").
+func (a *App) HelferZeigen() {
+	a.host.Navigieren(seitenAdresse + "?wechseln=1&helfer=1")
+}
+
 // ---------------------------------------------------------------- Brücke
 
 type nachricht struct {

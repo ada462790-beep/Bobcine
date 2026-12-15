@@ -193,8 +193,13 @@ type Spur struct {
 type Auftrag struct {
 	ID string `json:"id"`
 	// Endung der Quelle („.avi"): damit der Helfer seine Kopie gleich
-	// nennt und FFmpeg das Format leichter erkennt. Nie ein Pfad, nie ein Titel.
-	Endung      string `json:"endung"`
+	// nennt und FFmpeg das Format leichter erkennt. Nie ein Pfad.
+	Endung string `json:"endung"`
+	// Titel: „Der Pate (1972)" oder „Serie – S01E02", nur zur Anzeige auf
+	// dem Helfer (sonst sieht dort niemand, woran er rechnet). Der Helfer
+	// gehört dem Besitzer des Servers; Ordner und Dateinamen bleiben
+	// trotzdem auf dem Server.
+	Titel       string `json:"titel,omitempty"`
 	QuelleBytes int64  `json:"quelleBytes"`
 	DauerMS     int64  `json:"dauerMs"`
 	// Ziel: Codec der Bildspur in der neuen MKV (hevc oder h264).

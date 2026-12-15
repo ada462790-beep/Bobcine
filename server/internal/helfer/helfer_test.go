@@ -452,7 +452,7 @@ func testQuelle(t *testing.T, id string) (string, helferapi.Auftrag) {
 		t.Fatal(err)
 	}
 	info, _ := os.Stat(quelle)
-	a := helferapi.Auftrag{ID: id, Endung: ".avi", QuelleBytes: info.Size(), DauerMS: b.DauerMS,
+	a := helferapi.Auftrag{ID: id, Endung: ".avi", Titel: "Der Pate (1972)", QuelleBytes: info.Size(), DauerMS: b.DauerMS,
 		Ziel: helferapi.CodecHEVC, LeaseSek: helferapi.LeaseSek}
 	for _, s := range p.Spuren {
 		a.Spuren = append(a.Spuren, helferapi.Spur{Index: s.Index, Art: s.Art, Codec: s.Codec, Neu: s.Neu})
@@ -542,6 +542,10 @@ func TestDurchlauf(t *testing.T) {
 	}
 	if st.Zustand != ZustandBereit || !st.Verbunden || st.Name != "Wohnzimmer-PC" || len(st.Kodierer) != 2 || st.Zeit == 0 {
 		t.Errorf("Stand: %+v", st)
+	}
+	// Hinterher sieht man, was fertig wurde (die App zeigt es).
+	if st.Zuletzt == nil || !st.Zuletzt.Ok || st.Zuletzt.Titel != "Der Pate (1972)" || st.FertigHeute != 1 {
+		t.Errorf("Zuletzt: %+v, heute %d", st.Zuletzt, st.FertigHeute)
 	}
 	if info, _ := os.Stat(StandPfad(konfig)); info != nil && info.Mode().Perm()&0o077 != 0 {
 		t.Errorf("Stand ist für andere lesbar: %v", info.Mode())

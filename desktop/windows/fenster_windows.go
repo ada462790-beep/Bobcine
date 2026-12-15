@@ -39,6 +39,7 @@ const (
 	idWechseln = 0x0010
 	idVollbild = 0x0020
 	idUeber    = 0x0030
+	idHelfer   = 0x0040
 
 	// Mindestgrösse in Punkten bei 100 % Skalierung.
 	minBreite = 960
@@ -285,12 +286,13 @@ func (f *fenster) systemmenue() {
 	if m == 0 {
 		return
 	}
-	wechseln, vollbild, ueber := "Switch Server…\tCtrl+Shift+S", "Full Screen\tF11", "About Bobcine"
+	wechseln, helfer, vollbild, ueber := "Switch Server…\tCtrl+Shift+S", "Conversion Helper…", "Full Screen\tF11", "About Bobcine"
 	if deutsch() {
-		wechseln, vollbild, ueber = "Server wechseln …\tStrg+Umschalt+S", "Vollbild\tF11", "Über Bobcine"
+		wechseln, helfer, vollbild, ueber = "Server wechseln …\tStrg+Umschalt+S", "Umwandlungs-Helfer …", "Vollbild\tF11", "Über Bobcine"
 	}
 	pAppendMenuW.Call(m, mfSeparator, 0, 0)
 	pAppendMenuW.Call(m, mfString, idWechseln, uintptr(unsafe.Pointer(utf16(wechseln))))
+	pAppendMenuW.Call(m, mfString, idHelfer, uintptr(unsafe.Pointer(utf16(helfer))))
 	pAppendMenuW.Call(m, mfString, idVollbild, uintptr(unsafe.Pointer(utf16(vollbild))))
 	pAppendMenuW.Call(m, mfString, idUeber, uintptr(unsafe.Pointer(utf16(ueber))))
 }
@@ -360,6 +362,9 @@ func wndProc(hwnd, m, wp, lp uintptr) uintptr {
 		switch wp &^ 0xF {
 		case idWechseln:
 			f.app.ServerWechseln()
+			return 0
+		case idHelfer:
+			f.app.HelferZeigen()
 			return 0
 		case idVollbild:
 			f.f11()

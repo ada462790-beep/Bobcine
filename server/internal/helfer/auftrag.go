@@ -119,7 +119,7 @@ func (l *lauf) setzen(schritt string, anteil float64, rest int) {
 	l.mu.Unlock()
 	l.h.stand.aendern(func(s *Stand) {
 		s.Zustand, s.Grund = ZustandArbeitet, ""
-		s.Auftrag = &StandAuftrag{ID: l.a.ID, Schritt: schritt, Anteil: runden(anteil), RestSek: rest, Verfahren: v}
+		s.Auftrag = &StandAuftrag{ID: l.a.ID, Titel: l.a.Titel, Schritt: schritt, Anteil: runden(anteil), RestSek: rest, Verfahren: v}
 	})
 }
 
@@ -461,12 +461,20 @@ func (l *lauf) ablauf(ctx context.Context, dir string) error {
 	for versuch := 1; ; versuch++ {
 		ant, err := h.clientJetzt().Fertig(ctx, a.ID, f)
 		if err == nil {
+			jetzt := h.jetzt()
 			if ant.Ergebnis == "fertig" {
 				h.log.Printf("Auftrag %s: fertig (%s, %d s)", a.ID, f.Verfahren, f.Sekunden)
-				h.stand.aendern(func(s *Stand) { s.Fehler = "" })
+				h.stand.aendern(func(s *Stand) {
+					s.Fehler = ""
+					s.Zuletzt = &StandZuletzt{Titel: a.Titel, Zeit: jetzt.Unix(), Ok: true}
+					s.fertigZaehlen(jetzt)
+				})
 			} else {
 				h.log.Printf("Auftrag %s: der Server lehnt das Ergebnis ab: %s", a.ID, ant.Fehler)
-				h.stand.aendern(func(s *Stand) { s.Fehler = kurz(ant.Fehler) })
+				h.stand.aendern(func(s *Stand) {
+					s.Fehler = kurz(ant.Fehler)
+					s.Zuletzt = &StandZuletzt{Titel: a.Titel, Zeit: jetzt.Unix(), Fehler: kurz(ant.Fehler)}
+				})
 			}
 			return nil
 		}

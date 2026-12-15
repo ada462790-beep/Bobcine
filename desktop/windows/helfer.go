@@ -169,10 +169,19 @@ type HelferFehlversuch struct {
 // Titel — den kennt der Helfer nicht.
 type HelferAuftragStand struct {
 	ID        string  `json:"id"`
+	Titel     string  `json:"titel,omitempty"` // vom Server, nur zur Anzeige
 	Schritt   string  `json:"schritt"`
 	Anteil    float64 `json:"anteil"`
 	RestSek   int     `json:"restSek"`
 	Verfahren string  `json:"verfahren"`
+}
+
+// HelferZuletzt: der zuletzt abgeschlossene Auftrag.
+type HelferZuletzt struct {
+	Titel  string `json:"titel,omitempty"`
+	Zeit   int64  `json:"zeit"`
+	Ok     bool   `json:"ok"`
+	Fehler string `json:"fehler,omitempty"`
 }
 
 // HelferStand: was der Helfer höchstens jede Sekunde nach
@@ -189,6 +198,9 @@ type HelferStand struct {
 	Fehlversuche []HelferFehlversuch `json:"fehlversuche,omitempty"`
 	Auftrag      *HelferAuftragStand `json:"auftrag"`
 	Fehler       string              `json:"fehler"`
+	Zuletzt      *HelferZuletzt      `json:"zuletzt,omitempty"`
+	FertigHeute  int                 `json:"fertigHeute,omitempty"`
+	HeuteTag     string              `json:"heuteTag,omitempty"`
 	Zeit         int64               `json:"zeit"`
 }
 
