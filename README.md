@@ -1077,6 +1077,27 @@ sonst mit `ls -ln /dev/dri` nachsehen). NVIDIA braucht das NVIDIA Container
 Toolkit und `gpus: all`. Was erkannt wurde, zeigt die Verwaltung unter
 „Umwandeln“; klappt etwas nicht, fällt Bobcine von selbst auf Software zurück.
 
+### Neu kodieren mit dem Umwandlungs-Helfer
+
+Alte Filme (DivX/XviD, MPEG-2, WMV …) lassen sich unter Verwaltung › Neu
+kodieren nach HEVC oder H.264 in MKV umwandeln. Rechnen kann ein zweiter
+Rechner oder nachts der Server selbst. Der Helfer erkennt die Grafikkarte
+selbst (NVIDIA, Intel, AMD, sonst rechnet der Prozessor). Das Original kommt
+14 Tage in `.bobcine-papierkorb` im selben Ordner oder bleibt als zweite
+Fassung; Gesehen-Status, Bewertungen und Listen bleiben erhalten.
+
+- **Windows-App:** „Helfer hinzufügen“ in der Verwaltung zeigt einen Code,
+  den man in der App eingibt. Während die App etwas abspielt, pausiert der
+  Helfer. Mit einer NVIDIA-Karte die beste Wahl.
+- **Docker auf einem zweiten Rechner:** Vorlage
+  [`docker-compose.helfer.yml`](docker-compose.helfer.yml) (hängt auch an
+  jeder Veröffentlichung): Adresse des Servers und den Code eintragen, dann
+  `docker compose -f docker-compose.helfer.yml up -d`. Dasselbe Abbild wie
+  der Server, mit `BOBCINE_ROLE=helfer`. NVENC geht im Abbild (Alpine)
+  wahrscheinlich nicht.
+
+Teil von Bobcine Plus (solange es keine Bezahlstufen gibt, für alle frei).
+
 ## Bobcine Plus und Pro
 
 Bobcine gibt es in drei Stufen, abgerechnet pro Server:

@@ -258,6 +258,27 @@ and revoked under *Admin › Accounts*. Arrow keys and a TV remote's D-pad
 move focus between cards and buttons, Backspace/Back goes back, F6 jumps
 between content and navigation; text follows the browser/system text size.
 
+## Re-encoding with the conversion helper
+
+Old movies (DivX/XviD, MPEG-2, WMV …) can be converted to HEVC or H.264 in
+MKV under Admin › Re-encode, either on a second computer or overnight on the
+server itself. The helper detects the graphics card by itself (NVIDIA,
+Intel, AMD, otherwise the CPU). The original goes to `.bobcine-papierkorb`
+in the same folder for 14 days or is kept as a second version; watched
+status, ratings and lists are kept.
+
+- **Windows app:** "Add helper" in the admin area shows a code that you
+  enter in the app. While the app is playing something, the helper pauses.
+  The best choice with an NVIDIA card.
+- **Docker on a second computer:** template
+  [`docker-compose.helfer.yml`](docker-compose.helfer.yml) (also attached to
+  every release): enter the server address and the code, then
+  `docker compose -f docker-compose.helfer.yml up -d`. Same image as the
+  server, with `BOBCINE_ROLE=helfer`. NVENC most likely does not work in the
+  (Alpine) image.
+
+Part of Bobcine Plus (free for everyone as long as there are no paid plans).
+
 ## Synology without Docker (Package Center)
 
 Bobcine also comes as a DSM package (SPK) for **DSM 7.2 and later** — no
