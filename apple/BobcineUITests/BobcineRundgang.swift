@@ -178,14 +178,267 @@ final class BobcineRundgang: Rundgang {
                     zurueck()
                 }
             }
-            if schritt("wiedergabe", "^Interstellar, .*", warten: 12) {
+            if schritt("wiedergabe", "^Interstellar, .*", warten: 8) {
                 #if os(iOS)
-                app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
-                #endif
+                // Die eigene Steuerung (PlayerSteuerung.swift).
+                playerRundgang()
+                #else
                 Thread.sleep(forTimeInterval: 1)
                 foto("wiedergabe-steuerung")
+                #endif
             }
         }
+        #if os(iOS)
+        // Untertitel und Ton: Der Pate hat zwei Tonspuren und Untertitel.
+        if suchen("Der Pate"), schritt("film-der-pate-spuren", "^Der Pate.*") {
+            if schritt("spuren-wiedergabe", abspielenMuster, warten: 6) {
+                spurenRundgang()
+            }
+        }
+        // Eine Folge: Titel „S1 F1 · …", Serie darunter, Folgen.
+        if bereich("serien-wiedergabe", "^(Serien|Shows|TV Shows)$") {
+            if schritt("serie-dark", "^Dark.*") {
+                if schritt("folge-wiedergabe", abspielenMuster, warten: 6) {
+                    folgeRundgang()
+                }
+            }
+        }
+        #endif
         berichtAnhaengen()
     }
+
+    private let abspielenMuster = "^(Weiterschauen|Fortsetzen|Weiter bei.*|Weiter mit.*|Abspielen|Ansehen.*|Nochmal ansehen|Play|Resume.*|Continue.*)$"
+
+    #if os(iOS)
+    // MARK: - Player (eigene Steuerung, PlayerSteuerung.swift)
+
+    /// Ein Element der Player-Steuerung über seine Kennung
+    /// (accessibilityIdentifier in PlayerSteuerung.swift) — nicht über
+    /// Koordinaten: am iPad quer trafen die daneben.
+    private func kennung(_ k: String) -> XCUIElement {
+        app.descendants(matching: .any).matching(identifier: k).firstMatch
+    }
+
+    /// Ob die eigene Steuerung gerade zu sehen ist. Ausgeblendet ist sie
+    /// ganz weg — dann fehlt der Schliessen-Knopf.
+    private var steuerungDa: Bool { kennung("player-schliessen").exists }
+
+    /// Ein Tipp ins Bild, falls die Steuerung ausgeblendet ist (oben in der
+    /// Mitte: dort liegt kein Knopf) — notfalls ein zweites Mal.
+    private func steuerungZeigen() {
+        for _ in 0..<2 {
+            if steuerungDa { return }
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3)).tap()
+            _ = kennung("player-schliessen").waitForExistence(timeout: 2)
+        }
+    }
+
+    /// Ein offenes Feld schliessen: ein Tipp links ins Bild, neben das Feld.
+    private func feldSchliessen() {
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.12, dy: 0.45)).tap()
+        Thread.sleep(forTimeInterval: 0.8)
+    }
+
+    /// Ein Knopf der Steuerung über seine Kennung, danach ein Foto.
+    private func knopf(_ name: String, kennung k: String) -> Bool {
+        steuerungZeigen()
+        let e = kennung(k)
+        guard e.waitForExistence(timeout: 3) else {
+            foto(name, "nicht gefunden: \(k)", ok: false)
+            return false
+        }
+        guard e.exists else {
+            foto(name, "verschwunden: \(k)", ok: false)
+            return false
+        }
+        e.tap()
+        Thread.sleep(forTimeInterval: 1.5)
+        foto(name)
+        return true
+    }
+
+    /// Ob der Knopf in der Mitte gerade „Abspielen" heisst, also angehalten ist.
+    private var angehalten: Bool {
+        // Nur über die Abfrage, nie über ein Element, das es nicht mehr
+        // gibt — das wäre ein Testfehler mit Anhang, dessen Name den
+        // Artefakt-Upload bricht.
+        let p = NSPredicate(format: "identifier == 'player-abspielen' AND label MATCHES %@", "^(Abspielen|Play)$")
+        return app.buttons.matching(p).firstMatch.exists
+    }
+
+    /// Abspielen (true) oder anhalten (false) über den Knopf in der Mitte;
+    /// gibt zurück, ob der Zustand danach stimmt.
+    @discardableResult
+    private func abspielen(_ soll: Bool) -> Bool {
+        steuerungZeigen()
+        let k = kennung("player-abspielen")
+        guard k.waitForExistence(timeout: 3) else { return false }
+        if angehalten == soll, k.exists { k.tap() }
+        Thread.sleep(forTimeInterval: 1.2)
+        steuerungZeigen()
+        return angehalten != soll
+    }
+
+    /// Auf der Zeitleiste an eine Stelle tippen (Anteil 0…1).
+    private func springeAuf(_ anteil: CGFloat) {
+        steuerungZeigen()
+        let leiste = kennung("zeitleiste")
+        guard leiste.waitForExistence(timeout: 3), leiste.exists else { return }
+        leiste.coordinate(withNormalizedOffset: CGVector(dx: anteil, dy: 0.5)).tap()
+        Thread.sleep(forTimeInterval: 1.5)
+    }
+
+    private func playerSchliessen() {
+        steuerungZeigen()
+        let zu = kennung("player-schliessen")
+        if zu.waitForExistence(timeout: 3), zu.exists { zu.tap() }
+        Thread.sleep(forTimeInterval: 3)
+    }
+
+    /// Über die Suche zu einem Titel: Suchfeld leeren, Namen eingeben.
+    private func suchen(_ name: String) -> Bool {
+        guard bereich("suche-" + name.lowercased().replacingOccurrences(of: " ", with: "-"),
+                      "^(Suchen|Suche|Search)$") else { return false }
+        let feld = app.searchFields.firstMatch.exists ? app.searchFields.firstMatch : app.textFields.firstMatch
+        guard feld.waitForExistence(timeout: 5) else { return false }
+        druecken(feld)
+        let loeschen = String(repeating: XCUIKeyboardKey.delete.rawValue, count: 24)
+        feld.typeText(loeschen + name + "\n")
+        Thread.sleep(forTimeInterval: 3)
+        return true
+    }
+
+    private func playerRundgang() {
+        // Erst anhalten und an den Anfang: Der Stand kommt vom Server, und
+        // nach dem Lauf am iPhone lag er kurz vor dem Ende — am iPad lief der
+        // Film dann mitten im Rundgang aus, und der Player ging regulär zu
+        // (Ende des Titels, kein Tipp).
+        let pause = abspielen(false)
+        springeAuf(0.06)
+        foto("wiedergabe-steuerung", pause ? "" : "Pause wirkt nicht", ok: pause && steuerungDa)
+
+        // Weiter, und nach mehr als vier Sekunden ohne Berührung: ausgeblendet.
+        let laeuft = abspielen(true)
+        // Im Test blendet die Steuerung nach 8 s aus (PlayerSteuerung.swift).
+        Thread.sleep(forTimeInterval: 10)
+        let weg = !steuerungDa
+        foto("wiedergabe-ausgeblendet", weg ? (laeuft ? "" : "Abspielen wirkt nicht") : "Steuerung noch da",
+             ok: weg && laeuft)
+
+        // Doppeltipp rechts: 10 s vor, mit kurzer Anzeige — der Player
+        // bleibt offen.
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.85, dy: 0.45)).doubleTap()
+        foto("wiedergabe-doppeltipp", vorab: XCUIScreen.main.screenshot())
+        Thread.sleep(forTimeInterval: 1.5)
+        steuerungZeigen()
+        let offen = steuerungDa
+        foto("wiedergabe-nach-doppeltipp", offen ? "" : "Player nach Doppeltipp zu", ok: offen)
+
+        // Anhalten: Die Steuerung bleibt dann stehen.
+        let angehaltenOk = abspielen(false)
+        foto("wiedergabe-pause", angehaltenOk ? "" : "Pause wirkt nicht", ok: angehaltenOk)
+        Thread.sleep(forTimeInterval: 9)
+        foto("wiedergabe-pause-bleibt", steuerungDa ? "" : "Steuerung trotz Pause weg", ok: steuerungDa)
+        if knopf("wiedergabe-tempo", kennung: "player-tempo") { feldSchliessen() }
+        if knopf("wiedergabe-qualitaet", kennung: "player-qualitaet") { feldSchliessen() }
+
+        spulen()
+
+        // Im Querformat (am iPad hochkant — es läuft quer).
+        let quer = telefon
+        XCUIDevice.shared.orientation = quer ? .landscapeLeft : .portrait
+        Thread.sleep(forTimeInterval: 2.5)
+        steuerungZeigen()
+        foto(quer ? "wiedergabe-quer" : "wiedergabe-hochkant")
+        if knopf(quer ? "wiedergabe-quer-tempo" : "wiedergabe-hochkant-tempo", kennung: "player-tempo") {
+            feldSchliessen()
+        }
+        abspielen(true)
+        Thread.sleep(forTimeInterval: 10)
+        foto(quer ? "wiedergabe-quer-ausgeblendet" : "wiedergabe-hochkant-ausgeblendet",
+             steuerungDa ? "Steuerung noch da" : "", ok: !steuerungDa)
+        XCUIDevice.shared.orientation = quer ? .portrait : .landscapeLeft
+        Thread.sleep(forTimeInterval: 2.5)
+
+        playerSchliessen()
+        foto("wiedergabe-zu")
+    }
+
+    /// Die Zeitleiste ziehen und mitten im Ziehen fotografieren: Die Geste
+    /// hält den Test fest, das Bild entsteht darum nebenher.
+    private func spulen() {
+        steuerungZeigen()
+        let leiste = app.descendants(matching: .any).matching(identifier: "zeitleiste").firstMatch
+        guard leiste.waitForExistence(timeout: 4) else {
+            foto("wiedergabe-spulen", "Zeitleiste nicht gefunden", ok: false)
+            return
+        }
+        let start = leiste.coordinate(withNormalizedOffset: CGVector(dx: 0.25, dy: 0.5))
+        let ende = leiste.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.5))
+        let ablage = FotoAblage()
+        DispatchQueue.global().asyncAfter(deadline: .now() + 2.0) {
+            ablage.setzen(XCUIScreen.main.screenshot())
+        }
+        start.press(forDuration: 0.3, thenDragTo: ende, withVelocity: .slow, thenHoldForDuration: 2.5)
+        if let bild = ablage.bild {
+            foto("wiedergabe-spulen", vorab: bild)
+        } else {
+            foto("wiedergabe-spulen", "kein Bild während des Ziehens", ok: false)
+        }
+        Thread.sleep(forTimeInterval: 1)
+        foto("wiedergabe-nach-spulen")
+    }
+
+    private func spurenRundgang() {
+        // Angehalten bei 0:08 — dort steht die zweite Zeile der deutschen
+        // Untertitel (tools/simulator/bibliothek.sh). Sie muss gleich nach
+        // der Wahl erscheinen, nicht erst beim Weiterspielen.
+        let pause = abspielen(false)
+        springeAuf(8.0 / 30.0)
+        foto("spuren-pause", pause ? "" : "Pause wirkt nicht", ok: pause)
+        if knopf("spuren-untertitel", kennung: "player-untertitel") {
+            if let deutsch = warte("^(Deutsch|German).*", 3) {
+                deutsch.tap()
+                Thread.sleep(forTimeInterval: 3)
+                let text = alle("^Untertitel: .*").firstMatch.exists
+                foto("spuren-untertitel-an", text ? "" : "kein Untertitel-Text bei Pause", ok: text)
+            }
+        }
+        if knopf("spuren-ton", kennung: "player-ton") { feldSchliessen() }
+        playerSchliessen()
+        foto("spuren-zu")
+    }
+
+    private func folgeRundgang() {
+        let pause = abspielen(false)
+        foto("folge-steuerung", pause ? "" : "Pause wirkt nicht", ok: pause && steuerungDa)
+        if knopf("folge-folgen", kennung: "player-folgen") {
+            Thread.sleep(forTimeInterval: 1.5)
+            foto("folge-folgen-geladen")
+            feldSchliessen()
+        }
+        playerSchliessen()
+        foto("folge-zu")
+    }
+    #endif
 }
+
+#if os(iOS)
+/// Ein Bild, das ein anderer Thread ablegt.
+private final class FotoAblage: @unchecked Sendable {
+    private let schloss = NSLock()
+    private var gespeichert: XCUIScreenshot?
+
+    func setzen(_ bild: XCUIScreenshot) {
+        schloss.lock()
+        gespeichert = bild
+        schloss.unlock()
+    }
+
+    var bild: XCUIScreenshot? {
+        schloss.lock()
+        defer { schloss.unlock() }
+        return gespeichert
+    }
+}
+#endif

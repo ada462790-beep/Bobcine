@@ -51,16 +51,18 @@ class Rundgang: XCTestCase {
 
     // MARK: - Fotos
 
-    func foto(_ name: String, _ notiz: String = "", ok: Bool = true) {
+    /// `vorab`: ein schon gemachtes Bild (iPhone, iPad) — etwa eins, das
+    /// während einer Geste entstand, die den Test so lange festhält.
+    func foto(_ name: String, _ notiz: String = "", ok: Bool = true, vorab: XCUIScreenshot? = nil) {
         nummer += 1
         let datei = String(format: "%02d-%@-%@", nummer, geraet, name)
-        Thread.sleep(forTimeInterval: 0.8)
+        if vorab == nil { Thread.sleep(forTimeInterval: 0.8) }
         #if os(macOS)
         let bild = app.windows.firstMatch.exists ? app.windows.firstMatch.screenshot() : XCUIScreen.main.screenshot()
         let png = bild.pngRepresentation
         let anhang = XCTAttachment(screenshot: bild)
         #elseif os(iOS)
-        let bild = XCUIScreen.main.screenshot()
+        let bild = vorab ?? XCUIScreen.main.screenshot()
         let (png, aufrecht) = Self.aufrecht(bild)
         let anhang = XCTAttachment(image: aufrecht)
         #else

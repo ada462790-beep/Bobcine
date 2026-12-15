@@ -16,9 +16,10 @@ import BobcineKit
 // `Trickplay.kachel` in BobcineKit aus; hier werden die Blätter geladen und
 // die Kachel ausgeschnitten.
 //
-// Die Steuerung von AVKit lässt sich kein eigenes Bild unterschieben. Darum
-// legt Bobcine eine eigene, schmale Leiste über das Bild, wenn es Vorschau-
-// bilder gibt — `VorschauLeiste`. Auf iPhone, iPad und Mac; auf dem
+// Auf iPhone und iPad zeigt die Zeitleiste der eigenen Steuerung das Bild
+// über dem Finger (Screens/Player/Zeitleiste.swift). Am Mac lässt sich der
+// Steuerung von AVKit kein eigenes Bild unterschieben; dort legt Bobcine eine
+// eigene, schmale Leiste über das Bild — `VorschauLeiste`. Auf dem
 // Fernseher eine eigene Spulleiste für die Siri Remote (BobcineTV/TVSpulen.swift).
 
 /// Lädt die Blätter einer Datei und schneidet Kacheln daraus.

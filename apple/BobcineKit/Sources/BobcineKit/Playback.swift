@@ -796,6 +796,9 @@ public final class Playback {
         let t = index.flatMap { i in textspuren.first(where: { $0.index == i }) }
         merken(Spuren.untertitelMerken(prefs: prefs, seriesId: serienSchluesselId, spur: t))
         if let index, t != nil { ladeUntertitel(index) }
+        // Sind die Zeilen schon da, gleich zeigen — auch bei Pause, wo
+        // kein Zeitbeobachter mehr meldet.
+        untertitelZeigen(at: currentTime)
     }
 
     /// Nach dem Holen von Untertiteln (OpenSubtitles): die neue Spurenliste
@@ -838,6 +841,9 @@ public final class Playback {
                     guard self.untertitelSpur == index, self.file?.id == file.id else { return }
                     self.cues = Untertitel.lesen(vtt)
                     self.cuesFuer = index
+                    // Sofort die passende Zeile — angehalten käme sonst erst
+                    // beim Weiterspielen etwas.
+                    self.untertitelZeigen(at: self.currentTime)
                     return
                 } catch let fehler as BobcineError
                             where fehler.code == APIClient.untertitelWirdVorbereitet
