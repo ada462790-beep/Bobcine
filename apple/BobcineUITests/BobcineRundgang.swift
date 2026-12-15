@@ -94,6 +94,12 @@ final class BobcineRundgang: Rundgang {
             // Das Raster lädt nur, was in der Nähe ist: nach Person und
             // Titelseiten erst wieder an den Anfang.
             nachOben(4)
+            // „Der Pate" steht unter P (ohne Artikel sortiert) — über die
+            // Buchstabenleiste hinspringen, wenn er nicht geladen ist.
+            if warte("^Der Pate.*", 2) == nil, let p = warte("^(Buchstabe|Letter) P.*", 3) {
+                druecken(p)
+                Thread.sleep(forTimeInterval: 2)
+            }
             if schritt("film-der-pate", "^Der Pate.*") { zurueck() }
         }
         // Filmreihen: am iPhone über die Zeile auf der Startseite, an iPad
@@ -164,6 +170,11 @@ final class BobcineRundgang: Rundgang {
         if bereich("startseite-wiedergabe", "^(Startseite|Home)$") {
             // „Weiterschauen" spielt beim Tipp gleich ab, wie im Browser —
             // die Karte heisst „Interstellar, Weiter bei … ansehen".
+            // Steht im Stapel der Startseite noch eine Seite (Filmreihen),
+            // erst zurück an den Anfang.
+            for _ in 0..<3 where warte("^Interstellar, .*", 3) == nil {
+                zurueck()
+            }
             if schritt("wiedergabe", "^Interstellar, .*", warten: 12) {
                 #if os(iOS)
                 app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
