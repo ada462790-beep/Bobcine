@@ -53,6 +53,11 @@ func TestHelferEchterDurchlaufAndereplatte(t *testing.T) {
 	if info, err := os.Stat("/dev/shm"); err != nil || !info.IsDir() {
 		t.Skip("kein /dev/shm")
 	}
+	// In Containern ist /dev/shm oft nur 64 MB gross; der Server verlangt
+	// Platz mit Reserve.
+	if frei := freierPlatz("/dev/shm"); frei < 2<<30 {
+		t.Skipf("/dev/shm hat nur %d MB frei", frei>>20)
+	}
 	echterDurchlauf(t, "/dev/shm", 3)
 }
 
