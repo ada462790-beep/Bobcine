@@ -503,9 +503,15 @@ func TestHelferErsetzen(t *testing.T) {
 		a.QuelleBytes != f.SizeBytes || a.DauerMS < 2500 {
 		t.Fatalf("Auftrag: %d %+v", st, a)
 	}
-	// Nie ein Pfad oder Titel.
-	if b, _ := json.Marshal(a); strings.Contains(string(b), "Geheim") || strings.Contains(string(b), "/") {
-		t.Errorf("Auftrag verrät Pfad oder Titel: %s", b)
+	// Der Titel kommt mit (nur zur Anzeige auf dem Helfer), nie ein Pfad
+	// oder Dateiname.
+	if a.Titel != "Geheim (1999)" {
+		t.Errorf("Titel: %q", a.Titel)
+	}
+	ohneTitel := *a
+	ohneTitel.Titel = ""
+	if b, _ := json.Marshal(ohneTitel); strings.Contains(string(b), "Geheim") || strings.Contains(string(b), "/") {
+		t.Errorf("Auftrag verrät Pfad: %s", b)
 	}
 	if h.api.kodier.wecker == nil {
 		t.Error("kein Wecker auf die Lease-Frist")
