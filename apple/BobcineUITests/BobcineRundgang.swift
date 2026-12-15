@@ -94,11 +94,10 @@ final class BobcineRundgang: Rundgang {
             // Das Raster lädt nur, was in der Nähe ist: nach Person und
             // Titelseiten erst wieder an den Anfang.
             nachOben(4)
-            // „Der Pate" steht unter P (ohne Artikel sortiert) — über die
-            // Buchstabenleiste hinspringen, wenn er nicht geladen ist.
-            if warte("^Der Pate.*", 2) == nil, let p = warte("^(Buchstabe|Letter) P.*", 3) {
-                druecken(p)
-                Thread.sleep(forTimeInterval: 2)
+            // „Der Pate" steht unter P (ohne Artikel sortiert), ganz unten im
+            // Raster, das nur lädt, was in der Nähe ist: hinunterscrollen.
+            for _ in 0..<5 where warte("^Der Pate.*", 2) == nil {
+                nachUnten()
             }
             if schritt("film-der-pate", "^Der Pate.*") { zurueck() }
         }
@@ -172,8 +171,12 @@ final class BobcineRundgang: Rundgang {
             // die Karte heisst „Interstellar, Weiter bei … ansehen".
             // Steht im Stapel der Startseite noch eine Seite (Filmreihen),
             // erst zurück an den Anfang.
-            for _ in 0..<3 where warte("^Interstellar, .*", 3) == nil {
-                zurueck()
+            // Nur am iPhone: am iPad zog das Wischen vom Rand das Fenster weg,
+            // und die Seitenleiste setzt den Stapel ohnehin zurück.
+            if telefon {
+                for _ in 0..<3 where warte("^Interstellar, .*", 3) == nil {
+                    zurueck()
+                }
             }
             if schritt("wiedergabe", "^Interstellar, .*", warten: 12) {
                 #if os(iOS)
