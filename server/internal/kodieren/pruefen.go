@@ -268,11 +268,26 @@ const spurFenster = 30.0
 // (Index in der Datei) das Ende ihres letzten Pakets in Sekunden. Spuren,
 // die vor abSek enden, fehlen in der Antwort.
 func spurEnden(ctx context.Context, w Werkzeuge, pfad string, vorher []string, abSek float64) (map[int]float64, error) {
+	enden, err := spurEndenAb(ctx, w, pfad, vorher, abSek)
+	if err == nil && len(enden) == 0 && abSek > 0 {
+		// FFmpeg 8 liefert bei manchen AVI nach dem Springen (-read_intervals)
+		// gar keine Pakete. Dann die ganze Datei lesen — langsamer, aber
+		// ohne Antwort hiesse es fälschlich „alle Spuren enden früh".
+		return spurEndenAb(ctx, w, pfad, vorher, 0)
+	}
+	return enden, err
+}
+
+// spurEndenAb: ein Aufruf von ffprobe; abSek 0 liest die ganze Datei ohne
+// -read_intervals (FFmpeg 8 gibt bei AVI mit „0%" keine Pakete).
+func spurEndenAb(ctx context.Context, w Werkzeuge, pfad string, vorher []string, abSek float64) (map[int]float64, error) {
 	args := []string{"-v", "error"}
 	args = append(args, formate.Sperre()...)
 	args = append(args, vorher...)
-	args = append(args, "-read_intervals", strconv.FormatFloat(abSek, 'f', 3, 64)+"%",
-		"-show_entries", "packet=stream_index,pts_time,dts_time,duration_time", "-of", "json", "-i", pfad)
+	if abSek > 0 {
+		args = append(args, "-read_intervals", strconv.FormatFloat(abSek, 'f', 3, 64)+"%")
+	}
+	args = append(args, "-show_entries", "packet=stream_index,pts_time,dts_time,duration_time", "-of", "json", "-i", pfad)
 	out, err := probeAufruf(ctx, w, args)
 	if err != nil {
 		return nil, err
@@ -432,8 +447,10 @@ func bisZumEnde(ctx context.Context, w Werkzeuge, mkv string, dauerMS int64) err
 	}
 	args := []string{"-v", "error"}
 	args = append(args, formate.Sperre()...)
-	args = append(args, "-read_intervals", strconv.FormatFloat(ab, 'f', 3, 64)+"%",
-		"-show_entries", "packet=pts_time,dts_time", "-of", "csv=p=0", "-i", mkv)
+	if ab > 0 {
+		args = append(args, "-read_intervals", strconv.FormatFloat(ab, 'f', 3, 64)+"%")
+	}
+	args = append(args, "-show_entries", "packet=pts_time,dts_time", "-of", "csv=p=0", "-i", mkv)
 	cmd := exec.CommandContext(ctx, ffprobeVon(w), args...)
 	vorbereiten(cmd, false)
 	var fehl bytes.Buffer

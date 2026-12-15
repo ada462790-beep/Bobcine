@@ -7,7 +7,6 @@
 package kodieren
 
 import (
-	"bobcine/internal/umpacken"
 	"context"
 	"errors"
 	"os/exec"
@@ -53,12 +52,6 @@ func TestPruefenSpurAbgeschnitten(t *testing.T) {
 	}
 	if err := PruefenMitQuelle(ctx, w, spuren, "mpeg4", dauer, quelle, voll); err != nil {
 		t.Fatal("vollständig mit Quelle:", err)
-	}
-	// VORÜBERGEHEND (Fehlersuche FFmpeg 8.0): was ffprobe liest.
-	{
-		eq, errQ := spurEnden(ctx, w, quelle, umpacken.Suchweite(quelle), 0)
-		en, errN := spurEnden(ctx, w, tonKurz, nil, 0)
-		t.Logf("DIAG spuren=%+v dauer=%d quelle=%v (%v) tonKurz=%v (%v)", spuren, dauer, eq, errQ, en, errN)
 	}
 	for _, p := range []string{tonKurz, bildKurz} {
 		if a := art(Pruefen(ctx, w, spuren, "mpeg4", dauer, p)); a != "spurende" {
