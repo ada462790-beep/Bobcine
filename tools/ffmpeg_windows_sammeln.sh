@@ -127,7 +127,7 @@ git -C "$arb/btbn" archive --format=tar --prefix="FFmpeg-Builds-$BTBN_TAG/" HEAD
   echo
   echo "Stufen (Repository und Commit laut scripts.d):"
   while read -r st; do
-    s=$(ls "$arb/btbn/scripts.d/$st.sh" "$arb/btbn"/scripts.d/*/"$st.sh" 2>/dev/null | head -n1)
+    s=$(find "$arb/btbn/scripts.d" -name "$st.sh" | head -n1)
     r=$(grep -m1 -E '^SCRIPT_(REPO|URL)=' "$s" | cut -d= -f2- | tr -d '"' || true)
     c=$(grep -m1 -E '^SCRIPT_(COMMIT|REV|TAG)=' "$s" | cut -d= -f2- | tr -d '"' || true)
     printf '  %-28s %s %s\n' "$st" "${r:--}" "${c:-}"
