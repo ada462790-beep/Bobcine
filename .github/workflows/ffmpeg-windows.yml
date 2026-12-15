@@ -6,7 +6,7 @@
 # FFmpeg für den Umwandlungs-Helfer der Windows-App: den gepinnten Bau aus
 # desktop/windows/helfer/ffmpeg.txt (QUELLE, von BtbN/FFmpeg-Builds) samt
 # dem vollständigen Quelltext genau dieses Baus als eigene
-# Vorab-Veröffentlichung ffmpeg-windows-<BTBN_TAG> ablegen (nie „latest").
+# Vorab-Veröffentlichung ffmpeg-windows-<Datum>-<Fassung> ablegen (nie „latest").
 #
 # Warum ein eigener Spiegel: BtbN löscht seine täglichen Bauten nach einigen
 # Wochen und die Monatsbauten nach etwa zwei Jahren. Der Installer lädt
@@ -59,6 +59,11 @@ jobs:
         run: |
           tag=ffmpeg-windows-$(sed -n 's/^BTBN_TAG=autobuild-\([0-9-]*\)-[0-9][0-9]-[0-9][0-9]$/\1/p' desktop/windows/helfer/ffmpeg.txt)
           [ "$tag" != ffmpeg-windows- ] || { echo "::error::BTBN_TAG fehlt"; exit 1; }
+          # Aus demselben Monatsbau kann es mehrere FFmpeg-Fassungen geben
+          # (9.1, 8.1 …): die Fassung gehört in den Tag. Der erste Spiegel
+          # (ffmpeg-windows-2026-11-30, FFmpeg 9.1) heisst noch ohne.
+          zusatz=$(sed -n 's/^ZUSATZ=\([0-9.]*\)$/\1/p' desktop/windows/helfer/ffmpeg.txt)
+          tag=$tag${zusatz:+-$zusatz}
           cd "$RUNNER_TEMP/aus"
           if gh release view "$tag" -R "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
             echo "::error::$tag gibt es schon — nichts überschrieben."
