@@ -798,7 +798,14 @@ func (s *Server) helferFehler(w http.ResponseWriter, r *http.Request, h *store.H
 		fail(w, http.StatusConflict, helferNichtMehrText)
 		return
 	}
-	text := helferName(in.Text)
+	// Nicht helferName (das kürzt auf die Länge eines Namens — von „die
+	// datei endet bei … statt bei …" blieb nur „die datei e").
+	text := strings.TrimSpace(strings.Map(func(r rune) rune {
+		if unicode.IsControl(r) {
+			return ' '
+		}
+		return r
+	}, in.Text))
 	if r := []rune(text); len(r) > 300 {
 		text = string(r[:300])
 	}

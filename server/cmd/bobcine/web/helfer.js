@@ -304,7 +304,8 @@ function auftragZeile(a) {
   if (a.status === 'wartet') {
     return `<div class="orow hk-auftrag" style="height:auto;padding:10px 16px;gap:10px">
       <div style="flex:1;min-width:0"><div class="t-body">${titel}</div>
-        <div class="t-caption c-2">${escH([SCHRITT.wartet, von, a.prioritaet ? tr('Priorität {n}', { n: a.prioritaet }) : ''].filter(Boolean).join(' · '))}</div></div>
+        <div class="t-caption c-2">${escH([SCHRITT.wartet, von, a.prioritaet ? tr('Priorität {n}', { n: a.prioritaet }) : ''].filter(Boolean).join(' · '))}</div>
+        ${a.versuche && a.fehler ? `<div class="t-caption auslass-fehler" style="margin-top:2px;overflow-wrap:anywhere">${escH(tr('Versuch {n} von {max} gescheitert: {fehler}', { n: a.versuche, max: 3, fehler: a.fehler }))}</div>` : ''}</div>
       <button type="button" class="btn btn-round sm btn-round--fill" data-hk-prio="${escH(a.id)}" data-um="1" aria-label="${escH(tr('Weiter nach vorn'))}" title="${escH(tr('Weiter nach vorn'))}">${svg('<path d="M6 15l6-6 6 6"/>', 16, 2.2)}</button>
       <button type="button" class="btn btn-round sm btn-round--fill" data-hk-prio="${escH(a.id)}" data-um="-1" aria-label="${escH(tr('Weiter nach hinten'))}" title="${escH(tr('Weiter nach hinten'))}">${svg('<path d="M6 9l6 6 6-6"/>', 16, 2.2)}</button>
       <button type="button" class="btn btn-pill btn-pill--fill zeilen-knopf" data-hk-abbrechen="${escH(a.id)}">${escH(tr('Entfernen'))}</button></div>`;

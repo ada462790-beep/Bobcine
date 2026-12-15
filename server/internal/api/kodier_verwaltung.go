@@ -537,6 +537,9 @@ type kodierAuftragJSON struct {
 	Fehler     string  `json:"fehler"`
 	Prioritaet int     `json:"prioritaet"`
 	Erstellt   int64   `json:"erstellt"`
+	// Versuche: so oft ist der Auftrag schon gescheitert und kam zurück
+	// (Fehler sagt dann, warum der letzte Versuch scheiterte).
+	Versuche int `json:"versuche"`
 }
 
 // adminKodieren: GET /admin/kodieren.
@@ -557,7 +560,7 @@ func (s *Server) adminKodieren(w http.ResponseWriter, r *http.Request) {
 			Titel: kodierTitel(z.Kind, z.Titel, z.Jahr, z.Serie, z.Staffel, z.Folge), Name: dateiName(z.Pfad),
 			Von: z.Von, Ziel: z.Ziel, Original: z.Original, Status: z.Status, Anteil: z.Anteil, RestSek: z.RestSek,
 			Helfer: helfer, Verfahren: z.Verfahren, Fehler: kodierFehlerAnzeigen(w, z.Fehler),
-			Prioritaet: z.Prioritaet, Erstellt: z.Erstellt})
+			Prioritaet: z.Prioritaet, Erstellt: z.Erstellt, Versuche: z.Versuche})
 	}
 	z, err := s.st.KodierZaehler(ctx)
 	if err != nil {

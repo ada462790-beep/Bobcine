@@ -431,6 +431,13 @@ func (a *Abweichung) Error() string { return "prüfung: " + a.Beschreibung }
 // letzten Pakets; mehr als eine Sekunde heisst, dass etwas fehlt.
 const DauerSpiel = 1000
 
+// DauerSpielFuer: bei langen Filmen etwas mehr — die Laufzeit im Kopf alter
+// Behälter (VOB, MPEG) ist geschätzt; 0,05 % sind bei 70 Minuten gut 2 s
+// (4158 s gegen 4159 s fiel sonst durch).
+func DauerSpielFuer(dauerMS int64) int64 {
+	return max(DauerSpiel, dauerMS/2000)
+}
+
 // Mindestanteil: so gross muss die MKV im Verhältnis zum Original
 // mindestens sein. Bild und Ton werden kopiert, nur der Behälter wird
 // schlanker: AVI, WMV und MPEG-PS tragen ein paar Prozent Verwaltung,
@@ -480,7 +487,7 @@ func Vergleichen(p *Plan, neu *Bestand, neuGroesse, quelleGroesse int64) error {
 		}
 	}
 	if d := p.Bestand.DauerMS; d > 0 {
-		if neu.DauerMS <= 0 || abs(neu.DauerMS-d) > DauerSpiel {
+		if neu.DauerMS <= 0 || abs(neu.DauerMS-d) > DauerSpielFuer(d) {
 			return &Abweichung{Art: "dauer", Soll: d, Ist: neu.DauerMS,
 				Beschreibung: fmt.Sprintf("laufzeit %d ms statt %d ms", neu.DauerMS, d)}
 		}

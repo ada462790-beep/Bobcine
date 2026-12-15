@@ -235,7 +235,11 @@ func (h *Helfer) bearbeiten(ctx context.Context, a *helferapi.Auftrag) error {
 		return ErrEntkoppelt
 	case errors.As(err, &af):
 		h.log.Printf("Auftrag %s: %s", a.ID, af.text)
-		h.stand.aendern(func(s *Stand) { s.Fehler = af.text })
+		jetzt := h.jetzt()
+		h.stand.aendern(func(s *Stand) {
+			s.Fehler = af.text
+			s.Zuletzt = &StandZuletzt{Titel: a.Titel, Zeit: jetzt.Unix(), Fehler: af.text}
+		})
 		melden(helferapi.FehlerAnfrage{Text: af.text, Protokoll: af.protokoll, Wiederholbar: af.wiederholbar})
 	default:
 		h.log.Printf("Auftrag %s: %v", a.ID, err)

@@ -2294,5 +2294,6 @@
  "Gescheitert: {titel}": "Failed: {titel}",
  "Das Original ist unverändert.": "The original is unchanged.",
  "Bobcine darf in „{namen}“ nicht schreiben": "Bobcine may not write to “{namen}”",
- "Neu kodierte Filme lassen sich dort nicht einsetzen. Auf dem NAS der Gruppe von Bobcine Lesen und Schreiben geben und die Medienordner in Docker mit :rw einbinden (nicht :ro).": "Re-encoded movies can’t be put in place there. On the NAS, give Bobcine’s group read and write access and mount the media folders in Docker with :rw (not :ro)."
+ "Neu kodierte Filme lassen sich dort nicht einsetzen. Auf dem NAS der Gruppe von Bobcine Lesen und Schreiben geben und die Medienordner in Docker mit :rw einbinden (nicht :ro).": "Re-encoded movies can’t be put in place there. On the NAS, give Bobcine’s group read and write access and mount the media folders in Docker with :rw (not :ro).",
+ "Versuch {n} von {max} gescheitert: {fehler}": "Attempt {n} of {max} failed: {fehler}"
 }

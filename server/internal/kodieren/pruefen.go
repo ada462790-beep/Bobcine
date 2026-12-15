@@ -248,6 +248,15 @@ func pruefenGegen(ctx context.Context, w Werkzeuge, spuren []helferapi.Spur, cod
 	if err != nil {
 		return &Abweichung{Art: "lesbar", Beschreibung: "ffprobe kann die neue datei nicht lesen: " + Bereinigen(err.Error(), mkv)}
 	}
+	// Die Laufzeit im Kopf alter AVI stimmt oft nicht (VBR-MP3, kaputter
+	// Index): Weicht die neue Datei davon ab, zählt, wo die Quelle
+	// wirklich endet. Eine wirklich zu kurze neue Datei fällt so trotzdem
+	// auf — die Quelle ist ja vollständig.
+	if quelle != "" && dauerMS > 0 && abs(neu.DauerMS-dauerMS) > DauerSpiel {
+		if echt := quelleEnde(ctx, w, spuren, quelle, dauerMS); echt > 0 && abs(echt-dauerMS) > DauerSpiel {
+			dauerMS = echt
+		}
+	}
 	if err := vergleichen(spuren, codec, dauerMS, neu); err != nil {
 		return err
 	}
@@ -255,6 +264,23 @@ func pruefenGegen(ctx context.Context, w Werkzeuge, spuren []helferapi.Spur, cod
 		return err
 	}
 	return spurenVollstaendig(ctx, w, spuren, dauerMS, quelle, mkv, neu)
+}
+
+// quelleEnde: wo die Bild- und Tonspuren der Quelle wirklich enden (ms),
+// gemessen an den Paketen ab kurz vor der angegebenen Laufzeit (gibt es
+// dort keine, die ganze Datei). 0 = unbekannt.
+func quelleEnde(ctx context.Context, w Werkzeuge, spuren []helferapi.Spur, quelle string, dauerMS int64) int64 {
+	enden, err := spurEnden(ctx, w, quelle, umpacken.Suchweite(quelle), math.Max(0, float64(dauerMS)/1000-spurFenster))
+	if err != nil {
+		return 0
+	}
+	ende := 0.0
+	for _, s := range spuren {
+		if s.Art == "video" || s.Art == "audio" {
+			ende = math.Max(ende, enden[s.Index])
+		}
+	}
+	return int64(ende * 1000)
 }
 
 // SpurEndeSpiel: so viel früher als die Laufzeit (bzw. als dieselbe Spur
@@ -445,10 +471,36 @@ func bisZumEnde(ctx context.Context, w Werkzeuge, mkv string, dauerMS int64) err
 	if ab < 0 {
 		ab = 0
 	}
+	letzte, err := letztesPaket(ctx, w, mkv, ab)
+	if err != nil {
+		return err
+	}
+	// Nach dem Springen keine Pakete, oder zu früh zu Ende: Manche FFmpeg
+	// liefern nach -read_intervals nichts oder setzen falsch auf (siehe
+	// spurEnden). Bevor das als „abgeschnitten" gilt, die ganze Datei lesen.
+	if ab > 0 && (letzte < 0 || (dauerMS > 0 && float64(dauerMS)/1000-letzte > 5)) {
+		if l, err := letztesPaket(ctx, w, mkv, 0); err == nil && l > letzte {
+			letzte = l
+		} else if err != nil {
+			return err
+		}
+	}
+	// Das letzte Paket beginnt kurz vor dem Ende (ein Bild, ein Tonblock);
+	// 5 s Spiel reichen auch für lange Untertitel am Schluss.
+	if letzte < 0 || (dauerMS > 0 && float64(dauerMS)/1000-letzte > 5) {
+		return &Abweichung{Art: "lesbar", Soll: dauerMS, Ist: int64(letzte * 1000),
+			Beschreibung: fmt.Sprintf("die datei endet bei %.1f s statt bei %.1f s", letzte, float64(dauerMS)/1000)}
+	}
+	return nil
+}
+
+// letztesPaket: der späteste Zeitstempel eines Pakets ab abSek (0: die
+// ganze Datei); -1, wenn ffprobe keines liefert.
+func letztesPaket(ctx context.Context, w Werkzeuge, mkv string, abSek float64) (float64, error) {
 	args := []string{"-v", "error"}
 	args = append(args, formate.Sperre()...)
-	if ab > 0 {
-		args = append(args, "-read_intervals", strconv.FormatFloat(ab, 'f', 3, 64)+"%")
+	if abSek > 0 {
+		args = append(args, "-read_intervals", strconv.FormatFloat(abSek, 'f', 3, 64)+"%")
 	}
 	args = append(args, "-show_entries", "packet=pts_time,dts_time", "-of", "csv=p=0", "-i", mkv)
 	cmd := exec.CommandContext(ctx, ffprobeVon(w), args...)
@@ -457,10 +509,10 @@ func bisZumEnde(ctx context.Context, w Werkzeuge, mkv string, dauerMS int64) err
 	cmd.Stderr = &fehl
 	out, err := cmd.Output()
 	if ctx.Err() != nil {
-		return ctx.Err()
+		return -1, ctx.Err()
 	}
 	if err != nil || strings.TrimSpace(fehl.String()) != "" {
-		return &Abweichung{Art: "lesbar",
+		return -1, &Abweichung{Art: "lesbar",
 			Beschreibung: "das ende der datei ist nicht lesbar: " + Bereinigen(lastLine(fehl.String(), fmt.Sprint(err)), mkv)}
 	}
 	letzte := -1.0
@@ -471,13 +523,7 @@ func bisZumEnde(ctx context.Context, w Werkzeuge, mkv string, dauerMS int64) err
 			}
 		}
 	}
-	// Das letzte Paket beginnt kurz vor dem Ende (ein Bild, ein Tonblock);
-	// 5 s Spiel reichen auch für lange Untertitel am Schluss.
-	if letzte < 0 || (dauerMS > 0 && float64(dauerMS)/1000-letzte > 5) {
-		return &Abweichung{Art: "lesbar", Soll: dauerMS, Ist: int64(letzte * 1000),
-			Beschreibung: fmt.Sprintf("die datei endet bei %.1f s statt bei %.1f s", letzte, float64(dauerMS)/1000)}
-	}
-	return nil
+	return letzte, nil
 }
 
 func abs(n int64) int64 {
