@@ -32,7 +32,7 @@ final class WebAbgleichTests: XCTestCase {
 
     private func reihe(_ id: String, name: String, anzahl: Int, gesamt: Int? = nil,
                        neu: Int64? = nil, titel: [String] = []) throws -> Reihe {
-        let items = try titel.enumerated().map { i, t in
+        let items = titel.enumerated().map { i, t in
             #"{"id":"\#(id)_\#(i)","libraryId":"l","kind":"movie","title":"\#(t)","matchState":"matched","addedAt":"2026-10-23T13:35:52Z"}"#
         }.joined(separator: ",")
         var json = #"{"id":"\#(id)","name":"\#(name)","source":"tmdb","anzahl":\#(anzahl),"items":[\#(items)]"#

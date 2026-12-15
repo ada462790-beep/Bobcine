@@ -47,7 +47,6 @@ struct IchView: View {
                         }
                     }
                 }
-                .badge(ungelesen)
                 zeile(Text("Favoriten"), Text("was dir besonders gefallen hat"), symbol: "heart") { FavoritenView() }
                 zeile(Text("Filmreihen"), Text("von Bobcine zusammengestellt"), symbol: "square.stack") { CollectionsView() }
                 zeile(Text("Listen"), Text("eigene und geteilte"), symbol: "list.bullet.rectangle") { PlaylistsView() }

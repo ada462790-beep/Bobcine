@@ -113,7 +113,8 @@ struct CollectionsView: View {
                 Loading(loading: loading, error: error, retry: load)
             }
         }
-        .searchable(text: $suche, prompt: zeigtSammlungen ? Text("Sammlungen durchsuchen") : Text("Filmreihen durchsuchen"))
+        .searchable(text: $suche, placement: suchfeldOrt,
+                    prompt: zeigtSammlungen ? Text("Sammlungen durchsuchen") : Text("Filmreihen durchsuchen"))
         .toolbar {
             if reihen.count + sammlungen.count > 1 {
                 ToolbarItem(placement: .primaryAction) { sortMenue }
@@ -123,6 +124,15 @@ struct CollectionsView: View {
                                          : String(localized: "Filmreihen", bundle: .bobcine, locale: .bobcine))
         .task { await load() }
         .refreshable { await load() }
+    }
+
+    /// Auf iPhone und iPad steht das Feld fest oben, wie unter „Suchen".
+    private var suchfeldOrt: SearchFieldPlacement {
+        #if os(iOS)
+        .navigationBarDrawer(displayMode: .always)
+        #else
+        .automatic
+        #endif
     }
 
     /// „Nichts passt zu „…“." oder was der Filter ausschliesst.

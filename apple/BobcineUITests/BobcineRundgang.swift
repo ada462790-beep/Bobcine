@@ -60,6 +60,15 @@ final class BobcineRundgang: Rundgang {
                 foto("film-inception-unten")
                 // Aus der Besetzung zur Personenseite (Foto oder Initialen,
                 // „In der Mediathek", „Weitere Filme und Serien").
+                #if os(iOS)
+                // Die Besetzung liegt nach dem Scrollen oft unter der
+                // Navigationsleiste — erst ein Stück zurück in die Mitte.
+                if let p = warte("^(Alles mit|Everything with) .*", 5), p.frame.midY < app.frame.height * 0.35 {
+                    app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4))
+                        .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7)))
+                    Thread.sleep(forTimeInterval: 1)
+                }
+                #endif
                 if schritt("person", "^(Alles mit|Everything with) .*", warten: 4) {
                     nachUnten()
                     foto("person-unten")
