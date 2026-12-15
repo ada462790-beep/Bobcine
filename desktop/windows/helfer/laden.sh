@@ -54,7 +54,14 @@ if [ "$summe" != "$SHA256" ]; then
   echo "::error::Prüfsumme des FFmpeg-Archivs stimmt nicht: $summe statt $SHA256"
   exit 1
 fi
-(cd "$arb" && unzip -q ffmpeg.zip)
+# Git Bash auf Windows hat kein unzip; tar (bsdtar) von Windows kann ZIP.
+if command -v unzip > /dev/null 2>&1; then
+  (cd "$arb" && unzip -q ffmpeg.zip)
+elif [ -x /c/Windows/System32/tar.exe ]; then
+  (cd "$arb" && /c/Windows/System32/tar.exe -xf ffmpeg.zip)
+else
+  echo "::error::Weder unzip noch tar.exe zum Entpacken des FFmpeg-Archivs"; exit 1
+fi
 for p in ffmpeg ffprobe; do
   f=$(find "$arb" -type f -iname "$p.exe" | head -n1)
   [ -n "$f" ] || { echo "::error::$p.exe fehlt im FFmpeg-Archiv"; exit 1; }

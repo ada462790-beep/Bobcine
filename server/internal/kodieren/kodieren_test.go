@@ -237,16 +237,17 @@ func TestArgumenteHardware(t *testing.T) {
 			bild: Bild{BitTiefe: 10, HDR: true, Primaries: "bt2020", Transfer: "smpte2084", Matrix: "bt2020nc", Bereich: "tv"},
 			muss: [][]string{{"-profile:0", "main10"}, {"-color_primaries:0", "bt2020"}, {"-color_trc:0", "smpte2084"},
 				{"-colorspace:0", "bt2020nc"}, {"-color_range:0", "tv"}},
-			filter: "format=p010le"},
+			filter: "setparams=color_primaries=bt2020:color_trc=smpte2084:colorspace=bt2020nc:range=tv,format=p010le"},
 		{name: "hdr software", goos: "linux", verfahren: "software", codec: "hevc",
 			bild: Bild{BitTiefe: 10, HDR: true, Transfer: "smpte2084", MasterDisplay: "G(1,2)B(3,4)R(5,6)WP(7,8)L(9,10)", MaxCLL: "1000,400"},
 			muss: [][]string{{"-x265-params:0", "log-level=error:repeat-headers=1:hdr10=1:master-display=G(1,2)B(3,4)R(5,6)WP(7,8)L(9,10):max-cll=1000,400"},
 				{"-profile:0", "main10"}},
-			filter: "format=yuv420p10le"},
+			filter: "setparams=color_trc=smpte2084,format=yuv420p10le"},
 		{name: "hdr nach h264", goos: "linux", verfahren: "software", codec: "h264",
 			bild:   Bild{BitTiefe: 10, HDR: true, Primaries: "bt2020", Transfer: "smpte2084"},
 			muss:   [][]string{{"-color_primaries:0", "bt709"}, {"-color_trc:0", "bt709"}, {"-colorspace:0", "bt709"}},
-			filter: tonemapKette(false) + ",format=yuv420p", nicht: []string{"-profile:0"}},
+			filter: tonemapKette(false) + ",setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709,format=yuv420p",
+			nicht:  []string{"-profile:0"}},
 	}
 	for _, f := range fall {
 		zehnBitSetzen(helferapi.VerfahrenNVENC, f.zehnBit)

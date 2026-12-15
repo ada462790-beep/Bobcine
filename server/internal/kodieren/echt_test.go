@@ -255,6 +255,9 @@ func TestHDRBleibt(t *testing.T) {
 	md := "G(13250,34500)B(7500,3000)R(34000,16000)WP(15635,16450)L(10000000,1)"
 	out, err := exec.Command(w.FFmpeg, "-hide_banner", "-loglevel", "error", "-y",
 		"-f", "lavfi", "-i", "testsrc2=size=192x108:rate=25:duration=1",
+		// Farbangaben an die Bilder (setparams): Seit FFmpeg 7 nimmt der
+		// Kodierer sie von dort, -color_primaries allein reicht nicht.
+		"-vf", "setparams=color_primaries=bt2020:color_trc=smpte2084:colorspace=bt2020nc",
 		"-c:v", "libx265", "-preset", "ultrafast", "-pix_fmt", "yuv420p10le",
 		"-color_primaries", "bt2020", "-color_trc", "smpte2084", "-colorspace", "bt2020nc",
 		"-x265-params", "log-level=error:hdr10=1:repeat-headers=1:master-display="+md+":max-cll=1000,400",

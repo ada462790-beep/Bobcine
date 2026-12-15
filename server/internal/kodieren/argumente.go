@@ -176,6 +176,43 @@ func bekannt(s string) bool {
 	return s != "" && s != "unknown" && s != "reserved" && s != "unspecified"
 }
 
+// farbWerte: Namen, die der Filter setparams kennt (dieselben, die ffprobe
+// meldet). Was nicht darin steht, wird nicht weitergegeben — ein
+// unbekannter Name liesse FFmpeg abbrechen.
+var farbWerte = map[string]map[string]bool{
+	"color_primaries": {"bt709": true, "bt470m": true, "bt470bg": true, "smpte170m": true, "smpte240m": true,
+		"film": true, "bt2020": true, "smpte428": true, "smpte431": true, "smpte432": true, "jedec-p22": true, "ebu3213": true},
+	"color_trc": {"bt709": true, "bt470m": true, "bt470bg": true, "smpte170m": true, "smpte240m": true,
+		"linear": true, "log100": true, "log316": true, "iec61966-2-4": true, "bt1361e": true, "iec61966-2-1": true,
+		"bt2020-10": true, "bt2020-12": true, "smpte2084": true, "smpte428": true, "arib-std-b67": true},
+	"colorspace": {"rgb": true, "bt709": true, "fcc": true, "bt470bg": true, "smpte170m": true, "smpte240m": true,
+		"ycgco": true, "bt2020nc": true, "bt2020c": true, "smpte2085": true, "chroma-derived-nc": true,
+		"chroma-derived-c": true, "ictcp": true},
+	"range": {"tv": true, "pc": true},
+}
+
+// farbParams: die Farbangaben als Filter an die Bilder hängen. Seit
+// FFmpeg 7 nimmt der Kodierer sie aus den Bildern, nicht mehr allein aus
+// -color_primaries & Co. — ohne den Filter ginge HDR (PQ/HLG, BT.2020)
+// dort verloren, wo die Bilder selbst keine Angaben tragen.
+func farbParams(b Bild, tonemap bool) string {
+	werte := [][2]string{{"color_primaries", b.Primaries}, {"color_trc", b.Transfer},
+		{"colorspace", b.Matrix}, {"range", b.Bereich}}
+	if tonemap {
+		werte = [][2]string{{"color_primaries", "bt709"}, {"color_trc", "bt709"}, {"colorspace", "bt709"}}
+	}
+	var teile []string
+	for _, w := range werte {
+		if bekannt(w[1]) && farbWerte[w[0]][w[1]] {
+			teile = append(teile, w[0]+"="+w[1])
+		}
+	}
+	if len(teile) == 0 {
+		return ""
+	}
+	return "setparams=" + strings.Join(teile, ":")
+}
+
 // bildArgumente: Filter und Kodierer-Optionen für die Bildspur an der
 // Ausgabestelle i. zehn sagt, ob 10 Bit geschrieben wird.
 func bildArgumente(i int, b Bild, codec, verfahren string, qualitaet int, goos string, zehn bool) []string {
@@ -209,6 +246,9 @@ func bildArgumente(i int, b Bild, codec, verfahren string, qualitaet int, goos s
 	pf := acht
 	if zehn {
 		pf = zehnFmt
+	}
+	if p := farbParams(b, tonemap); p != "" {
+		k = append(k, p)
 	}
 	k = append(k, "format="+pf)
 	switch {

@@ -79,7 +79,10 @@ echo "Stufen für $ZIEL-$VARIANTE${ZUSATZ:+-$ZUSATZ}: $(wc -l < "$arb/stufen.txt
 # 4. Quellen aller Stufen holen (BtbNs download.sh, im Abbild mit allen
 #    Werkzeugen). Lädt alle Stufen aller Ziele; behalten wird unten nur,
 #    was zu diesem Bau gehört.
-(cd "$arb/btbn" && ./download.sh)
+# GITHUB_REPOSITORY wählt bei BtbN das Docker-Abbild mit den Werkzeugen
+# (ghcr.io/btbn/ffmpeg-builds/base) — in unserem Ablauf stünde dort sonst
+# unser eigenes Repository.
+(cd "$arb/btbn" && GITHUB_REPOSITORY=btbn/ffmpeg-builds ./download.sh)
 
 mkdir -p "$arb/quellen/bibliotheken"
 fehlt=0
