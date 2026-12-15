@@ -285,11 +285,23 @@ struct HomeView: View {
     /// Der Hinweis unten nach „Aus „Weiterschauen“ entfernen" — mit
     /// „Rückgängig", wie der Toast im Browser.
     @State private var hinweis: WeiterHinweis?
+    /// Kinderprofile: ist die Bildschirmzeit für heute aufgebraucht, steht
+    /// oben ein Band — wie im Browser (bzBand).
+    @State private var bildschirmzeit: Bildschirmzeit?
 
     var body: some View {
         // Gesucht wird unter „Suchen" — ein Feld, nicht eins je Seite.
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 30) {
+                if let bz = bildschirmzeit, bz.aktiv, bz.erlaubt != true {
+                    Label(bz.hauptzeile, systemImage: "moon")
+                        .font(.body)
+                        .padding(.horizontal, 16).padding(.vertical, 12)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Theme.fill))
+                        .padding(.horizontal, 20)
+                        .padding(.top, 12)
+                }
                 if let vorschlag {
                     HeroBanner(item: vorschlag.item, quelle: vorschlag.quelle)
                 } else if let first = rows.first?.items.first {
@@ -394,6 +406,7 @@ struct HomeView: View {
         }
         reihen = await filmreihen ?? []
         loading = false
+        bildschirmzeit = await BildschirmzeitAbschnitt.laden(session)
         // Den Zähler der Neuigkeiten nebenbei auffrischen, wie im Browser —
         // sonst bliebe der Punkt bis zur nächsten Anmeldung alt.
         await session.refreshMe()

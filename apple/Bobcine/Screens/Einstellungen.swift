@@ -573,14 +573,14 @@ struct BewertungenAbschnitt: View {
                         zeile(Text("Mit Trakt abgleichen"), Text("Bewertungen senden und holen"))
                     }
                 }
+            } header: {
+                Text("Bewertungen")
             } footer: {
                 if kind {
                     Text("Bewertet wird von 1 bis 10, wie bei IMDb.")
                 } else {
                     Text("Bewertet wird von 1 bis 10, wie bei IMDb. TMDb und Trakt verbindest nur du selbst; die Verwaltung sieht höchstens, dass dein Profil verbunden ist.")
                 }
-            } header: {
-                Text("Bewertungen")
             }
     }
 
