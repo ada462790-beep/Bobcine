@@ -56,7 +56,7 @@ jobs:
             ${{ runner.temp }}/aus/SHA256SUMS
           retention-days: 30
       - name: Als Vorab-Veröffentlichung ablegen
-        if: inputs.veroeffentlichen
+        if: inputs.veroeffentlichen || github.event_name == 'push'  # push: VORÜBERGEHEND
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
