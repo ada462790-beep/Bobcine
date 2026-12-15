@@ -209,12 +209,24 @@ func (s *Server) adminKodierEinstellungenSetzen(w http.ResponseWriter, r *http.R
 	k.mu.Lock()
 	k.nasErkannt, k.nasOhne = nil, nil
 	k.mu.Unlock()
-	// Eben eingeschaltet: nicht bis zum nächsten Durchlauf warten.
-	if in.Auto != nil && *in.Auto && !vorher {
-		s.kodierAutoEinreihen(s.hintergrund(), "")
+	// Eben eingeschaltet (oder bei laufender Automatik ein Format dazu):
+	// nicht bis zum nächsten Durchlauf warten — und sagen, wie viele
+	// Dateien jetzt in der Warteschlange stehen, damit man sieht, dass
+	// etwas passiert.
+	eingereiht := 0
+	jetztAuto := s.kodierEinstellungen(ctx).Auto
+	if jetztAuto && ((in.Auto != nil && *in.Auto && !vorher) || in.AutoCodecs != nil) {
+		eingereiht = s.kodierAutoEinreihen(ctx, "")
 	}
 	s.nasPlanen()
-	ok(w, s.kodierEinstellungen(ctx))
+	ok(w, kodierEinstAntwort{kodierEinst: s.kodierEinstellungen(ctx), Eingereiht: eingereiht})
+}
+
+// kodierEinstAntwort: die Einstellungen nach dem Speichern, dazu, wie viele
+// Dateien die Automatik eben eingereiht hat.
+type kodierEinstAntwort struct {
+	kodierEinst
+	Eingereiht int `json:"eingereiht"`
 }
 
 // kodierErlaubt: Stücke einer DVD, Blu-ray-Ordner und Dateien im

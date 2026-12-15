@@ -466,6 +466,10 @@ func TestKodierEinreihenLogik(t *testing.T) {
 	if resp.StatusCode != 200 || !e.Auto || e.Original != "fassung" || e.Ziel != "h264" || len(e.AutoCodecs) != 1 || e.AutoCodecs[0] != "mpeg4" {
 		t.Fatalf("Setzen: %d %s", resp.StatusCode, raw)
 	}
+	// Die Antwort sagt, wie viele Dateien jetzt warten (die Seite zeigt es).
+	if !strings.Contains(string(raw), `"eingereiht":1`) {
+		t.Errorf("eingereiht fehlt: %s", raw)
+	}
 	l, _ := h.st.KodierListe(t.Context(), 50)
 	if len(l) != 1 || l[0].FileID != alt.ID || !l[0].Auto || l[0].Original != "fassung" || l[0].Ziel != "h264" {
 		t.Fatalf("auto: %+v", l)
