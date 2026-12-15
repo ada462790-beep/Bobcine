@@ -21,7 +21,7 @@
 #      die Stufen behalten, die für diesen Bau eingeschaltet sind.
 #
 # Aufruf: tools/ffmpeg_windows_sammeln.sh AUSGABEORDNER
-# Ergebnis: <ZIP aus URL>, ffmpeg-windows-quellen.tar, LIESMICH.txt,
+# Ergebnis: <ZIP aus URL>, ffmpeg-windows-quellen.tar.teil00 …, LIESMICH.txt,
 # SHA256SUMS. Braucht docker, git, curl, sha256sum.
 
 set -euo pipefail
@@ -136,5 +136,10 @@ git -C "$arb/btbn" archive --format=tar --prefix="FFmpeg-Builds-$BTBN_TAG/" HEAD
 cp "$arb/quellen/LIESMICH.txt" "$aus/LIESMICH.txt"
 
 tar -C "$arb/quellen" -cf "$aus/ffmpeg-windows-quellen.tar" .
-(cd "$aus" && sha256sum -- "$zip" ffmpeg-windows-quellen.tar LIESMICH.txt > SHA256SUMS && cat SHA256SUMS)
+# GitHub nimmt Dateien bis 2 GiB an; die Quellen sind grösser. Darum in
+# Teile (…tar.teil00, …teil01 …), zusammen mit cat wieder das Archiv.
+# Die Prüfsumme in ffmpeg.txt (QUELLEN_SHA256) gilt für das ganze Archiv.
+(cd "$aus" && split -b 1900M -d -a 2 ffmpeg-windows-quellen.tar ffmpeg-windows-quellen.tar.teil \
+  && sha256sum -- "$zip" ffmpeg-windows-quellen.tar ffmpeg-windows-quellen.tar.teil* LIESMICH.txt > SHA256SUMS \
+  && rm ffmpeg-windows-quellen.tar && cat SHA256SUMS)
 ls -lh "$aus"

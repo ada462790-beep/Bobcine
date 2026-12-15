@@ -529,7 +529,7 @@ jobs:
             echo "---"
             echo "Lizenz: LICENSE.txt · Drittsoftware: DRITTSOFTWARE.md (deutsch), THIRD_PARTY.md (English)."
             echo "Quelltext der GPL/LGPL-Bestandteile (FFmpeg im Docker-Abbild, libmpv und FFmpeg des Umwandlungs-Helfers der Windows-App):"
-            echo "bobcine-$FASSUNG-gpl-quellen.tar, bobcine-$FASSUNG-libmpv-quellen.tar.xz und bobcine-$FASSUNG-ffmpeg-windows-quellen.tar (kommen nach)."
+            echo "bobcine-$FASSUNG-gpl-quellen.tar, bobcine-$FASSUNG-libmpv-quellen.tar.xz und bobcine-$FASSUNG-ffmpeg-windows-quellen.tar.teil00 … (in Teilen, zusammen mit cat; kommen nach)."
           } >> "$RUNNER_TEMP/notizen.md"
           if gh release view "$FASSUNG" -R "$ZIEL_REPO" > /dev/null 2>&1; then
             gh release upload "$FASSUNG" dateien/* --clobber -R "$ZIEL_REPO"

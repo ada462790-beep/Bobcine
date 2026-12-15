@@ -19,7 +19,10 @@
 # SHA256  Prüfsumme des Archivs (gleich für Spiegel und QUELLE).
 # QUELLEN Adresse des vollständigen Quelltexts genau dieses Baus
 #         (ffmpeg-windows-quellen.tar aus ffmpeg-windows.yml).
-# QUELLEN_SHA256  dessen Prüfsumme (tools/ffmpeg_quellen.sh, quellen.yml).
+#         Liegt in Teilen (QUELLEN.teil00 …), weil GitHub Dateien nur bis
+#         2 GiB annimmt; zusammen mit cat wieder das Archiv.
+# QUELLEN_SHA256  Prüfsumme des ganzen Archivs (tools/ffmpeg_quellen.sh).
+# QUELLEN_TEILE   Zahl der Teile.
 #
 # Herkunft (für tools/ffmpeg_windows_sammeln.sh):
 # QUELLE        der Bau bei BtbN/FFmpeg-Builds — ein Monatsbau (die
@@ -40,6 +43,7 @@ URL=https://github.com/BtbN/FFmpeg-Builds/releases/download/autobuild-2026-11-30
 SHA256=9eed0a1d7afe36f2ecb44c03104a545c62ef87cc017f7d862ea18bffe0204a14
 QUELLEN=
 QUELLEN_SHA256=
+QUELLEN_TEILE=
 
 QUELLE=https://github.com/BtbN/FFmpeg-Builds/releases/download/autobuild-2026-11-30-12-45/ffmpeg-n9.1-7-gb19b76de55-win64-gpl-9.1.zip
 BTBN_TAG=autobuild-2026-11-30-12-45

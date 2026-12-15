@@ -69,7 +69,7 @@ jobs:
           fi
           gh release create "$tag" -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --latest=false \
             --title "$tag (FFmpeg für den Umwandlungs-Helfer unter Windows)" --notes-file LIESMICH.txt \
-            ./*.zip ffmpeg-windows-quellen.tar LIESMICH.txt SHA256SUMS
+            ./*.zip ffmpeg-windows-quellen.tar.teil* LIESMICH.txt SHA256SUMS
           zip=$(ls ./*.zip | head -n1); zip=${zip#./}
           {
             echo "### Veröffentlicht: $tag"
@@ -79,5 +79,6 @@ jobs:
             echo "URL=https://github.com/$GITHUB_REPOSITORY/releases/download/$tag/$zip"
             echo "QUELLEN=https://github.com/$GITHUB_REPOSITORY/releases/download/$tag/ffmpeg-windows-quellen.tar"
             echo "QUELLEN_SHA256=$(grep ' ffmpeg-windows-quellen.tar$' SHA256SUMS | cut -d' ' -f1)"
+            echo "QUELLEN_TEILE=$(ls ffmpeg-windows-quellen.tar.teil* | wc -l)"
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
