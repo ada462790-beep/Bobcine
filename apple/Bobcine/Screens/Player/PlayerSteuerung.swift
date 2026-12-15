@@ -638,12 +638,12 @@ extension PlayerView {
     }
 
     /// Wie lange die Steuerung ohne Berührung stehen bleibt: 3,5 s. Im
-    /// UI-Test des Simulators (Debug-Bau mit BOBCINE_TEST_SERVER) 8 s — dort
-    /// dauert jeder Schritt Sekunden, und die Knöpfe wären sonst schon weg,
-    /// bevor der Test sie drückt.
+    /// UI-Test des Simulators (Debug-Bau mit BOBCINE_TEST_SERVER) 20 s — dort
+    /// wartet jeder Schritt, bis die App ruht, oft zehn Sekunden und mehr,
+    /// und der Tipp auf einen Knopf landete sonst auf dem leeren Bild.
     private var ausblendenNach: Int {
         #if DEBUG
-        if ProcessInfo.processInfo.environment["BOBCINE_TEST_SERVER"] != nil { return 8000 }
+        if ProcessInfo.processInfo.environment["BOBCINE_TEST_SERVER"] != nil { return 20_000 }
         #endif
         return 3500
     }

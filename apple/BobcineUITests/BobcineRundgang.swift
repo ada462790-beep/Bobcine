@@ -178,34 +178,50 @@ final class BobcineRundgang: Rundgang {
                     zurueck()
                 }
             }
-            if schritt("wiedergabe", "^Interstellar, .*", warten: 8) {
+            if schritt("wiedergabe", "^Interstellar, .*", warten: 12) {
                 #if os(iOS)
-                // Die eigene Steuerung (PlayerSteuerung.swift).
-                playerRundgang()
-                #else
+                app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+                #endif
                 Thread.sleep(forTimeInterval: 1)
                 foto("wiedergabe-steuerung")
-                #endif
             }
         }
-        #if os(iOS)
+        berichtAnhaengen()
+    }
+
+    #if os(iOS)
+    /// Der Player für sich, in einem frischen Start. Läuft vor dem Rundgang
+    /// (XCTest ordnet nach Namen): Am iPad verschob ein Wischen im Rundgang
+    /// zuweilen das ganze Fenster (Fenster-Modus von iPadOS 26), danach
+    /// trafen Tipps daneben — mit dem Player hatte das nichts zu tun.
+    func testPlayer() {
+        geraet = telefon ? "iphone-player" : "ipad-player"
+        if !telefon { XCUIDevice.shared.orientation = .landscapeLeft }
+        starten()
+        let start = warte("^(Startseite|Home|Weiterschauen|Continue Watching)$", 45)
+        Thread.sleep(forTimeInterval: 4)
+        foto("start", start == nil ? "keine Startseite nach der Anmeldung" : "", ok: start != nil)
+        // „Weiterschauen" spielt beim Tipp gleich ab.
+        if schritt("wiedergabe", "^Interstellar, .*", warten: 8) {
+            playerRundgang()
+        }
         // Untertitel und Ton: Der Pate hat zwei Tonspuren und Untertitel.
-        if suchen("Der Pate"), schritt("film-der-pate-spuren", "^Der Pate.*") {
+        if suchen("Der Pate"), schritt("film-der-pate", "^Der Pate.*") {
             if schritt("spuren-wiedergabe", abspielenMuster, warten: 6) {
                 spurenRundgang()
             }
         }
         // Eine Folge: Titel „S1 F1 · …", Serie darunter, Folgen.
-        if bereich("serien-wiedergabe", "^(Serien|Shows|TV Shows)$") {
+        if bereich("serien", "^(Serien|Shows|TV Shows)$") {
             if schritt("serie-dark", "^Dark.*") {
                 if schritt("folge-wiedergabe", abspielenMuster, warten: 6) {
                     folgeRundgang()
                 }
             }
         }
-        #endif
         berichtAnhaengen()
     }
+    #endif
 
     private let abspielenMuster = "^(Weiterschauen|Fortsetzen|Weiter bei.*|Weiter mit.*|Abspielen|Ansehen.*|Nochmal ansehen|Play|Resume.*|Continue.*)$"
 
@@ -319,8 +335,9 @@ final class BobcineRundgang: Rundgang {
 
         // Weiter, und nach mehr als vier Sekunden ohne Berührung: ausgeblendet.
         let laeuft = abspielen(true)
-        // Im Test blendet die Steuerung nach 8 s aus (PlayerSteuerung.swift).
-        Thread.sleep(forTimeInterval: 10)
+        // Im Test blendet die Steuerung erst nach 20 s aus
+        // (PlayerSteuerung.swift) — jeder Schritt dauert hier Sekunden.
+        Thread.sleep(forTimeInterval: 23)
         let weg = !steuerungDa
         foto("wiedergabe-ausgeblendet", weg ? (laeuft ? "" : "Abspielen wirkt nicht") : "Steuerung noch da",
              ok: weg && laeuft)
@@ -337,7 +354,7 @@ final class BobcineRundgang: Rundgang {
         // Anhalten: Die Steuerung bleibt dann stehen.
         let angehaltenOk = abspielen(false)
         foto("wiedergabe-pause", angehaltenOk ? "" : "Pause wirkt nicht", ok: angehaltenOk)
-        Thread.sleep(forTimeInterval: 9)
+        Thread.sleep(forTimeInterval: 22)
         foto("wiedergabe-pause-bleibt", steuerungDa ? "" : "Steuerung trotz Pause weg", ok: steuerungDa)
         if knopf("wiedergabe-tempo", kennung: "player-tempo") { feldSchliessen() }
         if knopf("wiedergabe-qualitaet", kennung: "player-qualitaet") { feldSchliessen() }
@@ -354,7 +371,7 @@ final class BobcineRundgang: Rundgang {
             feldSchliessen()
         }
         abspielen(true)
-        Thread.sleep(forTimeInterval: 10)
+        Thread.sleep(forTimeInterval: 23)
         foto(quer ? "wiedergabe-quer-ausgeblendet" : "wiedergabe-hochkant-ausgeblendet",
              steuerungDa ? "Steuerung noch da" : "", ok: !steuerungDa)
         XCUIDevice.shared.orientation = quer ? .portrait : .landscapeLeft
