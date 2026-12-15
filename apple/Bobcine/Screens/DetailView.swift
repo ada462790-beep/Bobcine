@@ -22,6 +22,11 @@ struct DetailView: View {
     @State private var loading = true
     @State private var error: String?
     @State private var backdrop: URL?
+    /// Der Schriftzug des Titels (logo.png aus der Sammlung oder von TMDb) —
+    /// statt des Titels in Schrift, wie im Browser.
+    @State private var logo: URL?
+    /// Bei Serien: die Folge, die „Weiterschauen" spielt (GET …/weiterschauen).
+    @State private var weiterFolge: Item?
     @State private var start: Abspielstart?
     @State private var showLists = false
     /// Ob dieses Gerät die Datei direkt abspielt — für die Technik-Zeile.
@@ -174,15 +179,28 @@ struct DetailView: View {
     /// — auf dem iPhone brechen die Knöpfe um, dann wächst das Bild mit.
     private func header(_ item: Item, _ detail: ItemDetail) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text(item.title).font(.largeTitle.weight(.bold)).lineLimit(2)
+            if let logo {
+                TitelLogo(url: logo, titel: item.title, maxBreite: 340, maxHoehe: 120) { titelText(item) }
+            } else {
+                titelText(item)
+            }
             if let original = item.originalTitle, original != item.title, !original.isEmpty {
                 Text(original).font(.subheadline).foregroundStyle(.white.opacity(0.72))
+            }
+            // Die Tagline aus der NFO, kursiv unter dem Titel.
+            if let tagline = detail.nfo?.taglineText {
+                Text(tagline).font(.subheadline).italic().foregroundStyle(.white.opacity(0.85))
             }
             // Die Wertungen eigens über der Eckdatenzeile, gut sichtbar — wie
             // im Browser. Vorher standen sie klein in der grauen Zeile.
             WertungsReihe(wertungen: detail.wertungen)
                 .padding(.top, 2)
             Text(metaLine(item)).font(.subheadline).foregroundStyle(.white.opacity(0.72))
+            // „Teil 2 von 5 · The Dark Knight Collection" — leise, wie im Browser.
+            if let teil = detail.reiheTeil?.text, let reihe = detail.collection {
+                Text(verbatim: "\(teil) · \(reihe.name)")
+                    .font(.subheadline).foregroundStyle(.white.opacity(0.72))
+            }
             TechnikZeile(abzeichen: Technik.zeile(item: item, file: detail.playable, plan: plan,
                                                         fassungen: Fassungen.liste(detail.files)))
                 .padding(.top, 2)
@@ -198,6 +216,15 @@ struct DetailView: View {
                 .scrim(0.9)
         }
         .clipped()
+    }
+
+    /// Der Titel in Schrift — lange Titel etwas kleiner, höchstens drei Zeilen.
+    private func titelText(_ item: Item) -> some View {
+        Text(item.title)
+            .font(item.title.count > 32 ? .title.weight(.bold) : .largeTitle.weight(.bold))
+            .lineLimit(3)
+            .minimumScaleFactor(0.8)
+            .accessibilityAddTraits(.isHeader)
     }
 
     private func metaLine(_ item: Item) -> String {
@@ -246,48 +273,55 @@ struct DetailView: View {
                 Button {
                     start = Abspielstart(item: item)
                 } label: {
-                    Label(Titelseite.serieAbspielen(item), systemImage: "play.fill")
+                    Label(Titelseite.serienKnopf(item, weiter: weiterFolge), systemImage: "play.fill")
                 }
                 .buttonStyle(KopfHauptknopf())
             }
+        }
+        .padding(.top, 6)
+        // Daneben runde Symbole mit kurzer Beschriftung — wie in der TV-App
+        // von Apple und im Browser. Vorher standen sechs gleich grosse
+        // Kapseln da, am iPhone auf drei Zeilen.
+        FlussLayout(abstand: 6) {
             if detail.playable != nil, Titelseite.kannVonVorn(item) {
-                Button("Von vorn") {
+                Button {
                     start = Abspielstart(item: item, vonVorn: true)
+                } label: {
+                    Label("Von vorn", systemImage: "backward.end")
                 }
-                .buttonStyle(KopfKnopf())
+                .buttonStyle(RundKnopf())
             }
 
             Button {
                 Task { await toggleList(item) }
             } label: {
-                Label(item.isOnList ? "Aus der Merkliste" : "Merken",
+                Label(item.isOnList ? "Gemerkt" : "Merken",
                       systemImage: item.isOnList ? "bookmark.fill" : "bookmark")
             }
-            .buttonStyle(KopfKnopf())
+            .buttonStyle(RundKnopf(an: item.isOnList))
+            .accessibilityLabel(item.isOnList ? "Aus der Merkliste" : "Merken")
 
-            // Das Herz gleich neben „Merken": gemerkt ist, was
-            // man noch sehen will, ein Favorit, was einem gefallen hat.
+            // Das Herz gleich neben „Merken": gemerkt ist, was man noch
+            // sehen will, ein Favorit, was einem gefallen hat.
             if item.kind == "movie" || item.kind == "series" {
                 Button {
                     Task { await toggleFavorit(item) }
                 } label: {
-                    // Mit Wort wie im Browser: ein Herz allein lässt offen,
-                    // ob ein Tipp es setzt oder ob es schon gesetzt ist.
-                    if item.isFavorite {
-                        Label {
-                            Text("Favorit")
-                        } icon: {
-                            Image(systemName: "heart.fill")
-                        }
-                        .foregroundStyle(Theme.herz)
-                    } else {
-                        Label("Zu Favoriten", systemImage: "heart")
-                    }
+                    Label("Favorit", systemImage: item.isFavorite ? "heart.fill" : "heart")
                 }
-                .buttonStyle(KopfKnopf())
+                .buttonStyle(RundKnopf(an: item.isFavorite, farbe: item.isFavorite ? Theme.herz : nil))
                 .accessibilityLabel(item.isFavorite ? "Aus den Favoriten" : "Zu den Favoriten")
                 .accessibilityAddTraits(item.isFavorite ? .isSelected : [])
             }
+
+            Button {
+                Task { await toggleSeen(item) }
+            } label: {
+                Label("Gesehen", systemImage: item.isSeen ? "checkmark.circle.fill" : "checkmark")
+            }
+            .buttonStyle(RundKnopf(an: item.isSeen))
+            .accessibilityLabel(gesehenText(item))
+            .accessibilityAddTraits(item.isSeen ? .isSelected : [])
 
             // Listen nehmen nur Filme und Serien auf, keine einzelnen Folgen.
             if item.kind == "movie" || item.kind == "series" {
@@ -296,13 +330,8 @@ struct DetailView: View {
                 } label: {
                     Label("Zur Liste", systemImage: "text.badge.plus")
                 }
-                .buttonStyle(KopfKnopf())
+                .buttonStyle(RundKnopf())
             }
-
-            Button(gesehenText(item)) {
-                Task { await toggleSeen(item) }
-            }
-            .buttonStyle(KopfKnopf())
 
             // Untertitel von OpenSubtitles — für alle, wenn eingerichtet
             // (wie im Browser: detailUntertitel).
@@ -310,9 +339,10 @@ struct DetailView: View {
                 Button {
                     untertitelSuche = true
                 } label: {
-                    Label("Untertitel suchen", systemImage: "captions.bubble")
+                    Label("Untertitel", systemImage: "captions.bubble")
                 }
-                .buttonStyle(KopfKnopf())
+                .buttonStyle(RundKnopf())
+                .accessibilityLabel("Untertitel suchen")
             }
 
             #if !os(tvOS)
@@ -346,6 +376,11 @@ struct DetailView: View {
                 }
             }
 
+            // Regie, Drehbuch, Studio, Land, Schlagworte aus der NFO.
+            if let zeilen = detail.nfo?.zeilen, !zeilen.isEmpty {
+                NfoAngabenListe(zeilen: zeilen)
+            }
+
             if let cast = detail.cast, !cast.isEmpty {
                 BesetzungsReihe(itemId: item.id, leute: cast)
             }
@@ -354,7 +389,9 @@ struct DetailView: View {
                 staffelTeil
             }
 
-            RatingBar(item: item) { wert in await rate(item, wert: wert) }
+            RatingBar(item: item, imHaushalt: session.me?.prefs["shareRatings"] == "1") { wert in
+                await rate(item, wert: wert)
+            }
 
             if let shared = detail.sharedRatings, !shared.isEmpty {
                 VStack(alignment: .leading, spacing: 8) {
@@ -373,21 +410,10 @@ struct DetailView: View {
                 }
             }
 
+            // Wie im Browser: „Technische Angaben" zum Aufklappen — je Datei
+            // Bild, Ton, Untertitel und Datei, wie bei Emby unter „Medieninfo".
             if !detail.files.isEmpty {
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("Dateien").font(.headline)
-                    ForEach(detail.files) { file in
-                        HStack {
-                            Text((file.path as NSString).lastPathComponent)
-                                .font(.system(.caption, design: .monospaced))
-                                .foregroundStyle(Theme.label2).lineLimit(1)
-                            Spacer()
-                            Text(file.isMissing ? String(localized: "fehlt", bundle: .bobcine, locale: .bobcine) : file.techLine)
-                                .font(.caption)
-                                .foregroundStyle(file.isMissing ? Theme.warn : Theme.label3)
-                        }
-                    }
-                }
+                TechnischeAngaben(dateien: detail.files, plan: plan, offen: session.verwaltungHier)
             }
         }
         .padding(22)
@@ -560,6 +586,12 @@ struct DetailView: View {
             let fresh = try await session.client.item(itemId)
             detail = fresh
             backdrop = await session.client.artworkURL(for: fresh.item, wide: true, breite: Bildbreite.kopf)
+            logo = await session.client.logoURL(for: fresh.item)
+            // Welche Folge „Weiterschauen" startet — für die Beschriftung
+            // („Weiter mit S2 F3"), wie im Browser.
+            if fresh.item.kind == "series" {
+                weiterFolge = try? await session.client.weiterInSerie(itemId)
+            }
             if let file = fresh.playable {
                 plan = (try? await session.client.plan(fileId: file.id))?.plan
             }
@@ -578,10 +610,7 @@ struct DetailView: View {
             }
             if ziel == nil, !geordnet.isEmpty {
                 let gemerkt = session.gemerkteStaffel(serie: itemId)
-                var weiter: Item?
-                if gemerkt == nil, fresh.item.kind == "series" {
-                    weiter = try? await session.client.weiterInSerie(itemId)
-                }
+                let weiter = gemerkt == nil ? weiterFolge : nil
                 ziel = Titelseite.startStaffel(geordnet, weiterParentId: weiter?.parentId, gemerkt: gemerkt)?.id
             }
             if let ziel { await zeigeStaffel(ziel) }
@@ -746,6 +775,57 @@ struct KopfHauptknopf: ButtonStyle {
     }
 }
 
+/// Die runden Aktionen unter dem Hauptknopf: das Symbol im Glaskreis,
+/// darunter ein kurzes Wort — wie in der TV-App von Apple und im Browser
+/// (.aktion). `an` füllt den Kreis hell, `farbe` färbt das Symbol (Herz).
+struct RundKnopf: ButtonStyle {
+    var an = false
+    var farbe: Color? = nil
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .labelStyle(AktionLabelStyle(an: an, farbe: farbe))
+            .opacity(configuration.isPressed ? 0.7 : 1)
+    }
+}
+
+/// Wie ein `Label` als runde Aktion aussieht — auch für Menüs (Download).
+struct AktionLabelStyle: LabelStyle {
+    var an = false
+    var farbe: Color? = nil
+
+    func makeBody(configuration: Configuration) -> some View {
+        VStack(spacing: 6) {
+            configuration.icon
+                .font(.system(size: 18, weight: .semibold))
+                .foregroundStyle(symbolFarbe)
+                .frame(width: 46, height: 46)
+                .background(kreis)
+            configuration.title
+                .font(.caption.weight(.medium))
+                .foregroundStyle(.white.opacity(0.9))
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+        }
+        .frame(minWidth: 62)
+        .contentShape(Rectangle())
+    }
+
+    private var symbolFarbe: Color {
+        if let farbe { return farbe }
+        return an ? .black : .white
+    }
+
+    @ViewBuilder
+    private var kreis: some View {
+        if an && farbe == nil {
+            Circle().fill(.white)
+        } else {
+            Circle().fill(.ultraThinMaterial).environment(\.colorScheme, .dark)
+        }
+    }
+}
+
 /// Die übrigen Knöpfe über dem Bild: Glas, helle Schrift.
 struct KopfKnopf: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
@@ -773,7 +853,7 @@ struct BesetzungsReihe: View {
             Text("Besetzung").font(.headline)
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(alignment: .top, spacing: 14) {
-                    ForEach(leute) { person in
+                    ForEach(Array(leute.enumerated()), id: \.offset) { _, person in
                         NavigationLink { PersonView(name: person.name) } label: {
                             VStack(spacing: 6) {
                                 MitwirkenderBild(itemId: itemId, person: person, size: 72)
@@ -907,8 +987,9 @@ struct EpisodeRow: View {
                         .foregroundStyle(Theme.label3)
                 }
             }
-            if let ms = episode.runtimeMs, ms > 0 {
-                Text(Item.duration(ms: ms)).font(.caption).foregroundStyle(Theme.label3)
+            // Länge und Ausstrahlung, wie im Browser: „47 Min. · 20.01.2008".
+            if !Titelseite.folgenAngaben(episode).isEmpty {
+                Text(Titelseite.folgenAngaben(episode)).font(.caption).foregroundStyle(Theme.label3)
             }
             if let overview = episode.overview, !overview.isEmpty {
                 Text(overview).font(.caption).foregroundStyle(Theme.label2).lineLimit(schmal ? 3 : 2)
@@ -924,6 +1005,8 @@ struct EpisodeRow: View {
 /// „★ 8/10".
 struct RatingBar: View {
     let item: Item
+    /// Bewertungen im Haushalt zeigen (Ich › Privatsphäre).
+    var imHaushalt = false
     let rate: (Int) async -> Void
 
     private var wert: Int { item.eigeneBewertung }
@@ -945,7 +1028,12 @@ struct RatingBar: View {
                         .font(.caption).foregroundStyle(Theme.label2).buttonStyle(.plain)
                 }
             }
-            Text("Nur für dich sichtbar.").font(.caption).foregroundStyle(Theme.label3)
+            if imHaushalt {
+                Text("Im Haushalt sichtbar, mit deinem Namen – abschalten unter „Ich“ › Privatsphäre.")
+                    .font(.caption).foregroundStyle(Theme.label3)
+            } else {
+                Text("Nur für dich sichtbar.").font(.caption).foregroundStyle(Theme.label3)
+            }
         }
     }
 
@@ -965,5 +1053,93 @@ struct RatingBar: View {
         // Für VoiceOver: was der Knopf setzt, und welcher gilt.
         .accessibilityLabel(Text("\(n) von 10"))
         .accessibilityAddTraits(wert == n ? .isSelected : [])
+    }
+}
+
+// MARK: - Angaben aus der NFO
+
+/// „Regie  Christopher Nolan" — zwei Spalten, wie im Browser (nfoAngaben).
+struct NfoAngabenListe: View {
+    let zeilen: [NfoZeile]
+
+    var body: some View {
+        Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 14, verticalSpacing: 4) {
+            ForEach(zeilen) { zeile in
+                GridRow {
+                    Text(zeile.titel).foregroundStyle(Theme.label3)
+                    Text(zeile.wert).foregroundStyle(Theme.label2)
+                        .frame(maxWidth: 560, alignment: .leading)
+                }
+            }
+        }
+        .font(.subheadline)
+    }
+}
+
+// MARK: - Technische Angaben
+
+/// Je Datei, was drin ist: Bild, Ton, Untertitel, Laufzeit, Bitrate — wie
+/// im Browser unter „Technische Angaben" (aufklappbar; für Verwalter offen).
+struct TechnischeAngaben: View {
+    let dateien: [MediaFile]
+    let plan: PlaybackPlan?
+    var offen = false
+    @State private var auf: Bool?
+
+    private var aufgeklappt: Binding<Bool> {
+        Binding(get: { auf ?? offen }, set: { auf = $0 })
+    }
+
+    var body: some View {
+        DisclosureGroup(isExpanded: aufgeklappt) {
+            VStack(alignment: .leading, spacing: 14) {
+                ForEach(dateien) { datei in
+                    dateiBlock(datei)
+                }
+            }
+            .padding(.top, 10)
+        } label: {
+            Text("Technische Angaben").font(.headline).foregroundStyle(Theme.label)
+        }
+        .tint(Theme.label2)
+    }
+
+    private func dateiBlock(_ f: MediaFile) -> some View {
+        let ton = f.tonspuren.map { Medieninfo.spur($0) }.joined(separator: "\n")
+        let ut = (f.tracks ?? []).filter(\.isSubtitle).map { Medieninfo.spur($0) }.joined(separator: "\n")
+        let erste = dateien.first { !$0.isMissing }?.id == f.id
+        return VStack(alignment: .leading, spacing: 5) {
+            HStack(spacing: 6) {
+                Text(Medieninfo.dateiname(f))
+                    .font(.system(.caption, design: .monospaced))
+                    .foregroundStyle(Theme.label2)
+                    .lineLimit(2)
+                    .textSelection(.enabled)
+                if f.isMissing {
+                    Text("fehlt").font(.caption).foregroundStyle(Theme.warn)
+                }
+            }
+            Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 12, verticalSpacing: 3) {
+                zeile(Text("Bild"), Medieninfo.bild(f))
+                zeile(Text("Ton"), ton)
+                zeile(Text("Untertitel"), ut)
+                if erste, let plan {
+                    zeile(Text("Wiedergabe"), plan.direct ? String(localized: "direkt", bundle: .bobcine, locale: .bobcine)
+                                                    : String(localized: "wird umgewandelt", bundle: .bobcine, locale: .bobcine))
+                }
+                zeile(Text("Datei"), Medieninfo.datei(f))
+            }
+            .font(.caption)
+        }
+    }
+
+    @ViewBuilder
+    private func zeile(_ titel: Text, _ wert: String) -> some View {
+        if !wert.isEmpty {
+            GridRow {
+                titel.foregroundStyle(Theme.label3).frame(width: 82, alignment: .leading)
+                Text(wert).foregroundStyle(Theme.label2).frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
     }
 }

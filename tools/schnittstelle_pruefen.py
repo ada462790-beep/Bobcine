@@ -345,6 +345,15 @@ PAARE = {
     "MkvStand": "mkvStand",
     "MkvAuftrag": "mkvAuftrag",
     "MkvErgebnis": "mkvZeile",
+    # Bewertungen abgleichen und von IMDb übernehmen (api/abgleich.go,
+    # api/imdb_import.go); die Antworten drumherum sind maps.
+    "AbgleichDienst": "dienstAnsicht",
+    "AbgleichStand": None,
+    "AbgleichAnmeldung": None,
+    "AbgleichPruefung": None,
+    "ImdbErgebnis": "imdbErgebnis",
+    # Angaben aus der NFO-Datei auf der Titelseite (api/nfo_zusatz.go).
+    "NfoAngaben": "nfoAngaben",
 }
 
 

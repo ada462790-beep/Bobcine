@@ -204,9 +204,27 @@ struct LibraryShell: View {
                     Label("Profil", systemImage: Tab.ich.symbol).tag(Tab.ich)
                 }
             }
-            .navigationTitle(String(localized: "Bobcine", bundle: .bobcine, locale: .bobcine))
             #if os(macOS)
+            .navigationTitle(String(localized: "Bobcine", bundle: .bobcine, locale: .bobcine))
             .listStyle(.sidebar)
+            #else
+            // Wie im Browser: das Bobcine-Zeichen neben dem Namen, ein Tipp
+            // führt zur Startseite.
+            .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button { tab = .home } label: {
+                        HStack(spacing: 9) {
+                            Image("Zeichen")
+                                .resizable()
+                                .frame(width: 26, height: 26)
+                                .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+                            Text(verbatim: "Bobcine").font(.title3.weight(.bold))
+                        }
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(Text("Bobcine – Startseite"))
+                }
+            }
             #endif
         } detail: {
             // Je Eintrag ein eigener Stapel: wer in „Filme" drei Titel tief
@@ -339,6 +357,11 @@ struct HomeView: View {
         if session.isAdmin {
             return "Lege in der Mac-App oder im Browser eine Bibliothek an und zeige Bobcine, wo deine Filme liegen."
         }
+        // Kinderprofil: Es gibt Filme, nur ist noch keiner für dieses Alter
+        // freigegeben — „Noch nichts da" stimmte dann nicht (wie im Browser).
+        if session.me?.account.isKid == true {
+            return "Für dein Profil ist noch nichts freigegeben. Frag jemanden, der Bobcine verwaltet."
+        }
         return "Sobald der Besitzer Filme hinzufügt, erscheinen sie hier."
     }
 
@@ -447,7 +470,7 @@ struct WeiterHinweisLeiste: View {
 /// der ersten Reihe, als Ganzes ein Link zur Titelseite. Auf dem Mac
 /// läuft nach einer Sekunde Zeiger darüber stumm ein Schnipsel aus dem
 /// Film, wie im Browser; auf iPhone und iPad nicht — dort wäre es Akku
-/// und Datenvobobcine für nichts.
+/// und Datenvolumen für nichts.
 struct HeroBanner: View {
     @Environment(Session.self) private var session
     @Environment(\.abspielen) private var abspielen
@@ -500,7 +523,8 @@ struct HeroBanner: View {
 
     /// Wie bisher: das ganze Bild führt zur Titelseite.
     private var ganzAlsLink: some View {
-        NavigationLink { DetailView(itemId: item.id) } label: {
+        // Bei einer Folge die Serie — wie im Browser.
+        NavigationLink { DetailView(itemId: Weiterschauen.titelseite(item)) } label: {
             bild.overlay(alignment: .bottomLeading) {
                 VStack(alignment: .leading, spacing: 8) {
                     titelText
@@ -556,7 +580,7 @@ struct HeroBanner: View {
     }
 
     private var titelText: some View {
-        Text(item.title)
+        Text(Weiterschauen.oben(item))
             .font(.largeTitle.weight(.bold))
             .lineLimit(2)
             .minimumScaleFactor(0.7)
@@ -581,8 +605,10 @@ struct HeroBanner: View {
             .background(Capsule().fill(.white))
     }
 
-    /// „2019 · 1 Std. 58 Min. · Drama · Mystery · ★ 7,8" — wie im Browser.
+    /// „2019 · 1 Std. 58 Min. · Drama · Mystery · ★ 7,8" — wie im Browser;
+    /// bei einer Folge „S1 F6 · Folgentitel".
     private var heroZeile: String {
+        if item.kind == "episode" { return Weiterschauen.folgenName(item) }
         var teile = [item.subtitleLine]
         if let note = Wertungen.kurz(item) { teile.append(note) }
         return teile.filter { !$0.isEmpty }.joined(separator: " · ")
@@ -621,14 +647,25 @@ struct RailInhalt: View {
         ScrollView(.horizontal, showsIndicators: false) {
             LazyHStack(alignment: .top, spacing: Theme.railSpacing) {
                 ForEach(items) { item in
-                    NavigationLink { DetailView(itemId: item.id) } label: {
-                        PosterCard(item: item, wide: wide, hier: item.id == hier)
-                    }
-                    .buttonStyle(.plain)
-                    .titelMenue(item, ausWeiterschauen: entfernen(item))
+                    karte(item)
                 }
             }
             .padding(.horizontal, 20)
+        }
+    }
+
+    /// Weite Reihen („Weiterschauen") zeigen Poster, die abspielen — wie im
+    /// Browser (weiterKarte). Alle anderen Karten führen zur Titelseite.
+    @ViewBuilder
+    private func karte(_ item: Item) -> some View {
+        if wide {
+            WeiterKarte(item: item, entfernen: entfernen(item))
+        } else {
+            NavigationLink { DetailView(itemId: item.id) } label: {
+                PosterCard(item: item, hier: item.id == hier)
+            }
+            .buttonStyle(.plain)
+            .titelMenue(item, ausWeiterschauen: entfernen(item))
         }
     }
 
@@ -638,6 +675,98 @@ struct RailInhalt: View {
     private func entfernen(_ item: Item) -> (@MainActor () -> Void)? {
         guard let ausWeiterschauen else { return nil }
         return { ausWeiterschauen(item) }
+    }
+}
+
+/// Eine Karte in „Weiterschauen": das Poster des Films bzw. bei einer
+/// Folge das der Serie, darunter Serie und „S1 F6 · Folgentitel · Weiter
+/// bei 12:34" (`Weiterschauen`). Ein Tipp spielt an der gemerkten Stelle
+/// weiter — dafür ist die Reihe da; zur Titelseite geht es über das
+/// Info-Symbol oben rechts. Ein langer Druck bietet „Aus „Weiterschauen“
+/// entfernen" an (im Browser das ×).
+struct WeiterKarte: View {
+    @Environment(Session.self) private var session
+    @Environment(\.abspielen) private var abspielen
+    let item: Item
+    var entfernen: (@MainActor () -> Void)? = nil
+    /// Breit, mit dem Standbild der Folge — für Folgen in der Suche, wo man
+    /// die Folge sucht, nicht die Serie (wie im Browser: wideCard).
+    var breit = false
+    @State private var url: URL?
+
+    private var oben: String { Weiterschauen.oben(item) }
+    private var unten: String { Weiterschauen.unten(item) }
+    private var breite: CGFloat { breit ? Theme.wideWidth : Theme.posterWidth }
+    private var hoehe: CGFloat { breit ? Theme.wideWidth * 9 / 16 : Theme.posterWidth / Theme.posterRatio }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 9) {
+            bild
+                .overlay(alignment: .topTrailing) { infoKnopf }
+            Text(oben).font(.subheadline).lineLimit(2, reservesSpace: true)
+            Text(unten).font(.caption).foregroundStyle(Theme.label2).lineLimit(2)
+        }
+        .frame(width: breite, alignment: .leading)
+        .titelMenue(item, ausWeiterschauen: entfernen)
+        .task(id: item.id) {
+            if breit {
+                url = await session.client.artworkURL(for: item, wide: true, breite: Bildbreite.breiteKarte)
+            } else if let pfad = Weiterschauen.serienPoster(item) {
+                url = await session.client.pfadBildURL(pfad, breite: Bildbreite.karte)
+            } else {
+                url = await session.client.artworkURL(for: item, breite: Bildbreite.karte)
+            }
+        }
+    }
+
+    /// Das Poster spielt ab. Ohne Player (sollte nicht vorkommen) führt es
+    /// zur Titelseite.
+    @ViewBuilder
+    private var bild: some View {
+        if let abspielen {
+            Button {
+                abspielen(Abspielstart(item: item))
+            } label: {
+                posterInhalt
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(Text("\(oben), \(unten) ansehen"))
+        } else {
+            NavigationLink { DetailView(itemId: Weiterschauen.titelseite(item)) } label: { posterInhalt }
+                .buttonStyle(.plain)
+        }
+    }
+
+    private var posterInhalt: some View {
+        Artwork(url: url, title: oben)
+            .frame(width: breite, height: hoehe)
+            .clipShape(RoundedRectangle(cornerRadius: Theme.corner, style: .continuous))
+            .overlay {
+                Image(systemName: "play.fill")
+                    .font(.title2.weight(.semibold))
+                    .foregroundStyle(.white)
+                    .frame(width: 52, height: 52)
+                    .background(Circle().fill(.black.opacity(0.45)))
+            }
+            .overlay(alignment: .bottom) {
+                if item.percent > 1 && !item.isSeen { ProgressStripe(percent: item.percent) }
+            }
+            .contentShape(Rectangle())
+    }
+
+    private var infoKnopf: some View {
+        NavigationLink { DetailView(itemId: Weiterschauen.titelseite(item)) } label: {
+            Image(systemName: "info.circle")
+                .font(.body.weight(.semibold))
+                .foregroundStyle(.white)
+                .frame(width: 32, height: 32)
+                .background(Circle().fill(.ultraThinMaterial))
+                .environment(\.colorScheme, .dark)
+                .padding(6)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text("Mehr zu \(oben)"))
     }
 }
 

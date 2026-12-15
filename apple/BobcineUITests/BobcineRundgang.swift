@@ -58,6 +58,13 @@ final class BobcineRundgang: Rundgang {
             if schritt("film-inception", "^Inception.*") {
                 nachUnten()
                 foto("film-inception-unten")
+                // Aus der Besetzung zur Personenseite (Foto oder Initialen,
+                // „In der Mediathek", „Weitere Filme und Serien").
+                if schritt("person", "^(Alles mit|Everything with) .*", warten: 4) {
+                    nachUnten()
+                    foto("person-unten")
+                    zurueck()
+                }
                 nachUnten()
                 foto("film-inception-ganz-unten")
                 zurueck()
@@ -131,21 +138,24 @@ final class BobcineRundgang: Rundgang {
             // Am iPhone steht „Einstellungen" unten unter „Ich"; an iPad
             // und Mac ist „Profil" schon die Einstellungsseite — dort geht
             // es eine Ebene tiefer, zu „Profil schützen".
-            let ziel = telefon ? "^(Einstellungen|Settings)$" : "^(Profil schützen|Protect profile).*"
-            if schritt("einstellungen", ziel) { zurueck() }
+            // Die Einstellungen stehen in Bereichen, wie im Browser.
+            if schritt("einstellungen-wiedergabe", "^(Wiedergabe|Playback), .*") { zurueck() }
+            if schritt("einstellungen-bewertungen", "^(Bewertungen|Ratings), IMDb.*") {
+                if schritt("bewertungen-tmdb", "^(Mit TMDb abgleichen|Sync with TMDb).*", warten: 4) { zurueck() }
+                zurueck()
+            }
         }
 
         // Wiedergabe aus „Weiterschauen"
         if bereich("startseite-wiedergabe", "^(Startseite|Home)$") {
-            if schritt("film-interstellar", "^Interstellar.*") {
-                if schritt("wiedergabe", "^(Weiterschauen|Fortsetzen|Weiter bei.*|Abspielen|Ansehen|Play|Resume.*|Continue.*)$",
-                           warten: 12) {
-                    #if os(iOS)
-                    app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
-                    #endif
-                    Thread.sleep(forTimeInterval: 1)
-                    foto("wiedergabe-steuerung")
-                }
+            // „Weiterschauen" spielt beim Tipp gleich ab, wie im Browser —
+            // die Karte heisst „Interstellar, Weiter bei … ansehen".
+            if schritt("wiedergabe", "^Interstellar, .*", warten: 12) {
+                #if os(iOS)
+                app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+                #endif
+                Thread.sleep(forTimeInterval: 1)
+                foto("wiedergabe-steuerung")
             }
         }
         berichtAnhaengen()

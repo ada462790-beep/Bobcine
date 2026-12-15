@@ -630,6 +630,47 @@ public actor APIClient {
 
     public func devices() async throws -> [Device] { try await get("/me/devices") }
 
+    // MARK: - Bewertungen abgleichen
+
+    /// Wie es um TMDb und Trakt steht (api/abgleich.go) — nur das eigene Profil.
+    public func abgleichStand() async throws -> AbgleichStand { try await get("/me/abgleich") }
+
+    /// Die Anmeldung beim Dienst beginnen: TMDb gibt eine Adresse zum
+    /// Bestätigen, Trakt einen Code für trakt.tv/activate.
+    public func abgleichVerbinden(_ dienst: String) async throws -> AbgleichAnmeldung {
+        try await send("POST", "/me/abgleich/\(dienst)/verbinden")
+    }
+
+    /// Nachfragen, ob beim Dienst bestätigt wurde.
+    public func abgleichPruefen(_ dienst: String) async throws -> AbgleichPruefung {
+        try await send("POST", "/me/abgleich/\(dienst)/pruefen")
+    }
+
+    /// Jetzt abgleichen; der Server tut es im Hintergrund (202).
+    public func abgleichJetzt(_ dienst: String) async throws {
+        _ = try await request("POST", "/me/abgleich/\(dienst)/jetzt")
+    }
+
+    /// Die Richtung: „beides", „senden" oder „holen".
+    public func abgleichModus(_ dienst: String, modus: String) async throws {
+        struct Body: Encodable { let modus: String }
+        _ = try await request("PUT", "/me/abgleich/\(dienst)", body: Body(modus: modus))
+    }
+
+    /// Die Verbindung trennen; das Token verlässt den Server dabei nicht.
+    public func abgleichTrennen(_ dienst: String) async throws {
+        _ = try await request("DELETE", "/me/abgleich/\(dienst)")
+    }
+
+    /// Den Export „Your Ratings" von IMDb (CSV) roh hochladen.
+    public func imdbHochladen(_ csv: Data, ueberschreiben: Bool, wuensche: Bool) async throws -> ImdbErgebnis {
+        var q: [String: String] = [:]
+        if ueberschreiben { q["ueberschreiben"] = "1" }
+        if wuensche { q["wuensche"] = "1" }
+        let data = try await request("POST", "/me/abgleich/imdb", query: q, roh: (daten: csv, art: "text/csv"))
+        return try decode(ImdbErgebnis.self, from: data, path: "/me/abgleich/imdb")
+    }
+
     /// Die eigenen laufenden Wiedergaben — damit man einen vergessenen
     /// Fernseher selbst beenden kann. Nur die des eigenen Profils.
     public func eigeneWiedergaben() async throws -> [EigeneWiedergabe] {
@@ -744,7 +785,8 @@ public actor APIClient {
     public func search(_ text: String, limit: Int = 60) async throws -> Suchergebnis {
         let eingabe = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !eingabe.isEmpty else {
-            return Suchergebnis(items: [], personen: [], genres: [], reihen: [], sammlungen: [], deutung: nil)
+            return Suchergebnis(items: [], personen: [], genres: [], reihen: [], sammlungen: [], deutung: nil,
+                                folgen: [], meintest: nil)
         }
         return try await get("/search", ["q": eingabe, "limit": String(limit)])
     }
@@ -1057,6 +1099,21 @@ public actor APIClient {
     /// Das Poster eines fehlenden Films über Bobcine (der Server holt es von
     /// TMDb und bewahrt es auf), mit dem Bildschlüssel und `?w=` wie die
     /// anderen Bilder. Ohne Poster nil.
+    /// Ein Bild, dessen Pfad der Server schon mitschickt („/api/v1/art/…/poster?v=3",
+    /// etwa `Item.seriesPoster`) — mit dem Bildschlüssel und `?w=`; der
+    /// Stand (`v`) bleibt erhalten.
+    public func pfadBildURL(_ pfad: String?, breite: Int? = nil) -> URL? {
+        guard let pfad, pfad.hasPrefix("/api/v1/"), token != nil,
+              let teile = URLComponents(string: pfad) else { return nil }
+        var q: [String: String] = [:]
+        for item in teile.queryItems ?? [] where item.name == "v" {
+            if let v = item.value, !v.isEmpty { q["v"] = v }
+        }
+        if let breite, breite > 0 { q["w"] = String(breite) }
+        guard let mit = mitBildSchluessel(q) else { return nil }
+        return url(String(teile.path.dropFirst("/api/v1".count)), mit)
+    }
+
     public func fehlendPosterURL(_ f: FehlenderFilm, breite: Int? = nil) -> URL? {
         guard let pfad = f.poster, pfad.hasPrefix("/api/v1/"), token != nil else { return nil }
         var q: [String: String] = [:]

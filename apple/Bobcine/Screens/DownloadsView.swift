@@ -37,7 +37,7 @@ struct DownloadKnopf: View {
                 } label: {
                     Label("Laden", systemImage: "arrow.down.circle")
                 }
-                .buttonStyle(KopfKnopf())
+                .buttonStyle(RundKnopf())
                 .accessibilityLabel("Herunterladen")
             }
         }
@@ -86,8 +86,9 @@ struct DownloadKnopf: View {
                 }
             } label: {
                 Label("Geladen", systemImage: "checkmark.circle.fill")
+                    .labelStyle(AktionLabelStyle(an: true))
             }
-            .buttonStyle(KopfKnopf())
+            .buttonStyle(RundKnopf(an: true))
             .accessibilityLabel("Heruntergeladen. Antippen zum Löschen.")
         case .vorbereitung:
             Button {
@@ -103,7 +104,7 @@ struct DownloadKnopf: View {
                     Image(systemName: "hourglass")
                 }
             }
-            .buttonStyle(KopfKnopf())
+            .buttonStyle(RundKnopf())
             .accessibilityLabel(Text("Wird auf dem Server vorbereitet. Antippen zum Abbrechen."))
         case .wartet, .laeuft:
             Button {
@@ -118,7 +119,7 @@ struct DownloadKnopf: View {
                         .controlSize(.mini)
                 }
             }
-            .buttonStyle(KopfKnopf())
+            .buttonStyle(RundKnopf())
             .accessibilityLabel(Text("Wird geladen, \(Int((e.anteil * 100).rounded())) Prozent. Antippen zum Abbrechen."))
         case .fehler:
             Button {
@@ -130,7 +131,7 @@ struct DownloadKnopf: View {
             } label: {
                 Label("Erneut laden", systemImage: "exclamationmark.arrow.circlepath")
             }
-            .buttonStyle(KopfKnopf())
+            .buttonStyle(RundKnopf())
         }
     }
 

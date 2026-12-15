@@ -26,66 +26,58 @@ struct IchView: View {
         List {
             if let account = session.me?.account {
                 Section {
-                    NavigationLink { SettingsView() } label: {
-                        HStack(spacing: 14) {
-                            ProfilAvatar(name: account.name, avatar: account.avatar, accountId: account.id, size: 48)
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(account.name).font(.title3.weight(.semibold))
-                                Text("Einstellungen, Geräte, Profilbild")
-                                    .font(.caption).foregroundStyle(Theme.label2)
-                            }
-                        }
-                        .padding(.vertical, 4)
-                    }
+                    ProfilKopf(account: account, groesse: 48)
                 }
             }
 
             BildschirmzeitAbschnitt(stand: bildschirmzeit)
 
+            // Wie im Browser am Handy: zuerst „Mehr", jede Zeile sagt kurz,
+            // was dahinter liegt.
             Section {
-                NavigationLink { WatchlistView() } label: {
-                    Label("Merkliste und Gesehen", systemImage: "bookmark")
-                }
-                NavigationLink { FavoritenView() } label: {
-                    Label("Favoriten", systemImage: "heart")
-                }
-                NavigationLink { PlaylistsView() } label: {
-                    Label("Listen", systemImage: "list.bullet.rectangle")
-                }
-                NavigationLink { CollectionsView() } label: {
-                    Label("Filmreihen", systemImage: "square.stack")
-                }
-            } header: {
-                Text("Meine Sammlungen")
-            }
-
-            Section {
+                zeile(Text("Merkliste"), Text("für später gemerkt"), symbol: "bookmark") { WatchlistView() }
                 NavigationLink { NeuigkeitenView() } label: {
-                    Label("Neuigkeiten", systemImage: "bell")
-                        .badge(ungelesen)
+                    HStack(spacing: 12) {
+                        Label("Neuigkeiten", systemImage: "bell")
+                        Spacer(minLength: 8)
+                        if ungelesen > 0 {
+                            Text("\(ungelesen) ungelesen").font(.subheadline).foregroundStyle(Theme.label2)
+                        } else {
+                            Text("was dazugekommen ist").font(.subheadline).foregroundStyle(Theme.label2)
+                        }
+                    }
                 }
-                NavigationLink { WishesView() } label: {
-                    Label("Wünsche", systemImage: "plus.circle")
-                }
-                NavigationLink { DownloadsView() } label: {
-                    Label("Downloads", systemImage: "arrow.down.circle")
-                }
+                .badge(ungelesen)
+                zeile(Text("Favoriten"), Text("was dir besonders gefallen hat"), symbol: "heart") { FavoritenView() }
+                zeile(Text("Filmreihen"), Text("von Bobcine zusammengestellt"), symbol: "square.stack") { CollectionsView() }
+                zeile(Text("Listen"), Text("eigene und geteilte"), symbol: "list.bullet.rectangle") { PlaylistsView() }
+                zeile(Text("Wünsche"), Text("ansehen und wünschen"), symbol: "plus.circle") { WishesView() }
+                zeile(Text("Downloads"), Text("zum Mitnehmen"), symbol: "arrow.down.circle") { DownloadsView() }
+            } header: {
+                Text("Mehr")
             }
 
-            Section {
-                NavigationLink { ProfilSchutzView() } label: {
-                    Label("Profil schützen", systemImage: "lock")
-                }
-                NavigationLink { SettingsView() } label: {
-                    Label("Einstellungen", systemImage: "gearshape")
-                }
-            }
+            EinstellungsBereiche()
+
+            ProfilUndServer()
         }
         .navigationTitle(String(localized: "Ich", bundle: .bobcine, locale: .bobcine))
         // Den Zähler der Neuigkeiten auffrischen, wenn man hereinschaut.
         .task {
             await session.refreshMe()
             bildschirmzeit = await BildschirmzeitAbschnitt.laden(session)
+        }
+    }
+
+    /// Eine Zeile, die weiterführt: Name links, kurz was dahinter liegt.
+    private func zeile<Ziel: View>(_ titel: Text, _ wert: Text, symbol: String,
+                                   @ViewBuilder ziel: @escaping () -> Ziel) -> some View {
+        NavigationLink { ziel() } label: {
+            HStack(spacing: 12) {
+                Label { titel } icon: { Image(systemName: symbol) }
+                Spacer(minLength: 8)
+                wert.font(.subheadline).foregroundStyle(Theme.label2).lineLimit(1)
+            }
         }
     }
 }

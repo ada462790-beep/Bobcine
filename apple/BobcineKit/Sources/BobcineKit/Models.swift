@@ -263,6 +263,13 @@ public struct Item: Codable, Identifiable, Hashable, Sendable {
     /// die Serie statt der Folge.
     public let seriesId: String?
     public let seriesTitle: String?
+    /// Bei Folgen: das Poster der Serie (Pfad auf dem Server, mit `?v=`).
+    /// „Weiterschauen" zeigt es statt des Standbilds der Folge — wie im
+    /// Browser (weiterKarte). Ein älterer Server schickt es nicht.
+    public let seriesPoster: String?
+    /// In „Weiterschauen": diese Folge ist die nächste (die davor ist
+    /// fertig), nicht eine angefangene — dann „Nächste Folge" statt „Weiter bei".
+    public let naechsteFolge: Bool?
 
     /// Wer einen Titel in eine geteilte Liste gelegt hat. Nur in den
     /// Einträgen einer Liste gesetzt, sonst immer nil.
@@ -663,6 +670,9 @@ public struct ItemDetail: Codable, Sendable {
     /// Die Beschreibung ist maschinell übersetzt: welcher Dienst es war
     /// (leer oder fehlend: nicht übersetzt). Darunter steht dann ein Hinweis.
     public let overviewMaschinell: String?
+    /// Was eine NFO-Datei neben dem Titel weiss und TMDb nicht liefert:
+    /// Tagline, Regie, Drehbuch, Studio, Länder, Schlagworte (nfo_zusatz.go).
+    public let nfo: NfoAngaben?
 
     /// Ob unter der Beschreibung „maschinell übersetzt" steht.
     public var beschreibungMaschinell: Bool {
@@ -686,6 +696,55 @@ public struct ItemDetail: Codable, Sendable {
         if let je = jeDatei?[fileId] { return (je.intro, je.creditsMs) }
         return (intro, creditsMs)
     }
+}
+
+/// Die Angaben aus der NFO-Datei auf der Titelseite (`ItemDetail.nfo`).
+public struct NfoAngaben: Codable, Hashable, Sendable {
+    public let tagline: String?
+    public let regie: [String]?
+    public let drehbuch: [String]?
+    public let studios: [String]?
+    public let tags: [String]?
+    public let laender: [String]?
+
+    public init(tagline: String? = nil, regie: [String]? = nil, drehbuch: [String]? = nil,
+                studios: [String]? = nil, tags: [String]? = nil, laender: [String]? = nil) {
+        self.tagline = tagline
+        self.regie = regie
+        self.drehbuch = drehbuch
+        self.studios = studios
+        self.tags = tags
+        self.laender = laender
+    }
+
+    /// Die Tagline, falls es eine gibt.
+    public var taglineText: String? {
+        guard let t = tagline?.trimmingCharacters(in: .whitespacesAndNewlines), !t.isEmpty else { return nil }
+        return t
+    }
+
+    /// Die Zeilen unter der Beschreibung — „Regie: …", „Studio: …" — in
+    /// derselben Reihenfolge wie im Browser (nfoAngaben); leere fallen weg.
+    public var zeilen: [NfoZeile] {
+        let roh: [(String, [String]?)] = [
+            (String(localized: "Regie", bundle: .bobcineKit, locale: .bobcine), regie),
+            (String(localized: "Drehbuch", bundle: .bobcineKit, locale: .bobcine), drehbuch),
+            (String(localized: "Studio", bundle: .bobcineKit, locale: .bobcine), studios),
+            (String(localized: "Land", bundle: .bobcineKit, locale: .bobcine), laender),
+            (String(localized: "Schlagworte", bundle: .bobcineKit, locale: .bobcine), tags),
+        ]
+        return roh.compactMap { titel, werte in
+            let liste = (werte ?? []).map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
+            return liste.isEmpty ? nil : NfoZeile(titel: titel, wert: liste.joined(separator: ", "))
+        }
+    }
+}
+
+/// Eine Zeile der NFO-Angaben: „Regie" — „Christopher Nolan".
+public struct NfoZeile: Hashable, Sendable, Identifiable {
+    public let titel: String
+    public let wert: String
+    public var id: String { titel }
 }
 
 /// Der Platz eines Films in seiner Reihe (`ItemDetail.reiheTeil`).
@@ -1010,10 +1069,22 @@ public struct Suchergebnis: Codable, Sendable {
     public let reihen: [Reihe]?
     public let sammlungen: [Sammlung]?
     public let deutung: Deutung?
+    /// Folgen, deren Titel passt („die Folge mit dem Bunker") — als breite
+    /// Karten, ein Tipp spielt ab. Ein älterer Server schickt keine.
+    public var folgen: [Item]? = nil
+    /// Kein genauer Treffer, aber ein naher: mit dieser Schreibweise hat
+    /// der Server gesucht („Meintest du „Matrix“?").
+    public var meintest: String? = nil
 
     public var leer: Bool {
         items.isEmpty && (personen ?? []).isEmpty && (genres ?? []).isEmpty
-            && (reihen ?? []).isEmpty && (sammlungen ?? []).isEmpty
+            && (reihen ?? []).isEmpty && (sammlungen ?? []).isEmpty && (folgen ?? []).isEmpty
+    }
+
+    /// „Meintest du …" — nur, wenn es etwas zu sagen gibt.
+    public var meintestText: String? {
+        guard let m = meintest?.trimmingCharacters(in: .whitespacesAndNewlines), !m.isEmpty else { return nil }
+        return m
     }
 
     /// Gibt es Filmreihen oder Sammlungen zu zeigen?
@@ -1031,7 +1102,7 @@ public struct Suchergebnis: Codable, Sendable {
 
 extension Suchergebnis {
     private enum Schluessel: String, CodingKey {
-        case items, personen, genres, reihen, sammlungen, deutung
+        case items, personen, genres, reihen, sammlungen, deutung, folgen, meintest
     }
 
     /// Reihen und Sammlungen sind Beiwerk: passt dort etwas nicht, sollen
@@ -1044,7 +1115,9 @@ extension Suchergebnis {
                   genres: try c.decodeIfPresent([String].self, forKey: .genres),
                   reihen: try? c.decodeIfPresent([Reihe].self, forKey: .reihen),
                   sammlungen: try? c.decodeIfPresent([Sammlung].self, forKey: .sammlungen),
-                  deutung: try? c.decodeIfPresent(Deutung.self, forKey: .deutung))
+                  deutung: try? c.decodeIfPresent(Deutung.self, forKey: .deutung),
+                  folgen: (try? c.decodeIfPresent([Nachsichtig<Item>].self, forKey: .folgen))?.compactMap(\.wert),
+                  meintest: try? c.decodeIfPresent(String.self, forKey: .meintest))
     }
 }
 
@@ -1091,12 +1164,29 @@ public struct Reihe: Codable, Identifiable, Hashable, Sendable {
     public let reihenfolge: [String]?
     /// Filme der TMDb-Sammlung, die nicht in der Mediathek liegen (Issue #3).
     public let fehlend: [FehlenderFilm]?
+    /// Vorhandene und fehlende Filme zusammen, sobald TMDb die Teile kennt
+    /// („1 von 3 Filmen"); fehlt sonst. Gleich `anzahl`: vollständig.
+    public let teileGesamt: Int?
+    /// Wann zuletzt ein Film dazukam (Unix-Sekunden) — zum Sortieren.
+    public let zuletztNeu: Int64?
 
     public var isHidden: Bool { hidden == true }
 
-    /// „3 Filme" — gezählt wird, was dieses Profil sehen darf.
+    /// Wie vollständig die Reihe ist (`ReihenAuswahl.stand`).
+    public var stand: ReihenStand { ReihenStand(anzahl: anzahl, teileGesamt: teileGesamt) }
+
+    /// „3 Filme" — gezählt wird, was dieses Profil sehen darf. Kennt der
+    /// Server die Teile: „2 von 3 Filmen" oder „3 Filme · vollständig",
+    /// wie im Browser (reiheAnzahlText).
     public var anzahlText: String {
-        anzahl == 1 ? String(localized: "1 Film", bundle: .bobcineKit, locale: .bobcine)
+        let st = stand
+        if st.bekannt {
+            if st.fehlt > 0 {
+                return String(localized: "\(st.vorhanden) von \(st.gesamt) Filmen", bundle: .bobcineKit, locale: .bobcine)
+            }
+            return String(localized: "\(st.vorhanden) Filme · vollständig", bundle: .bobcineKit, locale: .bobcine)
+        }
+        return anzahl == 1 ? String(localized: "1 Film", bundle: .bobcineKit, locale: .bobcine)
             : String(localized: "\(anzahl) Filme", bundle: .bobcineKit, locale: .bobcine)
     }
 }
@@ -1104,6 +1194,7 @@ public struct Reihe: Codable, Identifiable, Hashable, Sendable {
 extension Reihe {
     private enum CodingKeys: String, CodingKey {
         case id, name, overview, source, hidden, anzahl, poster, backdrop, items, reihenfolge, fehlend
+        case teileGesamt, zuletztNeu
     }
 
     /// Eigens geschrieben, damit die neuen Felder nie die ganze Reihe
@@ -1124,6 +1215,8 @@ extension Reihe {
         reihenfolge = (try? c.decodeIfPresent([String].self, forKey: .reihenfolge)) ?? nil
         let roh = (try? c.decodeIfPresent([Nachsichtig<FehlenderFilm>].self, forKey: .fehlend)) ?? nil
         fehlend = roh.map { $0.compactMap(\.wert) }
+        teileGesamt = (try? c.decodeIfPresent(Int.self, forKey: .teileGesamt)) ?? nil
+        zuletztNeu = (try? c.decodeIfPresent(Int64.self, forKey: .zuletztNeu)) ?? nil
     }
 }
 
@@ -2191,5 +2284,96 @@ public struct Gruppe: Codable, Identifiable, Hashable, Sendable {
             + (n == 1 ? String(localized: "1 Bibliothek", bundle: .bobcineKit, locale: .bobcine)
                 : String(localized: "\(n) Bibliotheken", bundle: .bobcineKit, locale: .bobcine))
             + " · " + String(localized: "höchstens \(limits.maxStreams) gleichzeitig", bundle: .bobcineKit, locale: .bobcine)
+    }
+}
+
+// MARK: - Bewertungen abgleichen
+
+/// Eine Verbindung zu TMDb oder Trakt, wie das eigene Profil sie sieht
+/// (GET /me/abgleich, api/abgleich.go). Tokens bleiben im Server — hierher
+/// kommt nur, ob verbunden, mit welchem Namen und in welchem Modus.
+public struct AbgleichDienst: Codable, Hashable, Sendable, Identifiable {
+    public let dienst: String
+    public let name: String
+    public let verfuegbar: Bool
+    /// Warum nicht verfügbar: „fehlt_schluessel" (TMDb) oder „fehlt_app" (Trakt).
+    public let grund: String?
+    public let verbunden: Bool
+    public let konto: String?
+    /// „beides", „senden" oder „holen".
+    public let modus: String?
+    /// Tag des letzten Holens, „2026-12-14".
+    public let geholtAm: String?
+    /// „abgemeldet" oder ein anderer Fehler beim letzten Abgleich.
+    public let fehler: String?
+    public let ausstehend: Int?
+    public let laeuft: Bool?
+
+    public var id: String { dienst }
+
+    public init(dienst: String, name: String, verfuegbar: Bool, grund: String? = nil, verbunden: Bool,
+                konto: String? = nil, modus: String? = nil, geholtAm: String? = nil, fehler: String? = nil,
+                ausstehend: Int? = nil, laeuft: Bool? = nil) {
+        self.dienst = dienst
+        self.name = name
+        self.verfuegbar = verfuegbar
+        self.grund = grund
+        self.verbunden = verbunden
+        self.konto = konto
+        self.modus = modus
+        self.geholtAm = geholtAm
+        self.fehler = fehler
+        self.ausstehend = ausstehend
+        self.laeuft = laeuft
+    }
+}
+
+/// Die Antwort auf GET /me/abgleich: beide Dienste, und ob ein Kinderprofil fragt.
+public struct AbgleichStand: Codable, Sendable {
+    public let dienste: [AbgleichDienst]
+    public let kind: Bool?
+
+    public func dienst(_ name: String) -> AbgleichDienst? { dienste.first { $0.dienst == name } }
+}
+
+/// Der Beginn der Anmeldung (POST /me/abgleich/{dienst}/verbinden). TMDb:
+/// nur `adresse` (dort bestätigen). Trakt: `code` auf `adresse` eingeben,
+/// derweil alle `abstand` Sekunden nachfragen, höchstens `ablauf` Sekunden.
+public struct AbgleichAnmeldung: Codable, Sendable {
+    public let adresse: String?
+    public let code: String?
+    public let abstand: Int?
+    public let ablauf: Int?
+
+    public init(adresse: String? = nil, code: String? = nil, abstand: Int? = nil, ablauf: Int? = nil) {
+        self.adresse = adresse
+        self.code = code
+        self.abstand = abstand
+        self.ablauf = ablauf
+    }
+}
+
+/// Die Antwort auf „pruefen": verbunden, oder noch warten.
+public struct AbgleichPruefung: Codable, Sendable {
+    public let verbunden: Bool?
+    public let warten: Bool?
+}
+
+/// Was der Import des IMDb-Exports getan hat (POST /me/abgleich/imdb).
+public struct ImdbErgebnis: Codable, Hashable, Sendable {
+    public let zeilen: Int
+    public let uebernommen: Int
+    public let schonBewertet: Int
+    public let nichtDa: Int
+    public let alsWunsch: Int
+    public let ungueltig: Int
+
+    public init(zeilen: Int, uebernommen: Int, schonBewertet: Int, nichtDa: Int, alsWunsch: Int, ungueltig: Int) {
+        self.zeilen = zeilen
+        self.uebernommen = uebernommen
+        self.schonBewertet = schonBewertet
+        self.nichtDa = nichtDa
+        self.alsWunsch = alsWunsch
+        self.ungueltig = ungueltig
     }
 }

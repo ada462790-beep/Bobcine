@@ -23,6 +23,8 @@ let suchPlatzhalter: LocalizedStringKey = "Titel, Schauspieler, Genre, Jahr …"
 struct SuchErgebnisse: View {
     @Environment(Session.self) private var session
     let query: String
+    /// „Meintest du …?" setzt die Eingabe neu.
+    var neueSuche: ((String) -> Void)? = nil
 
     @State private var ergebnis: Suchergebnis?
     @State private var loading = false
@@ -65,12 +67,32 @@ struct SuchErgebnisse: View {
                         .padding(.horizontal, 20)
                     }
                 }
+                // Kein genauer Treffer, aber ein naher: der Server hat mit
+                // der nächsten Schreibweise gesucht und sagt, mit welcher.
+                if let meintest = ergebnis.meintestText {
+                    HStack(spacing: 4) {
+                        Text("Meintest du")
+                        Button {
+                            neueSuche?(meintest)
+                        } label: {
+                            Text(verbatim: "„\(meintest)“?")
+                        }
+                        .buttonStyle(.plain)
+                        .foregroundStyle(Theme.accent)
+                        .disabled(neueSuche == nil)
+                    }
+                    .font(.body)
+                    .padding(.horizontal, 20)
+                }
                 if !ergebnis.items.isEmpty {
                     Text(ergebnis.trefferzeile)
                         .font(.subheadline).foregroundStyle(Theme.label2)
                         .padding(.horizontal, 20)
                     PosterRaster(items: ergebnis.items)
                         .padding(.horizontal, 20)
+                    folgenReihe(ergebnis.folgen ?? [])
+                } else if !(ergebnis.folgen ?? []).isEmpty {
+                    folgenReihe(ergebnis.folgen ?? [])
                 } else if !ergebnis.leer {
                     Text(ergebnis.deutung?.gedeutet == true
                          ? "Kein Titel passt genau — gesucht wurde \(ergebnis.deutung?.beschreibung ?? "")."
@@ -102,14 +124,33 @@ struct SuchErgebnisse: View {
         }
     }
 
+    /// Folgen, deren Titel passt — als breite Karten; ein Tipp spielt ab.
+    @ViewBuilder
+    private func folgenReihe(_ folgen: [Item]) -> some View {
+        if !folgen.isEmpty {
+            VStack(alignment: .leading, spacing: 12) {
+                Text("Folgen").font(.title3.weight(.semibold)).padding(.horizontal, 20)
+                ScrollView(.horizontal, showsIndicators: false) {
+                    LazyHStack(alignment: .top, spacing: Theme.railSpacing) {
+                        ForEach(folgen) { folge in
+                            WeiterKarte(item: folge, breit: true)
+                        }
+                    }
+                    .padding(.horizontal, 20)
+                }
+            }
+            .padding(.top, 8)
+        }
+    }
+
     /// Nichts gefunden: der Wunsch ist nur einen Tipp entfernt — wie im
     /// Browser geht er gleich an den Besitzer, ohne Umweg.
     private var nichtsGefunden: some View {
         let eingabe = query.trimmingCharacters(in: .whitespacesAndNewlines)
         return VStack(alignment: .leading, spacing: 10) {
-            Text("Nichts gefunden für „\(eingabe)“.")
-                .font(.body)
-            Text("Du kannst dir den Titel wünschen — der Besitzer sieht den Wunsch und sonst nichts.")
+            Text("Keine Treffer für „\(eingabe)“")
+                .font(.title3.weight(.semibold))
+            Text("Prüf die Schreibweise oder versuch es mit einem anderen Wort.")
                 .font(.callout).foregroundStyle(Theme.label2)
             if gewuenscht == eingabe, let wunschMeldung {
                 Label(wunschMeldung, systemImage: "checkmark.circle.fill")
@@ -118,6 +159,8 @@ struct SuchErgebnisse: View {
                 Button("„\(eingabe)“ wünschen") { Task { await wuenschen(eingabe) } }
                     .buttonStyle(PrimaryButtonStyle())
             }
+            Text("Der Besitzer sieht den Wunsch und sonst nichts.")
+                .font(.caption).foregroundStyle(Theme.label2)
             if let wunschFehler {
                 Text(wunschFehler).font(.caption).foregroundStyle(Theme.bad)
             }
@@ -250,7 +293,11 @@ struct PersonView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
-                if let info { kopf(info) }
+                if let info {
+                    kopf(info)
+                } else if !loading {
+                    foto.padding(.horizontal, 20)
+                }
                 if !weitere.isEmpty {
                     Text("In der Mediathek")
                         .font(.title3.weight(.semibold))
@@ -341,7 +388,27 @@ struct PersonView: View {
             Artwork(url: bild, title: "", corner: 16)
                 .frame(width: 150, height: 200)
                 .accessibilityHidden(true)
+        } else {
+            // Ohne Bild ein Kreis mit Initialen — wie bei der Besetzung und
+            // im Browser („Leonardo DiCaprio" → „LD").
+            ZStack {
+                Circle().fill(Theme.fill)
+                Text(verbatim: Self.initialen(name))
+                    .font(.system(size: 44, weight: .medium))
+                    .foregroundStyle(Theme.label2)
+            }
+            .frame(width: 120, height: 120)
+            .accessibilityHidden(true)
         }
+    }
+
+    /// „Leonardo DiCaprio" → „LD", „Cher" → „C".
+    static func initialen(_ name: String) -> String {
+        let worte = name.split(whereSeparator: { $0.isWhitespace })
+        guard let erstes = worte.first?.first else { return "?" }
+        var text = String(erstes)
+        if worte.count > 1, let letztes = worte.last?.first { text.append(letztes) }
+        return text.uppercased()
     }
 
     private func angaben(_ info: PersonInfo) -> some View {
@@ -524,15 +591,21 @@ struct SuchenView: View {
     var body: some View {
         ScrollView {
             if sucht {
-                SuchErgebnisse(query: search)
+                SuchErgebnisse(query: search, neueSuche: { search = $0 })
             } else {
-                VStack(alignment: .leading, spacing: 10) {
-                    Text("Tippe los — auch „Komödie 2019“, „Filme mit Tom Hanks“ oder „Thriller 80er“.")
-                        .font(.callout).foregroundStyle(Theme.label2)
+                // Wie im Browser: „Wonach suchst du?" mit Beispielen,
+                // darunter „Sitzung beitreten".
+                VStack(spacing: 18) {
+                    ContentUnavailableView {
+                        Label("Wonach suchst du?", systemImage: "magnifyingglass")
+                    } description: {
+                        Text("Titel, Schauspieler, Genre oder Jahr — auch „Komödie 2019“, „Filme mit Tom Hanks“ oder „Thriller 80er“.")
+                    }
                     // Gemeinsam schauen: mit dem Code eines anderen Geräts (Zusammen.swift).
-                    ZusammenBeitretenKnopf().padding(.top, 10)
+                    ZusammenBeitretenKnopf()
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
+                .frame(maxWidth: .infinity)
+                .padding(.top, 40)
                 .padding(20)
             }
         }

@@ -23,9 +23,38 @@ struct CollectionsView: View {
     @State private var zeigtSammlungen = false
     @State private var loading = true
     @State private var error: String?
+    /// Suchen, filtern, sortieren — wie im Browser (reihenWerkzeug). Die
+    /// Sortierung gilt je Gerät, Suche und Filter nur, solange die Seite offen ist.
+    @State private var suche = ""
+    @State private var filter: ReihenAuswahl.Filter = .alle
+    @AppStorage(ReihenAuswahl.sortSchluessel) private var sortGemerkt = ""
 
     private var columns: [GridItem] {
         [GridItem(.adaptive(minimum: Theme.posterWidth, maximum: 220), spacing: 18)]
+    }
+
+    private var sortierung: ReihenAuswahl.Sortierung {
+        let s = ReihenAuswahl.sortierung(sortGemerkt)
+        // „Unvollständig zuerst" gibt es bei Sammlungen nicht.
+        return zeigtSammlungen && s == .offen ? .name : s
+    }
+
+    private var auswahl: [Reihe] {
+        ReihenAuswahl.auswahl(reihen, suche: suche, filter: filter, sortierung: sortierung)
+    }
+
+    /// Sammlungen: dieselbe Suche über Name und Titel, sortiert nach Name.
+    private var sammlungAuswahl: [Sammlung] {
+        let worte = suche.lowercased().split(whereSeparator: { $0.isWhitespace }).map(String.init)
+        let passend = sammlungen.filter { x in
+            guard !worte.isEmpty else { return true }
+            let heu = ([x.name] + x.items.map(\.title)).joined(separator: " ").lowercased()
+            return worte.allSatisfy { heu.contains($0) }
+        }
+        switch sortierung {
+        case .anzahl: return passend.sorted { $0.anzahl > $1.anzahl }
+        default: return passend.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+        }
     }
 
     var body: some View {
@@ -41,10 +70,24 @@ struct CollectionsView: View {
                     .frame(maxWidth: 360)
                 }
                 if zeigtSammlungen {
-                    SammlungenRaster(sammlungen: sammlungen)
+                    SammlungenRaster(sammlungen: sammlungAuswahl)
                 } else {
+                    if !reihen.isEmpty {
+                        Text("\(reihen.count) Reihen · Bobcine stellt sie selbst zusammen")
+                            .font(.subheadline).foregroundStyle(Theme.label2)
+                    }
+                    // Den Filter gibt es nur, wenn der Server für mindestens
+                    // eine Reihe sagen kann, ob sie vollständig ist.
+                    if ReihenAuswahl.mitStand(reihen) {
+                        Picker("Filmreihen filtern", selection: $filter) {
+                            ForEach(ReihenAuswahl.Filter.allCases) { f in Text(f.name).tag(f) }
+                        }
+                        .pickerStyle(.segmented)
+                        .labelsHidden()
+                        .frame(maxWidth: 420)
+                    }
                     LazyVGrid(columns: columns, spacing: 24) {
-                        ForEach(reihen) { reihe in
+                        ForEach(auswahl) { reihe in
                             NavigationLink {
                                 CollectionView(reiheId: reihe.id, name: reihe.name)
                             } label: {
@@ -52,6 +95,10 @@ struct CollectionsView: View {
                             }
                             .buttonStyle(.plain)
                         }
+                    }
+                    if !reihen.isEmpty && auswahl.isEmpty {
+                        Text(nichtsText)
+                            .font(.callout).foregroundStyle(Theme.label2)
                     }
                 }
             }
@@ -61,15 +108,44 @@ struct CollectionsView: View {
             if !loading && error == nil && reihen.isEmpty && sammlungen.isEmpty {
                 ContentUnavailableView("Noch keine Filmreihen",
                     systemImage: "square.stack",
-                    description: Text("Sobald zwei Filme einer Reihe in der Mediathek liegen, erscheinen sie hier."))
+                    description: Text("Bobcine erkennt sie von selbst, sobald zwei Filme einer Reihe da sind — am Titel („Teil 2“, „II“, „Der Herr der Ringe: …“) oder, mit TMDb-Schlüssel, sicher über TMDb."))
             } else {
                 Loading(loading: loading, error: error, retry: load)
+            }
+        }
+        .searchable(text: $suche, prompt: zeigtSammlungen ? Text("Sammlungen durchsuchen") : Text("Filmreihen durchsuchen"))
+        .toolbar {
+            if reihen.count + sammlungen.count > 1 {
+                ToolbarItem(placement: .primaryAction) { sortMenue }
             }
         }
         .navigationTitle(zeigtSammlungen ? String(localized: "Sammlungen", bundle: .bobcine, locale: .bobcine)
                                          : String(localized: "Filmreihen", bundle: .bobcine, locale: .bobcine))
         .task { await load() }
         .refreshable { await load() }
+    }
+
+    /// „Nichts passt zu „…“." oder was der Filter ausschliesst.
+    private var nichtsText: String {
+        let q = suche.trimmingCharacters(in: .whitespaces)
+        if !q.isEmpty { return String(localized: "Nichts passt zu „\(q)“.", bundle: .bobcine, locale: .bobcine) }
+        if filter == .offen { return String(localized: "Keine unvollständigen Reihen.", bundle: .bobcine, locale: .bobcine) }
+        return String(localized: "Keine vollständigen Reihen.", bundle: .bobcine, locale: .bobcine)
+    }
+
+    private var sortMenue: some View {
+        Menu {
+            Picker("Sortieren", selection: Binding(get: { sortierung }, set: { sortGemerkt = $0.rawValue })) {
+                ForEach(sortierungen) { s in Text(s.name).tag(s) }
+            }
+            .pickerStyle(.inline)
+        } label: {
+            Label("Sortieren", systemImage: "arrow.up.arrow.down")
+        }
+    }
+
+    private var sortierungen: [ReihenAuswahl.Sortierung] {
+        zeigtSammlungen ? [.name, .anzahl] : ReihenAuswahl.Sortierung.allCases
     }
 
     private func load() async {
@@ -95,8 +171,17 @@ struct CollectionCard: View {
         VStack(alignment: .leading, spacing: 9) {
             Artwork(url: url, title: reihe.name)
                 .frame(width: Theme.posterWidth, height: Theme.posterWidth / Theme.posterRatio)
-            Text(reihe.name).font(.subheadline).lineLimit(1)
-            Text(reihe.anzahlText).font(.caption).foregroundStyle(Theme.label2).lineLimit(1)
+                // Die feine Linie zeigt, wie viel der Reihe da ist — nur,
+                // wenn etwas fehlt (wie im Browser).
+                .overlay(alignment: .bottom) {
+                    if reihe.stand.fehlt > 0 {
+                        ProgressStripe(percent: reihe.stand.anteil * 100)
+                    }
+                }
+            Text(reihe.name).font(.subheadline).lineLimit(2, reservesSpace: true)
+            Text(reihe.anzahlText).font(.caption)
+                .foregroundStyle(reihe.stand.bekannt && reihe.stand.fehlt == 0 ? Theme.good : Theme.label2)
+                .lineLimit(1)
         }
         .frame(width: Theme.posterWidth, alignment: .leading)
         .task(id: reihe.id) {
