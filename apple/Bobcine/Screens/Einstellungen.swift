@@ -20,7 +20,7 @@ import UIKit
 
 /// Ein Bereich der Einstellungen.
 enum EinstellungsBereich: String, CaseIterable, Identifiable, Hashable {
-    case wiedergabe, darstellung, profil, privat, bewertungen, geraete, ueber
+    case wiedergabe, darstellung, profil, privat, geraete, ueber
 
     var id: String { rawValue }
 
@@ -30,7 +30,6 @@ enum EinstellungsBereich: String, CaseIterable, Identifiable, Hashable {
         case .darstellung: "Darstellung"
         case .profil: "Profil"
         case .privat: "Privatsphäre"
-        case .bewertungen: "Bewertungen"
         case .geraete: "Geräte"
         case .ueber: "Über Bobcine"
         }
@@ -43,7 +42,6 @@ enum EinstellungsBereich: String, CaseIterable, Identifiable, Hashable {
         case .darstellung: "Hell oder dunkel, Sprache"
         case .profil: "Bild, PIN"
         case .privat: "Bewertungen, Verlauf"
-        case .bewertungen: "IMDb, TMDb, Trakt"
         case .geraete: "Fernseher anmelden, abmelden"
         case .ueber: "Fassung, Lizenz, Datenquellen"
         }
@@ -55,7 +53,6 @@ enum EinstellungsBereich: String, CaseIterable, Identifiable, Hashable {
         case .darstellung: "circle.lefthalf.filled"
         case .profil: "person.crop.circle"
         case .privat: "hand.raised"
-        case .bewertungen: "star"
         case .geraete: "tv"
         case .ueber: "info.circle"
         }
@@ -96,7 +93,6 @@ struct EinstellungsSeite: View {
             case .darstellung: EinstDarstellung()
             case .profil: EinstProfil()
             case .privat: EinstPrivat()
-            case .bewertungen: EinstBewertungen()
             case .geraete: EinstGeraete()
             case .ueber: EinstUeber()
             }
@@ -398,6 +394,10 @@ struct EinstPrivat: View {
                 }
             }
 
+            // Bewertungen von IMDb übernehmen, mit TMDb und Trakt abgleichen —
+            // im Browser in demselben Bereich.
+            BewertungenAbschnitt()
+
             Section {
                 Button("Verlauf löschen", role: .destructive) { verlaufFrage = true }
                 if let meldung {
@@ -555,13 +555,12 @@ struct EinstUeber: View {
 
 /// Ich › Bewertungen: von IMDb übernehmen, mit TMDb und Trakt abgleichen —
 /// wie im Browser (bewertungen.js). Kinderprofile sehen nur den Import.
-struct EinstBewertungen: View {
+struct BewertungenAbschnitt: View {
     @Environment(Session.self) private var session
 
     private var kind: Bool { session.me?.account.isKid == true }
 
     var body: some View {
-        List {
             Section {
                 NavigationLink { ImdbImportView() } label: {
                     zeile(Text("Bewertungen von IMDb übernehmen"), Text("Export „Your Ratings“ als CSV-Datei"))
@@ -580,8 +579,9 @@ struct EinstBewertungen: View {
                 } else {
                     Text("Bewertet wird von 1 bis 10, wie bei IMDb. TMDb und Trakt verbindest nur du selbst; die Verwaltung sieht höchstens, dass dein Profil verbunden ist.")
                 }
+            } header: {
+                Text("Bewertungen")
             }
-        }
     }
 
     private func zeile(_ titel: Text, _ unter: Text) -> some View {

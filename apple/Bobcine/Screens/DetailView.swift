@@ -201,8 +201,12 @@ struct DetailView: View {
                 Text(verbatim: "\(teil) · \(reihe.name)")
                     .font(.subheadline).foregroundStyle(.white.opacity(0.72))
             }
-            TechnikZeile(abzeichen: Technik.zeile(item: item, file: detail.playable, plan: plan,
-                                                        fassungen: Fassungen.liste(detail.files)))
+            // Ob dieses Gerät direkt abspielt, steht leise unter „Technische
+            // Angaben" — als Abzeichen oben wirkte „Wird umgewandelt" wie ein
+            // Mangel (wie im Browser).
+            TechnikZeile(abzeichen: Technik.zeile(item: item, file: detail.playable, plan: nil,
+                                                        fassungen: Fassungen.liste(detail.files),
+                                                        ausgeschrieben: true))
                 .padding(.top, 2)
             actions(item, detail)
         }
@@ -230,7 +234,7 @@ struct DetailView: View {
     private func metaLine(_ item: Item) -> String {
         var parts: [String] = []
         if let jahr = item.jahresText { parts.append(jahr) }
-        if let age = item.ageYears { parts.append(String(localized: "ab \(age)", bundle: .bobcine, locale: .bobcine)) }
+        // Die Freigabe steht vorn bei den Abzeichen (Technik.zeile), wie im Browser.
         if let ms = item.runtimeMs, ms > 0 { parts.append(Item.duration(ms: ms)) }
         if let genres = item.genres, !genres.isEmpty { parts.append(genres.joined(separator: " · ")) }
         return parts.joined(separator: " · ")
@@ -415,6 +419,21 @@ struct DetailView: View {
             if !detail.files.isEmpty {
                 TechnischeAngaben(dateien: detail.files, plan: plan, offen: session.verwaltungHier)
             }
+
+            // Links auf die Seite des Titels (IMDb, TMDb, Trakt) — nur https.
+            if !links(detail).isEmpty {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("Links").font(.headline)
+                    HStack(spacing: 16) {
+                        ForEach(links(detail), id: \.url) { l in
+                            if let adresse = l.adresse {
+                                Link(destination: adresse) { Text(verbatim: l.name) }
+                                    .tint(Theme.accent)
+                            }
+                        }
+                    }
+                }
+            }
         }
         .padding(22)
     }
@@ -577,6 +596,10 @@ struct DetailView: View {
         }
     }
     #endif
+
+    private func links(_ detail: ItemDetail) -> [TitelLink] {
+        (detail.links ?? []).filter { $0.adresse != nil }
+    }
 
     // MARK: - Laden und Ändern
 
@@ -1027,6 +1050,8 @@ struct RatingBar: View {
                     Button("Löschen") { Task { await rate(0) } }
                         .font(.caption).foregroundStyle(Theme.label2).buttonStyle(.plain)
                 }
+            } else {
+                Text("Noch nicht bewertet").font(.subheadline).foregroundStyle(Theme.label2)
             }
             if imHaushalt {
                 Text("Im Haushalt sichtbar, mit deinem Namen – abschalten unter „Ich“ › Privatsphäre.")

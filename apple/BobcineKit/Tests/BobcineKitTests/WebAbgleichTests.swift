@@ -24,8 +24,9 @@ final class WebAbgleichTests: XCTestCase {
         super.tearDown()
     }
 
-    private func item(_ id: String, kind: String = "movie", _ zusatz: String = "") throws -> Item {
-        let json = #"{"id":"\#(id)","libraryId":"lib_1","kind":"\#(kind)","title":"Titel \#(id)","matchState":"matched","addedAt":"2026-10-23T13:35:52+02:00"\#(zusatz)}"#
+    private func item(_ id: String, kind: String = "movie", titel: String? = nil, _ zusatz: String = "") throws -> Item {
+        let name = titel ?? "Titel \(id)"
+        let json = #"{"id":"\#(id)","libraryId":"lib_1","kind":"\#(kind)","title":"\#(name)","matchState":"matched","addedAt":"2026-10-23T13:35:52+02:00"\#(zusatz)}"#
         return try JSONDecoder.bobcine.decode(Item.self, from: Data(json.utf8))
     }
 
@@ -44,8 +45,8 @@ final class WebAbgleichTests: XCTestCase {
     // MARK: - Weiterschauen
 
     func testFolgeZeigtSerieUndPosterDerSerie() throws {
-        let folge = try item("e1", kind: "episode",
-            #","title":"Pilot","seasonNo":1,"episodeNo":6,"seriesId":"s1","seriesTitle":"Breaking Bad","seriesPoster":"/api/v1/art/s1/poster?v=3","resumeMs":754000"#)
+        let folge = try item("e1", kind: "episode", titel: "Pilot",
+            #","seasonNo":1,"episodeNo":6,"seriesId":"s1","seriesTitle":"Breaking Bad","seriesPoster":"/api/v1/art/s1/poster?v=3","resumeMs":754000"#)
         XCTAssertEqual(Weiterschauen.oben(folge), "Breaking Bad")
         XCTAssertEqual(Weiterschauen.unten(folge), "S1 F6 · Pilot · Weiter bei 12:34")
         XCTAssertEqual(Weiterschauen.titelseite(folge), "s1", "das Info-Symbol führt zur Serie")
@@ -53,8 +54,8 @@ final class WebAbgleichTests: XCTestCase {
     }
 
     func testNaechsteFolgeStattStelle() throws {
-        let folge = try item("e2", kind: "episode",
-            #","title":"Gift","seasonNo":2,"episodeNo":1,"seriesTitle":"Breaking Bad","naechsteFolge":true,"resumeMs":0"#)
+        let folge = try item("e2", kind: "episode", titel: "Gift",
+            #","seasonNo":2,"episodeNo":1,"seriesTitle":"Breaking Bad","naechsteFolge":true,"resumeMs":0"#)
         XCTAssertEqual(Weiterschauen.unten(folge), "S2 F1 · Gift · Nächste Folge")
     }
 
@@ -134,6 +135,34 @@ final class WebAbgleichTests: XCTestCase {
         let spur = try JSONDecoder.bobcine.decode(Track.self, from: Data(
             #"{"index":2,"kind":"audio","codec":"ac3","language":"und","channels":6,"forced":true,"title":"Kommentar"}"#.utf8))
         XCTAssertEqual(Medieninfo.spur(spur), "Dolby Digital · 5.1 · erzwungen · „Kommentar“")
+    }
+
+    /// Auf der Titelseite wie im Browser: „ab 12" vorn, Sprachen ausgeschrieben,
+    /// mehr als drei als Anzahl; ohne Datei bleibt die Freigabe allein.
+    func testTechnikAusgeschrieben() throws {
+        let film = try item("m", #","qualitaet":"HD","ageYears":12"#)
+        let datei = try JSONDecoder.bobcine.decode(MediaFile.self, from: Data("""
+        {"id":"f1","itemId":"m","path":"/m/a.mkv","sizeBytes":1,"partNo":1,"height":1080,
+         "tracks":[{"index":1,"kind":"audio","language":"en","channels":2},
+                   {"index":2,"kind":"subtitle","language":"de"},
+                   {"index":3,"kind":"subtitle","language":"en"}]}
+        """.utf8))
+        let zeile = Technik.zeile(item: film, file: datei, plan: nil, ausgeschrieben: true)
+        XCTAssertEqual(zeile.first, Technik.Abzeichen("ab 12", art: .alter))
+        XCTAssertEqual(zeile.map(\.text), ["ab 12", "HD", "Stereo", "Englisch", "Untertitel Deutsch · Englisch"])
+        // Ohne den Schalter bleibt alles wie bisher (Apple TV).
+        XCTAssertEqual(Technik.zeile(item: film, file: datei, plan: nil).map(\.text),
+                       ["HD", "Stereo", "EN", "Untertitel DE · EN"])
+        let nurAlter = try item("n", #","ageYears":6"#)
+        XCTAssertEqual(Technik.zeile(item: nurAlter, file: nil, plan: nil, ausgeschrieben: true).map(\.text), ["ab 6"])
+
+        let viele = try JSONDecoder.bobcine.decode(MediaFile.self, from: Data("""
+        {"id":"f2","itemId":"m","path":"/m/b.mkv","sizeBytes":1,"partNo":1,"height":1080,
+         "tracks":[{"index":1,"kind":"audio","language":"de"},{"index":2,"kind":"audio","language":"en"},
+                   {"index":3,"kind":"audio","language":"fr"},{"index":4,"kind":"audio","language":"it"}]}
+        """.utf8))
+        XCTAssertTrue(Technik.zeile(item: film, file: viele, plan: nil, ausgeschrieben: true)
+                        .map(\.text).contains("4 Sprachen"))
     }
 
     // MARK: - Knopf einer Serie, Folgen

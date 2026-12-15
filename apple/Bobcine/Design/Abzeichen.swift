@@ -113,6 +113,7 @@ struct TechnikZeile: View {
         switch art {
         case .gut: Theme.good.opacity(0.16)
         case .blau: Theme.accent.opacity(0.18)
+        case .alter: Color.white.opacity(0.2)
         default: .clear
         }
     }

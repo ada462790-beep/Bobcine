@@ -17,7 +17,8 @@ public enum Technik {
     /// Ein Abzeichen. `art` färbt: gewöhnlich umrandet, „gut" grün für
     /// direkt abspielbar, „blau" für umgewandelt.
     public struct Abzeichen: Hashable, Sendable, Identifiable {
-        public enum Art: Hashable, Sendable { case normal, untertitel, gut, blau }
+        /// `alter`: die Altersfreigabe, gefüllt statt umrandet (wie im Browser).
+        public enum Art: Hashable, Sendable { case normal, untertitel, gut, blau, alter }
         public let text: String
         public let art: Art
         public var id: String { text }
@@ -74,10 +75,25 @@ public enum Technik {
     /// `fassungen`: alle Fassungen des Titels (`Fassungen.liste`). Liegt
     /// ein Film als zwei Dateien vor — eine deutsche, eine englische —,
     /// stehen beide Sprachen da, nicht nur die der ersten Datei.
+    ///
+    /// `ausgeschrieben`: wie im Browser auf der Titelseite — die Freigabe
+    /// („ab 12") vorn als eigenes Abzeichen, Sprachen ausgeschrieben
+    /// („Englisch" statt „EN"), mehr als drei als „4 Sprachen".
     public static func zeile(item: Item, file: MediaFile?, plan: PlaybackPlan?,
-                             fassungen: [MediaFile] = []) -> [Abzeichen] {
-        if file == nil && (item.qualitaet ?? "").isEmpty { return [] }
-        var out: [Abzeichen] = []
+                             fassungen: [MediaFile] = [], ausgeschrieben: Bool = false) -> [Abzeichen] {
+        var alter: [Abzeichen] = []
+        if ausgeschrieben, let jahre = item.ageYears {
+            alter.append(Abzeichen(String(localized: "ab \(jahre)", bundle: .bobcineKit, locale: .bobcine), art: .alter))
+        }
+        if file == nil && (item.qualitaet ?? "").isEmpty { return alter }
+        var out: [Abzeichen] = alter
+        func namen(_ kuerzel: [String]) -> [String] {
+            guard ausgeschrieben else { return kuerzel }
+            if kuerzel.count > 3 {
+                return [String(localized: "\(kuerzel.count) Sprachen", bundle: .bobcineKit, locale: .bobcine)]
+            }
+            return kuerzel.map { Medieninfo.sprachName($0.lowercased()) ?? $0 }
+        }
 
         let q = item.qualitaet.flatMap { $0.isEmpty ? nil : $0 } ?? qualitaet(hoehe: file?.height)
         if let q { out.append(Abzeichen(q)) }
@@ -94,11 +110,11 @@ public enum Technik {
                 tonSprachen.append(kurz)
             }
         }
-        if !tonSprachen.isEmpty { out.append(Abzeichen(tonSprachen.joined(separator: " · "))) }
+        if !tonSprachen.isEmpty { out.append(Abzeichen(namen(tonSprachen).joined(separator: " · "))) }
 
         let text = file?.textspuren ?? []
         if !text.isEmpty {
-            let ut = sprachen(text)
+            let ut = namen(sprachen(text))
             out.append(Abzeichen(ut.isEmpty ? String(localized: "Untertitel", bundle: .bobcineKit, locale: .bobcine)
                                              : String(localized: "Untertitel \(ut.joined(separator: " · "))", bundle: .bobcineKit, locale: .bobcine),
                                  art: .untertitel))

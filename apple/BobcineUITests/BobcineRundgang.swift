@@ -140,7 +140,9 @@ final class BobcineRundgang: Rundgang {
             // es eine Ebene tiefer, zu „Profil schützen".
             // Die Einstellungen stehen in Bereichen, wie im Browser.
             if schritt("einstellungen-wiedergabe", "^(Wiedergabe|Playback), .*") { zurueck() }
-            if schritt("einstellungen-bewertungen", "^(Bewertungen|Ratings), IMDb.*") {
+            if schritt("einstellungen-privat", "^(Privatsphäre|Privacy), .*") {
+                nachUnten()
+                foto("einstellungen-privat-unten")
                 if schritt("bewertungen-tmdb", "^(Mit TMDb abgleichen|Sync with TMDb).*", warten: 4) { zurueck() }
                 zurueck()
             }
