@@ -467,7 +467,7 @@ func (s *Server) mkvArbeiter(ctx context.Context) {
 		}
 		if a.auto && erg.ergebnis != "fertig" {
 			// Nicht nach jedem Durchlauf wieder versuchen (vob_auto.go).
-			vobAutoNichtMehr(a.FileID, a.pfad)
+			s.vobAutoNichtMehr(a.FileID, a.pfad)
 		}
 		l.setzen(func(l *mkvLauf) {
 			l.ergebnis[a.FileID] = erg

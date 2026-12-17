@@ -155,6 +155,26 @@ func TestVOBAutoUmpacken(t *testing.T) {
 	if n := h.api.vobAutoEinreihen(ctx, ""); n != 0 {
 		t.Errorf("gescheiterte Datei erneut eingereiht (%d)", n)
 	}
+	// Das Gedächtnis steht in der Datenbank und überdauert so einen
+	// Neustart (früher nach jedem Update alles wieder von vorn) …
+	if v := h.st.Setting(ctx, einstVOBAutoAus, ""); !strings.Contains(v, kaputtID) {
+		t.Errorf("gescheiterte Datei nicht dauerhaft vermerkt: %q", v)
+	}
+	// … gilt aber nur für dieselbe Fassung: Wird die Datei ersetzt, kommt
+	// sie wieder dran.
+	if f, err := os.OpenFile(kaputt, os.O_APPEND|os.O_WRONLY, 0); err == nil {
+		_, _ = f.WriteString("neu")
+		_ = f.Close()
+	}
+	if n := h.api.vobAutoEinreihen(ctx, ""); n != 1 {
+		t.Errorf("ersetzte Datei nicht wieder eingereiht (%d)", n)
+	}
+	if z := mkvWarten(t, h, kaputtID); z.Ergebnis != "fehler" {
+		t.Fatalf("Kaputt (ersetzt): %+v", z)
+	}
+	if n := h.api.vobAutoEinreihen(ctx, ""); n != 0 {
+		t.Errorf("ersetzte, wieder gescheiterte Datei erneut eingereiht (%d)", n)
+	}
 
 	// Ausschalten: nichts mehr.
 	umwandlungLesen(t, h, "PUT", `{"vobAutoUmpacken":false}`)

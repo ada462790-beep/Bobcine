@@ -252,6 +252,7 @@ func run(o Optionen, log *slog.Logger) error {
 	}()
 	// Die Datenbank im Arbeitsspeicher halten, ohne die schlafenden
 	// Platten zu wecken (store/seiten_halten.go).
+	st.PlattenWachVon(stream.PlattenWach)
 	go st.SeitenHalten(grund)
 	// Und ab dann hält der Hausmeister die Bibliotheken aktuell.
 	go srv.Hausmeister(grund)

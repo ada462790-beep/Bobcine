@@ -21,6 +21,7 @@ package api
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"os"
 	"sync"
@@ -43,13 +44,45 @@ func (s *Server) vobOriginalBehalten(ctx context.Context) bool {
 	return s.st.Setting(ctx, einstVOBBehalten, "1") != "0"
 }
 
-// vobAutoAus: Dateien, deren automatisches Umpacken scheiterte oder
-// abgebrochen wurde — sie werden bis zum nächsten Start nicht wieder
-// eingereiht, sonst versuchte es jeder Durchlauf von neuem. Von Hand
-// (Aufräumen › Ältere Dateiformate) geht es weiterhin.
-var vobAutoAus sync.Map // Datei-Kennung → Pfad
+// einstVOBAutoAus: Dateien, deren automatisches Umpacken scheiterte oder
+// abgebrochen wurde — als JSON {Datei-Kennung: Fassung}. Sie werden nicht
+// wieder eingereiht, solange die Datei dieselbe ist (Pfad, Grösse,
+// Änderungszeit), sonst versuchte es jeder Durchlauf von neuem. Früher galt
+// das nur bis zum nächsten Start: Nach jedem Update las die NAS dieselben
+// Dutzend gescheiterten VOBs wieder stundenlang ganz durch — und schob
+// dabei die Datenbank aus dem Speicher. Von Hand (Aufräumen › Ältere
+// Dateiformate) geht es weiterhin.
+const einstVOBAutoAus = "aufraeumen.vob_auto_aus"
 
-func vobAutoNichtMehr(fileID, pfad string) { vobAutoAus.Store(fileID, pfad) }
+var vobAutoAusMu sync.Mutex
+
+// vobFassung: woran Bobcine erkennt, dass eine Datei noch dieselbe ist.
+func vobFassung(pfad string) string {
+	info, err := os.Stat(pfad)
+	if err != nil {
+		return pfad
+	}
+	return fmt.Sprintf("%s|%d|%d", pfad, info.Size(), info.ModTime().Unix())
+}
+
+func (s *Server) vobAutoAusLesen(ctx context.Context) map[string]string {
+	m := map[string]string{}
+	_ = json.Unmarshal([]byte(s.st.Setting(ctx, einstVOBAutoAus, "{}")), &m)
+	return m
+}
+
+// vobAutoNichtMehr merkt sich eine Datei, deren automatisches Umpacken
+// nicht klappte — auch über einen Neustart hinweg.
+func (s *Server) vobAutoNichtMehr(fileID, pfad string) {
+	vobAutoAusMu.Lock()
+	defer vobAutoAusMu.Unlock()
+	ctx := s.hintergrund()
+	m := s.vobAutoAusLesen(ctx)
+	m[fileID] = vobFassung(pfad)
+	if b, err := json.Marshal(m); err == nil {
+		_ = s.st.SetSetting(ctx, einstVOBAutoAus, string(b))
+	}
+}
 
 // vobAutoEinreihen reiht die einzelnen .vob-Dateien einer Bibliothek
 // (libID "" = aller) ein, wenn die Einstellung an ist. Zurück kommt, wie
@@ -62,6 +95,9 @@ func (s *Server) vobAutoEinreihen(ctx context.Context, libID string) int {
 	if err != nil {
 		return 0
 	}
+	vobAutoAusMu.Lock()
+	aus := s.vobAutoAusLesen(ctx)
+	vobAutoAusMu.Unlock()
 	auswahl := alle[:0]
 	for _, d := range alle {
 		if libID != "" && d.LibraryID != libID {
@@ -70,7 +106,7 @@ func (s *Server) vobAutoEinreihen(ctx context.Context, libID string) int {
 		if d.Kind != "movie" && d.Kind != "episode" {
 			continue
 		}
-		if p, ok := vobAutoAus.Load(d.FileID); ok && p == d.Pfad {
+		if f, ok := aus[d.FileID]; ok && f == vobFassung(d.Pfad) {
 			continue
 		}
 		if scan.InDatenordner(d.Pfad) || scan.DVDTeil(d.Pfad) {

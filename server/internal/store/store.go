@@ -84,6 +84,9 @@ type Store struct {
 	// pfad: die Datenbankdatei — fürs Vorladen und Im-Speicher-Halten
 	// (seiten_halten.go).
 	pfad string
+	// plattenWach: läuft gerade Hintergrundarbeit auf den Platten?
+	// (seiten_halten.go, PlattenWachVon)
+	plattenWach func() bool
 }
 
 // Open legt die Datenbank an oder öffnet sie und bringt das Schema auf Stand.

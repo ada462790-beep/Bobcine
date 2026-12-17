@@ -12,18 +12,39 @@ package store
 // Nach dem Start liegt nichts davon im Speicher, nach ein paar Stunden
 // Ruhe oft auch nicht mehr (die NAS braucht ihn für anderes). Dann liest
 // die erste Seite jeden Indexblock einzeln von der Platte. Vorgewärmt wird
-// nur beim Start und beim ersten Zugriff nach langer Ruhe, nie von selbst
-// in Abständen: Im Leerlauf sollen die Platten schlafen dürfen. Was im
-// Speicher liegt, hält seiten_halten.go dort — ohne je die Platte zu lesen.
+// beim Start, beim ersten Zugriff nach langer Ruhe und bei jedem Zugriff,
+// vor dem ein guter Teil der Datei aus dem Speicher verdrängt wurde — nie
+// von selbst in Abständen: Im Leerlauf sollen die Platten schlafen dürfen.
+// Was im Speicher liegt, hält seiten_halten.go dort — ohne je die Platte zu
+// lesen.
+//
+// Verdrängt wird nicht nur in der Ruhe: Läuft im Hintergrund etwas, das
+// Gigabytes liest (VOB umpacken, Neu kodieren, der nächtliche Durchlauf),
+// schiebt es die Datenbank aus dem Speicher, obwohl ständig Anfragen
+// kommen. Darum fragt Zugriff höchstens einmal je Minute das System, wie
+// viel noch da ist (mincore, ohne die Platte zu lesen). Fehlt ein guter
+// Teil, liest Bobcine die Datei am Stück — und lässt die Anfrage so lange
+// warten (höchstens wartenHoechstens): Am Stück dauern 160 MB ein, zwei
+// Sekunden, Seite für Seite verstreut 10 bis 20.
 
 import (
 	"context"
+	"fmt"
+	"os"
 	"sync/atomic"
 	"time"
 )
 
-// ruheAb: so lange ohne Anfrage gilt als Ruhe.
-const ruheAb = 30 * time.Minute
+const (
+	// ruheAb: so lange ohne Anfrage gilt als Ruhe.
+	ruheAb = 30 * time.Minute
+	// pruefenAlle: so oft fragt Zugriff höchstens nach, wie viel der
+	// Datei noch im Speicher liegt.
+	pruefenAlle = time.Minute
+	// wartenHoechstens: so lange wartet eine Anfrage höchstens auf das
+	// Vorladen am Stück. Danach geht sie ihren Weg wie bisher.
+	wartenHoechstens = 8 * time.Second
+)
 
 // vorwaermIndizes: die schmalen Indizes (schmal.go) und was die Startseite
 // sonst braucht — zusammen wenige Megabyte. Nichts aus den Tabellen eines
@@ -42,17 +63,80 @@ var vorwaermIndizes = [][2]string{
 
 var (
 	letzterZugriff atomic.Int64 // Unix-Sekunden
+	letztePruefung atomic.Int64 // Unix-Sekunden
 	waermtGerade   atomic.Bool
+	// laedtGerade: offen, solange die Datei am Stück gelesen wird; zu,
+	// sobald sie im Speicher liegt. nil: es wird gerade nicht geladen.
+	laedtGerade atomic.Pointer[chan struct{}]
 )
 
 // Zugriff meldet eine Anfrage (api/messen.go). War vorher lange Ruhe,
-// wärmt Bobcine einmal im Hintergrund vor.
+// wärmt Bobcine einmal im Hintergrund vor. Wurde die Datenbank aus dem
+// Speicher verdrängt, liest Bobcine sie am Stück und die Anfrage wartet
+// darauf (siehe oben).
 func (s *Store) Zugriff() {
-	jetzt := time.Now().Unix()
-	vorher := letzterZugriff.Swap(jetzt)
-	if vorher != 0 && time.Duration(jetzt-vorher)*time.Second >= ruheAb {
-		go s.vorwaermen(Hintergrund(context.Background()), false)
+	jetzt := time.Now()
+	vorher := letzterZugriff.Swap(jetzt.Unix())
+	nachRuhe := vorher != 0 && jetzt.Sub(time.Unix(vorher, 0)) >= ruheAb
+	verdraengt := false
+	if lp := letztePruefung.Load(); jetzt.Sub(time.Unix(lp, 0)) >= pruefenAlle &&
+		letztePruefung.CompareAndSwap(lp, jetzt.Unix()) {
+		verdraengt = s.verdraengt()
 	}
+	if nachRuhe || verdraengt {
+		s.waermenAnstossen(verdraengt)
+	}
+	// Lädt gerade jemand am Stück (diese oder eine andere Anfrage), kurz
+	// warten: Danach kommt alles aus dem Speicher.
+	if ch := laedtGerade.Load(); ch != nil {
+		t := time.NewTimer(wartenHoechstens)
+		defer t.Stop()
+		select {
+		case <-*ch:
+		case <-t.C:
+		}
+	}
+}
+
+// verdraengt: Liegt ein guter Teil der Datenbank nicht mehr im Speicher?
+// Fragt das System, liest nie von der Platte. Wo sich das nicht
+// feststellen lässt (ausser Linux) oder die Datei zu gross zum Vorladen
+// ist: false.
+func (s *Store) verdraengt() bool {
+	if !seitenHaltenMoeglich || s.pfad == "" || s.pfad == ":memory:" {
+		return false
+	}
+	if info, err := os.Stat(s.pfad); err != nil || info.Size() > vorladenBis {
+		return false
+	}
+	anteil, ok := imSpeicherAnteil(s.pfad)
+	return ok && anteil < vorladenUnter
+}
+
+// waermenAnstossen startet das Vorwärmen im Hintergrund (wenn es nicht
+// schon läuft). Das Lesen am Stück ist darin der erste Schritt; solange er
+// läuft, steht sein Kanal in laedtGerade. immer: am Stück lesen, auch wenn
+// vorladen selbst es nicht nötig fände.
+func (s *Store) waermenAnstossen(immer bool) {
+	if !waermtGerade.CompareAndSwap(false, true) {
+		return
+	}
+	ch := make(chan struct{})
+	laedtGerade.Store(&ch)
+	go func() {
+		defer waermtGerade.Store(false)
+		ctx := Hintergrund(context.Background())
+		start := time.Now()
+		s.vorladen(ctx, immer)
+		laedtGerade.Store(nil)
+		close(ch)
+		if immer {
+			s.Log(ctx, "info", "server", fmt.Sprintf(
+				"Datenbank war aus dem Arbeitsspeicher verdrängt — am Stück neu geladen (%d ms)",
+				time.Since(start).Milliseconds()))
+		}
+		s.indizesWaermen(ctx)
+	}()
 }
 
 // Vorwaermen beim Start: die Indizes und, was im Speicher bleibt (der
@@ -69,18 +153,10 @@ func (s *Store) vorwaermen(ctx context.Context, mitSpeicher bool) {
 	defer waermtGerade.Store(false)
 	// Erst die ganze Datei am Stück (seiten_halten.go): Danach kommen die
 	// Abfragen unten und die der ersten Anfragen aus dem Speicher statt
-	// Seite für Seite von der Platte. Nach langer Ruhe nur, wenn ein guter
-	// Teil verdrängt wurde.
+	// Seite für Seite von der Platte.
 	s.vorladen(ctx, mitSpeicher)
-	for _, x := range vorwaermIndizes {
-		if ctx.Err() != nil {
-			return
-		}
-		var n int
-		// Zählen über den Index liest jeden seiner Blöcke einmal.
-		_ = s.db.QueryRowContext(ctx, `SELECT count(*) FROM `+x[0]+` INDEXED BY `+x[1]).Scan(&n)
-	}
-	if !mitSpeicher {
+	s.indizesWaermen(ctx)
+	if !mitSpeicher || ctx.Err() != nil {
 		return
 	}
 	_, _ = s.Reihen(ctx, true)
@@ -109,5 +185,17 @@ func (s *Store) vorwaermen(ctx context.Context, mitSpeicher bool) {
 		// Füllt das Abbild des eigenen Fortschritts und den Baum der
 		// Serien (fortschritt_abbild.go) — je Profil für sich.
 		_, _, _ = s.abbildMitBaum(ctx, a.ID)
+	}
+}
+
+// indizesWaermen: die schmalen Indizes einmal ganz lesen.
+func (s *Store) indizesWaermen(ctx context.Context) {
+	for _, x := range vorwaermIndizes {
+		if ctx.Err() != nil {
+			return
+		}
+		var n int
+		// Zählen über den Index liest jeden seiner Blöcke einmal.
+		_ = s.db.QueryRowContext(ctx, `SELECT count(*) FROM `+x[0]+` INDEXED BY `+x[1]).Scan(&n)
 	}
 }

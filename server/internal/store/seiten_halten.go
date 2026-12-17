@@ -25,9 +25,13 @@ package store
 //     verdrängt. Was schon verdrängt wurde, liest das Halten nie selbst
 //     nach: Es fragt das System vorher, was im Speicher liegt (mincore).
 //     So schlafen die Platten im Leerlauf weiter.
-//   - Nach langer Ruhe (vorwaermen.go) liest Bobcine die Datei noch einmal
-//     am Stück, wenn ein guter Teil verdrängt wurde — dann laufen die
-//     Platten wegen der Anfrage ohnehin an.
+//   - Nach langer Ruhe oder wenn eine Anfrage kommt, nachdem ein guter Teil
+//     verdrängt wurde (vorwaermen.go), liest Bobcine die Datei noch einmal
+//     am Stück — dann laufen die Platten wegen der Anfrage ohnehin an.
+//   - Läuft Hintergrundarbeit, die die Platten ohnehin beschäftigt (FFmpeg
+//     beim Umpacken, Neu kodieren, Durchlauf), und hat sie die Datenbank
+//     verdrängt, lädt das Halten sie gleich wieder am Stück — sonst wartete
+//     die nächste Anfrage darauf. Wer das meldet, sagt PlattenWachVon.
 //
 // Nur unter Linux (seiten_halten_linux.go); anderswo tut es nichts.
 
@@ -90,8 +94,14 @@ func (s *Store) vorladen(ctx context.Context, immer bool) {
 	}
 }
 
+// PlattenWachVon: f meldet, ob gerade Hintergrundarbeit die Platten
+// beschäftigt (stream.PlattenWach). Vor SeitenHalten setzen.
+func (s *Store) PlattenWachVon(f func() bool) { s.plattenWach = f }
+
 // SeitenHalten berührt bis zum Ende von ctx alle haltenAlle die Seiten
-// der Datenbank, die noch im Speicher liegen. Liest nie von der Platte.
+// der Datenbank, die noch im Speicher liegen. Liest nie von der Platte —
+// ausser die Platten laufen wegen Hintergrundarbeit ohnehin (PlattenWachVon)
+// und ein guter Teil wurde verdrängt.
 func (s *Store) SeitenHalten(ctx context.Context) {
 	if !seitenHaltenMoeglich {
 		return
@@ -104,11 +114,19 @@ func (s *Store) SeitenHalten(ctx context.Context) {
 			return
 		case <-t.C:
 		}
-		for _, p := range s.haltDateien() {
-			if ctx.Err() != nil {
-				return
-			}
-			seitenBeruehren(p)
+		s.haltenDurchgang(ctx)
+	}
+}
+
+// haltenDurchgang: ein Durchgang von SeitenHalten.
+func (s *Store) haltenDurchgang(ctx context.Context) {
+	for _, p := range s.haltDateien() {
+		if ctx.Err() != nil {
+			return
 		}
+		seitenBeruehren(p)
+	}
+	if s.plattenWach != nil && s.plattenWach() && s.verdraengt() {
+		s.waermenAnstossen(true)
 	}
 }
