@@ -31,7 +31,9 @@ func Niedrig(cmd *exec.Cmd, mitFehlerausgabe bool) ([]byte, error) {
 		return nil, err
 	}
 	prioritaetSenken(cmd.Process.Pid)
+	schwerBeginn()
 	err := cmd.Wait()
+	schwerEnde()
 	if err != nil && !mitFehlerausgabe {
 		if ee, ok := err.(*exec.ExitError); ok {
 			ee.Stderr = fehl.Bytes()
@@ -49,5 +51,6 @@ func NiedrigStarten(cmd *exec.Cmd) error {
 		return err
 	}
 	prioritaetSenken(cmd.Process.Pid)
+	schwerGestartet()
 	return nil
 }
