@@ -12,7 +12,7 @@ import Foundation
 /// Bobcine" und fragen dort nie von selbst an.
 public enum ReleaseDateien {
     /// Wo die Veröffentlichungen liegen — zum Anzeigen (tvOS hat keinen Browser).
-    public static let ort = "github.com/ada462790-beep/bobcine-releases"
+    public static let ort = "github.com/ada462790-beep/Bobcine"
 
     static let basis = "https://" + ort + "/releases/latest/download/"
 

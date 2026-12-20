@@ -308,11 +308,19 @@ ab, was das Gerät kann, kommt beim Umwandeln aber schnell an seine Grenze
 - **Medien.** Ein Container sieht vom NAS nur, was bei `volumes` steht —
   am besten links und rechts derselbe Pfad, etwa
   `/volume1/video:/volume1/video:rw`. Das **`:rw`** (lesen und schreiben)
-  ist gewollt: Liegt ein Film in Teilen vor (`Film a.avi`, `Film b.avi`,
-  `CD1`, `CD2`), fügt Bobcine sie auf Wunsch in der Verwaltung zu einer
-  Datei zusammen, ohne neu zu rechnen. Die Teile wandern dabei in einen
-  Unterordner `.lumen-teile`; gelöscht wird nichts. Sonst schreibt Bobcine
-  nichts in die Medienordner.
+  ist gewollt. Von selbst schreibt Bobcine nichts in die Medienordner — nur,
+  wenn du es in der Verwaltung auslöst:
+  - **Teile zusammenführen** (`Film a.avi`, `Film b.avi`, `CD1`, `CD2`):
+    eine Datei daraus, ohne neu zu rechnen; die Teile wandern in den
+    Unterordner `.lumen-teile`.
+  - **ISO / DVD / Blu-ray in MKV:** die MKV entsteht daneben, die ISO bzw.
+    der Ordner bleibt, wie er ist.
+  - **Ältere Formate in MKV umpacken** (AVI, WMV, MPG …): die MKV entsteht
+    daneben; das Original wird je nach Wahl gelöscht oder in
+    `.lumen-original` aufbewahrt.
+  - **Neu kodieren** (Umwandlungs-Helfer): die neue MKV entsteht daneben;
+    das Original kommt 14 Tage in `.bobcine-papierkorb` oder bleibt als
+    zweite Fassung.
 - **Zugriffszeiten (`noatime`).** Jede Datei trägt eine Zugriffszeit: wann
   sie zuletzt gelesen wurde. Wer an die Medienfreigabe kommt, könnte daraus
   ablesen, welcher Film wann lief. Bobcine öffnet Mediendateien unter Linux
@@ -543,11 +551,10 @@ selbst in einem Zeitfenster (etwa 03:00–05:00) ein — aber nie, während
 jemand schaut. Eingesetzt wird nur, was mit dem Schlüssel der
 Veröffentlichung unterschrieben ist: `pruefsummen.txt` samt der Fassung,
 für die sie gilt. Die alte Datei bleibt als `bobcine.alt` liegen. Gefragt
-wird das öffentliche Release-Repository
-[`ada462790-beep/bobcine-releases`](https://github.com/ada462790-beep/bobcine-releases)
-(nur fertige Programme, kein Quelltext; ein anderes stellt
-`BOBCINE_UPDATE_REPO` ein). Gibt es dort noch keine Veröffentlichung, sieht
-Bobcine im bisherigen Repository nach. Ein GitHub-Token braucht es dafür
+werden die [Veröffentlichungen](https://github.com/ada462790-beep/Bobcine/releases) dieses Repositorys
+(ein anderes stellt `BOBCINE_UPDATE_REPO` ein; ist das öffentliche
+Release-Repository `ada462790-beep/bobcine-releases` eingerichtet, kommt es
+zuerst dran). Ein GitHub-Token braucht es dafür
 nicht. *Optional*, nur falls die Updates aus einem privaten Repository
 kommen sollen: ein Token, das die Veröffentlichungen lesen darf (klassisch
 mit Bereich `repo`, oder fein-granular mit Lesezugriff auf *Contents*), in
@@ -576,7 +583,7 @@ Hintergründe, Grenzen und die Antworten auf Issue #1:
    *Community* das Paket **FFmpeg 8** installieren (Bobcine braucht es zum
    Umwandeln; das Paket-Zentrum verlangt es als Abhängigkeit).
 2. Das passende SPK von der
-   [Veröffentlichung](https://github.com/ada462790-beep/bobcine-releases/releases/latest)
+   [Veröffentlichung](https://github.com/ada462790-beep/Bobcine/releases/latest)
    herunterladen (*Systemsteuerung › Info-Center* zeigt den Prozessor).
 3. *Paket-Zentrum › Manuelle Installation › Durchsuchen* → SPK wählen →
    Lizenz bestätigen. DSM fragt nach, weil das Paket nicht von Synology
@@ -675,7 +682,7 @@ eigenen Fenster:
   installiert sie still, wenn du Bobcine beendest — nie mitten in einem Film.
 
 **Herunterladen:** `Bobcine-Setup-<Fassung>-windows-x64.exe` unter
-[Releases](https://github.com/ada462790-beep/bobcine-releases/releases/latest).
+[Releases](https://github.com/ada462790-beep/Bobcine/releases/latest).
 Der Installer braucht keine Administratorrechte (er installiert nur für
 dich nach `%LOCALAPPDATA%\Programs\Bobcine`). Fehlt die
 WebView2-Laufzeit von Microsoft — auf Windows 11 ist sie immer da, auf
@@ -1666,7 +1673,7 @@ Fundstelle in [DRITTSOFTWARE.md](DRITTSOFTWARE.md) (englisch:
 ## Mitmachen
 
 Fehler melden und Wünsche äussern geht über die
-[Issues](https://github.com/ada462790-beep/bobcine-releases/issues) im
+[Issues](https://github.com/ada462790-beep/Bobcine/issues) im
 öffentlichen Release-Repository. **Sicherheitslücken bitte nicht als
 Issue**, sondern vertraulich, siehe [SECURITY.md](SECURITY.md).
 

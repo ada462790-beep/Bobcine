@@ -16,7 +16,7 @@ Vereinbarung am Code arbeiten.
 ## Fehler, Wünsche, Sicherheitslücken
 
 - **Fehler und Wünsche** zu den veröffentlichten Programmen gehören in ein
-  [Issue](https://github.com/ada462790-beep/bobcine-releases/issues)
+  [Issue](https://github.com/ada462790-beep/Bobcine/issues)
   im öffentlichen Release-Repository.
 - **Sicherheitslücken nie öffentlich melden**, sondern vertraulich wie in
   [SECURITY.md](SECURITY.md) beschrieben.
@@ -35,7 +35,7 @@ Geheimnisse.
 ## Lokal prüfen
 
 ```bash
-# Server: bauen, prüfen, testen (Go 1.24; FFmpeg für die Umwandlungstests)
+# Server: bauen, prüfen, testen (Go 1.27; FFmpeg für die Umwandlungstests)
 cd server && gofmt -l . | grep -v '^vendor/'   # darf nichts ausgeben
 go vet ./... && go test -mod=vendor ./...
 cd ..

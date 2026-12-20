@@ -93,7 +93,7 @@ shows your server's web interface in a window of its own:
   Bobcine — never in the middle of a movie.
 
 **Download** `Bobcine-Setup-<version>-windows-x64.exe` from the
-[releases](https://github.com/ada462790-beep/bobcine-releases/releases/latest).
+[releases](https://github.com/ada462790-beep/Bobcine/releases/latest).
 The installer doesn't need administrator rights (it installs just for you
 into `%LOCALAPPDATA%\Programs\Bobcine`). If Microsoft's WebView2 Runtime is
 missing (it ships with Windows 11 and nearly every Windows 10), the
@@ -228,12 +228,11 @@ replace `ghcr.io/ada462790-beep/bobine:latest` (or
 copy the new template over an existing one — it uses different folders.
 
 Without Docker: download the package for your platform from the
-[releases](https://github.com/ada462790-beep/bobcine-releases/releases), unpack
+[releases](https://github.com/ada462790-beep/Bobcine/releases), unpack
 it and run `./bobcine` (FFmpeg should be installed). The admin pages check
 for new versions and install signed updates — no GitHub token required.
-Updates come from the public release repository
-`ada462790-beep/bobcine-releases` (programs only, no source code;
-`BOBCINE_UPDATE_REPO` selects another one).
+Updates come from the releases of this repository
+(`BOBCINE_UPDATE_REPO` selects another one).
 
 **Forgot the owner PIN?** Reset it over SSH on the server:
 `sudo docker exec -it bobcine bobcine zuruecksetzen` lists the profiles,
@@ -295,7 +294,7 @@ the answers to issue #1 (German): [docs/synology-paket.md](docs/synology-paket.m
    install **FFmpeg 8** under *Community* (Bobcine needs it for transcoding;
    Package Center requires it as a dependency).
 2. Download the matching SPK from the
-   [release](https://github.com/ada462790-beep/bobcine-releases/releases/latest)
+   [release](https://github.com/ada462790-beep/Bobcine/releases/latest)
    (*Control Panel › Info Center* shows the processor).
 3. *Package Center › Manual Install › Browse* → pick the SPK → accept the
    license. DSM warns because the package is not from Synology — confirm
@@ -447,7 +446,7 @@ verify` prints it as `docker-manifest-digest`).
 ## Contributing
 
 Bug reports and feature requests go to the
-[issues](https://github.com/ada462790-beep/bobcine-releases/issues) of the
+[issues](https://github.com/ada462790-beep/Bobcine/issues) of the
 public release repository. Please report security vulnerabilities
 privately, see [SECURITY.md](SECURITY.md). Bobcine is proprietary: code
 contributions are only accepted under a prior written agreement; pull

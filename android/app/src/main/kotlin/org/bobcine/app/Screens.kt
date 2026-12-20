@@ -1233,5 +1233,5 @@ private fun SettingRow(label: String, value: String) {
 
 /** Die Webseite des Projekts — nur zum Antippen, nie von selbst geladen. */
 private const val WEBSEITE = "https://bobcine.com"
-private const val RELEASE_DATEIEN = "https://github.com/ada462790-beep/bobcine-releases/releases/latest/download/"
+private const val RELEASE_DATEIEN = "https://github.com/ada462790-beep/Bobcine/releases/latest/download/"
 private const val LIZENZ = RELEASE_DATEIEN + "LICENSE.txt"

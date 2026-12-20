@@ -5540,7 +5540,7 @@ const grp = (title, rows, foot = '', abzeichen = '') => `
  * an jeder Veröffentlichung im öffentlichen Release-Repository; „latest"
  * zeigt immer auf die neueste. Nur Links: Bobcine fragt dort nie von
  * selbst an. Bis v0.1.43 stand hier der Link zum Quelltext (AGPL §13). */
-const RELEASE_DATEIEN = 'https://github.com/ada462790-beep/bobcine-releases/releases/latest/download/';
+const RELEASE_DATEIEN = 'https://github.com/ada462790-beep/Bobcine/releases/latest/download/';
 const lizenzAdresse = () => RELEASE_DATEIEN + 'LICENSE.txt';
 const drittsoftwareAdresse = () => RELEASE_DATEIEN + (sprache().startsWith('de') ? 'DRITTSOFTWARE.md' : 'THIRD_PARTY.md');
 function linkZeile(name, wert, href) {

@@ -103,11 +103,14 @@ services:
       # steht. Am einfachsten links und rechts derselbe Pfad — dann heisst
       # in Bobcine jeder Ordner so wie in der Dateiverwaltung des NAS, und
       # beim „Durchsuchen" findest du alles dort, wo du es kennst.
-      # Das :rw am Ende heisst „lesen und schreiben", und das ist gewollt:
-      # Bobcine führt Filme, die in Teilen vorliegen (Film a/b/c, CD1/CD2),
-      # zu einer Datei zusammen, wenn du es in der Verwaltung auslöst. Die
-      # Teile wandern dabei in einen Unterordner .lumen-teile — gelöscht
-      # wird nichts. Sonst schreibt Bobcine nichts in die Medienordner.
+      # Das :rw am Ende heisst „lesen und schreiben", und das ist gewollt.
+      # Von selbst schreibt Bobcine nichts in die Medienordner — nur, wenn
+      # du es in der Verwaltung auslöst: Teile zusammenführen (die Teile
+      # wandern nach .lumen-teile), ISO/DVD in MKV (die ISO bleibt), ältere
+      # Formate in MKV umpacken (Original gelöscht oder in .lumen-original)
+      # und Neu kodieren (Original 14 Tage in .bobcine-papierkorb oder als
+      # zweite Fassung). Nur lesen geht auch (:ro) — dann fehlen diese
+      # Funktionen.
       #
       # Datenschutz: Die Zugriffszeit einer Datei verrät, wann sie zuletzt
       # gelesen wurde — also welcher Film wann lief. Den Medienordner auf

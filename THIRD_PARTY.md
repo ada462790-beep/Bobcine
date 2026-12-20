@@ -143,7 +143,7 @@ authors will give anyone who asks the complete corresponding source of the
 GPL and LGPL components of that version (Docker image and `libmpv-2.dll`) on
 a customary medium or for download, for no more than the cost of
 distribution. Requests via an issue in the public release repository
-<https://github.com/ada462790-beep/bobcine-releases/issues>.
+<https://github.com/ada462790-beep/Bobcine/issues>.
 
 **Relay image `bobcine-relay`** (formerly `bobine-relay`, before that `lumen-media-relay`): `scratch`, no Alpine packages; contains
 only `bobcine-relay` (own code, proprietary, with the Go standard library

@@ -144,7 +144,7 @@ nach der letzten Weitergabe einer Fassung den vollständigen entsprechenden
 Quelltext der GPL- und LGPL-Bestandteile dieser Fassung (Docker-Abbild und
 `libmpv-2.dll`) auf einem üblichen Datenträger oder zum Herunterladen, gegen
 höchstens die Kosten der Weitergabe. Anfragen über ein Issue im öffentlichen
-Release-Repository <https://github.com/ada462790-beep/bobcine-releases/issues>.
+Repository <https://github.com/ada462790-beep/Bobcine/issues>.
 
 **Vermittler-Abbild `bobcine-relay`** (früher `bobine-relay`, davor `lumen-media-relay`): `scratch` ohne Alpine-Pakete;
 enthält nur `bobcine-relay` (eigener Code, proprietär, mit der

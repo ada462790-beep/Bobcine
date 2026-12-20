@@ -28,7 +28,7 @@ HIER = os.path.dirname(os.path.abspath(__file__))
 ZIEL = os.path.join(HIER, "..", "Bobcine-Installationsanleitung.pdf")
 # Das öffentliche Release-Repository: fertige Programme, Lizenz, Liste der
 # Drittsoftware, Fragen und Fehler. Der Quelltext ist nicht öffentlich.
-REPO = "https://github.com/ada462790-beep/bobcine-releases"
+REPO = "https://github.com/ada462790-beep/Bobcine"
 WEBSEITE = "https://bobcine.com"
 # Die Wortmarke (Spule + „Bobcine") für helle Flächen, aus
 # docs/bobcine-wortmarke.svg gerendert:

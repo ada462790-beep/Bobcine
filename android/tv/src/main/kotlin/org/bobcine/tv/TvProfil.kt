@@ -296,7 +296,7 @@ internal fun TvProfil(
         // Die Lizenz liegt jeder Veröffentlichung bei. Nur angezeigt, wo —
         // der Fernseher hat oft keinen Browser. Die Lizenzen der
         // Drittsoftware stecken in der App selbst (TvDrittsoftware.kt).
-        item { TvEinstellung(tx(R.string.lizenz), wert = "github.com/ada462790-beep/bobcine-releases") }
+        item { TvEinstellung(tx(R.string.lizenz), wert = "github.com/ada462790-beep/Bobcine") }
         item { TvEinstellung(tx(R.string.lizenzen_drittsoftware)) { drittsoftwareOffen = true } }
         // Nur angezeigt: Der Fernseher hat oft keinen Browser, und die App
         // fragt bei der Webseite nie von selbst an.
