@@ -1,0 +1,52 @@
+#!/usr/bin/env bash
+# Bobcine — eigener Streaming-Server fürs Heimnetz.
+# Copyright (C) 2026 Die Bobcine-Autoren. Alle Rechte vorbehalten.
+#
+# Proprietär – siehe LICENSE.
+# SPDX-License-Identifier: LicenseRef-Bobcine-Proprietary
+#
+# Archiviert ein Schema und lädt es zu TestFlight hoch. Nur für
+# .github/workflows/testflight.yml (erwartet dessen Umgebung).
+#
+#   testflight-hochladen.sh <Schema> <Ziel>
+
+set -euo pipefail
+
+SCHEMA="$1"
+ZIEL="$2"
+ARCHIV="$RUNNER_TEMP/$SCHEMA.xcarchive"
+AUSGABE="$RUNNER_TEMP/$SCHEMA-export"
+
+# Xcode meldet sich mit dem API-Schlüssel an und legt Zertifikat und
+# Profile bei Bedarf selbst an (-allowProvisioningUpdates).
+ANMELDUNG=(
+  -allowProvisioningUpdates
+  -authenticationKeyPath "$RUNNER_TEMP/asc/AuthKey_$ASC_KEY_ID.p8"
+  -authenticationKeyID "$ASC_KEY_ID"
+  -authenticationKeyIssuerID "$ASC_ISSUER_ID"
+)
+
+echo "::group::$SCHEMA archivieren (Build $BUILDNUMMER)"
+xcodebuild archive \
+  -project Bobcine.xcodeproj \
+  -scheme "$SCHEMA" \
+  -configuration Release \
+  -destination "$ZIEL" \
+  -archivePath "$ARCHIV" \
+  DEVELOPMENT_TEAM="$APPLE_TEAM_ID" \
+  CODE_SIGN_STYLE=Automatic \
+  CURRENT_PROJECT_VERSION="$BUILDNUMMER" \
+  "${ANMELDUNG[@]}" \
+  -quiet
+echo "::endgroup::"
+
+echo "::group::$SCHEMA signieren und hochladen"
+xcodebuild -exportArchive \
+  -archivePath "$ARCHIV" \
+  -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" \
+  -exportPath "$AUSGABE" \
+  "${ANMELDUNG[@]}"
+echo "::endgroup::"
+
+echo "$SCHEMA Build $BUILDNUMMER ist bei App Store Connect. Nach der Verarbeitung (meist 5–30 Minuten) erscheint er in TestFlight." \
+  | tee -a "$GITHUB_STEP_SUMMARY"
