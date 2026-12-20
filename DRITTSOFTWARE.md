@@ -54,8 +54,8 @@ Spalte **„Wie"**:
 | Name | Fassung | Lizenz (SPDX) | Quelle | Wie | Pflichten / erfüllt |
 |---|---|---|---|---|---|
 | Go-Standardbibliothek und -Laufzeit | 1.27 (Bau-Abbild `golang:1.27-alpine`) | BSD-3-Clause | <https://go.dev/LICENSE> | eingebaut | Lizenzhinweis in jeder Kopie: Text im Anhang von THIRD_PARTY.md, die Datei liegt im Abbild und im Release-Paket |
-| github.com/mattn/go-sqlite3 | v1.14.53 | MIT | <https://github.com/mattn/go-sqlite3> | eingebaut (nur `bobcine`) | wie oben; Text in `server/vendor/github.com/mattn/go-sqlite3/LICENSE` |
-| SQLite (Amalgamation, in go-sqlite3 enthalten) | 3.54.1 | blessing (gemeinfrei) | <https://sqlite.org/copyright.html> | eingebaut (nur `bobcine`) | keine |
+| github.com/mattn/go-sqlite3 | v1.14.55 | MIT | <https://github.com/mattn/go-sqlite3> | eingebaut (nur `bobcine`) | wie oben; Text in `server/vendor/github.com/mattn/go-sqlite3/LICENSE` |
+| SQLite (Amalgamation, in go-sqlite3 enthalten) | 3.55.0 | blessing (gemeinfrei) | <https://sqlite.org/copyright.html> | eingebaut (nur `bobcine`) | keine |
 | github.com/skip2/go-qrcode | v0.0.0-20200617195104-da1b6568686e | MIT | <https://github.com/skip2/go-qrcode> | eingebaut | wie oben; Text in `server/vendor/github.com/skip2/go-qrcode/LICENSE` |
 | musl (C-Bibliothek, über Zig 0.17.1) | 1.2.5 | MIT | <https://musl.libc.org> | eingebaut, statisch — nur `bobcine` im Synology-Paket (SPK) | Lizenzhinweis in jeder Kopie: Text im Anhang von THIRD_PARTY.md, liegt im SPK unter `share/` |
 
