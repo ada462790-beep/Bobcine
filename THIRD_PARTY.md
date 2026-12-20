@@ -55,7 +55,7 @@ Column **"How"**:
 |---|---|---|---|---|---|
 | Go standard library and runtime | 1.27 (build image `golang:1.27-alpine`) | BSD-3-Clause | <https://go.dev/LICENSE> | built in | Notice in every copy: text in the appendix; this file ships in the image and the release archive |
 | github.com/mattn/go-sqlite3 | v1.14.55 | MIT | <https://github.com/mattn/go-sqlite3> | built in (`bobcine` only) | as above; text in `server/vendor/github.com/mattn/go-sqlite3/LICENSE` |
-| SQLite (amalgamation, bundled in go-sqlite3) | 3.54.1 | blessing (public domain) | <https://sqlite.org/copyright.html> | built in (`bobcine` only) | none |
+| SQLite (amalgamation, bundled in go-sqlite3) | 3.55.0 | blessing (public domain) | <https://sqlite.org/copyright.html> | built in (`bobcine` only) | none |
 | github.com/skip2/go-qrcode | v0.0.0-20200617195104-da1b6568686e | MIT | <https://github.com/skip2/go-qrcode> | built in | as above; text in `server/vendor/github.com/skip2/go-qrcode/LICENSE` |
 | musl (C library, via Zig 0.17.1) | 1.2.5 | MIT | <https://musl.libc.org> | built in, statically — only `bobcine` in the Synology package (SPK) | license notice in every copy: text in the appendix below, ships in the SPK under `share/` |
 
