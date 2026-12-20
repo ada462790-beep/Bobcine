@@ -53,3 +53,24 @@ func TestVerweisInDatenordner(t *testing.T) {
 		}
 	}
 }
+
+// Nur nach dem Namen: erkennt Pfade im Datenordner, liest nichts von der
+// Platte — und löst darum auch keine Verweise auf (das bleibt InDatenordner).
+func TestInDatenordnerNachName(t *testing.T) {
+	alt := geschuetzt.Load()
+	t.Cleanup(func() { geschuetzt.Store(alt) })
+	daten := t.TempDir()
+	DatenordnerSchuetzen(daten)
+	if !InDatenordnerNachName(filepath.Join(daten, "bobcine.db")) {
+		t.Error("Datei im Datenordner nicht erkannt")
+	}
+	if !InDatenordnerNachName(filepath.Join(daten, "a", "..", "b.mkv")) {
+		t.Error("Pfad mit .. im Datenordner nicht erkannt")
+	}
+	if InDatenordnerNachName(filepath.Join(filepath.Dir(daten), "anderes", "film.mkv")) {
+		t.Error("Pfad ausserhalb als Datenordner erkannt")
+	}
+	if InDatenordnerNachName("/gibt/es/nicht/film.mkv") {
+		t.Error("fremder Pfad als Datenordner erkannt")
+	}
+}

@@ -189,7 +189,12 @@ type mkvFormat struct {
 const mkvZeilenGrenze = 2000
 
 // mkvDateien: die Dateien in älteren Behältern, die das Konto verwalten darf.
-func (s *Server) mkvDateien(r *http.Request, itemID string) ([]store.EndungDatei, error) {
+// gruendlich: Verweise in den Datenordner auflösen (scan.InDatenordner,
+// fragt jeden Ordner im Pfad auf der Platte ab). Die Liste zum Anzeigen
+// prüft nur nach dem Namen — bei tausenden Dateien auf schlafenden Platten
+// dauerte sie sonst über 20 Sekunden; wer umwandeln lässt, prüft gründlich
+// (und mkvEineDatei vor dem Umpacken noch einmal).
+func (s *Server) mkvDateien(r *http.Request, itemID string, gruendlich bool) ([]store.EndungDatei, error) {
 	var endungen []string
 	for e := range umpacken.Endungen {
 		endungen = append(endungen, e)
@@ -205,7 +210,11 @@ func (s *Server) mkvDateien(r *http.Request, itemID string) ([]store.EndungDatei
 		// Blu-ray (BDMV/STREAM) sind Sache von „In MKV umwandeln" für
 		// Scheiben (scheiben.go): einzeln umgepackt, fehlte der Rest des
 		// Films, und die Scheibe wäre zerrissen.
-		if s.darfMediathek(r, d.LibraryID) && !scan.InDatenordner(d.Pfad) &&
+		imDatenordner := scan.InDatenordnerNachName(d.Pfad)
+		if gruendlich && !imDatenordner {
+			imDatenordner = scan.InDatenordner(d.Pfad)
+		}
+		if s.darfMediathek(r, d.LibraryID) && !imDatenordner &&
 			!scan.DVDTeil(d.Pfad) && !scan.ScheibenOrdner(d.Pfad) {
 			out = append(out, d)
 		}
@@ -215,7 +224,7 @@ func (s *Server) mkvDateien(r *http.Request, itemID string) ([]store.EndungDatei
 
 // adminMkvListe: GET /admin/cleanup/mkv.
 func (s *Server) adminMkvListe(w http.ResponseWriter, r *http.Request) {
-	dateien, err := s.mkvDateien(r, strings.TrimSpace(r.URL.Query().Get("itemId")))
+	dateien, err := s.mkvDateien(r, strings.TrimSpace(r.URL.Query().Get("itemId")), false)
 	if err != nil {
 		failErr(w, err)
 		return
@@ -330,7 +339,7 @@ func (s *Server) adminMkvUmwandeln(w http.ResponseWriter, r *http.Request) {
 	// Welche Dateien: immer aus der Liste der Datenbank — nie ein Pfad vom Gerät.
 	var dateien []store.EndungDatei
 	if len(in.FileIDs) > 0 {
-		alle, err := s.mkvDateien(r, "")
+		alle, err := s.mkvDateien(r, "", true)
 		if err != nil {
 			failErr(w, err)
 			return
@@ -355,7 +364,7 @@ func (s *Server) adminMkvUmwandeln(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 		}
-		alle, err := s.mkvDateien(r, in.ItemID)
+		alle, err := s.mkvDateien(r, in.ItemID, true)
 		if err != nil {
 			failErr(w, err)
 			return
@@ -556,6 +565,11 @@ func (s *Server) mkvEineDatei(ctx context.Context, a mkvAuftrag) error {
 	info, err := os.Stat(f.Path)
 	if err != nil || !info.Mode().IsRegular() {
 		return &apiFehler{status: http.StatusNotFound, text: "die datei ist nicht mehr da"}
+	}
+	// Gleich vor dem Umpacken noch einmal: Zeigt der Pfad (inzwischen) per
+	// Verweis in den Datenordner, nichts anfassen.
+	if scan.InDatenordner(f.Path) {
+		return &apiFehler{status: http.StatusForbidden, text: "datei liegt im datenordner"}
 	}
 	ziel := umpacken.Ziel(f.Path)
 	if err := zielPruefen(ziel); err != nil {

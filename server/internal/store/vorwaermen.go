@@ -46,6 +46,19 @@ const (
 	wartenHoechstens = 8 * time.Second
 )
 
+// nachladenAbstand: so lange nach einem Nachladen am Stück wird nicht
+// erneut nachgeladen, auch wenn die Datei schon wieder verdrängt ist.
+// Liest auf der NAS etwas anderes Gigabytes (eine Sicherung, die
+// Datenträgerprüfung, ein langer Kopiervorgang), verdrängt es die
+// Datenbank gleich wieder — dann brachte jedes Nachladen nur 5 bis 20
+// Sekunden zusätzliches Lesen, jede Minute, die ganze Nacht (so gesehen im
+// Protokoll, ausgelöst von den Anfragen des Umwandlungs-Helfers). Eine
+// Variable, damit Tests sie verkürzen können.
+var nachladenAbstand = 15 * time.Minute
+
+// knappGemeldetAbstand: so oft höchstens die Zeile „Arbeitsspeicher knapp".
+const knappGemeldetAbstand = 6 * time.Hour
+
 // vorwaermIndizes: die schmalen Indizes (schmal.go) und was die Startseite
 // sonst braucht — zusammen wenige Megabyte. Nichts aus den Tabellen eines
 // Profils: Den eigenen Fortschritt liest jedes Profil für sich
@@ -65,6 +78,11 @@ var (
 	letzterZugriff atomic.Int64 // Unix-Sekunden
 	letztePruefung atomic.Int64 // Unix-Sekunden
 	waermtGerade   atomic.Bool
+	// letztesNachladen: wann zuletzt wegen Verdrängung am Stück geladen
+	// wurde (Unix-Sekunden); knappGemeldet: wann zuletzt gemeldet, dass es
+	// gleich wieder verdrängt war.
+	letztesNachladen atomic.Int64
+	knappGemeldet    atomic.Int64
 	// laedtGerade: offen, solange die Datei am Stück gelesen wird; zu,
 	// sobald sie im Speicher liegt. nil: es wird gerade nicht geladen.
 	laedtGerade atomic.Pointer[chan struct{}]
@@ -118,6 +136,9 @@ func (s *Store) verdraengt() bool {
 // läuft, steht sein Kanal in laedtGerade. immer: am Stück lesen, auch wenn
 // vorladen selbst es nicht nötig fände.
 func (s *Store) waermenAnstossen(immer bool) {
+	if immer && !s.nachladenErlaubt(time.Now()) {
+		return
+	}
 	if !waermtGerade.CompareAndSwap(false, true) {
 		return
 	}
@@ -198,4 +219,23 @@ func (s *Store) indizesWaermen(ctx context.Context) {
 		// Zählen über den Index liest jeden seiner Blöcke einmal.
 		_ = s.db.QueryRowContext(ctx, `SELECT count(*) FROM `+x[0]+` INDEXED BY `+x[1]).Scan(&n)
 	}
+}
+
+// nachladenErlaubt: Liegt das letzte Nachladen am Stück weniger als
+// nachladenAbstand zurück, ist die Datenbank schon wieder verdrängt — die
+// NAS braucht den Speicher gerade für anderes. Dann nicht dagegen
+// anlesen, nur selten melden, und die Anfragen gehen ihren Weg wie
+// bisher (sie warten nicht).
+func (s *Store) nachladenErlaubt(jetzt time.Time) bool {
+	vorher := letztesNachladen.Load()
+	if vorher != 0 && jetzt.Sub(time.Unix(vorher, 0)) < nachladenAbstand {
+		if k := knappGemeldet.Load(); jetzt.Sub(time.Unix(k, 0)) >= knappGemeldetAbstand &&
+			knappGemeldet.CompareAndSwap(k, jetzt.Unix()) {
+			go s.Log(Hintergrund(context.Background()), "info", "server", fmt.Sprintf(
+				"Arbeitsspeicher der NAS knapp: Die Datenbank war kurz nach dem Nachladen schon wieder verdrängt (etwas anderes liest gerade viel, etwa eine Sicherung). Bobcine lädt sie frühestens nach %d Minuten wieder am Stück.",
+				int(nachladenAbstand.Minutes())))
+		}
+		return false
+	}
+	return letztesNachladen.CompareAndSwap(vorher, jetzt.Unix())
 }

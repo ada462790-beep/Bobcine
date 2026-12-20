@@ -238,6 +238,13 @@ func kodierErlaubt(pfad string) bool {
 	return !scan.InDatenordner(pfad) && !scan.DVDTeil(pfad) && !scan.ScheibenOrdner(pfad)
 }
 
+// kodierErlaubtListe: dasselbe für die Liste zum Anzeigen — den Datenordner
+// nur nach dem Namen, ohne Verweise auf der Platte aufzulösen (siehe
+// mkvDateien). Eingereiht wird nur, was kodierErlaubt besteht.
+func kodierErlaubtListe(pfad string) bool {
+	return !scan.InDatenordnerNachName(pfad) && !scan.DVDTeil(pfad) && !scan.ScheibenOrdner(pfad)
+}
+
 // kodierKandidatCodecs: die Bildcodecs der Mediathek, die neu kodiert
 // werden sollten.
 func (s *Server) kodierKandidatCodecs(ctx context.Context) ([]string, error) {
@@ -299,7 +306,7 @@ func (s *Server) adminKodierKandidaten(w http.ResponseWriter, r *http.Request) {
 	zeilen := []dateiZeile{}
 	gesamt := 0
 	for _, d := range dateien {
-		if !kodierErlaubt(d.Pfad) {
+		if !kodierErlaubtListe(d.Pfad) {
 			continue
 		}
 		gesamt++

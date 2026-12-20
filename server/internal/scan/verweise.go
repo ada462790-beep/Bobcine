@@ -60,6 +60,20 @@ func InDatenordner(pfad string) bool {
 	return err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator))
 }
 
+// InDatenordnerNachName: wie InDatenordner, aber nur nach dem Namen, ohne
+// Verweise aufzulösen — liest nichts von der Platte. Für Listen über
+// tausende Dateien (EvalSymlinks fragt jeden Ordner im Pfad einzeln ab,
+// auf schlafenden NAS-Platten zig Sekunden). Wer danach etwas mit der
+// Datei tut, prüft gründlich mit InDatenordner.
+func InDatenordnerNachName(pfad string) bool {
+	d := geschuetzt.Load()
+	if d == nil {
+		return false
+	}
+	rel, err := filepath.Rel(*d, filepath.Clean(pfad))
+	return err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator))
+}
+
 // EnthaeltDatenordner prüft, ob der Datenordner nach dem Auflösen aller
 // Verweise in ordner liegt — eine Mediathek „/srv" mit den Daten unter
 // „/srv/bobcine" etwa. Was sich nicht auflösen lässt, gilt als verdächtig.

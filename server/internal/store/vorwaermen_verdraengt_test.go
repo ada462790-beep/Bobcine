@@ -63,6 +63,7 @@ func TestZugriffLaedtVerdraengteDatenbankZurueck(t *testing.T) {
 	// Eben erst eine Anfrage — keine lange Ruhe.
 	letzterZugriff.Store(time.Now().Unix())
 	letztePruefung.Store(0)
+	letztesNachladen.Store(0)
 	start := time.Now()
 	s.Zugriff()
 	if d := time.Since(start); d > wartenHoechstens+time.Second {
@@ -104,6 +105,7 @@ func TestSeitenHaltenLaedtNurBeiWachenPlatten(t *testing.T) {
 		t.Skip("Anteil im Speicher nicht feststellbar oder alles im Speicher")
 	}
 	wach := false
+	letztesNachladen.Store(0)
 	s.PlattenWachVon(func() bool { return wach })
 	halten := func() {
 		s.haltenDurchgang(t.Context())

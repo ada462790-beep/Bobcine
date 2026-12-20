@@ -72,14 +72,20 @@ func (s *Server) messen(next http.Handler) http.Handler {
 			return
 		}
 		start := time.Now()
-		// Nach langer Ruhe wärmt der Speicher einmal vor (store/vorwaermen.go).
-		s.st.Zugriff()
+		// Nach langer Ruhe wärmt der Speicher einmal vor (store/vorwaermen.go)
+		// — nur für Anfragen, hinter denen jemand wartet. Die Abfragen des
+		// Umwandlungs-Helfers („Gibt es Arbeit?", jede Minute) und die
+		// Gesundheitsprüfung brauchen zwei kleine Abfragen; sie sollen die
+		// Datenbank nicht nachladen und schon gar nicht darauf warten.
+		if !maschinenAnfrage(r.URL.Path) {
+			s.st.Zugriff()
+		}
 		ctx, m := store.MitMessung(r.Context())
 		r2 := r.WithContext(ctx)
 		mw := &messSchreiber{ResponseWriter: w, start: start, m: m}
 		next.ServeHTTP(mw, r2)
 		dauer := time.Since(start)
-		if dauer < langsamAb {
+		if dauer < langsamAb || uebertragung(r.URL.Path) {
 			return
 		}
 		muster := r2.Pattern
@@ -96,6 +102,22 @@ func (s *Server) messen(next http.Handler) http.Handler {
 		// Eigener Kontext: Die Anfrage kann schon abgebrochen sein.
 		s.st.Log(context.Background(), "warn", "server", text)
 	})
+}
+
+// maschinenAnfrage: Anfragen, die Programme regelmässig von selbst stellen
+// (Umwandlungs-Helfer, Gesundheitsprüfung von Docker/Watchtower).
+func maschinenAnfrage(p string) bool {
+	return strings.HasPrefix(p, "/api/v1/helfer/") || p == "/api/v1/health"
+}
+
+// uebertragung: Wege, die ganze Filme übertragen (Quelle zum Helfer, das
+// Ergebnis zurück) — die dauern naturgemäss, das ist keine „langsame
+// Anfrage".
+func uebertragung(p string) bool {
+	if !strings.HasPrefix(p, "/api/v1/helfer/auftraege/") {
+		return false
+	}
+	return strings.HasSuffix(p, "/quelle") || strings.HasSuffix(p, "/ergebnis") || strings.HasSuffix(p, "/fertig")
 }
 
 // pfadMuster: Ohne Muster (404) nur die ersten drei Teile — wie im
