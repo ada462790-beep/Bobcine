@@ -2301,5 +2301,6 @@
  "1 Staffel": "1 season",
  "1 Folge": "1 episode",
  "{liste} gewünscht": "{liste} requested",
- "Schon alles gewünscht": "Everything has already been requested"
+ "Schon alles gewünscht": "Everything has already been requested",
+ "Das Protokoll als Textdatei speichern": "Save the log as a text file"
 }

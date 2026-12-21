@@ -7048,13 +7048,43 @@ function viewLogs() {
 
   return shell(`<div class="wrap wrap--flat wrap--verwaltung">
     ${ohead(tr('Protokoll'), tr('Was der Server tut — und wo es hakt'))}
-    ${segment(tr('Protokoll filtern'), [['all', tr('Alles')], ['error', tr('Fehler')], ['warn', tr('Warnung')], ['info', tr('Info')]].map(([v, n]) =>
-      ({ name: n, an: S.logFilter === v, attr: `data-logf="${v}"` })), 'log-filter')}
+    <div class="log-kopf">
+      ${segment(tr('Protokoll filtern'), [['all', tr('Alles')], ['error', tr('Fehler')], ['warn', tr('Warnung')], ['info', tr('Info')]].map(([v, n]) =>
+        ({ name: n, an: S.logFilter === v, attr: `data-logf="${v}"` })), 'log-filter')}
+      <button type="button" class="btn btn-pill" style="height:32px;font-size:.8125rem" data-log-laden
+        title="${esc(tr('Das Protokoll als Textdatei speichern'))}">${tr('Herunterladen')}</button></div>
     <div class="group group--inset log-liste">
       ${lines || `<p class="hint" style="padding:10px 0">${tr('Keine Einträge.')}</p>`}</div>
     <p class="t-caption c-2" style="margin:10px 2px 0">
       ${tr('Hier steht, was der Server macht — Geräte, Platten, Umwandlungen. Nie, welcher Titel läuft.')}</p>
     <div style="height:40px"></div></div>`);
+}
+
+// Das Protokoll als Textdatei: eine Zeile je Eintrag (Zeit, Stufe,
+// Bereich, Text), älteste zuerst, mit dem gewählten Filter. Das Protokoll
+// leert sich nicht von selbst (nach 14 Tagen fallen alte Zeilen weg) —
+// wer etwas aufheben oder weitergeben will, lädt es so herunter.
+async function protokollHerunterladen(knopf) {
+  if (knopf.getAttribute('aria-busy')) return;
+  knopf.setAttribute('aria-busy', 'true');
+  knopf.disabled = true;
+  let zeilen;
+  try { zeilen = await api.adminLogAlles(S.logFilter); }
+  catch (err) { return toast(err.message); }
+  finally { knopf.disabled = false; knopf.removeAttribute('aria-busy'); }
+  const zwei = n => String(n).padStart(2, '0');
+  const tag = d => `${d.getFullYear()}-${zwei(d.getMonth() + 1)}-${zwei(d.getDate())}`;
+  const zeit = d => `${tag(d)} ${zwei(d.getHours())}:${zwei(d.getMinutes())}:${zwei(d.getSeconds())}`;
+  const text = (zeilen || []).slice().reverse()
+    .map(l => [zeit(new Date(l.at)), l.level, l.area, String(l.message || '').replace(/\s*\n\s*/g, ' ')].join('\t'))
+    .join('\n') + '\n';
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([text], { type: 'text/plain;charset=utf-8' }));
+  a.download = `bobcine-protokoll-${tag(new Date())}.txt`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
 }
 
 // „In MKV umwandeln" unter Aufräumen › Ausgelassene Dateien: Knopf,
@@ -8732,6 +8762,7 @@ app.addEventListener('click', async e => {
     return;
   }
   if ((n = hit('data-logf'))) { S.logFilter = n.dataset.logf; return load(); }
+  if ((n = hit('data-log-laden'))) return protokollHerunterladen(n);
   if (hit('data-resolve')) {
     try { await api.adminResolve(); } catch (err) { return toast(err.message); }
     toast(tr('Metadaten werden geholt …'));

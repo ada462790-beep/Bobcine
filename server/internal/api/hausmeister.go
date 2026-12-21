@@ -404,6 +404,11 @@ func (s *Server) Hausmeister(ctx context.Context) {
 					continue
 				}
 				versucht[lib.ID] = naechsterVersuch(v, da, lib, jetzt)
+				// Der geplante Durchlauf zur festen Uhrzeit (Vorgabe 4 Uhr)
+				// ist der Nachtlauf — höchstens einmal am Tag.
+				if lib.ScanAt != "" && lib.ScannedAt != nil {
+					s.Nachtlauf(ctx, jetzt)
+				}
 				s.Durchlauf(ctx, lib, true)
 			}
 		}
@@ -416,6 +421,30 @@ func (s *Server) Hausmeister(ctx context.Context) {
 			return
 		}
 	}
+}
+
+// nachtlaufAbstand: so lange nach einem Nachtlauf kommt keiner mehr —
+// auch wenn mehrere Bibliotheken zu verschiedenen Uhrzeiten prüfen.
+const nachtlaufAbstand = 12 * time.Hour
+
+// Nachtlauf räumt einmal am Tag auf, bevor der geplante Durchlauf beginnt
+// (store/nachtlauf.go): erfüllte Wünsche weg, die Neuigkeiten beginnen von
+// vorn. Kein eigener Wecker — er hängt am Durchlauf, der die Platten
+// ohnehin weckt. true, wenn er gelaufen ist.
+func (s *Server) Nachtlauf(ctx context.Context, jetzt time.Time) bool {
+	if z := s.st.NachtlaufZuletzt(ctx); !z.IsZero() && jetzt.Sub(z) < nachtlaufAbstand {
+		return false
+	}
+	if err := s.st.NachtlaufMerken(ctx, jetzt); err != nil {
+		s.log.Warn("nachtlauf", "err", err)
+		return false
+	}
+	if n, err := s.st.ErfuellteWuenscheAbraeumen(ctx); err != nil {
+		s.log.Warn("nachtlauf: wünsche", "err", err)
+	} else if n > 0 {
+		s.st.Log(ctx, "info", "wuensche", fmt.Sprintf("%d erfüllte Wünsche abgeräumt", n))
+	}
+	return true
 }
 
 // verwaisteBilderWeg löscht Standbilder und Vorschau-Clips von Titeln, die

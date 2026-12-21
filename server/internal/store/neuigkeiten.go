@@ -106,14 +106,16 @@ func (s *Store) verfolgteSerien(ctx context.Context, accountID string) (map[stri
 }
 
 // Neuigkeiten stellt die Liste zusammen — nur innerhalb dessen, was das
-// Konto sehen darf (q), und nur was jünger ist als 30 Tage.
+// Konto sehen darf (q), und nur was seit dem letzten Nachtlauf dazukam
+// (nachtlauf.go): Jede Nacht beginnt die Liste von vorn. Gab es noch
+// keinen, höchstens 30 Tage zurück (neue Titel: 7).
 func (s *Store) Neuigkeiten(ctx context.Context, q Query, accountID string) ([]Neuigkeit, error) {
 	out := []Neuigkeit{}
 	_, _, ok := bedingung(q)
 	if !ok {
 		return out, nil
 	}
-	grenze := time.Now().Add(-30 * 24 * time.Hour)
+	grenze := s.neuigkeitenSeit(ctx, time.Now().Add(-30*24*time.Hour))
 
 	// Neue Folgen zu verfolgten Serien.
 	serien, err := s.verfolgteSerien(ctx, accountID)
@@ -252,7 +254,13 @@ func (s *Store) Neuigkeiten(ctx context.Context, q Query, accountID string) ([]N
 	// die sich erfüllt haben — mit dem Titel, wenn das Profil ihn sehen
 	// darf. Kennt der Wunsch seinen Titel (wunsch_kennung.go), gilt der;
 	// sonst wird nach Titel und Jahr gesucht.
-	erfuellte, err := s.erfuellteWuensche(ctx, accountID, grenze)
+	// Erfüllt ist ein Wunsch nur mit dem Tag (Datenschutz): Was am Tag
+	// des letzten Nachtlaufs erfüllt wurde, zählt mit.
+	wunschGrenze := grenze
+	if n := s.NachtlaufZuletzt(ctx); !n.IsZero() && !grenze.Before(n) {
+		wunschGrenze = time.Unix(n.Unix()-n.Unix()%86400-1, 0)
+	}
+	erfuellte, err := s.erfuellteWuensche(ctx, accountID, wunschGrenze)
 	if err != nil {
 		return nil, err
 	}
@@ -282,7 +290,7 @@ func (s *Store) Neuigkeiten(ctx context.Context, q Query, accountID string) ([]N
 	// längst da ist. Darum nicht beim ersten alten Titel aufhören (so
 	// fehlten vorher alle neuen Titel hinter einer solchen Serie), sondern
 	// jeden ansehen.
-	woche := time.Now().Add(-7 * 24 * time.Hour)
+	woche := s.neuigkeitenSeit(ctx, time.Now().Add(-7*24*time.Hour))
 	nq := q
 	nq.Sort, nq.Limit, nq.NeuSeit = "added", 500, woche.Unix()
 	alle, err := s.Query(ctx, nq)

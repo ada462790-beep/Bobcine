@@ -672,6 +672,8 @@ export const api = {
   adminRestore(nr) { return this.call('/admin/backups/' + encodeURIComponent(nr) + '/restore', { method: 'POST' }); },
   adminStopSession(id) { return this.call('/admin/sessions/' + encodeURIComponent(id), { method: 'DELETE' }); },
   adminLog(level)  { return this.call('/admin/log?limit=200' + (level && level !== 'all' ? '&level=' + level : '')); },
+  // Das ganze Protokoll (der Server bewahrt 14 Tage auf) — zum Herunterladen.
+  adminLogAlles(level) { return this.call('/admin/log?limit=100000' + (level && level !== 'all' ? '&level=' + level : '')); },
   adminCleanup()   { return this.call('/admin/cleanup'); },
   adminAccounts()  { return this.call('/admin/accounts'); },
   /* Bildschirmzeit (bildschirmzeit.js): der eigene Stand, und für die

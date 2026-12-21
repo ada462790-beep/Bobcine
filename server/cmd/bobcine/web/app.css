@@ -1310,6 +1310,9 @@ dialog.fenster.blatt { width:min(520px, calc(100vw - 32px)) }
 
 /* Protokoll: Zeit · Stufe · Bereich, darunter (am Handy) der Text. */
 .log-filter { margin:24px 0 14px }
+/* Filter und „Herunterladen" in einer Zeile. */
+.log-kopf { display:flex; align-items:center; gap:12px; flex-wrap:wrap; margin:24px 0 14px }
+.log-kopf .log-filter { margin:0 }
 .log-liste { padding:6px 16px }
 .log-zeile { display:grid; grid-template-columns:72px 78px 104px minmax(0,1fr); gap:4px 12px; align-items:baseline; padding:7px 0; font-size:.8125rem }
 .log-zeile + .log-zeile { box-shadow:inset 0 .5px 0 var(--hair) }
