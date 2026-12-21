@@ -3,18 +3,12 @@
 #
 #     git tag v0.1.0 && git push --tags
 #
-# Bobcine hiess früher Bobine, davor Lumen. Für eine Übergangszeit hängt
-# die Veröffentlichung darum einiges zusätzlich unter den alten Namen an —
-# bestehende Installationen suchen genau danach:
-#   - bobine-<ziel> bzw. lumen-<ziel>.tar.gz/.zip (Binärdatei „bobine" bzw.
-#     „lumen" darin): das Selbst-Update von Servern mit einer Bobine- oder
-#     Lumen-Fassung (server/internal/update);
-#   - Bobine-Setup-/Lumen-Setup-<fassung>-windows-x64.exe: der Update-Hinweis
-#     der Windows-App einer Bobine- oder Lumen-Fassung (dasselbe Setup wie
-#     Bobcine-Setup-…; es übernimmt die Daten und entfernt die alte App);
-#   - die Zeilen „# bobine-version:" und „# lumen-version:" in
-#     pruefsummen.txt (neben „# bobcine-version:"): ohne sie setzen die
-#     alten Fassungen nichts ein.
+# Bobcine hiess früher Bobine, davor Lumen. Bis v0.1.66 hingen darum die
+# Pakete (bobine-/lumen-<ziel>) und das Windows-Setup (Bobine-/Lumen-Setup-…)
+# zusätzlich unter den alten Namen an; seit v0.1.67 nur noch unter
+# bobcine. Geblieben sind die Zeilen „# bobine-version:" und
+# „# lumen-version:" in pruefsummen.txt (neben „# bobcine-version:") — sie
+# kosten nichts.
 # Warum hier und nicht auf dem eigenen Rechner: Bobcine bindet SQLite über C
 # ein. Für jede Zielplattform braucht es darum deren C-Übersetzer — und die
 # stehen auf den Maschinen von GitHub ohnehin bereit.
@@ -203,26 +197,15 @@ jobs:
           mv "server/bobcine-relay${ENDUNG}" "$PAKET/"
           cp LICENSE README.md THIRD_PARTY.md DRITTSOFTWARE.md "$PAKET/"
           cp -R lizenztexte "$PAKET/"
-          # Dasselbe noch einmal unter den alten Namen (siehe oben): Ein
-          # Server mit einer Bobine-Fassung sucht bobine-<ziel> und darin die
-          # Datei „bobine", einer mit einer Lumen-Fassung lumen-<ziel> mit
-          # „lumen". Es ist dieselbe Binärdatei.
-          for N in bobine lumen; do
-            ALT="${N}-${ZIEL}"
-            mkdir "$ALT"
-            cp "$PAKET/bobcine${ENDUNG}" "$ALT/${N}${ENDUNG}"
-            cp "$PAKET/bobcine-relay${ENDUNG}" "$ALT/${N}-relay${ENDUNG}"
-            cp LICENSE README.md THIRD_PARTY.md DRITTSOFTWARE.md "$ALT/"
-            cp -R lizenztexte "$ALT/"
-          done
-          for P in "$PAKET" "bobine-${ZIEL}" "lumen-${ZIEL}"; do
-            if [ "$ENDUNG" = ".exe" ]; then
-              7z a -tzip "$P.zip" "$P" > /dev/null
-            else
-              tar czf "$P.tar.gz" "$P"
-            fi
-          done
-          ls -lh "$PAKET".* "bobine-${ZIEL}".* "lumen-${ZIEL}".*
+          # Nur noch unter dem Namen bobcine — die Pakete bobine-<ziel> und
+          # lumen-<ziel> für Server aus der Bobine- und Lumen-Zeit gab es
+          # bis v0.1.66.
+          if [ "$ENDUNG" = ".exe" ]; then
+            7z a -tzip "$PAKET.zip" "$PAKET" > /dev/null
+          else
+            tar czf "$PAKET.tar.gz" "$PAKET"
+          fi
+          ls -lh "$PAKET".*
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: env.AUSLASSEN != '1'
@@ -231,10 +214,6 @@ jobs:
           path: |
             bobcine-${{ matrix.ziel }}.tar.gz
             bobcine-${{ matrix.ziel }}.zip
-            bobine-${{ matrix.ziel }}.tar.gz
-            bobine-${{ matrix.ziel }}.zip
-            lumen-${{ matrix.ziel }}.tar.gz
-            lumen-${{ matrix.ziel }}.zip
           if-no-files-found: error
           # Die Pakete holt der letzte Schritt gleich ab; danach liegen
           # sie an der Veröffentlichung. Länger aufbewahren füllt nur den
@@ -425,17 +404,6 @@ jobs:
       # des Windows-Selbsttests.
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with: { path: dateien, pattern: 'bobcine-*', merge-multiple: true }
-      # Das Windows-Setup zusätzlich unter den alten Namen: Die Windows-App
-      # einer Bobine-Fassung sucht Bobine-Setup-<fassung>-windows-x64.exe,
-      # die einer Lumen-Fassung Lumen-Setup-…. Es ist dasselbe Setup; es
-      # übernimmt Serverliste und Anmeldung und entfernt die alte App.
-      - name: Windows-Setup unter den alten Namen
-        run: |
-          cd dateien
-          NEU="Bobcine-Setup-${FASSUNG#v}-windows-x64.exe"
-          test -f "$NEU" || { echo "::error::$NEU fehlt"; ls -l; exit 1; }
-          cp -- "$NEU" "Bobine-Setup-${FASSUNG#v}-windows-x64.exe"
-          cp -- "$NEU" "Lumen-Setup-${FASSUNG#v}-windows-x64.exe"
       # Lizenz (EULA) und Drittsoftware hängen an jeder Veröffentlichung —
       # die Apps verlinken sie unter „Über Bobcine" über
       # …/releases/latest/download/<Datei> im Release-Repository.
