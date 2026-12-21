@@ -154,9 +154,9 @@ Reverse-Proxy), aus anderen Containern, über den Router, mit
 
 #### Wenn das Abbild nicht lädt
 
-- **Name prüfen:** Es heisst `ghcr.io/ada462790-beep/bobcine:latest`
-  (früher, und weiterhin gültig, `ghcr.io/ada462790-beep/bobine:latest` und
-  `ghcr.io/ada462790-beep/lumen-media:latest`). Das ganz alte Abbild
+- **Name prüfen:** Es heisst `ghcr.io/ada462790-beep/bobcine:latest`.
+  Unter den früheren Namen `…/bobine` und `…/lumen-media` gibt es seit
+  v0.1.67 keine neuen Fassungen mehr. Das ganz alte Abbild
   `…/lumen` ohne `-media` gibt es nicht öffentlich
   (siehe [Aus Bobine wird Bobcine](#aus-bobine-wird-bobcine)).
 - **„denied" oder „unauthorized"** heisst bei einem öffentlichen Abbild
@@ -196,15 +196,15 @@ Bobcine hiess bis Dezember 2026 **Bobine** (Repository `Bobine`, Abbild
 `ghcr.io/ada462790-beep/bobine`), davor bis Ende 2026 **Lumen**
 (Repository `lumen-media`, Abbild `ghcr.io/ada462790-beep/lumen-media`).
 Die Webseite des Projekts ist [bobcine.com](https://bobcine.com).
-**Eine bestehende Installation läuft unverändert weiter und bekommt weiter
-Updates** — nichts muss sofort umgestellt werden:
+**Eine bestehende Installation läuft weiter**, Updates gibt es aber nur
+noch unter dem neuen Namen:
 
-- **Abbild:** Jede neue Fassung erscheint unter allen Namen,
-  `ghcr.io/ada462790-beep/bobcine`, `ghcr.io/ada462790-beep/bobine` und
-  `ghcr.io/ada462790-beep/lumen-media` (alle signiert). Der Aktualisierer
-  (Watchtower) und `pull_policy: always` finden Updates also auch unter
-  den alten Namen. Läuft der Container noch unter einem alten, zeigt die
-  Verwaltung unter *Updates* einen Hinweis.
+- **Abbild:** Neue Fassungen erscheinen seit v0.1.67 nur noch als
+  `ghcr.io/ada462790-beep/bobcine` (und `…/bobcine-relay`, signiert).
+  `…/bobine` und `…/lumen-media` bleiben auf v0.1.66 stehen — wer dort
+  noch zieht, stellt um wie unten beschrieben. Läuft der Container noch
+  unter einem alten Namen, zeigt die Verwaltung unter *Updates* einen
+  Hinweis.
 - **Umgebungsvariablen:** Sie heissen jetzt `BOBCINE_…`. Die alten
   `BOBINE_…` und `LUMEN_…` (etwa `BOBINE_ADDR`, `BOBINE_AKTUALISIERER_TOKEN`
   in der `.env`) gelten weiter; steht mehreres da, gilt `BOBCINE_…`, dann
@@ -270,9 +270,9 @@ Anmeldung bei ghcr.io (Container Manager › *Registry*, oder
 (`REPO_USER`/`REPO_PASS` oder die eingehängte `config.json`) und ein
 GitHub-Token nicht mehr. Das alte Abbild kann unter *Image* weg.
 
-**Vermittler:** Auch er erscheint unter allen Namen
-(`ghcr.io/ada462790-beep/bobcine-relay` und, wie bisher,
-`ghcr.io/ada462790-beep/bobine-relay` und `…/lumen-media-relay`). Zum
+**Vermittler:** Neue Fassungen erscheinen nur noch als
+`ghcr.io/ada462790-beep/bobcine-relay`; `…/bobine-relay` und
+`…/lumen-media-relay` bleiben auf v0.1.66 stehen. Zum
 Umstellen in der `docker-compose.relay.yml` die `image:`-Zeile ändern und
 neu starten. Das Zertifikat und damit der Fingerabdruck bleiben;
 `BOBINE_RELAY_…` und `LUMEN_RELAY_…` gelten weiter.
@@ -505,10 +505,9 @@ Jedes Abbild ist mit [cosign](https://docs.sigstore.dev/) signiert — ohne
 eigenen Schlüssel: GitHub bestätigt, dass genau der Ablauf
 `abbilder.yml` in diesem Repository das Abbild gebaut hat, und die
 Signatur steht im öffentlichen Transparenzprotokoll von Sigstore. Das gilt
-für alle Namen: `bobcine`, `bobine`, `lumen-media`, `bobcine-relay`,
-`bobine-relay` und `lumen-media-relay` (bei `bobine` und `bobine-relay`
-seit der Umbenennung in Bobcine; Abbilder vor der Einführung der Signatur
-sind nicht signiert).
+für `bobcine` und `bobcine-relay` (bis v0.1.66 auch für die alten Namen
+`bobine`, `lumen-media`, `bobine-relay` und `lumen-media-relay`; Abbilder
+vor der Einführung der Signatur sind nicht signiert).
 
 Der Aktualisierer (Watchtower) kann Signaturen **nicht** prüfen — er
 zieht, was unter dem Tag liegt (Stand Dezember 2026, auch in der

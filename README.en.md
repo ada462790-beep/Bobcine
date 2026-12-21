@@ -191,14 +191,13 @@ Bobcine was called **Bobine** until December 2026 (repository `Bobine`,
 image `ghcr.io/ada462790-beep/bobine`) and **Lumen** before that
 (repository `lumen-media`, image `ghcr.io/ada462790-beep/lumen-media`).
 The project website is [bobcine.com](https://bobcine.com). **Existing
-installations keep running and keep getting updates** — nothing has to
-change right away:
+installations keep running**, but updates are only published under the
+new name:
 
-- Every release is pushed (and signed) under all image names,
-  `ghcr.io/ada462790-beep/bobcine`, `…/bobine` and `…/lumen-media`
-  (relay: `bobcine-relay`, `bobine-relay` and `lumen-media-relay`), so
-  Watchtower keeps finding updates. Admin › Updates shows a hint while a
-  container still runs an old name.
+- Since v0.1.67, releases are pushed (and signed) only as
+  `ghcr.io/ada462790-beep/bobcine` (relay: `bobcine-relay`). `…/bobine`
+  and `…/lumen-media` stay at v0.1.66 — switch as described below.
+  Admin › Updates shows a hint while a container still runs an old name.
 - Environment variables are now `BOBCINE_…`; the old `BOBINE_…` and
   `LUMEN_…` names still work (`BOBCINE_…` wins, then `BOBINE_…`, then
   `LUMEN_…`).
@@ -423,9 +422,9 @@ image yet); details are in the log of container `bobcine-aktualisierer`.
 Every image is signed with [cosign](https://docs.sigstore.dev/), keyless:
 GitHub attests that exactly the `abbilder.yml` workflow in this repository
 built it, and the signature is recorded in Sigstore's public transparency
-log. This covers all names — `bobcine`, `bobine`, `lumen-media`,
-`bobcine-relay`, `bobine-relay` and `lumen-media-relay`; images from before
-signing was introduced are unsigned.
+log. This covers `bobcine` and `bobcine-relay` (up to v0.1.66 also the old
+names `bobine`, `lumen-media`, `bobine-relay` and `lumen-media-relay`);
+images from before signing was introduced are unsigned.
 
 The updater (Watchtower) **cannot** verify signatures; it pulls whatever
 the tag points to (as of December 2026, including the maintained fork by
