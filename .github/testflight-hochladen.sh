@@ -26,12 +26,15 @@ ANMELDUNG=(
   -authenticationKeyIssuerID "$ASC_ISSUER_ID"
 )
 
-# Apple TV: Ohne „Apple Distribution" signiert Xcode das Archiv für die
-# Entwicklung und verlangt dafür ein angemeldetes Apple-TV-Gerät („Your team
-# has no devices"). Für TestFlight genügt das Verteilungszertifikat.
+# Apple TV: Signiert Xcode das Archiv automatisch, dann für die
+# Entwicklung — und verlangt dafür ein angemeldetes Apple-TV-Gerät („Your
+# team has no devices"); „Apple Distribution" von Hand verträgt sich nicht
+# mit automatischer Signierung. Darum wird das Archiv unsigniert gebaut
+# (die TV-App hat keine Berechtigungen, die dabei verloren gingen), und
+# signiert wird erst beim Export, mit dem Verteilungszertifikat.
 SIGNIERUNG=()
 case "$ZIEL" in
-  *tvOS*) SIGNIERUNG=(CODE_SIGN_IDENTITY="Apple Distribution") ;;
+  *tvOS*) SIGNIERUNG=(CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO) ;;
 esac
 
 echo "::group::$SCHEMA archivieren (Build $BUILDNUMMER)"
