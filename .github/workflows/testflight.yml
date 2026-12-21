@@ -30,6 +30,10 @@ on:
         type: choice
         options: [iphone, appletv, beide]
         default: iphone
+      bundle:
+        description: 'Bundle-ID des App-Eintrags in App Store Connect (leer = org.bobcine.app; Apple TV nimmt dieselbe)'
+        type: string
+        default: ''
       mac:
         description: 'Mac-Rechner (macos-15-intel, wenn die arm64-Macs ausgelastet sind)'
         type: choice
@@ -55,6 +59,9 @@ jobs:
       # Fortlaufende Build-Nummer: TestFlight verlangt bei jeder Fassung
       # eine höhere. Der Lauf zählt von selbst hoch.
       BUILDNUMMER: ${{ github.run_number }}
+      # Wie der App-Eintrag in App Store Connect heisst, bestimmt dessen
+      # Konto, nicht dieses Projekt. Ohne Angabe die Kennung aus project.yml.
+      BUNDLE_ID: ${{ inputs.bundle }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -80,9 +87,13 @@ jobs:
       - name: App in App Store Connect vorhanden?
         run: |
           python3 -m pip install --quiet --break-system-packages pyjwt cryptography
-          ziele=""
-          [ "${{ inputs.apps }}" != appletv ] && ziele="$ziele org.bobcine.app"
-          [ "${{ inputs.apps }}" != iphone ] && ziele="$ziele org.bobcine.app.tv"
+          if [ -n "$BUNDLE_ID" ]; then
+            ziele="$BUNDLE_ID"
+          else
+            ziele=""
+            [ "${{ inputs.apps }}" != appletv ] && ziele="$ziele org.bobcine.app"
+            [ "${{ inputs.apps }}" != iphone ] && ziele="$ziele org.bobcine.app.tv"
+          fi
           python3 .github/testflight-app-pruefen.py $ziele
 
       - name: XcodeGen
@@ -90,7 +101,14 @@ jobs:
 
       - name: Projekt erzeugen
         working-directory: apple
-        run: xcodegen generate
+        run: |
+          if [ -n "$BUNDLE_ID" ]; then
+            # Ein App-Eintrag für iPhone, Mac und Apple TV: alle unter
+            # derselben Kennung. Nur die App-Ziele, nicht die Testziele.
+            sed -i '' -E "s/^( +PRODUCT_BUNDLE_IDENTIFIER: )org\.bobcine\.app(\.tv)?$/\1$BUNDLE_ID/" project.yml
+            grep -c "PRODUCT_BUNDLE_IDENTIFIER: $BUNDLE_ID\$" project.yml
+          fi
+          xcodegen generate
 
       - name: Export-Einstellungen
         run: |

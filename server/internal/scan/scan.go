@@ -807,6 +807,16 @@ func (s *Scanner) upsertMovieGemessen(ctx context.Context, lib store.Library, g 
 		}
 	}
 
+	// Wird die Datei gerade von ihrem Eintrag abgetrennt (errAufteilen
+	// oben), darf sie nicht über ihren eigenen Ordner wieder dort landen:
+	// FilmeImOrdner fände sie selbst, noch am alten Eintrag. So hing „Tron
+	// Ares (2025)/Tron Ares (2025).mkv" bei jedem Durchlauf wieder an
+	// „Timeline" — und Tron: Ares fehlte in der Mediathek.
+	abgetrennt := ""
+	if bekannt != "" && teilZiel != bekannt {
+		abgetrennt = bekannt
+	}
+
 	var item *store.Item
 	if teilZiel != "" {
 		if it, err := s.st.Item(ctx, teilZiel); err == nil && it.LibraryID == lib.ID && it.Kind == "movie" {
@@ -820,9 +830,15 @@ func (s *Scanner) upsertMovieGemessen(ctx context.Context, lib store.Library, g 
 	// hatte („The Matrix" → „Matrix"): Die zweite Fassung fand ihn nicht
 	// und wurde ein eigener Film.
 	if item == nil && ordnerEigen {
-		if ids, err := s.st.FilmeImOrdner(ctx, lib.ID, filepath.Dir(path)); err == nil && len(ids) > 0 {
-			if it, err := s.st.Item(ctx, ids[0]); err == nil {
-				item = it
+		if ids, err := s.st.FilmeImOrdner(ctx, lib.ID, filepath.Dir(path)); err == nil {
+			for _, id := range ids {
+				if id == abgetrennt {
+					continue
+				}
+				if it, err := s.st.Item(ctx, id); err == nil {
+					item = it
+				}
+				break
 			}
 		}
 	}
