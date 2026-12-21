@@ -127,6 +127,17 @@ func echterDurchlauf(t *testing.T, medienBasis string, sekunden int) {
 		t.Fatalf("Auftrag: Zustand %q, Versuche %d, Fehler %q", a.Status, a.Versuche, a.Fehler)
 	}
 	neu := strings.TrimSuffix(f.Path, ".avi") + ".mkv"
+	// „fertig" steht schon, bevor die Datei getauscht ist (kodierAustauschen:
+	// erst der Übergang, damit ein Abbrechen ab da nichts mehr anrichtet,
+	// dann das Umbenennen). Unter -race dauert das Tauschen spürbar —
+	// darum kurz warten, bis es durch ist.
+	for bis := time.Now().Add(20 * time.Second); time.Now().Before(bis); time.Sleep(100 * time.Millisecond) {
+		_, errNeu := os.Stat(neu)
+		_, errAlt := os.Stat(f.Path)
+		if errNeu == nil && errAlt != nil {
+			break
+		}
+	}
 	if _, err := os.Stat(neu); err != nil {
 		t.Errorf("neue MKV fehlt: %v", err)
 	}
