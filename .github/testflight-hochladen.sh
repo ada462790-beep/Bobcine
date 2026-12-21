@@ -41,11 +41,18 @@ xcodebuild archive \
 echo "::endgroup::"
 
 echo "::group::$SCHEMA signieren und hochladen"
-xcodebuild -exportArchive \
+if ! xcodebuild -exportArchive \
   -archivePath "$ARCHIV" \
   -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" \
   -exportPath "$AUSGABE" \
-  "${ANMELDUNG[@]}"
+  "${ANMELDUNG[@]}"; then
+  # Xcode nennt nur „Error Downloading App Information"; der Grund steht
+  # im Verteilprotokoll. Nur Fehlerzeilen, damit nichts anderes ins
+  # öffentliche Protokoll gerät.
+  find "${TMPDIR:-/tmp}" -name 'IDEDistribution*.log' -path '*xcdistributionlogs*' 2>/dev/null \
+    | while read -r f; do grep -iE 'error|failed|status code|NSLocalizedDescription' "$f" | tail -n 40; done
+  exit 1
+fi
 echo "::endgroup::"
 
 echo "$SCHEMA Build $BUILDNUMMER ist bei App Store Connect. Nach der Verarbeitung (meist 5–30 Minuten) erscheint er in TestFlight." \

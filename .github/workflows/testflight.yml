@@ -77,6 +77,14 @@ jobs:
       - name: Xcode-Fassung zeigen
         run: xcodebuild -version
 
+      - name: App in App Store Connect vorhanden?
+        run: |
+          python3 -m pip install --quiet --break-system-packages pyjwt cryptography
+          ziele=""
+          [ "${{ inputs.apps }}" != appletv ] && ziele="$ziele org.bobcine.app"
+          [ "${{ inputs.apps }}" != iphone ] && ziele="$ziele org.bobcine.app.tv"
+          python3 .github/testflight-app-pruefen.py $ziele
+
       - name: XcodeGen
         run: brew install xcodegen
 
