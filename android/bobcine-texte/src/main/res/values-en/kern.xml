@@ -212,6 +212,8 @@
     <string name="kern_staffeln_liste">Seasons %1$s</string>
     <string name="kern_wunsch_titel_staffel">%1$s – Season %2$s</string>
     <string name="kern_wuenschen">Request</string>
+    <string name="kern_fehlende_folgen_wuenschen">Request missing episodes</string>
+    <string name="kern_schon_alles_gewuenscht">Everything has already been requested</string>
     <plurals name="kern_folgen_anzahl">
         <item quantity="one">%1$d episode</item>
         <item quantity="other">%1$d episodes</item>
@@ -219,5 +221,9 @@
     <plurals name="kern_staffeln_gewuenscht">
         <item quantity="one">%1$d season requested</item>
         <item quantity="other">%1$d seasons requested</item>
+    </plurals>
+    <plurals name="kern_folgen_gewuenscht">
+        <item quantity="one">%1$d episode requested</item>
+        <item quantity="other">%1$d episodes requested</item>
     </plurals>
 </resources>

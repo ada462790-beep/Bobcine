@@ -1164,7 +1164,7 @@ class ApiClient(
      * den Server (wunschAnlegen liest `tmdbId` als Zeichenkette).
      */
     fun wish(title: String, year: Int = 0, art: String? = null, tmdbId: Long? = null,
-             originaltitel: String? = null, imdbId: String? = null, staffel: Int? = null): Wish {
+             originaltitel: String? = null, imdbId: String? = null, staffel: Int? = null, folge: Int? = null): Wish {
         val felder = buildList<Pair<String, Any?>> {
             add("title" to title)
             add("year" to year)
@@ -1175,6 +1175,8 @@ class ApiClient(
                 imdbId?.takeIf { it.isNotBlank() }?.let { add("imdbId" to it) }
                 // Eine Staffel einer Serie, die schon da ist (StaffelLuecken.kt).
                 staffel?.takeIf { it > 0 && art == "series" }?.let { add("staffel" to it) }
+                // Eine fehlende Folge dieser Staffel (serie_fehlend_wuenschen.go).
+                if (staffel != null && staffel > 0 && art == "series") folge?.takeIf { it > 0 }?.let { add("folge" to it) }
             }
         }
         return Wish.from(parseOrThrow(
@@ -1188,9 +1190,10 @@ class ApiClient(
      * damit die App „Ansehen" daneben stellen kann, wie der Browser.
      */
     fun wuenschen(title: String, year: Int = 0, art: String? = null, tmdbId: Long? = null,
-                  originaltitel: String? = null, imdbId: String? = null, staffel: Int? = null): WunschAntwort =
+                  originaltitel: String? = null, imdbId: String? = null, staffel: Int? = null,
+                  folge: Int? = null): WunschAntwort =
         try {
-            WunschAntwort(wunsch = wish(title, year, art, tmdbId, originaltitel, imdbId, staffel))
+            WunschAntwort(wunsch = wish(title, year, art, tmdbId, originaltitel, imdbId, staffel, folge))
         } catch (e: BobcineException.Server) {
             val id = e.itemId?.takeIf { it.isNotBlank() }
             if (e.status == 409 && e.code == "schon_da" && id != null)
@@ -1212,6 +1215,28 @@ class ApiClient(
         val kennung = serie.tmdbId?.toLongOrNull()
             ?: throw BobcineException.Server(Texte.t(Tx.FEHLER_ALLGEMEIN), 400)
         return wuenschen(serie.item.title, serie.item.year ?: 0, art = "series", tmdbId = kennung, staffel = staffel)
+    }
+
+    /**
+     * Eine fehlende Folge einer vorhandenen Staffel wünschen — wie im
+     * Browser (folgeWuenschen). Ein offener Wunsch für die ganze Staffel
+     * deckt sie schon; dann kommt dieser zurück.
+     */
+    fun folgeWuenschen(serie: ItemDetail, staffel: Int, folge: Int): WunschAntwort {
+        val kennung = serie.tmdbId?.toLongOrNull()
+            ?: throw BobcineException.Server(Texte.t(Tx.FEHLER_ALLGEMEIN), 400)
+        return wuenschen(serie.item.title, serie.item.year ?: 0, art = "series", tmdbId = kennung,
+                         staffel = staffel, folge = folge)
+    }
+
+    /**
+     * Alle fehlenden, schon gesendeten Staffeln und Folgen einer Serie auf
+     * einmal wünschen (POST /items/{id}/fehlende-wuenschen) — was schon
+     * gewünscht ist, bleibt.
+     */
+    fun fehlendeWuenschen(serieId: String): FehlendeGewuenscht {
+        val pfad = "/items/${enc(serieId)}/fehlende-wuenschen"
+        return FehlendeGewuenscht.from(parseOrThrow(send("POST", pfad), pfad))
     }
 
     fun wunschLoeschen(id: String) { send("DELETE", "/wishes/${enc(id)}") }

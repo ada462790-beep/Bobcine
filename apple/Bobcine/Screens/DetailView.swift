@@ -460,6 +460,10 @@ struct DetailView: View {
                 }
                 .buttonStyle(QuietButtonStyle())
             }
+            // Alles, was fehlt und schon gesendet ist, auf einmal wünschen.
+            if let detail {
+                FehlendeWuenschenKnopf(serie: detail, wuensche: staffelWuensche)
+            }
             if episodes.isEmpty {
                 // Eine fehlende Staffel ist gewählt: ihre Info mit „Wünschen".
                 if let detail, let fehlt = StaffelLuecken.fehltZu(detail, staffel) {
@@ -480,7 +484,7 @@ struct DetailView: View {
                                        play: { start = Abspielstart(item: episode) },
                                        gesehen: { Task { await folgeGesehen(episode) } })
                         case .fehlt(let folge):
-                            FehlendeFolgeZeile(folge: folge)
+                            FehlendeFolgeZeile(folge: folge, staffel: nr ?? 0, serie: detail, wuensche: staffelWuensche)
                         }
                         if zeile.id != zeilen.last?.id {
                             Divider().overlay(Theme.hairline)

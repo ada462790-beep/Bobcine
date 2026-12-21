@@ -85,8 +85,13 @@ export function wunschBild(w) {
     : `<span class="wunsch-bild wunsch-bild--leer" aria-hidden="true"></span>`;
 }
 
-/* Der Name eines Wunschs: „Stick – Staffel 2" bei einem Wunsch für eine Staffel. */
+/* Der Name eines Wunschs: „Stick – Staffel 2" bei einem Wunsch für eine
+   Staffel, „9-1-1: Lone Star – S03E06" bei einem für eine Folge. */
 export function wunschTitel(w) {
+  if (w.staffel > 0 && w.folge > 0) {
+    const zwei = n => String(n).padStart(2, '0');
+    return `${w.title} – S${zwei(w.staffel)}E${zwei(w.folge)}`;
+  }
   return w.staffel > 0 ? tr('{titel} – Staffel {n}', { titel: w.title, n: w.staffel }) : w.title;
 }
 

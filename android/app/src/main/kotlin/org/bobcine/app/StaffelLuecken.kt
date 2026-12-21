@@ -92,33 +92,60 @@ internal fun StaffelFehltInfo(
     }
 }
 
-/** Eine fehlende Folge: blass, mit gestreiftem Platz statt Bild, ohne Abspielen. */
+/**
+ * Eine fehlende Folge: blass, mit gestreiftem Platz statt Bild, ohne
+ * Abspielen — rechts statt „Ansehen" „Wünschen" oder der Stand des
+ * Wunschs (auch eines offenen für die ganze Staffel), wie im Browser.
+ */
 @Composable
-internal fun FehlendeFolgeZeile(f: FehlendeFolge) {
-    Row(
-        Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 8.dp)
-            .semantics(mergeDescendants = true) { contentDescription = "${f.nr} ${f.name}, ${f.hinweis}" },
-        verticalAlignment = Alignment.Top,
-    ) {
-        Box(
-            Modifier.width(128.dp).height(72.dp).clip(RoundedCornerShape(8.dp))
-                .background(Brush.linearGradient(listOf(Bobcine.fill, Color.Transparent, Bobcine.fill)))
-                .border(1.dp, Bobcine.label3.copy(alpha = 0.25f), RoundedCornerShape(8.dp)),
-            contentAlignment = Alignment.BottomStart,
+internal fun FehlendeFolgeZeile(
+    f: FehlendeFolge,
+    wunsch: WunschStand? = f.wunsch,
+    laeuft: Boolean = false,
+    meldung: String? = null,
+    onWuenschen: (() -> Unit)? = null,
+) {
+    Column(Modifier.fillMaxWidth()) {
+        Row(
+            Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(if (f.erschienen) Texte.t(Tx.REIHE_NICHT_VORHANDEN) else Texte.t(Tx.NOCH_NICHT_AUSGESTRAHLT),
-                 fontSize = 10.sp, color = Color.White, fontWeight = FontWeight.SemiBold, maxLines = 1,
-                 overflow = TextOverflow.Ellipsis,
-                 modifier = Modifier.padding(6.dp).clip(RoundedCornerShape(6.dp))
-                     .background(Color(0x9E000000)).padding(horizontal = 6.dp, vertical = 2.dp))
-        }
-        Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f).alpha(0.62f)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(f.nr.toString(), fontSize = 14.sp, color = Bobcine.label3, modifier = Modifier.padding(end = 8.dp))
-                Text(f.name, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Row(
+                Modifier.weight(1f).semantics(mergeDescendants = true) { contentDescription = "${f.nr} ${f.name}, ${f.hinweis}" },
+                verticalAlignment = Alignment.Top,
+            ) {
+                Box(
+                    Modifier.width(128.dp).height(72.dp).clip(RoundedCornerShape(8.dp))
+                        .background(Brush.linearGradient(listOf(Bobcine.fill, Color.Transparent, Bobcine.fill)))
+                        .border(1.dp, Bobcine.label3.copy(alpha = 0.25f), RoundedCornerShape(8.dp)),
+                    contentAlignment = Alignment.BottomStart,
+                ) {
+                    Text(if (f.erschienen) Texte.t(Tx.REIHE_NICHT_VORHANDEN) else Texte.t(Tx.NOCH_NICHT_AUSGESTRAHLT),
+                         fontSize = 10.sp, color = Color.White, fontWeight = FontWeight.SemiBold, maxLines = 1,
+                         overflow = TextOverflow.Ellipsis,
+                         modifier = Modifier.padding(6.dp).clip(RoundedCornerShape(6.dp))
+                             .background(Color(0x9E000000)).padding(horizontal = 6.dp, vertical = 2.dp))
+                }
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f).alpha(0.62f)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(f.nr.toString(), fontSize = 14.sp, color = Bobcine.label3, modifier = Modifier.padding(end = 8.dp))
+                        Text(f.name, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                    Text(f.hinweis, fontSize = 12.sp, color = Bobcine.label3)
+                }
             }
-            Text(f.hinweis, fontSize = 12.sp, color = Bobcine.label3)
+            when {
+                wunsch != null -> Text("✓ " + wunsch.text, fontSize = 13.sp, color = Bobcine.good,
+                                       fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 8.dp))
+                f.erschienen && onWuenschen != null -> Box(Modifier.padding(start = 8.dp)) {
+                    QuietButton(Texte.t(Tx.WUENSCHEN), enabled = !laeuft) { onWuenschen() }
+                }
+            }
+        }
+        meldung?.let {
+            Text(it, fontSize = 12.sp, color = Bobcine.label2,
+                 modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 6.dp))
         }
     }
 }

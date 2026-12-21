@@ -402,6 +402,11 @@ struct TVDetailView: View {
                 // Von den Knöpfen hinunter: auf die gewählte Staffel.
                 .defaultFocus($staffelFokus, staffel, priority: .userInitiated)
             }
+            // Alles, was fehlt und schon gesendet ist, auf einmal wünschen.
+            if let detail, staffelWuensche.nochOffen(detail) || staffelWuensche.alleMeldung != nil {
+                FehlendeWuenschenKnopf(serie: detail, wuensche: staffelWuensche)
+                    .focusSection()
+            }
             if folgen.isEmpty {
                 // Eine fehlende Staffel ist gewählt: ihre Info mit „Wünschen".
                 if let detail, let fehlt = StaffelLuecken.fehltZu(detail, staffel) {
@@ -430,8 +435,11 @@ struct TVDetailView: View {
                                                                     fehlend: detail?.fehlendeFolgen)) { zeile in
                               switch zeile {
                               case .fehlt(let fehlend):
-                                // Fehlende Folgen (nach TMDb): blass, fokussierbar zum Blättern.
-                                TVFehlendeFolgeKarte(folge: fehlend)
+                                // Fehlende Folgen (nach TMDb): blass, fokussierbar zum
+                                // Blättern; OK wünscht eine gesendete.
+                                TVFehlendeFolgeKarte(folge: fehlend,
+                                                     staffel: staffeln.first(where: { $0.id == staffel })?.seasonNo ?? 0,
+                                                     serie: detail, wuensche: staffelWuensche)
                               case .da(let f):
                                 // Ein langer Druck: die Folge als gesehen
                                 // markieren, ohne sie abzuspielen.

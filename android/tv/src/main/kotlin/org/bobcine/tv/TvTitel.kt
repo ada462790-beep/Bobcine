@@ -213,6 +213,50 @@ internal fun TvTitel(
     var staffelLaeuft by remember { mutableStateOf(setOf<Int>()) }
     var staffelGewuenscht by remember { mutableStateOf(mapOf<Int, WunschStand>()) }
     var staffelMeldung by remember { mutableStateOf(mapOf<Int, String>()) }
+    // Dasselbe für fehlende Folgen (Staffel → Folge) und „Fehlende Folgen wünschen".
+    var folgeLaeuft by remember { mutableStateOf(setOf<Pair<Int, Int>>()) }
+    var folgeGewuenscht by remember { mutableStateOf(mapOf<Pair<Int, Int>, WunschStand>()) }
+    var folgeMeldung by remember { mutableStateOf(mapOf<Pair<Int, Int>, String>()) }
+    var fehlendeLaeuft by remember { mutableStateOf(false) }
+    var fehlendeMeldung by remember { mutableStateOf<String?>(null) }
+    fun folgeWuenschen(serie: ItemDetail, staffelNr: Int, f: FehlendeFolge) {
+        val k = staffelNr to f.nr
+        if (k in folgeLaeuft) return
+        folgeLaeuft = folgeLaeuft + k
+        folgeMeldung = folgeMeldung - k
+        scope.launch {
+            try {
+                val a = withContext(Dispatchers.IO) { client.folgeWuenschen(serie, staffelNr, f.nr) }
+                a.wunsch?.let { w ->
+                    folgeGewuenscht = folgeGewuenscht + (k to WunschStand.aus(w))
+                    folgeMeldung = folgeMeldung + (k to w.rueckmeldung)
+                }
+                a.schonDa?.let { folgeMeldung = folgeMeldung + (k to it.satz); stand++ }
+            } catch (e: BobcineException) {
+                folgeMeldung = folgeMeldung + (k to (e.message ?: Texte.t(Tx.FEHLER_ALLGEMEIN)))
+            } finally {
+                folgeLaeuft = folgeLaeuft - k
+            }
+        }
+    }
+    fun fehlendeWuenschen(serie: ItemDetail) {
+        if (fehlendeLaeuft) return
+        fehlendeLaeuft = true
+        fehlendeMeldung = null
+        scope.launch {
+            try {
+                val n = withContext(Dispatchers.IO) { client.fehlendeWuenschen(serie.item.id) }
+                fehlendeMeldung = n.satz
+                folgeGewuenscht = emptyMap()
+                staffelGewuenscht = emptyMap()
+                stand++
+            } catch (e: BobcineException) {
+                fehlendeMeldung = e.message ?: Texte.t(Tx.FEHLER_ALLGEMEIN)
+            } finally {
+                fehlendeLaeuft = false
+            }
+        }
+    }
     fun staffelWuenschen(serie: ItemDetail, f: FehlendeStaffel) {
         if (f.staffel in staffelLaeuft) return
         staffelLaeuft = staffelLaeuft + f.staffel
@@ -501,6 +545,20 @@ internal fun TvTitel(
                                      color = Tv.label3, fontSize = 15.sp)
                             }
                         }
+                        // Alles, was fehlt und schon gesendet ist, auf einmal wünschen.
+                        val nochOffen = d != null && StaffelLuecken.offenZuWuenschen(d) > 0 &&
+                            (d.fehlendeStaffeln.any { it.wuenschbar && it.staffel !in staffelGewuenscht } ||
+                                d.fehlendeFolgen.any { s -> s.folgen.any { it.wuenschbar && (s.staffel to it.nr) !in folgeGewuenscht } })
+                        if (d != null && (nochOffen || fehlendeMeldung != null)) {
+                            Row(verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.padding(vertical = 6.dp)) {
+                                if (nochOffen) {
+                                    TvButton(Texte.t(Tx.FEHLENDE_FOLGEN_WUENSCHEN)) { fehlendeWuenschen(d) }
+                                    Spacer(Modifier.width(18.dp))
+                                }
+                                fehlendeMeldung?.let { Text(it, color = Tv.label2, fontSize = 16.sp) }
+                            }
+                        }
                         when {
                             f == null -> Box(Modifier.height(120.dp), Alignment.CenterStart) {
                                 CircularProgressIndicator(color = Tv.label2)
@@ -526,7 +584,16 @@ internal fun TvTitel(
                                 val zeilen = StaffelLuecken.folgenMitLuecken(f,
                                     staffeln.firstOrNull { it.id == staffel }?.seasonNo, d?.fehlendeFolgen ?: emptyList())
                                 items(zeilen, key = { it.schluessel }) { zeile ->
-                                    if (zeile is FolgenZeile.Fehlt) { TvFehlendeFolgeKarte(zeile.folge); return@items }
+                                    if (zeile is FolgenZeile.Fehlt) {
+                                        val nr = staffeln.firstOrNull { it.id == staffel }?.seasonNo ?: 0
+                                        val k = nr to zeile.folge.nr
+                                        TvFehlendeFolgeKarte(zeile.folge,
+                                            wunsch = folgeGewuenscht[k] ?: zeile.folge.wunsch,
+                                            laeuft = k in folgeLaeuft,
+                                            meldung = folgeMeldung[k],
+                                            onWuenschen = if (d != null && nr > 0) ({ folgeWuenschen(d, nr, zeile.folge) }) else null)
+                                        return@items
+                                    }
                                     val folge = (zeile as FolgenZeile.Da).folge
                                     if (folge.id == fokusFolge) {
                                         DisposableEffect(Unit) {

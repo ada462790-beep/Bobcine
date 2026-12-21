@@ -91,16 +91,28 @@ internal fun TvStaffelFehltInfo(
     }
 }
 
-/** Eine fehlende Folge: fokussierbar zum Blättern, blass, ohne Abspielen. */
+/**
+ * Eine fehlende Folge: fokussierbar zum Blättern, blass, ohne Abspielen.
+ * Ist sie gesendet und noch nicht gewünscht, wünscht ein Druck auf OK sie
+ * (wie „Wünschen" im Browser); darunter steht dann der Stand.
+ */
 @Composable
-internal fun TvFehlendeFolgeKarte(f: FehlendeFolge) {
+internal fun TvFehlendeFolgeKarte(
+    f: FehlendeFolge,
+    wunsch: WunschStand? = f.wunsch,
+    laeuft: Boolean = false,
+    meldung: String? = null,
+    onWuenschen: (() -> Unit)? = null,
+) {
     var fokussiert by remember { mutableStateOf(false) }
     val skalierung by animateFloatAsState(if (fokussiert) 1.04f else 1f, label = "fokus")
+    val wuenschbar = f.erschienen && wunsch == null && onWuenschen != null
     Column(
         Modifier.width(280.dp).scale(skalierung)
             .onFocusChanged { fokussiert = it.isFocused }
             .semantics(mergeDescendants = true) { contentDescription = "${f.nr} ${f.name}, ${f.hinweis}" }
-            .focusable()
+            .then(if (wuenschbar) Modifier.clickable(role = Role.Button) { if (!laeuft) onWuenschen?.invoke() }
+                  else Modifier.focusable())
     ) {
         Box(
             Modifier.width(280.dp).height(158.dp).clip(RoundedCornerShape(10.dp))
@@ -118,6 +130,13 @@ internal fun TvFehlendeFolgeKarte(f: FehlendeFolge) {
             Text("${f.nr}  ${f.name}", fontSize = 17.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(f.hinweis, color = Tv.label3, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
+        when {
+            wunsch != null -> Text("✓ " + wunsch.text, color = Tv.good, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
+                                   maxLines = 1, overflow = TextOverflow.Ellipsis)
+            wuenschbar -> Text("+ " + Texte.t(Tx.WUENSCHEN), color = if (fokussiert) Color.White else Tv.label2,
+                               fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+        }
+        meldung?.let { Text(it, color = Tv.label2, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis) }
     }
 }
 

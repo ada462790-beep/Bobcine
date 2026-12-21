@@ -1422,10 +1422,15 @@ public struct Wish: Codable, Identifiable, Hashable, Sendable {
     /// Der Wunsch gilt dieser Staffel einer Serie („Stick – Staffel 2");
     /// fehlt das Feld, gilt er dem ganzen Titel.
     public let staffel: Int?
+    /// Der Wunsch gilt dieser einen Folge der Staffel („… – S03E06");
+    /// fehlt das Feld, gilt er der ganzen Staffel.
+    public let folge: Int?
 
-    /// „Stick – Staffel 2" bei einem Wunsch für eine Staffel, sonst der Titel.
+    /// „Stick – Staffel 2" bei einem Wunsch für eine Staffel, „9-1-1: Lone
+    /// Star – S03E06" bei einem für eine Folge, sonst der Titel.
     public var name: String {
         guard let staffel, staffel > 0 else { return title }
+        if let folge, folge > 0 { return title + " – " + StaffelLuecken.folgenName(staffel: staffel, folge: folge) }
         return String(localized: "\(title) – Staffel \(staffel)", bundle: .bobcineKit, locale: .bobcine)
     }
 

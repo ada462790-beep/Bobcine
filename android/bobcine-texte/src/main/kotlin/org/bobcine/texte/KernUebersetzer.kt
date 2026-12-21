@@ -207,6 +207,8 @@ internal object KernUebersetzer : Uebersetzer {
         Tx.STAFFELN_LISTE -> R.string.kern_staffeln_liste
         Tx.WUNSCH_TITEL_STAFFEL -> R.string.kern_wunsch_titel_staffel
         Tx.WUENSCHEN -> R.string.kern_wuenschen
+        Tx.FEHLENDE_FOLGEN_WUENSCHEN -> R.string.kern_fehlende_folgen_wuenschen
+        Tx.SCHON_ALLES_GEWUENSCHT -> R.string.kern_schon_alles_gewuenscht
     }
 
     private fun id(k: TxN): Int = when (k) {
@@ -221,5 +223,6 @@ internal object KernUebersetzer : Uebersetzer {
         TxN.FASSUNGEN_ANZAHL -> R.plurals.kern_fassungen_anzahl
         TxN.FOLGEN_ANZAHL -> R.plurals.kern_folgen_anzahl
         TxN.STAFFELN_GEWUENSCHT -> R.plurals.kern_staffeln_gewuenscht
+        TxN.FOLGEN_GEWUENSCHT -> R.plurals.kern_folgen_gewuenscht
     }
 }

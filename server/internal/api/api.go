@@ -303,6 +303,8 @@ func (s *Server) Handler() http.Handler {
 
 	mux.Handle("GET /api/v1/wishes", auth(s.wishes))
 	mux.Handle("POST /api/v1/wishes", auth(s.createWish))
+	// Alle fehlenden Staffeln und Folgen einer Serie wünschen (serie_fehlend_wuenschen.go).
+	mux.Handle("POST /api/v1/items/{id}/fehlende-wuenschen", auth(s.fehlendeWuenschen))
 	mux.Handle("DELETE /api/v1/wishes/{id}", auth(s.wunschLoeschen))
 	// Vorschläge von TMDb beim Wünschen, samt kleinen Postern (wuensche_vorschlaege.go).
 	mux.Handle("GET /api/v1/wishes/vorschlaege", auth(s.wunschVorschlaege))

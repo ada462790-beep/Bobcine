@@ -479,10 +479,14 @@ func (s *Server) wunschAnlegen(w http.ResponseWriter, r *http.Request) {
 		// Staffel: der Wunsch gilt dieser Staffel einer Serie (nur mit art
 		// „series" und tmdbId, serie_fehlend.go).
 		Staffel int `json:"staffel"`
+		// Folge: der Wunsch gilt dieser einen Folge der Staffel (nur mit
+		// staffel, wunsch_folge.go).
+		Folge int `json:"folge"`
 	}
 	if !readJSON(w, r, &in) {
 		return
 	}
+
 	if strings.TrimSpace(in.Title) == "" {
 		in.Title = in.Titel
 	}
@@ -512,11 +516,17 @@ func (s *Server) wunschAnlegen(w http.ResponseWriter, r *http.Request) {
 	if art == "series" && tmdb != "" && in.Staffel > 0 && in.Staffel < 1000 {
 		staffel = in.Staffel
 	}
+	// Eine Folge nur zusammen mit einer Staffel einer Serie.
+	if in.Folge != 0 && (in.Folge < 0 || in.Folge >= 10000 || staffel == 0) {
+		fail(w, http.StatusBadRequest, folgeOhneStaffelText)
+		return
+	}
 	if staffel > 0 {
 		var ok bool
 		if d, ok = s.wunschStaffelDaten(w, r, tmdb, staffel, in.Title); !ok {
 			return
 		}
+		d.Folge = in.Folge
 		if s.wunschSchonDa(w, r, d) {
 			return
 		}

@@ -137,6 +137,12 @@ fun DetailScreen(
     var staffelLaeuft by remember(itemId) { mutableStateOf(setOf<Int>()) }
     var staffelGewuenscht by remember(itemId) { mutableStateOf(mapOf<Int, WunschStand>()) }
     var staffelMeldung by remember(itemId) { mutableStateOf(mapOf<Int, String>()) }
+    // Dasselbe für fehlende Folgen (Staffel → Folge) und „Fehlende Folgen wünschen".
+    var folgeLaeuft by remember(itemId) { mutableStateOf(setOf<Pair<Int, Int>>()) }
+    var folgeGewuenscht by remember(itemId) { mutableStateOf(mapOf<Pair<Int, Int>, WunschStand>()) }
+    var folgeMeldung by remember(itemId) { mutableStateOf(mapOf<Pair<Int, Int>, String>()) }
+    var fehlendeLaeuft by remember(itemId) { mutableStateOf(false) }
+    var fehlendeMeldung by remember(itemId) { mutableStateOf<String?>(null) }
 
     val d = detail
     if (d == null) {
@@ -172,6 +178,51 @@ fun DetailScreen(
             }
         }
     }
+    fun folgeWuenschen(staffelNr: Int, f: FehlendeFolge) {
+        val k = staffelNr to f.nr
+        if (k in folgeLaeuft) return
+        folgeLaeuft = folgeLaeuft + k
+        folgeMeldung = folgeMeldung - k
+        scope.launch {
+            try {
+                val a = withContext(Dispatchers.IO) { model.client.folgeWuenschen(d, staffelNr, f.nr) }
+                a.wunsch?.let { w ->
+                    folgeGewuenscht = folgeGewuenscht + (k to WunschStand.aus(w))
+                    folgeMeldung = folgeMeldung + (k to w.rueckmeldung)
+                }
+                a.schonDa?.let { folgeMeldung = folgeMeldung + (k to it.satz); reload++ }
+            } catch (e: BobcineException.SignedOut) {
+                model.fetch<Unit> { throw e }
+            } catch (e: BobcineException) {
+                folgeMeldung = folgeMeldung + (k to (e.message ?: Texte.t(Tx.FEHLER_ALLGEMEIN)))
+            } finally {
+                folgeLaeuft = folgeLaeuft - k
+            }
+        }
+    }
+
+    /** Alle fehlenden, gesendeten Staffeln und Folgen auf einmal wünschen — danach neu laden. */
+    fun fehlendeWuenschen() {
+        if (fehlendeLaeuft) return
+        fehlendeLaeuft = true
+        fehlendeMeldung = null
+        scope.launch {
+            try {
+                val n = withContext(Dispatchers.IO) { model.client.fehlendeWuenschen(item.id) }
+                fehlendeMeldung = n.satz
+                folgeGewuenscht = emptyMap()
+                staffelGewuenscht = emptyMap()
+                reload++
+            } catch (e: BobcineException.SignedOut) {
+                model.fetch<Unit> { throw e }
+            } catch (e: BobcineException) {
+                fehlendeMeldung = e.message ?: Texte.t(Tx.FEHLER_ALLGEMEIN)
+            } finally {
+                fehlendeLaeuft = false
+            }
+        }
+    }
+
     // Mehrere Fassungen desselben Films (MKV in 1080p, AVI in 400p):
     // „Ansehen" fragt dann zuerst nach der Qualität. Teile
     // eines Films (a/b/c) sind keine Fassungen; die laufen nacheinander.
@@ -448,6 +499,25 @@ fun DetailScreen(
                     }
                 }
             }
+            // Alles, was fehlt und schon gesendet ist, auf einmal wünschen
+            // (wie im Browser neben „Staffel als gesehen markieren").
+            val nochOffen = StaffelLuecken.offenZuWuenschen(d) > 0 &&
+                (d.fehlendeStaffeln.any { it.wuenschbar && it.staffel !in staffelGewuenscht } ||
+                    d.fehlendeFolgen.any { s -> s.folgen.any { it.wuenschbar && (s.staffel to it.nr) !in folgeGewuenscht } })
+            if (nochOffen || fehlendeMeldung != null) {
+                item {
+                    Column(Modifier.padding(horizontal = 8.dp)) {
+                        if (nochOffen) {
+                            TextButton(onClick = { fehlendeWuenschen() }, enabled = !fehlendeLaeuft) {
+                                Text(Texte.t(Tx.FEHLENDE_FOLGEN_WUENSCHEN), color = Bobcine.label2)
+                            }
+                        }
+                        fehlendeMeldung?.let {
+                            Text(it, fontSize = 12.sp, color = Bobcine.label2, modifier = Modifier.padding(horizontal = 8.dp))
+                        }
+                    }
+                }
+            }
             if (folgen == null) {
                 item {
                     Box(Modifier.fillMaxWidth().height(80.dp), Alignment.Center) {
@@ -474,7 +544,15 @@ fun DetailScreen(
                 val zeilen = StaffelLuecken.folgenMitLuecken(folgen, gewaehlteStaffel?.seasonNo, d.fehlendeFolgen)
                 items(zeilen, key = { it.schluessel }) { zeile ->
                     when (zeile) {
-                        is FolgenZeile.Fehlt -> FehlendeFolgeZeile(zeile.folge)
+                        is FolgenZeile.Fehlt -> {
+                            val nr = gewaehlteStaffel?.seasonNo ?: 0
+                            val k = nr to zeile.folge.nr
+                            FehlendeFolgeZeile(zeile.folge,
+                                wunsch = folgeGewuenscht[k] ?: zeile.folge.wunsch,
+                                laeuft = k in folgeLaeuft,
+                                meldung = folgeMeldung[k],
+                                onWuenschen = if (nr > 0) ({ folgeWuenschen(nr, zeile.folge) }) else null)
+                        }
                         is FolgenZeile.Da -> {
                             val episode = zeile.folge
                             EpisodeRow(model, episode,

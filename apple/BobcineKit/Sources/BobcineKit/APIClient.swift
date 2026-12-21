@@ -1077,6 +1077,25 @@ public actor APIClient {
             title: d.item.title, year: d.item.year ?? 0, art: "series", tmdbId: kennung, staffel: staffel))
     }
 
+    /// Eine fehlende Folge einer vorhandenen Staffel wünschen — wie im
+    /// Browser (folgeWuenschen). Deckt ein offener Wunsch für die ganze
+    /// Staffel sie schon, kommt dieser zurück.
+    public func wish(serie d: ItemDetail, staffel: Int, folge: Int) async throws -> Wish {
+        struct Body: Encodable { let title: String, year: Int, art: String, tmdbId: String, staffel: Int, folge: Int }
+        guard let kennung = d.tmdbId, !kennung.isEmpty else {
+            throw BobcineError.server(String(localized: "Das hat nicht geklappt.", bundle: .bobcineKit, locale: .bobcine), 400)
+        }
+        return try await send("POST", "/wishes", body: Body(
+            title: d.item.title, year: d.item.year ?? 0, art: "series", tmdbId: kennung, staffel: staffel, folge: folge))
+    }
+
+    /// Alle fehlenden, schon gesendeten Staffeln und Folgen einer Serie auf
+    /// einmal wünschen (POST /items/{id}/fehlende-wuenschen) — was schon
+    /// gewünscht ist, bleibt.
+    public func fehlendeWuenschen(serie id: String) async throws -> FehlendeGewuenscht {
+        try await send("POST", "/items/\(id)/fehlende-wuenschen")
+    }
+
     /// Das Poster einer fehlenden Staffel über Bobcine, mit dem Bildschlüssel.
     public func staffelPosterURL(_ f: FehlendeStaffel) -> URL? {
         guard let pfad = f.poster, pfad.hasPrefix("/api/v1/"), token != nil,

@@ -213,6 +213,8 @@
     <string name="kern_staffeln_liste">Staffeln %1$s</string>
     <string name="kern_wunsch_titel_staffel">%1$s – Staffel %2$s</string>
     <string name="kern_wuenschen">Wünschen</string>
+    <string name="kern_fehlende_folgen_wuenschen">Fehlende Folgen wünschen</string>
+    <string name="kern_schon_alles_gewuenscht">Schon alles gewünscht</string>
     <plurals name="kern_folgen_anzahl">
         <item quantity="one">%1$d Folge</item>
         <item quantity="other">%1$d Folgen</item>
@@ -220,5 +222,9 @@
     <plurals name="kern_staffeln_gewuenscht">
         <item quantity="one">%1$d Staffel gewünscht</item>
         <item quantity="other">%1$d Staffeln gewünscht</item>
+    </plurals>
+    <plurals name="kern_folgen_gewuenscht">
+        <item quantity="one">%1$d Folge gewünscht</item>
+        <item quantity="other">%1$d Folgen gewünscht</item>
     </plurals>
 </resources>

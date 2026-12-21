@@ -220,6 +220,7 @@ func (s *Store) WuenscheZuStaffeln(ctx context.Context, accountID, tmdbID string
 	rows, err := s.db.QueryContext(ctx,
 		`SELECT w.staffel, w.id, w.state FROM wish w
 		  WHERE COALESCE(w.art, '') = 'series' AND w.tmdb_id = ? AND COALESCE(w.staffel, 0) > 0
+		    AND COALESCE(w.folge, 0) = 0
 		    AND (w.account_id = ? OR w.id IN (SELECT wish_id FROM wish_dabei WHERE account_id = ?))
 		  ORDER BY w.staffel, CASE w.state WHEN 'open' THEN 0 WHEN 'working' THEN 1 ELSE 2 END,
 		           w.created_at DESC, w.rowid DESC`, tmdbID, accountID, accountID)
@@ -248,7 +249,7 @@ func (s *Store) wuenscheStaffelErfuellen(ctx context.Context, sieht WunschSicht)
 	rows, err := s.db.QueryContext(ctx,
 		`SELECT w.id, w.account_id, se.id FROM wish w
 		   JOIN item se ON se.kind = 'series' AND se.tmdb_id = w.tmdb_id
-		  WHERE w.state IN ('open','working') AND COALESCE(w.staffel, 0) > 0
+		  WHERE w.state IN ('open','working') AND COALESCE(w.staffel, 0) > 0 AND COALESCE(w.folge, 0) = 0
 		    AND COALESCE(w.tmdb_id, '') <> '' AND COALESCE(w.art, '') = 'series'
 		    AND EXISTS (SELECT 1 FROM item st INDEXED BY item_by_parent
 		                  JOIN item e INDEXED BY item_by_parent ON e.parent_id = st.id AND e.kind = 'episode'

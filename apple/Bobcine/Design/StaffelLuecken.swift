@@ -73,6 +73,97 @@ final class StaffelWuensche {
             meldung[f.staffel] = Session.text(error)
         }
     }
+
+    // MARK: Fehlende Folgen
+
+    /// Nach „Staffel:Folge": Wünsche für einzelne Folgen seit dem Laden.
+    var folgeGewuenscht: [String: WunschStand] = [:]
+    var folgeLaeuft: Set<String> = []
+    var folgeMeldung: [String: String] = [:]
+    /// „Fehlende Folgen wünschen" läuft gerade — und was dabei herauskam.
+    var alleLaeuft = false
+    var alleMeldung: String?
+
+    static func schluessel(_ staffel: Int, _ f: FehlendeFolge) -> String { "\(staffel):\(f.nr)" }
+
+    func wunsch(_ f: FehlendeFolge, staffel: Int) -> WunschStand? {
+        folgeGewuenscht[Self.schluessel(staffel, f)] ?? f.wunsch
+    }
+
+    func wuenschen(_ f: FehlendeFolge, staffel: Int, serie: ItemDetail, session: Session) async {
+        let k = Self.schluessel(staffel, f)
+        guard staffel > 0, !folgeLaeuft.contains(k), wunsch(f, staffel: staffel) == nil, f.istErschienen else { return }
+        folgeLaeuft.insert(k)
+        defer { folgeLaeuft.remove(k) }
+        folgeMeldung[k] = nil
+        do {
+            let w = try await session.client.wish(serie: serie, staffel: staffel, folge: f.nr)
+            folgeGewuenscht[k] = WunschStand(w)
+            folgeMeldung[k] = w.rueckmeldung
+        } catch let e as BobcineError where e.schonDaItemId != nil {
+            folgeMeldung[k] = e.errorDescription
+            schonDa = true
+        } catch {
+            folgeMeldung[k] = Session.text(error)
+        }
+    }
+
+    /// Ob „Fehlende Folgen wünschen" noch etwas anlegen würde — auch mit
+    /// dem, was seit dem Laden schon gewünscht wurde.
+    func nochOffen(_ d: ItemDetail?) -> Bool {
+        guard let d, StaffelLuecken.offenZuWuenschen(d) > 0 else { return false }
+        if (d.fehlendeStaffeln ?? []).contains(where: { $0.wuenschbar && gewuenscht[$0.staffel] == nil }) { return true }
+        return (d.fehlendeFolgen ?? []).contains { s in
+            (s.folgen ?? []).contains { $0.wuenschbar && folgeGewuenscht[Self.schluessel(s.staffel, $0)] == nil }
+        }
+    }
+
+    /// Alle fehlenden, gesendeten Staffeln und Folgen auf einmal wünschen;
+    /// danach lädt die Seite neu (schonDa), damit jede ihren Stand zeigt.
+    func alleWuenschen(serie: ItemDetail, session: Session) async {
+        guard !alleLaeuft else { return }
+        alleLaeuft = true
+        defer { alleLaeuft = false }
+        alleMeldung = nil
+        do {
+            let n = try await session.client.fehlendeWuenschen(serie: serie.item.id)
+            alleMeldung = n.satz
+            gewuenscht = [:]
+            folgeGewuenscht = [:]
+            schonDa = true
+        } catch {
+            alleMeldung = Session.text(error)
+        }
+    }
+}
+
+/// „Fehlende Folgen wünschen" neben „Staffel als gesehen markieren" — wie
+/// im Browser; darunter, was dabei herauskam.
+struct FehlendeWuenschenKnopf: View {
+    @Environment(Session.self) private var session
+    let serie: ItemDetail
+    let wuensche: StaffelWuensche
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            if wuensche.nochOffen(serie) {
+                Button {
+                    Task { await wuensche.alleWuenschen(serie: serie, session: session) }
+                } label: {
+                    Label("Fehlende Folgen wünschen", systemImage: "plus.circle")
+                }
+                #if os(tvOS)
+                .buttonStyle(.bordered)
+                #else
+                .buttonStyle(QuietButtonStyle())
+                #endif
+                .disabled(wuensche.alleLaeuft)
+            }
+            if let m = wuensche.alleMeldung {
+                Text(m).font(.caption).foregroundStyle(Theme.label2)
+            }
+        }
+    }
 }
 
 /// Die Info zu einer gewählten fehlenden Staffel: Poster, Name, Stand und
@@ -115,12 +206,54 @@ struct StaffelFehltInfo: View {
     }
 }
 
-/// Eine fehlende Folge: blass, mit leerem Platz statt Bild, ohne Abspielen.
+/// Eine fehlende Folge: blass, mit leerem Platz statt Bild, ohne Abspielen —
+/// rechts statt „Ansehen" „Wünschen" oder der Stand des Wunschs (auch eines
+/// offenen für die ganze Staffel), wie im Browser.
 struct FehlendeFolgeZeile: View {
+    @Environment(Session.self) private var session
     let folge: FehlendeFolge
+    var staffel: Int = 0
+    var serie: ItemDetail? = nil
+    var wuensche: StaffelWuensche? = nil
     var bildBreite: CGFloat = 128
 
     var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(alignment: .center, spacing: 14) {
+                inhalt
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(Text(verbatim: "\(folge.nr) \(folge.name), \(folge.hinweis)"))
+                aktion
+            }
+            if let wuensche, let m = wuensche.folgeMeldung[StaffelWuensche.schluessel(staffel, folge)] {
+                Text(m).font(.caption).foregroundStyle(Theme.label2).padding(.bottom, 6)
+            }
+        }
+        .padding(.vertical, 10)
+    }
+
+    @ViewBuilder
+    private var aktion: some View {
+        if let wuensche, let serie, staffel > 0 {
+            if let w = wuensche.wunsch(folge, staffel: staffel) {
+                Label(w.text, systemImage: w.abgelehnt ? "xmark.circle" : "checkmark.circle.fill")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(w.abgelehnt ? Theme.bad : Theme.good)
+                    .lineLimit(1)
+            } else if folge.istErschienen {
+                Button {
+                    Task { await wuensche.wuenschen(folge, staffel: staffel, serie: serie, session: session) }
+                } label: {
+                    Label("Wünschen", systemImage: "plus")
+                }
+                .buttonStyle(QuietButtonStyle())
+                .disabled(wuensche.folgeLaeuft.contains(StaffelWuensche.schluessel(staffel, folge)))
+                .accessibilityLabel(Text("„\(folge.name)“ wünschen"))
+            }
+        }
+    }
+
+    private var inhalt: some View {
         HStack(alignment: .top, spacing: 14) {
             RoundedRectangle(cornerRadius: 8)
                 .strokeBorder(Theme.hairline, lineWidth: 1)
@@ -144,8 +277,5 @@ struct FehlendeFolgeZeile: View {
             .opacity(0.62)
             Spacer(minLength: 0)
         }
-        .padding(.vertical, 10)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(verbatim: "\(folge.nr) \(folge.name), \(folge.hinweis)"))
     }
 }

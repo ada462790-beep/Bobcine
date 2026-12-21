@@ -77,12 +77,15 @@ type staffelFehlt struct {
 	posterPfad string
 }
 
-// folgeFehlt: eine fehlende Folge einer vorhandenen Staffel.
+// folgeFehlt: eine fehlende Folge einer vorhandenen Staffel. Wunsch: der
+// eigene Wunsch für diese Folge — oder ein offener für ihre ganze Staffel,
+// der sie deckt (wunsch_folge.go).
 type folgeFehlt struct {
-	Nr         int    `json:"nr"`
-	Titel      string `json:"titel,omitempty"`
-	Datum      string `json:"datum,omitempty"`
-	Erschienen bool   `json:"erschienen"`
+	Nr         int                `json:"nr"`
+	Titel      string             `json:"titel,omitempty"`
+	Datum      string             `json:"datum,omitempty"`
+	Erschienen bool               `json:"erschienen"`
+	Wunsch     *store.WunschStand `json:"wunsch"`
 }
 
 // folgenFehlen: die fehlenden Folgen einer vorhandenen Staffel. Anzahl
@@ -300,13 +303,20 @@ func (s *Server) serieFehlendErgaenzen(r *http.Request, it *store.Item, body map
 	if v == nil {
 		return
 	}
-	if len(v.Fehlend) > 0 {
-		if w, err := s.st.WuenscheZuStaffeln(r.Context(), accountOf(r).ID, tmdb); err == nil {
+	if len(v.Fehlend) > 0 || len(v.Folgen) > 0 {
+		konto := accountOf(r).ID
+		w, err := s.st.WuenscheZuStaffeln(r.Context(), konto, tmdb)
+		if err == nil {
 			for i := range v.Fehlend {
 				if ws, da := w[v.Fehlend[i].Staffel]; da {
 					ws := ws
 					v.Fehlend[i].Wunsch = &ws
 				}
+			}
+		}
+		if len(v.Folgen) > 0 {
+			if wf, err := s.st.WuenscheZuFolgen(r.Context(), konto, tmdb); err == nil {
+				folgenWuenscheSetzen(v.Folgen, w, wf)
 			}
 		}
 		for i := range v.Fehlend {
@@ -317,6 +327,22 @@ func (s *Server) serieFehlendErgaenzen(r *http.Request, it *store.Item, body map
 	body["tmdbId"] = tmdb
 	body["fehlendeStaffeln"] = nichtNil(v.Fehlend)
 	body["fehlendeFolgen"] = nichtNil(v.Folgen)
+}
+
+// folgenWuenscheSetzen setzt an jede fehlende Folge den eigenen Wunsch —
+// oder den offenen für ihre ganze Staffel, der sie deckt.
+func folgenWuenscheSetzen(folgen []folgenFehlen, staffeln map[int]store.WunschStand, eigene map[store.FolgeNr]store.WunschStand) {
+	for i := range folgen {
+		for j := range folgen[i].Folgen {
+			f := &folgen[i].Folgen[j]
+			if ws, da := eigene[store.FolgeNr{Staffel: folgen[i].Staffel, Folge: f.Nr}]; da {
+				ws := ws
+				f.Wunsch = &ws
+			} else if ws, da := store.StaffelWunschOffen(staffeln, folgen[i].Staffel); da {
+				f.Wunsch = &ws
+			}
+		}
+	}
 }
 
 func nichtNil[T any](l []T) []T {

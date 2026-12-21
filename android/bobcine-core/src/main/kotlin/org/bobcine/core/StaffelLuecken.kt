@@ -15,7 +15,10 @@ package org.bobcine.core
  *    Specials) und je vorhandener Staffel fehlendeFolgen;
  *  - die Wunsch-Vorschläge nennen bei einer Serie, die schon da ist,
  *    vorhandene, fehlende und kommende Staffeln;
- *  - POST /wishes mit staffel wünscht eine Staffel.
+ *  - POST /wishes mit staffel wünscht eine Staffel, mit staffel und folge
+ *    eine fehlende Folge;
+ *  - POST /items/{serie}/fehlende-wuenschen wünscht alles, was fehlt und
+ *    schon gesendet ist (serie_fehlend_wuenschen.go).
  *
  * Ältere Server schicken nichts davon: dann bleibt alles wie bisher.
  * Wünschen ist keine Verwaltung — das geht auf Handy, Tablet und TV.
@@ -72,13 +75,20 @@ data class FehlendeStaffel(
     }
 }
 
-/** Eine Folge, die in einer vorhandenen Staffel fehlt (oder noch kommt). */
+/**
+ * Eine Folge, die in einer vorhandenen Staffel fehlt (oder noch kommt).
+ * [wunsch]: der eigene Wunsch für sie — oder ein offener für ihre ganze Staffel.
+ */
 data class FehlendeFolge(
     val nr: Int,
     val titel: String = "",
     val datum: String = "",
     val erschienen: Boolean = true,
+    val wunsch: WunschStand? = null,
 ) {
+    /** Ob sich die Folge wünschen lässt: gesendet und noch nicht gewünscht. */
+    val wuenschbar: Boolean get() = erschienen && wunsch == null
+
     /** „Folge 3", wenn TMDb keinen Titel kennt. */
     val name: String get() = titel.takeIf { it.isNotBlank() } ?: Texte.t(Tx.FOLGE_N, nr)
 
@@ -96,6 +106,25 @@ data class FehlendeFolge(
             titel = j["titel"].text ?: "",
             datum = j["datum"].text ?: "",
             erschienen = j["erschienen"].bool ?: true,
+            wunsch = j["wunsch"]?.let { w -> oderNullJson { WunschStand.from(w) } }?.takeIf { it.id.isNotEmpty() },
+        )
+    }
+}
+
+/** Was „Fehlende Folgen wünschen" angelegt hat. */
+data class FehlendeGewuenscht(val staffeln: Int = 0, val folgen: Int = 0, val schonGewuenscht: Int = 0) {
+    /** „1 Staffel gewünscht · 12 Folgen gewünscht" oder „Schon alles gewünscht". */
+    val satz: String
+        get() = listOfNotNull(
+            staffeln.takeIf { it > 0 }?.let { Texte.n(TxN.STAFFELN_GEWUENSCHT, it) },
+            folgen.takeIf { it > 0 }?.let { Texte.n(TxN.FOLGEN_GEWUENSCHT, it) },
+        ).joinToString(" · ").ifEmpty { Texte.t(Tx.SCHON_ALLES_GEWUENSCHT) }
+
+    companion object {
+        fun from(j: JsonValue?) = FehlendeGewuenscht(
+            staffeln = j["staffeln"].int ?: 0,
+            folgen = j["folgen"].int ?: 0,
+            schonGewuenscht = j["schonGewuenscht"].int ?: 0,
         )
     }
 }
@@ -219,6 +248,19 @@ object StaffelLuecken {
         }
         return zeilen
     }
+
+    /** „S03E06" — so heisst eine gewünschte Folge in Listen, wie im Browser. */
+    fun folgenName(staffel: Int, folge: Int): String =
+        "S" + staffel.toString().padStart(2, '0') + "E" + folge.toString().padStart(2, '0')
+
+    /**
+     * Wie viel „Fehlende Folgen wünschen" anlegen würde: gesendete Staffeln,
+     * die ganz fehlen, und gesendete Folgen in vorhandenen Staffeln — je
+     * ohne Wunsch. 0: der Knopf bleibt weg.
+     */
+    fun offenZuWuenschen(d: ItemDetail): Int =
+        if (d.tmdbId.isNullOrBlank()) 0
+        else d.fehlendeStaffeln.count { it.wuenschbar } + d.fehlendeFolgen.sumOf { s -> s.folgen.count { it.wuenschbar } }
 
     /** Staffeln kurz: [1, 2, 3] → „1–3", [1, 3] → „1, 3" — wie im Browser. */
     fun liste(nummern: List<Int>): String {

@@ -233,6 +233,9 @@ enum class Tx(val vorgabe: String) {
     STAFFELN_LISTE("Staffeln %1\$s"),
     WUNSCH_TITEL_STAFFEL("%1\$s – Staffel %2\$s"),
     WUENSCHEN("Wünschen"),
+    // Fehlende Folgen wünschen (StaffelLuecken.kt, serie_fehlend_wuenschen.go)
+    FEHLENDE_FOLGEN_WUENSCHEN("Fehlende Folgen wünschen"),
+    SCHON_ALLES_GEWUENSCHT("Schon alles gewünscht"),
 }
 
 /** Sätze mit Mehrzahl: [eins] für genau eins, [mehr] sonst — wie `<plurals>` in Android. */
@@ -248,6 +251,7 @@ enum class TxN(val eins: String, val mehr: String) {
     FASSUNGEN_ANZAHL("%1\$d Fassung", "%1\$d Fassungen"),
     FOLGEN_ANZAHL("%1\$d Folge", "%1\$d Folgen"),
     STAFFELN_GEWUENSCHT("%1\$d Staffel gewünscht", "%1\$d Staffeln gewünscht"),
+    FOLGEN_GEWUENSCHT("%1\$d Folge gewünscht", "%1\$d Folgen gewünscht"),
 }
 
 /** Übersetzt Kennungen in die Sprache der Oberfläche — von der App gesetzt. */

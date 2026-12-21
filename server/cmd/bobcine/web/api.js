@@ -451,6 +451,8 @@ export const api = {
   wishes()           { return this.call('/wishes'); },
   // mehr: art, tmdbId, imdbId, originaltitel aus einem Vorschlag (wuensche.js).
   wish(title, year, mehr = {}) { return this.call('/wishes', { method: 'POST', body: { title, year, ...mehr } }); },
+  // Alle fehlenden Staffeln und Folgen einer Serie wünschen (serie_fehlend_wuenschen.go).
+  fehlendeWuenschen(id) { return this.call(`/items/${encodeURIComponent(id)}/fehlende-wuenschen`, { method: 'POST' }); },
   wishSuggestions(q) { return this.call('/wishes/vorschlaege?q=' + encodeURIComponent(q)); },
 
   /* ---------------------------------------------------------- Wiedergabe */

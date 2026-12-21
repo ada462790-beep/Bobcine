@@ -2303,7 +2303,7 @@ function viewDetail() {
     const fehlt = (d.fehlendeFolgen || []).find(x => x.staffel === staffelGewaehlt.seasonNo)?.folgen || [];
     for (const f of fehlt) {
       const i = zeilen.findIndex(z => z.nr > f.nr);
-      const z = { nr: f.nr, html: fehlendeFolgeZeile(f) };
+      const z = { nr: f.nr, html: fehlendeFolgeZeile(f, staffelGewaehlt.seasonNo) };
       if (i < 0) zeilen.push(z); else zeilen.splice(i, 0, z);
     }
   }
@@ -2314,9 +2314,10 @@ function viewDetail() {
   // Die gewählte Staffel: ganz gesehen oder nicht — ein Knopf für alle Folgen darin.
   const staffelJetzt = (d.seasons || []).find(x => x.id === d.staffel);
   const staffelFertig = (d.episodes || []).length > 0 && d.episodes.every(e => e.finished);
-  const staffelKnopf = staffelJetzt && (d.episodes || []).length ? `
+  const staffelKnopf = (staffelJetzt && (d.episodes || []).length ? `
     <button class="btn btn-pill btn-pill--fill" style="height:32px;font-size:.8125rem" data-staffel-gesehen="${esc(staffelJetzt.id)}" aria-pressed="${staffelFertig}">
-      ${svg(I.check, 14, 2.6)} ${staffelFertig ? tr('Staffel nicht mehr als gesehen') : tr('Staffel als gesehen markieren')}</button>` : '';
+      ${svg(I.check, 14, 2.6)} ${staffelFertig ? tr('Staffel nicht mehr als gesehen') : tr('Staffel als gesehen markieren')}</button>` : '')
+    + fehlendeWuenschenKnopf(d);
   // Nach einem Haken an einer späten Folge: auch die davor?
   const vorherFrage = d.vorherigeFrage ? `
     <div class="vorher-frage surface" role="status">
@@ -2759,8 +2760,31 @@ function staffelFehltInfo(d, f) {
     </div></div>`;
 }
 
-// Eine fehlende Folge: ausgegraut, ohne Abspielen.
-function fehlendeFolgeZeile(f) {
+// „Wünschen" für eine fehlende Folge — oder der Stand des Wunschs (auch
+// eines offenen Wunschs für ihre ganze Staffel, wunsch_folge.go).
+function folgeAktion(f, staffel) {
+  if (f.wunsch) return staffelAktion(f);
+  if (!f.erschienen) return '';
+  const titel = f.titel || tr('Folge {n}', { n: f.nr });
+  return `<button type="button" class="btn btn-pill btn-pill--fill folge-wuenschen" data-folge-wunsch="${staffel}:${f.nr}"
+    aria-label="${esc(tr('{titel} wünschen', { titel }))}">${svg(I.plus, 14, 2.4)}${tr('Wünschen')}</button>`;
+}
+
+// Was auf einen Schlag zu wünschen wäre: gesendete Staffeln, die ganz
+// fehlen, und gesendete Folgen in vorhandenen Staffeln — ohne Wunsch.
+function fehlendOhneWunsch(d) {
+  const staffeln = (d?.fehlendeStaffeln || []).filter(f => f.erschienen && !f.wunsch).length;
+  const folgen = (d?.fehlendeFolgen || []).reduce((n, s) => n + (s.folgen || []).filter(f => f.erschienen && !f.wunsch).length, 0);
+  return staffeln + folgen;
+}
+function fehlendeWuenschenKnopf(d) {
+  if (!d?.tmdbId || !fehlendOhneWunsch(d)) return '';
+  return `<button type="button" class="btn btn-pill" style="height:32px;font-size:.8125rem" data-fehlende-wuenschen="${esc(d.item.id)}"
+    title="${esc(tr('Alle fehlenden Staffeln und Folgen wünschen, die schon ausgestrahlt wurden'))}">${svg(I.plus, 14, 2.4)} ${tr('Fehlende Folgen wünschen')}</button>`;
+}
+
+// Eine fehlende Folge: ausgegraut, ohne Abspielen — rechts „Wünschen".
+function fehlendeFolgeZeile(f, staffel) {
   const stand = f.erschienen ? [tr('Nicht vorhanden'), f.datum ? new Date(`${f.datum}T12:00:00`).toLocaleDateString(sprache()) : ''].filter(Boolean).join(' · ')
     : f.datum ? tr('Kommt am {datum}', { datum: langesDatum(f.datum) }) : tr('Noch nicht ausgestrahlt');
   const titel = f.titel || tr('Folge {n}', { n: f.nr });
@@ -2774,7 +2798,56 @@ function fehlendeFolgeZeile(f) {
         </div>
         <div class="t-caption c-2" aria-hidden="true">${esc(stand)}</div>
       </div>
+      <div class="folge-aktionen fehlend-aktion" data-folge-aktion="${staffel}:${f.nr}" aria-live="polite">${folgeAktion(f, staffel)}</div>
     </div>`;
+}
+
+// Eine fehlende Folge wünschen; danach steht sofort „Gewünscht" da.
+async function folgeWuenschen(knopf) {
+  const [staffel, nr] = knopf.dataset.folgeWunsch.split(':').map(Number);
+  const d = S.data;
+  const f = (d?.fehlendeFolgen || []).find(x => x.staffel === staffel)?.folgen?.find(x => x.nr === nr);
+  if (!f || !d?.tmdbId || knopf.getAttribute('aria-busy')) return;
+  const hatteFokus = document.activeElement === knopf;
+  knopf.setAttribute('aria-busy', 'true');
+  knopf.disabled = true;
+  try {
+    const w = await api.wish(d.item.title, d.item.year || 0, { art: 'series', tmdbId: String(d.tmdbId), staffel, folge: nr });
+    f.wunsch = { id: w?.id || '', state: w?.state || 'open' };
+  } catch (err) {
+    knopf.disabled = false;
+    knopf.removeAttribute('aria-busy');
+    if (hatteFokus) knopf.focus();
+    if (err.schonDa?.itemId) { toast(tr('Schon da: {titel}', { titel: err.schonDa.titel || d.item.title })); return load(); }
+    return toast(err.message);
+  }
+  const sel = `[data-folge-aktion="${staffel}:${nr}"]`;
+  document.querySelectorAll(sel).forEach(el => { el.innerHTML = folgeAktion(f, staffel); });
+  if (hatteFokus) document.querySelector(`${sel} .fehlend-pille`)?.focus();
+  // Nichts mehr offen: der Knopf für alle verschwindet.
+  if (!fehlendOhneWunsch(d)) document.querySelector('[data-fehlende-wuenschen]')?.remove();
+}
+
+// Alle fehlenden Staffeln und Folgen einer Serie auf einmal wünschen
+// (POST /items/{id}/fehlende-wuenschen); danach neu laden, damit jede
+// Folge ihren Stand zeigt.
+async function fehlendeAlleWuenschen(knopf) {
+  if (knopf.getAttribute('aria-busy')) return;
+  knopf.setAttribute('aria-busy', 'true');
+  knopf.disabled = true;
+  let n;
+  try { n = await api.fehlendeWuenschen(knopf.dataset.fehlendeWuenschen); }
+  catch (err) {
+    knopf.disabled = false;
+    knopf.removeAttribute('aria-busy');
+    return toast(err.message);
+  }
+  const teile = [];
+  if (n?.staffeln) teile.push(n.staffeln === 1 ? tr('1 Staffel') : tr('{n} Staffeln', { n: n.staffeln }));
+  if (n?.folgen) teile.push(n.folgen === 1 ? tr('1 Folge') : tr('{n} Folgen', { n: n.folgen }));
+  toast(teile.length ? tr('{liste} gewünscht', { liste: teile.join(', ') }) : tr('Schon alles gewünscht'));
+  await load();
+  app.querySelector('.staffel-werkzeuge button, .staffel-knopf[aria-pressed="true"]')?.focus({ preventScroll: true });
 }
 
 // Eine fehlende Staffel wünschen; danach steht sofort „Gewünscht" da.
@@ -7987,6 +8060,8 @@ app.addEventListener('click', async e => {
   }
   if ((n = hit('data-season'))) return staffelZeigen(n.dataset.season);
   if ((n = hit('data-staffel-wunsch'))) return staffelWuenschen(n);
+  if ((n = hit('data-folge-wunsch'))) return folgeWuenschen(n);
+  if ((n = hit('data-fehlende-wuenschen'))) return fehlendeAlleWuenschen(n);
   if ((n = hit('data-staffel-pfeil'))) {
     const roll = n.parentElement?.querySelector('.staffel-roll');
     roll?.scrollBy({ left: Number(n.dataset.staffelPfeil) * Math.max(120, roll.clientWidth * 0.8), behavior: wenigBewegung() ? 'auto' : 'smooth' });

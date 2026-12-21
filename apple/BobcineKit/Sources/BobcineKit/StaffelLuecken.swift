@@ -15,7 +15,10 @@ import Foundation
 //    nie Specials) und je vorhandener Staffel `fehlendeFolgen`;
 //  - die Wunsch-Vorschläge nennen bei einer Serie, die schon da ist,
 //    vorhandene, fehlende und kommende Staffeln;
-//  - POST /wishes mit `staffel` wünscht eine Staffel.
+//  - POST /wishes mit `staffel` wünscht eine Staffel, mit `staffel` und
+//    `folge` eine fehlende Folge;
+//  - POST /items/{serie}/fehlende-wuenschen wünscht alles, was fehlt und
+//    schon gesendet ist (serie_fehlend_wuenschen.go).
 //
 // Ältere Server schicken nichts davon: dann bleibt alles wie bisher.
 // Wünschen ist keine Verwaltung — das geht auf iPhone, iPad und TV.
@@ -121,14 +124,46 @@ public struct FehlendeStaffel: Codable, Identifiable, Hashable, Sendable {
 }
 
 /// Eine Folge, die in einer vorhandenen Staffel fehlt (oder noch kommt).
+/// `wunsch`: der eigene Wunsch für sie — oder ein offener für ihre ganze Staffel.
 public struct FehlendeFolge: Codable, Identifiable, Hashable, Sendable {
     public let nr: Int
     public let titel: String?
     public let datum: String?
     public let erschienen: Bool?
+    public let wunsch: WunschStand?
+
+    public init(nr: Int, titel: String? = nil, datum: String? = nil, erschienen: Bool? = nil, wunsch: WunschStand? = nil) {
+        self.nr = nr
+        self.titel = titel
+        self.datum = datum
+        self.erschienen = erschienen
+        self.wunsch = wunsch
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case nr, titel, datum, erschienen, wunsch
+    }
+
+    /// Nachsichtig: ein unlesbarer Wunsch zählt als keiner.
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        nr = try c.decode(Int.self, forKey: .nr)
+        titel = try? c.decodeIfPresent(String.self, forKey: .titel)
+        datum = try? c.decodeIfPresent(String.self, forKey: .datum)
+        erschienen = try? c.decodeIfPresent(Bool.self, forKey: .erschienen)
+        wunsch = try? c.decodeIfPresent(WunschStand.self, forKey: .wunsch)
+    }
+
+    /// Dieselbe Folge mit einem anderen Wunsch — gleich nach dem Wünschen.
+    public func mit(wunsch: WunschStand?) -> FehlendeFolge {
+        FehlendeFolge(nr: nr, titel: titel, datum: datum, erschienen: erschienen, wunsch: wunsch)
+    }
 
     public var id: String { "fehlt:\(nr)" }
     public var istErschienen: Bool { erschienen != false }
+
+    /// Ob sich die Folge wünschen lässt: gesendet und noch nicht gewünscht.
+    public var wuenschbar: Bool { istErschienen && wunsch == nil }
 
     /// Die Marke auf dem leeren Bild: „Nicht vorhanden" oder „Noch nicht ausgestrahlt".
     public var marke: String {
@@ -161,6 +196,32 @@ public struct FehlendeFolgen: Codable, Hashable, Sendable {
     public let staffel: Int
     public let anzahl: Int?
     public let folgen: [FehlendeFolge]?
+}
+
+/// Was „Fehlende Folgen wünschen" angelegt hat (serie_fehlend_wuenschen.go).
+public struct FehlendeGewuenscht: Codable, Hashable, Sendable {
+    public let staffeln: Int?
+    public let folgen: Int?
+    public let schonGewuenscht: Int?
+
+    public init(staffeln: Int? = nil, folgen: Int? = nil, schonGewuenscht: Int? = nil) {
+        self.staffeln = staffeln
+        self.folgen = folgen
+        self.schonGewuenscht = schonGewuenscht
+    }
+
+    /// „1 Staffel gewünscht · 12 Folgen gewünscht" oder „Schon alles gewünscht".
+    public var satz: String {
+        var teile: [String] = []
+        if let s = staffeln, s > 0 {
+            teile.append(String(localized: "\(s) Staffeln gewünscht", bundle: .bobcineKit, locale: .bobcine))
+        }
+        if let f = folgen, f > 0 {
+            teile.append(String(localized: "\(f) Folgen gewünscht", bundle: .bobcineKit, locale: .bobcine))
+        }
+        if teile.isEmpty { return String(localized: "Schon alles gewünscht", bundle: .bobcineKit, locale: .bobcine) }
+        return teile.joined(separator: " · ")
+    }
 }
 
 // MARK: - Staffeln in den Wunsch-Vorschlägen
@@ -313,6 +374,21 @@ public enum StaffelLuecken {
             }
         }
         return zeilen
+    }
+
+    /// „S03E06" — so heisst eine gewünschte Folge in Listen, wie im Browser.
+    public static func folgenName(staffel: Int, folge: Int) -> String {
+        String(format: "S%02dE%02d", staffel, folge)
+    }
+
+    /// Wie viel „Fehlende Folgen wünschen" anlegen würde: gesendete Staffeln,
+    /// die ganz fehlen, und gesendete Folgen in vorhandenen Staffeln — je
+    /// ohne Wunsch. 0: der Knopf bleibt weg.
+    public static func offenZuWuenschen(_ d: ItemDetail?) -> Int {
+        guard let d, let kennung = d.tmdbId, !kennung.isEmpty else { return 0 }
+        let staffeln = (d.fehlendeStaffeln ?? []).filter(\.wuenschbar).count
+        let folgen = (d.fehlendeFolgen ?? []).reduce(0) { $0 + ($1.folgen ?? []).filter(\.wuenschbar).count }
+        return staffeln + folgen
     }
 
     /// Staffeln kurz: [1, 2, 3] → „1–3", [1, 3] → „1, 3".

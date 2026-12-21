@@ -40,6 +40,9 @@ type Wish struct {
 	// Staffel: der Wunsch gilt dieser einen Staffel einer Serie
 	// („Stick – Staffel 2", serie_fehlend.go); 0 = der ganze Titel.
 	Staffel int `json:"staffel,omitempty"`
+	// Folge: der Wunsch gilt dieser einen Folge der Staffel
+	// („9-1-1: Lone Star – S03E06", wunsch_folge.go); 0 = die ganze Staffel.
+	Folge int `json:"folge,omitempty"`
 	// ItemID: der Titel, der den Wunsch erfüllt hat (nur wenn sichtbar).
 	ItemID string `json:"itemId,omitempty"`
 	// Dabei: jemand anders hatte den Wunsch schon, dieses Profil hat sich
@@ -202,6 +205,13 @@ func (s *Store) WuenscheErfuellenFuer(ctx context.Context, sieht WunschSicht) (i
 		return nk, err
 	}
 	nk += ns
+	// Wünsche für eine Folge: sobald genau diese Folge da ist
+	// (wunsch_folge.go).
+	nf, err := s.wuenscheFolgeErfuellen(ctx, sieht)
+	if err != nil {
+		return nk, err
+	}
+	nk += nf
 	rows, err := s.db.QueryContext(ctx,
 		`SELECT w.id, w.account_id, i.id FROM wish w
 		   JOIN item i ON i.kind IN ('movie', 'series')

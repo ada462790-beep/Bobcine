@@ -82,4 +82,31 @@ final class StaffelLueckenTests: XCTestCase {
         XCTAssertEqual(w.staffel, 2)
         XCTAssertTrue(w.name.contains("Stick") && w.name.contains("2"))
     }
+
+    /// Wünsche für eine einzelne Folge (wunsch_folge.go): der Stand an der
+    /// fehlenden Folge, was „Fehlende Folgen wünschen" anlegen würde, der
+    /// Name in der Wunschliste und die Antwort der Sammelaktion.
+    func testFolgenWuenschen() throws {
+        Sprache.setzen("de-CH", merken: false)
+        let d = try serie(#"""
+        ,"tmdbId":"500","fehlendeStaffeln":[{"staffel":2,"erschienen":true,"wunsch":null},{"staffel":3,"erschienen":false}],
+         "fehlendeFolgen":[{"staffel":1,"anzahl":2,"folgen":[{"nr":3,"erschienen":true,"wunsch":{"id":"w","state":"open"}},
+           {"nr":4,"erschienen":true,"wunsch":null},{"nr":5,"erschienen":false}]}]
+        """#)
+        let folgen = d.fehlendeFolgen?.first?.folgen ?? []
+        XCTAssertEqual(folgen.map(\.wunsch?.id), ["w", nil, nil])
+        XCTAssertEqual(folgen.map(\.wuenschbar), [false, true, false])
+        XCTAssertEqual(StaffelLuecken.offenZuWuenschen(d), 2, "Staffel 2 und Folge 4")
+        XCTAssertEqual(StaffelLuecken.folgenName(staffel: 3, folge: 6), "S03E06")
+
+        let w = try JSONDecoder.bobcine.decode(Wish.self, from: Data(#"""
+        {"id":"w","by":"Alex","avatar":"av-a","title":"9-1-1: Lone Star","state":"open","createdAt":"2026-12-03T00:00:00Z","mine":true,"staffel":3,"folge":6}
+        """#.utf8))
+        XCTAssertEqual(w.name, "9-1-1: Lone Star – S03E06")
+
+        let n = try JSONDecoder.bobcine.decode(FehlendeGewuenscht.self, from: Data(#"{"staffeln":0,"folgen":12,"schonGewuenscht":3}"#.utf8))
+        XCTAssertEqual(n.folgen, 12)
+        XCTAssertTrue(n.satz.contains("12"))
+        XCTAssertFalse(FehlendeGewuenscht(staffeln: 0, folgen: 0).satz.isEmpty)
+    }
 }

@@ -68,6 +68,7 @@ fun main(args: Array<String>) {
     wunschTests()
     reiheFehlendTests()
     staffelLueckenTests()
+    folgenWuenschenTests()
     qualitaetTests()
     specialTests()
     fassungenTests()
@@ -3283,4 +3284,26 @@ private fun staffelLueckenTests() {
     gleich("Staffeln: Name des Wunschs", "Stick – Staffel 2 (2025)", w.titelZeile)
     val alt = ItemDetail.from(Json.parse("""{"item":{"id":"x","kind":"series","title":"Alt"}}"""))
     pruefe("Staffeln: älterer Server ohne Felder", alt.fehlendeStaffeln.isEmpty() && alt.tmdbId == null)
+}
+
+// Wünsche für eine einzelne Folge (wunsch_folge.go) und „Fehlende Folgen wünschen".
+private fun folgenWuenschenTests() {
+    val d = ItemDetail.from(Json.parse("""{"item":{"id":"se","kind":"series","title":"Stick","year":2025},
+        "seasons":[{"id":"s1","kind":"season","title":"Staffel 1","seasonNo":1}],
+        "tmdbId":"500",
+        "fehlendeStaffeln":[{"staffel":2,"erschienen":true,"wunsch":null},{"staffel":3,"erschienen":false,"wunsch":null}],
+        "fehlendeFolgen":[{"staffel":1,"anzahl":2,"folgen":[{"nr":3,"erschienen":true,"wunsch":{"id":"w","state":"open"}},
+                                                          {"nr":4,"erschienen":true,"wunsch":null},
+                                                          {"nr":5,"erschienen":false,"wunsch":null}]}]}"""))
+    val folgen = d.fehlendeFolgen.first().folgen
+    gleich("Folgen: Wunsch an der Folge", listOf("w", null, null), folgen.map { it.wunsch?.id })
+    gleich("Folgen: wünschbar", listOf(false, true, false), folgen.map { it.wuenschbar })
+    gleich("Folgen: Staffel 2 und Folge 4 offen", 2, StaffelLuecken.offenZuWuenschen(d))
+    gleich("Folgen: Name", "S03E06", StaffelLuecken.folgenName(3, 6))
+    val w = Wish.from(Json.parse("""{"id":"w","title":"9-1-1: Lone Star","state":"open","staffel":3,"folge":6}"""))
+    gleich("Folgen: Name des Wunschs", "9-1-1: Lone Star – S03E06", w.name)
+    val n = FehlendeGewuenscht.from(Json.parse("""{"staffeln":1,"folgen":12,"schonGewuenscht":3}"""))
+    gleich("Folgen: Antwort der Sammelaktion", 12, n.folgen)
+    pruefe("Folgen: Satz nennt die Zahl", n.satz.contains("12"))
+    pruefe("Folgen: nichts Neues", FehlendeGewuenscht().satz.isNotEmpty())
 }

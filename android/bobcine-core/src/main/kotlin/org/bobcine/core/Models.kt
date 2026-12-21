@@ -1566,6 +1566,8 @@ data class Wish(
     val vorhanden: Boolean = false,
     // Der Wunsch gilt dieser Staffel einer Serie („Stick – Staffel 2"); 0 = der ganze Titel.
     val staffel: Int = 0,
+    // Der Wunsch gilt dieser einen Folge der Staffel („… – S03E06"); 0 = die ganze Staffel.
+    val folge: Int = 0,
 ) {
     /**
      * Was nach dem Wünschen gemeldet wird — wie im Browser (app.js,
@@ -1601,8 +1603,13 @@ data class Wish(
     /** „von Mara" oder „von Alex (du)" */
     val vonText: String get() = if (mine) Texte.t(Tx.VON_X_DU, by) else Texte.t(Tx.VON_X, by)
 
-    /** „Stick – Staffel 2" bei einem Wunsch für eine Staffel, sonst der Titel. */
-    val name: String get() = if (staffel > 0) Texte.t(Tx.WUNSCH_TITEL_STAFFEL, title, staffel) else title
+    /** „Stick – Staffel 2" bei einem Wunsch für eine Staffel, „… – S03E06" für eine Folge, sonst der Titel. */
+    val name: String
+        get() = when {
+            staffel > 0 && folge > 0 -> "$title – ${StaffelLuecken.folgenName(staffel, folge)}"
+            staffel > 0 -> Texte.t(Tx.WUNSCH_TITEL_STAFFEL, title, staffel)
+            else -> title
+        }
 
     /** „Dune (2021)", „Stick – Staffel 2 (2025)" */
     val titelZeile: String get() = name + (year?.takeIf { it > 0 }?.let { " ($it)" } ?: "")
@@ -1619,6 +1626,7 @@ data class Wish(
             dabei = j["dabei"].bool ?: false,
             vorhanden = j["vorhanden"].bool ?: false,
             staffel = j["staffel"].int ?: 0,
+            folge = j["folge"].int ?: 0,
         )
     }
 }
