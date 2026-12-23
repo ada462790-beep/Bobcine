@@ -1196,7 +1196,9 @@ struct FavoritenView: View {
             .padding(20)
         }
         .overlay {
-            if let error {
+            // Nur über einer leeren Seite — sonst lag die Meldung mitten
+            // über den Postern.
+            if let error, items.isEmpty {
                 Loading(loading: false, error: error, retry: load)
             } else if loading && items.isEmpty {
                 ProgressView().controlSize(.large)
@@ -1224,7 +1226,7 @@ struct FavoritenView: View {
             guard gewollt == art else { return }
             items = seite.items
         } catch {
-            guard gewollt == art else { return }
+            guard gewollt == art, !APIClient.istAbbruch(error) else { return }
             self.error = Session.text(error)
         }
         loading = false

@@ -309,7 +309,7 @@ struct TVFavoritenView: View {
             guard gewollt == art else { return }
             items = seite.items
         } catch {
-            guard gewollt == art else { return }
+            guard gewollt == art, !APIClient.istAbbruch(error) else { return }
             self.error = Session.text(error)
         }
         geladen = true
@@ -406,7 +406,7 @@ struct TVPersonView: View {
         let wer = name
         async let angaben = try? client.person(wer)
         do { items = try await session.client.items(person: name, sort: "title", limit: 200) }
-        catch { self.error = Session.text(error) }
+        catch { if !APIClient.istAbbruch(error) { self.error = Session.text(error) } }
         if let neu = await angaben {
             info = neu
             bild = await session.client.personBildURL(neu)
@@ -560,7 +560,7 @@ struct TVListenView: View {
     private func load() async {
         error = nil
         do { listen = try await session.client.playlists() }
-        catch { self.error = Session.text(error) }
+        catch { if !APIClient.istAbbruch(error) { self.error = Session.text(error) } }
         geladen = true
     }
 }

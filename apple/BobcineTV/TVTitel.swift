@@ -526,7 +526,7 @@ struct TVDetailView: View {
             let ziel = geordnet.first { $0.id == staffel }?.id ?? fehlend
                 ?? Titelseite.startStaffel(geordnet, weiterParentId: weiter?.parentId, gemerkt: gemerkt)?.id
             if let ziel { await zeigeStaffel(ziel) }
-        } catch { self.error = Session.text(error) }
+        } catch { if !APIClient.istAbbruch(error) { self.error = Session.text(error) } }
     }
 
     private func zeigeStaffel(_ id: String) async {

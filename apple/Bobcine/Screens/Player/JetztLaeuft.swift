@@ -107,9 +107,12 @@ final class JetztLaeuft {
 
     /// Das Bild für den Sperrbildschirm holen.
     func bildLaden(_ adresse: URL?) async {
+        let fuer = titel
         guard let adresse,
               let antwort = try? await Vertrauen.sitzung.data(from: adresse),
-              let geladen = UIImage(data: antwort.0) else { return }
+              let geladen = UIImage(data: antwort.0),
+              // Inzwischen läuft schon die nächste Folge: deren Bild kommt selbst.
+              titel == fuer else { return }
         bild = Self.kunstwerk(geladen)
         aktualisieren()
     }

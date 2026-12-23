@@ -71,7 +71,7 @@ struct PlaylistsView: View {
     private func load() async {
         error = nil
         do { listen = try await session.client.playlists() }
-        catch { self.error = Session.text(error) }
+        catch { if !APIClient.istAbbruch(error) { self.error = Session.text(error) } }
         loading = false
     }
 
@@ -284,7 +284,7 @@ struct PlaylistView: View {
             let fresh = try await session.client.playlist(listeId)
             liste = fresh
             items = fresh.items ?? []
-        } catch { self.error = Session.text(error) }
+        } catch { if !APIClient.istAbbruch(error) { self.error = Session.text(error) } }
         loading = false
     }
 

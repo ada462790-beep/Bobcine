@@ -467,7 +467,7 @@ struct PersonView: View {
         async let angaben = try? client.person(wer)
         async let filmo = try? client.filmografie(wer)
         do { items = try await session.client.items(person: name, sort: "title", limit: 200) }
-        catch { self.error = Session.text(error) }
+        catch { if !APIClient.istAbbruch(error) { self.error = Session.text(error) } }
         if let neu = await angaben {
             info = neu
             bild = await session.client.personBildURL(neu)

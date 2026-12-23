@@ -161,7 +161,7 @@ struct CollectionsView: View {
     private func load() async {
         error = nil
         do { reihen = try await session.client.collections() }
-        catch { self.error = Session.text(error) }
+        catch { if !APIClient.istAbbruch(error) { self.error = Session.text(error) } }
         // Beiwerk: fehlen die Sammlungen (älterer Server), bleibt es still.
         sammlungen = (try? await session.client.sammlungen()) ?? []
         if sammlungen.isEmpty { zeigtSammlungen = false }
@@ -358,7 +358,7 @@ struct CollectionView: View {
     private func load() async {
         error = nil
         do { reihe = try await session.client.collection(reiheId) }
-        catch { self.error = Session.text(error) }
+        catch { if !APIClient.istAbbruch(error) { self.error = Session.text(error) } }
         loading = false
     }
 

@@ -641,7 +641,14 @@ struct DetailView: View {
                 ziel = Titelseite.startStaffel(geordnet, weiterParentId: weiter?.parentId, gemerkt: gemerkt)?.id
             }
             if let ziel { await zeigeStaffel(ziel) }
-        } catch { self.error = Session.text(error) }
+        } catch where APIClient.istAbbruch(error) {
+            // Die Seite ist weg (zurück, Profil gewechselt): nichts zu melden.
+        } catch {
+            // Steht die Seite schon da (Neuladen nach dem Player, einem
+            // Wunsch …), bleibt sie stehen; der Fehler kommt als Hinweis.
+            // Vorher lag „Das hat nicht geklappt" mitten über dem Inhalt.
+            if detail == nil { self.error = Session.text(error) } else { aktionsFehler = Session.text(error) }
+        }
         loading = false
     }
 

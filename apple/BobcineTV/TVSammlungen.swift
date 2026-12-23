@@ -330,7 +330,7 @@ struct TVCollectionView: View {
     private func load() async {
         error = nil
         do { reihe = try await session.client.collection(reiheId) }
-        catch { self.error = Session.text(error) }
+        catch { if !APIClient.istAbbruch(error) { self.error = Session.text(error) } }
     }
 }
 
