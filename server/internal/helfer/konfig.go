@@ -24,6 +24,7 @@ package helfer
 
 import (
 	"bytes"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -46,7 +47,12 @@ type Konfig struct {
 	Server     string `json:"server"`
 	HelferID   string `json:"helferId"`
 	Schluessel string `json:"schluessel"`
-	Name       string `json:"name"`
+	// SchluesselGeschuetzt: unter Windows der Schlüssel mit DPAPI an das
+	// Windows-Konto gebunden (Base64). In schluessel steht dann nur
+	// schluesselMarke — die Windows-App sieht daran weiter, dass der
+	// Helfer gekoppelt ist, und leert das Feld beim Abmelden.
+	SchluesselGeschuetzt string `json:"schluesselGeschuetzt,omitempty"`
+	Name                 string `json:"name"`
 	// Arbeitsordner: hier liegen Quelle und Ergebnis während eines
 	// Auftrags. Leer = Vorgabe (siehe Arbeitsordner).
 	Arbeitsordner string `json:"arbeitsordner"`
@@ -92,13 +98,47 @@ func LadeKonfig(pfad string) (Konfig, error) {
 		return Konfig{}, fmt.Errorf("konfiguration unlesbar: %w", err)
 	}
 	k.Server = strings.TrimRight(strings.TrimSpace(k.Server), "/")
+	switch {
+	case k.Schluessel == schluesselMarke:
+		roh, err := base64.StdEncoding.DecodeString(k.SchluesselGeschuetzt)
+		if err == nil {
+			roh, err = auspacken(roh)
+		}
+		if err != nil {
+			return Konfig{}, errSchluesselUnlesbar
+		}
+		k.Schluessel = string(roh)
+	case k.Schluessel != "" && schutzMoeglich:
+		// Eine Datei von früher mit dem Schlüssel im Klartext: gleich
+		// geschützt neu schreiben. Scheitert das, läuft der Helfer mit
+		// dem gelesenen Schlüssel trotzdem weiter.
+		_ = SpeichereKonfig(pfad, k)
+	}
+	k.SchluesselGeschuetzt = ""
 	return k, nil
 }
+
+// schluesselMarke steht in „schluessel", wenn der echte Schlüssel
+// geschützt in „schluesselGeschuetzt" liegt.
+const schluesselMarke = "dpapi"
+
+// errSchluesselUnlesbar: Der geschützte Schlüssel gehört einem anderen
+// Windows-Konto oder PC (kopierte helfer.json) oder ist beschädigt.
+var errSchluesselUnlesbar = errors.New("der gespeicherte Schlüssel lässt sich unter diesem Windows-Konto nicht lesen — bitte den Helfer neu koppeln")
 
 // SpeichereKonfig schreibt die Konfiguration atomar und nur für den
 // Benutzer lesbar (0600 — der Schlüssel steht darin). Felder, die dieses
 // Programm nicht kennt (eine neuere Windows-App), bleiben erhalten.
 func SpeichereKonfig(pfad string, k Konfig) error {
+	// Unter Windows nie im Klartext: DPAPI, gebunden an das Konto.
+	k.SchluesselGeschuetzt = ""
+	if k.Schluessel != "" && k.Schluessel != schluesselMarke && schutzMoeglich {
+		geschuetzt, err := schuetzen([]byte(k.Schluessel))
+		if err != nil {
+			return fmt.Errorf("schlüssel schützen: %w", err)
+		}
+		k.Schluessel, k.SchluesselGeschuetzt = schluesselMarke, base64.StdEncoding.EncodeToString(geschuetzt)
+	}
 	neu, err := json.Marshal(k)
 	if err != nil {
 		return err
@@ -116,6 +156,11 @@ func SpeichereKonfig(pfad string, k Konfig) error {
 	}
 	for s, v := range bekannt {
 		alles[s] = v
+	}
+	if k.SchluesselGeschuetzt == "" && k.Schluessel != schluesselMarke {
+		// Ohne Schlüssel (abgemeldet) oder ohne DPAPI: kein alter
+		// geschützter Wert bleibt liegen.
+		delete(alles, "schluesselGeschuetzt")
 	}
 	b, err := json.MarshalIndent(alles, "", "  ")
 	if err != nil {

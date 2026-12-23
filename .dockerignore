@@ -17,3 +17,15 @@ apple/
 android/
 tools/
 .github/
+desktop/
+webseite/
+docs/
+
+# Versionsverwaltung und lokale Geheimnisse gehören nie in den Bauauftrag:
+# .git trägt die ganze Geschichte, .env Tokens für den Aktualisierer.
+.git/
+.gitignore
+.gitleaksignore
+**/.env
+**/*.pem
+**/*.key

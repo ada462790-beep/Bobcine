@@ -193,6 +193,15 @@ Konfiguration (JSON, nur für den Benutzer lesbar):
  "pauseWiedergabe":false}
 ```
 
+Unter Windows steht der Schlüssel nicht im Klartext darin: Der Helfer
+schützt ihn mit DPAPI (an das Windows-Konto gebunden) unter
+`schluesselGeschuetzt` (Base64), in `schluessel` steht dann nur `dpapi`.
+Die App sieht daran weiter, ob der Helfer gekoppelt ist, und leert
+`schluessel` beim Abmelden. Eine ältere Datei mit Klartext-Schlüssel
+schreibt der Helfer beim ersten Lesen geschützt neu. Eine auf ein anderes
+Konto oder einen anderen PC kopierte Datei gilt dort nicht — dann neu
+koppeln.
+
 Der Helfer liest die Datei bei jeder Änderung neu (alle 2 s auf mtime
 schauen) – so steuert die Windows-App Pause, Zeitfenster und Verfahren.
 Felder, die er nicht kennt, lässt er beim Schreiben (koppeln, abmelden)
