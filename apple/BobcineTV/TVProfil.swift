@@ -181,6 +181,7 @@ struct TVProfilView: View {
 
             Section {
                 LabeledContent("Fassung", value: session.serverVersion)
+                LabeledContent("App-Fassung", value: AppFassung.text)
                 // Lizenz und Drittsoftware liegen jeder Veröffentlichung bei.
                 // Nur angezeigt, wo — tvOS hat keinen Browser.
                 LabeledContent("Lizenz", value: ReleaseDateien.ort)

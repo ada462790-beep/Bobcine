@@ -532,6 +532,7 @@ struct EinstUeber: View {
         List {
             Section {
                 LabeledContent("Fassung", value: session.serverVersion)
+                LabeledContent("App-Fassung", value: AppFassung.text)
                 // Lizenz (EULA) und Drittsoftware samt Lizenzen hängen an
                 // jeder Veröffentlichung im öffentlichen Release-Repository.
                 Link("Lizenz ansehen", destination: ReleaseDateien.lizenz)

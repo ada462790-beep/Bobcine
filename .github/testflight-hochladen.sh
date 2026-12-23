@@ -37,6 +37,19 @@ case "$ZIEL" in
   *tvOS*) SIGNIERUNG=(CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO) ;;
 esac
 
+# Die Fassung, die TestFlight und der App Store zeigen: die der neusten
+# Veröffentlichung (Tag vX.Y.Z) statt der festen 0.1.0 aus project.yml —
+# so steht in TestFlight dieselbe Nummer wie beim Server. Der Checkout ist
+# flach und kennt keine Tags; darum fragt git den Server. Klappt das nicht
+# oder sieht die Nummer nicht nach X.Y.Z aus, bleibt es bei project.yml.
+FASSUNG=$(git ls-remote --tags --refs origin 'v*' 2>/dev/null \
+  | sed -n 's#.*refs/tags/v\([0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*\)$#\1#p' | sort -t. -k1,1n -k2,2n -k3,3n | tail -n 1 || true)
+FASSUNG_EINSTELLUNG=()
+if [ -n "$FASSUNG" ]; then
+  FASSUNG_EINSTELLUNG=(MARKETING_VERSION="$FASSUNG")
+  echo "Fassung $FASSUNG (neuster Tag)"
+fi
+
 echo "::group::$SCHEMA archivieren (Build $BUILDNUMMER)"
 xcodebuild archive \
   -project Bobcine.xcodeproj \
@@ -47,6 +60,7 @@ xcodebuild archive \
   DEVELOPMENT_TEAM="$APPLE_TEAM_ID" \
   CODE_SIGN_STYLE=Automatic \
   CURRENT_PROJECT_VERSION="$BUILDNUMMER" \
+  ${FASSUNG_EINSTELLUNG[@]+"${FASSUNG_EINSTELLUNG[@]}"} \
   ${SIGNIERUNG[@]+"${SIGNIERUNG[@]}"} \
   "${ANMELDUNG[@]}" \
   -quiet

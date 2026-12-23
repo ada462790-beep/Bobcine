@@ -107,6 +107,10 @@ targets:
       path: Bobcine/Info.plist
       properties:
         CFBundleDisplayName: Bobcine
+        # Ausdrücklich aus den Bau-Einstellungen: TestFlight setzt beide
+        # (.github/testflight-hochladen.sh) — Fassung und Build-Nummer.
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         # Ohne Startbildschirm-Eintrag läuft eine iOS-App im alten
         # Kompatibilitätsmodus: ein 2:3-Fenster mit schwarzen Rändern
         # (im Simulator-Ablauf gesehen). INFOPLIST_KEY_UILaunchScreen_…
@@ -188,6 +192,8 @@ targets:
       path: BobcineTV/Info.plist
       properties:
         CFBundleDisplayName: Bobcine
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         CFBundleDevelopmentRegion: en
         CFBundleLocalizations: [de-CH, de, de-AT, en, en-GB]
         NSAppTransportSecurity:

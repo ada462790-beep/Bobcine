@@ -479,6 +479,12 @@ def main():
         a / "tvOS" / "Top Shelf Image.imageset" / "topshelf.png", "RGB")
     png(render(banner_svg(2320, 720, mitte=True), 2320, 720),
         a / "tvOS" / "Top Shelf Image Wide.imageset" / "topshelf-wide.png", "RGB")
+    # @2x für das Apple TV 4K — sonst vergrössert es das Bild ganz oben
+    # unscharf. Dieselbe Zeichnung, doppelt so fein gerendert.
+    png(render(banner_svg(1920, 720, mitte=True), 3840, 1440),
+        a / "tvOS" / "Top Shelf Image.imageset" / "topshelf@2x.png", "RGB")
+    png(render(banner_svg(2320, 720, mitte=True), 4640, 1440),
+        a / "tvOS" / "Top Shelf Image Wide.imageset" / "topshelf-wide@2x.png", "RGB")
 
     # Android
     an = AUS / "android"

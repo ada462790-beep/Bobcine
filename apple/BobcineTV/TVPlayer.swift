@@ -6,6 +6,7 @@
 
 import SwiftUI
 import AVKit
+import CoreMedia
 import BobcineKit
 
 // Der Player auf dem Fernseher.
@@ -123,6 +124,19 @@ struct TVPlayerView: View {
             let wahl = folgenwahl ?? Folgenwahl(client: session.client)
             folgenwahl = wahl
             await wahl.allesLaden(fuer: jetzt, serieId: folge.playback.seriesId)
+        }
+        // Titel, Serie, Inhalt und Bild für die Info oben im Player (nach
+        // unten wischen), für „Jetzt läuft" im Kontrollzentrum und in der
+        // Fernbedienung des iPhone. Ohne das stand dort nichts — bei jedem
+        // neuen Player (Fassung, Qualität, nächste Folge) neu.
+        .task(id: folge?.playback.player.map { ObjectIdentifier($0) }) {
+            guard let playback = folge?.playback, let player = playback.player,
+                  let laufend = playback.item, let eintrag = player.currentItem else { return }
+            eintrag.externalMetadata = TVAngaben.metadaten(laufend, teil: playback.teilBeschriftung)
+            let adresse = await session.client.artworkURL(for: laufend, wide: true, breite: Bildbreite.stufe(800))
+            guard let adresse, let bild = try? await Vertrauen.sitzung.data(from: adresse).0,
+                  !Task.isCancelled, player.currentItem === eintrag else { return }
+            eintrag.externalMetadata = TVAngaben.metadaten(laufend, teil: playback.teilBeschriftung, bild: bild)
         }
         .task(id: folge?.playback.trickplay) {
             if let playback = folge?.playback, let info = playback.trickplay, let fileId = playback.file?.id {
@@ -395,6 +409,53 @@ struct TVPlayerView: View {
             await session.refreshMe()
             dismiss()
         }
+    }
+}
+
+// MARK: - Angaben zum Titel
+
+/// Was AVPlayerViewController über den laufenden Titel anzeigt: oben in der
+/// Info (Titel, bei Folgen „S1 F2 · Serie", Inhalt) und in „Jetzt läuft".
+enum TVAngaben {
+    static func metadaten(_ item: Item, teil: String?, bild: Data? = nil) -> [AVMetadataItem] {
+        var titel = item.title
+        var unter: String?
+        if item.kind == "episode" {
+            if let kurz = item.folgenKurz { titel = kurz + " · " + item.title }
+            unter = item.seriesTitle
+        } else if let jahr = item.year {
+            unter = String(jahr)
+        }
+        if let teil { unter = [unter, teil].compactMap { $0 }.joined(separator: " · ") }
+        var liste = [eintrag(.commonIdentifierTitle, titel as NSString)]
+        if let unter, !unter.isEmpty {
+            liste.append(eintrag(.iTunesMetadataTrackSubTitle, unter as NSString))
+        }
+        if let inhalt = item.overview, !inhalt.isEmpty {
+            liste.append(eintrag(.commonIdentifierDescription, inhalt as NSString))
+        }
+        if let genre = item.genres?.first {
+            liste.append(eintrag(.quickTimeMetadataGenre, genre as NSString))
+        }
+        if let bild {
+            let kunst = AVMutableMetadataItem()
+            kunst.identifier = .commonIdentifierArtwork
+            kunst.value = bild as NSData
+            // Der Server rechnet Bilder zu JPEG um; ein eigenes PNG bleibt PNG.
+            let png = bild.starts(with: [0x89, 0x50, 0x4E, 0x47])
+            kunst.dataType = (png ? kCMMetadataBaseDataType_PNG : kCMMetadataBaseDataType_JPEG) as String
+            kunst.extendedLanguageTag = "und"
+            liste.append(kunst)
+        }
+        return liste
+    }
+
+    private static func eintrag(_ kennung: AVMetadataIdentifier, _ wert: NSString) -> AVMetadataItem {
+        let m = AVMutableMetadataItem()
+        m.identifier = kennung
+        m.value = wert
+        m.extendedLanguageTag = "und"
+        return m
     }
 }
 

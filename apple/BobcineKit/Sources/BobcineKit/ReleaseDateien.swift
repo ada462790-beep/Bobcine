@@ -24,3 +24,15 @@ public enum ReleaseDateien {
         return URL(string: basis + (deutsch ? "DRITTSOFTWARE.md" : "THIRD_PARTY.md"))!
     }
 }
+
+/// Die Fassung dieser App, „0.1.67 (412)": Fassung und Build-Nummer, wie
+/// TestFlight sie zeigt. Unter „Über Bobcine" neben der des Servers — wer
+/// einen Fehler meldet, soll beide nennen können.
+public enum AppFassung {
+    public static var text: String {
+        let info = Bundle.main.infoDictionary ?? [:]
+        let fassung = info["CFBundleShortVersionString"] as? String ?? "?"
+        guard let build = info["CFBundleVersion"] as? String, !build.isEmpty, build != fassung else { return fassung }
+        return "\(fassung) (\(build))"
+    }
+}
