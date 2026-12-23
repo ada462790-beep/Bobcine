@@ -222,7 +222,18 @@ private final class VorschauView: PlattformView {
         guard url != aktuell else { return }
         anhalten()
         aktuell = url
-        let vorlage = AVPlayerItem(asset: Vertrauen.filmAsset(url))
+        // Von unterwegs über die Durchreiche (BobcineKit): AVPlayer nähme
+        // das selbst ausgestellte Zertifikat des Servers nicht an.
+        guard Vertrauen.festgenagelt(url) else { return abspielen(url) }
+        Task { @MainActor [weak self] in
+            guard let lokal = await Durchreiche.shared.adresse(fuer: url),
+                  let self, self.aktuell == url else { return }
+            self.abspielen(lokal)
+        }
+    }
+
+    private func abspielen(_ url: URL) {
+        let vorlage = AVPlayerItem(url: url)
         let p = AVQueuePlayer()
         p.isMuted = true
         p.preventsDisplaySleepDuringVideoPlayback = false

@@ -670,6 +670,18 @@ final class URLTests: XCTestCase {
         XCTAssertEqual(Vertrauen.schluessel(URL(string: "http://nas.local")!), "nas.local:80")
     }
 
+    /// Die Durchreiche für AVPlayer: nur für https mit Fingerabdruck, die
+    /// Pfade bleiben, je Server ein eigener Port.
+    func testDurchreicheNurFuerFestgenagelteServer() async {
+        XCTAssertEqual(Durchreiche.ursprung(URL(string: "https://vermittler.example/api/v1/x?k=1")!),
+                       "https://vermittler.example:443")
+        XCTAssertEqual(Durchreiche.ursprung(URL(string: "https://[fd00::1]:8443/a")!), "https://[fd00::1]:8443")
+        XCTAssertNil(Durchreiche.ursprung(URL(string: "http://nas.local:8097/a")!))
+        let heim = URL(string: "http://nas.local:8097/api/v1/stream/abc/master.m3u8?k=xyz")!
+        let adresse = await Durchreiche.shared.adresse(fuer: heim)
+        XCTAssertEqual(adresse, heim, "im Heimnetz spielt AVPlayer direkt")
+    }
+
     /// Derselbe SHA-256, den der Server anzeigt und den Kotlin berechnet —
     /// sonst passte der Fingerabdruck aus der Verwaltung nicht zur App.
     func testFingerabdruckIstEinSHA256InHex() {

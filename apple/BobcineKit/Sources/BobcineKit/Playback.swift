@@ -360,7 +360,13 @@ public final class Playback {
         // und meldete dessen Stelle weiter.
         wiedergabeAbbauen()
 
-        let asset = Vertrauen.filmAsset(url)
+        // Von unterwegs (festgenageltes Zertifikat) über die Durchreiche:
+        // AVPlayer selbst nähme das selbst ausgestellte Zertifikat nicht an.
+        var quelle = url
+        if Vertrauen.festgenagelt(url) {
+            quelle = await Durchreiche.shared.adresse(fuer: url) ?? url
+        }
+        let asset = AVURLAsset(url: quelle)
         let playerItem = AVPlayerItem(asset: asset)
         let player = AVPlayer(playerItem: playerItem)
         player.automaticallyWaitsToMinimizeStalling = true
@@ -1011,44 +1017,3 @@ public final class Playback {
     /// der Server gerade arbeitet.
     public var isTranscoding: Bool { plan?.direct == false }
 }
-
-#if canImport(AVFoundation)
-extension Vertrauen {
-    /// Das Asset für einen Film vom Server. AVPlayer prüft das Zertifikat
-    /// selbst und nicht über eine URLSession; für einen Server mit
-    /// Fingerabdruck (von unterwegs) fragt er darum hier nach — sonst
-    /// lehnte er das selbst ausgestellte Zertifikat ab, und nichts liefe.
-    public static func filmAsset(_ url: URL) -> AVURLAsset {
-        let asset = AVURLAsset(url: url)
-        if festgenagelt(url) {
-            asset.resourceLoader.setDelegate(FilmVertrauen.shared, queue: FilmVertrauen.warteschlange)
-        }
-        return asset
-    }
-}
-
-/// Beantwortet die Zertifikatsfrage von AVPlayer mit dem Fingerabdruck aus
-/// `Vertrauen` — genau dieses Zertifikat, kein anderes.
-final class FilmVertrauen: NSObject, AVAssetResourceLoaderDelegate, @unchecked Sendable {
-    static let shared = FilmVertrauen()
-    static let warteschlange = DispatchQueue(label: "org.bobcine.film-vertrauen")
-
-    func resourceLoader(_ resourceLoader: AVAssetResourceLoader,
-                        shouldWaitForResponseTo authenticationChallenge: URLAuthenticationChallenge) -> Bool {
-        guard authenticationChallenge.protectionSpace.authenticationMethod == NSURLAuthenticationMethodServerTrust
-        else { return false }
-        let (art, ausweis) = Vertrauen.antwort(auf: authenticationChallenge)
-        switch (art, ausweis) {
-        case (.useCredential, let ausweis?):
-            authenticationChallenge.sender?.use(ausweis, for: authenticationChallenge)
-            return true
-        case (.cancelAuthenticationChallenge, _):
-            authenticationChallenge.sender?.cancel(authenticationChallenge)
-            return true
-        default:
-            // Keine Gegenstelle mit Fingerabdruck: AVPlayer prüft wie üblich.
-            return false
-        }
-    }
-}
-#endif
