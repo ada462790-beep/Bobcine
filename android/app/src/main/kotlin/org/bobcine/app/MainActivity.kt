@@ -351,6 +351,7 @@ private fun FirstRunScreen(model: BobcineViewModel) {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ProfilesScreen(model: BobcineViewModel, profiles: List<ProfileCard>,
                            onMitCode: () -> Unit,
@@ -358,17 +359,17 @@ private fun ProfilesScreen(model: BobcineViewModel, profiles: List<ProfileCard>,
     MittigeSeite {
         Text(tx(R.string.wer_schaut), fontSize = 28.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(32.dp))
-        // Feste Zellen, mittig: Mit Adaptive stand ein einzelnes Profil
-        // links unter der mittigen Überschrift.
-        LazyVerticalGrid(
-            columns = GridCells.FixedSize(120.dp),
+        // Mittig umbrechend: Im Raster (Adaptive, auch FixedSize) stand ein
+        // einzelnes Profil links unter der mittigen Überschrift. Ein
+        // Haushalt hat eine Handvoll Profile — dafür braucht es kein Lazy.
+        FlowRow(
             horizontalArrangement = Arrangement.spacedBy(20.dp, Alignment.CenterHorizontally),
             verticalArrangement = Arrangement.spacedBy(24.dp),
-            modifier = Modifier.fillMaxWidth().weight(1f, fill = false),
+            modifier = Modifier.fillMaxWidth(),
         ) {
-            items(profiles, key = { it.id }) { profile ->
+            profiles.forEach { profile ->
                 Column(
-                    Modifier.clickableRow { model.chooseProfile(profile) },
+                    Modifier.width(120.dp).clickableRow { model.chooseProfile(profile) },
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Avatar(profile.initial, profile.avatar, 88.dp,
