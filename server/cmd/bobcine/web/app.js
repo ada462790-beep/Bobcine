@@ -1764,7 +1764,7 @@ function viewFavorites() {
     <h1 class="t-large">${tr('Favoriten')}</h1>
     ${tabs}
     <div class="t-sub c-2" style="margin:4px 0 24px">${offenesProfil() ? tr('Was dir besonders gefallen hat · alle in diesem Profil sehen das') : tr('Was dir besonders gefallen hat · nur du siehst das')}</div>
-    ${items.length ? `<div class="grid">${items.map(posterCard).join('')}</div>`
+    ${items.length ? `<div class="grid">${neuGedaempft({ items }).map(posterCard).join('')}</div>`
       : leer({ symbol: I.herz, titel: art === 'movie' ? tr('Noch keine Lieblingsfilme') : tr('Noch keine Lieblingsserien'),
           text: tr('Tippe auf einer Titelseite auf das Herz, dann steht der Titel hier.') })}
     <div style="height:40px"></div></div>`);
@@ -1784,7 +1784,7 @@ function viewGesehen() {
     <h1 class="t-large">${tr('Gesehen')}</h1>
     ${merkReiter('gesehen')}
     <div class="t-sub c-2" style="margin:4px 0 24px">${tr('Was du fertig geschaut hast, zuletzt Beendetes zuerst — Serien, sobald alle Folgen gesehen sind.')} ${offenesProfil() ? tr('Alle in diesem Profil sehen das.') : tr('Nur du siehst das.')}</div>
-    ${items.length ? `<div class="grid">${items.map(posterCard).join('')}</div>`
+    ${items.length ? `<div class="grid">${neuGedaempft({ items }).map(posterCard).join('')}</div>`
       : leer({ symbol: I.check, titel: tr('Noch nichts zu Ende geschaut'), text: tr('Was du fertig schaust, steht hier — nur für dich.') })}
     <div style="height:40px"></div></div>`);
 }
@@ -1795,7 +1795,7 @@ function viewWatchlist() {
     <h1 class="t-large">${tr('Merkliste')}</h1>
     ${merkReiter('watchlist')}
     <div class="t-sub c-2" style="margin:4px 0 24px">${offenesProfil() ? tr('Alle in diesem Profil sehen diese Liste') : tr('Nur du siehst diese Liste')}</div>
-    ${items.length ? `<div class="grid">${items.map(posterCard).join('')}</div>`
+    ${items.length ? `<div class="grid">${neuGedaempft({ items }).map(posterCard).join('')}</div>`
       : leer({ symbol: I.mark, titel: tr('Noch nichts gemerkt'), text: tr('Auf einer Titelseite legst du mit „Merken“ etwas hierher.'),
           aktion: `<button class="btn btn-primary" data-go="movies">${tr('Filme ansehen')}</button>` })}
     <div style="height:40px"></div></div>`);
@@ -1861,7 +1861,7 @@ function suchTreffer() {
         aktion: zusammenBeitretenKnopf() })
         : `${reihenHtml}${personenHtml}${genresHtml}${meintest}
            ${items.length ? `<div class="t-sub c-2" style="margin-bottom:18px">${tr('{n} Treffer', { n: items.length })}${gedeutet ? ' · ' + esc(deutung) : ''}</div>
-            <div class="grid">${items.map(posterCard).join('')}</div>${folgenHtml}`
+            <div class="grid">${neuGedaempft({ items }).map(posterCard).join('')}</div>${folgenHtml}`
            : folgen.length ? folgenHtml
            : personen.length || genres.length || reihen.length || sammlungen.length ? `<p class="hint">${gedeutet ? tr('Kein Titel passt genau — gesucht wurde {deutung}.', { deutung: esc(deutung) }) : tr('Kein Titel passt genau — aber die Personen und Genres oben.')}</p>`
            : leer({ symbol: I.search, titel: tr('Keine Treffer für „{q}“', { q }),
@@ -2020,7 +2020,7 @@ function personMediathekHtml() {
   const weitere = S.data?.filmografie?.fehlend?.length > 0;
   return `${weitere ? `<div class="section-h" style="padding-left:0;margin-top:22px">${tr('In der Mediathek')}</div>` : ''}
     <div class="t-sub c-2" style="margin:${weitere ? '4px' : '22px'} 0 20px">${tr('{n} Titel in deiner Mediathek', { n: items.length })}</div>
-    ${items.length ? `<div class="grid">${items.map(posterCard).join('')}</div>`
+    ${items.length ? `<div class="grid">${neuGedaempft({ items }).map(posterCard).join('')}</div>`
       : leer({ symbol: I.film, titel: tr('Keine Titel'), text: esc(tr('Zu dieser Person gibt es hier keine Titel.')) })}`;
 }
 function personWeitereHtml() {
@@ -2541,7 +2541,7 @@ function viewDetail() {
         <a href="#" class="titel-link" data-go="collection" data-id="${esc(d.collection.id)}">
           ${esc(d.collection.name)} ${svg(I.chev, 16, 2.4)}</a>
         <span class="t-sub c-2" style="font-weight:400;margin-left:6px">${tr('{n} Filme', { n: d.collection.anzahl })}</span></h2>
-        <div class="rail">${d.collection.items.map(x => posterCard(x, x.id === it.id)).join('')}</div></section>` : ''}
+        <div class="rail">${neuGedaempft({ items: d.collection.items }).map(x => posterCard(x, x.id === it.id)).join('')}</div></section>` : ''}
     ${(d.similar || []).length ? `<section class="sec" style="margin-top:34px">
         <h2 class="t-title3">${tr('Ähnliche Titel')}</h2>
         <div class="rail">${neuGedaempft({ items: d.similar }).map(x => posterCard(x)).join('')}</div></section>` : ''}
@@ -5222,6 +5222,8 @@ function viewCollection() {
    sich nicht abspielen; ein Klick zeigt eine kleine Info, darunter steht
    „Wünschen" oder der Stand des eigenen Wunschs. */
 function reiheKarten(r) {
+  // „Neu" nur, wo es etwas sagt — wie auf der Startseite (neuGedaempft).
+  r = { ...r, items: neuGedaempft({ items: r.items || [] }) };
   if (!Array.isArray(r.reihenfolge) || !r.reihenfolge.length) return r.items.map(x => posterCard(x)).join('');
   const items = new Map(r.items.map(x => [x.id, x]));
   const fehlend = new Map((r.fehlend || []).map(f => [`tmdb:${f.tmdbId}`, f]));
