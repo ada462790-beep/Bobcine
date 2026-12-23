@@ -20,7 +20,7 @@ struct TitelLogo<Ersatz: View>: View {
     @ViewBuilder var ersatz: () -> Ersatz
 
     var body: some View {
-        AsyncImage(url: url) { phase in
+        ServerBild(url: url) { phase in
             switch phase {
             case .success(let image):
                 image.resizable().scaledToFit()

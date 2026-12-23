@@ -598,6 +598,15 @@ final class DownloadEmpfaenger: NSObject, URLSessionDownloadDelegate, @unchecked
         }
     }
 
+    /// Von unterwegs: das selbst ausgestellte Zertifikat des Servers gegen
+    /// seinen Fingerabdruck prüfen (`Vertrauen`), sonst wie üblich.
+    func urlSession(_ session: URLSession, didReceive challenge: URLAuthenticationChallenge,
+                    completionHandler: @escaping @Sendable (URLSession.AuthChallengeDisposition,
+                                                            URLCredential?) -> Void) {
+        let (art, ausweis) = Vertrauen.antwort(auf: challenge)
+        completionHandler(art, ausweis)
+    }
+
     func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask,
                     didWriteData bytesWritten: Int64, totalBytesWritten: Int64,
                     totalBytesExpectedToWrite: Int64) {

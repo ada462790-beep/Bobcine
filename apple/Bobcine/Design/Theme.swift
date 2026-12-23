@@ -161,7 +161,7 @@ public struct MedienBild: View {
     public init(url: URL) { self.url = url }
 
     public var body: some View {
-        AsyncImage(url: adresse ?? url) { phase in
+        ServerBild(url: adresse ?? url) { phase in
             switch phase {
             case .success(let image):
                 image.resizable().scaledToFill()
@@ -186,6 +186,57 @@ public struct MedienBild: View {
         versucht = true
         if let neu = await session.client.nachFehlschlag(adresse ?? url) {
             adresse = neu
+        }
+    }
+}
+
+/// Wie `AsyncImage`, aber auch für einen Server, der von unterwegs mit
+/// festgenageltem Zertifikat erreicht wird: `AsyncImage` lädt über
+/// `URLSession.shared`, und die lehnt dessen selbst ausgestelltes
+/// Zertifikat ab — die Poster blieben leer. Für eine solche Gegenstelle
+/// lädt das Bild über `Vertrauen.sitzung`, die genau dieses Zertifikat
+/// zulässt; sonst bleibt es bei `AsyncImage`.
+struct ServerBild<Inhalt: View>: View {
+    let url: URL
+    @ViewBuilder let inhalt: (AsyncImagePhase) -> Inhalt
+
+    var body: some View {
+        if Vertrauen.festgenagelt(url) {
+            GepinntesBild(url: url, inhalt: inhalt)
+        } else {
+            AsyncImage(url: url, content: inhalt)
+        }
+    }
+}
+
+private struct GepinntesBild<Inhalt: View>: View {
+    let url: URL
+    let inhalt: (AsyncImagePhase) -> Inhalt
+    @State private var phase: AsyncImagePhase = .empty
+
+    var body: some View {
+        inhalt(phase)
+            .task(id: url) { await laden() }
+    }
+
+    @MainActor
+    private func laden() async {
+        phase = .empty
+        do {
+            let (daten, antwort) = try await Vertrauen.sitzung.data(from: url)
+            if let http = antwort as? HTTPURLResponse, !(200...299).contains(http.statusCode) {
+                throw URLError(.badServerResponse)
+            }
+            #if canImport(UIKit)
+            guard let bild = UIImage(data: daten) else { throw URLError(.cannotDecodeContentData) }
+            phase = .success(Image(uiImage: bild))
+            #else
+            guard let bild = NSImage(data: daten) else { throw URLError(.cannotDecodeContentData) }
+            phase = .success(Image(nsImage: bild))
+            #endif
+        } catch {
+            // Weggescrollt: kein Fehler, nur nicht mehr gebraucht.
+            if !Task.isCancelled { phase = .failure(error) }
         }
     }
 }

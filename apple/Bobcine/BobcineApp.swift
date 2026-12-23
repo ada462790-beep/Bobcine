@@ -109,14 +109,23 @@ struct BobcineApp: App {
     /// `bobcine://einladung/ABC` oder `https://…/?einladung=ABC`. Die alten
     /// Schemata `bobine://` und `lumen://` aus der Zeit vor den Umbenennungen
     /// gelten weiter, damit schon verschickte Links noch öffnen.
+    ///
+    /// Ein Link kann von überall kommen. Darum gilt nur, was wie ein Code
+    /// aussieht — Buchstaben, Ziffern, Bindestriche, höchstens 64 Zeichen —,
+    /// und auch das füllt nur das Feld aus; einlösen muss man selbst.
     static func inviteCode(in url: URL) -> String? {
+        let roh: String?
         if let schema = url.scheme?.lowercased(), ["bobcine", "bobine", "lumen"].contains(schema),
-           url.host == "einladung" {
-            let code = url.lastPathComponent
-            return code.isEmpty ? nil : code
+           url.host?.lowercased() == "einladung" {
+            roh = url.lastPathComponent
+        } else {
+            roh = URLComponents(url: url, resolvingAgainstBaseURL: false)?
+                .queryItems?.first { $0.name == "einladung" }?.value
         }
-        return URLComponents(url: url, resolvingAgainstBaseURL: false)?
-            .queryItems?.first { $0.name == "einladung" }?.value
+        guard let code = roh?.trimmingCharacters(in: .whitespaces), !code.isEmpty, code.count <= 64,
+              code.unicodeScalars.allSatisfy({ ($0.isASCII && CharacterSet.alphanumerics.contains($0)) || $0 == "-" })
+        else { return nil }
+        return code
     }
 }
 

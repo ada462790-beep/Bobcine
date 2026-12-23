@@ -82,30 +82,130 @@ final class Zertifikatspruefer: NSObject, URLSessionDelegate, Sendable {
         completionHandler: @escaping @Sendable (URLSession.AuthChallengeDisposition,
                                                 URLCredential?) -> Void
     ) {
+        let (art, ausweis) = Pinnen.antwort(auf: challenge, erwartet: erwartet)
+        completionHandler(art, ausweis)
+    }
+}
+
+extension Pinnen {
+    /// Die Antwort auf eine Rückfrage beim Verbindungsaufbau. Ohne
+    /// erwarteten Fingerabdruck prüft das System wie üblich; mit einem gilt
+    /// genau dieses Zertifikat und kein anderes.
+    static func antwort(auf challenge: URLAuthenticationChallenge, erwartet: String?)
+        -> (URLSession.AuthChallengeDisposition, URLCredential?) {
         guard challenge.protectionSpace.authenticationMethod == NSURLAuthenticationMethodServerTrust,
-              let trust = challenge.protectionSpace.serverTrust
+              let trust = challenge.protectionSpace.serverTrust,
+              let erwartet = Pinnen.saubern(erwartet)
         else {
-            completionHandler(.performDefaultHandling, nil)
-            return
-        }
-        guard let erwartet else {
             // Kein Fingerabdruck hinterlegt: das System soll prüfen.
-            completionHandler(.performDefaultHandling, nil)
-            return
+            return (.performDefaultHandling, nil)
         }
+        guard passt(trust, erwartet: erwartet) else {
+            // Ein anderes Zertifikat ist ein anderer Server.
+            return (.cancelAuthenticationChallenge, nil)
+        }
+        return (.useCredential, URLCredential(trust: trust))
+    }
+
+    /// Ob das Zertifikat des Servers (das erste der Kette) das erwartete ist.
+    static func passt(_ trust: SecTrust, erwartet: String) -> Bool {
         guard let kette = SecTrustCopyCertificateChain(trust) as? [SecCertificate],
               let erstes = kette.first
-        else {
-            completionHandler(.cancelAuthenticationChallenge, nil)
-            return
-        }
-
+        else { return false }
         let roh = SecCertificateCopyData(erstes) as Data
-        if Pinnen.gleichLang(erwartet, Pinnen.fingerabdruck(roh)) {
-            completionHandler(.useCredential, URLCredential(trust: trust))
-        } else {
-            // Ein anderes Zertifikat ist ein anderer Server.
-            completionHandler(.cancelAuthenticationChallenge, nil)
+        return gleichLang(erwartet, fingerabdruck(roh))
+    }
+}
+
+// MARK: - Bilder, Wiedergabe und Downloads
+
+/// Welcher Fingerabdruck für welche Gegenstelle gilt — für alles, was nicht
+/// über den `APIClient` lädt: Poster und Standbilder, das Bild auf dem
+/// Sperrbildschirm, den Film selbst (AVPlayer) und Downloads.
+///
+/// Vorher prüfte nur der `APIClient` gegen den Fingerabdruck. Bilder liefen
+/// über `URLSession.shared` und der Film über AVPlayer, beide mit der
+/// üblichen Prüfung des Systems — und die lehnt das selbst ausgestellte
+/// Zertifikat eines Heimservers ab. Von unterwegs blieben darum Poster leer
+/// und kein Film lief. Abgeschaltet wird die Prüfung auch hier nicht: Für
+/// eine Gegenstelle mit Fingerabdruck gilt genau dieses Zertifikat, für
+/// jede andere die übliche Prüfung.
+public enum Vertrauen {
+
+    private final class Liste: @unchecked Sendable {
+        let lock = NSLock()
+        var abdruecke: [String: String] = [:]
+    }
+    private static let liste = Liste()
+
+    /// „host:port", klein geschrieben; ohne Port der übliche des Schemas.
+    static func schluessel(host: String, port: Int) -> String { host.lowercased() + ":" + String(port) }
+
+    static func schluessel(_ url: URL) -> String? {
+        guard let host = url.host, !host.isEmpty else { return nil }
+        let port = url.port ?? (url.scheme?.lowercased() == "http" ? 80 : 443)
+        return schluessel(host: host, port: port)
+    }
+
+    /// Den Fingerabdruck für den Server unter dieser Adresse festhalten;
+    /// nil heisst: dort gilt die übliche Prüfung (auch wenn die Serverliste
+    /// für dieselbe Adresse noch einen anderen Eintrag kennt). Der
+    /// `APIClient` ruft das beim Festnageln.
+    public static func setzen(_ abdruck: String?, fuer url: URL) {
+        guard let k = schluessel(url) else { return }
+        liste.lock.lock(); defer { liste.lock.unlock() }
+        liste.abdruecke[k] = Pinnen.saubern(abdruck) ?? ""
+    }
+
+    /// Der erwartete Fingerabdruck für diese Gegenstelle. Nach einem
+    /// Neustart der App — ein Download, den das System im Hintergrund
+    /// fortsetzt, bevor die Sitzung steht — kommt er aus der Serverliste.
+    static func erwartet(host: String, port: Int) -> String? {
+        let k = schluessel(host: host, port: port)
+        liste.lock.lock()
+        let bekannt = liste.abdruecke[k]
+        liste.lock.unlock()
+        if let bekannt { return bekannt.isEmpty ? nil : bekannt }
+        return TokenStore.shared.server.first {
+            $0.fingerabdruck != nil && schluessel($0.adresse) == k
+        }?.fingerabdruck
+    }
+
+    /// Ob für die Gegenstelle dieser Adresse ein Fingerabdruck gilt.
+    public static func festgenagelt(_ url: URL) -> Bool {
+        guard url.scheme?.lowercased() == "https", let host = url.host else { return false }
+        return erwartet(host: host, port: url.port ?? 443) != nil
+    }
+
+    /// Die Antwort auf eine Rückfrage beim Verbindungsaufbau: für eine
+    /// Gegenstelle mit Fingerabdruck genau dieses Zertifikat, sonst die
+    /// übliche Prüfung des Systems.
+    public static func antwort(auf challenge: URLAuthenticationChallenge)
+        -> (URLSession.AuthChallengeDisposition, URLCredential?) {
+        let raum = challenge.protectionSpace
+        guard raum.authenticationMethod == NSURLAuthenticationMethodServerTrust else {
+            return (.performDefaultHandling, nil)
+        }
+        return Pinnen.antwort(auf: challenge, erwartet: erwartet(host: raum.host, port: raum.port))
+    }
+
+    /// Eine Sitzung für Bilder und Ähnliches: derselbe Zwischenspeicher wie
+    /// `URLSession.shared`, aber mit dem Fingerabdruck der Gegenstelle.
+    public static let sitzung: URLSession = {
+        let aufbau = URLSessionConfiguration.default
+        aufbau.urlCache = URLCache.shared
+        return URLSession(configuration: aufbau, delegate: Pruefer(), delegateQueue: nil)
+    }()
+
+    private final class Pruefer: NSObject, URLSessionDelegate, Sendable {
+        func urlSession(
+            _ session: URLSession,
+            didReceive challenge: URLAuthenticationChallenge,
+            completionHandler: @escaping @Sendable (URLSession.AuthChallengeDisposition,
+                                                    URLCredential?) -> Void
+        ) {
+            let (art, ausweis) = Vertrauen.antwort(auf: challenge)
+            completionHandler(art, ausweis)
         }
     }
 }

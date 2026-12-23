@@ -222,7 +222,7 @@ private final class VorschauView: PlattformView {
         guard url != aktuell else { return }
         anhalten()
         aktuell = url
-        let vorlage = AVPlayerItem(url: url)
+        let vorlage = AVPlayerItem(asset: Vertrauen.filmAsset(url))
         let p = AVQueuePlayer()
         p.isMuted = true
         p.preventsDisplaySleepDuringVideoPlayback = false

@@ -113,6 +113,9 @@ public actor APIClient {
     ///
     /// nil heisst: zurück zur gewöhnlichen Prüfung des Systems.
     public func pinnen(_ fingerabdruck: String?) {
+        // Bilder, Film und Downloads laden nicht über diesen Client; sie
+        // fragen bei `Vertrauen` nach, welches Zertifikat hier gilt.
+        Vertrauen.setzen(fingerabdruck, fuer: baseURL)
         guard let sauber = Pinnen.saubern(fingerabdruck) else {
             session = .shared
             return

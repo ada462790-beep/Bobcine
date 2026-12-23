@@ -651,6 +651,25 @@ final class URLTests: XCTestCase {
         XCTAssertFalse(Pinnen.gleichLang(a, String(a.dropLast(2))), "verschiedene Längen")
     }
 
+    /// Bilder, Film und Downloads fragen `Vertrauen`, welches Zertifikat
+    /// gilt: je Rechner und Port, und nur für https.
+    func testVertrauenGiltJeGegenstelle() {
+        let abdruck = String(repeating: "ab", count: 32)
+        let fern = URL(string: "https://vermittler-test.example:8443")!
+        Vertrauen.setzen(abdruck, fuer: fern)
+        defer { Vertrauen.setzen(nil, fuer: fern) }
+        XCTAssertTrue(Vertrauen.festgenagelt(URL(string: "https://VERMITTLER-TEST.example:8443/bild/1?k=x")!))
+        XCTAssertFalse(Vertrauen.festgenagelt(URL(string: "https://vermittler-test.example/bild/1")!),
+                       "anderer Port, andere Gegenstelle")
+        XCTAssertFalse(Vertrauen.festgenagelt(URL(string: "http://vermittler-test.example:8443/")!),
+                       "ohne TLS gibt es nichts festzunageln")
+        XCTAssertEqual(Vertrauen.erwartet(host: "vermittler-test.example", port: 8443), abdruck)
+        Vertrauen.setzen(nil, fuer: fern)
+        XCTAssertNil(Vertrauen.erwartet(host: "vermittler-test.example", port: 8443))
+        XCTAssertEqual(Vertrauen.schluessel(URL(string: "https://nas.local")!), "nas.local:443")
+        XCTAssertEqual(Vertrauen.schluessel(URL(string: "http://nas.local")!), "nas.local:80")
+    }
+
     /// Derselbe SHA-256, den der Server anzeigt und den Kotlin berechnet —
     /// sonst passte der Fingerabdruck aus der Verwaltung nicht zur App.
     func testFingerabdruckIstEinSHA256InHex() {
