@@ -122,10 +122,15 @@ internal fun imBildImBild(aktiv: Boolean): Boolean {
     DisposableEffect(activity, aktiv) {
         if (activity == null) return@DisposableEffect onDispose { }
         activity.bildImBild = aktiv
+        // Ab Android 12 geht das Fenster beim Wischen nach Hause von selbst
+        // auf, mit dem Übergang des Systems — onUserLeaveHint käme erst
+        // danach und wirkte ruckig.
+        autoBildImBild(activity, aktiv)
         val hoerer = Consumer<PictureInPictureModeChangedInfo> { imFenster = it.isInPictureInPictureMode }
         activity.addOnPictureInPictureModeChangedListener(hoerer)
         onDispose {
             activity.bildImBild = false
+            autoBildImBild(activity, false)
             activity.removeOnPictureInPictureModeChangedListener(hoerer)
         }
     }
@@ -133,8 +138,18 @@ internal fun imBildImBild(aktiv: Boolean): Boolean {
 }
 
 /** Die Einstellungen fürs Fenster: 16:9, wie fast jeder Film. */
-internal fun bildImBildParameter(): PictureInPictureParams =
-    PictureInPictureParams.Builder().setAspectRatio(Rational(16, 9)).build()
+internal fun bildImBildParameter(automatisch: Boolean = false): PictureInPictureParams =
+    PictureInPictureParams.Builder().setAspectRatio(Rational(16, 9)).apply {
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) setAutoEnterEnabled(automatisch)
+    }.build()
+
+/** Ab Android 12: ob das Fenster beim Verlassen von selbst aufgeht. */
+private fun autoBildImBild(activity: MainActivity, an: Boolean) {
+    if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.S) return
+    if (!activity.packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_PICTURE_IN_PICTURE)) return
+    // Manche Geräte lehnen es trotz Merkmal ab — dann eben ohne.
+    try { activity.setPictureInPictureParams(bildImBildParameter(an)) } catch (e: IllegalStateException) { }
+}
 
 /**
  * Tastatur und Gamepad: Leertaste, Enter oder A hält an und spielt weiter,

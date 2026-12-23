@@ -133,7 +133,9 @@ class MainActivity : ComponentActivity() {
         super.onUserLeaveHint()
         // Zum Startbildschirm gewechselt, während ein Film läuft: im
         // kleinen Fenster weiter, statt anzuhalten.
-        if (bildImBild && packageManager.hasSystemFeature(
+        // Ab Android 12 öffnet das System das Fenster selbst (setAutoEnterEnabled).
+        if (bildImBild && android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.S &&
+            packageManager.hasSystemFeature(
                 android.content.pm.PackageManager.FEATURE_PICTURE_IN_PICTURE)) {
             try {
                 enterPictureInPictureMode(bildImBildParameter())

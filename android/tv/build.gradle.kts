@@ -91,6 +91,8 @@ android {
             isDebuggable = false
             signingConfigs.findByName("release")?.let { signingConfig = it }
             isMinifyEnabled = true
+            // Wie auf dem Handy: ungenutzte Ressourcen fallen weg.
+            isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"),
                           "proguard-rules.pro")
         }
