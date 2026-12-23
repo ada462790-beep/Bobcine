@@ -131,7 +131,8 @@ internal class TvVorschauSpieler(private val context: Context) {
         private set
 
     @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
-    fun spieler(): ExoPlayer = spieler ?: ExoPlayer.Builder(context).build().also { p ->
+    fun spieler(client: ApiClient): ExoPlayer = spieler ?: ExoPlayer.Builder(context)
+        .setMediaSourceFactory(abspielQuelle(context, client)).build().also { p ->
         p.volume = 0f
         p.repeatMode = Player.REPEAT_MODE_ONE
         p.addListener(object : Player.Listener {
@@ -147,8 +148,8 @@ internal class TvVorschauSpieler(private val context: Context) {
         spieler = p
     }
 
-    fun spielen(itemId: String, adresse: String) {
-        val p = spieler()
+    fun spielen(itemId: String, adresse: String, client: ApiClient) {
+        val p = spieler(client)
         laeuftFuer = itemId
         bereitFuer = null
         p.setMediaItem(MediaItem.fromUri(adresse))
@@ -189,7 +190,7 @@ internal fun TvVorschauBild(vorschau: TvVorschauSpieler, client: ApiClient, item
         val it = item ?: return@LaunchedEffect
         if (it.kind != "movie" && it.kind != "series") return@LaunchedEffect
         delay(1000)
-        client.vorschauUrl(it.id)?.let { adresse -> vorschau.spielen(it.id, adresse) }
+        client.vorschauUrl(it.id)?.let { adresse -> vorschau.spielen(it.id, adresse, client) }
     }
     if (item == null) return
     val sichtbar = vorschau.bereitFuer == item.id
@@ -215,7 +216,7 @@ internal fun TvVorschauBild(vorschau: TvVorschauSpieler, client: ApiClient, item
                     addView(flaeche, android.widget.FrameLayout.LayoutParams(
                         android.view.ViewGroup.LayoutParams.MATCH_PARENT,
                         android.view.ViewGroup.LayoutParams.MATCH_PARENT))
-                    vorschau.spieler().setVideoTextureView(flaeche)
+                    vorschau.spieler(client).setVideoTextureView(flaeche)
                 }
                 addView(rahmen, android.widget.FrameLayout.LayoutParams(
                     android.view.ViewGroup.LayoutParams.MATCH_PARENT,

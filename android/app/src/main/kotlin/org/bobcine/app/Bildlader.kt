@@ -30,10 +30,12 @@ import org.bobcine.core.bildSpeicherSchluessel
  */
 fun bobcineBildlader(context: Context, client: () -> ApiClient?): ImageLoader =
     ImageLoader.Builder(context)
-        .okHttpClient {
-            OkHttpClient.Builder()
+        // Über GepinnteAufrufe: bei einem Server mit eigenem Zertifikat
+        // gilt das festgenagelte auch für die Bilder.
+        .callFactory {
+            GepinnteAufrufe(OkHttpClient.Builder()
                 .addInterceptor(SchluesselErneuern(client))
-                .build()
+                .build(), client)
         }
         .components { add(OhneSchluesselMerken()) }
         .build()

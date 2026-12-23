@@ -1044,7 +1044,7 @@ fun ProfileScreen(
                     // Schlägt fehl, wenn gar kein Browser da ist — dann
                     // lieber nichts tun als die App abstürzen lassen.
                     runCatching {
-                        ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(LIZENZ)))
+                        ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(Verweise.LIZENZ)))
                     }
                 })
             ListItem(
@@ -1056,11 +1056,11 @@ fun ProfileScreen(
             // von selbst an.
             ListItem(
                 headlineContent = { Text(tx(R.string.webseite)) },
-                trailingContent = { Text(WEBSEITE.removePrefix("https://"), color = Bobcine.accent, fontSize = 15.sp) },
+                trailingContent = { Text(Verweise.anzeige(Verweise.WEBSEITE), color = Bobcine.accent, fontSize = 15.sp) },
                 colors = ListItemDefaults.colors(containerColor = Bobcine.background),
                 modifier = Modifier.clickableRow {
                     runCatching {
-                        ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(WEBSEITE)))
+                        ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(Verweise.WEBSEITE)))
                     }
                 })
             Text(
@@ -1309,7 +1309,3 @@ private fun SettingRow(label: String, value: String) {
         colors = ListItemDefaults.colors(containerColor = Bobcine.background))
 }
 
-/** Die Webseite des Projekts — nur zum Antippen, nie von selbst geladen. */
-private const val WEBSEITE = "https://bobcine.com"
-private const val RELEASE_DATEIEN = "https://github.com/ada462790-beep/Bobcine/releases/latest/download/"
-private const val LIZENZ = RELEASE_DATEIEN + "LICENSE.txt"

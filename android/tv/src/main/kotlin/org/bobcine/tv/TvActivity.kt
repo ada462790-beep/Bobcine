@@ -208,8 +208,11 @@ class TvActivity : ComponentActivity() {
 
 internal object Tv {
     val background = Color(0xFF050507)
-    val label2 = Color(0x9EFFFFFF)
-    val label3 = Color(0x61FFFFFF)
+    // Wie --label-2/--label-3 im Browser (ds-shared.css, v3): mindestens
+    // 4,5:1 auf dem Hintergrund. Vorher 38 % Weiss für label3 — auf drei
+    // Meter Abstand kaum zu lesen.
+    val label2 = Color(0xADEBEBF5)
+    val label3 = Color(0x8FEBEBF5)
     val accent = Color(0xFF0A84FF)
     val bad = Color(0xFFFF6961)
     val good = Color(0xFF30D158)

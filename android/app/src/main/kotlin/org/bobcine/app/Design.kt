@@ -60,8 +60,12 @@ object Bobcine {
     val hairline = Color(0x14FFFFFF)
 
     val label = Color.White
-    val label2 = Color(0x9EFFFFFF)
-    val label3 = Color(0x61FFFFFF)
+    // Wie --label-2/--label-3 im Browser (ds-shared.css, v3): beide halten
+    // auf dem Hintergrund und auf [fill] mindestens 4,5:1. Vorher 62 % und
+    // 38 % Weiss — Letzteres kam nur auf gut 3:1, zu wenig für die kleinen
+    // Hinweise, die in dieser Farbe stehen.
+    val label2 = Color(0xADEBEBF5)
+    val label3 = Color(0x8FEBEBF5)
 
     /** Der Akzent färbt genau eine Hauptaktion je Ansicht. */
     val accent = Color(0xFF0A84FF)

@@ -61,6 +61,9 @@ object Pinnen {
     class Pruefer internal constructor(
         val fabrik: SSLSocketFactory,
         val namenspruefung: HostnameVerifier,
+        /** Dieselbe Prüfung als TrustManager — OkHttp (Bilder, Abspielen)
+         *  will ihn neben der Fabrik sehen. */
+        val vertrauen: X509TrustManager,
     )
 
     /**
@@ -104,7 +107,7 @@ object Pinnen {
         // Diese Zeile ist nur deshalb unbedenklich, weil sie untrennbar
         // mit der Prüfung oben ausgeliefert wird. Wer sie je von dort
         // löst, nimmt der Verbindung ihre Sicherheit.
-        return Pruefer(ctx.socketFactory, HostnameVerifier { _, _ -> true })
+        return Pruefer(ctx.socketFactory, HostnameVerifier { _, _ -> true }, vertrauen)
     }
 
     /**

@@ -641,7 +641,8 @@ private fun TvWiedergabe(
             var ab = stelle.imTeil
             if (dauer > 0 && ab > dauer - 5) ab = 0.0
 
-            player = ExoPlayer.Builder(context).build().apply {
+            player = ExoPlayer.Builder(context)
+                .setMediaSourceFactory(abspielQuelle(context, client)).build().apply {
                 addListener(object : Player.Listener {
                     override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
                         // 410 nach langer Pause: die Umwandlung wurde

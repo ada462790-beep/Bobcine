@@ -647,7 +647,8 @@ private fun Wiedergabe(
         // dazwischen ein withContext — wurde die Ansicht genau dann
         // geschlossen, blieb ein Player übrig, den niemand mehr freigab.
         // LaunchedEffect läuft ohnehin auf dem Hauptfaden.
-        player = ExoPlayer.Builder(context).build().apply {
+        player = ExoPlayer.Builder(context)
+            .setMediaSourceFactory(abspielQuelle(context, model.client)).build().apply {
                 addListener(object : Player.Listener {
                     override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
                         // 410 nach langer Pause: Der Server hat die

@@ -79,7 +79,7 @@ internal fun WertungenZeile(wertungen: List<Titelseite.Wertung>, gross: Boolean 
                 }
                 w.zusatz?.let {
                     Spacer(Modifier.width(6.dp))
-                    Text(it, color = Color(0x9EFFFFFF), fontSize = klein)
+                    Text(it, color = Tv.label2, fontSize = klein)
                 }
             }
         }

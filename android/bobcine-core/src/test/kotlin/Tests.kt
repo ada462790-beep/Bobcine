@@ -1077,7 +1077,34 @@ private fun pinTests() {
     // der Fabrik herauskommt: einzeln waere sie gefaehrlich.
     pruefe("die Namenspruefung gilt fuer jeden Namen",
         Pinnen.pruefer(echt)!!.namenspruefung.verify("irgendwas.example", null))
+    // Der TrustManager (fuer OkHttp) prueft genauso: ein fremdes
+    // Zertifikat faellt durch, ohne Kette sowieso.
+    val tm = Pinnen.pruefer(echt)!!.vertrauen
+    pruefe("der TrustManager lehnt eine leere Kette ab",
+        try { tm.checkServerTrusted(emptyArray(), "RSA"); false }
+        catch (e: java.security.cert.CertificateException) { true })
 
+    // Bildlader und Abspieler bekommen die Pruefung nur fuer den eigenen
+    // Server — und nur verschluesselt. Ein Bild von TMDb muss sich weiter
+    // oeffentlich ausweisen.
+    val c = ApiClient("https://nas.example:8920")
+    gleich("ohne Fingerabdruck keine Pruefung fuer Bilder", null,
+        c.pruefungFuer("https://nas.example:8920/api/v1/bild"))
+    c.pinnen(echt)
+    pruefe("eigener Server: Pruefung",
+        c.pruefungFuer("https://nas.example:8920/api/v1/stream/1/master.m3u8?key=x") != null)
+    pruefe("Name in Grossbuchstaben: derselbe Server",
+        c.pruefungFuer("https://NAS.example:8920/api/v1/x") != null)
+    gleich("anderer Anschluss: keine Pruefung", null, c.pruefungFuer("https://nas.example:443/x"))
+    gleich("anderer Rechner: keine Pruefung", null, c.pruefungFuer("https://image.tmdb.org/t/p/w500/a.jpg"))
+    gleich("unverschluesselt: keine Pruefung", null, c.pruefungFuer("http://nas.example:8920/x"))
+    gleich("Unsinn: keine Pruefung", null, c.pruefungFuer("::nichts"))
+    val ohnePort = ApiClient("https://nas.example")
+    ohnePort.pinnen(echt)
+    pruefe("443 ausdruecklich oder nicht: derselbe Anschluss",
+        ohnePort.pruefungFuer("https://nas.example:443/x") != null)
+    gleich("http-Server bekommt nie eine Pruefung", null,
+        ApiClient("http://nas.example:8097").also { it.pinnen(echt) }.pruefungFuer("http://nas.example:8097/x"))
 }
 
 // ---------------------------------------------------------------- Verwaltung

@@ -710,6 +710,32 @@ class ApiClient(
     /** Das festgenagelte Zertifikat, auch für den WebSocket. */
     internal val zertifikatPruefer: Pinnen.Pruefer? get() = gepinnt
 
+    /**
+     * Die Prüfung fürs festgenagelte Zertifikat, falls [adresse] zu diesem
+     * Server gehört und verschlüsselt ist — sonst `null`, dann gilt die
+     * übliche Prüfung.
+     *
+     * Für alles, was nicht über [oeffnen] läuft: Bildlader und Abspieler
+     * holen ihre Adressen selbst. Ohne das scheiterten bei einem Server mit
+     * eigenem Zertifikat alle Poster und jeder Film, obwohl die Anmeldung
+     * klappte. Nur für genau diesen Rechner und Anschluss: ein Bild von
+     * TMDb muss sich weiter mit einem öffentlichen Zertifikat ausweisen.
+     */
+    fun pruefungFuer(adresse: String): Pinnen.Pruefer? {
+        val p = gepinnt ?: return null
+        return try {
+            val ziel = URI(adresse)
+            val eigen = URI(baseUrl)
+            fun anschluss(u: URI) = if (u.port >= 0) u.port else 443
+            if (ziel.scheme.equals("https", ignoreCase = true) &&
+                eigen.scheme.equals("https", ignoreCase = true) &&
+                ziel.host != null && ziel.host.equals(eigen.host, ignoreCase = true) &&
+                anschluss(ziel) == anschluss(eigen)) p else null
+        } catch (e: java.net.URISyntaxException) {
+            null
+        }
+    }
+
     // ---------------------------------------------------------- Ich
 
     fun me(): Me = Me.from(getJson("/me"))
