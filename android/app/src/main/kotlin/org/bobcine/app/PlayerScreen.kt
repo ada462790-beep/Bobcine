@@ -151,7 +151,19 @@ fun PlayerScreen(model: BobcineViewModel, start: Abspielen, onClose: () -> Unit)
     // Knöpfe halten sich von ihr fern, der schwarze Grund reicht darunter.
     // Auf grossen Bildschirmen übergeht Android 16 das „quer" aus Vollbild();
     // hochkant passt das Bild dann eben in die Breite.
-    Box(Modifier.fillMaxSize().background(Color.Black).windowInsetsPadding(WindowInsets.displayCutout)) {
+    //
+    // Seitlich auf beiden Seiten gleich viel: Quer liegt die Aussparung nur
+    // auf einer Seite, und mit dem Abstand allein dort stand das Bild
+    // aus der Mitte gerückt und die Zeitleiste lief rechts bis an den Rand.
+    val aussparung = WindowInsets.displayCutout
+    val dichte = androidx.compose.ui.platform.LocalDensity.current
+    val richtung = androidx.compose.ui.platform.LocalLayoutDirection.current
+    val seitlich = with(dichte) {
+        maxOf(aussparung.getLeft(dichte, richtung), aussparung.getRight(dichte, richtung)).toDp()
+    }
+    Box(Modifier.fillMaxSize().background(Color.Black)
+            .windowInsetsPadding(aussparung.only(WindowInsetsSides.Vertical))
+            .padding(horizontal = seitlich)) {
         // Ein neuer Titel bekommt einen ganz neuen Player samt Zustand —
         // so bleibt nichts vom vorigen hängen, weder Stand noch Haken.
         key(aktuell.id, teilLauf) {

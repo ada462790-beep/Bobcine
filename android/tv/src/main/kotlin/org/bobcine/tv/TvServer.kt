@@ -190,6 +190,7 @@ private fun TvServerZeile(
  * Code ab, holt er von selbst einen neuen. Daneben bleibt die gewohnte
  * Profilauswahl — für wen das Passwort griffbereit hat.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun TvCodeAnmelden(
     controller: SessionController,
@@ -250,7 +251,7 @@ internal fun TvCodeAnmelden(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(Modifier.weight(1f).padding(end = 48.dp)) {
-                Text(tx(R.string.mit_code_anmelden), fontSize = 46.sp, fontWeight = FontWeight.Bold)
+                Text(tx(R.string.mit_code_anmelden), fontSize = 42.sp, fontWeight = FontWeight.Bold)
                 serverName?.let {
                     Spacer(Modifier.height(6.dp))
                     Text(tx(R.string.bei_x, it), color = Tv.label3, fontSize = 20.sp)
@@ -259,7 +260,11 @@ internal fun TvCodeAnmelden(
                 Text(Anmeldecode.ERKLAERUNG, color = Tv.label2, fontSize = 22.sp,
                      lineHeight = 32.sp, modifier = Modifier.widthIn(max = 560.dp))
                 Spacer(Modifier.height(40.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+                // Umbrechend: Neben der Karte mit dem Code bleibt auf einem
+                // Fernseher mit 960 dp Breite wenig Platz — in einer Zeile
+                // wurde der zweite Knopf zu einer leeren Pille gequetscht.
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(18.dp),
+                        verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     TvButton(profilHierText, modifier = Modifier.focusRequester(anfang)) { onProfilHier() }
                     TvButton(tx(R.string.server_wechseln)) { onServerWechseln() }
                 }
@@ -269,8 +274,8 @@ internal fun TvCodeAnmelden(
                     .clip(RoundedCornerShape(28.dp))
                     .background(Color(0x14FFFFFF))
                     .border(1.dp, Color(0x1FFFFFFF), RoundedCornerShape(28.dp))
-                    .padding(horizontal = 56.dp, vertical = 44.dp)
-                    .widthIn(min = 420.dp),
+                    .padding(horizontal = 40.dp, vertical = 40.dp)
+                    .widthIn(min = 360.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 val c = code
@@ -279,7 +284,7 @@ internal fun TvCodeAnmelden(
                         CircularProgressIndicator(color = Tv.label2)
                     }
                 } else {
-                    Text(c.anzeige, fontSize = 88.sp, fontWeight = FontWeight.Bold,
+                    Text(c.anzeige, fontSize = 76.sp, fontWeight = FontWeight.Bold,
                          fontFamily = FontFamily.Monospace, letterSpacing = 6.sp,
                          textAlign = TextAlign.Center)
                 }

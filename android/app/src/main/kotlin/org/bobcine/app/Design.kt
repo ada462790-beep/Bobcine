@@ -21,6 +21,7 @@ import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.StrokeCap
@@ -39,6 +40,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import org.bobcine.core.Figur
@@ -87,15 +89,52 @@ object Bobcine {
     }
 }
 
+/**
+ * Die Schrift von Material, mit einer Zeilenhöhe im Verhältnis zur
+ * Schriftgrösse. Material legt sie in sp fest (Fliesstext: 24 sp) — wer nur
+ * die Schriftgrösse ändert, behält diese 24 sp, und ein grosser Titel, der
+ * umbricht („Mit Code anmelden" in 46 sp, „Avatar – Aufbruch nach Pandora"),
+ * stand mit seinen Zeilen ineinander. 1,35 der Schriftgrösse passt für
+ * Fliesstext und Überschriften.
+ */
+internal val BobcineSchrift: Typography = Typography().let { t ->
+    val zeilen = 1.35.em
+    t.copy(bodyLarge = t.bodyLarge.copy(lineHeight = zeilen),
+           bodyMedium = t.bodyMedium.copy(lineHeight = zeilen),
+           bodySmall = t.bodySmall.copy(lineHeight = zeilen))
+}
+
 @Composable
 fun BobcineTheme(content: @Composable () -> Unit) {
     MaterialTheme(
+        typography = BobcineSchrift,
+        // Alles, was Material sonst aus seinem violetten Grundschema nimmt
+        // (Schalterknopf, Dialoge, Menüs, Auswahlfelder), neutral grau und
+        // im Blau von Bobcine.
         colorScheme = darkColorScheme(
             primary = Bobcine.accent,
+            onPrimary = Color.White,
+            primaryContainer = Bobcine.accent,
+            onPrimaryContainer = Color.White,
+            secondary = Bobcine.accent,
+            onSecondary = Color.White,
+            secondaryContainer = Color(0xFF2C2C30),
+            onSecondaryContainer = Bobcine.label,
+            tertiary = Bobcine.accent,
+            onTertiary = Color.White,
             background = Bobcine.background,
             surface = Bobcine.background,
             onBackground = Bobcine.label,
             onSurface = Bobcine.label,
+            surfaceVariant = Color(0xFF1C1C21),
+            onSurfaceVariant = Bobcine.label2,
+            surfaceContainerLowest = Bobcine.background,
+            surfaceContainerLow = Color(0xFF111114),
+            surfaceContainer = Color(0xFF17171B),
+            surfaceContainerHigh = Color(0xFF1C1C21),
+            surfaceContainerHighest = Color(0xFF242429),
+            outline = Bobcine.label3,
+            outlineVariant = Color(0x29FFFFFF),
             error = Bobcine.bad,
         ),
         content = content,
@@ -300,6 +339,20 @@ fun Modifier.kartenBreite(): Modifier =
 fun Modifier.kartenBild(): Modifier =
     if (LocalImRaster.current) fillMaxWidth().aspectRatio(2f / 3f)
     else width(Bobcine.posterWidth).height(Bobcine.posterHeight)
+
+/**
+ * Ein dunkler Streifen hinter der Statusleiste, für Seiten, die von Rand zu
+ * Rand zeichnen (die Titelseite mit ihrem Kopfbild). Über dem Bild leicht,
+ * damit Uhr und Akku auch auf hellem Bild lesbar bleiben; läuft Text
+ * darunter durch ([dicht]), fast deckend — mit 70 % schien er durch.
+ */
+@Composable
+fun StatusleistenSchleier(dicht: Boolean) {
+    val deckkraft by androidx.compose.animation.core.animateFloatAsState(
+        if (dicht) 0.94f else 0.55f, label = "schleier")
+    Box(Modifier.fillMaxWidth().windowInsetsTopHeight(WindowInsets.statusBars)
+            .background(Bobcine.background.copy(alpha = deckkraft)))
+}
 
 /** Der Fortschrittsbalken unten auf einem Poster. */
 @Composable

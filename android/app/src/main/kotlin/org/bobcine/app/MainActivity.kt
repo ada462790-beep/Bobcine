@@ -774,7 +774,7 @@ private fun LibraryScaffold(model: BobcineViewModel) {
         is Ziel.Titel -> {
             // Das Bild oben reicht bis unter die Statusleiste; damit Uhr und
             // Symbole beim Scrollen nicht auf Text stehen, liegt dort ein
-            // dunkler Streifen.
+            // dunkler Streifen (StatusleistenSchleier in DetailScreen).
             Box(Modifier.fillMaxSize()) {
                 DetailScreen(model, oben.id, startStaffel = oben.staffel, startFolge = oben.folge,
                              onBack = { zurueck() },
@@ -784,8 +784,6 @@ private fun LibraryScaffold(model: BobcineViewModel) {
                              onReihe = { oeffnen(Ziel.ReiheOffen(it)) },
                              onDownloads = { oeffnen(Ziel.Downloads) },
                              onSerie = { folge -> oeffnen(serieVon(folge)) })
-                Box(Modifier.fillMaxWidth().windowInsetsTopHeight(WindowInsets.statusBars)
-                        .background(Color(0xB3050507)))
             }
             return
         }
@@ -1259,7 +1257,9 @@ private fun Hero(model: BobcineViewModel, item: Item, quelle: String? = null,
                     contentScale = androidx.compose.ui.layout.ContentScale.Fit,
                     alignment = Alignment.BottomStart,
                     onError = { logoKaputt = true },
-                    modifier = Modifier.padding(bottom = 6.dp).heightIn(max = 64.dp).widthIn(max = 240.dp))
+                    // Feste Fläche (siehe TV): sonst zeichnete der Bildlader
+                    // den Schriftzug grösser als seinen Platz und schnitt ihn ab.
+                    modifier = Modifier.padding(bottom = 6.dp).size(width = 240.dp, height = 64.dp))
             } else {
                 Text(item.kartenTitel, fontSize = 26.sp, fontWeight = FontWeight.Bold, maxLines = 2,
                      overflow = TextOverflow.Ellipsis)

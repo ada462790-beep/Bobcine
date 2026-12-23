@@ -660,6 +660,14 @@ fun DetailScreen(
 
         item { Spacer(Modifier.height(32.dp)) }
     }
+    // Ist das Kopfbild hinausgescrollt, liefen Titel und Knöpfe unter Uhr
+    // und Akku durch. Dann ein dunkler Streifen hinter der Statusleiste.
+    // Das Kopfbild ist 230 dp hoch: ab 170 dp Scrollweg kommt der Titel.
+    val abHier = with(androidx.compose.ui.platform.LocalDensity.current) { 170.dp.roundToPx() }
+    val dicht by remember { derivedStateOf {
+        liste.firstVisibleItemIndex > 0 || liste.firstVisibleItemScrollOffset > abHier
+    } }
+    StatusleistenSchleier(dicht)
 
     if (zurListe) {
         ZurListeDialog(model, item.id) { zurListe = false }
@@ -804,6 +812,33 @@ fun ProfileScreen(
             Spacer(Modifier.height(24.dp))
         }
 
+        // Neuigkeiten: neue Folgen deiner Serien, neue Filme deiner Reihen.
+        // Gleich unter dem Kopf — weiter unten stand die Zeile ohne eigene
+        // Überschrift und sah aus, als gehörte sie zu „Profil schützen".
+        item {
+            ListItem(
+                headlineContent = { Text(tx(R.string.neuigkeiten)) },
+                supportingContent = {
+                    Text(if (me.neuigkeiten > 0) tx(R.string.x_ungelesen, me.neuigkeiten) else tx(R.string.alles_gelesen),
+                         color = Bobcine.label3)
+                },
+                leadingContent = { Icon(Icons.Filled.Notifications, null, tint = Bobcine.label2) },
+                trailingContent = {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (me.neuigkeiten > 0) {
+                            Badge(containerColor = Color(0xFFFF453A), contentColor = Color.White) {
+                                Text(if (me.neuigkeiten > 9) "9+" else me.neuigkeiten.toString())
+                            }
+                            Spacer(Modifier.width(8.dp))
+                        }
+                        Text("›", color = Bobcine.label3, fontSize = 20.sp)
+                    }
+                },
+                colors = ListItemDefaults.colors(containerColor = Bobcine.background),
+                modifier = Modifier.clickableRow(onNeuigkeiten))
+            Spacer(Modifier.height(18.dp))
+        }
+
         bildschirmzeit?.takeIf { it.aktiv }?.let { bz ->
             item {
                 SettingGroup(tx(R.string.bildschirmzeit))
@@ -843,31 +878,6 @@ fun ProfileScreen(
                     Profilschutz.name(me.account.lockKind), onSperre)
                 Spacer(Modifier.height(18.dp))
             }
-        }
-
-        // Neuigkeiten: neue Folgen deiner Serien, neue Filme deiner Reihen.
-        item {
-            ListItem(
-                headlineContent = { Text(tx(R.string.neuigkeiten)) },
-                supportingContent = {
-                    Text(if (me.neuigkeiten > 0) tx(R.string.x_ungelesen, me.neuigkeiten) else tx(R.string.alles_gelesen),
-                         color = Bobcine.label3)
-                },
-                leadingContent = { Icon(Icons.Filled.Notifications, null, tint = Bobcine.label2) },
-                trailingContent = {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        if (me.neuigkeiten > 0) {
-                            Badge(containerColor = Color(0xFFFF453A), contentColor = Color.White) {
-                                Text(if (me.neuigkeiten > 9) "9+" else me.neuigkeiten.toString())
-                            }
-                            Spacer(Modifier.width(8.dp))
-                        }
-                        Text("›", color = Bobcine.label3, fontSize = 20.sp)
-                    }
-                },
-                colors = ListItemDefaults.colors(containerColor = Bobcine.background),
-                modifier = Modifier.clickableRow(onNeuigkeiten))
-            Spacer(Modifier.height(18.dp))
         }
 
         item {
@@ -1262,8 +1272,13 @@ fun SettingSwitch(label: String, checked: Boolean, onChange: (Boolean) -> Unit) 
     ListItem(
         headlineContent = { Text(label) },
         trailingContent = {
+            // Der Knopf weiss: Material nähme onPrimary, im dunklen Schema ein Violett.
             Switch(checked = checked, onCheckedChange = onChange,
-                   colors = SwitchDefaults.colors(checkedTrackColor = Bobcine.good))
+                   colors = SwitchDefaults.colors(
+                       checkedThumbColor = Color.White, checkedTrackColor = Bobcine.good,
+                       checkedBorderColor = Color.Transparent,
+                       uncheckedThumbColor = Bobcine.label2, uncheckedTrackColor = Bobcine.fill,
+                       uncheckedBorderColor = Bobcine.label3))
         },
         colors = ListItemDefaults.colors(containerColor = Bobcine.background))
 }

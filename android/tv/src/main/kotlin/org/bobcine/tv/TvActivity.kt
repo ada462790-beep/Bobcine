@@ -43,6 +43,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.animation.core.animateFloatAsState
@@ -197,13 +198,66 @@ class TvActivity : ComponentActivity() {
         setContent {
             MaterialTheme(colorScheme = darkColorScheme(
                 background = Tv.background, surface = Tv.background,
-                onBackground = Color.White, onSurface = Color.White)) {
-                Surface(Modifier.fillMaxSize(), color = Tv.background) {
-                    TvRoot(store)
+                onBackground = Color.White, onSurface = Color.White),
+                typography = TvSchrift) {
+                // Ohne das graue Rechteck, das Material bei Fokus über jedes
+                // Anklickbare legt: Es sass eckig hinter runden Knöpfen und
+                // Profilen und ragte über vergrösserte Karten hinaus. Jedes
+                // Element zeigt seinen Fokus selbst (weiss, Rahmen, grösser).
+                CompositionLocalProvider(androidx.compose.foundation.LocalIndication provides OhneFokusFlaeche,
+                                         androidx.compose.foundation.gestures.LocalBringIntoViewSpec provides NurWennVerdeckt) {
+                    Surface(Modifier.fillMaxSize(), color = Tv.background) {
+                        TvRoot(store)
+                    }
                 }
             }
         }
     }
+}
+
+/**
+ * Die Schrift von Material, mit einer Zeilenhöhe im Verhältnis zur
+ * Schriftgrösse. Material legt sie in sp fest (Fliesstext: 24 sp) — wer nur
+ * die Schriftgrösse ändert, behält diese 24 sp, und ein grosser Titel, der
+ * umbricht („Mit Code anmelden" in 46 sp, ein langer Filmtitel),
+ * stand mit seinen Zeilen ineinander. 1,35 der Schriftgrösse passt für
+ * Fliesstext und Überschriften.
+ */
+internal val TvSchrift: androidx.compose.material3.Typography =
+    androidx.compose.material3.Typography().let { t ->
+        val zeilen = 1.35.em
+        t.copy(bodyLarge = t.bodyLarge.copy(lineHeight = zeilen),
+               bodyMedium = t.bodyMedium.copy(lineHeight = zeilen),
+               bodySmall = t.bodySmall.copy(lineHeight = zeilen))
+    }
+
+/**
+ * Wohin eine Liste scrollt, wenn der Fokus auf etwas springt.
+ *
+ * Compose nimmt auf Fernsehern von sich aus eine „Pivot"-Regel: Das
+ * fokussierte Element rückt immer auf 30 % der Höhe, auch wenn es längst
+ * ganz zu sehen ist. Beim Öffnen einer Titelseite rückte so „Ansehen" nach
+ * oben und nahm Titel und Wertungen mit aus dem Bild; auf der Startseite
+ * verschwand der Schriftzug des Vorschlags halb unter der Leiste. Hier:
+ * Was ganz zu sehen ist, bleibt stehen; nur was verdeckt ist, rückt wie
+ * bisher auf 30 %.
+ */
+private object NurWennVerdeckt : androidx.compose.foundation.gestures.BringIntoViewSpec {
+    override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float {
+        if (offset >= 0f && offset + size <= containerSize) return 0f
+        val groesse = kotlin.math.abs(size)
+        var ziel = 0.3f * containerSize
+        if (groesse <= containerSize && containerSize - ziel < groesse) ziel = containerSize - groesse
+        return offset - ziel
+    }
+}
+
+/** Eine Anzeige, die nichts zeichnet — siehe LocalIndication oben. */
+private object OhneFokusFlaeche : androidx.compose.foundation.IndicationNodeFactory {
+    override fun create(interactionSource: androidx.compose.foundation.interaction.InteractionSource):
+        androidx.compose.ui.node.DelegatableNode = object : Modifier.Node() {}
+    override fun equals(other: Any?): Boolean = other === this
+    override fun hashCode(): Int = 0
 }
 
 /**
@@ -1239,7 +1293,10 @@ private fun TvStartseite(
                             AsyncImage(model = logo, contentDescription = gezeigt.title,
                                        contentScale = ContentScale.Fit, alignment = Alignment.BottomStart,
                                        onError = { logoKaputt = true },
-                                       modifier = Modifier.heightIn(max = 130.dp).widthIn(max = 560.dp))
+                                       // Eine feste Fläche: Mit heightIn/widthIn rechnete der
+                                       // Bildlader mit 560 × 130, die Fläche war aber flacher —
+                                       // der Schriftzug wurde oben abgeschnitten.
+                                       modifier = Modifier.size(width = 560.dp, height = 120.dp))
                         } else {
                             Text(gezeigt.title, fontSize = 50.sp, fontWeight = FontWeight.Bold,
                                  maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -2037,11 +2094,16 @@ internal fun TvFocusable(
 ) {
     var fokussiert by remember { mutableStateOf(false) }
     val skalierung by animateFloatAsState(if (fokussiert) 1.1f else 1f, label = "fokus")
+    // Grösser und hell hinterlegt: Die Vergrösserung allein ist bei einem
+    // einzelnen Profil kaum zu sehen — es fehlt der Vergleich.
     Box(
         modifier
             .scale(skalierung)
             .onFocusChanged { fokussiert = it.isFocused }
             .clickable(role = Role.Button, onClick = onClick)
+            .clip(RoundedCornerShape(22.dp))
+            .background(if (fokussiert) Color(0x29FFFFFF) else Color.Transparent)
+            .padding(horizontal = 18.dp, vertical = 14.dp)
     ) { content() }
 }
 
