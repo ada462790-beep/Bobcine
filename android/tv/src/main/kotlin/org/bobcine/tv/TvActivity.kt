@@ -41,6 +41,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
@@ -1287,33 +1288,41 @@ private fun TvStartseite(
                         // Der Vorschlag: klein die Reihe, aus der er kommt,
                         // und der Schriftzug statt des Namens, wenn es einen gibt.
                         val vorschlagZeigen = held != null && gezeigt.id == held.id
-                        if (vorschlagZeigen && !vorschlag?.quelle.isNullOrBlank()) {
-                            Text(vorschlag?.quelle.orEmpty(), color = Tv.label2, fontSize = 20.sp,
-                                 fontWeight = FontWeight.SemiBold, maxLines = 1)
-                            Spacer(Modifier.height(6.dp))
-                        }
+                        // Der Kopf bleibt gleich hoch, ob er den Vorschlag
+                        // (Reihe darüber, Schriftzug) oder die fokussierte Karte
+                        // (Name) zeigt: Sonst schrumpfte er beim Hinuntergehen,
+                        // alles rückte nach oben, und die Überschrift der ersten
+                        // Reihe verschwand unter der Leiste.
+                        val quelle = vorschlag?.quelle.takeIf { vorschlagZeigen }.orEmpty()
+                        Text(quelle.ifEmpty { " " }, color = Tv.label2, fontSize = 20.sp,
+                             fontWeight = FontWeight.SemiBold, maxLines = 1,
+                             modifier = Modifier.alpha(if (quelle.isEmpty()) 0f else 1f))
+                        Spacer(Modifier.height(6.dp))
                         var logoKaputt by remember(gezeigt.id) { mutableStateOf(false) }
                         val logo = if (vorschlagZeigen && !logoKaputt) client.logoUrl(gezeigt) else null
-                        if (logo != null) {
-                            AsyncImage(model = logo, contentDescription = gezeigt.title,
-                                       contentScale = ContentScale.Fit, alignment = Alignment.BottomStart,
-                                       onError = { logoKaputt = true },
-                                       // Eine feste Fläche: Mit heightIn/widthIn rechnete der
-                                       // Bildlader mit 560 × 130, die Fläche war aber flacher —
-                                       // der Schriftzug wurde oben abgeschnitten.
-                                       modifier = Modifier.size(width = 560.dp, height = 120.dp))
-                        } else {
-                            Text(gezeigt.title, fontSize = 50.sp, fontWeight = FontWeight.Bold,
-                                 maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Box(Modifier.height(136.dp).widthIn(max = 1000.dp), contentAlignment = Alignment.BottomStart) {
+                            if (logo != null) {
+                                AsyncImage(model = logo, contentDescription = gezeigt.title,
+                                           contentScale = ContentScale.Fit, alignment = Alignment.BottomStart,
+                                           onError = { logoKaputt = true },
+                                           // Eine feste Fläche: Mit heightIn/widthIn rechnete der
+                                           // Bildlader mit 560 × 130, die Fläche war aber flacher —
+                                           // der Schriftzug wurde oben abgeschnitten.
+                                           modifier = Modifier.size(width = 560.dp, height = 120.dp))
+                            } else {
+                                Text(gezeigt.title, fontSize = 50.sp, fontWeight = FontWeight.Bold,
+                                     maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            }
                         }
                         Spacer(Modifier.height(8.dp))
-                        Text(gezeigt.subtitleLine, color = Tv.label2, fontSize = 18.sp)
-                        gezeigt.overview?.takeIf { it.isNotBlank() }?.let {
-                            Spacer(Modifier.height(10.dp))
-                            Text(it, color = Tv.label2, fontSize = 16.sp, maxLines = 3,
-                                 overflow = TextOverflow.Ellipsis,
-                                 modifier = Modifier.widthIn(max = 860.dp))
-                        }
+                        Text(gezeigt.subtitleLine, color = Tv.label2, fontSize = 18.sp, maxLines = 1,
+                             overflow = TextOverflow.Ellipsis)
+                        // Drei Zeilen Platz, auch wenn der Text kürzer ist oder fehlt
+                        // — aus demselben Grund wie oben.
+                        Spacer(Modifier.height(10.dp))
+                        Text(gezeigt.overview.orEmpty(), color = Tv.label2, fontSize = 16.sp, maxLines = 3,
+                             minLines = 3, overflow = TextOverflow.Ellipsis,
+                             modifier = Modifier.widthIn(max = 860.dp))
                         // „Ansehen" und „Mehr Infos" gehören zum Vorschlag.
                         // Steht der Fokus auf einer Karte, zeigt der Kopf
                         // deren Titel — die Knöpfe bleiben dann unsichtbar
@@ -2010,6 +2019,22 @@ internal fun TvCard(
             Text(zweite, color = Tv.label2, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
+}
+
+/**
+ * Eine Reihe, die links und rechts [rand] über ihren Platz hinausreicht —
+ * dazu gehört ein ebenso grösserer Innenabstand. So bleibt die erste Karte
+ * dort, wo sie ohne das stünde, aber vergrössert (Fokus) wird sie nicht
+ * mehr am Rand der Reihe abgeschnitten.
+ */
+internal fun Modifier.ueberRand(rand: Dp): Modifier = layout { messbar, grenzen ->
+    val px = rand.roundToPx()
+    if (!grenzen.hasBoundedWidth) {
+        val p = messbar.measure(grenzen)
+        return@layout layout(p.width, p.height) { p.place(0, 0) }
+    }
+    val p = messbar.measure(grenzen.copy(minWidth = grenzen.minWidth + 2 * px, maxWidth = grenzen.maxWidth + 2 * px))
+    layout((p.width - 2 * px).coerceAtLeast(0), p.height) { p.place(-px, 0) }
 }
 
 /** Eine Kachel für etwas, das kein einzelner Titel ist: eine Reihe, eine Liste. */

@@ -583,8 +583,11 @@ internal fun TvTitel(
                             }
                             else -> LazyRow(state = folgenLeiste,
                                             horizontalArrangement = Arrangement.spacedBy(24.dp),
-                                            contentPadding = PaddingValues(vertical = 12.dp, horizontal = 4.dp),
-                                            modifier = Modifier.focusRestorer {
+                                            // 12 dp über den Rand hinaus, als Innenabstand
+                                            // zurück: Die vergrösserte erste Karte wurde
+                                            // links abgeschnitten („I Sieben Dreissig …").
+                                            contentPadding = PaddingValues(vertical = 12.dp, horizontal = 16.dp),
+                                            modifier = Modifier.ueberRand(12.dp).focusRestorer {
                                                 if (fokusKarteDa) folgenFokus else FocusRequester.Default
                                             }) {
                                 // Fehlende Folgen (nach TMDb) stehen blass an ihrem Platz.
