@@ -55,6 +55,8 @@ struct TVIchBereiche: View {
         } header: {
             Text("Sicherheit")
         }
+        // Das eigene Konto löschen (KontoLoeschen.swift, mit dem iPhone geteilt).
+        KontoLoeschenAbschnitt()
     }
 }
 

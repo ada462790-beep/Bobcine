@@ -32547,40 +32547,6 @@
         }
       }
     },
-    "Bild, PIN" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bild, PIN"
-          }
-        },
-        "de-AT" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bild, PIN"
-          }
-        },
-        "de-CH" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bild, PIN"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Picture, PIN"
-          }
-        },
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Picture, PIN"
-          }
-        }
-      }
-    },
     "Bobcine erkennt sie von selbst, sobald zwei Filme einer Reihe da sind — am Titel („Teil 2“, „II“, „Der Herr der Ringe: …“) oder, mit TMDb-Schlüssel, sicher über TMDb." : {
       "localizations" : {
         "de" : {
@@ -34803,6 +34769,342 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "App version"
+          }
+        }
+      }
+    },
+    "Bild, PIN, Konto" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bild, PIN, Konto"
+          }
+        },
+        "de-AT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bild, PIN, Konto"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Picture, PIN, Account"
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Picture, PIN, Account"
+          }
+        }
+      }
+    },
+    "Konto" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Konto"
+          }
+        },
+        "de-AT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Konto"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Account"
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Account"
+          }
+        }
+      }
+    },
+    "Konto löschen" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Konto löschen"
+          }
+        },
+        "de-AT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Konto löschen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete Account"
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete Account"
+          }
+        }
+      }
+    },
+    "Konto löschen?" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Konto löschen?"
+          }
+        },
+        "de-AT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Konto löschen?"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete Account?"
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete Account?"
+          }
+        }
+      }
+    },
+    "Dein Profil verschwindet von allen Geräten, samt Verlauf, Merkliste, Favoriten, Bewertungen und eigenen Listen. Was du in geteilte Listen anderer gelegt hast, bleibt dort. Das lässt sich nicht rückgängig machen." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Profil verschwindet von allen Geräten, samt Verlauf, Merkliste, Favoriten, Bewertungen und eigenen Listen. Was du in geteilte Listen anderer gelegt hast, bleibt dort. Das lässt sich nicht rückgängig machen."
+          }
+        },
+        "de-AT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Profil verschwindet von allen Geräten, samt Verlauf, Merkliste, Favoriten, Bewertungen und eigenen Listen. Was du in geteilte Listen anderer gelegt hast, bleibt dort. Das lässt sich nicht rückgängig machen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your profile disappears from all devices, along with your history, watchlist, favorites, ratings and your own lists. Anything you added to other people’s shared lists stays there. This can’t be undone."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your profile disappears from all devices, along with your history, watchlist, favourites, ratings and your own lists. Anything you added to other people’s shared lists stays there. This can’t be undone."
+          }
+        }
+      }
+    },
+    "Das Konto des Besitzers gehört zum Server und lässt sich nicht löschen. Wer Bobcine nicht mehr betreiben will, entfernt den Server samt Datenordner." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Konto des Besitzers gehört zum Server und lässt sich nicht löschen. Wer Bobcine nicht mehr betreiben will, entfernt den Server samt Datenordner."
+          }
+        },
+        "de-AT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Konto des Besitzers gehört zum Server und lässt sich nicht löschen. Wer Bobcine nicht mehr betreiben will, entfernt den Server samt Datenordner."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The owner’s account belongs to the server and can’t be deleted. If you no longer want to run Bobcine, remove the server together with its data folder."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The owner’s account belongs to the server and can’t be deleted. If you no longer want to run Bobcine, remove the server together with its data folder."
+          }
+        }
+      }
+    },
+    "Ein Kinderprofil entfernt die Verwaltung." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein Kinderprofil entfernt die Verwaltung."
+          }
+        },
+        "de-AT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein Kinderprofil entfernt die Verwaltung."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A kids profile can only be removed by an admin."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A kids profile can only be removed by an admin."
+          }
+        }
+      }
+    },
+    "Löscht dein Profil auf diesem Server – mit Verlauf, Merkliste, Bewertungen und eigenen Listen." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Löscht dein Profil auf diesem Server – mit Verlauf, Merkliste, Bewertungen und eigenen Listen."
+          }
+        },
+        "de-AT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Löscht dein Profil auf diesem Server – mit Verlauf, Merkliste, Bewertungen und eigenen Listen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deletes your profile on this server – with your history, watchlist, ratings and your own lists."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deletes your profile on this server – with your history, watchlist, ratings and your own lists."
+          }
+        }
+      }
+    },
+    "LÖSCHEN" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "LÖSCHEN"
+          }
+        },
+        "de-AT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "LÖSCHEN"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "DELETE"
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "DELETE"
+          }
+        }
+      }
+    },
+    "Zur Bestätigung „%@“ eingeben" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zur Bestätigung „%@“ eingeben"
+          }
+        },
+        "de-AT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zur Bestätigung „%@“ eingeben"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Type “%@” to confirm"
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Type ‘%@’ to confirm"
+          }
+        }
+      }
+    },
+    "Zur Bestätigung deine PIN" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zur Bestätigung deine PIN"
+          }
+        },
+        "de-AT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zur Bestätigung deine PIN"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your PIN, to confirm"
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your PIN, to confirm"
+          }
+        }
+      }
+    },
+    "Zur Bestätigung dein Passwort" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zur Bestätigung dein Passwort"
+          }
+        },
+        "de-AT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zur Bestätigung dein Passwort"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your password, to confirm"
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your password, to confirm"
           }
         }
       }

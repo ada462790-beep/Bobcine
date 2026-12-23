@@ -40,7 +40,7 @@ enum EinstellungsBereich: String, CaseIterable, Identifiable, Hashable {
         switch self {
         case .wiedergabe: "Folgen, Ton, Untertitel"
         case .darstellung: "Hell oder dunkel, Sprache"
-        case .profil: "Bild, PIN"
+        case .profil: "Bild, PIN, Konto"
         case .privat: "Bewertungen, Verlauf"
         case .geraete: "Fernseher anmelden, abmelden"
         case .ueber: "Fassung, Lizenz, Datenquellen"
@@ -283,6 +283,8 @@ struct EinstProfil: View {
                 }
             }
             BildschirmzeitAbschnitt(stand: bildschirmzeit)
+            // Zuletzt, wie im Browser: das eigene Konto löschen (KontoLoeschen.swift).
+            KontoLoeschenAbschnitt()
         }
         .task { bildschirmzeit = await BildschirmzeitAbschnitt.laden(session) }
     }

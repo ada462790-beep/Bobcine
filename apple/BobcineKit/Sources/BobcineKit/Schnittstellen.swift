@@ -28,6 +28,20 @@ extension APIClient {
         _ = try await request("PUT", "/me/sperre", body: Body(alt: alt, art: art, neu: neu))
     }
 
+    /// Das eigene Konto löschen, mit allem, was dazugehört. `code` ist PIN
+    /// oder Passwort des Profils; ein Profil ohne Schutz schickt stattdessen
+    /// `bestaetigen` („LÖSCHEN" oder „DELETE"). Der Server lehnt den
+    /// Besitzer (409 „besitzer"), Kinderprofile (403 „kinderprofil") und
+    /// die letzte Person mit Vollzugriff ab; eine falsche PIN ist 403
+    /// „falsch". Danach gilt das Token nicht mehr. Ein älterer Server
+    /// kennt den Weg nicht (405, `BobcineError.fehltAufServer`).
+    public func kontoLoeschen(code: String, bestaetigen: String) async throws {
+        // Leere Felder bleiben weg (synthetisches Encodable lässt nil aus).
+        struct Body: Encodable { let code: String?, bestaetigen: String? }
+        _ = try await request("DELETE", "/me", body: Body(code: code.isEmpty ? nil : code,
+                                                         bestaetigen: code.isEmpty ? bestaetigen : nil))
+    }
+
     /// Die Sperre eines anderen Profils setzen oder zurücksetzen — für den
     /// Haushalt, wenn jemand seinen PIN vergessen hat. Verlangt die
     /// Bestätigung wie jede Rechteänderung, darum über `Session.verwaltet`.
