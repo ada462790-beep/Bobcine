@@ -573,7 +573,7 @@ function vorschauVideo(id, klass) {
   // Server sagt das mit 204 statt mit einem Fehler — das Bild bleibt.
   const src = api.artURL(id, 'vorschau') + (kannH264() ? '' : '&f=webm') + '&spaeter=1';
   return `<video class="${klass}" muted autoplay loop playsinline preload="none"
-    src="${src}" data-weg></video>`;
+    src="${esc(src)}" data-weg></video>`;
 }
 
 function heroVorschau() {
@@ -2383,9 +2383,9 @@ function viewDetail() {
         ${zeile(tr('Ton'), ton.map(t => esc(spur(t))).join('<br>'))}
         ${zeile(tr('Untertitel'), ut.map(t => esc(spur(t))).join('<br>'))}
         ${d.plan && f === files.find(x => !x.missing) ? zeile(tr('Wiedergabe'), d.plan.direct ? tr('direkt') : tr('wird umgewandelt')) : ''}
-        ${zeile(tr('Datei'), [(f.container || '').toUpperCase(), groesse(f.sizeBytes),
+        ${zeile(tr('Datei'), esc([(f.container || '').toUpperCase(), groesse(f.sizeBytes),
           f.bitrate ? (f.bitrate / 1e6).toLocaleString(sprache(), { maximumFractionDigits: 1 }) + ` ${tr('Mbit/s')}` : '',
-          f.durationMs ? clock(f.durationMs / 1000) : ''].filter(Boolean).join(' · '))}
+          f.durationMs ? clock(f.durationMs / 1000) : ''].filter(Boolean).join(' · ')))}
       </div>
     </div>`;
   }).join('');
@@ -2913,7 +2913,7 @@ function extraAbspielen(url, titel, { strom = '' } = {}) {
   d.innerHTML = `<div class="extra-kopf">
       <span class="t-body clamp-1" style="flex:1">${esc(titel)}</span>
       <button class="btn btn-round sm" data-extra-zu aria-label="${tr('Schliessen')}">${svg(I.x, 16, 2.2)}</button></div>
-    <video controls autoplay playsinline src="${strom ? esc(strom) : esc(url) + tokenSuffix(url)}"></video>
+    <video controls autoplay playsinline src="${esc(strom || url + tokenSuffix(url))}"></video>
     <p class="t-caption extra-hinweis" data-extra-hinweis hidden role="status"></p>`;
   document.body.appendChild(d);
   const v = d.querySelector('video');
@@ -6547,7 +6547,7 @@ function viewAdminUpdate() {
   if (akt && u.laeuft && u.aktualisiererStand && !aktWarten) setTimeout(() => aktualisiererWarten(u.installiert), 0);
   const ohneAkt = `<div class="t-caption c-2" style="margin-top:8px" data-aktanleitung>${
     tr('Im Container tauscht man das Abbild als Ganzes. Mit dem Aktualisierer — einmal in der docker-compose.yml eingerichtet — gibt es hier den Knopf „Jetzt aktualisieren“: {anleitung}.',
-      { anleitung: `<a href="${esc(aktAnleitung(u))}" target="_blank" rel="noopener" class="link">${tr('so geht’s')}</a>` })}
+      { anleitung: `<a href="${esc(nurHttp(aktAnleitung(u)))}" target="_blank" rel="noopener" class="link">${tr('so geht’s')}</a>` })}
     ${u.aktualisiererHalb ? `<br><span style="color:var(--text-orange)">${tr('Für den Aktualisierer fehlt noch etwas: Adresse (BOBCINE_AKTUALISIERER_URL, als http://…) und Schlüssel (BOBCINE_AKTUALISIERER_TOKEN) müssen beide eingetragen sein.')}</span>` : ''}
     <br>${tr('Ohne ihn: im Container Manager Projekt › Aktion › Erstellen (mit „pull_policy: always“), sonst docker compose pull && docker compose up -d.')}</div>`;
   // Im Synology-Paket tauscht das Paket-Zentrum die Datei, nicht Bobcine:
@@ -6555,7 +6555,7 @@ function viewAdminUpdate() {
   const paket = u.paket === 'synology';
   const paketHinweis = `<div class="t-caption c-2" style="margin-top:8px" data-paketanleitung>${
     tr('Bobcine läuft als Synology-Paket. Lade {datei} herunter und spiel es im Paket-Zentrum über „Manuelle Installation“ ein — Daten und Einstellungen bleiben.',
-      { datei: u.paketLink ? `<a href="${esc(u.paketLink)}" target="_blank" rel="noopener" class="link mono">${esc(u.paketDatei)}</a>`
+      { datei: u.paketLink ? `<a href="${esc(nurHttp(u.paketLink))}" target="_blank" rel="noopener" class="link mono">${esc(u.paketDatei)}</a>`
         : `<span class="mono">bobcine-…-synology-${esc(u.paketArch || '')}.spk</span>` })}</div>`;
 
   let stand;
@@ -6574,7 +6574,7 @@ function viewAdminUpdate() {
       <div style="flex:1;min-width:0">
         <div class="t-body">${tr('Bobcine {version} ist da — du hast {installiert}', { version: esc(u.neueste.version), installiert: esc(u.installiert) })}</div>
         <div class="t-sub c-2">${tr('veröffentlicht {wann}', { wann: zeit(u.neueste.published) })} ·
-          <a href="${esc(u.neueste.url)}" target="_blank" rel="noopener" class="link">${tr('Was sich geändert hat')}</a></div>
+          <a href="${esc(nurHttp(u.neueste.url))}" target="_blank" rel="noopener" class="link">${tr('Was sich geändert hat')}</a></div>
         ${u.container && !akt ? ohneAkt : ''}
         ${paket ? paketHinweis : ''}
         ${aktFehler ? `<div class="t-caption" style="margin-top:8px;color:var(--text-rot)" data-aktfehler>${aktFehlerText(aktFehler)}</div>` : ''}
@@ -6617,7 +6617,7 @@ function viewAdminUpdate() {
       <div class="group group--inset">${stand}${altesAbbild}
         <div class="row" style="min-height:48px;gap:10px;flex-wrap:wrap">
           <button class="btn btn-pill btn-pill--fill zeilen-knopf" data-updpruefen>${tr('Jetzt prüfen')}</button>
-          <a class="btn btn-pill btn-pill--fill zeilen-knopf" style="text-decoration:none" href="${esc(u.releaseSeite)}" target="_blank" rel="noopener">${tr('Alle Veröffentlichungen')}</a>
+          <a class="btn btn-pill btn-pill--fill zeilen-knopf" style="text-decoration:none" href="${esc(nurHttp(u.releaseSeite))}" target="_blank" rel="noopener">${tr('Alle Veröffentlichungen')}</a>
           <span class="t-caption c-2" style="margin-left:auto">${u.wiedergaben ? tr('mindestens {n} Wiedergaben laufen', { n: u.wiedergaben }) : tr('gerade schaut niemand')}</span>
         </div></div></section>
 
