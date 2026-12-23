@@ -34,7 +34,11 @@ struct KontoLoeschenAbschnitt: View {
                     fehler = nil
                     fragen = true
                 } label: {
-                    Text(loescht ? "Einen Moment …" : "Konto löschen")
+                    if loescht {
+                        Text("Einen Moment …")
+                    } else {
+                        Text("Konto löschen")
+                    }
                 }
                 .disabled(account.isOwner || account.isKid || loescht)
                 .alert("Konto löschen?", isPresented: $fragen) {
