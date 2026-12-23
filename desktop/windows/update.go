@@ -117,10 +117,41 @@ func (u *Aktualisierer) client() *http.Client {
 	if u.HTTP != nil {
 		return u.HTTP
 	}
-	return &http.Client{Timeout: 60 * time.Second}
+	return &http.Client{Timeout: 60 * time.Second, CheckRedirect: nurVerschluesseltWeiter}
+}
+
+// errUnverschluesselt: Eine Adresse für das Update war nicht https.
+var errUnverschluesselt = errors.New("das Update kommt nicht über https")
+
+// nurVerschluesselt: Bei GitHub ist alles https — Prüfsummen, Unterschrift
+// und Installer kommen nie über eine unverschlüsselte Verbindung, auch
+// nicht über eine Weiterleitung dorthin. (Die Unterschrift schützt den
+// Installer ohnehin; so verrät auch niemand im Netz, was geladen wird.)
+// Nur in Tests (eigene API) gilt auch http.
+func (u *Aktualisierer) nurVerschluesselt(adresse string) error {
+	if u.API != "" {
+		return nil
+	}
+	if !strings.HasPrefix(strings.ToLower(adresse), "https://") {
+		return errUnverschluesselt
+	}
+	return nil
+}
+
+func nurVerschluesseltWeiter(req *http.Request, via []*http.Request) error {
+	if len(via) >= 10 {
+		return errors.New("zu viele Weiterleitungen")
+	}
+	if req.URL.Scheme != "https" {
+		return errUnverschluesselt
+	}
+	return nil
 }
 
 func (u *Aktualisierer) holen(ctx context.Context, adresse, accept string) (*http.Response, error) {
+	if err := u.nurVerschluesselt(adresse); err != nil {
+		return nil, err
+	}
 	req, err := http.NewRequestWithContext(ctx, "GET", adresse, nil)
 	if err != nil {
 		return nil, err
@@ -266,11 +297,42 @@ func (u *Aktualisierer) InstallerLaden(ctx context.Context, v *Veroeffentlichung
 		// genau der geprüfte Installer, gilt der.
 		_ = os.Remove(teil)
 		if dateiSumme(ziel) == erwartet {
+			altesAufraeumen(ordner, name)
 			return ziel, nil
 		}
 		return "", err
 	}
+	altesAufraeumen(ordner, name)
 	return ziel, nil
+}
+
+// altesAufraeumen löscht Installer früherer Updates (je bis 200 MB) und
+// liegengebliebene Teildateien, die älter als ein Tag sind — eine frische
+// gehört womöglich einem Ladevorgang, der gerade läuft. Was sich nicht
+// löschen lässt (etwa weil der Installer noch läuft), bleibt bis zum
+// nächsten Mal.
+func altesAufraeumen(ordner, behalten string) {
+	eintraege, err := os.ReadDir(ordner)
+	if err != nil {
+		return
+	}
+	for _, e := range eintraege {
+		n := e.Name()
+		if e.IsDir() || n == behalten {
+			continue
+		}
+		installer := strings.HasSuffix(n, "-windows-x64.exe") && strings.Contains(n, "-Setup-")
+		teil := strings.HasSuffix(n, ".teil")
+		if !installer && !teil {
+			continue
+		}
+		if teil {
+			if info, err := e.Info(); err != nil || time.Since(info.ModTime()) < 24*time.Hour {
+				continue
+			}
+		}
+		_ = os.Remove(filepath.Join(ordner, n))
+	}
 }
 
 func (u *Aktualisierer) klein(ctx context.Context, adresse string) ([]byte, error) {

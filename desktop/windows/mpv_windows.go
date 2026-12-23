@@ -111,6 +111,11 @@ var (
 // (zum Ausprobieren einer anderen Fassung).
 func libmpvPfad() string {
 	if p := umgebung("BOBCINE_LIBMPV"); p != "" {
+		// LoadLibraryEx mit LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR will einen
+		// vollständigen Pfad.
+		if abs, err := filepath.Abs(p); err == nil {
+			return abs
+		}
 		return p
 	}
 	exe, err := os.Executable()
@@ -134,8 +139,9 @@ func ladeLibmpv() (*libmpv, error) {
 	}
 	// Nur dieser eine Pfad, keine Suche: Eine DLL gleichen Namens im
 	// Arbeitsordner soll nie geladen werden. Abhängigkeiten sucht Windows
-	// im Ordner der DLL (LOAD_WITH_ALTERED_SEARCH_PATH).
-	h, err := windows.LoadLibraryEx(pfad, 0, windows.LOAD_WITH_ALTERED_SEARCH_PATH)
+	// im Ordner der DLL, im Programmordner und in System32 — nicht im PATH
+	// (passt zu SetDefaultDllDirectories in fenster_windows.go).
+	h, err := windows.LoadLibraryEx(pfad, 0, windows.LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR|windows.LOAD_LIBRARY_SEARCH_DEFAULT_DIRS)
 	if err != nil {
 		libmpvFehler = fmt.Errorf("libmpv-2.dll lässt sich nicht laden: %w", err)
 		return nil, libmpvFehler

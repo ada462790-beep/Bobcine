@@ -67,17 +67,18 @@ func (f *fenster) TonausgabeErlauben(ursprung string, an bool, weiter func(error
 	}
 }
 
-// berechtigungGefragt: Eine Seite will Mikrofon oder Kamera (getUserMedia).
+// berechtigungGefragt: Eine Seite will Mikrofon oder Kamera (getUserMedia)
+// oder etwas anderes, das die Web-App nie braucht (BerechtigungAblehnen).
 // Bobcine nimmt nie etwas auf — ablehnen, und zwar nur für diese eine
 // Anfrage (SavesInProfile = false). Sonst überschriebe die Ablehnung die
-// Erlaubnis, mit der die Tonausgabe die Geräte sieht. Alles andere bleibt,
-// wie WebView2 es von sich aus hält.
+// Erlaubnis, mit der die Tonausgabe die Geräte sieht. Automatische
+// Wiedergabe, Downloads und Unbekanntes bleiben, wie WebView2 sie hält.
 //
 // Läuft nach dem Empfänger, den edge selbst anmeldet (der setzt immer
 // „Standard"); was hier gesetzt wird, gilt.
 func (f *fenster) berechtigungGefragt(_, args com) {
 	art := comZahl(args, berechtGetKind)
-	if art != berechtigungMikrofon && art != berechtigungKamera {
+	if !BerechtigungAblehnen(art) {
 		return
 	}
 	adresse, _ := comText(args, berechtGetUri)
@@ -86,8 +87,8 @@ func (f *fenster) berechtigungGefragt(_, args com) {
 		comLos(a3)
 	}
 	comAufruf(args, berechtPutState, berechtigungAbgelehnt)
-	log.Printf("Mikrofon/Kamera abgelehnt (%d): %s", art, adresse)
-	if f.test != nil {
+	log.Printf("Berechtigung abgelehnt (%d): %s", art, adresse)
+	if f.test != nil && (art == berechtigungMikrofon || art == berechtigungKamera) {
 		f.test.aufnahmeAbgelehnt()
 	}
 }

@@ -118,3 +118,28 @@ func UnsichereUrspruenge(server []Server, dazu ...string) []string {
 	}
 	return aus
 }
+
+// BerechtigungAblehnen sagt, welche Anfragen einer Seite die App gleich
+// ablehnt (COREWEBVIEW2_PERMISSION_KIND), statt WebView2 nachfragen zu
+// lassen: Mikrofon und Kamera (Bobcine nimmt nie etwas auf), und alles,
+// was die Web-App nie braucht — Standort, Mitteilungen, Sensoren, die
+// Zwischenablage lesen, Dateien lesen und schreiben, Schriften des
+// Rechners, MIDI und die Bildschirmverwaltung. So kann auch eine Seite, die
+// sich in einen gemerkten Server eingeschleust hat, niemanden mit einer
+// Frage dazu bringen, ihr mehr zu erlauben. Offen bleiben automatische
+// Wiedergabe (Filme), mehrere Downloads und Unbekanntes.
+func BerechtigungAblehnen(art uint32) bool {
+	switch art {
+	case 1, 2, // Mikrofon, Kamera
+		3,  // Standort
+		4,  // Mitteilungen
+		5,  // übrige Sensoren
+		6,  // Zwischenablage lesen
+		8,  // Dateien lesen und schreiben
+		10, // Schriften des Rechners
+		11, // MIDI (SysEx)
+		12: // Bildschirmverwaltung
+		return true
+	}
+	return false
+}

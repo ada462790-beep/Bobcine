@@ -28,6 +28,12 @@ import (
 func init() {
 	// Fenster und WebView2 gehören einem Thread. Der Hauptthread bleibt es.
 	runtime.LockOSThread()
+	// DLLs nur aus dem Programmordner und System32 (und Ordnern, die
+	// ausdrücklich dazukommen) — nie aus dem Arbeitsordner oder aus einem
+	// Ordner im PATH. Eine DLL, die dort jemand ablegt, lädt Bobcine so nie.
+	if err := windows.SetDefaultDllDirectories(windows.LOAD_LIBRARY_SEARCH_DEFAULT_DIRS); err != nil {
+		log.Printf("SetDefaultDllDirectories: %v", err)
+	}
 }
 
 const (
