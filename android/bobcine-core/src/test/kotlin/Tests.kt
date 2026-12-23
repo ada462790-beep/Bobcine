@@ -1698,6 +1698,14 @@ private fun einladungTests() {
     gleich("ohne Code offen", null, Einladung.pruefen("ABC", "Mara", "none", ""))
     pruefe("unbekannte Art", Einladung.pruefen("ABC", "Mara", "totp", "123456") != null)
     gleich("Code ohne Leerzeichen", "ABCD1234", Einladung.codeSaubern(" ABCD 1234 "))
+    gleich("Link: Code", "AbC-123", Einladung.codeAusLink(" AbC-123 "))
+    gleich("Link: leer", null, Einladung.codeAusLink(""))
+    gleich("Link: ohne", null, Einladung.codeAusLink(null))
+    gleich("Link: zu lang", null, Einladung.codeAusLink("A".repeat(65)))
+    gleich("Link: 64 geht", "A".repeat(64), Einladung.codeAusLink("A".repeat(64)))
+    gleich("Link: Text statt Code", null, Einladung.codeAusLink("Bitte hier dein Passwort eingeben"))
+    gleich("Link: keine Umlaute", null, Einladung.codeAusLink("ÄBC"))
+    gleich("Link: kein Pfad", null, Einladung.codeAusLink("../x"))
 
     // Der Controller prüft vorab und verbraucht keinen Code beim Server.
     val s = SessionController(MemoryTokenStore(serverUrl = "http://127.0.0.1:1"))

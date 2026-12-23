@@ -157,10 +157,12 @@ class MainActivity : ComponentActivity() {
      */
     private fun inviteCode(intent: Intent?): String? {
         val data = intent?.data ?: return null
-        if ((data.scheme == "bobcine" || data.scheme in ALTE_SCHEMATA) && data.host == "einladung") {
-            return data.lastPathSegment
-        }
-        return data.getQueryParameter("einladung")
+        // Nur, was wie ein Code aussieht (Einladung.codeAusLink) — ein Link
+        // kann von jeder App kommen.
+        val roh = if ((data.scheme == "bobcine" || data.scheme in ALTE_SCHEMATA) && data.host == "einladung")
+            data.lastPathSegment
+        else runCatching { data.getQueryParameter("einladung") }.getOrNull()
+        return Einladung.codeAusLink(roh)
     }
 }
 

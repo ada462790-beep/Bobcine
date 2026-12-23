@@ -222,6 +222,19 @@ object Einladung {
     /** Leerzeichen aus dem Abtippen weg; Gross- und Kleinschreibung bleibt. */
     fun codeSaubern(code: String): String = code.trim().replace(" ", "")
 
+    /**
+     * Der Code aus einem Einladungslink — oder null. Ein Link kann von
+     * überall kommen (jede App darf ihn öffnen): Es gilt nur, was wie ein
+     * Code aussieht — Buchstaben und Ziffern (ASCII) und Bindestriche,
+     * höchstens 64 Zeichen. Auch das füllt nur das Feld aus; einlösen muss
+     * man selbst. Wie inviteCode in der Apple-App.
+     */
+    fun codeAusLink(roh: String?): String? {
+        val code = roh?.trim() ?: return null
+        if (code.isEmpty() || code.length > 64) return null
+        return code.takeIf { it.all { c -> c in 'a'..'z' || c in 'A'..'Z' || c in '0'..'9' || c == '-' } }
+    }
+
     /** Null, wenn alles passt — sonst, was nicht stimmt, in einem Satz. */
     fun pruefen(code: String, name: String, lockKind: String, secret: String): String? = when {
         codeSaubern(code).isEmpty() -> Texte.t(Tx.EINLADUNG_OHNE_CODE)
