@@ -22,6 +22,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"sync"
@@ -852,11 +853,18 @@ func TestKonfig(t *testing.T) {
 		t.Fatal(err)
 	}
 	b, _ := os.ReadFile(pfad)
-	if !strings.Contains(string(b), `"neuesFeld"`) || !strings.Contains(string(b), `"schluessel": "s"`) {
+	// Unter Windows steht statt des Schlüssels nur die Marke „dpapi" in
+	// der Datei (schluessel_windows.go), und Unix-Rechte gibt es dort
+	// nicht — die Datei schützt das Benutzerprofil.
+	klar := `"schluessel": "s"`
+	if runtime.GOOS == "windows" {
+		klar = `"schluessel": "dpapi"`
+	}
+	if !strings.Contains(string(b), `"neuesFeld"`) || !strings.Contains(string(b), klar) {
 		t.Errorf("%s", b)
 	}
 	info, _ := os.Stat(pfad)
-	if info.Mode().Perm() != 0o600 {
+	if runtime.GOOS != "windows" && info.Mode().Perm() != 0o600 {
 		t.Errorf("Rechte %v", info.Mode().Perm())
 	}
 	k2, err := LadeKonfig(pfad)
