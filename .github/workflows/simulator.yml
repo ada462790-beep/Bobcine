@@ -210,7 +210,7 @@ jobs:
     # Beim Hochschieben der Intel-Mac: die arm64-Macs sind bei GitHub oft so
     # ausgelastet, dass der Job ohne Rechner abbricht. Von Hand wählbar.
     runs-on: ${{ inputs.mac || 'macos-15-intel' }}
-    timeout-minutes: 170
+    timeout-minutes: 240
     env:
       # xcodebuild reicht TEST_RUNNER_… ohne den Vorsatz an die UI-Tests
       # weiter; die geben es der App beim Start mit (TestAnmeldung.swift).
@@ -299,7 +299,7 @@ jobs:
 
       - name: iPhone — Rundgang
         working-directory: apple
-        timeout-minutes: 30
+        timeout-minutes: 45
         continue-on-error: true
         run: |
           mkdir -p "$GITHUB_WORKSPACE/fotos/iphone"
@@ -323,7 +323,7 @@ jobs:
 
       - name: iPad — Rundgang
         working-directory: apple
-        timeout-minutes: 30
+        timeout-minutes: 45
         continue-on-error: true
         run: |
           mkdir -p "$GITHUB_WORKSPACE/fotos/ipad"
@@ -421,6 +421,14 @@ jobs:
                   if not os.path.exists(os.path.join(ziel, lesbar)):
                       shutil.copy(os.path.join(quelle, datei), os.path.join(ziel, lesbar))
           shutil.rmtree(quelle)
+          # Ein Testfehler legt Anhänge wie „Debug description for "…" Any.txt"
+          # ab; Anführungszeichen und Ähnliches lehnt upload-artifact ab, und
+          # dann fehlten alle Fotos. Solche Zeichen werden zu „_".
+          for wurzel, _, dateien in os.walk(ziel):
+              for d in dateien:
+                  sauber = re.sub(r'[":<>|*?\r\n]', "_", d)
+                  if sauber != d:
+                      os.replace(os.path.join(wurzel, d), os.path.join(wurzel, sauber))
           PY
             # Die Zusammenfassung des Laufs (Fehler, Dauer) als Text daneben.
             xcrun xcresulttool get test-results summary --path "$r" > "fotos/$g/ergebnis.json" 2>/dev/null || true
