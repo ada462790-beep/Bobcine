@@ -230,7 +230,8 @@ private fun Suchergebnisse(
             item(span = { GridItemSpan(maxLineSpan) }) {
                 Text(e.trefferZeile, color = Bobcine.label2, fontSize = 14.sp)
             }
-            items(e.items, key = { it.id }) { item -> PosterCard(model, item, onOpen) }
+            // Nur die Treffer füllen ihre Zelle; die Reihen oben wischen.
+            items(e.items, key = { it.id }) { item -> KartenRaster { PosterCard(model, item, onOpen) } }
         } else if (!e.leer) {
             item(span = { GridItemSpan(maxLineSpan) }) {
                 val d = e.deutung
