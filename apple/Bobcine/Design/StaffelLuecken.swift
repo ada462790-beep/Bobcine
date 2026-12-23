@@ -153,7 +153,7 @@ struct FehlendeWuenschenKnopf: View {
                     HStack(spacing: 8) {
                         Label("Fehlende Folgen wünschen", systemImage: "plus.circle")
                         // Das kann bei langen Serien ein paar Sekunden dauern.
-                        if wuensche.alleLaeuft { ProgressView().controlSize(.small) }
+                        if wuensche.alleLaeuft { ProgressView().kleinesRad() }
                     }
                 }
                 #if os(tvOS)
@@ -197,7 +197,7 @@ struct StaffelFehltInfo: View {
                     } label: {
                         HStack(spacing: 8) {
                             Label("Wünschen", systemImage: "plus")
-                            if wuensche.laeuft.contains(staffel.staffel) { ProgressView().controlSize(.small) }
+                            if wuensche.laeuft.contains(staffel.staffel) { ProgressView().kleinesRad() }
                         }
                     }
                     .disabled(wuensche.laeuft.contains(staffel.staffel))
@@ -249,7 +249,7 @@ struct FehlendeFolgeZeile: View {
                     .lineLimit(1)
             } else if wuensche.folgeLaeuft.contains(StaffelWuensche.schluessel(staffel, folge)) {
                 // Statt des Knopfs, solange der Wunsch unterwegs ist.
-                ProgressView().controlSize(.small)
+                ProgressView().kleinesRad()
                     .accessibilityLabel(Text("Wird gewünscht …"))
             } else if folge.istErschienen {
                 Button {
@@ -288,5 +288,16 @@ struct FehlendeFolgeZeile: View {
             .opacity(0.62)
             Spacer(minLength: 0)
         }
+    }
+}
+
+private extension View {
+    /// Ein kleines Rad neben einem Knopf — am Apple TV gibt es nur die eine Grösse.
+    @ViewBuilder func kleinesRad() -> some View {
+        #if os(tvOS)
+        self
+        #else
+        self.controlSize(.small)
+        #endif
     }
 }
