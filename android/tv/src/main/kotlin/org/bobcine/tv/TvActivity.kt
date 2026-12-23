@@ -247,7 +247,12 @@ private object NurWennVerdeckt : androidx.compose.foundation.gestures.BringIntoV
         if (offset >= 0f && offset + size <= containerSize) return 0f
         val groesse = kotlin.math.abs(size)
         var ziel = 0.3f * containerSize
-        if (groesse <= containerSize && containerSize - ziel < groesse) ziel = containerSize - groesse
+        // Passt es unter die 30 % nicht, ans Ende — aber mit Platz darüber
+        // für die Überschrift einer Reihe (sie gehört nicht zur Karte und
+        // verschwand sonst unter der Leiste oben).
+        if (groesse <= containerSize && containerSize - ziel < groesse) {
+            ziel = maxOf(containerSize - groesse, 0.12f * containerSize)
+        }
         return offset - ziel
     }
 }
