@@ -397,6 +397,7 @@ fun PersonScreen(model: BobcineViewModel, name: String, onBack: () -> Unit, onOp
     val fehlend = filmografie?.fehlend ?: emptyList()
     val gezeigt = if (alle) fehlend else fehlend.take(PERSON_WEITERE)
 
+    KartenRaster {
     LazyVerticalGrid(
         columns = GridCells.Adaptive(Bobcine.posterWidth),
         contentPadding = PaddingValues(16.dp),
@@ -447,6 +448,7 @@ fun PersonScreen(model: BobcineViewModel, name: String, onBack: () -> Unit, onOp
                 }
             }
         }
+    }
     }
     StateOverlay(loading && oben.isEmpty(), error, oben.isEmpty() && fehlend.isEmpty() && !loading,
         tx(R.string.nichts_dabei_was_du_sehen))
@@ -541,6 +543,7 @@ private fun Raster(
     // Was zwischen Überschrift und Titeln steht — bei einer Person ihre Angaben.
     kopf: @Composable () -> Unit = {},
 ) {
+    KartenRaster {
     LazyVerticalGrid(
         columns = GridCells.Adaptive(Bobcine.posterWidth),
         contentPadding = PaddingValues(16.dp),
@@ -560,5 +563,6 @@ private fun Raster(
             }
         }
         items(items, key = { it.id }) { item -> PosterCard(model, item, onOpen) }
+    }
     }
 }

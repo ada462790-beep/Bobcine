@@ -256,7 +256,8 @@ private fun ServerScreen(model: BobcineViewModel, message: String?) {
             textAlign = androidx.compose.ui.text.style.TextAlign.Center,
         )
         Spacer(Modifier.height(24.dp))
-        Field(tx(R.string.adresse), address, { address = it }, hint = "bobcine.local:8097")
+        Field(tx(R.string.adresse), address, { address = it }, hint = "bobcine.local:8097", adresse = true,
+              onFertig = { if (address.isNotBlank() && !busy) model.useServer(address, Pinnen.saubern(fingerabdruck)) })
         // http nach draussen: nur ein Hinweis, verbinden geht trotzdem.
         if (Adresswarnung.unverschluesseltAusserhalb(address)) {
             Text(tx(R.string.http_ausserhalb_heimnetz),
@@ -281,7 +282,7 @@ private fun ServerScreen(model: BobcineViewModel, message: String?) {
                 color = Bobcine.label3, fontSize = 13.sp,
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                 modifier = Modifier.padding(bottom = 10.dp))
-            Field(tx(R.string.fingerabdruck), fingerabdruck, { fingerabdruck = it },
+            Field(tx(R.string.fingerabdruck), fingerabdruck, { fingerabdruck = it }, adresse = true,
                   hint = tx(R.string.t_64_zeichen_aus_09_und))
             if (fingerabdruck.isNotBlank() && Pinnen.saubern(fingerabdruck) == null) {
                 Text(tx(R.string.das_sind_nicht_64_zeichen),
@@ -329,7 +330,8 @@ private fun FirstRunScreen(model: BobcineViewModel) {
         Field(tx(R.string.dein_name), name, { name = it })
         Spacer(Modifier.height(14.dp))
         Field(tx(R.string.passwort), password, { password = it }, secret = true,
-              hint = tx(R.string.mindestens_acht_zeichen_damit_meldest))
+              hint = tx(R.string.mindestens_acht_zeichen_damit_meldest),
+              onFertig = { if (name.isNotBlank() && password.length >= 8 && !busy) model.setUpOwner(name, password) })
         if (error != null) {
             Spacer(Modifier.height(10.dp))
             Text(error!!, color = Bobcine.bad, fontSize = 14.sp)
@@ -352,9 +354,11 @@ private fun ProfilesScreen(model: BobcineViewModel, profiles: List<ProfileCard>,
     MittigeSeite {
         Text(tx(R.string.wer_schaut), fontSize = 28.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(32.dp))
+        // Feste Zellen, mittig: Mit Adaptive stand ein einzelnes Profil
+        // links unter der mittigen Überschrift.
         LazyVerticalGrid(
-            columns = GridCells.Adaptive(120.dp),
-            horizontalArrangement = Arrangement.spacedBy(20.dp),
+            columns = GridCells.FixedSize(120.dp),
+            horizontalArrangement = Arrangement.spacedBy(20.dp, Alignment.CenterHorizontally),
             verticalArrangement = Arrangement.spacedBy(24.dp),
             modifier = Modifier.fillMaxWidth().weight(1f, fill = false),
         ) {
@@ -367,7 +371,8 @@ private fun ProfilesScreen(model: BobcineViewModel, profiles: List<ProfileCard>,
                            model.profilbildUrl(profile.id, profile.avatar))
                     Spacer(Modifier.height(10.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(profile.name)
+                        Text(profile.name, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                             modifier = Modifier.weight(1f, fill = false))
                         if (profile.needsCode) {
                             Spacer(Modifier.width(4.dp))
                             Icon(Icons.Filled.Lock, null,
@@ -431,7 +436,8 @@ private fun UnterwegsScreen(model: BobcineViewModel,
                       null -> tx(R.string.pin_oder_passwort)
                       "password" -> tx(R.string.passwort)
                       else -> tx(R.string.pin)
-                  }, geheim, { geheim = it }, secret = true)
+                  }, geheim, { geheim = it }, secret = true,
+                  onFertig = { if (name.isNotBlank() && geheim.isNotEmpty() && !busy) model.unlockByName(name, geheim) })
         }
         // Die Meldung des Servers, wie sie kommt — auch die nach zu vielen
         // Versuchen, mit der Wartezeit darin.
@@ -486,7 +492,7 @@ private fun EinladungScreen(model: BobcineViewModel, vorgabe: String, onBack: ()
         )
         Spacer(Modifier.height(24.dp))
         Column(Modifier.widthIn(max = 420.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            Field(tx(R.string.einladungscode), code, { code = it })
+            Field(tx(R.string.einladungscode), code, { code = it }, adresse = true)
             Field(tx(R.string.dein_name), name, { name = it })
             Text(tx(R.string.anmelden_mit), color = Bobcine.label2, fontSize = 13.sp)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -546,7 +552,8 @@ private fun UnlockScreen(model: BobcineViewModel, profile: ProfileCard) {
         }
         Field(if (art == "pin") tx(R.string.pin) else tx(R.string.passwort),
               secret, { secret = it }, secret = true,
-              modifier = Modifier.widthIn(max = 280.dp))
+              modifier = Modifier.widthIn(max = 280.dp),
+              onFertig = { if (secret.isNotEmpty() && !busy) model.unlock(profile, secret) })
         if (error != null) {
             Spacer(Modifier.height(10.dp))
             Text(error!!, color = Bobcine.bad, fontSize = 14.sp)
@@ -1422,6 +1429,7 @@ private fun BrowseScreen(model: BobcineViewModel, kind: String,
         // Die Suche hat ihre eigene Seite — mit Personen, Genres und der
         // Deutung der Eingabe. Hier steht nur der Einstieg dorthin.
         SuchLeiste(onSearch, Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+        KartenRaster {
         LazyVerticalGrid(
             columns = GridCells.Adaptive(Bobcine.posterWidth),
             state = raster,
@@ -1465,6 +1473,7 @@ private fun BrowseScreen(model: BobcineViewModel, kind: String,
                     }
                 }
             }
+        }
         }
     }
     StateOverlay(laedt && items.isEmpty(), fehler, items.isEmpty() && !laedt && fehler == null,
@@ -1584,6 +1593,7 @@ private fun WatchlistScreen(model: BobcineViewModel, liste: String,
         loading = false
     }
 
+    KartenRaster {
     LazyVerticalGrid(
         columns = GridCells.Adaptive(Bobcine.posterWidth),
         state = raster,
@@ -1596,6 +1606,7 @@ private fun WatchlistScreen(model: BobcineViewModel, liste: String,
                  else tx(R.string.nur_du_siehst_diese_liste), color = Bobcine.label2, fontSize = 14.sp)
         }
         items(items, key = { it.id }) { item -> PosterCard(model, item, onOpen) }
+    }
     }
     when {
         // Ein Fehler ist kein leere Liste: „Noch nichts gemerkt" wäre hier gelogen.
@@ -1643,6 +1654,7 @@ private fun FavoritenScreen(model: BobcineViewModel,
 
     Column {
         Umschalter(tx(R.string.filme), tx(R.string.serien), serien, onSerien)
+        KartenRaster {
         LazyVerticalGrid(
             columns = GridCells.Adaptive(Bobcine.posterWidth),
             state = raster,
@@ -1654,6 +1666,7 @@ private fun FavoritenScreen(model: BobcineViewModel,
                 Text(tx(R.string.nur_du_siehst_deine_favoriten), color = Bobcine.label2, fontSize = 14.sp)
             }
             items(items, key = { it.id }) { item -> PosterCard(model, item, onOpen) }
+        }
         }
     }
     StateOverlay(loading && items.isEmpty(), error.takeIf { items.isEmpty() },
@@ -1678,7 +1691,7 @@ fun PosterCard(model: BobcineViewModel, item: Item, onOpen: (Item) -> Unit,
             onLongClickLabel = tx(R.string.aus_weiterschauen_entfernen),
             onLongClick = { menue = true },
             onClick = { onOpen(item) })
-    Column(Modifier.width(Bobcine.posterWidth).then(klick)) {
+    Column(Modifier.kartenBreite().then(klick)) {
         // Beschnitten wie das Bild: sonst ragte der Fortschrittsbalken mit
         // eckigen Enden über die runden Ecken unten hinaus.
         Box(Modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(Bobcine.corner))) {
@@ -1692,7 +1705,7 @@ fun PosterCard(model: BobcineViewModel, item: Item, onOpen: (Item) -> Unit,
             }
             Artwork(
                 model.client.posterUrl(item), item.title,
-                Modifier.width(Bobcine.posterWidth).height(Bobcine.posterHeight)
+                Modifier.kartenBild()
                     .then(if (hervorgehoben) Modifier.border(2.dp, Color.White,
                         androidx.compose.foundation.shape.RoundedCornerShape(Bobcine.corner)) else Modifier))
             // „Neu", „3 neue Folgen", 4K, HDR — oben über dem Bild.

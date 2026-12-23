@@ -558,6 +558,7 @@ internal fun TvEinladung(
                                   placeholder = { Text(if (art == "pin") tx(R.string.pin) else tx(R.string.passwort)) },
                                   visualTransformation = if (art == "none") VisualTransformation.None
                                                          else PasswordVisualTransformation(),
+                                  keyboardOptions = TvTastatur.GEHEIM,
                                   textStyle = TextStyle(fontSize = 22.sp),
                                   modifier = Modifier.width(480.dp))
                 Spacer(Modifier.height(6.dp))
@@ -608,6 +609,7 @@ private fun TvSperreDialog(client: ApiClient, bisher: String, onFehlt: () -> Uni
             androidx.compose.material3.OutlinedTextField(
                 value = alt, onValueChange = { alt = it; fehler = null }, singleLine = true,
                 visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
+                keyboardOptions = TvTastatur.GEHEIM,
                 placeholder = { Text(if (bisher == "pin") tx(R.string.bisheriger_pin) else tx(R.string.bisheriges_passwort)) },
                 modifier = Modifier.width(420.dp).focusRequester(anfang))
             Spacer(Modifier.height(12.dp))
@@ -623,12 +625,14 @@ private fun TvSperreDialog(client: ApiClient, bisher: String, onFehlt: () -> Uni
             androidx.compose.material3.OutlinedTextField(
                 value = neu, onValueChange = { neu = it; fehler = null }, singleLine = true,
                 visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
+                keyboardOptions = TvTastatur.GEHEIM,
                 placeholder = { Text(if (art == "pin") tx(R.string.neuer_pin) else tx(R.string.neues_passwort)) },
                 modifier = Modifier.width(420.dp))
             Spacer(Modifier.height(12.dp))
             androidx.compose.material3.OutlinedTextField(
                 value = wiederholt, onValueChange = { wiederholt = it; fehler = null }, singleLine = true,
                 visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
+                keyboardOptions = TvTastatur.GEHEIM,
                 placeholder = { Text(tx(R.string.noch_einmal)) },
                 modifier = Modifier.width(420.dp))
         } else {

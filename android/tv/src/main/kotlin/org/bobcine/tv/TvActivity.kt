@@ -206,6 +206,18 @@ class TvActivity : ComponentActivity() {
     }
 }
 
+/**
+ * Tastaturen für Eingabefelder. Geheimes als Passwortfeld, sonst merkt sich
+ * die Bildschirmtastatur PIN und Passwort und schlägt sie später vor;
+ * Adressen ohne Autokorrektur.
+ */
+internal object TvTastatur {
+    val GEHEIM = androidx.compose.foundation.text.KeyboardOptions(
+        keyboardType = androidx.compose.ui.text.input.KeyboardType.Password, autoCorrectEnabled = false)
+    val ADRESSE = androidx.compose.foundation.text.KeyboardOptions(
+        keyboardType = androidx.compose.ui.text.input.KeyboardType.Uri, autoCorrectEnabled = false)
+}
+
 internal object Tv {
     val background = Color(0xFF050507)
     // Wie --label-2/--label-3 im Browser (ds-shared.css, v3): mindestens
@@ -462,6 +474,7 @@ private fun TvServerScreen(message: String?, onZurueck: (() -> Unit)?,
                 value = adresse,
                 onValueChange = { adresse = it },
                 singleLine = true,
+                keyboardOptions = TvTastatur.ADRESSE,
                 placeholder = { Text("192.168.1.20:8097") },
                 modifier = Modifier.width(560.dp))
             // http nach draussen: nur ein Hinweis, verbinden geht trotzdem.
@@ -479,6 +492,7 @@ private fun TvServerScreen(message: String?, onZurueck: (() -> Unit)?,
                     value = fingerabdruck,
                     onValueChange = { fingerabdruck = it },
                     singleLine = true,
+                    keyboardOptions = TvTastatur.ADRESSE,
                     placeholder = { Text(tx(R.string.fingerabdruck_64_zeichen_aus_09)) },
                     modifier = Modifier.width(560.dp))
                 if (fingerabdruck.isNotBlank() && Pinnen.saubern(fingerabdruck) == null) {
@@ -603,6 +617,7 @@ private fun TvUnlock(client: ApiClient, profile: ProfileCard, fehlerVorher: Stri
                 singleLine = true,
                 visualTransformation =
                     androidx.compose.ui.text.input.PasswordVisualTransformation(),
+                keyboardOptions = TvTastatur.GEHEIM,
                 placeholder = { Text(if (art == "pin") tx(R.string.pin) else tx(R.string.passwort)) },
                 modifier = Modifier.width(420.dp))
             fehler?.let { f ->
@@ -669,6 +684,7 @@ private fun TvUnterwegs(onMitCode: () -> Unit, onServerWechseln: () -> Unit,
                 singleLine = true,
                 visualTransformation =
                     androidx.compose.ui.text.input.PasswordVisualTransformation(),
+                keyboardOptions = TvTastatur.GEHEIM,
                 placeholder = { Text(when (schutz?.art) {
                     null -> tx(R.string.pin_oder_passwort)
                     "password" -> tx(R.string.passwort)

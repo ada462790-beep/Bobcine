@@ -277,6 +277,30 @@ fun Artwork(
     }
 }
 
+/**
+ * Ob eine Karte in einem Raster steht. Dort füllt sie ihre Zelle (Poster
+ * 2:3) — mit fester Breite blieb rechts in jeder Zelle ein Streifen frei,
+ * und die Spalten standen ungleich weit auseinander. In einer Reihe zum
+ * Wischen behält sie ihre feste Breite.
+ */
+val LocalImRaster = androidx.compose.runtime.staticCompositionLocalOf { false }
+
+/** Ein Raster von Karten: alles darin füllt seine Zelle, siehe [LocalImRaster]. */
+@Composable
+fun KartenRaster(inhalt: @Composable () -> Unit) =
+    androidx.compose.runtime.CompositionLocalProvider(LocalImRaster provides true, content = inhalt)
+
+/** Die Breite einer Karte: feste Posterbreite, im Raster die ganze Zelle. */
+@Composable
+fun Modifier.kartenBreite(): Modifier =
+    if (LocalImRaster.current) fillMaxWidth() else width(Bobcine.posterWidth)
+
+/** Das Bild einer Karte: 150 × 225, im Raster die Zellbreite im selben Verhältnis. */
+@Composable
+fun Modifier.kartenBild(): Modifier =
+    if (LocalImRaster.current) fillMaxWidth().aspectRatio(2f / 3f)
+    else width(Bobcine.posterWidth).height(Bobcine.posterHeight)
+
 /** Der Fortschrittsbalken unten auf einem Poster. */
 @Composable
 fun ProgressStripe(percent: Double, modifier: Modifier = Modifier) {
@@ -368,6 +392,11 @@ fun Field(
     modifier: Modifier = Modifier,
     hint: String? = null,
     secret: Boolean = false,
+    // Eine Adresse: Tastatur für Adressen, ohne Autokorrektur — die machte
+    // aus „nas.local" gern „Nas. Local".
+    adresse: Boolean = false,
+    // Die Eingabetaste der Tastatur löst das aus (meist der Hauptknopf).
+    onFertig: (() -> Unit)? = null,
 ) {
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(label, color = Bobcine.label2, fontSize = 13.sp)
@@ -378,6 +407,18 @@ fun Field(
             visualTransformation = if (secret)
                 androidx.compose.ui.text.input.PasswordVisualTransformation()
             else androidx.compose.ui.text.input.VisualTransformation.None,
+            // Geheimes als Passwortfeld: sonst merkt sich die Tastatur PIN
+            // und Passwort und schlägt sie später anderswo vor.
+            keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                keyboardType = when {
+                    secret -> androidx.compose.ui.text.input.KeyboardType.Password
+                    adresse -> androidx.compose.ui.text.input.KeyboardType.Uri
+                    else -> androidx.compose.ui.text.input.KeyboardType.Text
+                },
+                autoCorrectEnabled = !(secret || adresse),
+                imeAction = if (onFertig != null) androidx.compose.ui.text.input.ImeAction.Done
+                            else androidx.compose.ui.text.input.ImeAction.Default),
+            keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = { onFertig?.invoke() }),
             shape = RoundedCornerShape(12.dp),
             colors = OutlinedTextFieldDefaults.colors(
                 focusedContainerColor = Bobcine.fill,

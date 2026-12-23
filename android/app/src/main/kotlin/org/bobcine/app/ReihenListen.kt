@@ -82,6 +82,7 @@ fun ReihenScreen(
         sammlungen = withContext(Dispatchers.IO) { oderNull { model.client.sammlungen() } } ?: emptyList()
     }
 
+    KartenRaster {
     LazyVerticalGrid(
         columns = GridCells.Adaptive(Bobcine.posterWidth),
         contentPadding = PaddingValues(16.dp),
@@ -140,6 +141,7 @@ fun ReihenScreen(
         }
         items(gezeigt, key = { it.id }) { reihe -> ReiheKarte(model, reihe) { onOpen(reihe) } }
     }
+    }
     StateOverlay(loading && reihen.isEmpty(), error,
         reihen.isEmpty() && sammlungen.isEmpty() && !loading,
         tx(R.string.noch_keine_reihen_bobcine_erkennt))
@@ -148,10 +150,10 @@ fun ReihenScreen(
 /** Eine eigene Sammlung als Karte: ihr eigenes Bild, sonst das des ersten Titels. */
 @Composable
 fun SammlungKarte(model: BobcineViewModel, sammlung: Sammlung, onClick: () -> Unit) {
-    Column(Modifier.width(Bobcine.posterWidth).clickableRow(onClick)) {
+    Column(Modifier.kartenBreite().clickableRow(onClick)) {
         Artwork(
             model.client.sammlungBildUrl(sammlung), sammlung.name,
-            Modifier.width(Bobcine.posterWidth).height(Bobcine.posterHeight))
+            Modifier.kartenBild())
         Spacer(Modifier.height(7.dp))
         Text(sammlung.name, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Text(sammlung.anzahlText, fontSize = 12.sp, color = Bobcine.label2, maxLines = 1)
@@ -189,6 +191,7 @@ fun SammlungScreen(
         return
     }
 
+    KartenRaster {
     LazyVerticalGrid(
         columns = GridCells.Adaptive(Bobcine.posterWidth),
         contentPadding = PaddingValues(16.dp),
@@ -208,15 +211,16 @@ fun SammlungScreen(
         }
         items(x.items, key = { it.id }) { titel -> PosterCard(model, titel, onOpen) }
     }
+    }
 }
 
 /** Eine Filmreihe als Karte: ihr eigenes Poster, sonst das des ersten Films. */
 @Composable
 fun ReiheKarte(model: BobcineViewModel, reihe: Reihe, onClick: () -> Unit) {
-    Column(Modifier.width(Bobcine.posterWidth).clickableRow(onClick)) {
+    Column(Modifier.kartenBreite().clickableRow(onClick)) {
         Artwork(
             model.client.reiheBildUrl(reihe), reihe.name,
-            Modifier.width(Bobcine.posterWidth).height(Bobcine.posterHeight))
+            Modifier.kartenBild())
         Spacer(Modifier.height(7.dp))
         Text(reihe.name, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Text(reihe.anzahlText, fontSize = 12.sp, color = Bobcine.label2, maxLines = 1)
@@ -286,6 +290,7 @@ fun ReiheScreen(
     }
 
     Box(Modifier.fillMaxSize()) {
+        KartenRaster {
         LazyVerticalGrid(
             columns = GridCells.Adaptive(Bobcine.posterWidth),
             contentPadding = PaddingValues(16.dp),
@@ -340,6 +345,7 @@ fun ReiheScreen(
                 }
             }
         }
+        }
     }
 }
 
@@ -362,10 +368,10 @@ internal fun FehlendKarte(
     zusatz: String? = null,
 ) {
     val beschreibung = listOfNotNull(film.titelZeile, zusatz, film.hinweis).joinToString(", ")
-    Column(Modifier.width(Bobcine.posterWidth)
+    Column(Modifier.kartenBreite()
         .semantics(mergeDescendants = true) { contentDescription = beschreibung }) {
         Box(
-            Modifier.width(Bobcine.posterWidth).height(Bobcine.posterHeight)
+            Modifier.kartenBild()
                 .clip(RoundedCornerShape(Bobcine.corner))
                 .background(Brush.linearGradient(listOf(Color(0xFF1C1C21), Color(0xFF0D0D10))))
                 .border(1.dp, Bobcine.label3.copy(alpha = 0.25f), RoundedCornerShape(Bobcine.corner)),
