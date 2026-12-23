@@ -6602,7 +6602,7 @@ function viewAdminUpdate() {
       <div style="flex:1;min-width:0">
         <div class="t-body">Bobcine ${esc(u.installiert)}${u.fehler || !u.neueste ? ''
           : u.installiert === 'dev' ? ` ${tr('— aus dem Quelltext gebaut, neueste Veröffentlichung ist {version}', { version: esc(u.neueste.version) })}` : ` ${tr('— auf dem neuesten Stand')}`}</div>
-        <div class="t-sub c-2">${u.fehler ? esc(u.fehler) : tr('zuletzt geprüft {wann}', { wann: zeit(u.geprueft) })}</div>
+        <div class="t-sub c-2">${u.fehler ? esc(u.fehler) : u.geprueft ? tr('zuletzt geprüft {wann}', { wann: zeit(u.geprueft) }) : tr('noch nie geprüft')}</div>
       </div></div>`;
   }
 
