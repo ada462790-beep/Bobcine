@@ -105,7 +105,7 @@ export function bzBearbeiten(konto, nachher) {
         <p class="ff-hinweis" style="margin:4px 0 12px">${tr('Gezählt wird nur, solange ein Video läuft. Zwei Geräte gleichzeitig zählen einmal. Es gilt die Uhr des Servers; um Mitternacht beginnt ein neuer Tag — ausser mitten in einem Zeitfenster über Mitternacht, das zählt bis zu seinem Ende zum Vortag. Die Verwaltung sieht die Minuten nur ungefähr, in Viertelstunden, und erst eine Weile später. Mit einer Tagesgrenze gibt es keine Downloads.')}</p>
         ${tagesart('schultage', tr('Schultage (Montag bis Freitag)'), r.schultage)}
         ${tagesart('wochenende', tr('Wochenende (Samstag und Sonntag)'), r.wochenende)}
-        <p class="ff-hinweis">${tr('Liegt „Bis" vor „Ab", geht die Zeit über Mitternacht.')}</p>
+        <p class="ff-hinweis">${tr('Liegt „Bis“ vor „Ab“, geht die Zeit über Mitternacht.')}</p>
         <div class="fenster-meldung fenster-meldung--info" role="status" data-bz-stand>${escH(standText(b))}</div>
         ${mehrKnoepfe(b)}
         <div data-meldung hidden></div>

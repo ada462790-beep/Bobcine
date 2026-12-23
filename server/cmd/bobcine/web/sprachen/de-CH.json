@@ -115,11 +115,6 @@
   "one": "{folgen} Folge",
   "other": "{folgen} Folgen"
  },
- ", {gesehen} von {folgen} Folgen gesehen": {
-  "zahl": "folgen",
-  "one": ", {gesehen} von {folgen} Folge gesehen",
-  "other": ", {gesehen} von {folgen} Folgen gesehen"
- },
  "alle {folgen} Folgen gesehen": {
   "one": "die einzige Folge gesehen",
   "other": "alle {folgen} Folgen gesehen"

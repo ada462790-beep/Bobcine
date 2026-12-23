@@ -9,11 +9,6 @@
  "+{n} Min.": "+{n} min",
  ", gesehen": ", watched",
  ", neu": ", new",
- ", {gesehen} von {folgen} Folgen gesehen": {
-  "zahl": "folgen",
-  "one": ", {gesehen} of {folgen} episode watched",
-  "other": ", {gesehen} of {folgen} episodes watched"
- },
  ", {n} ungelesen": ", {n} unread",
  ". Fehlt einer, dort eintragen und den Container neu starten.": ". If one is missing, add it there and restart the container.",
  "/volume1/video/Filme": "/volume1/video/Movies",
@@ -764,7 +759,7 @@
  "LibreTranslate (eigene Adresse)": "LibreTranslate (your own address)",
  "Lieber später": "Later",
  "Liegen neben den Dateien NFO-Dateien (Kodi, Emby, Jellyfin, tinyMediaManager), gelten Titel, Beschreibung, Genres und Freigabe daraus vor denen von TMDb. Eine Kennung in der NFO wird immer genutzt.": "If there are NFO files next to your files (Kodi, Emby, Jellyfin, tinyMediaManager), their title, description, genres and rating take precedence over TMDb. An ID in the NFO is always used.",
- "Liegt „Bis\" vor „Ab\", geht die Zeit über Mitternacht.": "If “Until” is earlier than “From”, the time runs past midnight.",
+ "Liegt „Bis“ vor „Ab“, geht die Zeit über Mitternacht.": "If “Until” is earlier than “From”, the time runs past midnight.",
  "Links": "Links",
  "Liste": "List",
  "Liste gelöscht": "List deleted",

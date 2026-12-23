@@ -10,12 +10,15 @@
 # TMDb-Attrappe (Titel, Poster, Besetzung, fehlende Folgen — alles erfunden)
 # und Bobcine auf 127.0.0.1, richtet drei Profile ein und fotografiert dann
 # jede Seite und jeden Zustand in drei Breiten: Desktop (1440), Laptop
-# (1280×800) und Handy (390, mit Berührung). Kein Internet nötig.
+# (1280×800) und Handy (390, mit Berührung), auf Wunsch auch „schmal"
+# (720, mit Maus) und „tablet" (820, Berührung). Kein Internet nötig.
 #
 #   python3 tools/oberflaeche_bilder.py [--ziel ORDNER] [--nur MUSTER] [--breiten desktop,laptop,handy]
 #
 # Braucht Go, FFmpeg und Playwright mit Chromium; Pillow macht schönere
-# Poster, ohne geht es auch. Am Ende stehen im Zielordner die Bilder
+# Poster, ohne geht es auch. Mit --axe prüft axe-core jede Seite auf die
+# Regeln von WCAG 2 A und AA (Kontrast, Namen, Rollen) — die Funde stehen
+# im Bericht unter „barrieren". Am Ende stehen im Zielordner die Bilder
 # (<breite>-<seite>.png) und bericht.json mit allen Fehlern aus der Konsole
 # und allen fehlgeschlagenen Anfragen je Seite. Der Rückgabewert ist 1,
 # wenn die Konsole Fehler zeigte.
@@ -33,12 +36,17 @@ arg.add_argument("--nur", default="", help="nur Seiten, deren Name diesen Text e
 arg.add_argument("--breiten", default="desktop,laptop,handy,desktop-hell,handy-hell",
                  help="Breiten, mit „-hell“ in der hellen Darstellung")
 arg.add_argument("--chrome", default="", help="Pfad zu einem Chrome/Chromium statt dem von Playwright")
+arg.add_argument("--zufall", default="", help="feste Zahl für Math.random (0–1): immer derselbe Titel oben auf der Startseite")
+arg.add_argument("--axe", default="", help="Pfad zu axe.min.js (npm i axe-core): prüft jede Seite auf WCAG 2 A/AA")
 ARG = arg.parse_args()
 ARBEIT = tempfile.mkdtemp(prefix="bobcine-bilder-")
 ZIEL = ARG.ziel or ARBEIT + "/bilder"
 os.makedirs(ZIEL, exist_ok=True)
 BREITEN = {"desktop": dict(width=1440, height=900), "laptop": dict(width=1280, height=800),
-           "handy": dict(width=390, height=844, touch=True)}
+           "handy": dict(width=390, height=844, touch=True),
+           # Ein schmales Fenster am Computer (Windows-App halb so breit):
+           # mit Maus, also mit Verwaltung.
+           "schmal": dict(width=720, height=860), "tablet": dict(width=820, height=1180, touch=True)}
 
 prozesse = []
 def aufraeumen():
@@ -388,7 +396,11 @@ def main():
             touch = vp.get("touch", False)
             ctx = browser.new_context(viewport={"width": vp["width"], "height": vp["height"]}, has_touch=touch,
                                       is_mobile=touch, device_scale_factor=1, locale="de-CH", reduced_motion="reduce",
-                                      color_scheme="light" if breite.endswith("-hell") else "dark")
+                                      color_scheme="light" if breite.endswith("-hell") else "dark",
+                                      # axe kommt als eingeschobenes Skript; das verbietet die CSP sonst.
+                                      bypass_csp=bool(ARG.axe))
+            if ARG.zufall:
+                ctx.add_init_script("Math.random = () => %f" % float(ARG.zufall))
             pg = ctx.new_page()
             aktuell = {"name": ""}
             def merken(art, text):
@@ -412,6 +424,8 @@ def main():
     for k, v in sorted(bericht.items()):
         for x in v["konsole"] + v["anfragen"]:
             print("  %s: %s" % (k, x[:240]))
+        for f in v.get("barrieren", []):
+            print("  %s: %s (%s) %s" % (k, f["regel"], f["gewicht"], "; ".join(x[0] for x in f["stellen"])[:240]))
     return 1 if schlecht else 0
 
 def ruhig(pg, ms=500):
@@ -431,6 +445,9 @@ def foto(pg, breite, name, aktuell, unten=True):
         pg.mouse.move(v["width"] - 2, v["height"] - 2)
     ruhig(pg)
     pg.screenshot(path="%s/%s-%s.png" % (ZIEL, breite, name))
+    bericht.setdefault("%s-%s" % (breite, name), {"konsole": [], "anfragen": []})["titel"] = pg.title()
+    if ARG.axe:
+        barrieren(pg, "%s-%s" % (breite, name))
     # Lange Seiten: weitere Bilder, Bildschirm um Bildschirm (die App
     # scrollt in .page, nicht im Dokument) — höchstens fünf.
     if not unten:
@@ -446,6 +463,16 @@ def foto(pg, breite, name, aktuell, unten=True):
             break
         nr, oben = nr + 1, oben + schritt
     pg.evaluate("() => { const s = document.querySelector('.page'); if (s) s.scrollTop = 0 }")
+
+def barrieren(pg, schluessel):
+    if not pg.evaluate("() => !!window.axe"):
+        pg.add_script_tag(path=ARG.axe)
+    funde = pg.evaluate("""async () => {
+        const r = await axe.run(document, { runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'] });
+        return r.violations.map(v => ({ regel: v.id, gewicht: v.impact, hilfe: v.help,
+            stellen: v.nodes.slice(0, 6).map(n => [n.target.join(' '), (n.failureSummary || '').split('\\n').slice(1, 2).join('')]) })) }""")
+    if funde:
+        bericht.setdefault(schluessel, {"konsole": [], "anfragen": []})["barrieren"] = funde
 
 def seite(pg, b, adresse):
     pg.evaluate("a => { location.hash = a }", adresse)
@@ -513,6 +540,15 @@ def fotos(pg, b, breite, touch, ids, serien, aktuell):
     zu("wuensche", "#/wuensche")
     zu("neuigkeiten", "#/neuigkeiten")
     zu("ich", "#/ich")
+    # Am Handy sind die Einstellungen eigene Seiten (data-einstteil).
+    teile = pg.evaluate("() => [...document.querySelectorAll('[data-einstteil]')].map(k => k.dataset.einstteil)")
+    for teil in teile:
+        seite(pg, b, "#/merkliste"); ruhig(pg, 100)
+        seite(pg, b, "#/ich"); ruhig(pg, 200)
+        k = pg.locator("[data-einstteil='%s']" % teil).first
+        if k.count() and k.is_visible():
+            k.click(); pg.wait_for_timeout(400)
+            schuss("ich-" + teil)
     zu("listen", "#/listen")
     zu("sammlungen", "#/sammlungen")
     zu("nicht-gefunden", "#/titel/gibtesnicht123")

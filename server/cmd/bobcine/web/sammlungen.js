@@ -142,7 +142,7 @@ export function sammlungKarte(x) {
   const bild = x.bild ? `<div class="reihe-blatt reihe-blatt--0"><img class="art-img" src="${escH(mitSchluessel(x.bild))}" alt="" loading="lazy"></div>` : '';
   const blaetter = (x.items || []).slice(0, x.bild ? 2 : 3);
   const hinten = blaetter.map((it, i) => `<div class="reihe-blatt reihe-blatt--${i + (x.bild ? 1 : 0)}">${artOf(it)}</div>`).reverse().join('');
-  const leer = !x.bild && !blaetter.length ? `<div class="reihe-blatt reihe-blatt--0"><div class="art-none"><span>${escH(x.name)}</span></div></div>` : '';
+  const leer = !x.bild && !blaetter.length ? `<div class="reihe-blatt reihe-blatt--0"><div class="art-none" aria-hidden="true"><span>${escH(x.name)}</span></div></div>` : '';
   return `<button class="card reihe-karte" data-go="sammlung" data-id="${escH(x.id)}" aria-label="${escH(x.name)}, ${titelAnzahl(x.anzahl)}">
     <div class="reihe-stapel" aria-hidden="true">${hinten}${bild}${leer}</div>
     <div class="t-body clamp-2 karte-titel">${escH(x.name)}</div>

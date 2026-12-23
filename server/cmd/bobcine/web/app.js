@@ -356,7 +356,7 @@ function artOf(it, kind = 'poster', groesse = '') {
   } else if (it.poster) {
     return img(it.poster);
   }
-  const titel = `<div class="art-none"><span>${esc(it.title)}</span></div>`;
+  const titel = `<div class="art-none" aria-hidden="true"><span>${esc(it.title)}</span></div>`;
   if (!it.frame) return titel;
   return titel + standbild(it, true);
 }
@@ -468,8 +468,10 @@ function posterCard(it, hier = false) {
   const unter = serie && it.gesehen
     ? (it.gesehen >= it.folgen ? tr('alle {folgen} Folgen gesehen', { folgen: it.folgen }) : tr('{gesehen} von {folgen} Folgen', { gesehen: it.gesehen, folgen: it.folgen }))
     : `${jahre(it)}${it.imdbRating ? ` · ★ ${note(it.imdbRating)}` : ''}`;
-  return `<button class="card poster${hier === true ? ' poster--hier' : ''}" data-go="detail" data-id="${it.id}"
-      aria-label="${esc(it.title)}${it.finished ? tr(', gesehen') : serie && it.gesehen ? tr(', {gesehen} von {folgen} Folgen gesehen', { gesehen: it.gesehen, folgen: it.folgen }) : ''}"${hier === true ? ' aria-current="true"' : ''}>
+  // Der Name kommt aus dem sichtbaren Text (Titel, Jahr, „4 von 10 Folgen");
+  // ein eigenes aria-label sagte nur den Titel — wer per Sprache „Bergwacht
+  // seit 2015" sagt, traf die Karte so nicht (WCAG 2.5.3).
+  return `<button class="card poster${hier === true ? ' poster--hier' : ''}" data-go="detail" data-id="${it.id}"${hier === true ? ' aria-current="true"' : ''}>
     <div class="thumb thumb--poster" style="position:relative;width:168px;height:252px;border-radius:12px;overflow:hidden">
       ${artOf(it)}
       ${abzeichen(it)}
@@ -477,7 +479,7 @@ function posterCard(it, hier = false) {
       ${pct > 1 && !it.finished ? `<div class="progress progress--onart"><i style="width:${pct}%"></i></div>` : ''}
     </div>
     <div class="t-body clamp-2 karte-titel">${esc(it.title)}</div>
-    <div class="t-sub c-2">${unter}</div>
+    <div class="t-sub c-2">${unter}</div>${it.finished ? `<span class="sr-only">${tr(', gesehen')}</span>` : ''}
   </button>`;
 }
 
@@ -1492,7 +1494,9 @@ function viewUnlock() {
     ${zurueckKnopf('data-go="profiles"', tr('Zurück'), 'zurueck--anmeldung')}
     ${avatar(p, 96)}
     <form id="unlockform" class="panel" style="width:min(320px,100%)">
-      <div class="t-title3" style="text-align:center">${esc(p.name)}</div>
+      ${/* Eine Überschrift: der Tab heisst so „Mia – Bobcine", und der
+           Bildschirmleser findet die Seite. Der Fokus bleibt im Feld (autofocus). */ ''}
+      <h1 class="t-title3" style="text-align:center;margin:0">${esc(p.name)}</h1>
       <div class="field">
         <label for="secret" class="sr-only">${pin ? 'PIN' : tr('Passwort')} ${tr('für {name}', { name: esc(p.name) })}</label>
         <input id="secret" name="secret" type="password" style="text-align:center;letter-spacing:.2em"
@@ -1989,7 +1993,7 @@ function viewPerson() {
         <h1 class="t-large" style="margin:0">${esc(S.id || '')}</h1>
         ${leben ? `<div class="t-sub c-2" style="margin-top:4px">${leben}</div>` : ''}
         ${p.bio ? `<p class="t-body c-2 clamp-6" style="margin:12px 0 0;line-height:1.5" id="bio">${esc(p.bio)}</p>
-          ${p.bio.length > 500 ? `<button class="btn" style="padding:4px 0;color:var(--accent)" data-bioganz>${tr('Mehr lesen')}</button>` : ''}` : ''}
+          ${p.bio.length > 500 ? `<button class="btn" style="padding:4px 0;color:var(--text-blau)" data-bioganz>${tr('Mehr lesen')}</button>` : ''}` : ''}
         ${quellen ? `<div class="t-caption c-3" style="margin-top:10px">${tr('Quelle: {quellen}', { quellen })}${p.bioSprache && p.bioSprache !== sprache().slice(0, 2) ? ' · ' + tr('Biografie nur auf {sprache} verfügbar', { sprache: esc(sprachName(p.bioSprache)) }) : ''}</div>` : ''}
       </div>
     </div>
@@ -2046,8 +2050,7 @@ function personFehlendKarte(f) {
   const rolle = [f.rolle ? tr('als {rolle}', { rolle: f.rolle }) : '',
     f.art === 'series' && f.folgen ? tr('{n} Folgen', { n: f.folgen }) : ''].filter(Boolean).join(' · ');
   return `<div class="card poster poster--fehlend">
-    <button type="button" class="fehlend-info" data-person-info="${esc(k)}" aria-haspopup="dialog"
-      aria-label="${esc([f.titel, rolle, stand].filter(Boolean).join(', '))}">
+    <button type="button" class="fehlend-info" data-person-info="${esc(k)}" aria-haspopup="dialog">
       <div class="thumb thumb--poster" style="position:relative;width:168px;height:252px;border-radius:12px;overflow:hidden">
         ${fehlendBild(f)}
         <div class="abzeichen" aria-hidden="true"><span class="abz abz--fehlend">${esc(f.erschienen ? tr('Nicht vorhanden') : tr('Bald'))}</span></div>
@@ -2488,8 +2491,8 @@ function viewDetail() {
         ${nfoAngaben(d.nfo)}
         ${(d.cast || []).length ? `<section style="margin-top:26px"><div class="section-h" style="padding-left:0">${tr('Besetzung')}</div>
           <div class="rail" style="gap:14px">${d.cast.map(p => `
-            <button class="person card" data-go="person" data-id="${esc(p.name)}" aria-label="${tr('Alles mit {name}', { name: esc(p.name) })}">
-              <div class="person-bild">${p.bild
+            <button class="person card" data-go="person" data-id="${esc(p.name)}" title="${tr('Alles mit {name}', { name: esc(p.name) })}">
+              <div class="person-bild" aria-hidden="true">${p.bild
                 ? `<img src="${esc(p.bild)}${tokenSuffix(p.bild)}" alt="" loading="lazy" data-weg>` : ''}
                 <span>${esc((p.name || '?')[0])}</span></div>
               <div class="t-caption clamp-1" style="margin-top:6px">${esc(p.name)}</div>
@@ -2751,7 +2754,7 @@ function staffelAktion(f) {
 
 function staffelFehltInfo(d, f) {
   const name = f.name || tr('Staffel {n}', { n: f.staffel });
-  const titel = `<div class="art-none"><span>${esc(name)}</span></div>`;
+  const titel = `<div class="art-none" aria-hidden="true"><span>${esc(name)}</span></div>`;
   const bild = f.poster ? titel + artOf({ poster: f.poster, title: name }, 'poster', '120px').replace('<img ', '<img data-weg ') : titel;
   return `<div class="staffel-fehlt surface" style="margin-top:14px">
     <div class="thumb thumb--poster staffel-fehlt-bild">${bild}
@@ -3764,7 +3767,7 @@ function viewPlayer() {
         <button class="btn btn-round sm glass glass--clear pl-knopf${p.spurenOffen === 'qualitaet' ? ' pl-knopf--an' : ''}" data-spuren="qualitaet"
           aria-label="${esc(zahnradName())}" title="${esc(zahnradName())}" aria-expanded="${p.spurenOffen === 'qualitaet'}">${svg(I.zahnrad, 21, 1.9)}</button>
         <button class="btn btn-pill glass glass--clear pl-knopf pl-knopf--tempo${p.spurenOffen === 'tempo' ? ' pl-knopf--an' : ''}" data-spuren="tempo"
-          aria-label="${esc(tr('Wiedergabetempo: {tempo}', { tempo: tempoText(p.tempo || 1) }))}" aria-expanded="${p.spurenOffen === 'tempo'}">${esc(tempoZahl(p.tempo || 1))}</button>
+          aria-label="${esc(tr('Wiedergabetempo: {tempo}', { tempo: tempoZahl(p.tempo || 1) }))}" aria-expanded="${p.spurenOffen === 'tempo'}">${esc(tempoZahl(p.tempo || 1))}</button>
         ${castKnopf(p)}
         ${zusammenKnopf(p)}
         ${bildImBildDa() ? `<button class="btn btn-round sm glass glass--clear pl-knopf" data-pip aria-label="${tr('Bild im Bild')}" title="${tr('Bild im Bild (P)')}">${svg(I.bildImBild, 20, 2)}</button>` : ''}
@@ -4607,7 +4610,7 @@ function tempoSetzen(t) {
   S.tempo = t;
   if (v) v.defaultPlaybackRate = v.playbackRate = t;
   const k = app.querySelector('[data-spuren="tempo"]');
-  if (k) { k.textContent = tempoZahl(t); k.setAttribute('aria-label', tr('Wiedergabetempo: {tempo}', { tempo: tempoText(t) })); }
+  if (k) { k.textContent = tempoZahl(t); k.setAttribute('aria-label', tr('Wiedergabetempo: {tempo}', { tempo: tempoZahl(t) })); }
   // Eine Wahl, fertig: das Menü geht zu, der Fokus zurück auf den Knopf.
   p.spurenOffen = false;
   p.spurenHtml = '';
@@ -5236,7 +5239,7 @@ function reiheKarten(r) {
 // Das Poster eines fehlenden Films über seinem Titel: Lädt es nicht, bleibt
 // der Titel stehen (data-weg) statt eines kaputten Bildes.
 function fehlendBild(f, sizes = '') {
-  const titel = `<div class="art-none"><span>${esc(f.titel)}</span></div>`;
+  const titel = `<div class="art-none" aria-hidden="true"><span>${esc(f.titel)}</span></div>`;
   if (!f.poster) return titel;
   return titel + artOf({ poster: f.poster, title: f.titel }, 'poster', sizes).replace('<img ', '<img data-weg ');
 }
@@ -5267,8 +5270,7 @@ function fehlendKarte(f) {
   const stand = fehlendStand(f);
   const unter = [f.jahr || '', stand].filter(Boolean).join(' · ');
   return `<div class="card poster poster--fehlend">
-    <button type="button" class="fehlend-info" data-fehlend-info="${f.tmdbId}" aria-haspopup="dialog"
-      aria-label="${esc(`${f.titel}, ${stand}`)}">
+    <button type="button" class="fehlend-info" data-fehlend-info="${f.tmdbId}" aria-haspopup="dialog">
       <div class="thumb thumb--poster" style="position:relative;width:168px;height:252px;border-radius:12px;overflow:hidden">
         ${fehlendBild(f)}
         <div class="abzeichen" aria-hidden="true"><span class="abz abz--fehlend">${esc(f.erschienen ? tr('Nicht vorhanden') : tr('Bald'))}</span></div>
@@ -5533,7 +5535,7 @@ async function listenPanel(itemId) {
       <button class="btn btn-pill btn-pill--fill">${tr('Anlegen')}</button></form>
     ${verwaltungHier() ? `<button class="row orow-link" style="width:100%;min-height:50px;text-align:left" data-fk-sammlung="${esc(itemId)}">
         <span style="color:var(--label-2);display:flex">${svg(I.plus, 16, 2)}</span>
-        <span class="t-body" style="flex:1;color:var(--accent)">${tr('Zu Sammlung hinzufügen')}</span></button>` : ''}
+        <span class="t-body" style="flex:1;color:var(--text-blau)">${tr('Zu Sammlung hinzufügen')}</span></button>` : ''}
   </div>`, () => app.querySelector('[data-zurliste]'));
   app.querySelector('[data-zurliste]')?.setAttribute('aria-expanded', 'true');
 }
@@ -6886,7 +6888,7 @@ function viewAdminBackups() {
     <section style="margin-top:24px"><div class="group group--inset">
       ${rows || leer({ symbol: I.sicherung, titel: tr('Noch keine Sicherung.'), text: esc(tr('Die erste legt Bobcine in der Nacht an — oder jetzt gleich mit „Jetzt sichern“.')) })}
       <button class="btn row" style="width:100%;justify-content:flex-start;min-height:48px" data-sichern>
-        <span class="t-body" style="color:var(--accent)">${tr('Jetzt sichern')}</span></button>
+        <span class="t-body" style="color:var(--text-blau)">${tr('Jetzt sichern')}</span></button>
     </div></section>
     <p class="t-sub c-2" style="margin:16px 2px 0;max-width:760px">${esc(d.hinweis || '')}
       ${tr('Wiederherstellen startet Bobcine neu; laufende Wiedergaben brechen dabei ab.')}</p>

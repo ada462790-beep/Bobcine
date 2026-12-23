@@ -1011,7 +1011,9 @@ a.aktion, a.aktion:hover, a.aktion:visited { color:var(--label) }
 .staffel-fehlt .fehlend-aktion { margin-top:14px }
 @media (max-width: 600px) { .staffel-fehlt { flex-direction:column } }
 /* Fehlende Folgen: eine blasse Zeile ohne Bild, statt „Ansehen" nur „Wünschen". */
-.folge--fehlend .folge-text { opacity:.62 }
+/* Blasser über die Farbe, nicht über die Deckkraft: mit opacity .62 fiel
+   die Zeile „Nicht vorhanden · Datum" unter den Mindestkontrast (hell 2.8:1). */
+.folge--fehlend .folge-text .t-body { color:var(--label-2) }
 .folge-fehlt-bild { position:relative; width:160px; height:90px; border-radius:8px; flex:none; display:flex; align-items:flex-end; padding:6px;
   background:repeating-linear-gradient(135deg, var(--fill) 0 8px, transparent 8px 14px); box-shadow:inset 0 0 0 1px var(--hair) }
 .folge-fehlt-bild .abz { position:static }
