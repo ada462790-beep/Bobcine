@@ -93,6 +93,7 @@
     <string name="erneut_herunterladen">Download Again</string>
     <string name="farbe_x">Color %1$s</string>
     <string name="fassung">Version</string>
+    <string name="app_fassung">App version</string>
     <string name="favorit">Favorite</string>
     <string name="favoriten">Favorites</string>
     <string name="fernseher_anmelden">Sign In a TV</string>

@@ -73,6 +73,7 @@
     <string name="entfernen">Remove</string>
     <string name="entfernt_alle_fortschritte_und_haken">Removes all progress and watched marks. The files stay.</string>
     <string name="fassung">Version</string>
+    <string name="app_fassung">App version</string>
     <string name="favorit">Favorite</string>
     <string name="favoriten">Favorites</string>
     <string name="fernseher">TV</string>

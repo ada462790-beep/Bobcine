@@ -293,6 +293,8 @@ internal fun TvProfil(
 
         item { TvGruppe(tx(R.string.ueber_bobcine)) }
         item { TvEinstellung(tx(R.string.fassung), wert = info.version) }
+        // Wie in den Apple-Apps: auch die Fassung dieser App.
+        item { TvEinstellung(tx(R.string.app_fassung), wert = appFassung(ctx)) }
         // Die Lizenz liegt jeder Veröffentlichung bei. Nur angezeigt, wo —
         // der Fernseher hat oft keinen Browser. Die Lizenzen der
         // Drittsoftware stecken in der App selbst (TvDrittsoftware.kt).
@@ -663,3 +665,7 @@ private fun TvSperreDialog(client: ApiClient, bisher: String, onFehlt: () -> Uni
         }
     }
 }
+
+/** Die Fassung dieser App, etwa „0.1.68" (aus dem Versions-Tag beim Bauen). */
+internal fun appFassung(ctx: android.content.Context): String =
+    runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName }.getOrNull() ?: "?"

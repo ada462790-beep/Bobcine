@@ -1045,6 +1045,9 @@ fun ProfileScreen(
         item {
             val ctx = LocalContext.current
             SettingRow(tx(R.string.fassung), model.serverVersion)
+            // Wie in den Apple-Apps: auch die Fassung dieser App — bei einer
+            // Rückfrage ist das oft die erste Frage.
+            SettingRow(tx(R.string.app_fassung), appFassung(ctx))
             // Die Lizenz (EULA) hängt an jeder Veröffentlichung im
             // öffentlichen Release-Repository — ein Link. Die Lizenzen der
             // Drittsoftware samt NOTICE stecken in der App selbst
@@ -1327,3 +1330,6 @@ private fun SettingRow(label: String, value: String) {
         colors = ListItemDefaults.colors(containerColor = Bobcine.background))
 }
 
+/** Die Fassung dieser App, etwa „0.1.68" (aus dem Versions-Tag beim Bauen). */
+internal fun appFassung(ctx: android.content.Context): String =
+    runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName }.getOrNull() ?: "?"
