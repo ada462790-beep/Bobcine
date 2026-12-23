@@ -32,8 +32,12 @@ public enum Theme {
     public static let hairline   = dynamisch(hell: (0.235, 0.235, 0.263, 0.16), dunkel: (1, 1, 1, 0.08))
 
     public static let label      = dynamisch(hell: (0, 0, 0, 0.88), dunkel: (1, 1, 1, 1))
-    public static let label2     = dynamisch(hell: (0.235, 0.235, 0.263, 0.74), dunkel: (1, 1, 1, 0.62))
-    public static let label3     = dynamisch(hell: (0.235, 0.235, 0.263, 0.40), dunkel: (1, 1, 1, 0.38))
+    // Nebentexte wie im Browser (--label-2, --label-3) und auf Android:
+    // auch die blasseste Stufe erreicht 4,5:1 auf dem Grund (WCAG AA).
+    // Vorher lag sie dunkel bei 38 % Weiss, etwa 3,4:1 — Hinweise, Jahr und
+    // Länge unter den Postern waren schlecht lesbar.
+    public static let label2     = dynamisch(hell: (0.235, 0.235, 0.263, 0.84), dunkel: (0.922, 0.922, 0.961, 0.68))
+    public static let label3     = dynamisch(hell: (0.235, 0.235, 0.263, 0.76), dunkel: (0.922, 0.922, 0.961, 0.56))
 
     /// Der Grund hinter einem fehlenden Bild — oben heller, unten dunkler.
     public static let platzhalterOben  = dynamisch(hell: (0.86, 0.86, 0.88, 1), dunkel: (0.11, 0.11, 0.11, 1))
