@@ -102,14 +102,35 @@ func (m *medienSchluessel) ausgebenFuer(tokenHash [32]byte, datei string) (strin
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	// Abgelaufene weg; und je Gerät höchstens medienJeGeraet Schlüssel.
+	// Sonst konnte ein angemeldetes Gerät mit vielen Abfragen von
+	// /me/media-key die Liste beliebig wachsen lassen (Speicher, und jede
+	// weitere Abfrage geht die ganze Liste durch).
+	eigene := 0
+	var aeltester string
 	for key, alt := range m.nach {
 		if jetzt.After(alt.bis) {
 			delete(m.nach, key)
+			continue
 		}
+		if alt.tokenHash == tokenHash {
+			eigene++
+			if aeltester == "" || alt.bis.Before(m.nach[aeltester].bis) {
+				aeltester = key
+			}
+		}
+	}
+	if eigene >= medienJeGeraet && aeltester != "" {
+		delete(m.nach, aeltester)
 	}
 	m.nach[k] = e
 	return k, e.bis
 }
+
+// medienJeGeraet: so viele Medien- und Cast-Schlüssel hält ein Gerät
+// (Token) höchstens gleichzeitig. Die Apps holen einen je Start und
+// Wiedergabe; ein Chromecast je Titel einen weiteren.
+const medienJeGeraet = 64
 
 // pruefen gibt das Token-Prüfwert zum Schlüssel und verlängert ihn. Ein
 // Cast-Schlüssel gilt nur auf den Wegen seiner Datei (castWeg).
