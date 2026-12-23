@@ -99,6 +99,7 @@ struct ServerAddressView: View {
             .disabled(address.trimmingCharacters(in: .whitespaces).isEmpty || working)
         }
         .padding(40)
+        .mittigScrollbar()
         // Sind schon Server gespeichert, führt ein Pfeil zurück zur Liste —
         // wer „Server hinzufügen" nur aus Versehen getippt hat, oder wessen
         // Server gerade nicht antwortet, nimmt einen anderen.
@@ -154,9 +155,14 @@ struct FirstRunView: View {
             VStack(spacing: 14) {
                 Labeled(String(localized: "Dein Name", bundle: .bobcine, locale: .bobcine)) {
                     TextField("", text: $name).textFieldStyle(.plain)
+                        .textContentType(.username)
                 }
                 Labeled(String(localized: "Passwort", bundle: .bobcine, locale: .bobcine), hint: String(localized: "Mindestens acht Zeichen. Damit meldest du dich auf allen Geräten an.", bundle: .bobcine, locale: .bobcine)) {
+                    // Der Schlüsselbund darf ein starkes Passwort vorschlagen und merkt es sich.
                     SecureField("", text: $password).textFieldStyle(.plain)
+                        #if os(iOS)
+                        .textContentType(.newPassword)
+                        #endif
                 }
                 if let error = session.lastError {
                     Text(error).font(.footnote).foregroundStyle(Theme.bad)
@@ -177,6 +183,7 @@ struct FirstRunView: View {
                 .font(.footnote).foregroundStyle(Theme.accent).buttonStyle(.plain)
         }
         .padding(40)
+        .mittigScrollbar()
         .sheet(isPresented: $showInvite) { InviteView() }
     }
 }
@@ -275,6 +282,7 @@ struct ProfilesView: View {
             }
         }
         .padding(40)
+        .mittigScrollbar()
         .sheet(isPresented: $mitCode) { CodeAnmeldenView().environment(session) }
     }
 
@@ -342,6 +350,7 @@ struct UnlockView: View {
             .disabled(secret.isEmpty || working)
         }
         .padding(40)
+        .mittigScrollbar()
         .overlay(alignment: .topLeading) {
             Button {
                 session.neuenSchutzAbbrechen()
@@ -443,6 +452,7 @@ struct UnterwegsAnmeldenView: View {
             }
         }
         .padding(40)
+        .mittigScrollbar()
         .sheet(isPresented: $mitCode) { CodeAnmeldenView().environment(session) }
         .onAppear { feld = .name }
     }
@@ -504,5 +514,23 @@ struct Labeled<Content: View>: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+extension View {
+    /// Ein Anmeldeschritt steht in der Mitte, lässt sich aber scrollen, wenn
+    /// er nicht passt — am kleinen iPhone mit offener Tastatur, quer oder
+    /// mit grosser Schrift. Vorher war „Verbinden" dann nicht mehr zu
+    /// erreichen.
+    func mittigScrollbar() -> some View {
+        GeometryReader { geo in
+            ScrollView {
+                self.frame(maxWidth: .infinity, minHeight: geo.size.height)
+            }
+            .scrollBounceBehavior(.basedOnSize)
+            #if os(iOS)
+            .scrollDismissesKeyboard(.interactively)
+            #endif
+        }
     }
 }
