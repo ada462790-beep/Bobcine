@@ -53,6 +53,13 @@ struct TVFehlendeFolgeKarte: View {
                         .foregroundStyle(w.abgelehnt ? Theme.bad : Theme.good)
                         .lineLimit(1)
                         .frame(width: 400, alignment: .leading)
+                } else if wuensche?.folgeLaeuft.contains(StaffelWuensche.schluessel(staffel, folge)) == true {
+                    HStack(spacing: 10) {
+                        ProgressView()
+                        Text("Wird gewünscht …")
+                    }
+                    .font(.caption.weight(.semibold)).foregroundStyle(Theme.label2)
+                    .frame(width: 400, alignment: .leading)
                 } else if wuenschbar {
                     Label("Wünschen", systemImage: "plus")
                         .font(.caption.weight(.semibold)).foregroundStyle(Theme.label2)

@@ -150,7 +150,11 @@ struct FehlendeWuenschenKnopf: View {
                 Button {
                     Task { await wuensche.alleWuenschen(serie: serie, session: session) }
                 } label: {
-                    Label("Fehlende Folgen wünschen", systemImage: "plus.circle")
+                    HStack(spacing: 8) {
+                        Label("Fehlende Folgen wünschen", systemImage: "plus.circle")
+                        // Das kann bei langen Serien ein paar Sekunden dauern.
+                        if wuensche.alleLaeuft { ProgressView().controlSize(.small) }
+                    }
                 }
                 #if os(tvOS)
                 .buttonStyle(.bordered)
@@ -191,7 +195,10 @@ struct StaffelFehltInfo: View {
                     Button {
                         Task { await wuensche.wuenschen(staffel, serie: serie, session: session) }
                     } label: {
-                        Label("Wünschen", systemImage: "plus")
+                        HStack(spacing: 8) {
+                            Label("Wünschen", systemImage: "plus")
+                            if wuensche.laeuft.contains(staffel.staffel) { ProgressView().controlSize(.small) }
+                        }
                     }
                     .disabled(wuensche.laeuft.contains(staffel.staffel))
                     .padding(.top, 6)
@@ -240,6 +247,10 @@ struct FehlendeFolgeZeile: View {
                     .font(.footnote.weight(.semibold))
                     .foregroundStyle(w.abgelehnt ? Theme.bad : Theme.good)
                     .lineLimit(1)
+            } else if wuensche.folgeLaeuft.contains(StaffelWuensche.schluessel(staffel, folge)) {
+                // Statt des Knopfs, solange der Wunsch unterwegs ist.
+                ProgressView().controlSize(.small)
+                    .accessibilityLabel(Text("Wird gewünscht …"))
             } else if folge.istErschienen {
                 Button {
                     Task { await wuensche.wuenschen(folge, staffel: staffel, serie: serie, session: session) }
