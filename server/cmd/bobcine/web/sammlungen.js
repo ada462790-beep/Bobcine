@@ -161,7 +161,7 @@ export function sammlungenSeite() {
     ${verwalten() ? `<div style="margin:-6px 0 24px"><button class="btn btn-pill btn-pill--fill" data-sam-neu>${tr('+ Neue Sammlung')}</button></div>` : ''}
     ${reihenWerkzeug('sammlungen', liste)}
     ${liste.length ? `<div id="reihen-gitter">${reihenGitter(liste, 'sammlungen', sammlungKarte)}</div>`
-      : U.leer({ symbol: U.I.reihe, titel: tr('Noch keine Sammlungen.'), text: escH(S.me?.account?.isAdmin
+      : U.leer({ symbol: U.I.reihe, titel: tr('Noch keine Sammlungen'), text: escH(S.me?.account?.isAdmin
             ? tr('Leg eine an — etwa „Weihnachtsfilme“ oder „Marvel in Reihenfolge“ — und füge Filme auf ihrer Seite unter „Zur Liste“ → „Zu Sammlung hinzufügen“ dazu.')
             : tr('Die Verwaltung kann hier Filme und Serien zusammenstellen, etwa „Weihnachtsfilme“.')) })}
     <div style="height:40px"></div></div>`);

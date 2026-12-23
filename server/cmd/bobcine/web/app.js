@@ -5367,7 +5367,7 @@ function viewPlaylists() {
       <button class="btn btn-pill btn-pill--fill" style="height:32px;font-size:.8125rem">${tr('Anlegen')}</button></form>
     <section style="margin-top:30px"><div class="section-h" style="padding-left:0">${tr('Meine Listen')}</div>
       ${meine.length ? `<div class="listen-grid">${meine.map(listeKarte).join('')}</div>`
-        : leer({ symbol: I.liste, titel: tr('Noch keine Listen'), text: esc(tr('Noch keine. Leg oben eine an, oder auf einer Titelseite mit „Zur Liste“.')) })}</section>
+        : leer({ symbol: I.liste, titel: tr('Noch keine Listen'), text: esc(tr('Leg oben eine an, oder auf einer Titelseite mit „Zur Liste“.')) })}</section>
     ${andere.length ? `<section style="margin-top:34px"><div class="section-h" style="padding-left:0">${tr('Im Haushalt geteilt')}</div>
       <div class="listen-grid">${andere.map(listeKarte).join('')}</div></section>` : ''}
     <p class="t-sub c-2" style="margin:30px 2px 0;display:flex;align-items:flex-start;gap:8px;max-width:640px">
@@ -6886,7 +6886,7 @@ function viewAdminBackups() {
     ${ohead(tr('Sicherung'), tr('Einmal am Tag, nach 4:30 Uhr'))}
     ${d.fehler ? `<p class="t-body" style="color:var(--text-rot);margin-top:18px">${tr('Die letzte Sicherung ist gescheitert: {fehler}', { fehler: esc(d.fehler) })}</p>` : ''}
     <section style="margin-top:24px"><div class="group group--inset">
-      ${rows || leer({ symbol: I.sicherung, titel: tr('Noch keine Sicherung.'), text: esc(tr('Die erste legt Bobcine in der Nacht an — oder jetzt gleich mit „Jetzt sichern“.')) })}
+      ${rows || leer({ symbol: I.sicherung, titel: tr('Noch keine Sicherung'), text: esc(tr('Die erste legt Bobcine in der Nacht an — oder jetzt gleich mit „Jetzt sichern“.')) })}
       <button class="btn row" style="width:100%;justify-content:flex-start;min-height:48px" data-sichern>
         <span class="t-body" style="color:var(--text-blau)">${tr('Jetzt sichern')}</span></button>
     </div></section>
@@ -7025,7 +7025,7 @@ function viewSessions() {
   return shell(`<div class="wrap wrap--flat wrap--verwaltung">
     ${ohead(tr('Aktive Wiedergaben'), tr('{n} laufen · Last {last} — beenden, wenn der Server zu viel rechnet', { n: (d.sessions || []).length, last: ({ gering: tr('gering'), mittel: tr('mittel'), hoch: tr('hoch') })[d.load?.last] || tr('gering') }))}
     <section style="margin-top:28px"><div class="group group--inset">
-      ${rows || leer({ symbol: I.wiedergabe, titel: tr('Gerade läuft nichts.'), text: esc(tr('Sobald jemand schaut, steht die Wiedergabe hier.')) })}</div></section>
+      ${rows || leer({ symbol: I.wiedergabe, titel: tr('Gerade läuft nichts'), text: esc(tr('Sobald jemand schaut, steht die Wiedergabe hier.')) })}</div></section>
     <p class="t-sub c-2" style="margin:16px 2px 0;display:flex;align-items:flex-start;gap:8px;max-width:760px">
       ${svg(I.lock, 14, 2.2)}<span>${esc(d.note || '')}</span></p>
     <div style="height:40px"></div></div>`);
