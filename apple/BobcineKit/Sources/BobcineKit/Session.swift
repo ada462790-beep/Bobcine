@@ -302,7 +302,7 @@ public final class Session {
         await client.setBaseURL(url)
         await client.pinnen(abdruck)
         do {
-            let hello = try await client.hello()
+            let hello = try await mitGeduldImHeimnetz(url) { [client] in try await client.hello() }
             var eintrag = vorhanden ?? ServerEintrag(
                 name: ServerEintrag.vorschlag(fuer: url, name: hello.name), adresse: url)
             eintrag.fingerabdruck = abdruck
@@ -315,8 +315,49 @@ public final class Session {
         } catch {
             // Das Getippte bleibt im Feld stehen.
             adressVorschlag = address
-            stage = .needsServer(Self.text(error))
+            var text = Self.text(error)
+            #if os(iOS) || os(macOS)
+            if case .unreachable? = error as? BobcineError, Self.imHeimnetz(url) {
+                text += "\n" + String(localized: "Hat das Gerät gefragt, ob Bobcine im lokalen Netzwerk suchen darf? Dann braucht es „Erlauben“ — nachträglich in den Einstellungen unter Datenschutz & Sicherheit › Lokales Netzwerk.", bundle: .bobcineKit, locale: .bobcine)
+            }
+            #endif
+            stage = .needsServer(text)
         }
+    }
+
+    /// Die erste Verbindung ins Heimnetz lässt iPhone, iPad und Mac fragen,
+    /// ob Bobcine dort suchen darf — und bis die Frage beantwortet ist,
+    /// lehnt das System jede Verbindung sofort ab. Darum: Scheitert ein
+    /// Versuch zu einer Adresse im Heimnetz gleich, noch ein paar Mal
+    /// nachfassen, statt „nicht erreichbar" zu melden, während die Frage
+    /// noch auf dem Bildschirm steht. Ein Server, der wirklich fehlt, meldet
+    /// sich so höchstens zwölf Sekunden später.
+    private func mitGeduldImHeimnetz<T>(_ url: URL, _ versuch: () async throws -> T) async throws -> T {
+        #if os(iOS) || os(macOS)
+        guard Self.imHeimnetz(url) else { return try await versuch() }
+        var uebrig = 6
+        while true {
+            let beginn = Date()
+            do {
+                return try await versuch()
+            } catch {
+                guard case .unreachable? = error as? BobcineError, uebrig > 0,
+                      Date().timeIntervalSince(beginn) < 1.5, !Task.isCancelled else { throw error }
+                uebrig -= 1
+                try await Task.sleep(for: .seconds(2))
+            }
+        }
+        #else
+        return try await versuch()
+        #endif
+    }
+
+    /// Eine Adresse im Heimnetz: private IPv4, „….local" oder ein Name ohne Punkt.
+    nonisolated static func imHeimnetz(_ url: URL) -> Bool {
+        guard let host = url.host?.lowercased(), !host.isEmpty else { return false }
+        if CastAdresse.istIPv4(host) { return CastAdresse.imHeimnetz(host) }
+        if host.hasPrefix("fe80:") || host.hasPrefix("fd") || host.hasPrefix("fc") { return host.contains(":") }
+        return host.hasSuffix(".local") || !host.contains(".")
     }
 
     // MARK: - Mehrere Server

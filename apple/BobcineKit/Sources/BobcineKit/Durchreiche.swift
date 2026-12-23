@@ -164,7 +164,7 @@ public final class Durchreiche: @unchecked Sendable {
               teile[1].hasPrefix("/"), !teile[1].hasPrefix("//"),
               let ziel = URL(string: ursprung + teile[1])
         else {
-            return antwortOhneInhalt(verbindung, "400 Bad Request")
+            return antwortOhneInhalt(verbindung, "400 Bad Request")  // sprache: fest (HTTP)
         }
         var anfrage = URLRequest(url: ziel)
         anfrage.httpMethod = String(teile[0])
@@ -197,7 +197,7 @@ public final class Durchreiche: @unchecked Sendable {
     }
 
     private func antwortOhneInhalt(_ verbindung: NWConnection, _ status: String) {
-        let text = "HTTP/1.1 \(status)\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+        let text = "HTTP/1.1 \(status)\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"  // sprache: fest (HTTP)
         verbindung.send(content: Data(text.utf8), contentContext: .finalMessage, isComplete: true,
                         completion: .contentProcessed { _ in verbindung.cancel() })
     }
@@ -207,8 +207,8 @@ public final class Durchreiche: @unchecked Sendable {
     fileprivate func kopf(_ task: URLSessionTask, _ antwort: URLResponse) {
         guard let auftrag = auftraege[task.taskIdentifier], let http = antwort as? HTTPURLResponse else { return }
         // Der Grund hinter der Zahl ist nur Beiwerk; AVPlayer liest die Zahl.
-        let grund = [200: "OK", 206: "Partial Content", 304: "Not Modified", 401: "Unauthorized",
-                     403: "Forbidden", 404: "Not Found", 416: "Range Not Satisfiable"][http.statusCode] ?? "Status"
+        let grund = [200: "OK", 206: "Partial Content", 304: "Not Modified", 401: "Unauthorized",  // sprache: fest (HTTP)
+                     403: "Forbidden", 404: "Not Found", 416: "Range Not Satisfiable"][http.statusCode] ?? "Status"  // sprache: fest (HTTP)
         var text = "HTTP/1.1 \(http.statusCode) \(grund)\r\n"
         let gepackt = http.value(forHTTPHeaderField: "Content-Encoding").map { $0.lowercased() != "identity" } ?? false
         for name in ["Content-Type", "Content-Length", "Content-Range", "Accept-Ranges",
@@ -216,7 +216,7 @@ public final class Durchreiche: @unchecked Sendable {
             if gepackt && name == "Content-Length" { continue }
             if let wert = http.value(forHTTPHeaderField: name) { text += "\(name): \(wert)\r\n" }
         }
-        text += "Connection: close\r\n\r\n"
+        text += "Connection: close\r\n\r\n"  // sprache: fest (HTTP)
         auftrag.kopfGesendet = true
         senden(auftrag, Data(text.utf8))
     }
@@ -233,7 +233,7 @@ public final class Durchreiche: @unchecked Sendable {
     fileprivate func ende(_ task: URLSessionTask, _ fehler: (any Error)?) {
         guard let auftrag = auftraege.removeValue(forKey: task.taskIdentifier) else { return }
         if !auftrag.kopfGesendet {
-            return antwortOhneInhalt(auftrag.verbindung, "502 Bad Gateway")
+            return antwortOhneInhalt(auftrag.verbindung, "502 Bad Gateway")  // sprache: fest (HTTP)
         }
         let verbindung = auftrag.verbindung
         if fehler != nil {

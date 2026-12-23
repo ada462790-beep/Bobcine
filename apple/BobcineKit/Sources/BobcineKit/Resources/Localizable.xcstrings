@@ -8942,6 +8942,34 @@
           }
         }
       }
+    },
+    "Hat das Gerät gefragt, ob Bobcine im lokalen Netzwerk suchen darf? Dann braucht es „Erlauben“ — nachträglich in den Einstellungen unter Datenschutz & Sicherheit › Lokales Netzwerk." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hat das Gerät gefragt, ob Bobcine im lokalen Netzwerk suchen darf? Dann braucht es „Erlauben“ — nachträglich in den Einstellungen unter Datenschutz & Sicherheit › Lokales Netzwerk."
+          }
+        },
+        "de-AT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hat das Gerät gefragt, ob Bobcine im lokalen Netzwerk suchen darf? Dann braucht es „Erlauben“ — nachträglich in den Einstellungen unter Datenschutz & Sicherheit › Lokales Netzwerk."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Did the device ask whether Bobcine may look for devices on your local network? It needs “Allow” — you can change it later in Settings under Privacy & Security › Local Network."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Did the device ask whether Bobcine may look for devices on your local network? It needs ‘Allow’ — you can change it later in Settings under Privacy & Security › Local Network."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"
