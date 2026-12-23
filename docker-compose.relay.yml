@@ -31,6 +31,14 @@ services:
     #   dockerfile: server/Dockerfile.relay
     container_name: bobcine-relay
     restart: unless-stopped
+    # Der Vermittler braucht keine besonderen Rechte: Er läuft ohne root
+    # (Benutzer 65532), hört auf Ports über 1024 und schreibt nur in
+    # /daten. Alles andere bleibt zu.
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
     ports:
       # Hier kommen die Besucher an. Diese Adresse gibst du weiter.
       - "8443:8443"

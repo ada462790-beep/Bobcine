@@ -79,7 +79,7 @@ bobcine-vX-synology-<bauart>.spk   (tar, unkomprimiert)
 ├── PACKAGE_ICON.PNG        64×64 (DSM 7), PACKAGE_ICON_256.PNG
 ├── WIZARD_UIFILES/         Hinweise beim Installieren und Deinstallieren (de/en)
 ├── conf/privilege          run-as: package, Benutzer „bobcine"
-├── conf/resource           port-config → ui/bobcine.sc (Firewall: 8097, 8920/tcp)
+├── conf/resource           port-config → ui/bobcine.sc (Firewall: 8097, 8920/tcp; port_forward="no": DSM bietet die Ports nicht zur Freigabe im Router an — für unterwegs gibt es den Vermittler)
 ├── scripts/                start-stop-status, preinst … postupgrade
 └── package.tgz             → /var/packages/bobcine/target
     ├── bin/bobcine         statisch (musl)

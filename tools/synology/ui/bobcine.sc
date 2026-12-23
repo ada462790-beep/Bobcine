@@ -1,5 +1,5 @@
 [bobcine]
 title="Bobcine"
 desc="Bobcine"
-port_forward="yes"
+port_forward="no"
 dst.ports="8097,8920/tcp"

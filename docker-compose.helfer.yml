@@ -43,6 +43,9 @@ services:
     # Beim Stoppen gibt der Helfer einen laufenden Auftrag an den Server
     # zurück (sonst merkt der es erst nach zwei Minuten).
     stop_grace_period: 30s
+    # Kein Prozess im Container kann sich später mehr Rechte holen.
+    security_opt:
+      - no-new-privileges:true
     environment:
       - BOBCINE_ROLE=helfer
       # Adresse des Bobcine-Servers, so wie du sie im Browser aufrufst.

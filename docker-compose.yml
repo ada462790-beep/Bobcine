@@ -69,6 +69,11 @@ services:
     # Ein kleiner Init-Prozess räumt beendete FFmpeg-Prozesse ab, damit im
     # Container keine „Zombies" liegen bleiben.
     init: true
+    # Kein Prozess im Container kann sich später mehr Rechte holen (etwa
+    # über ein setuid-Programm). Das Startskript gibt root ab, bevor
+    # Bobcine läuft; danach geht es nie mehr zurück.
+    security_opt:
+      - no-new-privileges:true
     # Bobcine läuft im Netz des NAS, nicht in einem eigenen Container-Netz.
     # Nur so sieht es die echten Adressen der Geräte und weiss, wer zu
     # Hause ist (Profilauswahl, Übernahme aus Emby, keine Qualitätsgrenze

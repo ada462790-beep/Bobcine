@@ -26,6 +26,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
+	"unicode"
 
 	_ "github.com/mattn/go-sqlite3"
 )
@@ -1089,8 +1090,30 @@ func (s *Store) Log(ctx context.Context, level, area, message string) {
 	// Das Protokoll ändert nichts, was eine Seite zeigt (Stand).
 	_, _ = s.db.ExecContext(OhneStand(ctx),
 		`INSERT INTO log_line (at, level, area, message) VALUES (?, ?, ?, ?)`,
-		at, level, area, message)
+		at, level, area, logZeile(message))
 }
+
+// logZeile macht aus einem Text genau eine Zeile: Steuerzeichen (Zeilen-
+// umbrüche, Wagenrücklauf, Tabulator, Escape-Folgen) werden zu Leerzeichen.
+// In Meldungen landen Namen von Gruppen, Bibliotheken und Dateien — ein
+// Name mit Zeilenumbruch hätte sonst im heruntergeladenen Protokoll eine
+// erfundene Zeile vortäuschen können.
+func logZeile(s string) string {
+	if !strings.ContainsFunc(s, unicode.IsControl) {
+		return s
+	}
+	return strings.Map(func(r rune) rune {
+		if unicode.IsControl(r) {
+			return ' '
+		}
+		return r
+	}, s)
+}
+
+// logHoechstens: so viele Zeilen gibt RecentLog höchstens auf einmal
+// (Protokoll herunterladen fragt nach allen; mehr hält das Protokoll in
+// 14 Tagen kaum).
+const logHoechstens = 100_000
 
 func (s *Store) RecentLog(ctx context.Context, level string, limit int) ([]LogLine, error) {
 	s.stoerungenAbschliessen(ctx)
@@ -1100,8 +1123,11 @@ func (s *Store) RecentLog(ctx context.Context, level string, limit int) ([]LogLi
 		q += ` WHERE level = ?`
 		args = append(args, level)
 	}
+	if limit <= 0 {
+		limit = 200
+	}
 	q += ` ORDER BY at DESC LIMIT ?`
-	args = append(args, limit)
+	args = append(args, min(limit, logHoechstens))
 
 	rows, err := s.db.QueryContext(ctx, q, args...)
 	if err != nil {
