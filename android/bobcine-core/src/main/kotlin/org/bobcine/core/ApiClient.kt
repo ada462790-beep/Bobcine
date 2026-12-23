@@ -806,6 +806,20 @@ class ApiClient(
     fun signOutEverywhere() { send("POST", "/me/sign-out-everywhere") }
 
     /**
+     * Das eigene Konto löschen, mit allem, was dazugehört. [code] ist PIN
+     * oder Passwort des Profils; ein Profil ohne Schutz schickt stattdessen
+     * [bestaetigen] („LÖSCHEN" oder „DELETE"). POST statt DELETE, weil
+     * HttpURLConnection bei DELETE keinen Rumpf schickt. Der Server lehnt
+     * den Besitzer (409 „besitzer"), Kinderprofile (403 „kinderprofil")
+     * und die letzte Person mit Vollzugriff ab; eine falsche PIN ist 403
+     * „falsch", zu viele Versuche 429. Danach gilt das Token nicht mehr.
+     */
+    fun kontoLoeschen(code: String, bestaetigen: String) {
+        val body = if (code.isNotEmpty()) JsonWriter.obj("code" to code) else JsonWriter.obj("bestaetigen" to bestaetigen)
+        send("POST", "/me/loeschen", body = body)
+    }
+
+    /**
      * Was gerade im eigenen Profil läuft, auf welchem Gerät — damit man einen
      * vergessenen Fernseher selbst beenden kann. Nur die eigenen.
      */

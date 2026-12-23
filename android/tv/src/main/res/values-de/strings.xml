@@ -282,4 +282,16 @@
     <string name="aus_weiterschauen_entfernen">Aus „Weiterschauen“ entfernen</string>
     <string name="aus_weiterschauen_entfernt">„%1$s“ aus „Weiterschauen“ entfernt</string>
     <string name="rueckgaengig">Rückgängig</string>
+    <string name="konto">Konto</string>
+    <string name="konto_loeschen">Konto löschen</string>
+    <string name="konto_loeschen_frage">Konto löschen?</string>
+    <string name="konto_loeschen_text">Dein Profil verschwindet von allen Geräten, samt Verlauf, Merkliste, Favoriten, Bewertungen und eigenen Listen. Was du in geteilte Listen anderer gelegt hast, bleibt dort.</string>
+    <string name="konto_loeschen_unumkehrbar">Das lässt sich nicht rückgängig machen.</string>
+    <string name="konto_loeschen_hinweis">Löscht dein Profil auf diesem Server – mit Verlauf, Merkliste, Bewertungen und eigenen Listen.</string>
+    <string name="konto_loeschen_besitzer">Das Konto des Besitzers gehört zum Server und lässt sich nicht löschen. Wer Bobcine nicht mehr betreiben will, entfernt den Server samt Datenordner.</string>
+    <string name="konto_loeschen_kind">Ein Kinderprofil entfernt die Verwaltung.</string>
+    <string name="zur_bestaetigung_pin">Zur Bestätigung deine PIN</string>
+    <string name="zur_bestaetigung_passwort">Zur Bestätigung dein Passwort</string>
+    <string name="zur_bestaetigung_wort">Zur Bestätigung „%1$s“ eingeben</string>
+    <string name="loeschen_wort">LÖSCHEN</string>
 </resources>

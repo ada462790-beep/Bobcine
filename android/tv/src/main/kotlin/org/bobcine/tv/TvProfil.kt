@@ -74,6 +74,7 @@ internal fun TvProfil(
     var sprachwahl by remember { mutableStateOf<String?>(null) }
     var verlaufFrage by remember { mutableStateOf(false) }
     var ueberallFrage by remember { mutableStateOf(false) }
+    var kontoLoeschenOffen by remember { mutableStateOf(false) }
     var hinweis by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
     val ctx = androidx.compose.ui.platform.LocalContext.current
@@ -287,6 +288,18 @@ internal fun TvProfil(
         }
         item { TvEinstellung(tx(R.string.ueberall_abmelden_2), farbe = Tv.bad) { ueberallFrage = true } }
 
+        // Das eigene Konto löschen. Der Besitzer und Kinderprofile sehen die
+        // Zeile gedämpft und ohne Aktion, mit dem Grund darunter — der
+        // Server lehnt beides ohnehin ab.
+        item { TvGruppe(tx(R.string.konto)) }
+        if (a.isOwner || a.isKid) {
+            item { TvEinstellung(tx(R.string.konto_loeschen), farbe = Tv.label3) }
+            item { TvFuss(if (a.isOwner) tx(R.string.konto_loeschen_besitzer) else tx(R.string.konto_loeschen_kind)) }
+        } else {
+            item { TvEinstellung(tx(R.string.konto_loeschen), farbe = Tv.bad) { kontoLoeschenOffen = true } }
+            item { TvFuss(tx(R.string.konto_loeschen_hinweis)) }
+        }
+
         item { TvGruppe(tx(R.string.server)) }
         item { TvEinstellung(tx(R.string.server_wechseln), wert = info.serverName ?: "") { onServerWechseln() } }
         item { TvFuss(tx(R.string.mehrere_server_wechseln_geht_ohne)) }
@@ -372,6 +385,12 @@ internal fun TvProfil(
                 }
             }
         }
+    }
+
+    if (kontoLoeschenOffen) {
+        TvKontoLoeschenDialog(client, a.lockKind,
+            onFertig = { kontoLoeschenOffen = false; onAbmelden() },
+            onAbbrechen = { kontoLoeschenOffen = false })
     }
 
     if (ueberallFrage) {
@@ -662,6 +681,77 @@ private fun TvSperreDialog(client: ApiClient, bisher: String, onFehlt: () -> Uni
                 }
             }
             TvButton(tx(R.string.abbrechen)) { onAbbrechen() }
+        }
+    }
+}
+
+/**
+ * Das eigene Konto löschen: PIN oder Passwort, ohne Schutz das Wort
+ * „LÖSCHEN". Der Fokus steht zuerst im Feld; „Abbrechen" geht immer. Ist
+ * es gelöscht, meldet [onFertig] ab — das Token gilt nicht mehr.
+ */
+@Composable
+private fun TvKontoLoeschenDialog(client: ApiClient, art: String, onFertig: () -> Unit, onAbbrechen: () -> Unit) {
+    val wort = tx(R.string.loeschen_wort)
+    val allgemein = tx(R.string.das_hat_nicht_geklappt)
+    var eingabe by remember { mutableStateOf("") }
+    var fehler by remember { mutableStateOf<String?>(null) }
+    var sendet by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    val anfang = remember { FocusRequester() }
+    LaunchedEffect(Unit) { kotlinx.coroutines.delay(100); runCatching { anfang.requestFocus() } }
+
+    TvDialogRahmen(onDismiss = { if (!sendet) onAbbrechen() }) {
+        Text(tx(R.string.konto_loeschen_frage), fontSize = 28.sp, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(10.dp))
+        Text(tx(R.string.konto_loeschen_text), color = Tv.label2, fontSize = 17.sp)
+        Spacer(Modifier.height(8.dp))
+        Text(tx(R.string.konto_loeschen_unumkehrbar), color = Tv.bad, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+        Spacer(Modifier.height(16.dp))
+        androidx.compose.material3.OutlinedTextField(
+            value = eingabe, onValueChange = { eingabe = it; fehler = null }, singleLine = true,
+            visualTransformation = if (art == "none") androidx.compose.ui.text.input.VisualTransformation.None
+                else androidx.compose.ui.text.input.PasswordVisualTransformation(),
+            keyboardOptions = if (art == "none") androidx.compose.foundation.text.KeyboardOptions(
+                    capitalization = androidx.compose.ui.text.input.KeyboardCapitalization.Characters,
+                    autoCorrectEnabled = false)
+                else TvTastatur.GEHEIM,
+            placeholder = {
+                Text(when (art) {
+                    "pin" -> tx(R.string.zur_bestaetigung_pin)
+                    "password" -> tx(R.string.zur_bestaetigung_passwort)
+                    else -> tx(R.string.zur_bestaetigung_wort, wort)
+                })
+            },
+            modifier = Modifier.width(420.dp).focusRequester(anfang))
+        fehler?.let {
+            Spacer(Modifier.height(12.dp))
+            Text(it, color = Tv.bad, fontSize = 16.sp)
+        }
+        Spacer(Modifier.height(20.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+            TvButton(tx(R.string.abbrechen)) { if (!sendet) onAbbrechen() }
+            TvButton(if (sendet) tx(R.string.einen_moment) else tx(R.string.konto_loeschen)) {
+                if (sendet || eingabe.isBlank()) return@TvButton
+                sendet = true
+                scope.launch {
+                    try {
+                        withContext(Dispatchers.IO) {
+                            if (art == "none") client.kontoLoeschen("", eingabe) else client.kontoLoeschen(eingabe, "")
+                        }
+                        // Das Token gilt nicht mehr: vergessen, bevor das
+                        // Abmelden es dem Server noch einmal zeigt.
+                        client.signOut()
+                        onFertig()
+                    } catch (e: BobcineException) {
+                        // Der Server sagt in der Sprache des Profils, was
+                        // nicht stimmt (falsche PIN, zu viele Versuche).
+                        fehler = e.message ?: allgemein
+                        eingabe = ""
+                    }
+                    sendet = false
+                }
+            }
         }
     }
 }

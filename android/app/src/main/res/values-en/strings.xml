@@ -334,4 +334,16 @@
     <string name="in_der_mediathek">In your library</string>
     <string name="laut_tmdb_nicht_in_mediathek">According to TMDb — not in your library</string>
     <string name="weitere_filme_und_serien">More movies and shows</string>
+    <string name="konto">Account</string>
+    <string name="konto_loeschen">Delete Account</string>
+    <string name="konto_loeschen_frage">Delete Account?</string>
+    <string name="konto_loeschen_text">Your profile disappears from all devices, along with your history, watchlist, favorites, ratings and your own lists. Anything you added to other people’s shared lists stays there.</string>
+    <string name="konto_loeschen_unumkehrbar">This can’t be undone.</string>
+    <string name="konto_loeschen_hinweis">Deletes your profile on this server – with your history, watchlist, ratings and your own lists.</string>
+    <string name="konto_loeschen_besitzer">The owner’s account belongs to the server and can’t be deleted. If you no longer want to run Bobcine, remove the server together with its data folder.</string>
+    <string name="konto_loeschen_kind">A kids profile can only be removed by an admin.</string>
+    <string name="zur_bestaetigung_pin">Your PIN, to confirm</string>
+    <string name="zur_bestaetigung_passwort">Your password, to confirm</string>
+    <string name="zur_bestaetigung_wort">Type “%1$s” to confirm</string>
+    <string name="loeschen_wort">DELETE</string>
 </resources>

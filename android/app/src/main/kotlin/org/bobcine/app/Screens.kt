@@ -769,6 +769,7 @@ fun ProfileScreen(
     val stand by model.avatarStand.collectAsStateWithLifecycle()
     var confirmClear by remember { mutableStateOf(false) }
     var ueberallAbmelden by remember { mutableStateOf(false) }
+    var kontoLoeschen by remember { mutableStateOf(false) }
     var sprachwahl by remember { mutableStateOf<String?>(null) }
     // Die eigenen Geräte — nur die eigenen; was andere angemeldet haben,
     // gibt der Server nicht heraus.
@@ -1023,6 +1024,21 @@ fun ProfileScreen(
             Spacer(Modifier.height(26.dp))
         }
 
+        // Das eigene Konto löschen (KontoLoeschen.kt). Der Besitzer und
+        // Kinderprofile sehen die Zeile ausgegraut, mit dem Grund darunter.
+        item {
+            SettingGroup(tx(R.string.konto))
+            val gesperrt = kontoLoeschenGesperrt(me.account)
+            ListItem(
+                headlineContent = {
+                    Text(tx(R.string.konto_loeschen), color = if (gesperrt) Bobcine.label3 else Bobcine.bad)
+                },
+                colors = ListItemDefaults.colors(containerColor = Bobcine.background),
+                modifier = if (gesperrt) Modifier else Modifier.clickableRow { kontoLoeschen = true })
+            Text(kontoLoeschenHinweis(me.account), color = Bobcine.label3, fontSize = 12.sp,
+                 modifier = Modifier.padding(top = 6.dp, bottom = 22.dp))
+        }
+
         // Mehrere Server: wechseln, ohne sich abzumelden — wie bei Emby.
         item {
             SettingGroup(tx(R.string.server))
@@ -1114,6 +1130,10 @@ fun ProfileScreen(
                 TextButton(onClick = { ueberallAbmelden = false }) { Text(tx(R.string.abbrechen)) }
             },
             containerColor = Color(0xFF16161A))
+    }
+
+    if (kontoLoeschen) {
+        KontoLoeschenDialog(model, me.account, onDismiss = { kontoLoeschen = false })
     }
 
     sprachwahl?.let { key ->

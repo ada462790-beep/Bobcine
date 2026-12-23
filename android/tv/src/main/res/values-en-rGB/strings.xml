@@ -33,4 +33,6 @@
     <string name="wv_film">Film</string>
     <string name="wv_serie">Programme</string>
     <string name="aus_weiterschauen_entfernt">Removed ‘%1$s’ from Continue Watching</string>
+    <string name="konto_loeschen_text">Your profile disappears from all devices, along with your history, watchlist, favourites, ratings and your own lists. Anything you added to other people’s shared lists stays there.</string>
+    <string name="zur_bestaetigung_wort">Type ‘%1$s’ to confirm</string>
 </resources>
