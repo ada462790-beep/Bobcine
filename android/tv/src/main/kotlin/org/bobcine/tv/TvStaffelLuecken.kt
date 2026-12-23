@@ -83,8 +83,11 @@ internal fun TvStaffelFehltInfo(
             Text(f.satz, color = Tv.label3, fontSize = 17.sp)
             Spacer(Modifier.height(18.dp))
             when {
-                wunsch != null -> Text("✓ " + wunsch.text, color = Tv.good, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
-                f.erschienen -> TvButton(Texte.t(Tx.WUENSCHEN)) { if (!laeuft) onWuenschen() }
+                // Fokussierbar: Stand der Fokus auf „Wünschen", verschwände
+                // er sonst mit dem Knopf — und die Fernbedienung zeigte
+                // nirgends mehr hin.
+                wunsch != null -> TvStand("✓ " + wunsch.text)
+                f.erschienen -> TvButton(Texte.t(Tx.WUENSCHEN) + if (laeuft) " …" else "") { if (!laeuft) onWuenschen() }
             }
             meldung?.let { Spacer(Modifier.height(8.dp)); Text(it, color = Tv.label2, fontSize = 16.sp) }
         }
@@ -133,7 +136,9 @@ internal fun TvFehlendeFolgeKarte(
         when {
             wunsch != null -> Text("✓ " + wunsch.text, color = Tv.good, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
                                    maxLines = 1, overflow = TextOverflow.Ellipsis)
-            wuenschbar -> Text("+ " + Texte.t(Tx.WUENSCHEN), color = if (fokussiert) Color.White else Tv.label2,
+            // Während der Wunsch unterwegs ist: „Wünschen …" statt nichts.
+            wuenschbar -> Text(if (laeuft) Texte.t(Tx.WUENSCHEN) + " …" else "+ " + Texte.t(Tx.WUENSCHEN),
+                               color = if (fokussiert && !laeuft) Color.White else Tv.label2,
                                fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
         }
         meldung?.let { Text(it, color = Tv.label2, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis) }
@@ -164,5 +169,27 @@ internal fun TvStaffelVorschlagZeile(titel: String, zusatz: String?, marke: Stri
             Text(it, color = Tv.label2, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
                  modifier = Modifier.clip(CircleShape).background(Color(0x3D787880)).padding(horizontal = 14.dp, vertical = 5.dp))
         }
+    }
+}
+
+/**
+ * Ein Stand, wo vorher ein Knopf war („✓ Gewünscht", „Schon alles
+ * gewünscht"): fokussierbar und mit sichtbarem Fokus, aber ohne Aktion.
+ * So bleibt der Fokus stehen, wenn der Knopf unter ihm zum Stand wird.
+ */
+@Composable
+internal fun TvStand(text: String) {
+    var fokussiert by remember { mutableStateOf(false) }
+    Box(
+        Modifier
+            .onFocusChanged { fokussiert = it.isFocused }
+            .focusable()
+            .clip(RoundedCornerShape(28.dp))
+            .background(if (fokussiert) Color(0x33FFFFFF) else Color.Transparent)
+            .border(if (fokussiert) 2.dp else 0.dp, if (fokussiert) Color.White else Color.Transparent,
+                    RoundedCornerShape(28.dp))
+            .padding(horizontal = 28.dp, vertical = 12.dp),
+    ) {
+        Text(text, color = Tv.good, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
     }
 }

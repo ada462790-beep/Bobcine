@@ -648,7 +648,14 @@ private fun Wiedergabe(
         // geschlossen, blieb ein Player übrig, den niemand mehr freigab.
         // LaunchedEffect läuft ohnehin auf dem Hauptfaden.
         player = ExoPlayer.Builder(context)
-            .setMediaSourceFactory(abspielQuelle(context, model.client)).build().apply {
+            .setMediaSourceFactory(abspielQuelle(context, model.client))
+            // Tonfokus: ein Anruf oder eine andere App, die spielt,
+            // hält den Film an (und gibt ihn danach wieder frei);
+            // Kopfhörer abgezogen: anhalten statt laut weiter.
+            .setAudioAttributes(androidx.media3.common.AudioAttributes.Builder()
+                .setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(),
+                /* handleAudioFocus = */ true)
+            .setHandleAudioBecomingNoisy(true).build().apply {
                 addListener(object : Player.Listener {
                     override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
                         // 410 nach langer Pause: Der Server hat die

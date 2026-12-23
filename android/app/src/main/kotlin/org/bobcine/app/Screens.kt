@@ -509,7 +509,10 @@ fun DetailScreen(
                     Column(Modifier.padding(horizontal = 8.dp)) {
                         if (nochOffen) {
                             TextButton(onClick = { fehlendeWuenschen() }, enabled = !fehlendeLaeuft) {
-                                Text(Texte.t(Tx.FEHLENDE_FOLGEN_WUENSCHEN), color = Bobcine.label2)
+                                // Unterwegs: „…" und blasser — die eigene Farbe
+                                // übergeht sonst das Ausgrauen des Knopfs.
+                                Text(Texte.t(Tx.FEHLENDE_FOLGEN_WUENSCHEN) + if (fehlendeLaeuft) " …" else "",
+                                     color = if (fehlendeLaeuft) Bobcine.label3 else Bobcine.label2)
                             }
                         }
                         fehlendeMeldung?.let {

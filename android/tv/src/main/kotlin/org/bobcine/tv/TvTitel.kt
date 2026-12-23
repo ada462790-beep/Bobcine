@@ -553,7 +553,13 @@ internal fun TvTitel(
                             Row(verticalAlignment = Alignment.CenterVertically,
                                 modifier = Modifier.padding(vertical = 6.dp)) {
                                 if (nochOffen) {
-                                    TvButton(Texte.t(Tx.FEHLENDE_FOLGEN_WUENSCHEN)) { fehlendeWuenschen(d) }
+                                    TvButton(Texte.t(Tx.FEHLENDE_FOLGEN_WUENSCHEN) + if (fehlendeLaeuft) " …" else "") {
+                                        if (!fehlendeLaeuft) fehlendeWuenschen(d)
+                                    }
+                                    Spacer(Modifier.width(18.dp))
+                                } else {
+                                    // Erledigt: der Knopf wird zum Stand und hält den Fokus.
+                                    TvStand("✓ " + Texte.t(Tx.SCHON_ALLES_GEWUENSCHT))
                                     Spacer(Modifier.width(18.dp))
                                 }
                                 fehlendeMeldung?.let { Text(it, color = Tv.label2, fontSize = 16.sp) }

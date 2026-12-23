@@ -642,7 +642,14 @@ private fun TvWiedergabe(
             if (dauer > 0 && ab > dauer - 5) ab = 0.0
 
             player = ExoPlayer.Builder(context)
-                .setMediaSourceFactory(abspielQuelle(context, client)).build().apply {
+                .setMediaSourceFactory(abspielQuelle(context, client))
+                // Tonfokus: ein Anruf oder eine andere App, die spielt,
+                // hält den Film an (und gibt ihn danach wieder frei);
+                // Kopfhörer abgezogen: anhalten statt laut weiter.
+                .setAudioAttributes(androidx.media3.common.AudioAttributes.Builder()
+                    .setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(),
+                    /* handleAudioFocus = */ true)
+                .setHandleAudioBecomingNoisy(true).build().apply {
                 addListener(object : Player.Listener {
                     override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
                         // 410 nach langer Pause: die Umwandlung wurde
@@ -987,6 +994,14 @@ private fun TvWiedergabe(
                 factory = { ctx ->
                     BobcinePlayerView(ctx, hoch = { zurLeiste() }).apply {
                         this.player = p
+                        // Solange der Film läuft, kein Bildschirmschoner:
+                        // PlayerView tut das nicht von selbst, und auf Fire TV
+                        // kommt er nach fünf Minuten ohne Taste — dann hielt
+                        // der Film an (ON_STOP unten). Angehalten darf er kommen.
+                        keepScreenOn = p.isPlaying
+                        p.addListener(object : Player.Listener {
+                            override fun onIsPlayingChanged(isPlaying: Boolean) { keepScreenOn = isPlaying }
+                        })
                         useController = true
                         setShowSubtitleButton(false)
                         controllerShowTimeoutMs = 3500
