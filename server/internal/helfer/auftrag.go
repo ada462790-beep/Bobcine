@@ -342,6 +342,9 @@ func (l *lauf) ablauf(ctx context.Context, dir string) error {
 	if a.Ziel != helferapi.CodecHEVC && a.Ziel != helferapi.CodecH264 {
 		return &auftragFehler{text: "Ziel-Codec „" + a.Ziel + "“ kennt dieser Helfer nicht"}
 	}
+	if err := spurplanPruefen(a); err != nil {
+		return err
+	}
 	bildIndex := -1
 	for _, s := range a.Spuren {
 		if s.Art == "video" {
@@ -759,3 +762,52 @@ func (l *lauf) hochladen(ctx context.Context, pfad string, gesamt int64) error {
 	}
 	return nil
 }
+
+// spurplanPruefen: Was vom Server kommt, landet als Argumente bei FFmpeg.
+// Der Helfer traut ihm darum nur halb: nur bekannte Spurarten, Nummern im
+// üblichen Rahmen und jede nur einmal, beim Wandeln nur die Codecs, die
+// der Server je verlangt (srt, flac), wenige Bildspuren und eine
+// Qualitätsstufe von 0 bis 5. Ein Wert wie „-filter_complex" oder ein
+// fremder Kodierer kommt so gar nicht erst bis zu FFmpeg.
+func spurplanPruefen(a *helferapi.Auftrag) error {
+	if len(a.Spuren) == 0 || len(a.Spuren) > maxSpuren {
+		return &auftragFehler{text: fmt.Sprintf("Der Spurplan hat %d Spuren", len(a.Spuren))}
+	}
+	if a.Qualitaet < 0 || a.Qualitaet > 5 {
+		return &auftragFehler{text: fmt.Sprintf("Unbekannte Qualitätsstufe %d", a.Qualitaet)}
+	}
+	gesehen := make(map[int]bool, len(a.Spuren))
+	bilder := 0
+	for _, s := range a.Spuren {
+		if s.Index < 0 || s.Index >= maxSpurIndex || gesehen[s.Index] {
+			return &auftragFehler{text: fmt.Sprintf("Spur %d im Spurplan ist ungültig", s.Index)}
+		}
+		gesehen[s.Index] = true
+		switch s.Art {
+		case "video":
+			bilder++
+			if s.Neu != "" {
+				return &auftragFehler{text: "Die Bildspur hat eine Angabe zum Wandeln"}
+			}
+		case "audio", "subtitle", "attachment":
+		default:
+			return &auftragFehler{text: "Unbekannte Spurart im Spurplan"}
+		}
+		switch s.Neu {
+		case "", "srt", "flac":
+		default:
+			return &auftragFehler{text: "Unbekannter Codec zum Wandeln im Spurplan"}
+		}
+	}
+	if bilder == 0 || bilder > maxBildspuren {
+		return &auftragFehler{text: fmt.Sprintf("Der Spurplan hat %d Bildspuren", bilder)}
+	}
+	return nil
+}
+
+// Grenzen für den Spurplan: So viele Spuren hat keine echte Datei.
+const (
+	maxSpuren     = 256
+	maxSpurIndex  = 4096
+	maxBildspuren = 8
+)
