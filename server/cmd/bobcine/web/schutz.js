@@ -205,6 +205,55 @@ export function schutzDialog({ titel, hinweis = '', warnung = '', mitAlt = false
   });
 }
 
+/* Das eigene Konto löschen. Fragt PIN oder Passwort — ein Profil ohne
+   Schutz tippt stattdessen das Wort „LÖSCHEN" (englisch „DELETE"; der
+   Server nimmt beide). Roter Knopf, der Fokus steht im Feld, Abbrechen
+   geht immer.
+ *   art:    womit das Profil geschützt ist (pin | password | none)
+ *   senden(code, wort) → Promise; wirft einen Fehler, bleibt der Dialog
+ *   offen und zeigt die Meldung. Gibt true zurück, wenn gelöscht. */
+export function kontoLoeschenDialog({ art = 'none', senden }) {
+  return new Promise(fertig => {
+    const d = dialogRahmen('konto-loeschen-t');
+    d.setAttribute('role', 'alertdialog');
+    const wort = tr('LÖSCHEN');
+    let geloescht = false;
+    const zeichnen = fehler => {
+      d.innerHTML = `<form method="dialog" style="display:flex;flex-direction:column;gap:12px">
+        <div id="konto-loeschen-t" class="t-title" style="font-size:1.1875rem;font-weight:700">${tr('Konto löschen?')}</div>
+        <div class="t-body c-2">${tr('Dein Profil verschwindet von allen Geräten, samt Verlauf, Merkliste, Favoriten, Bewertungen und eigenen Listen. Was du in geteilte Listen anderer gelegt hast, bleibt dort.')}</div>
+        <div class="t-caption" role="note" style="color:var(--text-rot);font-weight:600">${tr('Das lässt sich nicht rückgängig machen.')}</div>
+        <label class="t-caption c-2">${art === 'password' ? tr('Zur Bestätigung dein Passwort')
+          : art === 'pin' ? tr('Zur Bestätigung deine PIN') : esc(tr('Zur Bestätigung „{wort}“ eingeben', { wort }))}
+          <input ${art === 'none' ? 'type="text" autocapitalize="characters" autocomplete="off" spellcheck="false"'
+            : `type="password" autocomplete="current-password"${art === 'pin' ? ' inputmode="numeric"' : ''}`}
+            name="code" required style="${FELD};margin-top:6px"></label>
+        <div class="err" role="alert">${esc(fehler || '')}</div>
+        <div style="display:flex;gap:10px;justify-content:flex-end">
+          <button type="button" class="btn btn-pill btn-pill--fill" value="ab">${tr('Abbrechen')}</button>
+          <button class="btn btn-pill btn-pill--rot" value="ok">${tr('Konto löschen')}</button></div></form>`;
+      d.querySelector('button[value="ab"]').addEventListener('click', () => { d.close(); });
+      d.querySelector('form').addEventListener('submit', async e => {
+        e.preventDefault();
+        const wert = e.target.code.value;
+        try {
+          await senden(art === 'none' ? '' : wert, art === 'none' ? wert : '');
+          geloescht = true; d.close();
+        } catch (err) {
+          if (err?.abgebrochen) return;
+          zeichnen(err?.message || tr('Das hat nicht geklappt.'));
+        }
+      });
+      d.querySelector('input')?.focus();
+    };
+    zeichnen('');
+    document.body.appendChild(d);
+    d.addEventListener('close', () => { d.remove(); fertig(geloescht); });
+    d.showModal();
+    d.querySelector('input')?.focus();
+  });
+}
+
 /* ---------------------------------------------------------------- Einladen */
 
 /* Das Formular in „Konten und Rechte": Erwachsener oder Kind, bei Kindern

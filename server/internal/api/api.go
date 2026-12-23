@@ -264,6 +264,10 @@ func (s *Server) Handler() http.Handler {
 	// PIN oder Passwort des eigenen Profils ändern (schutz.go).
 	mux.Handle("PUT /api/v1/me/sperre", auth(s.meineSperre))
 	mux.Handle("POST /api/v1/me/sign-out-everywhere", auth(s.signOutEverywhere))
+	// Das eigene Konto löschen (konto_selbst_loeschen.go). POST für
+	// Android, das bei DELETE keinen Rumpf schickt.
+	mux.Handle("DELETE /api/v1/me", auth(s.meinKontoLoeschen))
+	mux.Handle("POST /api/v1/me/loeschen", auth(s.meinKontoLoeschen))
 
 	mux.Handle("GET /api/v1/home", auth(s.gemerkt(s.home)))
 	mux.Handle("GET /api/v1/items", auth(s.gemerkt(s.items)))

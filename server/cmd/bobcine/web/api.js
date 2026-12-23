@@ -708,6 +708,11 @@ export const api = {
   adminKontoSperre(id, art, neu = '') {
     return this.call(`/admin/accounts/${encodeURIComponent(id)}/sperre`, { method: 'PUT', body: { art, neu } });
   },
+  /* Das eigene Konto löschen: mit PIN oder Passwort, ohne Schutz mit dem
+     Wort „LÖSCHEN". 204; danach gilt das Token nicht mehr. */
+  kontoLoeschen(code, bestaetigen) {
+    return this.call('/me', { method: 'DELETE', body: code ? { code } : { bestaetigen } });
+  },
   /* Das eigene Profil schützen: mit dem bisherigen Code. */
   meineSperre(alt, art, neu) {
     return this.call('/me/sperre', { method: 'PUT', body: { alt, art, neu } });

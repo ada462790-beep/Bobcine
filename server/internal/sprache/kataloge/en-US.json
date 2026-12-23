@@ -448,5 +448,12 @@
   "Der Auftrag wurde inzwischen abgebrochen – nichts ausgetauscht.": "The job was cancelled in the meantime – nothing was replaced.",
   "Die vorläufige Datei wurde verändert oder entfernt – nichts ausgetauscht.": "The temporary file was changed or removed – nothing was replaced.",
   "X-Bobcine-Gesamt muss für alle Stücke gleich bleiben.": "X-Bobcine-Gesamt must stay the same for all chunks.",
-  "kein freier name im papierkorb": "no free name in the recycle bin"
+  "kein freier name im papierkorb": "no free name in the recycle bin",
+  "Das Konto des Besitzers gehört zum Server und lässt sich nicht löschen. Wer Bobcine nicht mehr betreiben will, entfernt den Server samt Datenordner – damit ist alles weg.": "The owner’s account belongs to the server and can’t be deleted. If you no longer want to run Bobcine, remove the server together with its data folder – that deletes everything.",
+  "Du bist die letzte Person mit Vollzugriff. Gib zuerst jemand anderem Vollzugriff, dann lässt sich dein Konto löschen.": "You’re the last person with full access. Give someone else full access first, then you can delete your account.",
+  "Ein Kinderprofil entfernt die Verwaltung.": "A kids profile can only be removed by an admin.",
+  "Bitte zur Bestätigung „LÖSCHEN“ eingeben.": "To confirm, please type “LÖSCHEN” (or “DELETE”).",
+  "bitte zur bestätigung pin oder passwort eingeben": "Please enter your PIN or password to confirm.",
+  "Das Passwort stimmt nicht.": "The password is incorrect.",
+  "Die PIN stimmt nicht.": "The PIN is incorrect."
 }

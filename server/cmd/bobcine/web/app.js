@@ -17,7 +17,7 @@
 
 import { api, ApiError } from './api.js';
 import { T, altersOptionen, schutzText, falschMeldung, falschHilfe, frage, schutzDialog, mitteilung,
-  einladungsFormular, einladungsBox } from './schutz.js';
+  einladungsFormular, einladungsBox, kontoLoeschenDialog } from './schutz.js';
 // Handbearbeitung, Sammlungen, Übernahme aus Emby/Jellyfin, Untertitel.
 import { U as FU, funktionenKlick, detailVerwaltung, detailUntertitel, staffelBearbeiten, folgeBearbeiten,
   einstellungenUmzug, metadatenUntertitel, playerUntertitelEintrag, utStand, utStandLaden,
@@ -5705,6 +5705,22 @@ function mpvHardwareFuss() {
   return mpvDa() ? tr('Hardware-Beschleunigung gilt für diesen Computer. Schalt sie aus, wenn Filme ruckeln, Streifen zeigen oder schwarz bleiben.') : '';
 }
 
+/* „Konto löschen" unter Ich › Profil. Der Besitzer und Kinderprofile
+   sehen die Zeile ausgegraut, mit dem Grund darunter — versteckt wäre
+   sie schwerer zu verstehen (der Server lehnt beides ohnehin ab). */
+function kontoLoeschenGesperrt(a) { return !!(a.isOwner || a.isKid); }
+function kontoLoeschenZeile(a) {
+  const aus = kontoLoeschenGesperrt(a);
+  return `<button class="btn row" style="width:100%;justify-content:flex-start;min-height:48px;color:var(--rot)${aus ? ';opacity:.45;cursor:default' : ''}"
+      data-kontoloeschen${aus ? ' disabled aria-disabled="true"' : ''}>
+     <span class="t-body">${tr('Konto löschen')}</span></button>`;
+}
+function kontoLoeschenFuss(a) {
+  if (a.isOwner) return tr('Das Konto des Besitzers gehört zum Server und lässt sich nicht löschen. Wer Bobcine nicht mehr betreiben will, entfernt den Server samt Datenordner.');
+  if (a.isKid) return tr('Ein Kinderprofil entfernt die Verwaltung.');
+  return tr('Löscht dein Profil auf diesem Server – mit Verlauf, Merkliste, Bewertungen und eigenen Listen.');
+}
+
 function viewSettings() {
   const a = S.me.account, lim = S.me.limits || {}, prefs = S.me.prefs || {};
   const devices = (S.data?.devices || []).map(geraetZeile).join('');
@@ -5727,7 +5743,7 @@ function viewSettings() {
   const TEIL = {
     [tr('Wiedergabe')]: 'wiedergabe', [tr('Untertitel')]: 'wiedergabe',
     [tr('Darstellung')]: 'darstellung', [tr('Sprache')]: 'darstellung',
-    [tr('Profilbild')]: 'profil', [tr('Profil schützen')]: 'profil', [tr('Bildschirmzeit')]: 'profil', [tr('Umzug')]: 'profil',
+    [tr('Profilbild')]: 'profil', [tr('Profil schützen')]: 'profil', [tr('Bildschirmzeit')]: 'profil', [tr('Umzug')]: 'profil', [tr('Konto')]: 'profil',
     [tr('Privatsphäre')]: 'privat', [tr('Bewertungen')]: 'privat', [tr('Verlauf')]: 'privat',
     [tr('Fernseher anmelden')]: 'geraete', [tr('Läuft gerade in deinem Profil')]: 'geraete', [tr('Geräte')]: 'geraete',
     [tr('Über Bobcine')]: 'ueber', [tr('Datenquellen und Drittsoftware')]: 'ueber',
@@ -5841,6 +5857,7 @@ function viewSettings() {
           a.isAdmin ? tr('Mit Zugang zur Verwaltung braucht dein Profil eine PIN oder ein Passwort.') : tr('Wer die PIN vergessen hat, kann sie von der Verwaltung zurücksetzen lassen.'))}
         ${g(tr('Umzug'), einstellungenUmzug(),
           tr('Nur für dein Profil. Bobcine bewahrt weder Passwort noch Zugang auf, und die Verwaltung sieht davon nichts.'))}
+        ${g(tr('Konto'), kontoLoeschenZeile(a), kontoLoeschenFuss(a))}
         ${g(tr('Fernseher anmelden'), `<form id="codeform" class="row" style="min-height:58px;gap:10px;flex-wrap:wrap">
             <label for="tvcode" class="t-body" style="flex:1;min-width:180px">${tr('Code vom Fernseher')}
               <span class="t-caption c-2" style="display:block">${tr('Der Fernseher meldet sich dann mit deinem Profil an.')}</span></label>
@@ -8365,6 +8382,17 @@ app.addEventListener('click', async e => {
     // Auch beim Server abmelden — sonst bliebe das Gerät dort eingetragen.
     await api.call('/me/device', { method: 'DELETE' }).catch(() => {});
     api.signOut(); S.me = null; abgemeldet(); return go('profiles');
+  }
+  if (hit('data-kontoloeschen')) {
+    const a = S.me?.account;
+    if (!a || kontoLoeschenGesperrt(a)) return;
+    const weg = await kontoLoeschenDialog({ art: a.lockKind || 'none',
+      senden: (code, wort) => api.kontoLoeschen(code, wort) });
+    if (!weg) return;
+    // Das Token gilt nicht mehr; wie beim Abmelden zurück zur Auswahl.
+    api.signOut(); S.me = null; abgemeldet();
+    toast(tr('Dein Konto ist gelöscht'));
+    return go('profiles');
   }
   if (hit('data-signoutall')) {
     if (!(await rueckfrage(abmeldeFrage(true)))) return;

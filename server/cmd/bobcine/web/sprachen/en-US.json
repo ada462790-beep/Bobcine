@@ -2301,5 +2301,18 @@
  "1 Folge": "1 episode",
  "{liste} gewünscht": "{liste} requested",
  "Schon alles gewünscht": "Everything has already been requested",
- "Das Protokoll als Textdatei speichern": "Save the log as a text file"
+ "Das Protokoll als Textdatei speichern": "Save the log as a text file",
+ "Das Konto des Besitzers gehört zum Server und lässt sich nicht löschen. Wer Bobcine nicht mehr betreiben will, entfernt den Server samt Datenordner.": "The owner’s account belongs to the server and can’t be deleted. If you no longer want to run Bobcine, remove the server together with its data folder.",
+ "Das lässt sich nicht rückgängig machen.": "This can’t be undone.",
+ "Dein Konto ist gelöscht": "Your account has been deleted",
+ "Dein Profil verschwindet von allen Geräten, samt Verlauf, Merkliste, Favoriten, Bewertungen und eigenen Listen. Was du in geteilte Listen anderer gelegt hast, bleibt dort.": "Your profile disappears from all devices, along with your history, watchlist, favorites, ratings and your own lists. Anything you added to other people’s shared lists stays there.",
+ "Ein Kinderprofil entfernt die Verwaltung.": "A kids profile can only be removed by an admin.",
+ "Konto": "Account",
+ "Konto löschen": "Delete Account",
+ "Konto löschen?": "Delete Account?",
+ "LÖSCHEN": "DELETE",
+ "Löscht dein Profil auf diesem Server – mit Verlauf, Merkliste, Bewertungen und eigenen Listen.": "Deletes your profile on this server – with your history, watchlist, ratings and your own lists.",
+ "Zur Bestätigung dein Passwort": "Your password, to confirm",
+ "Zur Bestätigung deine PIN": "Your PIN, to confirm",
+ "Zur Bestätigung „{wort}“ eingeben": "Type “{wort}” to confirm"
 }

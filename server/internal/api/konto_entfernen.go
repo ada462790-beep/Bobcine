@@ -39,14 +39,11 @@ func (s *Server) adminKontoEntfernen(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusForbidden, "das konto des besitzers ändert nur er selbst")
 		return
 	}
-	if err := s.st.DeleteAccount(r.Context(), id); err != nil {
+	// Samt Profilbild, WAL-Datei und Sicherungen (konto_selbst_loeschen.go).
+	if err := s.kontoLoeschen(r.Context(), id); err != nil {
 		failErr(w, err)
 		return
 	}
-	_ = s.st.GastSetzen(r.Context(), id, false)
-	// Weg heisst weg: auch aus der WAL-Datei und den Sicherungen.
-	s.privatesAusschreiben(id)
-	s.spaeterBeenden(id)
 	// Ohne Namen: Das Protokoll sagt, dass etwas geschah, nicht wem.
 	s.st.Log(r.Context(), "info", "verwaltung", "Ein Konto wurde entfernt")
 	w.WriteHeader(http.StatusNoContent)
