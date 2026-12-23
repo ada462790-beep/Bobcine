@@ -27,6 +27,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.focus.FocusRequester
@@ -809,10 +810,12 @@ private fun TvFolgenKarte(client: ApiClient, folge: Item, modifier: Modifier = M
              fontWeight = if (fokussiert) FontWeight.SemiBold else FontWeight.Normal)
         val zeile = Titelseite.folgenZeile(folge)
         if (zeile.isNotEmpty()) Text(zeile, color = Tv.label2, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        if (fokussiert) {
-            folge.overview?.takeIf { it.isNotBlank() }?.let {
-                Text(it, color = Tv.label2, fontSize = 14.sp, maxLines = 3, overflow = TextOverflow.Ellipsis)
-            }
+        // Der Inhalt erscheint nur mit dem Fokus — sein Platz ist immer
+        // da. Sonst wuchs die Leiste beim Hineingehen um drei Zeilen, und
+        // alles darunter sprang hinunter und beim Verlassen wieder hoch.
+        folge.overview?.takeIf { it.isNotBlank() }?.let {
+            Text(it, color = Tv.label2, fontSize = 14.sp, maxLines = 3, minLines = 3,
+                 overflow = TextOverflow.Ellipsis, modifier = Modifier.alpha(if (fokussiert) 1f else 0f))
         }
     }
 }
