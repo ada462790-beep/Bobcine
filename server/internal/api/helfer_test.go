@@ -993,3 +993,38 @@ func nasErsatz(t *testing.T) {
 		return nil
 	}
 }
+
+// Ein Helfer bekommt nie eine Datei aus dem Datenordner — auch nicht, wenn
+// der Film nach dem Einreihen durch einen Verweis dorthin ersetzt wird
+// (gleiche Grösse und Zeit, damit die Prüfung auf Veränderung nicht greift).
+func TestHelferQuelleNieAusDemDatenordner(t *testing.T) {
+	h := kodierHarness(t)
+	_, f := kodierFilm(t, h, "Verweis", "mpeg4")
+	anm := h.helferKoppeln("PC")
+	h.kodierEinreihen(`{"fileIds":["` + f.ID + `"]}`)
+	a, _ := h.holen(anm)
+	if a == nil {
+		t.Fatal("kein Auftrag")
+	}
+	info, err := os.Stat(f.Path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	geheim := filepath.Join(h.daten, "geheim.bin")
+	if err := os.WriteFile(geheim, bytes.Repeat([]byte("G"), int(info.Size())), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chtimes(geheim, info.ModTime(), info.ModTime()); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(f.Path); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(geheim, f.Path); err != nil {
+		t.Skip("keine Verweise auf diesem System:", err)
+	}
+	resp, raw := h.helferDo("GET", "/api/v1/helfer/auftraege/"+a.ID+"/quelle", nil, anm, nil)
+	if resp.StatusCode == http.StatusOK || bytes.Contains(raw, []byte("GGGG")) {
+		t.Fatalf("Datei aus dem Datenordner ausgeliefert: %d", resp.StatusCode)
+	}
+}

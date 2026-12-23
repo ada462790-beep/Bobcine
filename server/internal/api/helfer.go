@@ -546,7 +546,9 @@ func (s *Server) helferQuelle(w http.ResponseWriter, r *http.Request, h *store.H
 	if a == nil {
 		return
 	}
-	f, err := os.Open(a.Pfad)
+	// Wie beim Abspielen: nie etwas aus dem Datenordner, auch nicht über
+	// einen Verweis, der nachträglich dorthin umgebogen wurde.
+	f, err := medienOeffnen(a.Pfad)
 	if err != nil {
 		fail(w, http.StatusGone, "die datei ist nicht mehr da")
 		return
