@@ -67,7 +67,11 @@ struct EinstellungsBereiche: View {
             ForEach(EinstellungsBereich.allCases) { bereich in
                 NavigationLink { EinstellungsSeite(bereich: bereich) } label: {
                     HStack(spacing: 12) {
+                        // Der Name zuerst: „Über Bobcine" brach sonst in zwei
+                        // Zeilen um, während rechts noch die Beschreibung stand.
                         Label(bereich.titel, systemImage: bereich.symbol)
+                            .lineLimit(1)
+                            .layoutPriority(1)
                         Spacer(minLength: 8)
                         Text(bereich.inhalt)
                             .font(.subheadline)

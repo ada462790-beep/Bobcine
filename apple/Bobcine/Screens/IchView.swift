@@ -74,6 +74,8 @@ struct IchView: View {
         NavigationLink { ziel() } label: {
             HStack(spacing: 12) {
                 Label { titel } icon: { Image(systemName: symbol) }
+                    .lineLimit(1)
+                    .layoutPriority(1)
                 Spacer(minLength: 8)
                 wert.font(.subheadline).foregroundStyle(Theme.label2).lineLimit(1)
             }
