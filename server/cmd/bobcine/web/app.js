@@ -726,6 +726,12 @@ function reihenPfeile() {
       const b = document.createElement('button');
       b.className = 'rail-pfeil rail-pfeil--' + seite;
       b.setAttribute('aria-label', text);
+      // Nur für die Maus, wie die Pfeile der Staffeln: Mit der Tastatur
+      // landete Tab sonst auf unsichtbaren Pfeilen (am Anfang einer Reihe,
+      // oder wenn alles hineinpasst) — und „Zurück" hiesse wie der Knopf
+      // oben. Die Tastatur geht von Karte zu Karte, die Reihe rollt mit.
+      b.tabIndex = -1;
+      b.setAttribute('aria-hidden', 'true');
       b.innerHTML = svg(`<path d="${pfad}"/>`, 26, 2.4);
       b.addEventListener('click', () => r.scrollBy({ left: (seite === 'r' ? 1 : -1) * Math.max(200, r.clientWidth - 120), behavior: wenigBewegung() ? 'auto' : 'smooth' }));
       h.append(b);

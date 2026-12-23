@@ -424,6 +424,8 @@ def main():
     for k, v in sorted(bericht.items()):
         for x in v["konsole"] + v["anfragen"]:
             print("  %s: %s" % (k, x[:240]))
+        for f in v.get("fokus", []):
+            print("  %s: Fokus unsichtbar: %s" % (k, f))
         for f in v.get("barrieren", []):
             print("  %s: %s (%s) %s" % (k, f["regel"], f["gewicht"], "; ".join(x[0] for x in f["stellen"])[:240]))
     return 1 if schlecht else 0
@@ -446,6 +448,9 @@ def foto(pg, breite, name, aktuell, unten=True):
     ruhig(pg)
     pg.screenshot(path="%s/%s-%s.png" % (ZIEL, breite, name))
     bericht.setdefault("%s-%s" % (breite, name), {"konsole": [], "anfragen": []})["titel"] = pg.title()
+    unsichtbar = pg.evaluate(UNSICHTBARER_FOKUS)
+    if unsichtbar:
+        bericht.setdefault("%s-%s" % (breite, name), {"konsole": [], "anfragen": []})["fokus"] = unsichtbar
     if ARG.axe:
         barrieren(pg, "%s-%s" % (breite, name))
     # Lange Seiten: weitere Bilder, Bildschirm um Bildschirm (die App
@@ -463,6 +468,34 @@ def foto(pg, breite, name, aktuell, unten=True):
             break
         nr, oben = nr + 1, oben + schritt
     pg.evaluate("() => { const s = document.querySelector('.page'); if (s) s.scrollTop = 0 }")
+
+# Was Tab erreicht, aber nicht zu sehen ist — auch nicht mit dem Fokus
+# darauf (durchsichtig, ohne Grösse). Der Fokus wird dafür kurz gesetzt und
+# danach zurückgegeben.
+UNSICHTBARER_FOKUS = """() => {
+  const vorher = document.activeElement;
+  const sel = 'a[href], button:not([disabled]), input:not([disabled]):not([type=hidden]), select:not([disabled]), textarea:not([disabled]), summary, [tabindex]';
+  const durchsichtig = el => { for (let e = el; e && e !== document.documentElement; e = e.parentElement) {
+      const st = getComputedStyle(e); if (st.opacity === '0' || st.visibility === 'hidden') return true; } return false; };
+  const funde = [];
+  for (const el of document.querySelectorAll(sel)) {
+    if (el.tabIndex < 0 || el.closest('[inert], [hidden], [aria-hidden=true] [tabindex="-1"]') || !el.getClientRects().length) continue;
+    if (!durchsichtig(el)) { const r = el.getBoundingClientRect(); if (r.width > 1 && r.height > 1) continue; }
+    el.focus({ preventScroll: true });
+    const r = el.getBoundingClientRect();
+    // Ein durchsichtiges Feld in einer Kapsel (Hochladen, Segment) zeigt den
+    // Rahmen an der Kapsel (:focus-within, :has) — das zählt als sichtbar.
+    let rahmen = false;
+    for (let e = el.parentElement, n = 0; e && n < 3 && !rahmen; e = e.parentElement, n++) {
+      const st = getComputedStyle(e);
+      rahmen = st.outlineStyle !== 'none' && parseFloat(st.outlineWidth) > 0 && !durchsichtig(e);
+    }
+    if (!rahmen && (durchsichtig(el) || r.width <= 1 || r.height <= 1))
+      funde.push((el.tagName + '.' + String(el.className).split(' ')[0] + ' ' + (el.getAttribute('aria-label') || el.textContent.trim())).slice(0, 80));
+  }
+  if (vorher && vorher.focus) vorher.focus({ preventScroll: true });
+  return [...new Set(funde)];
+}"""
 
 def barrieren(pg, schluessel):
     if not pg.evaluate("() => !!window.axe"):
