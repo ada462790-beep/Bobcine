@@ -550,9 +550,14 @@ def serie_direkt():
                 f = fokussiert(knoten)
                 t = finde(FOLGE_S2, knoten)
                 auf_folge = bool(f and (re.search(FOLGE_S2, f.beschriftung) or (t and f.enthaelt(*t.mitte))))
-                if auf_folge or (f and not re.search(r"gesehen|watched", f.beschriftung, re.I)):
+                # Ein Knopf ohne eigene Beschriftung (TvButton): sein Text
+                # steht in einem Kind-Knoten. Ohne das brach die Schleife
+                # schon auf „Staffel als gesehen“ ab.
+                name = (f.beschriftung or " ".join(k.beschriftung for k in knoten
+                                                   if k is not f and k.beschriftung and f.enthaelt(*k.mitte))) if f else ""
+                if auf_folge or (f and not re.search(r"gesehen|watched", name, re.I)):
                     break
-            foto("serie-direkt-folge", f"Fokus: {f.beschriftung if f else 'keiner'}", auf_folge)
+            foto("serie-direkt-folge", f"Fokus: {name if f else 'keiner'}", auf_folge)
         else:
             # Die Folge gibt es nur in Staffel 2 — steht sie in der Liste,
             # ist Staffel 2 offen (den Chip meldet uiautomator nicht als gewählt).
