@@ -539,8 +539,12 @@ fun MittigeSeite(inhalt: @Composable ColumnScope.() -> Unit) {
                 .heightIn(min = maxHeight).padding(28.dp),
             verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.CenterHorizontally,
-            content = inhalt,
-        )
+        ) {
+            // Höchstens 520 dp breit: Auf dem Tablet liefen Adressfeld und
+            // Knöpfe sonst über die ganze Breite.
+            Column(Modifier.widthIn(max = 520.dp), horizontalAlignment = Alignment.CenterHorizontally,
+                   content = inhalt)
+        }
     }
 }
 
