@@ -163,6 +163,13 @@ final class BobcineRundgang: Rundgang {
                 if schritt("bewertungen-tmdb", "^(Mit TMDb abgleichen|Sync with TMDb).*", warten: 4) { zurueck() }
                 zurueck()
             }
+            // Wünsche: am iPhone eine Zeile unter „Mehr", an iPad und Mac
+            // ein Eintrag der Seitenleiste.
+            if schritt("wuensche", "^(Wünsche|Requests)(,.*)?$", warten: 3) {
+                nachUnten()
+                foto("wuensche-unten")
+                if telefon { zurueck() }
+            }
         }
 
         // Wiedergabe aus „Weiterschauen"
@@ -184,8 +191,19 @@ final class BobcineRundgang: Rundgang {
                 #endif
                 Thread.sleep(forTimeInterval: 1)
                 foto("wiedergabe-steuerung")
+                #if os(iOS)
+                playerSchliessen()
+                #endif
             }
         }
+        #if os(iOS)
+        // Ganz zuletzt die Profilwahl: Danach ist niemand mehr angemeldet
+        // (der nächste Start meldet sich wieder selbst an).
+        if bereich("profilwahl-ich", "^(Ich|Me|Profil|Profile)$") {
+            for _ in 0..<5 where warte("^(Profil wechseln|Switch Profile)$", 2) == nil { nachUnten() }
+            _ = schritt("profilwahl", "^(Profil wechseln|Switch Profile)$", warten: 4)
+        }
+        #endif
         berichtAnhaengen()
     }
 
