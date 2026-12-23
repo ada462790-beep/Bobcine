@@ -1873,17 +1873,14 @@ internal fun TvCard(
             .semantics { contentDescription = item.kartenTitel }
             .then(klick)
     ) {
-        Box {
+        // Beschnitten wie das Bild, der Rahmen zuletzt darüber: Vorher
+        // ragte der Balken mit eckigen Enden über die runden Ecken und
+        // deckte den Fokusrahmen unten zu.
+        Box(Modifier.clip(RoundedCornerShape(10.dp))) {
             Box(
                 Modifier
                     .width(breite).height(breite * 1.5f)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(Color(0xFF16161B))
-                    .then(when {
-                        fokussiert -> Modifier.border(3.dp, Color.White, RoundedCornerShape(10.dp))
-                        hervorgehoben -> Modifier.border(2.dp, Tv.label2, RoundedCornerShape(10.dp))
-                        else -> Modifier
-                    }),
+                    .background(Color(0xFF16161B)),
                 contentAlignment = Alignment.Center,
             ) {
                 // Poster, sonst ein Standbild aus dem Film — der Server
@@ -1916,6 +1913,10 @@ internal fun TvCard(
                     contentAlignment = Alignment.Center) {
                     Text("✓", color = Color.Black, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                 }
+            }
+            when {
+                fokussiert -> Box(Modifier.matchParentSize().border(3.dp, Color.White, RoundedCornerShape(10.dp)))
+                hervorgehoben -> Box(Modifier.matchParentSize().border(2.dp, Tv.label2, RoundedCornerShape(10.dp)))
             }
         }
         Spacer(Modifier.height(10.dp))

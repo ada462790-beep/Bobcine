@@ -1679,7 +1679,9 @@ fun PosterCard(model: BobcineViewModel, item: Item, onOpen: (Item) -> Unit,
             onLongClick = { menue = true },
             onClick = { onOpen(item) })
     Column(Modifier.width(Bobcine.posterWidth).then(klick)) {
-        Box {
+        // Beschnitten wie das Bild: sonst ragte der Fortschrittsbalken mit
+        // eckigen Enden über die runden Ecken unten hinaus.
+        Box(Modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(Bobcine.corner))) {
             if (onEntfernen != null) {
                 DropdownMenu(expanded = menue, onDismissRequest = { menue = false }) {
                     DropdownMenuItem(
@@ -1715,7 +1717,7 @@ fun PosterCard(model: BobcineViewModel, item: Item, onOpen: (Item) -> Unit,
                 item.jahresText,
                 Titelseite.kachelNote(item),
             ).joinToString(" · "),
-            fontSize = 12.sp, color = Bobcine.label2, maxLines = 1,
+            fontSize = 12.sp, color = Bobcine.label2, maxLines = 1, overflow = TextOverflow.Ellipsis,
         )
     }
 }

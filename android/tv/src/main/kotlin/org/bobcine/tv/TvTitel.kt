@@ -787,8 +787,7 @@ private fun TvFolgenKarte(client: ApiClient, folge: Item, modifier: Modifier = M
     ) {
         Box(
             Modifier.width(280.dp).height(158.dp).clip(RoundedCornerShape(10.dp))
-                .background(Color(0xFF16161B))
-                .then(if (fokussiert) Modifier.border(3.dp, Color.White, RoundedCornerShape(10.dp)) else Modifier),
+                .background(Color(0xFF16161B)),
         ) {
             client.wideUrl(folge)?.let {
                 AsyncImage(model = it, contentDescription = null, contentScale = ContentScale.Crop,
@@ -801,13 +800,15 @@ private fun TvFolgenKarte(client: ApiClient, folge: Item, modifier: Modifier = M
                             .fillMaxHeight().background(Color.White))
                 }
             }
+            // Der Fokusrahmen zuletzt, über dem Balken — sonst fehlte er unten.
+            if (fokussiert) Box(Modifier.matchParentSize().border(3.dp, Color.White, RoundedCornerShape(10.dp)))
         }
         Spacer(Modifier.height(10.dp))
         Text(listOf(folge.folgenNummer, folge.title).filter { it.isNotEmpty() }.joinToString("  ") + if (folge.finished) "  ✓" else "",
              fontSize = 17.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
              fontWeight = if (fokussiert) FontWeight.SemiBold else FontWeight.Normal)
         val zeile = Titelseite.folgenZeile(folge)
-        if (zeile.isNotEmpty()) Text(zeile, color = Tv.label2, fontSize = 14.sp)
+        if (zeile.isNotEmpty()) Text(zeile, color = Tv.label2, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         if (fokussiert) {
             folge.overview?.takeIf { it.isNotBlank() }?.let {
                 Text(it, color = Tv.label2, fontSize = 14.sp, maxLines = 3, overflow = TextOverflow.Ellipsis)

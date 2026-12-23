@@ -704,7 +704,7 @@ private fun EpisodeRow(model: BobcineViewModel, episode: Item, onGesehen: () -> 
         // Feste Grösse: der Fortschrittsstreifen füllt die Breite — ohne sie
         // nahm die Box bei einer angefangenen Folge die ganze Zeile ein, und
         // Nummer, Name und Text verschwanden.
-        Box(Modifier.width(128.dp).height(72.dp)) {
+        Box(Modifier.width(128.dp).height(72.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(8.dp))) {
             Artwork(
                 model.client.wideUrl(episode),
                 episode.title, Modifier.width(128.dp).height(72.dp), corner = 8.dp)
