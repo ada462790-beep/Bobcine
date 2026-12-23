@@ -182,7 +182,7 @@ export function plusVerwaltung() {
   const besitzer = besitzerHier();
   const lz = v.lizenz;
   const zeile = (name, wert, extra = '') => `<div class="row" style="min-height:50px;gap:12px">
-      <span class="t-body" style="flex:1">${escH(name)}</span>${extra}<span class="c-2" style="text-align:right">${wert}</span></div>`;
+      <span class="t-body" style="flex:1;white-space:nowrap">${escH(name)}</span>${extra}<span class="c-2" style="text-align:right">${wert}</span></div>`;
   let bis = '';
   if (lz) {
     bis = lz.gueltigBis ? escH(tag(lz.gueltigBis)) : escH(tr('ohne Ablauf'));
@@ -207,8 +207,12 @@ export function plusVerwaltung() {
       ${lz && !lz.ultimate && besitzer ? `<div class="row" style="min-height:50px">
         <span class="t-body" style="flex:1" id="plus-auto-name">${escH(tr('Automatisch verlängern'))}</span>
         <button type="button" class="switch" role="switch" aria-checked="${!!v.automatisch}" data-plus-auto aria-labelledby="plus-auto-name"${v.erneuernMoeglich ? '' : ' disabled'}><i></i></button></div>` : ''}
-      ${zeile(tr('Server-Kennung'), `<span class="mono">${escH(v.serverKennung || '')}</span>`,
-        besitzer && v.serverKennung ? `<button type="button" class="btn btn-pill btn-pill--fill" style="flex:none" data-kopieren="${escH(v.serverKennung)}">${escH(tr('Kopieren'))}</button>` : '')}
+      ${zeile(tr('Server-Kennung'), `<span class="mono" style="white-space:nowrap">${escH(v.serverKennung || '')}</span>`,
+        // Ein Symbol statt „Kopieren": In der halben Breite der Verwaltung
+        // brach der Name sonst in „Server-/Kennung" um.
+        besitzer && v.serverKennung ? `<button type="button" class="btn btn-round sm btn-round--fill" style="flex:none" data-kopieren="${escH(v.serverKennung)}" data-kopiert="${escH(tr('Server-Kennung kopiert'))}"
+          aria-label="${escH(tr('Server-Kennung kopieren'))}" title="${escH(tr('Server-Kennung kopieren'))}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+          stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8.5" y="8.5" width="11" height="11" rx="2.2"/><path d="M15.5 8.5V6.2a1.7 1.7 0 0 0-1.7-1.7H6.2a1.7 1.7 0 0 0-1.7 1.7v7.6a1.7 1.7 0 0 0 1.7 1.7h2.3"/></svg></button>` : '')}
       ${besitzer ? `<form id="plusform" class="row" style="min-height:54px;gap:10px">
         <label for="plus-schluessel" class="sr-only">${escH(tr('Lizenzschlüssel'))}</label>
         <input id="plus-schluessel" name="schluessel" class="plus-schluessel" autocomplete="off" spellcheck="false" placeholder="BOBC-…">

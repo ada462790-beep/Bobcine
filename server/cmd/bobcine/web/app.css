@@ -651,10 +651,12 @@ a.nav:hover:not([aria-current=page]) { background:var(--fill) }
 /* Titelseite: Sterne gross genug zum Treffen, der Klecks für „faul" */
 .stern { width:44px !important; height:44px !important; font-size:1.625rem; line-height:1; border-radius:12px }
 .stern:hover { background:var(--fill) }
-/* Bewertung 1–10: zehn schmale Sterne, umbrechend, darunter „★ 8/10". */
+/* Bewertung 1–10: zehn schmale Sterne in einer Zeile, darunter „★ 8/10".
+   Sie teilen sich die Breite — vorher brach der zehnte bei 1440 px und am
+   Handy allein in eine zweite Zeile um. */
 .bewertung-feld { padding:12px 14px; border-radius:14px; display:flex; flex-direction:column; gap:8px }
-.sterne-zehn { display:flex; flex-wrap:wrap; gap:2px }
-.stern.stern--zehn { width:32px !important; height:36px !important; font-size:1.3rem; border-radius:8px; padding:0; background:none; border:0; cursor:pointer }
+.sterne-zehn { display:grid; grid-template-columns:repeat(10, minmax(0, 36px)); gap:2px }
+.stern.stern--zehn { width:auto !important; min-width:0; height:36px !important; font-size:1.3rem; border-radius:8px; padding:0; background:none; border:0; cursor:pointer }
 .stern.stern--zehn:hover, .stern.stern--zehn:focus-visible { background:var(--fill) }
 .bewertung-fuss { display:flex; align-items:center; justify-content:space-between; gap:10px; min-height:28px }
 .bewertung-wert { font-size:.9375rem; color:var(--label-2); font-variant-numeric:tabular-nums }
@@ -767,6 +769,11 @@ html.hell select option, html.hell select optgroup,
 /* Der Filmtitel im grossen Bild der Startseite ist h2 (die Seite heisst
    „Startseite"), soll aber aussehen wie der Titel auf der Titelseite. */
 h2.t-hero { font-size:2em; font-weight:700; margin:.67em 0 }
+.hero-text h2.t-hero:not(.hero-logo) { line-height:1.15; display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical;
+  overflow:hidden; overflow-wrap:anywhere }
+.hero-text h2.t-hero.t-hero--lang { font-size:1.625em }
+.hero-text h2.t-hero.t-hero--sehrlang { font-size:1.375em }
+@media (min-width: 601px) { .hero-text h2.t-hero.t-hero--sehrlang { font-size:1.75em } }
 /* Hinweise mit Schloss vor dem Text: das Symbol schrumpft nicht und
    steht auf Höhe der ersten Zeile. */
 p.t-sub > svg:first-child, p.t-caption > svg:first-child { flex:none }
@@ -942,6 +949,9 @@ a.aktion, a.aktion:hover, a.aktion:visited { color:var(--label) }
 .lumen.light .wunschfeld-liste.popover { background:rgb(252,252,253)!important }
 @media (max-width: 600px) {
   .wunsch-zeile > div:last-child:not(.wunsch-rechts) { width:100%; justify-content:flex-end }
+  /* Stand und Knöpfe am Handy in einer Zeile unter dem Titel — vorher
+     standen IMDb und Löschen übereinander, die Karte wurde doppelt so hoch. */
+  .wunsch-rechts { flex-direction:row; flex-wrap:wrap; align-items:center; justify-content:flex-end; flex-basis:100% }
 }
 
 /* ---- Suche: das Feld bleibt stehen, nur die Treffer wechseln ----------- */
@@ -1291,6 +1301,11 @@ dialog.fenster.blatt { width:min(520px, calc(100vw - 32px)) }
 .wunsch-zeile { align-items:flex-start }
 .wunsch-rechts .btn-pill, .wunsch-aktionen .btn-pill { height:32px; font-size:.8125rem; flex:none }
 .wunsch-aktionen { display:flex; gap:8px; flex-wrap:wrap; justify-content:flex-end; flex:none; align-self:center }
+/* Verwaltung › Wünsche: „Löschen" so hoch wie „Annehmen" und „Ablehnen"
+   daneben (vorher 36 statt 30 px und darum tiefer). */
+.wunsch-verwaltung-knoepfe { display:flex; gap:8px; flex:none; flex-wrap:wrap }
+.wunsch-verwaltung-knoepfe .btn-pill { height:30px; font-size:.8125rem; flex:none }
+@media (pointer: coarse) { .wunsch-verwaltung-knoepfe .btn-pill { height:44px } }
 @media (pointer: coarse) { .wunsch-rechts .btn-pill, .wunsch-aktionen .btn-pill { height:44px } }
 
 /* Profilseite: der Name bricht nicht in grosser Schrift neben
@@ -1313,6 +1328,9 @@ dialog.fenster.blatt { width:min(520px, calc(100vw - 32px)) }
 /* Filter und „Herunterladen" in einer Zeile. */
 .log-kopf { display:flex; align-items:center; gap:12px; flex-wrap:wrap; margin:24px 0 14px }
 .log-kopf .log-filter { margin:0 }
+/* Herunterladen sah ohne Fläche aus wie ein fünfter Filter; jetzt ein
+   Knopf mit Symbol am rechten Rand der Liste. */
+.log-kopf .log-laden { height:32px; font-size:.8125rem; gap:6px; margin-inline-start:auto }
 .log-liste { padding:6px 16px }
 .log-zeile { display:grid; grid-template-columns:72px 78px 104px minmax(0,1fr); gap:4px 12px; align-items:baseline; padding:7px 0; font-size:.8125rem }
 .log-zeile + .log-zeile { box-shadow:inset 0 .5px 0 var(--hair) }

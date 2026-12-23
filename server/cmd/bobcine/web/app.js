@@ -1569,10 +1569,11 @@ function heldWahl(rows) {
 function viewHome() {
   const rows = reihenOhneWiederholung(S.data?.rows || []).map(r => ({ ...r, items: neuGedaempft(r) }));
   if (!rows.length) {
-    return shell(`<div class="wrap"><div style="padding-top:90px;max-width:560px">
-      <h1 class="t-large">${tr('Noch nichts da')}</h1>
-      <p class="t-body c-2" style="margin-top:12px">
-        ${verwaltungHier()
+    // Dasselbe Muster wie jeder andere leere Zustand: Symbol, Titel, Satz,
+    // Knopf — vorher stand hier als einzige Seite eine linksbündige
+    // Überschrift ohne Symbol.
+    return shell(`<div class="wrap wrap--flat">${leer({ symbol: I.film, h1: true, titel: tr('Noch nichts da'),
+      text: verwaltungHier()
           ? ((S.me.libraries || []).length
             ? tr('Die Bibliotheken sind angelegt, aber noch nicht eingelesen — unter Verwaltung › Bibliotheken siehst du, wie weit es ist.')
             : tr('Lege eine Bibliothek an und zeige Bobcine, wo deine Filme liegen.'))
@@ -1581,10 +1582,9 @@ function viewHome() {
           // nicht eingerichtet ist). „Noch nichts da" stimmte dann nicht.
           : S.me?.account?.isKid
             ? tr('Für dein Profil ist noch nichts freigegeben. Frag jemanden, der Bobcine verwaltet.')
-            : tr('Sobald der Besitzer Filme hinzufügt, erscheinen sie hier.')}</p>
-      ${verwaltungHier()
-        ? `<button class="btn btn-primary" style="margin-top:22px" data-go="adminLibraries">${(S.me.libraries || []).length ? tr('Zu den Bibliotheken') : tr('Bibliothek anlegen')}</button>` : ''}
-    </div></div>`);
+            : tr('Sobald der Besitzer Filme hinzufügt, erscheinen sie hier.'),
+      aktion: verwaltungHier()
+        ? `<button class="btn btn-primary" data-go="adminLibraries">${(S.me.libraries || []).length ? tr('Zu den Bibliotheken') : tr('Bibliothek anlegen')}</button>` : '' })}</div>`);
   }
   const vorschlag = heldWahl(rows);
   const first = vorschlag?.it || rows[0].items[0];
@@ -1592,6 +1592,10 @@ function viewHome() {
   // einer Serie die Folge, an der man ist. Die Titelseite gibt es daneben.
   const heroFolge = first?.kind === 'episode';
   const heroSek = (first?.resumeMs || 0) / 1000;
+  // Lange Titel kleiner und höchstens drei Zeilen — wie auf der Titelseite.
+  // Am Handy stand ein langer Titel sonst auf sechs Zeilen über dem Bild.
+  const heldTitel = (heroFolge && first.seriesTitle ? first.seriesTitle : first?.title) || '';
+  const heldTitelKlasse = heldTitel.length > 60 ? ' t-hero--sehrlang' : heldTitel.length > 32 ? ' t-hero--lang' : '';
   const heroKnopf = !first ? '' : first.kind === 'series'
     ? `<button class="btn btn-primary" data-serie-play="${esc(first.id)}">${PLAY(16)} ${first.gesehen ? tr('Weiterschauen') : tr('Ansehen')}</button>`
     : `<button class="btn btn-primary" data-play="${esc(first.id)}">${PLAY(16)} ${heroSek > 0 && !first.naechsteFolge ? `${tr('Weiter bei')} ${clock(heroSek)}` : tr('Ansehen')}</button>`;
@@ -1604,7 +1608,7 @@ function viewHome() {
         ${vorschlag && first.logo
           ? `<h2 class="t-hero hero-logo hero-logo--start"><img src="${esc(first.logo)}${tokenSuffix(first.logo)}" alt="${esc(first.title)}"
               data-ersatz="${esc(first.title)}"></h2>`
-          : `<h2 class="t-hero">${esc(heroFolge && first.seriesTitle ? first.seriesTitle : first.title)}</h2>`}
+          : `<h2 class="t-hero${heldTitelKlasse}">${esc(heldTitel)}</h2>`}
         <div class="t-sub c-2" style="margin-top:8px">
           ${heroFolge ? esc(folgenName(first)) : esc([jahre(first), mins(first.runtimeMs), (first.genres || []).slice(0, 2).join(' · '),
              first.imdbRating ? `★ ${note(first.imdbRating)}` : ''].filter(Boolean).join(' · '))}</div>
@@ -1704,8 +1708,8 @@ function viewGrid(title) {
   return shell(`<div class="wrap wrap--flat">
     <h1 class="t-large">${esc(title)}</h1>
     ${gesamt || gefiltert ? sortierung : ''}
-    <div class="t-sub c-2" style="margin:4px 0 20px">${tr('{gesamt} Titel', { gesamt })}${
-      S.filter !== 'Alle' ? ' · ' + esc(S.filter) : ''}</div>
+    ${gesamt || gefiltert ? `<div class="t-sub c-2" style="margin:4px 0 20px">${tr('{gesamt} Titel', { gesamt })}${
+      S.filter !== 'Alle' ? ' · ' + esc(S.filter) : ''}</div>` : ''}
     ${genres.length ? `<div role="group" aria-label="${tr('Genre')}" class="chips chips--rollen">${chips}</div>` : ''}
     ${leiste}
     ${items.length ? `<div class="grid" id="raster">${neuGedaempft({ items }).map(posterCard).join('')}</div>` : leerHtml}
@@ -2375,7 +2379,7 @@ function viewDetail() {
              Gezeigt wird der Dateiname; aufgeklappt der ganze Pfad, daneben Kopieren. */ ''}
         <details class="pfad-klapp"><summary class="mono c-2" title="${esc(f.path)}">${esc(f.path.split('/').pop())}${f.missing ? ' · ' + tr('fehlt') : ''}</summary>
           <span class="mono c-3 pfad-ganz">${esc(f.path)}</span></details>
-        ${f.path.includes('/') ? `<button type="button" class="btn btn-round sm btn-round--fill pfad-kopieren" data-kopieren="${esc(f.path)}"
+        ${f.path.includes('/') ? `<button type="button" class="btn btn-round sm btn-round--fill pfad-kopieren" data-kopieren="${esc(f.path)}" data-kopiert="${esc(tr('Pfad kopiert'))}"
           aria-label="${tr('Pfad kopieren')}" title="${tr('Pfad kopieren')}">${svg(I.kopieren, 15, 1.9)}</button>` : ''}
         ${standardZeile(f)}</div>
       <div class="t-caption" style="display:flex;flex-direction:column;gap:3px;margin-top:4px">
@@ -2537,7 +2541,7 @@ function viewDetail() {
         <div class="rail">${d.collection.items.map(x => posterCard(x, x.id === it.id)).join('')}</div></section>` : ''}
     ${(d.similar || []).length ? `<section class="sec" style="margin-top:34px">
         <h2 class="t-title3">${tr('Ähnliche Titel')}</h2>
-        <div class="rail">${d.similar.map(x => posterCard(x)).join('')}</div></section>` : ''}
+        <div class="rail">${neuGedaempft({ items: d.similar }).map(x => posterCard(x)).join('')}</div></section>` : ''}
     <div style="height:40px"></div></div>`);
 }
 
@@ -2779,8 +2783,8 @@ function fehlendOhneWunsch(d) {
 }
 function fehlendeWuenschenKnopf(d) {
   if (!d?.tmdbId || !fehlendOhneWunsch(d)) return '';
-  return `<button type="button" class="btn btn-pill" style="height:32px;font-size:.8125rem" data-fehlende-wuenschen="${esc(d.item.id)}"
-    title="${esc(tr('Alle fehlenden Staffeln und Folgen wünschen, die schon ausgestrahlt wurden'))}">${svg(I.plus, 14, 2.4)} ${tr('Fehlende Folgen wünschen')}</button>`;
+  return `<button type="button" class="btn btn-pill btn-pill--fill" style="height:32px;font-size:.8125rem;gap:6px" data-fehlende-wuenschen="${esc(d.item.id)}"
+    title="${esc(tr('Alle fehlenden Staffeln und Folgen wünschen, die schon ausgestrahlt wurden'))}">${svg(I.plus, 14, 2.4)}${tr('Fehlende Folgen wünschen')}</button>`;
 }
 
 // Eine fehlende Folge: ausgegraut, ohne Abspielen — rechts „Wünschen".
@@ -5917,7 +5921,7 @@ function fernzugriffGruppe(f) {
              <div class="t-caption c-2 mono" style="margin-top:4px;word-break:break-all;
                   line-height:1.5">${esc(f.eigenerFingerabdruck)}</div></div>
            <button class="btn btn-pill btn-pill--fill" style="flex:none;margin-top:2px"
-                   data-kopieren="${esc(f.eigenerFingerabdruck)}">${tr('Kopieren')}</button></div>`
+                   data-kopieren="${esc(f.eigenerFingerabdruck)}" data-kopiert="${esc(tr('Fingerabdruck kopiert'))}">${tr('Kopieren')}</button></div>`
       : ''),
     tr('Der Vermittler reicht nur verschlüsselte Bytes durch. Was jemand schaut, erfährt er nicht — auch wenn du ihn selbst betreibst. Den Fingerabdruck brauchen die Apps einmal, um diesen Server wiederzuerkennen.'),
     plusAbzeichen('unterwegs'));
@@ -6390,7 +6394,7 @@ function viewAdminWishes() {
       </div>
       <span class="badge" style="border:0;flex:none;background:${COL[w.state][0]};color:${COL[w.state][1]}">
         ${NAME[w.state]}</span>
-      <div style="display:flex;gap:8px;flex:none;flex-wrap:wrap">
+      <div class="wunsch-verwaltung-knoepfe">
         ${w.state === 'open' ? knopf(w.id, 'working', tr('Annehmen')) : ''}
         ${w.state !== 'done' ? knopf(w.id, 'done', tr('Erfüllt')) : ''}
         ${w.state !== 'declined' && w.state !== 'done' ? knopf(w.id, 'declined', tr('Ablehnen'), true) : ''}
@@ -7051,8 +7055,8 @@ function viewLogs() {
     <div class="log-kopf">
       ${segment(tr('Protokoll filtern'), [['all', tr('Alles')], ['error', tr('Fehler')], ['warn', tr('Warnung')], ['info', tr('Info')]].map(([v, n]) =>
         ({ name: n, an: S.logFilter === v, attr: `data-logf="${v}"` })), 'log-filter')}
-      <button type="button" class="btn btn-pill" style="height:32px;font-size:.8125rem" data-log-laden
-        title="${esc(tr('Das Protokoll als Textdatei speichern'))}">${tr('Herunterladen')}</button></div>
+      <button type="button" class="btn btn-pill btn-pill--fill log-laden" data-log-laden
+        title="${esc(tr('Das Protokoll als Textdatei speichern'))}">${svg(I.laden, 15, 2.2)}${tr('Herunterladen')}</button></div>
     <div class="group group--inset log-liste">
       ${lines || `<p class="hint" style="padding:10px 0">${tr('Keine Einträge.')}</p>`}</div>
     <p class="t-caption c-2" style="margin:10px 2px 0">
@@ -8039,7 +8043,9 @@ app.addEventListener('click', async e => {
         document.execCommand('copy');
         feld.remove();
       }
-      return toast(tr('Fingerabdruck kopiert'));
+      // Was kopiert wurde, sagt der Knopf (data-kopiert) — sonst stand
+      // auch nach dem Pfad oder dem Einladungslink „Fingerabdruck kopiert".
+      return toast(n.dataset.kopiert || tr('In die Zwischenablage kopiert'));
     } catch { return toast(tr('Kopieren ging nicht — von Hand markieren')); }
   }
   if (hit('data-retry')) return load();
@@ -9753,7 +9759,7 @@ app.addEventListener('keydown', e => {
 function viewAmComputer() {
   return shell(`<div class="wrap wrap--flat">${leer({ symbol: I.zahnrad, h1: true,
     titel: tr('Die Verwaltung gibt es am Computer'),
-    text: tr('Bibliotheken, Konten und Server richtest du im Browser am Computer oder in der Mac-App ein. Auf Handy und Tablet bleibt Bobcine zum Schauen.'),
+    text: tr('Bibliotheken, Konten und Server richtest du im Browser am Computer oder in der App für Windows oder Mac ein. Auf Handy und Tablet bleibt Bobcine zum Schauen.'),
     aktion: `<button class="btn btn-primary" data-go="home">${tr('Zur Startseite')}</button>` })}</div>`);
 }
 
