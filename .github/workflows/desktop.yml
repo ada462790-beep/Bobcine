@@ -108,22 +108,21 @@ jobs:
         run: |
           V="$EINGABE"
           if [ -z "$V" ]; then
-            echo "FASSUNG=dev" >> "$GITHUB_ENV"
-            echo "ZAHL=0.0.0" >> "$GITHUB_ENV"
-            echo "DATEI=Bobcine-Setup-dev-windows-x64.exe" >> "$GITHUB_ENV"
+            { echo "FASSUNG=dev"; echo "ZAHL=0.0.0"; echo "DATEI=Bobcine-Setup-dev-windows-x64.exe"; } >> "$GITHUB_ENV"
             exit 0
           fi
           if ! printf '%s' "$V" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$'; then
             echo "::error::Die Fassung muss so aussehen: v1.2.3"
             exit 1
           fi
-          echo "FASSUNG=${V#v}" >> "$GITHUB_ENV"
-          echo "ZAHL=${V#v}" >> "$GITHUB_ENV"
-          echo "DATEI=Bobcine-Setup-${V#v}-windows-x64.exe" >> "$GITHUB_ENV"
+          { echo "FASSUNG=${V#v}"; echo "ZAHL=${V#v}"; echo "DATEI=Bobcine-Setup-${V#v}-windows-x64.exe"; } >> "$GITHUB_ENV"
 
       # Ob signiert wird, entscheidet allein, ob die Secrets da sind. Die
-      # .pfx landet nur im Temp-Ordner des Läufers und wird am Ende
-      # gelöscht; das Passwort geht nur über die Umgebung an signtool.
+      # .pfx liegt nur für die Dauer einer Signatur im Temp-Ordner des
+      # Läufers (signieren.ps1 legt sie an und löscht sie gleich wieder) —
+      # nicht, während fremde Programme laufen (choco, Scream, der
+      # Selbsttest). Zertifikat und Passwort gehen nur über die Umgebung der
+      # Schritte, die signieren.
       - name: Signatur vorbereiten
         shell: pwsh
         env:
@@ -135,11 +134,9 @@ jobs:
             "SIGNIEREN=0" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
             exit 0
           }
-          $pfx = Join-Path $env:RUNNER_TEMP 'bobcine-signatur.pfx'
-          [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String(($env:WINDOWS_CERT_PFX -replace '\s', '')))
           # Taugt die Datei mit diesem Passwort? Lieber hier scheitern als
-          # nach zehn Minuten Selbsttest.
-          try { $z = [Security.Cryptography.X509Certificates.X509Certificate2]::new($pfx, $env:WINDOWS_CERT_PASSWORD) }
+          # nach zehn Minuten Selbsttest. Geprüft wird im Speicher.
+          try { $z = [Security.Cryptography.X509Certificates.X509Certificate2]::new([Convert]::FromBase64String(($env:WINDOWS_CERT_PFX -replace '\s', '')), $env:WINDOWS_CERT_PASSWORD) }
           catch { Write-Error "WINDOWS_CERT_PFX lässt sich mit WINDOWS_CERT_PASSWORD nicht öffnen."; exit 1 }
           if (-not $z.HasPrivateKey) { Write-Error "Die .pfx enthält keinen privaten Schlüssel."; exit 1 }
           "Zertifikat: $($z.Subject), gültig bis $($z.NotAfter)"
@@ -152,21 +149,29 @@ jobs:
           $skript = Join-Path $env:RUNNER_TEMP 'signieren.ps1'
           @'
           param([Parameter(Mandatory)][string]$Datei)
+          if (-not $env:WINDOWS_CERT_PFX -or -not $env:WINDOWS_CERT_PASSWORD) { Write-Error "signieren.ps1: Zertifikat oder Passwort fehlt in der Umgebung"; exit 1 }
           $ts = if ($env:WINDOWS_TIMESTAMP_URL) { $env:WINDOWS_TIMESTAMP_URL } else { 'http://timestamp.digicert.com' }
-          for ($i = 1; $i -le 3; $i++) {
-            & $env:SIGNTOOL sign /f $env:SIGNATUR_PFX /p $env:WINDOWS_CERT_PASSWORD /fd sha256 /tr $ts /td sha256 /d 'Bobcine' $Datei
-            if ($LASTEXITCODE -eq 0) { break }
-            # Der Zeitstempeldienst ist manchmal kurz weg.
-            Start-Sleep -Seconds (5 * $i)
+          $pfx = Join-Path $env:RUNNER_TEMP ('signatur-' + [guid]::NewGuid().ToString('N') + '.pfx')
+          $code = 1
+          try {
+            [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String(($env:WINDOWS_CERT_PFX -replace '\s', '')))
+            for ($i = 1; $i -le 3; $i++) {
+              & $env:SIGNTOOL sign /f $pfx /p $env:WINDOWS_CERT_PASSWORD /fd sha256 /tr $ts /td sha256 /d 'Bobcine' $Datei
+              if ($LASTEXITCODE -eq 0) { $code = 0; break }
+              # Der Zeitstempeldienst ist manchmal kurz weg.
+              Start-Sleep -Seconds (5 * $i)
+            }
+          } finally {
+            Remove-Item -Force -ErrorAction SilentlyContinue $pfx
           }
-          if ($LASTEXITCODE -ne 0) { Write-Error "signtool: $Datei nicht signiert"; exit 1 }
+          if ($code -ne 0) { Write-Error "signtool: $Datei nicht signiert"; exit 1 }
           $s = Get-AuthenticodeSignature $Datei
           if ($s.Status -eq 'NotSigned') { Write-Error "$Datei ist nach dem Signieren unsigniert"; exit 1 }
           "$Datei signiert: $($s.Status) · $($s.SignerCertificate.Subject)"
+          exit 0
           '@ | Set-Content -Path $skript -Encoding utf8
           "SIGNIEREN=1" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
           "SIGNTOOL=$($st.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
-          "SIGNATUR_PFX=$pfx" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
           "SIGNATUR_SKRIPT=$skript" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
 
       - name: Formatierung
@@ -212,6 +217,7 @@ jobs:
         if: env.SIGNIEREN == '1'
         shell: pwsh
         env:
+          WINDOWS_CERT_PFX: ${{ (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')) && secrets.WINDOWS_CERT_PFX || '' }}
           WINDOWS_CERT_PASSWORD: ${{ (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')) && secrets.WINDOWS_CERT_PASSWORD || '' }}
           WINDOWS_TIMESTAMP_URL: ${{ vars.WINDOWS_TIMESTAMP_URL }}
         run: |
@@ -267,6 +273,11 @@ jobs:
           Start-Service -Name Audiosrv -ErrorAction SilentlyContinue
           $zip = "$env:RUNNER_TEMP\scream.zip"; $ordner = "$env:RUNNER_TEMP\scream"
           Invoke-WebRequest -Uri 'https://github.com/duncanthrax/scream/releases/download/3.6/Scream3.6.zip' -OutFile $zip
+          # Fest gepinnt: Ein ausgetauschtes Archiv bekäme sonst einen
+          # Treiber und Code mit Administratorrechten auf dem Läufer.
+          $soll = '25ea5e778b4e6995a98d448b9b5f6d321f681663f1aeeec69d8e63183d008b19'
+          $ist = (Get-FileHash -Algorithm SHA256 $zip).Hash.ToLower()
+          if ($ist -ne $soll) { throw "Scream3.6.zip: Prüfsumme $ist statt $soll" }
           Expand-Archive -Path $zip -DestinationPath $ordner -Force
           # 64 Bit, wo es eigens eines gibt; sonst, was da ist.
           $finde = { param($muster) $a = @(Get-ChildItem -Recurse $ordner -Filter $muster); ($a | Where-Object { $_.FullName -match 'x64|amd64' } | Select-Object -First 1) ?? ($a | Select-Object -First 1) }
@@ -341,6 +352,7 @@ jobs:
         shell: pwsh
         working-directory: desktop/windows/installer
         env:
+          WINDOWS_CERT_PFX: ${{ (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')) && secrets.WINDOWS_CERT_PFX || '' }}
           WINDOWS_CERT_PASSWORD: ${{ (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')) && secrets.WINDOWS_CERT_PASSWORD || '' }}
           WINDOWS_TIMESTAMP_URL: ${{ vars.WINDOWS_TIMESTAMP_URL }}
         run: |
@@ -445,7 +457,7 @@ jobs:
       - name: Signatur aufräumen
         if: always()
         shell: pwsh
-        run: if ($env:SIGNATUR_PFX) { Remove-Item -Force -ErrorAction SilentlyContinue $env:SIGNATUR_PFX }
+        run: Remove-Item -Force -ErrorAction SilentlyContinue (Join-Path $env:RUNNER_TEMP 'signatur-*.pfx')
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

@@ -29,6 +29,9 @@ jobs:
   # jedem NAS, das nachts Watchtower laufen lässt.
   pruefen:
     name: Fassung und Tests
+    # Von Hand nur vom Hauptzweig aus: Sonst liefe der Ablauf eines
+    # Arbeitszweigs mit dem Recht, Abbilder zu veröffentlichen.
+    if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     outputs:
       mit: ${{ steps.v.outputs.mit }}
@@ -55,9 +58,7 @@ jobs:
             echo "::error::Die Fassung muss so aussehen: v1.2.3 (bekommen: $V)"
             exit 1
           fi
-          echo "mit=$V" >> "$GITHUB_OUTPUT"
-          echo "ohne=${V#v}" >> "$GITHUB_OUTPUT"
-          echo "ref=refs/tags/$V" >> "$GITHUB_OUTPUT"
+          { echo "mit=$V"; echo "ohne=${V#v}"; echo "ref=refs/tags/$V"; } >> "$GITHUB_OUTPUT"
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -149,7 +150,7 @@ jobs:
             --build-arg "VERSION=$OHNE" . > probe.log 2>&1 || { cat probe.log; exit 1; }
 
           warte() {
-            for i in $(seq 1 40); do
+            for _ in $(seq 1 40); do
               curl -fsS "http://127.0.0.1:$1/api/v1/hello" > /dev/null && return 0
               sleep 1
             done

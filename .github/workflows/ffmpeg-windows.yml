@@ -39,7 +39,12 @@ jobs:
     permissions:
       contents: write   # nur für die Vorab-Veröffentlichung
     steps:
+      # Ohne gespeicherte Zugangsdaten: Das Sammeln führt Skripte und
+      # Programme von anderen aus; das Token mit Schreibrecht bekommt nur
+      # der letzte Schritt (über env).
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Platz schaffen
         # Die Quellen aller Stufen aller Ziele brauchen einige GB.
         run: sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /opt/hostedtoolcache/CodeQL && df -h .
@@ -52,8 +57,9 @@ jobs:
             ${{ runner.temp }}/aus/LIESMICH.txt
             ${{ runner.temp }}/aus/SHA256SUMS
           retention-days: 30
+      # Veröffentlicht wird nur vom Hauptzweig aus.
       - name: Als Vorab-Veröffentlichung ablegen
-        if: inputs.veroeffentlichen
+        if: inputs.veroeffentlichen && github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -72,7 +78,7 @@ jobs:
           gh release create "$tag" -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --latest=false \
             --title "$tag (FFmpeg für den Umwandlungs-Helfer unter Windows)" --notes-file LIESMICH.txt \
             ./*.zip ffmpeg-windows-quellen.tar.teil* LIESMICH.txt SHA256SUMS
-          zip=$(ls ./*.zip | head -n1); zip=${zip#./}
+          zip=$(find . -maxdepth 1 -name '*.zip' | sort | head -n1); zip=${zip#./}
           {
             echo "### Veröffentlicht: $tag"
             echo
@@ -81,6 +87,6 @@ jobs:
             echo "URL=https://github.com/$GITHUB_REPOSITORY/releases/download/$tag/$zip"
             echo "QUELLEN=https://github.com/$GITHUB_REPOSITORY/releases/download/$tag/ffmpeg-windows-quellen.tar"
             echo "QUELLEN_SHA256=$(grep ' ffmpeg-windows-quellen.tar$' SHA256SUMS | cut -d' ' -f1)"
-            echo "QUELLEN_TEILE=$(ls ffmpeg-windows-quellen.tar.teil* | wc -l)"
+            echo "QUELLEN_TEILE=$(find . -maxdepth 1 -name 'ffmpeg-windows-quellen.tar.teil*' | wc -l)"
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"

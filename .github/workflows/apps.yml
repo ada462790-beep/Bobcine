@@ -249,10 +249,11 @@ jobs:
       #   ANDROID_KEYSTORE_PASSWORT  ihr Passwort
       #   ANDROID_KEY_ALIAS          der Name des Schlüssels darin
       #   ANDROID_KEY_PASSWORT       sein Passwort
-      # Fehlen sie, oder ist es ein Pull-Request (dessen Code soll den
-      # Schlüssel nie zu sehen bekommen), baut Gradle wie bisher: unsigniert.
+      # Fehlen sie, oder läuft es nicht auf main (ein Pull-Request oder ein
+      # Arbeitszweig — dessen Code soll den Schlüssel nie zu sehen
+      # bekommen), baut Gradle wie bisher: unsigniert.
       - name: Release-Schlüssel
-        if: github.event_name != 'pull_request'
+        if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
         env:
           KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           KEYSTORE_PASSWORT: ${{ secrets.ANDROID_KEYSTORE_PASSWORT }}
@@ -275,9 +276,9 @@ jobs:
       - name: App Bundles (Release)
         working-directory: android
         env:
-          BOBCINE_KEYSTORE_PASSWORT: ${{ github.event_name != 'pull_request' && secrets.ANDROID_KEYSTORE_PASSWORT || '' }}
-          BOBCINE_KEY_ALIAS: ${{ github.event_name != 'pull_request' && secrets.ANDROID_KEY_ALIAS || '' }}
-          BOBCINE_KEY_PASSWORT: ${{ github.event_name != 'pull_request' && secrets.ANDROID_KEY_PASSWORT || '' }}
+          BOBCINE_KEYSTORE_PASSWORT: ${{ (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')) && secrets.ANDROID_KEYSTORE_PASSWORT || '' }}
+          BOBCINE_KEY_ALIAS: ${{ (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')) && secrets.ANDROID_KEY_ALIAS || '' }}
+          BOBCINE_KEY_PASSWORT: ${{ (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')) && secrets.ANDROID_KEY_PASSWORT || '' }}
         run: |
           set -o pipefail
           gradle :app:bundleRelease :tv:bundleRelease --no-daemon 2>&1 | tee -a ../bau.log
@@ -292,9 +293,9 @@ jobs:
       - name: Fire TV
         working-directory: android
         env:
-          BOBCINE_KEYSTORE_PASSWORT: ${{ github.event_name != 'pull_request' && secrets.ANDROID_KEYSTORE_PASSWORT || '' }}
-          BOBCINE_KEY_ALIAS: ${{ github.event_name != 'pull_request' && secrets.ANDROID_KEY_ALIAS || '' }}
-          BOBCINE_KEY_PASSWORT: ${{ github.event_name != 'pull_request' && secrets.ANDROID_KEY_PASSWORT || '' }}
+          BOBCINE_KEYSTORE_PASSWORT: ${{ (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')) && secrets.ANDROID_KEYSTORE_PASSWORT || '' }}
+          BOBCINE_KEY_ALIAS: ${{ (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')) && secrets.ANDROID_KEY_ALIAS || '' }}
+          BOBCINE_KEY_PASSWORT: ${{ (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')) && secrets.ANDROID_KEY_PASSWORT || '' }}
         run: |
           set -o pipefail
           if [ -n "${BOBCINE_KEYSTORE:-}" ]; then

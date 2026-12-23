@@ -226,6 +226,31 @@ jobs:
       - name: Adressen
         run: python3 tools/adressen_pruefen.py
 
+  # Die Abläufe selbst (actionlint, mit shellcheck für jedes run:) und die
+  # Web-App ohne Browser: Syntax jeder Datei, Escape-Helfer, keine
+  # gefährlichen Muster (tools/web_sicherheit_pruefen.mjs), der Ausgang für
+  # den Wiedergabestand (tools/web_ausgang_pruefen.mjs).
+  ablaeufe:
+    name: Abläufe und Web-App — actionlint, Sicherheitsmuster
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with: { go-version: '1.27', check-latest: true, cache: false }
+      - name: actionlint
+        run: |
+          go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
+          "$(go env GOPATH)/bin/actionlint" -color
+      - name: Web-App
+        run: |
+          for f in server/cmd/bobcine/web/*.js desktop/windows/bruecke.js desktop/windows/seite/seite.js; do
+            node --input-type=module --check < "$f" || { echo "::error file=$f::Syntaxfehler"; exit 1; }
+          done
+          node tools/web_sicherheit_pruefen.mjs
+          node tools/web_ausgang_pruefen.mjs
+
   lizenz:
     name: Lizenz vollständig
     runs-on: ubuntu-latest

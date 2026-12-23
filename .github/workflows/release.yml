@@ -156,7 +156,7 @@ jobs:
 
       - name: Cross-Übersetzer
         if: matrix.pakete != '' && env.AUSLASSEN != '1'
-        run: sudo apt-get update && sudo apt-get install -y $PAKETE
+        run: sudo apt-get update && sudo apt-get install -y "$PAKETE"
 
       - name: Bauen
         if: env.AUSLASSEN != '1'
@@ -376,10 +376,12 @@ jobs:
     needs: [pruefen, bauen, synology, apps, apple, windows-app]
     runs-on: ubuntu-latest
     # Entweder ein Versions-Tag wurde geschoben, oder jemand hat den
-    # Ablauf von Hand mit einer Fassungsnummer gestartet. Ohne beides
-    # wird nur gebaut und nichts veröffentlicht.
+    # Ablauf von Hand mit einer Fassungsnummer gestartet — dann nur vom
+    # Hauptzweig aus, nie von einem Arbeitszweig. Ohne beides wird nur
+    # gebaut und nichts veröffentlicht.
     if: >-
       ${{ !cancelled()
+          && (startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/main')
           && needs.pruefen.outputs.fassung != ''
           && needs.pruefen.result == 'success'
           && needs.bauen.result == 'success'
@@ -395,11 +397,18 @@ jobs:
     env:
       FASSUNG: ${{ needs.pruefen.outputs.fassung }}
     steps:
+      # Ohne gespeicherte Zugangsdaten: Das Token mit Schreibrecht bekommen
+      # nur die Schritte, die es brauchen (über env).
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Ohne Zwischenspeicher: Dieser Job hält den Signierschlüssel, und
+      # was er übersetzt (bobcine-signieren), kommt nur aus dem Stand selbst.
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version: '1.27'
           check-latest: true
+          cache: false
       # Nur die Pakete (bobcine-*, auch die Synology-SPKs), nicht die Bilder
       # des Windows-Selbsttests.
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2

@@ -158,7 +158,7 @@ jobs:
           tar -C /tmp -xzf bibliothek.tgz
           BOBCINE_HEIMNETZ=127.0.0.1,::1 nohup "$SIM/bobcine-linux" --addr 127.0.0.1:8097 --data "$SIM/daten" \
             > "$SIM/server.log" 2>&1 &
-          for i in $(seq 60); do curl -fsS http://127.0.0.1:8097/api/v1/hello && break; sleep 1; done
+          for _ in $(seq 60); do curl -fsS http://127.0.0.1:8097/api/v1/hello && break; sleep 1; done
 
       # Wie in der Anleitung von android-emulator-runner: KVM für alle.
       - name: KVM freischalten
@@ -246,7 +246,7 @@ jobs:
           which ffmpeg || true
           BOBCINE_HEIMNETZ=127.0.0.1,::1 nohup "$RUNNER_TEMP/bobcine-mac" --addr 127.0.0.1:8097 --data "$SIM/daten" \
             > "$SIM/server.log" 2>&1 &
-          for i in $(seq 60); do curl -fsS http://127.0.0.1:8097/api/v1/hello && break; sleep 1; done
+          for _ in $(seq 60); do curl -fsS http://127.0.0.1:8097/api/v1/hello && break; sleep 1; done
 
       # Die Tests von BobcineKit (Modelle, Schnittstelle, Logik ohne
       # Oberfläche) — schnell, und rot, wenn etwas nicht stimmt.

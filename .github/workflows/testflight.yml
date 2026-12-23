@@ -50,6 +50,9 @@ concurrency:
 jobs:
   hochladen:
     name: Bauen, signieren, zu TestFlight
+    # Hochgeladen wird nur vom Hauptzweig: Code eines anderen Zweigs soll
+    # nie mit dem App-Store-Schlüssel laufen.
+    if: github.ref == 'refs/heads/main'
     runs-on: ${{ inputs.mac }}
     timeout-minutes: 90
     env:
@@ -62,8 +65,26 @@ jobs:
       # Wie der App-Eintrag in App Store Connect heisst, bestimmt dessen
       # Konto, nicht dieses Projekt. Ohne Angabe die Kennung aus project.yml.
       BUNDLE_ID: ${{ inputs.bundle }}
+      # Die Auswahl nur über die Umgebung, nie als Ausdruck im Skript.
+      APPS: ${{ inputs.apps }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Die Eingaben kommen nur über die Umgebung in die Skripte und müssen
+      # so aussehen, wie sie sollen: Die Bundle-ID landet in sed und in
+      # project.yml, die Auswahl entscheidet, was hochgeladen wird.
+      - name: Eingaben prüfen
+        run: |
+          case "$APPS" in
+            iphone|appletv|beide) ;;
+            *) echo "::error::apps muss iphone, appletv oder beide sein"; exit 1 ;;
+          esac
+          if [ -n "$BUNDLE_ID" ] && ! printf '%s' "$BUNDLE_ID" | grep -Eq '^[A-Za-z][A-Za-z0-9-]*(\.[A-Za-z0-9-]+)+$'; then
+            echo "::error::Die Bundle-ID muss so aussehen: org.beispiel.app"
+            exit 1
+          fi
 
       - name: Geheimnisse vorhanden?
         env:
@@ -91,9 +112,12 @@ jobs:
             ziele="$BUNDLE_ID"
           else
             ziele=""
-            [ "${{ inputs.apps }}" != appletv ] && ziele="$ziele org.bobcine.app"
-            [ "${{ inputs.apps }}" != iphone ] && ziele="$ziele org.bobcine.app.tv"
+            [ "$APPS" != appletv ] && ziele="$ziele org.bobcine.app"
+            [ "$APPS" != iphone ] && ziele="$ziele org.bobcine.app.tv"
           fi
+          # Absichtlich ohne Anführungszeichen: eine oder zwei Kennungen,
+          # oben geprüft (nur Buchstaben, Ziffern, Punkt, Bindestrich).
+          # shellcheck disable=SC2086
           python3 .github/testflight-app-pruefen.py $ziele
 
       - name: XcodeGen
