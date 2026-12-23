@@ -43,6 +43,7 @@ on:
       - 'desktop/windows/**'
       - '!desktop/windows/mpv/bau/**'
       - 'server/cmd/bobcine/web/**'
+      - 'server/internal/helfer/**'
       - '.github/workflows/desktop.yml'
       - 'DRITTSOFTWARE.md'
       - 'THIRD_PARTY.md'
@@ -50,6 +51,7 @@ on:
     paths:
       - 'desktop/windows/**'
       - 'server/cmd/bobcine/web/**'
+      - 'server/internal/helfer/**'
       - '.github/workflows/desktop.yml'
   workflow_dispatch:
     inputs:
@@ -211,6 +213,12 @@ jobs:
         env:
           STRENG: ${{ inputs.version != '' && '1' || '0' }}
         run: bash helfer/laden.sh dist
+
+      # Der Helfer schützt seinen Schlüssel unter Windows mit DPAPI
+      # (schluessel_windows.go) — das lässt sich nur hier wirklich prüfen.
+      - name: Helfer-Tests unter Windows
+        working-directory: server
+        run: go test -mod=vendor ./internal/helfer/
 
       # Vor dem Selbsttest: Geprüft wird so die signierte Datei.
       - name: Bobcine.exe signieren
