@@ -241,8 +241,11 @@ jobs:
           # FFmpeg braucht der Server, damit AVPlayer MKV-Dateien abspielen
           # kann (Umverpacken zu HLS) und für Standbilder. Ohne lief die
           # Wiedergabe am Apple TV ins Leere.
-          which ffmpeg || HOMEBREW_NO_AUTO_UPDATE=1 brew install ffmpeg >/dev/null 2>&1 \
-            || echo "(ffmpeg nicht installierbar — der Server läuft ohne)"
+          # Nur ein fertiges Paket: Auf dem Intel-Mac hat Homebrew für FFmpeg
+          # keines mehr und übersetzte alles selbst — der Schritt lief über
+          # eine Stunde. Dann eben ohne; die Oberfläche zeigen die Fotos auch so.
+          which ffmpeg || HOMEBREW_NO_AUTO_UPDATE=1 brew install --force-bottle ffmpeg >/dev/null 2>&1 \
+            || echo "(ffmpeg nicht als fertiges Paket zu haben — der Server läuft ohne)"
           which ffmpeg || true
           BOBCINE_HEIMNETZ=127.0.0.1,::1 nohup "$RUNNER_TEMP/bobcine-mac" --addr 127.0.0.1:8097 --data "$SIM/daten" \
             > "$SIM/server.log" 2>&1 &
