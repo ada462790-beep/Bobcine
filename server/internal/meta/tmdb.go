@@ -603,6 +603,13 @@ func (o *OMDb) Wertungen(ctx context.Context, imdbID string) (Wertung, error) {
 	}
 	resp, err := o.http.Do(req)
 	if err != nil {
+		// Ohne die Adresse: Sie trägt den Schlüssel (apikey=…), und ein
+		// *url.Error nennt sie im Text — so landete er sonst in jeder
+		// Meldung und jedem Protokoll, das diesen Fehler zeigt.
+		var ue *url.Error
+		if errors.As(err, &ue) {
+			err = ue.Err
+		}
 		return w, fmt.Errorf("OMDb nicht erreichbar: %w", err)
 	}
 	defer resp.Body.Close()
