@@ -9,7 +9,7 @@
 # kotlin-jvm und das Compose-Compiler-Plugin auf den Klassenpfad des Baus.
 agp = "9.5.3"
 kotlin = "2.5.0"
-coreKtx = "1.15.0"
+coreKtx = "1.20.0"
 lifecycle = "2.8.7"
 activityCompose = "1.9.3"
 composeBom = "2026.12.00"
@@ -27,7 +27,7 @@ work = "2.12.0"
 # Chromecast: das Cast-SDK von Google und der Knopf von AndroidX (nur die
 # Handy-App).
 castFramework = "23.0.0"
-mediarouter = "1.9.0"
+mediarouter = "1.9.1"
 
 [libraries]
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
