@@ -505,7 +505,7 @@ public final class Session {
     private func netzBeobachten() {
         guard netzWaechter == nil else { return }
         let waechter = NWPathMonitor()
-        let stand = NetzStand()
+        let stand = NetzwechselStand()
         waechter.pathUpdateHandler = { [weak self] pfad in
             // Was trägt: Art der Verbindung und ob überhaupt. Die erste
             // Meldung nennt nur den Stand; ein Wechsel ist erst die nächste,
@@ -1059,7 +1059,7 @@ public struct NeuerSchutz: Equatable, Sendable {
 
 /// Der zuletzt gesehene Stand des Netzes — vom Wächter auf seiner eigenen
 /// Warteschlange gelesen und geschrieben, darum mit Schloss.
-private final class NetzStand: @unchecked Sendable {
+private final class NetzwechselStand: @unchecked Sendable {
     private let lock = NSLock()
     private var zuletzt: String?
 
