@@ -30,6 +30,8 @@ public struct CodeStart: Codable, Sendable, Equatable {
 public struct CodeStand: Codable, Sendable {
     public let status: String?
     public let token: String?
+    /// Mit dem Token: die Adresse von aussen, falls eine eingetragen ist.
+    public var adresseAussen: String? = nil
 }
 
 /// Die Antwort auf POST /code/approve.

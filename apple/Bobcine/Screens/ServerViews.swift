@@ -103,6 +103,14 @@ struct ServerListeView: View {
                             .font(.caption)
                             .foregroundStyle(Theme.label2)
                             .lineLimit(1)
+                        // Mit einer eigenen Adresse von aussen: der Weg von
+                        // unterwegs auf einer eigenen Zeile.
+                        if let aussen = untertitelAussen(eintrag) {
+                            Text(aussen)
+                                .font(.caption)
+                                .foregroundStyle(Theme.label2)
+                                .lineLimit(1)
+                        }
                     }
                     Spacer(minLength: 8)
                     if aktiv {
@@ -152,9 +160,24 @@ struct ServerListeView: View {
     }
 
     private func untertitel(_ eintrag: ServerEintrag) -> String {
-        var teile = [eintrag.adresseKurz]
+        let aktiv = session.aktiverServer?.id == eintrag.id
+        var teile = [eintrag.adresseAussen == nil ? eintrag.adresseKurz
+                     : String(localized: "Zu Hause: \(eintrag.adresseKurz)", bundle: .bobcine, locale: .bobcine)]
+        if eintrag.adresseAussen != nil, aktiv, !session.ueberAussen {
+            teile.append(String(localized: "verbunden", bundle: .bobcine, locale: .bobcine))
+        }
         if eintrag.vonUnterwegs { teile.append(String(localized: "von unterwegs", bundle: .bobcine, locale: .bobcine)) }
         if session.angemeldeteServer.contains(eintrag.id) { teile.append(String(localized: "angemeldet", bundle: .bobcine, locale: .bobcine)) }
+        return teile.joined(separator: " · ")
+    }
+
+    /// „Unterwegs: name.synology.me" — und ob die App gerade darüber spricht.
+    private func untertitelAussen(_ eintrag: ServerEintrag) -> String? {
+        guard let aussen = eintrag.adresseAussenKurz else { return nil }
+        var teile = [String(localized: "Unterwegs: \(aussen)", bundle: .bobcine, locale: .bobcine)]
+        if session.aktiverServer?.id == eintrag.id, session.ueberAussen {
+            teile.append(String(localized: "verbunden", bundle: .bobcine, locale: .bobcine))
+        }
         return teile.joined(separator: " · ")
     }
 }

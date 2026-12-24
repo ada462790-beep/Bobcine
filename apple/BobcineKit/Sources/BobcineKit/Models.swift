@@ -166,6 +166,15 @@ public struct Hello: Codable, Sendable {
     /// beides nicht; dann gilt die Sprache des Geräts.
     public let sprache: String?
     public let sprachen: [SprachAngebot]?
+    /// Die eigene Adresse von aussen („https://name.synology.me") — nur zu
+    /// Hause; ein älterer Server und jede Anfrage von unterwegs schicken
+    /// sie nicht. Roh; `Aussenweg.saubern` prüft.
+    public var adresseAussen: String? = nil
+    /// Eine feste Zufallskennung des Servers. Unter der Adresse von aussen
+    /// muss dieselbe kommen, bevor die App dort ihr Token schickt.
+    public var kennung: String? = nil
+    /// Der Server hält die Anfrage für eine von unterwegs.
+    public var unterwegs: Bool? = nil
 
     /// Ob hier ein Bobcine-Server antwortet — ob alter („Lumen", „Bobine")
     /// oder neuer Name. Ein Server vor der ersten Umbenennung schickt nur
@@ -180,6 +189,8 @@ public struct Hello: Codable, Sendable {
 public struct SignIn: Codable, Sendable {
     public let token: String
     public let account: Account
+    /// Die Adresse von aussen, die der Server beim Anmelden nennt — nil ohne.
+    public var adresseAussen: String? = nil
 }
 
 /// Der Medienschlüssel für Bild-, Video- und Untertiteladressen

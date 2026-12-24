@@ -102,6 +102,34 @@ public final class TokenStore: @unchecked Sendable {
         return true
     }
 
+    /// Die Adresse von aussen übernehmen, die der Server nennt — bereinigt
+    /// (`Aussenweg.saubern`); nil oder Unbrauchbares heisst: keine (mehr).
+    /// Gibt true, wenn sich etwas geändert hat.
+    @discardableResult
+    public func aussenVomServer(id: String, adresse: String?) -> Bool {
+        let neu = Aussenweg.saubern(adresse)
+        lock.lock(); defer { lock.unlock() }
+        var alle = liste()
+        guard let i = alle.firstIndex(where: { $0.id == id }), alle[i].adresseAussen != neu else { return false }
+        alle[i].adresseAussen = neu
+        schreiben(alle)
+        return true
+    }
+
+    /// Die Kennung aus /hello merken — nur von der Adresse zu Hause. Leer
+    /// ändert nichts. Gibt true, wenn sich etwas geändert hat.
+    @discardableResult
+    public func kennungVomServer(id: String, kennung: String?) -> Bool {
+        let k = (kennung ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !k.isEmpty, k.count <= 64 else { return false }
+        lock.lock(); defer { lock.unlock() }
+        var alle = liste()
+        guard let i = alle.firstIndex(where: { $0.id == id }), alle[i].kennung != k else { return false }
+        alle[i].kennung = k
+        schreiben(alle)
+        return true
+    }
+
     /// Den Server vergessen — samt seinem Token. Beim Server abmelden muss
     /// vorher die Sitzung (DELETE /me/device); hier geht es nur ums Gerät.
     public func entfernen(id: String) {
@@ -227,18 +255,28 @@ public struct ServerEintrag: Codable, Identifiable, Hashable, Sendable {
     /// Hat der Nutzer den Namen selbst vergeben? Dann bleibt er, auch wenn
     /// der Server sich später anders nennt.
     public var selbstBenannt: Bool
+    /// Die eigene Adresse von aussen („https://name.synology.me"), wie der
+    /// Server sie nennt — siehe `Aussenweg`. nil bei älteren Servern und
+    /// solange keine eingetragen ist: dann bleibt alles wie bisher.
+    public var adresseAussen: URL?
+    /// Die Kennung aus /hello, zu Hause gelesen — unter `adresseAussen`
+    /// muss dieselbe kommen, bevor das Token dorthin geht.
+    public var kennung: String?
 
     public init(id: String = UUID().uuidString, name: String, adresse: URL,
-                fingerabdruck: String? = nil, selbstBenannt: Bool = false) {
+                fingerabdruck: String? = nil, selbstBenannt: Bool = false,
+                adresseAussen: URL? = nil, kennung: String? = nil) {
         self.id = id
         self.name = name
         self.adresse = adresse
         self.fingerabdruck = fingerabdruck
         self.selbstBenannt = selbstBenannt
+        self.adresseAussen = adresseAussen
+        self.kennung = kennung
     }
 
     private enum CodingKeys: String, CodingKey {
-        case id, name, adresse, fingerabdruck, selbstBenannt
+        case id, name, adresse, fingerabdruck, selbstBenannt, adresseAussen, kennung
     }
 
     /// Eigens geschrieben, damit Listen ohne `selbstBenannt` lesbar bleiben.
@@ -249,16 +287,28 @@ public struct ServerEintrag: Codable, Identifiable, Hashable, Sendable {
         adresse = try c.decode(URL.self, forKey: .adresse)
         fingerabdruck = try c.decodeIfPresent(String.self, forKey: .fingerabdruck)
         selbstBenannt = try c.decodeIfPresent(Bool.self, forKey: .selbstBenannt) ?? false
+        // Ältere Listen kennen beides nicht; Unbrauchbares gilt als keine.
+        adresseAussen = Aussenweg.saubern((try? c.decodeIfPresent(URL.self, forKey: .adresseAussen))?.absoluteString)
+        kennung = try? c.decodeIfPresent(String.self, forKey: .kennung)
     }
 
     /// Mit festgenageltem Zertifikat — also von unterwegs.
     public var vonUnterwegs: Bool { fingerabdruck != nil }
 
     /// „192.168.1.20:8097" statt „http://192.168.1.20:8097".
-    public var adresseKurz: String {
-        guard let host = adresse.host else { return adresse.absoluteString }
-        let schema = adresse.scheme == "https" ? "https://" : ""
-        return schema + host + (adresse.port.map { ":\($0)" } ?? "")
+    public var adresseKurz: String { Self.kurz(adresse) }
+
+    /// Die Adresse von aussen ohne https:// — oder nil.
+    public var adresseAussenKurz: String? {
+        guard let a = adresseAussen else { return nil }
+        guard let host = a.host else { return a.absoluteString }
+        return host + (a.port.map { ":\($0)" } ?? "")
+    }
+
+    static func kurz(_ url: URL) -> String {
+        guard let host = url.host else { return url.absoluteString }
+        let schema = url.scheme == "https" ? "https://" : ""
+        return schema + host + (url.port.map { ":\($0)" } ?? "")
     }
 
     /// Ein Name, bevor jemand einen vergibt: der, den der Besitzer dem

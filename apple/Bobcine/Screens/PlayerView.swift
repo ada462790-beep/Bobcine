@@ -673,8 +673,10 @@ extension PlayerView {
             castBasis = nil
             return
         }
-        let adresse = eintrag.adresse
-        let unterwegs = eintrag.vonUnterwegs
+        // Die Adresse, über die gerade gesprochen wird — zu Hause oder von
+        // aussen; der Fingerabdruck gilt nur für die zu Hause.
+        let adresse = await session.client.baseURL
+        let unterwegs = eintrag.vonUnterwegs && !session.ueberAussen
         castBasis = await Task.detached {
             CastAdresse.fuer(server: adresse, vonUnterwegs: unterwegs, aufloesen: CastNetz.ipv4)
         }.value

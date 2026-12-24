@@ -145,6 +145,12 @@ struct ProfilUndServer: View {
         Section {
             if let aktiv = session.aktiverServer {
                 LabeledContent("Verbunden mit", value: aktiv.name)
+                // Mit einer eigenen Adresse von aussen: über welche gerade.
+                if let adresse = session.aktiveAdresseKurz, aktiv.adresseAussen != nil {
+                    LabeledContent("Adresse", value: session.ueberAussen
+                        ? String(localized: "Unterwegs: \(adresse)", bundle: .bobcine, locale: .bobcine)
+                        : String(localized: "Zu Hause: \(adresse)", bundle: .bobcine, locale: .bobcine))
+                }
             }
             Button("Server wechseln") { session.serverWechseln() }
         } header: {

@@ -295,10 +295,26 @@ struct TVServerListeView: View {
             Text(eintrag.name)
                 .font(.title3.weight(.semibold))
                 .lineLimit(1)
-            Text(eintrag.adresseKurz)
-                .font(.caption)
-                .foregroundStyle(Theme.label2)
-                .lineLimit(1)
+            if let aussen = eintrag.adresseAussenKurz {
+                // Beide Wege; der, über den der Fernseher gerade spricht, mit Häkchen.
+                Text(aktiv && !session.ueberAussen
+                     ? "✓ " + String(localized: "Zu Hause: \(eintrag.adresseKurz)", bundle: .bobcine, locale: .bobcine)
+                     : String(localized: "Zu Hause: \(eintrag.adresseKurz)", bundle: .bobcine, locale: .bobcine))
+                    .font(.caption)
+                    .foregroundStyle(Theme.label2)
+                    .lineLimit(1)
+                Text(aktiv && session.ueberAussen
+                     ? "✓ " + String(localized: "Unterwegs: \(aussen)", bundle: .bobcine, locale: .bobcine)
+                     : String(localized: "Unterwegs: \(aussen)", bundle: .bobcine, locale: .bobcine))
+                    .font(.caption)
+                    .foregroundStyle(Theme.label2)
+                    .lineLimit(1)
+            } else {
+                Text(eintrag.adresseKurz)
+                    .font(.caption)
+                    .foregroundStyle(Theme.label2)
+                    .lineLimit(1)
+            }
             Text(angemeldet ? "Angemeldet" : "Nicht angemeldet")
                 .font(.caption)
                 .foregroundStyle(angemeldet ? Theme.good : Theme.label3)

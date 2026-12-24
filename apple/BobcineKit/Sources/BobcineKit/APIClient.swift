@@ -63,6 +63,9 @@ public actor APIClient {
     public static let schluesselVorlauf: TimeInterval = 3600
 
     private var session: URLSession
+    /// Die Sitzung ohne festgenageltes Zertifikat — die gewöhnliche Prüfung
+    /// des Systems (in Tests eine mit Attrappe).
+    private let grundSession: URLSession
     private let decoder: JSONDecoder
     private let encoder: JSONEncoder
 
@@ -86,6 +89,7 @@ public actor APIClient {
         self.baseURL = baseURL
         self.token = token
         self.session = session
+        self.grundSession = session
         self.decoder = JSONDecoder.bobcine
         self.encoder = JSONEncoder()
     }
@@ -117,7 +121,7 @@ public actor APIClient {
         // fragen bei `Vertrauen` nach, welches Zertifikat hier gilt.
         Vertrauen.setzen(fingerabdruck, fuer: baseURL)
         guard let sauber = Pinnen.saubern(fingerabdruck) else {
-            session = .shared
+            session = grundSession
             return
         }
         let aufbau = URLSessionConfiguration.ephemeral
@@ -317,14 +321,17 @@ public actor APIClient {
     func request(_ method: String, _ path: String,
                          query: [String: String] = [:],
                          body: (any Encodable)? = nil,
-                         roh: (daten: Data, art: String)? = nil) async throws -> Data {
+                         roh: (daten: Data, art: String)? = nil,
+                         frist: TimeInterval? = nil,
+                         ohneToken: Bool = false) async throws -> Data {
         var req = URLRequest(url: url(path, query))
         req.httpMethod = method
-        let hadToken = !(token ?? "").isEmpty
+        if let frist { req.timeoutInterval = frist }
         // Das Token, mit dem diese Anfrage losgeht — kommt 401 zurück,
         // während inzwischen schon ein anderes gilt, betrifft es das neue nicht.
-        let gesendet = token
-        if let token { req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization") }
+        let gesendet = ohneToken ? nil : token
+        let hadToken = !(gesendet ?? "").isEmpty
+        if let gesendet { req.setValue("Bearer \(gesendet)", forHTTPHeaderField: "Authorization") }
         if let adminToken, path.hasPrefix("/admin/") {
             req.setValue(adminToken, forHTTPHeaderField: Self.adminHeader)
         }
@@ -501,7 +508,18 @@ public actor APIClient {
 
     // MARK: - Vor der Anmeldung
 
-    public func hello() async throws -> Hello { try await get("/hello") }
+    /// GET /hello — immer ohne Token: Der Server braucht keines, und unter
+    /// der Adresse von aussen soll es erst hin, wenn die Kennung stimmt
+    /// (`Aussenweg`). `frist`: wie lange höchstens gewartet wird.
+    public func hello(frist: TimeInterval? = nil) async throws -> Hello {
+        let data = try await request("GET", "/hello", frist: frist, ohneToken: true)
+        return try decode(Hello.self, from: data, path: "/hello")
+    }
+
+    /// Die Adresse von aussen, wie sie die letzte Anmeldung nannte (Profil
+    /// entsperren, Einladung, Code vom Fernseher) — roh, nil ohne. Die
+    /// Sitzung merkt sie sich zum Server.
+    public private(set) var adresseAussenGemeldet: String?
 
     public func profiles() async throws -> [ProfileCard] { try await get("/profiles") }
 
@@ -533,6 +551,7 @@ public actor APIClient {
             deviceKind: DeviceProfile.current.kind,
             neu: neu, neuArt: neu == nil ? nil : neuArt))
         setToken(result.token)
+        adresseAussenGemeldet = result.adresseAussen
         return result
     }
 
@@ -553,6 +572,7 @@ public actor APIClient {
             deviceKind: DeviceProfile.current.kind,
             neu: neu, neuArt: neu == nil ? nil : neuArt))
         setToken(result.token)
+        adresseAussenGemeldet = result.adresseAussen
         return result
     }
 
@@ -564,6 +584,7 @@ public actor APIClient {
         let result: SignIn = try await send("POST", "/invite/redeem", body: Body(
             code: code, name: name, lockKind: lockKind, secret: secret))
         setToken(result.token)
+        adresseAussenGemeldet = result.adresseAussen
         return result
     }
 
@@ -586,7 +607,9 @@ public actor APIClient {
     /// Das Token wird hier nicht übernommen: das entscheidet die Sitzung,
     /// die es auch für den richtigen Server speichert.
     public func codeAbfragen(geheim: String) async throws -> CodeStand {
-        try await get("/code/\(geheim)")
+        let stand: CodeStand = try await get("/code/\(geheim)")
+        if stand.token != nil { adresseAussenGemeldet = stand.adresseAussen }
+        return stand
     }
 
     /// Einen Code, den ein anderes Gerät zeigt, für das eigene Profil
@@ -1690,6 +1713,9 @@ public enum BobcineError: Error, LocalizedError, Sendable {
     /// mit `code` „schon_da"): `itemId` ist der Titel, den die App dann
     /// zum Ansehen öffnet; dabei der Satz des Servers.
     case schonDa(itemId: String, meldung: String)
+    /// Unter der Adresse von aussen antwortet ein anderer Server als zu
+    /// Hause (die Kennung in /hello passt nicht). Das Token geht dort nicht hin.
+    case andererServer
 
     /// Der Titel bei „schon da" — sonst nil.
     public var schonDaItemId: String? {
@@ -1743,6 +1769,9 @@ public enum BobcineError: Error, LocalizedError, Sendable {
             message
         case .neuerSchutzNoetig(_, let meldung), .schonDa(_, let meldung):
             meldung
+        case .andererServer:
+            String(localized: "Unter deiner Adresse für unterwegs antwortet ein anderer Server. Bobcine schickt deine Anmeldung nicht dorthin — prüf die eigene Adresse unter „Von aussen erreichbar“.",
+                   bundle: .bobcineKit, locale: .bobcine)
         case .bestaetigen(let falsch):
             falsch ? String(localized: "Das stimmt nicht.", bundle: .bobcineKit, locale: .bobcine)
                 : String(localized: "Zur Sicherheit braucht es noch einmal deinen PIN, dein Passwort oder den Code aus der Authenticator-App.", bundle: .bobcineKit, locale: .bobcine)

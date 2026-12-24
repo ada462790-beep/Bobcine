@@ -5,6 +5,7 @@
 // SPDX-License-Identifier: LicenseRef-Bobcine-Proprietary
 
 import Foundation
+import Network
 import Observation
 
 /// Der Zustand der App: welcher Server, wer angemeldet ist, was zu sehen ist.
@@ -66,6 +67,22 @@ public final class Session {
     public private(set) var server: [ServerEintrag] = []
     /// Mit welchem davon die App gerade redet.
     public private(set) var aktiverServer: ServerEintrag?
+    /// Ob die App gerade über die Adresse von aussen spricht (`Aussenweg`)
+    /// — sonst über die im Heimnetz. Gilt für `aktiverServer`.
+    public private(set) var ueberAussen = false
+    /// Bei welchem Server es in dieser Sitzung zuletzt von aussen ging —
+    /// dort kommt beim nächsten Verbinden zuerst dieser Weg dran, bis das
+    /// Netz wechselt (`netzGewechselt`).
+    @ObservationIgnored private var zuletztAussen: String?
+    /// Meldet, wenn das Netz wechselt (WLAN ↔ mobil).
+    @ObservationIgnored private var netzWaechter: NWPathMonitor?
+    @ObservationIgnored private var netzArbeit: Task<Void, Never>?
+
+    /// Die Adresse, über die gerade gesprochen wird — ohne http://.
+    public var aktiveAdresseKurz: String? {
+        guard let s = aktiverServer else { return nil }
+        return ueberAussen ? (s.adresseAussenKurz ?? s.adresseKurz) : s.adresseKurz
+    }
     /// Für welche Server dieses Gerät ein Token hat — die Liste zeigt dort
     /// „angemeldet". Wer damit angemeldet ist, steht hier nicht.
     public private(set) var angemeldeteServer: Set<String> = []
@@ -267,6 +284,7 @@ public final class Session {
             anmeldungNachSandboxVerloren = true
         }
         #endif
+        netzBeobachten()
         listeAuffrischen()
         if let id = store.zuletztBenutzt, let letzter = server.first(where: { $0.id == id }) {
             await verbinden(letzter)
@@ -308,6 +326,9 @@ public final class Session {
             eintrag.fingerabdruck = abdruck
             store.speichern(eintrag)
             aktivieren(eintrag)
+            ueberAussen = false
+            zuletztAussen = nil
+            vonZuHause(eintrag.id, hello)
             listeAuffrischen()
             adressVorschlag = nil
             await client.setToken(await tokenLesen(eintrag.id))
@@ -431,10 +452,98 @@ public final class Session {
         // Anfrage soll mit dem Token des einen Servers beim anderen landen.
         await client.setToken(nil)
         aktivieren(eintrag)
+        ueberAussen = false
         await client.setBaseURL(eintrag.adresse)
         await client.pinnen(eintrag.fingerabdruck)
         await client.setToken(await tokenLesen(eintrag.id))
         await connect()
+    }
+
+    // MARK: - Zwei Wege
+
+    /// /hello beim gewählten Server — zu Hause oder, wenn dort niemand
+    /// antwortet, über die Adresse von aussen (`Aussenweg.waehlen`). Was der
+    /// Server dabei über sich sagt (Adresse von aussen, Kennung), kommt in
+    /// die Liste.
+    private func hallo() async throws -> Hello {
+        guard let eintrag = aktiverServer else {
+            ueberAussen = false
+            return try await client.hello()
+        }
+        let weg: (hello: Hello, aussen: Bool)
+        do {
+            weg = try await Aussenweg.waehlen(client, eintrag, aussenZuerst: zuletztAussen == eintrag.id)
+        } catch {
+            ueberAussen = false
+            throw error
+        }
+        ueberAussen = weg.aussen
+        zuletztAussen = weg.aussen ? eintrag.id : nil
+        if !weg.aussen { vonZuHause(eintrag.id, weg.hello) }
+        return weg.hello
+    }
+
+    /// Eine Antwort auf /hello unter der Adresse zu Hause: Kennung und
+    /// Adresse von aussen merken. Von unterwegs (über den Vermittler) nennt
+    /// der Server keine Adresse — dann bleibt die gemerkte.
+    private func vonZuHause(_ id: String, _ hello: Hello) {
+        var geaendert = store.kennungVomServer(id: id, kennung: hello.kennung)
+        if hello.unterwegs != true || hello.adresseAussen != nil {
+            geaendert = store.aussenVomServer(id: id, adresse: hello.adresseAussen) || geaendert
+        }
+        if geaendert { listeAuffrischen() }
+    }
+
+    /// Nach dem Anmelden: die Adresse von aussen, die der Server dabei nannte.
+    private func aussenNachAnmeldung() async {
+        guard let id = aktiverServer?.id else { return }
+        if store.aussenVomServer(id: id, adresse: await client.adresseAussenGemeldet) { listeAuffrischen() }
+    }
+
+    /// Das Netz beobachten — einmal je Sitzung. Ein Wechsel (WLAN ↔ mobil,
+    /// ein anderes WLAN) heisst: zuerst wieder das Heimnetz.
+    private func netzBeobachten() {
+        guard netzWaechter == nil else { return }
+        let waechter = NWPathMonitor()
+        let stand = NetzStand()
+        waechter.pathUpdateHandler = { [weak self] pfad in
+            // Was trägt: Art der Verbindung und ob überhaupt. Die erste
+            // Meldung nennt nur den Stand; ein Wechsel ist erst die nächste,
+            // die anders aussieht.
+            let jetzt = "\(pfad.status == .satisfied)|" + pfad.availableInterfaces.map { "\($0.type)" }.joined(separator: ",")
+            guard stand.wechsel(zu: jetzt) else { return }
+            Task { @MainActor [weak self] in self?.netzGewechselt() }
+        }
+        waechter.start(queue: DispatchQueue(label: "bobcine.netz"))
+        netzWaechter = waechter
+    }
+
+    /// Das Netz hat gewechselt: zuerst wieder das Heimnetz. Ist jemand
+    /// angemeldet und gibt es eine Adresse von aussen, wird der Weg nach
+    /// einem Moment neu gewählt — still, die Ansicht bleibt. Antwortet
+    /// keine Adresse, bleibt es bei der zu Hause; die nächste Anfrage
+    /// meldet sich dann wie bisher.
+    public func netzGewechselt() {
+        zuletztAussen = nil
+        netzArbeit?.cancel()
+        netzArbeit = Task { [weak self] in
+            // Das neue Netz braucht einen Moment, bis es wirklich trägt.
+            try? await Task.sleep(for: .seconds(1.5))
+            guard !Task.isCancelled else { return }
+            await self?.wegNeuWaehlen()
+        }
+    }
+
+    /// Den Weg neu wählen, angemeldet und mit Adresse von aussen.
+    func wegNeuWaehlen() async {
+        guard case .signedIn = stage, let eintrag = aktiverServer, Aussenweg.fuer(eintrag) != nil else { return }
+        let vorher = await client.baseURL
+        _ = try? await hallo()
+        // Eine neue Adresse: der Medienschlüssel galt für die alte nicht
+        // weiter (APIClient vergisst ihn) — gleich einen holen.
+        if await client.baseURL != vorher {
+            try? await client.medienSchluesselHolen(erzwingen: true)
+        }
     }
 
     private func aktivieren(_ eintrag: ServerEintrag) {
@@ -505,7 +614,7 @@ public final class Session {
 
     private func connect() async {
         do {
-            let hello = try await client.hello()
+            let hello = try await hallo()
             await nachHallo(hello)
         } catch {
             adressVorschlag = aktiverServer?.adresseKurz
@@ -635,6 +744,7 @@ public final class Session {
             neuerSchutz = nil
             let neu = await client.token
             speichereToken(neu)
+            await aussenNachAnmeldung()
             try await hinein()
         } catch {
             let fehler = error as? BobcineError
@@ -690,6 +800,7 @@ public final class Session {
                 lockKind: pin.isEmpty ? "none" : "pin", secret: pin)
             let neu = await client.token
             speichereToken(neu)
+            await aussenNachAnmeldung()
             try await hinein()
         } catch {
             lastError = Self.text(error)
@@ -780,6 +891,7 @@ public final class Session {
         lastError = nil
         await client.setToken(token)
         speichereToken(token)
+        await aussenNachAnmeldung()
         do {
             try await hinein()
         } catch {
@@ -942,5 +1054,20 @@ public struct NeuerSchutz: Equatable, Sendable {
         return art == "password"
             ? String(localized: "Neues Passwort festlegen", bundle: .bobcineKit, locale: .bobcine)
             : String(localized: "Neue PIN festlegen", bundle: .bobcineKit, locale: .bobcine)
+    }
+}
+
+/// Der zuletzt gesehene Stand des Netzes — vom Wächter auf seiner eigenen
+/// Warteschlange gelesen und geschrieben, darum mit Schloss.
+private final class NetzStand: @unchecked Sendable {
+    private let lock = NSLock()
+    private var zuletzt: String?
+
+    /// true, wenn es vorher einen anderen Stand gab.
+    func wechsel(zu jetzt: String) -> Bool {
+        lock.lock(); defer { lock.unlock() }
+        let vorher = zuletzt
+        zuletzt = jetzt
+        return vorher != nil && vorher != jetzt
     }
 }
