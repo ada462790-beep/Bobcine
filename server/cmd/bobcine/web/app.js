@@ -5975,7 +5975,7 @@ function aussenFormular(f) {
       ${umg.length ? `<span class="t-caption c-2" style="flex:1 1 100%">${esc(tr('Aus BOBCINE_HOSTS (nur in der docker-compose.yml änderbar): {namen}', { namen: umg.join(', ') }))}</span>` : ''}
     </form>
     <a class="row orow-link" style="min-height:48px;text-decoration:none;color:inherit"
-       href="${aussenAnleitung()}" target="_blank" rel="noopener noreferrer">
+       href="${esc(aussenAnleitung())}" target="_blank" rel="noopener noreferrer">
       <span class="t-body" style="flex:1">${tr('Anleitung: Reverse-Proxy einrichten')}</span>
       <span style="display:inline-flex;color:var(--text-blau)">${svg(I.chev, 14, 2.4)}</span></a>`;
 }
