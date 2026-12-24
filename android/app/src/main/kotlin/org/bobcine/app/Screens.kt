@@ -1043,10 +1043,14 @@ fun ProfileScreen(
         item {
             SettingGroup(tx(R.string.server))
             val aktiv = model.aktiverServer
+            // Über welche Adresse die App gerade spricht — von aussen mit
+            // dem Zusatz „Unterwegs".
+            val ueberAussen by model.ueberAussen.collectAsStateWithLifecycle()
+            val weg = model.aktiveAdresseKurz?.let { if (ueberAussen) tx(R.string.unterwegs_x, it) else it }
             ListItem(
                 headlineContent = { Text(tx(R.string.server_wechseln)) },
                 supportingContent = {
-                    Text(aktiv?.let { "${it.name} · ${it.adresseKurz}" } ?: "", color = Bobcine.label3,
+                    Text(aktiv?.let { "${it.name} · $weg" } ?: "", color = Bobcine.label3,
                          maxLines = 1, overflow = TextOverflow.Ellipsis)
                 },
                 leadingContent = { Icon(Icons.Filled.Dns, null, tint = Bobcine.label2) },

@@ -29,6 +29,8 @@ package api
 import (
 	"bobcine/internal/umgebung"
 	"context"
+	"crypto/rand"
+	"encoding/hex"
 	"errors"
 	"net"
 	"net/http"
@@ -45,6 +47,13 @@ import (
 // keyAussenAdresse: die eigene Adresse von aussen in der Tabelle setting.
 // Leer heisst: keine eingetragen.
 const keyAussenAdresse = "aussen.adresse"
+
+// keyServerKennung: eine Zufallskennung dieses Servers, einmal erzeugt. Die
+// Apps merken sie sich zu Hause und prüfen sie unter der Adresse von
+// aussen, bevor sie dort ihr Token schicken — antwortet unter dem Namen
+// ein anderer Server, bekommt er es nicht. Sie ist nicht die Kennung der
+// Lizenz und verrät nichts.
+const keyServerKennung = "server.kennung"
 
 // Grenzen der Eingabe. Ein Hostname hat höchstens 253 Zeichen (RFC 1035),
 // ein Teil davon höchstens 63.
@@ -323,6 +332,7 @@ type aussenStelle struct {
 	geladen bool
 	wert    *aussenAdresse
 	spuren  map[string]*aussenSpur
+	kennung string // keyServerKennung, nach dem ersten Lesen
 }
 
 // aussenSpur: was unter einem Namen zuletzt ankam.
@@ -355,6 +365,42 @@ func (s *Server) aussenWert() *aussenAdresse {
 		}
 	}
 	return s.aussen.wert
+}
+
+// serverKennung: keyServerKennung, beim ersten Mal gelesen oder erzeugt und
+// gespeichert (ein einziges Mal, nie wieder). Leer ohne Datenbank.
+func (s *Server) serverKennung(ctx context.Context) string {
+	s.aussen.mu.Lock()
+	defer s.aussen.mu.Unlock()
+	if s.aussen.kennung != "" || s.st == nil {
+		return s.aussen.kennung
+	}
+	k := s.st.Setting(ctx, keyServerKennung, "")
+	if !gueltigeServerKennung(k) {
+		b := make([]byte, 12)
+		if _, err := rand.Read(b); err != nil {
+			return ""
+		}
+		k = hex.EncodeToString(b)
+		if err := s.st.SetSetting(ctx, keyServerKennung, k); err != nil {
+			return ""
+		}
+	}
+	s.aussen.kennung = k
+	return k
+}
+
+// gueltigeServerKennung: 24 Kleinbuchstaben-Hexziffern.
+func gueltigeServerKennung(k string) bool {
+	if len(k) != 24 {
+		return false
+	}
+	for _, c := range k {
+		if (c < '0' || c > '9') && (c < 'a' || c > 'f') {
+			return false
+		}
+	}
+	return true
 }
 
 func (s *Server) aussenSetzen(a *aussenAdresse) {

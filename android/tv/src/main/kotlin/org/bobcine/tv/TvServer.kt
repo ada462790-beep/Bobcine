@@ -48,6 +48,8 @@ import org.bobcine.core.*
 internal fun TvServerListe(
     stand: Stage.ChoosingServer,
     angemeldet: (String) -> Boolean,
+    /** Ob die App zuletzt über die Adresse von aussen sprach. */
+    ueberAussen: Boolean = false,
     onVerbinden: (String) -> Unit,
     onHinzufuegen: () -> Unit,
     onUmbenennen: (String, String) -> Unit,
@@ -93,7 +95,7 @@ internal fun TvServerListe(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 TvServerZeile(
-                    s, aktiv = s.id == stand.aktivId, angemeldet = angemeldet(s.id),
+                    s, aktiv = s.id == stand.aktivId, ueberAussen = ueberAussen, angemeldet = angemeldet(s.id),
                     modifier = Modifier.weight(1f).then(
                         if (i == vorn) Modifier.focusRequester(anfang) else Modifier),
                 ) { onVerbinden(s.id) }
@@ -139,16 +141,24 @@ internal fun TvServerListe(
 private fun TvServerZeile(
     server: GespeicherterServer,
     aktiv: Boolean,
+    ueberAussen: Boolean,
     angemeldet: Boolean,
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
     var fokussiert by remember { mutableStateOf(false) }
+    // Mit einer eigenen Adresse von aussen: beide Wege, und beim gewählten
+    // Server, über welchen der Fernseher zuletzt sprach.
+    val aussen = server.adresseAussenKurz
     val zeile = buildList {
-        add(server.adresseKurz)
+        add(if (aussen != null) tx(R.string.zu_hause_x, server.adresseKurz) else server.adresseKurz)
+        if (aussen != null && aktiv && !ueberAussen) add(tx(R.string.verbunden))
         if (server.vonUnterwegs) add(tx(R.string.von_unterwegs))
         if (angemeldet) add("angemeldet")
     }.joinToString(" · ")
+    val zeileAussen = aussen?.let {
+        tx(R.string.unterwegs_x, it) + if (aktiv && ueberAussen) " · " + tx(R.string.verbunden) else ""
+    }
     Row(
         modifier
             .onFocusChanged { fokussiert = it.isFocused }
@@ -174,6 +184,10 @@ private fun TvServerZeile(
                  maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(zeile, fontSize = 16.sp, color = if (fokussiert) Color(0x99000000) else Tv.label3,
                  maxLines = 1, overflow = TextOverflow.Ellipsis)
+            zeileAussen?.let {
+                Text(it, fontSize = 16.sp, color = if (fokussiert) Color(0x99000000) else Tv.label3,
+                     maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
         }
         if (aktiv) {
             Text(tx(R.string.zuletzt_benutzt), fontSize = 15.sp,

@@ -126,6 +126,25 @@ class SessionController(
     /** Der Server, mit dem die App gerade spricht. */
     val aktiverServer: GespeicherterServer? get() = serverliste?.aktiv
 
+    /**
+     * Ob die App gerade über die Adresse von aussen spricht ([Aussenweg]) —
+     * sonst über die im Heimnetz. Gilt für [aktiverServer].
+     */
+    @Volatile var ueberAussen: Boolean = false
+        private set
+
+    /** Bei welchem Server es in dieser Sitzung zuletzt von aussen ging —
+     *  dort kommt beim nächsten Verbinden zuerst dieser Weg dran, bis das
+     *  Netz wechselt ([netzGewechselt]). */
+    @Volatile private var zuletztAussen: String? = null
+
+    /** Die Adresse, über die gerade gesprochen wird — ohne http://. */
+    val aktiveAdresseKurz: String?
+        get() {
+            val s = aktiverServer ?: return null
+            return if (ueberAussen) s.adresseAussenKurz ?: s.adresseKurz else s.adresseKurz
+        }
+
     /** Beim Start: Server erreichbar? Eingerichtet? Token noch gültig? */
     fun start() {
         val url = store.serverUrl
@@ -150,6 +169,69 @@ class SessionController(
         client.baseUrl = store.serverUrl ?: ""
         client.token = store.token
         client.pinnen(store.fingerabdruck)
+        ueberAussen = false
+    }
+
+    /**
+     * /hello beim gewählten Server — zu Hause oder, wenn dort niemand
+     * antwortet, über die Adresse von aussen ([Aussenweg.waehlen]). Was der
+     * Server dabei über sich sagt (Adresse von aussen, Kennung), kommt in
+     * die Liste.
+     */
+    private fun hallo(): Hello {
+        val liste = serverliste
+        val eintrag = aktiverServer
+        if (liste == null || eintrag == null) {
+            ueberAussen = false
+            return client.hello()
+        }
+        val weg = try {
+            Aussenweg.waehlen(client, eintrag, aussenZuerst = zuletztAussen == eintrag.id)
+        } catch (e: BobcineException) {
+            ueberAussen = false
+            throw e
+        }
+        ueberAussen = weg.aussen
+        zuletztAussen = if (weg.aussen) eintrag.id else null
+        if (!weg.aussen) vonZuHause(eintrag.id, weg.hello)
+        return weg.hello
+    }
+
+    /** Eine Antwort auf /hello unter der Adresse zu Hause: Kennung und
+     *  Adresse von aussen merken. Von unterwegs (über den Vermittler)
+     *  nennt der Server keine Adresse — dann bleibt die gemerkte. */
+    private fun vonZuHause(id: String, hello: Hello) {
+        val liste = serverliste ?: return
+        liste.kennungVomServer(id, hello.kennung)
+        if (!hello.unterwegs || hello.adresseAussen != null) liste.aussenVomServer(id, hello.adresseAussen)
+    }
+
+    /** Nach dem Anmelden: die Adresse von aussen, die der Server dabei nannte. */
+    private fun aussenNachAnmeldung() {
+        val id = aktiverServer?.id ?: return
+        serverliste?.aussenVomServer(id, client.adresseAussenGemeldet)
+    }
+
+    /**
+     * Das Netz hat gewechselt (WLAN ↔ mobil): zuerst wieder das Heimnetz.
+     * Ist jemand angemeldet und gibt es eine Adresse von aussen, wird der
+     * Weg gleich neu gewählt — still, die Ansicht bleibt. Blockiert; nur im
+     * Hintergrund rufen. Antwortet keine Adresse, bleibt es bei der zu
+     * Hause; die nächste Anfrage meldet sich dann wie bisher.
+     */
+    fun netzGewechselt() {
+        zuletztAussen = null
+        val eintrag = aktiverServer ?: return
+        if (stage !is Stage.SignedIn || Aussenweg.fuer(eintrag) == null) return
+        val vorher = client.baseUrl
+        try {
+            hallo()
+        } catch (e: BobcineException) {
+            // bleibt zu Hause
+        }
+        // Eine neue Adresse: der Medienschlüssel galt für die alte nicht
+        // weiter (ApiClient vergisst ihn) — gleich einen holen.
+        if (client.baseUrl != vorher) client.medienSchluesselSichern()
     }
 
     // ---------------------------------------------------------- Mehrere Server
@@ -248,7 +330,10 @@ class SessionController(
         try {
             val hello = client.hello()
             if (liste != null) {
-                liste.merken(url, pin, Serverliste.standardName(url, hello))
+                val eintrag = liste.merken(url, pin, Serverliste.standardName(url, hello))
+                vonZuHause(eintrag.id, hello)
+                ueberAussen = false
+                zuletztAussen = null
                 // Kennt die App diesen Server schon, gilt sein Token weiter.
                 client.token = store.token
                     } else {
@@ -296,7 +381,7 @@ class SessionController(
 
     private fun connect() {
         try {
-            val hello = client.hello()
+            val hello = hallo()
             serverVersion = hello.version
             hasFfmpeg = hello.ffmpeg
             noteLicense(hello)
@@ -397,6 +482,7 @@ class SessionController(
             else senden(secret, null, "pin")
             neuerSchutz = null
             store.token = client.token
+            aussenNachAnmeldung()
             angemeldet(client.me())
         } catch (e: BobcineException) {
             val server = e as? BobcineException.Server
@@ -454,6 +540,7 @@ class SessionController(
             client.redeemInvite(Einladung.codeSaubern(code), name.trim(), lockKind,
                                 if (lockKind == "none") "" else secret)
             store.token = client.token
+            aussenNachAnmeldung()
             angemeldet(client.me())
         } catch (e: BobcineException) {
             lastError = e.message
@@ -493,6 +580,7 @@ class SessionController(
         return try {
             client.codeAbfragen(geheim) ?: return CodeStand.WARTET
             store.token = client.token
+            aussenNachAnmeldung()
             lastError = null
             angemeldet(client.me())
             CodeStand.ANGEMELDET

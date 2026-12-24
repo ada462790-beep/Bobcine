@@ -13,6 +13,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -181,6 +183,29 @@ class BobcineViewModel(private val store: Serverliste) : ViewModel() {
     /** Die gespeicherten Server und der gewählte — fürs Profil und die Liste. */
     val server: List<GespeicherterServer> get() = controller.server
     val aktiverServer: GespeicherterServer? get() = controller.aktiverServer
+
+    /** Ob die App gerade über die Adresse von aussen spricht (Aussenweg). */
+    private val _ueberAussen = MutableStateFlow(false)
+    val ueberAussen: StateFlow<Boolean> = _ueberAussen.asStateFlow()
+
+    /** Die Adresse, über die gerade gesprochen wird — ohne http://. */
+    val aktiveAdresseKurz: String? get() = controller.aktiveAdresseKurz
+
+    private var netzArbeit: Job? = null
+
+    /**
+     * Das Netz hat gewechselt (WLAN ↔ mobil): zuerst wieder das Heimnetz,
+     * sonst die Adresse von aussen. Mehrere Meldungen kurz hintereinander
+     * zählen einmal; das neue Netz braucht einen Moment, bis es trägt.
+     */
+    fun netzGewechselt() {
+        netzArbeit?.cancel()
+        netzArbeit = viewModelScope.launch {
+            delay(1_500)
+            withContext(Dispatchers.IO) { controller.netzGewechselt() }
+            _ueberAussen.value = controller.ueberAussen
+        }
+    }
     fun angemeldetBei(id: String): Boolean = controller.serverliste?.angemeldet(id) == true
 
     /** „Server wechseln": zur Liste, ohne abzumelden. */
@@ -221,6 +246,7 @@ class BobcineViewModel(private val store: Serverliste) : ViewModel() {
         viewModelScope.launch {
             _busy.value = true
             withContext(Dispatchers.IO) { block() }
+            _ueberAussen.value = controller.ueberAussen
             _stage.value = controller.stage
             _error.value = controller.lastError
             _neuerSchutz.value = controller.neuerSchutz

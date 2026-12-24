@@ -67,6 +67,11 @@ type helloBody struct {
 	// unterwegs. Leer ohne Adresse und für Anfragen von aussen.
 	AdresseAussen string `json:"adresseAussen,omitempty"`
 
+	// Kennung: eine feste Zufallskennung dieses Servers (aussenadresse.go).
+	// Apps prüfen damit unter der Adresse von aussen, dass dort derselbe
+	// Server antwortet, bevor sie ihr Token schicken.
+	Kennung string `json:"kennung,omitempty"`
+
 	// Sprache des Servers und die Auswahl — schon vor der Anmeldung, damit
 	// Profilwahl und Einrichtung in der richtigen Sprache erscheinen.
 	Sprache  string            `json:"sprache"`
@@ -99,6 +104,7 @@ func (s *Server) hello(w http.ResponseWriter, r *http.Request) {
 		Unterwegs: vonAussen(r),
 
 		AdresseAussen: s.adresseAussenZuHause(r),
+		Kennung:       s.serverKennung(r.Context()),
 	})
 }
 

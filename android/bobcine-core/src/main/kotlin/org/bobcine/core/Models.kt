@@ -153,6 +153,15 @@ data class Hello(
     // und zusätzlich mit "produkt":"Bobcine" (eine Bobine-Fassung: "Bobine"). Ein älterer Server schickt das
     // Feld nicht — darum nullbar.
     val produkt: String? = null,
+    // Die eigene Adresse von aussen („https://name.synology.me") — nur zu
+    // Hause; ein älterer Server und jede Anfrage von unterwegs schicken
+    // sie nicht. Roh, wie der Server sie nennt; [Aussenweg.saubern] prüft.
+    val adresseAussen: String? = null,
+    // Eine feste Zufallskennung des Servers. Unter der Adresse von aussen
+    // muss dieselbe kommen, bevor die App dort ihr Token schickt.
+    val kennung: String? = null,
+    // Der Server hält die Anfrage für eine von unterwegs.
+    val unterwegs: Boolean = false,
 ) {
     /**
      * Meldet sich hier einer unserer Server? Akzeptiert die alten Kennungen
@@ -179,6 +188,9 @@ data class Hello(
             sprache = Sprachen.wirksam(j),
             sprachen = Sprachen.liste(j),
             produkt = j["produkt"].text?.trim()?.takeIf { it.isNotEmpty() },
+            adresseAussen = j["adresseAussen"].text?.trim()?.takeIf { it.isNotEmpty() },
+            kennung = j["kennung"].text?.trim()?.takeIf { it.isNotEmpty() },
+            unterwegs = j["unterwegs"].bool ?: false,
         )
     }
 }

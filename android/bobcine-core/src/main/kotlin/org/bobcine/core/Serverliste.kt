@@ -25,9 +25,22 @@ data class GespeicherterServer(
     val umbenannt: Boolean = false,
     /** Wann zuletzt benutzt, in Millisekunden seit 1970. */
     val zuletzt: Long = 0,
+    /**
+     * Die eigene Adresse von aussen („https://name.synology.me"), wie der
+     * Server sie nennt — siehe [Aussenweg]. Null bei älteren Servern und
+     * solange der Besitzer keine eingetragen hat: dann bleibt alles wie
+     * bisher, mit genau einer Adresse.
+     */
+    val adresseAussen: String? = null,
+    /** Die Kennung aus /hello, zu Hause gelesen — unter [adresseAussen]
+     *  muss dieselbe kommen, bevor das Token dorthin geht. */
+    val kennung: String? = null,
 ) {
     /** Die Adresse ohne http:// — so liest sie ein Mensch. */
     val adresseKurz: String get() = adresse.substringAfter("://")
+
+    /** Die Adresse von aussen ohne https://, oder null. */
+    val adresseAussenKurz: String? get() = adresseAussen?.substringAfter("://")
 
     /** Von unterwegs, also über https mit festgenageltem Zertifikat. */
     val vonUnterwegs: Boolean get() = !fingerabdruck.isNullOrEmpty()
@@ -199,6 +212,25 @@ class Serverliste(
         }
     }
 
+    /**
+     * Die Adresse von aussen übernehmen, die der Server nennt — bereinigt
+     * ([Aussenweg.saubern]); null oder Unbrauchbares heisst: keine (mehr).
+     * Nur mit Antworten aufrufen, die sie nennen würden, wenn es eine gäbe:
+     * /hello von zu Hause und die Antworten beim Anmelden.
+     */
+    @Synchronized
+    fun aussenVomServer(id: String, adresse: String?) {
+        val neu = Aussenweg.saubern(adresse)
+        aendern(id) { if (it.adresseAussen == neu) it else it.copy(adresseAussen = neu) }
+    }
+
+    /** Die Kennung aus /hello merken — nur von der Adresse zu Hause. */
+    @Synchronized
+    fun kennungVomServer(id: String, kennung: String?) {
+        val k = kennung?.trim()?.takeIf { it.isNotEmpty() && it.length <= 64 } ?: return
+        aendern(id) { if (it.kennung == k) it else it.copy(kennung = k) }
+    }
+
     /** Den Namen übernehmen, den der Server nennt — ausser er wurde umbenannt. */
     @Synchronized
     fun nameVomServer(id: String, name: String) {
@@ -220,7 +252,10 @@ class Serverliste(
         val liste = lesenListe()
         val i = liste.indexOfFirst { it.id == id }
         if (i < 0) return
-        schreibenListe(liste.toMutableList().also { it[i] = wie(liste[i]) })
+        val neu = wie(liste[i])
+        // Unverändert: nicht schreiben — das geschieht bei jedem Hallo.
+        if (neu == liste[i]) return
+        schreibenListe(liste.toMutableList().also { it[i] = neu })
     }
 
     // ---------------------------------------------------------- TokenStore
@@ -260,6 +295,8 @@ class Serverliste(
                     fingerabdruck = j["fingerabdruck"].text,
                     umbenannt = j["umbenannt"].bool ?: false,
                     zuletzt = j["zuletzt"].long ?: 0,
+                    adresseAussen = Aussenweg.saubern(j["adresseAussen"].text),
+                    kennung = j["kennung"].text,
                 )
             }
         } catch (e: JsonException) {
@@ -273,7 +310,8 @@ class Serverliste(
             mapOf(
                 "id" to it.id, "name" to it.name, "adresse" to it.adresse,
                 "fingerabdruck" to it.fingerabdruck, "umbenannt" to it.umbenannt,
-                "zuletzt" to it.zuletzt,
+                "zuletzt" to it.zuletzt, "adresseAussen" to it.adresseAussen,
+                "kennung" to it.kennung,
             )
         }))
     }

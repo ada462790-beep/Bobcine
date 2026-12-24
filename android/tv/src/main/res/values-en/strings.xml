@@ -294,4 +294,7 @@
     <string name="zur_bestaetigung_passwort">Your password, to confirm</string>
     <string name="zur_bestaetigung_wort">Type “%1$s” to confirm</string>
     <string name="loeschen_wort">DELETE</string>
+    <string name="zu_hause_x">At home: %1$s</string>
+    <string name="unterwegs_x">Away: %1$s</string>
+    <string name="verbunden">connected</string>
 </resources>

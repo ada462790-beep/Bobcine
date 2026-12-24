@@ -272,9 +272,17 @@ class DownloadArbeiter(context: Context, params: WorkerParameters) : CoroutineWo
         val store = app.store
         if (store.aktiv?.id != serverId) return null
         app.client?.takeIf { it.isSignedIn }?.let { return it }
-        val adresse = store.serverUrl ?: return null
+        val eintrag = store.aktiv ?: return null
         val token = store.token ?: return null
-        return ApiClient(adresse, token).also { it.pinnen(store.fingerabdruck) }
+        val c = ApiClient(eintrag.adresse).also { it.pinnen(eintrag.fingerabdruck) }
+        // Mit einer Adresse von aussen: zu Hause zuerst, sonst von aussen —
+        // das Token kommt erst danach dazu (Aussenweg prüft die Kennung).
+        // Antwortet keine, bleibt die zu Hause; der Download meldet sich dann.
+        if (Aussenweg.fuer(eintrag) != null) {
+            try { Aussenweg.waehlen(c, eintrag) } catch (e: BobcineException) { /* zu Hause */ }
+        }
+        c.token = token
+        return c
     }
 
     private fun vordergrund(d: Heruntergeladen): ForegroundInfo {

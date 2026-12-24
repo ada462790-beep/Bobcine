@@ -64,6 +64,8 @@ fun ServerListeScreen(model: BobcineViewModel, stand: Stage.ChoosingServer) {
     val zurueck = stand.aktivId?.takeIf { stand.message == null }
     BackHandler(enabled = zurueck != null && !busy) { zurueck?.let { model.verbinden(it) } }
 
+    val ueberAussen by model.ueberAussen.collectAsStateWithLifecycle()
+
     LazyColumn(
         Modifier.fillMaxSize().systemBarsPadding(),
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 24.dp),
@@ -83,6 +85,7 @@ fun ServerListeScreen(model: BobcineViewModel, stand: Stage.ChoosingServer) {
             ServerZeile(
                 server = s,
                 aktiv = s.id == stand.aktivId,
+                ueberAussen = ueberAussen,
                 angemeldet = model.angemeldetBei(s.id),
                 enabled = !busy,
                 onClick = { model.verbinden(s.id) },
@@ -153,6 +156,7 @@ fun ServerListeScreen(model: BobcineViewModel, stand: Stage.ChoosingServer) {
 private fun ServerZeile(
     server: GespeicherterServer,
     aktiv: Boolean,
+    ueberAussen: Boolean,
     angemeldet: Boolean,
     enabled: Boolean,
     onClick: () -> Unit,
@@ -160,11 +164,18 @@ private fun ServerZeile(
     onEntfernen: () -> Unit,
 ) {
     var menue by remember { mutableStateOf(false) }
+    // Mit einer eigenen Adresse von aussen: beide Wege, je auf einer Zeile,
+    // und beim gewählten Server, über welchen die App gerade spricht.
+    val aussen = server.adresseAussenKurz
     val zeile = buildList {
-        add(server.adresseKurz)
+        add(if (aussen != null) tx(R.string.zu_hause_x, server.adresseKurz) else server.adresseKurz)
+        if (aussen != null && aktiv && !ueberAussen) add(tx(R.string.verbunden))
         if (server.vonUnterwegs) add(tx(R.string.von_unterwegs))
         if (angemeldet) add("angemeldet")
     }.joinToString(" · ")
+    val zeileAussen = aussen?.let {
+        tx(R.string.unterwegs_x, it) + if (aktiv && ueberAussen) " · " + tx(R.string.verbunden) else ""
+    }
 
     Surface(
         onClick = onClick,
@@ -184,6 +195,10 @@ private fun ServerZeile(
                      maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(zeile, color = Bobcine.label3, fontSize = 13.sp,
                      maxLines = 1, overflow = TextOverflow.Ellipsis)
+                zeileAussen?.let {
+                    Text(it, color = Bobcine.label3, fontSize = 13.sp,
+                         maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
             }
             if (aktiv) {
                 Icon(Icons.Filled.CheckCircle, tx(R.string.zuletzt_benutzt), tint = Bobcine.accent,

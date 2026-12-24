@@ -115,6 +115,47 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    // ---------------------------------------------------------- Netzwechsel
+
+    private var netzRueckruf: android.net.ConnectivityManager.NetworkCallback? = null
+
+    /** Das Netz, das zuletzt trug — ein anderes heisst: gewechselt. */
+    @Volatile private var letztesNetz: android.net.Network? = null
+
+    // Solange die App sichtbar ist: WLAN ↔ mobil melden. Die erste Meldung
+    // nach dem Einschalten nennt nur das Netz, das gerade trägt — ein
+    // Wechsel ist es erst, wenn es ein anderes ist als zuletzt (auch eines,
+    // das kam, während die App im Hintergrund war).
+    override fun onStart() {
+        super.onStart()
+        val cm = getSystemService(android.net.ConnectivityManager::class.java) ?: return
+        val r = object : android.net.ConnectivityManager.NetworkCallback() {
+            override fun onAvailable(network: android.net.Network) {
+                val vorher = letztesNetz
+                letztesNetz = network
+                if (vorher != null && vorher != network) model.netzGewechselt()
+            }
+        }
+        try {
+            cm.registerDefaultNetworkCallback(r)
+            netzRueckruf = r
+        } catch (e: RuntimeException) {
+            // Zu viele Rückrufe oder keine Berechtigung: dann eben ohne.
+        }
+    }
+
+    override fun onStop() {
+        netzRueckruf?.let { r ->
+            try {
+                getSystemService(android.net.ConnectivityManager::class.java)?.unregisterNetworkCallback(r)
+            } catch (e: RuntimeException) {
+                // schon abgemeldet
+            }
+        }
+        netzRueckruf = null
+        super.onStop()
+    }
+
     /** Ob gerade ein Film läuft, der beim Verlassen ins Bild-im-Bild darf. */
     var bildImBild: Boolean = false
 

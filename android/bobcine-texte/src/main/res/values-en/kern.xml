@@ -35,6 +35,7 @@
     <string name="kern_zertifikat_fehlt">The server didn’t send a certificate.</string>
     <string name="kern_zertifikat_anders">This server identifies itself with a different certificate than the saved one. Either the server has changed — or it isn’t yours.</string>
     <string name="kern_adresse_ungueltig">That doesn’t look like an address.</string>
+    <string name="kern_aussen_anderer_server">A different server answers at your away-from-home address. Bobcine won’t send your sign-in there — check your own address under “Remote Access”.</string>
     <string name="kern_wie_heisst_profil">What’s your profile called?</string>
     <string name="kern_unterwegs_nur_mit_geheimnis">Away from home, you can only sign in with a PIN or password.</string>
     <string name="kern_cast_unterwegs">Casting to a Chromecast only works when your server is reachable on the same home network. Away from home (through the relay), the Chromecast can’t fetch the video itself.</string>

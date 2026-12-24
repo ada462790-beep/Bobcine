@@ -411,11 +411,15 @@ class ApiClient(
         body: String? = null,
         roh: ByteArray? = null,
         typ: String = "application/octet-stream",
+        // Wie lange auf die Verbindung gewartet wird. Kürzer nur für /hello
+        // ins Heimnetz, wenn es noch einen Weg von aussen gibt.
+        frist: Int = VERBINDUNGSFRIST,
+        mitToken: Boolean = true,
     ): Paar {
         // Das Token, mit dem diese Anfrage losgeht. Kommt die 401 erst
         // später — nach einem Profilwechsel —, darf sie nicht das Token des
         // neuen Profils löschen. Swift macht dasselbe mit `gesendet`.
-        val gesendet = token
+        val gesendet = if (mitToken) token else null
         val hadToken = !gesendet.isNullOrEmpty()
 
         // PATCH kennt HttpURLConnection nicht — `setRequestMethod("PATCH")`
@@ -431,8 +435,8 @@ class ApiClient(
 
         val antwort: Paar = try {
             c.requestMethod = methode
-            c.connectTimeout = VERBINDUNGSFRIST
-            c.readTimeout = ANTWORTFRIST
+            c.connectTimeout = frist
+            c.readTimeout = if (frist < VERBINDUNGSFRIST) frist else ANTWORTFRIST
             c.instanceFollowRedirects = true
             c.setRequestProperty("Accept", "application/json")
             // Damit Meldungen des Servers schon vor der Anmeldung in der
@@ -580,7 +584,26 @@ class ApiClient(
 
     // ---------------------------------------------------------- Vor der Anmeldung
 
-    fun hello(): Hello = Hello.from(getJson("/hello"))
+    /**
+     * GET /hello — immer ohne Token: Der Server braucht keines, und unter
+     * der Adresse von aussen soll es erst gehen, wenn die Kennung stimmt
+     * (siehe [Aussenweg]). [frist]: wie lange auf die Verbindung gewartet
+     * wird.
+     */
+    fun hello(frist: Int = VERBINDUNGSFRIST): Hello =
+        Hello.from(parseOrThrow(senden("GET", "/hello", frist = frist, mitToken = false).text, "/hello"))
+
+    /**
+     * Die Adresse von aussen, wie sie die letzte Anmeldung nannte (Profil
+     * entsperren, Einladung, Code vom Fernseher) — roh, null ohne. Der
+     * [SessionController] merkt sie sich zum Server.
+     */
+    @Volatile var adresseAussenGemeldet: String? = null
+        private set
+
+    private fun aussenAus(j: JsonValue) {
+        adresseAussenGemeldet = j["adresseAussen"].text?.trim()?.takeIf { it.isNotEmpty() }
+    }
 
     /**
      * Die Profilauswahl. Von unterwegs gibt es keine — der Server antwortet
@@ -615,6 +638,7 @@ class ApiClient(
         val body = JsonWriter.obj(*felder.toTypedArray())
         val j = parseOrThrow(send("POST", "/unlock", body = body), "/unlock")
         token = j.requiredText("token")
+        aussenAus(j)
         return Account.from(j.required("account"))
     }
 
@@ -634,6 +658,7 @@ class ApiClient(
         val body = JsonWriter.obj(*felder.toTypedArray())
         val j = parseOrThrow(send("POST", "/unlock", body = body), "/unlock")
         token = j.requiredText("token")
+        aussenAus(j)
         return Account.from(j.required("account"))
     }
 
@@ -642,6 +667,7 @@ class ApiClient(
             "code" to code, "name" to name, "lockKind" to lockKind, "secret" to secret)
         val j = parseOrThrow(send("POST", "/invite/redeem", body = body), "/invite/redeem")
         token = j.requiredText("token")
+        aussenAus(j)
         return Account.from(j.required("account"))
     }
 
@@ -669,6 +695,7 @@ class ApiClient(
         val j = parseOrThrow(send("GET", "/code/${enc(geheim)}"), "/code")
         val neu = j["token"].text ?: return null
         token = neu
+        aussenAus(j)
         return Account.from(j.required("account"))
     }
 
@@ -1737,6 +1764,11 @@ sealed class BobcineException(message: String, cause: Throwable? = null) :
      *  eine andere Antwort als „nicht erreichbar": hier hilft kein Warten,
      *  sondern der Fingerabdruck aus der Verwaltung. */
     class Zertifikat(message: String, cause: Throwable? = null) : BobcineException(message, cause)
+
+    /** Unter der Adresse von aussen antwortet ein anderer Server als zu
+     *  Hause (die Kennung in /hello passt nicht). Das Token geht dort
+     *  nicht hin. */
+    class AndererServer : BobcineException(Texte.t(Tx.AUSSEN_ANDERER_SERVER))
 
     class Mismatch(path: String, cause: Throwable) : BobcineException(
         Texte.t(Tx.ANTWORT_UNLESBAR, path), cause)

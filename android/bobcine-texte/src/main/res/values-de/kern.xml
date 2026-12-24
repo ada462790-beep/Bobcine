@@ -35,6 +35,7 @@
     <string name="kern_zertifikat_fehlt">Der Server hat kein Zertifikat geschickt.</string>
     <string name="kern_zertifikat_anders">Dieser Server meldet sich mit einem anderen Zertifikat als dem gespeicherten. Entweder hat sich der Server geändert — oder es ist nicht deiner.</string>
     <string name="kern_adresse_ungueltig">Das sieht nicht nach einer Adresse aus.</string>
+    <string name="kern_aussen_anderer_server">Unter deiner Adresse für unterwegs antwortet ein anderer Server. Bobcine schickt deine Anmeldung nicht dorthin — prüf die eigene Adresse unter „Von außen erreichbar“.</string>
     <string name="kern_wie_heisst_profil">Wie heißt dein Profil?</string>
     <string name="kern_unterwegs_nur_mit_geheimnis">Von unterwegs geht es nur mit PIN oder Passwort.</string>
     <string name="kern_cast_unterwegs">Auf einen Chromecast schicken geht nur, wenn dein Server im selben Heimnetz erreichbar ist. Von unterwegs (über den Vermittler) kann der Chromecast den Film nicht selbst holen.</string>

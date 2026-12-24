@@ -65,6 +65,7 @@ enum class Tx(val vorgabe: String) {
     ZERTIFIKAT_FEHLT("Der Server hat kein Zertifikat geschickt."),
     ZERTIFIKAT_ANDERS("Dieser Server meldet sich mit einem anderen Zertifikat als dem gespeicherten. Entweder hat sich der Server geändert — oder es ist nicht deiner."),
     ADRESSE_UNGUELTIG("Das sieht nicht nach einer Adresse aus."),
+    AUSSEN_ANDERER_SERVER("Unter deiner Adresse für unterwegs antwortet ein anderer Server. Bobcine schickt deine Anmeldung nicht dorthin — prüf die eigene Adresse unter „Von aussen erreichbar“."),
     WIE_HEISST_PROFIL("Wie heisst dein Profil?"),
     UNTERWEGS_NUR_MIT_GEHEIMNIS("Von unterwegs geht es nur mit PIN oder Passwort."),
 

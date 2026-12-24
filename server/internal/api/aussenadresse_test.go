@@ -7,6 +7,7 @@
 package api
 
 import (
+	"context"
 	"crypto/tls"
 	"encoding/json"
 	"net/http"
@@ -366,6 +367,17 @@ func TestAussenAdresseFuerApps(t *testing.T) {
 	h.api.Handler().ServeHTTP(rec, req)
 	if strings.Contains(rec.Body.String(), "adresseAussen") {
 		t.Fatalf("hello von aussen: %s", rec.Body.String())
+	}
+	// Die Kennung ist zu Hause und von aussen dieselbe — daran prüfen die
+	// Apps, dass unter der Adresse von aussen derselbe Server antwortet.
+	var zuHause, aussen struct{ Kennung string }
+	_ = json.Unmarshal(raw, &zuHause)
+	_ = json.Unmarshal(rec.Body.Bytes(), &aussen)
+	if !gueltigeServerKennung(zuHause.Kennung) || zuHause.Kennung != aussen.Kennung {
+		t.Fatalf("Kennung zu Hause %q, von aussen %q", zuHause.Kennung, aussen.Kennung)
+	}
+	if k := h.api.st.Setting(context.Background(), keyServerKennung, ""); k != zuHause.Kennung {
+		t.Fatalf("Kennung nicht gespeichert: %q", k)
 	}
 	req = httptest.NewRequest("GET", "/api/v1/hello", nil)
 	req.RemoteAddr = "192.168.1.20:1"

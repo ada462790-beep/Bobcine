@@ -98,6 +98,7 @@ fun main(args: Array<String>) {
     profilschutzTests()
     neueSchnittstellenTests()
     castTests()
+    aussenwegTests()
     spracheTests()
     zusammenTests().let { (n, f) -> geprueft += n; fehler += f }
     stufenTests().let { (n, f) -> geprueft += n; fehler += f }
@@ -3341,4 +3342,163 @@ private fun folgenWuenschenTests() {
     gleich("Folgen: Antwort der Sammelaktion", 12, n.folgen)
     pruefe("Folgen: Satz nennt die Zahl", n.satz.contains("12"))
     pruefe("Folgen: nichts Neues", FehlendeGewuenscht().satz.isNotEmpty())
+}
+
+/**
+ * Zwei Wege zum selben Server (Aussenweg): zu Hause zuerst, sonst die
+ * eigene Adresse von aussen — das Token erst nach geprüfter Kennung, der
+ * Fingerabdruck nie dort. Gegen zwei kleine Testserver.
+ */
+private fun aussenwegTests() {
+    // Was der Server nennt, in Normalform — oder gar nicht.
+    gleich("https bleibt", "https://kino.example.ch", Aussenweg.saubern(" https://kino.example.ch/ "))
+    gleich("Port bleibt", "https://kino.example.ch:8443", Aussenweg.saubern("https://kino.example.ch:8443"))
+    gleich("http nur, weil genannt", "http://kino.example.ch", Aussenweg.saubern("http://kino.example.ch"))
+    pruefe("kein Pfad", Aussenweg.saubern("https://kino.example.ch/x") == null)
+    pruefe("kein Benutzer", Aussenweg.saubern("https://a@kino.example.ch") == null)
+    pruefe("kein anderes Schema", Aussenweg.saubern("ftp://kino.example.ch") == null)
+    pruefe("leer", Aussenweg.saubern("") == null && Aussenweg.saubern(null) == null)
+
+    // Ohne Kennung oder mit derselben Adresse: kein zweiter Weg.
+    val ohne = GespeicherterServer("1", "NAS", "http://nas:8097", adresseAussen = "https://kino.example.ch")
+    pruefe("ohne Kennung kein Weg von aussen", Aussenweg.fuer(ohne) == null)
+    pruefe("mit Kennung", Aussenweg.fuer(ohne.copy(kennung = "k1")) == "https://kino.example.ch")
+    pruefe("gleiche Adresse zählt nicht",
+        Aussenweg.fuer(ohne.copy(kennung = "k1", adresseAussen = "http://NAS:8097/")) == null)
+    pruefe("alter Server: kein Weg", Aussenweg.fuer(GespeicherterServer("2", "x", "http://x:8097", kennung = "k")) == null)
+
+    // Die Liste merkt sich beides und liest eine alte Liste ohne die Felder.
+    val ablage = MemorySchluesselablage(mapOf(Serverliste.LISTE to
+        """{"server":[{"id":"s1","name":"NAS","adresse":"http://nas:8097"}]}"""))
+    val l = Serverliste(ablage)
+    pruefe("alte Liste: ohne Adresse von aussen", l.finde("s1")?.adresseAussen == null && l.finde("s1")?.kennung == null)
+    l.aussenVomServer("s1", "https://kino.example.ch/")
+    l.kennungVomServer("s1", "k1")
+    val wieder = Serverliste(ablage).finde("s1")
+    gleich("gespeichert: Adresse", "https://kino.example.ch", wieder?.adresseAussen)
+    gleich("gespeichert: Kennung", "k1", wieder?.kennung)
+    gleich("kurz", "kino.example.ch", wieder?.adresseAussenKurz)
+    l.aussenVomServer("s1", "javascript:alert(1)")
+    pruefe("Unbrauchbares heisst: keine", l.finde("s1")?.adresseAussen == null)
+    l.kennungVomServer("s1", null)
+    gleich("leere Kennung ändert nichts", "k1", l.finde("s1")?.kennung)
+
+    // Zwei Testserver: „zu Hause" und „von aussen".
+    class Fake(val kennung: String, val aussen: String?) {
+        val gesehen = java.util.Collections.synchronizedList(mutableListOf<String>())
+        val server = com.sun.net.httpserver.HttpServer.create(java.net.InetSocketAddress("127.0.0.1", 0), 0)
+        init {
+            server.createContext("/api/v1/") { ex ->
+                val pfad = ex.requestURI.path
+                val auth = ex.requestHeaders.getFirst("Authorization")
+                gesehen.add("$pfad ${auth ?: "-"}")
+                val a = aussen?.let { ",\"adresseAussen\":\"$it\"" } ?: ""
+                when (pfad) {
+                    "/api/v1/hello" -> fakeAntwort(ex, 200,
+                        """{"server":"Lumen","produkt":"Bobcine","version":"1","setUp":true,"ffmpeg":true,"kennung":"$kennung"$a}""")
+                    "/api/v1/me" -> if (auth == "Bearer TOK") fakeAntwort(ex, 200, ME_JSON)
+                                    else fakeAntwort(ex, 401, """{"error":"nein"}""")
+                    "/api/v1/me/media-key" -> fakeAntwort(ex, 200, """{"key":"MK","gueltigSek":21600}""")
+                    "/api/v1/unlock" -> fakeAntwort(ex, 200,
+                        """{"token":"TOK","account":{"id":"acc_1","name":"Alex"}$a}""")
+                    "/api/v1/profiles" -> fakeAntwort(ex, 200, """[{"id":"acc_1","name":"Alex","lockKind":"pin"}]""")
+                    else -> fakeAntwort(ex, 404, """{"error":"nicht gefunden"}""")
+                }
+            }
+            server.start()
+        }
+        val adresse get() = "http://127.0.0.1:${server.address.port}"
+        fun tokenGesehen() = gesehen.any { !it.endsWith(" -") }
+    }
+
+    val draussen = Fake("k-echt", null)
+    val daheim = Fake("k-echt", draussen.adresse)
+    try {
+        val store = Serverliste(MemorySchluesselablage())
+        val c = SessionController(store)
+        c.useServer(daheim.adresse)
+        val id = store.aktiv!!.id
+        gleich("zu Hause: Adresse von aussen gemerkt", draussen.adresse, store.aktiv?.adresseAussen)
+        gleich("zu Hause: Kennung gemerkt", "k-echt", store.aktiv?.kennung)
+        pruefe("zu Hause: nicht von aussen", !c.ueberAussen)
+        c.unlock(ProfileCard.from(Json.parse("""{"id":"acc_1","name":"Alex","lockKind":"pin"}""")), "1234", "Test")
+        pruefe("angemeldet", c.stage is Stage.SignedIn)
+        pruefe("hello ohne Token", daheim.gesehen.filter { it.startsWith("/api/v1/hello") }.all { it.endsWith(" -") })
+
+        // Zu Hause weg: von aussen, das Token erst nach dem Hallo.
+        val heimAdresse = daheim.adresse
+        daheim.server.stop(0)
+        c.verbinden(id)
+        pruefe("von aussen angemeldet: ${c.stage}", c.stage is Stage.SignedIn)
+        pruefe("über aussen", c.ueberAussen)
+        gleich("Client spricht mit aussen", draussen.adresse, c.client.baseUrl)
+        gleich("erste Anfrage dort: hello ohne Token", "/api/v1/hello -", draussen.gesehen.firstOrNull())
+        pruefe("danach mit Token", draussen.gesehen.any { it == "/api/v1/me Bearer TOK" })
+        gleich("aktive Adresse", draussen.adresse.substringAfter("://"), c.aktiveAdresseKurz)
+        pruefe("Medienadressen von aussen", c.client.avatarUrl("acc_1").startsWith(draussen.adresse))
+        gleich("Kennung von aussen überschreibt nichts", "k-echt", store.aktiv?.kennung)
+        gleich("Adresse von aussen bleibt", draussen.adresse, store.aktiv?.adresseAussen)
+
+        // Zurück im Heimnetz: nach einem Netzwechsel wieder zu Hause.
+        val zurueck = com.sun.net.httpserver.HttpServer.create(
+            java.net.InetSocketAddress("127.0.0.1", java.net.URI(heimAdresse).port), 0)
+        zurueck.createContext("/api/v1/") { ex ->
+            when (ex.requestURI.path) {
+                "/api/v1/hello" -> fakeAntwort(ex, 200,
+                    """{"server":"Lumen","version":"1","setUp":true,"ffmpeg":true,"kennung":"k-echt","adresseAussen":"${draussen.adresse}"}""")
+                "/api/v1/me/media-key" -> fakeAntwort(ex, 200, """{"key":"MK2","gueltigSek":21600}""")
+                else -> fakeAntwort(ex, 404, """{"error":"x"}""")
+            }
+        }
+        zurueck.start()
+        try {
+            c.netzGewechselt()
+            pruefe("nach dem Netzwechsel zu Hause", !c.ueberAussen)
+            gleich("Client wieder zu Hause", heimAdresse, c.client.baseUrl)
+            pruefe("weiter angemeldet", c.stage is Stage.SignedIn)
+        } finally {
+            zurueck.stop(0)
+        }
+
+        // Ein anderer Server unter der Adresse von aussen: kein Token dorthin.
+        val fremd = Fake("k-fremd", null)
+        try {
+            store.aussenVomServer(id, fremd.adresse)
+            c.verbinden(id)
+            pruefe("anderer Server: nicht angemeldet", c.stage !is Stage.SignedIn)
+            pruefe("anderer Server: Meldung", (c.stage as? Stage.ChoosingServer)?.message == Texte.t(Tx.AUSSEN_ANDERER_SERVER))
+            pruefe("anderer Server: kein Token", !fremd.tokenGesehen())
+            pruefe("zurück auf zu Hause", !c.ueberAussen && c.client.baseUrl == heimAdresse)
+        } finally {
+            fremd.server.stop(0)
+        }
+
+        // Ein alter Server ohne Adresse von aussen: wie bisher.
+        val alt = Fake("", null)
+        try {
+            val s2 = Serverliste(MemorySchluesselablage())
+            val c2 = SessionController(s2)
+            c2.useServer(alt.adresse)
+            pruefe("alter Server: keine Adresse von aussen", s2.aktiv?.adresseAussen == null)
+            pruefe("alter Server: Profilwahl", c2.stage is Stage.ChoosingProfile)
+        } finally {
+            alt.server.stop(0)
+        }
+    } finally {
+        draussen.server.stop(0)
+        daheim.server.stop(0)
+    }
+
+    // Beim Anmelden nennt der Server die Adresse von aussen — gemerkt.
+    val mitAdresse = Fake("k9", "https://kino.example.ch")
+    try {
+        val s3 = Serverliste(MemorySchluesselablage())
+        val c3 = SessionController(s3)
+        c3.useServer(mitAdresse.adresse)
+        s3.aussenVomServer(s3.aktiv!!.id, null)
+        c3.unlock(ProfileCard.from(Json.parse("""{"id":"acc_1","name":"Alex","lockKind":"pin"}""")), "1234", "Test")
+        gleich("nach dem Anmelden gemerkt", "https://kino.example.ch", s3.aktiv?.adresseAussen)
+    } finally {
+        mitAdresse.server.stop(0)
+    }
 }

@@ -1553,6 +1553,13 @@ Was die Adresse bewirkt:
   über die eigene Adresse an (darunter der Link fürs Heimnetz). `/hello`
   nennt sie Geräten im Heimnetz als `adresseAussen`, ebenso jede Antwort,
   die ein Token ausgibt (Anmelden, Einladung, Code vom Fernseher).
+- **Die Apps wechseln von selbst.** Antwortet die Adresse im Heimnetz
+  nicht (2–3 Sekunden), versuchen die Apps fürs Handy, Tablet, den Mac,
+  Fernseher und Windows die Adresse von aussen — mit dem gewöhnlichen
+  Zertifikat (Let's Encrypt), nie mit dem festgenagelten des Vermittlers.
+  Ihr Token schicken sie dort erst, wenn `kennung` in `/hello` dieselbe ist
+  wie zu Hause. Nach einem Netzwechsel (WLAN ↔ mobil) kommt zuerst wieder
+  das Heimnetz dran.
 
 An der Einordnung ändert die Adresse **nichts**: Eine Anfrage über den
 eigenen Namen ist nicht „zu Hause", nur weil der Name bekannt ist. Es gilt

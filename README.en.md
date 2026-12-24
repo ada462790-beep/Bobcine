@@ -216,6 +216,12 @@ What it does:
   your address (plus the home-network link). `/hello` reports it to
   devices at home as `adresseAussen`, and so does every response that
   hands out a token (sign-in, invitation, TV code).
+- **The apps switch by themselves.** If the home address doesn't answer
+  (2–3 seconds), the phone, tablet, Mac, TV and Windows apps try the
+  outside address — with its ordinary certificate (Let's Encrypt), never
+  with the relay's pinned one. They only send their token there once
+  `kennung` in `/hello` matches the one seen at home. After a network
+  change (Wi-Fi ↔ mobile) the home address comes first again.
 
 It changes **nothing** about home vs. away: a request through your own
 name doesn't count as home because the name is known. Requests via a proxy

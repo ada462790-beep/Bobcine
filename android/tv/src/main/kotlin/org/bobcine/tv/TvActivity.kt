@@ -373,6 +373,36 @@ private fun TvRoot(store: Serverliste) {
         stage = controller.stage
     }
 
+    // Wechselt das Netz (ein Fernseher selten: WLAN ↔ Kabel), zuerst wieder
+    // das Heimnetz, sonst die Adresse von aussen — wie in der Handy-App.
+    DisposableEffect(controller) {
+        val cm = anwendung.getSystemService(android.net.ConnectivityManager::class.java)
+        var letztes: android.net.Network? = null
+        var arbeit: kotlinx.coroutines.Job? = null
+        val rueckruf = object : android.net.ConnectivityManager.NetworkCallback() {
+            override fun onAvailable(network: android.net.Network) {
+                val vorher = letztes
+                letztes = network
+                if (vorher == null || vorher == network) return
+                scope.launch {
+                    arbeit?.cancel()
+                    arbeit = scope.launch {
+                        kotlinx.coroutines.delay(1_500)
+                        hintergrund { controller.netzGewechselt() }
+                    }
+                }
+            }
+        }
+        val an = try {
+            cm?.registerDefaultNetworkCallback(rueckruf); cm != null
+        } catch (e: RuntimeException) {
+            false
+        }
+        onDispose {
+            if (an) try { cm?.unregisterNetworkCallback(rueckruf) } catch (e: RuntimeException) { /* schon weg */ }
+        }
+    }
+
     // Weist der Server das Token zurück (401), irgendwo — Startseite,
     // Player, Bildlader —, abmelden und zurück zur Profilwahl. Der Aufruf
     // kommt aus dem Faden der Anfrage; der Zustand wird auf dem Hauptfaden
@@ -422,7 +452,7 @@ private fun TvRoot(store: Serverliste) {
         }
 
         is Stage.ChoosingServer -> TvServerListe(
-            s, angemeldet = { store.angemeldet(it) },
+            s, angemeldet = { store.angemeldet(it) }, ueberAussen = controller.ueberAussen,
             onVerbinden = { id -> schritt { controller.verbinden(id) } },
             onHinzufuegen = { schritt { controller.serverHinzufuegen() } },
             onUmbenennen = { id, name -> schritt { controller.serverUmbenennen(id, name) } },
