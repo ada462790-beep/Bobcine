@@ -100,7 +100,6 @@
   "Unvollständige Angaben.": "Some details are missing.",
   "Updates kommen nicht durch": "Updates aren’t getting through",
   "Verwaltung bekommt nur ein Profil mit PIN oder Passwort. Setze zuerst eine PIN für dieses Profil.": "Only a profile with a PIN or password can have admin access. Set a PIN for this profile first.",
-  "Von aussen ist Bobcine gerade nicht erreichbar. Dafür braucht es einen Vermittler — siehe README.md, Abschnitt „Von unterwegs schauen“.": "Bobcine can’t be reached from outside right now. That needs a relay — see README.md, section “Watching away from home”.",
   "Von hier aus weiterklicken, oder den Pfad oben eintippen.": "Click through from here, or type the path above.",
   "Von unterwegs braucht dein Profil eine PIN oder ein Passwort – ohne lässt es sich von hier aus nie öffnen.": "Away from home, your profile needs a PIN or password – without one you could never open it from here.",
   "Weiterschauen": "Continue Watching",
@@ -455,5 +454,15 @@
   "Bitte zur Bestätigung „LÖSCHEN“ eingeben.": "To confirm, please type “LÖSCHEN” (or “DELETE”).",
   "bitte zur bestätigung pin oder passwort eingeben": "Please enter your PIN or password to confirm.",
   "Das Passwort stimmt nicht.": "The password is incorrect.",
-  "Die PIN stimmt nicht.": "The PIN is incorrect."
+  "Die PIN stimmt nicht.": "The PIN is incorrect.",
+  "Von aussen ist Bobcine gerade nicht erreichbar. Dafür braucht es eine eigene Adresse hinter einem Reverse-Proxy oder einen Vermittler — siehe README.md, Abschnitt „Von unterwegs schauen“.": "Bobcine can’t be reached from outside right now. That needs your own address behind a reverse proxy, or a relay — see README.md, section “Watching away from home”.",
+  "Anfragen kommen ohne X-Forwarded-For an — Portfreigabe statt Proxy? Unverschlüsselt und unsicher: Bitte einen Reverse-Proxy mit HTTPS davor stellen und die Portfreigabe im Router entfernen.": "Requests arrive without X-Forwarded-For — a port forward instead of a proxy? Unencrypted and unsafe: please put a reverse proxy with HTTPS in front and remove the port forward from your router.",
+  "Der Reverse-Proxy schickt kein X-Forwarded-For mit. Bitte die Kopfzeile im Proxy ergänzen.": "The reverse proxy doesn’t send X-Forwarded-For. Please add the header in the proxy.",
+  "Die Adresse beginnt mit http:// — unterwegs liefe alles unverschlüsselt, auch PIN und Passwort. Besser https:// über einen Reverse-Proxy.": "The address starts with http:// — away from home everything would travel unencrypted, including PIN and password. Better use https:// through a reverse proxy.",
+  "Der Reverse-Proxy meldet unverschlüsselte Anfragen (X-Forwarded-Proto: http).": "The reverse proxy reports unencrypted requests (X-Forwarded-Proto: http).",
+  "Noch keine Anfrage von aussen gesehen — vom Handy ohne WLAN einmal öffnen.": "No request from outside seen yet — open it once from your phone with Wi-Fi off.",
+  "Anfragen von aussen kommen an.": "Requests from outside are arriving.",
+  "Noch keine eigene Adresse eingetragen.": "No own address entered yet.",
+  "Diese Adresse versteht Bobcine nicht. Erlaubt ist ein Name oder eine IP-Adresse, wahlweise mit Port und https:// davor — etwa https://name.synology.me. Kein Pfad, kein Benutzername.": "Bobcine doesn’t understand this address. Allowed is a host name or an IP address, optionally with a port and https:// in front — for example https://name.synology.me. No path, no user name.",
+  "ungültige adresse": "invalid address"
 }

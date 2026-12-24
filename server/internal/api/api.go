@@ -63,6 +63,8 @@ type Server struct {
 
 	// Weitere Namen, unter denen Bobcine erreichbar ist (siehe herkunft.go).
 	erlaubteHosts []string
+	// Die eigene Adresse von aussen und was unter ihr ankam (aussenadresse.go).
+	aussen aussenStelle
 	// Gegen Durchprobieren von PIN, Passwort, Codes (siehe bremse.go).
 	bremse *bremse
 	// Wo die Zwischendateien beim Umwandeln liegen (für die Übersicht).
@@ -338,6 +340,11 @@ func (s *Server) Handler() http.Handler {
 	owner := s.requireOwner
 	mux.Handle("GET /api/v1/admin/overview", admin(s.adminOverview))
 	mux.Handle("GET /api/v1/admin/remote", admin(s.adminRemote))
+	// Die eigene Adresse von aussen (DDNS, Reverse-Proxy): sehen dürfen
+	// Verwalter, ändern nur der Besitzer mit dem Code — der Name kommt zu
+	// den erlaubten Namen (aussenadresse.go).
+	mux.Handle("GET /api/v1/admin/remote/adresse", admin(s.adminAussenAdresse))
+	mux.Handle("PUT /api/v1/admin/remote/adresse", owner(s.bestaetigt(s.adminAussenAdresseSetzen)))
 	// So sieht Bobcine dieses Gerät: zu Hause oder unterwegs (netzwerk.go).
 	mux.Handle("GET /api/v1/admin/netz", admin(s.adminNetz))
 	mux.Handle("GET /api/v1/admin/libraries", admin(s.adminLibraries))
@@ -480,7 +487,7 @@ func (s *Server) Handler() http.Handler {
 	// JSON und Text gepackt, wo der Client es versteht (kompression.go).
 	// Der WebSocket von „Gemeinsam schauen" geht daran vorbei.
 	s.vorwaermWeg.Store(s.withCommonHeaders(mux))
-	return s.zusammenWeiche(mux, kompression(s.withCommonHeaders(vorrang(s.messen(mux)))))
+	return s.zusammenWeiche(mux, kompression(s.withCommonHeaders(vorrang(s.aussenSpurMerken(s.messen(mux))))))
 }
 
 // ---------------------------------------------------------------- Anmeldung

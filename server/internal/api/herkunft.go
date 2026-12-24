@@ -153,7 +153,7 @@ func quelle(r *http.Request) string {
 // einer sein, den ein Heimnetz benutzt — eine IP-Adresse, „localhost", ein
 // Name ohne Punkt, ein Name im Heimnetz (.local, .lan, .home …) — oder
 // einer, der ausdrücklich erlaubt ist (BOBCINE_HOSTS, Name des Zertifikats,
-// Adresse des Vermittlers).
+// Adresse des Vermittlers, eigene Adresse von aussen aus der Verwaltung).
 
 var heimnetzEndungen = []string{".local", ".lan", ".home", ".internal", ".home.arpa",
 	".localdomain", ".fritz.box", ".box", ".intranet", ".private"}
@@ -199,6 +199,11 @@ func (s *Server) hostErlaubt(r *http.Request) bool {
 			return true
 		}
 	}
+	// Die eigene Adresse von aussen aus der Verwaltung (aussenadresse.go).
+	// Sie erlaubt nur den Namen; zu Hause ist die Anfrage deshalb nicht.
+	if a := s.aussenWert(); a != nil && host == a.Host {
+		return true
+	}
 	return false
 }
 
@@ -208,7 +213,7 @@ func (s *Server) nurBekannterHost(h http.HandlerFunc) http.HandlerFunc {
 		if !s.hostErlaubt(r) {
 			fail(w, http.StatusMisdirectedRequest,
 				"Bobcine kennt den Namen „"+r.Host+"“ nicht. Wer Bobcine unter einem eigenen Namen "+
-					"erreicht, trägt ihn in BOBCINE_HOSTS ein.")
+					"erreicht, trägt ihn in der Verwaltung unter „Von aussen erreichbar“ oder in BOBCINE_HOSTS ein.")
 			return
 		}
 		if r.Method != http.MethodGet && r.Method != http.MethodHead && fremderUrsprung(r) {

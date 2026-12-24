@@ -10,6 +10,7 @@ import (
 	"bobcine/internal/lizenz"
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"math/rand"
@@ -60,6 +61,12 @@ type helloBody struct {
 	// so ein Profil liesse sich von unterwegs nie öffnen.
 	Unterwegs bool `json:"unterwegs,omitempty"`
 
+	// AdresseAussen: die eigene Adresse von aussen („https://name.synology.me",
+	// aussenadresse.go) — nur für Anfragen von zu Hause. Ein Gerät, das
+	// zu Hause eingerichtet wird, kennt so gleich auch den Weg von
+	// unterwegs. Leer ohne Adresse und für Anfragen von aussen.
+	AdresseAussen string `json:"adresseAussen,omitempty"`
+
 	// Sprache des Servers und die Auswahl — schon vor der Anmeldung, damit
 	// Profilwahl und Einrichtung in der richtigen Sprache erscheinen.
 	Sprache  string            `json:"sprache"`
@@ -90,6 +97,8 @@ func (s *Server) hello(w http.ResponseWriter, r *http.Request) {
 		Sprachen: sprachAuswahl(),
 
 		Unterwegs: vonAussen(r),
+
+		AdresseAussen: s.adresseAussenZuHause(r),
 	})
 }
 
@@ -360,7 +369,7 @@ func (s *Server) unlock(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	acc, _ := s.st.Account(r.Context(), in.ProfileID)
-	antwort := map[string]any{"token": tok, "account": acc}
+	antwort := s.mitAdresseAussen(map[string]any{"token": tok, "account": acc})
 	// Hat die Verwaltung den PIN zurückgesetzt, sagt Bobcine das beim
 	// nächsten Anmelden — einmal hier (die Web-App zeigt es sofort) und
 	// als Neuigkeit, bis sie gelesen ist (das sehen alle Apps).
@@ -426,7 +435,7 @@ func (s *Server) redeemInvite(w http.ResponseWriter, r *http.Request) {
 		failErr(w, err)
 		return
 	}
-	ok(w, map[string]any{"token": tok, "account": acc})
+	ok(w, s.mitAdresseAussen(map[string]any{"token": tok, "account": acc}))
 }
 
 // ---------------------------------------------------------------- ich
@@ -1820,16 +1829,52 @@ func (s *Server) adminOverview(w http.ResponseWriter, r *http.Request) {
 // Was hier herauskommt, beschreibt die Leitung — verbunden oder nicht, seit
 // wann, welcher Vermittler. Nicht, wer von aussen zuschaut oder was. Der
 // Vermittler wüsste es selbst nicht; er reicht verschlüsselte Bytes durch.
+//
+// Seit v0.1.69 stehen unter „wege" alle Wege von aussen: der Vermittler,
+// die eigene Adresse aus der Verwaltung und die Namen aus BOBCINE_HOSTS
+// (aussenadresse.go). Die Felder des Vermittlers bleiben für ältere Apps,
+// wie sie waren; „an" heisst jetzt: irgendein Weg ist eingerichtet.
 func (s *Server) adminRemote(w http.ResponseWriter, r *http.Request) {
-	if s.fernzugriff == nil {
-		ok(w, map[string]any{
-			"an": false,
-			"hinweis": tr(w, "Von aussen ist Bobcine gerade nicht erreichbar. "+
-				"Dafür braucht es einen Vermittler — siehe README.md, Abschnitt „Von unterwegs schauen“."),
-		})
-		return
+	out := map[string]any{}
+	var vermittler map[string]any
+	if s.fernzugriff != nil {
+		// Den Zustand des Vermittlers als Felder übernehmen — die API kennt
+		// seinen Typ nicht (SetFernzugriff).
+		if roh, err := json.Marshal(s.fernzugriff()); err == nil {
+			_ = json.Unmarshal(roh, &vermittler)
+		}
+		if vermittler == nil {
+			vermittler = map[string]any{}
+		}
+		for k, v := range vermittler {
+			out[k] = v
+		}
 	}
-	ok(w, s.fernzugriff())
+	wege := s.fernWege(w, vermittler)
+	an := false
+	for _, weg := range wege {
+		if weg.Stand != "fehlt" {
+			an = true
+		}
+	}
+	out["an"] = an
+	out["wege"] = wege
+	// Für das Eingabefeld der Verwaltung: die eingetragene Adresse und die
+	// Namen aus BOBCINE_HOSTS (nur lesen).
+	out["eigeneAdresse"] = ""
+	if a := s.aussenWert(); a != nil {
+		out["eigeneAdresse"] = a.Text()
+	}
+	umg := umgebungsHosts()
+	if umg == nil {
+		umg = []string{}
+	}
+	out["umgebung"] = umg
+	if !an {
+		out["hinweis"] = tr(w, "Von aussen ist Bobcine gerade nicht erreichbar. "+
+			"Dafür braucht es eine eigene Adresse hinter einem Reverse-Proxy oder einen Vermittler — siehe README.md, Abschnitt „Von unterwegs schauen“.")
+	}
+	ok(w, out)
 }
 
 func (s *Server) adminLibraries(w http.ResponseWriter, r *http.Request) {
@@ -2423,7 +2468,13 @@ func (s *Server) adminCreateInvite(w http.ResponseWriter, r *http.Request) {
 		failErr(w, err)
 		return
 	}
-	ok(w, inv)
+	// Mit der Adresse von aussen, falls eine eingetragen ist: Die
+	// Verwaltung bietet dann den Link für unterwegs an — wer die Einladung
+	// im Familienchat bekommt, sitzt selten im selben WLAN.
+	ok(w, struct {
+		*store.Invite
+		AdresseAussen string `json:"adresseAussen,omitempty"`
+	}{inv, s.adresseAussenFuer()})
 }
 
 // adminInvites: die offenen Einladungen. Besitzer und Vollzugriff sehen
@@ -2635,6 +2686,11 @@ func pfadFuer(acc *store.Account, pfad string) string {
 
 // gesund: Datenbank lesbar? Für die Gesundheitsprüfung des Containers.
 func (s *Server) gesund(w http.ResponseWriter, r *http.Request) {
+	// Lesbar auch für andere Ursprünge: „Prüfen" in der Verwaltung fragt
+	// die Adresse von aussen vom Browser aus ab (aussenadresse.go). Die
+	// Antwort verrät nichts, und ohne Cookies und Token gibt es nichts
+	// mitzulesen.
+	w.Header().Set("Access-Control-Allow-Origin", "*")
 	if err := s.st.DB().PingContext(r.Context()); err != nil {
 		fail(w, http.StatusServiceUnavailable, "datenbank antwortet nicht")
 		return

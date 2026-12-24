@@ -185,6 +185,46 @@ containers, via the router, with `X-Forwarded-For` or via the relay still
 count as away. A public IPv6 address never counts as home either — open
 Bobcine via the NAS's IPv4 address at home.
 
+### Your own address from outside
+
+If you already reach Bobcine under a name of your own — a DDNS name like
+`name.synology.me`, your own domain behind a reverse proxy (Synology,
+Nginx Proxy Manager, Caddy, Traefik) or a Tailscale name — enter it under
+*Admin › Remote Access › Own address from outside*, e.g.
+`https://name.synology.me`. A host name or IP address is allowed,
+optionally with a port and `https://` or `http://`; without a scheme
+Bobcine assumes `https://` (except for ports 80 and 8097). Paths, queries
+and user names are rejected; non-ASCII names become punycode. Only the
+owner can change it, and the admin code is asked again.
+
+What it does:
+
+- **The name is allowed** (DNS-rebinding protection), just like
+  `BOBCINE_HOSTS`, which keeps working and is shown read-only.
+- **Admin shows every way out** with its state: the relay (connected or
+  not) and your address — *entered*, or when a request from outside last
+  arrived through it. Bobcine keeps only times and yes/no flags (did
+  `X-Forwarded-For` arrive, was it encrypted), in memory, never addresses.
+  Requests from outside **without** `X-Forwarded-For` mean a port forward
+  instead of a proxy, and Admin warns clearly; so it does for an `http://`
+  address.
+- **"Test"** fetches `<address>/api/v1/health` from your browser. On the
+  home network this often fails because the router doesn't loop requests
+  to its own public address back (no hairpin NAT) — check from your phone
+  with Wi-Fi off.
+- **Invitations and apps know it.** A new invitation offers the link via
+  your address (plus the home-network link). `/hello` reports it to
+  devices at home as `adresseAussen`, and so does every response that
+  hands out a token (sign-in, invitation, TV code).
+
+It changes **nothing** about home vs. away: a request through your own
+name doesn't count as home because the name is known. Requests via a proxy
+(with `X-Forwarded-For`) or from outside the home network are away.
+
+**Don't forward port 8097.** Forwarding `name.example:8097` in your router
+sends PIN and password unencrypted across the internet. Put a reverse proxy
+with HTTPS in front and forward only 443 to the proxy.
+
 ### Bobine is now Bobcine
 
 Bobcine was called **Bobine** until December 2026 (repository `Bobine`,

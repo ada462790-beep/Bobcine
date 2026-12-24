@@ -193,7 +193,7 @@ func (s *Server) codeAbfragen(w http.ResponseWriter, r *http.Request) {
 		failErr(w, err)
 		return
 	}
-	ok(w, map[string]any{"token": tok, "account": acc})
+	ok(w, s.mitAdresseAussen(map[string]any{"token": tok, "account": acc}))
 }
 
 // codeFreigeben: wer angemeldet ist, gibt den Code für das eigene Profil frei.

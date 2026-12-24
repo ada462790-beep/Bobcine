@@ -2,7 +2,6 @@
   "Der Server hat eine unerwartet grosse Antwort geschickt.": "Der Server hat eine unerwartet große Antwort geschickt.",
   "Die Regel für die Bildschirmzeit liess sich nicht lesen. Bitte neu speichern.": "Die Regel für die Bildschirmzeit ließ sich nicht lesen. Bitte neu speichern.",
   "Dieses Konto sieht Bibliotheken ausserhalb deines Bereichs — das ändert der Besitzer.": "Dieses Konto sieht Bibliotheken außerhalb deines Bereichs — das ändert der Besitzer.",
-  "Von aussen ist Bobcine gerade nicht erreichbar. Dafür braucht es einen Vermittler — siehe README.md, Abschnitt „Von unterwegs schauen“.": "Von außen ist Bobcine gerade nicht erreichbar. Dafür braucht es einen Vermittler — siehe README.md, Abschnitt „Von unterwegs schauen“.",
   "das Bild ist zu gross (höchstens 20 MB)": "das Bild ist zu groß (höchstens 20 MB)",
   "das Bild liess sich nicht laden": "das Bild ließ sich nicht laden",
   "das Bild liess sich nicht lesen (höchstens 20 MB)": "das Bild ließ sich nicht lesen (höchstens 20 MB)",
@@ -13,5 +12,8 @@
   "die neue datei liess sich nicht prüfen: {grund} – das original bleibt unverändert": "Die neue Datei ließ sich nicht prüfen: {grund} – das Original bleibt unverändert",
   "Die Datei ist zu gross (höchstens 8 MB).": "Die Datei ist zu groß (höchstens 8 MB).",
   "Das Ergebnis ist grösser als dreimal die Quelle.": "Das Ergebnis ist größer als dreimal die Quelle.",
-  "Das Stück ist zu gross.": "Das Stück ist zu groß."
+  "Das Stück ist zu gross.": "Das Stück ist zu groß.",
+  "Von aussen ist Bobcine gerade nicht erreichbar. Dafür braucht es eine eigene Adresse hinter einem Reverse-Proxy oder einen Vermittler — siehe README.md, Abschnitt „Von unterwegs schauen“.": "Von außen ist Bobcine gerade nicht erreichbar. Dafür braucht es eine eigene Adresse hinter einem Reverse-Proxy oder einen Vermittler — siehe README.md, Abschnitt „Von unterwegs schauen“.",
+  "Noch keine Anfrage von aussen gesehen — vom Handy ohne WLAN einmal öffnen.": "Noch keine Anfrage von außen gesehen — vom Handy ohne WLAN einmal öffnen.",
+  "Anfragen von aussen kommen an.": "Anfragen von außen kommen an."
 }

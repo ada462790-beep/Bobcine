@@ -34,5 +34,8 @@
  "als {rolle}": "als {rolle}",
  "Stufe 4: besser, grössere Dateien": "Stufe 4: besser, größere Dateien",
  "Stufe 5: beste Qualität, grosse Dateien": "Stufe 5: beste Qualität, große Dateien",
- "ausserhalb des Zeitfensters": "außerhalb des Zeitfensters"
+ "ausserhalb des Zeitfensters": "außerhalb des Zeitfensters",
+ "Eigene Adresse von aussen": "Eigene Adresse von außen",
+ "Eingetragen, noch keine Anfrage von aussen": "Eingetragen, noch keine Anfrage von außen",
+ "Zuletzt eine Anfrage von aussen {zeit}": "Zuletzt eine Anfrage von außen {zeit}"
 }

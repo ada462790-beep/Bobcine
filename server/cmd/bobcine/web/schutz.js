@@ -281,15 +281,22 @@ export function einladungsFormular(bibliotheken, kind) {
 // ohne Bindestriche.
 const codeGruppen = code => String(code).match(/.{1,4}/g)?.join('-') || code;
 
-export function einladungsBox(url, code) {
-  return `
+export function einladungsBox(url, code, aussenUrl = '') {
+  // Mit einer eigenen Adresse von aussen zuerst der Link für unterwegs —
+  // wer die Einladung im Chat bekommt, sitzt selten im selben WLAN.
+  const linkFeld = (id, titel, u, hinweis = '') => `
     <div class="field" style="margin-top:14px">
-      <label for="einladungslink">${tr('Diesen Link weitergeben')}</label>
+      <label for="${id}">${titel}</label>
       <div style="display:flex;gap:8px">
-        <input id="einladungslink" class="mono" readonly style="flex:1;min-width:0" value="${esc(url)}" data-auswahl>
-        <button class="btn btn-pill btn-pill--fill" style="flex:none" data-kopieren="${esc(url)}">${tr('Kopieren')}</button>
-      </div>
-    </div>
+        <input id="${id}" class="mono" readonly style="flex:1;min-width:0" value="${esc(u)}" data-auswahl>
+        <button class="btn btn-pill btn-pill--fill" style="flex:none" data-kopieren="${esc(u)}">${tr('Kopieren')}</button>
+      </div>${hinweis ? `
+      <span class="hint">${hinweis}</span>` : ''}
+    </div>`;
+  return (aussenUrl
+    ? linkFeld('einladungslink', tr('Diesen Link weitergeben'), aussenUrl, tr('Funktioniert auch unterwegs.')) +
+      linkFeld('einladungslink-heim', tr('Nur im Heimnetz'), url)
+    : linkFeld('einladungslink', tr('Diesen Link weitergeben'), url)) + `
     <div class="field" style="margin-top:10px">
       <label>${tr('Oder nur der Code')}</label>
       <div style="display:flex;gap:8px;align-items:center">

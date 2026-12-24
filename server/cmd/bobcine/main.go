@@ -271,6 +271,7 @@ func run(o Optionen, log *slog.Logger) error {
 
 	mux := http.NewServeMux()
 	mux.Handle("/api/", srv.Handler())
+	webVerbindenAuch = srv.AussenUrsprung
 	mux.Handle("/", webApp(webDir))
 	if webDir != "" {
 		log.Info("Web-App aus einem Ordner", "ordner", webDir)

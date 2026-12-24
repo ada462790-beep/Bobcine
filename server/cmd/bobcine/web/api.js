@@ -47,6 +47,7 @@ export const BESTAETIGEN = [
   ['DELETE', /^\/admin\/accounts\/[^/]+$/],
   ['POST', /^\/admin\/backups\/[^/]+\/restore$/],
   ['PUT', /^\/admin\/lock$/],
+  ['PUT', /^\/admin\/remote\/adresse$/],
 ];
 const brauchtBestaetigung = (method, path) => BESTAETIGEN.some(([m, re]) => m === method && re.test(path.split('?')[0]));
 
@@ -558,6 +559,8 @@ export const api = {
 
   adminOverview()  { return this.call('/admin/overview'); },
   adminRemote()    { return this.call('/admin/remote'); },
+  // Die eigene Adresse von aussen setzen oder mit '' entfernen (fragt nach dem Code).
+  adminAussenAdresse(adresse) { return this.call('/admin/remote/adresse', { method: 'PUT', body: { adresse } }); },
   adminNetz()      { return this.call('/admin/netz'); },
   adminLibraries() { return this.call('/admin/libraries'); },
   adminAddLibrary(name, kind, path, language = 'de') {

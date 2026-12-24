@@ -5914,44 +5914,140 @@ const linkRow = (label, value, view, abzeichen = '') =>
 
 /* Der Fernzugriff in der Verwaltung.
  *
- * Was hier steht, beschreibt die Leitung: verbunden oder nicht, seit wann,
- * zu welchem Vermittler. Nicht, wer von aussen zuschaut — der Vermittler
- * wüsste es selbst nicht. */
+ * Was hier steht, beschreibt die Wege von aussen: den Vermittler
+ * (verbunden oder nicht, seit wann) und die eigene Adresse hinter einem
+ * Reverse-Proxy (eingetragen, zuletzt eine Anfrage gesehen, Warnungen).
+ * Nicht, wer von aussen zuschaut — das weiss Bobcine hier nicht. */
+const WARN_PFAD = '<path d="M12 4 2.8 19.5h18.4z"/><path d="M12 10v4.5M12 17v.01"/>';
+const UHR_PFAD = '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>';
+const aussenAnleitung = () => sprache().startsWith('en')
+  ? 'https://github.com/ada462790-beep/Bobcine/blob/main/README.en.md#your-own-address-from-outside'
+  : 'https://github.com/ada462790-beep/Bobcine#eigene-adresse-von-aussen';
+
+/* Ein Weg als Zeile: Symbol, Art und Adresse, Stand, Hinweis. */
+function fernWegZeile(w, f) {
+  const gut = !w.warnung && (w.stand === 'verbunden' || w.stand === 'gesehen');
+  const farbe = w.warnung ? 'var(--text-orange)' : gut ? 'var(--text-gruen)' : 'var(--label-2)';
+  const symbol = w.warnung ? WARN_PFAD : gut ? I.check : UHR_PFAD;
+  const zeit = t => datumZeit(t, { dateStyle: 'short', timeStyle: 'short' });
+  let titel, stand;
+  if (w.art === 'vermittler') {
+    titel = tr('Vermittler');
+    stand = w.stand === 'verbunden'
+      ? (f.seit ? tr('Verbunden seit {zeit}', { zeit: zeit(f.seit) }) : tr('Verbunden'))
+      : tr('Getrennt');
+  } else {
+    titel = tr('Eigene Adresse');
+    stand = w.stand === 'gesehen' && w.zuletztGesehen
+      ? tr('Zuletzt eine Anfrage von aussen {zeit}', { zeit: zeit(w.zuletztGesehen) })
+      : tr('Eingetragen, noch keine Anfrage von aussen');
+  }
+  const pruefen = w.art === 'adresse' && w.adresse
+    ? `<button type="button" class="btn btn-pill btn-pill--fill" style="flex:none;margin-top:2px"
+         data-aussen-pruefen="${esc(w.adresse)}">${tr('Testen')}</button>` : '';
+  const quelle = w.quelle === 'umgebung'
+    ? ` <span class="t-caption c-2">${tr('(aus BOBCINE_HOSTS)')}</span>` : '';
+  const versuche = w.art === 'vermittler' && w.stand !== 'verbunden' && f.versuche
+    ? ` ${tr('· {versuche}. Versuch', { versuche: f.versuche })}` : '';
+  return `<div class="row" style="min-height:62px;align-items:flex-start;padding-top:12px;padding-bottom:12px;gap:12px">
+      <span style="color:${farbe};display:flex;margin-top:2px">${svg(symbol, 18)}</span>
+      <div style="flex:1;min-width:0">
+        <div class="t-body">${esc(titel)}${quelle}</div>
+        ${w.adresse ? `<div class="t-sub c-2 mono" style="word-break:break-all">${esc(w.adresse)}</div>` : ''}
+        <div class="t-sub c-2">${esc(stand)}${w.verschluesselt ? '' : ` · ${esc(tr('unverschlüsselt'))}`}</div>
+        ${w.hinweis ? `<div class="t-sub" style="margin-top:4px;line-height:1.45;color:${w.warnung ? 'var(--text-orange)' : 'var(--label-2)'}">${esc(w.hinweis)}${esc(versuche)}</div>` : ''}
+        ${pruefen ? `<div class="t-sub c-2" role="status" aria-live="polite" data-aussen-ergebnis="${esc(w.adresse)}" style="margin-top:4px"></div>` : ''}
+      </div>${pruefen}</div>`;
+}
+
+/* Die eigene Adresse eintragen oder entfernen — nur der Besitzer. */
+function aussenFormular(f) {
+  if (!voll()) return '';
+  const umg = (f.umgebung || []).filter(Boolean);
+  return `<form id="aussenform" class="row" style="min-height:58px;gap:10px;flex-wrap:wrap;padding-top:10px;padding-bottom:10px">
+      <label for="aussenadresse" class="t-body" style="flex:1 1 100%">${tr('Eigene Adresse von aussen')}
+        <span class="t-caption c-2" style="display:block">${tr('Etwa ein DDNS-Name oder eine eigene Domain hinter einem Reverse-Proxy mit HTTPS.')}</span></label>
+      <input id="aussenadresse" name="adresse" maxlength="300" autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="url"
+        value="${esc(f.eigeneAdresse || '')}" placeholder="https://name.synology.me"
+        style="flex:1;min-width:200px;height:38px;border:0;border-radius:10px;background:var(--fill);color:var(--label);font:inherit;padding:0 12px">
+      <button class="btn btn-pill btn-pill--fill" type="submit">${tr('Speichern')}</button>
+      ${f.eigeneAdresse ? `<button class="btn btn-pill" type="button" style="color:var(--rot)" data-aussen-entfernen>${tr('Entfernen')}</button>` : ''}
+      ${umg.length ? `<span class="t-caption c-2" style="flex:1 1 100%">${esc(tr('Aus BOBCINE_HOSTS (nur in der docker-compose.yml änderbar): {namen}', { namen: umg.join(', ') }))}</span>` : ''}
+    </form>
+    <a class="row orow-link" style="min-height:48px;text-decoration:none;color:inherit"
+       href="${aussenAnleitung()}" target="_blank" rel="noopener noreferrer">
+      <span class="t-body" style="flex:1">${tr('Anleitung: Reverse-Proxy einrichten')}</span>
+      <span style="display:inline-flex;color:var(--text-blau)">${svg(I.chev, 14, 2.4)}</span></a>`;
+}
+
 function fernzugriffGruppe(f) {
   if (!f) return '';
-  if (!f.an) {
-    return grp(tr('Von aussen erreichbar'),
-      `<div class="row" style="min-height:52px">
+  // Ein älterer Server kennt nur den Vermittler.
+  const wege = Array.isArray(f.wege) ? f.wege
+    : f.an ? [{ art: 'vermittler', adresse: f.vermittler, stand: f.verbunden ? 'verbunden' : 'eingetragen',
+                verschluesselt: true, warnung: !f.verbunden && !!f.letzterFehler, hinweis: f.verbunden ? '' : f.letzterFehler }]
+      : [];
+  const eingerichtet = wege.filter(w => w.stand !== 'fehlt');
+  let zeilen = eingerichtet.map(w => fernWegZeile(w, f)).join('');
+  if (!eingerichtet.length) {
+    zeilen = `<div class="row" style="min-height:52px">
          <span class="t-body" style="flex:1">${tr('Fernzugriff')}</span>
-         <span style="color:var(--label-2);font-size:.9375rem">${tr('nicht eingerichtet')}</span></div>`,
-      f.hinweis || '', plusAbzeichen('unterwegs'));
+         <span style="color:var(--label-2);font-size:.9375rem">${tr('nicht eingerichtet')}</span></div>`;
   }
-  const steht = !!f.verbunden;
-  const seit = steht && f.seit
-    ? tr('seit {zeit}', { zeit: datumZeit(f.seit, { dateStyle: 'short', timeStyle: 'short' }) })
-    : '';
-  return grp(tr('Von aussen erreichbar'),
-    `<div class="row" style="min-height:52px">
-       <span style="color:${steht ? 'var(--text-gruen)' : 'var(--text-orange)'};display:flex">
-         ${svg(steht ? I.check : '<path d="M12 4 2.8 19.5h18.4z"/><path d="M12 10v4.5M12 17v.01"/>', 18)}</span>
-       <div style="flex:1;min-width:0">
-         <div class="t-body">${steht ? tr('Verbunden') : tr('Getrennt')}</div>
-         <div class="t-sub c-2 clamp-1">${esc(f.vermittler || '')}${seit ? ' · ' + seit : ''}</div></div></div>` +
-    (!steht && f.letzterFehler
-      ? `<div class="row" style="min-height:44px"><span class="t-sub c-2 clamp-2">
-           ${esc(f.letzterFehler)}${f.versuche ? ` ${tr('· {versuche}. Versuch', { versuche: f.versuche })}` : ''}</span></div>`
-      : '') +
-    (f.eigenerFingerabdruck
-      ? `<div class="row" style="min-height:62px;align-items:flex-start;padding-top:12px">
+  if (f.eigenerFingerabdruck) {
+    zeilen += `<div class="row" style="min-height:62px;align-items:flex-start;padding-top:12px">
            <div style="flex:1;min-width:0">
              <div class="t-body">${tr('Fingerabdruck dieses Servers')}</div>
              <div class="t-caption c-2 mono" style="margin-top:4px;word-break:break-all;
                   line-height:1.5">${esc(f.eigenerFingerabdruck)}</div></div>
            <button class="btn btn-pill btn-pill--fill" style="flex:none;margin-top:2px"
-                   data-kopieren="${esc(f.eigenerFingerabdruck)}" data-kopiert="${esc(tr('Fingerabdruck kopiert'))}">${tr('Kopieren')}</button></div>`
-      : ''),
-    tr('Der Vermittler reicht nur verschlüsselte Bytes durch. Was jemand schaut, erfährt er nicht — auch wenn du ihn selbst betreibst. Den Fingerabdruck brauchen die Apps einmal, um diesen Server wiederzuerkennen.'),
-    plusAbzeichen('unterwegs'));
+                   data-kopieren="${esc(f.eigenerFingerabdruck)}" data-kopiert="${esc(tr('Fingerabdruck kopiert'))}">${tr('Kopieren')}</button></div>`;
+  }
+  zeilen += aussenFormular(f);
+  const mitVermittler = eingerichtet.some(w => w.art === 'vermittler');
+  const fuss = mitVermittler
+    ? tr('Der Vermittler reicht nur verschlüsselte Bytes durch. Was jemand schaut, erfährt er nicht — auch wenn du ihn selbst betreibst. Den Fingerabdruck brauchen die Apps einmal, um diesen Server wiederzuerkennen.')
+    : eingerichtet.length
+      ? tr('Anfragen über die eigene Adresse gelten immer als unterwegs: keine Profilauswahl, Anmelden nur mit PIN oder Passwort. Der Reverse-Proxy muss X-Forwarded-For setzen.')
+      : (f.hinweis || '');
+  // Pro gehört zum Vermittler; die eigene Adresse braucht keine Lizenz.
+  return grp(tr('Von aussen erreichbar'), zeilen, fuss, eingerichtet.length && !mitVermittler ? '' : plusAbzeichen('unterwegs'));
+}
+
+/* „Prüfen": fragt <adresse>/api/v1/health vom Browser aus ab. Im Heimnetz
+ * scheitert das oft am Router (kein Hairpin-NAT) — dann vom Handy ohne
+ * WLAN prüfen. */
+async function aussenPruefen(knopf) {
+  const adresse = knopf.dataset.aussenPruefen;
+  const feld = [...document.querySelectorAll('[data-aussen-ergebnis]')].find(e => e.dataset.aussenErgebnis === adresse);
+  const zeigen = (text, gut) => {
+    if (!feld) return toast(text);
+    feld.textContent = text;
+    feld.style.color = gut ? 'var(--text-gruen)' : 'var(--text-orange)';
+  };
+  // Die Seite wurde vor dem Eintragen geladen: Ihre Sicherheitsregel kennt
+  // die Adresse noch nicht.
+  let gesperrt = false;
+  const regel = ev => { if (String(ev.blockedURI || '').startsWith(adresse)) gesperrt = true; };
+  document.addEventListener('securitypolicyviolation', regel);
+  knopf.disabled = true;
+  zeigen(tr('Wird geprüft …'), true);
+  try {
+    const r = await fetch(adresse + '/api/v1/health', { cache: 'no-store', credentials: 'omit', signal: AbortSignal.timeout(8000) });
+    const j = await r.json().catch(() => ({}));
+    if (r.ok && j.status === 'ok') zeigen(tr('Erreichbar: Bobcine antwortet unter dieser Adresse.'), true);
+    else zeigen(tr('Unter dieser Adresse antwortet etwas, aber nicht Bobcine (Status {status}). Stimmt das Ziel im Reverse-Proxy?', { status: r.status }), false);
+  } catch {
+    await new Promise(fertig => setTimeout(fertig, 0));
+    zeigen(gesperrt
+      ? tr('Bitte die Seite neu laden und noch einmal prüfen.')
+      : location.protocol === 'https:' && adresse.startsWith('http:')
+        ? tr('Von einer https-Seite aus lässt sich eine http-Adresse nicht prüfen. Vom Handy ohne WLAN prüfen.')
+        : tr('Von hier aus nicht erreichbar. Im Heimnetz scheitert das oft am Router — bitte vom Handy ohne WLAN prüfen.'), false);
+  } finally {
+    document.removeEventListener('securitypolicyviolation', regel);
+    knopf.disabled = false;
+  }
 }
 
 /* So sieht Bobcine dieses Gerät: Adresse, zu Hause oder unterwegs, und der
@@ -8053,6 +8149,20 @@ app.addEventListener('click', async e => {
     e.preventDefault();
     return go(n.dataset.go, { id: n.dataset.id });
   }
+  if ((n = hit('data-aussen-pruefen'))) {
+    e.preventDefault();
+    return aussenPruefen(n);
+  }
+  if ((n = hit('data-aussen-entfernen'))) {
+    e.preventDefault();
+    if (!await frage(tr('Eigene Adresse entfernen?'), tr('Apps und Einladungen bekommen sie danach nicht mehr. Ein Reverse-Proxy leitet weiter, Bobcine nimmt den Namen aber nur noch an, wenn er in BOBCINE_HOSTS steht.'), tr('Entfernen'))) return;
+    try {
+      await api.adminAussenAdresse('');
+      if (S.view === 'admin' && S.data) S.data.fern = await api.adminRemote().catch(() => S.data.fern);
+      toast(tr('Eigene Adresse entfernt'));
+      return render();
+    } catch (err) { if (!err.abgebrochen) toast(err.message); return; }
+  }
   if ((n = hit('data-kopieren'))) {
     const text = n.dataset.kopieren;
     try {
@@ -8910,6 +9020,14 @@ async function formularAbschicken(e) {
     try { S.data = await api.adminUmwandlungSetzen(e); toast(tr('Gespeichert')); return render(); }
     catch (err) { return toast(err.message); }
   }
+  if (f.id === 'aussenform') {
+    try {
+      const r = await api.adminAussenAdresse(f.adresse.value.trim());
+      if (S.view === 'admin' && S.data) S.data.fern = await api.adminRemote().catch(() => S.data.fern);
+      toast(r.adresse ? tr('Gespeichert: {adresse}', { adresse: r.adresse }) : tr('Eigene Adresse entfernt'));
+      return render();
+    } catch (err) { if (!err.abgebrochen) toast(err.message); return; }
+  }
   if (f.id === 'servernameform') {
     try {
       const r = await api.call('/admin/server-name', { method: 'PUT', body: { name: f.name.value } });
@@ -8938,8 +9056,12 @@ async function formularAbschicken(e) {
       const inv = await api.adminInvite(fd.getAll('lib'), {}, 7,
         kind ? { kinderprofil: true, altersgrenze: Number(fd.get('alter')) } : {});
       const url = `${location.origin}/?einladung=${encodeURIComponent(inv.code)}`;
+      // Ist eine eigene Adresse von aussen eingetragen, nennt der Server sie
+      // mit (und nur, wenn die Seite nicht schon darüber offen ist).
+      const aussen = inv.adresseAussen && inv.adresseAussen !== location.origin
+        ? `${inv.adresseAussen}/?einladung=${encodeURIComponent(inv.code)}` : '';
       const box = document.getElementById('invitebox');
-      if (box) box.innerHTML = einladungsBox(url, inv.code);
+      if (box) box.innerHTML = einladungsBox(url, inv.code, aussen);
       // Die Liste der offenen Einladungen nachführen, ohne das Formular neu zu zeichnen.
       api.adminInvites().then(liste => {
         if (S.view !== 'accounts' || !S.data) return;

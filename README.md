@@ -1477,7 +1477,8 @@ Geräte, die schon angemeldet sind, merken davon nichts.
 geht, aber Bobcine behandelt dann jede Anfrage als „von unterwegs" — woran
 es sie erkennt, ist die Kopfzeile `X-Forwarded-For`, die der Proxy setzen
 **muss**. Den Namen, unter dem Bobcine erreichbar ist, trägst du in
-`BOBCINE_HOSTS` ein (mehrere mit Komma), sonst lehnt Bobcine die Anmeldung ab —
+`BOBCINE_HOSTS` ein (mehrere mit Komma) oder in der Verwaltung als
+[eigene Adresse von aussen](#eigene-adresse-von-aussen), sonst lehnt Bobcine die Anmeldung ab —
 das schützt vor einem Angriff, bei dem eine fremde Webseite ihren Namen auf
 dein NAS umbiegt (DNS-Rebinding).
 
@@ -1518,6 +1519,50 @@ ohne Vermittler. Auch dann gelten die Regeln für unterwegs.
 **Bandbreite:** Alles, was unterwegs geschaut wird, läuft zweimal durch den
 Mietserver des Vermittlers (rein und raus). Ein Film in 1080p sind etwa
 3–6 GB pro Stunde; das sollte der Tarif des Mietservers hergeben.
+
+### Eigene Adresse von aussen
+
+Wer Bobcine schon über einen eigenen Namen erreicht — einen DDNS-Namen wie
+`name.synology.me`, eine eigene Domain hinter einem Reverse-Proxy, einen
+Tailscale-Namen —, trägt ihn in der Verwaltung ein: *Verwaltung › Von aussen
+erreichbar › Eigene Adresse von aussen*, etwa `https://name.synology.me`.
+Erlaubt sind ein Name oder eine IP-Adresse, wahlweise mit Port und
+`https://` bzw. `http://` davor; ohne Angabe nimmt Bobcine `https://` an
+(ausser bei Port 80 und 8097). Pfad, Abfrage und Benutzername lehnt Bobcine
+ab, Umlaute werden zu Punycode. Ändern darf nur der Besitzer, mit dem Code
+der Verwaltung noch einmal.
+
+Was die Adresse bewirkt:
+
+- **Der Name ist erlaubt** — wie mit `BOBCINE_HOSTS`, nur ohne die
+  `docker-compose.yml` anzufassen. `BOBCINE_HOSTS` gilt weiter; die Namen
+  daraus stehen in der Verwaltung zum Lesen da.
+- **Die Verwaltung sieht den Weg.** Unter *Von aussen erreichbar* steht
+  jeder Weg mit seinem Stand: der Vermittler (verbunden oder nicht) und die
+  eigene Adresse — *eingetragen*, oder wann zuletzt eine Anfrage von aussen
+  darüber ankam. Bobcine merkt sich dafür nur Zeit und Ja/Nein (kam
+  `X-Forwarded-For` mit, war es verschlüsselt), keine Adressen, im
+  Arbeitsspeicher. Kommen Anfragen **ohne** `X-Forwarded-For` von aussen
+  an, ist das eine Portfreigabe statt eines Proxys — die Verwaltung warnt
+  deutlich, ebenso bei einer `http://`-Adresse.
+- **„Testen"** fragt `<adresse>/api/v1/health` direkt aus dem Browser ab.
+  Im Heimnetz scheitert das oft, weil der Router Anfragen an die eigene
+  öffentliche Adresse nicht zurückleitet (kein Hairpin-NAT) — dann vom
+  Handy ohne WLAN prüfen.
+- **Einladungen und Apps kennen sie.** Eine neue Einladung bietet den Link
+  über die eigene Adresse an (darunter der Link fürs Heimnetz). `/hello`
+  nennt sie Geräten im Heimnetz als `adresseAussen`, ebenso jede Antwort,
+  die ein Token ausgibt (Anmelden, Einladung, Code vom Fernseher).
+
+An der Einordnung ändert die Adresse **nichts**: Eine Anfrage über den
+eigenen Namen ist nicht „zu Hause", nur weil der Name bekannt ist. Es gilt
+weiter, was oben steht — über einen Proxy (mit `X-Forwarded-For`) oder von
+einer Adresse ausserhalb des Heimnetzes ist sie unterwegs.
+
+**Keine Portfreigabe auf 8097.** Wer `name.example:8097` im Router
+freigibt, schickt PIN und Passwort unverschlüsselt durchs Internet. Davor
+gehört ein Reverse-Proxy mit HTTPS (Schritte oben unter *Synology mit
+DDNS*); im Router dann nur 443 auf den Proxy.
 
 ### Das Zertifikat
 

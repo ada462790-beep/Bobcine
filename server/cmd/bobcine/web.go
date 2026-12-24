@@ -220,6 +220,10 @@ func bestandBauen(fsys fs.FS, fassung string) (*webBestand, error) {
 	return w, nil
 }
 
+// webVerbindenAuch: weitere Ursprünge für connect-src (die Adressen von
+// aussen, api.Server.AussenUrsprung). nil in Tests.
+var webVerbindenAuch func() string
+
 // webApp liefert die eingebaute Oberfläche aus. Mit --web <ordner> lässt
 // sie sich überschreiben — praktisch beim Entwickeln.
 func webApp(override string) http.Handler {
@@ -282,9 +286,20 @@ func webApp(override string) http.Handler {
 		// Pfade auf www.gstatic.com (castSkripte), nicht der ganze Host.
 		// Geladen wird es nur, wenn jemand die Einstellung einschaltet und
 		// im Player auf Cast drückt — die Erlaubnis allein lädt nichts.
+		//
+		// connect-src kennt zusätzlich die eigene Adresse von aussen (und die
+		// Namen aus BOBCINE_HOSTS): „Prüfen" in der Verwaltung fragt dort
+		// /api/v1/health ab. Es ist Bobcine selbst unter seinem anderen
+		// Namen; die Adressen sind geprüft (api/aussenadresse.go).
+		verbinden := "'self'"
+		if webVerbindenAuch != nil {
+			if extra := webVerbindenAuch(); extra != "" {
+				verbinden += " " + extra
+			}
+		}
 		hd.Set("Content-Security-Policy", "default-src 'self'; script-src 'self' "+castSkripte+"; "+
 			"style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://image.tmdb.org; media-src 'self' blob:; "+
-			"connect-src 'self'; font-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; "+
+			"connect-src "+verbinden+"; font-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; "+
 			"form-action 'self'; frame-ancestors 'none'")
 		hd.Set("X-Frame-Options", "DENY")
 		hd.Set("X-Content-Type-Options", "nosniff")
