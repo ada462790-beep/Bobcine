@@ -1,0 +1,49 @@
+# Bobcine — eigener Streaming-Server fürs Heimnetz.
+# Copyright (C) 2026 Die Bobcine-Autoren. Alle Rechte vorbehalten.
+#
+# Proprietär – siehe LICENSE.
+# SPDX-License-Identifier: LicenseRef-Bobcine-Proprietary
+#
+# Zeigt, ob Apple die zuletzt hochgeladenen TestFlight-Builds fertig
+# verarbeitet hat — nur lesen, nichts ändern. Dieselben Geheimnisse wie
+# testflight.yml; ausgegeben wird nur, was zu Bobcine gehört.
+name: TestFlight-Stand
+
+on:
+  workflow_dispatch:
+    inputs:
+      bundle:
+        description: 'Bundle-ID des App-Eintrags in App Store Connect'
+        type: string
+        default: 'org.bobcine.app'
+
+permissions:
+  contents: read
+
+jobs:
+  stand:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Stand abfragen
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          BUNDLE_ID: ${{ inputs.bundle }}
+        run: |
+          if ! [[ "$BUNDLE_ID" =~ ^[A-Za-z][A-Za-z0-9-]*(\.[A-Za-z0-9-]+)+$ ]]; then
+            echo "::error::Bundle-ID ungültig"; exit 1
+          fi
+          mkdir -p "$RUNNER_TEMP/asc"
+          printf '%s\n' "$ASC_KEY_P8" > "$RUNNER_TEMP/asc/AuthKey_$ASC_KEY_ID.p8"
+          chmod 600 "$RUNNER_TEMP/asc/AuthKey_$ASC_KEY_ID.p8"
+          python3 -m pip install --quiet pyjwt cryptography
+          python3 .github/testflight-stand.py "$BUNDLE_ID"
+      - name: Schlüssel entfernen
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/asc"
