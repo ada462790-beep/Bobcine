@@ -25,9 +25,13 @@ import Network
 /// so von selbst wieder hier. Je Server gibt es einen eigenen Port.
 ///
 /// Verschlüsselt ist nur der Weg zum Server; der kurze Weg von AVPlayer zur
-/// Durchreiche bleibt im Gerät. Etwas Neues öffnet sie nicht: Jeder Abruf
-/// braucht weiter den Medienschlüssel in der Adresse, und an den Server
-/// käme man über den Vermittler ohnehin.
+/// Durchreiche bleibt im Gerät. Etwas Neues öffnet sie nicht: Sie reicht
+/// nur Strom und Bilder durch (`weiterreichbar`) — Wege, die der Server
+/// ausschliesslich mit dem Medienschlüssel in der Adresse öffnet, den nur
+/// Bobcine kennt. Eine andere App auf dem Gerät oder eine Webseite, die
+/// sich per DNS-Rebinding als 127.0.0.1 ausgibt, kommt so an nichts, was
+/// ohne Anmeldung zu haben wäre (Profilliste, /hello …). Umleitungen folgt
+/// sie nicht, sonst führte `/api/v1/stream/../profiles` doch dorthin.
 public final class Durchreiche: @unchecked Sendable {
 
     public static let shared = Durchreiche()
@@ -157,11 +161,31 @@ public final class Durchreiche: @unchecked Sendable {
         }
     }
 
+    /// Ob eine Anfrage an die Durchreiche weiter zum Server darf: nur Strom
+    /// und Bilder (`/api/v1/stream/…`, `/api/v1/art/…`), ohne Punkte,
+    /// doppelte oder verschlüsselte Schrägstriche, und nur mit dem
+    /// Host-Kopf 127.0.0.1 — eine Seite, die per DNS-Rebinding hierher
+    /// findet, schickt ihren eigenen Namen.
+    static func weiterreichbar(ziel: String, host: String?, port: UInt16?) -> Bool {
+        guard ziel.hasPrefix("/api/v1/stream/") || ziel.hasPrefix("/api/v1/art/") else { return false }
+        let pfad = (ziel.split(separator: "?", maxSplits: 1, omittingEmptySubsequences: false).first)
+            .map { String($0).lowercased() } ?? ""
+        for verboten in ["..", "//", "\\", "%2e", "%2f", "%5c"] where pfad.contains(verboten) {
+            return false
+        }
+        guard let host = host?.lowercased() else { return false }
+        if host == "127.0.0.1" { return true }
+        guard let port else { return false }
+        return host == "127.0.0.1:\(port)"
+    }
+
     private func bearbeiten(_ verbindung: NWConnection, ursprung: String, kopf: Data) {
         let zeilen = String(decoding: kopf, as: UTF8.self).components(separatedBy: "\r\n")
         let teile = (zeilen.first ?? "").split(separator: " ")
+        let host = zeilen.dropFirst().first { $0.lowercased().hasPrefix("host:") }
+            .map { $0.dropFirst(5).trimmingCharacters(in: .whitespaces) }
         guard teile.count >= 2, ["GET", "HEAD"].contains(String(teile[0])),
-              teile[1].hasPrefix("/"), !teile[1].hasPrefix("//"),
+              Self.weiterreichbar(ziel: String(teile[1]), host: host, port: ports[ursprung]),
               let ziel = URL(string: ursprung + teile[1])
         else {
             return antwortOhneInhalt(verbindung, "400 Bad Request")  // sprache: fest (HTTP)
@@ -287,6 +311,14 @@ public final class Durchreiche: @unchecked Sendable {
                                                                 URLCredential?) -> Void) {
             let (art, ausweis) = Vertrauen.antwort(auf: challenge)
             completionHandler(art, ausweis)
+        }
+
+        /// Keiner Umleitung folgen: Die 3xx-Antwort selbst geht an AVPlayer
+        /// (siehe `weiterreichbar` — ein umgeleiteter Weg wäre nicht geprüft).
+        func urlSession(_ session: URLSession, task: URLSessionTask,
+                        willPerformHTTPRedirection response: HTTPURLResponse, newRequest request: URLRequest,
+                        completionHandler: @escaping @Sendable (URLRequest?) -> Void) {
+            completionHandler(nil)
         }
 
         func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive response: URLResponse,

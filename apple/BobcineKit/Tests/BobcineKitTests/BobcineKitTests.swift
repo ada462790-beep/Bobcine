@@ -682,6 +682,25 @@ final class URLTests: XCTestCase {
         XCTAssertEqual(adresse, heim, "im Heimnetz spielt AVPlayer direkt")
     }
 
+    /// Die Durchreiche reicht nur Strom und Bilder durch, nur mit dem
+    /// Host-Kopf 127.0.0.1 — keine offene Tür für andere Apps oder
+    /// Webseiten (DNS-Rebinding) zu Wegen ohne Anmeldung.
+    func testDurchreicheNurStromUndBilder() {
+        let ok = "/api/v1/stream/abc/hls/s1/media.m3u8?key=k"
+        XCTAssertTrue(Durchreiche.weiterreichbar(ziel: ok, host: "127.0.0.1:50123", port: 50123))
+        XCTAssertTrue(Durchreiche.weiterreichbar(ziel: "/api/v1/art/i1/vorschau?key=k", host: "127.0.0.1", port: 50123))
+        XCTAssertFalse(Durchreiche.weiterreichbar(ziel: "/api/v1/profiles", host: "127.0.0.1:50123", port: 50123))
+        XCTAssertFalse(Durchreiche.weiterreichbar(ziel: "/api/v1/hello", host: "127.0.0.1:50123", port: 50123))
+        XCTAssertFalse(Durchreiche.weiterreichbar(ziel: "/api/v1/stream/../profiles", host: "127.0.0.1:50123", port: 50123))
+        XCTAssertFalse(Durchreiche.weiterreichbar(ziel: "/api/v1/stream/%2E%2E/profiles", host: "127.0.0.1:50123", port: 50123))
+        XCTAssertFalse(Durchreiche.weiterreichbar(ziel: "/api/v1/stream//x", host: "127.0.0.1:50123", port: 50123))
+        XCTAssertFalse(Durchreiche.weiterreichbar(ziel: ok, host: "boese.example:50123", port: 50123))
+        XCTAssertFalse(Durchreiche.weiterreichbar(ziel: ok, host: "127.0.0.1:50124", port: 50123))
+        XCTAssertFalse(Durchreiche.weiterreichbar(ziel: ok, host: nil, port: 50123))
+        // Punkte in der Adresse (hinter dem ?) stören nicht.
+        XCTAssertTrue(Durchreiche.weiterreichbar(ziel: "/api/v1/stream/abc?v=1.2", host: "127.0.0.1:50123", port: 50123))
+    }
+
     /// Derselbe SHA-256, den der Server anzeigt und den Kotlin berechnet —
     /// sonst passte der Fingerabdruck aus der Verwaltung nicht zur App.
     func testFingerabdruckIstEinSHA256InHex() {
