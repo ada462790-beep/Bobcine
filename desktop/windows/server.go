@@ -32,6 +32,11 @@ type Server struct {
 	Name    string    `json:"name"`
 	Version string    `json:"version,omitempty"`
 	Zuletzt time.Time `json:"zuletzt,omitempty"`
+	// AdresseAussen: die eigene Adresse von aussen, wie der Server sie in
+	// /hello nennt (aussenweg.go); Kennung: seine feste Kennung, zu Hause
+	// gelesen. Beide leer bei älteren Servern — dann wie bisher.
+	AdresseAussen string `json:"adresseAussen,omitempty"`
+	Kennung       string `json:"kennung,omitempty"`
 }
 
 // Serverliste hält die gemerkten Server und welcher gerade gilt — wie in
@@ -75,6 +80,9 @@ func (l *Serverliste) Merken(s Server) (Server, error) {
 	for i, alt := range l.Server {
 		if strings.EqualFold(alt.Adresse, s.Adresse) {
 			s.ID = alt.ID
+			if s.Kennung == "" {
+				s.Kennung = alt.Kennung
+			}
 			l.Server[i] = s
 			l.Aktiv = s.ID
 			return s, l.speichern()
@@ -138,6 +146,13 @@ func (l *Serverliste) Gehoert(u *url.URL) (Server, bool) {
 	defer l.mu.Unlock()
 	for _, s := range l.Server {
 		if gleicherUrsprung(s.Adresse, u) {
+			return s, true
+		}
+	}
+	// Die Adresse von aussen eines gemerkten Servers gehört auch dazu —
+	// der Server hat sie selbst genannt (aussenweg.go).
+	for _, s := range l.Server {
+		if w := aussenWeg(s); w != "" && gleicherUrsprung(w, u) {
 			return s, true
 		}
 	}
@@ -299,6 +314,11 @@ type Gefunden struct {
 	Name         string `json:"name"`
 	Version      string `json:"version"`
 	Eingerichtet bool   `json:"eingerichtet"`
+	// Die Adresse von aussen und die Kennung des Servers (aussenweg.go);
+	// Unterwegs: der Server hielt die Anfrage für eine von aussen.
+	AdresseAussen string `json:"adresseAussen,omitempty"`
+	Kennung       string `json:"kennung,omitempty"`
+	Unterwegs     bool   `json:"-"`
 }
 
 // Pruefen fragt jede Kandidaten-Adresse nach /api/v1/hello — der Weg, den
@@ -328,7 +348,13 @@ func Pruefen(ctx context.Context, client *http.Client, eingabe string) (Gefunden
 }
 
 func hallo(ctx context.Context, client *http.Client, basis string) (Gefunden, error) {
-	ctx, cancel := context.WithTimeout(ctx, 6*time.Second)
+	return halloMitFrist(ctx, client, basis, 6*time.Second)
+}
+
+// halloMitFrist: hallo mit eigener Frist — kurz fürs Heimnetz, wenn es
+// noch einen Weg von aussen gibt.
+func halloMitFrist(ctx context.Context, client *http.Client, basis string, frist time.Duration) (Gefunden, error) {
+	ctx, cancel := context.WithTimeout(ctx, frist)
 	defer cancel()
 	req, err := http.NewRequestWithContext(ctx, "GET", basis+"/api/v1/hello", nil)
 	if err != nil {
@@ -356,6 +382,10 @@ func hallo(ctx context.Context, client *http.Client, basis string) (Gefunden, er
 		Name    string `json:"name"`
 		Version string `json:"version"`
 		SetUp   bool   `json:"setUp"`
+
+		AdresseAussen string `json:"adresseAussen"`
+		Kennung       string `json:"kennung"`
+		Unterwegs     bool   `json:"unterwegs"`
 	}
 	if err := json.NewDecoder(io.LimitReader(resp.Body, 64<<10)).Decode(&h); err != nil || !istBobcine(h.Server, h.Produkt) {
 		return Gefunden{}, codeFehler{fehlerKeinBobcine}
@@ -368,7 +398,12 @@ func hallo(ctx context.Context, client *http.Client, basis string) (Gefunden, er
 			name = u.Hostname()
 		}
 	}
-	return Gefunden{Adresse: basis, Name: kuerzen(name, 80), Version: kuerzen(h.Version, 40), Eingerichtet: h.SetUp}, nil
+	kennung := strings.TrimSpace(h.Kennung)
+	if len(kennung) > 64 {
+		kennung = ""
+	}
+	return Gefunden{Adresse: basis, Name: kuerzen(name, 80), Version: kuerzen(h.Version, 40), Eingerichtet: h.SetUp,
+		AdresseAussen: aussenSaubern(h.AdresseAussen), Kennung: kennung, Unterwegs: h.Unterwegs}, nil
 }
 
 func kuerzen(s string, n int) string {

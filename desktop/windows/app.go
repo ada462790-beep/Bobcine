@@ -68,6 +68,12 @@ type App struct {
 	veroe *Veroeffentlichung
 
 	helfer *HelferDienst // Umwandlungs-Helfer (helfer.go)
+
+	// Welcher Server gerade über die Adresse von aussen geladen ist, und
+	// bei welchen /hello zu Hause in dieser Sitzung schon gelesen wurde
+	// (aussenweg.go). Unter mu.
+	aussenAktiv string
+	gelernt     map[string]bool
 }
 
 func NeueApp(host Host, ordner, lokal string) (*App, error) {
@@ -89,10 +95,14 @@ func NeueApp(host Host, ordner, lokal string) (*App, error) {
 	}, nil
 }
 
-// StartAdresse: der zuletzt gewählte Server, sonst die Auswahl.
+// StartAdresse: der zuletzt gewählte Server, sonst die Auswahl. Kennt er
+// eine Adresse von aussen, zuerst kurz die zu Hause, sonst die von aussen
+// (aussenweg.go) — so kommt man nach jedem Start wieder übers Heimnetz.
 func (a *App) StartAdresse() string {
 	if s, ok := a.liste.AktiverServer(); ok {
-		return s.Adresse + "/"
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		return a.zielFuer(ctx, s)
 	}
 	return seitenAdresse
 }
@@ -154,8 +164,31 @@ func (a *App) LadenFehlgeschlagen(adresse, art string) {
 	if !ok {
 		return
 	}
-	q := url.Values{"fehler": {art}, "id": {s.ID}}
-	a.host.Navigieren(seitenAdresse + "?" + q.Encode())
+	fehlerSeite := func(art string) {
+		q := url.Values{"fehler": {art}, "id": {s.ID}}
+		a.host.Navigieren(seitenAdresse + "?" + q.Encode())
+	}
+	// Die Adresse zu Hause antwortet nicht mehr (Rechner unterwegs), es
+	// gibt aber eine von aussen: dorthin, statt die Fehlerseite zu zeigen.
+	if art == fehlerErreichbar && aussenWeg(s) != "" && gleicherUrsprung(s.Adresse, u) {
+		go func() {
+			ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+			defer cancel()
+			ziel, aussen, fehler := a.wegWaehlen(ctx, s)
+			a.host.Auftrag(func() {
+				switch {
+				case aussen:
+					a.host.Navigieren(ziel + "/")
+				case fehler != "":
+					fehlerSeite(fehler)
+				default:
+					fehlerSeite(art)
+				}
+			})
+		}()
+		return
+	}
+	fehlerSeite(art)
 }
 
 // ServerWechseln zeigt die Auswahl (Strg+Umschalt+S, Systemmenü oder
@@ -316,7 +349,7 @@ func (a *App) intern(art, adresse, id string, an bool, antworte func(any, error)
 	case "liste":
 		server, aktiv := a.liste.Kopie()
 		antworte(map[string]any{"server": server, "aktiv": aktiv, "version": version,
-			"updateAutomatisch": a.updateAutomatisch()}, nil)
+			"updateAutomatisch": a.updateAutomatisch(), "ueberAussen": a.ueberAussen()}, nil)
 	case "updateAutomatisch":
 		// Nur hier, auf der eingebauten Seite: Die Web-App eines Servers
 		// soll nicht bestimmen, was dieser Rechner installiert.
@@ -333,7 +366,8 @@ func (a *App) intern(art, adresse, id string, an bool, antworte func(any, error)
 				antworte(nil, err)
 				return
 			}
-			s, err := a.liste.Merken(Server{Adresse: g.Adresse, Name: g.Name, Version: g.Version})
+			s, err := a.liste.Merken(Server{Adresse: g.Adresse, Name: g.Name, Version: g.Version,
+				AdresseAussen: g.AdresseAussen, Kennung: g.Kennung})
 			if err != nil {
 				log.Printf("Serverliste nicht gespeichert: %v", err)
 			}
@@ -351,7 +385,17 @@ func (a *App) intern(art, adresse, id string, an bool, antworte func(any, error)
 			return
 		}
 		antworte(s, nil)
-		a.host.Auftrag(func() { a.host.Navigieren(s.Adresse + "/") })
+		if aussenWeg(s) == "" {
+			a.host.Auftrag(func() { a.host.Navigieren(s.Adresse + "/") })
+			return
+		}
+		// Mit einer Adresse von aussen: erst kurz zu Hause, sonst von aussen.
+		go func() {
+			ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+			defer cancel()
+			ziel := a.zielFuer(ctx, s)
+			a.host.Auftrag(func() { a.host.Navigieren(ziel) })
+		}()
 	case "entfernen":
 		_, err := a.liste.Entfernen(id)
 		if err != nil {

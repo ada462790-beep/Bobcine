@@ -636,6 +636,7 @@ func (f *fenster) navigationBeginnt(_, args com) {
 func (f *fenster) navigationFertig(sender, args com) {
 	adresse, _ := comText(sender, wvGetSource)
 	if comBool(args, navEndeIsSuccess) {
+		f.app.Geladen(adresse)
 		if f.test != nil {
 			f.test.geladen(adresse)
 		}

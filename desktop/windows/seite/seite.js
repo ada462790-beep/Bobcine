@@ -34,6 +34,9 @@ const T = DE ? {
   entfernenFrage: 'Entfernen?',
   entfernenJa: 'Entfernen',
   aktiv: 'zuletzt gewählt',
+  zuHause: 'Zu Hause: {adresse}',
+  unterwegs: 'Unterwegs: {adresse}',
+  verbunden: 'verbunden',
   erneut: 'Erneut versuchen',
   fuss: 'Bobcine für Windows {v} · Server wechseln: Strg+Umschalt+S',
   einstellungen: 'Einstellungen',
@@ -108,6 +111,7 @@ const T = DE ? {
   ladenFehler: {
     nicht_erreichbar: '{name} ist gerade nicht erreichbar.',
     zertifikat: 'Das Zertifikat von {name} ist nicht gültig.',
+    anderer_server: 'Unter der Adresse für unterwegs antwortet ein anderer Server als {name}. Bobcine lädt ihn nicht – prüf die eigene Adresse in der Verwaltung.',
   },
 } : {
   untertitelNeu: 'Connect to your Bobcine server.',
@@ -125,6 +129,9 @@ const T = DE ? {
   entfernenFrage: 'Remove?',
   entfernenJa: 'Remove',
   aktiv: 'last used',
+  zuHause: 'At home: {adresse}',
+  unterwegs: 'Away: {adresse}',
+  verbunden: 'connected',
   erneut: 'Try Again',
   fuss: 'Bobcine for Windows {v} · Switch server: Ctrl+Shift+S',
   einstellungen: 'Settings',
@@ -199,6 +206,7 @@ const T = DE ? {
   ladenFehler: {
     nicht_erreichbar: '{name} can’t be reached right now.',
     zertifikat: 'The certificate of {name} isn’t valid.',
+    anderer_server: 'A different server than {name} answers at the away-from-home address. Bobcine won’t load it – check your own address in Admin.',
   },
 };
 const fuellen = (s, w) => s.replace(/\{(\w+)\}/g, (_, k) => (w[k] ?? ''));
@@ -210,7 +218,7 @@ const frage = (art, daten) => {
   return d._frage(art, daten);
 };
 
-const S = { server: [], aktiv: '', version: '', modus: 'liste', fragtWeg: '', autoUpdate: false };
+const S = { server: [], aktiv: '', ueberAussen: '', version: '', modus: 'liste', fragtWeg: '', autoUpdate: false };
 const params = new URLSearchParams(location.search);
 
 const ICON_WEG = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
@@ -262,7 +270,20 @@ function zeichnen() {
     haupt.innerHTML = `<span class="punkt${s.id === S.aktiv ? ' punkt--an' : ''}" aria-hidden="true"></span>
       <span class="zeile-text"><span class="t-headline"></span><span class="t-caption c-2"></span></span>`;
     haupt.querySelector('.t-headline').textContent = s.name;
-    haupt.querySelector('.t-caption').textContent = s.adresse.replace(/^http:\/\//, '') + (s.id === S.aktiv ? ' · ' + T.aktiv : '');
+    const kurz = a => String(a || '').replace(/^https?:\/\//, '');
+    if (s.adresseAussen) {
+      // Mit einer eigenen Adresse von aussen: beide Wege, und über welchen
+      // das Fenster diesen Server zuletzt geladen hat.
+      const aussen = S.ueberAussen === s.id;
+      haupt.querySelector('.t-caption').textContent = fuellen(T.zuHause, { adresse: kurz(s.adresse) }) +
+        (s.id === S.aktiv && !aussen ? ' · ' + T.verbunden : '');
+      const zweite = document.createElement('span');
+      zweite.className = 't-caption c-2';
+      zweite.textContent = fuellen(T.unterwegs, { adresse: kurz(s.adresseAussen) }) + (aussen ? ' · ' + T.verbunden : '');
+      haupt.querySelector('.zeile-text').append(zweite);
+    } else {
+      haupt.querySelector('.t-caption').textContent = s.adresse.replace(/^http:\/\//, '') + (s.id === S.aktiv ? ' · ' + T.aktiv : '');
+    }
     haupt.insertAdjacentHTML('beforeend', ICON_PFEIL);
     haupt.addEventListener('click', () => waehlen(s.id));
     const weg = knopf('', 'btn weg', () => { S.fragtWeg = s.id; zeichnen(); });
@@ -310,6 +331,7 @@ async function laden() {
     const d = await frage('liste');
     S.server = d.server || [];
     S.aktiv = d.aktiv || '';
+    S.ueberAussen = d.ueberAussen || '';
     S.version = d.version || '';
     S.autoUpdate = !!d.updateAutomatisch;
   } catch { /* ohne Liste bleibt das Formular */ }
