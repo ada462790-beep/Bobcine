@@ -5,7 +5,8 @@
 # SPDX-License-Identifier: LicenseRef-Bobcine-Proprietary
 #
 # Zeigt, ob Apple die zuletzt hochgeladenen TestFlight-Builds fertig
-# verarbeitet hat — nur lesen, nichts ändern. Dieselben Geheimnisse wie
+# verarbeitet hat. Mit „ablaufen“ lässt es die Builds einer alten Version
+# ablaufen, sonst liest es nur. Dieselben Geheimnisse wie
 # testflight.yml; ausgegeben wird nur, was zu Bobcine gehört.
 name: TestFlight-Stand
 
@@ -16,6 +17,10 @@ on:
         description: 'Bundle-ID des App-Eintrags in App Store Connect'
         type: string
         default: 'org.bobcine.app'
+      ablaufen:
+        description: 'Optional: alle Builds dieser Version ablaufen lassen (etwa 1.0) — nicht rückgängig zu machen'
+        type: string
+        default: ''
 
 permissions:
   contents: read
@@ -35,15 +40,19 @@ jobs:
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
           ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
           BUNDLE_ID: ${{ inputs.bundle }}
+          ABLAUFEN: ${{ inputs.ablaufen }}
         run: |
           if ! [[ "$BUNDLE_ID" =~ ^[A-Za-z][A-Za-z0-9-]*(\.[A-Za-z0-9-]+)+$ ]]; then
             echo "::error::Bundle-ID ungültig"; exit 1
+          fi
+          if [ -n "$ABLAUFEN" ] && ! [[ "$ABLAUFEN" =~ ^[0-9]+(\.[0-9]+){0,2}$ ]]; then
+            echo "::error::Version ungültig"; exit 1
           fi
           mkdir -p "$RUNNER_TEMP/asc"
           printf '%s\n' "$ASC_KEY_P8" > "$RUNNER_TEMP/asc/AuthKey_$ASC_KEY_ID.p8"
           chmod 600 "$RUNNER_TEMP/asc/AuthKey_$ASC_KEY_ID.p8"
           python3 -m pip install --quiet pyjwt cryptography
-          python3 .github/testflight-stand.py "$BUNDLE_ID"
+          python3 .github/testflight-stand.py "$BUNDLE_ID" "$ABLAUFEN"
       - name: Schlüssel entfernen
         if: always()
         run: rm -rf "$RUNNER_TEMP/asc"

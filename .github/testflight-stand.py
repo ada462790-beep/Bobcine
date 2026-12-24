@@ -9,7 +9,11 @@
 # Das Protokoll ist öffentlich: ausgegeben wird nur, was zu dieser App
 # gehört (Plattform, Version, Build, Stand) — nie andere Apps des Teams.
 #
-#   testflight-stand.py <Bundle-ID>
+#   testflight-stand.py <Bundle-ID> [<Version, deren Builds ablaufen sollen>]
+#
+# Mit einer Version (etwa 1.0) lässt es zusätzlich alle noch gültigen Builds
+# genau dieser Version ablaufen — auf allen Plattformen der App. Das lässt
+# sich nicht rückgängig machen; die neueste Version wird nie angefasst.
 
 import json
 import os
@@ -37,9 +41,11 @@ def token():
         headers={"kid": os.environ["ASC_KEY_ID"], "typ": "JWT"})
 
 
-def holen(pfad, felder):
-    url = API + pfad + "?" + urllib.parse.urlencode(felder)
-    anfrage = urllib.request.Request(url, headers={"Authorization": "Bearer " + token()})
+def holen(pfad, felder, methode="GET", inhalt=None):
+    url = API + pfad + ("?" + urllib.parse.urlencode(felder) if felder else "")
+    daten = json.dumps(inhalt).encode() if inhalt is not None else None
+    anfrage = urllib.request.Request(url, data=daten, method=methode, headers={
+        "Authorization": "Bearer " + token(), "Content-Type": "application/json"})
     try:
         with urllib.request.urlopen(anfrage, timeout=30) as antwort:
             return json.load(antwort)
@@ -59,13 +65,30 @@ def main():
     antwort = holen("/builds", {
         "filter[app]": apps[0]["id"],
         "sort": "-uploadedDate",
-        "limit": "6",
+        "limit": "20",
         "fields[builds]": "version,processingState,uploadedDate,expired,preReleaseVersion,buildBetaDetail",
         "include": "preReleaseVersion,buildBetaDetail",
         "fields[preReleaseVersions]": "version,platform",
         "fields[buildBetaDetails]": "internalBuildState",
     })
     dazu = {(x["type"], x["id"]): x["attributes"] for x in antwort.get("included", [])}
+    alt = sys.argv[2] if len(sys.argv) > 2 else ""
+    if alt:
+        versionen = {dazu.get(("preReleaseVersions", (b.get("relationships", {}).get("preReleaseVersion", {}).get("data") or {}).get("id")), {}).get("version") for b in antwort["data"]}
+        neueste = (dazu.get(("preReleaseVersions", (antwort["data"][0].get("relationships", {}).get("preReleaseVersion", {}).get("data") or {}).get("id")), {}) if antwort["data"] else {}).get("version")
+        if alt == neueste:
+            print("::error::%s ist die zuletzt hochgeladene Version — die lasse ich nicht ablaufen." % alt)
+            sys.exit(1)
+        if alt not in versionen:
+            print("Keine Builds der Version %s unter den neuesten." % alt)
+        for b in antwort["data"]:
+            pv = (b.get("relationships", {}).get("preReleaseVersion", {}).get("data") or {})
+            v = dazu.get((pv.get("type"), pv.get("id")), {})
+            if v.get("version") == alt and not b["attributes"].get("expired"):
+                holen("/builds/" + b["id"], None, "PATCH",
+                      {"data": {"type": "builds", "id": b["id"], "attributes": {"expired": True}}})
+                b["attributes"]["expired"] = True
+                print("abgelaufen: %s %s Build %s" % (v.get("platform"), alt, b["attributes"].get("version")))
     for b in antwort["data"]:
         a = b["attributes"]
         rel = b.get("relationships", {})
