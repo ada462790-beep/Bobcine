@@ -34,10 +34,18 @@ class Rundgang: XCTestCase {
     /// Server, Name und Passwort kommen über die Umgebung des Testlaufs
     /// (TEST_RUNNER_BOBCINE_TEST_SERVER usw., siehe simulator.yml) und gehen
     /// an die App weiter — die meldet sich damit selbst an (TestAnmeldung).
-    func starten() {
+    ///
+    /// `erststart`: nicht anmelden, sondern abgemeldet bei der Profilwahl
+    /// stehen bleiben — mit einer Adresse von aussen in der Serverliste
+    /// (TestAnmeldung.swift).
+    func starten(erststart: Bool = false) {
         let umgebung = ProcessInfo.processInfo.environment
         for schluessel in ["BOBCINE_TEST_SERVER", "BOBCINE_TEST_NAME", "BOBCINE_TEST_PASSWORT"] {
             if let wert = umgebung[schluessel] { app.launchEnvironment[schluessel] = wert }
+        }
+        if erststart {
+            app.launchEnvironment["BOBCINE_TEST_ERSTSTART"] = "1"
+            app.launchEnvironment["BOBCINE_TEST_AUSSEN"] = "https://kino.example.ch"
         }
         if app.launchEnvironment["BOBCINE_TEST_SERVER"] == nil {
             app.launchEnvironment["BOBCINE_TEST_SERVER"] = "http://127.0.0.1:8097"
@@ -112,6 +120,11 @@ class Rundgang: XCTestCase {
         return (neu.pngData() ?? bild.pngRepresentation, neu)
     }
     #endif
+
+    /// Das Passwort des Testprofils, wie es die App bekommt.
+    var testPasswort: String {
+        app.launchEnvironment["BOBCINE_TEST_PASSWORT"] ?? ""
+    }
 
     func berichtAnhaengen() {
         let a = XCTAttachment(string: bericht.joined(separator: "\n"))

@@ -78,65 +78,99 @@ public enum Aussenweg {
     /// ging in dieser Sitzung zuletzt von aussen, und das Netz hat seither
     /// nicht gewechselt) kommt die Adresse von aussen zuerst dran.
     ///
-    /// Antwortet keine, steht der Client wieder auf der Adresse zu Hause,
-    /// und der Fehler von dort kommt zurück — ausser unter der Adresse von
-    /// aussen antwortet ein anderer Server (`BobcineError.andererServer`).
+    /// Gefragt wird mit `APIClient.hello(unter:)`, ohne den Client
+    /// umzustellen; erst das Ergebnis stellt ihn — einmal, am Ende, und
+    /// unter der Adresse von aussen erst nach passender Kennung. Was
+    /// gleichzeitig lädt, geht so nie mit dem Token an eine ungeprüfte
+    /// Adresse. Zeigt der Client unterdessen auf einen anderen Server (die
+    /// Person hat gewechselt), bleibt er dort, und es kommt
+    /// `CancellationError`.
+    ///
+    /// Antwortet keine, steht der Client auf der Adresse zu Hause, und der
+    /// Fehler von dort kommt zurück — ausser unter der Adresse von aussen
+    /// antwortet ein anderer Server (`BobcineError.andererServer`).
     public static func waehlen(_ client: APIClient, _ eintrag: ServerEintrag,
                                aussenZuerst: Bool = false) async throws -> (hello: Hello, aussen: Bool) {
         guard let aussen = fuer(eintrag) else {
-            await zuHause(client, eintrag)
+            // Nur ein Weg: wie bisher, aber auch hier nur für diesen Server.
+            guard await client.wegStellen(eintrag.adresse, abdruck: eintrag.fingerabdruck,
+                                          falls: [eintrag.adresse] + [eintrag.adresseAussen].compactMap { $0 })
+            else { throw CancellationError() }
             return (try await client.hello(), false)
+        }
+        let wege = [eintrag.adresse, aussen]
+        /// Den Client stellen — nur, solange er noch zu diesem Server gehört.
+        func stellen(_ vonAussen: Bool) async throws {
+            try Task.checkCancellation()
+            guard await client.wegStellen(vonAussen ? aussen : eintrag.adresse,
+                                          abdruck: vonAussen ? nil : eintrag.fingerabdruck,
+                                          falls: wege)
+            else { throw CancellationError() }
         }
         if aussenZuerst {
             do {
-                return (try await vonAussen(client, eintrag, aussen), true)
+                let h = try await vonAussen(client, eintrag, aussen)
+                try await stellen(true)
+                return (h, true)
             } catch BobcineError.andererServer {
+                try await stellen(false)
                 throw BobcineError.andererServer
+            } catch is CancellationError {
+                throw CancellationError()
             } catch {
                 // Dann eben zu Hause — das Netz kann gewechselt haben.
             }
         }
-        await zuHause(client, eintrag)
         let daheim: any Error
         do {
-            let h = try await client.hello(frist: halloFrist)
+            let h = try await client.hello(unter: eintrag.adresse, abdruck: eintrag.fingerabdruck,
+                                           frist: halloFrist)
             // Antwortet zu Hause ein anderer Server (ein fremdes WLAN mit
             // derselben Adresse), lieber von aussen, wenn es dort klappt.
             // Sonst gilt die Antwort zu Hause — auch für einen neu
             // aufgesetzten Server, dessen Kennung sich geändert hat.
             let k = h.kennung ?? ""
-            if k.isEmpty || k == eintrag.kennung || aussenZuerst { return (h, false) }
-            if let a = try? await vonAussen(client, eintrag, aussen) { return (a, true) }
-            await zuHause(client, eintrag)
+            if !k.isEmpty, k != eintrag.kennung, !aussenZuerst,
+               let a = try? await vonAussen(client, eintrag, aussen) {
+                try await stellen(true)
+                return (a, true)
+            }
+            try await stellen(false)
             return (h, false)
+        } catch is CancellationError {
+            throw CancellationError()
         } catch {
-            guard ausweichen(error) else { throw error }
+            guard ausweichen(error) else {
+                try await stellen(false)
+                throw error
+            }
             daheim = error
         }
-        if aussenZuerst { throw daheim }
+        if aussenZuerst {
+            try await stellen(false)
+            throw daheim
+        }
         do {
-            return (try await vonAussen(client, eintrag, aussen), true)
+            let h = try await vonAussen(client, eintrag, aussen)
+            try await stellen(true)
+            return (h, true)
         } catch BobcineError.andererServer {
+            try await stellen(false)
             throw BobcineError.andererServer
+        } catch is CancellationError {
+            throw CancellationError()
         } catch {
+            try await stellen(false)
             throw daheim
         }
     }
 
     /// /hello unter der Adresse von aussen: ohne Fingerabdruck und ohne
-    /// Token. Nur wenn die Kennung stimmt, bleibt der Client dort.
+    /// Token, und ohne den Client umzustellen. Nur wenn die Kennung stimmt,
+    /// darf der Weg dorthin (`BobcineError.andererServer` sonst).
     private static func vonAussen(_ client: APIClient, _ eintrag: ServerEintrag, _ aussen: URL) async throws -> Hello {
-        await client.setBaseURL(aussen)
-        await client.pinnen(nil)
-        let h: Hello
-        do {
-            h = try await client.hello()
-        } catch {
-            await zuHause(client, eintrag)
-            throw error
-        }
+        let h = try await client.hello(unter: aussen, abdruck: nil)
         guard let k = h.kennung, !k.isEmpty, k == eintrag.kennung else {
-            await zuHause(client, eintrag)
             throw BobcineError.andererServer
         }
         return h

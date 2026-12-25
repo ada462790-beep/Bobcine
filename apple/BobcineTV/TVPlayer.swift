@@ -437,6 +437,10 @@ enum TVAngaben {
         if let genre = item.genres?.first {
             liste.append(eintrag(.quickTimeMetadataGenre, genre as NSString))
         }
+        // Die Altersfreigabe („FSK 12") steht in der Info neben dem Genre.
+        if let alter = item.ageRating?.trimmingCharacters(in: .whitespaces), !alter.isEmpty {
+            liste.append(eintrag(.iTunesMetadataContentRating, alter as NSString))
+        }
         if let bild {
             let kunst = AVMutableMetadataItem()
             kunst.identifier = .commonIdentifierArtwork

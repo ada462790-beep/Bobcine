@@ -22,6 +22,11 @@ import UIKit
 ///
 /// Die alten Namen `BOBINE_TEST_…` und `LUMEN_TEST_…` gelten weiter.
 ///
+/// Für den ersten Start (Server, Profilwahl, Code am Fernseher) dazu:
+///
+///     BOBCINE_TEST_ERSTSTART=1                    — nicht anmelden, abgemeldet bei der Profilwahl
+///     BOBCINE_TEST_AUSSEN=https://kino.example.ch — eine Adresse von aussen für die Serverliste
+///
 /// Ohne diese Umgebung (also immer, ausser im Test) tut es nichts. In
 /// einem Release-Bau gibt es den Code gar nicht.
 enum TestAnmeldung {
@@ -40,6 +45,16 @@ enum TestAnmeldung {
         let name = wert("NAME") ?? "Admin"  // sprache: fest
         let geheim = wert("PASSWORT") ?? ""
         await session.useServer(address: adresse)
+        if let aussen = wert("AUSSEN"), !aussen.isEmpty, let id = session.aktiverServer?.id {
+            // Nur für das Bild der Serverliste („Zu Hause" und „Unterwegs");
+            // zu Hause antwortet der Testserver, also bleibt es dort.
+            TokenStore.shared.aussenVomServer(id: id, adresse: aussen)
+        }
+        if wert("ERSTSTART") == "1" {
+            // Abgemeldet bei der Profilwahl, wie nach dem ersten Verbinden.
+            if session.me != nil { await session.signOut() }
+            return true
+        }
         switch session.stage {
         case .choosingProfile(let karten):
             if let karte = karten.first(where: { $0.name == name }) {

@@ -41,6 +41,68 @@ final class BobcineTVRundgang: Rundgang {
         return true
     }
 
+    /// Der erste Start, wie ihn jemand mit neuem Apple TV sieht: Code,
+    /// Profilwahl, Passwort mit der Fernbedienung, dann die Serverliste mit
+    /// beiden Adressen. Läuft vor dem Rundgang (XCTest ordnet nach Namen)
+    /// und meldet sich dabei an — der Rundgang danach ebenso von selbst.
+    func testErststart() {
+        geraet = "appletv-erst"
+        starten(erststart: true)
+        let code = warte("^(Profil hier wählen|Mit Code anmelden|Choose Profile Here|Sign In with Code)$", 45)
+        Thread.sleep(forTimeInterval: 4)
+        foto("code", code == nil ? "keine Code-Anmeldung" : "", ok: code != nil)
+        if warte("^(Profil hier wählen|Choose Profile Here)$", 3) != nil {
+            _ = schritt("profile", "^(Profil hier wählen|Choose Profile Here)$")
+        }
+        let wer = warte("^Admin$", 8)
+        foto("profilwahl", wer == nil ? "Profil Admin nicht da" : "", ok: wer != nil)
+        if let wer {
+            druecken(wer)
+            Thread.sleep(forTimeInterval: 2)
+            foto("passwort")
+            let feld = app.secureTextFields.firstMatch
+            if feld.waitForExistence(timeout: 5) {
+                druecken(feld)
+                Thread.sleep(forTimeInterval: 2)
+                foto("passwort-tastatur")
+                app.typeText(testPasswort + "\n")
+                Thread.sleep(forTimeInterval: 2)
+                let fertig = app.buttons.matching(NSPredicate(format: "label MATCHES[c] %@", "^(Fertig|Done)$")).firstMatch
+                if fertig.exists { druecken(fertig) }
+                if app.secureTextFields.firstMatch.exists, let weiter = warte("^(Weiter|Continue)$", 3) {
+                    druecken(weiter)
+                }
+            } else {
+                foto("passwort-feld", "kein Passwortfeld", ok: false)
+            }
+        }
+        let start = warte("^(Startseite|Home|Weiterschauen|Continue Watching)$", 30)
+        Thread.sleep(forTimeInterval: 3)
+        foto("angemeldet", start == nil ? "nach dem Passwort nicht angemeldet" : "", ok: start != nil)
+        guard start != nil else { berichtAnhaengen(); return }
+
+        // Ich › Server wechseln: die Liste mit „Zu Hause" und „Unterwegs".
+        if reiter("ich", "^(Ich|Me|Profil|Profile|Admin.*)$"),
+           schritt("serverliste", "^(Server wechseln|Switch Server).*", warten: 3) {
+            let zuHause = warte(".*(Zu Hause|At home).*", 4)
+            foto("serverliste-wege", zuHause == nil ? "keine zwei Adressen in der Karte" : "", ok: zuHause != nil)
+            // Wieder hinein: derselbe Server, die Anmeldung bleibt.
+            taste(.select)
+            Thread.sleep(forTimeInterval: 4)
+            foto("serverliste-wieder-drin")
+        }
+
+        // Ich › Konto löschen: für den Besitzer ausgegraut, mit dem Grund.
+        if reiter("ich-konto", "^(Ich|Me|Profil|Profile|Admin.*)$") {
+            for _ in 0..<12 where warte("^(Meine Geräte|My Devices)$", 1).map({ !$0.hasFocus }) ?? true {
+                taste(.down)
+            }
+            taste(.down, 2)
+            foto("konto-loeschen")
+        }
+        berichtAnhaengen()
+    }
+
     func testRundgang() {
         geraet = "appletv"
         starten()
@@ -110,6 +172,9 @@ final class BobcineTVRundgang: Rundgang {
                     foto("wiedergabe-steuerung")
                     taste(.down)
                     foto("wiedergabe-spuren")
+                    // Hinauf: das Infofeld mit Titel, Jahr, Laufzeit und Inhalt.
+                    taste(.up, 2)
+                    foto("wiedergabe-info")
                     zurueck()
                 }
             }

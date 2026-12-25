@@ -207,6 +207,7 @@ struct TVUnlockView: View {
     @Environment(Session.self) private var session
     let profile: ProfileCard
     @State private var secret = ""
+    @State private var working = false
 
     var body: some View {
         VStack(spacing: 30) {
@@ -219,24 +220,48 @@ struct TVUnlockView: View {
             }
             SecureField(art == "pin" ? "PIN" : "Passwort", text: $secret)
                 .frame(width: 460)
+                // Für eine PIN die Zifferntastatur — mit der Fernbedienung
+                // sind das ein paar Klicks statt einer Reise durchs Alphabet.
+                .keyboardType(art == "pin" ? .numberPad : .default)
                 .onSubmit(weiter)
             if let error = session.lastError {
                 Text(error).foregroundStyle(Theme.bad)
+                    .multilineTextAlignment(.center).frame(maxWidth: 900)
             }
-            Button("Weiter", action: weiter)
-                .disabled(secret.isEmpty)
+            HStack(spacing: 40) {
+                Button(action: weiter) {
+                    if working { ProgressView() } else { Text("Weiter") }
+                }
+                .disabled(secret.isEmpty || working)
+                Button(action: zurueck) {
+                    Label("Zurück zur Profilauswahl", systemImage: "chevron.left")
+                }
+            }
         }
+        .padding(80)
+        // Die Menü-Taste führt zurück zu den Profilen, statt die App zu verlassen.
+        .onExitCommand(perform: zurueck)
     }
 
     /// Beim Festlegen nach einem Zurücksetzen die Art, die der Server
     /// nannte, sonst die des Profils.
     private var art: String { session.neuerSchutz?.art ?? profile.lockKind }
 
+    private func zurueck() {
+        session.neuenSchutzAbbrechen()
+        session.lastError = nil
+        Task { await session.signOut() }
+    }
+
     private func weiter() {
+        guard !working, !secret.isEmpty else { return }
+        working = true
         Task {
             await session.unlock(profile, secret: secret)
-            // Jeder Schritt beim Festlegen beginnt mit einem leeren Feld.
-            if session.neuerSchutz != nil { secret = "" }
+            working = false
+            // Jeder Schritt beim Festlegen beginnt mit einem leeren Feld —
+            // und nach einem Fehler muss niemand erst Zeichen löschen.
+            if session.neuerSchutz != nil || session.me == nil { secret = "" }
         }
     }
 }

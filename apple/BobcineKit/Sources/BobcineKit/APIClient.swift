@@ -288,9 +288,9 @@ public actor APIClient {
 
     // MARK: - Grundlage
 
-    private func url(_ path: String, _ query: [String: String] = [:]) -> URL {
+    private func url(_ path: String, _ query: [String: String] = [:], basis: URL? = nil) -> URL {
         var comps = URLComponents(
-            url: baseURL.appendingPathComponent("api/v1"), resolvingAgainstBaseURL: false)!
+            url: (basis ?? baseURL).appendingPathComponent("api/v1"), resolvingAgainstBaseURL: false)!
         // Ein Pfad mit „%" ist schon kodiert (`pfadTeil`) — etwa ein Name
         // mit Schrägstrich wie „AC/DC", der sonst zwei Pfadteile ergäbe.
         // Alle anderen Pfade bestehen aus Kennungen und bleiben, wie sie sind.
@@ -323,22 +323,25 @@ public actor APIClient {
                          body: (any Encodable)? = nil,
                          roh: (daten: Data, art: String)? = nil,
                          frist: TimeInterval? = nil,
-                         ohneToken: Bool = false) async throws -> Data {
-        var req = URLRequest(url: url(path, query))
+                         ohneToken: Bool = false,
+                         probe: (basis: URL, ueber: URLSession)? = nil) async throws -> Data {
+        var req = URLRequest(url: url(path, query, basis: probe?.basis))
         req.httpMethod = method
         if let frist { req.timeoutInterval = frist }
         // Das Token, mit dem diese Anfrage losgeht — kommt 401 zurück,
         // während inzwischen schon ein anderes gilt, betrifft es das neue nicht.
-        let gesendet = ohneToken ? nil : token
+        // Eine Probe unter einer anderen Adresse (`hello(unter:)`) geht nie
+        // mit Token, Entsperr-Token oder Bestätigung.
+        let gesendet = ohneToken || probe != nil ? nil : token
         let hadToken = !(gesendet ?? "").isEmpty
         if let gesendet { req.setValue("Bearer \(gesendet)", forHTTPHeaderField: "Authorization") }
-        if let adminToken, path.hasPrefix("/admin/") {
+        if probe == nil, let adminToken, path.hasPrefix("/admin/") {
             req.setValue(adminToken, forHTTPHeaderField: Self.adminHeader)
         }
         // Die Sprache der App: Meldungen des Servers kommen nach der
         // Anmeldung ohnehin in der des Profils, davor hilft das hier.
         req.setValue(Sprache.aktuell, forHTTPHeaderField: "Accept-Language")
-        if let code = Self.bestaetigung.get(), !code.isEmpty {
+        if probe == nil, let code = Self.bestaetigung.get(), !code.isEmpty {
             req.setValue(code, forHTTPHeaderField: Self.bestaetigungHeader)
         }
         if let roh {
@@ -352,7 +355,7 @@ public actor APIClient {
         let data: Data
         let response: URLResponse
         do {
-            (data, response) = try await session.data(for: req)
+            (data, response) = try await (probe?.ueber ?? session).data(for: req)
         } catch {
             // Eine abgebrochene Anfrage (die Ansicht ist weg, die Aufgabe
             // beendet) ist kein Netzproblem — „nicht erreichbar" wäre falsch
@@ -514,6 +517,44 @@ public actor APIClient {
     public func hello(frist: TimeInterval? = nil) async throws -> Hello {
         let data = try await request("GET", "/hello", frist: frist, ohneToken: true)
         return try decode(Hello.self, from: data, path: "/hello")
+    }
+
+    /// GET /hello unter einer anderen Adresse, ohne den Client umzustellen:
+    /// ohne Token, mit `abdruck` genau dieses Zertifikat, sonst die
+    /// gewöhnliche Prüfung des Systems. Für `Aussenweg` — so landet keine
+    /// Anfrage, die gleichzeitig läuft (Bilder, Listen), mit dem Token bei
+    /// einer Adresse, deren Kennung noch niemand geprüft hat.
+    public func hello(unter basis: URL, abdruck: String?, frist: TimeInterval? = nil) async throws -> Hello {
+        let ueber: URLSession
+        if let sauber = Pinnen.saubern(abdruck) {
+            let aufbau = grundSession.configuration
+            aufbau.waitsForConnectivity = false
+            aufbau.urlCache = nil
+            aufbau.requestCachePolicy = .reloadIgnoringLocalCacheData
+            ueber = URLSession(configuration: aufbau, delegate: Zertifikatspruefer(erwartet: sauber),
+                               delegateQueue: nil)
+        } else {
+            ueber = grundSession
+        }
+        // Eine eigene Sitzung hält ihren Prüfer, bis sie aufgelöst ist.
+        defer { if ueber !== grundSession { ueber.finishTasksAndInvalidate() } }
+        let data = try await request("GET", "/hello", frist: frist, ohneToken: true,
+                                     probe: (basis: basis, ueber: ueber))
+        return try decode(Hello.self, from: data, path: "/hello")
+    }
+
+    /// Auf eine Adresse umstellen, samt Fingerabdruck (nil: die gewöhnliche
+    /// Prüfung) — aber nur, wenn der Client noch auf eine von `falls`
+    /// zeigt. Wechselt die Person unterdessen den Server, bleibt der neue:
+    /// Eine verspätete Wahl für den alten soll dessen Adresse nicht mit
+    /// dem Token des neuen verbinden. Gibt false, wenn nichts umgestellt wurde.
+    public func wegStellen(_ basis: URL, abdruck: String?, falls: [URL]) -> Bool {
+        guard falls.contains(baseURL) else { return false }
+        // Derselbe Server unter einer anderen Adresse: Der Medienschlüssel
+        // gilt weiter — sonst fehlten bis zum nächsten Abruf die Bilder.
+        baseURL = basis
+        pinnen(abdruck)
+        return true
     }
 
     /// Die Adresse von aussen, wie sie die letzte Anmeldung nannte (Profil

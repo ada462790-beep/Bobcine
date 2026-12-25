@@ -471,6 +471,15 @@ public final class Downloads {
         loeschen(fileId)
     }
 
+    /// Alles, was für ein Konto auf diesem Gerät liegt, weg — nachdem es
+    /// sich selbst gelöscht hat. Geladene Filme eines Kontos, das es nicht
+    /// mehr gibt, liessen sich nie mehr abspielen und belegten nur Platz.
+    public func kontoEntfernen(serverId: String, accountId: String) {
+        vorbereiten()
+        let weg = katalog.eintraege.filter { $0.serverId == serverId && $0.accountId == accountId }
+        for e in weg { loeschen(e.fileId) }
+    }
+
     /// Abbrechen oder löschen — die Datei ist danach weg.
     public func loeschen(_ fileId: String) {
         vorbereiten()

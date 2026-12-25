@@ -18,6 +18,9 @@ final class Weiche: URLProtocol {
         var heimDa = false
         var heimKennung = "k-echt"
         var aussenKennung = "k-echt"
+        /// So lange lässt sich die Adresse von aussen Zeit — für Anfragen,
+        /// die unterdessen gleichzeitig laufen.
+        var aussenVerzoegerung: TimeInterval = 0
     }
 
     private static let lock = NSLock()
@@ -66,12 +69,34 @@ final class Weiche: URLProtocol {
         }
         let http = HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: "HTTP/1.1",
                                    headerFields: ["Content-Type": "application/json"])!
-        client?.urlProtocol(self, didReceive: http, cacheStoragePolicy: .notAllowed)
-        client?.urlProtocol(self, didLoad: Data(rumpf.utf8))
-        client?.urlProtocolDidFinishLoading(self)
+        let antwort = Antwort(protokoll: self, http: http, rumpf: Data(rumpf.utf8))
+        if !zuHause, r.aussenVerzoegerung > 0 {
+            DispatchQueue.global().asyncAfter(deadline: .now() + r.aussenVerzoegerung) { antwort.schicken() }
+        } else {
+            antwort.schicken()
+        }
     }
 
     override func stopLoading() {}
+
+    /// Eine Antwort, die auch etwas später gehen darf.
+    private final class Antwort: @unchecked Sendable {
+        let protokoll: Weiche
+        let http: HTTPURLResponse
+        let rumpf: Data
+
+        init(protokoll: Weiche, http: HTTPURLResponse, rumpf: Data) {
+            self.protokoll = protokoll
+            self.http = http
+            self.rumpf = rumpf
+        }
+
+        func schicken() {
+            protokoll.client?.urlProtocol(protokoll, didReceive: http, cacheStoragePolicy: .notAllowed)
+            protokoll.client?.urlProtocol(protokoll, didLoad: rumpf)
+            protokoll.client?.urlProtocolDidFinishLoading(protokoll)
+        }
+    }
 }
 
 final class AussenwegTests: XCTestCase {
@@ -200,6 +225,56 @@ final class AussenwegTests: XCTestCase {
         XCTAssertEqual(basis, url("http://nas:8097"), "zurück auf die Adresse zu Hause")
         XCTAssertFalse(Weiche.alle.contains { $0.value(forHTTPHeaderField: "Authorization") != nil })
         XCTAssertNotNil(BobcineError.andererServer.errorDescription)
+    }
+
+    func testGleichzeitigeAnfrageGehtNieMitTokenNachAussenVorDerPruefung() async throws {
+        // Während die Adresse von aussen noch geprüft wird, lädt die App
+        // weiter (Bilder, Listen). Keine dieser Anfragen darf mit dem
+        // Token dort landen — hier antwortet ein fremder Server.
+        Weiche.setzen(.init(heimDa: false, aussenKennung: "k-fremd", aussenVerzoegerung: 0.6))
+        let client = Weiche.client()
+        let e = eintrag
+        let wahl = Task { try await Aussenweg.waehlen(client, e) }
+        try await Task.sleep(for: .milliseconds(250))
+        _ = try? await client.me()
+        _ = try? await wahl.value
+        let mitToken = Weiche.alle.filter {
+            $0.url?.host == "kino.example.ch" && $0.value(forHTTPHeaderField: "Authorization") != nil
+        }
+        XCTAssertTrue(mitToken.isEmpty, "das Token ging an eine ungeprüfte Adresse")
+        let basis = await client.baseURL
+        XCTAssertEqual(basis, url("http://nas:8097"))
+    }
+
+    func testVerspaeteteWahlLaesstDenNeuenServerStehen() async throws {
+        // Die Person wechselt den Server, während die Wahl für den alten
+        // noch läuft: Der Client bleibt beim neuen.
+        Weiche.setzen(.init(heimDa: false, aussenVerzoegerung: 0.6))
+        let client = Weiche.client()
+        let e = eintrag
+        let wahl = Task { try await Aussenweg.waehlen(client, e) }
+        try await Task.sleep(for: .milliseconds(250))
+        await client.setBaseURL(url("http://anderer:8097"))
+        do {
+            _ = try await wahl.value
+            XCTFail("eine verspätete Wahl darf nichts umstellen")
+        } catch is CancellationError {
+            // so soll es sein
+        }
+        let basis = await client.baseURL
+        XCTAssertEqual(basis, url("http://anderer:8097"))
+    }
+
+    func testWegStellenNurFuerDenselbenServer() async {
+        let client = Weiche.client()
+        await client.setMedienSchluessel("S")
+        let umgestellt = await client.wegStellen(url("https://kino.example.ch"), abdruck: nil,
+                                                 falls: [url("http://nas:8097"), url("https://kino.example.ch")])
+        XCTAssertTrue(umgestellt)
+        let schluessel = await client.medienSchluessel
+        XCTAssertEqual(schluessel, "S", "derselbe Server: der Schlüssel gilt weiter")
+        let fremd = await client.wegStellen(url("http://nas:8097"), abdruck: nil, falls: [url("http://x:1")])
+        XCTAssertFalse(fremd)
     }
 
     func testAlterServerWieBisher() async throws {

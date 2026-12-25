@@ -35,6 +35,47 @@ final class BobcineRundgang: Rundgang {
         return schritt(name, muster)
     }
 
+    /// Der erste Start nach dem Verbinden: Profilwahl, die Serverliste mit
+    /// beiden Adressen („Zu Hause" und „Unterwegs"), Passwort, angemeldet.
+    /// Läuft vor den anderen (XCTest ordnet nach Namen) und meldet sich
+    /// dabei an.
+    func testErststart() {
+        #if os(iOS)
+        geraet = telefon ? "iphone-erst" : "ipad-erst"
+        if !telefon { XCUIDevice.shared.orientation = .landscapeLeft }
+        #elseif os(macOS)
+        geraet = "mac-erst"
+        #endif
+        starten(erststart: true)
+        let wer = warte("^Admin.*", 45)
+        Thread.sleep(forTimeInterval: 2)
+        foto("profilwahl", wer == nil ? "keine Profilwahl" : "", ok: wer != nil)
+        if schritt("serverliste", "^(Server wechseln|Anderer Server|Switch Server|Other Server)$") {
+            let zuHause = warte(".*(Zu Hause|At home).*", 4)
+            foto("serverliste-wege", zuHause == nil ? "keine zwei Adressen in der Zeile" : "", ok: zuHause != nil)
+            // Wieder hinein: ein Tipp auf den Server.
+            if let zuHause { druecken(zuHause) }
+            Thread.sleep(forTimeInterval: 3)
+        }
+        guard let admin = warte("^Admin.*", 20) else {
+            foto("profilwahl-wieder", "keine Profilwahl nach der Serverliste", ok: false)
+            berichtAnhaengen()
+            return
+        }
+        druecken(admin)
+        Thread.sleep(forTimeInterval: 2)
+        foto("passwort")
+        let feld = app.secureTextFields.firstMatch
+        if feld.waitForExistence(timeout: 5) {
+            druecken(feld)
+            feld.typeText(testPasswort + "\n")
+        }
+        let start = warte("^(Startseite|Home|Weiterschauen|Continue Watching)$", 30)
+        Thread.sleep(forTimeInterval: 3)
+        foto("angemeldet", start == nil ? "nach dem Passwort nicht angemeldet" : "", ok: start != nil)
+        berichtAnhaengen()
+    }
+
     func testRundgang() {
         #if os(iOS)
         geraet = telefon ? "iphone" : "ipad"
@@ -157,6 +198,16 @@ final class BobcineRundgang: Rundgang {
             // es eine Ebene tiefer, zu „Profil schützen".
             // Die Einstellungen stehen in Bereichen, wie im Browser.
             if schritt("einstellungen-wiedergabe", "^(Wiedergabe|Playback), .*") { zurueck() }
+            // Profil: ganz unten „Konto löschen" — für den Besitzer
+            // ausgegraut, mit dem Grund darunter.
+            if schritt("einstellungen-profil", "^(Profil|Profile), .*") {
+                for _ in 0..<4 where warte("^(Konto löschen|Delete Account)$", 1).map({ !sichtbar($0) }) ?? true {
+                    nachUnten()
+                }
+                let knopf = warte("^(Konto löschen|Delete Account)$", 3)
+                foto("konto-loeschen", knopf == nil ? "kein „Konto löschen“" : "", ok: knopf != nil)
+                zurueck()
+            }
             if schritt("einstellungen-privat", "^(Privatsphäre|Privacy), .*") {
                 nachUnten()
                 foto("einstellungen-privat-unten")

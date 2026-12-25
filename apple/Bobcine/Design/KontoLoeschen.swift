@@ -92,16 +92,20 @@ struct KontoLoeschenAbschnitt: View {
     private func loeschen(_ art: Schutzart) async {
         let wert = eingabe
         eingabe = ""
-        guard !wert.trimmingCharacters(in: .whitespaces).isEmpty else { return }
+        guard !wert.trimmingCharacters(in: .whitespaces).isEmpty else {
+            // Leer bestätigt: sagen, was fehlt, statt still nichts zu tun.
+            fehler = art == .none ? wortHinweis
+                : art == .pin ? String(localized: "Zur Bestätigung deine PIN", bundle: .bobcine, locale: .bobcine)
+                : String(localized: "Zur Bestätigung dein Passwort", bundle: .bobcine, locale: .bobcine)
+            return
+        }
+        fehler = nil
         loescht = true
         defer { loescht = false }
         do {
-            try await session.client.kontoLoeschen(code: art == .none ? "" : wert,
+            // Token, Downloads des Kontos und Anmeldung räumt die Sitzung ab.
+            try await session.eigenesKontoLoeschen(code: art == .none ? "" : wert,
                                                    bestaetigen: art == .none ? wert : "")
-            // Das Token gilt nicht mehr: erst vergessen, dann abmelden —
-            // sonst zeigte das Abmelden dem Server noch ein totes Token.
-            await session.client.setToken(nil)
-            await session.signOut()
         } catch {
             if BobcineError.fehltAufServer(error) {
                 fehler = String(localized: "Dein Server kann das noch nicht. Nach dem nächsten Update geht es hier.", bundle: .bobcine, locale: .bobcine)

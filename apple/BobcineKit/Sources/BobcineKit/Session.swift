@@ -315,6 +315,8 @@ public final class Session {
         let vorhanden = server.first { $0.adresse == url }
         let abdruck = Pinnen.saubern(fingerabdruck) ?? vorhanden?.fingerabdruck
         stage = .startingUp
+        netzArbeit?.cancel()
+        netzArbeit = nil
         // Das Token des bisherigen Servers geht keinen anderen etwas an.
         await client.setToken(nil)
         await client.setBaseURL(url)
@@ -473,10 +475,16 @@ public final class Session {
         let weg: (hello: Hello, aussen: Bool)
         do {
             weg = try await Aussenweg.waehlen(client, eintrag, aussenZuerst: zuletztAussen == eintrag.id)
+        } catch is CancellationError {
+            // Unterdessen ein anderer Server (oder abgebrochen): dessen
+            // Stand gilt, nicht der dieser Wahl.
+            throw CancellationError()
         } catch {
             ueberAussen = false
             throw error
         }
+        // Eine Wahl, die ein Wechsel des Servers überholt hat, zählt nicht.
+        guard aktiverServer?.id == eintrag.id else { throw CancellationError() }
         ueberAussen = weg.aussen
         zuletztAussen = weg.aussen ? eintrag.id : nil
         if !weg.aussen { vonZuHause(eintrag.id, weg.hello) }
@@ -547,6 +555,9 @@ public final class Session {
     }
 
     private func aktivieren(_ eintrag: ServerEintrag) {
+        // Eine Wahl des Wegs, die noch für den bisherigen Server läuft, ist hinfällig.
+        netzArbeit?.cancel()
+        netzArbeit = nil
         aktiverServer = eintrag
         store.zuletztBenutzt = eintrag.id
     }
@@ -613,9 +624,13 @@ public final class Session {
     }
 
     private func connect() async {
+        let id = aktiverServer?.id
         do {
             let hello = try await hallo()
             await nachHallo(hello)
+        } catch is CancellationError where aktiverServer?.id != id {
+            // Unterdessen ein anderer Server: dessen Verbinden zeigt den Stand.
+            return
         } catch {
             adressVorschlag = aktiverServer?.adresseKurz
             stage = .needsServer(Self.text(error))
@@ -817,6 +832,27 @@ public final class Session {
         }
         await signOutLocally()
         await profilwahlZeigen()
+    }
+
+    /// Das eigene Konto löschen (DELETE /me, App Store 5.1.1(v)) — mit PIN
+    /// oder Passwort in `code`, ohne Schutz mit dem Wort in `bestaetigen`.
+    /// Danach ist auf diesem Gerät nichts mehr davon: das Token aus dem
+    /// Schlüsselbund, die Downloads des Kontos. Der Server bleibt in der
+    /// Liste — er gehört dem Haushalt, nicht dem Konto — und die
+    /// Profilauswahl kommt.
+    public func eigenesKontoLoeschen(code: String, bestaetigen: String) async throws {
+        let serverId = aktiverServer?.id
+        let accountId = me?.account.id
+        try await client.kontoLoeschen(code: code, bestaetigen: bestaetigen)
+        // Das Token gilt nicht mehr: erst vergessen, dann abmelden — sonst
+        // zeigte das Abmelden dem Server noch ein totes Token.
+        await client.setToken(nil)
+        #if !os(tvOS)
+        if let serverId, let accountId {
+            Downloads.shared.kontoEntfernen(serverId: serverId, accountId: accountId)
+        }
+        #endif
+        await signOut()
     }
 
     private func signOutLocally() async {
