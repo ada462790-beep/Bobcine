@@ -572,6 +572,38 @@ def serie_direkt():
         taste(*(["KEYCODE_DPAD_UP"] * 8), pause=0.4)
 
 
+def ich_unterseiten():
+    """Unter „Ich"/„Profil": Konto löschen (der Besitzer sieht es
+    ausgegraut, mit Grund), Wünsche, Downloads, Über Bobcine und die
+    Serverliste mit beiden Adressen (zu Hause und unterwegs)."""
+    if suche_nach_unten(r"^(Konto löschen|Delete Account)$", 8):
+        foto("ich-konto-loeschen")
+    for name, muster in (("ich-wuensche", r"^(Wünsche|Requests)$"),
+                         ("ich-downloads", r"^Downloads$"),
+                         ("ich-ueber", r"^(Über Bobcine|About Bobcine)$")):
+        if waehle(muster):
+            time.sleep(2.5)
+            foto(name)
+            if name == "ich-ueber" and waehle(r"Drittsoftware|Third-party|Lizenzen|Licen[cs]es"):
+                time.sleep(2)
+                foto("ich-drittsoftware")
+                zurueck()
+            zurueck()
+            time.sleep(1)
+    if waehle(r"^(Server wechseln|Switch Server)$"):
+        time.sleep(3)
+        # einrichten.py trägt eine Adresse von aussen ein: zwei Zeilen.
+        zwei = bool(finde(r"Unterwegs|Away")) and bool(finde(r"Zu Hause|At home"))
+        foto("serverliste", "" if zwei else "Serverliste ohne „Zu Hause“/„Unterwegs“", zwei)
+        # Zurück in den Server: die Zeile antippen (Token noch gültig).
+        if waehle(r"Zu Hause|At home|10\.0\.2\.2"):
+            k = warte(r"^(Startseite|Home)$|Weiterschauen|Continue Watching", 30)
+            foto("serverliste-zurueck", "" if k else "nach der Serverliste keine Startseite", bool(k))
+        else:
+            zurueck()
+    sicherstellen()
+
+
 def rundgang_handy():
     # Hochkant festhalten: der Player dreht sonst ins Querformat.
     sh("settings put system accelerometer_rotation 0")
@@ -632,8 +664,19 @@ def rundgang_handy():
     foto("profil-unten")
     wischen("hoch")
     foto("profil-ganz-unten")
+    ich_unterseiten()
 
     schritt("merkliste", r"^(Merkliste|Watchlist)$", bereich="unten")
+
+    # Titelseite quer: Hauptaktion und Symbolreihe auch im Querformat.
+    schritt("filme-quer-vorher", r"^(Filme|Movies)$", bereich="unten")
+    if waehle(r"^Inception$"):
+        sh("settings put system user_rotation 1")
+        time.sleep(3)
+        foto("film-quer")
+        sh("settings put system user_rotation 0")
+        time.sleep(2)
+        zurueck()
 
     # Wiedergabe: Interstellar aus „Weiterschauen".
     schritt("startseite-fuer-wiedergabe", r"^(Startseite|Home)$", bereich="unten")
@@ -714,6 +757,17 @@ def rundgang_tv():
     schritt("ich", r"^(Ich|Me)$", bereich="oben")
     taste("KEYCODE_DPAD_DOWN", "KEYCODE_DPAD_DOWN", "KEYCODE_DPAD_DOWN")
     foto("ich-runter")
+    if suche_nach_unten(r"^(Konto löschen|Delete Account)$", 25):
+        foto("ich-konto-loeschen")
+    if suche_nach_unten(r"^(Server wechseln|Switch Server)$", 10) and waehle(r"^(Server wechseln|Switch Server)$"):
+        time.sleep(3)
+        zwei = bool(finde(r"Unterwegs|Away")) and bool(finde(r"Zu Hause|At home"))
+        foto("serverliste", "" if zwei else "Serverliste ohne „Zu Hause“/„Unterwegs“", zwei)
+        if waehle(r"Zu Hause|At home|10\.0\.2\.2"):
+            k = warte(r"^(Startseite|Home)$|Weiterschauen|Continue Watching", 30)
+            foto("serverliste-zurueck", "" if k else "nach der Serverliste keine Startseite", bool(k))
+        sicherstellen()
+        schritt("ich-wieder", r"^(Ich|Me)$", bereich="oben")
     if schritt("filmreihen", r"^(Filmreihen|Franchises)$"):
         schritt("filmreihe-dark-knight", r"Dark Knight Collection|Dark Knight")
         zurueck(2)

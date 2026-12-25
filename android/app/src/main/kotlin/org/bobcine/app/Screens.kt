@@ -14,6 +14,8 @@ import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.lazy.LazyColumn
@@ -22,6 +24,11 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.PlaylistAdd
+import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Dns
 import androidx.compose.material.icons.filled.Notifications
@@ -285,6 +292,11 @@ fun DetailScreen(
                 IconButton(onClick = onBack, modifier = Modifier.statusBarsPadding().padding(6.dp)) {
                     Icon(Icons.Filled.ArrowBack, tx(R.string.zurueck), tint = Color.White)
                 }
+                // Auf einen Chromecast schicken — oben rechts, wie in den
+                // anderen Streaming-Apps; nur, wenn einer da ist.
+                if (d.playable != null) {
+                    CastKnopf(model, Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(6.dp))
+                }
             }
         }
 
@@ -335,34 +347,54 @@ fun DetailScreen(
                 }
 
                 Spacer(Modifier.height(16.dp))
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    if (d.playable != null) {
-                        // Mehrere Fassungen: „Ansehen" startet die Standard-
-                        // Fassung; eine andere wählt man im Player unter
-                        // „Qualität" — wie im Browser.
-                        // „· 2 Sprachen" (deutsche und englische Datei), „· 2 Qualitäten"
-                        // oder „· 2 Fassungen" — je nachdem, worin sie sich unterscheiden.
-                        val mehr = Fassungen.hinweis(fassungen)?.let { " · $it" } ?: ""
-                        PrimaryButton("▶  " + Titelseite.abspielText(item) + mehr) { onPlay(Abspielen(item)) }
+                // Oben die Hauptaktion, breit (daneben „Von vorn", wenn es
+                // einen Stand gibt), darunter eine Reihe Symbole mit kurzem
+                // Wort — wie in den grossen Streaming-Apps. Früher standen
+                // hier bis zu sechs runde Knöpfe, die über drei Zeilen
+                // umbrachen und die Hauptaktion verwässerten.
+                val breit = Modifier.widthIn(max = 460.dp)
+                if (d.playable != null) {
+                    // Mehrere Fassungen: „Ansehen" startet die Standard-
+                    // Fassung; eine andere wählt man im Player unter
+                    // „Qualität" — wie im Browser.
+                    // „· 2 Sprachen" (deutsche und englische Datei), „· 2 Qualitäten"
+                    // oder „· 2 Fassungen" — je nachdem, worin sie sich unterscheiden.
+                    val mehr = Fassungen.hinweis(fassungen)?.let { " · $it" } ?: ""
+                    Row(breit.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        PrimaryButton("▶  " + Titelseite.abspielText(item) + mehr, modifier = Modifier.weight(1f)) {
+                            onPlay(Abspielen(item))
+                        }
                         if (Titelseite.hatStand(item)) {
                             QuietButton(tx(R.string.von_vorn)) { onPlay(Abspielen(item, ab = 0.0)) }
                         }
                     }
-                    if (item.kind == "series" && staffeln.isNotEmpty()) {
-                        PrimaryButton("▶  " + Titelseite.serienText(item, episodes ?: emptyList()),
-                                      enabled = !sucht) { serieAbspielen() }
-                    }
-                    QuietButton(if (item.onList) tx(R.string.aus_der_merkliste) else tx(R.string.merken)) {
+                }
+                if (item.kind == "series" && staffeln.isNotEmpty()) {
+                    PrimaryButton("▶  " + Titelseite.serienText(item, episodes ?: emptyList()),
+                                  enabled = !sucht, modifier = breit.fillMaxWidth()) { serieAbspielen() }
+                }
+                Spacer(Modifier.height(10.dp))
+                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    AktionsKnopf(if (item.onList) Icons.Filled.Check else Icons.Filled.Add,
+                                 tx(R.string.merkliste),
+                                 beschreibung = if (item.onList) tx(R.string.aus_der_merkliste) else tx(R.string.merken),
+                                 aktiv = item.onList) {
                         model.send(onDone = { reload++ }) {
                             if (item.onList) it.removeFromWatchlist(item.id)
                             else it.addToWatchlist(item.id)
                         }
                     }
                     // Das Herz gibt es für Filme und Serien — so führt der
-                    // Browser die Favoriten, getrennt nach beiden.
+                    // Browser die Favoriten, getrennt nach beiden. Die
+                    // Merkliste ist „will ich noch sehen", das Herz „mag ich".
                     if (item.kind == "movie" || item.kind == "series") {
-                        HerzKnopf(item.favorite) {
+                        AktionsKnopf(if (item.favorite) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
+                                     tx(R.string.favorit),
+                                     beschreibung = if (item.favorite) tx(R.string.favorit) else tx(R.string.zu_favoriten),
+                                     aktiv = item.favorite,
+                                     farbe = if (item.favorite) Color(0xFFFF453A) else Bobcine.label) {
                             model.send(onDone = { reload++ }) {
                                 if (item.favorite) it.removeFavorite(item.id)
                                 else it.addFavorite(item.id)
@@ -372,26 +404,28 @@ fun DetailScreen(
                     // In eine Liste kommen nur Filme und Serien — so will es
                     // der Server, und so ist es auch gemeint.
                     if (item.kind == "movie" || item.kind == "series") {
-                        QuietButton(tx(R.string.zur_liste)) { zurListe = true }
+                        AktionsKnopf(Icons.Filled.PlaylistAdd, tx(R.string.liste),
+                                     beschreibung = tx(R.string.zur_liste)) { zurListe = true }
                     }
                     // Bei einer Serie heisst das: alle Folgen (der Server
                     // markiert sie); die Staffel geht weiter unten einzeln.
-                    QuietButton(when {
-                        item.finished && item.kind == "series" -> tx(R.string.serie_nicht_mehr_als_gesehen)
-                        item.kind == "series" -> tx(R.string.ganze_serie_als_gesehen)
-                        item.finished -> tx(R.string.nicht_mehr_als_gesehen)
-                        else -> tx(R.string.als_gesehen_markieren)
-                    }) {
+                    AktionsKnopf(if (item.finished) Icons.Filled.CheckCircle else Icons.Outlined.CheckCircleOutlined,
+                                 tx(R.string.gesehen),
+                                 beschreibung = when {
+                                     item.finished && item.kind == "series" -> tx(R.string.serie_nicht_mehr_als_gesehen)
+                                     item.kind == "series" -> tx(R.string.ganze_serie_als_gesehen)
+                                     item.finished -> tx(R.string.nicht_mehr_als_gesehen)
+                                     else -> tx(R.string.als_gesehen_markieren)
+                                 },
+                                 aktiv = item.finished) {
                         model.send(onDone = { reload++ }) {
                             if (item.finished) it.clearFinished(item.id) else it.markFinished(item.id)
                         }
                     }
                     // Herunterladen für unterwegs — nur Filme und Folgen.
                     if (d.playable != null && (item.kind == "movie" || item.kind == "episode")) {
-                        DownloadKnopf(model, item, onDownloads)
+                        DownloadKnopf(model, item, onDownloads, alsSymbol = true)
                     }
-                    // Auf einen Chromecast schicken — nur, wenn einer da ist.
-                    if (d.playable != null) CastKnopf(model)
                 }
                 (hinweis ?: Titelseite.nichtAbspielbar(d))?.let {
                     Spacer(Modifier.height(8.dp))

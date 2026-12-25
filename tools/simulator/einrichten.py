@@ -164,6 +164,12 @@ def main():
         for titel, prozent in tomaten.items():
             if titel in nach_titel:
                 sql.write(f"UPDATE item SET rt_wertung = {prozent} WHERE id = '{nach_titel[titel]['id']}';\n")
+        # Eine eigene Adresse von aussen (nur ein Beispielname): Die Apps
+        # zeigen in der Serverliste dann „Zu Hause" und „Unterwegs".
+        # Über die Datenbank, weil die Verwaltung dafür den Code noch einmal
+        # verlangt; verbunden wird zu Hause, die Adresse nie benutzt.
+        sql.write("INSERT INTO setting (key, value) VALUES ('aussen.adresse', 'https://kino.example.org') "
+                  "ON CONFLICT (key) DO UPDATE SET value = excluded.value;\n")
 
     home = rufe("GET", "/home")
     print("Startseite:", json.dumps(home, ensure_ascii=False)[:1500])

@@ -25,6 +25,10 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.DownloadDone
+import androidx.compose.material.icons.filled.Downloading
+import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -335,7 +339,9 @@ class DownloadArbeiter(context: Context, params: WorkerParameters) : CoroutineWo
  * zeigt der Knopf, wie weit; ist er fertig, steht das da.
  */
 @Composable
-fun DownloadKnopf(model: BobcineViewModel, item: Item, onZuDenDownloads: () -> Unit) {
+fun DownloadKnopf(model: BobcineViewModel, item: Item, onZuDenDownloads: () -> Unit,
+                  // In der Symbolreihe der Titelseite: Symbol und kurzes Wort.
+                  alsSymbol: Boolean = false) {
     val context = LocalContext.current
     val ablage = remember { DownloadAblage(context) }
     var info by remember(item.id) { mutableStateOf<DownloadInfo?>(null) }
@@ -403,7 +409,24 @@ fun DownloadKnopf(model: BobcineViewModel, item: Item, onZuDenDownloads: () -> U
 
     val e = eintrag
     val i = info
-    when {
+    if (alsSymbol) when {
+        e != null && e.fertig -> AktionsKnopf(Icons.Filled.DownloadDone, tx(R.string.geladen_kurz),
+            beschreibung = tx(R.string.heruntergeladen), aktiv = true, onClick = onZuDenDownloads)
+        e != null && e.zustand in DownloadStatus.LAUFEND -> AktionsKnopf(Icons.Filled.Downloading,
+            when {
+                e.zustand == Heruntergeladen.WARTET -> tx(R.string.wartet_kurz)
+                e.zustand == Heruntergeladen.VORBEREITEN -> tx(R.string.prozent_x, e.vorbereitet)
+                e.groesse > 0 -> tx(R.string.prozent_x, e.prozent)
+                else -> tx(R.string.laedt)
+            },
+            beschreibung = DownloadStatus.text(e), aktiv = true, onClick = onZuDenDownloads)
+        i == null || !i.erlaubt || i.dateien.isEmpty() -> Unit
+        else -> AktionsKnopf(if (e?.zustand == Heruntergeladen.FEHLER) Icons.Filled.ErrorOutline else Icons.Filled.Download,
+            tx(R.string.download_kurz),
+            beschreibung = if (e?.zustand == Heruntergeladen.FEHLER) tx(R.string.erneut_herunterladen) else tx(R.string.herunterladen)) {
+            if (i.dateien.size == 1) waehlen(i.dateien[0]) else wahlOffen = true
+        }
+    } else when {
         e != null && e.fertig -> QuietButton(tx(R.string.heruntergeladen), onClick = onZuDenDownloads)
         e != null && e.zustand in DownloadStatus.LAUFEND ->
             QuietButton(DownloadStatus.text(e), onClick = onZuDenDownloads)

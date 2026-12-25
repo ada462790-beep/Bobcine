@@ -36,6 +36,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -384,16 +387,17 @@ fun SeenBadge(modifier: Modifier = Modifier) {
 
 /** Die eine Hauptaktion einer Ansicht. */
 @Composable
-fun PrimaryButton(text: String, enabled: Boolean = true, onClick: () -> Unit) {
+fun PrimaryButton(text: String, enabled: Boolean = true, modifier: Modifier = Modifier, onClick: () -> Unit) {
     Button(
         onClick = onClick,
         enabled = enabled,
+        modifier = modifier,
         shape = CircleShape,
         colors = ButtonDefaults.buttonColors(
             containerColor = Color.White, contentColor = Color.Black,
             disabledContainerColor = Bobcine.fill, disabledContentColor = Bobcine.label3),
         contentPadding = PaddingValues(horizontal = 22.dp, vertical = 12.dp),
-    ) { Text(text, fontWeight = FontWeight.SemiBold) }
+    ) { Text(text, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis) }
 }
 
 /**
@@ -421,12 +425,56 @@ fun HerzKnopf(an: Boolean, onClick: () -> Unit) {
     }
 }
 
+/**
+ * Eine Aktion in der Symbolreihe unter der Hauptaktion (Titelseite): Symbol
+ * über einem kurzen Wort, wie in den grossen Streaming-Apps. Statt bis zu
+ * sechs runder Knöpfe, die auf dem Telefon über drei Zeilen umbrachen,
+ * steht so eine ruhige Reihe gleich breiter Ziele. [beschreibung] sagt
+ * Bildschirmlesern ausführlich, was ein Tipp tut („Aus der Merkliste").
+ */
+@Composable
+fun AktionsKnopf(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: String,
+    beschreibung: String = label,
+    aktiv: Boolean = false,
+    farbe: Color = if (aktiv) Bobcine.accent else Bobcine.label,
+    enabled: Boolean = true,
+    onClick: () -> Unit,
+) {
+    Column(
+        Modifier
+            .width(76.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .clickable(enabled = enabled, onClickLabel = beschreibung,
+                       role = androidx.compose.ui.semantics.Role.Button, onClick = onClick)
+            .aktionsSemantik(beschreibung, aktiv)
+            .padding(vertical = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Icon(icon, contentDescription = null, tint = if (enabled) farbe else Bobcine.label3,
+             modifier = Modifier.size(26.dp))
+        Spacer(Modifier.height(6.dp))
+        Text(label, fontSize = 12.sp, lineHeight = 14.sp, textAlign = TextAlign.Center,
+             color = if (enabled) Bobcine.label2 else Bobcine.label3,
+             maxLines = 2, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+/** Bildschirmleser: ausführliche Beschreibung, und ob die Aktion „an" ist. */
+private fun Modifier.aktionsSemantik(beschreibung: String, aktiv: Boolean): Modifier =
+    this.then(Modifier.semantics(mergeDescendants = true) {
+        contentDescription = beschreibung
+        selected = aktiv
+    })
+
 /** Alles Übrige — zurückhaltend, damit die Hauptaktion steht. */
 @Composable
-fun QuietButton(text: String, enabled: Boolean = true, onClick: () -> Unit) {
+fun QuietButton(text: String, enabled: Boolean = true, modifier: Modifier = Modifier, onClick: () -> Unit) {
     Button(
         onClick = onClick,
         enabled = enabled,
+        modifier = modifier,
         shape = CircleShape,
         colors = ButtonDefaults.buttonColors(
             containerColor = Bobcine.fill, contentColor = Bobcine.label),

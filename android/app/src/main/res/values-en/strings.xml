@@ -350,4 +350,8 @@
     <string name="unterwegs_x">Away: %1$s</string>
     <string name="verbunden">connected</string>
     <string name="angemeldet">signed in</string>
+    <string name="download_kurz">Download</string>
+    <string name="geladen_kurz">Downloaded</string>
+    <string name="wartet_kurz">Queued</string>
+    <string name="prozent_x">%1$s%%</string>
 </resources>
