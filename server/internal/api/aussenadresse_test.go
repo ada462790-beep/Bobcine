@@ -57,6 +57,9 @@ func TestAussenAdresseLesen(t *testing.T) {
 		strings.Repeat("abcdefghi.", 26) + "example", "name.exa%6dple", "name.example\\x",
 		"bad\u202e.example", "emoji\U0001F600.example", "https://name.example:8443/",
 		"https://name.example//",
+		// Punycode, der sich nicht lesen lässt, nur ASCII ergibt oder
+		// Grossbuchstaben kodiert (zweite Prüfrunde).
+		"xn--0.example", "xn--.example", "xn--abc-.example", "xn--a-kfa.example", "xn--a-ecp.example",
 	}
 	for _, roh := range schlecht {
 		if a, err := aussenAdresseLesen(roh); err == nil && roh != "https://name.example:8443/" {

@@ -189,6 +189,16 @@ func aussenHostPruefen(host string) (string, bool) {
 				return "", false
 			}
 			t = "xn--" + p
+		} else if p, ok := strings.CutPrefix(t, "xn--"); ok {
+			// Schon Punycode: muss sich lesen und genau so wieder kodieren
+			// lassen, aus erlaubten Zeichen.
+			runen, ok := punycodeLesen(p)
+			if !ok || nurASCII(string(runen)) {
+				return "", false
+			}
+			if wieder, ok := punycode(string(runen)); !ok || wieder != p {
+				return "", false
+			}
 		}
 		if len(t) > aussenTeilMax || t[0] == '-' || t[len(t)-1] == '-' {
 			return "", false
@@ -321,6 +331,88 @@ func punycode(teil string) (string, bool) {
 		n++
 	}
 	return string(out), true
+}
+
+// punycodeLesen dekodiert einen Teil nach RFC 3492 (ohne „xn--"). Für
+// Namen, die schon als Punycode eingetippt werden: Sie müssen sich zurück
+// in erlaubte Zeichen lesen lassen und genau so wieder kodieren — sonst
+// stünde ein „xn--0" in der Verwaltung, das kein Browser auflöst.
+func punycodeLesen(s string) ([]rune, bool) {
+	const (
+		basis = 36
+		tMin  = 1
+		tMax  = 26
+		skew  = 38
+		damp  = 700
+	)
+	adapt := func(delta, anzahl int, erstes bool) int {
+		if erstes {
+			delta /= damp
+		} else {
+			delta /= 2
+		}
+		delta += delta / anzahl
+		k := 0
+		for delta > ((basis-tMin)*tMax)/2 {
+			delta /= basis - tMin
+			k += basis
+		}
+		return k + (basis-tMin+1)*delta/(delta+skew)
+	}
+	var out []rune
+	rest := s
+	if i := strings.LastIndexByte(s, '-'); i >= 0 {
+		for _, c := range s[:i] {
+			out = append(out, c)
+		}
+		rest = s[i+1:]
+	}
+	n, i, bias := 128, 0, 72
+	for p := 0; p < len(rest); {
+		alt, w := i, 1
+		for k := basis; ; k += basis {
+			if p >= len(rest) {
+				return nil, false
+			}
+			c := rest[p]
+			p++
+			var d int
+			switch {
+			case c >= 'a' && c <= 'z':
+				d = int(c - 'a')
+			case c >= '0' && c <= '9':
+				d = int(c-'0') + 26
+			default:
+				return nil, false
+			}
+			if d*w > 1<<30-i {
+				return nil, false
+			}
+			i += d * w
+			t := k - bias
+			if t < tMin {
+				t = tMin
+			} else if t > tMax {
+				t = tMax
+			}
+			if d < t {
+				break
+			}
+			if w > 1<<30/(basis-t) {
+				return nil, false
+			}
+			w *= basis - t
+		}
+		bias = adapt(i-alt, len(out)+1, alt == 0)
+		n += i / (len(out) + 1)
+		if n > unicode.MaxRune || len(out) >= aussenTeilMax {
+			return nil, false
+		}
+		i %= len(out) + 1
+		out = append(out[:i], append([]rune{rune(n)}, out[i:]...)...)
+		i++
+	}
+	return out, true
 }
 
 // ---------------------------------------------------------------- Speicher

@@ -129,3 +129,40 @@ func TestDownloadsGehenMitDemKonto(t *testing.T) {
 		t.Fatalf("Reste im Ordner: %v", eintraege)
 	}
 }
+
+// /health ist für die Verwaltung von anderen Ursprüngen lesbar („Prüfen"
+// der Adresse von aussen) — aber nur von Ursprüngen, unter denen Bobcine
+// selbst läuft. Mit „*" hätte jede fremde Webseite im Heimnetz nach
+// Bobcine suchen und die Antwort lesen können.
+func TestHealthCORSNurEigeneUrspruenge(t *testing.T) {
+	h := newHarness(t)
+	t.Setenv("BOBCINE_HOSTS", "kino.example.org")
+	for origin, soll := range map[string]string{
+		"http://192.168.1.20:8097":               "http://192.168.1.20:8097",
+		"http://nas:8097":                        "http://nas:8097",
+		"https://kino.example.org":               "https://kino.example.org",
+		"http://diskstation.local:8097":          "http://diskstation.local:8097",
+		"https://fremd.example":                  "",
+		"null":                                   "",
+		"https://kino.example.org.fremd.example": "",
+	} {
+		req, _ := http.NewRequest("GET", h.srv.URL+"/api/v1/health", nil)
+		req.Header.Set("Origin", origin)
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp.Body.Close()
+		if got := resp.Header.Get("Access-Control-Allow-Origin"); resp.StatusCode != 200 || got != soll {
+			t.Errorf("Origin %q: %d, Allow-Origin %q, soll %q", origin, resp.StatusCode, got, soll)
+		}
+		if resp.Header.Get("Vary") == "" {
+			t.Errorf("Origin %q: ohne Vary", origin)
+		}
+	}
+	// Ohne Origin (Docker, Apps): wie bisher, ohne CORS.
+	resp, _ := h.do("GET", "/api/v1/health", "", "")
+	if resp.StatusCode != 200 || resp.Header.Get("Access-Control-Allow-Origin") != "" {
+		t.Errorf("ohne Origin: %d %q", resp.StatusCode, resp.Header.Get("Access-Control-Allow-Origin"))
+	}
+}

@@ -173,7 +173,12 @@ func (s *Server) SetzeErlaubteHosts(namen ...string) {
 }
 
 func (s *Server) hostErlaubt(r *http.Request) bool {
-	host := strings.ToLower(r.Host)
+	return s.hostNameErlaubt(r.Host)
+}
+
+// hostNameErlaubt: hostErlaubt für einen Namen (mit oder ohne Port).
+func (s *Server) hostNameErlaubt(name string) bool {
+	host := strings.ToLower(name)
 	if h, _, err := net.SplitHostPort(host); err == nil {
 		host = h
 	}

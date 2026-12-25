@@ -15,6 +15,7 @@ import (
 	"fmt"
 	"math/rand"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -2698,8 +2699,17 @@ func (s *Server) gesund(w http.ResponseWriter, r *http.Request) {
 	// Lesbar auch für andere Ursprünge: „Prüfen" in der Verwaltung fragt
 	// die Adresse von aussen vom Browser aus ab (aussenadresse.go). Die
 	// Antwort verrät nichts, und ohne Cookies und Token gibt es nichts
-	// mitzulesen.
-	w.Header().Set("Access-Control-Allow-Origin", "*")
+	// mitzulesen. Aber nur für Ursprünge, unter denen Bobcine selbst
+	// läuft (Heimnetz, eingetragene Namen) — nicht „*": Sonst könnte jede
+	// fremde Webseite, die jemand im Heimnetz öffnet, nach Bobcine suchen
+	// und die Antwort lesen.
+	if o := r.Header.Get("Origin"); o != "" {
+		if u, err := url.Parse(o); err == nil && (u.Scheme == "http" || u.Scheme == "https") &&
+			u.Host != "" && s.hostNameErlaubt(u.Host) {
+			w.Header().Set("Access-Control-Allow-Origin", o)
+		}
+		w.Header().Add("Vary", "Origin")
+	}
 	if err := s.st.DB().PingContext(r.Context()); err != nil {
 		fail(w, http.StatusServiceUnavailable, "datenbank antwortet nicht")
 		return
