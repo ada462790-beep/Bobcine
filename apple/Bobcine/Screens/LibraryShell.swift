@@ -495,11 +495,28 @@ struct HeroBanner: View {
     @State private var logo: URL?
     @State private var vorschau: URL?
     @State private var zeigerDrauf = false
+    @Environment(\.dynamicTypeSize) private var schrift
+
+    /// Die grössten Schriften der Bedienungshilfen: Über dem Bild (am
+    /// iPhone gut 200 Punkte hoch) hätten Titel und Knöpfe keinen Platz —
+    /// „Ansehen" stand als „Anse…" da. Dann steht alles unter dem Bild,
+    /// die Knöpfe untereinander.
+    private var gross: Bool { schrift.isAccessibilitySize }
 
     var body: some View {
         Group {
             if let quelle {
-                mitKnoepfen(quelle)
+                if gross {
+                    VStack(alignment: .leading, spacing: 0) {
+                        NavigationLink { DetailView(itemId: item.id) } label: { bild }
+                            .buttonStyle(.plain)
+                        vorschlagInhalt(quelle)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .background(Color.black)
+                    }
+                } else {
+                    mitKnoepfen(quelle)
+                }
             } else {
                 ganzAlsLink
             }
@@ -540,19 +557,30 @@ struct HeroBanner: View {
     private var ganzAlsLink: some View {
         // Bei einer Folge die Serie — wie im Browser.
         NavigationLink { DetailView(itemId: Weiterschauen.titelseite(item)) } label: {
-            bild.overlay(alignment: .bottomLeading) {
-                VStack(alignment: .leading, spacing: 8) {
-                    titelText
-                    angaben
-                    ansehenLabel.padding(.top, 6)
+            if gross {
+                VStack(alignment: .leading, spacing: 0) {
+                    bild
+                    linkInhalt
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(Color.black)
                 }
-                // Über dem Bild ist es immer dunkel — auch wenn die
-                // App hell eingestellt ist. Darum fest weiss.
-                .foregroundStyle(.white)
-                .padding(24)
+            } else {
+                bild.overlay(alignment: .bottomLeading) { linkInhalt }
             }
         }
         .buttonStyle(.plain)
+    }
+
+    private var linkInhalt: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            titelText
+            angaben
+            ansehenLabel.padding(.top, 6)
+        }
+        // Über dem Bild ist es immer dunkel — auch wenn die App hell
+        // eingestellt ist (und darunter steht es auf Schwarz). Darum fest weiss.
+        .foregroundStyle(.white)
+        .padding(gross ? 20 : 24)
     }
 
     /// Der Vorschlag: das Bild führt zur Titelseite, darüber zwei Knöpfe.
@@ -560,52 +588,67 @@ struct HeroBanner: View {
     private func mitKnoepfen(_ quelle: String) -> some View {
         NavigationLink { DetailView(itemId: item.id) } label: { bild }
             .buttonStyle(.plain)
-            .overlay(alignment: .bottomLeading) {
-                VStack(alignment: .leading, spacing: 8) {
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text(quelle)
-                            .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(.white.opacity(0.85))
-                        if let logo {
-                            TitelLogo(url: logo, titel: item.title, maxBreite: 360, maxHoehe: 110) { titelText }
-                        } else {
-                            titelText
-                        }
-                        angaben
-                    }
-                    .allowsHitTesting(false)
-                    HStack(spacing: 12) {
-                        if let abspielen {
-                            Button { abspielen(Abspielstart(item: item)) } label: { ansehenLabel }
-                                .buttonStyle(.plain)
-                        }
-                        NavigationLink { DetailView(itemId: item.id) } label: {
-                            Text("Mehr Infos")
-                                .font(.subheadline.weight(.semibold))
-                                .padding(.horizontal, 18).padding(.vertical, 9)
-                                .background(Capsule().fill(.white.opacity(0.22)))
-                        }
-                        .buttonStyle(.plain)
-                    }
-                    .padding(.top, 6)
+            .overlay(alignment: .bottomLeading) { vorschlagInhalt(quelle) }
+    }
+
+    /// Reihe, Titel, Angaben und die zwei Knöpfe des Vorschlags — über dem
+    /// Bild oder, bei den grössten Schriften, darunter.
+    private func vorschlagInhalt(_ quelle: String) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: 8) {
+                Text(quelle)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.white.opacity(0.85))
+                if let logo {
+                    TitelLogo(url: logo, titel: item.title, maxBreite: 360, maxHoehe: 110) { titelText }
+                } else {
+                    titelText
                 }
-                .foregroundStyle(.white)
-                .padding(24)
+                angaben
             }
+            .allowsHitTesting(false)
+            knoepfeLayout {
+                if let abspielen {
+                    Button { abspielen(Abspielstart(item: item)) } label: { ansehenLabel }
+                        .buttonStyle(.plain)
+                }
+                NavigationLink { DetailView(itemId: item.id) } label: {
+                    Text("Mehr Infos")
+                        .font(.subheadline.weight(.semibold))
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.horizontal, 18).padding(.vertical, 9)
+                        .background(Capsule().fill(.white.opacity(0.22)))
+                }
+                .buttonStyle(.plain)
+            }
+            .padding(.top, 6)
+        }
+        .foregroundStyle(.white)
+        .padding(gross ? 20 : 24)
+    }
+
+    /// Die Knöpfe nebeneinander — bei den grössten Schriften untereinander.
+    private var knoepfeLayout: AnyLayout {
+        gross ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10))
+              : AnyLayout(HStackLayout(spacing: 12))
     }
 
     private var titelText: some View {
         Text(Weiterschauen.oben(item))
             .font(.largeTitle.weight(.bold))
-            .lineLimit(2)
+            .lineLimit(gross ? 4 : 2)
             .minimumScaleFactor(0.7)
+            .fixedSize(horizontal: false, vertical: gross)
     }
 
     @ViewBuilder
     private var angaben: some View {
         Text(heroZeile)
             .font(.subheadline).foregroundStyle(.white.opacity(0.72))
-        if let overview = item.overview, !overview.isEmpty {
+            .fixedSize(horizontal: false, vertical: true)
+        // Die Inhaltsangabe nur bei gewöhnlichen Schriften: Bei den
+        // grössten wäre sie zwei Zeilen mit drei Wörtern.
+        if !gross, let overview = item.overview, !overview.isEmpty {
             Text(overview)
                 .font(.callout).foregroundStyle(.white.opacity(0.72))
                 .lineLimit(2).frame(maxWidth: 520, alignment: .leading)
@@ -615,6 +658,8 @@ struct HeroBanner: View {
     private var ansehenLabel: some View {
         Label("Ansehen", systemImage: "play.fill")
             .font(.subheadline.weight(.semibold))
+            // Nie „Anse…": lieber umbrechen (oder darunter, siehe gross).
+            .fixedSize(horizontal: !gross, vertical: true)
             .foregroundStyle(.black)
             .padding(.horizontal, 18).padding(.vertical, 9)
             .background(Capsule().fill(.white))

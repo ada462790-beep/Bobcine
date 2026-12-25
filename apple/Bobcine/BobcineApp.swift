@@ -41,6 +41,8 @@ struct BobcineApp: App {
                 .environment(session)
                 .preferredColorScheme((Darstellung(rawValue: darstellung) ?? .dunkel).schema)
                 .tint(Theme.accent)
+                // Bei den grössten Schriften: Werte unter die Bezeichnung.
+                .labeledContentStyle(ZeileGrosseSchrift())
                 .task {
                     #if !os(tvOS)
                     // Die Hintergrund-Downloads wieder aufnehmen: was fertig
