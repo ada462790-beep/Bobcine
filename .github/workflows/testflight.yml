@@ -107,7 +107,7 @@ jobs:
 
       - name: App in App Store Connect vorhanden?
         run: |
-          python3 -m pip install --quiet --break-system-packages pyjwt cryptography
+          python3 -m pip install --quiet --break-system-packages pyjwt==2.15.1 cryptography==51.0.1
           if [ -n "$BUNDLE_ID" ]; then
             ziele="$BUNDLE_ID"
           else

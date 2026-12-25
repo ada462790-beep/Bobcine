@@ -18,7 +18,7 @@ on:
         type: string
         default: 'org.bobcine.app'
       ablaufen:
-        description: 'Optional: alle Builds dieser Version ablaufen lassen (etwa 1.0) — nicht rückgängig zu machen'
+        description: 'Optional: alle Builds dieser Version ablaufen lassen (etwa 1.0) — nicht rückgängig zu machen; die neueste Version je Plattform bleibt immer'
         type: string
         default: ''
 
@@ -48,10 +48,13 @@ jobs:
           if [ -n "$ABLAUFEN" ] && ! [[ "$ABLAUFEN" =~ ^[0-9]+(\.[0-9]+){0,2}$ ]]; then
             echo "::error::Version ungültig"; exit 1
           fi
+          # Feste Fassungen, und installiert, bevor der Schlüssel auf der
+          # Platte liegt: Ein Paket, das beim Installieren Code ausführt,
+          # findet ihn so nicht.
+          python3 -m pip install --quiet --only-binary=:all: pyjwt==2.15.1 cryptography==51.0.1
           mkdir -p "$RUNNER_TEMP/asc"
           printf '%s\n' "$ASC_KEY_P8" > "$RUNNER_TEMP/asc/AuthKey_$ASC_KEY_ID.p8"
           chmod 600 "$RUNNER_TEMP/asc/AuthKey_$ASC_KEY_ID.p8"
-          python3 -m pip install --quiet pyjwt cryptography
           python3 .github/testflight-stand.py "$BUNDLE_ID" "$ABLAUFEN"
       - name: Schlüssel entfernen
         if: always()

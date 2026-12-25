@@ -13,7 +13,8 @@
 #
 # Mit einer Version (etwa 1.0) lässt es zusätzlich alle noch gültigen Builds
 # genau dieser Version ablaufen — auf allen Plattformen der App. Das lässt
-# sich nicht rückgängig machen; die neueste Version wird nie angefasst.
+# sich nicht rückgängig machen. Nie angefasst wird je Plattform die höchste
+# noch gültige und die zuletzt hochgeladene Version.
 
 import json
 import os
@@ -54,6 +55,18 @@ def holen(pfad, felder, methode="GET", inhalt=None):
         sys.exit(1)
 
 
+def stufen(version):
+    """„1.0" → (1,), „1.0.2" → (1, 0, 2): 1, 1.0 und 1.0.0 sind dieselbe
+    Version, und 1.10 ist neuer als 1.9. None, wenn es keine Zahlen sind."""
+    try:
+        teile = [int(x) for x in version.strip().split(".")]
+    except ValueError:
+        return None
+    while len(teile) > 1 and teile[-1] == 0:
+        teile.pop()
+    return tuple(teile)
+
+
 def main():
     bundle = sys.argv[1]
     apps = [a for a in holen("/apps", {"filter[bundleId]": bundle,
@@ -62,34 +75,59 @@ def main():
     if not apps:
         print("::error::Keine App mit dieser Bundle-ID.")
         sys.exit(1)
+    alt = sys.argv[2] if len(sys.argv) > 2 else ""
     antwort = holen("/builds", {
         "filter[app]": apps[0]["id"],
         "sort": "-uploadedDate",
-        "limit": "20",
+        # Zum Ablaufenlassen alle (bis 200), damit auch ältere Builds der
+        # Version mitgehen; angezeigt werden nur die neuesten 20.
+        "limit": "200" if alt else "20",
         "fields[builds]": "version,processingState,uploadedDate,expired,preReleaseVersion,buildBetaDetail",
         "include": "preReleaseVersion,buildBetaDetail",
         "fields[preReleaseVersions]": "version,platform",
         "fields[buildBetaDetails]": "internalBuildState",
     })
     dazu = {(x["type"], x["id"]): x["attributes"] for x in antwort.get("included", [])}
-    alt = sys.argv[2] if len(sys.argv) > 2 else ""
+
+    def fassung(b):
+        pv = b.get("relationships", {}).get("preReleaseVersion", {}).get("data") or {}
+        return dazu.get((pv.get("type"), pv.get("id")), {})
+
     if alt:
-        versionen = {dazu.get(("preReleaseVersions", (b.get("relationships", {}).get("preReleaseVersion", {}).get("data") or {}).get("id")), {}).get("version") for b in antwort["data"]}
-        neueste = (dazu.get(("preReleaseVersions", (antwort["data"][0].get("relationships", {}).get("preReleaseVersion", {}).get("data") or {}).get("id")), {}) if antwort["data"] else {}).get("version")
-        if alt == neueste:
-            print("::error::%s ist die zuletzt hochgeladene Version — die lasse ich nicht ablaufen." % alt)
-            sys.exit(1)
-        if alt not in versionen:
-            print("Keine Builds der Version %s unter den neuesten." % alt)
+        ziel = stufen(alt)
+        # Geschützt ist je Plattform die höchste noch gültige Version und
+        # die zuletzt hochgeladene (iOS kann schon bei 1.1 sein, während
+        # tvOS noch 1.0 ist — dann bleibt tvOS 1.0 stehen). So bleibt auf
+        # jeder Plattform immer ein Build zum Testen.
+        geschuetzt = set()
+        hoechste = {}
         for b in antwort["data"]:
-            pv = (b.get("relationships", {}).get("preReleaseVersion", {}).get("data") or {})
-            v = dazu.get((pv.get("type"), pv.get("id")), {})
-            if v.get("version") == alt and not b["attributes"].get("expired"):
+            v = fassung(b)
+            n = stufen(v.get("version") or "")
+            if b["attributes"].get("expired") or n is None:
+                continue
+            pf = v.get("platform") or "?"
+            if pf not in hoechste:
+                # Die Liste ist nach dem Hochladen sortiert, neueste zuerst.
+                geschuetzt.add((pf, n))
+            if pf not in hoechste or n > hoechste[pf]:
+                hoechste[pf] = n
+        geschuetzt |= set(hoechste.items())
+        betroffen = [b for b in antwort["data"] if stufen(fassung(b).get("version") or "") == ziel]
+        geschuetzt = sorted({pf for pf, n in geschuetzt if n == ziel})
+        if geschuetzt:
+            print("::error::%s ist auf %s die neueste oder zuletzt hochgeladene gültige Version — die lasse ich nicht ablaufen." % (alt, ", ".join(geschuetzt)))
+            sys.exit(1)
+        if not betroffen:
+            print("Keine Builds der Version %s gefunden." % alt)
+        for b in betroffen:
+            v = fassung(b)
+            if not b["attributes"].get("expired"):
                 holen("/builds/" + b["id"], None, "PATCH",
                       {"data": {"type": "builds", "id": b["id"], "attributes": {"expired": True}}})
                 b["attributes"]["expired"] = True
-                print("abgelaufen: %s %s Build %s" % (v.get("platform"), alt, b["attributes"].get("version")))
-    for b in antwort["data"]:
+                print("abgelaufen: %s %s Build %s" % (v.get("platform"), v.get("version"), b["attributes"].get("version")))
+    for b in antwort["data"][:20]:
         a = b["attributes"]
         rel = b.get("relationships", {})
         pv = rel.get("preReleaseVersion", {}).get("data") or {}
