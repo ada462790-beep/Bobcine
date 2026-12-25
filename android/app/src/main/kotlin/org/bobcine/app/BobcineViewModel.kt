@@ -119,13 +119,6 @@ class BobcineViewModel(private val store: Serverliste) : ViewModel() {
     val hasFfmpeg: Boolean get() = controller.hasFfmpeg
     val license: String get() = controller.license
 
-    init {
-        // Eine 401 irgendwo — auch aus dem Player oder einem Bildlader, die
-        // nicht über [fetch] gehen — meldet ab und führt zur Profilwahl.
-        client.beiAbmeldung = { vomServerAbgemeldet() }
-        run { controller.start() }
-    }
-
     override fun onCleared() {
         client.beiAbmeldung = null
         super.onCleared()
@@ -309,6 +302,19 @@ class BobcineViewModel(private val store: Serverliste) : ViewModel() {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T =
             BobcineViewModel(store) as T
+    }
+
+    // Ganz am Ende der Klasse: Kotlin legt die Felder in der Reihenfolge an,
+    // in der sie stehen. Stand das hier weiter oben, lief start() schon,
+    // bevor die Felder darunter da waren — und war start() schnell fertig
+    // (erster Start, noch kein Server), kehrte withContext ohne Pause
+    // zurück und setzte ein Feld, das es noch nicht gab: Absturz beim
+    // ersten Start.
+    init {
+        // Eine 401 irgendwo — auch aus dem Player oder einem Bildlader, die
+        // nicht über [fetch] gehen — meldet ab und führt zur Profilwahl.
+        client.beiAbmeldung = { vomServerAbgemeldet() }
+        run { controller.start() }
     }
 }
 
