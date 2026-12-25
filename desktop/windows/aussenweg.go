@@ -85,6 +85,9 @@ func (l *Serverliste) VomServer(id string, g Gefunden) error {
 		if neu == s {
 			return nil
 		}
+		if neu.AdresseAussen != s.AdresseAussen || neu.Kennung != s.Kennung {
+			delete(l.geprueft, id)
+		}
 		l.Server[i] = neu
 		return l.speichern()
 	}
@@ -112,7 +115,25 @@ func (a *App) wegWaehlen(ctx context.Context, s Server) (adresse string, aussen 
 	if g.Kennung == "" || g.Kennung != s.Kennung {
 		return s.Adresse, false, fehlerAndererServer
 	}
+	a.liste.aussenGeprueft(s, weg)
 	return weg, true, ""
+}
+
+// aussenGeprueft merkt für diese Sitzung, dass unter weg derselbe Server
+// antwortet (gleiche Kennung) — ab jetzt gehört der Ursprung zu ihm
+// (Serverliste.Gehoert). Nur, wenn die Liste ihn noch genau so kennt.
+func (l *Serverliste) aussenGeprueft(s Server, weg string) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	for _, x := range l.Server {
+		if x.ID == s.ID && x.Kennung == s.Kennung && aussenWeg(x) == weg {
+			if l.geprueft == nil {
+				l.geprueft = map[string]string{}
+			}
+			l.geprueft[s.ID] = weg
+			return
+		}
+	}
 }
 
 // zielFuer: die Adresse, die das Fenster für diesen Server lädt — oder

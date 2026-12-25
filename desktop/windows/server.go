@@ -46,6 +46,12 @@ type Serverliste struct {
 	pfad   string
 	Server []Server `json:"server"`
 	Aktiv  string   `json:"aktiv,omitempty"`
+
+	// geprueft: Server-ID → Adresse von aussen, unter der /hello in dieser
+	// Sitzung dieselbe Kennung genannt hat (aussenweg.go). Erst dann gehört
+	// sie zum Server — für Brücke, Player und Navigation. Nicht gespeichert:
+	// nach jedem Start wird neu geprüft.
+	geprueft map[string]string
 }
 
 func LadeServerliste(pfad string) (*Serverliste, error) {
@@ -83,6 +89,9 @@ func (l *Serverliste) Merken(s Server) (Server, error) {
 			if s.Kennung == "" {
 				s.Kennung = alt.Kennung
 			}
+			if s.AdresseAussen != alt.AdresseAussen || s.Kennung != alt.Kennung {
+				delete(l.geprueft, s.ID)
+			}
 			l.Server[i] = s
 			l.Aktiv = s.ID
 			return s, l.speichern()
@@ -118,6 +127,7 @@ func (l *Serverliste) Entfernen(id string) (bool, error) {
 	for i, s := range l.Server {
 		if s.ID == id {
 			l.Server = append(l.Server[:i], l.Server[i+1:]...)
+			delete(l.geprueft, id)
 			if l.Aktiv == id {
 				l.Aktiv = ""
 			}
@@ -150,9 +160,13 @@ func (l *Serverliste) Gehoert(u *url.URL) (Server, bool) {
 		}
 	}
 	// Die Adresse von aussen eines gemerkten Servers gehört auch dazu —
-	// der Server hat sie selbst genannt (aussenweg.go).
+	// der Server hat sie selbst genannt (aussenweg.go) —, aber erst, wenn
+	// /hello dort in dieser Sitzung dieselbe Kennung genannt hat. Vorher
+	// öffnet sie sich im Browser und bekommt keine Brücke: Ein Server (oder
+	// wer die Antwort zu Hause fälscht) kann so keinen fremden Ursprung
+	// unterschieben, den die App ungeprüft für ihn hält.
 	for _, s := range l.Server {
-		if w := aussenWeg(s); w != "" && gleicherUrsprung(w, u) {
+		if w := aussenWeg(s); w != "" && l.geprueft[s.ID] == w && gleicherUrsprung(w, u) {
 			return s, true
 		}
 	}

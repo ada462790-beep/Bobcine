@@ -144,3 +144,42 @@ func TestHalloLiestAdresseVonAussen(t *testing.T) {
 		t.Errorf("hallo: %+v", g)
 	}
 }
+
+// Die Adresse von aussen gehört erst zum Server, wenn /hello dort in dieser
+// Sitzung dieselbe Kennung genannt hat — vorher keine Brücke, kein Fenster.
+func TestAussenErstNachKennung(t *testing.T) {
+	app, _, s, aussen := aussenFall(t, "k-echt")
+	u, _ := url.Parse(aussen + "/")
+	if _, ok := app.liste.Gehoert(u); ok {
+		t.Fatal("ungeprüfte Adresse von aussen gehört schon zum Server")
+	}
+	if app.Wohin(aussen+"/") != WegExtern {
+		t.Error("ungeprüfte Adresse von aussen öffnet sich im Fenster")
+	}
+	if _, ok := app.serverUrsprung(aussen + "/"); ok {
+		t.Error("ungeprüfte Adresse von aussen bekommt die Brücke")
+	}
+	app.StartAdresse()
+	if _, ok := app.liste.Gehoert(u); !ok {
+		t.Fatal("nach geprüfter Kennung gehört sie dazu")
+	}
+	// Nennt der Server eine andere Adresse, gilt die Prüfung nicht mehr.
+	if err := app.liste.VomServer(s.ID, Gefunden{Kennung: "k-echt", AdresseAussen: "https://anders.example.ch"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := app.liste.VomServer(s.ID, Gefunden{Kennung: "k-echt", AdresseAussen: aussen}); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := app.liste.Gehoert(u); ok {
+		t.Error("nach einer geänderten Adresse gilt die alte Prüfung weiter")
+	}
+}
+
+func TestAussenFremdeKennungNieVertraut(t *testing.T) {
+	app, _, _, aussen := aussenFall(t, "k-fremd")
+	app.StartAdresse()
+	u, _ := url.Parse(aussen + "/")
+	if _, ok := app.liste.Gehoert(u); ok {
+		t.Error("Adresse mit fremder Kennung gehört zum Server")
+	}
+}
