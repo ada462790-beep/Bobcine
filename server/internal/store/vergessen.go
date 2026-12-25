@@ -315,6 +315,74 @@ func sicherungVergessen(ctx context.Context, pfad, accountID string) error {
 	return pruefeDatei(pfad)
 }
 
+// SicherungenKontoLoeschen nimmt ein gelöschtes Konto auch aus den
+// Sicherungen — samt Name, Prüfwert der PIN, Wünschen, Listen und allem,
+// was daran hängt (ON DELETE CASCADE, mit foreign_keys). Sonst holte
+// „Wiederherstellen" ein Konto zurück, das die Person selbst gelöscht hat,
+// und der Name samt PIN-Prüfwert läge weiter in bobcine-1.db.
+func SicherungenKontoLoeschen(ctx context.Context, ordner, accountID string) error {
+	if _, err := os.Stat(ordner); err != nil {
+		return nil
+	}
+	frei, err := sicherungSperren(ctx, ordner)
+	if err != nil {
+		return err
+	}
+	defer frei()
+	var fehler error
+	for i := 1; i <= SicherungsGenerationen; i++ {
+		pfad := sicherungsPfad(ordner, i)
+		if _, err := os.Stat(pfad); err != nil {
+			continue
+		}
+		if err := sicherungKontoLoeschen(ctx, pfad, accountID); err != nil {
+			fehler = errors.Join(fehler, err)
+		}
+	}
+	return fehler
+}
+
+func sicherungKontoLoeschen(ctx context.Context, pfad, accountID string) error {
+	db, err := sql.Open("sqlite3", pfad+"?_busy_timeout=5000&_journal_mode=DELETE&_secure_delete=on&_foreign_keys=on")
+	if err != nil {
+		return err
+	}
+	defer db.Close()
+	db.SetMaxOpenConns(1)
+	// Nie den Besitzer: sein Konto gehört zum Server (DeleteAccount lässt
+	// es ebenso stehen), und sein Stand bliebe sonst halb gelöscht zurück.
+	var besitzer int
+	if err := db.QueryRowContext(ctx, `SELECT is_owner FROM account WHERE id = ?`, accountID).Scan(&besitzer); err == nil && besitzer == 1 {
+		return nil
+	}
+	// Zuerst wie beim Vergessen (auch Tabellen ohne Fremdschlüssel in
+	// älteren Sicherungen), dann das Konto selbst.
+	for _, q := range append(privateAbfragen(),
+		`DELETE FROM token WHERE account_id = ?`, `DELETE FROM prefs WHERE account_id = ?`) {
+		if _, err := db.ExecContext(ctx, q, accountID); err != nil && !keineTabelle(err) {
+			return err
+		}
+	}
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	if _, err := kontoEntfernenIn(ctx, tx, accountID); err != nil {
+		_ = tx.Rollback()
+		return err
+	}
+	if err := tx.Commit(); err != nil {
+		return err
+	}
+	if _, err := db.ExecContext(ctx, `VACUUM`); err != nil {
+		return err
+	}
+	if err := db.Close(); err != nil {
+		return err
+	}
+	return pruefeDatei(pfad)
+}
+
 func keineTabelle(err error) bool {
 	return err != nil && strings.Contains(err.Error(), "no such table")
 }

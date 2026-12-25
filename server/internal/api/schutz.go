@@ -224,6 +224,17 @@ func einmalCode() string {
 // zurückschreiben und die Sicherungen ebenso bereinigen. Im Hintergrund —
 // die Sicherungen neu zu schreiben dauert bei einer grossen Datenbank.
 func (s *Server) privatesAusschreiben(kontoID string) {
+	s.ausschreibenMit(kontoID, store.SicherungenVergessen)
+}
+
+// kontoAusschreiben: wie privatesAusschreiben, aber für ein gelöschtes
+// Konto — es verschwindet auch aus den Sicherungen ganz, damit
+// „Wiederherstellen" es nicht zurückholt.
+func (s *Server) kontoAusschreiben(kontoID string) {
+	s.ausschreibenMit(kontoID, store.SicherungenKontoLoeschen)
+}
+
+func (s *Server) ausschreibenMit(kontoID string, sicherungen func(ctx context.Context, ordner, kontoID string) error) {
 	ausschreibenWG.Add(1)
 	go func() {
 		defer ausschreibenWG.Done()
@@ -235,7 +246,7 @@ func (s *Server) privatesAusschreiben(kontoID string) {
 		if kontoID == "" {
 			return
 		}
-		if err := store.SicherungenVergessen(ctx, s.sicherungsOrdner(), kontoID); err != nil {
+		if err := sicherungen(ctx, s.sicherungsOrdner(), kontoID); err != nil {
 			s.st.Log(ctx, "error", "sicherung", "Eine Sicherung liess sich nicht bereinigen: "+err.Error())
 		}
 	}()

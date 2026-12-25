@@ -449,48 +449,63 @@ func (s *Store) SetAccountDisabled(ctx context.Context, id string, off bool) err
 }
 
 func (s *Store) DeleteAccount(ctx context.Context, id string) error {
-	// Was die Person in die gemeinsamen Listen anderer gelegt hat, bleibt
-	// dort — es gehört jetzt der Person, der die Liste gehört. Sonst nähme
-	// das Löschen eines Kontos den anderen still Titel aus ihren Listen.
-	if _, err := s.db.ExecContext(ctx,
-		`UPDATE playlist_item SET added_by =
-		   (SELECT p.account_id FROM playlist p WHERE p.id = playlist_item.playlist_id)
-		 WHERE added_by = ? AND playlist_id IN (SELECT id FROM playlist WHERE account_id != ?)`,
-		id, id); err != nil {
-		return err
-	}
-	var weg int64
-	err := s.tx(ctx, func(t *sql.Tx) error {
-		// Wünsche, denen sich andere angeschlossen haben, gehen an die
-		// Person, die sich zuerst angeschlossen hat — sonst verschwänden
-		// sie für alle mit dem Konto. Die Notiz der Verwaltung galt der
-		// bisherigen Person; nur der allgemeine Stand bleibt.
-		if _, err := t.ExecContext(ctx,
-			`UPDATE wish SET
-			   account_id = (SELECT d.account_id FROM wish_dabei d
-			                  WHERE d.wish_id = wish.id AND d.account_id <> ? ORDER BY d.rowid LIMIT 1),
-			   note = CASE WHEN note = ? THEN note ELSE NULL END
-			 WHERE account_id = ?
-			   AND EXISTS (SELECT 1 FROM wish_dabei d WHERE d.wish_id = wish.id AND d.account_id <> ?)`,
-			id, WunschNotizErfuellt, id, id); err != nil {
-			return err
-		}
-		if _, err := t.ExecContext(ctx,
-			`DELETE FROM wish_dabei WHERE EXISTS (SELECT 1 FROM wish w
-			   WHERE w.id = wish_dabei.wish_id AND w.account_id = wish_dabei.account_id)`); err != nil {
-			return err
-		}
-		res, err := t.ExecContext(ctx, `DELETE FROM account WHERE id = ? AND is_owner = 0`, id)
+	return s.tx(ctx, func(t *sql.Tx) error {
+		weg, err := kontoEntfernenIn(ctx, t, id)
 		if err != nil {
 			return err
 		}
-		weg, _ = res.RowsAffected()
 		if weg == 0 {
 			return errors.New("konto nicht gefunden oder es ist der besitzer")
 		}
 		return nil
 	})
-	return err
+}
+
+// kontoAusfuehrer: eine Transaktion oder eine eigene Verbindung (die
+// Sicherungen, SicherungenKontoLoeschen).
+type kontoAusfuehrer interface {
+	ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error)
+}
+
+// kontoEntfernenIn nimmt ein Konto aus einer Datenbank — der laufenden
+// oder einer Sicherung. Gibt zurück, ob es weg ist (0: nicht gefunden
+// oder der Besitzer). Was fehlt (eine Sicherung aus einer älteren
+// Fassung kennt nicht jede Tabelle), überspringt der Aufrufer.
+func kontoEntfernenIn(ctx context.Context, t kontoAusfuehrer, id string) (int64, error) {
+	// Was die Person in die gemeinsamen Listen anderer gelegt hat, bleibt
+	// dort — es gehört jetzt der Person, der die Liste gehört. Sonst nähme
+	// das Löschen eines Kontos den anderen still Titel aus ihren Listen.
+	if _, err := t.ExecContext(ctx,
+		`UPDATE playlist_item SET added_by =
+		   (SELECT p.account_id FROM playlist p WHERE p.id = playlist_item.playlist_id)
+		 WHERE added_by = ? AND playlist_id IN (SELECT id FROM playlist WHERE account_id != ?)`,
+		id, id); err != nil && !keineTabelle(err) {
+		return 0, err
+	}
+	// Wünsche, denen sich andere angeschlossen haben, gehen an die
+	// Person, die sich zuerst angeschlossen hat — sonst verschwänden
+	// sie für alle mit dem Konto. Die Notiz der Verwaltung galt der
+	// bisherigen Person; nur der allgemeine Stand bleibt.
+	if _, err := t.ExecContext(ctx,
+		`UPDATE wish SET
+		   account_id = (SELECT d.account_id FROM wish_dabei d
+		                  WHERE d.wish_id = wish.id AND d.account_id <> ? ORDER BY d.rowid LIMIT 1),
+		   note = CASE WHEN note = ? THEN note ELSE NULL END
+		 WHERE account_id = ?
+		   AND EXISTS (SELECT 1 FROM wish_dabei d WHERE d.wish_id = wish.id AND d.account_id <> ?)`,
+		id, WunschNotizErfuellt, id, id); err != nil && !keineTabelle(err) {
+		return 0, err
+	}
+	if _, err := t.ExecContext(ctx,
+		`DELETE FROM wish_dabei WHERE EXISTS (SELECT 1 FROM wish w
+		   WHERE w.id = wish_dabei.wish_id AND w.account_id = wish_dabei.account_id)`); err != nil && !keineTabelle(err) {
+		return 0, err
+	}
+	res, err := t.ExecContext(ctx, `DELETE FROM account WHERE id = ? AND is_owner = 0`, id)
+	if err != nil {
+		return 0, err
+	}
+	return res.RowsAffected()
 }
 
 // ---------------------------------------------------------------- Entsperren

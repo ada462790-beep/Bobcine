@@ -73,7 +73,7 @@ func (s *Server) kontoLoeschen(ctx context.Context, id string) error {
 	// Vorbereitete Downloads: abbrechen, Dateien weg.
 	s.dlKontoEntfernen(id)
 	// Weg heisst weg: auch aus der WAL-Datei und den Sicherungen.
-	s.privatesAusschreiben(id)
+	s.kontoAusschreiben(id)
 	// Was noch läuft, endet nach einer Weile (siehe spaeterBeenden).
 	s.spaeterBeenden(id)
 	return nil
