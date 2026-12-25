@@ -31,6 +31,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material3.*
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -1142,6 +1143,7 @@ private fun Dreiwahl(namen: List<String>, gewaehlt: Int, onChange: (Int) -> Unit
  * Bewegte Vorschau gibt es hier nicht — auf dem Telefon wäre es Akku für
  * nichts. Die läuft nur am Fernseher.
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun HomeScreen(model: BobcineViewModel, liste: androidx.compose.foundation.lazy.LazyListState,
                        onOpen: (Item) -> Unit, onSearch: () -> Unit,
@@ -1154,6 +1156,8 @@ private fun HomeScreen(model: BobcineViewModel, liste: androidx.compose.foundati
     var loading by remember { mutableStateOf(vorher == null) }
     var fehler by remember { mutableStateOf<String?>(null) }
     var versuch by remember { mutableStateOf(0) }
+    // Herunterziehen lädt neu — wie in jeder anderen Streaming-App.
+    var zieht by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val meldungen = remember { SnackbarHostState() }
 
@@ -1169,6 +1173,7 @@ private fun HomeScreen(model: BobcineViewModel, liste: androidx.compose.foundati
         if (antwort.wert != null) model.startseite = Startseite(rows, reihen)
         // Den Zähler der Neuigkeiten nebenbei auffrischen, wie der Browser.
         model.refreshMe()
+        zieht = false
     }
 
     val gefuellt = rows.filter { it.items.isNotEmpty() }
@@ -1202,7 +1207,8 @@ private fun HomeScreen(model: BobcineViewModel, liste: androidx.compose.foundati
         }
     }
 
-    Box(Modifier.fillMaxSize()) {
+    PullToRefreshBox(isRefreshing = zieht, onRefresh = { zieht = true; versuch++ },
+                     modifier = Modifier.fillMaxSize()) {
     LazyColumn(state = liste, contentPadding = PaddingValues(bottom = 16.dp)) {
         item(key = "bobcine:suche") {
             Row(Modifier.padding(start = 16.dp, end = 8.dp, top = 16.dp, bottom = 14.dp),
