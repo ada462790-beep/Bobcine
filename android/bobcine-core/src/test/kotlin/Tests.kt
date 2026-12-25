@@ -99,6 +99,7 @@ fun main(args: Array<String>) {
     neueSchnittstellenTests()
     castTests()
     aussenwegTests()
+    aussenwegGleichzeitigTests()
     spracheTests()
     zusammenTests().let { (n, f) -> geprueft += n; fehler += f }
     stufenTests().let { (n, f) -> geprueft += n; fehler += f }
@@ -3431,6 +3432,7 @@ private fun aussenwegTests() {
         c.verbinden(id)
         pruefe("von aussen angemeldet: ${c.stage}", c.stage is Stage.SignedIn)
         pruefe("über aussen", c.ueberAussen)
+        gleich("Weg: von aussen", true, c.weg)
         gleich("Client spricht mit aussen", draussen.adresse, c.client.baseUrl)
         gleich("erste Anfrage dort: hello ohne Token", "/api/v1/hello -", draussen.gesehen.firstOrNull())
         pruefe("danach mit Token", draussen.gesehen.any { it == "/api/v1/me Bearer TOK" })
@@ -3454,6 +3456,7 @@ private fun aussenwegTests() {
         try {
             c.netzGewechselt()
             pruefe("nach dem Netzwechsel zu Hause", !c.ueberAussen)
+            gleich("Weg: zu Hause", false, c.weg)
             gleich("Client wieder zu Hause", heimAdresse, c.client.baseUrl)
             pruefe("weiter angemeldet", c.stage is Stage.SignedIn)
         } finally {
@@ -3469,6 +3472,7 @@ private fun aussenwegTests() {
             pruefe("anderer Server: Meldung", (c.stage as? Stage.ChoosingServer)?.message == Texte.t(Tx.AUSSEN_ANDERER_SERVER))
             pruefe("anderer Server: kein Token", !fremd.tokenGesehen())
             pruefe("zurück auf zu Hause", !c.ueberAussen && c.client.baseUrl == heimAdresse)
+            gleich("anderer Server: kein Weg verbunden", null, c.weg)
         } finally {
             fremd.server.stop(0)
         }
@@ -3500,5 +3504,94 @@ private fun aussenwegTests() {
         gleich("nach dem Anmelden gemerkt", "https://kino.example.ch", s3.aktiv?.adresseAussen)
     } finally {
         mitAdresse.server.stop(0)
+    }
+}
+
+/**
+ * Aussenweg, während andere Anfragen laufen: Solange die Kennung unter der
+ * Adresse von aussen nicht geprüft ist, geht dort keine Anfrage mit Token
+ * hin — auch keine, die gleichzeitig aus einem anderen Faden kommt (Bilder,
+ * Medienschlüssel). Und der Fingerabdruck gilt nur zu Hause.
+ */
+private fun aussenwegGleichzeitigTests() {
+    val gesehen = java.util.Collections.synchronizedList(mutableListOf<String>())
+    val draussen = com.sun.net.httpserver.HttpServer.create(java.net.InetSocketAddress("127.0.0.1", 0), 0)
+    // Mehrere Fäden: sonst warteten gleichzeitige Anfragen hinter /hello.
+    draussen.executor = java.util.concurrent.Executors.newCachedThreadPool()
+    draussen.createContext("/api/v1/") { ex ->
+        val auth = ex.requestHeaders.getFirst("Authorization")
+        when (ex.requestURI.path) {
+            "/api/v1/hello" -> {
+                gesehen.add("hello ${auth ?: "-"}")
+                // Langsam: ein breites Fenster für gleichzeitige Anfragen.
+                Thread.sleep(500)
+                gesehen.add("hello-ende")
+                fakeAntwort(ex, 200, """{"server":"Lumen","produkt":"Bobcine","version":"1","setUp":true,"kennung":"k-r"}""")
+            }
+            else -> {
+                gesehen.add("${ex.requestURI.path} ${auth ?: "-"}")
+                fakeAntwort(ex, 200, ME_JSON)
+            }
+        }
+    }
+    draussen.start()
+    // Zu Hause: ein Anschluss, an dem niemand antwortet.
+    val leer = java.net.ServerSocket(0, 1, java.net.InetAddress.getByName("127.0.0.1"))
+    val heim = "http://127.0.0.1:${leer.localPort}"
+    leer.close()
+    val aussen = "http://127.0.0.1:${draussen.address.port}"
+    try {
+        val s = GespeicherterServer("s1", "NAS", heim, fingerabdruck = "ab".repeat(32),
+                                    adresseAussen = aussen, kennung = "k-r")
+        val c = ApiClient(heim, "TOK")
+        Aussenweg.zuHause(c, s)
+        pruefe("zu Hause festgenagelt", c.festgenagelt)
+
+        // helloUnter stellt den Client nicht um.
+        val h = c.helloUnter(aussen, null)
+        gleich("helloUnter: Kennung", "k-r", h.kennung)
+        gleich("helloUnter: Client bleibt zu Hause", heim, c.baseUrl)
+        pruefe("helloUnter: Prüfung bleibt", c.festgenagelt)
+        gleich("helloUnter: ohne Token", "hello -", gesehen.firstOrNull())
+        gesehen.clear()
+
+        // Ein Faden fragt die ganze Zeit mit Token, während der Weg gewählt wird.
+        val laeuft = java.util.concurrent.atomic.AtomicBoolean(true)
+        val faden = Thread {
+            while (laeuft.get()) {
+                try { c.me() } catch (e: BobcineException) { /* zu Hause niemand */ }
+                Thread.sleep(20)
+            }
+        }
+        faden.start()
+        val weg = try { Aussenweg.waehlen(c, s) } finally {
+            Thread.sleep(200)
+            laeuft.set(false)
+            faden.join(5_000)
+        }
+        pruefe("von aussen", weg.aussen)
+        gleich("Client steht aussen", aussen, c.baseUrl)
+        pruefe("aussen nie festgenagelt", !c.festgenagelt)
+        val ende = gesehen.indexOf("hello-ende")
+        val ersteMitToken = gesehen.indexOfFirst { it.endsWith("Bearer TOK") }
+        pruefe("kein Token vor der geprüften Kennung: $gesehen", ende >= 0 && (ersteMitToken < 0 || ersteMitToken > ende))
+        pruefe("hello aussen ohne Token", gesehen.filter { it.startsWith("hello ") }.all { it == "hello -" })
+
+        // Zurück nach Hause: wieder festgenagelt.
+        Aussenweg.zuHause(c, s)
+        pruefe("zu Hause wieder festgenagelt", c.festgenagelt)
+        gleich("zu Hause wieder Adresse", heim, c.baseUrl)
+
+        // Eine andere Kennung von aussen: zu Hause, festgenagelt, kein Token.
+        gesehen.clear()
+        val fremd = s.copy(kennung = "k-anders")
+        var anderer = false
+        try { Aussenweg.waehlen(c, fremd) } catch (e: BobcineException.AndererServer) { anderer = true } catch (e: BobcineException) { }
+        pruefe("anderer Server erkannt", anderer)
+        pruefe("anderer Server: zu Hause und festgenagelt", c.baseUrl == heim && c.festgenagelt)
+        pruefe("anderer Server: kein Token", gesehen.none { it.endsWith("Bearer TOK") })
+    } finally {
+        draussen.stop(0)
+        (draussen.executor as? java.util.concurrent.ExecutorService)?.shutdownNow()
     }
 }

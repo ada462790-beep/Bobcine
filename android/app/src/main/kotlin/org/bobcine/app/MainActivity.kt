@@ -137,7 +137,9 @@ class MainActivity : ComponentActivity() {
             }
         }
         try {
-            cm.registerDefaultNetworkCallback(r)
+            // Auf dem Hauptfaden melden: model.netzGewechselt hält seinen
+            // laufenden Auftrag in einem Feld, das nur dort angefasst wird.
+            cm.registerDefaultNetworkCallback(r, android.os.Handler(android.os.Looper.getMainLooper()))
             netzRueckruf = r
         } catch (e: RuntimeException) {
             // Zu viele Rückrufe oder keine Berechtigung: dann eben ohne.

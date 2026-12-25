@@ -34,13 +34,41 @@ class ApiClient(
     baseUrl: String,
     token: String? = null,
 ) {
-    var baseUrl: String = baseUrl.trimEnd('/')
-        set(value) {
+    /**
+     * Wohin die Anfragen gehen und mit welcher Zertifikatsprüfung — beides
+     * gehört zusammen und wird darum immer in einem Zug gelesen und
+     * gesetzt. Getrennt gelesen, konnte eine Anfrage mitten in einem
+     * Wegwechsel ([Aussenweg]) die neue Adresse mit der alten Prüfung
+     * bekommen oder umgekehrt.
+     */
+    private class Ziel(val adresse: String, val pruefer: Pinnen.Pruefer?)
+
+    @Volatile private var ziel = Ziel(baseUrl.trimEnd('/'), null)
+
+    /** Schützt das Umstellen von [ziel] samt Vergessen des Medienschlüssels. */
+    private val zielSperre = Any()
+
+    var baseUrl: String
+        get() = ziel.adresse
+        set(value) = synchronized(zielSperre) {
             val neu = value.trimEnd('/')
             // Ein Medienschlüssel gilt nur bei dem Server, der ihn ausgab.
-            if (neu != field) medienSchluesselVergessen()
-            field = neu
+            if (neu != ziel.adresse) medienSchluesselVergessen()
+            ziel = Ziel(neu, ziel.pruefer)
         }
+
+    /**
+     * Adresse und Fingerabdruck in einem Zug umstellen ([Aussenweg]): Keine
+     * Anfrage sieht dazwischen die neue Adresse mit der alten Prüfung.
+     */
+    fun weg(adresse: String, fingerabdruck: String?) = synchronized(zielSperre) {
+        val neu = adresse.trimEnd('/')
+        if (neu != ziel.adresse) medienSchluesselVergessen()
+        ziel = Ziel(neu, Pinnen.pruefer(fingerabdruck))
+    }
+
+    /** Ob gerade ein Zertifikat festgenagelt ist (für Tests und Anzeige). */
+    val festgenagelt: Boolean get() = ziel.pruefer != null
 
     /** Schützt das Setzen des Tokens und das Vergleichen-und-Löschen nach
      *  einer 401 (siehe [senden]) — beides darf sich nicht überholen. */
@@ -83,12 +111,9 @@ class ApiClient(
      *
      * Null oder unbrauchbar heisst: zurück zur gewöhnlichen Prüfung.
      */
-    fun pinnen(fingerabdruck: String?) {
-        gepinnt = Pinnen.pruefer(fingerabdruck)
+    fun pinnen(fingerabdruck: String?) = synchronized(zielSperre) {
+        ziel = Ziel(ziel.adresse, Pinnen.pruefer(fingerabdruck))
     }
-
-    /** Die Prüfung fürs Zertifikat, falls eine eingerichtet ist. */
-    private var gepinnt: Pinnen.Pruefer? = null
 
     // ---------------------------------------------------------- Medienschlüssel
 
@@ -371,8 +396,11 @@ class ApiClient(
 
     // ---------------------------------------------------------- Grundlage
 
-    private fun url(path: String, query: Map<String, String> = emptyMap()): String {
-        val base = "$baseUrl/api/v1$path"
+    private fun url(path: String, query: Map<String, String> = emptyMap()): String =
+        url(baseUrl, path, query)
+
+    private fun url(basis: String, path: String, query: Map<String, String>): String {
+        val base = "$basis/api/v1$path"
         if (query.isEmpty()) return base
         val q = query.entries.sortedBy { it.key }.joinToString("&") {
             "${enc(it.key)}=${enc(it.value)}"
@@ -415,11 +443,16 @@ class ApiClient(
         // ins Heimnetz, wenn es noch einen Weg von aussen gibt.
         frist: Int = VERBINDUNGSFRIST,
         mitToken: Boolean = true,
+        // Ein anderes Ziel als das eingestellte — nur für /hello beim
+        // Prüfen eines Wegs ([helloUnter]), und dann nie mit Token.
+        an: Ziel? = null,
     ): Paar {
         // Das Token, mit dem diese Anfrage losgeht. Kommt die 401 erst
         // später — nach einem Profilwechsel —, darf sie nicht das Token des
         // neuen Profils löschen. Swift macht dasselbe mit `gesendet`.
-        val gesendet = if (mitToken) token else null
+        val gesendet = if (mitToken && an == null) token else null
+        // Adresse und Prüfung aus demselben Stand.
+        val z = an ?: ziel
         val hadToken = !gesendet.isNullOrEmpty()
 
         // PATCH kennt HttpURLConnection nicht — `setRequestMethod("PATCH")`
@@ -428,7 +461,7 @@ class ApiClient(
         val methode = if (method == "PATCH") "POST" else method
 
         val c = try {
-            oeffnen(url(path, query))
+            oeffnen(url(z.adresse, path, query), z.pruefer)
         } catch (e: IOException) {
             throw BobcineException.Unreachable(e)
         }
@@ -542,11 +575,10 @@ class ApiClient(
      * Ohne Fingerabdruck bleibt alles beim Üblichen — Prüfung gegen die
      * Wurzelzertifikate des Geräts samt Namensprüfung.
      */
-    private fun oeffnen(adresse: String): HttpURLConnection {
+    private fun oeffnen(adresse: String, pruefer: Pinnen.Pruefer?): HttpURLConnection {
         // URI statt URL: der URL-Erbauer gilt als überholt, weil er
         // nicht prüft, was man ihm gibt.
         val c = URI(adresse).toURL().openConnection() as HttpURLConnection
-        val pruefer = gepinnt
         if (pruefer != null && c is HttpsURLConnection) {
             c.sslSocketFactory = pruefer.fabrik
             c.hostnameVerifier = pruefer.namenspruefung
@@ -592,6 +624,19 @@ class ApiClient(
      */
     fun hello(frist: Int = VERBINDUNGSFRIST): Hello =
         Hello.from(parseOrThrow(senden("GET", "/hello", frist = frist, mitToken = false).text, "/hello"))
+
+    /**
+     * GET /hello unter einer anderen [adresse] mit eigener Prüfung
+     * ([fingerabdruck], null: die gewöhnliche) — ohne Token, und ohne den
+     * Client dorthin umzustellen. So prüft [Aussenweg] einen Weg, während
+     * andere Anfragen (Bilder, der Medienschlüssel) weiter dorthin gehen,
+     * wo der Client steht: Eine Adresse, deren Kennung noch nicht geprüft
+     * ist, bekommt so nie ein Token zu sehen.
+     */
+    fun helloUnter(adresse: String, fingerabdruck: String?, frist: Int = VERBINDUNGSFRIST): Hello {
+        val z = Ziel(adresse.trimEnd('/'), Pinnen.pruefer(fingerabdruck))
+        return Hello.from(parseOrThrow(senden("GET", "/hello", frist = frist, mitToken = false, an = z).text, "/hello"))
+    }
 
     /**
      * Die Adresse von aussen, wie sie die letzte Anmeldung nannte (Profil
@@ -735,7 +780,13 @@ class ApiClient(
     internal fun zusammenAdresse(ticket: String): String = url("/zusammen/verbindung", mapOf("ticket" to ticket))
 
     /** Das festgenagelte Zertifikat, auch für den WebSocket. */
-    internal val zertifikatPruefer: Pinnen.Pruefer? get() = gepinnt
+    internal val zertifikatPruefer: Pinnen.Pruefer? get() = ziel.pruefer
+
+    /** Adresse des WebSockets und Prüfung dazu aus demselben Stand. */
+    internal fun zusammenZiel(ticket: String): Pair<String, Pinnen.Pruefer?> {
+        val z = ziel
+        return url(z.adresse, "/zusammen/verbindung", mapOf("ticket" to ticket)) to z.pruefer
+    }
 
     /**
      * Die Prüfung fürs festgenagelte Zertifikat, falls [adresse] zu diesem
@@ -749,10 +800,11 @@ class ApiClient(
      * TMDb muss sich weiter mit einem öffentlichen Zertifikat ausweisen.
      */
     fun pruefungFuer(adresse: String): Pinnen.Pruefer? {
-        val p = gepinnt ?: return null
+        val jetzt = ziel
+        val p = jetzt.pruefer ?: return null
         return try {
             val ziel = URI(adresse)
-            val eigen = URI(baseUrl)
+            val eigen = URI(jetzt.adresse)
             fun anschluss(u: URI) = if (u.port >= 0) u.port else 443
             if (ziel.scheme.equals("https", ignoreCase = true) &&
                 eigen.scheme.equals("https", ignoreCase = true) &&
@@ -1486,8 +1538,9 @@ class ApiClient(
         wiedergabeSchluesselErneuern()
         val q = buildMap { stromSchluessel()?.let { put("key", it) } }
         val schon = if (ziel.exists()) ziel.length() else 0L
+        val z = this.ziel
         val c = try {
-            oeffnen(url(pfad, q))
+            oeffnen(url(z.adresse, pfad, q), z.pruefer)
         } catch (e: IOException) {
             throw BobcineException.Unreachable(e)
         }

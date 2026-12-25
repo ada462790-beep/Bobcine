@@ -271,8 +271,20 @@ class DownloadArbeiter(context: Context, params: WorkerParameters) : CoroutineWo
         val app = applicationContext as BobcineApplication
         val store = app.store
         if (store.aktiv?.id != serverId) return null
-        app.client?.takeIf { it.isSignedIn }?.let { return it }
         val eintrag = store.aktiv ?: return null
+        app.client?.takeIf { it.isSignedIn }?.let { c ->
+            // Mit zwei Wegen: Liegt die App im Hintergrund, merkt sie keinen
+            // Netzwechsel — ihr Client kann noch auf einer Adresse stehen,
+            // die von hier aus niemand mehr erreicht. Dann einen eigenen
+            // Client, der den Weg selbst wählt.
+            if (Aussenweg.fuer(eintrag) == null) return c
+            try {
+                c.hello(Aussenweg.HALLO_FRIST)
+                return c
+            } catch (e: BobcineException) {
+                // weiter unten: eigener Client
+            }
+        }
         val token = store.token ?: return null
         val c = ApiClient(eintrag.adresse).also { it.pinnen(eintrag.fingerabdruck) }
         // Mit einer Adresse von aussen: zu Hause zuerst, sonst von aussen —

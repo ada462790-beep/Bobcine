@@ -384,17 +384,16 @@ private fun TvRoot(store: Serverliste) {
                 val vorher = letztes
                 letztes = network
                 if (vorher == null || vorher == network) return
-                scope.launch {
-                    arbeit?.cancel()
-                    arbeit = scope.launch {
-                        kotlinx.coroutines.delay(1_500)
-                        hintergrund { controller.netzGewechselt() }
-                    }
+                arbeit?.cancel()
+                arbeit = scope.launch {
+                    kotlinx.coroutines.delay(1_500)
+                    hintergrund { controller.netzGewechselt() }
                 }
             }
         }
         val an = try {
-            cm?.registerDefaultNetworkCallback(rueckruf); cm != null
+            // Auf dem Hauptfaden: [letztes] und [arbeit] fasst nur er an.
+            cm?.registerDefaultNetworkCallback(rueckruf, android.os.Handler(android.os.Looper.getMainLooper())); cm != null
         } catch (e: RuntimeException) {
             false
         }
@@ -452,7 +451,7 @@ private fun TvRoot(store: Serverliste) {
         }
 
         is Stage.ChoosingServer -> TvServerListe(
-            s, angemeldet = { store.angemeldet(it) }, ueberAussen = controller.ueberAussen,
+            s, angemeldet = { store.angemeldet(it) }, ueberAussen = controller.weg,
             onVerbinden = { id -> schritt { controller.verbinden(id) } },
             onHinzufuegen = { schritt { controller.serverHinzufuegen() } },
             onUmbenennen = { id, name -> schritt { controller.serverUmbenennen(id, name) } },

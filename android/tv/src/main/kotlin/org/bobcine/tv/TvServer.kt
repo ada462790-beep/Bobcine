@@ -49,7 +49,7 @@ internal fun TvServerListe(
     stand: Stage.ChoosingServer,
     angemeldet: (String) -> Boolean,
     /** Ob die App zuletzt über die Adresse von aussen sprach. */
-    ueberAussen: Boolean = false,
+    ueberAussen: Boolean? = null,
     onVerbinden: (String) -> Unit,
     onHinzufuegen: () -> Unit,
     onUmbenennen: (String, String) -> Unit,
@@ -141,7 +141,8 @@ internal fun TvServerListe(
 private fun TvServerZeile(
     server: GespeicherterServer,
     aktiv: Boolean,
-    ueberAussen: Boolean,
+    // false zu Hause, true von aussen, null gerade nicht erreichbar.
+    ueberAussen: Boolean?,
     angemeldet: Boolean,
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
@@ -152,12 +153,12 @@ private fun TvServerZeile(
     val aussen = server.adresseAussenKurz
     val zeile = buildList {
         add(if (aussen != null) tx(R.string.zu_hause_x, server.adresseKurz) else server.adresseKurz)
-        if (aussen != null && aktiv && !ueberAussen) add(tx(R.string.verbunden))
+        if (aussen != null && aktiv && ueberAussen == false) add(tx(R.string.verbunden))
         if (server.vonUnterwegs) add(tx(R.string.von_unterwegs))
-        if (angemeldet) add("angemeldet")
+        if (angemeldet) add(tx(R.string.angemeldet))
     }.joinToString(" · ")
     val zeileAussen = aussen?.let {
-        tx(R.string.unterwegs_x, it) + if (aktiv && ueberAussen) " · " + tx(R.string.verbunden) else ""
+        tx(R.string.unterwegs_x, it) + if (aktiv && ueberAussen == true) " · " + tx(R.string.verbunden) else ""
     }
     Row(
         modifier

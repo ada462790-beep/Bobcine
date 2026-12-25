@@ -184,9 +184,10 @@ class BobcineViewModel(private val store: Serverliste) : ViewModel() {
     val server: List<GespeicherterServer> get() = controller.server
     val aktiverServer: GespeicherterServer? get() = controller.aktiverServer
 
-    /** Ob die App gerade über die Adresse von aussen spricht (Aussenweg). */
-    private val _ueberAussen = MutableStateFlow(false)
-    val ueberAussen: StateFlow<Boolean> = _ueberAussen.asStateFlow()
+    /** Über welchen Weg die App den Server gerade erreicht (Aussenweg):
+     *  false zu Hause, true von aussen, null gerade gar nicht. */
+    private val _ueberAussen = MutableStateFlow<Boolean?>(null)
+    val ueberAussen: StateFlow<Boolean?> = _ueberAussen.asStateFlow()
 
     /** Die Adresse, über die gerade gesprochen wird — ohne http://. */
     val aktiveAdresseKurz: String? get() = controller.aktiveAdresseKurz
@@ -203,7 +204,7 @@ class BobcineViewModel(private val store: Serverliste) : ViewModel() {
         netzArbeit = viewModelScope.launch {
             delay(1_500)
             withContext(Dispatchers.IO) { controller.netzGewechselt() }
-            _ueberAussen.value = controller.ueberAussen
+            _ueberAussen.value = controller.weg
         }
     }
     fun angemeldetBei(id: String): Boolean = controller.serverliste?.angemeldet(id) == true
@@ -246,7 +247,7 @@ class BobcineViewModel(private val store: Serverliste) : ViewModel() {
         viewModelScope.launch {
             _busy.value = true
             withContext(Dispatchers.IO) { block() }
-            _ueberAussen.value = controller.ueberAussen
+            _ueberAussen.value = controller.weg
             _stage.value = controller.stage
             _error.value = controller.lastError
             _neuerSchutz.value = controller.neuerSchutz

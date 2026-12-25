@@ -68,14 +68,18 @@ object Aussenweg {
 
     /** Den Client auf die Adresse zu Hause stellen — samt ihrem Fingerabdruck. */
     fun zuHause(client: ApiClient, s: GespeicherterServer) {
-        client.baseUrl = s.adresse
-        client.pinnen(s.fingerabdruck)
+        client.weg(s.adresse, s.fingerabdruck)
     }
 
     /**
      * Den Weg wählen und den Client darauf einstellen. Mit [aussenZuerst]
      * (es ging in dieser Sitzung zuletzt von aussen, und das Netz hat seither
      * nicht gewechselt) kommt die Adresse von aussen zuerst dran.
+     *
+     * Geprüft wird jeder Weg mit [ApiClient.helloUnter], ohne den Client
+     * umzustellen: Was sonst gerade läuft (Bilder, der Medienschlüssel),
+     * geht nie mit Token an eine Adresse, deren Kennung noch nicht stimmt.
+     * Umgestellt wird erst danach, Adresse und Prüfung in einem Zug.
      *
      * Antwortet keine, steht der Client wieder auf der Adresse zu Hause, und
      * der Fehler von dort kommt zurück — ausser unter der Adresse von aussen
@@ -96,14 +100,16 @@ object Aussenweg {
                 // Dann eben zu Hause — das Netz kann gewechselt haben.
             }
         }
-        zuHause(client, s)
         val daheim = try {
-            val h = client.hello(HALLO_FRIST)
+            val h = client.helloUnter(s.adresse, s.fingerabdruck, HALLO_FRIST)
             // Antwortet zu Hause ein anderer Server (ein fremdes WLAN mit
             // derselben Adresse), lieber von aussen, wenn es dort klappt.
             // Sonst gilt die Antwort zu Hause — auch für einen neu
             // aufgesetzten Server, dessen Kennung sich geändert hat.
-            if (h.kennung.isNullOrEmpty() || h.kennung == s.kennung || aussenZuerst) return Weg(h, false)
+            if (h.kennung.isNullOrEmpty() || h.kennung == s.kennung || aussenZuerst) {
+                zuHause(client, s)
+                return Weg(h, false)
+            }
             try {
                 return Weg(vonAussen(client, s, aussen), true)
             } catch (e: BobcineException) {
@@ -113,13 +119,17 @@ object Aussenweg {
         } catch (e: BobcineException.Zertifikat) {
             // Ein anderes Zertifikat zu Hause ist ein Grund zum Anhalten,
             // nicht zum Ausweichen.
+            zuHause(client, s)
             throw e
         } catch (e: BobcineException) {
             // Keine Antwort — oder eine, die nicht von Bobcine kommt (ein
             // anderes Gerät unter derselben Adresse in einem fremden Netz).
             e
         }
-        if (aussenZuerst) throw daheim
+        if (aussenZuerst) {
+            zuHause(client, s)
+            throw daheim
+        }
         return try {
             Weg(vonAussen(client, s, aussen), true)
         } catch (e: BobcineException.AndererServer) {
@@ -131,13 +141,12 @@ object Aussenweg {
 
     /**
      * /hello unter der Adresse von aussen: ohne Fingerabdruck und ohne
-     * Token. Nur wenn die Kennung stimmt, bleibt der Client dort.
+     * Token. Erst wenn die Kennung stimmt, wird der Client dorthin
+     * umgestellt; sonst steht er auf der Adresse zu Hause.
      */
     private fun vonAussen(client: ApiClient, s: GespeicherterServer, aussen: String): Hello {
-        client.baseUrl = aussen
-        client.pinnen(null)
         val h = try {
-            client.hello()
+            client.helloUnter(aussen, null)
         } catch (e: BobcineException) {
             zuHause(client, s)
             throw e
@@ -146,6 +155,7 @@ object Aussenweg {
             zuHause(client, s)
             throw BobcineException.AndererServer()
         }
+        client.weg(aussen, null)
         return h
     }
 }

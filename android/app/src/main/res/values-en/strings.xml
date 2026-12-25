@@ -349,4 +349,5 @@
     <string name="zu_hause_x">At home: %1$s</string>
     <string name="unterwegs_x">Away: %1$s</string>
     <string name="verbunden">connected</string>
+    <string name="angemeldet">signed in</string>
 </resources>

@@ -1046,7 +1046,7 @@ fun ProfileScreen(
             // Über welche Adresse die App gerade spricht — von aussen mit
             // dem Zusatz „Unterwegs".
             val ueberAussen by model.ueberAussen.collectAsStateWithLifecycle()
-            val weg = model.aktiveAdresseKurz?.let { if (ueberAussen) tx(R.string.unterwegs_x, it) else it }
+            val weg = model.aktiveAdresseKurz?.let { if (ueberAussen == true) tx(R.string.unterwegs_x, it) else it }
             ListItem(
                 headlineContent = { Text(tx(R.string.server_wechseln)) },
                 supportingContent = {

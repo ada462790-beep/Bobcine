@@ -298,4 +298,5 @@
     <string name="zu_hause_x">Zu Hause: %1$s</string>
     <string name="unterwegs_x">Unterwegs: %1$s</string>
     <string name="verbunden">verbunden</string>
+    <string name="angemeldet">angemeldet</string>
 </resources>

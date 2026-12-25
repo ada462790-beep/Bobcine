@@ -156,7 +156,8 @@ fun ServerListeScreen(model: BobcineViewModel, stand: Stage.ChoosingServer) {
 private fun ServerZeile(
     server: GespeicherterServer,
     aktiv: Boolean,
-    ueberAussen: Boolean,
+    // false zu Hause, true von aussen, null gerade nicht erreichbar.
+    ueberAussen: Boolean?,
     angemeldet: Boolean,
     enabled: Boolean,
     onClick: () -> Unit,
@@ -169,12 +170,12 @@ private fun ServerZeile(
     val aussen = server.adresseAussenKurz
     val zeile = buildList {
         add(if (aussen != null) tx(R.string.zu_hause_x, server.adresseKurz) else server.adresseKurz)
-        if (aussen != null && aktiv && !ueberAussen) add(tx(R.string.verbunden))
+        if (aussen != null && aktiv && ueberAussen == false) add(tx(R.string.verbunden))
         if (server.vonUnterwegs) add(tx(R.string.von_unterwegs))
-        if (angemeldet) add("angemeldet")
+        if (angemeldet) add(tx(R.string.angemeldet))
     }.joinToString(" · ")
     val zeileAussen = aussen?.let {
-        tx(R.string.unterwegs_x, it) + if (aktiv && ueberAussen) " · " + tx(R.string.verbunden) else ""
+        tx(R.string.unterwegs_x, it) + if (aktiv && ueberAussen == true) " · " + tx(R.string.verbunden) else ""
     }
 
     Surface(

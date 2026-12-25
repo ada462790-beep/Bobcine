@@ -259,7 +259,7 @@ class ZusammenSitzung(
             ticket = null
             if (t != null) {
                 try {
-                    val v = ZusammenVerbindung.oeffnen(client.zusammenAdresse(t), client.zertifikatPruefer)
+                    val v = client.zusammenZiel(t).let { (adresse, pruefer) -> ZusammenVerbindung.oeffnen(adresse, pruefer) }
                     verbindung = v
                     if (aus) { v.schliessen(); return }
                     versuche = 0

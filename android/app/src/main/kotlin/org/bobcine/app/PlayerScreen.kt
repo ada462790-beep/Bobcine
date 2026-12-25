@@ -253,6 +253,8 @@ private fun Wiedergabe(
     // Wann zuletzt nach einem 410 neu angesetzt wurde — damit ein Server,
     // der immer 410 sagt, nicht in eine Schleife führt.
     var zuletztNeuAngesetzt by remember { mutableStateOf(0L) }
+    // Wann zuletzt nach einem Netzwechsel neu angesetzt wurde.
+    var zuletztNetzNeu by remember { mutableStateOf(0L) }
     // Die MediaSession: Kopfhörertasten, Bild-im-Bild-Steuerung.
     var sitzung by remember { mutableStateOf<androidx.media3.session.MediaSession?>(null) }
     // Vorschaubilder fürs Spulen, und wo gerade gespult wird (null: gar nicht).
@@ -718,6 +720,30 @@ private fun Wiedergabe(
                             }
                             return
                         }
+                        // Netz weg mitten im Film (WLAN ↔ mobil): Die App
+                        // wählt dann gleich einen anderen Weg zum Server
+                        // (Aussenweg). Steht der Client danach auf einer
+                        // anderen Adresse, an derselben Stelle über die neue
+                        // weiter — einmal pro halbe Minute.
+                        val quelle = this@apply.currentMediaItem?.localConfiguration?.uri?.toString()
+                        if (netzAbgerissen(error) && quelle != null && quelle.startsWith("http") &&
+                            jetzt - zuletztNetzNeu > 30_000) {
+                            zuletztNetzNeu = jetzt
+                            val p = this@apply
+                            val stelle = p.currentPosition
+                            scope.launch {
+                                // Der neue Weg braucht einen Moment (das Netz,
+                                // dann /hello) — bis zu 15 Sekunden warten.
+                                var neu = false
+                                for (i in 0 until 30) {
+                                    if (!quelle.startsWith(model.client.baseUrl + "/")) { neu = true; break }
+                                    delay(500)
+                                }
+                                if (neu) laden(p, stelle)
+                                else fehler = tx(R.string.der_strom_ist_abgerissen_x, error.errorCodeName)
+                            }
+                            return
+                        }
                         fehler = tx(R.string.der_strom_ist_abgerissen_x, error.errorCodeName)
                     }
 
@@ -1172,6 +1198,15 @@ internal fun medienSchluesselAbgewiesen(error: androidx.media3.common.PlaybackEx
  * Ob der Abspieler an einer 403 gescheitert ist — meist ist dann die
  * Bildschirmzeit des Kinderprofils um; der Plan nennt den Grund.
  */
+/**
+ * Ob der Abspieler am Netz gescheitert ist (keine Verbindung, Zeit um) —
+ * nach einem Netzwechsel kann der Server über eine andere Adresse
+ * erreichbar sein.
+ */
+internal fun netzAbgerissen(error: androidx.media3.common.PlaybackException): Boolean =
+    error.errorCode == androidx.media3.common.PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED ||
+        error.errorCode == androidx.media3.common.PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT
+
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 internal fun zugriffAbgewiesen(error: androidx.media3.common.PlaybackException): Boolean =
     generateSequence<Throwable>(error) { it.cause }.any {
