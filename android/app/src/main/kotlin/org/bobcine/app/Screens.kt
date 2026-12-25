@@ -281,11 +281,17 @@ fun DetailScreen(
                modifier = Modifier.windowInsetsPadding(seitlich.only(WindowInsetsSides.Horizontal)),
                contentPadding = seitlich.only(WindowInsetsSides.Bottom).asPaddingValues()) {
         item {
-            Box {
+            // Die Höhe des Kopfbilds: am Telefon hochkant wie bisher 230 dp,
+            // auf dem Tablet 16:9 zur Breite — aber quer nie mehr als knapp
+            // die Hälfte des Bildschirms, sonst sah man am Telefon quer
+            // ausser dem Bild nichts.
+            val bildschirm = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp.dp
+            BoxWithConstraints {
+                val hoehe = maxOf(230.dp, maxWidth * 9f / 16f).coerceAtMost(bildschirm * 0.45f).coerceAtLeast(150.dp)
                 Artwork(
                     model.client.wideUrl(item),
                     item.title,
-                    Modifier.fillMaxWidth().height(230.dp),
+                    Modifier.fillMaxWidth().height(hoehe),
                     corner = 0.dp)
                 Box(Modifier.matchParentSize().background(Brush.verticalGradient(
                     listOf(Color(0x66050507), Color.Transparent, Bobcine.background))))
