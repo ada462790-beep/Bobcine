@@ -924,8 +924,13 @@ private fun LibraryScaffold(model: BobcineViewModel) {
     val inhalt: @Composable () -> Unit = {
         val suchen = { oeffnen(Ziel.Suche) }
         val neuigkeiten = { oeffnen(Ziel.Neuigkeiten) }
-        halter.SaveableStateProvider(tab.name) {
-        when (tab) {
+        // Beim Wechsel des Reiters kurz überblenden statt hart zu schneiden
+        // (Material: „fade through" für die untere Leiste). Jeder Reiter
+        // behält dabei seinen eigenen gemerkten Zustand.
+        androidx.compose.animation.Crossfade(targetState = tab,
+            animationSpec = androidx.compose.animation.core.tween(180), label = "reiter") { reiter ->
+        halter.SaveableStateProvider(reiter.name) {
+        when (reiter) {
             Tab.Home -> HomeScreen(model, heimListe, { oeffnen(serieVon(it)) }, suchen, ungelesen, neuigkeiten,
                 onReihe = { oeffnen(Ziel.ReiheOffen(it.id)) },
                 onReihen = { tab = Tab.Movies; reihenZeigen = true },
@@ -979,6 +984,7 @@ private fun LibraryScaffold(model: BobcineViewModel) {
                 onDownloads = { oeffnen(Ziel.Downloads) },
                 onDrittsoftware = { oeffnen(Ziel.Drittsoftware) },
             )
+        }
         }
         }
     }
