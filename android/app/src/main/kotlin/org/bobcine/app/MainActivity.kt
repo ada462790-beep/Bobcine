@@ -1289,10 +1289,16 @@ private fun HomeScreen(model: BobcineViewModel, liste: androidx.compose.foundati
 @Composable
 private fun Hero(model: BobcineViewModel, item: Item, quelle: String? = null,
                  onClick: () -> Unit, onAnsehen: () -> Unit) {
-    Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 22.dp)
+    // Die Höhe: 16:9 zur Breite — aber quer (Telefon oder Tablet) nie mehr
+    // als knapp zwei Drittel des Bildschirms, sonst füllte das Bild alles
+    // und die Reihen begannen erst nach dem Scrollen; und nie so flach, dass
+    // Name, Zeile und Knöpfe über den Bildrand hinausragen.
+    val bildschirm = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp.dp
+    BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 22.dp)
             .clickableRow(onClick)) {
+        val hoehe = (maxWidth * 9f / 16f).coerceAtMost(bildschirm * 0.62f).coerceAtLeast(220.dp)
         Artwork(model.client.wideUrl(item), item.title,
-                Modifier.fillMaxWidth().aspectRatio(16f / 9f))
+                Modifier.fillMaxWidth().height(hoehe))
         Box(Modifier.matchParentSize().clip(androidx.compose.foundation.shape.RoundedCornerShape(Bobcine.corner))
                 .background(androidx.compose.ui.graphics.Brush.verticalGradient(
                     listOf(Color.Transparent, Color(0xE6050507)))))
