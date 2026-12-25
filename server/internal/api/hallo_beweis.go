@@ -62,7 +62,10 @@ const beweisAdresseMax = 300
 
 // Bremse: von zu Hause je Absender, von unterwegs (alle mit derselben
 // Adresse, siehe quelle) eine gemeinsame, grosszügigere Grenze. Ein Gerät
-// braucht einen Beweis je Netzwechsel.
+// braucht einen Beweis je Netzwechsel. Ist die gemeinsame Grenze voll
+// (jemand flutet die Adresse von aussen), kommen bekannte Geräte trotzdem
+// durch, je Gerät mit der Grenze von zu Hause — sonst sperrte ein Fremder
+// mit zehn Anfragen je Sekunde alle Apps von unterwegs aus.
 const (
 	beweisFenster       = time.Minute
 	beweisJeFenster     = 30
@@ -122,7 +125,8 @@ func BeweisRechnen(schluessel []byte, nonce, kennung, adresse string) string {
 
 // halloBeweis: POST /api/v1/hello/beweis (ohne Anmeldung).
 func (s *Server) halloBeweis(w http.ResponseWriter, r *http.Request) {
-	if !beweisErlaubt(quelle(r), time.Now()) {
+	q := quelle(r)
+	if q != bremseAussen && !beweisErlaubt(q, time.Now()) {
 		fail(w, http.StatusTooManyRequests, wartetext(w, beweisFenster))
 		return
 	}
@@ -156,6 +160,17 @@ func (s *Server) halloBeweis(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		failErr(w, err)
 		return
+	}
+	if q == bremseAussen {
+		jetzt := time.Now()
+		frei := beweisErlaubt(bremseAussen, jetzt)
+		if !frei && gefunden {
+			frei = beweisErlaubt("geraet:"+in.Geraet, jetzt)
+		}
+		if !frei {
+			fail(w, http.StatusTooManyRequests, wartetext(w, beweisFenster))
+			return
+		}
 	}
 	if gefunden && s.eigeneBeweisAdresse(r, in.Adresse) {
 		schluessel = pruefwert[:]

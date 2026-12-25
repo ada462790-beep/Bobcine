@@ -194,6 +194,41 @@ func TestHalloBeweisBremse(t *testing.T) {
 	}
 }
 
+// Flutet ein Fremder die Adresse von aussen, bleibt die gemeinsame Grenze
+// für unbekannte Geräte zu — ein bekanntes Gerät bekommt seinen Beweis
+// trotzdem, je Gerät gebremst.
+func TestHalloBeweisFlutVonAussen(t *testing.T) {
+	t.Setenv("BOBCINE_HOSTS", "")
+	beweisTaktLeeren()
+	t.Cleanup(beweisTaktLeeren)
+	h := newHarness(t)
+	h.do("PUT", "/api/v1/admin/remote/adresse", `{"adresse":"kino.example.ch"}`, h.tok)
+	kennung := h.api.serverKennung(t.Context())
+	hd := h.api.Handler()
+	fremd := beweisBody(beweisNonce(t), "0011223344556677", "https://kino.example.ch")
+	for i := 0; i < beweisAussenFenster; i++ {
+		if code, _ := beweisFrage(hd, "kino.example.ch", "203.0.113.66:1", fremd); code != 200 {
+			t.Fatalf("Anfrage %d: %d", i, code)
+		}
+	}
+	if code, _ := beweisFrage(hd, "kino.example.ch", "198.51.100.7:1", fremd); code != http.StatusTooManyRequests {
+		t.Fatalf("unbekanntes Gerät nach der Flut: %d", code)
+	}
+	for i := 0; i < beweisJeFenster; i++ {
+		n := beweisNonce(t)
+		geraet, soll := beweisDerApp(h.tok, n, kennung, "https://kino.example.ch")
+		code, ist := beweisFrage(hd, "kino.example.ch", "203.0.113.9:1", beweisBody(n, geraet, "https://kino.example.ch"))
+		if code != 200 || ist != soll {
+			t.Fatalf("bekanntes Gerät während der Flut, Anfrage %d: %d", i, code)
+		}
+	}
+	n := beweisNonce(t)
+	geraet, _ := beweisDerApp(h.tok, n, kennung, "https://kino.example.ch")
+	if code, _ := beweisFrage(hd, "kino.example.ch", "203.0.113.9:1", beweisBody(n, geraet, "https://kino.example.ch")); code != http.StatusTooManyRequests {
+		t.Fatalf("bekanntes Gerät ohne eigene Grenze: %d", code)
+	}
+}
+
 // Viele gleichzeitig: keine Wettläufe in der Bremse (go test -race).
 func TestHalloBeweisGleichzeitig(t *testing.T) {
 	beweisTaktLeeren()
