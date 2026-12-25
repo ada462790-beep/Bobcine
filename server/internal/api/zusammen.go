@@ -514,6 +514,64 @@ func (z *zusammenStelle) alleBeenden(grund string) {
 	}
 }
 
+// abmelden nimmt ein Konto aus allen Sitzungen, soweit seine Geräte nicht
+// mehr angemeldet sind (gilt(gerät) == false; nil: keines mehr, das Konto
+// ist gelöscht). Der WebSocket hängt an einem Einmal-Ticket, nicht am
+// Token — ohne das hörte ein abgemeldetes Gerät oder ein gelöschtes Konto
+// weiter mit, was die Sitzung schaut, und könnte sie steuern. Ist der
+// Gastgeber betroffen, endet die Sitzung für alle.
+func (z *zusammenStelle) abmelden(konto string, gilt func(geraet string) bool) {
+	if konto == "" {
+		return
+	}
+	weg := func(geraet string) bool { return gilt == nil || !gilt(geraet) }
+	z.bereit()
+	z.mu.Lock()
+	defer z.mu.Unlock()
+	for _, sz := range z.sitzungen {
+		if sz.beendet {
+			continue
+		}
+		if sz.gastKonto == konto && weg(sz.gastGeraet) {
+			z.beenden(sz, "gastgeber")
+			continue
+		}
+		geaendert := false
+		for m := range sz.mitglieder {
+			k, geraet, _ := strings.Cut(m, "|")
+			if k == konto && weg(geraet) {
+				z.entfernen(sz, k, geraet, "abgemeldet")
+				geaendert = true
+			}
+		}
+		// Auch Verbindungen, deren Mitgliedschaft schon weg ist.
+		for t := range sz.verbunden {
+			if t.konto == konto && weg(t.geraet) {
+				z.entfernen(sz, t.konto, t.geraet, "abgemeldet")
+				geaendert = true
+			}
+		}
+		if geaendert {
+			z.teilnehmerMelden(sz)
+			z.pruefen(sz)
+		}
+	}
+}
+
+// zusammenNachAbmelden: nach dem Abmelden von Geräten oder dem Löschen
+// eines Kontos alle Sitzungsplätze räumen, deren Gerät es nicht mehr gibt.
+func (s *Server) zusammenNachAbmelden(ctx context.Context, konto string) {
+	geraete, err := s.st.Devices(ctx, konto)
+	if err != nil {
+		return
+	}
+	angemeldet := make(map[string]bool, len(geraete))
+	for i := range geraete {
+		angemeldet[geraetKennung(&geraete[i])] = true
+	}
+	s.zusammen.abmelden(konto, func(g string) bool { return angemeldet[g] })
+}
+
 // ---------------------------------------------------------------- Handler
 
 func (s *Server) zusammenAn(ctx context.Context) bool {

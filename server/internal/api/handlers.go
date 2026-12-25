@@ -576,6 +576,7 @@ func (s *Server) geraetAbmelden(w http.ResponseWriter, r *http.Request) {
 		failErr(w, err)
 		return
 	}
+	s.zusammenNachAbmelden(r.Context(), accountOf(r).ID)
 	w.WriteHeader(http.StatusNoContent)
 }
 
@@ -584,6 +585,7 @@ func (s *Server) signOutEverywhere(w http.ResponseWriter, r *http.Request) {
 		failErr(w, err)
 		return
 	}
+	s.zusammenNachAbmelden(r.Context(), accountOf(r).ID)
 	ok(w, map[string]string{"status": "abgemeldet"})
 }
 
@@ -2554,6 +2556,7 @@ func (s *Server) meinGeraetAbmelden(w http.ResponseWriter, r *http.Request) {
 			failErr(w, err)
 			return
 		}
+		s.zusammenNachAbmelden(r.Context(), accountOf(r).ID)
 	}
 	w.WriteHeader(http.StatusNoContent)
 }

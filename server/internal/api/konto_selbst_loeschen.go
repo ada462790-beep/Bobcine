@@ -68,6 +68,8 @@ func (s *Server) kontoLoeschen(ctx context.Context, id string) error {
 	if err := os.Remove(s.avatarPfad(id)); err != nil && !errors.Is(err, os.ErrNotExist) && s.log != nil {
 		s.log.Warn("Profilbild liess sich nicht löschen", "err", err)
 	}
+	// Vorbereitete Downloads: abbrechen, Dateien weg.
+	s.dlKontoEntfernen(id)
 	// Weg heisst weg: auch aus der WAL-Datei und den Sicherungen.
 	s.privatesAusschreiben(id)
 	// Was noch läuft, endet nach einer Weile (siehe spaeterBeenden).

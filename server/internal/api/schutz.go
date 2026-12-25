@@ -108,6 +108,7 @@ func (s *Server) meineSperre(w http.ResponseWriter, r *http.Request) {
 			failErr(w, err)
 			return
 		}
+		s.zusammenNachAbmelden(r.Context(), acc.ID)
 	}
 	w.WriteHeader(http.StatusNoContent)
 }
@@ -195,12 +196,17 @@ var beendenVerzug = func() time.Duration {
 // nicht im selben Augenblick, in dem die Verwaltung den Schutz
 // zurücksetzt. Sonst wäre das ein Weg zu prüfen, ob jemand gerade schaut.
 func (s *Server) spaeterBeenden(kontoID string) {
+	ende := func() {
+		s.live.EndeKonto(kontoID)
+		// Auch „Gemeinsam schauen": der WebSocket hängt nicht am Token.
+		s.zusammenNachAbmelden(context.Background(), kontoID)
+	}
 	v := beendenVerzug()
 	if v <= 0 {
-		s.live.EndeKonto(kontoID)
+		ende()
 		return
 	}
-	time.AfterFunc(v, func() { s.live.EndeKonto(kontoID) })
+	time.AfterFunc(v, ende)
 }
 
 // einmalCode: sechs zufällige Ziffern.

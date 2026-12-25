@@ -1021,6 +1021,32 @@ func (s *Server) dlLoeschen(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
+// dlKontoEntfernen: alle Aufträge eines Kontos abbrechen und ihre Dateien
+// wegräumen — wenn das Konto gelöscht wird. Sonst wandelte die Nacht noch
+// für ein Konto um, das es nicht mehr gibt, und fertige Dateien lägen bis
+// zu ihrer Frist im Datenordner.
+func (s *Server) dlKontoEntfernen(konto string) {
+	v := s.dlv()
+	v.mu.Lock()
+	n := 0
+	for id, a := range v.nach {
+		if a.Konto != konto {
+			continue
+		}
+		delete(v.nach, id)
+		n++
+		if a.abbrechen != nil && a.zustand == dlLaeuft {
+			a.abbrechen() // dlBeendet räumt die halbe Datei weg
+		} else if a.pfad != "" {
+			_ = os.Remove(a.pfad)
+		}
+	}
+	v.mu.Unlock()
+	if n > 0 {
+		s.dlPlanen()
+	}
+}
+
 // dlDatei: GET /stream/{fileId}/vorbereitet/{auftrag} — die fertige Datei.
 // Anmeldung wie bei den Strömen (Kopfzeile oder Medienschlüssel).
 func (s *Server) dlDatei(w http.ResponseWriter, r *http.Request) {
