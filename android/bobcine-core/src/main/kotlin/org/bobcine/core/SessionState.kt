@@ -180,11 +180,13 @@ class SessionController(
     }
 
     /** Den Client auf den gewählten Server einstellen — mit dessen Token. */
-    private fun anDenAktiven() {
+    private fun anDenAktiven() = synchronized(wegSperre) {
         // Erst das alte Token weg, dann Adresse und Prüfung in einem Zug,
         // dann das neue Token: Sonst konnte eine Anfrage, die gerade
         // losgeht (ein Bild, der Medienschlüssel), das Token des bisherigen
-        // Servers an den neuen schicken.
+        // Servers an den neuen schicken. Unter der Sperre der Wegwahl: Eine
+        // Wahl für den bisherigen Server, die noch läuft, stellt den Client
+        // danach nicht mehr dorthin zurück.
         client.token = null
         client.weg(store.serverUrl ?: "", store.fingerabdruck)
         client.token = store.token
@@ -292,8 +294,13 @@ class SessionController(
     fun verbinden(id: String) {
         val liste = serverliste ?: return
         lastError = null
-        if (liste.waehlen(id) == null) { serverWahl(); return }
-        anDenAktiven()
+        // Wählen und umstellen in einem Zug unter der Sperre der Wegwahl:
+        // Sonst wählte ein Netzwechsel dazwischen schon den Weg zum neuen
+        // Server, während der Client noch das Token des alten trägt.
+        synchronized(wegSperre) {
+            if (liste.waehlen(id) == null) { serverWahl(); return }
+            anDenAktiven()
+        }
         connect()
         val s = stage
         if (s is Stage.NeedsServer) stage = Stage.ChoosingServer(server, id, s.message)
@@ -353,23 +360,30 @@ class SessionController(
         val bekannt = liste?.findeAdresse(url)
         val pin = if (liste != null) fingerabdruck ?: bekannt?.fingerabdruck
                   else fingerabdruck ?: store.fingerabdruck
-        // Das Token eines anderen Servers hat bei diesem nichts verloren —
-        // auch nicht in einer Anfrage, die gerade noch losgeht. Darum zuerst.
-        client.token = null
-        client.weg(url, pin)
         try {
-            val hello = client.hello()
-            if (liste != null) {
-                val eintrag = liste.merken(url, pin, Serverliste.standardName(url, hello))
-                vonZuHause(eintrag.id, hello)
-                ueberAussen = false
-                erreicht = true
-                zuletztAussen = null
-                // Kennt die App diesen Server schon, gilt sein Token weiter.
-                client.token = store.token
-                    } else {
-                store.serverUrl = url
-                store.fingerabdruck = pin
+            // Unter der Sperre der Wegwahl: ein Netzwechsel, der gerade noch
+            // den Weg zum bisherigen Server wählt, stellt den Client nicht
+            // mitten hierin wieder um.
+            val hello = synchronized(wegSperre) {
+                // Das Token eines anderen Servers hat bei diesem nichts
+                // verloren — auch nicht in einer Anfrage, die gerade noch
+                // losgeht. Darum zuerst.
+                client.token = null
+                client.weg(url, pin)
+                val h = client.hello()
+                if (liste != null) {
+                    val eintrag = liste.merken(url, pin, Serverliste.standardName(url, h))
+                    vonZuHause(eintrag.id, h)
+                    ueberAussen = false
+                    erreicht = true
+                    zuletztAussen = null
+                    // Kennt die App diesen Server schon, gilt sein Token weiter.
+                    client.token = store.token
+                } else {
+                    store.serverUrl = url
+                    store.fingerabdruck = pin
+                }
+                h
             }
             serverVersion = hello.version
             hasFfmpeg = hello.ffmpeg
