@@ -305,7 +305,8 @@ fun DetailScreen(
         }
 
         item {
-            Column(Modifier.padding(16.dp)) {
+            // Auf dem Tablet nicht über die ganze Breite: Zeilen von 1200 dp liest niemand gern.
+            Column(Modifier.widthIn(max = 900.dp).padding(16.dp)) {
                 // Eine Folge sagt, zu welcher Serie sie gehört — ein Tipp darauf
                 // führt zur Serie mit allen Staffeln.
                 if (item.kind == "episode") {
