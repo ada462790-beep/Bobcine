@@ -47,9 +47,7 @@ func TestZusammenEndetNachAbmelden(t *testing.T) {
 	if ma.lesen() != nil {
 		t.Fatal("die Verbindung blieb nach dem Abmelden offen")
 	}
-	if m := gast.warten("teilnehmer"); len(m.Teilnehmer) != 1 {
-		t.Fatalf("Teilnehmer nach dem Abmelden: %+v", m.Teilnehmer)
-	}
+	gast.teilnehmerErwarten(1)
 
 	// Der Gastgeber meldet dieses Gerät ab: Die Sitzung endet für alle.
 	if resp, _ := h.do("DELETE", "/api/v1/me/device", "", h.tok); resp.StatusCode != http.StatusNoContent {
@@ -85,9 +83,7 @@ func TestZusammenEndetNachKontoLoeschen(t *testing.T) {
 	if m := ma.warten("ende"); m.Grund != "abgemeldet" {
 		t.Fatalf("Grund: %+v", m)
 	}
-	if m := gast.warten("teilnehmer"); len(m.Teilnehmer) != 1 {
-		t.Fatalf("Teilnehmer nach dem Löschen: %+v", m.Teilnehmer)
-	}
+	gast.teilnehmerErwarten(1)
 }
 
 // Ein gelöschtes Konto hinterlässt keine vorbereiteten Downloads: Laufende
@@ -321,5 +317,17 @@ func TestVorbereiteterDownloadMitNeuerTagesgrenze(t *testing.T) {
 	resp, raw2 := h.do("GET", an.Adresse, "", k.tok)
 	if code, _ := fehlerCode(raw2); resp.StatusCode != http.StatusForbidden || code != "bildschirmzeit" {
 		t.Fatalf("Abholen mit neuer Tagesgrenze: %d %s", resp.StatusCode, raw2)
+	}
+}
+
+// teilnehmerErwarten liest, bis eine Liste mit n Teilnehmern kommt —
+// ältere Listen (vom Beitreten) können noch in der Leitung stehen.
+func (c *wsTestClient) teilnehmerErwarten(n int) {
+	c.t.Helper()
+	for {
+		m := c.warten("teilnehmer")
+		if len(m.Teilnehmer) == n {
+			return
+		}
 	}
 }
