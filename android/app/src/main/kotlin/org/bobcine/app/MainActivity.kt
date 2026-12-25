@@ -1299,7 +1299,7 @@ private fun Hero(model: BobcineViewModel, item: Item, quelle: String? = null,
     // als knapp zwei Drittel des Bildschirms, sonst füllte das Bild alles
     // und die Reihen begannen erst nach dem Scrollen; und nie so flach, dass
     // Name, Zeile und Knöpfe über den Bildrand hinausragen.
-    val bildschirm = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp.dp
+    val bildschirm = fensterHoehe()
     BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 22.dp)
             .clickableRow(onClick)) {
         val hoehe = (maxWidth * 9f / 16f).coerceAtMost(bildschirm * 0.62f).coerceAtLeast(220.dp)

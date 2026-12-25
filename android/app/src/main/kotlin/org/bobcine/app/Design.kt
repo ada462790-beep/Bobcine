@@ -463,6 +463,21 @@ fun AktionsKnopf(
     }
 }
 
+/**
+ * Wie hoch das Fenster gerade ist, in dp — aus der tatsächlichen Fläche
+ * des Fensters (dreht mit, Splitscreen inklusive), nicht aus
+ * Configuration.screenHeightDp: das kam nach dem Drehen im Simulator noch
+ * mit dem Wert vom Hochformat an, und das Kopfbild füllte quer den ganzen
+ * Bildschirm.
+ */
+@Composable
+fun fensterHoehe(): androidx.compose.ui.unit.Dp {
+    val px = androidx.compose.ui.platform.LocalWindowInfo.current.containerSize.height
+    // Vor dem ersten Messen ist die Fläche noch 0 — dann die Angabe des Systems.
+    if (px <= 0) return androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp.dp
+    return with(androidx.compose.ui.platform.LocalDensity.current) { px.toDp() }
+}
+
 /** Bildschirmleser: ausführliche Beschreibung, und ob die Aktion „an" ist. */
 private fun Modifier.aktionsSemantik(beschreibung: String, aktiv: Boolean): Modifier =
     this.then(Modifier.semantics(mergeDescendants = true) {

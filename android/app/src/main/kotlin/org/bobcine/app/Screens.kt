@@ -283,7 +283,7 @@ fun DetailScreen(
             // auf dem Tablet 16:9 zur Breite — aber quer nie mehr als knapp
             // die Hälfte des Bildschirms, sonst sah man am Telefon quer
             // ausser dem Bild nichts.
-            val bildschirm = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp.dp
+            val bildschirm = fensterHoehe()
             BoxWithConstraints {
                 val hoehe = maxOf(230.dp, maxWidth * 9f / 16f).coerceAtMost(bildschirm * 0.45f).coerceAtLeast(150.dp)
                 Artwork(
