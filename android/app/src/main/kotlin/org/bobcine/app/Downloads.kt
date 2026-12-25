@@ -425,6 +425,12 @@ fun DownloadKnopf(model: BobcineViewModel, item: Item, onZuDenDownloads: () -> U
         if (info?.vorbereiten == true && datei.stufen.size > 1) qualitaetFuer = datei else starten(datei)
     }
 
+    // Ein Download desselben Titels von einem anderen Profil (oder Server)
+    // auf diesem Gerät: nicht als den eigenen zeigen — „Heruntergeladen"
+    // führte sonst zu einer Liste, in der er fehlt, und ein neuer Download
+    // überschriebe den des anderen. Dann eben kein Knopf.
+    val fremd = eintrag?.let { it.kontoId != model.me?.account?.id || it.serverId != model.aktiverServer?.id } == true
+    if (fremd) return
     val e = eintrag
     val i = info
     if (alsSymbol) when {
