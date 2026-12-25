@@ -14,13 +14,33 @@ package main
 //
 // Die Reihenfolge: zuerst die Adresse zu Hause, mit kurzer Frist. Antwortet
 // sie nicht, die von aussen — aber nur, wenn /hello dort dieselbe Kennung
-// nennt. Die Web-App hält ihr Token je Ursprung selbst; unter der Adresse
-// von aussen meldet man sich darum einmal neu an. Ohne Adresse von aussen
+// nennt UND der Server dort beweist, dass er das Token dieses Geräts kennt
+// (beweisen, POST /hello/beweis). Die Kennung allein ist öffentlich: Wer zu
+// Hause ein falsches /hello unterschiebt, könnte sonst eine eigene Adresse
+// mit der echten Kennung eintragen lassen, und das Fenster hielte sie für
+// den Server — samt Brücke, und die Anmeldung dort ginge an ihn.
+//
+// Den Schlüssel für den Beweis (SHA-256 über das Token, wie der Server ihn
+// speichert) meldet bruecke.js aus der Web-App des Servers (BeweisMerken).
+// Fehlt er (nie angemeldet, abgemeldet), geht es nicht nach aussen.
+//
+// Die Web-App hält ihr Token je Ursprung selbst; unter der Adresse von
+// aussen meldet man sich darum einmal neu an. Ohne Adresse von aussen
 // (ältere Server, nichts eingetragen) bleibt alles wie bisher.
 
 import (
+	"bytes"
 	"context"
+	"crypto/hmac"
+	"crypto/rand"
+	"crypto/sha256"
+	"encoding/base64"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"io"
 	"log"
+	"net/http"
 	"net/url"
 	"strings"
 	"time"
@@ -33,6 +53,14 @@ const halloFristHeim = 2500 * time.Millisecond
 // fehlerAndererServer: Unter der Adresse von aussen antwortet ein anderer
 // Server (die Kennung passt nicht). Die eingebaute Seite sagt es.
 const fehlerAndererServer = "anderer_server"
+
+// fehlerServerZuAlt: Der Server von aussen kennt den Beweis nicht (älter
+// als die App). Die Kennung allein reicht nicht.
+const fehlerServerZuAlt = "server_zu_alt"
+
+// fehlerBeweisFehlt: Für diesen Server gibt es noch keinen Schlüssel —
+// die Web-App war hier noch nie angemeldet (oder ist abgemeldet).
+const fehlerBeweisFehlt = "beweis_fehlt"
 
 // aussenSaubern: was der Server als „adresseAussen" nennt, in Normalform —
 // oder leer. Nur http und https, ein Name, kein Benutzer, kein Pfad.
@@ -102,6 +130,9 @@ func (a *App) wegWaehlen(ctx context.Context, s Server) (adresse string, aussen 
 	if weg == "" {
 		return s.Adresse, false, ""
 	}
+	// Jede Wahl prüft neu: Ein Beweis gilt nur bis zur nächsten (etwa
+	// nach einem Netzwechsel, wenn das Laden zu Hause abbricht).
+	a.liste.aussenVergessen(s.ID)
 	if g, err := halloMitFrist(ctx, a.http, s.Adresse, halloFristHeim); err == nil {
 		if err := a.liste.VomServer(s.ID, g); err != nil {
 			log.Printf("Serverliste nicht gespeichert: %v", err)
@@ -115,12 +146,158 @@ func (a *App) wegWaehlen(ctx context.Context, s Server) (adresse string, aussen 
 	if g.Kennung == "" || g.Kennung != s.Kennung {
 		return s.Adresse, false, fehlerAndererServer
 	}
+	schluessel := a.liste.beweisSchluessel(s.ID)
+	if schluessel == nil {
+		return s.Adresse, false, fehlerBeweisFehlt
+	}
+	switch err := beweisen(ctx, a.http, weg, schluessel, s.Kennung); {
+	case err == nil:
+	case errors.Is(err, errBeweisZuAlt):
+		return s.Adresse, false, fehlerServerZuAlt
+	case errors.Is(err, errBeweisFalsch):
+		return s.Adresse, false, fehlerAndererServer
+	default:
+		// Keine Antwort: wie ein Server, der nicht erreichbar ist.
+		return s.Adresse, false, ""
+	}
 	a.liste.aussenGeprueft(s, weg)
 	return weg, true, ""
 }
 
+// ---------------------------------------------------------------- Beweis
+
+const beweisPraefix = "bobcine-beweis-v1|"
+
+var (
+	errBeweisZuAlt  = errors.New("server kennt den beweis nicht")
+	errBeweisFalsch = errors.New("beweis passt nicht")
+)
+
+// beweisSchluesselAus: SHA-256 über das Token — was der Server statt des
+// Tokens speichert und als Schlüssel des Beweises nimmt.
+func beweisSchluesselAus(token string) []byte {
+	sum := sha256.Sum256([]byte(token))
+	return sum[:]
+}
+
+// beweisGeraet: Unter diesem Namen findet der Server das Token — die
+// ersten 8 Byte von SHA-256 über den Schlüssel, als Hex.
+func beweisGeraet(schluessel []byte) string {
+	sum := sha256.Sum256(schluessel)
+	return hex.EncodeToString(sum[:8])
+}
+
+// beweisRechnen: der Beweis, wie der Server ihn rechnet
+// (server/internal/api/hallo_beweis.go).
+func beweisRechnen(schluessel []byte, nonce, kennung, adresse string) string {
+	m := hmac.New(sha256.New, schluessel)
+	m.Write([]byte(beweisPraefix + nonce + "|" + kennung + "|" + adresse))
+	return base64.RawURLEncoding.EncodeToString(m.Sum(nil))
+}
+
+// beweisen fragt den Server unter adresse nach dem Beweis, dass er den
+// Schlüssel kennt: eine frische Zufallszahl hin, der HMAC zurück,
+// verglichen in konstanter Zeit. Ohne Token — das kennt die App hier gar
+// nicht. errBeweisZuAlt bei 404, errBeweisFalsch, wenn er nicht passt.
+func beweisen(ctx context.Context, client *http.Client, adresse string, schluessel []byte, kennung string) error {
+	ctx, cancel := context.WithTimeout(ctx, 6*time.Second)
+	defer cancel()
+	zufall := make([]byte, 32)
+	if _, err := rand.Read(zufall); err != nil {
+		return err
+	}
+	nonce := base64.RawURLEncoding.EncodeToString(zufall)
+	adresse = strings.TrimRight(adresse, "/")
+	rumpf, _ := json.Marshal(map[string]string{"nonce": nonce, "geraet": beweisGeraet(schluessel), "adresse": adresse})
+	req, err := http.NewRequestWithContext(ctx, "POST", adresse+"/api/v1/hello/beweis", bytes.NewReader(rumpf))
+	if err != nil {
+		return errBeweisFalsch
+	}
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Accept", "application/json")
+	req.Header.Set("User-Agent", "BobcineDesktop/"+version)
+	resp, err := client.Do(req)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode == http.StatusNotFound {
+		return errBeweisZuAlt
+	}
+	if resp.StatusCode != http.StatusOK {
+		return errBeweisFalsch
+	}
+	var a struct {
+		Beweis string `json:"beweis"`
+	}
+	if err := json.NewDecoder(io.LimitReader(resp.Body, 4<<10)).Decode(&a); err != nil {
+		return errBeweisFalsch
+	}
+	if !hmac.Equal([]byte(a.Beweis), []byte(beweisRechnen(schluessel, nonce, kennung, adresse))) {
+		return errBeweisFalsch
+	}
+	return nil
+}
+
+// BeweisMerken: bruecke.js meldet das Token der Web-App eines gemerkten
+// Servers. Gemerkt wird nur der Schlüssel daraus (beweisSchluesselAus),
+// nie das Token. Leer (abgemeldet) vergisst ihn — aber nur zu Hause: Unter
+// der Adresse von aussen hat die Web-App ihr eigenes Token, und dort
+// abgemeldet zu sein, heisst nichts für das zu Hause.
+func (a *App) BeweisMerken(quelle, token string) {
+	u, err := url.Parse(quelle)
+	if err != nil || eingebaut(quelle) {
+		return
+	}
+	s, ok := a.liste.Gehoert(u)
+	if !ok {
+		return
+	}
+	if token == "" {
+		if gleicherUrsprung(s.Adresse, u) {
+			a.liste.beweisSetzen(s.ID, "")
+		}
+		return
+	}
+	if !tokenMuster.MatchString(token) {
+		return
+	}
+	a.liste.beweisSetzen(s.ID, hex.EncodeToString(beweisSchluesselAus(token)))
+}
+
+// beweisSetzen speichert den Schlüssel (hex) eines Servers, leer: vergessen.
+func (l *Serverliste) beweisSetzen(id, schluessel string) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if l.Beweis[id] == schluessel {
+		return
+	}
+	if schluessel == "" {
+		delete(l.Beweis, id)
+	} else {
+		if l.Beweis == nil {
+			l.Beweis = map[string]string{}
+		}
+		l.Beweis[id] = schluessel
+	}
+	if err := l.speichern(); err != nil {
+		log.Printf("Serverliste nicht gespeichert: %v", err)
+	}
+}
+
+// beweisSchluessel: der gemerkte Schlüssel eines Servers, nil ohne.
+func (l *Serverliste) beweisSchluessel(id string) []byte {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	b, err := hex.DecodeString(l.Beweis[id])
+	if err != nil || len(b) != sha256.Size {
+		return nil
+	}
+	return b
+}
+
 // aussenGeprueft merkt für diese Sitzung, dass unter weg derselbe Server
-// antwortet (gleiche Kennung) — ab jetzt gehört der Ursprung zu ihm
+// antwortet (gleiche Kennung, Beweis erbracht) — ab jetzt gehört der Ursprung zu ihm
 // (Serverliste.Gehoert). Nur, wenn die Liste ihn noch genau so kennt.
 func (l *Serverliste) aussenGeprueft(s Server, weg string) {
 	l.mu.Lock()
@@ -134,6 +311,14 @@ func (l *Serverliste) aussenGeprueft(s Server, weg string) {
 			return
 		}
 	}
+}
+
+// aussenVergessen: Die Adresse von aussen gehört nicht mehr ungeprüft zum
+// Server — bis zum nächsten Beweis.
+func (l *Serverliste) aussenVergessen(id string) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	delete(l.geprueft, id)
 }
 
 // zielFuer: die Adresse, die das Fenster für diesen Server lädt — oder

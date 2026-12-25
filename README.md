@@ -1560,6 +1560,24 @@ Was die Adresse bewirkt:
   Ihr Token schicken sie dort erst, wenn `kennung` in `/hello` dieselbe ist
   wie zu Hause. Nach einem Netzwechsel (WLAN ↔ mobil) kommt zuerst wieder
   das Heimnetz dran.
+- **Doppelt geschützt.** Die Kennung allein ist öffentlich — wer zu Hause
+  ein falsches `/hello` unterschiebt, könnte eine eigene Adresse mit der
+  echten Kennung eintragen lassen. Darum muss der Server unter der Adresse
+  von aussen zusätzlich beweisen, dass er das Token des Geräts kennt:
+  `POST /api/v1/hello/beweis` mit einer frischen Zufallszahl, Antwort ein
+  HMAC-SHA256 mit SHA-256(Token) als Schlüssel (den speichert der Server
+  ohnehin statt des Tokens) über Zufallszahl, Kennung und die Adresse, die
+  die App anspricht. Das Token selbst geht dabei nicht über die Leitung.
+  Den Beweis rechnet der Server nur für seine eigene Adresse von aussen
+  (und zu Hause für Adressen im Heimnetz) — eine falsche Adresse, die die
+  Frage einfach an den echten Server weiterreicht, bekommt keinen
+  passenden. Für unbekannte Geräte antwortet er gleich aussehend mit einem
+  Zufallsschlüssel. Ohne Token (nicht angemeldet) wechseln die Apps nicht
+  nach aussen; ein Server ohne den Beweis (älter) bekommt dort kein Token.
+  Windows merkt sich dafür nur SHA-256 des Tokens der Web-App. Was bleibt:
+  Wer den Namen der eigenen Adresse übernimmt (DNS) und Anfragen laufend
+  an den echten Server durchreicht, ist davon nicht aufzuhalten — dagegen
+  hilft nur ein Name, den niemand sonst kontrolliert.
 
 An der Einordnung ändert die Adresse **nichts**: Eine Anfrage über den
 eigenen Namen ist nicht „zu Hause", nur weil der Name bekannt ist. Es gilt

@@ -3173,6 +3173,34 @@
         }
       }
     },
+    "Server zu alt für den Wechsel nach unterwegs — Bobcine auf dem Server aktualisieren." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Server zu alt für den Wechsel nach unterwegs — Bobcine auf dem Server aktualisieren."
+          }
+        },
+        "de-AT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Server zu alt für den Wechsel nach unterwegs — Bobcine auf dem Server aktualisieren."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The server is too old to switch to your away-from-home address — update Bobcine on the server."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The server is too old to switch to your away-from-home address — update Bobcine on the server."
+          }
+        }
+      }
+    },
     "Untertitel" : {
       "localizations" : {
         "de" : {

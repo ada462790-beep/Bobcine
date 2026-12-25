@@ -222,6 +222,23 @@ What it does:
   with the relay's pinned one. They only send their token there once
   `kennung` in `/hello` matches the one seen at home. After a network
   change (Wi-Fi ↔ mobile) the home address comes first again.
+- **Double protection.** The identifier alone is public — someone who
+  forges `/hello` at home could plant their own address that shows the
+  real identifier. So the server at the outside address must also prove
+  that it knows the device's token: `POST /api/v1/hello/beweis` with a
+  fresh random nonce; the answer is an HMAC-SHA256 keyed with
+  SHA-256(token) (which the server stores instead of the token anyway)
+  over nonce, identifier and the address the app is talking to. The token
+  itself never crosses the network for this. The server only computes the
+  proof for its own outside address (and, at home, for home-network
+  addresses), so a fake address that just forwards the question to the
+  real server gets no matching answer. Unknown devices get an answer of
+  the same shape with a random key. Apps that aren't signed in don't
+  switch to the outside address; a server without the proof (older) gets
+  no token there. Windows keeps only SHA-256 of the web app's token for
+  this. What remains: someone who takes over the name of your outside
+  address (DNS) and keeps relaying requests to the real server isn't
+  stopped by this — only a name nobody else controls helps there.
 
 It changes **nothing** about home vs. away: a request through your own
 name doesn't count as home because the name is known. Requests via a proxy

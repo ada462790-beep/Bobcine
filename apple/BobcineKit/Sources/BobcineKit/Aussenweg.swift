@@ -4,6 +4,7 @@
 // Proprietär – siehe LICENSE.
 // SPDX-License-Identifier: LicenseRef-Bobcine-Proprietary
 
+import CryptoKit
 import Foundation
 
 /// Zwei Wege zum selben Server: die Adresse im Heimnetz (oder über den
@@ -19,7 +20,16 @@ import Foundation
 ///    der Adresse von aussen gilt die gewöhnliche Prüfung des Systems
 ///    (Let's Encrypt über die Synology) — nie der des Vermittlers.
 ///  - Das Token geht erst dorthin, wenn /hello dort dieselbe Kennung nennt
-///    wie zu Hause. /hello selbst geht immer ohne Token.
+///    wie zu Hause UND der Server dort bewiesen hat, dass er das Token
+///    kennt (`beweisen`, POST /hello/beweis). Die Kennung allein ist
+///    öffentlich — wer zu Hause ein falsches /hello unterschiebt, könnte
+///    sonst eine eigene Adresse mit der echten Kennung eintragen lassen.
+///    /hello und der Beweis gehen immer ohne Token.
+///  - Ohne Token (nicht angemeldet) gibt es keinen Beweis — und darum auch
+///    keinen Wechsel nach aussen: PIN, Passwort und Anmeldecodes gingen
+///    sonst ungeprüft dorthin.
+///  - Ein Server ohne den Beweis (404, zu alt) bekommt kein Token von
+///    aussen (`BobcineError.serverZuAlt`), auch wenn die Kennung stimmt.
 ///  - Eine http://-Adresse nimmt die App nur, weil der Server sie genannt
 ///    hat — die Verwaltung warnt den Besitzer davor deutlich.
 ///  - Ohne Adresse von aussen (ältere Server, nichts eingetragen) bleibt
@@ -88,10 +98,17 @@ public enum Aussenweg {
     ///
     /// Antwortet keine, steht der Client auf der Adresse zu Hause, und der
     /// Fehler von dort kommt zurück — ausser unter der Adresse von aussen
-    /// antwortet ein anderer Server (`BobcineError.andererServer`).
+    /// antwortet ein anderer Server (`BobcineError.andererServer`) oder
+    /// einer ohne Beweis (`BobcineError.serverZuAlt`).
+    ///
+    /// `token`: das Token, das danach mitgeht (Vorgabe: das des Clients) —
+    /// für den Beweis. Ohne Token nur der Weg zu Hause.
     public static func waehlen(_ client: APIClient, _ eintrag: ServerEintrag,
-                               aussenZuerst: Bool = false) async throws -> (hello: Hello, aussen: Bool) {
-        guard let aussen = fuer(eintrag) else {
+                               aussenZuerst: Bool = false,
+                               token: String? = nil) async throws -> (hello: Hello, aussen: Bool) {
+        let mitToken: String?
+        if let token { mitToken = token } else { mitToken = await client.token }
+        guard let aussen = fuer(eintrag), let token = mitToken, !token.isEmpty else {
             // Nur ein Weg: wie bisher, aber auch hier nur für diesen Server.
             guard await client.wegStellen(eintrag.adresse, abdruck: eintrag.fingerabdruck,
                                           falls: [eintrag.adresse] + [eintrag.adresseAussen].compactMap { $0 })
@@ -109,12 +126,12 @@ public enum Aussenweg {
         }
         if aussenZuerst {
             do {
-                let h = try await vonAussen(client, eintrag, aussen)
+                let h = try await vonAussen(client, eintrag, aussen, token)
                 try await stellen(true)
                 return (h, true)
-            } catch BobcineError.andererServer {
+            } catch let e as BobcineError where e.aussenAbgelehnt {
                 try await stellen(false)
-                throw BobcineError.andererServer
+                throw e
             } catch is CancellationError {
                 throw CancellationError()
             } catch {
@@ -131,7 +148,7 @@ public enum Aussenweg {
             // aufgesetzten Server, dessen Kennung sich geändert hat.
             let k = h.kennung ?? ""
             if !k.isEmpty, k != eintrag.kennung, !aussenZuerst,
-               let a = try? await vonAussen(client, eintrag, aussen) {
+               let a = try? await vonAussen(client, eintrag, aussen, token) {
                 try await stellen(true)
                 return (a, true)
             }
@@ -151,12 +168,12 @@ public enum Aussenweg {
             throw daheim
         }
         do {
-            let h = try await vonAussen(client, eintrag, aussen)
+            let h = try await vonAussen(client, eintrag, aussen, token)
             try await stellen(true)
             return (h, true)
-        } catch BobcineError.andererServer {
+        } catch let e as BobcineError where e.aussenAbgelehnt {
             try await stellen(false)
-            throw BobcineError.andererServer
+            throw e
         } catch is CancellationError {
             throw CancellationError()
         } catch {
@@ -166,13 +183,85 @@ public enum Aussenweg {
     }
 
     /// /hello unter der Adresse von aussen: ohne Fingerabdruck und ohne
-    /// Token, und ohne den Client umzustellen. Nur wenn die Kennung stimmt,
-    /// darf der Weg dorthin (`BobcineError.andererServer` sonst).
-    private static func vonAussen(_ client: APIClient, _ eintrag: ServerEintrag, _ aussen: URL) async throws -> Hello {
+    /// Token, und ohne den Client umzustellen. Nur wenn die Kennung stimmt
+    /// und der Server den Beweis erbringt, darf der Weg dorthin
+    /// (`BobcineError.andererServer` oder `.serverZuAlt` sonst).
+    private static func vonAussen(_ client: APIClient, _ eintrag: ServerEintrag, _ aussen: URL,
+                                  _ token: String) async throws -> Hello {
         let h = try await client.hello(unter: aussen, abdruck: nil)
         guard let k = h.kennung, !k.isEmpty, k == eintrag.kennung else {
             throw BobcineError.andererServer
         }
+        try await beweisen(client, aussen, token: token, kennung: k)
         return h
+    }
+
+    // MARK: - Beweis
+
+    private static let beweisPraefix = "bobcine-beweis-v1|"
+
+    static func base64url(_ d: Data) -> String {
+        d.base64EncodedString()
+            .replacingOccurrences(of: "+", with: "-")
+            .replacingOccurrences(of: "/", with: "_")
+            .replacingOccurrences(of: "=", with: "")
+    }
+
+    /// Der Schlüssel des Beweises: SHA-256 über das Token — genau das, was
+    /// der Server statt des Tokens speichert.
+    public static func beweisSchluessel(_ token: String) -> Data {
+        Data(SHA256.hash(data: Data(token.utf8)))
+    }
+
+    /// Unter diesem Namen findet der Server das Token: die ersten 8 Byte
+    /// von SHA-256 über den Schlüssel, als Hex. Verrät den Schlüssel nicht.
+    public static func beweisGeraet(_ schluessel: Data) -> String {
+        Data(SHA256.hash(data: schluessel)).prefix(8).map { String(format: "%02x", $0) }.joined()
+    }
+
+    /// Der Beweis, wie der Server ihn rechnet (server/internal/api/hallo_beweis.go).
+    public static func beweisRechnen(_ schluessel: Data, nonce: String, kennung: String, adresse: String) -> String {
+        let mac = HMAC<SHA256>.authenticationCode(for: Data((beweisPraefix + nonce + "|" + kennung + "|" + adresse).utf8),
+                                                  using: SymmetricKey(data: schluessel))
+        return base64url(Data(mac))
+    }
+
+    /// Die Adresse so, wie sie im Beweis steht: ohne Schrägstrich am Ende.
+    static func beweisAdresse(_ basis: URL) -> String {
+        var t = basis.absoluteString
+        while t.hasSuffix("/") { t.removeLast() }
+        return t
+    }
+
+    /// Gleich lang und gleich, Byte für Byte in konstanter Zeit verglichen.
+    static func gleich(_ a: String, _ b: String) -> Bool {
+        let x = Array(a.utf8), y = Array(b.utf8)
+        guard x.count == y.count else { return false }
+        var unterschied: UInt8 = 0
+        for i in 0..<x.count { unterschied |= x[i] ^ y[i] }
+        return unterschied == 0
+    }
+
+    /// Beweist der Server unter `aussen`, dass er das Token kennt? Eine
+    /// frische Zufallszahl hin, der HMAC zurück, verglichen in konstanter
+    /// Zeit. Das Token selbst geht dabei nicht über die Leitung.
+    public static func beweisen(_ client: APIClient, _ aussen: URL, token: String, kennung: String) async throws {
+        let adresse = beweisAdresse(aussen)
+        let nonce = SymmetricKey(size: .bits256).withUnsafeBytes { base64url(Data($0)) }
+        let schluessel = beweisSchluessel(token)
+        let antwort: String
+        do {
+            antwort = try await client.beweis(unter: aussen, adresse: adresse, nonce: nonce,
+                                              geraet: beweisGeraet(schluessel))
+        } catch let e as BobcineError {
+            switch e {
+            case .server(_, 404): throw BobcineError.serverZuAlt
+            case .mismatch: throw BobcineError.andererServer
+            default: throw e
+            }
+        }
+        guard gleich(beweisRechnen(schluessel, nonce: nonce, kennung: kennung, adresse: adresse), antwort) else {
+            throw BobcineError.andererServer
+        }
     }
 }

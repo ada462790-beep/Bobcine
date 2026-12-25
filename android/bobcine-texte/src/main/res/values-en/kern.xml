@@ -8,8 +8,8 @@
     <string name="kern_folge_n">Episode %1$s</string>
     <string name="kern_code_abgelaufen">Expired — a new code is on its way</string>
     <string name="kern_code_noch_gueltig">Valid for %1$s</string>
-    <string name="kern_code_erklaerung">Open Bobcine on your phone or in the browser → Profile → Sign In a TV and enter the code.</string>
-    <string name="kern_code_erklaerung_handy">Open Bobcine on another device where you’re already signed in → Profile → Sign In a TV and enter the code.</string>
+    <string name="kern_code_erklaerung">Open Bobcine on your phone or in the browser → Devices → Sign In a TV and enter the code.</string>
+    <string name="kern_code_erklaerung_handy">Open Bobcine on another device where you’re already signed in → Devices → Sign In a TV and enter the code.</string>
     <string name="kern_geraet_angemeldet">%1$s is signed in</string>
     <string name="kern_das_geraet">The device</string>
     <string name="kern_code_sechs_ziffern">The code has six digits.</string>
@@ -36,6 +36,7 @@
     <string name="kern_zertifikat_anders">This server identifies itself with a different certificate than the saved one. Either the server has changed — or it isn’t yours.</string>
     <string name="kern_adresse_ungueltig">That doesn’t look like an address.</string>
     <string name="kern_aussen_anderer_server">A different server answers at your away-from-home address. Bobcine won’t send your sign-in there — check your own address under “Remote Access”.</string>
+    <string name="kern_aussen_server_zu_alt">The server is too old to switch to your away-from-home address — update Bobcine on the server.</string>
     <string name="kern_wie_heisst_profil">What’s your profile called?</string>
     <string name="kern_unterwegs_nur_mit_geheimnis">Away from home, you can only sign in with a PIN or password.</string>
     <string name="kern_cast_unterwegs">Casting to a Chromecast only works when your server is reachable on the same home network. Away from home (through the relay), the Chromecast can’t fetch the video itself.</string>

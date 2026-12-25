@@ -32,8 +32,8 @@ enum class Tx(val vorgabe: String) {
     // Anmelden mit Code
     CODE_ABGELAUFEN("Abgelaufen — ein neuer Code kommt gleich"),
     CODE_NOCH_GUELTIG("Noch %1\$s gültig"),
-    CODE_ERKLAERUNG("Öffne Bobcine auf dem Handy oder im Browser → Profil → Fernseher anmelden und gib den Code ein."),
-    CODE_ERKLAERUNG_HANDY("Öffne Bobcine auf einem anderen Gerät, auf dem du schon angemeldet bist → Profil → Fernseher anmelden und gib den Code ein."),
+    CODE_ERKLAERUNG("Öffne Bobcine auf dem Handy oder im Browser → Geräte → Fernseher anmelden und gib den Code ein."),
+    CODE_ERKLAERUNG_HANDY("Öffne Bobcine auf einem anderen Gerät, auf dem du schon angemeldet bist → Geräte → Fernseher anmelden und gib den Code ein."),
     GERAET_ANGEMELDET("%1\$s ist angemeldet"),
     DAS_GERAET("Das Gerät"),
     CODE_SECHS_ZIFFERN("Der Code hat sechs Ziffern."),
@@ -66,6 +66,7 @@ enum class Tx(val vorgabe: String) {
     ZERTIFIKAT_ANDERS("Dieser Server meldet sich mit einem anderen Zertifikat als dem gespeicherten. Entweder hat sich der Server geändert — oder es ist nicht deiner."),
     ADRESSE_UNGUELTIG("Das sieht nicht nach einer Adresse aus."),
     AUSSEN_ANDERER_SERVER("Unter deiner Adresse für unterwegs antwortet ein anderer Server. Bobcine schickt deine Anmeldung nicht dorthin — prüf die eigene Adresse unter „Von aussen erreichbar“."),
+    AUSSEN_SERVER_ZU_ALT("Server zu alt für den Wechsel nach unterwegs — Bobcine auf dem Server aktualisieren."),
     WIE_HEISST_PROFIL("Wie heisst dein Profil?"),
     UNTERWEGS_NUR_MIT_GEHEIMNIS("Von unterwegs geht es nur mit PIN oder Passwort."),
 

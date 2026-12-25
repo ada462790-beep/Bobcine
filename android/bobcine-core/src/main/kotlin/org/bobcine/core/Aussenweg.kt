@@ -7,6 +7,11 @@
 package org.bobcine.core
 
 import java.net.URI
+import java.security.MessageDigest
+import java.security.SecureRandom
+import java.util.Base64
+import javax.crypto.Mac
+import javax.crypto.spec.SecretKeySpec
 
 /**
  * Zwei Wege zum selben Server: die Adresse im Heimnetz (oder über den
@@ -22,7 +27,16 @@ import java.net.URI
  *    Adresse von aussen gilt die gewöhnliche Prüfung des Geräts (Let's
  *    Encrypt über die Synology) — nie der Fingerabdruck des Vermittlers.
  *  - Das Token geht erst dorthin, wenn /hello dort dieselbe Kennung nennt
- *    wie zu Hause. /hello selbst geht immer ohne Token.
+ *    wie zu Hause UND der Server dort bewiesen hat, dass er das Token
+ *    kennt ([beweisen], POST /hello/beweis). Die Kennung allein ist
+ *    öffentlich — wer zu Hause ein falsches /hello unterschiebt, könnte
+ *    sonst eine eigene Adresse mit der echten Kennung eintragen lassen.
+ *    /hello und der Beweis gehen immer ohne Token.
+ *  - Ohne Token (nicht angemeldet) gibt es keinen Beweis — und darum auch
+ *    keinen Wechsel nach aussen: PIN, Passwort und Anmeldecodes gingen
+ *    sonst ungeprüft dorthin.
+ *  - Ein Server ohne den Beweis (404, zu alt) bekommt kein Token von
+ *    aussen ([BobcineException.ServerZuAlt]), auch wenn die Kennung stimmt.
  *  - Eine http://-Adresse nimmt die App nur, weil der Server sie genannt
  *    hat — die Verwaltung warnt den Besitzer davor deutlich.
  *  - Ohne Adresse von aussen (ältere Server, nichts eingetragen) bleibt
@@ -83,11 +97,16 @@ object Aussenweg {
      *
      * Antwortet keine, steht der Client wieder auf der Adresse zu Hause, und
      * der Fehler von dort kommt zurück — ausser unter der Adresse von aussen
-     * antwortet ein anderer Server ([BobcineException.AndererServer]).
+     * antwortet ein anderer Server ([BobcineException.AndererServer]) oder
+     * einer ohne Beweis ([BobcineException.ServerZuAlt]).
+     *
+     * [token]: das Token, das danach mitgeht (Vorgabe: das des Clients) —
+     * für den Beweis. Ohne Token nur der Weg zu Hause.
      */
-    fun waehlen(client: ApiClient, s: GespeicherterServer, aussenZuerst: Boolean = false): Weg {
-        val aussen = fuer(s)
-        if (aussen == null) {
+    fun waehlen(client: ApiClient, s: GespeicherterServer, aussenZuerst: Boolean = false,
+                token: String? = client.token): Weg {
+        val aussen = if (token.isNullOrEmpty()) null else fuer(s)
+        if (aussen == null || token == null) {
             client.wege = emptyList()
             zuHause(client, s)
             return Weg(client.hello(), false)
@@ -97,8 +116,8 @@ object Aussenweg {
         client.wege = listOf(s.adresse.trimEnd('/'), aussen.trimEnd('/'))
         if (aussenZuerst) {
             try {
-                return Weg(vonAussen(client, s, aussen), true)
-            } catch (e: BobcineException.AndererServer) {
+                return Weg(vonAussen(client, s, aussen, token), true)
+            } catch (e: BobcineException.AussenAbgelehnt) {
                 throw e
             } catch (e: BobcineException) {
                 // Dann eben zu Hause — das Netz kann gewechselt haben.
@@ -115,7 +134,7 @@ object Aussenweg {
                 return Weg(h, false)
             }
             try {
-                return Weg(vonAussen(client, s, aussen), true)
+                return Weg(vonAussen(client, s, aussen, token), true)
             } catch (e: BobcineException) {
                 zuHause(client, s)
                 return Weg(h, false)
@@ -135,8 +154,8 @@ object Aussenweg {
             throw daheim
         }
         return try {
-            Weg(vonAussen(client, s, aussen), true)
-        } catch (e: BobcineException.AndererServer) {
+            Weg(vonAussen(client, s, aussen, token), true)
+        } catch (e: BobcineException.AussenAbgelehnt) {
             throw e
         } catch (e: BobcineException) {
             throw daheim
@@ -145,21 +164,79 @@ object Aussenweg {
 
     /**
      * /hello unter der Adresse von aussen: ohne Fingerabdruck und ohne
-     * Token. Erst wenn die Kennung stimmt, wird der Client dorthin
-     * umgestellt; sonst steht er auf der Adresse zu Hause.
+     * Token. Erst wenn die Kennung stimmt und der Server den Beweis
+     * erbracht hat, wird der Client dorthin umgestellt; sonst steht er auf
+     * der Adresse zu Hause.
      */
-    private fun vonAussen(client: ApiClient, s: GespeicherterServer, aussen: String): Hello {
+    private fun vonAussen(client: ApiClient, s: GespeicherterServer, aussen: String, token: String): Hello {
         val h = try {
             client.helloUnter(aussen, null)
         } catch (e: BobcineException) {
             zuHause(client, s)
             throw e
         }
-        if (h.kennung.isNullOrEmpty() || h.kennung != s.kennung) {
+        val kennung = s.kennung
+        if (h.kennung.isNullOrEmpty() || kennung.isNullOrEmpty() || h.kennung != kennung) {
             zuHause(client, s)
             throw BobcineException.AndererServer()
         }
+        try {
+            beweisen(client, aussen, token, kennung)
+        } catch (e: BobcineException) {
+            zuHause(client, s)
+            throw e
+        }
         client.weg(aussen, null)
         return h
+    }
+
+    // ---------------------------------------------------------- Beweis
+
+    private const val BEWEIS_PRAEFIX = "bobcine-beweis-v1|"
+    private val zufall = SecureRandom()
+
+    private fun sha256(b: ByteArray): ByteArray = MessageDigest.getInstance("SHA-256").digest(b)
+
+    private fun b64(b: ByteArray): String = Base64.getUrlEncoder().withoutPadding().encodeToString(b)
+
+    /** Der Schlüssel des Beweises: SHA-256 über das Token — genau das, was
+     *  der Server statt des Tokens speichert. */
+    fun beweisSchluessel(token: String): ByteArray = sha256(token.toByteArray(Charsets.UTF_8))
+
+    /** Unter diesem Namen findet der Server das Token: die ersten 8 Byte von
+     *  SHA-256 über den Schlüssel, als Hex. Verrät den Schlüssel nicht. */
+    fun beweisGeraet(schluessel: ByteArray): String =
+        sha256(schluessel).copyOf(8).joinToString("") { "%02x".format(it.toInt() and 0xff) }
+
+    /** Der Beweis, wie der Server ihn rechnet (server/internal/api/hallo_beweis.go). */
+    fun beweisRechnen(schluessel: ByteArray, nonce: String, kennung: String, adresse: String): String {
+        val mac = Mac.getInstance("HmacSHA256")
+        mac.init(SecretKeySpec(schluessel, "HmacSHA256"))
+        return b64(mac.doFinal("$BEWEIS_PRAEFIX$nonce|$kennung|$adresse".toByteArray(Charsets.UTF_8)))
+    }
+
+    /**
+     * Beweist der Server unter [adresse], dass er das Token kennt? Eine
+     * frische Zufallszahl hin, der HMAC zurück, verglichen in konstanter
+     * Zeit. Wirft [BobcineException.AndererServer], wenn nicht, und
+     * [BobcineException.ServerZuAlt], wenn der Server den Beweis nicht
+     * kennt. Das Token selbst geht dabei nicht über die Leitung.
+     */
+    fun beweisen(client: ApiClient, adresse: String, token: String, kennung: String) {
+        val ziel = adresse.trimEnd('/')
+        val nonce = b64(ByteArray(32).also { zufall.nextBytes(it) })
+        val schluessel = beweisSchluessel(token)
+        val antwort = try {
+            client.beweisUnter(ziel, nonce, beweisGeraet(schluessel))
+        } catch (e: BobcineException.Server) {
+            if (e.status == 404) throw BobcineException.ServerZuAlt()
+            throw e
+        } catch (e: BobcineException.Mismatch) {
+            throw BobcineException.AndererServer()
+        }
+        val soll = beweisRechnen(schluessel, nonce, kennung, ziel)
+        if (!MessageDigest.isEqual(soll.toByteArray(Charsets.US_ASCII), antwort.toByteArray(Charsets.UTF_8))) {
+            throw BobcineException.AndererServer()
+        }
     }
 }

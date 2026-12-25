@@ -565,6 +565,18 @@ public actor APIClient {
         return try decode(Hello.self, from: data, path: "/hello")
     }
 
+    /// POST /hello/beweis unter einer anderen Adresse, ohne den Client
+    /// umzustellen: ohne Token, mit der gewöhnlichen Prüfung des Systems
+    /// (`Aussenweg.beweisen`). Zurück kommt der Beweis des Servers, wie er kam.
+    public func beweis(unter basis: URL, adresse: String, nonce: String, geraet: String) async throws -> String {
+        struct Body: Encodable { let nonce: String, geraet: String, adresse: String }
+        struct Antwort: Decodable { let beweis: String }
+        let data = try await request("POST", "/hello/beweis",
+                                     body: Body(nonce: nonce, geraet: geraet, adresse: adresse),
+                                     ohneToken: true, probe: (basis: basis, ueber: grundSession))
+        return try decode(Antwort.self, from: data, path: "/hello/beweis").beweis
+    }
+
     /// Auf eine Adresse umstellen, samt Fingerabdruck (nil: die gewöhnliche
     /// Prüfung) — aber nur, wenn der Client noch auf eine von `falls`
     /// zeigt. Wechselt die Person unterdessen den Server, bleibt der neue:
@@ -1777,8 +1789,21 @@ public enum BobcineError: Error, LocalizedError, Sendable {
     /// zum Ansehen öffnet; dabei der Satz des Servers.
     case schonDa(itemId: String, meldung: String)
     /// Unter der Adresse von aussen antwortet ein anderer Server als zu
-    /// Hause (die Kennung in /hello passt nicht). Das Token geht dort nicht hin.
+    /// Hause (die Kennung in /hello passt nicht, oder er kann nicht
+    /// beweisen, dass er das Token kennt). Das Token geht dort nicht hin.
     case andererServer
+    /// Der Server unter der Adresse von aussen kennt den Beweis nicht (älter
+    /// als die App). Die Kennung allein reicht nicht — kein Token dorthin.
+    case serverZuAlt
+
+    /// Die Adresse von aussen wird nicht benutzt (`Aussenweg`): ein anderer
+    /// Server oder einer ohne Beweis.
+    public var aussenAbgelehnt: Bool {
+        switch self {
+        case .andererServer, .serverZuAlt: true
+        default: false
+        }
+    }
 
     /// Der Titel bei „schon da" — sonst nil.
     public var schonDaItemId: String? {
@@ -1834,6 +1859,9 @@ public enum BobcineError: Error, LocalizedError, Sendable {
             meldung
         case .andererServer:
             String(localized: "Unter deiner Adresse für unterwegs antwortet ein anderer Server. Bobcine schickt deine Anmeldung nicht dorthin — prüf die eigene Adresse unter „Von aussen erreichbar“.",
+                   bundle: .bobcineKit, locale: .bobcine)
+        case .serverZuAlt:
+            String(localized: "Server zu alt für den Wechsel nach unterwegs — Bobcine auf dem Server aktualisieren.",
                    bundle: .bobcineKit, locale: .bobcine)
         case .bestaetigen(let falsch):
             falsch ? String(localized: "Das stimmt nicht.", bundle: .bobcineKit, locale: .bobcine)

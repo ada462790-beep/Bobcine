@@ -465,5 +465,6 @@
   "Noch keine eigene Adresse eingetragen.": "No own address entered yet.",
   "Diese Adresse versteht Bobcine nicht. Erlaubt ist ein Name oder eine IP-Adresse, wahlweise mit Port und https:// davor — etwa https://name.synology.me. Kein Pfad, kein Benutzername.": "Bobcine doesn’t understand this address. Allowed is a host name or an IP address, optionally with a port and https:// in front — for example https://name.synology.me. No path, no user name.",
   "ungültige adresse": "invalid address",
-  "Dieser Code kommt von einem Gerät unterwegs. Von unterwegs lässt sich nur ein Profil mit PIN oder Passwort anmelden – bitte zuerst eine PIN festlegen.": "This code comes from a device outside your home network. From outside, only a profile with a PIN or password can sign in – please set a PIN first."
+  "Dieser Code kommt von einem Gerät unterwegs. Von unterwegs lässt sich nur ein Profil mit PIN oder Passwort anmelden – bitte zuerst eine PIN festlegen.": "This code comes from a device outside your home network. From outside, only a profile with a PIN or password can sign in – please set a PIN first.",
+  "die anfrage für den beweis ist ungültig": "The proof request is invalid."
 }

@@ -47,9 +47,17 @@ type Serverliste struct {
 	Server []Server `json:"server"`
 	Aktiv  string   `json:"aktiv,omitempty"`
 
+	// Beweis: Server-ID → SHA-256 über das Token der Web-App (hex), wie der
+	// Server es statt des Tokens speichert. Damit prüft die App unter der
+	// Adresse von aussen, dass dort der echte Server antwortet (aussenweg.go,
+	// beweisen). Kein Token: Anmelden lässt sich damit nicht. Gespeichert,
+	// damit der Weg auch nach einem Start unterwegs geprüft werden kann.
+	Beweis map[string]string `json:"beweis,omitempty"`
+
 	// geprueft: Server-ID → Adresse von aussen, unter der /hello in dieser
-	// Sitzung dieselbe Kennung genannt hat (aussenweg.go). Erst dann gehört
-	// sie zum Server — für Brücke, Player und Navigation. Nicht gespeichert:
+	// Sitzung dieselbe Kennung genannt und der Server den Beweis erbracht
+	// hat (aussenweg.go). Erst dann gehört sie zum Server — für Brücke,
+	// Player und Navigation. Nicht gespeichert:
 	// nach jedem Start wird neu geprüft.
 	geprueft map[string]string
 }
@@ -128,6 +136,7 @@ func (l *Serverliste) Entfernen(id string) (bool, error) {
 		if s.ID == id {
 			l.Server = append(l.Server[:i], l.Server[i+1:]...)
 			delete(l.geprueft, id)
+			delete(l.Beweis, id)
 			if l.Aktiv == id {
 				l.Aktiv = ""
 			}

@@ -8,10 +8,15 @@ package main
 
 import (
 	"context"
+	"encoding/hex"
+	"encoding/json"
+	"fmt"
+	"net/http"
 	"net/http/httptest"
 	"net/url"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 )
 
@@ -50,21 +55,198 @@ func TestAussenWegNurMitKennung(t *testing.T) {
 	}
 }
 
+// testToken: das Token der Web-App im Test (der echte Server kennt es).
+const testToken = "TOKEN-der-web-app"
+
+// aussenArt: wie sich der Server „von aussen" verhält.
+type aussenArt struct {
+	kennung      string
+	kenntToken   bool   // der echte Server — sonst ein Fälscher mit der öffentlichen Kennung
+	ohneBeweis   bool   // ein alter Server (404 auf /hello/beweis)
+	adresseStatt string // rechnet für diese Adresse — wie der echte, dem ein Fälscher die Frage weiterreicht
+}
+
+// aussenServer: /hello und /hello/beweis wie der Server
+// (server/internal/api/hallo_beweis.go). Merkt sich, ob je ein Kopf
+// „Authorization" ankam.
+func aussenServer(t *testing.T, art aussenArt) (*httptest.Server, func() bool) {
+	t.Helper()
+	var mu sync.Mutex
+	mitToken := false
+	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		if r.Header.Get("Authorization") != "" {
+			mitToken = true
+		}
+		mu.Unlock()
+		switch r.URL.Path {
+		case "/api/v1/hello":
+			fmt.Fprint(w, `{"server":"Lumen","produkt":"Bobcine","version":"1","setUp":true,"kennung":"`+art.kennung+`"}`)
+		case "/api/v1/hello/beweis":
+			if art.ohneBeweis || r.Method != "POST" {
+				http.NotFound(w, r)
+				return
+			}
+			var f struct{ Nonce, Geraet, Adresse string }
+			if json.NewDecoder(r.Body).Decode(&f) != nil {
+				w.WriteHeader(400)
+				return
+			}
+			schluessel := make([]byte, 32)
+			if k := beweisSchluesselAus(testToken); art.kenntToken && f.Geraet == beweisGeraet(k) {
+				schluessel = k
+			}
+			adresse := f.Adresse
+			if art.adresseStatt != "" {
+				adresse = art.adresseStatt
+			}
+			_ = json.NewEncoder(w).Encode(map[string]string{"beweis": beweisRechnen(schluessel, f.Nonce, art.kennung, adresse)})
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	t.Cleanup(s.Close)
+	return s, func() bool { mu.Lock(); defer mu.Unlock(); return mitToken }
+}
+
 // aussenFall: ein toter Server „zu Hause", einer „von aussen" mit Kennung,
-// und eine App, die den ersten kennt.
+// und eine App, die den ersten kennt und dort angemeldet war (der Schlüssel
+// für den Beweis ist gemerkt).
 func aussenFall(t *testing.T, kennungAussen string) (*App, *attrappe, Server, string) {
+	t.Helper()
+	return aussenFallMit(t, aussenArt{kennung: kennungAussen, kenntToken: true}, true)
+}
+
+func aussenFallMit(t *testing.T, art aussenArt, angemeldet bool) (*App, *attrappe, Server, string) {
 	t.Helper()
 	tot := httptest.NewServer(nil)
 	heim := tot.URL
 	tot.Close()
-	aussen := helloServer(t, `{"server":"Lumen","produkt":"Bobcine","version":"1","setUp":true,"kennung":"`+kennungAussen+`"}`, 200)
+	aussen, _ := aussenServer(t, art)
 	h := &attrappe{}
 	app, _ := NeueApp(h, t.TempDir(), t.TempDir())
 	s, err := app.liste.Merken(Server{Adresse: heim, Name: "NAS", AdresseAussen: aussen.URL, Kennung: "k-echt"})
 	if err != nil {
 		t.Fatal(err)
 	}
+	if angemeldet {
+		app.BeweisMerken(heim+"/", testToken)
+	}
 	return app, h, s, aussen.URL
+}
+
+// Derselbe Testwert wie in server/internal/api/hallo_beweis_test.go,
+// Aussenweg.kt und Aussenweg.swift.
+func TestBeweisTestwert(t *testing.T) {
+	k := beweisSchluesselAus("TOK")
+	if g := beweisGeraet(k); g != "07d76087f29916ff" {
+		t.Errorf("Gerät %s", g)
+	}
+	if b := beweisRechnen(k, strings.Repeat("A", 43), "0123456789abcdef01234567", "https://kino.example.ch"); b != "MuE31DfpEZxTLDw5fr6a5dmJr1yrU2rNTLcT23wkQZ0" {
+		t.Errorf("Beweis %s", b)
+	}
+}
+
+// Der Kern: Ein Fälscher mit der richtigen (öffentlichen) Kennung, der das
+// Token nicht kennt, bekommt weder Fenster noch Brücke — und kein Token.
+func TestFaelscherMitRichtigerKennung(t *testing.T) {
+	tot := httptest.NewServer(nil)
+	heim := tot.URL
+	tot.Close()
+	falsch, tokenGesehen := aussenServer(t, aussenArt{kennung: "k-echt"})
+	app, _ := NeueApp(&attrappe{}, t.TempDir(), t.TempDir())
+	s, _ := app.liste.Merken(Server{Adresse: heim, Name: "NAS", AdresseAussen: falsch.URL, Kennung: "k-echt"})
+	app.BeweisMerken(heim+"/", testToken)
+	ziel := app.StartAdresse()
+	if !strings.HasPrefix(ziel, seitenAdresse) || !strings.Contains(ziel, "fehler="+fehlerAndererServer) {
+		t.Errorf("Fälscher: %s", ziel)
+	}
+	u, _ := url.Parse(falsch.URL + "/")
+	if _, ok := app.liste.Gehoert(u); ok {
+		t.Error("Fälscher gehört zum Server")
+	}
+	if _, ok := app.serverUrsprung(falsch.URL + "/"); ok {
+		t.Error("Fälscher bekommt die Brücke")
+	}
+	if tokenGesehen() {
+		t.Error("ein Token ging an den Fälscher")
+	}
+	_ = s
+}
+
+// Reicht ein Fälscher die Frage an den echten Server weiter, rechnet der
+// den Beweis für seine eigene Adresse — passt nicht.
+func TestWeitergereichterBeweis(t *testing.T) {
+	app, _, _, aussen := aussenFallMit(t, aussenArt{kennung: "k-echt", kenntToken: true, adresseStatt: "https://echt.example.ch"}, true)
+	if ziel := app.StartAdresse(); !strings.Contains(ziel, "fehler="+fehlerAndererServer) {
+		t.Errorf("weitergereicht: %s", ziel)
+	}
+	u, _ := url.Parse(aussen + "/")
+	if _, ok := app.liste.Gehoert(u); ok {
+		t.Error("weitergereicht: gehört zum Server")
+	}
+}
+
+// Ein Server ohne Beweis: Die Kennung allein genügt nicht.
+func TestAussenOhneBeweisZuAlt(t *testing.T) {
+	app, _, _, aussen := aussenFallMit(t, aussenArt{kennung: "k-echt", kenntToken: true, ohneBeweis: true}, true)
+	if ziel := app.StartAdresse(); !strings.Contains(ziel, "fehler="+fehlerServerZuAlt) {
+		t.Errorf("ohne Beweis: %s", ziel)
+	}
+	u, _ := url.Parse(aussen + "/")
+	if _, ok := app.liste.Gehoert(u); ok {
+		t.Error("ohne Beweis: gehört zum Server")
+	}
+}
+
+// Nie angemeldet (kein Schlüssel): nicht nach aussen, mit Hinweis.
+func TestAussenOhneSchluessel(t *testing.T) {
+	app, _, _, _ := aussenFallMit(t, aussenArt{kennung: "k-echt", kenntToken: true}, false)
+	if ziel := app.StartAdresse(); !strings.Contains(ziel, "fehler="+fehlerBeweisFehlt) {
+		t.Errorf("ohne Schlüssel: %s", ziel)
+	}
+}
+
+// Der Schlüssel: nur aus der Web-App eines gemerkten Servers, nie das
+// Token selbst, gespeichert und beim Abmelden zu Hause vergessen.
+func TestBeweisMerken(t *testing.T) {
+	ordner := t.TempDir()
+	app, _ := NeueApp(&attrappe{}, ordner, t.TempDir())
+	s, _ := app.liste.Merken(Server{Adresse: "http://nas:8097", Name: "NAS", AdresseAussen: "https://kino.example.ch", Kennung: "k"})
+	app.BeweisMerken("https://fremd.example/", testToken)
+	app.BeweisMerken(seitenAdresse, testToken)
+	if app.liste.beweisSchluessel(s.ID) != nil {
+		t.Fatal("Schlüssel von einer fremden Seite angenommen")
+	}
+	app.BeweisMerken("http://nas:8097/titel/1", "kurz")
+	if app.liste.beweisSchluessel(s.ID) != nil {
+		t.Fatal("unbrauchbares Token angenommen")
+	}
+	app.BeweisMerken("http://nas:8097/", testToken)
+	if k := app.liste.beweisSchluessel(s.ID); hex.EncodeToString(k) != hex.EncodeToString(beweisSchluesselAus(testToken)) {
+		t.Fatalf("Schlüssel %x", k)
+	}
+	roh, _ := LadeServerliste(filepath.Join(ordner, "server.json"))
+	if roh.Beweis[s.ID] == "" {
+		t.Error("Schlüssel nicht gespeichert")
+	}
+	datei, _ := json.Marshal(roh)
+	if strings.Contains(string(datei), testToken) {
+		t.Error("das Token selbst steht in der Datei")
+	}
+	if l, _ := app.liste.Kopie(); strings.Contains(fmt.Sprint(l), roh.Beweis[s.ID]) {
+		t.Error("der Schlüssel geht mit der Liste an die Seite")
+	}
+	// Abgemeldet unter der (ungeprüften) Adresse von aussen: nichts.
+	app.BeweisMerken("https://kino.example.ch/", "")
+	if app.liste.beweisSchluessel(s.ID) == nil {
+		t.Error("von aussen vergessen")
+	}
+	// Abgemeldet zu Hause: vergessen.
+	app.BeweisMerken("http://nas:8097/", "")
+	if app.liste.beweisSchluessel(s.ID) != nil {
+		t.Error("nach dem Abmelden noch da")
+	}
 }
 
 func TestOhneHeimnetzVonAussen(t *testing.T) {

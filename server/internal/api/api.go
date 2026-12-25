@@ -229,6 +229,9 @@ func (s *Server) Handler() http.Handler {
 	// Unterschied zwischen zu Hause und unterwegs (herkunft.go).
 	bekannt := s.nurBekannterHost
 	mux.HandleFunc("GET /api/v1/hello", s.hello)
+	// Der Beweis vor dem Token: Antwortet unter einer Adresse wirklich
+	// dieser Server (hallo_beweis.go)?
+	mux.HandleFunc("POST /api/v1/hello/beweis", bekannt(s.halloBeweis))
 	// Für die Gesundheitsprüfung von Docker: 200 nur, wenn die Datenbank
 	// antwortet. Verrät nichts.
 	mux.HandleFunc("GET /api/v1/health", s.gesund)

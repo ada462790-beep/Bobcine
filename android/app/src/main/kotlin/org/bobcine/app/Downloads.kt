@@ -310,10 +310,11 @@ class DownloadArbeiter(context: Context, params: WorkerParameters) : CoroutineWo
         val token = store.token ?: return null
         val c = ApiClient(eintrag.adresse).also { it.pinnen(eintrag.fingerabdruck) }
         // Mit einer Adresse von aussen: zu Hause zuerst, sonst von aussen —
-        // das Token kommt erst danach dazu (Aussenweg prüft die Kennung).
+        // das Token kommt erst danach dazu (Aussenweg prüft Kennung und
+        // Beweis; das Token selbst geht dabei nicht über die Leitung).
         // Antwortet keine, bleibt die zu Hause; der Download meldet sich dann.
         if (Aussenweg.fuer(eintrag) != null) {
-            try { Aussenweg.waehlen(c, eintrag) } catch (e: BobcineException) { /* zu Hause */ }
+            try { Aussenweg.waehlen(c, eintrag, token = token) } catch (e: BobcineException) { /* zu Hause */ }
         }
         c.token = token
         return c

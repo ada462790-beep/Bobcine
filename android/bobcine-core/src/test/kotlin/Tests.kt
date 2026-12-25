@@ -2146,6 +2146,23 @@ private fun fakeAntwort(ex: com.sun.net.httpserver.HttpExchange, code: Int, body
     ex.responseBody.use { if (roh.isNotEmpty()) it.write(roh) }
 }
 
+/**
+ * POST /hello/beweis wie der Server (hallo_beweis.go): Kennt der Testserver
+ * das Token [token], rechnet er den Beweis für die Adresse, die die App
+ * nennt — sonst (oder mit [adresseStatt]: für eine andere Adresse, wie ein
+ * echter Server, dem ein falscher die Frage weiterreicht) etwas anderes.
+ */
+private fun fakeBeweis(ex: com.sun.net.httpserver.HttpExchange, token: String?, kennung: String,
+                       adresseStatt: String? = null) {
+    val j = Json.parse(ex.requestBody.readBytes().toString(Charsets.UTF_8))
+    val nonce = j["nonce"].text ?: ""
+    val adresse = adresseStatt ?: j["adresse"].text ?: ""
+    val schluessel = Aussenweg.beweisSchluessel(token ?: "geraten")
+    val passt = token != null && j["geraet"].text == Aussenweg.beweisGeraet(schluessel)
+    val beweis = Aussenweg.beweisRechnen(if (passt) schluessel else ByteArray(32), nonce, kennung, adresse)
+    fakeAntwort(ex, 200, """{"beweis":"$beweis"}""")
+}
+
 private const val ME_JSON = """{"account":{"id":"acc_1","name":"Alex","isOwner":false}}"""
 
 /**
@@ -3368,6 +3385,32 @@ private fun aussenwegTests() {
         Aussenweg.fuer(ohne.copy(kennung = "k1", adresseAussen = "http://NAS:8097/")) == null)
     pruefe("alter Server: kein Weg", Aussenweg.fuer(GespeicherterServer("2", "x", "http://x:8097", kennung = "k")) == null)
 
+    // Der Beweis rechnet genau wie der Server — derselbe Testwert wie in
+    // server/internal/api/hallo_beweis_test.go, Aussenweg.swift und aussenweg.go.
+    val sk = Aussenweg.beweisSchluessel("TOK")
+    gleich("Beweis: Gerät", "07d76087f29916ff", Aussenweg.beweisGeraet(sk))
+    gleich("Beweis: Testwert", "MuE31DfpEZxTLDw5fr6a5dmJr1yrU2rNTLcT23wkQZ0",
+        Aussenweg.beweisRechnen(sk, "A".repeat(43), "0123456789abcdef01234567", "https://kino.example.ch"))
+
+    // Nicht angemeldet: kein Beweis möglich, also nur der Weg zu Hause.
+    run {
+        val heimLeer = java.net.ServerSocket(0, 1, java.net.InetAddress.getByName("127.0.0.1"))
+        val heim = "http://127.0.0.1:${heimLeer.localPort}"
+        heimLeer.close()
+        var aussenGefragt = false
+        val aussenSrv = com.sun.net.httpserver.HttpServer.create(java.net.InetSocketAddress("127.0.0.1", 0), 0)
+        aussenSrv.createContext("/api/v1/") { ex -> aussenGefragt = true; fakeAntwort(ex, 404, "{}") }
+        aussenSrv.start()
+        try {
+            val s = GespeicherterServer("o", "NAS", heim, adresseAussen = "http://127.0.0.1:${aussenSrv.address.port}", kennung = "k")
+            val c = ApiClient(heim)
+            try { Aussenweg.waehlen(c, s) } catch (e: BobcineException) { }
+            pruefe("ohne Token: nicht nach aussen", !aussenGefragt && c.baseUrl == heim)
+        } finally {
+            aussenSrv.stop(0)
+        }
+    }
+
     // Die Liste merkt sich beides und liest eine alte Liste ohne die Felder.
     val ablage = MemorySchluesselablage(mapOf(Serverliste.LISTE to
         """{"server":[{"id":"s1","name":"NAS","adresse":"http://nas:8097"}]}"""))
@@ -3385,7 +3428,10 @@ private fun aussenwegTests() {
     gleich("leere Kennung ändert nichts", "k1", l.finde("s1")?.kennung)
 
     // Zwei Testserver: „zu Hause" und „von aussen".
-    class Fake(val kennung: String, val aussen: String?) {
+    // kenntToken: der echte Server (er kennt den Prüfwert von TOK).
+    // beweis = false: ein alter Server ohne /hello/beweis (404).
+    class Fake(val kennung: String, val aussen: String?, val kenntToken: Boolean = true,
+               val beweis: Boolean = true, val beweisFuer: String? = null) {
         val gesehen = java.util.Collections.synchronizedList(mutableListOf<String>())
         val server = com.sun.net.httpserver.HttpServer.create(java.net.InetSocketAddress("127.0.0.1", 0), 0)
         init {
@@ -3397,6 +3443,8 @@ private fun aussenwegTests() {
                 when (pfad) {
                     "/api/v1/hello" -> fakeAntwort(ex, 200,
                         """{"server":"Lumen","produkt":"Bobcine","version":"1","setUp":true,"ffmpeg":true,"kennung":"$kennung"$a}""")
+                    "/api/v1/hello/beweis" -> if (beweis) fakeBeweis(ex, if (kenntToken) "TOK" else null, kennung, beweisFuer)
+                                              else fakeAntwort(ex, 404, "404 page not found")
                     "/api/v1/me" -> if (auth == "Bearer TOK") fakeAntwort(ex, 200, ME_JSON)
                                     else fakeAntwort(ex, 401, """{"error":"nein"}""")
                     "/api/v1/me/media-key" -> fakeAntwort(ex, 200, """{"key":"MK","gueltigSek":21600}""")
@@ -3435,6 +3483,7 @@ private fun aussenwegTests() {
         gleich("Weg: von aussen", true, c.weg)
         gleich("Client spricht mit aussen", draussen.adresse, c.client.baseUrl)
         gleich("erste Anfrage dort: hello ohne Token", "/api/v1/hello -", draussen.gesehen.firstOrNull())
+        gleich("dann der Beweis, ohne Token", "/api/v1/hello/beweis -", draussen.gesehen.getOrNull(1))
         pruefe("danach mit Token", draussen.gesehen.any { it == "/api/v1/me Bearer TOK" })
         gleich("aktive Adresse", draussen.adresse.substringAfter("://"), c.aktiveAdresseKurz)
         pruefe("Medienadressen von aussen", c.client.avatarUrl("acc_1").startsWith(draussen.adresse))
@@ -3475,6 +3524,46 @@ private fun aussenwegTests() {
             gleich("anderer Server: kein Weg verbunden", null, c.weg)
         } finally {
             fremd.server.stop(0)
+        }
+
+        // Ein Fälscher: dieselbe (öffentliche) Kennung, aber er kennt das
+        // Token nicht und kann den Beweis nicht rechnen — kein Token dorthin.
+        val faelscher = Fake("k-echt", null, kenntToken = false)
+        try {
+            store.aussenVomServer(id, faelscher.adresse)
+            c.verbinden(id)
+            pruefe("Fälscher: nicht angemeldet", c.stage !is Stage.SignedIn)
+            pruefe("Fälscher: Meldung", (c.stage as? Stage.ChoosingServer)?.message == Texte.t(Tx.AUSSEN_ANDERER_SERVER))
+            pruefe("Fälscher: kein Token: ${faelscher.gesehen}", !faelscher.tokenGesehen())
+            pruefe("Fälscher: Beweis verlangt", faelscher.gesehen.any { it == "/api/v1/hello/beweis -" })
+            pruefe("Fälscher: zurück auf zu Hause", !c.ueberAussen && c.client.baseUrl == heimAdresse)
+        } finally {
+            faelscher.server.stop(0)
+        }
+
+        // Ein Fälscher reicht die Frage an den echten Server weiter: Der
+        // rechnet den Beweis für seine eigene Adresse, nicht für die des
+        // Fälschers — passt nicht, kein Token.
+        val weiterreicher = Fake("k-echt", null, beweisFuer = "https://kino.example.ch")
+        try {
+            store.aussenVomServer(id, weiterreicher.adresse)
+            c.verbinden(id)
+            pruefe("weitergereicht: nicht angemeldet", c.stage !is Stage.SignedIn)
+            pruefe("weitergereicht: kein Token", !weiterreicher.tokenGesehen())
+        } finally {
+            weiterreicher.server.stop(0)
+        }
+
+        // Ein Server ohne Beweis (zu alt): Die Kennung allein genügt nicht.
+        val ohneBeweis = Fake("k-echt", null, beweis = false)
+        try {
+            store.aussenVomServer(id, ohneBeweis.adresse)
+            c.verbinden(id)
+            pruefe("ohne Beweis: nicht angemeldet", c.stage !is Stage.SignedIn)
+            pruefe("ohne Beweis: Hinweis", (c.stage as? Stage.ChoosingServer)?.message == Texte.t(Tx.AUSSEN_SERVER_ZU_ALT))
+            pruefe("ohne Beweis: kein Token", !ohneBeweis.tokenGesehen())
+        } finally {
+            ohneBeweis.server.stop(0)
         }
 
         // Ein alter Server ohne Adresse von aussen: wie bisher.
@@ -3528,6 +3617,10 @@ private fun aussenwegGleichzeitigTests() {
                 gesehen.add("hello-ende")
                 fakeAntwort(ex, 200, """{"server":"Lumen","produkt":"Bobcine","version":"1","setUp":true,"kennung":"k-r"}""")
             }
+            "/api/v1/hello/beweis" -> {
+                gesehen.add("beweis ${auth ?: "-"}")
+                fakeBeweis(ex, "TOK", "k-r")
+            }
             else -> {
                 gesehen.add("${ex.requestURI.path} ${auth ?: "-"}")
                 fakeAntwort(ex, 200, ME_JSON)
@@ -3576,6 +3669,8 @@ private fun aussenwegGleichzeitigTests() {
         val ersteMitToken = gesehen.indexOfFirst { it.endsWith("Bearer TOK") }
         pruefe("kein Token vor der geprüften Kennung: $gesehen", ende >= 0 && (ersteMitToken < 0 || ersteMitToken > ende))
         pruefe("hello aussen ohne Token", gesehen.filter { it.startsWith("hello ") }.all { it == "hello -" })
+        val beweisAt = gesehen.indexOf("beweis -")
+        pruefe("Beweis ohne Token, vor dem ersten Token: $gesehen", beweisAt > ende && (ersteMitToken < 0 || ersteMitToken > beweisAt))
 
         // Bildadressen vom alten Weg gehen über den neuen; gemerkt wird
         // unter dem Weg zu Hause. Fremde Adressen bleiben, wie sie sind.

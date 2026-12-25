@@ -21,6 +21,14 @@ final class Weiche: URLProtocol {
         /// So lange lässt sich die Adresse von aussen Zeit — für Anfragen,
         /// die unterdessen gleichzeitig laufen.
         var aussenVerzoegerung: TimeInterval = 0
+        /// Kennt der Server von aussen das Token („GEHEIM")? Ein Fälscher
+        /// kennt nur die öffentliche Kennung.
+        var aussenKenntToken = true
+        /// false: ein alter Server ohne /hello/beweis (404).
+        var aussenBeweis = true
+        /// Rechnet den Beweis für diese Adresse statt für die genannte —
+        /// wie der echte Server, dem ein Fälscher die Frage weiterreicht.
+        var aussenBeweisFuer: String?
     }
 
     private static let lock = NSLock()
@@ -61,13 +69,20 @@ final class Weiche: URLProtocol {
         }
         let kennung = zuHause ? r.heimKennung : r.aussenKennung
         let rumpf: String
+        var status = 200
         switch pfad {
         case "/api/v1/hello":
             rumpf = #"{"server":"Lumen","produkt":"Bobcine","version":"1","setUp":true,"ffmpeg":true,"uptimeMs":1,"kennung":"\#(kennung)","adresseAussen":"https://kino.example.ch"}"#
+        case "/api/v1/hello/beweis" where zuHause || r.aussenBeweis:
+            rumpf = Self.beweis(request, kenntToken: zuHause || r.aussenKenntToken, kennung: kennung,
+                                adresseStatt: zuHause ? nil : r.aussenBeweisFuer)
+        case "/api/v1/hello/beweis":
+            status = 404
+            rumpf = "404 page not found"
         default:
             rumpf = "{}"
         }
-        let http = HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: "HTTP/1.1",
+        let http = HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: "HTTP/1.1",
                                    headerFields: ["Content-Type": "application/json"])!
         let antwort = Antwort(protokoll: self, http: http, rumpf: Data(rumpf.utf8))
         if !zuHause, r.aussenVerzoegerung > 0 {
@@ -78,6 +93,29 @@ final class Weiche: URLProtocol {
     }
 
     override func stopLoading() {}
+
+    /// POST /hello/beweis wie der Server (hallo_beweis.go).
+    private static func beweis(_ request: URLRequest, kenntToken: Bool, kennung: String,
+                               adresseStatt: String?) -> String {
+        var daten = request.httpBody ?? Data()
+        if daten.isEmpty, let strom = request.httpBodyStream {
+            strom.open()
+            defer { strom.close() }
+            var puffer = [UInt8](repeating: 0, count: 4096)
+            while strom.hasBytesAvailable {
+                let n = strom.read(&puffer, maxLength: puffer.count)
+                if n <= 0 { break }
+                daten.append(puffer, count: n)
+            }
+        }
+        struct Frage: Decodable { let nonce: String, geraet: String, adresse: String }
+        guard let f = try? JSONDecoder().decode(Frage.self, from: daten) else { return "{}" }
+        let schluessel = Aussenweg.beweisSchluessel(kenntToken ? "GEHEIM" : "geraten")
+        let passt = kenntToken && f.geraet == Aussenweg.beweisGeraet(schluessel)
+        let b = Aussenweg.beweisRechnen(passt ? schluessel : Data(count: 32), nonce: f.nonce,
+                                        kennung: kennung, adresse: adresseStatt ?? f.adresse)
+        return #"{"beweis":"\#(b)"}"#
+    }
 
     /// Eine Antwort, die auch etwas später gehen darf.
     private final class Antwort: @unchecked Sendable {
@@ -208,6 +246,8 @@ final class AussenwegTests: XCTestCase {
         XCTAssertFalse(dort.isEmpty)
         XCTAssertTrue(dort.allSatisfy { $0.value(forHTTPHeaderField: "Authorization") == nil },
                       "das Token geht erst nach der Prüfung hin")
+        XCTAssertEqual(dort.map { $0.url?.path ?? "" }, ["/api/v1/hello", "/api/v1/hello/beweis"],
+                       "erst die Kennung, dann der Beweis")
     }
 
     func testAndererServerBekommtNichts() async {
@@ -225,6 +265,86 @@ final class AussenwegTests: XCTestCase {
         XCTAssertEqual(basis, url("http://nas:8097"), "zurück auf die Adresse zu Hause")
         XCTAssertFalse(Weiche.alle.contains { $0.value(forHTTPHeaderField: "Authorization") != nil })
         XCTAssertNotNil(BobcineError.andererServer.errorDescription)
+    }
+
+    /// Derselbe Testwert wie in server/internal/api/hallo_beweis_test.go,
+    /// Aussenweg.kt und aussenweg.go: Alle rechnen den Beweis gleich.
+    func testBeweisTestwert() {
+        let k = Aussenweg.beweisSchluessel("TOK")
+        XCTAssertEqual(Aussenweg.beweisGeraet(k), "07d76087f29916ff")
+        XCTAssertEqual(Aussenweg.beweisRechnen(k, nonce: String(repeating: "A", count: 43),
+                                               kennung: "0123456789abcdef01234567",
+                                               adresse: "https://kino.example.ch"),
+                       "MuE31DfpEZxTLDw5fr6a5dmJr1yrU2rNTLcT23wkQZ0")
+        XCTAssertEqual(Aussenweg.beweisAdresse(url("https://kino.example.ch")), "https://kino.example.ch")
+        XCTAssertTrue(Aussenweg.gleich("abc", "abc"))
+        XCTAssertFalse(Aussenweg.gleich("abc", "abd"))
+        XCTAssertFalse(Aussenweg.gleich("abc", "ab"))
+    }
+
+    /// Der Kern: Ein Fälscher mit der richtigen (öffentlichen) Kennung, der
+    /// das Token nicht kennt, bekommt es nicht.
+    func testFaelscherMitRichtigerKennungBekommtKeinToken() async {
+        Weiche.setzen(.init(heimDa: false, aussenKenntToken: false))
+        let client = Weiche.client()
+        do {
+            _ = try await Aussenweg.waehlen(client, eintrag)
+            XCTFail("darf nicht durchgehen")
+        } catch BobcineError.andererServer {
+            // so soll es sein
+        } catch {
+            XCTFail("falscher Fehler: \(error)")
+        }
+        XCTAssertTrue(Weiche.alle.contains { $0.url?.path == "/api/v1/hello/beweis" }, "Beweis verlangt")
+        XCTAssertFalse(Weiche.alle.contains { $0.value(forHTTPHeaderField: "Authorization") != nil },
+                       "kein Token an den Fälscher")
+        let basis = await client.baseURL
+        XCTAssertEqual(basis, url("http://nas:8097"))
+    }
+
+    /// Reicht ein Fälscher die Frage an den echten Server weiter, rechnet der
+    /// den Beweis für seine eigene Adresse — passt nicht.
+    func testWeitergereichterBeweisZaehltNicht() async {
+        Weiche.setzen(.init(heimDa: false, aussenBeweisFuer: "https://echt.example.ch"))
+        let client = Weiche.client()
+        do {
+            _ = try await Aussenweg.waehlen(client, eintrag)
+            XCTFail("darf nicht durchgehen")
+        } catch BobcineError.andererServer {
+            // so soll es sein
+        } catch {
+            XCTFail("falscher Fehler: \(error)")
+        }
+        XCTAssertFalse(Weiche.alle.contains { $0.value(forHTTPHeaderField: "Authorization") != nil })
+    }
+
+    /// Ein Server ohne Beweis: Die Kennung allein genügt nicht.
+    func testAlterServerOhneBeweisBekommtKeinToken() async {
+        Weiche.setzen(.init(heimDa: false, aussenBeweis: false))
+        let client = Weiche.client()
+        do {
+            _ = try await Aussenweg.waehlen(client, eintrag)
+            XCTFail("darf nicht durchgehen")
+        } catch BobcineError.serverZuAlt {
+            // so soll es sein
+        } catch {
+            XCTFail("falscher Fehler: \(error)")
+        }
+        XCTAssertFalse(Weiche.alle.contains { $0.value(forHTTPHeaderField: "Authorization") != nil })
+        XCTAssertNotNil(BobcineError.serverZuAlt.errorDescription)
+        let basis = await client.baseURL
+        XCTAssertEqual(basis, url("http://nas:8097"))
+    }
+
+    /// Nicht angemeldet: kein Beweis möglich, also nie nach aussen (PIN und
+    /// Passwort gingen sonst ungeprüft dorthin).
+    func testOhneTokenNieNachAussen() async {
+        Weiche.setzen(.init(heimDa: false))
+        let client = Weiche.client(token: nil)
+        _ = try? await Aussenweg.waehlen(client, eintrag)
+        XCTAssertFalse(Weiche.alle.contains { $0.url?.host == "kino.example.ch" })
+        let basis = await client.baseURL
+        XCTAssertEqual(basis, url("http://nas:8097"))
     }
 
     func testGleichzeitigeAnfrageGehtNieMitTokenNachAussenVorDerPruefung() async throws {

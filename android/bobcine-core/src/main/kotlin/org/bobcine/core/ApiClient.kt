@@ -671,6 +671,18 @@ class ApiClient(
     }
 
     /**
+     * POST /hello/beweis unter [adresse] — ohne Token, ohne Fingerabdruck,
+     * ohne den Client umzustellen ([Aussenweg.beweisen]). Gibt den Beweis
+     * des Servers zurück, wie er kam.
+     */
+    fun beweisUnter(adresse: String, nonce: String, geraet: String): String {
+        val z = Ziel(adresse.trimEnd('/'), null)
+        val body = JsonWriter.obj("nonce" to nonce, "geraet" to geraet, "adresse" to adresse.trimEnd('/'))
+        val j = parseOrThrow(senden("POST", "/hello/beweis", body = body, mitToken = false, an = z).text, "/hello/beweis")
+        return j.requiredText("beweis")
+    }
+
+    /**
      * Die Adresse von aussen, wie sie die letzte Anmeldung nannte (Profil
      * entsperren, Einladung, Code vom Fernseher) — roh, null ohne. Der
      * [SessionController] merkt sie sich zum Server.
@@ -1850,10 +1862,19 @@ sealed class BobcineException(message: String, cause: Throwable? = null) :
      *  sondern der Fingerabdruck aus der Verwaltung. */
     class Zertifikat(message: String, cause: Throwable? = null) : BobcineException(message, cause)
 
+    /** Die Adresse von aussen wird nicht benutzt — das Token geht dort
+     *  nicht hin ([Aussenweg]). */
+    sealed class AussenAbgelehnt(message: String) : BobcineException(message)
+
     /** Unter der Adresse von aussen antwortet ein anderer Server als zu
-     *  Hause (die Kennung in /hello passt nicht). Das Token geht dort
-     *  nicht hin. */
-    class AndererServer : BobcineException(Texte.t(Tx.AUSSEN_ANDERER_SERVER))
+     *  Hause (die Kennung in /hello passt nicht, oder er kann nicht
+     *  beweisen, dass er das Token kennt). Das Token geht dort nicht hin. */
+    class AndererServer : AussenAbgelehnt(Texte.t(Tx.AUSSEN_ANDERER_SERVER))
+
+    /** Der Server unter der Adresse von aussen kennt den Beweis nicht
+     *  (älter als die App). Nur die Kennung zu prüfen, reicht nicht — also
+     *  kein Token dorthin, bis der Server aktualisiert ist. */
+    class ServerZuAlt : AussenAbgelehnt(Texte.t(Tx.AUSSEN_SERVER_ZU_ALT))
 
     class Mismatch(path: String, cause: Throwable) : BobcineException(
         Texte.t(Tx.ANTWORT_UNLESBAR, path), cause)

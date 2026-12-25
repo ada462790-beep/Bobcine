@@ -295,6 +295,16 @@ func (a *App) Nachricht(quelle, roh string) {
 			return
 		}
 		antworte(nil, a.host.PlayerBefehl(ursprung, b))
+	case "beweisSchluessel":
+		// bruecke.js meldet das Token der Web-App — gemerkt wird nur der
+		// Schlüssel für den Beweis unter der Adresse von aussen, und nur
+		// für die Web-App eines gemerkten Servers (aussenweg.go).
+		var b struct {
+			Token string `json:"token"`
+		}
+		_ = json.Unmarshal(n.Daten, &b)
+		a.BeweisMerken(quelle, b.Token)
+		antworte(nil, nil)
 	case "serverWechseln":
 		antworte(nil, nil)
 		a.host.Auftrag(a.ServerWechseln)

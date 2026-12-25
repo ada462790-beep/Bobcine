@@ -1,0 +1,214 @@
+// Bobcine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobcine-Autoren. Alle Rechte vorbehalten.
+//
+// Proprietär – siehe LICENSE.
+// SPDX-License-Identifier: LicenseRef-Bobcine-Proprietary
+
+package api
+
+// Der Beweis vor dem Token: POST /hello/beweis.
+//
+// Die Apps wechseln selbst zwischen der Adresse zu Hause und der eigenen
+// Adresse von aussen (aussenadresse.go). Die Kennung aus /hello allein
+// genügt dafür nicht: Sie ist öffentlich. Wer im Heimnetz ein falsches
+// /hello unterschiebt (zu Hause oft http), könnte eine eigene Adresse als
+// „adresseAussen" eintragen lassen und dort die echte Kennung zeigen — das
+// Gerät schickte unterwegs sein Token dorthin.
+//
+// Darum fragt die App vor dem ersten Token an eine Adresse nach einem
+// Beweis, den nur der echte Server geben kann:
+//
+//	→ {"nonce": "<32 Zufallsbyte, base64url>", "geraet": "<16 Hex>", "adresse": "<wohin die App spricht>"}
+//	← {"beweis": base64url(HMAC-SHA256(SHA-256(token), "bobcine-beweis-v1|" + nonce + "|" + kennung + "|" + adresse))}
+//
+//   - Der Schlüssel ist der Prüfwert des Tokens, den der Server ohnehin
+//     speichert (store.IssueToken) — das Token selbst kennt er nicht. Die
+//     App rechnet ihn aus dem Token.
+//   - „geraet" ist store.BeweisKennung: Damit findet der Server den
+//     Prüfwert, ohne dass etwas davon über die Leitung geht.
+//   - „adresse" steckt im Beweis. Der Server rechnet ihn nur für eine
+//     eigene Adresse (eigeneBeweisAdresse) — sonst könnte ein falscher
+//     Server die Frage einfach an den echten weiterreichen und dessen
+//     Antwort zurückgeben.
+//   - Unbekanntes Gerät oder fremde Adresse: eine Antwort derselben Form
+//     mit einem Zufallsschlüssel. Von aussen lässt sich so nicht erfragen,
+//     welche Geräte es gibt.
+//   - Gebremst je Absender wie die übrigen Wege ohne Anmeldung; ins
+//     Protokoll kommt nichts.
+
+import (
+	"crypto/hmac"
+	"crypto/rand"
+	"crypto/sha256"
+	"encoding/base64"
+	"encoding/hex"
+	"net"
+	"net/http"
+	"net/url"
+	"slices"
+	"strings"
+	"sync"
+	"time"
+)
+
+// beweisPraefix: Version des Verfahrens, steht vorn in jeder Nachricht.
+const beweisPraefix = "bobcine-beweis-v1|"
+
+// beweisAnfrageText: was eine kaputte Anfrage zurückbekommt.
+const beweisAnfrageText = "die anfrage für den beweis ist ungültig"
+
+// beweisAdresseMax: so lang darf „adresse" sein (wie in den Apps).
+const beweisAdresseMax = 300
+
+// Bremse: von zu Hause je Absender, von unterwegs (alle mit derselben
+// Adresse, siehe quelle) eine gemeinsame, grosszügigere Grenze. Ein Gerät
+// braucht einen Beweis je Netzwechsel.
+const (
+	beweisFenster       = time.Minute
+	beweisJeFenster     = 30
+	beweisAussenFenster = 600
+)
+
+var beweisTakt = struct {
+	mu   sync.Mutex
+	nach map[string][]time.Time
+}{nach: map[string][]time.Time{}}
+
+// beweisErlaubt zählt eine Anfrage und sagt, ob sie noch Platz hat.
+func beweisErlaubt(schluessel string, jetzt time.Time) bool {
+	grenze := beweisJeFenster
+	if schluessel == bremseAussen {
+		grenze = beweisAussenFenster
+	}
+	beweisTakt.mu.Lock()
+	defer beweisTakt.mu.Unlock()
+	if len(beweisTakt.nach) > 4096 {
+		// Aufräumen, damit viele Absender den Speicher nicht füllen.
+		for k, v := range beweisTakt.nach {
+			if len(v) == 0 || jetzt.Sub(v[len(v)-1]) >= beweisFenster {
+				delete(beweisTakt.nach, k)
+			}
+		}
+	}
+	frisch := beweisTakt.nach[schluessel][:0:0]
+	for _, t := range beweisTakt.nach[schluessel] {
+		if jetzt.Sub(t) < beweisFenster {
+			frisch = append(frisch, t)
+		}
+	}
+	if len(frisch) >= grenze {
+		beweisTakt.nach[schluessel] = frisch
+		return false
+	}
+	beweisTakt.nach[schluessel] = append(frisch, jetzt)
+	return true
+}
+
+// beweisAttrappe: der Schlüssel für Antworten ohne Treffer — einmal je
+// Lauf gewürfelt.
+var beweisAttrappe = sync.OnceValue(func() []byte {
+	b := make([]byte, 32)
+	_, _ = rand.Read(b)
+	return b
+})
+
+// BeweisRechnen: der Beweis wie oben beschrieben. Die Apps rechnen
+// dasselbe (Aussenweg.kt, Aussenweg.swift, aussenweg.go).
+func BeweisRechnen(schluessel []byte, nonce, kennung, adresse string) string {
+	m := hmac.New(sha256.New, schluessel)
+	m.Write([]byte(beweisPraefix + nonce + "|" + kennung + "|" + adresse))
+	return base64.RawURLEncoding.EncodeToString(m.Sum(nil))
+}
+
+// halloBeweis: POST /api/v1/hello/beweis (ohne Anmeldung).
+func (s *Server) halloBeweis(w http.ResponseWriter, r *http.Request) {
+	if !beweisErlaubt(quelle(r), time.Now()) {
+		fail(w, http.StatusTooManyRequests, wartetext(w, beweisFenster))
+		return
+	}
+	var in struct {
+		Nonce   string `json:"nonce"`
+		Geraet  string `json:"geraet"`
+		Adresse string `json:"adresse"`
+	}
+	if !readJSON(w, r, &in) {
+		return
+	}
+	roh, err := base64.RawURLEncoding.DecodeString(in.Nonce)
+	if err != nil || len(roh) != 32 || len(in.Nonce) != 43 {
+		fail(w, http.StatusBadRequest, beweisAnfrageText)
+		return
+	}
+	g, err := hex.DecodeString(in.Geraet)
+	if err != nil || len(g) != 8 || in.Geraet != strings.ToLower(in.Geraet) {
+		fail(w, http.StatusBadRequest, beweisAnfrageText)
+		return
+	}
+	if in.Adresse == "" || len(in.Adresse) > beweisAdresseMax {
+		fail(w, http.StatusBadRequest, beweisAnfrageText)
+		return
+	}
+	var kennung [8]byte
+	copy(kennung[:], g)
+
+	schluessel := beweisAttrappe()
+	pruefwert, gefunden, err := s.st.TokenFuerBeweis(r.Context(), kennung)
+	if err != nil {
+		failErr(w, err)
+		return
+	}
+	if gefunden && s.eigeneBeweisAdresse(r, in.Adresse) {
+		schluessel = pruefwert[:]
+	}
+	ok(w, map[string]string{"beweis": BeweisRechnen(schluessel, in.Nonce, s.serverKennung(r.Context()), in.Adresse)})
+}
+
+// eigeneBeweisAdresse: Ist „adresse" eine, unter der dieser Server
+// wirklich erreichbar ist?
+//
+//   - Die eigene Adresse von aussen (Verwaltung oder BOBCINE_HOSTS), genau
+//     so, wie /hello sie nennt — von überall.
+//   - Eine Adresse im Heimnetz (private IP, Name ohne Punkt, .local …),
+//     aber nur für Anfragen, die nachweislich von zu Hause kommen.
+//
+// Nicht r.Host: Den bestimmt, wer die Anfrage weiterreicht.
+func (s *Server) eigeneBeweisAdresse(r *http.Request, adresse string) bool {
+	if a, err := aussenAdresseLesen(adresse); err == nil && strings.Contains(adresse, "://") {
+		if slices.Contains(strings.Fields(s.AussenUrsprung()), a.Text()) {
+			return true
+		}
+	}
+	if !herkunftVon(r).ZuHause {
+		return false
+	}
+	u, err := url.Parse(adresse)
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.User != nil ||
+		u.RawQuery != "" || u.Fragment != "" || u.Opaque != "" {
+		return false
+	}
+	return heimischerHost(u.Hostname())
+}
+
+// heimischerHost: ein Name oder eine Adresse, die es nur im Heimnetz gibt —
+// dafür stellt keine öffentliche Stelle ein Zertifikat aus, und von
+// aussen führt er nirgendwohin. Strenger als hostNameErlaubt: keine
+// öffentlichen IP-Adressen, keine Namen unter einer öffentlichen Endung
+// (.box ist eine; .fritz.box gehört dem Hersteller der Router).
+func heimischerHost(host string) bool {
+	host = strings.TrimSuffix(strings.ToLower(strings.Trim(host, "[]")), ".")
+	if host == "" {
+		return false
+	}
+	if ip := net.ParseIP(host); ip != nil {
+		return ip.IsPrivate() || ip.IsLoopback() || ip.IsLinkLocalUnicast()
+	}
+	if host == "localhost" || !strings.Contains(host, ".") {
+		return true
+	}
+	for _, e := range heimnetzEndungen {
+		if e != ".box" && strings.HasSuffix(host, e) {
+			return true
+		}
+	}
+	return false
+}

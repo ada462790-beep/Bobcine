@@ -256,7 +256,7 @@ func (s *Server) nurMit(f lizenz.Funktion, h http.HandlerFunc) http.HandlerFunc 
 func (s *Server) NurMitPro(h http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		p := r.URL.Path
-		frei := !strings.HasPrefix(p, "/api/") || p == "/api/v1/hello" || p == "/api/v1/health"
+		frei := !strings.HasPrefix(p, "/api/") || p == "/api/v1/hello" || p == "/api/v1/hello/beweis" || p == "/api/v1/health"
 		if !frei && !s.darf(lizenz.Unterwegs) {
 			w.Header().Set(kopfSprache, s.anfrageSprache(r))
 			failFunktion(w, lizenz.Unterwegs)

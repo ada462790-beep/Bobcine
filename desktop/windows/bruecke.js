@@ -173,6 +173,28 @@
     } catch { /* bleibt die Ablehnung in der App */ }
   }
 
+  // ---------------------------------------------------------- Beweis für unterwegs
+  //
+  // Unter der Adresse von aussen prüft die App, dass dort wirklich dieser
+  // Server antwortet: Er muss beweisen, dass er das Token dieses Geräts
+  // kennt (aussenweg.go). Den Schlüssel dafür rechnet die App aus dem Token
+  // der Web-App (api.js, „lumen.token") und merkt sich nur ihn. Gemeldet
+  // wird beim Laden und wenn es sich ändert (Anmelden, Abmelden, anderes
+  // Profil) — nur auf der Seite eines Servers; welche das ist, prüft die App.
+  let gemeldet;
+  const tokenMelden = () => {
+    if (location.protocol !== 'http:' && location.protocol !== 'https:') return;
+    let t = '';
+    try { t = localStorage.getItem('lumen.token') || ''; } catch { return; }
+    if (t === gemeldet) return;
+    gemeldet = t;
+    frage('beweisSchluessel', { token: t }).catch(() => {});
+  };
+  tokenMelden();
+  // Nur lesen, was im Speicher dieser Seite liegt — kein Netz.
+  setInterval(tokenMelden, 5000);
+  addEventListener('pagehide', tokenMelden);
+
   const nachLaden = () => frage('updateStand').then(s => { if (s && s.verfuegbar) zeigeUpdate(s); }).catch(() => {});
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', nachLaden, { once: true });
   else nachLaden();
