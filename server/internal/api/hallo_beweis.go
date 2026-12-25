@@ -192,8 +192,8 @@ func (s *Server) eigeneBeweisAdresse(r *http.Request, adresse string) bool {
 // heimischerHost: ein Name oder eine Adresse, die es nur im Heimnetz gibt —
 // dafür stellt keine öffentliche Stelle ein Zertifikat aus, und von
 // aussen führt er nirgendwohin. Strenger als hostNameErlaubt: keine
-// öffentlichen IP-Adressen, keine Namen unter einer öffentlichen Endung
-// (.box ist eine; .fritz.box gehört dem Hersteller der Router).
+// öffentlichen IP-Adressen, und nur die Endungen aus heimnetzEndungen
+// (dort ohne die öffentliche Endung .box, nur .fritz.box).
 func heimischerHost(host string) bool {
 	host = strings.TrimSuffix(strings.ToLower(strings.Trim(host, "[]")), ".")
 	if host == "" {
@@ -206,7 +206,7 @@ func heimischerHost(host string) bool {
 		return true
 	}
 	for _, e := range heimnetzEndungen {
-		if e != ".box" && strings.HasSuffix(host, e) {
+		if strings.HasSuffix(host, e) {
 			return true
 		}
 	}

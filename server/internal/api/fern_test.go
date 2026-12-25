@@ -129,6 +129,9 @@ func TestFremderHostname(t *testing.T) {
 	for host, erlaubt := range map[string]bool{
 		"192.168.1.20:8097": true, "nas:8097": true, "nas.local": true, "[fd00::1]:8097": true,
 		"localhost:8097": true, "boese.example.com": false, "rebind.attacker.net:8097": false,
+		// .box ist eine öffentliche Endung, nur .fritz.box gehört dem Router.
+		"nas.fritz.box:8097": true, "NAS.Fritz.Box.": true, "rebind.boese.box": false, "kino.box:8097": false,
+		"o2.box": false, "nas.fritz.box.boese.example": false, "xfritz.box": false,
 	} {
 		req := httptest.NewRequest("GET", "/api/v1/profiles", nil)
 		req.Host = host

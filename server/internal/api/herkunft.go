@@ -154,9 +154,17 @@ func quelle(r *http.Request) string {
 // Name ohne Punkt, ein Name im Heimnetz (.local, .lan, .home …) — oder
 // einer, der ausdrücklich erlaubt ist (BOBCINE_HOSTS, Name des Zertifikats,
 // Adresse des Vermittlers, eigene Adresse von aussen aus der Verwaltung).
+//
+// Nur Endungen, die es im Internet nicht gibt — mit einer Ausnahme:
+// .fritz.box (die FRITZ!Box hängt sie an jeden Gerätenamen im Heimnetz).
+// .box selbst ist eine öffentliche Endung; jeder kann „irgendwas.box"
+// kaufen und auf das NAS zeigen lassen. fritz.box gehört AVM (WIPO
+// D2024-0706); andere Router-Namen unter .box (o2.box …) gehörten schon
+// Fremden und bleiben draussen — wer sie benutzt, trägt den Namen in
+// BOBCINE_HOSTS oder als eigene Adresse ein.
 
 var heimnetzEndungen = []string{".local", ".lan", ".home", ".internal", ".home.arpa",
-	".localdomain", ".fritz.box", ".box", ".intranet", ".private"}
+	".localdomain", ".fritz.box", ".intranet", ".private"}
 
 // SetzeErlaubteHosts trägt weitere Namen ein, unter denen Bobcine erreichbar
 // ist (etwa der Vermittler oder der Name im Zertifikat).
