@@ -74,6 +74,13 @@ type App struct {
 	// (aussenweg.go). Unter mu.
 	aussenAktiv string
 	gelernt     map[string]bool
+
+	// Welcher Server gerade über die Adresse zu Hause geladen ist, bei
+	// welchen der Beweis dort in dieser Sitzung schon versucht wurde, und
+	// wie viele Netzwechsel es gab (aussenweg.go). Unter mu.
+	heimAktiv    string
+	heimVersucht map[string]string
+	netzStand    int
 }
 
 func NeueApp(host Host, ordner, lokal string) (*App, error) {
@@ -138,6 +145,11 @@ func (a *App) Wohin(adresse string) Weg {
 	}
 	if strings.EqualFold(u.Host, seitenHost) {
 		return WegErlauben
+	}
+	// Die Adresse zu Hause eines Servers, der dort den Beweis noch
+	// schuldet: weder im Fenster noch im Browser (aussenweg.go).
+	if a.liste.HeimGesperrt(u) {
+		return WegSperren
 	}
 	if _, ok := a.liste.Gehoert(u); ok {
 		return WegErlauben
@@ -395,11 +407,12 @@ func (a *App) intern(art, adresse, id string, an bool, antworte func(any, error)
 			return
 		}
 		antworte(s, nil)
-		if aussenWeg(s) == "" {
+		if aussenWeg(s) == "" && !a.heimPruefen(s) {
 			a.host.Auftrag(func() { a.host.Navigieren(s.Adresse + "/") })
 			return
 		}
-		// Mit einer Adresse von aussen: erst kurz zu Hause, sonst von aussen.
+		// Mit einer Adresse von aussen: erst kurz zu Hause, sonst von aussen —
+		// und unter http zu Hause erst nach dem Beweis (aussenweg.go).
 		go func() {
 			ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 			defer cancel()

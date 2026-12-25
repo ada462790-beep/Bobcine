@@ -29,6 +29,14 @@ final class Weiche: URLProtocol {
         /// Rechnet den Beweis für diese Adresse statt für die genannte —
         /// wie der echte Server, dem ein Fälscher die Frage weiterreicht.
         var aussenBeweisFuer: String?
+        /// Kennt der Server zu Hause das Token? false: ein Fälscher im
+        /// fremden WLAN mit derselben Adresse — oder ein Server hinter einer
+        /// Docker-Bridge, der nur die Attrappe schickt.
+        var heimKenntToken = true
+        /// false: zu Hause ein alter Server ohne /hello/beweis (404).
+        var heimBeweis = true
+        /// Nennt /hello eine Adresse von aussen?
+        var mitAussen = true
     }
 
     private static let lock = NSLock()
@@ -72,13 +80,19 @@ final class Weiche: URLProtocol {
         var status = 200
         switch pfad {
         case "/api/v1/hello":
-            rumpf = #"{"server":"Lumen","produkt":"Bobcine","version":"1","setUp":true,"ffmpeg":true,"uptimeMs":1,"kennung":"\#(kennung)","adresseAussen":"https://kino.example.ch"}"#
-        case "/api/v1/hello/beweis" where zuHause || r.aussenBeweis:
-            rumpf = Self.beweis(request, kenntToken: zuHause || r.aussenKenntToken, kennung: kennung,
+            let aussen = r.mitAussen ? #","adresseAussen":"https://kino.example.ch""# : ""
+            rumpf = #"{"server":"Lumen","produkt":"Bobcine","version":"1","setUp":true,"ffmpeg":true,"uptimeMs":1,"kennung":"\#(kennung)"\#(aussen)}"#
+        case "/api/v1/hello/beweis" where zuHause ? r.heimBeweis : r.aussenBeweis:
+            rumpf = Self.beweis(request, kenntToken: zuHause ? r.heimKenntToken : r.aussenKenntToken, kennung: kennung,
                                 adresseStatt: zuHause ? nil : r.aussenBeweisFuer)
         case "/api/v1/hello/beweis":
             status = 404
             rumpf = "404 page not found"
+        case "/api/v1/me" where request.value(forHTTPHeaderField: "Authorization") != nil:
+            rumpf = Self.me
+        case "/api/v1/me":
+            status = 401
+            rumpf = #"{"error":"nein"}"#
         default:
             rumpf = "{}"
         }
@@ -93,6 +107,8 @@ final class Weiche: URLProtocol {
     }
 
     override func stopLoading() {}
+
+    static let me = #"{"account":{"id":"a1","name":"Mara","avatar":"av-a","isOwner":false,"isKid":false,"lockKind":"pin","disabled":false,"createdAt":"2026-10-23T13:35:52+02:00"},"limits":{"maxAge":0,"allowUnrated":true,"maxStreams":2,"allowTranscode":true,"allowDownload":false,"maxDownloads":0,"remoteQuality":"1080p"},"prefs":{},"libraries":[]}"#
 
     /// POST /hello/beweis wie der Server (hallo_beweis.go).
     private static func beweis(_ request: URLRequest, kenntToken: Bool, kennung: String,
@@ -409,6 +425,106 @@ final class AussenwegTests: XCTestCase {
             basis: url("https://kino.example.ch")), "schon die jetzige")
     }
 
+    // MARK: - Der Beweis zu Hause
+
+    private var heimEintrag: ServerEintrag {
+        ServerEintrag(name: "NAS", adresse: url("http://nas:8097"), kennung: "k-echt")
+    }
+
+    func testHeimPruefbar() {
+        XCTAssertTrue(Aussenweg.heimPruefbar(heimEintrag))
+        var https = heimEintrag
+        https.adresse = url("https://nas.local:8920")
+        XCTAssertFalse(Aussenweg.heimPruefbar(https), "über https prüft das Zertifikat")
+        var gepinnt = heimEintrag
+        gepinnt.fingerabdruck = String(repeating: "ab", count: 32)
+        XCTAssertFalse(Aussenweg.heimPruefbar(gepinnt))
+        var ohne = heimEintrag
+        ohne.kennung = nil
+        XCTAssertFalse(Aussenweg.heimPruefbar(ohne))
+        XCTAssertFalse(Aussenweg.heimPflicht(heimEintrag), "Pflicht erst, wenn er einmal klappte")
+        var markiert = heimEintrag
+        markiert.heimBeweis = true
+        XCTAssertTrue(Aussenweg.heimPflicht(markiert))
+    }
+
+    /// (c) Der echte Server: Der Beweis zu Hause klappt und wird gemeldet.
+    func testHeimBeweisWirdGelernt() async throws {
+        Weiche.setzen(.init(heimDa: true, mitAussen: false))
+        let client = Weiche.client()
+        let weg = try await Aussenweg.waehlen(client, heimEintrag)
+        XCTAssertFalse(weg.aussen)
+        XCTAssertTrue(weg.heimBewiesen)
+        XCTAssertEqual(Weiche.alle.map { $0.url?.path ?? "" }, ["/api/v1/hello", "/api/v1/hello/beweis"])
+        XCTAssertFalse(Weiche.alle.contains { $0.value(forHTTPHeaderField: "Authorization") != nil })
+    }
+
+    /// (a) Markiert, und zu Hause antwortet ein Fälscher mit der kopierten
+    /// Kennung: kein Weg dorthin.
+    func testHeimFaelscherBekommtNichts() async {
+        Weiche.setzen(.init(heimDa: true, heimKenntToken: false, mitAussen: false))
+        let client = Weiche.client()
+        var e = heimEintrag
+        e.heimBeweis = true
+        do {
+            _ = try await Aussenweg.waehlen(client, e)
+            XCTFail("darf nicht durchgehen")
+        } catch BobcineError.heimNichtBewiesen {
+            // so soll es sein
+        } catch {
+            XCTFail("falscher Fehler: \(error)")
+        }
+        XCTAssertFalse(Weiche.alle.contains { $0.value(forHTTPHeaderField: "Authorization") != nil })
+        XCTAssertNotNil(BobcineError.heimNichtBewiesen.errorDescription)
+    }
+
+    /// Markiert, zu Hause ein Fälscher, von aussen der echte Server: dorthin.
+    func testHeimFaelscherVonAussenWeiter() async throws {
+        Weiche.setzen(.init(heimDa: true, heimKenntToken: false))
+        let client = Weiche.client()
+        var e = eintrag
+        e.heimBeweis = true
+        let weg = try await Aussenweg.waehlen(client, e)
+        XCTAssertTrue(weg.aussen)
+        let basis = await client.baseURL
+        XCTAssertEqual(basis, url("https://kino.example.ch"))
+    }
+
+    /// (b) Docker-Bridge (nur die Attrappe) oder ein alter Server (404):
+    /// nicht gelernt, und es geht wie bisher.
+    func testHeimOhneBeweisWieBisher() async throws {
+        for regel in [Weiche.Regel(heimDa: true, heimKenntToken: false, mitAussen: false),
+                      Weiche.Regel(heimDa: true, heimBeweis: false, mitAussen: false)] {
+            Weiche.setzen(regel)
+            let client = Weiche.client()
+            let weg = try await Aussenweg.waehlen(client, heimEintrag)
+            XCTAssertFalse(weg.aussen)
+            XCTAssertFalse(weg.heimBewiesen)
+        }
+    }
+
+    /// Während der Beweis aussteht, geht keine Anfrage mit Token an die
+    /// Adresse zu Hause — sie scheitert, ohne etwas zu senden.
+    func testZurueckgehaltenSendetNichts() async {
+        Weiche.setzen(.init(heimDa: true))
+        let client = Weiche.client()
+        client.zurueckhalten(url("http://nas:8097/"))
+        do {
+            _ = try await client.me()
+            XCTFail("darf nicht gehen")
+        } catch BobcineError.unreachable {
+            // so soll es sein
+        } catch {
+            XCTFail("falscher Fehler: \(error)")
+        }
+        XCTAssertTrue(Weiche.alle.isEmpty)
+        _ = try? await client.hello()
+        XCTAssertEqual(Weiche.alle.count, 1, "ohne Token geht es weiter")
+        client.zurueckhalten(nil)
+        _ = try? await client.me()
+        XCTAssertTrue(Weiche.alle.contains { $0.value(forHTTPHeaderField: "Authorization") != nil })
+    }
+
     func testAlterServerWieBisher() async throws {
         Weiche.setzen(.init(heimDa: true))
         let client = Weiche.client()
@@ -453,5 +569,114 @@ final class AussenwegSitzungTests: XCTestCase {
         let token = await session.client.token
         XCTAssertNil(token)
         XCTAssertEqual(store.token(fuer: "s1"), "GEHEIM", "das Token bleibt für den eigenen Server")
+    }
+}
+
+// MARK: - Die Sitzung: der Beweis zu Hause
+
+@MainActor
+final class HeimBeweisSitzungTests: XCTestCase {
+
+    override func tearDown() {
+        URLProtocol.unregisterClass(Weiche.self)
+        super.tearDown()
+    }
+
+    private func sitzung(heimBeweis: Bool = false) throws -> (Session, TokenStore, ServerEintrag) {
+        URLProtocol.registerClass(Weiche.self)
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: "bobcine.test.\(UUID().uuidString)"))
+        let store = TokenStore(fach: SpeicherGeheimfach(), defaults: defaults)
+        let eintrag = ServerEintrag(id: "s1", name: "NAS", adresse: URL(string: "http://nas:8097")!,
+                                    kennung: "k-echt", heimBeweis: heimBeweis)
+        store.speichern(eintrag)
+        store.setzeToken("GEHEIM", fuer: "s1")
+        return (Session(store: store), store, eintrag)
+    }
+
+    private var mitToken: [URLRequest] {
+        Weiche.alle.filter { $0.value(forHTTPHeaderField: "Authorization") != nil }
+    }
+
+    private var beweise: Int {
+        Weiche.alle.filter { $0.url?.path == "/api/v1/hello/beweis" }.count
+    }
+
+    /// (c) Der echte Server wird beim ersten Verbinden markiert, und es
+    /// geht; (d) ein Netzwechsel verlangt den Beweis neu; (a) danach ein
+    /// Fälscher unter derselben Adresse bekommt kein Token.
+    func testGelerntDannVerlangt() async throws {
+        Weiche.setzen(.init(heimDa: true, mitAussen: false))
+        let (session, store, eintrag) = try sitzung()
+
+        await session.serverWaehlen(eintrag)
+        guard case .signedIn = session.stage else { return XCTFail("nicht angemeldet: \(session.stage)") }
+        XCTAssertEqual(store.server.first?.heimBeweis, true, "markiert")
+        let beweisAt = Weiche.alle.firstIndex { $0.url?.path == "/api/v1/hello/beweis" }
+        let ersteMitToken = Weiche.alle.firstIndex { $0.value(forHTTPHeaderField: "Authorization") != nil }
+        XCTAssertNotNil(beweisAt)
+        XCTAssertTrue((ersteMitToken ?? -1) > (beweisAt ?? Int.max), "der Beweis vor dem ersten Token")
+        XCTAssertNil(session.client.zurueckgehalten)
+
+        // (d) Netzwechsel: neuer Beweis.
+        let vorher = beweise
+        session.netzWechselBeginnt()
+        await session.wegNeuWaehlen()
+        XCTAssertEqual(beweise, vorher + 1)
+        guard case .signedIn = session.stage else { return XCTFail("nach dem Netzwechsel: \(session.stage)") }
+        XCTAssertNil(session.client.zurueckgehalten)
+
+        // (a) Ein fremdes WLAN: die kopierte Kennung, aber kein Beweis.
+        Weiche.setzen(.init(heimDa: true, heimKenntToken: false, mitAussen: false))
+        session.netzWechselBeginnt()
+        XCTAssertNotNil(session.client.zurueckgehalten)
+        _ = try? await session.client.me()
+        XCTAssertTrue(Weiche.alle.isEmpty, "nebenher geht nichts hin")
+        await session.wegNeuWaehlen()
+        XCTAssertEqual(session.stage, .needsServer(Session.text(BobcineError.heimNichtBewiesen)))
+        XCTAssertTrue(mitToken.isEmpty, "das Token ging an den Fälscher: \(mitToken.compactMap(\.url))")
+        XCTAssertGreaterThan(beweise, 0)
+        XCTAssertEqual(store.token(fuer: "s1"), "GEHEIM", "das Token bleibt gespeichert")
+        XCTAssertEqual(store.server.first?.heimBeweis, true, "die Markierung bleibt")
+
+        // Neu wählen, die Adresse neu eintippen, entfernen: nie ein Token.
+        let neu = Session(store: store)
+        await neu.serverWaehlen(try XCTUnwrap(store.server.first))
+        if case .signedIn = neu.stage { XCTFail("neu gewählt: angemeldet") }
+        await neu.useServer(address: "http://nas:8097")
+        if case .signedIn = neu.stage { XCTFail("eingetippt: angemeldet") }
+        await neu.serverEntfernen(try XCTUnwrap(store.server.first))
+        XCTAssertTrue(mitToken.isEmpty, "das Token ging an den Fälscher: \(mitToken.compactMap(\.url))")
+    }
+
+    /// (b) Docker-Bridge: Der Beweis klappt nie — nie markiert, angemeldet
+    /// wie bisher, auch nach einem Netzwechsel.
+    func testBridgeWieBisher() async throws {
+        Weiche.setzen(.init(heimDa: true, heimKenntToken: false, mitAussen: false))
+        let (session, store, eintrag) = try sitzung()
+        await session.serverWaehlen(eintrag)
+        guard case .signedIn = session.stage else { return XCTFail("nicht angemeldet: \(session.stage)") }
+        XCTAssertEqual(store.server.first?.heimBeweis, false)
+        session.netzWechselBeginnt()
+        XCTAssertNil(session.client.zurueckgehalten)
+        await session.wegNeuWaehlen()
+        guard case .signedIn = session.stage else { return XCTFail("nach dem Netzwechsel: \(session.stage)") }
+        XCTAssertEqual(store.server.first?.heimBeweis, false)
+    }
+
+    /// Eine alte Liste ohne das Feld liest sich unmarkiert; eine neue
+    /// Kennung setzt die Markierung zurück.
+    func testListe() throws {
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: "bobcine.test.\(UUID().uuidString)"))
+        let store = TokenStore(fach: SpeicherGeheimfach(), defaults: defaults)
+        let alt = try JSONDecoder().decode(ServerEintrag.self, from: Data(
+            #"{"id":"s1","name":"NAS","adresse":"http://nas:8097","kennung":"k"}"#.utf8))
+        XCTAssertFalse(alt.heimBeweis)
+        store.speichern(alt)
+        XCTAssertTrue(store.heimBewiesen(id: "s1"))
+        XCTAssertEqual(store.server.first?.heimBeweis, true)
+        store.kennungVomServer(id: "s1", kennung: "k")
+        XCTAssertEqual(store.server.first?.heimBeweis, true)
+        store.kennungVomServer(id: "s1", kennung: "k-neu")
+        XCTAssertEqual(store.server.first?.heimBeweis, false)
     }
 }

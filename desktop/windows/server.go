@@ -37,6 +37,15 @@ type Server struct {
 	// gelesen. Beide leer bei älteren Servern — dann wie bisher.
 	AdresseAussen string `json:"adresseAussen,omitempty"`
 	Kennung       string `json:"kennung,omitempty"`
+	// HeimBeweis: Der Server hat unter Adresse schon einmal bewiesen, dass
+	// er das Token der Web-App kennt (aussenweg.go, heimPruefbar). Ab dann
+	// lädt das Fenster die Web-App dort in jedem neuen Netz erst nach dem
+	// Beweis — ein fremdes WLAN mit derselben Adresse und der kopierten
+	// (öffentlichen) Kennung bekäme sonst das Token und könnte es aus dem
+	// Speicher der Seite lesen. Server, bei denen das nie klappt (hinter
+	// einer Docker-Bridge, ältere), bleiben unmarkiert — wie bisher. Zurück
+	// nur durch Entfernen und neu Hinzufügen.
+	HeimBeweis bool `json:"heimBeweis,omitempty"`
 }
 
 // Serverliste hält die gemerkten Server und welcher gerade gilt — wie in
@@ -67,6 +76,13 @@ type Serverliste struct {
 	// Player und Navigation. Nicht gespeichert:
 	// nach jedem Start wird neu geprüft.
 	geprueft map[string]string
+
+	// heimGeprueft: Server-ID → unter der Adresse zu Hause hat der Server
+	// in diesem Netz den Beweis erbracht (aussenweg.go). Für Server mit
+	// HeimBeweis gehört die Adresse zu Hause erst dann zum Server, und erst
+	// dann geht eine Anfrage des Fensters dorthin (HeimGesperrt). Nicht
+	// gespeichert; ein Netzwechsel vergisst es (NetzGewechselt).
+	heimGeprueft map[string]bool
 }
 
 func LadeServerliste(pfad string) (*Serverliste, error) {
@@ -107,6 +123,9 @@ func (l *Serverliste) Merken(s Server) (Server, error) {
 			if s.AdresseAussen != alt.AdresseAussen || s.Kennung != alt.Kennung {
 				delete(l.geprueft, s.ID)
 			}
+			// Neu hinzugefügt: Was der Server bisher bewiesen hat, lernt
+			// die App neu (so hebt man die Markierung auf).
+			delete(l.heimGeprueft, s.ID)
 			l.Server[i] = s
 			l.Aktiv = s.ID
 			return s, l.speichern()
@@ -143,6 +162,7 @@ func (l *Serverliste) Entfernen(id string) (bool, error) {
 		if s.ID == id {
 			l.Server = append(l.Server[:i], l.Server[i+1:]...)
 			delete(l.geprueft, id)
+			delete(l.heimGeprueft, id)
 			delete(l.Beweis, id)
 			delete(l.BeweisAussen, id)
 			if l.Aktiv == id {
@@ -173,6 +193,12 @@ func (l *Serverliste) Gehoert(u *url.URL) (Server, bool) {
 	defer l.mu.Unlock()
 	for _, s := range l.Server {
 		if gleicherUrsprung(s.Adresse, u) {
+			// Muss der Server zu Hause den Beweis erbringen und steht er in
+			// diesem Netz noch aus, gehört die Adresse nicht zu ihm — keine
+			// Brücke, kein Player, kein Schlüssel (aussenweg.go).
+			if l.heimGesperrt(s) {
+				return Server{}, false
+			}
 			return s, true
 		}
 	}

@@ -41,6 +41,12 @@ import javax.crypto.spec.SecretKeySpec
  *    hat — die Verwaltung warnt den Besitzer davor deutlich.
  *  - Ohne Adresse von aussen (ältere Server, nichts eingetragen) bleibt
  *    alles wie bisher: eine Adresse, die gewohnte Frist.
+ *  - Zu Hause unter http genügt die Kennung ebenso wenig: In einem fremden
+ *    WLAN mit derselben Adresse kann jemand die kopierte Kennung zeigen.
+ *    Hat der Server dort einmal bewiesen, dass er das Token kennt
+ *    ([heimPflicht]), verlangt die App den Beweis in jedem neuen Netz,
+ *    bevor das Token hingeht. Wo er nie gelingt (Docker-Bridge, ältere
+ *    Server), bleibt es wie bisher — niemand wird ausgesperrt.
  */
 object Aussenweg {
     /** So lange wartet die App aufs Heimnetz, bevor sie es von aussen versucht. */
@@ -77,8 +83,69 @@ object Aussenweg {
         return a
     }
 
-    /** Was beim Wählen herauskam: die Antwort auf /hello und ob von aussen. */
-    data class Weg(val hello: Hello, val aussen: Boolean)
+    /**
+     * Ob der Beweis unter der Adresse zu Hause etwas bedeutet: http ohne
+     * festgenageltes Zertifikat (über https prüft schon das Zertifikat) und
+     * eine gemerkte Kennung. Der Server erbringt ihn dort nur für Anfragen,
+     * die nachweislich von zu Hause kommen — hinter einer Docker-Bridge etwa
+     * nie. Darum ist er erst Pflicht, wenn er einmal geklappt hat
+     * ([GespeicherterServer.heimBeweis], [heimPflicht]); vorher versucht
+     * die App ihn nur, um das zu lernen.
+     */
+    fun heimPruefbar(s: GespeicherterServer): Boolean =
+        s.fingerabdruck.isNullOrEmpty() && !s.kennung.isNullOrEmpty() &&
+            s.adresse.trim().startsWith("http://", ignoreCase = true)
+
+    /** Muss der Server unter der Adresse zu Hause den Beweis erbringen,
+     *  bevor das Token hingeht? Ja, wenn er es dort schon einmal tat. */
+    fun heimPflicht(s: GespeicherterServer): Boolean = s.heimBeweis && heimPruefbar(s)
+
+    /** Nennt /hello zu Hause eine andere Kennung als gemerkt — ein anderer
+     *  Bobcine-Server (ein fremdes Netz, oder der eigene, neu aufgesetzt)? */
+    fun fremd(s: GespeicherterServer, h: Hello): Boolean =
+        !h.kennung.isNullOrEmpty() && !s.kennung.isNullOrEmpty() && h.kennung != s.kennung
+
+    /**
+     * Der Beweis unter der Adresse zu Hause ([beweisen]); [h] ist die
+     * Antwort auf /hello dort. Null heisst: erbracht. Sonst der Grund —
+     * [BobcineException.HeimNichtBewiesen], wenn dort etwas antwortet, das
+     * ihn nicht erbringt (keine oder eine andere Kennung, ein falscher
+     * Beweis, keiner (404), eine unlesbare Antwort), oder der Fehler der
+     * Leitung. Das Token geht dabei nicht über die Leitung.
+     */
+    fun heimBeweisen(client: ApiClient, s: GespeicherterServer, h: Hello, token: String): BobcineException? {
+        val k = s.kennung
+        if (k.isNullOrEmpty() || h.kennung != k) return BobcineException.HeimNichtBewiesen()
+        return try {
+            beweisen(client, s.adresse, token, k)
+            null
+        } catch (e: BobcineException.AussenAbgelehnt) {
+            BobcineException.HeimNichtBewiesen()
+        } catch (e: BobcineException) {
+            e
+        }
+    }
+
+    /**
+     * Darf das Token an die Adresse zu Hause, ausserhalb der Wegwahl —
+     * etwa zum Abmelden eines Servers, der gerade entfernt wird? Ja, wenn
+     * dort kein Beweis Pflicht ist ([heimPflicht]) oder er jetzt gelingt.
+     * Fragt mit einem eigenen Client, ohne Token.
+     */
+    fun heimSicher(s: GespeicherterServer, token: String): Boolean {
+        if (!heimPflicht(s)) return true
+        return try {
+            val c = ApiClient(s.adresse)
+            heimBeweisen(c, s, c.helloUnter(s.adresse, null, HALLO_FRIST), token) == null
+        } catch (e: BobcineException) {
+            false
+        }
+    }
+
+    /** Was beim Wählen herauskam: die Antwort auf /hello, ob von aussen, und
+     *  ob der Server zu Hause eben den Beweis erbracht hat — dann merkt sich
+     *  die Liste das ([Serverliste.heimBewiesen]). */
+    data class Weg(val hello: Hello, val aussen: Boolean, val heimBewiesen: Boolean = false)
 
     /** Den Client auf die Adresse zu Hause stellen — samt ihrem Fingerabdruck. */
     fun zuHause(client: ApiClient, s: GespeicherterServer) {
@@ -95,26 +162,35 @@ object Aussenweg {
      * geht nie mit Token an eine Adresse, deren Kennung noch nicht stimmt.
      * Umgestellt wird erst danach, Adresse und Prüfung in einem Zug.
      *
+     * Zu Hause unter http ([heimPruefbar]) verlangt die App mit Token auch
+     * dort den Beweis. Gelingt er, steht das in [Weg.heimBewiesen]. Hat der
+     * Server ihn dort schon einmal erbracht ([heimPflicht]) und gelingt er
+     * jetzt nicht, gilt die Adresse zu Hause nicht: dann die von aussen,
+     * sonst [BobcineException.HeimNichtBewiesen]. Nennt /hello zu Hause eine
+     * andere Kennung ([fremd]), kommt die Antwort zurück, und der Aufrufer
+     * schickt das Token nicht hin.
+     *
      * Antwortet keine, steht der Client wieder auf der Adresse zu Hause, und
      * der Fehler von dort kommt zurück — ausser unter der Adresse von aussen
      * antwortet ein anderer Server ([BobcineException.AndererServer]) oder
      * einer ohne Beweis ([BobcineException.ServerZuAlt]).
      *
      * [token]: das Token, das danach mitgeht (Vorgabe: das des Clients) —
-     * für den Beweis. Ohne Token nur der Weg zu Hause.
+     * für den Beweis. Ohne Token nur der Weg zu Hause, ohne Beweis.
      */
     fun waehlen(client: ApiClient, s: GespeicherterServer, aussenZuerst: Boolean = false,
                 token: String? = client.token): Weg {
         val aussen = if (token.isNullOrEmpty()) null else fuer(s)
-        if (aussen == null || token == null) {
+        val heimPruefen = !token.isNullOrEmpty() && heimPruefbar(s)
+        if (token.isNullOrEmpty() || (aussen == null && !heimPruefen)) {
             client.wege = emptyList()
             zuHause(client, s)
             return Weg(client.hello(), false)
         }
         // Beide gehören zu diesem Server — die Kennung von aussen wird
         // unten geprüft, bevor der Client dorthin umgestellt wird.
-        client.wege = listOf(s.adresse.trimEnd('/'), aussen.trimEnd('/'))
-        if (aussenZuerst) {
+        client.wege = if (aussen != null) listOf(s.adresse.trimEnd('/'), aussen.trimEnd('/')) else emptyList()
+        if (aussenZuerst && aussen != null) {
             try {
                 return Weg(vonAussen(client, s, aussen, token), true)
             } catch (e: BobcineException.AussenAbgelehnt) {
@@ -124,21 +200,41 @@ object Aussenweg {
             }
         }
         val daheim = try {
-            val h = client.helloUnter(s.adresse, s.fingerabdruck, HALLO_FRIST)
-            // Antwortet zu Hause ein anderer Server (ein fremdes WLAN mit
-            // derselben Adresse), lieber von aussen, wenn es dort klappt.
-            // Sonst gilt die Antwort zu Hause — auch für einen neu
-            // aufgesetzten Server, dessen Kennung sich geändert hat.
-            if (h.kennung.isNullOrEmpty() || h.kennung == s.kennung || aussenZuerst) {
+            val h = client.helloUnter(s.adresse, s.fingerabdruck,
+                                      if (aussen != null) HALLO_FRIST else ApiClient.VERBINDUNGSFRIST)
+            if (fremd(s, h)) {
+                // Antwortet zu Hause ein anderer Server (ein fremdes WLAN mit
+                // derselben Adresse), lieber von aussen, wenn es dort klappt.
+                // Sonst gilt die Antwort zu Hause — auch für einen neu
+                // aufgesetzten Server; das Token geht dort nicht hin.
+                if (!aussenZuerst && aussen != null) {
+                    try {
+                        return Weg(vonAussen(client, s, aussen, token), true)
+                    } catch (e: BobcineException) {
+                        // dann die Antwort zu Hause
+                    }
+                }
                 zuHause(client, s)
                 return Weg(h, false)
             }
-            try {
-                return Weg(vonAussen(client, s, aussen, token), true)
-            } catch (e: BobcineException) {
+            if (!heimPruefen) {
                 zuHause(client, s)
                 return Weg(h, false)
             }
+            val grund = heimBeweisen(client, s, h, token)
+            if (grund == null) {
+                zuHause(client, s)
+                return Weg(h, false, heimBewiesen = true)
+            }
+            // Noch nie bewiesen (hinter einer Docker-Bridge, ein älterer
+            // Server): wie bisher.
+            if (!s.heimBeweis) {
+                zuHause(client, s)
+                return Weg(h, false)
+            }
+            // Schon einmal bewiesen, jetzt nicht: Was hier antwortet, ist
+            // nicht dieser Server — das Token geht nicht hin.
+            grund
         } catch (e: BobcineException.Zertifikat) {
             // Ein anderes Zertifikat zu Hause ist ein Grund zum Anhalten,
             // nicht zum Ausweichen.
@@ -149,14 +245,14 @@ object Aussenweg {
             // anderes Gerät unter derselben Adresse in einem fremden Netz).
             e
         }
-        if (aussenZuerst) {
+        if (aussenZuerst || aussen == null) {
             zuHause(client, s)
             throw daheim
         }
         return try {
             Weg(vonAussen(client, s, aussen, token), true)
         } catch (e: BobcineException.AussenAbgelehnt) {
-            throw e
+            throw if (daheim is BobcineException.HeimNichtBewiesen) daheim else e
         } catch (e: BobcineException) {
             throw daheim
         }

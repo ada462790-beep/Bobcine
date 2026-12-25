@@ -193,11 +193,18 @@ class BobcineViewModel(private val store: Serverliste) : ViewModel() {
      * zählen einmal; das neue Netz braucht einen Moment, bis es trägt.
      */
     fun netzGewechselt() {
+        // Sofort: Muss der Server zu Hause den Beweis erbringen, geht bis
+        // dahin kein Token mehr an die Adresse dort (SessionController).
+        controller.netzWechselBeginnt()
         netzArbeit?.cancel()
         netzArbeit = viewModelScope.launch {
             delay(1_500)
             withContext(Dispatchers.IO) { controller.netzGewechselt() }
             _ueberAussen.value = controller.weg
+            // Antwortete zu Hause etwas anderes: Liste mit Meldung oder
+            // dessen Profilwahl.
+            val s = controller.stage
+            if (s !is Stage.SignedIn && _stage.value is Stage.SignedIn) _stage.value = s
         }
     }
     fun angemeldetBei(id: String): Boolean = controller.serverliste?.angemeldet(id) == true

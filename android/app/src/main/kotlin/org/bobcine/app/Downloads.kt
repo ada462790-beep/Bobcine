@@ -199,7 +199,15 @@ class DownloadArbeiter(context: Context, params: WorkerParameters) : CoroutineWo
         val itemId = inputData.getString(ITEM) ?: return Result.failure()
         val ablage = DownloadAblage(applicationContext)
         val d = ablage.lesen(itemId) ?: return Result.failure()
-        val client = clientFuer(d.serverId)
+        val client = try {
+            clientFuer(d.serverId)
+        } catch (e: BobcineException) {
+            // Zu Hause antwortet etwas, das sich nicht als dieser Server
+            // ausweist (Aussenweg): später noch einmal, ohne Token dorthin.
+            ablage.aktualisieren(d.copy(zustand = Heruntergeladen.LAEDT,
+                                        fehler = tx(R.string.wartet_auf_den_server)))
+            return Result.retry()
+        }
         if (client == null) {
             ablage.aktualisieren(d.copy(zustand = Heruntergeladen.FEHLER,
                 fehler = tx(R.string.wechsle_in_bobcine_zu_diesem)))
@@ -294,7 +302,11 @@ class DownloadArbeiter(context: Context, params: WorkerParameters) : CoroutineWo
         val store = app.store
         if (store.aktiv?.id != serverId) return null
         val eintrag = store.aktiv ?: return null
-        app.client?.takeIf { it.isSignedIn }?.let { c ->
+        // Muss der Server zu Hause den Beweis erbringen (Aussenweg.heimPflicht),
+        // immer ein eigener Client, der ihn verlangt: Im Hintergrund merkt
+        // die App keinen Netzwechsel in ein fremdes WLAN mit derselben Adresse.
+        val pflicht = Aussenweg.heimPflicht(eintrag)
+        app.client?.takeIf { it.isSignedIn && !pflicht }?.let { c ->
             // Mit zwei Wegen: Liegt die App im Hintergrund, merkt sie keinen
             // Netzwechsel — ihr Client kann noch auf einer Adresse stehen,
             // die von hier aus niemand mehr erreicht. Dann einen eigenen
@@ -313,8 +325,18 @@ class DownloadArbeiter(context: Context, params: WorkerParameters) : CoroutineWo
         // das Token kommt erst danach dazu (Aussenweg prüft Kennung und
         // Beweis; das Token selbst geht dabei nicht über die Leitung).
         // Antwortet keine, bleibt die zu Hause; der Download meldet sich dann.
-        if (Aussenweg.fuer(eintrag) != null) {
-            try { Aussenweg.waehlen(c, eintrag, token = token) } catch (e: BobcineException) { /* zu Hause */ }
+        // Unter http zu Hause verlangt Aussenweg auch dort den Beweis; ist er
+        // Pflicht und scheitert, oder antwortet zu Hause ein anderer Server,
+        // geht das Token nicht hin.
+        if (Aussenweg.fuer(eintrag) != null || Aussenweg.heimPruefbar(eintrag)) {
+            try {
+                val weg = Aussenweg.waehlen(c, eintrag, token = token)
+                if (!weg.aussen && Aussenweg.fremd(eintrag, weg.hello)) return null
+                if (weg.heimBewiesen) store.heimBewiesen(eintrag.id)
+            } catch (e: BobcineException) {
+                if (pflicht) throw e
+                // sonst zu Hause; der Download meldet sich dann
+            }
         }
         c.token = token
         return c

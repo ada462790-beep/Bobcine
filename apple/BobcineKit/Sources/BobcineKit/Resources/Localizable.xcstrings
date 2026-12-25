@@ -3201,6 +3201,34 @@
         }
       }
     },
+    "Unter der Heimadresse antwortet ein Gerät, das sich nicht als dein Server ausweisen kann — Anmeldung nicht gesendet. Ist es doch dein Server (neu aufgesetzt oder anders eingerichtet), entferne ihn aus der Serverliste und füge ihn neu hinzu." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unter der Heimadresse antwortet ein Gerät, das sich nicht als dein Server ausweisen kann — Anmeldung nicht gesendet. Ist es doch dein Server (neu aufgesetzt oder anders eingerichtet), entferne ihn aus der Serverliste und füge ihn neu hinzu."
+          }
+        },
+        "de-AT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unter der Heimadresse antwortet ein Gerät, das sich nicht als dein Server ausweisen kann — Anmeldung nicht gesendet. Ist es doch dein Server (neu aufgesetzt oder anders eingerichtet), entferne ihn aus der Serverliste und füge ihn neu hinzu."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A device at your home address can’t prove it’s your server — your sign-in was not sent. If it is your server (reinstalled or set up differently), remove it from the server list and add it again."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A device at your home address can’t prove it’s your server — your sign-in was not sent. If it is your server (reinstalled or set up differently), remove it from the server list and add it again."
+          }
+        }
+      }
+    },
     "Untertitel" : {
       "localizations" : {
         "de" : {

@@ -34,6 +34,12 @@ import Foundation
 ///    hat — die Verwaltung warnt den Besitzer davor deutlich.
 ///  - Ohne Adresse von aussen (ältere Server, nichts eingetragen) bleibt
 ///    alles wie bisher.
+///  - Zu Hause unter http genügt die Kennung ebenso wenig: In einem fremden
+///    WLAN mit derselben Adresse kann jemand die kopierte Kennung zeigen.
+///    Hat der Server dort einmal bewiesen, dass er das Token kennt
+///    (`heimPflicht`), verlangt die App den Beweis in jedem neuen Netz,
+///    bevor das Token hingeht. Wo er nie gelingt (Docker-Bridge, ältere
+///    Server), bleibt es wie bisher — niemand wird ausgesperrt.
 public enum Aussenweg {
     /// So lange wartet die App aufs Heimnetz, bevor sie es von aussen versucht.
     public static let halloFrist: TimeInterval = 2.5
@@ -83,10 +89,76 @@ public enum Aussenweg {
         }
     }
 
+    /// Eine Adresse ohne Schrägstrich am Ende — zum Vergleichen.
+    static func ohneSchraegstrich(_ url: URL) -> URL {
+        URL(string: beweisAdresse(url)) ?? url
+    }
+
+    /// Ob der Beweis unter der Adresse zu Hause etwas bedeutet: http ohne
+    /// festgenageltes Zertifikat (über https prüft schon das Zertifikat) und
+    /// eine gemerkte Kennung. Der Server erbringt ihn dort nur für Anfragen,
+    /// die nachweislich von zu Hause kommen — hinter einer Docker-Bridge
+    /// etwa nie. Darum ist er erst Pflicht, wenn er einmal geklappt hat
+    /// (`ServerEintrag.heimBeweis`, `heimPflicht`); vorher versucht die App
+    /// ihn nur, um das zu lernen.
+    public static func heimPruefbar(_ eintrag: ServerEintrag) -> Bool {
+        eintrag.adresse.scheme?.lowercased() == "http" && Pinnen.saubern(eintrag.fingerabdruck) == nil
+            && !(eintrag.kennung ?? "").isEmpty
+    }
+
+    /// Muss der Server unter der Adresse zu Hause den Beweis erbringen,
+    /// bevor das Token hingeht? Ja, wenn er es dort schon einmal tat.
+    public static func heimPflicht(_ eintrag: ServerEintrag) -> Bool {
+        eintrag.heimBeweis && heimPruefbar(eintrag)
+    }
+
+    /// Nennt /hello zu Hause eine andere Kennung als gemerkt — ein anderer
+    /// Bobcine-Server (ein fremdes Netz, oder der eigene, neu aufgesetzt)?
+    public static func fremd(_ eintrag: ServerEintrag, _ hello: Hello) -> Bool {
+        let alt = eintrag.kennung ?? "", neu = hello.kennung ?? ""
+        return !alt.isEmpty && !neu.isEmpty && alt != neu
+    }
+
+    /// Der Beweis unter der Adresse zu Hause (`beweisen`); `hello` ist die
+    /// Antwort auf /hello dort. nil heisst: erbracht. Sonst der Grund —
+    /// `BobcineError.heimNichtBewiesen`, wenn dort etwas antwortet, das ihn
+    /// nicht erbringt (keine oder eine andere Kennung, ein falscher Beweis,
+    /// keiner (404), eine unlesbare Antwort), oder der Fehler der Leitung.
+    /// Das Token geht dabei nicht über die Leitung.
+    public static func heimBeweisen(_ client: APIClient, _ eintrag: ServerEintrag, hello: Hello,
+                                    token: String) async -> (any Error)? {
+        guard let k = eintrag.kennung, !k.isEmpty, hello.kennung == k else {
+            return BobcineError.heimNichtBewiesen
+        }
+        do {
+            try await beweisen(client, eintrag.adresse, token: token, kennung: k)
+            return nil
+        } catch let e as BobcineError where e.aussenAbgelehnt {
+            return BobcineError.heimNichtBewiesen
+        } catch {
+            return error
+        }
+    }
+
+    /// Darf das Token an die Adresse zu Hause, ausserhalb der Wegwahl —
+    /// etwa zum Abmelden eines Servers, der gerade entfernt wird? Ja, wenn
+    /// dort kein Beweis Pflicht ist (`heimPflicht`) oder er jetzt gelingt.
+    /// Fragt mit einem eigenen Client, ohne Token.
+    public static func heimSicher(_ eintrag: ServerEintrag, token: String) async -> Bool {
+        guard heimPflicht(eintrag) else { return true }
+        let client = APIClient(baseURL: eintrag.adresse)
+        guard let h = try? await client.hello(unter: eintrag.adresse, abdruck: nil, frist: halloFrist) else {
+            return false
+        }
+        return await heimBeweisen(client, eintrag, hello: h, token: token) == nil
+    }
+
     /// Den Weg wählen und den Client darauf einstellen. Zurück kommen die
-    /// Antwort auf /hello und ob sie von aussen kam. Mit `aussenZuerst` (es
-    /// ging in dieser Sitzung zuletzt von aussen, und das Netz hat seither
-    /// nicht gewechselt) kommt die Adresse von aussen zuerst dran.
+    /// Antwort auf /hello, ob sie von aussen kam, und ob der Server zu Hause
+    /// eben den Beweis erbracht hat (dann merkt sich die Liste das,
+    /// `TokenStore.heimBewiesen`). Mit `aussenZuerst` (es ging in dieser
+    /// Sitzung zuletzt von aussen, und das Netz hat seither nicht
+    /// gewechselt) kommt die Adresse von aussen zuerst dran.
     ///
     /// Gefragt wird mit `APIClient.hello(unter:)`, ohne den Client
     /// umzustellen; erst das Ergebnis stellt ihn — einmal, am Ende, und
@@ -96,39 +168,48 @@ public enum Aussenweg {
     /// Person hat gewechselt), bleibt er dort, und es kommt
     /// `CancellationError`.
     ///
+    /// Zu Hause unter http (`heimPruefbar`) verlangt die App mit Token auch
+    /// dort den Beweis. Hat der Server ihn dort schon einmal erbracht
+    /// (`heimPflicht`) und gelingt er jetzt nicht, gilt die Adresse zu Hause
+    /// nicht: dann die von aussen, sonst `BobcineError.heimNichtBewiesen`.
+    /// Nennt /hello zu Hause eine andere Kennung (`fremd`), kommt die
+    /// Antwort zurück, und die Sitzung schickt das Token nicht hin.
+    ///
     /// Antwortet keine, steht der Client auf der Adresse zu Hause, und der
     /// Fehler von dort kommt zurück — ausser unter der Adresse von aussen
     /// antwortet ein anderer Server (`BobcineError.andererServer`) oder
     /// einer ohne Beweis (`BobcineError.serverZuAlt`).
     ///
     /// `token`: das Token, das danach mitgeht (Vorgabe: das des Clients) —
-    /// für den Beweis. Ohne Token nur der Weg zu Hause.
+    /// für den Beweis. Ohne Token nur der Weg zu Hause, ohne Beweis.
     public static func waehlen(_ client: APIClient, _ eintrag: ServerEintrag,
                                aussenZuerst: Bool = false,
-                               token: String? = nil) async throws -> (hello: Hello, aussen: Bool) {
+                               token: String? = nil) async throws -> (hello: Hello, aussen: Bool, heimBewiesen: Bool) {
         let mitToken: String?
         if let token { mitToken = token } else { mitToken = await client.token }
-        guard let aussen = fuer(eintrag), let token = mitToken, !token.isEmpty else {
+        let heimPruefen = !(mitToken ?? "").isEmpty && heimPruefbar(eintrag)
+        let aussen = (mitToken ?? "").isEmpty ? nil : fuer(eintrag)
+        guard let token = mitToken, !token.isEmpty, aussen != nil || heimPruefen else {
             // Nur ein Weg: wie bisher, aber auch hier nur für diesen Server.
             guard await client.wegStellen(eintrag.adresse, abdruck: eintrag.fingerabdruck,
                                           falls: [eintrag.adresse] + [eintrag.adresseAussen].compactMap { $0 })
             else { throw CancellationError() }
-            return (try await client.hello(), false)
+            return (try await client.hello(), false, false)
         }
-        let wege = [eintrag.adresse, aussen]
+        let wege = [eintrag.adresse] + [aussen].compactMap { $0 }
         /// Den Client stellen — nur, solange er noch zu diesem Server gehört.
         func stellen(_ vonAussen: Bool) async throws {
             try Task.checkCancellation()
-            guard await client.wegStellen(vonAussen ? aussen : eintrag.adresse,
+            guard await client.wegStellen(vonAussen ? (aussen ?? eintrag.adresse) : eintrag.adresse,
                                           abdruck: vonAussen ? nil : eintrag.fingerabdruck,
-                                          falls: wege)
+                                          falls: wege + [eintrag.adresseAussen].compactMap { $0 })
             else { throw CancellationError() }
         }
-        if aussenZuerst {
+        if aussenZuerst, let aussen {
             do {
                 let h = try await vonAussen(client, eintrag, aussen, token)
                 try await stellen(true)
-                return (h, true)
+                return (h, true, false)
             } catch let e as BobcineError where e.aussenAbgelehnt {
                 try await stellen(false)
                 throw e
@@ -138,22 +219,37 @@ public enum Aussenweg {
                 // Dann eben zu Hause — das Netz kann gewechselt haben.
             }
         }
-        let daheim: any Error
+        var daheim: any Error = BobcineError.heimNichtBewiesen
         do {
             let h = try await client.hello(unter: eintrag.adresse, abdruck: eintrag.fingerabdruck,
-                                           frist: halloFrist)
-            // Antwortet zu Hause ein anderer Server (ein fremdes WLAN mit
-            // derselben Adresse), lieber von aussen, wenn es dort klappt.
-            // Sonst gilt die Antwort zu Hause — auch für einen neu
-            // aufgesetzten Server, dessen Kennung sich geändert hat.
-            let k = h.kennung ?? ""
-            if !k.isEmpty, k != eintrag.kennung, !aussenZuerst,
-               let a = try? await vonAussen(client, eintrag, aussen, token) {
-                try await stellen(true)
-                return (a, true)
+                                           frist: aussen != nil ? halloFrist : nil)
+            if fremd(eintrag, h) {
+                // Antwortet zu Hause ein anderer Server (ein fremdes WLAN mit
+                // derselben Adresse), lieber von aussen, wenn es dort klappt.
+                // Sonst gilt die Antwort zu Hause — auch für einen neu
+                // aufgesetzten Server; das Token geht dort nicht hin.
+                if !aussenZuerst, let aussen, let a = try? await vonAussen(client, eintrag, aussen, token) {
+                    try await stellen(true)
+                    return (a, true, false)
+                }
+                try await stellen(false)
+                return (h, false, false)
             }
-            try await stellen(false)
-            return (h, false)
+            guard heimPruefen else {
+                try await stellen(false)
+                return (h, false, false)
+            }
+            let grund = await heimBeweisen(client, eintrag, hello: h, token: token)
+            if grund is CancellationError { throw CancellationError() }
+            // Bewiesen — oder noch nie (hinter einer Docker-Bridge, ein
+            // älterer Server): wie bisher.
+            guard let grund, eintrag.heimBeweis else {
+                try await stellen(false)
+                return (h, false, grund == nil)
+            }
+            // Schon einmal bewiesen, jetzt nicht: Was hier antwortet, ist
+            // nicht dieser Server — das Token geht nicht hin.
+            daheim = grund
         } catch is CancellationError {
             throw CancellationError()
         } catch {
@@ -163,16 +259,17 @@ public enum Aussenweg {
             }
             daheim = error
         }
-        if aussenZuerst {
+        guard !aussenZuerst, let aussen else {
             try await stellen(false)
             throw daheim
         }
         do {
             let h = try await vonAussen(client, eintrag, aussen, token)
             try await stellen(true)
-            return (h, true)
+            return (h, true, false)
         } catch let e as BobcineError where e.aussenAbgelehnt {
             try await stellen(false)
+            if case .heimNichtBewiesen? = daheim as? BobcineError { throw daheim }
             throw e
         } catch is CancellationError {
             throw CancellationError()

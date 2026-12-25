@@ -143,6 +143,9 @@ func starten(opt optionen) int {
 	dasFenster = f
 	app, _ := NeueApp(f, ordner, lokal)
 	f.app = app
+	// Ein anderes Netz: Der Beweis unter der Adresse zu Hause gilt nicht
+	// mehr (aussenweg.go).
+	netzBeobachten(app.NetzGewechselt)
 	if opt.selbsttest != "" {
 		f.test = neuerSelbsttest(f, opt.selbsttest, opt.selbsttestWeb)
 		f.test.film = opt.selbsttestFilm
@@ -519,7 +522,7 @@ func (f *fenster) webviewEinrichten(lokal string) error {
 		quelle, _ := args.GetSource()
 		f.app.Nachricht(quelle, nachricht)
 	}
-	c.WebResourceRequestedCallback = f.eingebauteSeite
+	c.WebResourceRequestedCallback = f.anfrage
 	c.ContainsFullScreenElementChangedCallback = func(sender *edge.ICoreWebView2, _ *edge.ICoreWebView2ContainsFullScreenElementChangedEventArgs) {
 		an, err := sender.GetContainsFullScreenElement()
 		if err == nil {
@@ -568,7 +571,10 @@ func (f *fenster) webviewEinrichten(lokal string) error {
 		return errors.New("WebView2-Ereignisse liessen sich nicht anmelden")
 	}
 
-	c.AddWebResourceRequestedFilter("http://"+seitenHost+"/*", edge.COREWEBVIEW2_WEB_RESOURCE_CONTEXT_ALL)
+	// Jede Anfrage über http kommt hier vorbei (anfrage): die eingebaute
+	// Seite beantwortet die App selbst, und an die Adresse zu Hause eines
+	// Servers, der dort den Beweis noch schuldet, geht nichts hinaus.
+	c.AddWebResourceRequestedFilter("http://*", edge.COREWEBVIEW2_WEB_RESOURCE_CONTEXT_ALL)
 	player := ""
 	if mpvDa() {
 		player = "mpv"
@@ -585,29 +591,57 @@ func (f *fenster) webviewEinrichten(lokal string) error {
 	return nil
 }
 
-// eingebauteSeite beantwortet http://lumen.localhost/… aus der .exe (der
-// Name bleibt aus der Zeit, als Bobcine Lumen hiess: er ist der Ursprung
-// der eingebauten Seite im WebView2-Profil).
-func (f *fenster) eingebauteSeite(req *edge.ICoreWebView2WebResourceRequest, args *edge.ICoreWebView2WebResourceRequestedEventArgs) {
+// anfrage: jede Anfrage des Fensters über http. Die eingebaute Seite
+// beantwortet die App selbst; die Adresse zu Hause eines Servers, der dort
+// in diesem Netz den Beweis noch schuldet (aussenweg.go, HeimGesperrt),
+// bekommt nichts — die Anfrage endet hier mit 503, ohne den Rechner zu
+// verlassen. Ein fremdes WLAN mit derselben Adresse sieht so weder das
+// Token der Web-App noch eine Seite, die es aus ihrem Speicher lesen
+// könnte. Alles andere geht unverändert hinaus.
+func (f *fenster) anfrage(req *edge.ICoreWebView2WebResourceRequest, args *edge.ICoreWebView2WebResourceRequestedEventArgs) {
 	adresse, err := req.GetUri()
 	if err != nil {
 		return
 	}
+	u, err := url.Parse(adresse)
+	if err != nil {
+		return
+	}
+	switch {
+	case strings.EqualFold(u.Host, seitenHost):
+		f.eingebauteSeite(adresse, args)
+	case f.app.liste.HeimGesperrt(u):
+		f.antworten(adresse, args, nil, 503, "Service Unavailable", "Content-Type: text/plain; charset=utf-8\r\nCache-Control: no-store")
+	}
+}
+
+// eingebauteSeite beantwortet http://lumen.localhost/… aus der .exe (der
+// Name bleibt aus der Zeit, als Bobcine Lumen hiess: er ist der Ursprung
+// der eingebauten Seite im WebView2-Profil).
+func (f *fenster) eingebauteSeite(adresse string, args *edge.ICoreWebView2WebResourceRequestedEventArgs) {
 	inhalt, typ, status := SeitenAntwort(adresse)
 	text := "OK"
 	if status != 200 {
 		text = "Not Found"
 	}
+	f.antworten(adresse, args, inhalt, status, text, fmt.Sprintf(seitenKopf, typ))
+}
+
+// antworten: die Antwort auf eine Anfrage, die das Fenster selbst gibt.
+func (f *fenster) antworten(adresse string, args *edge.ICoreWebView2WebResourceRequestedEventArgs,
+	inhalt []byte, status int, text, kopf string) {
 	env := f.chromium.Environment()
-	antwort, err := env.CreateWebResourceResponse(nil, status, text, fmt.Sprintf(seitenKopf, typ))
+	antwort, err := env.CreateWebResourceResponse(nil, status, text, kopf)
 	if err != nil {
 		log.Printf("Antwort für %s: %v", adresse, err)
 		return
 	}
 	defer antwort.Release()
-	if err := antwort.PutByteContent(inhalt); err != nil {
-		log.Printf("Inhalt für %s: %v", adresse, err)
-		return
+	if inhalt != nil {
+		if err := antwort.PutByteContent(inhalt); err != nil {
+			log.Printf("Inhalt für %s: %v", adresse, err)
+			return
+		}
 	}
 	args.PutResponse(antwort)
 }

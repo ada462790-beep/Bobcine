@@ -236,7 +236,18 @@ What it does:
   the same shape with a random key. Apps that aren't signed in don't
   switch to the outside address; a server without the proof (older) gets
   no token there. Windows keeps only SHA-256 of the web app's token for
-  this. What remains: someone who takes over the name of your outside
+  this. The same applies at home over http: on a foreign Wi-Fi with the
+  same address (say 192.168.1.10), someone can show the copied
+  identifier. Once the server has given the proof at the home address,
+  the app remembers that and asks for it there after every start and
+  network change before the token goes there (Windows doesn't load the
+  web app or let any request through before that). If it fails, the app
+  continues via the outside address or says why. Behind a Docker bridge
+  (or without a matching `BOBCINE_HEIMNETZ`) the server only sees the
+  gateway at home and never gives the proof — the app doesn't remember
+  such servers, and nothing changes for them. If you set the server up
+  differently and are locked out afterwards, remove it in the app and add
+  it again. What remains: someone who takes over the name of your outside
   address (DNS) and keeps relaying requests to the real server isn't
   stopped by this — only a name nobody else controls helps there.
 

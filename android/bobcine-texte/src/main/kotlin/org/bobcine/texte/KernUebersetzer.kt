@@ -68,6 +68,7 @@ internal object KernUebersetzer : Uebersetzer {
         Tx.ADRESSE_UNGUELTIG -> R.string.kern_adresse_ungueltig
         Tx.AUSSEN_ANDERER_SERVER -> R.string.kern_aussen_anderer_server
         Tx.AUSSEN_SERVER_ZU_ALT -> R.string.kern_aussen_server_zu_alt
+        Tx.HEIM_NICHT_BEWIESEN -> R.string.kern_heim_nicht_bewiesen
         Tx.WIE_HEISST_PROFIL -> R.string.kern_wie_heisst_profil
         Tx.UNTERWEGS_NUR_MIT_GEHEIMNIS -> R.string.kern_unterwegs_nur_mit_geheimnis
         Tx.CAST_UNTERWEGS -> R.string.kern_cast_unterwegs

@@ -117,7 +117,9 @@ public final class TokenStore: @unchecked Sendable {
     }
 
     /// Die Kennung aus /hello merken — nur von der Adresse zu Hause. Leer
-    /// ändert nichts. Gibt true, wenn sich etwas geändert hat.
+    /// ändert nichts. Eine andere Kennung ist ein anderer Server: Was der
+    /// frühere bewiesen hat (`ServerEintrag.heimBeweis`), gilt für ihn
+    /// nicht. Gibt true, wenn sich etwas geändert hat.
     @discardableResult
     public func kennungVomServer(id: String, kennung: String?) -> Bool {
         let k = (kennung ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
@@ -126,6 +128,20 @@ public final class TokenStore: @unchecked Sendable {
         var alle = liste()
         guard let i = alle.firstIndex(where: { $0.id == id }), alle[i].kennung != k else { return false }
         alle[i].kennung = k
+        alle[i].heimBeweis = false
+        schreiben(alle)
+        return true
+    }
+
+    /// Der Server hat unter seiner Adresse zu Hause den Beweis erbracht —
+    /// ab jetzt verlangt die App ihn dort in jedem Netz (`Aussenweg.waehlen`).
+    /// Gibt true, wenn sich etwas geändert hat.
+    @discardableResult
+    public func heimBewiesen(id: String) -> Bool {
+        lock.lock(); defer { lock.unlock() }
+        var alle = liste()
+        guard let i = alle.firstIndex(where: { $0.id == id }), !alle[i].heimBeweis else { return false }
+        alle[i].heimBeweis = true
         schreiben(alle)
         return true
     }
@@ -262,10 +278,20 @@ public struct ServerEintrag: Codable, Identifiable, Hashable, Sendable {
     /// Die Kennung aus /hello, zu Hause gelesen — unter `adresseAussen`
     /// muss dieselbe kommen, bevor das Token dorthin geht.
     public var kennung: String?
+    /// Der Server hat unter `adresse` schon einmal bewiesen, dass er das
+    /// Token kennt (`Aussenweg.heimPruefbar`, POST /hello/beweis). Ab dann
+    /// verlangt die App den Beweis dort in jedem neuen Netz, bevor das
+    /// Token hingeht — ein fremdes WLAN mit derselben Adresse und der
+    /// kopierten (öffentlichen) Kennung bekommt es so nicht. Server, bei
+    /// denen das nie klappt (hinter einer Docker-Bridge, ältere), bleiben
+    /// unmarkiert und verhalten sich wie bisher. Zurück auf false nur mit
+    /// einer neuen Kennung (nach neuer Anmeldung) oder durch Entfernen und
+    /// neu Hinzufügen.
+    public var heimBeweis: Bool
 
     public init(id: String = UUID().uuidString, name: String, adresse: URL,
                 fingerabdruck: String? = nil, selbstBenannt: Bool = false,
-                adresseAussen: URL? = nil, kennung: String? = nil) {
+                adresseAussen: URL? = nil, kennung: String? = nil, heimBeweis: Bool = false) {
         self.id = id
         self.name = name
         self.adresse = adresse
@@ -273,10 +299,11 @@ public struct ServerEintrag: Codable, Identifiable, Hashable, Sendable {
         self.selbstBenannt = selbstBenannt
         self.adresseAussen = adresseAussen
         self.kennung = kennung
+        self.heimBeweis = heimBeweis
     }
 
     private enum CodingKeys: String, CodingKey {
-        case id, name, adresse, fingerabdruck, selbstBenannt, adresseAussen, kennung
+        case id, name, adresse, fingerabdruck, selbstBenannt, adresseAussen, kennung, heimBeweis
     }
 
     /// Eigens geschrieben, damit Listen ohne `selbstBenannt` lesbar bleiben.
@@ -290,6 +317,7 @@ public struct ServerEintrag: Codable, Identifiable, Hashable, Sendable {
         // Ältere Listen kennen beides nicht; Unbrauchbares gilt als keine.
         adresseAussen = Aussenweg.saubern((try? c.decodeIfPresent(URL.self, forKey: .adresseAussen))?.absoluteString)
         kennung = try? c.decodeIfPresent(String.self, forKey: .kennung)
+        heimBeweis = (try? c.decodeIfPresent(Bool.self, forKey: .heimBeweis)) ?? false
     }
 
     /// Mit festgenageltem Zertifikat — also von unterwegs.

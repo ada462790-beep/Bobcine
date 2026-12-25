@@ -1574,7 +1574,18 @@ Was die Adresse bewirkt:
   passenden. Für unbekannte Geräte antwortet er gleich aussehend mit einem
   Zufallsschlüssel. Ohne Token (nicht angemeldet) wechseln die Apps nicht
   nach aussen; ein Server ohne den Beweis (älter) bekommt dort kein Token.
-  Windows merkt sich dafür nur SHA-256 des Tokens der Web-App. Was bleibt:
+  Windows merkt sich dafür nur SHA-256 des Tokens der Web-App. Dasselbe
+  gilt zu Hause unter http: In einem fremden WLAN mit derselben Adresse
+  (etwa 192.168.1.10) kann jemand die kopierte Kennung zeigen. Hat der
+  Server den Beweis unter der Adresse zu Hause einmal erbracht, merkt sich
+  die App das und verlangt ihn dort nach jedem Start und Netzwechsel,
+  bevor das Token hingeht (Windows lädt die Web-App vorher nicht und
+  lässt keine Anfrage durch). Gelingt er nicht, geht es von aussen weiter
+  oder die App sagt, warum. Hinter einer Docker-Bridge (oder ohne passendes
+  `BOBCINE_HEIMNETZ`) sieht der Server zu Hause nur das Gateway und
+  erbringt den Beweis nie — solche Server merkt sich die App nicht, für sie
+  bleibt es wie bisher. Wer den Server neu einrichtet und danach
+  ausgesperrt ist, entfernt ihn in der App und fügt ihn neu hinzu. Was bleibt:
   Wer den Namen der eigenen Adresse übernimmt (DNS) und Anfragen laufend
   an den echten Server durchreicht, ist davon nicht aufzuhalten — dagegen
   hilft nur ein Name, den niemand sonst kontrolliert.

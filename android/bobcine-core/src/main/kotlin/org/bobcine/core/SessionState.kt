@@ -190,6 +190,10 @@ class SessionController(
         client.token = null
         client.wege = emptyList()
         client.weg(store.serverUrl ?: "", store.fingerabdruck)
+        // Muss der Server zu Hause den Beweis erbringen, geht bis dahin
+        // kein Token an die Adresse ([hallo] gibt sie frei).
+        client.zurueckhaltenFuer = aktiverServer?.takeIf { Aussenweg.heimPflicht(it) }?.adresse
+        kennungNachAnmeldung = null
         client.token = store.token
         ueberAussen = false
         erreicht = false
@@ -220,10 +224,33 @@ class SessionController(
             ueberAussen = weg.aussen
             erreicht = true
             zuletztAussen = if (weg.aussen) eintrag.id else null
-            if (!weg.aussen) vonZuHause(eintrag.id, weg.hello)
+            if (!weg.aussen) {
+                if (Aussenweg.fremd(eintrag, weg.hello)) {
+                    // Unter der Adresse zu Hause antwortet ein anderer
+                    // Bobcine-Server — ein fremdes Netz mit derselben
+                    // Adresse, oder der eigene, neu aufgesetzt (dann gilt
+                    // das alte Token dort ohnehin nicht mehr). Das Token geht
+                    // nicht hin, und Kennung und Adresse von aussen bleiben,
+                    // bis sich hier jemand neu anmeldet. Wie Session.hallo
+                    // auf Apple.
+                    client.token = null
+                    kennungNachAnmeldung = eintrag.id to weg.hello.kennung.orEmpty()
+                } else {
+                    kennungNachAnmeldung = null
+                    if (weg.heimBewiesen) {
+                        liste.heimBewiesen(eintrag.id)
+                        client.zurueckhaltenFuer = null
+                    }
+                    vonZuHause(eintrag.id, weg.hello)
+                }
+            }
             return weg.hello
         }
     }
+
+    /** Die Kennung eines Servers, der zu Hause anders hiess als gemerkt —
+     *  sie gilt erst, wenn sich jemand dort angemeldet hat. */
+    @Volatile private var kennungNachAnmeldung: Pair<String, String>? = null
 
     /** Eine Antwort auf /hello unter der Adresse zu Hause: Kennung und
      *  Adresse von aussen merken. Von unterwegs (über den Vermittler)
@@ -237,6 +264,15 @@ class SessionController(
     /** Nach dem Anmelden: die Adresse von aussen, die der Server dabei nannte. */
     private fun aussenNachAnmeldung() {
         val id = aktiverServer?.id ?: return
+        kennungNachAnmeldung?.takeIf { it.first == id }?.let {
+            // Angemeldet: Das ist jetzt der Server unter dieser Adresse —
+            // mit neuer Kennung, und was der frühere bewiesen hat, gilt
+            // nicht mehr (Serverliste.kennungVomServer).
+            serverliste?.kennungVomServer(id, it.second)
+            kennungNachAnmeldung = null
+        }
+        // Das neue Token stammt von dem, der hier eben geantwortet hat.
+        if (!ueberAussen) client.zurueckhaltenFuer = null
         serverliste?.aussenVomServer(id, client.adresseAussenGemeldet)
     }
 
@@ -249,23 +285,63 @@ class SessionController(
      * zurück, ob die Adresse dabei wechselte.
      */
     fun netzGewechselt(): Boolean {
+        netzWechselBeginnt()
         val vorher: String
+        val gehalten: Boolean
         synchronized(wegSperre) {
             zuletztAussen = null
             val eintrag = aktiverServer ?: return false
-            if (stage !is Stage.SignedIn || Aussenweg.fuer(eintrag) == null) return false
+            if (stage !is Stage.SignedIn) return false
+            if (Aussenweg.fuer(eintrag) == null && !Aussenweg.heimPruefbar(eintrag)) return false
             vorher = client.baseUrl
-            try {
-                hallo()
-            } catch (e: BobcineException) {
-                // bleibt zu Hause
+            gehalten = client.zurueckhaltenFuer != null
+            // Muss der Beweis zu Hause her, ein paar Versuche: Das neue
+            // Netz trägt nicht immer gleich, und bis zum Beweis geht kein
+            // Token an die Adresse zu Hause.
+            val versuche = if (Aussenweg.heimPflicht(eintrag)) 3 else 1
+            for (i in 1..versuche) {
+                try {
+                    hallo()
+                    break
+                } catch (e: BobcineException.HeimNichtBewiesen) {
+                    // Unter der Adresse zu Hause antwortet etwas, das sich
+                    // nicht als dieser Server ausweist: Liste mit Meldung,
+                    // das Token bleibt gespeichert und geht nicht hin.
+                    stage = if (serverliste != null) Stage.ChoosingServer(server, eintrag.id, e.message)
+                            else Stage.NeedsServer(e.message)
+                    return false
+                } catch (e: BobcineException) {
+                    // bleibt zu Hause
+                    if (i < versuche) Thread.sleep(1_500)
+                }
+            }
+            // Zu Hause meldete sich ein anderer Server: dessen Profilwahl
+            // statt einer Ansicht, deren Anfragen nun ohne Anmeldung laufen.
+            if (client.token == null) {
+                stage = try { profilwahl() } catch (e: BobcineException) { Stage.NeedsServer(e.message) }
+                return false
             }
         }
         // Eine neue Adresse: der Medienschlüssel galt für die alte nicht
-        // weiter (ApiClient vergisst ihn) — gleich einen holen.
+        // weiter (ApiClient vergisst ihn) — gleich einen holen. Ebenso,
+        // wenn er beim Zurückhalten vergessen wurde.
         val gewechselt = client.baseUrl != vorher
-        if (gewechselt) client.medienSchluesselSichern()
+        if (gewechselt || (gehalten && client.zurueckhaltenFuer == null)) client.medienSchluesselSichern()
         return gewechselt
+    }
+
+    /**
+     * Sofort beim Netzwechsel, noch vor der kurzen Pause, bis das neue Netz
+     * trägt: Muss der Server zu Hause den Beweis erbringen und spricht der
+     * Client gerade mit der Adresse dort, geht bis zum neuen Beweis kein
+     * Token mehr hin ([ApiClient.zurueckhaltenFuer]) — in einem fremden WLAN
+     * mit derselben Adresse antwortet sonst jemand anderes auf Bilder und
+     * Listen. Blockiert nicht.
+     */
+    fun netzWechselBeginnt() {
+        val eintrag = aktiverServer ?: return
+        if (stage !is Stage.SignedIn || !Aussenweg.heimPflicht(eintrag)) return
+        client.zurueckhaltenFuer = eintrag.adresse
     }
 
     // ---------------------------------------------------------- Mehrere Server
@@ -327,10 +403,14 @@ class SessionController(
         // Server nicht, wird trotzdem vergessen.
         val eintrag = liste.finde(id)
         val tok = liste.tokenVon(id)
-        if (eintrag != null && tok != null) {
+        // Muss der Server zu Hause den Beweis erbringen, erst dann: Wer
+        // ihn in einem fremden Netz entfernt, schickte das Token sonst
+        // dem, der dort unter derselben Adresse antwortet.
+        if (eintrag != null && tok != null && ((warAktiv && ueberAussen) || Aussenweg.heimSicher(eintrag, tok))) {
             val dort = if (warAktiv) client else ApiClient(eintrag.adresse, tok).also {
                 it.pinnen(eintrag.fingerabdruck)
             }
+            if (warAktiv && !ueberAussen) client.zurueckhaltenFuer = null
             abmeldenBeimServer(dort)
         }
         liste.entfernen(id)
@@ -371,16 +451,35 @@ class SessionController(
                 // losgeht. Darum zuerst.
                 client.token = null
                 client.wege = emptyList()
+                client.zurueckhaltenFuer = null
+                kennungNachAnmeldung = null
                 client.weg(url, pin)
                 val h = client.hello()
                 if (liste != null) {
                     val eintrag = liste.merken(url, pin, Serverliste.standardName(url, h))
-                    vonZuHause(eintrag.id, h)
                     ueberAussen = false
                     erreicht = true
                     zuletztAussen = null
-                    // Kennt die App diesen Server schon, gilt sein Token weiter.
-                    client.token = store.token
+                    val tok = store.token
+                    if (Aussenweg.fremd(eintrag, h)) {
+                        // Unter einer gespeicherten Adresse antwortet ein
+                        // anderer Server als zuletzt: Er bekommt das Token
+                        // des früheren nicht, und dessen Kennung bleibt, bis
+                        // sich hier jemand anmeldet (wie in [hallo]).
+                        kennungNachAnmeldung = eintrag.id to h.kennung.orEmpty()
+                    } else {
+                        vonZuHause(eintrag.id, h)
+                        val jetzt = liste.finde(eintrag.id) ?: eintrag
+                        // Kennt die App diesen Server schon, gilt sein Token
+                        // weiter — unter http erst nach dem Beweis, wenn er
+                        // ihn hier schon einmal erbracht hat (Aussenweg).
+                        if (tok != null && Aussenweg.heimPruefbar(jetzt)) {
+                            val grund = Aussenweg.heimBeweisen(client, jetzt, h, tok)
+                            if (grund == null) liste.heimBewiesen(jetzt.id)
+                            else if (jetzt.heimBeweis) throw grund
+                        }
+                        client.token = tok
+                    }
                 } else {
                     store.serverUrl = url
                     store.fingerabdruck = pin
@@ -565,6 +664,7 @@ class SessionController(
         try {
             client.setUpOwner(name, password, deviceName)
             store.token = client.token
+            if (!ueberAussen) client.zurueckhaltenFuer = null
             angemeldet(client.me())
         } catch (e: BobcineException) {
             lastError = e.message

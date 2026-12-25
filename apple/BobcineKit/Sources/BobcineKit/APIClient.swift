@@ -94,6 +94,48 @@ public actor APIClient {
         self.encoder = JSONEncoder()
     }
 
+    /// Eine Adresse, an die gerade kein Token geht: die zu Hause eines
+    /// Servers, der sie schon einmal bewiesen hat (`Aussenweg.heimPflicht`),
+    /// solange der Beweis in diesem Netz noch aussteht. Nach einem
+    /// Netzwechsel (ein fremdes WLAN mit derselben Adresse) liefen Bilder
+    /// und Listen sonst weiter mit dem Token dorthin, bis die Wahl des Wegs
+    /// fertig ist. Solche Anfragen scheitern sofort als „nicht erreichbar",
+    /// ohne etwas zu senden. Ausserhalb des Actors lesbar und setzbar, damit
+    /// die Sitzung sie beim Netzwechsel sofort setzen kann.
+    public nonisolated var zurueckgehalten: URL? { halt.adresse }
+    private let halt = Halt()
+
+    /// Siehe `zurueckgehalten`. Eine neue Adresse vergisst auch den
+    /// Medien- und den Bildschlüssel — sie gingen sonst in Adressen dorthin.
+    public nonisolated func zurueckhalten(_ adresse: URL?) {
+        guard halt.setzen(adresse), let gehalten = halt.adresse else { return }
+        Task { await self.schluesselVergessen(wennGehalten: gehalten) }
+    }
+
+    /// Die Schlüssel vergessen — nur, wenn die Adresse noch zurückgehalten
+    /// wird (sonst kam der Beweis schon, und ein neuer Schlüssel gilt).
+    private func schluesselVergessen(wennGehalten adresse: URL) {
+        if halt.adresse == adresse { schluesselVergessen() }
+    }
+
+    /// Hält `zurueckgehalten` — unter einem Schloss, weil sie ohne den
+    /// Actor gesetzt wird.
+    private final class Halt: @unchecked Sendable {
+        private let lock = NSLock()
+        private var wert: URL?
+        var adresse: URL? {
+            lock.lock(); defer { lock.unlock() }
+            return wert
+        }
+        /// Setzt und sagt, ob es eine neue, gesetzte Adresse war.
+        func setzen(_ neu: URL?) -> Bool {
+            lock.lock(); defer { lock.unlock() }
+            let vorher = wert
+            wert = neu.map(Aussenweg.ohneSchraegstrich)
+            return wert != nil && wert != vorher
+        }
+    }
+
     /// Ein neues Anmelde-Token heisst eine andere Person — oder niemand.
     /// Das Entsperr-Token der vorigen fällt damit weg.
     public func setToken(_ value: String?) {
@@ -356,6 +398,9 @@ public actor APIClient {
         // mit Token, Entsperr-Token oder Bestätigung.
         let gesendet = ohneToken || probe != nil ? nil : token
         let hadToken = !(gesendet ?? "").isEmpty
+        if hadToken, let halt = halt.adresse, Aussenweg.ohneSchraegstrich(baseURL) == halt {
+            throw BobcineError.unreachable(URLError(.notConnectedToInternet))
+        }
         if let gesendet { req.setValue("Bearer \(gesendet)", forHTTPHeaderField: "Authorization") }
         if probe == nil, let adminToken, path.hasPrefix("/admin/") {
             req.setValue(adminToken, forHTTPHeaderField: Self.adminHeader)
@@ -1795,6 +1840,11 @@ public enum BobcineError: Error, LocalizedError, Sendable {
     /// Der Server unter der Adresse von aussen kennt den Beweis nicht (älter
     /// als die App). Die Kennung allein reicht nicht — kein Token dorthin.
     case serverZuAlt
+    /// Unter der Adresse zu Hause antwortet etwas, das den Beweis nicht
+    /// erbringt — bei einem Server, der ihn dort schon einmal erbracht hat
+    /// (`ServerEintrag.heimBeweis`). Ein fremdes Netz mit derselben
+    /// Adresse: Das Token geht nicht hin.
+    case heimNichtBewiesen
 
     /// Die Adresse von aussen wird nicht benutzt (`Aussenweg`): ein anderer
     /// Server oder einer ohne Beweis.
@@ -1862,6 +1912,9 @@ public enum BobcineError: Error, LocalizedError, Sendable {
                    bundle: .bobcineKit, locale: .bobcine)
         case .serverZuAlt:
             String(localized: "Server zu alt für den Wechsel nach unterwegs — Bobcine auf dem Server aktualisieren.",
+                   bundle: .bobcineKit, locale: .bobcine)
+        case .heimNichtBewiesen:
+            String(localized: "Unter der Heimadresse antwortet ein Gerät, das sich nicht als dein Server ausweisen kann — Anmeldung nicht gesendet. Ist es doch dein Server (neu aufgesetzt oder anders eingerichtet), entferne ihn aus der Serverliste und füge ihn neu hinzu.",
                    bundle: .bobcineKit, locale: .bobcine)
         case .bestaetigen(let falsch):
             falsch ? String(localized: "Das stimmt nicht.", bundle: .bobcineKit, locale: .bobcine)

@@ -35,6 +35,17 @@ data class GespeicherterServer(
     /** Die Kennung aus /hello, zu Hause gelesen — unter [adresseAussen]
      *  muss dieselbe kommen, bevor das Token dorthin geht. */
     val kennung: String? = null,
+    /**
+     * Der Server hat unter [adresse] schon einmal bewiesen, dass er das
+     * Token kennt ([Aussenweg.heimPruefbar], POST /hello/beweis). Ab dann
+     * verlangt die App den Beweis dort in jedem neuen Netz, bevor das Token
+     * hingeht — ein fremdes WLAN mit derselben Adresse und der kopierten
+     * (öffentlichen) Kennung bekommt es so nicht. Server, bei denen das nie
+     * klappt (hinter einer Docker-Bridge, ältere), bleiben unmarkiert und
+     * verhalten sich wie bisher. Zurück auf false nur mit einer neuen
+     * Kennung (nach neuer Anmeldung) oder durch Entfernen und neu Hinzufügen.
+     */
+    val heimBeweis: Boolean = false,
 ) {
     /** Die Adresse ohne http:// — so liest sie ein Mensch. */
     val adresseKurz: String get() = adresse.substringAfter("://")
@@ -224,11 +235,20 @@ class Serverliste(
         aendern(id) { if (it.adresseAussen == neu) it else it.copy(adresseAussen = neu) }
     }
 
-    /** Die Kennung aus /hello merken — nur von der Adresse zu Hause. */
+    /** Die Kennung aus /hello merken — nur von der Adresse zu Hause. Eine
+     *  andere Kennung ist ein anderer Server: Was der frühere bewiesen hat
+     *  ([GespeicherterServer.heimBeweis]), gilt für ihn nicht. */
     @Synchronized
     fun kennungVomServer(id: String, kennung: String?) {
         val k = kennung?.trim()?.takeIf { it.isNotEmpty() && it.length <= 64 } ?: return
-        aendern(id) { if (it.kennung == k) it else it.copy(kennung = k) }
+        aendern(id) { if (it.kennung == k) it else it.copy(kennung = k, heimBeweis = false) }
+    }
+
+    /** Der Server hat unter seiner Adresse zu Hause den Beweis erbracht —
+     *  ab jetzt verlangt die App ihn dort in jedem Netz ([Aussenweg.waehlen]). */
+    @Synchronized
+    fun heimBewiesen(id: String) {
+        aendern(id) { if (it.heimBeweis) it else it.copy(heimBeweis = true) }
     }
 
     /** Den Namen übernehmen, den der Server nennt — ausser er wurde umbenannt. */
@@ -297,6 +317,7 @@ class Serverliste(
                     zuletzt = j["zuletzt"].long ?: 0,
                     adresseAussen = Aussenweg.saubern(j["adresseAussen"].text),
                     kennung = j["kennung"].text,
+                    heimBeweis = j["heimBeweis"].bool ?: false,
                 )
             }
         } catch (e: JsonException) {
@@ -311,7 +332,7 @@ class Serverliste(
                 "id" to it.id, "name" to it.name, "adresse" to it.adresse,
                 "fingerabdruck" to it.fingerabdruck, "umbenannt" to it.umbenannt,
                 "zuletzt" to it.zuletzt, "adresseAussen" to it.adresseAussen,
-                "kennung" to it.kennung,
+                "kennung" to it.kennung, "heimBeweis" to it.heimBeweis,
             )
         }))
     }

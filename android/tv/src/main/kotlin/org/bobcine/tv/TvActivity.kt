@@ -387,10 +387,15 @@ private fun TvRoot(store: Serverliste) {
                 val vorher = letztes
                 letztes = network
                 if (vorher == null || vorher == network) return
+                // Sofort: bis zum Beweis kein Token an die Adresse zu Hause
+                // (SessionController.netzWechselBeginnt).
+                controller.netzWechselBeginnt()
                 arbeit?.cancel()
                 arbeit = scope.launch {
                     kotlinx.coroutines.delay(1_500)
                     hintergrund { controller.netzGewechselt() }
+                    val s = controller.stage
+                    if (s !is Stage.SignedIn && stage is Stage.SignedIn) stage = s
                 }
             }
         }

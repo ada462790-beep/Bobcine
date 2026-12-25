@@ -123,6 +123,22 @@ class ApiClient(
     val isSignedIn: Boolean get() = !token.isNullOrEmpty()
 
     /**
+     * Eine Adresse, an die gerade kein Token geht: die zu Hause eines
+     * Servers, der sie schon einmal bewiesen hat ([Aussenweg.heimPruefbar]),
+     * solange der Beweis in diesem Netz noch aussteht. Nach einem
+     * Netzwechsel (ein fremdes WLAN mit derselben Adresse) laufen Bilder
+     * und Listen sonst weiter mit dem Token dorthin, bis die Wahl des Wegs
+     * fertig ist. Solche Anfragen scheitern sofort wie „nicht erreichbar",
+     * ohne etwas zu senden; der Medienschlüssel wird dabei vergessen.
+     */
+    @Volatile var zurueckhaltenFuer: String? = null
+        set(value) {
+            val neu = value?.trimEnd('/')
+            if (neu != null && neu != field) medienSchluesselVergessen()
+            field = neu
+        }
+
+    /**
      * Wird gerufen, wenn der Server das Token zurückweist (401) — die
      * Anmeldung gilt nicht mehr. Wie setAbmeldeHandler auf Apple: Wer die
      * Oberfläche führt, meldet dann ab und zeigt wieder die Profilwahl.
@@ -486,6 +502,9 @@ class ApiClient(
         // Adresse und Prüfung aus demselben Stand.
         val z = an ?: ziel
         val hadToken = !gesendet.isNullOrEmpty()
+        if (hadToken && z.adresse == zurueckhaltenFuer) {
+            throw BobcineException.Unreachable(IOException("Beweis zu Hause steht aus"))  // sprache: fest
+        }
 
         // PATCH kennt HttpURLConnection nicht — `setRequestMethod("PATCH")`
         // wirft eine ProtocolException. Der Server nimmt für denselben
@@ -1875,6 +1894,12 @@ sealed class BobcineException(message: String, cause: Throwable? = null) :
      *  (älter als die App). Nur die Kennung zu prüfen, reicht nicht — also
      *  kein Token dorthin, bis der Server aktualisiert ist. */
     class ServerZuAlt : AussenAbgelehnt(Texte.t(Tx.AUSSEN_SERVER_ZU_ALT))
+
+    /** Unter der Adresse zu Hause antwortet etwas, das den Beweis nicht
+     *  erbringt — bei einem Server, der ihn dort schon einmal erbracht hat
+     *  ([GespeicherterServer.heimBeweis]). Ein fremdes Netz mit derselben
+     *  Adresse: Das Token geht nicht hin. */
+    class HeimNichtBewiesen : BobcineException(Texte.t(Tx.HEIM_NICHT_BEWIESEN))
 
     class Mismatch(path: String, cause: Throwable) : BobcineException(
         Texte.t(Tx.ANTWORT_UNLESBAR, path), cause)

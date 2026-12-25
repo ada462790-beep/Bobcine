@@ -100,6 +100,7 @@ fun main(args: Array<String>) {
     castTests()
     aussenwegTests()
     aussenwegGleichzeitigTests()
+    heimBeweisTests()
     spracheTests()
     zusammenTests().let { (n, f) -> geprueft += n; fehler += f }
     stufenTests().let { (n, f) -> geprueft += n; fehler += f }
@@ -3701,5 +3702,194 @@ private fun aussenwegGleichzeitigTests() {
     } finally {
         draussen.stop(0)
         (draussen.executor as? java.util.concurrent.ExecutorService)?.shutdownNow()
+    }
+}
+
+/**
+ * Ein kleiner Server unter der Adresse zu Hause (http, 127.0.0.1): mit
+ * Kennung, Beweis ([kenntToken]: kennt er den Prüfwert von TOK?; [beweis]
+ * false: alter Server, 404) und /me, das jedes Token annimmt — gezählt wird,
+ * was mit Token ankam.
+ */
+private class HeimFake(val kennung: String, val kenntToken: Boolean = true, val beweis: Boolean = true,
+                       port: Int = 0) {
+    val gesehen: MutableList<String> = java.util.Collections.synchronizedList(mutableListOf<String>())
+    val server: com.sun.net.httpserver.HttpServer =
+        com.sun.net.httpserver.HttpServer.create(java.net.InetSocketAddress("127.0.0.1", port), 0)
+    init {
+        server.createContext("/api/v1/") { ex ->
+            val pfad = ex.requestURI.path
+            val auth = ex.requestHeaders.getFirst("Authorization")
+            gesehen.add("$pfad ${auth ?: "-"}")
+            when (pfad) {
+                "/api/v1/hello" -> fakeAntwort(ex, 200,
+                    """{"server":"Lumen","produkt":"Bobcine","version":"1","setUp":true,"ffmpeg":true,"kennung":"$kennung"}""")
+                "/api/v1/hello/beweis" -> if (beweis) fakeBeweis(ex, if (kenntToken) "TOK" else null, kennung)
+                                          else fakeAntwort(ex, 404, "404 page not found")
+                "/api/v1/me" -> if (auth != null) fakeAntwort(ex, 200, ME_JSON)
+                                else fakeAntwort(ex, 401, """{"error":"nein"}""")
+                "/api/v1/me/media-key" -> fakeAntwort(ex, 200, """{"key":"MK","gueltigSek":21600}""")
+                "/api/v1/me/device" -> fakeAntwort(ex, 200, "{}")
+                "/api/v1/profiles" -> fakeAntwort(ex, 200, """[{"id":"acc_1","name":"Alex","lockKind":"pin"}]""")
+                "/api/v1/unlock" -> fakeAntwort(ex, 200, """{"token":"TOK-NEU","account":{"id":"acc_1","name":"Alex"}}""")
+                else -> fakeAntwort(ex, 404, """{"error":"nicht gefunden"}""")
+            }
+        }
+        server.start()
+    }
+    val port: Int get() = server.address.port
+    val adresse: String get() = "http://127.0.0.1:$port"
+    fun tokenGesehen() = gesehen.any { !it.endsWith(" -") }
+    fun beweise() = gesehen.count { it.startsWith("/api/v1/hello/beweis ") }
+    fun stop() = server.stop(0)
+}
+
+/**
+ * Der Beweis unter der Adresse zu Hause (Aussenweg.heimPflicht): einmal
+ * gelernt, dann verlangt. Ein Fälscher mit der kopierten Kennung unter
+ * derselben Adresse (ein fremdes WLAN) bekommt kein Token; ein Server, bei
+ * dem der Beweis nie klappt (Docker-Bridge), bleibt wie bisher.
+ */
+private fun heimBeweisTests() {
+    /** Eine Liste mit einem Server unter [adresse], Kennung k-echt, Token TOK. */
+    fun liste(adresse: String): Serverliste {
+        val l = Serverliste(MemorySchluesselablage())
+        val e = l.merken(adresse)
+        l.kennungVomServer(e.id, "k-echt")
+        l.token = "TOK"
+        return l
+    }
+
+    // Alte Liste ohne das Feld: nicht markiert; gespeichert bleibt es.
+    run {
+        val ablage = MemorySchluesselablage(mapOf(Serverliste.LISTE to
+            """{"server":[{"id":"s1","name":"NAS","adresse":"http://nas:8097","kennung":"k"}]}"""))
+        val l = Serverliste(ablage)
+        pruefe("Heimbeweis: alte Liste unmarkiert", l.finde("s1")?.heimBeweis == false)
+        l.heimBewiesen("s1")
+        pruefe("Heimbeweis: gespeichert", Serverliste(ablage).finde("s1")?.heimBeweis == true)
+        l.kennungVomServer("s1", "k")
+        pruefe("Heimbeweis: gleiche Kennung lässt ihn", l.finde("s1")?.heimBeweis == true)
+        l.kennungVomServer("s1", "k-neu")
+        pruefe("Heimbeweis: neue Kennung setzt ihn zurück", l.finde("s1")?.heimBeweis == false)
+        val s = GespeicherterServer("x", "NAS", "http://nas:8097", kennung = "k")
+        pruefe("prüfbar: http", Aussenweg.heimPruefbar(s))
+        pruefe("nicht prüfbar: https", !Aussenweg.heimPruefbar(s.copy(adresse = "https://nas.local:8920")))
+        pruefe("nicht prüfbar: festgenagelt", !Aussenweg.heimPruefbar(s.copy(fingerabdruck = "ab".repeat(32))))
+        pruefe("nicht prüfbar: ohne Kennung", !Aussenweg.heimPruefbar(s.copy(kennung = null)))
+        pruefe("Pflicht erst markiert", !Aussenweg.heimPflicht(s) && Aussenweg.heimPflicht(s.copy(heimBeweis = true)))
+    }
+
+    // (c) Der echte Server: beim ersten Verbinden markiert, und es geht.
+    val echt = HeimFake("k-echt")
+    val port = echt.port
+    val store = liste(echt.adresse)
+    val c = SessionController(store)
+    try {
+        c.start()
+        pruefe("echt: angemeldet (${c.stage})", c.stage is Stage.SignedIn)
+        pruefe("echt: markiert", store.aktiv?.heimBeweis == true)
+        val beweisAt = echt.gesehen.indexOfFirst { it.startsWith("/api/v1/hello/beweis ") }
+        val ersteMitToken = echt.gesehen.indexOfFirst { !it.endsWith(" -") }
+        pruefe("echt: Beweis vor dem ersten Token: ${echt.gesehen}", beweisAt >= 0 && ersteMitToken > beweisAt)
+        pruefe("echt: nichts zurückgehalten", c.client.zurueckhaltenFuer == null)
+
+        // (d) Ein Netzwechsel verlangt den Beweis neu.
+        val vorher = echt.beweise()
+        c.netzGewechselt()
+        gleich("Netzwechsel: neuer Beweis", vorher + 1, echt.beweise())
+        pruefe("Netzwechsel: weiter angemeldet", c.stage is Stage.SignedIn)
+        pruefe("Netzwechsel: freigegeben", c.client.zurueckhaltenFuer == null)
+    } finally {
+        echt.stop()
+    }
+
+    // (a) Ein fremdes WLAN: dieselbe Adresse, die kopierte Kennung, aber
+    // der Beweis gelingt nicht — kein Token, auch nicht nebenher.
+    val faelscher = HeimFake("k-echt", kenntToken = false, port = port)
+    try {
+        c.netzWechselBeginnt()
+        pruefe("Fälscher: zurückgehalten", c.client.zurueckhaltenFuer != null)
+        var gehalten = false
+        try { c.client.me() } catch (e: BobcineException.Unreachable) { gehalten = true }
+        pruefe("Fälscher: Anfrage nebenher scheitert ohne zu senden", gehalten && faelscher.gesehen.isEmpty())
+        c.netzGewechselt()
+        pruefe("Fälscher: nicht mehr angemeldet (${c.stage})", c.stage !is Stage.SignedIn)
+        gleich("Fälscher: Meldung", Texte.t(Tx.HEIM_NICHT_BEWIESEN), (c.stage as? Stage.ChoosingServer)?.message)
+        pruefe("Fälscher: kein Token: ${faelscher.gesehen}", !faelscher.tokenGesehen())
+        pruefe("Fälscher: Beweis verlangt", faelscher.beweise() > 0)
+        gleich("Fälscher: Token bleibt gespeichert", "TOK", store.token)
+        pruefe("Fälscher: Markierung bleibt", store.aktiv?.heimBeweis == true)
+
+        // Neu starten, neu wählen, die Adresse neu eintippen: nie ein Token.
+        val c2 = SessionController(store)
+        c2.start()
+        pruefe("Fälscher, Neustart: nicht angemeldet", c2.stage !is Stage.SignedIn)
+        c2.verbinden(store.aktiv!!.id)
+        pruefe("Fälscher, verbinden: nicht angemeldet", c2.stage !is Stage.SignedIn)
+        c2.useServer(faelscher.adresse)
+        pruefe("Fälscher, Adresse eingetippt: nicht angemeldet", c2.stage !is Stage.SignedIn)
+        gleich("Fälscher, Adresse eingetippt: Meldung", Texte.t(Tx.HEIM_NICHT_BEWIESEN), (c2.stage as? Stage.NeedsServer)?.message)
+        pruefe("Fälscher, Neustart: kein Token: ${faelscher.gesehen}", !faelscher.tokenGesehen())
+
+        // Entfernen meldet nicht beim Fälscher ab.
+        val l3 = liste(faelscher.adresse)
+        l3.heimBewiesen(l3.aktiv!!.id)
+        val c3 = SessionController(l3)
+        c3.serverEntfernen(l3.aktiv!!.id)
+        pruefe("Fälscher, entfernen: kein Token: ${faelscher.gesehen}", !faelscher.tokenGesehen())
+    } finally {
+        faelscher.stop()
+    }
+
+    // Zurück zu Hause: wieder bewiesen und angemeldet.
+    val wieder = HeimFake("k-echt", port = port)
+    try {
+        val c4 = SessionController(store)
+        c4.start()
+        pruefe("wieder zu Hause: angemeldet (${c4.stage})", c4.stage is Stage.SignedIn)
+    } finally {
+        wieder.stop()
+    }
+
+    // (b) Docker-Bridge: Der Beweis klappt nie (der Server sieht das
+    // Gateway und antwortet mit der Attrappe), oder ein alter Server ohne
+    // Beweis. Nie markiert, angemeldet wie bisher — auch nach Netzwechseln.
+    for ((name, fake) in listOf("Bridge" to HeimFake("k-echt", kenntToken = false),
+                                "alter Server" to HeimFake("k-echt", beweis = false))) {
+        try {
+            val l = liste(fake.adresse)
+            val cb = SessionController(l)
+            cb.start()
+            pruefe("$name: angemeldet wie bisher (${cb.stage})", cb.stage is Stage.SignedIn)
+            pruefe("$name: nicht markiert", l.aktiv?.heimBeweis == false)
+            cb.netzWechselBeginnt()
+            pruefe("$name: nichts zurückgehalten", cb.client.zurueckhaltenFuer == null)
+            cb.netzGewechselt()
+            pruefe("$name: nach dem Netzwechsel angemeldet", cb.stage is Stage.SignedIn)
+            pruefe("$name: weiter nicht markiert", l.aktiv?.heimBeweis == false)
+        } finally {
+            fake.stop()
+        }
+    }
+
+    // Ein anderer Bobcine-Server zu Hause (andere Kennung, neu aufgesetzt):
+    // kein Token, Profilwahl; nach dem Anmelden gilt seine Kennung, und
+    // die Markierung des früheren nicht mehr.
+    val neu = HeimFake("k-neu")
+    try {
+        val l = liste(neu.adresse)
+        l.heimBewiesen(l.aktiv!!.id)
+        val cn = SessionController(l)
+        cn.start()
+        pruefe("anderer Server: Profilwahl (${cn.stage})", cn.stage is Stage.ChoosingProfile)
+        pruefe("anderer Server: kein Token: ${neu.gesehen}", !neu.tokenGesehen())
+        gleich("anderer Server: Kennung bleibt", "k-echt", l.aktiv?.kennung)
+        cn.unlock(ProfileCard.from(Json.parse("""{"id":"acc_1","name":"Alex","lockKind":"pin"}""")), "1234", "Test")
+        pruefe("anderer Server: angemeldet (${cn.stage})", cn.stage is Stage.SignedIn)
+        gleich("anderer Server: seine Kennung", "k-neu", l.aktiv?.kennung)
+        pruefe("anderer Server: Markierung zurückgesetzt", l.aktiv?.heimBeweis == false)
+    } finally {
+        neu.stop()
     }
 }

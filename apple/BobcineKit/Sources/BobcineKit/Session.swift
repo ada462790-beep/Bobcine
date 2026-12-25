@@ -319,6 +319,7 @@ public final class Session {
         netzArbeit = nil
         // Das Token des bisherigen Servers geht keinen anderen etwas an.
         await client.setToken(nil)
+        client.zurueckhalten(nil)
         await client.setBaseURL(url)
         await client.pinnen(abdruck)
         do {
@@ -331,14 +332,30 @@ public final class Session {
             ueberAussen = false
             zuletztAussen = nil
             // Antwortet unter einer gespeicherten Adresse ein anderer Server
-            // als zuletzt, bekommt er das Token des früheren nicht.
-            let alt = vorhanden?.kennung ?? "", neu = hello.kennung ?? ""
-            let fremd = !alt.isEmpty && !neu.isEmpty && alt != neu
-            kennungNachAnmeldung = nil
-            vonZuHause(eintrag.id, hello)
+            // als zuletzt, bekommt er das Token des früheren nicht, und
+            // dessen Kennung bleibt, bis sich hier jemand anmeldet (wie in
+            // `hallo`).
+            let fremd = Aussenweg.fremd(eintrag, hello)
+            var token: String? = nil
+            if fremd {
+                kennungNachAnmeldung = (eintrag.id, hello.kennung ?? "")
+            } else {
+                kennungNachAnmeldung = nil
+                vonZuHause(eintrag.id, hello)
+                token = await tokenLesen(eintrag.id)
+                // Unter http erst nach dem Beweis, wenn der Server ihn hier
+                // schon einmal erbracht hat (Aussenweg.heimPflicht).
+                let jetzt = store.server.first { $0.id == eintrag.id } ?? eintrag
+                if let t = token, Aussenweg.heimPruefbar(jetzt) {
+                    if let grund = await Aussenweg.heimBeweisen(client, jetzt, hello: hello, token: t) {
+                        if jetzt.heimBeweis { throw grund }
+                    } else {
+                        store.heimBewiesen(id: jetzt.id)
+                    }
+                }
+            }
             listeAuffrischen()
             adressVorschlag = nil
-            let token: String? = fremd ? nil : await tokenLesen(eintrag.id)
             await client.setToken(token)
             await nachHallo(hello)
         } catch {
@@ -433,8 +450,18 @@ public final class Session {
     /// sich das Gerät dort ab (DELETE /me/device) — klappt das nicht, weil
     /// der Server gerade fehlt, wird trotzdem vergessen.
     public func serverEntfernen(_ eintrag: ServerEintrag) async {
-        if let token = await tokenLesen(eintrag.id) {
-            if aktiverServer?.id == eintrag.id {
+        // Muss der Server zu Hause den Beweis erbringen, erst dann: Wer ihn
+        // in einem fremden Netz entfernt, schickte das Token sonst dem, der
+        // dort unter derselben Adresse antwortet.
+        let aktiv = aktiverServer?.id == eintrag.id
+        let token = await tokenLesen(eintrag.id)
+        var sicher = aktiv && ueberAussen
+        if !sicher, let token {
+            sicher = await Aussenweg.heimSicher(store.server.first { $0.id == eintrag.id } ?? eintrag, token: token)
+        }
+        if let token, sicher {
+            if aktiv {
+                if !ueberAussen { client.zurueckhalten(nil) }
                 try? await client.diesesGeraetAbmelden()
             } else {
                 let fremd = APIClient(baseURL: eintrag.adresse, token: token)
@@ -463,6 +490,10 @@ public final class Session {
         ueberAussen = false
         await client.setBaseURL(eintrag.adresse)
         await client.pinnen(eintrag.fingerabdruck)
+        // Muss der Server zu Hause den Beweis erbringen, geht bis dahin
+        // kein Token an die Adresse (`hallo` gibt sie frei).
+        client.zurueckhalten(Aussenweg.heimPflicht(eintrag) ? eintrag.adresse : nil)
+        kennungNachAnmeldung = nil
         await client.setToken(await tokenLesen(eintrag.id))
         await connect()
     }
@@ -478,7 +509,7 @@ public final class Session {
             ueberAussen = false
             return try await client.hello()
         }
-        let weg: (hello: Hello, aussen: Bool)
+        let weg: (hello: Hello, aussen: Bool, heimBewiesen: Bool)
         do {
             weg = try await Aussenweg.waehlen(client, eintrag, aussenZuerst: zuletztAussen == eintrag.id)
         } catch is CancellationError {
@@ -506,6 +537,10 @@ public final class Session {
                 kennungNachAnmeldung = (eintrag.id, neu)
             } else {
                 kennungNachAnmeldung = nil
+                if weg.heimBewiesen {
+                    if store.heimBewiesen(id: eintrag.id) { listeAuffrischen() }
+                    client.zurueckhalten(nil)
+                }
                 vonZuHause(eintrag.id, weg.hello)
             }
         }
@@ -532,10 +567,14 @@ public final class Session {
         guard let id = aktiverServer?.id else { return }
         var geaendert = false
         if let neu = kennungNachAnmeldung, neu.id == id {
-            // Angemeldet: Das ist jetzt der Server unter dieser Adresse.
+            // Angemeldet: Das ist jetzt der Server unter dieser Adresse —
+            // mit neuer Kennung, und was der frühere bewiesen hat, gilt
+            // nicht mehr (TokenStore.kennungVomServer).
             geaendert = store.kennungVomServer(id: id, kennung: neu.kennung)
             kennungNachAnmeldung = nil
         }
+        // Das neue Token stammt von dem, der hier eben geantwortet hat.
+        if !ueberAussen { client.zurueckhalten(nil) }
         if store.aussenVomServer(id: id, adresse: await client.adresseAussenGemeldet) { geaendert = true }
         if geaendert { listeAuffrischen() }
     }
@@ -564,6 +603,7 @@ public final class Session {
     /// keine Adresse, bleibt es bei der zu Hause; die nächste Anfrage
     /// meldet sich dann wie bisher.
     public func netzGewechselt() {
+        netzWechselBeginnt()
         zuletztAussen = nil
         netzArbeit?.cancel()
         netzArbeit = Task { [weak self] in
@@ -578,11 +618,44 @@ public final class Session {
     /// ein anderer ist — Adressen, die vorher gebaut wurden, tragen nicht mehr.
     public static let wegGewechselt = Notification.Name("org.bobcine.wegGewechselt")
 
-    /// Den Weg neu wählen, angemeldet und mit Adresse von aussen.
+    /// Sofort beim Netzwechsel, noch vor der kurzen Pause, bis das neue
+    /// Netz trägt: Muss der Server zu Hause den Beweis erbringen, geht bis
+    /// zum neuen Beweis kein Token mehr an die Adresse dort
+    /// (`APIClient.zurueckhalten`) — in einem fremden WLAN mit derselben
+    /// Adresse antwortet sonst jemand anderes auf Bilder und Listen.
+    func netzWechselBeginnt() {
+        guard case .signedIn = stage, let eintrag = aktiverServer, Aussenweg.heimPflicht(eintrag) else { return }
+        client.zurueckhalten(eintrag.adresse)
+    }
+
+    /// Den Weg neu wählen, angemeldet und mit Adresse von aussen — oder
+    /// unter http zu Hause, wo der Beweis gelernt oder verlangt wird.
     func wegNeuWaehlen() async {
-        guard case .signedIn = stage, let eintrag = aktiverServer, Aussenweg.fuer(eintrag) != nil else { return }
+        guard case .signedIn = stage, let eintrag = aktiverServer,
+              Aussenweg.fuer(eintrag) != nil || Aussenweg.heimPruefbar(eintrag) else { return }
         let vorher = await client.baseURL
-        _ = try? await hallo()
+        let gehalten = client.zurueckgehalten != nil
+        // Muss der Beweis zu Hause her, ein paar Versuche: Das neue Netz
+        // trägt nicht immer gleich, und bis zum Beweis geht kein Token an
+        // die Adresse zu Hause.
+        let versuche = Aussenweg.heimPflicht(eintrag) ? 3 : 1
+        for versuch in 1...versuche {
+            do {
+                _ = try await hallo()
+                break
+            } catch BobcineError.heimNichtBewiesen {
+                // Unter der Adresse zu Hause antwortet etwas, das sich nicht
+                // als dieser Server ausweist: die Meldung statt der Ansicht;
+                // das Token bleibt gespeichert und geht nicht hin.
+                guard !Task.isCancelled, aktiverServer?.id == eintrag.id else { return }
+                adressVorschlag = eintrag.adresseKurz
+                stage = .needsServer(Self.text(BobcineError.heimNichtBewiesen))
+                return
+            } catch {
+                guard !Task.isCancelled else { return }
+                if versuch < versuche { try? await Task.sleep(for: .seconds(1.5)) }
+            }
+        }
         guard !Task.isCancelled else { return }
         // Zu Hause meldete sich ein anderer Server: dessen Profilwahl statt
         // einer Ansicht, deren Anfragen nun ohne Anmeldung laufen.
@@ -596,6 +669,9 @@ public final class Session {
             try? await client.medienSchluesselHolen(erzwingen: true)
             // Ein laufender Film spielt über die neue Adresse weiter (Playback).
             NotificationCenter.default.post(name: Self.wegGewechselt, object: nil)
+        } else if gehalten && client.zurueckgehalten == nil {
+            // Beim Zurückhalten vergessen: gleich wieder einen holen.
+            try? await client.medienSchluesselHolen(erzwingen: true)
         }
     }
 
@@ -846,6 +922,7 @@ public final class Session {
                                             deviceName: DeviceProfile.current.name)
             let neu = await client.token
             speichereToken(neu)
+            if !ueberAussen { client.zurueckhalten(nil) }
             try await hinein()
         } catch {
             lastError = Self.text(error)
