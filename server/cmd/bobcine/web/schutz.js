@@ -236,10 +236,15 @@ export function kontoLoeschenDialog({ art = 'none', senden }) {
       d.querySelector('form').addEventListener('submit', async e => {
         e.preventDefault();
         const wert = e.target.code.value;
+        // Nur einmal schicken, auch bei einem Doppelklick.
+        const knopf = d.querySelector('button[value="ok"]');
+        if (knopf.disabled) return;
+        knopf.disabled = true;
         try {
           await senden(art === 'none' ? '' : wert, art === 'none' ? wert : '');
           geloescht = true; d.close();
         } catch (err) {
+          knopf.disabled = false;
           if (err?.abgebrochen) return;
           zeichnen(err?.message || tr('Das hat nicht geklappt.'));
         }

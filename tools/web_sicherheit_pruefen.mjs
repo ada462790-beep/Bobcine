@@ -19,7 +19,12 @@
 //    einer strengen Content-Security-Policy (script-src 'self'), die das
 //    ohnehin sperrte —, kein document.write, kein target="_blank" ohne
 //    rel="noopener", und jede Adresse in href="${…}" / src="${…}" geht
-//    durch esc/escH (oder ist eine eigene Ansicht der App).
+//    durch esc/escH (oder ist eine eigene Ansicht der App). Dasselbe für
+//    action, formaction, poster, srcset und data-kopieren.
+// 4. tr() setzt Werte ungeprüft in den Text ein. Steht ein tr('…{x}…',
+//    { x: etwas.name }) mit einem Textfeld vom Server (name, title,
+//    adresse, hinweis, fehler …) in Markup, muss der Wert oder das Ganze
+//    durch esc/escH gehen.
 
 import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -93,6 +98,37 @@ const verboten = [
 // Adressen in Attributen: esc/escH, oder eine Ansicht der App (#/…).
 const adresseOk = /^(?:esc|escH|U\.esc|adresseFuer)\(/;
 
+// Textfelder, wie sie vom Server kommen (nicht abschliessend, aber die
+// üblichen): ein Wert, der so heisst, kann Markup enthalten.
+const TEXTFELD = /\.(?:name|title|titel|adresse|hinweis|text|fehler|message|bio|beschreibung|label|url|pfad|path|grund|notiz|note|vermittler|groupName|gruppe|geraet|deviceName|ende|e?mail)\b(?!\s*\()/;
+const ESC_AUFRUF = /^(?:esc|escH|U\.esc|zahl|Number)\(/;
+const obenKommas = s => {
+  const teile = []; let tiefe = 0, akt = '';
+  for (const c of s) {
+    if ('([{'.includes(c)) tiefe++;
+    else if (')]}'.includes(c)) tiefe--;
+    if (c === ',' && tiefe === 0) { teile.push(akt); akt = ''; } else akt += c;
+  }
+  if (akt.trim()) teile.push(akt);
+  return teile;
+};
+function trOhneEsc(z) {
+  const funde = [];
+  for (const m of z.matchAll(/\btr\(\s*(['"`])(?:\\.|(?!\1).)*\1\s*,\s*\{([^{}]*(?:\([^()]*\)[^{}]*)*)\}/g)) {
+    const roh = obenKommas(m[2]).map(t => { const i = t.indexOf(':'); return (i >= 0 ? t.slice(i + 1) : t).trim(); })
+      .filter(v => TEXTFELD.test(v) && !ESC_AUFRUF.test(v));
+    if (!roh.length) continue;
+    const vor = z.slice(0, m.index);
+    const dollar = vor.lastIndexOf('${');
+    // Nur in einer Einsetzung eines Template-Strings (Markup); sonst ist
+    // es ein Text für textContent, toast() oder meldung().
+    if (dollar < 0 || !/`[^`]*$/.test(vor.slice(0, dollar))) continue;
+    if (/\b(?:esc|escH|U\.esc)\(/.test(vor.slice(dollar))) continue;
+    funde.push(roh.join(', '));
+  }
+  return funde;
+}
+
 for (const pfad of dateien) {
   const name = pfad.startsWith(web) ? basename(pfad) : pfad.slice(wurzel.length);
   const zeilen = ohneKommentare(readFileSync(pfad, 'utf8')).split('\n');
@@ -102,9 +138,12 @@ for (const pfad of dateien) {
     for (const m of z.matchAll(/target="_blank"([^>]*)/g)) {
       if (!/rel="[^"]*noopener/.test(m[1])) befunde.push(`${i + 1}: target="_blank" ohne rel="noopener"`);
     }
-    for (const m of z.matchAll(/\b(?:href|src)="\$\{([^}]*)/g)) {
-      if (!adresseOk.test(m[1].trim())) befunde.push(`${i + 1}: Adresse ohne esc: \${${m[1].trim()}…`);
+    for (const m of z.matchAll(/\b(href|src|action|formaction|poster|srcset|data-kopieren)="\$\{([^}]*)/g)) {
+      // srcset ist eine Liste: Jede Adresse darin geht einzeln durch esc.
+      const ok = adresseOk.test(m[2].trim()) || (m[1] === 'srcset' && /\besc\(/.test(m[2]));
+      if (!ok) befunde.push(`${i + 1}: Adresse ohne esc: \${${m[2].trim()}…`);
     }
+    for (const roh of trOhneEsc(z)) befunde.push(`${i + 1}: tr()-Wert ohne esc in Markup: ${roh}`);
   });
   pruefe(`${name}: Quelltext ohne gefährliche Muster`, befunde.length === 0, '\n    ' + befunde.join('\n    '));
 }

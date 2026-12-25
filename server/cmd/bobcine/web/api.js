@@ -60,6 +60,9 @@ export const api = {
     // Was noch an Ständen aussteht, gehört zum bisherigen Profil: jetzt
     // noch mit dessen Token losschicken, danach nicht mehr.
     if (this.token && this.token !== t) ausgangAbgeben(this.token);
+    // Eine offene Verwaltung gehört zur bisherigen Anmeldung: Nach dem
+    // Abmelden (oder unter einem anderen Profil) fragt sie neu.
+    if (this.token !== (t || null)) { try { sessionStorage.removeItem('lumen.verwaltung'); } catch {} }
     this.token = t || null;
     if (t) write(TOKEN_KEY, t); else remove(TOKEN_KEY);
     this.mediaKey = null; this.mediaKeyBis = 0;
@@ -713,8 +716,12 @@ export const api = {
   },
   /* Das eigene Konto löschen: mit PIN oder Passwort, ohne Schutz mit dem
      Wort „LÖSCHEN". 204; danach gilt das Token nicht mehr. */
-  kontoLoeschen(code, bestaetigen) {
-    return this.call('/me', { method: 'DELETE', body: code ? { code } : { bestaetigen } });
+  async kontoLoeschen(code, bestaetigen) {
+    const r = await this.call('/me', { method: 'DELETE', body: code ? { code } : { bestaetigen } });
+    // Das Konto gibt es nicht mehr: Stände, die noch ausstehen, gehören
+    // niemandem mehr und bleiben nicht im Browser liegen.
+    if (this.token) ausgangSchreiben(this.token, {});
+    return r;
   },
   /* Das eigene Profil schützen: mit dem bisherigen Code. */
   meineSperre(alt, art, neu) {
@@ -911,6 +918,12 @@ function ausgangLesen(token) {
 function ausgangSchreiben(token, meins) {
   const alles = ausgangAlles();
   if (Object.keys(meins).length) alles[kurz(token)] = meins; else delete alles[kurz(token)];
+  // Was zu anderen (längst abgemeldeten) Profilen gehört und zu alt ist,
+  // um noch zu zählen, räumt es dabei mit weg.
+  const jetzt = Date.now();
+  for (const [k, liste] of Object.entries(alles)) {
+    if (!liste || !Object.values(liste).some(e => e && jetzt - e.at <= AUSGANG_HOECHSTENS)) delete alles[k];
+  }
   if (Object.keys(alles).length) write(AUSGANG_KEY, JSON.stringify(alles)); else remove(AUSGANG_KEY);
 }
 function ausgangSetzen(token, id, e) {

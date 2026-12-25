@@ -12,12 +12,16 @@
 // Ein nachgereichter Stand darf nicht überschreiben, was ein anderes Gerät
 // inzwischen gemeldet hat, nicht nach „Verlauf löschen" zurückkommen, nach
 // sechs Stunden verfallen und nach einem Haken von Hand nicht mehr gelten.
+// Nach „Konto löschen" bleibt nichts davon im Browser liegen, ebenso wenig
+// zu alte Stände anderer Profile; ein Profilwechsel schliesst die Verwaltung.
 
 const speicher = new Map();
 globalThis.localStorage = { getItem: k => speicher.has(k) ? speicher.get(k) : null, setItem: (k, v) => speicher.set(k, String(v)), removeItem: k => speicher.delete(k) };
 Object.defineProperty(globalThis, 'navigator', { value: { onLine: true, language: 'de-CH', languages: ['de-CH'], userAgent: 'node' }, configurable: true });
 globalThis.window = globalThis; globalThis.document = { documentElement: { lang: 'de' }, addEventListener() {}, querySelector() { return null; } };
 globalThis.addEventListener = () => {};
+const sitzung = new Map();
+globalThis.sessionStorage = { getItem: k => sitzung.has(k) ? sitzung.get(k) : null, setItem: (k, v) => sitzung.set(k, String(v)), removeItem: k => sitzung.delete(k) };
 // Server-Attrappe: Marker je Titel, Stand je Titel
 const server = { stand: {}, pos: {}, netz: true, log: [] };
 let n = 0;
@@ -79,4 +83,26 @@ pruefe('passender Marker: gilt', server.pos.neu === 200);
 server.netz = false; await api.standMelden('neu', 300, 9000); server.netz = true;
 await api.markFinished('neu').catch(e => console.log(e));
 pruefe('Haken räumt den Ausgang', !JSON.stringify(JSON.parse(localStorage.getItem('lumen.ausgang') || '{}')).includes('"neu"'));
+
+// Zu alte Stände eines anderen (abgemeldeten) Profils räumt das nächste
+// Schreiben mit weg.
+server.netz = false;
+api.token = 'T-alt'; await api.standMelden('fremd', 500, 9000);
+api.token = 'T1';
+jetzt += 7 * 3600 * 1000;
+await api.standMelden('meins', 600, 9000);
+pruefe('alte Stände anderer Profile weg', !JSON.stringify(JSON.parse(localStorage.getItem('lumen.ausgang') || '{}')).includes('"fremd"'));
+
+// Konto löschen: Was noch aussteht, bleibt nicht liegen.
+server.netz = true;
+await api.kontoLoeschen('', 'LÖSCHEN');
+pruefe('nach Konto löschen kein Ausgang', !localStorage.getItem('lumen.ausgang'));
+
+// Abmelden und Profilwechsel schliessen die offene Verwaltung.
+api.verwaltungsToken('v1');
+api.setToken('T2');
+pruefe('Profilwechsel schliesst die Verwaltung', sessionStorage.getItem('lumen.verwaltung') === null);
+api.verwaltungsToken('v2');
+api.signOut();
+pruefe('Abmelden schliesst die Verwaltung', sessionStorage.getItem('lumen.verwaltung') === null);
 process.exit(fehler ? 1 : 0);
