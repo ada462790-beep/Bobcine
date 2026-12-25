@@ -137,6 +137,8 @@ public final class Playback {
     @ObservationIgnored private var selectionObserver: NSObjectProtocol?
     @ObservationIgnored private var failObserver: NSObjectProtocol?
     @ObservationIgnored private var logObserver: NSObjectProtocol?
+    /// Meldet, wenn die Sitzung den Weg zum Server gewechselt hat (zu Hause ↔ von aussen).
+    @ObservationIgnored private var wegObserver: NSObjectProtocol?
     #endif
     /// Die laufende HLS-Sitzung des Servers, sobald AVPlayer sie geholt hat.
     @ObservationIgnored private var hlsSitzung: HLSSitzung?
@@ -440,6 +442,15 @@ public final class Playback {
             Task { @MainActor in await self?.nachAbbruch() }
         }
 
+        // Die Sitzung spricht jetzt über die andere Adresse (das Heimnetz
+        // ist weg oder wieder da): Die bisherige Adresse des Stroms trägt
+        // nicht mehr — an derselben Stelle über die neue weiter.
+        wegObserver = NotificationCenter.default.addObserver(
+            forName: Session.wegGewechselt, object: nil, queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor in await self?.nachWegwechsel() }
+        }
+
         // Die Kennung der HLS-Sitzung steht nur in der Abspielliste, die
         // AVPlayer selbst holt. Das Zugriffsprotokoll verrät sie — damit
         // lässt sich die Umwandlung beim Schliessen sofort beenden, statt
@@ -611,12 +622,19 @@ public final class Playback {
         if let selectionObserver { NotificationCenter.default.removeObserver(selectionObserver) }
         if let failObserver { NotificationCenter.default.removeObserver(failObserver) }
         if let logObserver { NotificationCenter.default.removeObserver(logObserver) }
+        if let wegObserver { NotificationCenter.default.removeObserver(wegObserver) }
         timeObserver = nil
         beobachteterPlayer = nil
         endObserver = nil
         selectionObserver = nil
         failObserver = nil
         logObserver = nil
+        wegObserver = nil
+    }
+
+    private func nachWegwechsel() async {
+        guard offline == nil, player != nil else { return }
+        await neuOeffnen()
     }
 
     private func nachAbbruch() async {

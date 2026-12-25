@@ -574,6 +574,10 @@ public final class Session {
         }
     }
 
+    /// Gemeldet, wenn der Weg zum aktiven Server nach einem Netzwechsel
+    /// ein anderer ist — Adressen, die vorher gebaut wurden, tragen nicht mehr.
+    public static let wegGewechselt = Notification.Name("org.bobcine.wegGewechselt")
+
     /// Den Weg neu wählen, angemeldet und mit Adresse von aussen.
     func wegNeuWaehlen() async {
         guard case .signedIn = stage, let eintrag = aktiverServer, Aussenweg.fuer(eintrag) != nil else { return }
@@ -590,6 +594,8 @@ public final class Session {
         // weiter (APIClient vergisst ihn) — gleich einen holen.
         if await client.baseURL != vorher {
             try? await client.medienSchluesselHolen(erzwingen: true)
+            // Ein laufender Film spielt über die neue Adresse weiter (Playback).
+            NotificationCenter.default.post(name: Self.wegGewechselt, object: nil)
         }
     }
 
