@@ -14,8 +14,6 @@ import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.lazy.LazyColumn
@@ -381,12 +379,15 @@ fun DetailScreen(
                                   enabled = !sucht, modifier = breit.fillMaxWidth()) { serieAbspielen() }
                 }
                 Spacer(Modifier.height(10.dp))
-                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                // Gleich breite Ziele über die ganze Breite (auf dem Tablet
+                // wie die Hauptaktion begrenzt) — kein seitliches Scrollen,
+                // das den letzten Eintrag am Rand abschnitt.
+                Row(breit.fillMaxWidth()) {
+                    val zelle = Modifier.weight(1f)
                     AktionsKnopf(if (item.onList) Icons.Filled.Check else Icons.Filled.Add,
                                  tx(R.string.merkliste),
                                  beschreibung = if (item.onList) tx(R.string.aus_der_merkliste) else tx(R.string.merken),
-                                 aktiv = item.onList) {
+                                 aktiv = item.onList, modifier = zelle) {
                         model.send(onDone = { reload++ }) {
                             if (item.onList) it.removeFromWatchlist(item.id)
                             else it.addToWatchlist(item.id)
@@ -400,7 +401,8 @@ fun DetailScreen(
                                      tx(R.string.favorit),
                                      beschreibung = if (item.favorite) tx(R.string.favorit) else tx(R.string.zu_favoriten),
                                      aktiv = item.favorite,
-                                     farbe = if (item.favorite) Color(0xFFFF453A) else Bobcine.label) {
+                                     farbe = if (item.favorite) Color(0xFFFF453A) else Bobcine.label,
+                                     modifier = zelle) {
                             model.send(onDone = { reload++ }) {
                                 if (item.favorite) it.removeFavorite(item.id)
                                 else it.addFavorite(item.id)
@@ -411,7 +413,7 @@ fun DetailScreen(
                     // der Server, und so ist es auch gemeint.
                     if (item.kind == "movie" || item.kind == "series") {
                         AktionsKnopf(Icons.Filled.PlaylistAdd, tx(R.string.liste),
-                                     beschreibung = tx(R.string.zur_liste)) { zurListe = true }
+                                     beschreibung = tx(R.string.zur_liste), modifier = zelle) { zurListe = true }
                     }
                     // Bei einer Serie heisst das: alle Folgen (der Server
                     // markiert sie); die Staffel geht weiter unten einzeln.
@@ -423,14 +425,14 @@ fun DetailScreen(
                                      item.finished -> tx(R.string.nicht_mehr_als_gesehen)
                                      else -> tx(R.string.als_gesehen_markieren)
                                  },
-                                 aktiv = item.finished) {
+                                 aktiv = item.finished, modifier = zelle) {
                         model.send(onDone = { reload++ }) {
                             if (item.finished) it.clearFinished(item.id) else it.markFinished(item.id)
                         }
                     }
                     // Herunterladen für unterwegs — nur Filme und Folgen.
                     if (d.playable != null && (item.kind == "movie" || item.kind == "episode")) {
-                        DownloadKnopf(model, item, onDownloads, alsSymbol = true)
+                        DownloadKnopf(model, item, onDownloads, alsSymbol = zelle)
                     }
                 }
                 (hinweis ?: Titelseite.nichtAbspielbar(d))?.let {

@@ -579,18 +579,23 @@ def ich_unterseiten():
     if suche_nach_unten(r"^(Konto löschen|Delete Account)$", 8):
         foto("ich-konto-loeschen")
     for name, muster in (("ich-wuensche", r"^(Wünsche|Requests)$"),
-                         ("ich-downloads", r"^Downloads$"),
-                         ("ich-ueber", r"^(Über Bobcine|About Bobcine)$")):
+                         ("ich-downloads", r"^Downloads$")):
         if waehle(muster):
             time.sleep(2.5)
             foto(name)
-            if name == "ich-ueber" and waehle(r"Drittsoftware|Third-party|Lizenzen|Licen[cs]es"):
-                time.sleep(2)
-                foto("ich-drittsoftware")
-                zurueck()
             zurueck()
             time.sleep(1)
-    if waehle(r"^(Server wechseln|Switch Server)$"):
+    # „Über Bobcine" ist ein Abschnitt der Seite, keine eigene Seite; die
+    # Lizenzen dagegen schon.
+    if suche_nach_unten(r"^(ÜBER BOBCINE|ABOUT BOBCINE|Über Bobcine|About Bobcine)$", 8):
+        wischen("hoch")
+        foto("ich-ueber")
+        if waehle(r"Drittsoftware|Third-party|Lizenzen|Licen[cs]es"):
+            time.sleep(2)
+            foto("ich-drittsoftware")
+            zurueck()
+            time.sleep(1)
+    if suche_nach_unten(r"^(Server wechseln|Switch Server)$", 8) and waehle(r"^(Server wechseln|Switch Server)$"):
         time.sleep(3)
         # einrichten.py trägt eine Adresse von aussen ein: zwei Zeilen.
         zwei = bool(finde(r"Unterwegs|Away")) and bool(finde(r"Zu Hause|At home"))

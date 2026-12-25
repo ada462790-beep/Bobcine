@@ -176,7 +176,6 @@ private fun detectDeviceProfile(context: Context): DeviceProfile {
         (context.getSystemService(Context.WINDOW_SERVICE) as WindowManager)
             .defaultDisplay.getRealMetrics(m)
     }
-    val seite = maxOf(metrics.widthPixels, metrics.heightPixels)
     val kurz = minOf(metrics.widthPixels, metrics.heightPixels)
 
     // Mehr als der Bildschirm hergibt, bringt nichts — es kostet nur
@@ -188,7 +187,11 @@ private fun detectDeviceProfile(context: Context): DeviceProfile {
         else -> 1080
     }
 
-    val tablet = !tv && seite >= 1600 && kurz >= 1000
+    // Ein Tablet nach der kürzeren Seite in dp (wie Android selbst ab
+    // 600 dp), nicht in Bildpunkten: Jedes heutige Telefon hat 1080 Punkte
+    // und mehr auf der kurzen Seite und hiess sonst in der Geräteliste
+    // „Tablet".
+    val tablet = !tv && context.resources.configuration.smallestScreenWidthDp >= 600
 
     return DeviceProfile(
         name = geraeteName(tv),

@@ -358,8 +358,9 @@ class DownloadArbeiter(context: Context, params: WorkerParameters) : CoroutineWo
  */
 @Composable
 fun DownloadKnopf(model: BobcineViewModel, item: Item, onZuDenDownloads: () -> Unit,
-                  // In der Symbolreihe der Titelseite: Symbol und kurzes Wort.
-                  alsSymbol: Boolean = false) {
+                  // In der Symbolreihe der Titelseite: Symbol und kurzes
+                  // Wort, mit diesem Modifier (meist weight(1f)).
+                  alsSymbol: Modifier? = null) {
     val context = LocalContext.current
     val ablage = remember { DownloadAblage(context) }
     var info by remember(item.id) { mutableStateOf<DownloadInfo?>(null) }
@@ -433,9 +434,9 @@ fun DownloadKnopf(model: BobcineViewModel, item: Item, onZuDenDownloads: () -> U
     if (fremd) return
     val e = eintrag
     val i = info
-    if (alsSymbol) when {
+    if (alsSymbol != null) when {
         e != null && e.fertig -> AktionsKnopf(Icons.Filled.DownloadDone, tx(R.string.geladen_kurz),
-            beschreibung = tx(R.string.heruntergeladen), aktiv = true, onClick = onZuDenDownloads)
+            beschreibung = tx(R.string.heruntergeladen), aktiv = true, modifier = alsSymbol, onClick = onZuDenDownloads)
         e != null && e.zustand in DownloadStatus.LAUFEND -> AktionsKnopf(Icons.Filled.Downloading,
             when {
                 e.zustand == Heruntergeladen.WARTET -> tx(R.string.wartet_kurz)
@@ -443,11 +444,12 @@ fun DownloadKnopf(model: BobcineViewModel, item: Item, onZuDenDownloads: () -> U
                 e.groesse > 0 -> tx(R.string.prozent_x, e.prozent)
                 else -> tx(R.string.laedt)
             },
-            beschreibung = DownloadStatus.text(e), aktiv = true, onClick = onZuDenDownloads)
+            beschreibung = DownloadStatus.text(e), aktiv = true, modifier = alsSymbol, onClick = onZuDenDownloads)
         i == null || !i.erlaubt || i.dateien.isEmpty() -> Unit
         else -> AktionsKnopf(if (e?.zustand == Heruntergeladen.FEHLER) Icons.Filled.ErrorOutline else Icons.Filled.Download,
             tx(R.string.download_kurz),
-            beschreibung = if (e?.zustand == Heruntergeladen.FEHLER) tx(R.string.erneut_herunterladen) else tx(R.string.herunterladen)) {
+            beschreibung = if (e?.zustand == Heruntergeladen.FEHLER) tx(R.string.erneut_herunterladen) else tx(R.string.herunterladen),
+            modifier = alsSymbol) {
             if (i.dateien.size == 1) waehlen(i.dateien[0]) else wahlOffen = true
         }
     } else when {

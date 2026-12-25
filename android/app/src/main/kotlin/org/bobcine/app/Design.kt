@@ -440,11 +440,13 @@ fun AktionsKnopf(
     aktiv: Boolean = false,
     farbe: Color = if (aktiv) Bobcine.accent else Bobcine.label,
     enabled: Boolean = true,
+    // In der Reihe meist weight(1f): gleich breite Ziele, die zusammen
+    // genau die Breite füllen.
+    modifier: Modifier = Modifier.width(76.dp),
     onClick: () -> Unit,
 ) {
     Column(
-        Modifier
-            .width(76.dp)
+        modifier
             .clip(RoundedCornerShape(12.dp))
             .clickable(enabled = enabled, onClickLabel = beschreibung,
                        role = androidx.compose.ui.semantics.Role.Button, onClick = onClick)
