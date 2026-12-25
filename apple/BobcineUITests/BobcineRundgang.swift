@@ -76,6 +76,38 @@ final class BobcineRundgang: Rundgang {
         berichtAnhaengen()
     }
 
+    #if os(iOS)
+    /// Mit sehr grosser Schrift (Bedienungshilfen › Grössere Schrift):
+    /// Startseite, eine Titelseite, „Ich" und die Einstellungen. Nur am
+    /// iPhone — dort wird es zuerst eng.
+    func testGrosseSchrift() throws {
+        guard telefon else { throw XCTSkip("nur am iPhone") }
+        geraet = "iphone-gross"
+        app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"]
+        starten()
+        let start = warte("^(Startseite|Home|Weiterschauen|Continue Watching)$", 45)
+        Thread.sleep(forTimeInterval: 4)
+        foto("startseite", start == nil ? "keine Startseite nach der Anmeldung" : "", ok: start != nil)
+        nachUnten()
+        foto("startseite-unten")
+        if bereich("filme", "^(Filme|Movies)$"), schritt("film-inception", "^Inception.*") {
+            nachUnten()
+            foto("film-inception-unten")
+            zurueck()
+        }
+        if bereich("ich", "^(Ich|Me|Profil|Profile)$") {
+            nachUnten(2)
+            foto("ich-unten")
+            if schritt("einstellungen-profil", "^(Profil|Profile), .*") {
+                nachUnten(3)
+                foto("einstellungen-profil-unten")
+                zurueck()
+            }
+        }
+        berichtAnhaengen()
+    }
+    #endif
+
     func testRundgang() {
         #if os(iOS)
         geraet = telefon ? "iphone" : "ipad"
