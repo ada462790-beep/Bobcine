@@ -112,11 +112,7 @@ struct DetailView: View {
         .navigationBarTitleDisplayMode(.inline)
         #endif
         .task { await load() }
-        // Ein kurzes Antippen in der Hand, wenn Merkliste, Favorit oder
-        // „gesehen" umspringen — nicht beim ersten Laden der Seite.
-        .sensoryFeedback(.selection, trigger: item?.isOnList) { alt, neu in alt != nil && neu != nil }
-        .sensoryFeedback(.selection, trigger: item?.isFavorite) { alt, neu in alt != nil && neu != nil }
-        .sensoryFeedback(.success, trigger: item?.isSeen) { alt, neu in alt == false && neu == true }
+        .modifier(Umschaltgefuehl(item: item))
         // Eine gewünschte Staffel war inzwischen doch da: neu laden.
         .onChange(of: staffelWuensche.schonDa) { _, ja in
             guard ja else { return }
@@ -1182,5 +1178,19 @@ struct TechnischeAngaben: View {
                 Text(wert).foregroundStyle(Theme.label2).frame(maxWidth: .infinity, alignment: .leading)
             }
         }
+    }
+}
+
+/// Ein kurzes Antippen in der Hand, wenn Merkliste, Favorit oder „gesehen"
+/// umspringen — nicht beim ersten Laden der Seite. Eigens, damit der
+/// Compiler die Titelseite noch in vernünftiger Zeit prüft.
+private struct Umschaltgefuehl: ViewModifier {
+    let item: Item?
+
+    func body(content: Content) -> some View {
+        content
+            .sensoryFeedback(.selection, trigger: item?.isOnList) { alt, neu in alt != nil && neu != nil }
+            .sensoryFeedback(.selection, trigger: item?.isFavorite) { alt, neu in alt != nil && neu != nil }
+            .sensoryFeedback(.success, trigger: item?.isSeen) { alt, neu in alt == false && neu == true }
     }
 }
