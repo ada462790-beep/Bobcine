@@ -365,6 +365,8 @@ struct UnlockView: View {
             .padding(28)
         }
         .onAppear { focused = true }
+        // PIN oder Passwort falsch: spürbar, nicht nur rot.
+        .sensoryFeedback(.error, trigger: session.lastError) { _, neu in neu != nil }
     }
 
     /// Womit gerade gefragt wird: beim Festlegen nach einem Zurücksetzen

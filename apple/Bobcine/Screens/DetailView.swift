@@ -112,6 +112,11 @@ struct DetailView: View {
         .navigationBarTitleDisplayMode(.inline)
         #endif
         .task { await load() }
+        // Ein kurzes Antippen in der Hand, wenn Merkliste, Favorit oder
+        // „gesehen" umspringen — nicht beim ersten Laden der Seite.
+        .sensoryFeedback(.selection, trigger: item?.isOnList) { alt, neu in alt != nil && neu != nil }
+        .sensoryFeedback(.selection, trigger: item?.isFavorite) { alt, neu in alt != nil && neu != nil }
+        .sensoryFeedback(.success, trigger: item?.isSeen) { alt, neu in alt == false && neu == true }
         // Eine gewünschte Staffel war inzwischen doch da: neu laden.
         .onChange(of: staffelWuensche.schonDa) { _, ja in
             guard ja else { return }
