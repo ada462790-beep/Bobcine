@@ -178,7 +178,6 @@ private fun ServerZeile(
         add(if (aussen != null) tx(R.string.zu_hause_x, server.adresseKurz) else server.adresseKurz)
         if (aussen != null && aktiv && ueberAussen == false) add(tx(R.string.verbunden))
         if (server.vonUnterwegs) add(tx(R.string.von_unterwegs))
-        if (angemeldet) add(tx(R.string.angemeldet))
     }.joinToString(" · ")
     val zeileAussen = aussen?.let {
         tx(R.string.unterwegs_x, it) + if (aktiv && ueberAussen == true) " · " + tx(R.string.verbunden) else ""
@@ -198,8 +197,16 @@ private fun ServerZeile(
             }
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
-                Text(server.name, fontSize = 17.sp, fontWeight = FontWeight.SemiBold,
-                     maxLines = 1, overflow = TextOverflow.Ellipsis)
+                // „angemeldet" neben dem Namen: In der Zeile mit der
+                // Adresse wurde es mit zwei Wegen abgeschnitten.
+                Row(verticalAlignment = Alignment.Bottom) {
+                    Text(server.name, fontSize = 17.sp, fontWeight = FontWeight.SemiBold,
+                         maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                    if (angemeldet) {
+                        Text("  " + tx(R.string.angemeldet), color = Bobcine.label3, fontSize = 13.sp, maxLines = 1,
+                             modifier = Modifier.padding(bottom = 1.dp))
+                    }
+                }
                 Text(zeile, color = Bobcine.label3, fontSize = 13.sp,
                      maxLines = 1, overflow = TextOverflow.Ellipsis)
                 zeileAussen?.let {

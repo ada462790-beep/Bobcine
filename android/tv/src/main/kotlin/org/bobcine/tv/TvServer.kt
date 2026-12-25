@@ -155,7 +155,6 @@ private fun TvServerZeile(
         add(if (aussen != null) tx(R.string.zu_hause_x, server.adresseKurz) else server.adresseKurz)
         if (aussen != null && aktiv && ueberAussen == false) add(tx(R.string.verbunden))
         if (server.vonUnterwegs) add(tx(R.string.von_unterwegs))
-        if (angemeldet) add(tx(R.string.angemeldet))
     }.joinToString(" · ")
     val zeileAussen = aussen?.let {
         tx(R.string.unterwegs_x, it) + if (aktiv && ueberAussen == true) " · " + tx(R.string.verbunden) else ""
@@ -180,9 +179,18 @@ private fun TvServerZeile(
         }
         Spacer(Modifier.width(20.dp))
         Column(Modifier.weight(1f)) {
-            Text(server.name, fontSize = 24.sp, fontWeight = FontWeight.SemiBold,
-                 color = if (fokussiert) Color.Black else Color.White,
-                 maxLines = 1, overflow = TextOverflow.Ellipsis)
+            // „angemeldet" neben dem Namen: In der Zeile mit der Adresse
+            // wurde es mit zwei Wegen abgeschnitten („angemel…").
+            Row(verticalAlignment = Alignment.Bottom) {
+                Text(server.name, fontSize = 24.sp, fontWeight = FontWeight.SemiBold,
+                     color = if (fokussiert) Color.Black else Color.White,
+                     maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                if (angemeldet) {
+                    Text("  " + tx(R.string.angemeldet), fontSize = 16.sp, maxLines = 1,
+                         color = if (fokussiert) Color(0x99000000) else Tv.label3,
+                         modifier = Modifier.padding(bottom = 3.dp))
+                }
+            }
             Text(zeile, fontSize = 16.sp, color = if (fokussiert) Color(0x99000000) else Tv.label3,
                  maxLines = 1, overflow = TextOverflow.Ellipsis)
             zeileAussen?.let {
