@@ -921,6 +921,12 @@ func (w *lauf) mpvAnlegen(l *libmpv) (*mpv, error) {
 		{"force-media-title", "Bobcine"},
 		// Netz: das Token im Kopf, nie in der Adresse.
 		{"http-header-fields", w.kopf},
+		// Über https das Zertifikat prüfen (FFmpeg mit Schannel: die
+		// Zertifikate von Windows). mpv prüft von sich aus nicht — über die
+		// Adresse von aussen ginge das Token sonst an jeden, der sich im
+		// fremden WLAN dazwischenstellt. Die Web-App im Fenster (WebView2)
+		// verlangt ohnehin ein gültiges Zertifikat.
+		{"tls-verify", "yes"},
 		{"user-agent", "Bobcine/" + version + " (Windows; mpv)"},
 		{"network-timeout", "30"},
 		{"cache", "yes"},
