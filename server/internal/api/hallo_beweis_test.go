@@ -91,27 +91,27 @@ func TestHalloBeweis(t *testing.T) {
 		t.Fatalf("fremde Adresse bekam einen Beweis: %d %q", code, ist)
 	}
 	// Auch nicht, wenn er die Frage von zu Hause aus weiterreicht.
-	code, ist = beweisFrage(hd, "192.168.1.5:8096", "192.168.1.66:1", beweisBody(n, geraet, "https://kino-boese.example"))
+	code, ist = beweisFrage(hd, "192.168.1.5:8097", "192.168.1.66:1", beweisBody(n, geraet, "https://kino-boese.example"))
 	if code != 200 || ist == soll {
 		t.Fatalf("fremde Adresse von zu Hause: %d %q", code, ist)
 	}
 	// Eine http-Adresse mit öffentlicher IP oder öffentlichem Namen gilt
 	// auch zu Hause nicht.
-	for _, a := range []string{"http://203.0.113.66:8096", "http://kino.boese.box", "http://kino-boese.example"} {
+	for _, a := range []string{"http://203.0.113.66:8097", "http://kino.boese.box", "http://kino-boese.example"} {
 		_, soll = beweisDerApp(h.tok, n, kennung, a)
-		if _, ist = beweisFrage(hd, "192.168.1.5:8096", "192.168.1.66:1", beweisBody(n, geraet, a)); ist == soll {
+		if _, ist = beweisFrage(hd, "192.168.1.5:8097", "192.168.1.66:1", beweisBody(n, geraet, a)); ist == soll {
 			t.Fatalf("%s bekam zu Hause einen Beweis", a)
 		}
 	}
 
 	// Zu Hause unter der Adresse im Heimnetz: echt.
 	n = beweisNonce(t)
-	_, soll = beweisDerApp(h.tok, n, kennung, "http://192.168.1.5:8096")
-	if code, ist = beweisFrage(hd, "192.168.1.5:8096", "192.168.1.20:1", beweisBody(n, geraet, "http://192.168.1.5:8096")); code != 200 || ist != soll {
+	_, soll = beweisDerApp(h.tok, n, kennung, "http://192.168.1.5:8097")
+	if code, ist = beweisFrage(hd, "192.168.1.5:8097", "192.168.1.20:1", beweisBody(n, geraet, "http://192.168.1.5:8097")); code != 200 || ist != soll {
 		t.Fatalf("zu Hause: %d %q", code, ist)
 	}
 	// Dieselbe Adresse von aussen gefragt: nicht.
-	if _, ist = beweisFrage(hd, "192.168.1.5:8096", "203.0.113.9:1", beweisBody(n, geraet, "http://192.168.1.5:8096")); ist == soll {
+	if _, ist = beweisFrage(hd, "192.168.1.5:8097", "203.0.113.9:1", beweisBody(n, geraet, "http://192.168.1.5:8097")); ist == soll {
 		t.Fatal("Heimnetz-Adresse bekam von aussen einen Beweis")
 	}
 
