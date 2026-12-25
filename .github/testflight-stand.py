@@ -95,6 +95,10 @@ def main():
 
     if alt:
         ziel = stufen(alt)
+        if ziel is None:
+            # Sonst passten alle Builds ohne lesbare Version.
+            print("::error::Version ungültig: %s" % alt)
+            sys.exit(1)
         # Geschützt ist je Plattform die höchste noch gültige Version und
         # die zuletzt hochgeladene (iOS kann schon bei 1.1 sein, während
         # tvOS noch 1.0 ist — dann bleibt tvOS 1.0 stehen). So bleibt auf
@@ -113,13 +117,15 @@ def main():
             if pf not in hoechste or n > hoechste[pf]:
                 hoechste[pf] = n
         geschuetzt |= set(hoechste.items())
-        betroffen = [b for b in antwort["data"] if stufen(fassung(b).get("version") or "") == ziel]
         geschuetzt = sorted({pf for pf, n in geschuetzt if n == ziel})
+        # Auf einer geschützten Plattform bleibt die Version stehen, auf
+        # den anderen läuft sie ab.
+        betroffen = [b for b in antwort["data"] if stufen(fassung(b).get("version") or "") == ziel
+                     and (fassung(b).get("platform") or "?") not in geschuetzt]
         if geschuetzt:
-            print("::error::%s ist auf %s die neueste oder zuletzt hochgeladene gültige Version — die lasse ich nicht ablaufen." % (alt, ", ".join(geschuetzt)))
-            sys.exit(1)
+            print("::warning::%s ist auf %s die neueste oder zuletzt hochgeladene gültige Version — dort bleibt sie stehen." % (alt, ", ".join(geschuetzt)))
         if not betroffen:
-            print("Keine Builds der Version %s gefunden." % alt)
+            print("Keine Builds der Version %s zum Ablaufen gefunden." % alt)
         for b in betroffen:
             v = fassung(b)
             if not b["attributes"].get("expired"):
