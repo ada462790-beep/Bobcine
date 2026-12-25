@@ -36,7 +36,6 @@ const T = DE ? {
   aktiv: 'zuletzt gewählt',
   zuHause: 'Zu Hause: {adresse}',
   unterwegs: 'Unterwegs: {adresse}',
-  verbunden: 'verbunden',
   erneut: 'Erneut versuchen',
   fuss: 'Bobcine für Windows {v} · Server wechseln: Strg+Umschalt+S',
   einstellungen: 'Einstellungen',
@@ -131,7 +130,6 @@ const T = DE ? {
   aktiv: 'last used',
   zuHause: 'At home: {adresse}',
   unterwegs: 'Away: {adresse}',
-  verbunden: 'connected',
   erneut: 'Try Again',
   fuss: 'Bobcine for Windows {v} · Switch server: Ctrl+Shift+S',
   einstellungen: 'Settings',
@@ -273,13 +271,15 @@ function zeichnen() {
     const kurz = a => String(a || '').replace(/^https?:\/\//, '');
     if (s.adresseAussen) {
       // Mit einer eigenen Adresse von aussen: beide Wege, und über welchen
-      // das Fenster diesen Server zuletzt geladen hat.
+      // das Fenster diesen Server zuletzt geladen hat. Nicht „verbunden":
+      // Wer diese Seite sieht, ist gerade mit keinem Server verbunden —
+      // oft genau, weil der Weg nicht ging.
       const aussen = S.ueberAussen === s.id;
-      haupt.querySelector('.t-caption').textContent = fuellen(T.zuHause, { adresse: kurz(s.adresse) }) +
-        (s.id === S.aktiv && !aussen ? ' · ' + T.verbunden : '');
+      const zuletzt = s.id === S.aktiv ? ' · ' + T.aktiv : '';
+      haupt.querySelector('.t-caption').textContent = fuellen(T.zuHause, { adresse: kurz(s.adresse) }) + (aussen ? '' : zuletzt);
       const zweite = document.createElement('span');
       zweite.className = 't-caption c-2';
-      zweite.textContent = fuellen(T.unterwegs, { adresse: kurz(s.adresseAussen) }) + (aussen ? ' · ' + T.verbunden : '');
+      zweite.textContent = fuellen(T.unterwegs, { adresse: kurz(s.adresseAussen) }) + (aussen ? zuletzt : '');
       haupt.querySelector('.zeile-text').append(zweite);
     } else {
       haupt.querySelector('.t-caption').textContent = s.adresse.replace(/^http:\/\//, '') + (s.id === S.aktiv ? ' · ' + T.aktiv : '');
