@@ -57,11 +57,8 @@ func TestMerkmaleUndVerlauf(t *testing.T) {
 	if ta.Personen[0].Gewicht <= ta.Personen[1].Gewicht {
 		t.Errorf("die Hauptrolle zählt nicht mehr: %+v", ta.Personen)
 	}
-	// Dieselbe Mediathek: derselbe Index aus dem Speicher.
-	if nochmal, _ := st.Merkmale(ctx); nochmal != idx {
-		t.Error("ohne Änderung neu gelesen")
-	}
-	// Die Regie kommt im Hintergrund dazu.
+	// Die Regie kommt im Hintergrund dazu. Bis sie da ist, darf Merkmale
+	// neu lesen — darum erst danach prüfen, dass der Index im Speicher bleibt.
 	bis := time.Now().Add(5 * time.Second)
 	for {
 		idx, _ = st.Merkmale(ctx)
@@ -75,6 +72,10 @@ func TestMerkmaleUndVerlauf(t *testing.T) {
 	}
 	if p := idx.Titel[idx.Je[a]].Personen[2]; p.Gewicht != regieGewicht {
 		t.Errorf("Regie gewichtet mit %v", p.Gewicht)
+	}
+	// Dieselbe Mediathek, die Regie aktuell: derselbe Index aus dem Speicher.
+	if nochmal, _ := st.Merkmale(ctx); nochmal != idx {
+		t.Error("ohne Änderung neu gelesen")
 	}
 
 	// Verlauf: Folgen zählen bei ihrer Serie, nur das eigene Profil.
