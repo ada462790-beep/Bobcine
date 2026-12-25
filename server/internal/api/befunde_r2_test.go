@@ -331,3 +331,19 @@ func (c *wsTestClient) teilnehmerErwarten(n int) {
 		}
 	}
 }
+
+// Ein Code aus der Authenticator-App gilt nur einmal — auch mit
+// Leerzeichen dazwischen („123 456"), die totp.Stimmt überliest.
+func TestTOTPCodeNurEinmalAuchMitLeerzeichen(t *testing.T) {
+	sperre.mu.Lock()
+	sperre.benutzt = nil
+	sperre.mu.Unlock()
+	if !sperre.codeFrisch("konto-x", "123456") {
+		t.Fatal("erstes Mal abgelehnt")
+	}
+	for _, wieder := range []string{"123456", "123 456", " 123456 ", "12 34 56"} {
+		if sperre.codeFrisch("konto-x", wieder) {
+			t.Errorf("%q galt als neuer Code", wieder)
+		}
+	}
+}

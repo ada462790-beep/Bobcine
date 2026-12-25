@@ -118,7 +118,9 @@ func (v *verwaltungsSperre) codeFrisch(accountID, code string) bool {
 			delete(v.benutzt, k)
 		}
 	}
-	k := accountID + ":" + code
+	// Wie totp.Stimmt ihn liest: ohne Leerzeichen. Sonst galt „123 456"
+	// als neuer Code, obwohl „123456" schon benutzt war.
+	k := accountID + ":" + strings.ReplaceAll(strings.TrimSpace(code), " ", "")
 	if _, da := v.benutzt[k]; da {
 		return false
 	}
