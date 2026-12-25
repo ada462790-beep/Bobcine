@@ -277,6 +277,18 @@ final class AussenwegTests: XCTestCase {
         XCTAssertFalse(fremd)
     }
 
+    func testBildDerAnderenAdresseLaedtUeberDieJetzige() async throws {
+        // Nach einem Netzwechsel: ein Poster, gebaut für die Adresse zu
+        // Hause, lädt über die Adresse von aussen.
+        let client = Weiche.client(basis: "https://kino.example.ch")
+        let alt = url("http://nas:8097/api/v1/art/i1/poster?key=K&w=300")
+        let neu = await client.nachFehlschlag(alt)
+        XCTAssertEqual(neu, url("https://kino.example.ch/api/v1/art/i1/poster?key=K&w=300"))
+        XCTAssertNil(APIClient.ueberJetzigeAdresse(
+            URLComponents(string: "https://kino.example.ch/api/v1/art/i1/poster?key=K")!,
+            basis: url("https://kino.example.ch")), "schon die jetzige")
+    }
+
     func testAlterServerWieBisher() async throws {
         Weiche.setzen(.init(heimDa: true))
         let client = Weiche.client()

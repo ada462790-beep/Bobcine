@@ -222,6 +222,10 @@ public actor APIClient {
               let teile = URLComponents(url: adresse, resolvingAgainstBaseURL: false),
               let alt = teile.queryItems?.first(where: { $0.name == "key" })?.value
         else { return nil }
+        // Gebaut, als die App noch über die andere Adresse desselben Servers
+        // sprach (zu Hause ↔ von aussen, nach einem Netzwechsel): dieselbe
+        // Adresse über die jetzige — die alte trägt nicht mehr.
+        if let neu = Self.ueberJetzigeAdresse(teile, basis: baseURL) { return neu }
         let bild = Self.istBildWeg(teile.path)
         // Hat inzwischen schon jemand einen neuen geholt, reicht der.
         if let neu = bild ? gueltigerBildSchluessel ?? medienSchluessel : medienSchluessel, neu != alt {
@@ -240,6 +244,24 @@ public actor APIClient {
         guard let neu = bild ? gueltigerBildSchluessel ?? medienSchluessel : medienSchluessel, neu != alt
         else { return nil }
         return Self.tauscheSchluessel(in: teile, gegen: neu)
+    }
+
+    /// Eine Medienadresse unter einer anderen Gegenstelle als `basis` —
+    /// auf `basis` umgeschrieben (Schema, Name, Port), sonst nil. Nur für
+    /// Adressen ohne eigenen Pfadvorsatz, wie sie dieser Client baut.
+    static func ueberJetzigeAdresse(_ teile: URLComponents, basis: URL) -> URL? {
+        guard let jetzt = URLComponents(url: basis, resolvingAgainstBaseURL: false),
+              jetzt.path.isEmpty || jetzt.path == "/",
+              teile.path.hasPrefix("/api/v1/"),
+              jetzt.scheme?.lowercased() != teile.scheme?.lowercased()
+                || jetzt.host?.lowercased() != teile.host?.lowercased()
+                || jetzt.port != teile.port
+        else { return nil }
+        var neu = teile
+        neu.scheme = jetzt.scheme
+        neu.host = jetzt.host
+        neu.port = jetzt.port
+        return neu.url
     }
 
     /// Wege, auf denen der Bildschlüssel gilt — wie `bildWeg` im Server.
