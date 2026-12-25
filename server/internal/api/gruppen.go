@@ -40,9 +40,14 @@ const (
 	kopfBestaetigung = "X-Lumen-Bestaetigung"
 )
 
-// entsperrt hält die Verwaltungs-Sitzungen: Token → Konto, bis wann.
+// entsperrt hält die Verwaltungs-Sitzungen: Token → Konto, Gerät, bis
+// wann. Das Token gilt nur zusammen mit dem Gerät, an dem entsperrt wurde
+// (geraetKennung): Wer es aus einem Browser mitliest, kommt mit dem Token
+// eines anderen Geräts desselben Kontos nicht in die Verwaltung, und mit
+// dem Abmelden des Geräts ist es wertlos.
 type entsperrung struct {
 	accountID string
+	geraet    string
 	bis       time.Time
 }
 
@@ -57,7 +62,7 @@ type verwaltungsSperre struct {
 
 var sperre = verwaltungsSperre{offen: map[string]entsperrung{}, anlauf: map[string]string{}, fehl: map[string][]time.Time{}}
 
-func (v *verwaltungsSperre) token(accountID string) string {
+func (v *verwaltungsSperre) token(accountID, geraet string) string {
 	b := make([]byte, 24)
 	_, _ = rand.Read(b)
 	t := base64.RawURLEncoding.EncodeToString(b)
@@ -68,19 +73,19 @@ func (v *verwaltungsSperre) token(accountID string) string {
 			delete(v.offen, k)
 		}
 	}
-	v.offen[t] = entsperrung{accountID, time.Now().Add(entsperrtDauer)}
+	v.offen[t] = entsperrung{accountID, geraet, time.Now().Add(entsperrtDauer)}
 	return t
 }
 
 // gilt prüft ein Token für dieses Konto und verlängert es.
-func (v *verwaltungsSperre) gilt(tok, accountID string) bool {
+func (v *verwaltungsSperre) gilt(tok, accountID, geraet string) bool {
 	if tok == "" {
 		return false
 	}
 	v.mu.Lock()
 	defer v.mu.Unlock()
 	e, ok := v.offen[tok]
-	if !ok || e.accountID != accountID || e.bis.Before(time.Now()) {
+	if !ok || e.accountID != accountID || e.geraet != geraet || e.bis.Before(time.Now()) {
 		return false
 	}
 	e.bis = time.Now().Add(entsperrtDauer)
@@ -164,7 +169,7 @@ func (s *Server) verwaltungDarf(w http.ResponseWriter, r *http.Request, tok stri
 			"Bevor du die Verwaltung öffnest, schütze dein Profil mit einer PIN oder einem Passwort.")
 		return false
 	}
-	if a.AdminLock != "" && a.AdminLock != "none" && !sperre.gilt(tok, a.ID) {
+	if a.AdminLock != "" && a.AdminLock != "none" && !sperre.gilt(tok, a.ID, geraetKennung(deviceOf(r))) {
 		writeJSON(w, http.StatusLocked, map[string]any{
 			"error":  tr(w, "die Verwaltung ist gesperrt"),
 			"code":   "verwaltung_gesperrt",
@@ -208,7 +213,7 @@ func (s *Server) adminSperre(w http.ResponseWriter, r *http.Request) {
 	}
 	ok(w, map[string]any{
 		"sperre":    a.AdminLock,
-		"entsperrt": a.AdminLock == "none" || a.AdminLock == "" || sperre.gilt(r.Header.Get(kopfVerwaltung), a.ID),
+		"entsperrt": a.AdminLock == "none" || a.AdminLock == "" || sperre.gilt(r.Header.Get(kopfVerwaltung), a.ID, geraetKennung(deviceOf(r))),
 		// Ohne Profilsperre bleibt die Verwaltung zu, bis eine gesetzt ist.
 		"profilSperre": a.LockKind,
 	})
@@ -243,7 +248,7 @@ func (s *Server) adminEntsperren(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusForbidden, "das stimmt nicht")
 		return
 	}
-	ok(w, map[string]any{"token": sperre.token(a.ID), "gueltigMin": int(entsperrtDauer.Minutes())})
+	ok(w, map[string]any{"token": sperre.token(a.ID, geraetKennung(deviceOf(r))), "gueltigMin": int(entsperrtDauer.Minutes())})
 }
 
 // codePruefen prüft den Code der Verwaltungssperre (PIN, Passwort oder
@@ -387,7 +392,7 @@ func (s *Server) adminSperreSetzen(w http.ResponseWriter, r *http.Request) {
 	// Tab) gelten nicht mehr; nur diese Sitzung bleibt offen, damit die
 	// Person sich nicht gleich aussperrt.
 	sperre.schliessen(a.ID)
-	ok(w, map[string]any{"sperre": in.Kind, "token": sperre.token(a.ID)})
+	ok(w, map[string]any{"sperre": in.Kind, "token": sperre.token(a.ID, geraetKennung(deviceOf(r)))})
 }
 
 // sperreAendern: Die eigene Verwaltungssperre ändern verlangt den

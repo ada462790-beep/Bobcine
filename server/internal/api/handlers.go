@@ -587,6 +587,7 @@ func (s *Server) signOutEverywhere(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.zusammenNachAbmelden(r.Context(), accountOf(r).ID)
+	sperre.schliessen(accountOf(r).ID)
 	ok(w, map[string]string{"status": "abgemeldet"})
 }
 

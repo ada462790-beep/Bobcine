@@ -246,3 +246,50 @@ func codesLeeren() {
 	codes.nachCode, codes.nachGeh = map[string]*codeAnfrage{}, map[string]*codeAnfrage{}
 	codes.mu.Unlock()
 }
+
+// Das Token der Verwaltungssperre gilt nur am Gerät, an dem entsperrt
+// wurde, und „Überall abmelden" schliesst die Verwaltung.
+func TestVerwaltungstokenAmGeraet(t *testing.T) {
+	h := newHarness(t)
+	if resp, raw := h.do("PUT", "/api/v1/admin/lock", `{"kind":"pin","secret":"2468"}`, h.tok); resp.StatusCode != 200 {
+		t.Fatalf("Sperre setzen: %d %s", resp.StatusCode, raw)
+	}
+	resp, raw := h.do("POST", "/api/v1/admin/unlock", `{"code":"2468"}`, h.tok)
+	var out struct{ Token string }
+	_ = json.Unmarshal(raw, &out)
+	if resp.StatusCode != 200 || out.Token == "" {
+		t.Fatalf("entsperren: %d %s", resp.StatusCode, raw)
+	}
+	zweit, err := h.st.IssueToken(t.Context(), h.ownerID(), "Laptop", "browser")
+	if err != nil {
+		t.Fatal(err)
+	}
+	mit := func(tok string) int {
+		req, _ := http.NewRequest("GET", h.srv.URL+"/api/v1/admin/overview", nil)
+		req.Header.Set("Authorization", "Bearer "+tok)
+		req.Header.Set(kopfVerwaltung, out.Token)
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp.Body.Close()
+		return resp.StatusCode
+	}
+	if c := mit(h.tok); c != 200 {
+		t.Fatalf("am selben Gerät: %d", c)
+	}
+	if c := mit(zweit); c != http.StatusLocked {
+		t.Fatalf("an einem anderen Gerät: %d", c)
+	}
+	// Überall abmelden (vom zweiten Gerät aus): auch das erste Gerät
+	// kommt nach einer neuen Anmeldung nicht mit dem alten Token hinein.
+	if resp, _ := h.do("POST", "/api/v1/me/sign-out-everywhere", "", zweit); resp.StatusCode != 200 {
+		t.Fatalf("abmelden: %d", resp.StatusCode)
+	}
+	sperre.mu.Lock()
+	_, offen := sperre.offen[out.Token]
+	sperre.mu.Unlock()
+	if offen {
+		t.Fatal("die Verwaltung blieb nach „Überall abmelden“ offen")
+	}
+}

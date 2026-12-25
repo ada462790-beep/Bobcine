@@ -64,6 +64,8 @@ func (s *Server) kontoLoeschen(ctx context.Context, id string) error {
 		return err
 	}
 	_ = s.st.GastSetzen(ctx, id, false)
+	// Offene Verwaltungen dieses Kontos sind zu.
+	sperre.schliessen(id)
 	// Das eigene Profilbild liegt als Datei neben der Datenbank.
 	if err := os.Remove(s.avatarPfad(id)); err != nil && !errors.Is(err, os.ErrNotExist) && s.log != nil {
 		s.log.Warn("Profilbild liess sich nicht löschen", "err", err)
