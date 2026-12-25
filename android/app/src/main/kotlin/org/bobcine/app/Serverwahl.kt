@@ -207,11 +207,13 @@ private fun ServerZeile(
                              modifier = Modifier.padding(bottom = 1.dp))
                     }
                 }
+                // Zwei Zeilen erlaubt: „Zu Hause: 192.168.1.20:8097 ·
+                // verbunden" passt am Telefon neben Haken und Menü nicht in eine.
                 Text(zeile, color = Bobcine.label3, fontSize = 13.sp,
-                     maxLines = 1, overflow = TextOverflow.Ellipsis)
+                     maxLines = 2, overflow = TextOverflow.Ellipsis)
                 zeileAussen?.let {
                     Text(it, color = Bobcine.label3, fontSize = 13.sp,
-                         maxLines = 1, overflow = TextOverflow.Ellipsis)
+                         maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
             }
             if (aktiv) {
