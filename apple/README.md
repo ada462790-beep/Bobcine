@@ -141,7 +141,7 @@ Dieselben Funktionen wie im Browser, auf jedem Gerät so, wie es dort
   geht es zum zuletzt benutzten; „Server wechseln" steht im Profil und in
   der Profilauswahl. Wer von einer älteren Fassung kommt, bleibt angemeldet.
 - **Anmelden mit Code:** auf dem Apple TV der Hauptweg — sechs Ziffern, die
-  man am Handy oder im Browser unter Profil → Fernseher anmelden eingibt;
+  man am Handy oder im Browser unter Geräte → Fernseher anmelden eingibt;
   auf iPhone, iPad und Mac als „Mit Code von einem anderen Gerät".
 - **Bewegte Vorschau:** auf dem Mac beim Drüberfahren, auf dem Apple TV
   beim Fokus — auf iPhone und iPad nicht.

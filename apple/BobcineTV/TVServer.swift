@@ -46,7 +46,7 @@ struct TVCodeAnmeldenView: View {
                 Text("Mit Code anmelden")
                     .font(.system(size: 54, weight: .bold))
 
-                Text("Öffne Bobcine auf dem Handy oder im Browser → Profil → Fernseher anmelden und gib den Code ein.")
+                Text("Öffne Bobcine auf dem Handy oder im Browser → Geräte → Fernseher anmelden und gib den Code ein.")
                     .font(.title3)
                     .foregroundStyle(Theme.label2)
                     .frame(maxWidth: 860, alignment: .leading)

@@ -196,7 +196,7 @@ struct CodeAnmeldenView: View {
         VStack(spacing: 22) {
             Text("Mit Code anmelden").font(.title2.weight(.semibold))
 
-            Text("Öffne Bobcine auf einem Gerät, auf dem du schon angemeldet bist — Profil → Fernseher anmelden — und gib dort diesen Code ein.")
+            Text("Öffne Bobcine auf einem Gerät, auf dem du schon angemeldet bist — Geräte → Fernseher anmelden — und gib dort diesen Code ein.")
                 .font(.callout)
                 .foregroundStyle(Theme.label2)
                 .multilineTextAlignment(.center)
