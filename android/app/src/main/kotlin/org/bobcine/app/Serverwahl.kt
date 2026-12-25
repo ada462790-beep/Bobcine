@@ -58,6 +58,7 @@ import org.bobcine.core.*
 fun ServerListeScreen(model: BobcineViewModel, stand: Stage.ChoosingServer) {
     val busy by model.busy.collectAsStateWithLifecycle()
     var umbenennen by remember { mutableStateOf<GespeicherterServer?>(null) }
+    val context = androidx.compose.ui.platform.LocalContext.current
     var entfernen by remember { mutableStateOf<GespeicherterServer?>(null) }
 
     // Zurück: zum Server, von dem man kam — solange er antwortet.
@@ -143,7 +144,12 @@ fun ServerListeScreen(model: BobcineViewModel, stand: Stage.ChoosingServer) {
                 Text(tx(R.string.dieses_geraet_vergisst_den_server))
             },
             confirmButton = {
-                TextButton(onClick = { entfernen = null; model.serverEntfernen(s.id) }) {
+                TextButton(onClick = {
+                    entfernen = null
+                    // Seine Downloads zeigt danach keine Liste mehr — mit weg.
+                    DownloadAblage.alleEntfernen(context, s.id)
+                    model.serverEntfernen(s.id)
+                }) {
                     Text(tx(R.string.entfernen), color = Bobcine.bad)
                 }
             },

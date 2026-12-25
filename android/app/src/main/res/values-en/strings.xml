@@ -71,7 +71,7 @@
     <string name="die_liste_verschwindet_auch_bei">The playlist will also disappear for everyone you shared it with. The movies themselves stay.</string>
     <string name="diese_liste_ist_noch_leer">This playlist is still empty.</string>
     <string name="dieses_geraet_kann_deine_anmeldung">This device can’t store your sign-in encrypted. Bobcine therefore only remembers it while the app is running — after a restart, you’ll sign in again.</string>
-    <string name="dieses_geraet_vergisst_den_server">This device forgets the server and signs out of it. Nothing changes on the server itself — you can add it again at any time.</string>
+    <string name="dieses_geraet_vergisst_den_server">This device forgets the server and signs out of it. Nothing changes on the server itself — you can add it again at any time. Downloads from this server are deleted from this device.</string>
     <string name="dort_bist_du_jetzt_mit">You’re now signed in there with your profile. You can sign the device out at any time under “Sign Out Everywhere”.</string>
     <string name="download_abbrechen">Cancel download?</string>
     <string name="download_loeschen">Delete download?</string>
@@ -337,7 +337,7 @@
     <string name="konto">Account</string>
     <string name="konto_loeschen">Delete Account</string>
     <string name="konto_loeschen_frage">Delete Account?</string>
-    <string name="konto_loeschen_text">Your profile disappears from all devices, along with your history, watchlist, favorites, ratings and your own lists. Anything you added to other people’s shared lists stays there.</string>
+    <string name="konto_loeschen_text">Your profile disappears from all devices, along with your history, watchlist, favorites, ratings and your own lists. Anything you added to other people’s shared lists stays there. Downloads of this profile on this device are deleted too.</string>
     <string name="konto_loeschen_unumkehrbar">This can’t be undone.</string>
     <string name="konto_loeschen_hinweis">Deletes your profile on this server – with your history, watchlist, ratings and your own lists.</string>
     <string name="konto_loeschen_besitzer">The owner’s account belongs to the server and can’t be deleted. If you no longer want to run Bobcine, remove the server together with its data folder.</string>

@@ -71,7 +71,7 @@
     <string name="die_liste_verschwindet_auch_bei">Die Liste verschwindet auch bei allen, mit denen du sie geteilt hast. Die Filme selbst bleiben.</string>
     <string name="diese_liste_ist_noch_leer">Diese Liste ist noch leer.</string>
     <string name="dieses_geraet_kann_deine_anmeldung">Dieses Gerät kann deine Anmeldung nicht verschlüsselt speichern. Bobcine merkt sie sich darum nur, solange die App läuft — nach einem Neustart meldest du dich neu an.</string>
-    <string name="dieses_geraet_vergisst_den_server">Dieses Gerät vergisst den Server und meldet sich dort ab. Auf dem Server selbst ändert sich nichts — du kannst ihn jederzeit wieder hinzufügen.</string>
+    <string name="dieses_geraet_vergisst_den_server">Dieses Gerät vergisst den Server und meldet sich dort ab. Auf dem Server selbst ändert sich nichts — du kannst ihn jederzeit wieder hinzufügen. Downloads von diesem Server werden auf diesem Gerät gelöscht.</string>
     <string name="dort_bist_du_jetzt_mit">Dort bist du jetzt mit deinem Profil angemeldet. Abmelden kannst du das Gerät jederzeit unter „Überall abmelden“.</string>
     <string name="download_abbrechen">Download abbrechen?</string>
     <string name="download_loeschen">Download löschen?</string>
@@ -337,7 +337,7 @@
     <string name="konto">Konto</string>
     <string name="konto_loeschen">Konto löschen</string>
     <string name="konto_loeschen_frage">Konto löschen?</string>
-    <string name="konto_loeschen_text">Dein Profil verschwindet von allen Geräten, samt Verlauf, Merkliste, Favoriten, Bewertungen und eigenen Listen. Was du in geteilte Listen anderer gelegt hast, bleibt dort.</string>
+    <string name="konto_loeschen_text">Dein Profil verschwindet von allen Geräten, samt Verlauf, Merkliste, Favoriten, Bewertungen und eigenen Listen. Was du in geteilte Listen anderer gelegt hast, bleibt dort. Downloads dieses Profils auf diesem Gerät werden mitgelöscht.</string>
     <string name="konto_loeschen_unumkehrbar">Das lässt sich nicht rückgängig machen.</string>
     <string name="konto_loeschen_hinweis">Löscht dein Profil auf diesem Server – mit Verlauf, Merkliste, Bewertungen und eigenen Listen.</string>
     <string name="konto_loeschen_besitzer">Das Konto des Besitzers gehört zum Server und lässt sich nicht löschen. Wer Bobcine nicht mehr betreiben will, entfernt den Server samt Datenordner.</string>

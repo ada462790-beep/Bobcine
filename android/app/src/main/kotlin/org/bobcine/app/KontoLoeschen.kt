@@ -47,15 +47,20 @@ fun KontoLoeschenDialog(model: BobcineViewModel, a: Account, onDismiss: () -> Un
     var sendet by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val allgemein = tx(R.string.das_hat_nicht_geklappt)
+    val context = androidx.compose.ui.platform.LocalContext.current
 
     fun senden() {
         if (sendet || eingabe.isBlank()) return
         sendet = true
+        val serverId = model.aktiverServer?.id
         scope.launch {
             val meldung = withContext(Dispatchers.IO) {
                 try {
                     if (art == "none") model.client.kontoLoeschen("", eingabe)
                     else model.client.kontoLoeschen(eingabe, "")
+                    // Die Downloads dieses Profils gehören zum Konto — ohne
+                    // es zeigt sie keine Liste mehr an.
+                    serverId?.let { DownloadAblage.alleEntfernen(context, it, a.id) }
                     null
                 } catch (e: BobcineException) {
                     // Der Server sagt in der Sprache des Profils, was nicht

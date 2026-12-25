@@ -94,6 +94,11 @@ internal class DownloadAblage(private val context: Context) {
             .mapNotNull { Heruntergeladen.aus(it.readText()) }
             .filter { it.kontoId == kontoId && it.serverId == serverId }
 
+    /** Alle Downloads auf dem Gerät, gleich welches Profil und welcher Server. */
+    fun alleAufDemGeraet(): List<Heruntergeladen> =
+        (ordner.listFiles { f -> f.name.endsWith(".json") } ?: emptyArray())
+            .mapNotNull { Heruntergeladen.aus(it.readText()) }
+
     /** Schreiben — über eine Zwischendatei, damit nie eine halbe übrig bleibt. */
     @Synchronized fun schreiben(d: Heruntergeladen) {
         val ziel = metaDatei(d.itemId)
@@ -156,6 +161,19 @@ internal class DownloadAblage(private val context: Context) {
         fun entfernen(context: Context, d: Heruntergeladen) {
             WorkManager.getInstance(context).cancelUniqueWork(DownloadArbeiter.name(d.itemId))
             DownloadAblage(context).loeschen(d)
+        }
+
+        /**
+         * Alle Downloads eines Servers entfernen — mit [kontoId] nur die
+         * dieses Profils. Nach dem Löschen des eigenen Kontos oder dem
+         * Entfernen des Servers: Die Liste zeigt nur die Downloads des
+         * angemeldeten Profils auf dem gewählten Server; die übrigen lagen
+         * sonst unsichtbar und für immer auf dem Gerät, oft Gigabytes.
+         */
+        fun alleEntfernen(context: Context, serverId: String, kontoId: String? = null) {
+            DownloadAblage(context).alleAufDemGeraet()
+                .filter { it.serverId == serverId && (kontoId == null || it.kontoId == kontoId) }
+                .forEach { entfernen(context, it) }
         }
     }
 }
