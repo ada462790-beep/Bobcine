@@ -207,6 +207,8 @@ struct LibraryShell: View {
             #if os(macOS)
             .navigationTitle(String(localized: "Bobcine", bundle: .bobcine, locale: .bobcine))
             .listStyle(.sidebar)
+            // Breit genug für „Neuigkeiten" samt Zähler — vorher „Neuigke…".
+            .navigationSplitViewColumnWidth(min: 190, ideal: 210)
             #else
             // Wie im Browser: das Bobcine-Zeichen neben dem Namen, ein Tipp
             // führt zur Startseite.
