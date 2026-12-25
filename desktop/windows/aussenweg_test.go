@@ -208,22 +208,22 @@ func TestAussenOhneSchluessel(t *testing.T) {
 }
 
 // Der Schlüssel: nur aus der Web-App eines gemerkten Servers, nie das
-// Token selbst, gespeichert und beim Abmelden zu Hause vergessen.
+// Token selbst, gespeichert und beim Abmelden vergessen — je Ursprung.
 func TestBeweisMerken(t *testing.T) {
 	ordner := t.TempDir()
 	app, _ := NeueApp(&attrappe{}, ordner, t.TempDir())
 	s, _ := app.liste.Merken(Server{Adresse: "http://nas:8097", Name: "NAS", AdresseAussen: "https://kino.example.ch", Kennung: "k"})
 	app.BeweisMerken("https://fremd.example/", testToken)
 	app.BeweisMerken(seitenAdresse, testToken)
-	if app.liste.beweisSchluessel(s.ID) != nil {
+	if len(app.liste.beweisSchluessel(s.ID)) != 0 {
 		t.Fatal("Schlüssel von einer fremden Seite angenommen")
 	}
 	app.BeweisMerken("http://nas:8097/titel/1", "kurz")
-	if app.liste.beweisSchluessel(s.ID) != nil {
+	if len(app.liste.beweisSchluessel(s.ID)) != 0 {
 		t.Fatal("unbrauchbares Token angenommen")
 	}
 	app.BeweisMerken("http://nas:8097/", testToken)
-	if k := app.liste.beweisSchluessel(s.ID); hex.EncodeToString(k) != hex.EncodeToString(beweisSchluesselAus(testToken)) {
+	if k := app.liste.beweisSchluessel(s.ID); len(k) != 1 || hex.EncodeToString(k[0]) != hex.EncodeToString(beweisSchluesselAus(testToken)) {
 		t.Fatalf("Schlüssel %x", k)
 	}
 	roh, _ := LadeServerliste(filepath.Join(ordner, "server.json"))
@@ -237,15 +237,38 @@ func TestBeweisMerken(t *testing.T) {
 	if l, _ := app.liste.Kopie(); strings.Contains(fmt.Sprint(l), roh.Beweis[s.ID]) {
 		t.Error("der Schlüssel geht mit der Liste an die Seite")
 	}
-	// Abgemeldet unter der (ungeprüften) Adresse von aussen: nichts.
+	// Unter der noch ungeprüften Adresse von aussen: nichts, weder setzen
+	// noch vergessen.
 	app.BeweisMerken("https://kino.example.ch/", "")
-	if app.liste.beweisSchluessel(s.ID) == nil {
-		t.Error("von aussen vergessen")
+	app.BeweisMerken("https://kino.example.ch/", "anderes-token-1234")
+	if k := app.liste.beweisSchluessel(s.ID); len(k) != 1 {
+		t.Errorf("von der ungeprüften Adresse von aussen: %d Schlüssel", len(k))
+	}
+	// Geprüft: Die Web-App dort meldet ihr eigenes Token, zuerst versucht.
+	app.liste.aussenGeprueft(s, "https://kino.example.ch")
+	app.BeweisMerken("https://kino.example.ch/", "anderes-token-1234")
+	if k := app.liste.beweisSchluessel(s.ID); len(k) != 2 || hex.EncodeToString(k[0]) != hex.EncodeToString(beweisSchluesselAus("anderes-token-1234")) {
+		t.Fatalf("Schlüssel von aussen: %x", k)
+	}
+	// Dort abgemeldet: nur dieser fällt weg, der von zu Hause bleibt.
+	app.BeweisMerken("https://kino.example.ch/", "")
+	if k := app.liste.beweisSchluessel(s.ID); len(k) != 1 || hex.EncodeToString(k[0]) != hex.EncodeToString(beweisSchluesselAus(testToken)) {
+		t.Errorf("nach dem Abmelden von aussen: %x", k)
 	}
 	// Abgemeldet zu Hause: vergessen.
 	app.BeweisMerken("http://nas:8097/", "")
-	if app.liste.beweisSchluessel(s.ID) != nil {
+	if len(app.liste.beweisSchluessel(s.ID)) != 0 {
 		t.Error("nach dem Abmelden noch da")
+	}
+}
+
+// Ein Schlüssel zu einem abgemeldeten Token (etwa von aussen) hält den Weg
+// nicht auf, wenn der andere passt.
+func TestBeweisMitZweitemSchluessel(t *testing.T) {
+	app, _, s, aussen := aussenFall(t, "k-echt")
+	app.liste.beweisSetzen(s.ID, true, hex.EncodeToString(beweisSchluesselAus("abgemeldet-123")))
+	if ziel := app.StartAdresse(); ziel != aussen+"/" {
+		t.Fatalf("mit veraltetem Schlüssel von aussen: %s", ziel)
 	}
 }
 

@@ -147,10 +147,18 @@ func (a *App) wegWaehlen(ctx context.Context, s Server) (adresse string, aussen 
 		return s.Adresse, false, fehlerAndererServer
 	}
 	schluessel := a.liste.beweisSchluessel(s.ID)
-	if schluessel == nil {
+	if len(schluessel) == 0 {
 		return s.Adresse, false, fehlerBeweisFehlt
 	}
-	switch err := beweisen(ctx, a.http, weg, schluessel, s.Kennung); {
+	// Erst der Schlüssel von aussen, dann der von zu Hause: Passt einer,
+	// ist es der echte Server (der andere kann zu einem abgemeldeten Token
+	// gehören).
+	for _, k := range schluessel {
+		if err = beweisen(ctx, a.http, weg, k, s.Kennung); !errors.Is(err, errBeweisFalsch) {
+			break
+		}
+	}
+	switch {
 	case err == nil:
 	case errors.Is(err, errBeweisZuAlt):
 		return s.Adresse, false, fehlerServerZuAlt
@@ -241,9 +249,9 @@ func beweisen(ctx context.Context, client *http.Client, adresse string, schluess
 
 // BeweisMerken: bruecke.js meldet das Token der Web-App eines gemerkten
 // Servers. Gemerkt wird nur der Schlüssel daraus (beweisSchluesselAus),
-// nie das Token. Leer (abgemeldet) vergisst ihn — aber nur zu Hause: Unter
-// der Adresse von aussen hat die Web-App ihr eigenes Token, und dort
-// abgemeldet zu sein, heisst nichts für das zu Hause.
+// nie das Token — je Ursprung getrennt: Unter der Adresse von aussen hat
+// die Web-App ihr eigenes Token. Leer (abgemeldet) vergisst nur den
+// Schlüssel dieses Ursprungs.
 func (a *App) BeweisMerken(quelle, token string) {
 	u, err := url.Parse(quelle)
 	if err != nil || eingebaut(quelle) {
@@ -253,47 +261,56 @@ func (a *App) BeweisMerken(quelle, token string) {
 	if !ok {
 		return
 	}
+	aussen := !gleicherUrsprung(s.Adresse, u)
 	if token == "" {
-		if gleicherUrsprung(s.Adresse, u) {
-			a.liste.beweisSetzen(s.ID, "")
-		}
+		a.liste.beweisSetzen(s.ID, aussen, "")
 		return
 	}
 	if !tokenMuster.MatchString(token) {
 		return
 	}
-	a.liste.beweisSetzen(s.ID, hex.EncodeToString(beweisSchluesselAus(token)))
+	a.liste.beweisSetzen(s.ID, aussen, hex.EncodeToString(beweisSchluesselAus(token)))
 }
 
-// beweisSetzen speichert den Schlüssel (hex) eines Servers, leer: vergessen.
-func (l *Serverliste) beweisSetzen(id, schluessel string) {
+// beweisSetzen speichert den Schlüssel (hex) eines Servers für die Web-App
+// zu Hause oder von aussen, leer: vergessen.
+func (l *Serverliste) beweisSetzen(id string, aussen bool, schluessel string) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	if l.Beweis[id] == schluessel {
+	m := &l.Beweis
+	if aussen {
+		m = &l.BeweisAussen
+	}
+	if (*m)[id] == schluessel {
 		return
 	}
 	if schluessel == "" {
-		delete(l.Beweis, id)
+		delete(*m, id)
 	} else {
-		if l.Beweis == nil {
-			l.Beweis = map[string]string{}
+		if *m == nil {
+			*m = map[string]string{}
 		}
-		l.Beweis[id] = schluessel
+		(*m)[id] = schluessel
 	}
 	if err := l.speichern(); err != nil {
 		log.Printf("Serverliste nicht gespeichert: %v", err)
 	}
 }
 
-// beweisSchluessel: der gemerkte Schlüssel eines Servers, nil ohne.
-func (l *Serverliste) beweisSchluessel(id string) []byte {
+// beweisSchluessel: die gemerkten Schlüssel eines Servers — der von
+// aussen zuerst, dann der von zu Hause; leer ohne.
+func (l *Serverliste) beweisSchluessel(id string) [][]byte {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	b, err := hex.DecodeString(l.Beweis[id])
-	if err != nil || len(b) != sha256.Size {
-		return nil
+	var out [][]byte
+	for _, roh := range []string{l.BeweisAussen[id], l.Beweis[id]} {
+		b, err := hex.DecodeString(roh)
+		if err != nil || len(b) != sha256.Size || (len(out) == 1 && hmac.Equal(out[0], b)) {
+			continue
+		}
+		out = append(out, b)
 	}
-	return b
+	return out
 }
 
 // aussenGeprueft merkt für diese Sitzung, dass unter weg derselbe Server

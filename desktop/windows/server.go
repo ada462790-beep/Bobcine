@@ -54,6 +54,13 @@ type Serverliste struct {
 	// damit der Weg auch nach einem Start unterwegs geprüft werden kann.
 	Beweis map[string]string `json:"beweis,omitempty"`
 
+	// BeweisAussen: dasselbe aus der Web-App unter der (geprüften) Adresse
+	// von aussen — dort meldet man sich mit eigenem Token an. Getrennt,
+	// damit das Abmelden dort nur dieses vergisst: Sonst bliebe der
+	// Schlüssel eines abgemeldeten Tokens, und jeder Beweis von unterwegs
+	// sähe aus wie ein anderer Server, bis man wieder zu Hause ist.
+	BeweisAussen map[string]string `json:"beweisAussen,omitempty"`
+
 	// geprueft: Server-ID → Adresse von aussen, unter der /hello in dieser
 	// Sitzung dieselbe Kennung genannt und der Server den Beweis erbracht
 	// hat (aussenweg.go). Erst dann gehört sie zum Server — für Brücke,
@@ -137,6 +144,7 @@ func (l *Serverliste) Entfernen(id string) (bool, error) {
 			l.Server = append(l.Server[:i], l.Server[i+1:]...)
 			delete(l.geprueft, id)
 			delete(l.Beweis, id)
+			delete(l.BeweisAussen, id)
 			if l.Aktiv == id {
 				l.Aktiv = ""
 			}
