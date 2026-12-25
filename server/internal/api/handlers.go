@@ -2706,7 +2706,7 @@ func (s *Server) gesund(w http.ResponseWriter, r *http.Request) {
 	// und die Antwort lesen.
 	if o := r.Header.Get("Origin"); o != "" {
 		if u, err := url.Parse(o); err == nil && (u.Scheme == "http" || u.Scheme == "https") &&
-			u.Host != "" && s.hostNameErlaubt(u.Host) {
+			u.Host != "" && s.eigenerUrsprungsHost(u.Hostname()) {
 			w.Header().Set("Access-Control-Allow-Origin", o)
 		}
 		w.Header().Add("Vary", "Origin")

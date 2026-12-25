@@ -220,6 +220,32 @@ func (s *Server) hostNameErlaubt(name string) bool {
 	return false
 }
 
+// eigenerUrsprungsHost: hostNameErlaubt für den Host eines Ursprungs
+// (Origin) — aber eine öffentliche IP-Adresse nur, wenn sie ausdrücklich
+// eingetragen ist. Für den Host-Kopf genügt jede IP (DNS-Rebinding geht
+// über Namen); eine fremde Webseite kann dagegen gut unter einer
+// öffentlichen IP liegen.
+func (s *Server) eigenerUrsprungsHost(host string) bool {
+	h := strings.TrimSuffix(strings.ToLower(strings.Trim(host, "[]")), ".")
+	if ip := net.ParseIP(h); ip != nil && !ip.IsPrivate() && !ip.IsLoopback() && !ip.IsLinkLocalUnicast() {
+		if a := s.aussenWert(); a != nil && a.Host == ip.String() {
+			return true
+		}
+		for _, n := range s.erlaubteHosts {
+			if n == h {
+				return true
+			}
+		}
+		for _, n := range strings.Split(umgebung.Wert("BOBCINE_HOSTS"), ",") {
+			if strings.ToLower(strings.TrimSpace(n)) == h {
+				return true
+			}
+		}
+		return false
+	}
+	return s.hostNameErlaubt(host)
+}
+
 // nurBekannterHost schützt die Wege ohne Anmeldung vor DNS-Rebinding.
 func (s *Server) nurBekannterHost(h http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {

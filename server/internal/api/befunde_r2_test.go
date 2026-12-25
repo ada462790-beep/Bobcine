@@ -136,7 +136,7 @@ func TestDownloadsGehenMitDemKonto(t *testing.T) {
 // Bobcine suchen und die Antwort lesen können.
 func TestHealthCORSNurEigeneUrspruenge(t *testing.T) {
 	h := newHarness(t)
-	t.Setenv("BOBCINE_HOSTS", "kino.example.org")
+	t.Setenv("BOBCINE_HOSTS", "kino.example.org,198.51.100.9")
 	for origin, soll := range map[string]string{
 		"http://192.168.1.20:8097":               "http://192.168.1.20:8097",
 		"http://nas:8097":                        "http://nas:8097",
@@ -145,6 +145,13 @@ func TestHealthCORSNurEigeneUrspruenge(t *testing.T) {
 		"https://fremd.example":                  "",
 		"null":                                   "",
 		"https://kino.example.org.fremd.example": "",
+		// Eine fremde Seite unter einer öffentlichen IP-Adresse.
+		"http://203.0.113.50":       "",
+		"https://[2001:db8::5]:443": "",
+		"http://[fd00::5]:8097":     "http://[fd00::5]:8097",
+		"http://127.0.0.1:8097":     "http://127.0.0.1:8097",
+		"https://198.51.100.9":      "https://198.51.100.9", // in BOBCINE_HOSTS
+		"https://rebind.boese.box":  "",
 	} {
 		req, _ := http.NewRequest("GET", h.srv.URL+"/api/v1/health", nil)
 		req.Header.Set("Origin", origin)
