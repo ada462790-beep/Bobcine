@@ -32,7 +32,7 @@ PIN = "2468"
 
 arg = argparse.ArgumentParser(description="Bildschirmfotos der Web-App")
 arg.add_argument("--ziel", default="", help="Ordner für Bilder und Bericht (sonst ein neuer unter /tmp)")
-arg.add_argument("--nur", default="", help="nur Seiten, deren Name diesen Text enthält")
+arg.add_argument("--nur", default="", help="nur Seiten, deren Name diesen Text enthält (mehrere mit Komma)")
 arg.add_argument("--breiten", default="desktop,laptop,handy,desktop-hell,handy-hell",
                  help="Breiten, mit „-hell“ in der hellen Darstellung")
 arg.add_argument("--chrome", default="", help="Pfad zu einem Chrome/Chromium statt dem von Playwright")
@@ -47,6 +47,10 @@ BREITEN = {"desktop": dict(width=1440, height=900), "laptop": dict(width=1280, h
            # Ein schmales Fenster am Computer (Windows-App halb so breit):
            # mit Maus, also mit Verwaltung.
            "schmal": dict(width=720, height=860), "tablet": dict(width=820, height=1180, touch=True)}
+
+def gewuenscht(name):
+    """--nur: Gilt die Seite? Mehrere Muster mit Komma, eines muss passen."""
+    return not ARG.nur or any(m and m in name for m in ARG.nur.split(","))
 
 prozesse = []
 def aufraeumen():
@@ -418,7 +422,7 @@ def main():
     with open(ZIEL + "/bericht.json", "w") as f:
         json.dump(bericht, f, ensure_ascii=False, indent=1)
     # Absichtlich herbeigeführt: falsche PIN, Server weg, gelöschter Titel.
-    erwartet = ("-pin", "-offline", "-nicht-gefunden")
+    erwartet = ("-pin", "-offline", "-nicht-gefunden", "-konto-loeschen-fehler")
     schlecht = {k: v for k, v in bericht.items() if not k.endswith(erwartet) and any("error" in x for x in v["konsole"])}
     print("Bilder in", ZIEL)
     for k, v in sorted(bericht.items()):
@@ -440,7 +444,7 @@ def ruhig(pg, ms=500):
     pg.wait_for_timeout(ms)
 
 def foto(pg, breite, name, aktuell, unten=True):
-    if ARG.nur and ARG.nur not in name:
+    if not gewuenscht(name):
         return
     if name and not name.startswith("player"):
         v = pg.viewport_size
@@ -478,10 +482,15 @@ UNSICHTBARER_FOKUS = """() => {
   const durchsichtig = el => { for (let e = el; e && e !== document.documentElement; e = e.parentElement) {
       const st = getComputedStyle(e); if (st.opacity === '0' || st.visibility === 'hidden') return true; } return false; };
   const funde = [];
-  for (const el of document.querySelectorAll(sel)) {
+  // Ist ein modaler Dialog offen, ist alles dahinter träge (inert) und
+  // nimmt keinen Fokus — dann zählt nur, was im Dialog steht.
+  const modal = [...document.querySelectorAll('dialog[open]')].find(d => d.matches(':modal'));
+  for (const el of (modal || document).querySelectorAll(sel)) {
     if (el.tabIndex < 0 || el.closest('[inert], [hidden], [aria-hidden=true] [tabindex="-1"]') || !el.getClientRects().length) continue;
     if (!durchsichtig(el)) { const r = el.getBoundingClientRect(); if (r.width > 1 && r.height > 1) continue; }
-    el.focus({ preventScroll: true });
+    // focusVisible: so, wie mit der Tastatur — nach einem Mausklick zeigte
+    // Chrome bei einem Aufruf von focus() sonst kein :focus-visible.
+    el.focus({ preventScroll: true, focusVisible: true });
     const r = el.getBoundingClientRect();
     // Ein durchsichtiges Feld in einer Kapsel (Hochladen, Segment) zeigt den
     // Rahmen an der Kapsel (:focus-within, :has) — das zählt als sichtbar.
@@ -491,7 +500,8 @@ UNSICHTBARER_FOKUS = """() => {
       rahmen = st.outlineStyle !== 'none' && parseFloat(st.outlineWidth) > 0 && !durchsichtig(e);
     }
     if (!rahmen && (durchsichtig(el) || r.width <= 1 || r.height <= 1))
-      funde.push((el.tagName + '.' + String(el.className).split(' ')[0] + ' ' + (el.getAttribute('aria-label') || el.textContent.trim())).slice(0, 80));
+      funde.push((el.tagName + '.' + String(el.className).split(' ')[0] + ' ' + (el.getAttribute('aria-label') || el.textContent.trim() ||
+        [el.type, el.name].filter(Boolean).join(' '))).slice(0, 80));
   }
   if (vorher && vorher.focus) vorher.focus({ preventScroll: true });
   return [...new Set(funde)];
@@ -596,6 +606,8 @@ def fotos(pg, b, breite, touch, ids, serien, aktuell):
         if touch and name != "verwaltung":
             continue
         zu(name, "#/" + adr)
+    if not touch:
+        aussenwege(pg, schuss)
     # Player: Bedienelemente, Untertitel- und Tonmenü.
     aktuell["name"] = "player"
     seite(pg, b, "#/titel/" + ids["Sonne über Zürich"])
@@ -660,7 +672,7 @@ def fotos(pg, b, breite, touch, ids, serien, aktuell):
         window.fetch = (...a) => new Promise(r => setTimeout(() => r(window.__fetch(...a)), 3000)) }""")
     seite(pg, b, "#/serien")
     pg.wait_for_timeout(900)
-    if not ARG.nur or ARG.nur in "laden":
+    if gewuenscht("laden"):
         pg.screenshot(path="%s/%s-laden.png" % (ZIEL, breite))
     pg.wait_for_timeout(3500)
     pg.evaluate("() => { window.fetch = window.__fetch }")
@@ -681,6 +693,107 @@ def fotos(pg, b, breite, touch, ids, serien, aktuell):
                       ("leer-wuensche", "#/wuensche"), ("leer-neuigkeiten", "#/neuigkeiten"), ("leer-filme", "#/filme"),
                       ("leer-filmreihen", "#/filmreihen")):
         zu(name, adr)
+    # Konto löschen (Gast: ohne PIN, mit „LÖSCHEN"), dann ein falsches Wort.
+    seite(pg, b, "#/ich"); ruhig(pg, 300)
+    k = pg.locator("[data-kontoloeschen]").first
+    # Am Handy steht die Zeile auf einer der Unterseiten.
+    for teil in pg.evaluate("() => [...document.querySelectorAll('[data-einstteil]')].map(k => k.dataset.einstteil)"):
+        if k.count() and k.is_visible():
+            break
+        seite(pg, b, "#/merkliste"); ruhig(pg, 100)
+        seite(pg, b, "#/ich"); ruhig(pg, 200)
+        pg.locator("[data-einstteil='%s']" % teil).first.click(); pg.wait_for_timeout(400)
+    if k.count() and k.is_visible() and (gewuenscht("konto-loeschen") or gewuenscht("konto-loeschen-fehler")):
+        k.scroll_into_view_if_needed(); k.click(); pg.wait_for_timeout(400)
+        schuss("konto-loeschen", unten=False)
+        # Die Absage (428) gehört zum nächsten Bild, das sie erwartet.
+        aktuell["name"] = "konto-loeschen-fehler"
+        pg.fill("dialog input[name=code]", "falsch")
+        pg.press("dialog input[name=code]", "Enter"); pg.wait_for_timeout(600)
+        schuss("konto-loeschen-fehler", unten=False)
+        pg.keyboard.press("Escape"); pg.wait_for_timeout(300)
+
+# Die Wege von aussen in der Verwaltung, in allen Zuständen: nichts
+# eingerichtet, Vermittler verbunden und getrennt, eigene Adresse gesehen,
+# http, Portfreigabe, aus BOBCINE_HOSTS — die Antwort von /admin/remote
+# wird dafür ersetzt. Dazu die Einladung mit dem Link für unterwegs.
+def aussenwege(pg, schuss):
+    jetzt = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() - 600))
+    fehlt_v = {"art": "vermittler", "stand": "fehlt", "verschluesselt": False}
+    fehlt_a = {"art": "adresse", "stand": "fehlt", "verschluesselt": False, "hinweis": "Noch keine eigene Adresse eingetragen."}
+    vermittler = {"an": True, "vermittler": "relay.example.org:443", "verbunden": True, "seit": jetzt,
+                  "eigenerFingerabdruck": "SHA256:3f:a1:9c:44:0b:7e:d2:58:61:aa:0f:93:5c:e4:21:7d:b8:06:4f:c9:12:e3:77:5a:90:3b:c1:6d:08:fe:a4:52"}
+    http_hinweis = ("Die Adresse beginnt mit http:// — unterwegs liefe alles unverschlüsselt, auch PIN und Passwort. "
+                    "Besser https:// über einen Reverse-Proxy.")
+    port_hinweis = ("Anfragen kommen ohne X-Forwarded-For an — Portfreigabe statt Proxy? Unverschlüsselt und unsicher: "
+                    "Bitte einen Reverse-Proxy mit HTTPS davor stellen und die Portfreigabe im Router entfernen.")
+    faelle = (
+        ("v-aussen-keiner", {"an": False, "wege": [fehlt_v, fehlt_a]}),
+        ("v-aussen-vermittler", dict(vermittler, wege=[{"art": "vermittler", "adresse": "relay.example.org:443", "stand": "verbunden", "verschluesselt": True}, fehlt_a])),
+        ("v-aussen-getrennt", dict(vermittler, verbunden=False, versuche=4, letzterFehler="dial tcp relay.example.org:443: i/o timeout",
+                                   wege=[{"art": "vermittler", "adresse": "relay.example.org:443", "stand": "eingetragen", "verschluesselt": True,
+                                          "warnung": True, "hinweis": "dial tcp relay.example.org:443: i/o timeout"}, fehlt_a])),
+        ("v-aussen-gesehen", {"an": False, "eigeneAdresse": "https://kino.example.org", "wege": [fehlt_v,
+            {"art": "adresse", "adresse": "https://kino.example.org", "quelle": "verwaltung", "stand": "gesehen", "zuletztGesehen": jetzt,
+             "verschluesselt": True, "hinweis": "Anfragen von aussen kommen an."}]}),
+        ("v-aussen-eingetragen", {"an": False, "eigeneAdresse": "https://kino.example.org", "wege": [fehlt_v,
+            {"art": "adresse", "adresse": "https://kino.example.org", "quelle": "verwaltung", "stand": "eingetragen",
+             "verschluesselt": True, "hinweis": "Noch keine Anfrage von aussen gesehen — vom Handy ohne WLAN einmal öffnen."}]}),
+        ("v-aussen-http", {"an": False, "eigeneAdresse": "http://kino.example.org:8097", "wege": [fehlt_v,
+            {"art": "adresse", "adresse": "http://kino.example.org:8097", "quelle": "verwaltung", "stand": "eingetragen", "verschluesselt": False,
+             "warnung": True, "hinweis": http_hinweis + " Noch keine Anfrage von aussen gesehen — vom Handy ohne WLAN einmal öffnen."}]}),
+        ("v-aussen-portfreigabe", {"an": False, "eigeneAdresse": "http://kino.example.org:8097", "wege": [fehlt_v,
+            {"art": "adresse", "adresse": "http://kino.example.org:8097", "quelle": "verwaltung", "stand": "gesehen", "zuletztGesehen": jetzt,
+             "verschluesselt": False, "warnung": True, "hinweis": port_hinweis + " " + http_hinweis}]}),
+        ("v-aussen-beide", dict(vermittler, eigeneAdresse="https://kino.example.org", umgebung=["bobcine.example.net"], wege=[
+            {"art": "vermittler", "adresse": "relay.example.org:443", "stand": "verbunden", "verschluesselt": True},
+            {"art": "adresse", "adresse": "https://kino.example.org", "quelle": "verwaltung", "stand": "gesehen", "zuletztGesehen": jetzt,
+             "verschluesselt": True, "hinweis": "Anfragen von aussen kommen an."},
+            {"art": "adresse", "adresse": "https://bobcine.example.net", "quelle": "umgebung", "stand": "eingetragen", "verschluesselt": True,
+             "hinweis": "Noch keine Anfrage von aussen gesehen — vom Handy ohne WLAN einmal öffnen."}])),
+    )
+    antwort = {"json": None}
+    def remote(route):
+        if route.request.method != "GET":
+            return route.continue_()
+        route.fulfill(status=200, content_type="application/json", body=json.dumps(antwort["json"]))
+    pg.route("**/api/v1/admin/remote", remote)
+    # „Testen": die Adresse antwortet wie Bobcine.
+    pg.route("https://kino.example.org/api/v1/health", lambda r: r.fulfill(
+        status=200, content_type="application/json", headers={"Access-Control-Allow-Origin": "*"}, body='{"status":"ok"}'))
+    for name, daten in faelle:
+        if not gewuenscht(name):
+            continue
+        antwort["json"] = daten
+        seite(pg, None, "#/startseite"); ruhig(pg, 100)
+        seite(pg, None, "#/verwaltung"); ruhig(pg, 300)
+        pg.evaluate("() => (document.querySelector('#aussenform') || document.body).scrollIntoView({ block: 'center' })")
+        schuss(name, unten=False)
+        if name == "v-aussen-gesehen":
+            k = pg.locator("[data-aussen-pruefen]").first
+            if k.count():
+                k.click(); pg.wait_for_timeout(800)
+                schuss(name + "-getestet", unten=False)
+    pg.unroute("**/api/v1/admin/remote")
+    pg.unroute("https://kino.example.org/api/v1/health")
+    # Einladung mit eigener Adresse von aussen.
+    if not gewuenscht("v-einladung-aussen"):
+        return
+    def einladung(route):
+        if route.request.method != "POST":
+            return route.continue_()
+        r = route.fetch()
+        d = r.json()
+        d["adresseAussen"] = "https://kino.example.org"
+        route.fulfill(response=r, body=json.dumps(d))
+    pg.route("**/api/v1/admin/invites", einladung)
+    seite(pg, None, "#/verwaltung/konten"); ruhig(pg, 300)
+    f = pg.locator("#inviteform button[type=submit]").first
+    if f.count():
+        f.click(); pg.wait_for_selector("#invitebox input", timeout=5000)
+        pg.evaluate("() => document.querySelector('#invitebox').scrollIntoView({ block: 'center' })")
+        schuss("v-einladung-aussen", unten=False)
+    pg.unroute("**/api/v1/admin/invites")
 
 def serverwahl(browser, breite, vp):
     """Die eingebaute Seite der Windows-App (desktop/windows/seite) mit
@@ -699,17 +812,21 @@ def serverwahl(browser, breite, vp):
     port = freier_port()
     srv = ThreadingHTTPServer(("127.0.0.1", port), Datei)
     threading.Thread(target=srv.serve_forever, daemon=True).start()
-    for name, liste in (("serverwahl", [{"id": "a", "name": "Wohnzimmer-NAS", "adresse": "http://192.168.1.20:8097"},
-                                        {"id": "b", "name": "Ferienwohnung", "adresse": "https://kino.example.org"}]),
-                        ("serverwahl-neu", [])):
-        if ARG.nur and ARG.nur not in name:
+    zwei = [{"id": "a", "name": "Wohnzimmer-NAS", "adresse": "http://192.168.1.20:8097"},
+            {"id": "b", "name": "Ferienwohnung", "adresse": "https://kino.example.org"}]
+    mit_aussen = [dict(zwei[0], adresseAussen="https://nas.example.org", kennung="k1"), zwei[1]]
+    for name, liste, ueber, frage, hell in (("serverwahl", zwei, "", "", False), ("serverwahl-neu", [], "", "", False),
+                                            ("serverwahl-aussen", mit_aussen, "a", "", False),
+                                            ("serverwahl-anderer", mit_aussen, "", "?fehler=anderer_server&id=a", False)):
+        if not gewuenscht(name):
             continue
-        ctx = browser.new_context(viewport={"width": vp["width"], "height": vp["height"]}, locale="de-CH", color_scheme="dark")
+        ctx = browser.new_context(viewport={"width": vp["width"], "height": vp["height"]}, locale="de-CH",
+                                  color_scheme="light" if hell else "dark")
         ctx.add_init_script("window.lumenDesktop = { _frage: async (art) => art === 'liste' ? %s : {} }"
-                            % json.dumps({"server": liste, "aktiv": "a", "version": "0.1.68", "updateAutomatisch": True}))
+                            % json.dumps({"server": liste, "aktiv": "a", "ueberAussen": ueber, "version": "0.1.70", "updateAutomatisch": True}))
         pg = ctx.new_page()
         pg.on("pageerror", lambda e: bericht.setdefault("%s-%s" % (breite, name), {"konsole": [], "anfragen": []})["konsole"].append(str(e)))
-        pg.goto("http://127.0.0.1:%d/" % port)
+        pg.goto("http://127.0.0.1:%d/%s" % (port, frage))
         pg.wait_for_timeout(800)
         pg.screenshot(path="%s/%s-%s.png" % (ZIEL, breite, name))
         ctx.close()
