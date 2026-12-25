@@ -15,6 +15,7 @@ import (
 	"net/url"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -108,6 +109,14 @@ func heimApp(t *testing.T, heim string) (*App, *attrappe, Server) {
 	return app, h, s
 }
 
+// lernen: Die Web-App zu Hause meldet ihren Schlüssel (bruecke.js) — so
+// lernt die App den Beweis dort (heimLernen).
+func lernen(t *testing.T, app *App, heim string, id string) {
+	t.Helper()
+	app.BeweisMerken(heim+"/", testToken)
+	warte(t, func() bool { return markiert(app, id) })
+}
+
 func markiert(app *App, id string) bool {
 	s, ok := app.liste.finde(id)
 	return ok && s.HeimBeweis
@@ -145,9 +154,12 @@ func TestHeimBeweisGelerntUndNetzwechsel(t *testing.T) {
 	if ziel := app.StartAdresse(); ziel != heim.srv.URL+"/" {
 		t.Fatalf("Start: %s", ziel)
 	}
-	if !markiert(app, s.ID) {
-		t.Fatal("nach dem ersten Beweis nicht markiert")
+	// Noch nicht markiert: Der Start fragt nicht (er liefe vor dem ersten
+	// Bild und hielte auf einen Server, der nicht erreichbar ist).
+	if len(heim.gesehen()) != 0 || markiert(app, s.ID) {
+		t.Fatalf("Start ohne Markierung fragte: %v", heim.gesehen())
 	}
+	lernen(t, app, heim.srv.URL, s.ID)
 	u, _ := url.Parse(heim.srv.URL + "/")
 	if app.liste.HeimGesperrt(u) {
 		t.Error("bewiesen und trotzdem gesperrt")
@@ -185,9 +197,7 @@ func TestHeimFaelscherNachNetzwechsel(t *testing.T) {
 	app, h, s := heimApp(t, heim.srv.URL)
 	app.StartAdresse()
 	app.Geladen(heim.srv.URL + "/")
-	if !markiert(app, s.ID) {
-		t.Fatal("nicht markiert")
-	}
+	lernen(t, app, heim.srv.URL, s.ID)
 
 	heim.wird(false, false)
 	app.NetzGewechselt()
@@ -320,7 +330,7 @@ func TestHeimLernenBeimMelden(t *testing.T) {
 func TestHeimMarkiertOhneSchluessel(t *testing.T) {
 	heim := neuerHeimFake(t, "k-echt", true)
 	app, _, s := heimApp(t, heim.srv.URL)
-	app.StartAdresse()
+	lernen(t, app, heim.srv.URL, s.ID)
 	app.liste.beweisSetzen(s.ID, false, "")
 	if ziel := app.StartAdresse(); ziel != heim.srv.URL+"/" {
 		t.Errorf("ohne Schlüssel: %s", ziel)
@@ -331,12 +341,41 @@ func TestHeimMarkiertOhneSchluessel(t *testing.T) {
 func TestHeimNeuHinzufuegen(t *testing.T) {
 	heim := neuerHeimFake(t, "k-echt", true)
 	app, _, s := heimApp(t, heim.srv.URL)
-	app.StartAdresse()
-	if !markiert(app, s.ID) {
-		t.Fatal("nicht markiert")
-	}
+	lernen(t, app, heim.srv.URL, s.ID)
 	neu, _ := app.liste.Merken(Server{Adresse: heim.srv.URL, Name: "NAS", Kennung: "k-neu"})
 	if neu.HeimBeweis || markiert(app, s.ID) {
 		t.Error("neu hinzugefügt: noch markiert")
+	}
+}
+
+// Ein Server, der gerade gebremst oder gestört ist (429, 5xx), ist nicht
+// „ein Gerät, das sich nicht ausweisen kann": nur nicht erreichbar.
+func TestHeimBeweisGebremst(t *testing.T) {
+	for _, code := range []int{http.StatusTooManyRequests, http.StatusServiceUnavailable} {
+		var bremsen atomic.Bool
+		echt := neuerHeimFake(t, "k-echt", true)
+		vorne := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if r.URL.Path == "/api/v1/hello/beweis" && bremsen.Load() {
+				w.WriteHeader(code)
+				return
+			}
+			echt.srv.Config.Handler.ServeHTTP(w, r)
+		}))
+		t.Cleanup(vorne.Close)
+		app, _, s := heimApp(t, vorne.URL)
+		lernen(t, app, vorne.URL, s.ID)
+		app.liste.heimVergessen("")
+		bremsen.Store(true)
+		if ziel := app.StartAdresse(); !strings.Contains(ziel, "fehler="+fehlerErreichbar) {
+			t.Errorf("%d: %s", code, ziel)
+		}
+		u, _ := url.Parse(vorne.URL + "/")
+		if !app.liste.HeimGesperrt(u) {
+			t.Errorf("%d: ohne Beweis frei", code)
+		}
+		bremsen.Store(false)
+		if ziel := app.StartAdresse(); ziel != vorne.URL+"/" {
+			t.Errorf("%d, danach: %s", code, ziel)
+		}
 	}
 }

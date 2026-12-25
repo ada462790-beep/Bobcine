@@ -90,10 +90,11 @@ func heimPruefbar(s Server) bool {
 // erbringen, bevor das Fenster sie lädt? Ja, wenn er es dort schon tat.
 func heimPflicht(s Server) bool { return s.HeimBeweis && heimPruefbar(s) }
 
-// heimPruefen: Versucht die Wegwahl für s den Beweis zu Hause? Mit einem
-// Schlüssel aus der Web-App, oder weil er Pflicht ist.
+// heimPruefen: Muss die Wegwahl für s ohne Adresse von aussen fragen?
+// Nur, wo der Beweis zu Hause Pflicht ist; gelernt wird er beim Melden des
+// Schlüssels (heimLernen), ohne das Laden aufzuhalten.
 func (a *App) heimPruefen(s Server) bool {
-	return heimPruefbar(s) && (s.HeimBeweis || len(a.liste.beweisSchluessel(s.ID)) > 0)
+	return heimPflicht(s)
 }
 
 // heimGesperrt: Muss s zu Hause den Beweis erbringen, und steht er in
@@ -270,7 +271,11 @@ func (a *App) wegWaehlenRoh(ctx context.Context, s Server) (string, bool, string
 		// neu (BeweisMerken).
 		a.liste.heimFrei(s.ID)
 	}
-	if weg == "" && !heim {
+	// Ohne Adresse von aussen fragt die Wahl nur, wo der Beweis Pflicht
+	// ist: Gelernt wird er, sobald die Web-App ihren Schlüssel meldet
+	// (heimLernen) — sonst hielte jeder Start (StartAdresse läuft vor dem
+	// ersten Bild) auf einen Server, der gar nicht erreichbar ist.
+	if weg == "" && (!heim || !heimPflicht(s)) {
 		return s.Adresse, false, ""
 	}
 	frist := halloFristHeim
@@ -463,6 +468,9 @@ const beweisPraefix = "bobcine-beweis-v1|"
 var (
 	errBeweisZuAlt  = errors.New("server kennt den beweis nicht")
 	errBeweisFalsch = errors.New("beweis passt nicht")
+	// errBeweisSpaeter: Der Server ist gerade gebremst oder gestört (429,
+	// 5xx) — wie „nicht erreichbar", kein Zeichen für einen anderen Server.
+	errBeweisSpaeter = errors.New("beweis gerade nicht möglich")
 )
 
 // beweisSchluesselAus: SHA-256 über das Token — was der Server statt des
@@ -515,6 +523,9 @@ func beweisen(ctx context.Context, client *http.Client, adresse string, schluess
 	defer resp.Body.Close()
 	if resp.StatusCode == http.StatusNotFound {
 		return errBeweisZuAlt
+	}
+	if resp.StatusCode == http.StatusTooManyRequests || resp.StatusCode >= 500 {
+		return errBeweisSpaeter
 	}
 	if resp.StatusCode != http.StatusOK {
 		return errBeweisFalsch
