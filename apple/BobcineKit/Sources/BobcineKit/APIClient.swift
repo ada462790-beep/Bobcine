@@ -1914,7 +1914,7 @@ public enum BobcineError: Error, LocalizedError, Sendable {
             String(localized: "Server zu alt für den Wechsel nach unterwegs — Bobcine auf dem Server aktualisieren.",
                    bundle: .bobcineKit, locale: .bobcine)
         case .heimNichtBewiesen:
-            String(localized: "Unter der Heimadresse antwortet ein Gerät, das sich nicht als dein Server ausweisen kann — Anmeldung nicht gesendet. Ist es doch dein Server (neu aufgesetzt oder anders eingerichtet), entferne ihn aus der Serverliste und füge ihn neu hinzu.",
+            String(localized: "Unter der Heimadresse antwortet ein Gerät, das sich nicht als dein Server ausweisen kann — Anmeldung nicht gesendet. Das kommt auch vor, wenn dieses Gerät anderswo abgemeldet wurde (etwa nach einer PIN-Änderung) oder der Server neu aufgesetzt oder anders eingerichtet ist. Bist du zu Hause in deinem eigenen WLAN, entferne ihn aus der Serverliste und füge ihn neu hinzu.",
                    bundle: .bobcineKit, locale: .bobcine)
         case .bestaetigen(let falsch):
             falsch ? String(localized: "Das stimmt nicht.", bundle: .bobcineKit, locale: .bobcine)

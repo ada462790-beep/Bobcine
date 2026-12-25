@@ -67,7 +67,7 @@ enum class Tx(val vorgabe: String) {
     ADRESSE_UNGUELTIG("Das sieht nicht nach einer Adresse aus."),
     AUSSEN_ANDERER_SERVER("Unter deiner Adresse für unterwegs antwortet ein anderer Server. Bobcine schickt deine Anmeldung nicht dorthin — prüf die eigene Adresse unter „Von aussen erreichbar“."),
     AUSSEN_SERVER_ZU_ALT("Server zu alt für den Wechsel nach unterwegs — Bobcine auf dem Server aktualisieren."),
-    HEIM_NICHT_BEWIESEN("Unter der Heimadresse antwortet ein Gerät, das sich nicht als dein Server ausweisen kann — Anmeldung nicht gesendet. Ist es doch dein Server (neu aufgesetzt oder anders eingerichtet), entferne ihn aus der Serverliste und füge ihn neu hinzu."),
+    HEIM_NICHT_BEWIESEN("Unter der Heimadresse antwortet ein Gerät, das sich nicht als dein Server ausweisen kann — Anmeldung nicht gesendet. Das kommt auch vor, wenn dieses Gerät anderswo abgemeldet wurde (etwa nach einer PIN-Änderung) oder der Server neu aufgesetzt oder anders eingerichtet ist. Bist du zu Hause in deinem eigenen WLAN, entferne ihn aus der Serverliste und füge ihn neu hinzu."),
     WIE_HEISST_PROFIL("Wie heisst dein Profil?"),
     UNTERWEGS_NUR_MIT_GEHEIMNIS("Von unterwegs geht es nur mit PIN oder Passwort."),
 

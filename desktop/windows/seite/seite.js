@@ -113,7 +113,7 @@ const T = DE ? {
     anderer_server: 'Unter der Adresse für unterwegs antwortet ein anderer Server als {name}. Bobcine lädt ihn nicht – prüf die eigene Adresse in der Verwaltung.',
     server_zu_alt: '{name} ist für den Wechsel nach unterwegs zu alt. Aktualisiere Bobcine auf dem Server.',
     beweis_fehlt: '{name} ist von hier aus nicht erreichbar. Für den Weg von unterwegs einmal zu Hause in {name} anmelden.',
-    heim_unbewiesen: 'Unter der Heimadresse von {name} antwortet ein Gerät, das sich nicht als dein Server ausweisen kann – Bobcine lädt es nicht, und deine Anmeldung geht nicht hin. Ist es doch dein Server (neu aufgesetzt oder anders eingerichtet), entferne ihn hier und füge ihn neu hinzu.',
+    heim_unbewiesen: 'Unter der Heimadresse von {name} antwortet ein Gerät, das sich nicht als dein Server ausweisen kann – Bobcine lädt es nicht, und deine Anmeldung geht nicht hin. Das kommt auch vor, wenn dieser Rechner anderswo abgemeldet wurde (etwa nach einer PIN-Änderung) oder {name} neu aufgesetzt oder anders eingerichtet ist. Bist du zu Hause in deinem eigenen WLAN, entferne {name} hier und füge ihn neu hinzu.',
   },
 } : {
   untertitelNeu: 'Connect to your Bobcine server.',
@@ -210,7 +210,7 @@ const T = DE ? {
     anderer_server: 'A different server than {name} answers at the away-from-home address. Bobcine won’t load it – check your own address in Admin.',
     server_zu_alt: '{name} is too old to switch to the away-from-home address. Update Bobcine on the server.',
     beweis_fehlt: '{name} can’t be reached from here. To use the away-from-home address, sign in to {name} once at home.',
-    heim_unbewiesen: 'A device at the home address of {name} can’t prove it’s your server – Bobcine won’t load it, and your sign-in isn’t sent. If it is your server (reinstalled or set up differently), remove it here and add it again.',
+    heim_unbewiesen: 'A device at the home address of {name} can’t prove it’s your server – Bobcine won’t load it, and your sign-in isn’t sent. This also happens if this computer was signed out elsewhere (for example after a PIN change) or {name} was reinstalled or set up differently. If you’re at home on your own Wi-Fi, remove {name} here and add it again.',
   },
 };
 const fuellen = (s, w) => s.replace(/\{(\w+)\}/g, (_, k) => (w[k] ?? ''));

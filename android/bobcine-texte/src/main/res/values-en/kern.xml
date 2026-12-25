@@ -37,7 +37,7 @@
     <string name="kern_adresse_ungueltig">That doesn’t look like an address.</string>
     <string name="kern_aussen_anderer_server">A different server answers at your away-from-home address. Bobcine won’t send your sign-in there — check your own address under “Remote Access”.</string>
     <string name="kern_aussen_server_zu_alt">The server is too old to switch to your away-from-home address — update Bobcine on the server.</string>
-    <string name="kern_heim_nicht_bewiesen">A device at your home address can’t prove it’s your server — your sign-in was not sent. If it is your server (reinstalled or set up differently), remove it from the server list and add it again.</string>
+    <string name="kern_heim_nicht_bewiesen">A device at your home address can’t prove it’s your server — your sign-in was not sent. This also happens if this device was signed out elsewhere (for example after a PIN change) or the server was reinstalled or set up differently. If you’re at home on your own Wi-Fi, remove it from the server list and add it again.</string>
     <string name="kern_wie_heisst_profil">What’s your profile called?</string>
     <string name="kern_unterwegs_nur_mit_geheimnis">Away from home, you can only sign in with a PIN or password.</string>
     <string name="kern_cast_unterwegs">Casting to a Chromecast only works when your server is reachable on the same home network. Away from home (through the relay), the Chromecast can’t fetch the video itself.</string>
