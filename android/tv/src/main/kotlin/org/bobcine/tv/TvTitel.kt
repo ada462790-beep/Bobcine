@@ -26,6 +26,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
@@ -401,8 +402,13 @@ internal fun TvTitel(
                         }
                     }
                     Spacer(Modifier.height(26.dp))
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(14.dp),
-                            contentPadding = PaddingValues(vertical = 6.dp, horizontal = 2.dp),
+                    // Die Reihe läuft bis an den rechten Bildrand (wie auf
+                    // Apple TV): Vorher endete sie am Seitenrand, 56 dp
+                    // davor, und schnitt den letzten Knopf mitten im Wort ab
+                    // („Als gesehen m") — es sah kaputt aus statt nach „da
+                    // geht es weiter".
+                    LazyRow(Modifier.fillMaxWidth().bisZumRand(56.dp), horizontalArrangement = Arrangement.spacedBy(14.dp),
+                            contentPadding = PaddingValues(start = 2.dp, end = 56.dp, top = 6.dp, bottom = 6.dp),
                             verticalAlignment = Alignment.CenterVertically) {
                         item(key = "abspielen") {
                             TvButton(
@@ -1074,3 +1080,17 @@ internal fun TvZeile(
         if (rechts.isNotEmpty()) Text(rechts, fontSize = 22.sp, color = Color(0xFF30D158))
     }
 }
+
+/**
+ * Über den rechten Seitenrand hinaus bis an den Bildrand zeichnen: misst
+ * um [rand] breiter, belegt aber nur die eigene Breite. Für Reihen, die
+ * seitlich weiterscrollen — sie sollen am Bildschirmrand enden, nicht am
+ * Seitenrand mitten in einem Element.
+ */
+internal fun Modifier.bisZumRand(rand: androidx.compose.ui.unit.Dp): Modifier =
+    this.layout { messbar, grenzen ->
+        val mehr = rand.roundToPx()
+        val breite = if (grenzen.hasBoundedWidth) grenzen.maxWidth + mehr else grenzen.maxWidth
+        val p = messbar.measure(grenzen.copy(minWidth = breite.coerceAtMost(grenzen.minWidth + mehr), maxWidth = breite))
+        layout(if (grenzen.hasBoundedWidth) grenzen.maxWidth else p.width, p.height) { p.placeRelative(0, 0) }
+    }
