@@ -158,6 +158,10 @@ struct TVProfilesView: View {
     /// Zurück zum Code. nil: kein solcher Knopf.
     var mitCode: (() -> Void)? = nil
     @State private var einladung = false
+    /// Der Fokus beginnt beim ersten Profil — nicht beim Knopf darunter,
+    /// der zurück zum Code führt (ein Klick gleich nach dem Öffnen ging
+    /// sonst dorthin zurück, von wo man kam).
+    @FocusState private var fokus: String?
 
     var body: some View {
         VStack(spacing: 60) {
@@ -170,9 +174,15 @@ struct TVProfilesView: View {
                         VStack(spacing: 18) {
                             ProfilAvatar(name: profile.name, avatar: profile.avatar, accountId: profile.id, size: 160)
                             Text(profile.name).font(.title3)
+                                .lineLimit(1)
+                                .frame(maxWidth: 220)
                         }
+                        .padding(.horizontal, 30)
+                        .padding(.vertical, 26)
                     }
                     .buttonStyle(.card)
+                    .focused($fokus, equals: profile.id)
+                    .accessibilityLabel(Text(verbatim: profile.name))
                 }
             }
             if let error = session.lastError {
@@ -197,6 +207,7 @@ struct TVProfilesView: View {
                 }
             }
         }
+        .defaultFocus($fokus, profiles.first?.id)
         .fullScreenCover(isPresented: $einladung) {
             TVEinladungView().environment(session)
         }

@@ -266,9 +266,14 @@ struct ProfilesView: View {
                         }
                     }
                     .buttonStyle(.plain)
+                    // VoiceOver liest den Namen, nicht erst den Anfangsbuchstaben im Bild.
+                    .accessibilityLabel(Text(verbatim: profile.name))
                 }
             }
-            .frame(maxWidth: 620)
+            // Nicht breiter als die Profile brauchen: Ein einzelnes Profil
+            // stand sonst in der ersten von drei Spalten, links unter dem
+            // mittigen Titel.
+            .frame(maxWidth: min(620, CGFloat(max(profiles.count, 1)) * (180 + 34)))
 
             if let error = session.lastError {
                 Text(error).font(.footnote).foregroundStyle(Theme.bad)

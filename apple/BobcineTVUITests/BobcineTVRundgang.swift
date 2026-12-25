@@ -165,7 +165,20 @@ final class BobcineTVRundgang: Rundgang {
         }
 
         if reiter("startseite-wiedergabe", "^(Startseite|Home)$") {
-            if schritt("film-interstellar", "^Interstellar.*") {
+            // Steht Interstellar nicht mehr in „Weiterschauen" (nach dem Lauf
+            // am iPhone), spielt der Vorschlag oben mit „Ansehen".
+            if warte("^Interstellar.*", 3) == nil {
+                taste(.up, 3)
+                if schritt("wiedergabe", "^(Ansehen|Play)$", warten: 10) {
+                    taste(.select)
+                    foto("wiedergabe-steuerung")
+                    taste(.down)
+                    foto("wiedergabe-spuren")
+                    taste(.up, 2)
+                    foto("wiedergabe-info")
+                    zurueck()
+                }
+            } else if schritt("film-interstellar", "^Interstellar.*") {
                 if schritt("wiedergabe", "^(Weiterschauen|Fortsetzen|Weiter bei.*|Abspielen|Ansehen|Play|Resume.*|Continue.*)$",
                            warten: 8) {
                     taste(.select)
