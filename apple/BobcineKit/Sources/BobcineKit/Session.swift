@@ -330,10 +330,16 @@ public final class Session {
             aktivieren(eintrag)
             ueberAussen = false
             zuletztAussen = nil
+            // Antwortet unter einer gespeicherten Adresse ein anderer Server
+            // als zuletzt, bekommt er das Token des früheren nicht.
+            let alt = vorhanden?.kennung ?? "", neu = hello.kennung ?? ""
+            let fremd = !alt.isEmpty && !neu.isEmpty && alt != neu
+            kennungNachAnmeldung = nil
             vonZuHause(eintrag.id, hello)
             listeAuffrischen()
             adressVorschlag = nil
-            await client.setToken(await tokenLesen(eintrag.id))
+            let token: String? = fremd ? nil : await tokenLesen(eintrag.id)
+            await client.setToken(token)
             await nachHallo(hello)
         } catch {
             // Das Getippte bleibt im Feld stehen.
@@ -487,9 +493,28 @@ public final class Session {
         guard aktiverServer?.id == eintrag.id else { throw CancellationError() }
         ueberAussen = weg.aussen
         zuletztAussen = weg.aussen ? eintrag.id : nil
-        if !weg.aussen { vonZuHause(eintrag.id, weg.hello) }
+        if !weg.aussen {
+            let neu = weg.hello.kennung ?? ""
+            if let alt = eintrag.kennung, !alt.isEmpty, !neu.isEmpty, neu != alt {
+                // Unter der Adresse zu Hause antwortet ein anderer
+                // Bobcine-Server — ein fremdes Netz mit derselben Adresse,
+                // oder der eigene, neu aufgesetzt (dann gilt das alte Token
+                // dort ohnehin nicht mehr). Das Token geht nicht hin, und
+                // Kennung und Adresse von aussen bleiben, bis sich hier
+                // jemand neu anmeldet.
+                await client.setToken(nil)
+                kennungNachAnmeldung = (eintrag.id, neu)
+            } else {
+                kennungNachAnmeldung = nil
+                vonZuHause(eintrag.id, weg.hello)
+            }
+        }
         return weg.hello
     }
+
+    /// Die Kennung eines Servers, der zu Hause anders hiess als gemerkt —
+    /// sie gilt erst, wenn sich jemand dort angemeldet hat.
+    @ObservationIgnored private var kennungNachAnmeldung: (id: String, kennung: String)?
 
     /// Eine Antwort auf /hello unter der Adresse zu Hause: Kennung und
     /// Adresse von aussen merken. Von unterwegs (über den Vermittler) nennt
@@ -505,7 +530,14 @@ public final class Session {
     /// Nach dem Anmelden: die Adresse von aussen, die der Server dabei nannte.
     private func aussenNachAnmeldung() async {
         guard let id = aktiverServer?.id else { return }
-        if store.aussenVomServer(id: id, adresse: await client.adresseAussenGemeldet) { listeAuffrischen() }
+        var geaendert = false
+        if let neu = kennungNachAnmeldung, neu.id == id {
+            // Angemeldet: Das ist jetzt der Server unter dieser Adresse.
+            geaendert = store.kennungVomServer(id: id, kennung: neu.kennung)
+            kennungNachAnmeldung = nil
+        }
+        if store.aussenVomServer(id: id, adresse: await client.adresseAussenGemeldet) { geaendert = true }
+        if geaendert { listeAuffrischen() }
     }
 
     /// Das Netz beobachten — einmal je Sitzung. Ein Wechsel (WLAN ↔ mobil,
@@ -547,6 +579,13 @@ public final class Session {
         guard case .signedIn = stage, let eintrag = aktiverServer, Aussenweg.fuer(eintrag) != nil else { return }
         let vorher = await client.baseURL
         _ = try? await hallo()
+        guard !Task.isCancelled else { return }
+        // Zu Hause meldete sich ein anderer Server: dessen Profilwahl statt
+        // einer Ansicht, deren Anfragen nun ohne Anmeldung laufen.
+        if await client.token == nil, case .signedIn = stage {
+            await profilwahlZeigen()
+            return
+        }
         // Eine neue Adresse: der Medienschlüssel galt für die alte nicht
         // weiter (APIClient vergisst ihn) — gleich einen holen.
         if await client.baseURL != vorher {

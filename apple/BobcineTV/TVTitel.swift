@@ -162,6 +162,7 @@ struct TVDetailView: View {
         VStack(alignment: .leading, spacing: 12) {
             Text(item.title)
                 .font(.system(size: 62, weight: .bold)).lineLimit(2)
+                .minimumScaleFactor(0.7)
             if let original = item.originalTitle,
                original != item.title, !original.isEmpty {
                 Text(original).font(.title3).foregroundStyle(Theme.label2)

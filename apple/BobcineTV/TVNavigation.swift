@@ -87,7 +87,7 @@ struct TVSeitenkopf: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(titel).font(.system(size: 62, weight: .bold)).lineLimit(2)
+            Text(titel).font(.system(size: 62, weight: .bold)).lineLimit(2).minimumScaleFactor(0.7)
             if let zeile, !zeile.isEmpty {
                 Text(zeile).font(.title3).foregroundStyle(Theme.label2)
             }

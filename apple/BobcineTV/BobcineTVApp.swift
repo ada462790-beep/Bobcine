@@ -303,7 +303,7 @@ struct TVHomeView: View {
                             .padding(.top, 60)
                     } else if let item = focused ?? rows.first?.items.first {
                         VStack(alignment: .leading, spacing: 12) {
-                            Text(item.title).font(.system(size: 62, weight: .bold)).lineLimit(2)
+                            Text(item.title).font(.system(size: 62, weight: .bold)).lineLimit(2).minimumScaleFactor(0.7)
                             Text([item.subtitleLine, Wertungen.kurz(item) ?? ""].filter { !$0.isEmpty }.joined(separator: " · "))
                                 .font(.title3).foregroundStyle(Theme.label2)
                             if let overview = item.overview, !overview.isEmpty {
@@ -503,7 +503,7 @@ struct TVVorschlag: View {
     }
 
     private var titel: some View {
-        Text(item.title).font(.system(size: 62, weight: .bold)).lineLimit(2)
+        Text(item.title).font(.system(size: 62, weight: .bold)).lineLimit(2).minimumScaleFactor(0.7)
     }
 }
 

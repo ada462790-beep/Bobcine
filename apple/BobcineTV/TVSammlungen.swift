@@ -254,7 +254,7 @@ struct TVCollectionView: View {
                 VStack(alignment: .leading, spacing: 40) {
                     VStack(alignment: .leading, spacing: 12) {
                         Text(reihe?.name ?? name)
-                            .font(.system(size: 62, weight: .bold)).lineLimit(2)
+                            .font(.system(size: 62, weight: .bold)).lineLimit(2).minimumScaleFactor(0.7)
                         if let reihe {
                             Text(reihe.unterzeile).font(.title3).foregroundStyle(Theme.label2)
                         }
@@ -458,7 +458,7 @@ struct TVSammlungView: View {
                 VStack(alignment: .leading, spacing: 40) {
                     VStack(alignment: .leading, spacing: 12) {
                         Text(sammlung?.name ?? name)
-                            .font(.system(size: 62, weight: .bold)).lineLimit(2)
+                            .font(.system(size: 62, weight: .bold)).lineLimit(2).minimumScaleFactor(0.7)
                         if let sammlung {
                             Text(sammlung.anzahlText).font(.title3).foregroundStyle(Theme.label2)
                         }
@@ -558,7 +558,7 @@ struct TVPlaylistView: View {
                 VStack(alignment: .leading, spacing: 40) {
                     VStack(alignment: .leading, spacing: 12) {
                         Text(liste?.name ?? name)
-                            .font(.system(size: 62, weight: .bold)).lineLimit(2)
+                            .font(.system(size: 62, weight: .bold)).lineLimit(2).minimumScaleFactor(0.7)
                         if let liste {
                             Text(subline(liste)).font(.title3).foregroundStyle(Theme.label2)
                         }

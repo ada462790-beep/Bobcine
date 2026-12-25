@@ -286,3 +286,40 @@ final class AussenwegTests: XCTestCase {
                           "ohne zweiten Weg die gewohnte Frist")
     }
 }
+
+// MARK: - Die Sitzung: ein anderer Server unter der Adresse zu Hause
+
+@MainActor
+final class AussenwegSitzungTests: XCTestCase {
+
+    override func tearDown() {
+        URLProtocol.unregisterClass(Weiche.self)
+        super.tearDown()
+    }
+
+    /// Unter der Adresse zu Hause meldet sich ein anderer Bobcine-Server
+    /// (ein fremdes WLAN mit derselben Adresse): Er bekommt das Token nicht,
+    /// und die gemerkte Kennung bleibt.
+    func testAndererServerZuHauseBekommtKeinToken() async throws {
+        Weiche.setzen(.init(heimDa: true, heimKennung: "k-fremd", aussenKennung: "k-fremd"))
+        // Die Sitzung lädt über URLSession.shared — dort hört die Weiche
+        // nur, wenn sie angemeldet ist.
+        URLProtocol.registerClass(Weiche.self)
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: "bobcine.test.\(UUID().uuidString)"))
+        let store = TokenStore(fach: SpeicherGeheimfach(), defaults: defaults)
+        let eintrag = ServerEintrag(id: "s1", name: "NAS", adresse: URL(string: "http://nas:8097")!,
+                                    adresseAussen: URL(string: "https://kino.example.ch")!, kennung: "k-echt")
+        store.speichern(eintrag)
+        store.setzeToken("GEHEIM", fuer: "s1")
+        let session = Session(store: store)
+
+        await session.serverWaehlen(eintrag)
+
+        let mitToken = Weiche.alle.filter { $0.value(forHTTPHeaderField: "Authorization") != nil }
+        XCTAssertTrue(mitToken.isEmpty, "das Token ging an einen anderen Server: \(mitToken.compactMap(\.url))")
+        XCTAssertEqual(store.server.first?.kennung, "k-echt", "die Kennung des eigenen Servers bleibt")
+        let token = await session.client.token
+        XCTAssertNil(token)
+        XCTAssertEqual(store.token(fuer: "s1"), "GEHEIM", "das Token bleibt für den eigenen Server")
+    }
+}
