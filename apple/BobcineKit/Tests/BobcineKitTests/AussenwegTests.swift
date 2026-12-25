@@ -577,8 +577,19 @@ final class AussenwegSitzungTests: XCTestCase {
 @MainActor
 final class HeimBeweisSitzungTests: XCTestCase {
 
+    /// Die Sitzung wendet beim Anmelden die Sprache an (hier die des
+    /// Rechners) — danach gilt wieder die von vorher, sonst rechnen spätere
+    /// Tests Daten in einer anderen Sprache.
+    private var spracheVorher = Sprache.aktuell
+
+    override func setUp() {
+        super.setUp()
+        spracheVorher = Sprache.aktuell
+    }
+
     override func tearDown() {
         URLProtocol.unregisterClass(Weiche.self)
+        _ = Sprache.setzen(spracheVorher, merken: false)
         super.tearDown()
     }
 
