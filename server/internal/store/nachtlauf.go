@@ -52,8 +52,21 @@ func (s *Store) NachtlaufMerken(ctx context.Context, beginn time.Time) error {
 // früheren Tag erfüllt wurden: Wann genau, speichert Bobcine nicht (nur
 // den Tag, Datenschutz). Was heute erfüllt wurde — auch im Durchlauf
 // dieser Nacht —, bleibt bis zum nächsten Nachtlauf stehen.
+//
+// updated_at ist der Kalendertag in UTC (heute()), der Nachtlauf denkt in
+// Ortszeit. Weg kommt ein Wunsch darum erst, wenn sein ganzer UTC-Tag vor
+// der letzten Mitternacht nach Ortszeit liegt. Früher galt „vor dem
+// heutigen UTC-Tag": In der Schweiz verschwand ein Wunsch, der um 00:30
+// erfüllt wurde (23:30 UTC am Vortag), schon im Nachtlauf um 4 Uhr
+// derselben Nacht — niemand hatte ihn als erfüllt gesehen.
 func (s *Store) ErfuellteWuenscheAbraeumen(ctx context.Context) (int, error) {
-	res, err := s.db.ExecContext(ctx, `DELETE FROM wish WHERE state = 'done' AND updated_at < ?`, heute())
+	return s.erfuellteWuenscheAbraeumen(ctx, time.Now())
+}
+
+func (s *Store) erfuellteWuenscheAbraeumen(ctx context.Context, jetzt time.Time) (int, error) {
+	j, m, t := jetzt.Date()
+	mitternacht := time.Date(j, m, t, 0, 0, 0, 0, jetzt.Location()).Unix()
+	res, err := s.db.ExecContext(ctx, `DELETE FROM wish WHERE state = 'done' AND updated_at + 86400 <= ?`, mitternacht)
 	if err != nil {
 		return 0, err
 	}

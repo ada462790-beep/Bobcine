@@ -40,7 +40,8 @@ func TestErfuellteWuenscheAbraeumen(t *testing.T) {
 	if _, err := s.db.ExecContext(ctx, `UPDATE wish SET updated_at = ? WHERE id IN (?, ?)`, heute()-86400, gestern, abgelehnt); err != nil {
 		t.Fatal(err)
 	}
-	n, err := s.ErfuellteWuenscheAbraeumen(ctx)
+	// In UTC gerechnet, wie heute(): unabhängig von der Zeitzone des Rechners.
+	n, err := s.erfuellteWuenscheAbraeumen(ctx, time.Now().UTC())
 	if err != nil || n != 1 {
 		t.Fatalf("abgeräumt: %d %v", n, err)
 	}
@@ -119,5 +120,42 @@ func TestNeuigkeitenSeitNachtlauf(t *testing.T) {
 	}
 	if n, wunsch := zaehlen(); n != 1 || !wunsch {
 		t.Fatalf("nach dem Nachtlauf nur „Nachher“ und der heute erfüllte Wunsch: %d neu, Wunsch %v", n, wunsch)
+	}
+}
+
+// Der Nachtlauf denkt in Ortszeit, updated_at ist ein UTC-Tag: Ein Wunsch,
+// der in der Schweiz um 00:30 erfüllt wurde (23:30 UTC am Vortag), bleibt
+// im Nachtlauf um 4 Uhr derselben Nacht stehen; einer vom Tag davor geht.
+func TestErfuellteWuenscheZeitzone(t *testing.T) {
+	s := testStore(t)
+	ctx := context.Background()
+	a, _ := s.CreateAccount(ctx, NewAccount{Name: "A", IsOwner: true})
+	mez := time.FixedZone("MEZ", 3600)
+	nachtlauf := time.Date(2026, 12, 26, 4, 0, 0, 0, mez)
+	utcTag := func(tt time.Time) int64 { return tt.UTC().Truncate(24 * time.Hour).Unix() }
+	faelle := map[string]int64{
+		"heute nacht": utcTag(time.Date(2026, 12, 26, 0, 30, 0, 0, mez)), // 25.12. UTC
+		"vorgestern":  utcTag(time.Date(2026, 12, 24, 12, 0, 0, 0, mez)),
+	}
+	ids := map[string]string{}
+	for titel, tag := range faelle {
+		w, err := s.WunschAnlegen(ctx, a.ID, WunschDaten{Titel: titel})
+		if err != nil {
+			t.Fatal(err)
+		}
+		ids[titel] = w.ID
+		if _, err := s.db.ExecContext(ctx, `UPDATE wish SET state = 'done', updated_at = ? WHERE id = ?`, tag, w.ID); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if n, err := s.erfuellteWuenscheAbraeumen(ctx, nachtlauf); err != nil || n != 1 {
+		t.Fatalf("abgeräumt: %d %v", n, err)
+	}
+	rest := map[string]bool{}
+	for _, w := range ohneFehler(s.Wishes(ctx, a.ID, true)) {
+		rest[w.ID] = true
+	}
+	if !rest[ids["heute nacht"]] || rest[ids["vorgestern"]] {
+		t.Errorf("übrig: %v", rest)
 	}
 }
