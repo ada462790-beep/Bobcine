@@ -3577,10 +3577,23 @@ private fun aussenwegGleichzeitigTests() {
         pruefe("kein Token vor der geprüften Kennung: $gesehen", ende >= 0 && (ersteMitToken < 0 || ersteMitToken > ende))
         pruefe("hello aussen ohne Token", gesehen.filter { it.startsWith("hello ") }.all { it == "hello -" })
 
+        // Bildadressen vom alten Weg gehen über den neuen; gemerkt wird
+        // unter dem Weg zu Hause. Fremde Adressen bleiben, wie sie sind.
+        gleich("beide Wege bekannt", listOf(heim, aussen), c.wege)
+        gleich("alte Bildadresse über aussen", "$aussen/api/v1/art/i1/poster?key=K",
+               c.aufAktuellenWeg("$heim/api/v1/art/i1/poster?key=K"))
+        gleich("gemerkt unter zu Hause", "$heim/api/v1/art/i1/poster?key=K",
+               c.kanonisch("$aussen/api/v1/art/i1/poster?key=K"))
+        gleich("fremde Adresse bleibt", "https://image.tmdb.org/t/p/w342/x.jpg",
+               c.aufAktuellenWeg("https://image.tmdb.org/t/p/w342/x.jpg"))
+        gleich("nur unter /api/v1/", "${heim}0/api/v1/art", c.aufAktuellenWeg("${heim}0/api/v1/art"))
+
         // Zurück nach Hause: wieder festgenagelt.
         Aussenweg.zuHause(c, s)
         pruefe("zu Hause wieder festgenagelt", c.festgenagelt)
         gleich("zu Hause wieder Adresse", heim, c.baseUrl)
+        gleich("Bildadresse von aussen wieder zu Hause", "$heim/api/v1/art/i1/poster",
+               c.aufAktuellenWeg("$aussen/api/v1/art/i1/poster"))
 
         // Eine andere Kennung von aussen: zu Hause, festgenagelt, kein Token.
         gesehen.clear()

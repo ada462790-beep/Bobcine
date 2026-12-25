@@ -67,6 +67,38 @@ class ApiClient(
         ziel = Ziel(neu, Pinnen.pruefer(fingerabdruck))
     }
 
+    /**
+     * Die Wege zum selben Server — zu Hause zuerst, dann von aussen —, wie
+     * [Aussenweg] sie geprüft hat. Leer, solange es nur einen gibt. Damit
+     * landen Bildadressen, die noch mit dem alten Weg gebaut wurden, nach
+     * einem Wechsel am neuen ([aufAktuellenWeg]), und der Bildspeicher
+     * kennt ein Bild unter beiden Wegen ([kanonisch]).
+     */
+    @Volatile var wege: List<String> = emptyList()
+
+    /** Der Weg, auf dem [adresse] gebaut wurde, oder null (fremde Adresse). */
+    private fun wegVon(adresse: String): String? =
+        wege.firstOrNull { adresse.startsWith("$it/api/v1/") }
+
+    /**
+     * Eine Adresse dieses Servers auf den Weg umschreiben, auf dem der
+     * Client gerade steht — nur zwischen den geprüften [wege]n, alles andere
+     * bleibt, wie es ist.
+     */
+    fun aufAktuellenWeg(adresse: String): String {
+        val alt = wegVon(adresse) ?: return adresse
+        val jetzt = baseUrl
+        if (alt == jetzt || jetzt !in wege) return adresse
+        return jetzt + adresse.substring(alt.length)
+    }
+
+    /** Eine Adresse dieses Servers unter dem Weg zu Hause — für den Bildspeicher. */
+    fun kanonisch(adresse: String): String {
+        val alt = wegVon(adresse) ?: return adresse
+        val heim = wege.first()
+        return if (alt == heim) adresse else heim + adresse.substring(alt.length)
+    }
+
     /** Ob gerade ein Zertifikat festgenagelt ist (für Tests und Anzeige). */
     val festgenagelt: Boolean get() = ziel.pruefer != null
 

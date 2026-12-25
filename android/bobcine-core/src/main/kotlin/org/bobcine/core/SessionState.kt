@@ -188,6 +188,7 @@ class SessionController(
         // Wahl für den bisherigen Server, die noch läuft, stellt den Client
         // danach nicht mehr dorthin zurück.
         client.token = null
+        client.wege = emptyList()
         client.weg(store.serverUrl ?: "", store.fingerabdruck)
         client.token = store.token
         ueberAussen = false
@@ -369,6 +370,7 @@ class SessionController(
                 // verloren — auch nicht in einer Anfrage, die gerade noch
                 // losgeht. Darum zuerst.
                 client.token = null
+                client.wege = emptyList()
                 client.weg(url, pin)
                 val h = client.hello()
                 if (liste != null) {

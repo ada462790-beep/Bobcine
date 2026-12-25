@@ -37,20 +37,29 @@ internal fun bobcineBildlader(context: Context, client: () -> ApiClient?): Image
                 .addInterceptor(SchluesselErneuern(client))
                 .build(), client)
         }
-        .components { add(OhneSchluesselMerken()) }
+        .components { add(OhneSchluesselMerken(client)) }
         .build()
 
 /**
  * Bilder unter ihrer Adresse ohne Medienschlüssel merken (Speicher und
  * Platte) — der Schlüssel wechselt, das Bild nicht. Siehe [bildSpeicherSchluessel].
  */
-private class OhneSchluesselMerken : coil.intercept.Interceptor {
+private class OhneSchluesselMerken(private val client: () -> ApiClient?) : coil.intercept.Interceptor {
     override suspend fun intercept(chain: coil.intercept.Interceptor.Chain): coil.request.ImageResult {
         val anfrage = chain.request
         val adresse = anfrage.data as? String
-        if (adresse == null || "key=" !in adresse || anfrage.memoryCacheKey != null) return chain.proceed(anfrage)
-        val schluessel = bildSpeicherSchluessel(adresse)
+        if (adresse == null || anfrage.memoryCacheKey != null) return chain.proceed(anfrage)
+        // Nach einem Wechsel zwischen zu Hause und von aussen (Aussenweg):
+        // eine Adresse, die noch mit dem alten Weg gebaut wurde, geht über
+        // den neuen — sonst blieben die Bilder leer, bis die Ansicht neu
+        // zeichnet. Gemerkt wird unter dem Weg zu Hause: ein Bild, das schon
+        // da ist, kommt nicht über die mobilen Daten noch einmal.
+        val c = client()
+        val jetzt = c?.aufAktuellenWeg(adresse) ?: adresse
+        if ("key=" !in jetzt && jetzt == adresse && (c == null || c.kanonisch(jetzt) == jetzt)) return chain.proceed(anfrage)
+        val schluessel = bildSpeicherSchluessel(c?.kanonisch(jetzt) ?: jetzt)
         return chain.proceed(anfrage.newBuilder()
+            .data(jetzt)
             .memoryCacheKey(schluessel)
             .diskCacheKey(schluessel)
             .build())

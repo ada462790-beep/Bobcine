@@ -88,9 +88,13 @@ object Aussenweg {
     fun waehlen(client: ApiClient, s: GespeicherterServer, aussenZuerst: Boolean = false): Weg {
         val aussen = fuer(s)
         if (aussen == null) {
+            client.wege = emptyList()
             zuHause(client, s)
             return Weg(client.hello(), false)
         }
+        // Beide gehören zu diesem Server — die Kennung von aussen wird
+        // unten geprüft, bevor der Client dorthin umgestellt wird.
+        client.wege = listOf(s.adresse.trimEnd('/'), aussen.trimEnd('/'))
         if (aussenZuerst) {
             try {
                 return Weg(vonAussen(client, s, aussen), true)
