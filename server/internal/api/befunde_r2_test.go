@@ -9,10 +9,14 @@ package api
 // Zweite Prüfrunde (25.12.2026): Lücken, die die erste übersehen hatte.
 
 import (
+	"encoding/json"
 	"net/http"
 	"os"
+	"strings"
 	"testing"
 	"time"
+
+	"bobcine/internal/store"
 )
 
 // Wer abgemeldet ist, hört bei „Gemeinsam schauen" nicht mehr mit: Der
@@ -165,4 +169,80 @@ func TestHealthCORSNurEigeneUrspruenge(t *testing.T) {
 	if resp.StatusCode != 200 || resp.Header.Get("Access-Control-Allow-Origin") != "" {
 		t.Errorf("ohne Origin: %d %q", resp.StatusCode, resp.Header.Get("Access-Control-Allow-Origin"))
 	}
+}
+
+// Ein Code von unterwegs öffnet kein Profil ohne PIN — wie das Anmelden
+// von unterwegs (unlock). Ein Profil mit PIN darf ihn freigeben.
+func TestCodeVonUnterwegsNurMitPin(t *testing.T) {
+	h := newHarness(t)
+	t.Cleanup(codesLeeren)
+	start := func() (string, string) {
+		req, _ := http.NewRequest("POST", h.srv.URL+"/api/v1/code/start", strings.NewReader(`{"deviceName":"TV"}`))
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("X-Forwarded-For", "203.0.113.9")
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		var st struct{ Code, Geheim string }
+		_ = json.NewDecoder(resp.Body).Decode(&st)
+		if resp.StatusCode != 200 || st.Code == "" {
+			t.Fatalf("start: %d", resp.StatusCode)
+		}
+		return st.Code, st.Geheim
+	}
+	ohne, err := h.st.CreateAccount(t.Context(), store.NewAccount{Name: "Ohne", LockKind: "none"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ohneTok, _ := h.st.IssueToken(t.Context(), ohne.ID, "Tablet", "tablet")
+	code, geheim := start()
+	for _, pruefen := range []string{"true", "false"} {
+		resp, raw := h.do("POST", "/api/v1/code/approve", `{"code":"`+code+`","pruefen":`+pruefen+`}`, ohneTok)
+		if resp.StatusCode != http.StatusForbidden || !strings.Contains(string(raw), "code_unterwegs_ohne_pin") {
+			t.Fatalf("ohne PIN (prüfen=%s): %d %s", pruefen, resp.StatusCode, raw)
+		}
+	}
+	if resp, _ := h.do("GET", "/api/v1/code/"+geheim, "", ""); resp.StatusCode != http.StatusAccepted {
+		t.Fatalf("der Code ist trotzdem freigegeben: %d", resp.StatusCode)
+	}
+	// Mit PIN geht es.
+	mara := h.gast("Mara", false)
+	if resp, raw := h.do("POST", "/api/v1/code/approve", `{"code":"`+code+`"}`, mara); resp.StatusCode != 200 {
+		t.Fatalf("mit PIN: %d %s", resp.StatusCode, raw)
+	}
+}
+
+// Ein freigegebener Code, den der Fernseher nie abholt, hinterlässt keine
+// gültige Anmeldung.
+func TestCodeNieAbgeholtWirdAbgemeldet(t *testing.T) {
+	h := newHarness(t)
+	t.Cleanup(codesLeeren)
+	_, raw := h.do("POST", "/api/v1/code/start", `{"deviceName":"Verwaist"}`, "")
+	var st struct{ Code, Geheim string }
+	_ = json.Unmarshal(raw, &st)
+	if resp, raw := h.do("POST", "/api/v1/code/approve", `{"code":"`+st.Code+`"}`, h.tok); resp.StatusCode != 200 {
+		t.Fatalf("freigeben: %d %s", resp.StatusCode, raw)
+	}
+	codes.mu.Lock()
+	a := codes.nachGeh[st.Geheim]
+	tok := a.token
+	a.bis = time.Now().Add(-2 * time.Minute) // die Frist zum Abholen ist um
+	codes.mu.Unlock()
+	if resp, _ := h.do("GET", "/api/v1/me", "", tok); resp.StatusCode != 200 {
+		t.Fatalf("vorher: %d", resp.StatusCode)
+	}
+	// Die nächste Anfrage räumt auf.
+	h.do("POST", "/api/v1/code/start", `{"deviceName":"Neu"}`, "")
+	if resp, _ := h.do("GET", "/api/v1/me", "", tok); resp.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("das nie abgeholte Token gilt noch: %d", resp.StatusCode)
+	}
+}
+
+// codesLeeren: die Codes sind für den ganzen Prozess gemeinsam.
+func codesLeeren() {
+	codes.mu.Lock()
+	codes.nachCode, codes.nachGeh = map[string]*codeAnfrage{}, map[string]*codeAnfrage{}
+	codes.mu.Unlock()
 }

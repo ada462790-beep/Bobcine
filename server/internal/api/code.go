@@ -35,6 +35,8 @@ import (
 
 const codeGueltig = 5 * time.Minute
 
+const codeUnterwegsOhnePinText = "Dieser Code kommt von einem Gerät unterwegs. Von unterwegs lässt sich nur ein Profil mit PIN oder Passwort anmelden – bitte zuerst eine PIN festlegen."
+
 type codeAnfrage struct {
 	code      string
 	geheim    string
@@ -106,11 +108,29 @@ func (c *codeStelle) aussenPlatz(jetzt time.Time) bool {
 
 var codes = codeStelle{nachCode: map[string]*codeAnfrage{}, nachGeh: map[string]*codeAnfrage{}, fehl: map[string][]time.Time{}}
 
-func (c *codeStelle) aufraeumen() {
+// aufraeumen (unter c.mu) nimmt abgelaufene Anfragen weg. Gibt die Tokens
+// zurück, die freigegeben, aber nie abgeholt wurden — der Aufrufer meldet
+// sie ab (ausserhalb von c.mu). Sonst stünde ein Gerät in der Liste, das
+// es nie gab, mit einer Anmeldung, die niemand kennt.
+func (c *codeStelle) aufraeumen() []string {
+	var verwaist []string
 	for k, a := range c.nachCode {
 		if time.Now().After(a.bis.Add(time.Minute)) {
 			delete(c.nachCode, k)
 			delete(c.nachGeh, a.geheim)
+			if a.token != "" && !a.abgeholt {
+				verwaist = append(verwaist, a.token)
+			}
+		}
+	}
+	return verwaist
+}
+
+// verwaisteAbmelden meldet freigegebene, nie abgeholte Tokens ab.
+func (s *Server) verwaisteAbmelden(r *http.Request, tokens []string) {
+	for _, tok := range tokens {
+		if _, dev, err := s.st.LookupToken(r.Context(), tok); err == nil && dev != nil {
+			_ = s.st.RevokeToken(r.Context(), dev.TokenHash)
 		}
 	}
 }
@@ -143,7 +163,12 @@ func (s *Server) codeStart(w http.ResponseWriter, r *http.Request) {
 		bis: time.Now().Add(codeGueltig), aussen: vonAussen(r)}
 
 	codes.mu.Lock()
-	codes.aufraeumen()
+	verwaist := codes.aufraeumen()
+	if len(verwaist) > 0 {
+		codes.mu.Unlock()
+		s.verwaisteAbmelden(r, verwaist)
+		codes.mu.Lock()
+	}
 	if len(codes.nachCode) > 500+codeAussenOffen {
 		codes.mu.Unlock()
 		fail(w, http.StatusTooManyRequests, "gerade zu viele offene Anfragen")
@@ -237,6 +262,15 @@ func (s *Server) codeFreigeben(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	geraet, art, aussen := a.geraet, a.art, a.aussen
+	// Von unterwegs öffnet sich nur ein Profil mit PIN oder Passwort
+	// (unlock). Über einen Code von unterwegs ginge es sonst doch: Ein
+	// Kind tippt am eigenen Tablet „mal schnell diesen Code" ein, und ein
+	// fremdes Gerät ist im ungeschützten Profil angemeldet.
+	if aussen && (acc.LockKind == "" || acc.LockKind == "none") {
+		codes.mu.Unlock()
+		failCode(w, http.StatusForbidden, "code_unterwegs_ohne_pin", codeUnterwegsOhnePinText)
+		return
+	}
 	a.geprueft = true
 	if in.Pruefen {
 		codes.mu.Unlock()
