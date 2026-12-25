@@ -366,12 +366,15 @@ struct UnlockView: View {
         }
         .onAppear { focused = true }
         // PIN oder Passwort falsch: spürbar, nicht nur rot.
-        .sensoryFeedback(.error, trigger: session.lastError) { _, neu in neu != nil }
+        .sensoryFeedback(.error, trigger: session.lastError, condition: Self.fehlerNeu)
     }
 
     /// Womit gerade gefragt wird: beim Festlegen nach einem Zurücksetzen
     /// die Art, die der Server nannte, sonst die des Profils.
     private var art: String { session.neuerSchutz?.art ?? profile.lockKind }
+
+    /// Eine neue Fehlermeldung, nicht das Verschwinden der alten.
+    private static func fehlerNeu(_ alt: String?, _ neu: String?) -> Bool { neu != nil }
 
     private func unlock() {
         guard !working else { return }

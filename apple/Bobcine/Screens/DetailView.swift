@@ -1188,9 +1188,21 @@ private struct Umschaltgefuehl: ViewModifier {
     let item: Item?
 
     func body(content: Content) -> some View {
-        content
-            .sensoryFeedback(.selection, trigger: item?.isOnList) { alt, neu in alt != nil && neu != nil }
-            .sensoryFeedback(.selection, trigger: item?.isFavorite) { alt, neu in alt != nil && neu != nil }
-            .sensoryFeedback(.success, trigger: item?.isSeen) { alt, neu in alt == false && neu == true }
+        let liste: Bool? = item?.isOnList
+        let favorit: Bool? = item?.isFavorite
+        let gesehen: Bool? = item?.isSeen
+        return content
+            .sensoryFeedback(.selection, trigger: liste, condition: Self.umgeschaltet)
+            .sensoryFeedback(.selection, trigger: favorit, condition: Self.umgeschaltet)
+            .sensoryFeedback(.success, trigger: gesehen, condition: Self.jetztGesehen)
+    }
+
+    /// Umgeschaltet, nicht erst geladen.
+    private static func umgeschaltet(_ alt: Bool?, _ neu: Bool?) -> Bool {
+        alt != nil && neu != nil
+    }
+
+    private static func jetztGesehen(_ alt: Bool?, _ neu: Bool?) -> Bool {
+        alt == false && neu == true
     }
 }
