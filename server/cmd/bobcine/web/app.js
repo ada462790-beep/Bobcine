@@ -5938,26 +5938,31 @@ function fernWegZeile(w, f) {
       : tr('Getrennt');
   } else {
     titel = tr('Eigene Adresse');
+    // Ohne Anfrage von aussen sagt der Hinweis des Servers, was zu tun ist —
+    // die Standzeile wiederholt es dann nicht.
     stand = w.stand === 'gesehen' && w.zuletztGesehen
       ? tr('Zuletzt eine Anfrage von aussen {zeit}', { zeit: zeit(w.zuletztGesehen) })
-      : tr('Eingetragen, noch keine Anfrage von aussen');
+      : w.hinweis ? tr('Eingetragen') : tr('Eingetragen, noch keine Anfrage von aussen');
   }
   const pruefen = w.art === 'adresse' && w.adresse
-    ? `<button type="button" class="btn btn-pill btn-pill--fill" style="flex:none;margin-top:2px"
+    ? `<button type="button" class="btn btn-pill btn-pill--fill" style="grid-column:3;grid-row:1;align-self:start;margin-top:2px"
          data-aussen-pruefen="${esc(w.adresse)}">${tr('Testen')}</button>` : '';
   const quelle = w.quelle === 'umgebung'
-    ? ` <span class="t-caption c-2">${tr('(aus BOBCINE_HOSTS)')}</span>` : '';
+    ? ` <span class="t-caption c-2" style="white-space:nowrap">${tr('(aus BOBCINE_HOSTS)')}</span>` : '';
   const versuche = w.art === 'vermittler' && w.stand !== 'verbunden' && f.versuche
     ? ` ${tr('· {versuche}. Versuch', { versuche: f.versuche })}` : '';
-  return `<div class="row" style="min-height:62px;align-items:flex-start;padding-top:12px;padding-bottom:12px;gap:12px">
-      <span style="color:${farbe};display:flex;margin-top:2px">${svg(symbol, 18)}</span>
-      <div style="flex:1;min-width:0">
+  // Ein Raster statt einer Flex-Zeile: Hinweis und Ergebnis von „Testen"
+  // laufen unter dem Knopf durch und stehen nicht als schmale Spalte da.
+  return `<div class="row" style="display:grid;grid-template-columns:auto minmax(0,1fr) auto;column-gap:12px;row-gap:0;align-items:start;min-height:62px;padding-top:12px;padding-bottom:12px">
+      <span style="color:${farbe};display:flex;margin-top:2px;grid-column:1;grid-row:1">${svg(symbol, 18)}</span>
+      <div style="grid-column:2;grid-row:1;min-width:0">
         <div class="t-body">${esc(titel)}${quelle}</div>
         ${w.adresse ? `<div class="t-sub c-2 mono" style="word-break:break-all">${esc(w.adresse)}</div>` : ''}
         <div class="t-sub c-2">${esc(stand)}${w.verschluesselt ? '' : ` · ${esc(tr('unverschlüsselt'))}`}</div>
-        ${w.hinweis ? `<div class="t-sub" style="margin-top:4px;line-height:1.45;color:${w.warnung ? 'var(--text-orange)' : 'var(--label-2)'}">${esc(w.hinweis)}${esc(versuche)}</div>` : ''}
-        ${pruefen ? `<div class="t-sub c-2" role="status" aria-live="polite" data-aussen-ergebnis="${esc(w.adresse)}" style="margin-top:4px"></div>` : ''}
-      </div>${pruefen}</div>`;
+      </div>${pruefen}
+      ${w.hinweis ? `<div class="t-sub" style="grid-column:2 / -1;margin-top:6px;line-height:1.45;color:${w.warnung ? 'var(--text-orange)' : 'var(--label-2)'}">${esc(w.hinweis)}${esc(versuche)}</div>` : ''}
+      ${pruefen ? `<div class="t-sub c-2" role="status" aria-live="polite" data-aussen-ergebnis="${esc(w.adresse)}" style="grid-column:2 / -1;margin-top:4px"></div>` : ''}
+    </div>`;
 }
 
 /* Die eigene Adresse eintragen oder entfernen — nur der Besitzer. */
@@ -5971,7 +5976,7 @@ function aussenFormular(f) {
         value="${esc(f.eigeneAdresse || '')}" placeholder="https://name.synology.me"
         style="flex:1;min-width:200px;height:38px;border:0;border-radius:10px;background:var(--fill);color:var(--label);font:inherit;padding:0 12px">
       <button class="btn btn-pill btn-pill--fill" type="submit">${tr('Speichern')}</button>
-      ${f.eigeneAdresse ? `<button class="btn btn-pill" type="button" style="color:var(--rot)" data-aussen-entfernen>${tr('Entfernen')}</button>` : ''}
+      ${f.eigeneAdresse ? `<div style="flex:1 1 100%;display:flex"><button class="btn" type="button" style="padding:2px 0;min-height:32px;color:var(--text-rot);font-size:.9375rem" data-aussen-entfernen>${tr('Eigene Adresse entfernen')}</button></div>` : ''}
       ${umg.length ? `<span class="t-caption c-2" style="flex:1 1 100%">${esc(tr('Aus BOBCINE_HOSTS (nur in der docker-compose.yml änderbar): {namen}', { namen: umg.join(', ') }))}</span>` : ''}
     </form>
     <a class="row orow-link" style="min-height:48px;text-decoration:none;color:inherit"

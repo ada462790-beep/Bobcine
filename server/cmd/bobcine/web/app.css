@@ -231,6 +231,13 @@ button.row:hover, .orow-link:focus-visible { background:rgba(255,255,255,.05) }
    ohnehin der Cursor. */
 .lumen :is(input,select,textarea,[contenteditable]):focus-visible { outline:none }
 .field :is(input,select):focus-visible { box-shadow:0 0 0 2px var(--accent) inset }
+/* Auch Felder ausserhalb von .field (Name des Servers, eigene Adresse von
+   aussen, Bobcine-Plus-Schlüssel, die Felder in Rückfragen): Ohne diese
+   Regel zeigten sie mit der Tastatur gar keinen Fokus. :where hält die
+   Regel schwach, damit eigene Ringe (.titel-feld …) gelten. */
+:where(.lumen) :where(input:not([type=checkbox],[type=radio],[type=range],[type=file],[type=color],[type=hidden]), select, textarea):focus-visible { box-shadow:0 0 0 2px var(--accent) inset }
+/* Wo die Hülle den Ring zeigt, nicht noch einmal innen. */
+:is(.sfield, .zahl-feld, .sortier-wahl) :is(input, select):focus-visible { box-shadow:none }
 .sfield:focus-within { box-shadow:0 0 0 2px var(--accent) inset }
 /* Der Platzhalter steht normal da; gesperrt wird nur, was getippt ist. */
 #secret::placeholder { letter-spacing:normal }

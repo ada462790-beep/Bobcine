@@ -218,18 +218,18 @@ export function kontoLoeschenDialog({ art = 'none', senden }) {
     d.setAttribute('role', 'alertdialog');
     const wort = tr('LÖSCHEN');
     let geloescht = false;
-    const zeichnen = fehler => {
+    const zeichnen = (fehler, wert = '') => {
       d.innerHTML = `<form method="dialog" style="display:flex;flex-direction:column;gap:12px">
         <div id="konto-loeschen-t" class="t-title" style="font-size:1.1875rem;font-weight:700">${tr('Konto löschen?')}</div>
         <div class="t-body c-2">${tr('Dein Profil verschwindet von allen Geräten, samt Verlauf, Merkliste, Favoriten, Bewertungen und eigenen Listen. Was du in geteilte Listen anderer gelegt hast, bleibt dort.')}</div>
         <div class="t-caption" role="note" style="color:var(--text-rot);font-weight:600">${tr('Das lässt sich nicht rückgängig machen.')}</div>
         <label class="t-caption c-2">${art === 'password' ? tr('Zur Bestätigung dein Passwort')
           : art === 'pin' ? tr('Zur Bestätigung deine PIN') : esc(tr('Zur Bestätigung „{wort}“ eingeben', { wort }))}
-          <input ${art === 'none' ? 'type="text" autocapitalize="characters" autocomplete="off" spellcheck="false"'
+          <input ${art === 'none' ? `type="text" autocapitalize="characters" autocomplete="off" spellcheck="false" value="${esc(wert)}"`
             : `type="password" autocomplete="current-password"${art === 'pin' ? ' inputmode="numeric"' : ''}`}
-            name="code" required style="${FELD};margin-top:6px"></label>
-        <div class="err" role="alert">${esc(fehler || '')}</div>
-        <div style="display:flex;gap:10px;justify-content:flex-end">
+            name="code" required style="${FELD};margin-top:6px"${fehler ? ' aria-invalid="true" aria-describedby="konto-loeschen-fehler"' : ''}></label>
+        <div class="err" id="konto-loeschen-fehler" role="alert"${fehler ? '' : ' hidden'}>${esc(fehler || '')}</div>
+        <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:4px">
           <button type="button" class="btn btn-pill btn-pill--fill" value="ab">${tr('Abbrechen')}</button>
           <button class="btn btn-pill btn-pill--rot" value="ok">${tr('Konto löschen')}</button></div></form>`;
       d.querySelector('button[value="ab"]').addEventListener('click', () => { d.close(); });
@@ -246,7 +246,9 @@ export function kontoLoeschenDialog({ art = 'none', senden }) {
         } catch (err) {
           knopf.disabled = false;
           if (err?.abgebrochen) return;
-          zeichnen(err?.message || tr('Das hat nicht geklappt.'));
+          // Das Bestätigungswort bleibt stehen (ein Tippfehler); PIN und
+          // Passwort tippt man neu.
+          zeichnen(err?.message || tr('Das hat nicht geklappt.'), art === 'none' ? wert : '');
         }
       });
       d.querySelector('input')?.focus();
@@ -292,7 +294,7 @@ export function einladungsBox(url, code, aussenUrl = '') {
   const linkFeld = (id, titel, u, hinweis = '') => `
     <div class="field" style="margin-top:14px">
       <label for="${id}">${titel}</label>
-      <div style="display:flex;gap:8px">
+      <div style="display:flex;gap:8px;align-items:center">
         <input id="${id}" class="mono" readonly style="flex:1;min-width:0" value="${esc(u)}" data-auswahl>
         <button class="btn btn-pill btn-pill--fill" style="flex:none" data-kopieren="${esc(u)}">${tr('Kopieren')}</button>
       </div>${hinweis ? `
