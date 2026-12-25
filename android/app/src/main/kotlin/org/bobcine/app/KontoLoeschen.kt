@@ -93,7 +93,8 @@ fun KontoLoeschenDialog(model: BobcineViewModel, a: Account, onDismiss: () -> Un
                     },
                     eingabe, { eingabe = it; fehler = null },
                     secret = art != "none",
-                    onFertig = { senden() })
+                    onFertig = { senden() },
+                    pin = art == "pin")
                 fehler?.let { Text(it, color = Bobcine.bad, fontSize = 14.sp) }
             }
         },

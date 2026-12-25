@@ -274,6 +274,9 @@ private object OhneFokusFlaeche : androidx.compose.foundation.IndicationNodeFact
 internal object TvTastatur {
     val GEHEIM = androidx.compose.foundation.text.KeyboardOptions(
         keyboardType = androidx.compose.ui.text.input.KeyboardType.Password, autoCorrectEnabled = false)
+    // Eine PIN: die Zifferntastatur, verdeckt.
+    val PIN = androidx.compose.foundation.text.KeyboardOptions(
+        keyboardType = androidx.compose.ui.text.input.KeyboardType.NumberPassword, autoCorrectEnabled = false)
     val ADRESSE = androidx.compose.foundation.text.KeyboardOptions(
         keyboardType = androidx.compose.ui.text.input.KeyboardType.Uri, autoCorrectEnabled = false)
 }
@@ -2171,6 +2174,8 @@ internal fun TvButton(
     text: String,
     modifier: Modifier = Modifier,
     gross: Boolean = false,
+    // Etwas, das sich nicht rückgängig machen lässt (Konto löschen): rot.
+    gefahr: Boolean = false,
     onClick: () -> Unit,
 ) {
     var fokussiert by remember { mutableStateOf(false) }
@@ -2179,11 +2184,20 @@ internal fun TvButton(
             .onFocusChanged { fokussiert = it.isFocused }
             .clickable(role = Role.Button, onClick = onClick)
             .clip(RoundedCornerShape(if (gross) 34.dp else 28.dp))
-            .background(if (fokussiert) Color.White else Color(0x22FFFFFF))
+            .background(when {
+                fokussiert && gefahr -> Tv.bad
+                fokussiert -> Color.White
+                else -> Color(0x22FFFFFF)
+            })
             .padding(horizontal = if (gross) 40.dp else 28.dp,
                      vertical = if (gross) 16.dp else 12.dp),
     ) {
         Text(text, fontSize = if (gross) 22.sp else 18.sp, fontWeight = FontWeight.SemiBold,
-             color = if (fokussiert) Color.Black else Color.White, maxLines = 1)
+             color = when {
+                 fokussiert && gefahr -> Color.White
+                 fokussiert -> Color.Black
+                 gefahr -> Tv.bad
+                 else -> Color.White
+             }, maxLines = 1)
     }
 }

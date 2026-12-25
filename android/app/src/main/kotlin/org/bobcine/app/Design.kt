@@ -498,6 +498,8 @@ fun Field(
     adresse: Boolean = false,
     // Die Eingabetaste der Tastatur löst das aus (meist der Hauptknopf).
     onFertig: (() -> Unit)? = null,
+    // Eine PIN: die Zifferntastatur (verdeckt, wenn [secret]).
+    pin: Boolean = false,
 ) {
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(label, color = Bobcine.label2, fontSize = 13.sp)
@@ -512,6 +514,7 @@ fun Field(
             // und Passwort und schlägt sie später anderswo vor.
             keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
                 keyboardType = when {
+                    pin -> androidx.compose.ui.text.input.KeyboardType.NumberPassword
                     secret -> androidx.compose.ui.text.input.KeyboardType.Password
                     adresse -> androidx.compose.ui.text.input.KeyboardType.Uri
                     else -> androidx.compose.ui.text.input.KeyboardType.Text

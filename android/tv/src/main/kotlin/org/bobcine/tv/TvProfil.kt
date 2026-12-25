@@ -715,7 +715,7 @@ private fun TvKontoLoeschenDialog(client: ApiClient, art: String, onFertig: () -
             keyboardOptions = if (art == "none") androidx.compose.foundation.text.KeyboardOptions(
                     capitalization = androidx.compose.ui.text.input.KeyboardCapitalization.Characters,
                     autoCorrectEnabled = false)
-                else TvTastatur.GEHEIM,
+                else if (art == "pin") TvTastatur.PIN else TvTastatur.GEHEIM,
             placeholder = {
                 Text(when (art) {
                     "pin" -> tx(R.string.zur_bestaetigung_pin)
@@ -731,7 +731,7 @@ private fun TvKontoLoeschenDialog(client: ApiClient, art: String, onFertig: () -
         Spacer(Modifier.height(20.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
             TvButton(tx(R.string.abbrechen)) { if (!sendet) onAbbrechen() }
-            TvButton(if (sendet) tx(R.string.einen_moment) else tx(R.string.konto_loeschen)) {
+            TvButton(if (sendet) tx(R.string.einen_moment) else tx(R.string.konto_loeschen), gefahr = true) {
                 if (sendet || eingabe.isBlank()) return@TvButton
                 sendet = true
                 scope.launch {
