@@ -99,10 +99,13 @@ struct ServerListeView: View {
                             .font(.body.weight(.medium))
                             .foregroundStyle(Theme.label)
                             .lineLimit(1)
+                        // Zwei Zeilen: „Zu Hause: … · verbunden · angemeldet"
+                        // passte am iPhone nicht in eine und endete in „ve…".
                         Text(untertitel(eintrag))
                             .font(.caption)
                             .foregroundStyle(Theme.label2)
-                            .lineLimit(1)
+                            .lineLimit(2)
+                            .fixedSize(horizontal: false, vertical: true)
                         // Mit einer eigenen Adresse von aussen: der Weg von
                         // unterwegs auf einer eigenen Zeile.
                         if let aussen = untertitelAussen(eintrag) {
