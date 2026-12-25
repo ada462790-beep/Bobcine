@@ -293,3 +293,33 @@ func TestVerwaltungstokenAmGeraet(t *testing.T) {
 		t.Fatal("die Verwaltung blieb nach „Überall abmelden“ offen")
 	}
 }
+
+// Kommt nach dem Anlegen eines vorbereiteten Downloads eine Tagesgrenze
+// für die Bildschirmzeit dazu, lässt sich die fertige Datei nicht mehr
+// abholen — wie beim gewöhnlichen Download.
+func TestVorbereiteterDownloadMitNeuerTagesgrenze(t *testing.T) {
+	nurFenster := store.Bildschirmzeit{Aktiv: true,
+		Schultage: store.Tagesregel{Von: "07:00", Bis: "19:30"}, Wochenende: store.Tagesregel{Von: "08:00", Bis: "20:30"}}
+	k := neuesBzKind(t, nurFenster)
+	h := k.h
+	at := dlMitAttrappe(t, h)
+	f, _ := h.st.File(t.Context(), k.fileID)
+	f.SizeBytes = int64(f.Bitrate) * f.DurationMS / 1000 / 8
+	if err := h.st.UpsertFile(t.Context(), f); err != nil {
+		t.Fatal(err)
+	}
+	_, an, raw := dlAnlegenTest(t, h, k.tok, k.fileID, "480p", true)
+	if an.ID == "" {
+		t.Fatalf("anlegen: %s", raw)
+	}
+	at.startErwarten(t)
+	at.weiter <- struct{}{}
+	an = dlZustand(t, h, k.tok, an.ID, dlFertig)
+	if err := h.st.SetBildschirmzeit(t.Context(), k.id, schulRegel()); err != nil {
+		t.Fatal(err)
+	}
+	resp, raw2 := h.do("GET", an.Adresse, "", k.tok)
+	if code, _ := fehlerCode(raw2); resp.StatusCode != http.StatusForbidden || code != "bildschirmzeit" {
+		t.Fatalf("Abholen mit neuer Tagesgrenze: %d %s", resp.StatusCode, raw2)
+	}
+}

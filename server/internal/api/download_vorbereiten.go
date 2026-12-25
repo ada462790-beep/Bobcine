@@ -1069,6 +1069,13 @@ func (s *Server) dlDatei(w http.ResponseWriter, r *http.Request) {
 		streamFehler(w, http.StatusForbidden, "kein_download", "für dein profil ist das herunterladen ausgeschaltet")
 		return
 	}
+	// Kam seit dem Anlegen eine Tagesgrenze dazu, gibt es die Datei nicht
+	// mehr — wie beim gewöhnlichen Download (download.go).
+	if s.bzOhneDownload(r, acc) {
+		streamFehler(w, http.StatusForbidden, stream.GrundBildschirmzeit,
+			"Mit einer Tagesgrenze für die Bildschirmzeit lässt sich nichts herunterladen — was so läuft, könnte Bobcine nicht zählen.")
+		return
+	}
 	if r.Method != http.MethodHead && s.bildschirmzeitGesperrt(w, r) {
 		return
 	}
