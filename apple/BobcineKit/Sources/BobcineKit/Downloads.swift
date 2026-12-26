@@ -279,6 +279,11 @@ public struct DownloadKatalog: Codable, Sendable, Equatable {
         let sauber = fileId.filter { $0.isLetter || $0.isNumber || $0 == "-" || $0 == "_" }
         return endung.isEmpty ? sauber : "\(sauber).\(endung)"
     }
+
+    /// Das Poster daneben — nie derselbe Name wie der Film.
+    public static func posterName(_ fileId: String) -> String {
+        lokalerName(fileId: fileId, dateiname: "") + "-poster"
+    }
 }
 
 /// Eine Staffel zum Mitnehmen (`Downloads.staffelVorbereiten`).
@@ -364,6 +369,33 @@ public final class Downloads {
         guard eintrag.zustand == .fertig, let name = eintrag.lokalerName else { return nil }
         let url = Self.ordner.appendingPathComponent(name)
         return FileManager.default.fileExists(atPath: url.path) ? url : nil
+    }
+
+    /// Das Poster zu einem Download, neben der Datei: Ohne Server gäbe es in
+    /// der Liste sonst nur graue Flächen.
+    public nonisolated static func posterDatei(_ fileId: String) -> URL {
+        ordner.appendingPathComponent(DownloadKatalog.posterName(fileId))
+    }
+
+    /// Das Poster holen, wenn es noch nicht da ist. Beiwerk: Klappt es nicht,
+    /// fehlt das Bild, der Download nicht.
+    public func posterSichern(_ e: DownloadEintrag, client: APIClient) async {
+        let ziel = Self.posterDatei(e.fileId)
+        guard !FileManager.default.fileExists(atPath: ziel.path) else { return }
+        let url: URL?
+        if let pfad = Weiterschauen.serienPoster(e.item) {
+            url = await client.pfadBildURL(pfad, breite: Bildbreite.stufe(180))
+        } else {
+            url = await client.artworkURL(for: e.item, breite: Bildbreite.stufe(180))
+        }
+        guard let url else { return }
+        let sitzung = Vertrauen.festgenagelt(url) ? Vertrauen.sitzung : URLSession.shared
+        guard let (daten, antwort) = try? await sitzung.data(from: url),
+              (antwort as? HTTPURLResponse)?.statusCode == 200, !daten.isEmpty,
+              // Inzwischen gelöscht: kein Bild zurücklassen.
+              katalog[e.fileId] != nil else { return }
+        try? FileManager.default.createDirectory(at: Self.ordner, withIntermediateDirectories: true)
+        try? daten.write(to: ziel, options: .atomic)
     }
 
     /// Freier Platz auf dem Gerät, soweit das System es sagt.
@@ -472,6 +504,7 @@ public final class Downloads {
                                       groesse: datei.groesse, hoehe: datei.hoehe)
         guard katalog.aufnehmen(eintrag) else { return false }
         speichern()
+        Task { await posterSichern(eintrag, client: client) }
         holen(datei.fileId, await client.downloadAnfrage(fileId: datei.fileId))
         return true
     }
@@ -553,6 +586,7 @@ public final class Downloads {
         eintrag.vorbereitet = auftrag.zustand == .laeuft ? auftrag.prozent : nil
         guard katalog.aufnehmen(eintrag) else { return false }
         speichern()
+        Task { await posterSichern(eintrag, client: client) }
         await nachsehen(client: client, serverId: serverId, accountId: accountId)
         return true
     }
@@ -622,6 +656,7 @@ public final class Downloads {
         if let e = katalog[fileId], let name = e.lokalerName {
             try? FileManager.default.removeItem(at: Self.ordner.appendingPathComponent(name))
         }
+        try? FileManager.default.removeItem(at: Self.posterDatei(fileId))
         anfragen[fileId] = nil
         for s in [sitzung, vordergrund] {
             s?.getAllTasks { auftraege in

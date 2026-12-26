@@ -121,8 +121,10 @@ struct ServerAddressView: View {
             }
         }
         .onAppear {
-            focused = true
             if address.isEmpty, let vorschlag = session.adressVorschlag { address = vorschlag }
+            // Steht die Adresse schon da, antwortete der Server nicht: Die
+            // Tastatur läge dann über „Verbinden" und „Downloads ansehen".
+            focused = address.isEmpty
         }
     }
 

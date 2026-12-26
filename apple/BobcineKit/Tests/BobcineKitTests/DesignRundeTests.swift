@@ -200,4 +200,11 @@ final class DesignRundeTests: XCTestCase {
         XCTAssertTrue(KleineVerwaltung.fehlt(BobcineError.abgelehnt(code: "verwaltung_nur_desktop", meldung: "", status: 403)))
         XCTAssertFalse(KleineVerwaltung.fehlt(BobcineError.server("", 403)))
     }
+
+    func testPosterNebenDemDownload() {
+        XCTAssertEqual(DownloadKatalog.posterName("ab/../c1"), "abc1-poster")
+        XCTAssertNotEqual(DownloadKatalog.posterName("abc1"), DownloadKatalog.lokalerName(fileId: "abc1", dateiname: "Film.mp4"))
+        // Auch ohne Endung kommt der Film dem Poster nicht in die Quere.
+        XCTAssertNotEqual(DownloadKatalog.posterName("abc1"), DownloadKatalog.lokalerName(fileId: "abc1", dateiname: "Film"))
+    }
 }

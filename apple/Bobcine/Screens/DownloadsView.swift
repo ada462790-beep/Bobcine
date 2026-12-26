@@ -530,6 +530,10 @@ private struct DownloadZeile: View {
             Text(verbatim: eintrag.anzeige)
         }
         .task(id: eintrag.fileId) {
+            // Vom Gerät, wenn es dort liegt — auch ohne Server.
+            await Downloads.shared.posterSichern(eintrag, client: session.client)
+            let lokal = Downloads.posterDatei(eintrag.fileId)
+            if FileManager.default.fileExists(atPath: lokal.path) { poster = lokal; return }
             let item = eintrag.item
             if let pfad = Weiterschauen.serienPoster(item) {
                 poster = await session.client.pfadBildURL(pfad, breite: Bildbreite.stufe(180))
