@@ -38,7 +38,10 @@ class Rundgang: XCTestCase {
     /// `erststart`: nicht anmelden, sondern abgemeldet bei der Profilwahl
     /// stehen bleiben — mit einer Adresse von aussen in der Serverliste
     /// (TestAnmeldung.swift).
-    func starten(erststart: Bool = false) {
+    ///
+    /// `wieSonst`: ohne Test-Anmeldung, so wie die App beim zweiten Öffnen
+    /// startet — sie nimmt den Server, den sie schon kennt.
+    func starten(erststart: Bool = false, wieSonst: Bool = false) {
         let umgebung = ProcessInfo.processInfo.environment
         for schluessel in ["BOBCINE_TEST_SERVER", "BOBCINE_TEST_NAME", "BOBCINE_TEST_PASSWORT"] {
             if let wert = umgebung[schluessel] { app.launchEnvironment[schluessel] = wert }
@@ -50,6 +53,7 @@ class Rundgang: XCTestCase {
         if app.launchEnvironment["BOBCINE_TEST_SERVER"] == nil {
             app.launchEnvironment["BOBCINE_TEST_SERVER"] = "http://127.0.0.1:8097"
         }
+        if wieSonst { app.launchEnvironment = [:] }
         // Das Gerät spricht Schweizer Hochdeutsch, wie bei den meisten, die
         // Bobcine nutzen — sonst stünden die Teile, die das System selbst
         // beschriftet (Suchfeld: „Cancel", „Clear text"), auf Englisch da.

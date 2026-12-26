@@ -602,6 +602,36 @@ final class BobcineRundgang: Rundgang {
         erwarte("verwaltung-update-gescheitert", "^(Wird aktualisiert|Updating)$", da: false, 60)
     }
 
+    /// Downloads ohne Server, in zwei Aufrufen (simulator.yml): „laden" holt
+    /// einen Film aufs Gerät; danach hält der Ablauf den Server an, und
+    /// „ohne" öffnet die App noch einmal.
+    func testOhneServer() throws {
+        let teil = ProcessInfo.processInfo.environment["OHNE_SERVER"] ?? ""
+        try XCTSkipIf(teil.isEmpty, "nur im eigenen Schritt von simulator.yml")
+        geraet = "iphone-klein-ohne-server-" + teil
+        XCUIDevice.shared.orientation = .portrait
+        starten(wieSonst: teil == "ohne")
+        if teil == "laden" {
+            anfang()
+            guard suchen("Zurück in die Zukunft"),
+                  seite("film", "^Zurück in die Zukunft.*", ziel: "^Zurück in die Zukunft$"),
+                  let knopf = warte("^(Herunterladen|Download)$", 6) else { XCTFail("kein Download-Knopf"); return }
+            druecken(knopf)
+            if let original = warte("^Original.*", 2) { druecken(original) }
+            erwarte("geladen", "^(Heruntergeladen|Downloaded).*", 40)
+        } else {
+            guard erwarte("start", "^(Downloads ansehen|View Downloads)$", 90),
+                  seite("downloads", "^(Downloads ansehen|View Downloads)$", ziel: "^Downloads$"),
+                  let film = warte("^Zurück in die Zukunft.*", 6) else { XCTFail("kein Weg zu den Downloads"); return }
+            druecken(film)
+            Thread.sleep(forTimeInterval: 8)
+            foto("spielt")
+            playerSchliessen()
+            foto("danach")
+        }
+        berichtAnhaengen()
+    }
+
     /// Hell statt dunkel — dieselben Seiten, nur angesehen.
     func testHell() {
         geraet = telefon ? "iphone-hell" : "ipad-hell"
