@@ -188,8 +188,6 @@
     <string name="noch_leer_auf_der_seite">Noch leer. Auf der Seite eines Titels steht „Zur Liste“.</string>
     <string name="noch_nichts_da_lege_im">Noch nichts da. Lege im Browser eine Bibliothek an.</string>
     <string name="noch_nichts_da_sobald_der">Noch nichts da. Sobald der Besitzer Filme hinzufügt, erscheinen sie hier.</string>
-    <string name="noch_nichts_gemerkt_auf_einer">Noch nichts gemerkt. Auf einer Titelseite legst du etwas hierher.</string>
-    <string name="noch_nichts_heruntergeladen_auf_der">Noch nichts heruntergeladen. Auf der Seite eines Films oder einer Folge steht „Herunterladen“, wenn dein Server das erlaubt.</string>
     <string name="noch_nichts_zu_ende_geschaut">Noch nichts zu Ende geschaut.</string>
     <string name="nochmal_versuchen">Nochmal versuchen</string>
     <string name="nur_du_siehst_deine_favoriten">Nur du siehst deine Favoriten</string>
@@ -205,7 +203,6 @@
     <string name="pin_oder_passwort">PIN oder Passwort</string>
     <string name="pin_oder_passwort_festlegen">PIN oder Passwort festlegen</string>
     <string name="privatsphaere">Privatsphäre</string>
-    <string name="profil">Profil</string>
     <string name="profil_anlegen">Profil anlegen</string>
     <string name="profil_schuetzen">Profil schützen</string>
     <string name="profil_wechseln">Profil wechseln</string>
@@ -258,9 +255,6 @@
     <string name="vorspann_ueberspringen">Vorspann überspringen</string>
     <string name="wartet_auf_den_server">Wartet auf den Server …</string>
     <string name="wartet_auf_die_freigabe">Wartet auf die Freigabe …</string>
-    <string name="was_du_dir_gewuenscht_hast">Was du dir gewünscht hast, und wie es steht</string>
-    <string name="was_du_mit_dem_herz">was du mit dem Herz markiert hast</string>
-    <string name="was_sich_der_haushalt_wuenscht">Was sich der Haushalt wünscht</string>
     <string name="wechsle_in_bobcine_zu_diesem">Wechsle in Bobcine zu diesem Server, um den Download fortzusetzen.</string>
     <string name="weiter">Weiter</string>
     <string name="welche_fassung">Welche Fassung?</string>
@@ -285,7 +279,6 @@
     <string name="zu_diesem_titel_gibt_es">Zu diesem Titel gibt es keine Datei.</string>
     <string name="zu_favoriten">Zu Favoriten</string>
     <string name="zuletzt_benutzt">Zuletzt benutzt</string>
-    <string name="zum_schauen_ohne_netz">zum Schauen ohne Netz</string>
     <string name="zum_schauen_ohne_netz_nur">Zum Schauen ohne Netz. Nur auf diesem Gerät, nur für dein Profil.</string>
     <string name="zur_liste">Zur Liste</string>
     <string name="zur_uebersicht">Zur Übersicht</string>
@@ -460,4 +453,5 @@
     <string name="wunsch_filter_offen">Offen</string>
     <string name="keine_offenen_wuensche">Keine offenen Wünsche.</string>
     <string name="stand_aendern">Stand ändern</string>
+    <string name="noch_nichts_heruntergeladen_auf_der">Noch nichts heruntergeladen. Auf der Seite eines Films steht „Download“, bei einer Serie das Symbol neben jeder Folge.</string>
 </resources>

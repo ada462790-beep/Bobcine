@@ -186,8 +186,6 @@
     <string name="noch_leer_auf_der_seite">Still empty. Every title page has “Add to Playlist”.</string>
     <string name="noch_nichts_da_lege_im">Nothing here yet. Create a library in the browser.</string>
     <string name="noch_nichts_da_sobald_der">Nothing here yet. As soon as the owner adds movies, they’ll appear here.</string>
-    <string name="noch_nichts_gemerkt_auf_einer">Nothing on your watchlist yet. Add titles from their title page.</string>
-    <string name="noch_nichts_heruntergeladen_auf_der">Nothing downloaded yet. The page of a movie or episode shows “Download” if your server allows it.</string>
     <string name="noch_nichts_zu_ende_geschaut">Nothing finished yet.</string>
     <string name="nochmal_versuchen">Try Again</string>
     <string name="nur_du_siehst_deine_favoriten">Only you can see your favorites</string>
@@ -203,7 +201,6 @@
     <string name="pin_oder_passwort">PIN or Password</string>
     <string name="pin_oder_passwort_festlegen">Set PIN or Password</string>
     <string name="privatsphaere">Privacy</string>
-    <string name="profil">Profile</string>
     <string name="profil_anlegen">Create Profile</string>
     <string name="profil_schuetzen">Protect Profile</string>
     <string name="profil_wechseln">Switch Profile</string>
@@ -256,9 +253,6 @@
     <string name="vorspann_ueberspringen">Skip Intro</string>
     <string name="wartet_auf_den_server">Waiting for the server…</string>
     <string name="wartet_auf_die_freigabe">Waiting for approval…</string>
-    <string name="was_du_dir_gewuenscht_hast">What you’ve requested, and where it stands</string>
-    <string name="was_du_mit_dem_herz">what you’ve marked with the heart</string>
-    <string name="was_sich_der_haushalt_wuenscht">What your household has requested</string>
     <string name="wechsle_in_bobcine_zu_diesem">Switch to this server in Bobcine to resume the download.</string>
     <string name="weiter">Continue</string>
     <string name="welche_fassung">Which version?</string>
@@ -283,7 +277,6 @@
     <string name="zu_diesem_titel_gibt_es">There’s no file for this title.</string>
     <string name="zu_favoriten">Add to Favorites</string>
     <string name="zuletzt_benutzt">Last used</string>
-    <string name="zum_schauen_ohne_netz">for watching offline</string>
     <string name="zum_schauen_ohne_netz_nur">For watching offline. Only on this device, only for your profile.</string>
     <string name="zur_liste">Add to Playlist</string>
     <string name="zur_uebersicht">Back to Overview</string>
@@ -458,4 +451,5 @@
     <string name="wunsch_filter_offen">Open</string>
     <string name="keine_offenen_wuensche">No open requests.</string>
     <string name="stand_aendern">Change status</string>
+    <string name="noch_nichts_heruntergeladen_auf_der">Nothing downloaded yet. Look for “Download” on a movie’s page, or the icon next to each episode of a show.</string>
 </resources>
