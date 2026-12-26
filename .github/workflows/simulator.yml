@@ -154,8 +154,14 @@ jobs:
 
       - name: Testserver starten
         run: |
-          sudo apt-get update -q && sudo apt-get install -y -q ffmpeg
+          sudo apt-get update -q && sudo apt-get install -y -q ffmpeg sqlite3
           tar -C /tmp -xzf bibliothek.tgz
+          # Vorschläge beim Wünschen brauchen TMDb: hier eine Attrappe auf
+          # diesem Rechner und irgendein Schlüssel.
+          sqlite3 "$SIM/daten/bobcine.db" "INSERT INTO setting (key, value) VALUES ('meta.tmdb_key', 'attrappe') \
+            ON CONFLICT (key) DO UPDATE SET value = excluded.value;"
+          nohup python3 tools/simulator/tmdb_attrappe.py 8099 > "$SIM/tmdb.log" 2>&1 &
+          export BOBCINE_TMDB_URL=http://127.0.0.1:8099 BOBCINE_TMDB_IMG_URL=http://127.0.0.1:8099
           BOBCINE_HEIMNETZ=127.0.0.1,::1 nohup "$SIM/bobcine-linux" --addr 127.0.0.1:8097 --data "$SIM/daten" \
             > "$SIM/server.log" 2>&1 &
           for _ in $(seq 60); do curl -fsS http://127.0.0.1:8097/api/v1/hello && break; sleep 1; done

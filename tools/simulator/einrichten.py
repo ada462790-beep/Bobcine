@@ -71,6 +71,65 @@ def warte_auf_server():
     raise SystemExit("Server antwortet nicht")
 
 
+def familie(sql):
+    """Ein zweites Profil („Nina", ohne PIN, ohne Downloads) mit so vielen
+    Wünschen, wie sie auf einem echten Server liegen: gut hundert Titel,
+    dreihundert Einträge, eine Serie allein mit 21 Folgen. Damit zeigt sich,
+    ob die Wunschseite sie bündelt. Dazu ein paar eigene vom Besitzer.
+
+    Die Wünsche kommen als SQL dazu: Für eine Folge verlangt die
+    Schnittstelle eine Serie mit TMDb-Kennung, und die gibt es hier nicht.
+    """
+    global TOKEN
+    besitzer = TOKEN
+    ich = rufe("GET", "/me")["account"]["id"]
+    if any(p.get("name") == "Nina" for p in rufe("GET", "/profiles") or []):
+        return
+    libs = [b["id"] for b in rufe("GET", "/admin/libraries") or []]
+    inv = rufe("POST", "/admin/invites", {"days": 7, "libraries": libs, "limits": {
+        "maxAge": 18, "allowUnrated": True, "maxStreams": 2, "allowTranscode": True,
+        "allowDownload": False, "maxDownloads": 1, "remoteQuality": "1080p"}}, erwarte_fehler=True)
+    if "_status" in inv:
+        print("WARNUNG: keine Einladung für Nina:", inv, file=sys.stderr)
+        return
+    TOKEN = ""
+    neu = rufe("POST", "/invite/redeem", {"code": inv["code"], "name": "Nina", "lockKind": "none", "secret": "",
+                                          "deviceName": "Simulator-Einrichtung", "deviceKind": "browser"})
+    TOKEN = besitzer
+    nina = neu["account"]["id"]
+    print("zweites Profil Nina", nina)
+
+    jetzt = int(time.time())
+    nr = [0]
+
+    def wunsch(konto, titel, jahr, art, tmdb, staffel=0, folge=0, stand="open"):
+        nr[0] += 1
+        sql.write("INSERT INTO wish (id, account_id, title, year, tmdb_id, art, staffel, folge, state, "
+                  "created_at, updated_at) VALUES ("
+                  f"'w_sim{nr[0]:04d}', '{konto}', '{titel}', {jahr}, '{tmdb}', '{art}', "
+                  f"{staffel or 'NULL'}, {folge or 'NULL'}, '{stand}', {jetzt - nr[0] * 60}, {jetzt - nr[0] * 60});\n")
+
+    # Die eigenen: ein Film, einer in Arbeit, eine Serie mit mehreren Folgen.
+    wunsch(ich, "Der lange Weg nach Hause durch den Schnee", 2024, "movie", "900001")
+    wunsch(ich, "Nordlicht", 2023, "movie", "900002", stand="working")
+    for f in (1, 2, 3, 7):
+        wunsch(ich, "Hafenwache", 2022, "series", "900003", 1, f)
+    # Die der anderen: eine Serie mit 21 Folgen, dann viele Titel.
+    for f in range(4, 25):
+        wunsch(nina, "Küstenlinie", 2021, "series", "910000", 1, f)
+    for f in (1, 2):
+        wunsch(nina, "Küstenlinie", 2021, "series", "910000", 2, f)
+    for i in range(1, 107):
+        serie = i % 3 != 0
+        stand = "open" if i % 11 else ("working" if i % 2 else "declined")
+        if serie:
+            for f in range(1, 5):
+                wunsch(nina, f"Beispielserie {i}", 2000 + i % 25, "series", str(910000 + i), 1 + i % 3, f, stand)
+        else:
+            wunsch(nina, f"Beispielfilm {i}", 1990 + i % 35, "movie", str(910000 + i), stand=stand)
+    print(nr[0], "Wünsche")
+
+
 def main():
     global TOKEN
     hallo = warte_auf_server()
@@ -170,6 +229,8 @@ def main():
         # verlangt; verbunden wird zu Hause, die Adresse nie benutzt.
         sql.write("INSERT INTO setting (key, value) VALUES ('aussen.adresse', 'https://kino.example.org') "
                   "ON CONFLICT (key) DO UPDATE SET value = excluded.value;\n")
+
+        familie(sql)
 
     home = rufe("GET", "/home")
     print("Startseite:", json.dumps(home, ensure_ascii=False)[:1500])
