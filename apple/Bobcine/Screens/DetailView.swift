@@ -13,6 +13,10 @@ import BobcineKit
 /// viewDetail), angeordnet, wie es auf dem Gerät üblich ist.
 struct DetailView: View {
     @Environment(Session.self) private var session
+    #if os(iOS)
+    @Environment(\.horizontalSizeClass) private var breite
+    #endif
+    @Environment(\.dynamicTypeSize) private var schrift
     let itemId: String
 
     @State private var detail: ItemDetail?
@@ -46,6 +50,8 @@ struct DetailView: View {
     /// OpenSubtitles ist eingerichtet und dieses Profil darf holen.
     @State private var untertitelGeht = false
     @State private var untertitelSuche = false
+    /// Dieses Profil darf nicht herunterladen — einmal für alle Folgen gefragt.
+    @State private var ladenGesperrt = false
     #if os(macOS)
     /// Verwaltung am Titel: „Anderen Titel zuweisen" offen, und was zuletzt
     /// geschah („wird neu geholt …", „zugewiesen").
@@ -219,6 +225,7 @@ struct DetailView: View {
         .background {
             Artwork(url: backdrop, title: "", corner: 0)
                 .scrim(0.9)
+                .obenSchleier()
         }
         .clipped()
     }
@@ -273,6 +280,14 @@ struct DetailView: View {
                 }
                 .buttonStyle(KopfHauptknopf())
             }
+            if detail.playable != nil, Titelseite.kannVonVorn(item) {
+                Button {
+                    start = Abspielstart(item: item, vonVorn: true)
+                } label: {
+                    Label("Von vorn", systemImage: "backward.end")
+                }
+                .buttonStyle(KopfKnopf())
+            }
             // Eine Serie hat selbst keine Datei: ihre erste offene Folge.
             if item.kind == "series", !staffeln.isEmpty {
                 Button {
@@ -286,17 +301,10 @@ struct DetailView: View {
         .padding(.top, 6)
         // Daneben runde Symbole mit kurzer Beschriftung — wie in der TV-App
         // von Apple und im Browser. Vorher standen sechs gleich grosse
-        // Kapseln da, am iPhone auf drei Zeilen.
-        FlussLayout(abstand: 6) {
-            if detail.playable != nil, Titelseite.kannVonVorn(item) {
-                Button {
-                    start = Abspielstart(item: item, vonVorn: true)
-                } label: {
-                    Label("Von vorn", systemImage: "backward.end")
-                }
-                .buttonStyle(RundKnopf())
-            }
-
+        // Kapseln da, am iPhone auf drei Zeilen. Dort teilen sie sich die
+        // Breite: Sonst rutschte der letzte — „Laden" — allein auf eine
+        // zweite Zeile.
+        symbolReihe {
             Button {
                 Task { await toggleList(item) }
             } label: {
@@ -350,15 +358,22 @@ struct DetailView: View {
                 .accessibilityLabel("Untertitel suchen")
             }
 
-            #if !os(tvOS)
-            // Mitnehmen: nur wenn der Server es für dieses Profil erlaubt
-            // und den Weg kennt — sonst gibt es den Knopf nicht.
+            // Mitnehmen. Der Knopf ist immer da; darf das Profil nicht
+            // laden, sagt er warum (DownloadsView.swift).
             if item.kind == "movie" || item.kind == "episode" {
                 DownloadKnopf(item: item)
             }
-            #endif
         }
         .padding(.top, 6)
+    }
+
+    /// Am iPhone hochkant gleich breit nebeneinander, sonst fliessend — auch
+    /// bei sehr grosser Schrift, die sonst zusammengedrückt würde.
+    private var symbolReihe: AnyLayout {
+        #if os(iOS)
+        if breite == .compact, !schrift.isAccessibilitySize { return AnyLayout(GleichBreit()) }
+        #endif
+        return AnyLayout(FlussLayout(abstand: 6))
     }
 
     // MARK: - Rumpf
@@ -450,17 +465,7 @@ struct DetailView: View {
             } else if let einzige = eintraege.first {
                 Text(einzige.name).font(.headline)
             }
-            if staffelGesehenGeht, let gewaehlt = staffeln.first(where: { $0.id == staffel }),
-               gewaehlt.seasonNo != nil, !episodes.isEmpty {
-                let alleGesehen = episodes.allSatisfy(\.isSeen)
-                Button {
-                    Task { await staffelGesehen(gewaehlt, gesehen: !alleGesehen) }
-                } label: {
-                    Label(alleGesehen ? "Staffel nicht mehr als gesehen" : "Staffel als gesehen markieren",
-                          systemImage: alleGesehen ? "checkmark.circle.fill" : "checkmark.circle")
-                }
-                .buttonStyle(QuietButtonStyle())
-            }
+            if !episodes.isEmpty { staffelKnoepfe }
             // Alles, was fehlt und schon gesendet ist, auf einmal wünschen.
             if let detail {
                 FehlendeWuenschenKnopf(serie: detail, wuensche: staffelWuensche)
@@ -483,7 +488,8 @@ struct DetailView: View {
                         case .da(let episode):
                             EpisodeRow(episode: episode,
                                        play: { start = Abspielstart(item: episode) },
-                                       gesehen: { Task { await folgeGesehen(episode) } })
+                                       gesehen: { Task { await folgeGesehen(episode) } },
+                                       ladenGesperrt: ladenGesperrt)
                         case .fehlt(let folge):
                             FehlendeFolgeZeile(folge: folge, staffel: nr ?? 0, serie: detail, wuensche: staffelWuensche)
                         }
@@ -494,6 +500,35 @@ struct DetailView: View {
                 }
             }
         }
+    }
+
+    /// Für die ganze Staffel: als gesehen markieren, herunterladen.
+    private var staffelKnoepfe: some View {
+        FlussLayout(abstand: 10) {
+            if staffelGesehenGeht, let gewaehlt = staffeln.first(where: { $0.id == staffel }),
+               gewaehlt.seasonNo != nil {
+                staffelGesehenKnopf(gewaehlt)
+            }
+            StaffelDownloadKnopf(folgen: episodes, gesperrt: ladenGesperrt)
+        }
+        // Je Staffel einmal fragen, ob dieses Profil laden darf — an der
+        // ersten Folge; die Antwort gilt für alle.
+        .task(id: episodes.first?.id) {
+            guard let erste = episodes.first,
+                  let info = try? await session.client.downloadInfo(itemId: erste.id) else { return }
+            ladenGesperrt = !info.erlaubt
+        }
+    }
+
+    private func staffelGesehenKnopf(_ gewaehlt: Item) -> some View {
+        let alleGesehen = episodes.allSatisfy(\.isSeen)
+        return Button {
+            Task { await staffelGesehen(gewaehlt, gesehen: !alleGesehen) }
+        } label: {
+            Label(alleGesehen ? "Staffel nicht mehr als gesehen" : "Staffel als gesehen markieren",
+                  systemImage: alleGesehen ? "checkmark.circle.fill" : "checkmark.circle")
+        }
+        .buttonStyle(QuietButtonStyle())
     }
 
     @ViewBuilder
@@ -842,7 +877,7 @@ struct AktionLabelStyle: LabelStyle {
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
         }
-        .frame(minWidth: 62)
+        .frame(minWidth: 54)
         .contentShape(Rectangle())
     }
 
@@ -948,6 +983,7 @@ struct EpisodeRow: View {
     let play: () -> Void
     /// Den Haken an dieser Folge setzen oder wegnehmen.
     var gesehen: (() -> Void)? = nil
+    var ladenGesperrt = false
     @State private var thumb: URL?
 
     /// Auf dem iPhone (schmal) ohne eigenen Knopf „Ansehen": Bild und
@@ -992,23 +1028,32 @@ struct EpisodeRow: View {
                 }
                 .buttonStyle(QuietButtonStyle())
             }
-            if let gesehen {
-                Button(action: gesehen) {
-                    Image(systemName: episode.isSeen ? "checkmark.circle.fill" : "checkmark.circle")
-                        .font(.title3)
-                        .foregroundStyle(episode.isSeen ? Theme.label : Theme.label3)
-                        .frame(minWidth: 32, minHeight: 32)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .help(episode.isSeen ? "Nicht mehr als gesehen" : "Als gesehen markieren")
-                .accessibilityLabel(episode.isSeen ? "Folge nicht mehr als gesehen" : "Folge als gesehen markieren")
+            // Am iPhone untereinander: Nebeneinander blieb für Titel und
+            // Inhalt kaum Platz.
+            let seite = schmal ? AnyLayout(VStackLayout(spacing: 0)) : AnyLayout(HStackLayout(spacing: 0))
+            seite {
+                DownloadKnopf(item: episode, form: .zeile, gesperrt: ladenGesperrt)
+                if let gesehen { hakenKnopf(gesehen) }
             }
+            .padding(.trailing, -10)
         }
         .padding(.vertical, 8)
         .task {
             thumb = await session.client.artworkURL(for: episode, wide: true, breite: Bildbreite.stufe(256))
         }
+    }
+
+    private func hakenKnopf(_ gesehen: @escaping () -> Void) -> some View {
+        Button(action: gesehen) {
+            Image(systemName: episode.isSeen ? "checkmark.circle.fill" : "checkmark.circle")
+                .font(.title3)
+                .foregroundStyle(episode.isSeen ? Theme.label : Theme.label2)
+                .frame(width: 44, height: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help(episode.isSeen ? "Nicht mehr als gesehen" : "Als gesehen markieren")
+        .accessibilityLabel(episode.isSeen ? "Folge nicht mehr als gesehen" : "Folge als gesehen markieren")
     }
 
     private var text: some View {

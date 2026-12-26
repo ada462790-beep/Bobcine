@@ -216,6 +216,15 @@ def main():
                     rufe("POST", f"/items/{fo['id']}/progress", {"positionMs": 12_000, "durationMs": 30_000})
                     print("Fortschritt: Dark", fo.get("title"))
 
+    # Merkliste, Favoriten und ein gesehener Film, damit „Ich" etwas zu zeigen hat.
+    for weg, titelliste in (("watchlist", ("Matrix", "Der Pate", "Das Leben der Anderen")),
+                            ("favorites", ("Inception", "Zurück in die Zukunft"))):
+        for titel in titelliste:
+            if titel in nach_titel:
+                rufe("PUT", f"/{weg}/{nach_titel[titel]['id']}", {}, erwarte_fehler=True)
+    if "Batman Begins" in nach_titel:
+        rufe("POST", f"/items/{nach_titel['Batman Begins']['id']}/finished", {}, erwarte_fehler=True)
+
     # Rotten Tomatoes: frisch, faul — als SQL für danach.
     tomaten = {"Der Pate": 97, "The Dark Knight": 94, "Inception": 87,
                "Batman Begins": 85, "Matrix": 83, "Catwoman": 9, "Avatar – Aufbruch nach Pandora": 81}

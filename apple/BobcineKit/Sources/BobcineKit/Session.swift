@@ -264,6 +264,10 @@ public final class Session {
         await client.setAdminToken(nil)
     }
 
+    /// Die App war länger im Hintergrund: die Verwaltung zu, ohne den Server
+    /// zu fragen — das Token gibt es nur im Speicher.
+    public func adminVergessen() async { await client.setAdminToken(nil) }
+
     private func wecke(entsperrt: Bool) {
         let warter = entsperrWarter
         entsperrWarter = []
@@ -470,6 +474,7 @@ public final class Session {
             }
         }
         store.entfernen(id: eintrag.id)
+        kontoVergessen(eintrag.id)
         if aktiverServer?.id == eintrag.id {
             aktiverServer = nil
             await client.setToken(nil)
@@ -979,14 +984,43 @@ public final class Session {
 
     private func signOutLocally() async {
         neuerSchutz = nil
+        if let id = aktiverServer?.id { kontoVergessen(id) }
         speichereToken(nil)
         await client.setToken(nil)
         // Ohne Profil gilt wieder, was der Server vorgibt.
         spracheAnwenden(mitProfil: false)
     }
 
+    // MARK: - Ohne Server
+
+    /// Wer auf diesem Gerät bei welchem Server angemeldet ist — damit die
+    /// App ohne Netz weiss, wessen Downloads sie zeigen darf. Nur die
+    /// Kennung, kein Name.
+    private static func kontoSchluessel(_ serverId: String) -> String { "bobcine.konto." + serverId }
+
+    /// Nach dem Abmelden bleibt nichts zurück: weder wer angemeldet war noch
+    /// wonach gesucht wurde.
+    private func kontoVergessen(_ serverId: String) {
+        UserDefaults.standard.removeObject(forKey: Self.kontoSchluessel(serverId))
+        SuchverlaufSpeicher.vergessen(serverId: serverId)
+    }
+
+    /// Das Profil, dessen Downloads gerade gelten: das angemeldete — oder,
+    /// wenn der Server nicht antwortet, das, das auf diesem Gerät angemeldet
+    /// blieb. nil: niemand.
+    public var downloadKonto: (serverId: String, accountId: String)? {
+        guard let server = aktiverServer?.id else { return nil }
+        if let me { return (server, me.account.id) }
+        guard case .needsServer = stage,
+              let konto = UserDefaults.standard.string(forKey: Self.kontoSchluessel(server)) else { return nil }
+        return (server, konto)
+    }
+
     /// Angemeldet, mit frischem Stand des Profils — und dessen Sprache.
     private func angemeldet(_ me: Me) {
+        if let id = aktiverServer?.id {
+            UserDefaults.standard.set(me.account.id, forKey: Self.kontoSchluessel(id))
+        }
         stage = .signedIn(me)
         spracheAnwenden()
     }

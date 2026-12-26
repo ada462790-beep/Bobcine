@@ -38,6 +38,28 @@ public struct DownloadStufe: Codable, Sendable, Hashable, Identifiable {
     public var erwartet: Int64 { groesseHevc ?? groesse ?? 0 }
 }
 
+extension DownloadDatei {
+    /// Spielt dieses Gerät die Originaldatei ohne Server? Der Player des
+    /// Systems (AVPlayer) öffnet nur MP4 und Verwandte. Beim Streamen packt
+    /// der Server eine MKV-Datei um — im Flugzeug tut das niemand.
+    public var originalSpielbar: Bool {
+        ["mp4", "m4v", "mov"].contains((dateiname as NSString).pathExtension.lowercased())
+    }
+
+    /// Die Endung in Grossbuchstaben, für Hinweise: „MKV".
+    public var format: String { (dateiname as NSString).pathExtension.uppercased() }
+
+    /// Was sich von dieser Datei zum Mitnehmen wählen lässt: das Original,
+    /// wenn es hier ohne Server läuft, und was der Server vorbereiten kann
+    /// (immer MP4). Leer: Damit wäre nichts anzufangen.
+    public func waehlbar(vorbereiten: Bool) -> [DownloadStufe] {
+        let original = stufen?.first(where: \.istOriginal)
+            ?? DownloadStufe(id: DownloadStufe.original, hoehe: hoehe, groesse: groesse)
+        return (originalSpielbar ? [original] : [])
+            + (vorbereiten ? (stufen ?? []).filter { !$0.istOriginal } : [])
+    }
+}
+
 /// Ein Auftrag beim Server: GET /downloads/{id}.
 public struct DownloadAuftrag: Codable, Sendable, Equatable, Identifiable {
     public enum Zustand: String, Codable, Sendable {

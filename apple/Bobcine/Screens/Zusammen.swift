@@ -121,7 +121,10 @@ struct ZusammenKnopf: View {
     @State private var tafel = false
 
     var body: some View {
-        Group {
+        // Nicht `Group`: An einem leeren Group hängt SwiftUI kein `.task` —
+        // die Frage an den Server liefe nie, und der Knopf käme nie.
+        ZStack {
+            Color.clear.frame(width: 0, height: 0)
             if let item = playback.item, item.kind == "movie" || item.kind == "episode",
                hier.an == true || hier.sitzung != nil {
                 let aktiv = hier.sitzung?.itemId == item.id
@@ -239,7 +242,9 @@ struct ZusammenBeitretenKnopf: View {
     @State private var titel: Item?
 
     var body: some View {
-        Group {
+        // Kein `Group` — siehe ZusammenKnopf.
+        ZStack {
+            Color.clear.frame(width: 0, height: 0)
             if hier.an == true {
                 Button("Sitzung beitreten") { offen = true }
                     .buttonStyle(QuietButtonStyle())

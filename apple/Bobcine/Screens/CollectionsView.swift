@@ -30,7 +30,7 @@ struct CollectionsView: View {
     @AppStorage(ReihenAuswahl.sortSchluessel) private var sortGemerkt = ""
 
     private var columns: [GridItem] {
-        [GridItem(.adaptive(minimum: Theme.posterWidth, maximum: 220), spacing: 18)]
+        [GridItem(.adaptive(minimum: Theme.posterWidth, maximum: 220), spacing: 18, alignment: .top)]
     }
 
     private var sortierung: ReihenAuswahl.Sortierung {
@@ -175,12 +175,15 @@ struct CollectionsView: View {
 struct CollectionCard: View {
     @Environment(Session.self) private var session
     let reihe: Reihe
+    /// In einer Reihe etwas schmaler als im Raster, mit einer Titelzeile.
+    var breite: CGFloat = Theme.posterWidth
+    var inReihe = false
     @State private var url: URL?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 9) {
+        VStack(alignment: .leading, spacing: 3) {
             Artwork(url: url, title: reihe.name)
-                .frame(width: Theme.posterWidth, height: Theme.posterWidth / Theme.posterRatio)
+                .frame(width: breite, height: breite / Theme.posterRatio)
                 // Die feine Linie zeigt, wie viel der Reihe da ist — nur,
                 // wenn etwas fehlt (wie im Browser).
                 .overlay(alignment: .bottom) {
@@ -188,12 +191,13 @@ struct CollectionCard: View {
                         ProgressStripe(percent: reihe.stand.anteil * 100)
                     }
                 }
-            Text(reihe.name).font(.subheadline).lineLimit(2, reservesSpace: true)
+                .padding(.bottom, 5)
+            Text(reihe.name).font(.subheadline.weight(.medium)).lineLimit(inReihe ? 1 : 2)
             Text(reihe.anzahlText).font(.caption)
                 .foregroundStyle(reihe.stand.bekannt && reihe.stand.fehlt == 0 ? Theme.good : Theme.label2)
                 .lineLimit(1)
         }
-        .frame(width: Theme.posterWidth, alignment: .leading)
+        .frame(width: breite, alignment: .leading)
         .task(id: reihe.id) {
             url = await session.client.reiheBildURL(reihe, breite: Bildbreite.karte)
         }
@@ -264,7 +268,7 @@ struct CollectionView: View {
     @State private var wuensche = FehlendWuensche()
 
     private var columns: [GridItem] {
-        [GridItem(.adaptive(minimum: Theme.posterWidth, maximum: 220), spacing: 18)]
+        [GridItem(.adaptive(minimum: Theme.posterWidth, maximum: 220), spacing: 18, alignment: .top)]
     }
 
     /// Nach einem Wunsch: „schon da" mit „Ansehen" oder ein Fehler.

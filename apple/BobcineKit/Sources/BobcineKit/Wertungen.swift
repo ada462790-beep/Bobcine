@@ -197,4 +197,6 @@ public struct WunschVorschlaege: Codable, Sendable {
     public let vorschlaege: [WunschVorschlag]
     /// Der Server hat keinen TMDb-Schlüssel: dann gibt es keine Vorschläge.
     public let ohneSchluessel: Bool?
+    /// TMDb antwortet dem Server gerade nicht.
+    public let nichtErreichbar: Bool?
 }

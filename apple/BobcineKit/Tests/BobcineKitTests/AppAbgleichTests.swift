@@ -229,6 +229,8 @@ final class AppAbgleichTests: XCTestCase {
         XCTAssertTrue(APIClient.istBildWeg("/api/v1/art/it_1/poster"))
         XCTAssertTrue(APIClient.istBildWeg("/api/v1/persons/Tom%20Hanks/bild"))
         XCTAssertFalse(APIClient.istBildWeg("/api/v1/stream/f_1/hls/main.m3u8"))
+        // Der Server nimmt den Bildschlüssel für Wunsch-Poster nicht an.
+        XCTAssertFalse(APIClient.istBildWeg("/api/v1/wishes/poster/w92/abc.jpg"))
     }
 
     func testMedienschluesselMitBildschluessel() throws {

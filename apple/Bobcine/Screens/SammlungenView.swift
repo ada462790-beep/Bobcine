@@ -20,16 +20,17 @@ import BobcineKit
 struct SammlungCard: View {
     @Environment(Session.self) private var session
     let sammlung: Sammlung
+    var breite: CGFloat = Theme.posterWidth
     @State private var url: URL?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 9) {
             Artwork(url: url, title: sammlung.name)
-                .frame(width: Theme.posterWidth, height: Theme.posterWidth / Theme.posterRatio)
+                .frame(width: breite, height: breite / Theme.posterRatio)
             Text(sammlung.name).font(.subheadline).lineLimit(1)
             Text(sammlung.anzahlText).font(.caption).foregroundStyle(Theme.label2).lineLimit(1)
         }
-        .frame(width: Theme.posterWidth, alignment: .leading)
+        .frame(width: breite, alignment: .leading)
         .task(id: sammlung.id) {
             url = await session.client.sammlungBildURL(sammlung, breite: Bildbreite.karte)
         }
@@ -43,7 +44,7 @@ struct SammlungenRaster: View {
     let sammlungen: [Sammlung]
 
     private var columns: [GridItem] {
-        [GridItem(.adaptive(minimum: Theme.posterWidth, maximum: 220), spacing: 18)]
+        [GridItem(.adaptive(minimum: Theme.posterWidth, maximum: 220), spacing: 18, alignment: .top)]
     }
 
     var body: some View {
@@ -111,6 +112,17 @@ struct SammlungView: View {
 struct ReihenUndSammlungenReihe: View {
     let reihen: [Reihe]
     let sammlungen: [Sammlung]
+    var geoeffnet: (() -> Void)? = nil
+
+    /// Am iPhone klein: Die Reihe steht über den Treffern, und in voller
+    /// Grösse schob sie diese hinter die Tastatur.
+    private var breite: CGFloat {
+        #if os(iOS)
+        return UIDevice.current.userInterfaceIdiom == .phone ? 88 : Theme.posterWidth
+        #else
+        return Theme.posterWidth
+        #endif
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -119,17 +131,17 @@ struct ReihenUndSammlungenReihe: View {
                 HStack(alignment: .top, spacing: 18) {
                     ForEach(reihen) { reihe in
                         NavigationLink {
-                            CollectionView(reiheId: reihe.id, name: reihe.name)
+                            CollectionView(reiheId: reihe.id, name: reihe.name).onAppear { geoeffnet?() }
                         } label: {
-                            CollectionCard(reihe: reihe)
+                            CollectionCard(reihe: reihe, breite: breite, inReihe: breite < Theme.posterWidth)
                         }
                         .buttonStyle(.plain)
                     }
                     ForEach(sammlungen) { sammlung in
                         NavigationLink {
-                            SammlungView(sammlungId: sammlung.id, name: sammlung.name)
+                            SammlungView(sammlungId: sammlung.id, name: sammlung.name).onAppear { geoeffnet?() }
                         } label: {
-                            SammlungCard(sammlung: sammlung)
+                            SammlungCard(sammlung: sammlung, breite: breite)
                         }
                         .buttonStyle(.plain)
                     }

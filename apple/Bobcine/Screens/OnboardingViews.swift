@@ -97,6 +97,9 @@ struct ServerAddressView: View {
             }
             .buttonStyle(PrimaryButtonStyle())
             .disabled(address.trimmingCharacters(in: .whitespaces).isEmpty || working)
+
+            // Ohne Netz oder Server: Was auf dem Gerät liegt, läuft trotzdem.
+            OhneServerDownloads()
         }
         .padding(40)
         .mittigScrollbar()
@@ -130,6 +133,46 @@ struct ServerAddressView: View {
             await session.useServer(address: address,
                                     fingerabdruck: Pinnen.saubern(fingerabdruck))
             working = false
+        }
+    }
+}
+
+/// Der Weg zu den Downloads, wenn der Server nicht antwortet — im Zug, im
+/// Flugzeug. Nur, wenn das Profil, das hier angemeldet blieb, welche hat.
+private struct OhneServerDownloads: View {
+    @Environment(Session.self) private var session
+    @State private var offen = false
+
+    private var eigene: [DownloadEintrag] {
+        guard let k = session.downloadKonto else { return [] }
+        return Downloads.shared.katalog.eigene(serverId: k.serverId, accountId: k.accountId)
+            .filter { $0.zustand == .fertig }
+    }
+
+    var body: some View {
+        if !eigene.isEmpty {
+            VStack(spacing: 10) {
+                Text("Geladene Titel laufen auch ohne Server.")
+                    .font(.footnote).foregroundStyle(Theme.label2)
+                Button { offen = true } label: {
+                    Label("Downloads ansehen", systemImage: "arrow.down.circle")
+                }
+                .buttonStyle(QuietButtonStyle())
+            }
+            .sheet(isPresented: $offen) {
+                NavigationStack {
+                    DownloadsView()
+                        .toolbar {
+                            ToolbarItem(placement: .cancellationAction) {
+                                Button("Schliessen") { offen = false }
+                            }
+                        }
+                }
+                #if os(macOS)
+                .frame(minWidth: 520, minHeight: 480)
+                #endif
+                .environment(session)
+            }
         }
     }
 }
