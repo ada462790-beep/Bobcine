@@ -558,6 +558,7 @@ final class BobcineRundgang: Rundgang {
         }
         erwarte("verwaltung", "^(Mediathek prüfen|Scan library)$", 15)
         XCTAssertTrue(seiteOffen("^(Verwaltung|Admin)$", 3))
+        updategang()
         nachUnten()
         foto("verwaltung-unten")
         if let pruefen = warte("^(Mediathek prüfen|Scan library)$", 4) {
@@ -582,6 +583,23 @@ final class BobcineRundgang: Rundgang {
             zurueck()
         }
         zurueck()
+    }
+
+    /// Ein Update vom Handy aus. Die Attrappe (tools/simulator/tmdb_attrappe.py)
+    /// meldet eine neuere Fassung ohne Dateien: Es geht also bis zur Meldung
+    /// des Servers, dass es nicht klappte — der Testserver bleibt, wie er ist.
+    private func updategang() {
+        guard let suchen = warte("^(Nach Updates suchen|Check for Updates)$", 5) else { return }
+        druecken(suchen)
+        guard erwarte("verwaltung-update-da", "^(Jetzt aktualisieren|Update Now)$", 30),
+              let los = warte("^(Jetzt aktualisieren|Update Now)$", 3) else { return }
+        druecken(los)
+        erwarte("verwaltung-update-frage", "^(Der Server startet dabei neu|The server restarts).*")
+        let gleiche = app.buttons.matching(NSPredicate(format: "label == %@", los.label))
+        gleiche.element(boundBy: max(0, gleiche.count - 1)).tap()
+        Thread.sleep(forTimeInterval: 1)
+        foto("verwaltung-update-laeuft")
+        erwarte("verwaltung-update-gescheitert", "^(Wird aktualisiert|Updating)$", da: false, 60)
     }
 
     /// Hell statt dunkel — dieselben Seiten, nur angesehen.

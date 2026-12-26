@@ -272,18 +272,6 @@ private struct HandyUpdateAbschnitt: View {
             Text("Aktualisieren")
         }
         .task { await laden() }
-        .confirmationDialog("Jetzt aktualisieren?", isPresented: $frage, titleVisibility: .visible) {
-            Button("Jetzt aktualisieren") { Task { await aktualisieren(trotzdem: false) } }
-            Button("Abbrechen", role: .cancel) {}
-        } message: {
-            Text("Der Server startet dabei neu und ist kurz nicht erreichbar.")
-        }
-        .confirmationDialog("Es laufen Wiedergaben", isPresented: $trotzdemFrage, titleVisibility: .visible) {
-            Button("Trotzdem aktualisieren", role: .destructive) { Task { await aktualisieren(trotzdem: true) } }
-            Button("Lieber später", role: .cancel) {}
-        } message: {
-            Text("Beim Neustart brechen sie ab.")
-        }
     }
 
     @ViewBuilder
@@ -296,14 +284,7 @@ private struct HandyUpdateAbschnitt: View {
             if u.weg == .vonHand {
                 Text(verbatim: u.anleitung ?? "").font(.footnote).foregroundStyle(Theme.label2)
             } else {
-                Button { frage = true } label: {
-                    HStack {
-                        Label("Jetzt aktualisieren", systemImage: "arrow.down.circle").fontWeight(.semibold)
-                        Spacer()
-                        if arbeitet { ProgressView() }
-                    }
-                }
-                .disabled(arbeitet)
+                aktualisierenKnopf
             }
         } else {
             LabeledContent("Zuletzt nachgesehen") {
@@ -321,6 +302,30 @@ private struct HandyUpdateAbschnitt: View {
                 }
             }
             .disabled(arbeitet)
+        }
+    }
+
+    /// Die Rückfragen hängen am Knopf: iOS 26 zeigt sie als Sprechblase dort.
+    private var aktualisierenKnopf: some View {
+        Button { frage = true } label: {
+            HStack {
+                Label("Jetzt aktualisieren", systemImage: "arrow.down.circle").fontWeight(.semibold)
+                Spacer()
+                if arbeitet { ProgressView() }
+            }
+        }
+        .disabled(arbeitet)
+        .confirmationDialog("Jetzt aktualisieren?", isPresented: $frage, titleVisibility: .visible) {
+            Button("Jetzt aktualisieren") { Task { await aktualisieren(trotzdem: false) } }
+            Button("Abbrechen", role: .cancel) {}
+        } message: {
+            Text("Der Server startet dabei neu und ist kurz nicht erreichbar.")
+        }
+        .confirmationDialog("Es laufen Wiedergaben", isPresented: $trotzdemFrage, titleVisibility: .visible) {
+            Button("Trotzdem aktualisieren", role: .destructive) { Task { await aktualisieren(trotzdem: true) } }
+            Button("Lieber später", role: .cancel) {}
+        } message: {
+            Text("Beim Neustart brechen sie ab.")
         }
     }
 
