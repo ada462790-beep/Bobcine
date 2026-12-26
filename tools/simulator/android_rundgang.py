@@ -968,7 +968,7 @@ def rundgang_handy():
     # Hochkant festhalten: der Player dreht sonst ins Querformat.
     sh("settings put system accelerometer_rotation 0")
     sh("settings put system user_rotation 0")
-    teile = os.environ.get("TEILE", "").split(",") if os.environ.get("TEILE") else None
+    teile = os.environ.get("TEILE", "start,wunsch,verwaltung,groessen").split(",")
 
     def teil(name, f):
         if teile and name not in teile:
