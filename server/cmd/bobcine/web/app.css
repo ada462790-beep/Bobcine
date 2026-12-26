@@ -379,7 +379,7 @@ button.row:hover, .orow-link:focus-visible { background:rgba(255,255,255,.05) }
    wie bei jeder App auf dem iPhone. Die Seite bekommt dafür ihre ganze
    Breite zurück: vorher fraß die Symbolspalte ein Viertel davon, und
    Formulare und Dateilisten liefen rechts aus dem Bild. */
-@media (max-width: 600px) {
+@media (max-width: 600px), (max-height: 500px) and (pointer: coarse) {
   .sidebar { display:none }
   .lumen .page, .lumen:has(.sidebar) .page { left:0 !important }
   .nur-handy { display:block }
@@ -400,7 +400,8 @@ button.row:hover, .orow-link:focus-visible { background:rgba(255,255,255,.05) }
   .tab[aria-current=page] { color:var(--accent) }
   .tab[aria-current=page] .avatar { box-shadow:0 0 0 2px var(--accent) }
   .tab:active { background:var(--fill) }
-
+}
+@media (max-width: 600px) {
   .wrap { padding:0 16px calc(96px + env(safe-area-inset-bottom)) 16px }
   .wrap--flat { padding-top:calc(24px + env(safe-area-inset-top)) }
   .hero { margin:0 -16px; height:62vh; min-height:360px }
@@ -729,7 +730,7 @@ select option, select optgroup { background-color:#2c2c2e; color:#fff }
 html.hell select option, html.hell select optgroup,
 .lumen.light select option, .lumen.light select optgroup { background-color:#fff; color:#000 }
 .rueckfrage-knoepfe { display:flex; gap:10px; justify-content:flex-end; margin-top:20px; flex-wrap:wrap }
-.btn-pill--rot { background:var(--rot); color:#fff }
+.btn-pill--rot { background:#d70015; color:#fff } /* weiss darauf: 5.4 : 1, hell und dunkel */
 /* Konten: PIN zurücksetzen und Rechte rechts, gemeinsam umbrechend. */
 .konto-knoepfe { display:flex; gap:8px; align-items:center; flex-wrap:wrap; justify-content:flex-end; margin-left:auto; flex:none; max-width:100% }
 .btn-pill--stark { background:var(--label); color:var(--bg) }
@@ -943,14 +944,62 @@ a.aktion, a.aktion:hover, a.aktion:visited { color:var(--label) }
 .leer-aktion:has(.wunsch-aus-suche) { align-self:stretch }
 .wunsch-bild { flex:none; width:40px; height:60px; border-radius:6px; overflow:hidden; background:var(--fill) }
 .wunsch-bild img { width:100%; height:100%; object-fit:cover; display:block }
-.wunsch-bild--leer { background:var(--fill) }
+.wunsch-bild--leer { background:var(--fill); color:var(--label-3); display:flex; align-items:center; justify-content:center }
 .wunsch-titel { overflow-wrap:anywhere }
-.wunsch-rechts { display:flex; flex-direction:column; align-items:flex-end; gap:8px; flex:none }
-.wunsch-verweise { display:inline-flex; align-items:center; gap:12px; flex-wrap:wrap; margin-top:6px }
-.wunsch-rechts .wunsch-verweise { margin-top:0 }
+.wunsch-verweise { display:inline-flex; align-items:center; gap:14px; flex-wrap:wrap }
 .wunsch-link { color:var(--accent); font-size:.8125rem; font-weight:600; text-decoration:none }
 .wunsch-link:hover { text-decoration:underline }
-.wunsch-ansehen { height:28px; font-size:.8125rem }
+.wunsch-ansehen { height:32px; font-size:.8125rem; flex:none }
+/* Eine Zeile je Titel (wunschGruppeZeile): Die ganze Zeile ist der Knopf,
+   „Ansehen" und die Schnellwahl der Verwaltung stehen daneben. */
+.wunsch-gruppe { display:flex; align-items:center; gap:10px; padding-right:16px; position:relative }
+.wunsch-gruppe:not(:has(> .btn, > .wunsch-gruppe-knoepfe)) { padding-right:0 }
+.wunsch-gruppe:not(:has(> .btn, > .wunsch-gruppe-knoepfe)) .wunsch-gruppe-auf { padding-right:16px }
+.wunsch-gruppe + .wunsch-gruppe::before { content:""; position:absolute; top:0; left:68px; right:0; height:.5px; background:var(--hair) }
+.wunsch-gruppe-auf { flex:1; min-width:0; display:flex; align-items:center; gap:12px; padding:10px 0 10px 16px; min-height:80px; border:0; background:none;
+  color:var(--label); font:inherit; text-align:left; cursor:pointer; -webkit-tap-highlight-color:transparent }
+.wunsch-gruppe:has(.wunsch-gruppe-auf:hover) { background:var(--fill) }
+.wunsch-gruppe-auf:active { opacity:.7 }
+.wunsch-gruppe-auf:focus-visible { outline:3px solid var(--fokus); outline-offset:-3px; border-radius:14px }
+.wunsch-gruppe[aria-busy=true] { opacity:.6 }
+.wunsch-gruppe-text { flex:1; min-width:0; display:flex; flex-direction:column; gap:2px }
+.wunsch-gruppe .wunsch-titel { font-size:1rem; line-height:1.3; font-weight:600; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden }
+.wunsch-unter { font-size:.8125rem; line-height:1.35; color:var(--label-2); overflow-wrap:anywhere }
+.wunsch-umfang { color:var(--label) }
+.wunsch-anzahl { color:var(--label-2); white-space:nowrap }
+.wunsch-gruppe-rechts { flex:none; display:flex; align-items:center; gap:10px; max-width:40% }
+.wunsch-chev { color:var(--label-3); flex:none }
+.wunsch-stand.badge { border:0; height:auto; padding:3px 8px; border-radius:999px; font-size:.75rem; line-height:1.3; background:var(--fill-2); color:var(--label); text-align:center }
+.wunsch-stand--working.badge { background:var(--tint-blau); color:var(--text-blau) }
+.wunsch-stand--done.badge { background:var(--tint-gruen); color:var(--text-gruen) }
+.wunsch-stand--declined.badge { background:var(--tint-rot); color:var(--text-rot) }
+.wunsch-staende { display:flex; flex-wrap:wrap; gap:6px }
+.wunsch-gruppe-knoepfe { flex:none; display:flex; gap:8px }
+.wunsch-gruppe-knoepfe .btn-pill { height:32px; padding:0 12px; font-size:.8125rem }
+/* Das Fenster dahinter */
+.wunsch-kopf { display:flex; align-items:center; gap:14px }
+.wunsch-kopf .wunsch-bild { width:64px; height:96px; border-radius:9px }
+.wunsch-kopf-text { flex:1; min-width:0; display:flex; flex-direction:column; align-items:flex-start; gap:5px }
+.wunsch-alle-knoepfe { display:flex; flex-wrap:wrap; gap:8px; margin-top:16px }
+.wunsch-alle-knoepfe .btn-pill { height:36px; font-size:.875rem }
+.wunsch-einzeln { list-style:none; margin:16px 0 0; padding:0 }
+.wunsch-einzel { display:flex; align-items:center; gap:10px; min-height:52px; padding:6px 0 }
+.wunsch-einzel + .wunsch-einzel { box-shadow:inset 0 .5px 0 var(--hair) }
+.wunsch-einzel-text { flex:1; min-width:0; display:flex; flex-direction:column; gap:1px }
+.wunsch-einzel-name { font-size:.9375rem; font-weight:500 }
+.wunsch-wahl { flex:none; height:34px; font-size:.8125rem }
+.wunsch-weg { flex:none; background:transparent; color:var(--text-rot) }
+.wunsch-weg:hover { background:var(--tint-rot) }
+@media (pointer: coarse) {
+  .wunsch-ansehen, .wunsch-gruppe-knoepfe .btn-pill, .wunsch-alle-knoepfe .btn-pill, .wunsch-wahl { height:44px }
+  .wunsch-weg.btn-round { width:44px; height:44px }
+}
+@media (max-width: 760px) {
+  /* Schmales Fenster am Computer: die Schnellwahl unter die Zeile. */
+  .wunsch-gruppe:has(> .wunsch-gruppe-knoepfe) { flex-wrap:wrap; padding-bottom:12px }
+  .wunsch-gruppe:has(> .wunsch-gruppe-knoepfe) .wunsch-gruppe-auf { flex-basis:100%; padding-bottom:4px }
+  .wunsch-gruppe-knoepfe { padding-left:68px; flex-wrap:wrap }
+}
 @media (max-width: 600px) {
   .wunschfeld-knopf { padding:0 12px }
   .wv-marke { font-size:.6875rem; padding:2px 6px }
@@ -960,13 +1009,6 @@ a.aktion, a.aktion:hover, a.aktion:visited { color:var(--label) }
 /* Deckend: darunter stehender Text soll nicht durch die Vorschläge scheinen. */
 .lumen .wunschfeld-liste.popover { background:rgb(34,34,38)!important }
 .lumen.light .wunschfeld-liste.popover { background:rgb(252,252,253)!important }
-@media (max-width: 600px) {
-  .wunsch-zeile > div:last-child:not(.wunsch-rechts) { width:100%; justify-content:flex-end }
-  /* Stand und Knöpfe am Handy in einer Zeile unter dem Titel — vorher
-     standen IMDb und Löschen übereinander, die Karte wurde doppelt so hoch. */
-  .wunsch-rechts { flex-direction:row; flex-wrap:wrap; align-items:center; justify-content:flex-end; flex-basis:100% }
-}
-
 /* ---- Suche: das Feld bleibt stehen, nur die Treffer wechseln ----------- */
 .sfield [hidden] { display:none }
 .suchtreffer { transition:opacity .18s }
@@ -1312,17 +1354,6 @@ dialog.fenster.blatt { width:min(520px, calc(100vw - 32px)) }
     padding-bottom:env(safe-area-inset-bottom) }
 }
 
-/* Wunschkarte: „Löschen" rechts unter dem Stand, nicht in eigener Zeile. */
-.wunsch-zeile { align-items:flex-start }
-.wunsch-rechts .btn-pill, .wunsch-aktionen .btn-pill { height:32px; font-size:.8125rem; flex:none }
-.wunsch-aktionen { display:flex; gap:8px; flex-wrap:wrap; justify-content:flex-end; flex:none; align-self:center }
-/* Verwaltung › Wünsche: „Löschen" so hoch wie „Annehmen" und „Ablehnen"
-   daneben (vorher 36 statt 30 px und darum tiefer). */
-.wunsch-verwaltung-knoepfe { display:flex; gap:8px; flex:none; flex-wrap:wrap }
-.wunsch-verwaltung-knoepfe .btn-pill { height:30px; font-size:.8125rem; flex:none }
-@media (pointer: coarse) { .wunsch-verwaltung-knoepfe .btn-pill { height:44px } }
-@media (pointer: coarse) { .wunsch-rechts .btn-pill, .wunsch-aktionen .btn-pill { height:44px } }
-
 /* Profilseite: der Name bricht nicht in grosser Schrift neben
    „Abmelden" um — er wird gekürzt (ganz im Tooltip) und am Handy kleiner. */
 .profil-kopf { display:flex; align-items:center; gap:18px }
@@ -1666,3 +1697,142 @@ img.bild-kaputt { opacity:0 }
 .hk-umgebung { margin:0; padding:10px 12px; border-radius:10px; background:var(--fill); white-space:pre-wrap; overflow-wrap:anywhere;
   font-size:.75rem; line-height:1.5; user-select:all }
 .hk-fenster { width:min(520px, calc(100vw - 32px)) }
+
+/* ======================================================================
+   Handy, zweite Durchsicht (v0.1.71)
+   ====================================================================== */
+
+/* Suche ohne Eingabe: „Zuletzt gesucht" und „Empfohlen". Breit stehen sie
+   nebeneinander, sonst untereinander. */
+.such-leer { display:grid; gap:34px; max-width:760px }
+.such-teil { min-width:0 }
+.such-kopf { display:flex; align-items:center; justify-content:space-between; gap:12px; min-height:32px; margin-bottom:8px }
+.such-kopf .t-title3 { margin:0 }
+.such-alleweg { min-height:32px; font-size:.875rem }
+.such-liste, .empf-liste { list-style:none; margin:0; padding:0 }
+.such-zeile { display:flex; align-items:center; gap:4px; border-radius:12px }
+.such-zeile:hover { background:var(--fill) }
+.such-nochmal { flex:1; min-width:0; display:flex; align-items:center; gap:14px; min-height:46px; padding:0 10px; border:0; background:none; border-radius:12px;
+  color:var(--label); font:inherit; font-size:1rem; text-align:left; cursor:pointer }
+.such-nochmal svg { flex:none; color:var(--label-2) }
+.such-nochmal span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+.such-weg.btn-round { background:transparent; color:var(--label-2); flex:none }
+.such-weg:hover { background:var(--fill-2); color:var(--label) }
+.empf-zeile { display:flex; align-items:center; gap:10px; border-radius:12px; padding-right:4px }
+.empf-zeile:hover { background:var(--fill) }
+.empf-auf { flex:1; min-width:0; display:flex; align-items:center; gap:14px; padding:6px; border:0; background:none; border-radius:12px; color:var(--label);
+  font:inherit; text-align:left; cursor:pointer }
+.empf-bild { position:relative; flex:none; width:128px; aspect-ratio:16/9; border-radius:8px; overflow:hidden; background:var(--fill) }
+.empf-text { flex:1; min-width:0; display:flex; flex-direction:column; gap:3px }
+.empf-titel { font-size:.9375rem; font-weight:600; line-height:1.3; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; overflow-wrap:anywhere }
+.empf-unter { font-size:.8125rem; color:var(--label-2) }
+.empf-play.btn-round { flex:none; width:40px; height:40px; background:var(--fill-2); color:var(--label) }
+.empf-play:hover { background:var(--label); color:var(--bg) }
+.such-nochmal:focus-visible, .empf-auf:focus-visible { outline:3px solid var(--fokus); outline-offset:-1px }
+.such-fuss { display:flex; flex-direction:column; align-items:flex-start; gap:14px; margin-top:30px; max-width:760px }
+.such-fuss .hint { margin:0 }
+@media (pointer: coarse) { .such-weg.btn-round, .empf-play.btn-round { width:44px; height:44px } .such-alleweg { min-height:44px } }
+@media (min-width: 1100px) {
+  .such-leer--zwei { grid-template-columns:minmax(260px, 1fr) minmax(0, 1.7fr); gap:48px; max-width:1100px }
+}
+
+/* „Ich" am Handy: kleine Reihen */
+.ich-handy .link-zeile { min-height:52px }
+.ich-schiene { margin:0 0 26px }
+.ich-schiene-kopf { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:6px }
+.ich-schiene-kopf .t-title3 { margin:0; font-size:1.125rem }
+.ich-alle { display:inline-flex; align-items:center; gap:3px; min-height:44px; padding:0 0 0 12px; color:var(--accent); font-size:.9375rem; font-weight:600; text-decoration:none }
+.ich-hinweis { margin:2px 0 0 }
+.lumen .rail--klein .weiter-aus, .lumen .rail--klein .widecard-info, .rail--klein .abzeichen { display:none }
+
+/* Die Ränder des Handys: hoch 16 Punkt, quer neben der Kerbe mehr. */
+@media (max-width: 600px), (max-height: 500px) and (pointer: coarse) {
+  .lumen, .lumen:has(.sidebar) { --verschub:0px; --rand-l:max(16px, env(safe-area-inset-left)); --rand-r:max(16px, env(safe-area-inset-right)) }
+  .wrap { padding-left:var(--rand-l); padding-right:var(--rand-r); transition:none }
+  .hero { margin-left:calc(-1 * var(--rand-l)); margin-right:calc(-1 * var(--rand-r)); transition:none }
+  .hero-text { left:var(--rand-l); right:var(--rand-r); transition:none }
+  .hero--detail > .hero-text { left:auto !important; right:auto; padding-left:var(--rand-l); padding-right:var(--rand-r) }
+  .hero > [data-back], .hero > [data-heldzurueck] { left:var(--rand-l) !important }
+
+  /* Reihen laufen bis an den Bildschirmrand, der erste Titel steht am
+     Rand der Seite; etwas dichter, der Titel in einer Zeile. */
+  .rail { gap:10px; margin-left:calc(-1 * var(--rand-l)); margin-right:calc(-1 * var(--rand-r));
+    padding-left:var(--rand-l); padding-right:var(--rand-r); scroll-padding-left:var(--rand-l) }
+  .rail .karte-titel.clamp-2 { -webkit-line-clamp:1; margin-top:7px; font-size:.875rem }
+  .rail .t-sub { font-size:.8125rem }
+  .rail .poster { width:124px }
+  .rail .thumb--poster { width:124px !important; height:186px !important; border-radius:10px !important }
+  .sec { margin-top:26px }
+  .sec > h2 { margin-bottom:8px }
+  .rail--klein .poster { width:100px }
+  .rail--klein .t-sub { font-size:.75rem; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; display:block }
+  /* Auf den kleineren Karten zwei kleine Kreise; die Greiffläche bleibt 44 Punkt. */
+  .lumen .rail :is(.weiter-aus, .widecard-info).glass { background:none; -webkit-backdrop-filter:none; backdrop-filter:none; box-shadow:none; color:#fff }
+  .lumen .rail :is(.weiter-aus, .widecard-info).glass::before { display:none }
+  .lumen .rail :is(.weiter-aus, .widecard-info) svg { box-sizing:content-box; padding:6px; border-radius:50%; background:rgba(12,12,16,.62) }
+  .rail .weiter-aus { left:0 !important; top:0 !important } .rail .widecard-info { right:0 !important; top:0 !important }
+  .rail--klein .thumb--poster { width:100px !important; height:150px !important; border-radius:8px !important }
+
+  .wrap--flat > h1.t-large { margin:0 0 6px }
+
+  /* Startseite: das Bild bis an alle Ränder, darüber nur ein schlanker
+     Kopf. Text: Titel (höchstens zwei Zeilen), eine Zeile Angaben, zwei
+     Knöpfe — die Beschreibung steht auf der Titelseite. */
+  .wrap--start .hero:not(.hero--ohnebild) { height:calc(58vh + var(--held-mehr, 0px)); height:calc(58svh + var(--held-mehr, 0px)); min-height:340px }
+  .wrap--start .hero-text { bottom:calc(22px + var(--held-mehr, 0px)) }
+  .wrap--start .hero-text > p, .wrap--start .hero-quelle { display:none }
+  .wrap--start .hero-text h2.t-hero { margin:0 }
+  .wrap--start .hero-text h2.t-hero:not(.hero-logo) { -webkit-line-clamp:2 }
+  .lumen.light .wrap--start { --held-mehr:50px }
+  .lumen.light .wrap--start .hero:not(.hero--ohnebild) { height:calc(58vh + var(--held-mehr)); height:calc(58svh + var(--held-mehr)) }
+  .lumen.light .wrap--start .hero:not(.hero--ohnebild) > .hero-text { bottom:calc(22px + var(--held-mehr)) }
+  /* Oben etwas dunkler, damit Uhrzeit, Zeichen und Knöpfe lesbar sind. */
+  .wrap--start .hero:not(.hero--ohnebild)::after { content:""; position:absolute; inset:0 0 auto; height:calc(84px + env(safe-area-inset-top)); pointer-events:none;
+    background:linear-gradient(180deg, rgba(5,5,7,.55), rgba(5,5,7,0)) }
+  .start-kopf.nur-handy { position:fixed; z-index:15; left:0; right:0; top:0; display:flex; align-items:center; justify-content:space-between;
+    height:calc(52px + env(safe-area-inset-top)); padding:env(safe-area-inset-top) calc(var(--rand-r) - 10px) 0 var(--rand-l); box-sizing:border-box;
+    color:#fff; pointer-events:none; transition:background .25s var(--ease) }
+  .start-kopf .start-knopf { pointer-events:auto }
+  .start-kopf--voll { background:rgba(10,10,13,.82); -webkit-backdrop-filter:blur(24px) saturate(150%); backdrop-filter:blur(24px) saturate(150%) }
+  .lumen.light .start-kopf--voll { background:rgba(248,248,250,.86); color:#1d1d1f }
+  .start-zeichen { display:block; border-radius:8px }
+  .start-knoepfe { display:flex; gap:4px }
+  .start-knopf.btn-round { position:relative; background:transparent; color:inherit }
+  .start-knopf svg { filter:drop-shadow(0 1px 3px rgba(0,0,0,.45)) }
+  .start-kopf--voll .start-knopf svg { filter:none }
+  .start-punkt.punkt { position:absolute; top:3px; right:0; margin:0 }
+  .wrap--start > .bz-band { margin:calc(64px + env(safe-area-inset-top)) 0 14px !important }
+}
+@media (prefers-reduced-motion:reduce) { .start-kopf.nur-handy { transition:none } }
+/* Kleine Handys: der Titel darf nicht über den Bildrand wachsen. */
+@media (max-width: 360px) { .empf-bild { width:100px } .wrap--start .hero-text h2.t-hero { font-size:1.625rem } .wrap--start .hero-text .btn { padding-inline:16px } }
+
+/* Handy quer: Seitenleiste und breite Ränder frassen dort das halbe Bild.
+   Jetzt wie hochkant — Leiste unten (flacher, Wort neben dem Symbol), das
+   Bild bis an die Kanten, darunter schaut die erste Reihe hervor. */
+@media (max-height: 500px) and (pointer: coarse) and (min-width: 601px) {
+  .wrap { padding-bottom:calc(76px + env(safe-area-inset-bottom)) }
+  .wrap--flat { padding-top:calc(18px + env(safe-area-inset-top)) }
+  .tabbar { height:46px; border-radius:18px; left:max(10px, env(safe-area-inset-left)); right:max(10px, env(safe-area-inset-right));
+    bottom:max(8px, calc(env(safe-area-inset-bottom) - 8px)) }
+  .tab { flex-direction:row; gap:8px; font-size:.8125rem }
+  .tab .punkt--tab { right:auto; left:calc(50% - 14px) }
+  .wrap--start .hero:not(.hero--ohnebild), .lumen.light .wrap--start .hero:not(.hero--ohnebild) { min-height:210px;
+    height:calc(62vh + var(--held-mehr, 0px)); height:calc(62svh + var(--held-mehr, 0px)) }
+  .wrap--start .hero-text { max-width:min(560px, 62%) }
+  .wrap--start .hero-text h2.t-hero { font-size:1.75rem }
+  .lumen.light .wrap--start { --held-mehr:30px }
+  /* Titelseite: Das Bild wächst mit dem Text, der unter dem Zurück-Knopf
+     beginnt (wie hochkant). */
+  .hero--detail, .lumen.light .hero--detail:not(.hero--ohnebild) { height:auto; min-height:min(320px, 82vh); display:flex; flex-direction:column; justify-content:flex-end }
+  .hero--detail > .hero-text, .lumen.light .hero--detail:not(.hero--ohnebild) > .hero-text { position:relative; bottom:auto !important; max-width:none;
+    padding-top:calc(72px + env(safe-area-inset-top)); padding-bottom:20px }
+  .lumen.light .hero--detail:not(.hero--ohnebild) > .hero-text { padding-bottom:70px }
+  .hero--detail h1.t-hero { font-size:2rem }
+  .ich-einst { display:none }
+  .t-large { font-size:1.75rem; line-height:2.1rem }
+  dialog.fenster .fenster-fuss { padding-block:10px 12px; margin-top:12px }
+  .grid { grid-template-columns:repeat(auto-fill, minmax(128px, 1fr)); gap:20px 12px }
+  .grid .poster { width:auto }
+  .grid .thumb--poster { width:100% !important; height:auto !important; aspect-ratio:2/3 }
+}

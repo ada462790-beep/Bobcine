@@ -46,7 +46,13 @@ BREITEN = {"desktop": dict(width=1440, height=900), "laptop": dict(width=1280, h
            "handy": dict(width=390, height=844, touch=True),
            # Ein schmales Fenster am Computer (Windows-App halb so breit):
            # mit Maus, also mit Verwaltung.
-           "schmal": dict(width=720, height=860), "tablet": dict(width=820, height=1180, touch=True)}
+           "schmal": dict(width=720, height=860), "tablet": dict(width=820, height=1180, touch=True),
+           # Handy quer mit Kerbe: Die Ränder links, rechts und unten kommen
+           # wie auf dem iPhone über env(safe-area-inset-…).
+           "handy-quer": dict(width=844, height=390, touch=True, rand=dict(left=47, right=47, bottom=21)),
+           "handy-kerbe": dict(width=402, height=874, touch=True, rand=dict(top=59, bottom=34)),
+           "handy-klein": dict(width=320, height=568, touch=True),
+           "tablet-quer": dict(width=1180, height=820, touch=True)}
 
 def gewuenscht(name):
     """--nur: Gilt die Seite? Mehrere Muster mit Komma, eines muss passen."""
@@ -95,7 +101,8 @@ SERIEN = {  # id: (titel, jahr, staffeln, folgen je staffel, genres)
     502: ("Kommissar Huber ermittelt in der Innerschweiz", 2019, 1, 3, ["Krimi"]),
 }
 # Nur bei TMDb, nicht in der Mediathek: für Wünsche und die Personenseite.
-FREMD_FILME = {301: ("Gletscherblut", 2010), 302: ("Die stille Stunde", 2017), 303: ("Zwischen den Gipfeln", 2024)}
+FREMD_FILME = {301: ("Gletscherblut", 2010), 302: ("Die stille Stunde", 2017), 303: ("Zwischen den Gipfeln", 2024),
+               304: ("Wintersonne", 2022)}
 LOKAL_FILME = [101, 102, 103, 104, 105, 106, 107, 201, 202]
 # Bergwacht: Staffel 1 ganz, Staffel 2 lückenhaft, Staffel 3 fehlt.
 LOKAL_FOLGEN = {501: {1: [1, 2, 3, 4, 5, 6], 2: [1, 2, 4]}, 502: {1: [1, 2, 3]}}
@@ -370,9 +377,9 @@ class Bobcine:
                 print("Profil %s nicht angelegt: %s" % (name, e))
         # Weiterschauen, Merkliste, ein Wunsch.
         filme_ = {f["title"]: f for f in self.liste("/items?kind=movie&limit=200")}
-        for titel, ms in (("Sonne über Zürich", 12000), ("Föhnsturm", 20000)):
+        for titel, ms in (("Sonne über Zürich", 1200000), ("Föhnsturm", 2900000)):
             if titel in filme_:
-                self.anfrage("POST", "/items/%s/progress" % filme_[titel]["id"], {"positionMs": ms, "durationMs": 30000})
+                self.anfrage("POST", "/items/%s/progress" % filme_[titel]["id"], {"positionMs": ms, "durationMs": 6000000})
         for titel in ("Alpenglühen", "Die Brücke am Fluss"):
             if titel in filme_:
                 self.anfrage("PUT", "/watchlist/%s" % filme_[titel]["id"])
@@ -380,11 +387,50 @@ class Bobcine:
             self.anfrage("POST", "/wishes", {"title": "Gletscherblut", "year": 2010, "tmdbId": 301, "art": "movie"})
         except Exception as e:
             print("Wunsch nicht angelegt:", e)
+        self.viele_wuensche(daten)
         return self
+
+    def viele_wuensche(self, daten):
+        """Wie auf einem echten Server: Hunderte einzelne Wünsche für wenige
+        Titel — eine Serie Folge um Folge, dazu alte Wünsche ohne Kennung.
+        Direkt in die Datenbank: Über die Schnittstelle bräuchte es dafür
+        die Serien in der Mediathek."""
+        konten = {a["name"]: a["id"] for a in self.anfrage("GET", "/admin/accounts")}
+        alex, mia = konten.get("Alex"), konten.get("Mia")
+        if not alex or not mia:
+            return
+        tag = int(time.time()) // 86400 * 86400
+        zeilen = []
+        def dazu(konto, titel, jahr, art=None, tmdb=None, staffel=None, folge=None, stand="open", tage=0, poster=None):
+            zeilen.append(("bild%04d" % len(zeilen), konto, titel, jahr, stand, tag - tage * 86400, tag - tage * 86400, art, tmdb, staffel, folge, poster))
+        for f in (3, 5, 6):
+            dazu(alex, "Bergwacht", 2015, "series", "501", 2, f, tage=1, poster="/poster501.jpg")
+        lang = "Das ausserordentlich lange und abenteuerliche Leben des Herrn Bartholomäus Grünspan"
+        for f in list(range(4, 25)) + [27, 29]:
+            dazu(mia, "Hafen der verlorenen Schiffe", 2011, "series", "601", 1, f, tage=2, poster="/poster601.jpg")
+        for f in range(1, 10):
+            dazu(mia, "Hafen der verlorenen Schiffe", 2011, "series", "601", 2, f, tage=2, stand="working" if f < 3 else "open", poster="/poster601.jpg")
+        for s in (2, 3):
+            dazu(mia, lang, 2019, "series", "602", s, None, tage=3)
+        dazu(mia, "Die stille Stunde", 2017, "movie", "302", tage=4, poster="/poster302.jpg")
+        dazu(mia, "die Stille stunde", 2017, tage=5)
+        dazu(alex, "Zwischen den Gipfeln", 2024, "movie", "303", tage=6, stand="done", poster="/poster303.jpg")
+        dazu(mia, "Zwischen den Gipfeln", 2024, "movie", "303", tage=6, stand="done", poster="/poster303.jpg")
+        dazu(mia, "Der letzte Zug", None, tage=7, stand="declined")
+        for i in range(60):
+            dazu(mia, "Wunschtitel Nummer %d" % (i + 1), 1960 + i, "movie", str(7000 + i), tage=8 + i)
+        import sqlite3
+        db = sqlite3.connect(max((os.path.join(daten, n) for n in os.listdir(daten) if n.endswith(".db")), key=os.path.getsize), timeout=20)
+        with db:
+            db.executemany("INSERT INTO wish (id, account_id, title, year, state, created_at, updated_at, art, tmdb_id, staffel, folge, poster) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)", zeilen)
+        db.close()
 
 # ------------------------------------------------------------- Fotos
 bericht = {}
-fehler_konsole = []
+falsch = []  # Schritte, die nicht dort ankamen, wo sie sollten
+def merke_fehler(text):
+    print("  FALSCH:", text)
+    falsch.append(text)
 
 def main():
     from playwright.sync_api import sync_playwright
@@ -406,6 +452,8 @@ def main():
             if ARG.zufall:
                 ctx.add_init_script("Math.random = () => %f" % float(ARG.zufall))
             pg = ctx.new_page()
+            if vp.get("rand"):
+                ctx.new_cdp_session(pg).send("Emulation.setSafeAreaInsetsOverride", {"insets": vp["rand"]})
             aktuell = {"name": ""}
             def merken(art, text):
                 eintrag = bericht.setdefault("%s-%s" % (breite, aktuell["name"]), {"konsole": [], "anfragen": []})
@@ -432,7 +480,9 @@ def main():
             print("  %s: Fokus unsichtbar: %s" % (k, f))
         for f in v.get("barrieren", []):
             print("  %s: %s (%s) %s" % (k, f["regel"], f["gewicht"], "; ".join(x[0] for x in f["stellen"])[:240]))
-    return 1 if schlecht else 0
+    for x in falsch:
+        print("  FALSCH: " + x)
+    return 1 if schlecht or falsch else 0
 
 def ruhig(pg, ms=500):
     try: pg.wait_for_load_state("networkidle", timeout=5000)
@@ -526,9 +576,19 @@ def fotos(pg, b, breite, touch, ids, serien, aktuell):
         aktuell["name"] = name
         foto(pg, breite, name, aktuell, unten)
     def zu(name, adresse, unten=True):
+        if not gewuenscht(name): return
         aktuell["name"] = name
         seite(pg, b, adresse)
         foto(pg, breite, name, aktuell, unten)
+
+    def erwartet_seite(text):
+        """Zeigt die Seite wirklich, was sie soll? Ein Bild von der falschen
+        Seite beweist nichts — darum die Überschrift prüfen."""
+        h1 = (pg.locator("main h1").first.text_content() or "").strip() if pg.locator("main h1").count() else ""
+        if text.lower() not in h1.lower():
+            merke_fehler("%s-%s: Überschrift „%s“ statt „%s“" % (breite, aktuell["name"], h1, text))
+            return False
+        return True
 
     aktuell["name"] = "profile"
     pg.goto(b.url)
@@ -574,15 +634,16 @@ def fotos(pg, b, breite, touch, ids, serien, aktuell):
     if reihe: zu("filmreihe", "#/filmreihe/" + reihe[0])
     zu("suche-leer", "#/suche")
     zu("suche", "#/suche?q=" + urllib.parse.quote("ring"))
+    suche_und_wuensche(pg, b, schuss, aktuell, erwartet_seite)
     zu("suche-ohne-treffer", "#/suche?q=" + urllib.parse.quote("xyzzy"))
     zu("person", "#/person/" + urllib.parse.quote("Anna Keller"))
     pg.wait_for_timeout(1500)
     schuss("person-weitere")
-    zu("merkliste", "#/merkliste")
-    zu("favoriten", "#/favoriten")
-    zu("wuensche", "#/wuensche")
-    zu("neuigkeiten", "#/neuigkeiten")
-    zu("ich", "#/ich")
+    zu("merkliste", "#/merkliste"); gewuenscht("merkliste") and erwartet_seite("Merkliste")
+    zu("favoriten", "#/favoriten"); gewuenscht("favoriten") and erwartet_seite("Favoriten")
+    zu("wuensche", "#/wuensche"); gewuenscht("wuensche") and erwartet_seite("Wünsche")
+    zu("neuigkeiten", "#/neuigkeiten"); gewuenscht("neuigkeiten") and erwartet_seite("Neuigkeiten")
+    zu("ich", "#/ich"); gewuenscht("ich") and erwartet_seite("Alex")
     # Am Handy sind die Einstellungen eigene Seiten (data-einstteil).
     teile = pg.evaluate("() => [...document.querySelectorAll('[data-einstteil]')].map(k => k.dataset.einstteil)")
     for teil in teile:
@@ -606,6 +667,7 @@ def fotos(pg, b, breite, touch, ids, serien, aktuell):
         if touch and name != "verwaltung":
             continue
         zu(name, "#/" + adr)
+        if name == "v-wuensche" and gewuenscht(name): erwartet_seite("Wünsche")
     if not touch:
         aussenwege(pg, schuss)
     # Player: Bedienelemente, Untertitel- und Tonmenü.
@@ -702,7 +764,9 @@ def fotos(pg, b, breite, touch, ids, serien, aktuell):
             break
         seite(pg, b, "#/merkliste"); ruhig(pg, 100)
         seite(pg, b, "#/ich"); ruhig(pg, 200)
-        pg.locator("[data-einstteil='%s']" % teil).first.click(); pg.wait_for_timeout(400)
+        zeile = pg.locator("[data-einstteil='%s']" % teil).first
+        if zeile.count() and zeile.is_visible():
+            zeile.click(); pg.wait_for_timeout(400)
     if k.count() and k.is_visible() and (gewuenscht("konto-loeschen") or gewuenscht("konto-loeschen-fehler")):
         k.scroll_into_view_if_needed(); k.click(); pg.wait_for_timeout(400)
         schuss("konto-loeschen", unten=False)
@@ -712,6 +776,73 @@ def fotos(pg, b, breite, touch, ids, serien, aktuell):
         pg.press("dialog input[name=code]", "Enter"); pg.wait_for_timeout(600)
         schuss("konto-loeschen-fehler", unten=False)
         pg.keyboard.press("Escape"); pg.wait_for_timeout(300)
+
+def suche_und_wuensche(pg, b, schuss, aktuell, erwartet_seite):
+    """„Zuletzt gesucht" mit Einträgen; dann der ganze Weg eines Wunschs:
+    tippen → Vorschlag → gewünscht → steht unter „Meine Wünsche" → löschen.
+    Dazu die Fenster einer Gruppe (eigene, fremde, Verwaltung)."""
+    if gewuenscht("suche-verlauf"):
+        aktuell["name"] = "suche-verlauf"
+        seite(pg, b, "#/suche?q=ring"); ruhig(pg, 200)
+        erwartet_seite("Suchen")
+        # Ein Treffer geöffnet zählt, ebenso die Suchtaste; Tippen allein nicht.
+        pg.locator("#suchtreffer [data-go=detail]").first.click(); ruhig(pg, 200)
+        seite(pg, b, "#/suche"); ruhig(pg, 200)
+        for text in ("Komödie 2019", "Anna Keller", "Ein ausserordentlich langer Suchtext, der in keine Zeile passt"):
+            pg.fill("#q", text); pg.press("#q", "Enter"); pg.wait_for_timeout(350)
+        pg.fill("#q", "nur getippt"); pg.wait_for_timeout(400)
+        pg.fill("#q", ""); ruhig(pg, 300)
+        da = pg.evaluate("() => [...document.querySelectorAll('[data-suchnochmal]')].map(x => x.dataset.suchnochmal)")
+        if len(da) != 4 or da[-1] != "ring" or "nur getippt" in da:
+            merke_fehler("Zuletzt gesucht: %s" % da)
+        schuss("suche-verlauf")
+        pg.locator("[data-suchweg]").first.click()
+        if pg.locator("[data-suchweg]").count() != 3:
+            merke_fehler("× entfernt keine Suche")
+        pg.locator("[data-suchalleweg]").click()
+        if pg.locator("[data-suchnochmal]").count():
+            merke_fehler("„Verlauf löschen“ lässt Suchen stehen")
+    if gewuenscht("wunsch-weg"):
+        aktuell["name"] = "wunsch-weg"
+        seite(pg, b, "#/wuensche"); ruhig(pg, 200)
+        erwartet_seite("Wünsche")
+        # Erst ein neuer Wunsch, dann einer, den jemand anders schon hat
+        # (man schliesst sich an — auch der gehört unter „Meine Wünsche").
+        for tippen, titel, name in (("Winters", "Wintersonne", "wunsch-weg"), ("Die stille", "tille", "wunsch-weg-dabei")):
+            aktuell["name"] = name
+            meine = "[data-wunschgruppe^='meine|']:has-text('%s')" % titel
+            pg.locator("#wishform input").click()
+            pg.keyboard.type(tippen, delay=20)
+            pg.wait_for_selector("#wishform [data-wv='0']", timeout=8000); ruhig(pg, 200)
+            schuss(name + "-vorschlag", unten=False)
+            pg.locator("#wishform [data-wv='0']").click()
+            try:
+                pg.wait_for_selector(meine, timeout=8000)
+            except Exception:
+                merke_fehler("%s steht nicht unter „Meine Wünsche“" % titel)
+                continue
+            schuss(name + "-gewuenscht", unten=False)
+            pg.locator(meine).first.click()
+            pg.wait_for_selector("dialog.wunsch-fenster"); schuss(name + "-fenster", unten=False)
+            pg.locator("dialog.wunsch-fenster [data-wunsch-weg]").first.click()
+            pg.wait_for_selector("dialog.rueckfrage"); schuss(name + "-rueckfrage", unten=False)
+            pg.locator("dialog.rueckfrage button").last.click()
+            pg.wait_for_timeout(1500)
+            if pg.locator(meine).count():
+                merke_fehler("der gelöschte Wunsch „%s“ steht noch da" % titel)
+            while pg.locator("dialog[open]").count():
+                pg.keyboard.press("Escape"); pg.wait_for_timeout(200)
+    if gewuenscht("wunsch-gruppe"):
+        for teil, adresse, name in (("meine", "#/wuensche", "wunsch-gruppe-meine"), ("alle", "#/wuensche", "wunsch-gruppe-alle"),
+                                    ("verwaltung", "#/verwaltung/wuensche", "wunsch-gruppe-verwaltung")):
+            aktuell["name"] = name
+            seite(pg, b, adresse); ruhig(pg, 300)
+            k = pg.locator("[data-wunschgruppe^='%s|']:has-text('%s')" % (teil, "Bergwacht" if teil == "meine" else "Hafen")).first
+            if not k.count():
+                continue  # Verwaltung am Handy: gibt es nicht
+            k.click(); pg.wait_for_selector("dialog.wunsch-fenster")
+            schuss(name, unten=False)
+            pg.keyboard.press("Escape"); pg.wait_for_timeout(300)
 
 # Die Wege von aussen in der Verwaltung, in allen Zuständen: nichts
 # eingerichtet, Vermittler verbunden und getrennt, eigene Adresse gesehen,

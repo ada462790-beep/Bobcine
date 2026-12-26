@@ -57,10 +57,16 @@
   "other": "Convert all {n} files to MKV?"
  },
  "Alle {format} umwandeln ({n})": "Convert all {format} ({n})",
+ "Alle {n} löschen": "Delete all {n}",
  "Alle {n} {format}-Dateien in MKV umwandeln?": {
   "one": "Convert {n} {format} file to MKV?",
   "other": "Convert all {n} {format} files to MKV?"
  },
+ "Alle: {titel}": "All: {titel}",
+ "Alles nicht mehr wünschen": "Withdraw from all",
+ "Doppelte zusammenführen": "Merge duplicates",
+ "Du hast dir noch nichts gewünscht.": "You haven’t requested anything yet.",
+ "Du kannst auch „Komödie 2019“, „Filme mit Tom Hanks“ oder „Thriller 80er“ eingeben.": "You can also type “comedy 2019”, “movies with Tom Hanks” or “thriller 80s”.",
  "Eine Datei nach der anderen, im Hintergrund und mit niedriger Priorität. Jede MKV ersetzt ihre Original-Datei in der Mediathek. Andere Formate bleiben, wie sie sind.": "One file after another, in the background at low priority. Each MKV replaces its original file in the library. Other formats stay as they are.",
  "Alles": "All",
  "Alles mit {name}": "Everything with {name}",
@@ -410,6 +416,7 @@
  "Einstellungen": "Settings",
  "Einstellungen → API": "Settings → API",
  "Eintragen": "Enter",
+ "Empfohlen": "Recommended",
  "Endgültig entfernen": "Remove for Good",
  "Endgültig entfernt": "Removed for good",
  "Endung, die Bobcine nicht abspielt": "File type Bobcine doesn’t play",
@@ -433,10 +440,21 @@
  "Extra": "Extra",
  "Extras · {n}": "Extras · {n}",
  "Extras-Ordner": "Extras folder",
+ "Fehlt dir ein Film oder eine Serie? Wünsch sie dir.": "Missing a movie or a show? Request it.",
+ "Ganzer Titel": "Whole title",
  "In die Zwischenablage kopiert": "Copied to the clipboard",
+ "Meine Wünsche": "My Requests",
+ "Neuigkeiten, {n} ungelesen": "What’s New, {n} unread",
  "Pfad kopiert": "Path copied",
  "Server-Kennung kopieren": "Copy server ID",
  "Server-Kennung kopiert": "Server ID copied",
+ "Staffel {n}, Folge {folge}": "Season {n}, episode {folge}",
+ "Staffel {n}, Folgen {liste}": "Season {n}, episodes {liste}",
+ "Stand von „{titel}“": "Status of “{titel}”",
+ "S{n} ganz": "S{n} complete",
+ "S{n}: {liste}": "S{n}: {liste}",
+ "Von allen": "From Everyone",
+ "Zuletzt gesucht": "Recent Searches",
  "fehlgeschlagen, später behoben": "failed, fixed later",
  "FFmpeg brauchte zu lange.": "FFmpeg took too long.",
  "FFmpeg erkennt darin auch beim zweiten, gründlicheren Versuch kein Video (abgebrochener Download, beschädigte Datei). Sie wird nicht angeboten. „Trotzdem anspielen“ zeigt, was sich davon noch lesen lässt.": "Even on a second, more thorough attempt FFmpeg finds no video in it (incomplete download, damaged file). It isn’t offered for playback. “Play Anyway” shows what can still be read.",
@@ -1266,7 +1284,6 @@
  "Was der letzte Durchlauf jeder Bibliothek mit Absicht ausgelassen hat. Die Liste gilt bis zum nächsten Durchlauf oder Neustart.": "What the last scan of each library skipped on purpose. The list lasts until the next scan or restart.",
  "Was dir besonders gefallen hat · alle in diesem Profil sehen das": "What you especially liked · everyone using this profile can see this",
  "Was dir besonders gefallen hat · nur du siehst das": "What you especially liked · only you can see this",
- "Was du dir gewünscht hast, und wie es steht": "What you’ve requested, and where it stands",
  "Was du fertig geschaut hast, zuletzt Beendetes zuerst — Serien, sobald alle Folgen gesehen sind.": "What you finished watching, most recent first — series once all episodes are watched.",
  "Was du fertig schaust, steht hier — nur für dich.": "What you finish watching shows up here — just for you.",
  "Was du änderst, wird gesperrt: „Metadaten neu laden“ und NFO-Dateien überschreiben es nicht mehr. Ein Klick auf das Schloss hebt die Sperre wieder auf.": "Whatever you change gets locked: “Refresh Metadata” and NFO files won’t overwrite it. Click the lock to unlock it again.",
@@ -1404,7 +1421,6 @@
  "angestossen": "started",
  "ansehen": "view",
  "ansehen und wünschen": "view and request",
- "auch: {namen}": "also: {namen}",
  "auf": "on",
  "auf Knopfdruck": "on demand",
  "auf der Startseite": "on the Home screen",
@@ -1433,7 +1449,6 @@
  "für Datenbank und Bilder": "for database and images",
  "für Geräte, die eine Datei nicht direkt abspielen": "for devices that cannot play a file directly",
  "für Hörgeschädigte": "SDH",
- "für später gemerkt": "saved for later",
  "für {name}": "for {name}",
  "geboren {tag}": "born {tag}",
  "geboren {tag} in {ort}": "born {tag} in {ort}",
@@ -1554,7 +1569,6 @@
  "von {name}": "by {name}",
  "wartet …": "waiting …",
  "was dazugekommen ist": "what’s been added",
- "was dir besonders gefallen hat": "what you especially liked",
  "wird umgewandelt": "converting",
  "z. B. Familie, Gäste, Mitverwalter": "e.g. Family, Guests, Co-admins",
  "z. B. Mein NAS": "e.g. My NAS",
@@ -1741,13 +1755,21 @@
   "one": "{n} stream is playing right now",
   "other": "{n} streams are playing right now"
  },
+ "{n} Wünsche": {
+  "one": "{n} request",
+  "other": "{n} requests"
+ },
+ "{n} Wünsche geändert": {
+  "one": "{n} request changed",
+  "other": "{n} requests changed"
+ },
+ "{n} Wünsche löschen?": {
+  "one": "Delete {n} request?",
+  "other": "Delete {n} requests?"
+ },
  "{n} als gesehen": {
   "one": "{n} as watched",
   "other": "{n} as watched"
- },
- "{n} doppelte Wünsche zusammengeführt": {
-  "one": "Merged {n} duplicate request",
-  "other": "Merged {n} duplicate requests"
  },
  "{n} eingerichtet": "{n} set up",
  "{n} fehlen": "{n} missing",
@@ -1778,6 +1800,7 @@
   "other": "{n} of {gesamt} movies"
  },
  "{n} von {gesamt} Titeln haben ein Poster aus der Sammlung — für die übrigen braucht es den Schlüssel": "{n} of {gesamt} titles have a poster from your library — the rest need the key",
+ "{n} von {gesamt} …": "{n} of {gesamt}…",
  "{n} werden ergänzt": {
   "one": "{n} will be extended",
   "other": "{n} will be extended"
@@ -1787,7 +1810,6 @@
   "one": "Save {n} Change",
   "other": "Save {n} Changes"
  },
- "{n}-mal gewünscht – auch von {namen}": "Requested {n} times – also by {namen}",
  "{pending} Titel ohne Metadaten": {
   "one": "{pending} title without metadata",
   "other": "{pending} titles without metadata"
@@ -1799,7 +1821,6 @@
  "{titel} Titel werden neu geholt — das kann dauern": "Fetching {titel} titles again — this may take a while",
  "{titel} ansehen": "Watch {titel}",
  "{titel} wünschen": "Request {titel}",
- "{titel} – Staffel {n}": "{titel} – Season {n}",
  "{titel} – Wiedergabe": "{titel} – Playback",
  "{title} aus der Sammlung nehmen": "Remove {title} from the collection",
  "{title} nach hinten": "Move {title} back",
@@ -1848,8 +1869,10 @@
  "„{name}“ ist nicht verbunden – der Ton kommt über den Systemstandard.": "“{name}” isn’t connected – sound is playing through the system default.",
  "„{name}“ ist nicht verbunden.": "“{name}” isn’t connected.",
  "„{name}“ wird ohne Qualitätsverlust in eine MKV mit gleichem Namen umgepackt. Die MKV ersetzt die Original-Datei in der Mediathek.": "“{name}” will be repackaged into an MKV with the same name without quality loss. The MKV replaces the original file in the library.",
+ "„{q}“ aus dem Verlauf entfernen": "Remove “{q}” from recent searches",
  "„{q}“ wünschen": "Request “{q}”",
  "„{titel}“ löschen": "Delete “{titel}”",
+ "„{titel}“ nicht mehr wünschen": "Withdraw request for “{titel}”",
  "„{titel}“ verschwindet aus der Liste.": "“{titel}” will be removed from the list.",
  "„{titel}“ verschwindet für alle, die ihn sich gewünscht haben.": "“{titel}” will disappear for everyone who requested it.",
  "•••••••• — hinterlegt": "•••••••• — configured",

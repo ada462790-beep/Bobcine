@@ -91,6 +91,18 @@
   "one": "{n} Wiedergabe läuft gerade",
   "other": "{n} Wiedergaben laufen gerade"
  },
+ "{n} Wünsche": {
+  "one": "{n} Wunsch",
+  "other": "{n} Wünsche"
+ },
+ "{n} Wünsche geändert": {
+  "one": "{n} Wunsch geändert",
+  "other": "{n} Wünsche geändert"
+ },
+ "{n} Wünsche löschen?": {
+  "one": "{n} Wunsch löschen?",
+  "other": "{n} Wünsche löschen?"
+ },
  "{n} fehlen": {
   "one": "{n} fehlt",
   "other": "{n} fehlen"
@@ -200,10 +212,6 @@
  "+{n} Filme": {
   "one": "+{n} Film",
   "other": "+{n} Filme"
- },
- "{n} doppelte Wünsche zusammengeführt": {
-  "one": "{n} doppelter Wunsch zusammengeführt",
-  "other": "{n} doppelte Wünsche zusammengeführt"
  },
  "mindestens {n} Videos": {
   "one": "mindestens {n} Video",

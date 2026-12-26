@@ -40,7 +40,9 @@ import { plusVerwaltung, plusAbzeichen, plusProfilAbzeichen } from './plus.js';
 import { kodierenLaden, kodierenSeite, kodierenTitelEintrag } from './helfer.js';
 // Eigene Bedienelemente (Uhrzeit, Zahl) statt der Systemoptik.
 import { zeitWahl, zahlFeld, fenster, nurBeruehrung } from './fenster.js';
-import { wunschFeld, wunschFeldEinrichten, wunschBild, wunschZusatz, wunschVerweise, wunschImdbKnopf, wunschTitel } from './wuensche.js';
+import { wunschFeld, wunschFeldEinrichten, wunschGruppeZeile, wunschFenster, wuenscheStandSetzen } from './wuensche.js';
+import { wunschGruppen, wuenscheTeilen } from './wunschgruppen.js';
+import { suchenLesen, sucheMerken, sucheVergessen, suchenLoeschen } from './suchverlauf.js';
 // Lautsprecher wählen — nur in Bobcine für Windows.
 import { tonausgabeAngeboten, tonausgabeStand, tonausgabeGewaehlt, tonausgabeLaden, tonausgabeWaehlen,
   tonausgabeAnwenden, tonGeraete } from './tonausgabe.js';
@@ -204,6 +206,7 @@ const I = {
   laden: '<path d="M12 4v11M7 10.5l5 5 5-5M5 19.5h14"/>',
   bildImBild: '<rect x="3" y="5" width="18" height="14" rx="2"/><rect x="12" y="11.5" width="6.5" height="5" rx="1" fill="currentColor" stroke="none"/>',
   liste: '<path d="M9 6h11M9 12h11M9 18h7"/><circle cx="4.6" cy="6" r=".9"/><circle cx="4.6" cy="12" r=".9"/><circle cx="4.6" cy="18" r=".9"/>',
+  uhr: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
   hoch: '<path d="M6 15l6-6 6 6"/>',
   runter: '<path d="M6 9l6 6 6-6"/>',
   aufsteigend: '<path d="M12 19V5M6.5 10.5 12 5l5.5 5.5"/>',
@@ -887,6 +890,10 @@ async function go(view, opts = {}) {
     if (z.view !== 'home') return go(z.view, { id: z.id, query: z.query, ersetzen: true });
   }
   if (S.me) S.hinweis = '';
+  // Eine Suche zählt, sobald man einen Treffer öffnet (suchverlauf.js).
+  if (S.view === 'search' && !opts.ausVerlauf && ['detail', 'person', 'collection', 'sammlung'].includes(view)) {
+    sucheMerken(S.me?.account?.id, S.query);
+  }
   // Die Verwaltung gibt es nur am Computer — auch über eine Adresse nicht.
   if (ADMIN_VIEWS.includes(view) && nurBeruehrung()) view = 'amComputer';
   // Wer nicht verwaltet, landet über eine Verwaltungs-Adresse auf der
@@ -996,7 +1003,7 @@ async function load() {
     S.error = e instanceof ApiError ? e.message : tr('Unerwarteter Fehler.');
     S.fehlerStatus = e instanceof ApiError ? e.status : 0;
     if (e instanceof ApiError && e.status === 401) {
-      clearTimeout(slow); S.busy = false; S.me = null;
+      clearTimeout(slow); S.busy = false; profilVergessen();
       return go('profiles');
     }
     // Das eigene Profil hat keine PIN: die Verwaltung bleibt zu, bis eine
@@ -1058,7 +1065,10 @@ async function fetchFor(view) {
     case 'gesehen':   return api.seite({ liste: 'gesehen', sort: '', limit: 2000 });
     case 'favorites': return api.seite({ liste: 'favoriten', sort: '', kind: S.favArt || 'movie', limit: 2000 });
     case 'search': {
-      if (!S.query.trim()) return { items: [], personen: [], genres: [] };
+      if (!S.query.trim()) {
+        if (Date.now() - empfohlenStand.zeit > 5 * 60 * 1000) empfohlenStand.liste = null;
+        return { items: [], personen: [], genres: [] };
+      }
       return api.search(S.query);
     }
     case 'person': {
@@ -1130,9 +1140,9 @@ async function fetchFor(view) {
     }
     case 'wishes':    return { wishes: await api.wishes() };
     case 'settings':  {
-      const [devices, playbacks] = await Promise.all([api.devices(), api.myPlaybacks().catch(() => []),
-        S.me?.account?.isKid ? bzLaden() : null]);
-      return { devices, playbacks };
+      const [devices, playbacks, , schienen] = await Promise.all([api.devices(), api.myPlaybacks().catch(() => []),
+        S.me?.account?.isKid ? bzLaden() : null, handyLayout() ? ichSchienenLaden() : null]);
+      return { devices, playbacks, schienen };
     }
     case 'admin': {
       // Alle zugleich, nicht nacheinander — auf einer langsamen NAS summierte
@@ -1312,6 +1322,7 @@ function randHinweis(el) {
 function randHinweise() { for (const el of app.querySelectorAll(ROLL_LEISTEN)) randHinweis(el); }
 app.addEventListener('scroll', e => {
   if (e.target instanceof Element && e.target.matches(ROLL_LEISTEN)) randHinweis(e.target);
+  else if (S.view === 'home' && e.target instanceof Element && e.target.matches('.page')) startKopfStand();
 }, { capture: true, passive: true });
 addEventListener('resize', () => randHinweise(), { passive: true });
 
@@ -1576,6 +1587,23 @@ function heldWahl(rows) {
   return null;
 }
 
+/* Handy: Über dem grossen Bild schwebt nur das Zeichen von Bobcine und
+   rechts, was man oft braucht — kein Titel, die Leiste unten sagt schon,
+   wo man ist. Beim Rollen bekommt der Kopf einen dunklen Grund (startKopfStand). */
+function startKopf() {
+  const n = S.me?.neuigkeiten || 0;
+  return `<div class="start-kopf nur-handy">
+    <img class="start-zeichen" src="/favicon.svg" alt="Bobcine" width="30" height="30">
+    <span class="start-knoepfe">
+      <a class="btn btn-round start-knopf" href="${adresseFuer('news') || '#'}" data-go="news"
+        aria-label="${n ? esc(tr('Neuigkeiten, {n} ungelesen', { n })) : tr('Neuigkeiten')}">${svg(I.glocke, 22, 1.8)}${n ? `<span class="punkt start-punkt" aria-hidden="true">${n > 9 ? '9+' : n}</span>` : ''}</a>
+    </span></div>`;
+}
+function startKopfStand() {
+  const kopf = app.querySelector('.start-kopf'), seite = app.querySelector('.page');
+  if (kopf && seite) kopf.classList.toggle('start-kopf--voll', seite.scrollTop > 24);
+}
+
 function viewHome() {
   const rows = reihenOhneWiederholung(S.data?.rows || []).map(r => ({ ...r, items: neuGedaempft(r) }));
   if (!rows.length) {
@@ -1635,7 +1663,7 @@ function viewHome() {
     <section class="sec"><h2 class="t-title3">
       <a href="#" class="titel-link" data-go="collections">${tr('Filmreihen')} ${svg(I.chev, 16, 2.4)}</a></h2>
       <div class="rail">${reihen.slice(0, 12).map(reiheKarte).join('')}</div></section>` : '';
-  return shell(`<div class="wrap"><h1 class="sr-only">${tr('Startseite')}</h1>${S.me?.account?.isKid ? bzBand() : ''}${hero}
+  return shell(`${startKopf()}<div class="wrap wrap--start"><h1 class="sr-only">${tr('Startseite')}</h1>${S.me?.account?.isKid ? bzBand() : ''}${hero}
     ${rows.slice(0, vorDenFilmreihen(rows)).map(r => rail(r.title, r.items, r.wide)).join('')}
     ${reihenRail}
     ${rows.slice(vorDenFilmreihen(rows)).map(r => rail(r.title, r.items, r.wide)).join('')}
@@ -1825,6 +1853,64 @@ function viewSearch() {
     <div style="height:40px"></div></div>`);
 }
 
+/* Die leere Suchseite: „Zuletzt gesucht" (nur auf diesem Gerät) und
+   „Empfohlen" aus den Reihen der Startseite. Beides fehlt bei einem neuen
+   Profil in einer leeren Bibliothek — dann bleibt der Hinweis. */
+function empfohlenZeile(it) {
+  const unter = [it.kind === 'series' ? tr('Serie') : tr('Film'), jahre(it)].filter(Boolean).join(' · ');
+  return `<li class="empf-zeile">
+    <button type="button" class="empf-auf" data-go="detail" data-id="${esc(it.id)}">
+      <span class="empf-bild">${artOf(it, 'quer', '140px')}</span>
+      <span class="empf-text"><span class="empf-titel">${esc(it.title)}</span><span class="empf-unter">${esc(unter)}</span></span></button>
+    <button type="button" class="btn btn-round empf-play" ${it.kind === 'series' ? 'data-serie-play' : 'data-play'}="${esc(it.id)}"
+      aria-label="${esc(tr('{titel} ansehen', { titel: it.title }))}">${PLAY(16)}</button></li>`;
+}
+function sucheLeer() {
+  const zuletzt = suchenLesen(S.me?.account?.id);
+  const empfohlen = empfohlenStand.konto === S.me?.account?.id ? empfohlenStand.liste : null;
+  if (!empfohlen) empfohlenLaden();
+  const zuletztHtml = zuletzt.length ? `<section class="such-teil" aria-labelledby="such-zuletzt">
+      <div class="such-kopf"><h2 class="t-title3" id="such-zuletzt">${tr('Zuletzt gesucht')}</h2>
+        <button type="button" class="link-knopf such-alleweg" data-suchalleweg>${tr('Verlauf löschen')}</button></div>
+      <ul class="such-liste">${zuletzt.map(q => `<li class="such-zeile">
+        <button type="button" class="such-nochmal" data-suchnochmal="${esc(q)}">${svg(I.uhr, 18, 1.8)}<span>${esc(q)}</span></button>
+        <button type="button" class="btn btn-round sm such-weg" data-suchweg="${esc(q)}" aria-label="${esc(tr('„{q}“ aus dem Verlauf entfernen', { q }))}">${svg(I.x, 14, 2.2)}</button></li>`).join('')}</ul></section>` : '';
+  const empfohlenHtml = empfohlen?.length ? `<section class="such-teil" aria-labelledby="such-empfohlen">
+      <div class="such-kopf"><h2 class="t-title3" id="such-empfohlen">${tr('Empfohlen')}</h2></div>
+      <ul class="empf-liste">${empfohlen.map(empfohlenZeile).join('')}</ul></section>` : '';
+  if (!zuletztHtml && empfohlen && !empfohlenHtml) {
+    return leer({ symbol: I.search, titel: tr('Wonach suchst du?'), text: tr('Titel, Schauspieler, Genre oder Jahr — auch „Komödie 2019“, „Filme mit Tom Hanks“ oder „Thriller 80er“.'),
+      // „Sitzung beitreten" unter der leeren Ansicht, nicht über dem Feld.
+      aktion: zusammenBeitretenKnopf() });
+  }
+  return `<div class="such-leer${zuletztHtml && empfohlenHtml ? ' such-leer--zwei' : ''}">${zuletztHtml}${empfohlenHtml}</div>
+    <div class="such-fuss"><p class="hint">${tr('Du kannst auch „Komödie 2019“, „Filme mit Tom Hanks“ oder „Thriller 80er“ eingeben.')}</p>${zusammenBeitretenKnopf()}</div>`;
+}
+/* „Empfohlen": „Für dich", sonst „Gut bewertet", sonst „Neu dazugekommen"
+   — aufgefüllt aus der nächsten Reihe, bis acht Titel dastehen. Kein
+   eigener Weg am Server; die Antwort gilt fünf Minuten. */
+const empfohlenStand = { konto: '', liste: null, zeit: 0, laeuft: false };
+function empfohlenAus(rows) {
+  const schon = new Set(), liste = [];
+  for (const key of ['fuerdich', 'top', 'new']) {
+    for (const it of rows.find(r => r.key === key)?.items || []) {
+      if (liste.length >= 8 || schon.has(it.id) || it.finished || !['movie', 'series'].includes(it.kind)) continue;
+      schon.add(it.id);
+      liste.push(it);
+    }
+  }
+  return liste;
+}
+async function empfohlenLaden() {
+  const konto = S.me?.account?.id;
+  if (!konto || empfohlenStand.laeuft) return;
+  empfohlenStand.laeuft = true;
+  let liste = [];
+  try { liste = empfohlenAus((await api.home())?.rows || []); } catch {}
+  Object.assign(empfohlenStand, { konto, liste, zeit: Date.now(), laeuft: false });
+  if (S.view === 'search' && !S.query.trim() && S.me?.account?.id === konto) suchTrefferZeichnen();
+}
+
 function suchTreffer() {
   const d = S.data || {};
   const items = d.items || [], personen = d.personen || [], genres = d.genres || [];
@@ -1862,9 +1948,7 @@ function suchTreffer() {
   // Schreibweise gesucht und sagt, mit welcher.
   const meintest = d.meintest && q ? `<p class="t-body" style="margin:0 0 18px">${tr('Meintest du')}
       <button type="button" class="link-knopf" data-meintest="${esc(d.meintest)}">„${esc(d.meintest)}“</button>?</p>` : '';
-  return !q ? leer({ symbol: I.search, titel: tr('Wonach suchst du?'), text: tr('Titel, Schauspieler, Genre oder Jahr — auch „Komödie 2019“, „Filme mit Tom Hanks“ oder „Thriller 80er“.'),
-        // „Sitzung beitreten" unter der leeren Ansicht, nicht über dem Feld.
-        aktion: zusammenBeitretenKnopf() })
+  return !q ? sucheLeer()
         : `${reihenHtml}${personenHtml}${genresHtml}${meintest}
            ${items.length ? `<div class="t-sub c-2" style="margin-bottom:18px">${tr('{n} Treffer', { n: items.length })}${gedeutet ? ' · ' + esc(deutung) : ''}</div>
             <div class="grid">${neuGedaempft({ items }).map(posterCard).join('')}</div>${folgenHtml}`
@@ -1922,7 +2006,7 @@ async function suchen() {
     if (SPEICHER_ANSICHTEN.includes('search')) datenSpeicher.set(aktSchluessel, { data: d, zeit: Date.now() });
   } catch (e) {
     if (c.signal.aborted || e?.abgebrochen || suchAbbruch !== c) return;
-    if (e instanceof ApiError && e.status === 401) { S.me = null; return go('profiles'); }
+    if (e instanceof ApiError && e.status === 401) { profilVergessen(); return go('profiles'); }
     S.suchFehler = e instanceof ApiError ? e.message : tr('Unerwarteter Fehler.');
   } finally {
     if (suchAbbruch === c) { clearTimeout(suchLangsam); suchAbbruch = null; document.getElementById('suchtreffer')?.removeAttribute('aria-busy'); }
@@ -3798,6 +3882,7 @@ let idleTimer = null;
    bisherige Ton- und Untertitelwahl, nach Sprache übertragen (die Spuren
    der anderen Datei haben andere Nummern); anhalten — es war pausiert. */
 async function startPlayer(itemId, fromSec, fileId = null, opts = {}) {
+  if (S.view === 'search') sucheMerken(S.me?.account?.id, S.query);
   try {
     const d = await api.item(itemId);
     const it = d.item;
@@ -5550,59 +5635,43 @@ async function listenPanel(itemId) {
 
 /* ---------------------------------------------------------------- Wünsche */
 
-/* Löschen: die Verwaltung jeden Wunsch, wer ihn hat, den eigenen offenen;
-   wer sich nur angeschlossen hat, tritt aus. */
-function wunschWegKnopf(w, verwaltung) {
-  const art = verwaltung && !w.dabei ? 'verwaltung' : w.dabei ? 'dabei' : w.mine && w.state === 'open' ? 'eigen' : '';
-  if (!art) return '';
-  return `<button class="btn btn-pill btn-pill--fill wunsch-weg${art === 'dabei' ? '' : ' btn-pill--gefahr'}" data-wunschweg="${esc(w.id)}:${art}"
-    aria-label="${esc(tr('„{titel}“ löschen', { titel: wunschTitel(w) }))}">${art === 'dabei' ? tr('Nicht mehr wünschen') : tr('Löschen')}</button>`;
+/* Die Wünsche, nach Titeln zusammengefasst: zuerst die eigenen, dann die
+   des Haushalts (die sieht nur, wer verwaltet — der Server entscheidet).
+   Ein Tipp auf eine Zeile öffnet das Fenster mit den einzelnen Wünschen. */
+const wuenscheDaten = () => (Array.isArray(S.data?.wishes) ? S.data.wishes : []);
+function wuenscheVonTeil(teil) {
+  if (teil === 'verwaltung') return wunschGruppen(wuenscheDaten());
+  return wuenscheTeilen(wuenscheDaten())[teil] || [];
 }
+function wunschFensterAuf(teil, schluessel) {
+  const vorher = document.activeElement?.getAttribute?.('data-wunschgruppe');
+  const d = wunschFenster({
+    gruppe: () => wuenscheVonTeil(teil).find(g => g.schluessel === schluessel) || null,
+    neuLaden: load, verwaltung: teil === 'verwaltung' || verwaltungHier(), rueckfrage, toast,
+    // Zurück auf die Zeile, von der man kam — die Seite dahinter kann
+    // inzwischen neu gezeichnet sein.
+    zu: () => { if (vorher) app.querySelector(`[data-wunschgruppe="${CSS.escape(vorher)}"]`)?.focus({ preventScroll: true }); },
+  });
+  d?.addEventListener('ansehen', e => go('detail', { id: e.detail }));
+}
+const titelZahl = n => tr('{n} Titel', { n });
 
 function viewWishes() {
-  const list = S.data?.wishes || [];
-  const owner = S.me.account.isAdmin;
-  // Annehmen, Ablehnen, fremde Wünsche löschen: nur am Computer.
-  const aktion = verwaltungHier();
-  const COL = { open: ['rgba(120,120,128,.24)', 'var(--label-2)'], working: ['var(--tint-blau)', 'var(--text-blau)'],
-    done: ['var(--tint-gruen)', 'var(--text-gruen)'], declined: ['var(--tint-rot)', 'var(--text-rot)'] };
-  const NAME = { open: tr('offen'), working: tr('in Arbeit'), done: tr('erfüllt'), declined: tr('abgelehnt') };
-
-  const rows = list.map(w => `
-    <div class="orow wunsch-zeile" style="height:auto;padding:12px 16px;flex-wrap:wrap">
-      ${wunschBild(w)}
-      <div style="flex:1;min-width:140px">
-        <div class="t-body wunsch-titel">${esc(wunschTitel(w))}</div>
-        ${wunschZusatz(w) ? `<div class="t-caption c-2">${wunschZusatz(w)}</div>` : ''}
-        <div class="t-caption c-2">${w.dabei && !owner ? tr('Du hast dich angeschlossen') : tr('von {name}', { name: esc(w.by) }) + (w.mine ? ' ' + tr('(du)') : '')}${
-          /* Wer sich angeschlossen hat, sieht nur die Verwaltung — der
-             Server schickt „auch" nur ihr und nur für Profile, die sie
-             verwaltet (wuenscheImBereich). */
-          owner && w.auch?.length ? ' · ' + tr('auch: {namen}', { namen: esc(w.auch.join(', ')) }) : ''}</div>
-      </div>
-      <div class="wunsch-rechts">
-      <span class="badge" style="border:0;background:${COL[w.state][0]};color:${COL[w.state][1]};flex:none">${NAME[w.state]}</span>
-      ${wunschVerweise(w, { extern: false })}
-      ${aktion && w.state !== 'done' ? '' : wunschImdbKnopf(w) + wunschWegKnopf(w, aktion)}
-      </div>
-      ${aktion && w.state !== 'done' ? `<div class="wunsch-aktionen">
-          ${wunschImdbKnopf(w)}
-          <button class="btn btn-pill btn-pill--fill" data-wishstate="${w.id}:working">${tr('Annehmen')}</button>
-          <button class="btn btn-pill btn-pill--fill btn-pill--gefahr" data-wishstate="${w.id}:declined">${tr('Ablehnen')}</button>
-          ${wunschWegKnopf(w, aktion)}
-        </div>` : ''}
-    </div>`).join('');
-
-  return shell(`<div class="wrap wrap--flat" style="max-width:820px">
+  const { meine, alle } = wuenscheTeilen(wuenscheDaten());
+  const teil = (titel, gruppen, name, leerText = '') => (gruppen.length || leerText) ? `<section style="margin-top:28px">
+      <h2 class="section-h">${titel}${gruppen.length ? ` · ${titelZahl(gruppen.length)}` : ''}</h2>
+      <div class="group group--inset">${gruppen.map(g => wunschGruppeZeile(g, name)).join('')
+        || `<p class="hint" style="padding:16px;margin:0">${leerText}</p>`}</div></section>` : '';
+  return shell(`<div class="wrap wrap--flat" style="max-width:900px">
     <h1 class="t-large">${tr('Wünsche')}</h1>
-    <div class="t-sub c-2" style="margin:4px 0 24px">
-      ${owner ? tr('Was sich der Haushalt wünscht') : tr('Was du dir gewünscht hast, und wie es steht')}</div>
+    <div class="t-sub c-2" style="margin:4px 0 18px">${S.me.account.isAdmin ? tr('Was sich der Haushalt wünscht') : tr('Fehlt dir ein Film oder eine Serie? Wünsch sie dir.')}</div>
     ${wunschFeld({ id: 'wishform', symbol: svg(I.plus, 18, 2) })}
     <p class="t-caption c-2" style="margin:8px 2px 0">
       ${tr('Tipp einen Namen und wähl einen Treffer — oder wünsch nur den Namen.')}
       ${tr('Der Besitzer sieht den Titel und wer ihn gewünscht hat — sonst nichts.')}</p>
-    <section style="margin-top:24px">${rows ? `<div class="group group--inset">${rows}</div>`
-      : leer({ symbol: I.wish, titel: tr('Noch keine Wünsche'), text: tr('Fehlt dir ein Film oder eine Serie? Wünsch sie dir oben.') })}</section>
+    ${meine.length || alle.length
+      ? teil(tr('Meine Wünsche'), meine, 'meine', tr('Du hast dir noch nichts gewünscht.')) + teil(tr('Von allen'), alle, 'alle')
+      : `<section style="margin-top:24px">${leer({ symbol: I.wish, titel: tr('Noch keine Wünsche'), text: tr('Fehlt dir ein Film oder eine Serie? Wünsch sie dir oben.') })}</section>`}
     <div style="height:40px"></div></div>`);
 }
 
@@ -5619,7 +5688,7 @@ const swRow = (label, on, value, key) => `
           aria-label="${esc(label)}"><i></i></button>`}</div>`;
 
 const grp = (title, rows, foot = '', abzeichen = '') => `
-  <section style="margin-bottom:24px"><div class="section-h">${esc(title)}${abzeichen}</div>
+  <section style="margin-bottom:24px">${title ? `<div class="section-h">${esc(title)}${abzeichen}</div>` : ''}
     <div class="group group--inset">${rows}</div>
     ${foot ? `<p class="t-caption c-2" style="margin:8px 16px 0">${esc(foot)}</p>` : ''}</section>`;
 
@@ -5721,6 +5790,41 @@ function kontoLoeschenFuss(a) {
   return tr('Löscht dein Profil auf diesem Server – mit Verlauf, Merkliste, Bewertungen und eigenen Listen.');
 }
 
+/* „Ich" am Handy: was einem gehört, gleich zu sehen — kleine Reihen statt
+   einer Liste von Links. Leere Reihen fehlen, nur die Merkliste sagt, wie
+   etwas hineinkommt. Am Computer steht das alles in der Seitenleiste. */
+const HANDY = '(max-width: 600px), (max-height: 500px) and (pointer: coarse)';
+const handyLayout = () => { try { return matchMedia(HANDY).matches; } catch { return false; } };
+async function ichSchienenLaden() {
+  const liste = art => api.seite({ liste: art, sort: '', limit: 12 }).then(d => d.items || []).catch(() => []);
+  const [heim, merkliste, favoriten, gesehen, wuensche] = await Promise.all([api.home().catch(() => null),
+    liste('merkliste'), liste('favoriten'), liste('gesehen'), api.wishes().catch(() => null)]);
+  return { weiter: (heim?.rows || []).find(r => r.key === 'resume')?.items || [], merkliste, favoriten, gesehen, wuensche };
+}
+function ichSchiene(titel, items, view, karte, leerText = '') {
+  if (!items.length && !leerText) return '';
+  return `<section class="ich-schiene"><div class="ich-schiene-kopf"><h2 class="t-title3">${titel}</h2>
+      ${items.length && view ? `<a class="ich-alle" href="${adresseFuer(view) || '#'}" data-go="${view}" aria-label="${esc(tr('Alle: {titel}', { titel }))}">${tr('Alle')}${svg(I.chev, 13, 2.4)}</a>` : ''}</div>
+    ${items.length ? `<div class="rail rail--klein">${items.map(karte).join('')}</div>` : `<p class="hint ich-hinweis">${leerText}</p>`}</section>`;
+}
+function ichHandy() {
+  const d = S.data?.schienen;
+  const n = S.me?.neuigkeiten || 0;
+  const offen = wuenscheTeilen(Array.isArray(d?.wuensche) ? d.wuensche : []).meine.filter(g => g.stand === 'open' || g.stand === 'working').length;
+  return grp('', linkRow(tr('Neuigkeiten'), n ? tr('{n} ungelesen', { n }) : tr('was dazugekommen ist'), 'news'))
+    + (d ? ichSchiene(tr('Weiterschauen'), d.weiter, '', x => weiterKarte(x))
+        + ichSchiene(tr('Merkliste'), d.merkliste, 'watchlist', x => posterCard(x), tr('Auf einer Titelseite legst du mit „Merken“ etwas hierher.'))
+        + ichSchiene(tr('Favoriten'), d.favoriten, 'favorites', x => posterCard(x))
+        + ichSchiene(tr('Zuletzt gesehen'), d.gesehen, 'gesehen', x => posterCard(x)) : '')
+    + grp('', linkRow(tr('Wünsche'), offen ? tr('{n} offen', { n: offen }) : tr('ansehen und wünschen'), 'wishes')
+        + linkRow(tr('Filmreihen'), tr('von Bobcine zusammengestellt'), 'collections')
+        + linkRow(tr('Listen'), tr('eigene und geteilte'), 'playlists'))
+    + (verwaltungHier() ? grp('', linkRow(tr('Verwaltung'), tr('Bibliotheken, Konten, Server'), 'admin')) : '');
+}
+// Vom Computer- zum Handy-Layout (Fenster schmal gezogen, Handy gedreht):
+// Die Reihen unter „Ich" fehlten dann.
+try { matchMedia(HANDY).addEventListener('change', () => { if (S.view === 'settings' && handyLayout() && S.data && !S.data.schienen) load(); }); } catch {}
+
 function viewSettings() {
   const a = S.me.account, lim = S.me.limits || {}, prefs = S.me.prefs || {};
   const devices = (S.data?.devices || []).map(geraetZeile).join('');
@@ -5782,17 +5886,11 @@ function viewSettings() {
     ${S.schutzNoetig ? `<div class="surface" role="alert" style="margin-top:22px;padding:16px 18px;border-radius:16px;display:flex;gap:14px;align-items:center;flex-wrap:wrap">
       ${svg(I.lock, 18, 2.2)}<span class="t-body" style="flex:1;min-width:220px">${esc(T.verwaltungBrauchtSchutz)}</span>
       <button class="btn btn-pill btn-pill--fill" data-schutz>${tr('PIN festlegen')}</button></div>` : ''}
-    <div class="nur-handy" style="margin-top:24px">
-      ${grp(tr('Mehr'), linkRow(tr('Merkliste'), tr('für später gemerkt'), 'watchlist')
-        + linkRow(tr('Neuigkeiten'), S.me?.neuigkeiten ? tr('{n} ungelesen', { n: S.me.neuigkeiten }) : tr('was dazugekommen ist'), 'news')
-        + linkRow(tr('Favoriten'), tr('was dir besonders gefallen hat'), 'favorites')
-        + linkRow(tr('Filmreihen'), tr('von Bobcine zusammengestellt'), 'collections')
-        + linkRow(tr('Listen'), tr('eigene und geteilte'), 'playlists')
-        + linkRow(tr('Wünsche'), tr('ansehen und wünschen'), 'wishes')
-        + (verwaltungHier() ? linkRow(tr('Verwaltung'), tr('Bibliotheken, Konten, Server'), 'admin') : ''))}
-      ${grp(tr('Einstellungen'), TEILE.map(([k, name, wert]) => `<button class="row orow-link link-zeile" data-einstteil="${k}">
+    <div class="nur-handy ich-handy" style="margin-top:22px">
+      ${ichHandy()}
+      <div class="ich-einst">${grp(tr('Einstellungen'), TEILE.map(([k, name, wert]) => `<button class="row orow-link link-zeile" data-einstteil="${k}">
            <span class="t-body link-zeile-name">${esc(name)}</span>
-           <span class="link-zeile-wert" title="${esc(wert)}">${esc(wert)}</span>${svg(I.chev, 14, 2.4)}</button>`).join(''))}
+           <span class="link-zeile-wert" title="${esc(wert)}">${esc(wert)}</span>${svg(I.chev, 14, 2.4)}</button>`).join(''))}</div>
     </div>
     <div class="einst-koerper">${leiste}
     <div class="einst-spalten">
@@ -6496,74 +6594,17 @@ function bibTaktAn() {
  * etwas, das jemand von Hand äussert; alles andere bleibt bei ihm.
  */
 function viewAdminWishes() {
-  const alle = S.data?.wishes || [];
-  const COL = { open: ['rgba(120,120,128,.24)', 'var(--label-2)'], working: ['var(--tint-blau)', 'var(--text-blau)'],
-    done: ['var(--tint-gruen)', 'var(--text-gruen)'], declined: ['var(--tint-rot)', 'var(--text-rot)'] };
-  const NAME = { open: tr('offen'), working: tr('in Arbeit'), done: tr('erfüllt'), declined: tr('abgelehnt') };
-
-  const knopf = (id, zu, text, rot) =>
-    `<button class="btn btn-pill${rot ? '' : ' btn-pill--fill'}" style="height:30px;font-size:.8125rem;flex:none${
-      rot ? ';background:var(--tint-rot);color:var(--text-rot)' : ''}"
-      data-wishstate="${esc(id)}:${zu}">${text}</button>`;
-
-  const zeile = w => `
-    <div class="orow wunsch-zeile" style="height:auto;padding:12px 16px;gap:12px;flex-wrap:wrap">
-      ${wunschBild(w)}
-      <div style="flex:1;min-width:140px">
-        <div class="t-body wunsch-titel">${esc(wunschTitel(w))}</div>
-        ${wunschZusatz(w) ? `<div class="t-caption c-2">${wunschZusatz(w)}</div>` : ''}
-        <div class="t-caption c-2" style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
-          ${avatar({ avatar: w.avatar, name: w.by }, 18, 'flex:none')}
-          ${tr('von {name}', { name: esc(w.by) })}${w.mine ? ' ' + tr('(du)') : ''}
-          ${w.auch?.length ? ' · ' + tr('auch: {namen}', { namen: esc(w.auch.join(', ')) }) : ''}
-          · ${datum(w.createdAt)}</div>
-        ${wunschVerweise(w)}
-        ${w.note ? `<div class="t-caption c-2" style="margin-top:3px">${tr('Notiz: {note}', { note: esc(w.note) })}</div>` : ''}
-      </div>
-      <span class="badge" style="border:0;flex:none;background:${COL[w.state][0]};color:${COL[w.state][1]}">
-        ${NAME[w.state]}</span>
-      <div class="wunsch-verwaltung-knoepfe">
-        ${w.state === 'open' ? knopf(w.id, 'working', tr('Annehmen')) : ''}
-        ${w.state !== 'done' ? knopf(w.id, 'done', tr('Erfüllt')) : ''}
-        ${w.state !== 'declined' && w.state !== 'done' ? knopf(w.id, 'declined', tr('Ablehnen'), true) : ''}
-        ${w.state === 'done' || w.state === 'declined' ? knopf(w.id, 'open', tr('Wieder offen')) : ''}
-        ${wunschWegKnopf(w, true)}
-      </div>
-      ${w.doppel?.length ? `<div class="wunsch-doppel" style="flex-basis:100%;margin-left:56px;display:flex;align-items:center;gap:10px;flex-wrap:wrap">
-        <span class="t-caption c-2">${tr('{n}-mal gewünscht – auch von {namen}', { n: w.doppel.length + 1,
-          namen: esc([...new Set(w.doppel.map(x => x.by))].join(', ')) })}</span>
-        <button class="btn btn-pill btn-pill--fill" style="height:28px;font-size:.8125rem"
-          data-wunschzusammen="${esc(w.id)}:${esc(w.doppel.map(x => x.id).join(','))}">${tr('Zusammenführen')}</button></div>` : ''}
-    </div>`;
-
-  // Doppelte offene Wünsche (gleiche Kennung oder gleicher Titel und
-  // Jahr) als eine Zeile: der älteste, darunter die übrigen.
-  const sichtbar = [];
-  const nachGruppe = new Map();
-  for (const w of alle) {
-    if (!w.gruppe) { sichtbar.push(w); continue; }
-    const kopf = nachGruppe.get(w.gruppe);
-    if (kopf) { kopf.doppel.push(w); continue; }
-    const k = { ...w, doppel: [] };
-    nachGruppe.set(w.gruppe, k);
-    sichtbar.push(k);
-  }
-  // Der älteste vorne (die Gruppe heisst nach ihm), sonst der erste.
-  for (const k of nachGruppe.values()) {
-    const haupt = k.doppel.find(x => x.id === k.gruppe);
-    if (haupt && k.id !== k.gruppe) {
-      const rest = k.doppel.filter(x => x.id !== haupt.id);
-      const alt = { ...k }; delete alt.doppel;
-      Object.assign(k, haupt, { doppel: [alt, ...rest] });
-    }
-  }
-
+  const alle = wuenscheDaten();
+  // Nach Titeln zusammengefasst; ein Stand gilt mit einem Klick für alle
+  // Wünsche des Titels, die einzelnen stehen im Fenster dahinter.
+  const gruppen = wunschGruppen(alle);
   const gruppe = (titel, zustaende) => {
-    const teil = sichtbar.filter(w => zustaende.includes(w.state || 'open'));
+    const teil = gruppen.filter(g => zustaende.includes(g.stand));
     if (!teil.length) return '';
+    const n = teil.reduce((a, g) => a + g.wuensche.length, 0);
     return `<section style="margin-top:24px">
-      <div class="section-h">${titel} · ${teil.length}</div>
-      <div class="group group--inset">${teil.map(zeile).join('')}</div></section>`;
+      <h2 class="section-h">${titel} · ${titelZahl(teil.length)}${n > teil.length ? `, ${tr('{n} Wünsche', { n })}` : ''}</h2>
+      <div class="group group--inset">${teil.map(g => wunschGruppeZeile(g, 'verwaltung', { knoepfe: true })).join('')}</div></section>`;
   };
 
   return shell(`<div class="wrap wrap--flat wrap--verwaltung">
@@ -8349,6 +8390,27 @@ app.addEventListener('click', async e => {
   if ((n = hit('data-filter'))) { S.filter = n.dataset.filter; return load(); }
   if ((n = hit('data-genre'))) return go('movies', { filter: n.dataset.genre });
   if (hit('data-back')) return history.length > 1 ? history.back() : go('home');
+  if ((n = hit('data-suchnochmal'))) {
+    const text = n.dataset.suchnochmal, feld = $('#q');
+    if (feld) feld.value = text;
+    sucheMerken(S.me?.account?.id, text);
+    return sucheEingabe(text, true);
+  }
+  if ((n = hit('data-suchweg'))) {
+    const nr = [...app.querySelectorAll('[data-suchweg]')].indexOf(n);
+    sucheVergessen(S.me?.account?.id, n.dataset.suchweg);
+    suchTrefferZeichnen();
+    // Mit der Tastatur weiter an derselben Stelle.
+    const rest = app.querySelectorAll('[data-suchweg]');
+    (rest[Math.min(nr, rest.length - 1)] || $('#q'))?.focus({ preventScroll: true });
+    return;
+  }
+  if (hit('data-suchalleweg')) {
+    suchenLoeschen(S.me?.account?.id);
+    suchTrefferZeichnen();
+    ansagen(tr('Verlauf gelöscht'));
+    return $('#q')?.focus({ preventScroll: true });
+  }
   if (hit('data-clear')) {
     const feld = $('#q');
     if (feld && S.view === 'search') { feld.value = ''; feld.focus(); return sucheEingabe(''); }
@@ -8372,39 +8434,22 @@ app.addEventListener('click', async e => {
     wunschVerhalten.nachZeichnen();
     return;
   }
-  if ((n = hit('data-wunschweg'))) {
-    const [id, art] = n.dataset.wunschweg.split(':');
-    const w = (S.data?.wishes || []).find(x => x.id === id);
-    // Zusammengefasste Doppel (gleicher Titel, von anderen gewünscht) stehen
-    // nur in der Zeile, nicht in den Rohdaten — ohne sie rückten sie nach
-    // dem Löschen nach, und der Wunsch stünde scheinbar wieder da.
-    const doppel = art === 'verwaltung'
-      ? (n.closest('.orow, .row, li, [data-wunsch]')?.querySelector('[data-wunschzusammen]')?.dataset.wunschzusammen.split(':')[1] || '')
-          .split(',').filter(Boolean)
-      : [];
-    const frage = art === 'dabei'
-      ? { titel: tr('Nicht mehr wünschen?'), ja: tr('Nicht mehr wünschen'),
-          text: tr('Du bist dann bei „{titel}“ nicht mehr dabei. Der Wunsch der anderen bleibt.', { titel: w?.title || '' }) }
-      : { titel: tr('Wunsch löschen?'), ja: tr('Löschen'), gefaehrlich: true,
-          text: art === 'verwaltung' && (w?.auch?.length || doppel.length)
-            ? tr('„{titel}“ verschwindet für alle, die ihn sich gewünscht haben.', { titel: w?.title || '' })
-            : tr('„{titel}“ verschwindet aus der Liste.', { titel: w?.title || '' }) };
-    if (!await rueckfrage(frage)) return;
+  if ((n = hit('data-wunschgruppe'))) {
+    const [teil, ...rest] = n.dataset.wunschgruppe.split('|');
+    return wunschFensterAuf(teil, rest.join('|'));
+  }
+  if ((n = hit('data-wunschstand'))) {
+    const [teil, neu, ...rest] = n.dataset.wunschstand.split('|');
+    const g = wuenscheVonTeil(teil).find(x => x.schluessel === rest.join('|'));
+    if (!g || n.closest('[aria-busy=true]')) return;
+    const zeile = n.closest('.wunsch-gruppe');
+    zeile.setAttribute('aria-busy', 'true');
+    zeile.querySelectorAll('button').forEach(k => { k.disabled = true; });
+    let fertig = 0;
     try {
-      if (art === 'verwaltung') for (const x of [id, ...doppel]) await api.adminWunschLoeschen(x);
-      else await api.wunschLoeschen(id);
+      fertig = await wuenscheStandSetzen(g.wuensche, neu, (i, von) => { if (von > 3) n.textContent = `${i + 1}/${von}`; });
+      if (fertig > 1) toast(tr('{n} Wünsche geändert', { n: fertig }));
     } catch (err) { toast(err.message); }
-    return load();
-  }
-  if ((n = hit('data-wunschzusammen'))) {
-    const [id, rest] = n.dataset.wunschzusammen.split(':');
-    const r = await api.adminWuenscheZusammenfuehren(id, rest.split(',')).catch(err => { toast(err.message); return null; });
-    if (r) toast(tr('{n} doppelte Wünsche zusammengeführt', { n: r.zusammengefuehrt }));
-    return load();
-  }
-  if ((n = hit('data-wishstate'))) {
-    const [id, state] = n.dataset.wishstate.split(':');
-    await api.adminWishState(id, state).catch(err => toast(err.message));
     return load();
   }
 
@@ -8496,7 +8541,7 @@ app.addEventListener('click', async e => {
     if (!(await rueckfrage(abmeldeFrage(false)))) return;
     // Auch beim Server abmelden — sonst bliebe das Gerät dort eingetragen.
     await api.call('/me/device', { method: 'DELETE' }).catch(() => {});
-    api.signOut(); S.me = null; abgemeldet(); return go('profiles');
+    api.signOut(); profilVergessen(); abgemeldet(); return go('profiles');
   }
   if (hit('data-kontoloeschen')) {
     const a = S.me?.account;
@@ -8505,14 +8550,14 @@ app.addEventListener('click', async e => {
       senden: (code, wort) => api.kontoLoeschen(code, wort) });
     if (!weg) return;
     // Das Token gilt nicht mehr; wie beim Abmelden zurück zur Auswahl.
-    api.signOut(); S.me = null; abgemeldet();
+    api.signOut(); profilVergessen(); abgemeldet();
     toast(tr('Dein Konto ist gelöscht'));
     return go('profiles');
   }
   if (hit('data-signoutall')) {
     if (!(await rueckfrage(abmeldeFrage(true)))) return;
     await api.signOutEverywhere().catch(() => {});
-    api.signOut(); S.me = null; abgemeldet(); return go('profiles');
+    api.signOut(); profilVergessen(); abgemeldet(); return go('profiles');
   }
   if (hit('data-clearhistory')) {
     if (!(await rueckfrage({ titel: tr('Verlauf löschen?'), text: tr('Alle Fortschritte und Haken, „Weiterschauen“ und die gemerkten Spuren je Serie verschwinden. Merkliste, Favoriten und Bewertungen bleiben, die Dateien auch.'), ja: tr('Löschen'), gefaehrlich: true }))) return;
@@ -9183,7 +9228,7 @@ async function formularAbschicken(e) {
 
   // Enter: sofort suchen (ohne die Pause) und die Handy-Tastatur zu,
   // damit sie die Treffer nicht verdeckt.
-  if (f.id === 'searchform') { const feld = $('#q'); feld?.blur(); return sucheEingabe(feld ? feld.value : S.query, true); }
+  if (f.id === 'searchform') { const feld = $('#q'); feld?.blur(); sucheMerken(S.me?.account?.id, feld ? feld.value : S.query); return sucheEingabe(feld ? feld.value : S.query, true); }
 
   if (f.id === 'libform') {
     let lib;
@@ -9755,6 +9800,12 @@ function aufraeumen() {
   mehrBeobachter?.disconnect(); mehrBeobachter = null;
   verlaufsStand.clear(); datenSpeicher.clear();
   aktSchluessel = null; letzteKarte = null;
+}
+// Das Profil verlässt dieses Gerät (abgemeldet, gelöscht, Anmeldung
+// ungültig): Seine letzten Suchen gehen mit.
+function profilVergessen() {
+  suchenLoeschen(S.me?.account?.id);
+  S.me = null;
 }
 function abgemeldet() {
   aufraeumen();

@@ -16,12 +16,15 @@
  * Pfeiltasten wandern durch die Liste (aria-activedescendant), Enter
  * wählt, Escape schliesst. Ohne TMDb-Schlüssel bleibt es ein Textfeld.
  *
- * Die Wunschliste selbst zeichnet app.js; von hier kommen Poster und
- * Verweise einer Zeile (wunschBild, wunschVerweise). */
+ * Die Wunschliste steht nach Titeln zusammengefasst (wunschgruppen.js):
+ * eine Zeile je Titel (wunschGruppeZeile), ein Tipp öffnet das Fenster mit
+ * den einzelnen Wünschen (wunschFenster) — löschen, austreten und, für die
+ * Verwaltung am Computer, der Stand für alle auf einmal. */
 
 import { api } from './api.js';
-import { tr } from './sprache.js';
-import { escH } from './fenster.js';
+import { tr, datum } from './sprache.js';
+import { escH, fenster, meldung, fehlerText } from './fenster.js';
+import { bereiche as staffelListe, wunschUmfang, wunschAnzahl } from './wunschgruppen.js';
 
 const WARTEN_MS = 300;
 
@@ -29,18 +32,6 @@ const mitSchluessel = url => url && api.mediaKey
   ? url + (url.includes('?') ? '&' : '?') + api.keyParam() : url;
 
 const artName = art => art === 'series' ? tr('Serie') : tr('Film');
-
-/* Staffeln kurz: [1, 2, 3] → „1–3", [1, 3] → „1, 3". */
-function staffelListe(nummern) {
-  const n = [...nummern].sort((a, b) => a - b), teile = [];
-  for (let i = 0; i < n.length; i++) {
-    let j = i;
-    while (j + 1 < n.length && n[j + 1] === n[j] + 1) j++;
-    teile.push(j > i + 1 ? `${n[i]}–${n[j]}` : j === i + 1 ? `${n[i]}, ${n[j]}` : String(n[i]));
-    i = j;
-  }
-  return teile.join(', ');
-}
 
 const kurzesDatum = iso => {
   try { return new Date(`${iso}T12:00:00`).toLocaleDateString(document.documentElement.lang || undefined, { day: 'numeric', month: 'short', year: 'numeric' }); }
@@ -79,58 +70,250 @@ export function wunschFeld({ id = 'wunsch', wert = '', symbol = '', knopf = tr('
 }
 
 /* Kleines Poster einer Zeile der Wunschliste (oder ein leerer Platz). */
-export function wunschBild(w) {
+function wunschBild(w) {
   return w.poster
     ? `<span class="wunsch-bild"><img src="${escH(mitSchluessel(w.poster))}" alt="" loading="lazy"></span>`
-    : `<span class="wunsch-bild wunsch-bild--leer" aria-hidden="true"></span>`;
+    : `<span class="wunsch-bild wunsch-bild--leer" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3.5" width="16" height="17" rx="2.5"/><path d="M8 3.5v17M16 3.5v17M4 12h16"/></svg></span>`;
 }
 
-/* Der Name eines Wunschs: „Stick – Staffel 2" bei einem Wunsch für eine
-   Staffel, „9-1-1: Lone Star – S03E06" bei einem für eine Folge. */
-export function wunschTitel(w) {
-  if (w.staffel > 0 && w.folge > 0) {
-    const zwei = n => String(n).padStart(2, '0');
-    return `${w.title} – S${zwei(w.staffel)}E${zwei(w.folge)}`;
-  }
-  return w.staffel > 0 ? tr('{titel} – Staffel {n}', { titel: w.title, n: w.staffel }) : w.title;
-}
+/* Ein einzelner Wunsch im Fenster: „Staffel 1, Folge 4", „Staffel 2" oder
+   „Ganzer Titel". */
+const einzelName = w => wunschUmfang([w]) || (w.art === 'movie' ? tr('Film') : tr('Ganzer Titel'));
 
 /* „2021 · Film" */
-export function wunschZusatz(w) {
+function wunschZusatz(g) {
   const teile = [];
-  if (w.year) teile.push(String(w.year));
-  if (w.art) teile.push(artName(w.art));
-  if (w.originaltitel) teile.push(w.originaltitel);
-  return teile.map(escH).join(' · ');
+  if (g.jahr) teile.push(String(g.jahr));
+  if (g.art) teile.push(artName(g.art));
+  if (g.originaltitel && g.originaltitel !== g.titel) teile.push(g.originaltitel);
+  return teile.join(' · ');
 }
 
-/* IMDb, TMDb und — sobald da — Ansehen. */
-export function wunschVerweise(w, { extern = true } = {}) {
+/* IMDb und TMDb: nachschauen, was es ist. */
+function wunschVerweise(g) {
   const v = [];
-  if (w.itemId) {
-    v.push(`<button type="button" class="btn btn-pill btn-pill--fill wunsch-ansehen" data-wunsch-ansehen="${escH(w.itemId)}">${escH(tr('Ansehen'))}</button>`);
+  if (g.imdbId && /^tt\d+$/.test(g.imdbId)) {
+    v.push(`<a class="wunsch-link" href="https://www.imdb.com/title/${escH(g.imdbId)}/" target="_blank" rel="noopener noreferrer">IMDb ↗</a>`); // sprache: fest – Name
   }
-  if (extern && w.imdbId && /^tt\d+$/.test(w.imdbId)) {
-    v.push(`<a class="wunsch-link" href="https://www.imdb.com/title/${escH(w.imdbId)}/" target="_blank" rel="noopener noreferrer">IMDb</a>`); // sprache: fest – Name
-  }
-  if (extern && w.tmdbId && /^\d+$/.test(w.tmdbId) && w.art) {
-    const pfad = w.art === 'series' ? 'tv' : 'movie';
-    v.push(`<a class="wunsch-link" href="https://www.themoviedb.org/${pfad}/${escH(w.tmdbId)}" target="_blank" rel="noopener noreferrer">TMDb</a>`); // sprache: fest – Name
+  if (g.tmdbId && /^\d+$/.test(g.tmdbId) && g.art) {
+    const pfad = g.art === 'series' ? 'tv' : 'movie';
+    v.push(`<a class="wunsch-link" href="https://www.themoviedb.org/${pfad}/${escH(g.tmdbId)}" target="_blank" rel="noopener noreferrer">TMDb ↗</a>`); // sprache: fest – Name
   }
   return v.length ? `<span class="wunsch-verweise">${v.join('')}</span>` : '';
 }
 
-/* Ein Knopf, der den Titel auf IMDb öffnet (sonst TMDb) — für die Liste
-   der Wünsche, damit man vor dem Annehmen nachschauen kann, was es ist. */
-export function wunschImdbKnopf(w) {
-  if (w.imdbId && /^tt\d+$/.test(w.imdbId)) {
-    return `<a class="btn btn-pill btn-pill--fill wunsch-extern" href="https://www.imdb.com/title/${escH(w.imdbId)}/" target="_blank" rel="noopener noreferrer">IMDb ↗</a>`; // sprache: fest – Name
+const standName = () => ({ open: tr('offen'), working: tr('in Arbeit'), done: tr('erfüllt'), declined: tr('abgelehnt') });
+const standMarke = (stand, text) => `<span class="badge wunsch-stand wunsch-stand--${escH(stand)}">${escH(text)}</span>`;
+
+/* Ein Stand für alle, sonst der am wenigsten erledigte mit seiner Zahl
+   („30 offen"); lang: alle Stände, fürs Fenster. */
+function gruppenStand(g, lang = false) {
+  const n = standName(), da = ['open', 'working', 'declined', 'done'].filter(k => g.staende[k]);
+  if (da.length === 1) return standMarke(da[0], n[da[0]]);
+  if (!lang) return standMarke(g.stand, `${g.staende[g.stand]} ${n[g.stand]}`);
+  return `<span class="wunsch-staende">${da.map(k => standMarke(k, `${g.staende[k]} ${n[k]}`)).join('')}</span>`;
+}
+
+/* Wer: „von Mia, Jonas" — jede Person einmal, samt den Angeschlossenen. */
+function vonWem(wuensche) {
+  const namen = [...new Set(wuensche.flatMap(w => [w.by, ...(w.auch || [])]).filter(Boolean))];
+  if (!namen.length) return '';
+  return tr('von {name}', { name: namen.length > 3 ? `${namen.slice(0, 2).join(', ')} +${namen.length - 2}` : namen.join(', ') });
+}
+
+/* Welche Knöpfe zum Stand der Gruppe passen: [neuer Stand, Text, Gefahr]. */
+function gruppenKnoepfe(g) {
+  const s = g.staende, k = [];
+  if (s.open) k.push(['working', tr('Annehmen')]);
+  if (s.open || s.working) k.push(['done', tr('Erfüllt')], ['declined', tr('Ablehnen'), true]);
+  if (!s.open && !s.working) k.push(['open', tr('Wieder offen')]);
+  return k;
+}
+/* Für wen ein Knopf gilt: „Annehmen" nur für offene, „Erfüllt" und
+   „Ablehnen" für alles Unerledigte, „Wieder offen" für das Erledigte. */
+export function wuenscheFuerStand(wuensche, neu) {
+  const von = { working: ['open'], done: ['open', 'working'], declined: ['open', 'working'], open: ['done', 'declined'] }[neu] || [];
+  return wuensche.filter(w => von.includes(w.state || 'open'));
+}
+
+/* Eine Zeile je Titel. teil: 'meine' | 'alle' | 'verwaltung' — das
+   Fenster sucht die Gruppe darüber wieder. knoepfe: die Schnellwahl der
+   Verwaltung gleich in der Zeile. */
+export function wunschGruppeZeile(g, teil, { knoepfe = false } = {}) {
+  const umfang = wunschUmfang(g.wuensche), anzahl = wunschAnzahl(g.wuensche);
+  const wer = teil === 'meine' ? (g.wuensche.every(w => w.dabei) ? tr('Du hast dich angeschlossen') : '') : vonWem(g.wuensche);
+  const ansehen = g.itemId && teil !== 'verwaltung';
+  return `<div class="wunsch-gruppe" data-wunschzeile="${escH(g.schluessel)}">
+    <button type="button" class="wunsch-gruppe-auf" data-wunschgruppe="${escH(teil)}|${escH(g.schluessel)}" aria-haspopup="dialog">
+      ${wunschBild(g)}
+      <span class="wunsch-gruppe-text">
+        <span class="wunsch-titel">${escH(g.titel)}</span>
+        <span class="wunsch-unter">${escH(wunschZusatz(g))}</span>
+        ${umfang ? `<span class="wunsch-unter wunsch-umfang">${escH(umfang)}${anzahl ? ` <span class="wunsch-anzahl">(${escH(anzahl)})</span>` : ''}</span>` : ''}
+        ${wer ? `<span class="wunsch-unter">${escH(wer)}</span>` : ''}
+      </span>
+      <span class="wunsch-gruppe-rechts">${gruppenStand(g)}
+        <svg class="wunsch-chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></span>
+    </button>
+    ${ansehen ? `<button type="button" class="btn btn-pill btn-pill--fill wunsch-ansehen" data-wunsch-ansehen="${escH(g.itemId)}"
+        aria-label="${escH(tr('{titel} ansehen', { titel: g.titel }))}">${escH(tr('Ansehen'))}</button>` : ''}
+    ${knoepfe ? `<span class="wunsch-gruppe-knoepfe">${gruppenKnoepfe(g).map(([zu, text, rot]) =>
+      `<button type="button" class="btn btn-pill btn-pill--fill${rot ? ' btn-pill--gefahr' : ''}" data-wunschstand="${escH(teil)}|${zu}|${escH(g.schluessel)}"
+        aria-label="${escH(`${g.titel}: ${text}`)}">${escH(text)}</button>`).join('')}</span>` : ''}
+  </div>`;
+}
+
+/* Löschen: die Verwaltung jeden Wunsch, wer ihn hat, den eigenen offenen;
+   wer sich nur angeschlossen hat, tritt aus. '' = nichts davon. */
+function wegArt(w, verwaltung) {
+  return w.dabei ? 'dabei' : verwaltung ? 'verwaltung' : w.mine && (w.state || 'open') === 'open' ? 'eigen' : '';
+}
+
+/* Den Stand vieler Wünsche ändern: einer nach dem anderen über den Weg,
+   den es für einen Wunsch gibt. Scheitert einer, hört es auf; was schon
+   geändert ist, bleibt. */
+export async function wuenscheStandSetzen(wuensche, neu, fortschritt) {
+  const liste = wuenscheFuerStand(wuensche, neu);
+  let n = 0;
+  for (const w of liste) {
+    fortschritt?.(n, liste.length);
+    await api.adminWishState(w.id, neu);
+    n++;
   }
-  if (w.tmdbId && /^\d+$/.test(w.tmdbId) && w.art) {
-    const pfad = w.art === 'series' ? 'tv' : 'movie';
-    return `<a class="btn btn-pill btn-pill--fill wunsch-extern" href="https://www.themoviedb.org/${pfad}/${escH(w.tmdbId)}" target="_blank" rel="noopener noreferrer">TMDb ↗</a>`; // sprache: fest – Name
+  return n;
+}
+
+/* Das Fenster eines Titels: Poster, Angaben und jeder einzelne Wunsch.
+ *   gruppe(): die Gruppe aus den aktuellen Daten (null = es gibt sie nicht mehr)
+ *   neuLaden(): die Seite dahinter und die Daten neu holen
+ *   rueckfrage(…): die Rückfrage von app.js */
+export function wunschFenster({ gruppe, neuLaden, verwaltung, rueckfrage, toast, zu }) {
+  let g = gruppe();
+  if (!g) return null;
+  const d = fenster({ titel: g.titel, klasse: 'wunsch-fenster', zu });
+
+  const zeile = w => {
+    const art = wegArt(w, verwaltung), n = standName();
+    const wer = w.dabei && !verwaltung ? tr('Du hast dich angeschlossen')
+      : vonWem([w]) + (w.mine ? ' ' + tr('(du)') : '');
+    const einzeln = einzelName(w);
+    const stand = w.state || 'open';
+    return `<li class="wunsch-einzel">
+      <span class="wunsch-einzel-text"><span class="wunsch-einzel-name">${escH(einzeln)}</span>
+        <span class="wunsch-unter">${escH([wer, w.createdAt ? datum(w.createdAt) : ''].filter(Boolean).join(' · '))}</span>
+        ${w.note ? `<span class="wunsch-unter">${escH(tr('Notiz: {note}', { note: w.note }))}</span>` : ''}</span>
+      ${verwaltung ? `<select class="takt wunsch-wahl" data-wunsch-wahl="${escH(w.id)}" aria-label="${escH(tr('Stand von „{titel}“', { titel: `${g.titel} – ${einzeln}` }))}">${
+          Object.keys(n).map(k => `<option value="${k}"${k === stand ? ' selected' : ''}>${escH(n[k])}</option>`).join('')}</select>`
+        : standMarke(stand, n[stand])}
+      ${art ? `<button type="button" class="btn btn-round sm wunsch-weg" data-wunsch-weg="${escH(w.id)}"
+          aria-label="${escH(art === 'dabei' ? tr('„{titel}“ nicht mehr wünschen', { titel: `${g.titel} – ${einzeln}` }) : tr('„{titel}“ löschen', { titel: `${g.titel} – ${einzeln}` }))}"
+          title="${escH(art === 'dabei' ? tr('Nicht mehr wünschen') : tr('Löschen'))}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2M6 7l1 12a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1l1-12"/></svg></button>` : ''}
+    </li>`;
+  };
+
+  const doppelte = () => {
+    const nach = new Map();
+    for (const w of g.wuensche) if (w.gruppe) nach.set(w.gruppe, [...(nach.get(w.gruppe) || []), w]);
+    return [...nach.entries()].filter(([, l]) => l.length > 1);
+  };
+
+  const zeichnen = () => {
+    const loeschbar = g.wuensche.filter(w => wegArt(w, verwaltung));
+    const nurDabei = loeschbar.length && loeschbar.every(w => wegArt(w, verwaltung) === 'dabei');
+    const doppel = verwaltung ? doppelte() : [];
+    d.inhalt.innerHTML = `
+      <div class="wunsch-kopf">
+        ${wunschBild(g)}
+        <div class="wunsch-kopf-text">
+          ${wunschZusatz(g) ? `<span class="wunsch-unter">${escH(wunschZusatz(g))}</span>` : ''}
+          ${wunschUmfang(g.wuensche) ? `<span class="wunsch-unter wunsch-umfang">${escH(wunschUmfang(g.wuensche))}</span>` : ''}
+          ${gruppenStand(g, true)}
+          ${wunschVerweise(g)}
+        </div>
+        ${g.itemId ? `<button type="button" class="btn btn-pill btn-pill--fill" data-wunsch-hin="${escH(g.itemId)}">${escH(tr('Ansehen'))}</button>` : ''}
+      </div>
+      ${verwaltung ? `<div class="wunsch-alle-knoepfe">${gruppenKnoepfe(g).map(([neu, text, rot]) =>
+          `<button type="button" class="btn btn-pill btn-pill--fill${rot ? ' btn-pill--gefahr' : ''}" data-wunsch-alle="${neu}">${escH(text)}${
+            wuenscheFuerStand(g.wuensche, neu).length > 1 ? ` (${wuenscheFuerStand(g.wuensche, neu).length})` : ''}</button>`).join('')}
+        ${doppel.length ? `<button type="button" class="btn btn-pill btn-pill--fill" data-wunsch-doppel>${escH(tr('Doppelte zusammenführen'))}</button>` : ''}</div>` : ''}
+      <p class="fenster-meldung" data-meldung hidden></p>
+      <ul class="wunsch-einzeln">${g.wuensche.map(zeile).join('')}</ul>
+      <div class="fenster-fuss">
+        ${loeschbar.length > 1 ? `<button type="button" class="btn btn-pill btn-pill--gefahr" data-wunsch-alleweg>${escH(nurDabei ? tr('Alles nicht mehr wünschen') : tr('Alle {n} löschen', { n: loeschbar.length }))}</button>` : ''}
+        <button type="button" class="btn btn-pill btn-pill--fill" data-fenster-zu>${escH(tr('Schliessen'))}</button>
+      </div>`;
+  };
+
+  /* Während etwas läuft, ist das Fenster gesperrt; danach zeigt es den
+     neuen Stand — oder schliesst sich, wenn nichts mehr da ist. */
+  async function arbeiten(tun) {
+    if (d.dataset.laeuft) return;
+    d.dataset.laeuft = '1';
+    d.inhalt.setAttribute('aria-busy', 'true');
+    d.inhalt.querySelectorAll('button, select').forEach(x => { x.disabled = true; });
+    let fehler = null;
+    try {
+      await tun((n, von) => { if (von > 1) meldung(d.inhalt, tr('{n} von {gesamt} …', { n: n + 1, gesamt: von }), 'info'); });
+    } catch (err) { fehler = err; }
+    await neuLaden().catch(() => {});
+    delete d.dataset.laeuft;
+    if (!d.isConnected) return;
+    d.inhalt.removeAttribute('aria-busy');
+    const neu = gruppe();
+    if (!neu) {
+      d.close();
+      if (fehler) toast(fehlerText(fehler));
+      return;
+    }
+    g = neu;
+    zeichnen();
+    if (fehler) meldung(d.inhalt, fehlerText(fehler));
+    d.inhalt.querySelector('[data-fenster-zu]')?.focus({ preventScroll: true });
   }
-  return '';
+
+  async function loeschen(liste) {
+    const eins = liste.length === 1 ? liste[0] : null;
+    const name = eins && wunschUmfang([eins]) ? `${g.titel} – ${einzelName(eins)}` : g.titel;
+    const nurDabei = liste.every(w => wegArt(w, verwaltung) === 'dabei');
+    const mehrere = verwaltung && liste.some(w => !w.dabei && (!w.mine || w.auch?.length));
+    const ok = await rueckfrage(nurDabei
+      ? { titel: tr('Nicht mehr wünschen?'), ja: tr('Nicht mehr wünschen'),
+          text: tr('Du bist dann bei „{titel}“ nicht mehr dabei. Der Wunsch der anderen bleibt.', { titel: name }) }
+      : { titel: eins ? tr('Wunsch löschen?') : tr('{n} Wünsche löschen?', { n: liste.length }), ja: tr('Löschen'), gefaehrlich: true,
+          text: mehrere ? tr('„{titel}“ verschwindet für alle, die ihn sich gewünscht haben.', { titel: name })
+            : tr('„{titel}“ verschwindet aus der Liste.', { titel: name }) });
+    if (!ok) return;
+    await arbeiten(async stand => {
+      for (const [i, w] of liste.entries()) {
+        stand(i, liste.length);
+        if (wegArt(w, verwaltung) === 'verwaltung') await api.adminWunschLoeschen(w.id);
+        else await api.wunschLoeschen(w.id);
+      }
+    });
+  }
+
+  d.addEventListener('change', e => {
+    const sel = e.target.closest?.('[data-wunsch-wahl]');
+    if (sel) arbeiten(() => api.adminWishState(sel.dataset.wunschWahl, sel.value));
+  });
+  d.addEventListener('click', e => {
+    const k = e.target instanceof Element ? e.target.closest('button') : null;
+    if (!k) return;
+    if (k.dataset.wunschHin) { d.close(); return d.dispatchEvent(new CustomEvent('ansehen', { detail: k.dataset.wunschHin })); }
+    if (k.dataset.wunschWeg) return loeschen(g.wuensche.filter(w => w.id === k.dataset.wunschWeg));
+    if (k.hasAttribute('data-wunsch-alleweg')) return loeschen(g.wuensche.filter(w => wegArt(w, verwaltung)));
+    if (k.dataset.wunschAlle) return arbeiten(stand => wuenscheStandSetzen(g.wuensche, k.dataset.wunschAlle, stand));
+    if (k.hasAttribute('data-wunsch-doppel')) {
+      return arbeiten(async () => {
+        for (const [haupt, l] of doppelte()) {
+          const erster = l.find(w => w.id === haupt) || l[0];
+          await api.adminWuenscheZusammenfuehren(erster.id, l.filter(w => w !== erster).map(w => w.id));
+        }
+      });
+    }
+  });
+  zeichnen();
+  return d;
 }
 
 /* ---------------------------------------------------------- Verhalten */

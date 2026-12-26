@@ -73,3 +73,31 @@ func TestMitverwalterinLoeschtWunschNurInIhremBereich(t *testing.T) {
 		t.Fatalf("noch da: %+v", l)
 	}
 }
+
+// Wünscht der Besitzer etwas, das schon jemand wollte, steht es bei ihm
+// als eigener Wunsch („dabei") — und er kann wieder austreten. Fremde
+// Wünsche und die Liste der Verwaltung bleiben, wie sie sind.
+func TestBesitzerSiehtAngeschlossenenWunsch(t *testing.T) {
+	h := newHarness(t)
+	h.film("Etwas", 1)
+	lea := h.gast("Lea", false, h.lib.ID)
+	_, w := h.wuenschen(lea, `{"title":"Heat","year":1995}`)
+	h.wuenschen(lea, `{"title":"Alien","year":1979}`)
+	h.wuenschen(h.tok, `{"title":"Heat","year":1995}`)
+	for _, x := range h.wuensche(h.tok) {
+		if want := x.ID == w.ID; x.Dabei != want || x.Mine {
+			t.Errorf("%s: dabei=%v mine=%v", x.Title, x.Dabei, x.Mine)
+		}
+	}
+	if resp, _ := h.do("DELETE", "/api/v1/wishes/"+w.ID, "", h.tok); resp.StatusCode != 204 {
+		t.Fatalf("austreten: %d", resp.StatusCode)
+	}
+	if l := h.wuensche(lea); len(l) != 2 {
+		t.Fatalf("Leas Wünsche: %+v", l)
+	}
+	for _, x := range h.wuensche(h.tok) {
+		if x.Dabei {
+			t.Errorf("%s: immer noch dabei", x.Title)
+		}
+	}
+}

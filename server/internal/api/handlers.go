@@ -19,6 +19,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -1770,6 +1771,15 @@ func (s *Server) wishes(w http.ResponseWriter, r *http.Request) {
 	}
 	if acc.IsAdmin {
 		list = s.wuenscheImBereich(w, r, list)
+		// Wer verwaltet, bekommt alle Wünsche — und muss trotzdem sehen,
+		// welchen er sich selbst angeschlossen hat: Sonst wünscht man
+		// etwas, das schon jemand wollte, und findet es nicht unter den
+		// eigenen.
+		for i := range list {
+			if !list[i].Mine && slices.Contains(list[i].AuchIDs, acc.ID) {
+				list[i].Dabei = true
+			}
+		}
 	}
 	s.wuenscheAufbereiten(r, list)
 	ok(w, list)
