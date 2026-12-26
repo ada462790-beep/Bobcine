@@ -395,9 +395,11 @@ final class BobcineRundgang: Rundgang {
         // Mitteilungszentrale aufging.
         ziehen(von: 0.35, nach: 0.85)
         drehen(telefon ? .portrait : .landscapeLeft)
-        if seite("start-downloads", "^Downloads$", ziel: "^Downloads$", in: app.navigationBars.firstMatch) { zurueck() }
+        // Am iPad ist die erste Leiste die der Seitenleiste.
+        let leiste = app.navigationBars.element(boundBy: telefon ? 0 : 1)
+        if seite("start-downloads", "^Downloads$", ziel: "^Downloads$", in: leiste) { zurueck() }
         if seite("start-neuigkeiten", "^(Neuigkeiten|News)(,.*)?$", ziel: "^(Neuigkeiten|News|What.s New)$",
-                 in: app.navigationBars.firstMatch) { zurueck() }
+                 in: leiste) { zurueck() }
 
         suchgang()
         if telefon {
@@ -556,7 +558,7 @@ final class BobcineRundgang: Rundgang {
             feld.tap()
             feld.typeText(testPasswort + "\n")
         }
-        erwarte("verwaltung", "^(Mediathek prüfen|Scan library)$", 15)
+        erwarte("verwaltung", "^(Installiert|Installed)(,.*)?$", 15)
         XCTAssertTrue(seiteOffen("^(Verwaltung|Admin)$", 3))
         updategang()
         nachUnten()
@@ -596,7 +598,12 @@ final class BobcineRundgang: Rundgang {
         druecken(los)
         erwarte("verwaltung-update-frage", "^(Der Server startet dabei neu|The server restarts).*")
         let gleiche = app.buttons.matching(NSPredicate(format: "label == %@", los.label))
-        gleiche.element(boundBy: max(0, gleiche.count - 1)).tap()
+        // Zwei Knöpfe heissen so; der in der Liste liegt jetzt dahinter.
+        guard let ja = gleiche.allElementsBoundByIndex.first(where: { $0.isHittable }) else {
+            XCTFail("kein Knopf „Jetzt aktualisieren“ in der Rückfrage")
+            return
+        }
+        ja.tap()
         Thread.sleep(forTimeInterval: 1)
         foto("verwaltung-update-laeuft")
         erwarte("verwaltung-update-gescheitert", "^(Wird aktualisiert|Updating)$", da: false, 60)
