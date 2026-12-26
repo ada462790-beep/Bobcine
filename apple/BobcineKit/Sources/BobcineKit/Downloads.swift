@@ -120,6 +120,30 @@ public struct DownloadKatalog: Codable, Sendable, Equatable {
             ?? eintraege.first { $0.item.id == itemId }
     }
 
+    /// Dasselbe, aber nur die Downloads dieses Profils auf diesem Server:
+    /// Was eine andere Person hier geladen hat, zeigt der Knopf nicht als
+    /// eigenes — und lässt es sich auch nicht löschen.
+    public func fuer(itemId: String, serverId: String, accountId: String) -> DownloadEintrag? {
+        DownloadKatalog(eintraege: eigene(serverId: serverId, accountId: accountId)).fuer(itemId: itemId)
+    }
+
+    /// Die Downloads eines Profils auf einem Server, die jüngsten zuerst.
+    public func eigene(serverId: String, accountId: String) -> [DownloadEintrag] {
+        eintraege.filter { $0.serverId == serverId && $0.accountId == accountId }
+            .sorted { $0.angelegt > $1.angelegt }
+    }
+
+    /// „3 Titel · 4,2 GB" — für die Zeile „Downloads"; „noch nichts
+    /// geladen", solange es keine gibt. Was noch lädt, zählt mit.
+    public static func kurz(_ eintraege: [DownloadEintrag]) -> String {
+        guard !eintraege.isEmpty else {
+            return String(localized: "noch nichts geladen", bundle: .bobcineKit, locale: .bobcine)
+        }
+        let titel = String(localized: "\(eintraege.count) Titel", bundle: .bobcineKit, locale: .bobcine)
+        let bytes = eintraege.reduce(Int64(0)) { $0 + ($1.zustand == .fertig ? max($1.geladen, $1.groesse) : $1.geladen) }
+        return bytes > 0 ? titel + " · " + Downloads.groesseText(bytes) : titel
+    }
+
     /// Einen Download aufnehmen. Dieselbe Datei zweimal gibt es nicht —
     /// dann bleibt der vorhandene, ausser er war gescheitert.
     @discardableResult
@@ -255,6 +279,40 @@ public struct DownloadKatalog: Codable, Sendable, Equatable {
         let sauber = fileId.filter { $0.isLetter || $0.isNumber || $0 == "-" || $0 == "_" }
         return endung.isEmpty ? sauber : "\(sauber).\(endung)"
     }
+
+    /// Das Poster daneben — nie derselbe Name wie der Film.
+    public static func posterName(_ fileId: String) -> String {
+        lokalerName(fileId: fileId, dateiname: "") + "-poster"
+    }
+}
+
+/// Eine Staffel zum Mitnehmen (`Downloads.staffelVorbereiten`).
+public struct StaffelDownload: Sendable, Equatable {
+    public struct Folge: Sendable, Equatable {
+        public let item: Item
+        public let datei: DownloadDatei
+        /// Das Original — oder eine Stufe, die der Server zuerst vorbereitet.
+        public let stufe: DownloadStufe
+
+        public init(item: Item, datei: DownloadDatei, stufe: DownloadStufe) {
+            self.item = item
+            self.datei = datei
+            self.stufe = stufe
+        }
+    }
+
+    /// false: Dieses Profil darf nicht herunterladen.
+    public let erlaubt: Bool
+    public let folgen: [Folge]
+
+    public init(erlaubt: Bool, folgen: [Folge]) {
+        self.erlaubt = erlaubt
+        self.folgen = folgen
+    }
+
+    public var groesse: Int64 {
+        folgen.reduce(0) { $0 + ($1.stufe.istOriginal ? $1.datei.groesse : $1.stufe.erwartet) }
+    }
 }
 
 // MARK: - Herunterladen
@@ -281,6 +339,12 @@ public final class Downloads {
     @ObservationIgnored private var sitzung: URLSession?
     @ObservationIgnored private let empfaenger = DownloadEmpfaenger()
     @ObservationIgnored private var geladen = false
+    /// Der Ersatz, wenn der Übertragungsdienst des Systems nicht mitspielt —
+    /// siehe `nochmalImVordergrund`.
+    @ObservationIgnored private var vordergrund: URLSession?
+    /// Die Anfragen der laufenden Downloads, für den zweiten Versuch. Nur im
+    /// Speicher: Sie tragen das Token.
+    @ObservationIgnored private var anfragen: [String: URLRequest] = [:]
 
     private init() {}
 
@@ -305,6 +369,33 @@ public final class Downloads {
         guard eintrag.zustand == .fertig, let name = eintrag.lokalerName else { return nil }
         let url = Self.ordner.appendingPathComponent(name)
         return FileManager.default.fileExists(atPath: url.path) ? url : nil
+    }
+
+    /// Das Poster zu einem Download, neben der Datei: Ohne Server gäbe es in
+    /// der Liste sonst nur graue Flächen.
+    public nonisolated static func posterDatei(_ fileId: String) -> URL {
+        ordner.appendingPathComponent(DownloadKatalog.posterName(fileId))
+    }
+
+    /// Das Poster holen, wenn es noch nicht da ist. Beiwerk: Klappt es nicht,
+    /// fehlt das Bild, der Download nicht.
+    public func posterSichern(_ e: DownloadEintrag, client: APIClient) async {
+        let ziel = Self.posterDatei(e.fileId)
+        guard !FileManager.default.fileExists(atPath: ziel.path) else { return }
+        let url: URL?
+        if let pfad = Weiterschauen.serienPoster(e.item) {
+            url = await client.pfadBildURL(pfad, breite: Bildbreite.stufe(180))
+        } else {
+            url = await client.artworkURL(for: e.item, breite: Bildbreite.stufe(180))
+        }
+        guard let url else { return }
+        let sitzung = Vertrauen.festgenagelt(url) ? Vertrauen.sitzung : URLSession.shared
+        guard let (daten, antwort) = try? await sitzung.data(from: url),
+              (antwort as? HTTPURLResponse)?.statusCode == 200, !daten.isEmpty,
+              // Inzwischen gelöscht: kein Bild zurücklassen.
+              katalog[e.fileId] != nil else { return }
+        try? FileManager.default.createDirectory(at: Self.ordner, withIntermediateDirectories: true)
+        try? daten.write(to: ziel, options: .atomic)
     }
 
     /// Freier Platz auf dem Gerät, soweit das System es sagt.
@@ -363,11 +454,47 @@ public final class Downloads {
 
     // MARK: Aufträge
 
+    /// Dieselbe Datei liegt schon hier, aber von einem anderen Profil: Der
+    /// Katalog kennt jede Datei nur einmal. Dann sagt es die App, statt dass
+    /// ein Tipp auf „Laden" nichts tut.
+    private func vonAnderemProfil(_ fileId: String, serverId: String, accountId: String) -> Bool {
+        guard let da = katalog[fileId], da.serverId != serverId || da.accountId != accountId else { return false }
+        meldung = String(localized: "Diesen Titel hat schon ein anderes Profil auf dieses Gerät geladen.", bundle: .bobcineKit, locale: .bobcine)
+        return true
+    }
+
+    /// Was eine Staffel zum Mitnehmen braucht: je Folge die Datei. Folgen,
+    /// die schon hier sind oder gerade laden, und solche ohne Datei fallen weg.
+    public func staffelVorbereiten(_ folgen: [Item], client: APIClient, serverId: String,
+                                   accountId: String) async throws -> StaffelDownload {
+        vorbereiten()
+        var offen: [StaffelDownload.Folge] = []
+        for folge in folgen {
+            try Task.checkCancellation()
+            if let da = katalog.fuer(itemId: folge.id, serverId: serverId, accountId: accountId),
+               da.zustand != .fehler { continue }
+            let info = try await client.downloadInfo(itemId: folge.id)
+            guard info.erlaubt else { return StaffelDownload(erlaubt: false, folgen: []) }
+            // Mehrere Fassungen: die beste, die hier ohne Server läuft. Das
+            // Original geht vor; sonst die höchste Stufe, die der Server
+            // vorbereitet. Ob alles Platz hat, zeigt die Rückfrage.
+            let brauchbar = info.dateien.filter { !$0.waehlbar(vorbereiten: info.vorbereiten).isEmpty }
+            if let datei = DownloadKatalog.vorschlag(brauchbar, frei: nil),
+               let stufe = datei.waehlbar(vorbereiten: info.vorbereiten).max(by: {
+                   ($0.istOriginal ? Int.max : $0.hoehe ?? 0) < ($1.istOriginal ? Int.max : $1.hoehe ?? 0)
+               }) {
+                offen.append(StaffelDownload.Folge(item: folge, datei: datei, stufe: stufe))
+            }
+        }
+        return StaffelDownload(erlaubt: true, folgen: offen)
+    }
+
     /// Einen Download beginnen. Gibt false zurück, wenn es ihn schon gibt.
     @discardableResult
     public func laden(item: Item, datei: DownloadDatei, client: APIClient,
                       serverId: String, accountId: String) async -> Bool {
         vorbereiten()
+        if vonAnderemProfil(datei.fileId, serverId: serverId, accountId: accountId) { return false }
         if let frei = Self.freierPlatz(), datei.groesse > 0, datei.groesse + katalog.nochNoetig > frei {
             meldung = String(localized: "Auf diesem Gerät ist nicht genug Platz frei.", bundle: .bobcineKit, locale: .bobcine)
             return false
@@ -377,11 +504,54 @@ public final class Downloads {
                                       groesse: datei.groesse, hoehe: datei.hoehe)
         guard katalog.aufnehmen(eintrag) else { return false }
         speichern()
-        let anfrage = await client.downloadAnfrage(fileId: datei.fileId)
+        Task { await posterSichern(eintrag, client: client) }
+        holen(datei.fileId, await client.downloadAnfrage(fileId: datei.fileId))
+        return true
+    }
+
+    private func holen(_ fileId: String, _ anfrage: URLRequest) {
+        anfragen[fileId] = anfrage
         let auftrag = sitzungHolen().downloadTask(with: anfrage)
-        auftrag.taskDescription = datei.fileId
+        auftrag.taskDescription = fileId
+        auftrag.resume()
+    }
+
+    /// Scheitert ein Download im Hintergrund, einmal im Vordergrund
+    /// versuchen: Der Dienst des Systems, der im Hintergrund lädt, ist nicht
+    /// immer zu haben (NSURLErrorBackgroundSession… und „unknown"), während
+    /// der Server ganz normal antwortet. Läuft auch das nicht, gilt der Fehler.
+    fileprivate func nochmalImVordergrund(_ fileId: String) -> Bool {
+        guard katalog[fileId] != nil, let anfrage = anfragen.removeValue(forKey: fileId) else { return false }
+        let ueber = vordergrund ?? URLSession(configuration: .default, delegate: empfaenger, delegateQueue: nil)
+        vordergrund = ueber
+        let auftrag = ueber.downloadTask(with: anfrage)
+        auftrag.taskDescription = fileId
         auftrag.resume()
         return true
+    }
+
+    /// Einen gescheiterten Download noch einmal versuchen — dieselbe Datei,
+    /// dieselbe Stufe. false: ging nicht, der Grund steht in `meldung`.
+    @discardableResult
+    public func erneut(_ e: DownloadEintrag, client: APIClient) async -> Bool {
+        do {
+            let info = try await client.downloadInfo(itemId: e.item.id)
+            guard info.erlaubt, let datei = info.dateien.first(where: { $0.fileId == e.fileId }) ?? info.dateien.first else {
+                meldung = String(localized: "Diesen Titel gibt der Server gerade nicht zum Laden frei.", bundle: .bobcineKit, locale: .bobcine)
+                return false
+            }
+            // Liegt der Titel jetzt in einer anderen Datei, gilt der alte
+            // Eintrag nicht mehr.
+            if datei.fileId != e.fileId { loeschen(e.fileId) }
+            if let stufe = datei.stufen?.first(where: { $0.id == e.stufe }), !stufe.istOriginal {
+                return await bestellen(item: e.item, datei: datei, stufe: stufe, dringend: e.dringend ?? true,
+                                       client: client, serverId: e.serverId, accountId: e.accountId)
+            }
+            return await laden(item: e.item, datei: datei, client: client, serverId: e.serverId, accountId: e.accountId)
+        } catch {
+            meldung = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
+            return false
+        }
     }
 
     /// Eine kleinere Stufe beim Server bestellen. Die Datei kommt, sobald
@@ -394,6 +564,7 @@ public final class Downloads {
             return await laden(item: item, datei: datei, client: client, serverId: serverId, accountId: accountId)
         }
         vorbereiten()
+        if vonAnderemProfil(datei.fileId, serverId: serverId, accountId: accountId) { return false }
         if let frei = Self.freierPlatz(), stufe.erwartet > 0, stufe.erwartet + katalog.nochNoetig > frei {
             meldung = String(localized: "Auf diesem Gerät ist nicht genug Platz frei.", bundle: .bobcineKit, locale: .bobcine)
             return false
@@ -415,6 +586,7 @@ public final class Downloads {
         eintrag.vorbereitet = auftrag.zustand == .laeuft ? auftrag.prozent : nil
         guard katalog.aufnehmen(eintrag) else { return false }
         speichern()
+        Task { await posterSichern(eintrag, client: client) }
         await nachsehen(client: client, serverId: serverId, accountId: accountId)
         return true
     }
@@ -454,9 +626,7 @@ public final class Downloads {
             case .fertig:
                 guard let anfrage = await client.vorbereitetAnfrage(auftrag) else { continue }
                 katalog.vorbereitet(e.fileId)
-                let a = sitzungHolen().downloadTask(with: anfrage)
-                a.taskDescription = e.fileId
-                a.resume()
+                holen(e.fileId, anfrage)
             }
         }
         speichern()
@@ -486,8 +656,12 @@ public final class Downloads {
         if let e = katalog[fileId], let name = e.lokalerName {
             try? FileManager.default.removeItem(at: Self.ordner.appendingPathComponent(name))
         }
-        sitzung?.getAllTasks { auftraege in
-            for a in auftraege where a.taskDescription == fileId { a.cancel() }
+        try? FileManager.default.removeItem(at: Self.posterDatei(fileId))
+        anfragen[fileId] = nil
+        for s in [sitzung, vordergrund] {
+            s?.getAllTasks { auftraege in
+                for a in auftraege where a.taskDescription == fileId { a.cancel() }
+            }
         }
         katalog.entfernen(fileId)
         speichern()
@@ -541,6 +715,7 @@ public final class Downloads {
             try? FileManager.default.removeItem(at: Self.ordner.appendingPathComponent(lokalerName))
             return
         }
+        anfragen[fileId] = nil
         katalog.fertig(fileId, lokalerName: lokalerName, groesse: groesse)
         speichern()
     }
@@ -627,8 +802,15 @@ final class DownloadEmpfaenger: NSObject, URLSessionDownloadDelegate, @unchecked
         guard let error, let fileId = task.taskDescription else { return }
         // Abgebrochen heisst: gelöscht — dann gibt es nichts zu melden.
         if APIClient.istAbbruch(error) { return }
-        let text = BobcineError.unreachable(error).errorDescription ?? error.localizedDescription
-        Task { @MainActor [ziel = downloads] in ziel?.gescheitert(fileId, fehler: text) }
+        var text = BobcineError.unreachable(error).errorDescription ?? error.localizedDescription
+        // Die Kennung dazu: „nicht erreichbar" allein sagt bei einem Dienst
+        // des Systems nicht, woran es lag.
+        if let nr = (error as? URLError)?.errorCode { text += " (\(nr))" }
+        let warHintergrund = session.configuration.identifier != nil
+        Task { @MainActor [ziel = downloads, text] in
+            if warHintergrund, ziel?.nochmalImVordergrund(fileId) == true { return }
+            ziel?.gescheitert(fileId, fehler: text)
+        }
     }
 
     /// Was der Server statt der Datei schickte: seine Meldung, übersetzt

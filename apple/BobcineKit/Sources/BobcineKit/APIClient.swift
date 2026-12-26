@@ -306,10 +306,11 @@ public actor APIClient {
         return neu.url
     }
 
-    /// Wege, auf denen der Bildschlüssel gilt — wie `bildWeg` im Server.
+    /// Wege, auf denen der Bildschlüssel gilt — wie `bildWeg` im Server. Die
+    /// Poster von Wünschen gehören nicht dazu: Dort nimmt der Server nur den
+    /// Medienschlüssel an, mit dem Bildschlüssel blieben sie leer (401).
     static func istBildWeg(_ pfad: String) -> Bool {
         pfad.contains("/api/v1/art/") || pfad.contains("/api/v1/avatar/")
-            || pfad.contains("/api/v1/wishes/poster/")
             || (pfad.contains("/api/v1/collections/") && pfad.contains("/fehlend/") && pfad.hasSuffix("/poster"))
             || (pfad.contains("/api/v1/persons/") && pfad.hasSuffix("/bild"))
     }
@@ -500,6 +501,7 @@ public actor APIClient {
         "wird_vorbereitet",  // = untertitelWirdVorbereitet
         "bildschirmzeit",    // = bildschirmzeit
         "plus_noetig", "pro_noetig",  // Bobcine Plus/Pro fehlt (402, Lizenz.swift)
+        "verwaltung_nur_desktop", "profil_sperre_fehlt",  // die kleine Verwaltung am iPhone
     ]
 
     /// Die Bildschirmzeit des Kinderprofils ist um (HTTP 403). Die Meldung
@@ -1168,7 +1170,12 @@ public actor APIClient {
 
     // MARK: - Wünsche
 
-    public func wishes() async throws -> [Wish] { try await get("/wishes") }
+    /// Die Wünsche, die dieses Profil sieht. Ein einzelner Eintrag, den die
+    /// App nicht lesen kann, fällt weg — die übrigen bleiben.
+    public func wishes() async throws -> [Wish] {
+        let liste: [Nachsichtig<Wish>]? = try await get("/wishes")
+        return (liste ?? []).compactMap(\.wert)
+    }
 
     public func wish(title: String, year: Int = 0) async throws -> Wish {
         struct Body: Encodable { let title: String, year: Int }
@@ -1242,12 +1249,8 @@ public actor APIClient {
         try await send("POST", "/items/\(id)/fehlende-wuenschen")
     }
 
-    /// Das Poster einer fehlenden Staffel über Bobcine, mit dem Bildschlüssel.
-    public func staffelPosterURL(_ f: FehlendeStaffel) -> URL? {
-        guard let pfad = f.poster, pfad.hasPrefix("/api/v1/"), token != nil,
-              let q = mitBildSchluessel() else { return nil }
-        return url(String(pfad.dropFirst("/api/v1".count)), q)
-    }
+    /// Das Poster einer fehlenden Staffel über Bobcine.
+    public func staffelPosterURL(_ f: FehlendeStaffel) -> URL? { wunschPosterURL(pfad: f.poster) }
 
     /// Einen fehlenden Film einer Filmreihe wünschen (Issue #3) — derselbe
     /// Aufruf wie für einen Vorschlag, mit der TMDb-Kennung als Film. Liegt
@@ -1288,10 +1291,14 @@ public actor APIClient {
     }
 
     /// Das Poster eines Vorschlags über Bobcine (der Server holt es von TMDb
-    /// und bewahrt es auf), mit dem Bildschlüssel.
-    public func wunschPosterURL(_ v: WunschVorschlag) -> URL? {
-        guard let pfad = v.poster, pfad.hasPrefix("/api/v1/"), token != nil,
-              let q = mitBildSchluessel() else { return nil }
+    /// und bewahrt es auf).
+    public func wunschPosterURL(_ v: WunschVorschlag) -> URL? { wunschPosterURL(pfad: v.poster) }
+
+    /// Das Poster eines Wunschs über Bobcine, mit dem Schlüssel, den der
+    /// Server auf diesem Weg nimmt (`istBildWeg`). Ohne Poster nil.
+    public func wunschPosterURL(pfad: String?) -> URL? {
+        guard let pfad, pfad.hasPrefix("/api/v1/"), token != nil,
+              let q = Self.istBildWeg(pfad) ? mitBildSchluessel() : mitSchluessel() else { return nil }
         return url(String(pfad.dropFirst("/api/v1".count)), q)
     }
 
@@ -1615,7 +1622,8 @@ public actor APIClient {
     }
 
     public func adminLog(level: String = "all") async throws -> [LogLine] {
-        try await get("/admin/log", level == "all" ? [:] : ["level": level])
+        let zeilen: [LogLine]? = try await get("/admin/log", level == "all" ? [:] : ["level": level])
+        return zeilen ?? []
     }
 
     // MARK: - Bibliotheken: Takt und Metadaten

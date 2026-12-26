@@ -1436,6 +1436,58 @@ public struct Wish: Codable, Identifiable, Hashable, Sendable {
     /// Der Wunsch gilt dieser einen Folge der Staffel („… – S03E06");
     /// fehlt das Feld, gilt er der ganzen Staffel.
     public let folge: Int?
+    /// Mit einem Vorschlag von TMDb gewünscht: „movie" oder „series" und
+    /// die Kennung dort — danach fasst `Wunschgruppen` zusammen. Bei einem
+    /// Wunsch nur mit dem Namen fehlen beide.
+    public let art: String?
+    public let tmdbId: String?
+    /// Das Poster über Bobcine („/api/v1/wishes/poster/w92/…").
+    public let poster: String?
+    public let originaltitel: String?
+    /// Der Titel, der den Wunsch erfüllt hat — nur, wenn dieses Profil ihn sieht.
+    public let itemId: String?
+    /// Wer sich angeschlossen hat — nur in der Liste der Verwaltung.
+    public let auch: [String]?
+
+    private enum CodingKeys: String, CodingKey {
+        case id, by, avatar, title, year, state, note, createdAt, mine, dabei, vorhanden
+        case staffel, folge, art, tmdbId, poster, originaltitel, itemId, auch
+    }
+
+    /// Eigens geschrieben: Nur Kennung und Titel müssen da sein. Ein Feld,
+    /// das fehlt oder anders kommt als erwartet, soll nicht die ganze Liste
+    /// der Wünsche unlesbar machen.
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        func text(_ k: CodingKeys) -> String? {
+            guard let t = (try? c.decodeIfPresent(String.self, forKey: k)) ?? nil, !t.isEmpty else { return nil }
+            return t
+        }
+        func zahl(_ k: CodingKeys) -> Int? {
+            guard let n = (try? c.decodeIfPresent(Int.self, forKey: k)) ?? nil, n > 0 else { return nil }
+            return n
+        }
+        func ja(_ k: CodingKeys) -> Bool? { (try? c.decodeIfPresent(Bool.self, forKey: k)) ?? nil }
+        id = try c.decode(String.self, forKey: .id)
+        title = try c.decode(String.self, forKey: .title)
+        by = text(.by) ?? ""
+        avatar = text(.avatar) ?? "av-a"
+        year = zahl(.year)
+        state = text(.state) ?? "open"
+        note = text(.note)
+        createdAt = (try? c.decode(Date.self, forKey: .createdAt)) ?? .distantPast
+        mine = ja(.mine) ?? false
+        dabei = ja(.dabei)
+        vorhanden = ja(.vorhanden)
+        staffel = zahl(.staffel)
+        folge = zahl(.folge)
+        art = text(.art)
+        tmdbId = text(.tmdbId) ?? zahl(.tmdbId).map { String($0) }
+        poster = text(.poster)
+        originaltitel = text(.originaltitel)
+        itemId = text(.itemId)
+        auch = (try? c.decodeIfPresent([String].self, forKey: .auch)) ?? nil
+    }
 
     /// „Stick – Staffel 2" bei einem Wunsch für eine Staffel, „9-1-1: Lone
     /// Star – S03E06" bei einem für eine Folge, sonst der Titel.
@@ -1443,6 +1495,14 @@ public struct Wish: Codable, Identifiable, Hashable, Sendable {
         guard let staffel, staffel > 0 else { return title }
         if let folge, folge > 0 { return title + " – " + StaffelLuecken.folgenName(staffel: staffel, folge: folge) }
         return String(localized: "\(title) – Staffel \(staffel)", bundle: .bobcineKit, locale: .bobcine)
+    }
+
+    /// In der Liste zu einem Titel, wo der Titel schon darüber steht:
+    /// „S01E04", „Staffel 2" — oder der Titel, wenn er dem Ganzen gilt.
+    public var kurzname: String {
+        guard let staffel, staffel > 0 else { return title }
+        if let folge, folge > 0 { return StaffelLuecken.folgenName(staffel: staffel, folge: folge) }
+        return String(localized: "Staffel \(staffel)", bundle: .bobcineKit, locale: .bobcine)
     }
 
     /// Was nach dem Wünschen gemeldet wird — wie im Browser (app.js,
@@ -1488,6 +1548,13 @@ public enum WunschWeg: Sendable, Hashable {
 public struct Verwaltungssperre: Codable, Hashable, Sendable {
     public let sperre: String        // none | pin | password | totp
     public let entsperrt: Bool
+    /// Der Server lässt am Handy die kleine Verwaltung zu (ab v0.1.71);
+    /// fehlt das Feld, ist er älter.
+    public let kleineVerwaltung: Bool?
+    /// Womit das eigene Profil geschützt ist: none | pin | password. Am
+    /// Handy braucht die Verwaltung immer einen Code — ohne eigene Sperre
+    /// den des Profils.
+    public let profilSperre: String?
 
     public var aktiv: Bool { sperre != "none" && !sperre.isEmpty }
 
@@ -2147,9 +2214,27 @@ public struct FreierPlatz: Codable, Hashable, Sendable {
 /// nicht schickt. Fehlt eins, fehlt die Zeile, nicht die ganze Seite.
 public struct Uebersicht: Codable, Sendable {
     public let version: String?
+    /// Wie lange der Server schon läuft.
+    public let uptimeMs: Int64?
+    /// Absichtlich grob: der Server friert die Zahl fünf Minuten ein und
+    /// rundet ab (last_grob.go) — siehe `KleineVerwaltung.wiedergaben`.
+    public let load: ServerLoad?
     public let platz: FreierPlatz?
     /// Tag der letzten Sicherung (JJJJ-MM-TT), leer, wenn es noch keine gab.
     public let sicherung: String?
+
+    private enum CodingKeys: String, CodingKey { case version, uptimeMs, load, platz, sicherung }
+
+    /// Eigens geschrieben: Die Übersicht ist Beiwerk — kommt ein Teil in
+    /// anderer Gestalt (ältere Server), fehlt nur dieser.
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        version = (try? c.decodeIfPresent(String.self, forKey: .version)) ?? nil
+        uptimeMs = (try? c.decodeIfPresent(Int64.self, forKey: .uptimeMs)) ?? nil
+        load = (try? c.decodeIfPresent(ServerLoad.self, forKey: .load)) ?? nil
+        platz = (try? c.decodeIfPresent(FreierPlatz.self, forKey: .platz)) ?? nil
+        sicherung = (try? c.decodeIfPresent(String.self, forKey: .sicherung)) ?? nil
+    }
 }
 
 /// Die Warteschlange der vorbereiteten Downloads (GET /admin/downloads) —
@@ -2220,6 +2305,9 @@ public struct UpdateStand: Codable, Sendable {
     /// Läuft Bobcine in einem Container? Dann tauscht man das Abbild von
     /// aussen, und `anleitung` sagt wie.
     public let container: Bool
+    /// Läuft Bobcine als Paket (Synology), steht hier dessen Art — dann
+    /// kommt die neue Fassung über das Paket-Zentrum.
+    public let paket: String?
     public let einstellung: UpdateEinstellung
     public let protokoll: [UpdateEintrag]?
     /// Gerade wird eine neue Fassung eingesetzt.
