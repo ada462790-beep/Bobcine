@@ -434,14 +434,16 @@ func (d *DownloadDienst) anmelden(ctx context.Context, s *dlSitzung) {
 	}
 }
 
-// Abstände von auffrischen: solange ein Stand offen ist, und sonst.
-var dlAbgleichOffen, dlAbgleich = time.Minute, 10 * time.Minute
+// Abstände von auffrischen: wenn die Web-App neu geladen hat und ein Stand
+// offen ist, solange einer offen ist, und sonst.
+var dlAbgleichGeladen, dlAbgleichOffen, dlAbgleich = 3 * time.Second, time.Minute, 10 * time.Minute
 
 // auffrischen gleicht eine laufende Anmeldung noch einmal ab: Bobcine kann
 // tagelang offen sein, und inzwischen gilt vielleicht eine Bildschirmzeit
 // oder es wurde ohne Server geschaut. Kein eigener Takt — nur, wenn die
-// Web-App ohnehin fragt. nurOffen: nur, wenn ein Stand zu melden ist.
-func (d *DownloadDienst) auffrischen(serverID string, nurOffen bool) {
+// Web-App ohnehin fragt. geladen: Sie hat eben neu geladen, der Server ist
+// also (wieder) da — dann nur, wenn ein Stand zu melden ist, aber gleich.
+func (d *DownloadDienst) auffrischen(serverID string, geladen bool) {
 	d.mu.Lock()
 	s := d.sitz[serverID]
 	if s == nil || s.prueft || s.geprueft.IsZero() || d.ende.Err() != nil {
@@ -452,7 +454,11 @@ func (d *DownloadDienst) auffrischen(serverID string, nurOffen bool) {
 		return e.StandOffen && e.ServerID == serverID && e.KontoID == s.profil.KontoID
 	})
 	seit := time.Since(s.geprueft)
-	if !(offen && seit >= dlAbgleichOffen) && (nurOffen || seit < dlAbgleich) {
+	faellig := seit >= dlAbgleich || offen && seit >= dlAbgleichOffen
+	if geladen {
+		faellig = offen && seit >= dlAbgleichGeladen
+	}
+	if !faellig {
 		d.mu.Unlock()
 		return
 	}

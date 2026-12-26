@@ -513,10 +513,10 @@ func TestDownloadOffline(t *testing.T) {
 // Der Server war weg und kommt wieder, ohne dass Bobcine neu startet: Der
 // Stand geht trotzdem hin, und neue Regeln (Bildschirmzeit) gelten.
 func TestDownloadAbgleichBeiOffenerApp(t *testing.T) {
-	altOffen, alt := dlAbgleichOffen, dlAbgleich
-	dlAbgleichOffen, dlAbgleich = 0, 0
+	altGeladen, alt := dlAbgleichGeladen, dlAbgleich
+	dlAbgleichGeladen = 0
 	u := neueDlUmgebung(t)
-	t.Cleanup(func() { u.app.dl.Schluss(); dlAbgleichOffen, dlAbgleich = altOffen, alt })
+	t.Cleanup(func() { u.app.dl.Schluss(); dlAbgleichGeladen, dlAbgleich = altGeladen, alt })
 	u.srv.film("a", 1000, "Film.mkv")
 	u.web("token-alex", "dlLaden", map[string]any{"itemIds": []string{"a"}})
 	e := u.wartenAuf("token-alex", dlFertig, "")
@@ -524,12 +524,14 @@ func TestDownloadAbgleichBeiOffenerApp(t *testing.T) {
 		t.Error("ohne Bildschirmzeit darf der Download ohne Server laufen")
 	}
 	u.app.dl.Stand(e.ID, 40_000, 100_000)
-	u.web("token-alex", "dlListe", nil)
+	// Wie „Erneut versuchen": Die Web-App lädt neu, mit demselben Token.
+	u.app.BeweisMerken(u.srv.URL+"/", "token-alex")
 	dlWarte(t, "Stand beim Server", func() bool {
 		u.srv.mu.Lock()
 		defer u.srv.mu.Unlock()
 		return len(u.srv.staende) > 0 && u.srv.staende[0] == "alex:a:40000/100000"
 	})
+	dlAbgleich = 0
 	u.srv.mu.Lock()
 	u.srv.bz["alex"] = `{"aktiv":true,"budgetMinuten":0}`
 	u.srv.mu.Unlock()

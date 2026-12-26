@@ -197,7 +197,7 @@ func (t *selbsttest) downloads(server string) {
 	t.srv.schalten(false)
 	t.skript(`document.getElementById('erneut')?.click()`)
 	t.notiz(t.warteGeladen(server), "„Erneut versuchen“ lädt die Web-App wieder")
-	t.notiz(t.warte(80*time.Second, func() bool {
+	t.notiz(t.warte(20*time.Second, func() bool {
 		t.srv.mu.Lock()
 		defer t.srv.mu.Unlock()
 		for _, s := range t.srv.staende[vorher:] {
