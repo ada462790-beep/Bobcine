@@ -50,6 +50,7 @@ struct AdminUnlockView: View {
                 .font(.title2.weight(.semibold))
             Text(hinweis)
                 .font(.callout)
+                .fixedSize(horizontal: false, vertical: true)
                 .foregroundStyle(Theme.label2)
                 .multilineTextAlignment(.center)
                 .frame(maxWidth: breite + 160)
@@ -84,9 +85,7 @@ struct AdminUnlockView: View {
             Button("Abbrechen") { session.adminEntsperrenAbbrechen() }
                 .nebenknopf()
         }
-        .padding(40)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Theme.background)
+        .modifier(DialogFlaeche())
     }
 
     /// Das Eingabefeld, passend zur Sperre.
@@ -114,7 +113,7 @@ struct AdminUnlockView: View {
         #if os(iOS)
         // Am Handy fragt der Server immer — ohne eigene Sperre nach PIN oder
         // Passwort des Profils.
-        case "pin": String(localized: "Gib deine PIN ein. Am Handy fragt die Verwaltung immer danach.", bundle: .bobcine, locale: .bobcine)
+        case "pin": String(localized: "Gib deinen PIN ein. Am Handy fragt die Verwaltung immer danach.", bundle: .bobcine, locale: .bobcine)
         case "password": String(localized: "Gib dein Passwort ein. Am Handy fragt die Verwaltung immer danach.", bundle: .bobcine, locale: .bobcine)
         #else
         case "pin": String(localized: "Gib den PIN deiner Verwaltungssperre ein.", bundle: .bobcine, locale: .bobcine)
@@ -144,6 +143,28 @@ struct AdminUnlockView: View {
         // Ein Code aus der App gilt nur eine halbe Minute — nach einem
         // Fehlversuch ist ohnehin ein neuer fällig.
         if fehler != nil, art == "totp" { code = "" }
+    }
+}
+
+/// Die Fläche des Dialogs. Auf dem kleinen iPhone lässt die Tastatur
+/// nur eine halbe Seite frei: Dort rollt der Inhalt, statt den Text zu kürzen.
+private struct DialogFlaeche: ViewModifier {
+    func body(content: Content) -> some View {
+        #if os(iOS)
+        ScrollView {
+            content
+                .padding(.horizontal, 40)
+                .padding(.vertical, 28)
+                .frame(maxWidth: .infinity)
+        }
+        .scrollBounceBehavior(.basedOnSize)
+        .background(Theme.background)
+        #else
+        content
+            .padding(40)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(Theme.background)
+        #endif
     }
 }
 
@@ -181,6 +202,7 @@ struct BestaetigenView: View {
                 .font(.callout)
                 .foregroundStyle(session.bestaetigungFalsch ? Theme.bad : Theme.label2)
                 .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: 380)
 
             SecureField("PIN, Passwort oder Code", text: $code)

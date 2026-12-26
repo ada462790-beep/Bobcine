@@ -35221,18 +35221,18 @@
         }
       }
     },
-    "Gib deine PIN ein. Am Handy fragt die Verwaltung immer danach." : {
+    "Gib deinen PIN ein. Am Handy fragt die Verwaltung immer danach." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Gib deine PIN ein. Am Handy fragt die Verwaltung immer danach."
+            "value" : "Gib deinen PIN ein. Am Handy fragt die Verwaltung immer danach."
           }
         },
         "de-AT" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Gib deine PIN ein. Am Handy fragt die Verwaltung immer danach."
+            "value" : "Gib deinen PIN ein. Am Handy fragt die Verwaltung immer danach."
           }
         },
         "en" : {
