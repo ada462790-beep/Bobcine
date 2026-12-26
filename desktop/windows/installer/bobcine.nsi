@@ -136,8 +136,8 @@ LangString TextWebView2Fehlt ${LANG_GERMAN} "Die WebView2-Laufzeit liess sich ni
 LangString TextWebView2Fehlt ${LANG_ENGLISH} "The WebView2 Runtime couldn't be installed (no connection?). Bobcine will ask again when it starts."
 LangString TextAltGefunden ${LANG_GERMAN} "Die App unter dem früheren Namen von Bobcine wird übernommen und entfernt …"
 LangString TextAltGefunden ${LANG_ENGLISH} "Taking over the app under Bobcine's former name and removing it …"
-LangString TextDatenWeg ${LANG_GERMAN} "Auch die Serverliste und die Anmeldungen von Bobcine auf diesem Rechner löschen?"
-LangString TextDatenWeg ${LANG_ENGLISH} "Also delete Bobcine's server list and sign-ins on this computer?"
+LangString TextDatenWeg ${LANG_GERMAN} "Auch die Serverliste, die Anmeldungen und die Downloads von Bobcine auf diesem Rechner löschen?$\r$\n$\r$\nDownloads in einem selbst gewählten Ordner bleiben liegen."
+LangString TextDatenWeg ${LANG_ENGLISH} "Also delete Bobcine's server list, sign-ins and downloads on this computer?$\r$\n$\r$\nDownloads in a folder you chose yourself are kept."
 
 Function .onInit
   ${IfNot} ${RunningX64}
@@ -381,7 +381,7 @@ Section "Uninstall"
   DeleteRegKey HKCU "Software\Bobcine"
   ; „Mit Windows starten" (Umwandlungs-Helfer) zeigte auf die gelöschte .exe.
   DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "Bobcine"
-  ; Einstellungen und Anmeldungen nur auf Nachfrage — wer neu installiert,
+  ; Einstellungen, Anmeldungen und Downloads nur auf Nachfrage — wer neu installiert,
   ; will seine Server meist behalten. Ohne Rückfrage (/S) bleiben sie.
   MessageBox MB_YESNO|MB_ICONQUESTION|MB_DEFBUTTON2 "$(TextDatenWeg)" /SD IDNO IDNO behalten
     RMDir /r "$APPDATA\Bobcine"

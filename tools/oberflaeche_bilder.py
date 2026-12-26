@@ -464,7 +464,9 @@ def main():
             pg.on("response", lambda r: r.status >= 400 and merken("anfragen", "%d %s %s" % (r.status, r.request.method, r.url)))
             fotos(pg, b, breite, touch, ids, serien, aktuell)
             ctx.close()
-            if breite in ("desktop", "laptop"):
+            if breite.removesuffix("-hell") in ("desktop", "laptop", "schmal", "tablet"):
+                windowsapp(browser, b, breite, vp, ids, serien)
+            if breite in ("desktop", "laptop", "schmal"):
                 serverwahl(browser, breite, vp)
         browser.close()
     with open(ZIEL + "/bericht.json", "w") as f:
@@ -926,6 +928,78 @@ def aussenwege(pg, schuss):
         schuss("v-einladung-aussen", unten=False)
     pg.unroute("**/api/v1/admin/invites")
 
+# Die Brücke der Windows-App, nachgebaut (desktop/windows/bruecke.js): genug
+# für die Downloads. Was bestellt wurde, steht in __dl.bestellt.
+DL_BRUECKE = """(() => { const hoerer = new Set(); const L = window.__dl = { erlaubt: true, frei: 236.4e9, eintraege: %s, bestellt: [] };
+  const liste = async () => ({ eintraege: JSON.parse(JSON.stringify(L.eintraege)), erlaubt: L.erlaubt, frei: L.frei, belegt: L.eintraege.reduce((a, e) => a + e.geladen, 0) });
+  window.__dlNeu = () => hoerer.forEach(f => f());
+  const jede = (ids, tun) => { L.eintraege.forEach(e => ids.includes(e.id) && tun(e)); return liste(); };
+  Object.defineProperty(window, 'lumenDesktop', { value: { version: '0.1.71', plattform: 'windows', faehigkeiten: { player: null, downloads: true }, serverWechseln() {},
+    downloads: { liste, laden: async b => { L.bestellt.push(b); b.itemIds.forEach(id => L.eintraege.push({ id: 'n' + L.eintraege.length, itemId: id, fileIds: ['x'], art: 'movie', titel: 'Neu', stufe: b.stufe, groesse: 4.2e9, geladen: 0, zustand: 'wartet' }));
+        __dlNeu(); return { neu: b.itemIds.length, platz: true, frei: L.frei }; },
+      anhalten: ids => jede(ids, e => { e.zustand = 'pause'; }), weiter: ids => jede(ids, e => { e.zustand = 'wartet'; e.grund = ''; }),
+      loeschen: ids => { L.eintraege = L.eintraege.filter(e => !ids.includes(e.id)); return liste(); },
+      kontoWeg: async () => {}, seite: async () => {}, beiAenderung: f => hoerer.add(f) } } }); })()"""
+
+def windowsapp(browser, b, breite, vp, ids, serien):
+    """Die Web-App, wie sie in Bobcine für Windows läuft: Downloads mit allen
+    Zuständen, der Knopf beim Film und bei der Staffel, das Wahlfenster."""
+    if ARG.nur and not any(gewuenscht(n) for n in ("windows-downloads", "windows-film", "windows-wahl", "windows-staffel", "windows-leer", "windows-loeschen", "windows-verboten")):
+        return
+    GB = 1e9
+    filme = {f["title"]: f for f in b.liste("/items?kind=movie&limit=200")}
+    serie = next(s for s in b.liste("/items?kind=series&limit=50") if s["title"] == "Bergwacht")
+    staffel = b.anfrage("GET", "/items/" + serie["id"])["seasons"][0]
+    folgen = b.anfrage("GET", "/items/%s/children" % staffel["id"])
+    def e(nr, it, zustand, **k):
+        return dict(dict(id="d%d" % nr, itemId=it["id"], fileIds=["f"], art=it["kind"], titel=it["title"], jahr=it.get("year", 0), poster=it.get("poster", ""),
+                         stufe="original", groesse=4.21 * GB, geladen=4.21 * GB, zustand=zustand, dauerMs=6000000), **k)
+    lang = "Das ausserordentlich lange und abenteuerliche Leben des Herrn Bartholomäus Grünspan"
+    liste = [e(1, filme["Sonne über Zürich"], "laedt", geladen=1.32 * GB, tempo=28e6), e(2, filme[lang], "vorbereitung", prozent=43, groesse=0, geladen=0, stufe="720p"),
+             e(3, filme["Föhnsturm"], "wartet", geladen=0), e(4, filme["Alpenglühen"], "pause", geladen=2 * GB),
+             e(5, filme["Nachtzug nach Lugano"], "fehler", grund="kein_platz", geladen=.4 * GB), e(6, filme["Ein Sommer am See"], "wartet", grund="server_weg", geladen=.4 * GB),
+             e(7, filme["Die Brücke am Fluss"], "fertig", stelleMs=2000000, stufe="1080p"), e(8, filme["Der Ring des Nordens: Die Gefährten"], "fertig", gesehen=True),
+             e(9, filme["Der Ring des Nordens: Die zwei Türme"], "fertig", gesperrt=True)]
+    liste += [e(20 + i, f, "fertig", serie="Bergwacht", serieId=serie["id"], staffel=1, folge=i + 1, poster=serie.get("poster", ""), groesse=1.1 * GB, geladen=1.1 * GB)
+              for i, f in enumerate(folgen[:3])]
+    touch = vp.get("touch", False)
+    ctx = browser.new_context(viewport={"width": vp["width"], "height": vp["height"]}, has_touch=touch, is_mobile=touch, locale="de-CH", reduced_motion="reduce",
+                              color_scheme="light" if breite.endswith("-hell") else "dark", bypass_csp=bool(ARG.axe))
+    ctx.add_init_script("localStorage.setItem('lumen.token', %s);" % json.dumps(b.token) + DL_BRUECKE % json.dumps(liste))
+    pg = ctx.new_page()
+    aktuell = {"name": "windows"}
+    pg.on("pageerror", lambda f: bericht.setdefault("%s-%s" % (breite, aktuell["name"]), {"konsole": [], "anfragen": []})["konsole"].append("pageerror: %s" % f))
+    # Der Prüffilm ist klein, dafür gäbe es keine kleineren Stufen.
+    pg.route("**/download/info", lambda r: r.fulfill(json={"erlaubt": True, "vorbereiten": True, "dateien": [{"fileId": "x", "dateiname": "x.mkv", "groesse": 62 * GB, "hoehe": 2160,
+        "stufen": [{"id": "original", "groesse": 62 * GB, "hoehe": 2160}, {"id": "1080p", "groesse": 8.1 * GB, "hoehe": 1080}, {"id": "720p", "groesse": 3.6 * GB, "hoehe": 720}]}]}))
+    def schuss(name, unten=False):
+        aktuell["name"] = name
+        foto(pg, breite, name, aktuell, unten)
+    def erwarte(ok, text):
+        if not ok: merke_fehler("%s-%s: %s" % (breite, aktuell["name"], text))
+    pg.goto(b.url)
+    pg.wait_for_selector(".page")
+    seite(pg, b, "#/downloads"); schuss("windows-downloads", True)
+    erwarte("Downloads" in pg.locator("main h1").first.inner_text(), "Die Seite Downloads fehlt")
+    pg.locator("[data-dl-weg]").last.click(); pg.wait_for_timeout(300); schuss("windows-loeschen")
+    erwarte(pg.locator("dialog[open]").count() == 1, "Löschen fragt nicht nach")
+    pg.keyboard.press("Escape")
+    seite(pg, b, "#/titel/" + ids["Sonne über Zürich"]); schuss("windows-film")
+    erwarte("31" in pg.locator("[data-dl-knopf]").first.inner_text(), "Der Knopf zeigt den Fortschritt nicht")
+    seite(pg, b, "#/titel/" + serie["id"]); pg.wait_for_selector("[data-dl-staffel]")
+    pg.evaluate("() => document.querySelector('[data-dl-staffel]').scrollIntoView({ block: 'center' })"); schuss("windows-staffel")
+    pg.locator("[data-dl-staffel]").click(); pg.wait_for_selector("dialog[open] [data-los]")
+    pg.locator("dialog[open] input[value='720p']").check(); pg.wait_for_timeout(200); schuss("windows-wahl")
+    pg.locator("dialog[open] [data-los]").click(); pg.wait_for_timeout(500)
+    bestellt = pg.evaluate("() => __dl.bestellt")
+    erwarte(len(bestellt) == 1 and len(bestellt[0]["itemIds"]) == len(folgen) - 3 and bestellt[0]["stufe"] == "720p" and bestellt[0]["dringend"], "Bestellt wurde %s" % bestellt)
+    pg.evaluate("() => { __dl.eintraege = []; __dlNeu() }")
+    seite(pg, b, "#/downloads"); schuss("windows-leer")
+    pg.evaluate("() => { __dl.erlaubt = false; __dlNeu() }")
+    seite(pg, b, "#/titel/" + ids["Föhnsturm"]); schuss("windows-verboten")
+    erwarte(pg.locator("[data-dl-knopf]").first.get_attribute("aria-disabled") == "true", "Ohne Recht ist der Knopf nicht gesperrt")
+    ctx.close()
+
 def serverwahl(browser, breite, vp):
     """Die eingebaute Seite der Windows-App (desktop/windows/seite) mit
     einer nachgebauten Brücke: Liste, leeres Formular."""
@@ -946,20 +1020,72 @@ def serverwahl(browser, breite, vp):
     zwei = [{"id": "a", "name": "Wohnzimmer-NAS", "adresse": "http://192.168.1.20:8097"},
             {"id": "b", "name": "Ferienwohnung", "adresse": "https://kino.example.org"}]
     mit_aussen = [dict(zwei[0], adresseAussen="https://nas.example.org", kennung="k1"), zwei[1]]
-    for name, liste, ueber, frage, hell in (("serverwahl", zwei, "", "", False), ("serverwahl-neu", [], "", "", False),
-                                            ("serverwahl-aussen", mit_aussen, "a", "", False),
-                                            ("serverwahl-anderer", mit_aussen, "", "?fehler=anderer_server&id=a", False)):
+    # Downloads ohne Server: Filme, eine Serie, ein gesperrter Titel; dazu
+    # Kinderprofil mit Bildschirmzeit und der Player (mpv ist eine Attrappe,
+    # statt des Bildes steht ein Verlauf darunter).
+    GB = 1e9
+    def dl(i, art, titel, **k):
+        return dict(dict(id="d%d" % i, itemId="i%d" % i, fileIds=["f%d" % i], art=art, titel=titel, stufe="original", groesse=4.2 * GB, geladen=4.2 * GB,
+                         zustand="fertig", dauerMs=6000000), **k)
+    downloads = [dl(1, "movie", "Sonne über Zürich", jahr=2020, stelleMs=2400000),
+                 dl(2, "movie", "Das ausserordentlich lange und abenteuerliche Leben des Herrn Bartholomäus Grünspan", jahr=2019, gesehen=True, stufe="720p", groesse=1.3 * GB),
+                 dl(3, "movie", "Föhnsturm", jahr=2021, gesperrt=True), dl(4, "movie", "Alpenglühen", zustand="wartet", geladen=0)]
+    downloads += [dl(10 + n, "episode", t, serie="Bergwacht", serieId="s1", staffel=1, folge=n, groesse=1.1 * GB) for n, t in ((2, "Lawinengefahr"), (1, "Der Anfang"), (3, "Spuren im Schnee"))]
+    offline = {"eintraege": downloads, "erlaubt": True, "name": "Alex", "frei": 236 * GB, "belegt": 9 * GB}
+    uebersicht = {"ordner": "C:\\Users\\Alex\\AppData\\Local\\Bobcine\\Downloads", "eigener": False, "frei": 236 * GB, "player": True,
+                  "server": [{"id": "a", "anzahl": 7, "belegt": 9 * GB}]}
+    leer_ = {"eintraege": [], "erlaubt": True}
+    weg = "?fehler=nicht_erreichbar&id=a"
+    for name, liste, ueber, frage, lade in (("serverwahl", zwei, "", "", leer_), ("serverwahl-neu", [], "", "", leer_),
+                                            ("serverwahl-aussen", mit_aussen, "a", "", leer_),
+                                            ("serverwahl-anderer", mit_aussen, "", "?fehler=anderer_server&id=a", leer_),
+                                            ("downloads-app", zwei, "", weg, offline),
+                                            ("downloads-app-kind", zwei, "", weg, dict(offline, bildschirmzeit=True, name="Lea")),
+                                            ("downloads-app-loeschen", zwei, "", weg, offline),
+                                            ("downloads-app-entfernen", zwei, "", "", offline),
+                                            ("downloads-app-player", zwei, "", weg, offline)):
         if not gewuenscht(name):
             continue
-        ctx = browser.new_context(viewport={"width": vp["width"], "height": vp["height"]}, locale="de-CH",
-                                  color_scheme="light" if hell else "dark")
-        ctx.add_init_script("window.lumenDesktop = { _frage: async (art) => art === 'liste' ? %s : {} }"
-                            % json.dumps({"server": liste, "aktiv": "a", "ueberAussen": ueber, "version": "0.1.70", "updateAutomatisch": True}))
+        ctx = browser.new_context(viewport={"width": vp["width"], "height": vp["height"]}, locale="de-CH", reduced_motion="reduce", bypass_csp=bool(ARG.axe),
+                                  color_scheme="light" if breite.endswith("-hell") else "dark")
+        ctx.add_init_script("""(() => { const antwort = %s, hoerer = new Set(); window.__befehle = [];
+            window.__ereignis = e => hoerer.forEach(f => f(e));
+            window.lumenDesktop = { _frage: async art => antwort[art] || {},
+              player: { art: 'mpv', befehl: async (...a) => { window.__befehle.push(a); }, beiEreignis: f => hoerer.add(f) } } })()""" % json.dumps({
+                "liste": {"server": liste, "aktiv": "a", "ueberAussen": ueber, "version": "0.1.71", "updateAutomatisch": True},
+                "dlOffline": lade, "dlUebersicht": dict(uebersicht, server=uebersicht["server"] if lade["eintraege"] else []),
+                "dlSpielen": {"startMs": 2400000, "dauerMs": 6000000}}))
         pg = ctx.new_page()
-        pg.on("pageerror", lambda e: bericht.setdefault("%s-%s" % (breite, name), {"konsole": [], "anfragen": []})["konsole"].append(str(e)))
+        pg.on("pageerror", lambda e: bericht.setdefault("%s-%s" % (breite, name), {"konsole": [], "anfragen": []})["konsole"].append("error: " + str(e)))
         pg.goto("http://127.0.0.1:%d/%s" % (port, frage))
         pg.wait_for_timeout(800)
-        pg.screenshot(path="%s/%s-%s.png" % (ZIEL, breite, name))
+        if name == "downloads-app-loeschen":
+            pg.locator("[data-dl-weg]").first.click(); pg.wait_for_timeout(200)
+        if name == "downloads-app-entfernen":
+            pg.locator("[data-weg]").first.click(); pg.wait_for_timeout(200)
+            if "7 Downloads" not in pg.locator("#liste").inner_text(): merke_fehler("Entfernen nennt die Downloads nicht")
+        if name == "downloads-app-player":
+            pg.evaluate("""() => { const v = document.createElement('div'); v.id = 'attrappe-video';
+                v.style.cssText = 'position:fixed;inset:0;z-index:-1;background:linear-gradient(120deg,#8a5a3a,#d9b48a 55%,#3b5b7a)'; document.documentElement.append(v) }""")
+            pg.locator("[data-dl-play=d11]").click()
+            pg.evaluate("""() => { __ereignis({art:'geladen',dauer:6000,pausiert:false}); __ereignis({art:'zeit',pos:2400,dauer:6000});
+                __ereignis({art:'spuren',ton:1,untertitel:-1,liste:[{index:1,typ:'audio',sprache:'de',codec:'ac3'},{index:2,typ:'audio',sprache:'en',titel:'Kommentar'},{index:3,typ:'sub',sprache:'de'}]}) }""")
+            pg.wait_for_timeout(300)
+            pg.screenshot(path="%s/%s-%s.png" % (ZIEL, breite, name))
+            if ARG.axe: barrieren(pg, "%s-%s" % (breite, name))
+            pg.locator("#pl-ton").click(); pg.wait_for_timeout(200)
+            pg.screenshot(path="%s/%s-%s-ton.png" % (ZIEL, breite, name))
+            pg.keyboard.press("Escape"); pg.keyboard.press("k"); pg.keyboard.press("ArrowRight")
+            if [b[0] for b in pg.evaluate("() => __befehle")][-2:] != ["pause", "springen"]:
+                merke_fehler("Tasten im Player ohne Server: %s" % pg.evaluate("() => __befehle"))
+            pg.evaluate("() => __ereignis({art:'ende'})"); pg.wait_for_timeout(200)
+            pg.screenshot(path="%s/%s-%s-ende.png" % (ZIEL, breite, name))
+            pg.keyboard.press("Escape"); pg.wait_for_timeout(400)
+            if pg.locator("#player").is_visible(): merke_fehler("Esc schliesst den Player ohne Server nicht")
+            ctx.close()
+            continue
+        if ARG.axe: barrieren(pg, "%s-%s" % (breite, name))
+        pg.screenshot(path="%s/%s-%s.png" % (ZIEL, breite, name), full_page=True)
         ctx.close()
     srv.shutdown()
 

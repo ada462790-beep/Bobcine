@@ -210,6 +210,22 @@ keine Titel, keine Profile. **Aber:** Wer auf den Datenordner zugreifen kann
 verraten es ohnehin oft). Wer das nicht möchte, lädt die Originaldatei
 herunter: Die wird nicht kopiert.
 
+## Downloads in Bobcine für Windows
+
+Bobcine für Windows legt heruntergeladene Filme auf dem Computer ab, je
+Server und Profil in einem eigenen Ordner, und führt daneben eine Liste
+(`downloads.json`): Titel, Folge, Grösse, Poster, wo du stehst und der Name
+deines Profils. Das Token der Anmeldung steht nicht darin. Die App zeigt
+jedem Profil nur seine eigenen Downloads. **Aber:** Die Dateien sind nicht
+verschlüsselt — wer dasselbe Windows-Konto benutzt, sieht sie im Explorer.
+Was du ohne Verbindung schaust, merkt sich die App dort und meldet deinem
+Server beim nächsten Mal nur die Stelle, wie jede Wiedergabe.
+
+Beim Abmelden bleiben die Dateien liegen, die App zeigt sie aber erst wieder
+nach dem Anmelden. Gelöscht werden sie auf der Seite *Downloads*, mit deinem
+Konto (wenn du es in Bobcine für Windows löschst) oder wenn du den Server aus
+der App entfernst.
+
 ## Fernzugriff über den Vermittler
 
 Wer von unterwegs schaut, geht über den Vermittler (einen kleinen Server mit

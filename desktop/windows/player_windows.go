@@ -115,6 +115,8 @@ type lauf struct {
 	bildText  string    // zuletzt protokollierte Bildausgabe (vo, hwdec, Farbraum)
 	smtcZeit  time.Time // zuletzt an die Mediensteuerung gemeldete Stelle
 	voNochmal bool      // Bildausgabe schon einmal neu versucht
+	gemerkt   time.Time // zuletzt gemerkter Stand eines Downloads
+	vorbei    bool      // bis zum Ende gespielt
 
 	// Für den Selbsttest lesbar (aus einem anderen Faden).
 	zMu sync.Mutex
@@ -509,17 +511,21 @@ func (s *spieler) abspielen(ursprung string, a PlayerAuftrag) error {
 		return err
 	}
 	a.Bereinigen()
-	adresse, err := a.Adresse(ursprung)
-	if err != nil {
-		return err
-	}
-	kopf, err := a.Kopf()
-	if err != nil {
-		return err
-	}
-	utAdr, err := a.UntertitelAdresse(ursprung)
-	if err != nil {
-		return err
+	// Ohne Server (eingebaute Seite, downloads_app.go) gibt es weder Adresse
+	// noch Token, nur die Datei auf der Platte.
+	adresse, kopf, utAdr := "", "", ""
+	if !a.ohneServer {
+		if adresse, err = a.Adresse(ursprung); err != nil {
+			return err
+		}
+		if kopf, err = a.Kopf(); err != nil {
+			return err
+		}
+		if utAdr, err = a.UntertitelAdresse(ursprung); err != nil {
+			return err
+		}
+	} else if len(a.lokal) == 0 {
+		return fehlerPfad
 	}
 	s.stoppen()
 	if s.videoFenster() == 0 {
@@ -537,12 +543,16 @@ func (s *spieler) abspielen(ursprung string, a PlayerAuftrag) error {
 	// Nur, was niemanden verrät: Kennungen und Art, kein Token, keine
 	// Adresse mit Abfrage.
 	log.Printf("Player: Wiedergabe %d startet (Datei %s, %s, ab %.1f s, libmpv %s, Hardware %s)", w.nr, a.FileID,
-		map[bool]string{true: "HLS", false: "direkt"}[a.HLS], a.Start, l.fassung(), a.Hardware)
+		a.quelle(), a.Start, l.fassung(), a.Hardware)
 	naechste := a.Naechste == nil || *a.Naechste
 	s.smtc.zeigen(a.Titel, a.Unter, naechste)
 	s.smtc.stand(map[bool]int{true: smtcPausiert, false: smtcSpielt}[a.Pausiert])
 	if s.smtc != nil {
-		if adr := a.BildAdresse(ursprung); adr != "" {
+		if len(a.bild) > 0 {
+			if err := s.smtc.bild(a.bild); err != nil {
+				log.Printf("Mediensteuerung: Poster: %v", err)
+			}
+		} else if adr := a.BildAdresse(ursprung); adr != "" && !a.ohneServer {
 			go w.posterLaden(adr)
 		}
 	}
@@ -744,14 +754,43 @@ func (w *lauf) melden(e map[string]any) {
 
 func (w *lauf) aktuell() bool { return w.s.laufend() == w }
 
+// quelle: für das Protokoll.
+func (a *PlayerAuftrag) quelle() string {
+	switch {
+	case a.ohneServer:
+		return "Download, ohne Server"
+	case len(a.lokal) > 0:
+		return "Download"
+	case a.HLS:
+		return "HLS"
+	}
+	return "direkt"
+}
+
+// downloadStand merkt, wo man in einem Download ist (downloads.go).
+func (w *lauf) downloadStand(ende bool) {
+	if w.auftrag.downloadID == "" || w.dauer <= 0 || !w.geladen {
+		return
+	}
+	pos := w.pos
+	if ende {
+		pos = w.dauer
+	}
+	w.gemerkt = time.Now()
+	w.s.f.app.dl.Stand(w.auftrag.downloadID, int64(pos*1000), int64(w.dauer*1000))
+}
+
 // vorpruefen fragt den Server einmal selbst, bevor mpv lädt: Sagt er nein
 // (Bildschirmzeit, zu viele Geräte, Datei weg), steht sein Satz in der
 // Web-App — mpv meldete nur „HTTP error 429". Nur für den direkten Strom;
 // eine HLS-Anfrage würde schon eine Umwandlung starten.
 func (w *lauf) vorpruefen() (string, bool) {
-	if w.auftrag.HLS {
+	if w.auftrag.HLS || w.auftrag.ohneServer {
 		return "", true
 	}
+	// Auch wenn die Datei hier liegt (Download): Der Server entscheidet, ob
+	// gerade geschaut werden darf. Antwortet er nicht, spielt sie trotzdem —
+	// ausser für ein Profil mit Bildschirmzeit.
 	req, err := http.NewRequest("GET", w.adresse, nil)
 	if err != nil {
 		return "", true
@@ -761,6 +800,10 @@ func (w *lauf) vorpruefen() (string, bool) {
 	c := http.Client{Timeout: 15 * time.Second}
 	res, err := c.Do(req)
 	if err != nil {
+		if len(w.auftrag.lokal) > 0 && !w.s.f.app.dl.OhneServerErlaubt(w.auftrag.downloadID) {
+			w.melden(map[string]any{"art": "fehler", "code": dlGrundZeit, "status": http.StatusForbidden, "ohneServer": true})
+			return "ohne Server nicht erlaubt", false
+		}
 		return "", true // mpv soll es selbst versuchen und melden
 	}
 	defer res.Body.Close()
@@ -823,6 +866,9 @@ func (w *lauf) schleife(l *libmpv, eltern uintptr) {
 		switch e.ID {
 		case mpvEreignisKeins:
 		case mpvEreignisEnde:
+			if !w.vorbei {
+				w.downloadStand(false)
+			}
 			w.mu.Lock()
 			w.zu = true
 			w.m = nil
@@ -919,8 +965,6 @@ func (w *lauf) mpvAnlegen(l *libmpv) (*mpv, error) {
 		{"audio-client-name", "Bobcine"},
 		{"title", "Bobcine"},
 		{"force-media-title", "Bobcine"},
-		// Netz: das Token im Kopf, nie in der Adresse.
-		{"http-header-fields", w.kopf},
 		// Über https das Zertifikat prüfen (FFmpeg mit Schannel: die
 		// Zertifikate von Windows). mpv prüft von sich aus nicht — über die
 		// Adresse von aussen ginge das Token sonst an jeden, der sich im
@@ -938,6 +982,15 @@ func (w *lauf) mpvAnlegen(l *libmpv) (*mpv, error) {
 	}
 	if a.Tonausgabe != "" {
 		pflicht = append(pflicht, [2]string{"audio-device", a.Tonausgabe})
+	}
+	if w.kopf != "" {
+		// Netz: das Token im Kopf, nie in der Adresse.
+		pflicht = append(pflicht, [2]string{"http-header-fields", w.kopf})
+	}
+	if len(a.lokal) == 1 {
+		// Eine geladene Datei spielt nur sich selbst — keine anderen
+		// Dateien, auf die sie verweist (Matroska-Kapitel in Teilen, Listen).
+		pflicht = append(pflicht, [2]string{"access-references", "no"})
 	}
 	// Bild: Direct3D 11, Dekodieren über die Grafikkarte, HDR durchreichen
 	// oder abbilden — je nachdem, ob HDR in Windows an ist (hdr_windows.go).
@@ -999,7 +1052,11 @@ func (w *lauf) laden(m *mpv, ab float64, pausiert bool) {
 	}
 	_ = m.setzen("start", start)
 	_ = m.setzenSchalter("pause", true)
-	if err := m.befehl("loadfile", w.adresse, "replace"); err != nil {
+	adresse := w.adresse
+	if len(w.auftrag.lokal) > 0 {
+		adresse = lokaleAdresse(w.auftrag.lokal)
+	}
+	if err := m.befehl("loadfile", adresse, "replace"); err != nil {
 		log.Printf("Player: %v", err)
 		w.melden(map[string]any{"art": "fehler", "text": err.Error()})
 	}
@@ -1102,6 +1159,9 @@ func (w *lauf) eigenschaft(m *mpv, id uint64, e *mpvEigenschaft) {
 				w.gemeldet = time.Now()
 				w.melden(map[string]any{"art": "zeit", "pos": v, "dauer": w.dauer})
 			}
+			if time.Since(w.gemerkt) >= 5*time.Second && !w.pausiert {
+				w.downloadStand(false)
+			}
 			// Die Leiste im Overlay von Windows läuft selbst weiter; alle
 			// fünf Sekunden (und nach Pause und Sprung) genügt.
 			if time.Since(w.smtcZeit) >= 5*time.Second {
@@ -1120,6 +1180,9 @@ func (w *lauf) eigenschaft(m *mpv, id uint64, e *mpvEigenschaft) {
 			w.pausiert = v
 			w.standSetzen(func(z *spielStand) { z.Pausiert = v })
 			w.melden(map[string]any{"art": "pause", "wert": v, "pos": w.pos})
+			if v {
+				w.downloadStand(false)
+			}
 			pos, dauer := w.pos, w.dauer
 			w.mediensteuerung(func(s *mediensteuerung) {
 				s.stand(map[bool]int{true: smtcPausiert, false: smtcSpielt}[v])
@@ -1127,8 +1190,12 @@ func (w *lauf) eigenschaft(m *mpv, id uint64, e *mpvEigenschaft) {
 			})
 		}
 	case eigEnde:
-		if v, ok := schalter(); ok && v {
+		if v, ok := schalter(); ok && !v {
+			w.vorbei = false // zurückgesprungen
+		} else if ok {
 			w.standSetzen(func(z *spielStand) { z.Ende = true })
+			w.downloadStand(true)
+			w.vorbei = true
 			w.melden(map[string]any{"art": "ende", "pos": w.pos})
 		}
 	case eigPuffer, eigSpringt:
@@ -1157,7 +1224,12 @@ func (w *lauf) eigenschaft(m *mpv, id uint64, e *mpvEigenschaft) {
 			w.spuren = spurenLesen(t)
 			ton, ut := gewaehlteSpur(w.spuren, "audio"), gewaehlteSpur(w.spuren, "sub")
 			w.standSetzen(func(z *spielStand) { z.Ton, z.Ut = ton, ut })
-			w.melden(map[string]any{"art": "spuren", "ton": gewaehlteSpur(w.spuren, "audio"), "untertitel": gewaehlteSpur(w.spuren, "sub")})
+			e := map[string]any{"art": "spuren", "ton": gewaehlteSpur(w.spuren, "audio"), "untertitel": gewaehlteSpur(w.spuren, "sub")}
+			if w.auftrag.ohneServer {
+				// Ohne Server kennt die Seite die Spuren nur von hier.
+				e["liste"] = spurenAnsicht(w.spuren)
+			}
+			w.melden(e)
 		}
 	case eigGeraete:
 		if t, ok := text(); ok {

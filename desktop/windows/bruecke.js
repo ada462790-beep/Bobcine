@@ -137,12 +137,38 @@
     beiEreignis: fn => { hoerer.add(fn); return () => hoerer.delete(fn); },
   }) : null;
 
+  // ---------------------------------------------------------- Downloads
+  //
+  // Die App lädt Titel auf diesen Computer (downloads.go). Jede Nachricht
+  // trägt das Token aus dem Speicher dieser Seite: Daran erkennt die App,
+  // welches Profil gerade fragt — die Seite kann sich für kein anderes
+  // ausgeben. _downloads meldet nur, dass sich etwas geändert hat.
+  const dlHoerer = new Set();
+  const dl = (art, daten) => {
+    let token = '';
+    try { token = localStorage.getItem('lumen.token') || ''; } catch { /* ohne Speicher keine Anmeldung */ }
+    return frage(art, Object.assign({}, daten || {}, { token }));
+  };
+  const downloads = Object.freeze({
+    liste: () => dl('dlListe'),
+    laden: b => dl('dlLaden', b),
+    anhalten: ids => dl('dlAnhalten', { ids }),
+    weiter: ids => dl('dlWeiter', { ids }),
+    loeschen: ids => dl('dlLoeschen', { ids }),
+    // Nach „Konto löschen": auch die Dateien dieses Profils.
+    kontoWeg: () => dl('dlKontoWeg'),
+    // Zur eingebauten Seite: Zielordner wählen, ohne Server schauen.
+    seite: () => dl('dlOrdner'),
+    beiAenderung: fn => { dlHoerer.add(fn); return () => dlHoerer.delete(fn); },
+  });
+
   Object.defineProperty(window, 'lumenDesktop', {
     value: Object.freeze({
       version: '__BOBCINE_VERSION__',
       plattform: 'windows',
       // Was die Hülle kann: player 'mpv' — Filme spielt die App selbst.
-      faehigkeiten: Object.freeze({ player: PLAYER || null }),
+      // downloads: Titel auf diesen Computer laden.
+      faehigkeiten: Object.freeze({ player: PLAYER || null, downloads: true }),
       player,
       abspielen: player ? player.abspielen : undefined,
       _player: e => { for (const fn of hoerer) { try { fn(e); } catch { /* ein Hörer bricht die anderen nicht */ } } },
@@ -157,6 +183,8 @@
       }),
       // Für die eingebaute Seite; die App prüft selbst, wer fragt.
       _frage: frage,
+      downloads,
+      _downloads: () => { for (const fn of dlHoerer) { try { fn(); } catch { /* ein Hörer bricht die anderen nicht */ } } },
       _update: zeigeUpdate,
     }),
   });

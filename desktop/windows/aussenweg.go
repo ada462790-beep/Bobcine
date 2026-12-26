@@ -418,6 +418,7 @@ func (a *App) heimLernen(s Server, schluessel string) {
 // bleibt sie, führt nach aussen, oder die eingebaute Seite sagt, warum.
 func (a *App) NetzGewechselt() {
 	a.liste.heimVergessen("")
+	a.dl.NetzWechsel()
 	a.mu.Lock()
 	a.netzStand++
 	stand := a.netzStand
@@ -556,6 +557,7 @@ func (a *App) BeweisMerken(quelle, token string) {
 	if !ok {
 		return
 	}
+	a.downloadAnmeldung(u, token)
 	aussen := !gleicherUrsprung(s.Adresse, u)
 	if token == "" {
 		a.liste.beweisSetzen(s.ID, aussen, "")

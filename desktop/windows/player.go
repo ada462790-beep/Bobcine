@@ -76,6 +76,19 @@ type PlayerAuftrag struct {
 	// Grafikkarte ab (Einstellung der Web-App, gilt für dieses Gerät);
 	// sonst, leer oder "auto": wo sie sicher ist.
 	Hardware string `json:"hardware,omitempty"`
+
+	// Download: Diese Datei liegt als Download auf diesem Computer
+	// (Kennung aus lumenDesktop.downloads). Die App prüft, ob er dem
+	// Profil gehört, und spielt dann von der Platte (lokaleDatei).
+	Download string `json:"download,omitempty"`
+
+	// Von der App gesetzt, nie von einer Seite (nicht im JSON): die Pfade
+	// auf der Platte, welcher Download es ist, ob ohne Server gespielt wird
+	// (eingebaute Seite) und das gespeicherte Poster.
+	lokal      []string
+	downloadID string
+	ohneServer bool
+	bild       []byte
 }
 
 type PlayerMarke struct {
@@ -179,6 +192,25 @@ var standMuster = regexp.MustCompile(`^[A-Za-z0-9_-]{1,64}$`)
 
 // HardwareAn: ob mpv über die Grafikkarte dekodieren soll.
 func (a *PlayerAuftrag) HardwareAn() bool { return a.Hardware != "aus" }
+
+// lokaleAdresse: was mpv für Dateien auf der Platte lädt — die Datei
+// selbst oder, bei einem Film in Teilen, alle hintereinander als eine
+// Zeitleiste (EDL; die Länge vor jedem Pfad macht jedes Zeichen darin
+// ungefährlich).
+func lokaleAdresse(pfade []string) string {
+	if len(pfade) == 1 {
+		return pfade[0]
+	}
+	var b strings.Builder
+	b.WriteString("edl://")
+	for i, p := range pfade {
+		if i > 0 {
+			b.WriteByte(';')
+		}
+		b.WriteString("%" + strconv.Itoa(len(p)) + "%" + p)
+	}
+	return b.String()
+}
 
 // mpvBildOptionen: wie mpv das Bild ausgibt. gpu-next über Direct3D 11
 // (gpu als Rückfall); Dekodieren über die Grafikkarte (d3d11va, nvdec …),
@@ -293,6 +325,25 @@ func gewaehlteSpur(spuren []mpvSpur, typ string) int {
 		}
 	}
 	return -1
+}
+
+// spurAnsicht: eine Spur, wie die eingebaute Seite sie zur Wahl zeigt.
+type spurAnsicht struct {
+	Index   int    `json:"index"` // Stream-Index der Datei, für ton/untertitel
+	Typ     string `json:"typ"`   // audio | sub
+	Sprache string `json:"sprache,omitempty"`
+	Titel   string `json:"titel,omitempty"`
+	Codec   string `json:"codec,omitempty"`
+}
+
+func spurenAnsicht(spuren []mpvSpur) []spurAnsicht {
+	out := []spurAnsicht{}
+	for _, s := range spuren {
+		if (s.Typ == "audio" || s.Typ == "sub") && !s.Extern && s.FFIndex != nil {
+			out = append(out, spurAnsicht{Index: *s.FFIndex, Typ: s.Typ, Sprache: kuerzen(s.Sprache, 20), Titel: kuerzen(s.Titel, 100), Codec: kuerzen(s.Codec, 40)})
+		}
+	}
+	return out
 }
 
 // ---------------------------------------------------------------- Geräte

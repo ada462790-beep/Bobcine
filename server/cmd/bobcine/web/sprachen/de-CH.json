@@ -39,6 +39,10 @@
   "one": "{n} Folge",
   "other": "{n} Folgen"
  },
+ "{n} Folgen werden heruntergeladen": {
+  "one": "{n} Folge wird heruntergeladen",
+  "other": "{n} Folgen werden heruntergeladen"
+ },
  "{n} Geräte": {
   "one": "{n} Gerät",
   "other": "{n} Geräte"

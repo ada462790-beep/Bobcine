@@ -189,6 +189,7 @@ func starten(opt optionen) int {
 	// Update ersetzt auch bobcine-helfer.exe.
 	app.helfer.Beenden()
 	// Ein geprüftes Update still installieren, falls so eingestellt.
+	app.dl.Schluss()
 	app.BeimBeenden()
 	return 0
 }
@@ -620,6 +621,12 @@ func (f *fenster) anfrage(req *edge.ICoreWebView2WebResourceRequest, args *edge.
 // der eingebauten Seite im WebView2-Profil).
 func (f *fenster) eingebauteSeite(adresse string, args *edge.ICoreWebView2WebResourceRequestedEventArgs) {
 	inhalt, typ, status := SeitenAntwort(adresse)
+	// Poster der Downloads: liegen auf der Platte, nicht in der .exe.
+	if u, err := url.Parse(adresse); err == nil && strings.HasPrefix(u.Path, "/dlbild/") {
+		if b, t := f.app.dl.Bild(strings.TrimPrefix(u.Path, "/dlbild/")); b != nil && t != "" {
+			inhalt, typ, status = b, t, 200
+		}
+	}
 	text := "OK"
 	if status != 200 {
 		text = "Not Found"
@@ -655,6 +662,11 @@ func (f *fenster) navigationBeginnt(_, args com) {
 	}
 	switch f.app.Wohin(adresse) {
 	case WegErlauben:
+		// Die eingebaute Seite geht weg: Ein Download, den sie gerade ohne
+		// Server spielt, hätte keine Bedienelemente mehr.
+		if w := f.spieler.laufend(); w != nil && w.auftrag.ohneServer {
+			f.spieler.stoppen()
+		}
 		return
 	case WegExtern:
 		comBoolSetzen(args, navStartPutCancel, true)
@@ -777,4 +789,14 @@ func (f *fenster) PlayerAbspielen(ursprung string, a PlayerAuftrag) error {
 
 func (f *fenster) PlayerBefehl(ursprung string, b PlayerBefehl) error {
 	return f.spieler.befehl(ursprung, b)
+}
+
+// OrdnerWaehlen: die Ordnerauswahl von Windows in einem eigenen Faden —
+// sie hält ihren Faden an, bis jemand gewählt hat.
+func (f *fenster) OrdnerWaehlen(start string, fertig func(string)) {
+	if f.test != nil {
+		fertig(f.test.dlZiel)
+		return
+	}
+	go fertig(ordnerDialog(f.hwnd, start))
 }

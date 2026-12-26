@@ -39,6 +39,7 @@ type selbsttest struct {
 	ordner   string
 	web      string // Ordner der echten Web-App (server/cmd/bobcine/web), wenn angegeben
 	film     string // Testfilm für den eigenen Player (selbsttest_player_windows.go)
+	dlZiel   string // OrdnerWaehlen gibt ihn ohne Dialog zurück
 	srv      scheinPlayer
 	adresse  string // des Schein-Servers
 	geladenK chan string
@@ -149,7 +150,7 @@ func (t *selbsttest) serverStarten() error {
 		}
 		// Untertitel „de": Der eigene Player soll mit deutschen Untertiteln
 		// starten (Regeln der Web-App, spurenVorbelegen).
-		json(w, 200, `{"account":{"id":"a","name":"Anna","avatar":"av-b","lockKind":"pin"},"prefs":{"untertitel":"de"},"limits":{}}`)
+		json(w, 200, `{"account":{"id":"a","name":"Anna","avatar":"av-b","lockKind":"pin"},"prefs":{"untertitel":"de"},"limits":{"allowDownload":true}}`)
 	})
 	mux.HandleFunc("/api/v1/me/media-key", func(w http.ResponseWriter, r *http.Request) {
 		json(w, 200, `{"key":"selbsttest","gueltigSek":86400}`)
@@ -175,7 +176,7 @@ func (t *selbsttest) serverStarten() error {
 			http.Redirect(w, r, "/selbsttest", http.StatusFound)
 		})
 	}
-	go http.Serve(ln, mux)
+	go http.Serve(ln, t.srv.erreichbar(mux))
 	// Kommt WebView2 nicht an die Netzadresse (Firewall), wäre der ganze
 	// Test verloren — dann eben über 127.0.0.1, ohne den Teil „unsicherer
 	// Ursprung".
@@ -200,7 +201,7 @@ func (t *selbsttest) serverStarten127(mux *http.ServeMux) error {
 		return err
 	}
 	t.adresse = ln.Addr().String()
-	go http.Serve(ln, mux)
+	go http.Serve(ln, t.srv.erreichbar(mux))
 	return nil
 }
 
@@ -213,7 +214,7 @@ func (t *selbsttest) serverStarten127(mux *http.ServeMux) error {
 func (t *selbsttest) beginnen() {
 	t.notiz(true, "Fenster und WebView2 bereit, Schein-Server auf %s (Netzadresse: %v)", t.adresse, t.imNetz)
 	go func() {
-		ende := time.AfterFunc(330*time.Second, func() {
+		ende := time.AfterFunc(480*time.Second, func() {
 			t.notiz(false, "Zeit abgelaufen")
 			t.ui(t.abschliessen)
 		})
@@ -398,7 +399,12 @@ func (t *selbsttest) ablauf() {
 		t.eigenerPlayer(server)
 	}
 
-	// 7. Strg+Umschalt+S: die Auswahl mit dem gemerkten Server.
+	// 7. Downloads: laden, Server weg, von der Platte schauen, Stand nachreichen.
+	if t.web != "" {
+		t.downloads(server)
+	}
+
+	// 8. Strg+Umschalt+S: die Auswahl mit dem gemerkten Server.
 	t.ui(t.f.app.ServerWechseln)
 	if t.notiz(t.warteGeladen(seitenAdresse+"?wechseln=1"), "Serverauswahl über das Tastenkürzel") {
 		time.Sleep(1200 * time.Millisecond)

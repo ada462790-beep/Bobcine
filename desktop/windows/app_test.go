@@ -225,7 +225,11 @@ type attrappe struct {
 	ton       []string // „ursprung an/aus"
 	spielt    string
 	befehle   []string
+	auftrag   PlayerAuftrag
+	ordner    string // OrdnerWaehlen
 }
+
+func (a *attrappe) OrdnerWaehlen(_ string, fertig func(string)) { fertig(a.ordner) }
 
 func (a *attrappe) Auftrag(f func()) { f() }
 func (a *attrappe) Navigieren(s string) {
@@ -255,10 +259,11 @@ func (a *attrappe) TonausgabeErlauben(ursprung string, an bool, weiter func(erro
 
 func (a *attrappe) PlayerDa() bool { return true }
 func (a *attrappe) PlayerAbspielen(ursprung string, auftrag PlayerAuftrag) error {
-	if _, err := auftrag.Adresse(ursprung); err != nil {
+	if _, err := auftrag.Adresse(ursprung); err != nil && !auftrag.ohneServer {
 		return err
 	}
 	a.mu.Lock()
+	a.auftrag = auftrag
 	a.spielt = ursprung + " " + auftrag.FileID
 	a.mu.Unlock()
 	return nil

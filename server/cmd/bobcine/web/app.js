@@ -48,6 +48,9 @@ import { tonausgabeAngeboten, tonausgabeStand, tonausgabeGewaehlt, tonausgabeLad
   tonausgabeAnwenden, tonGeraete } from './tonausgabe.js';
 import { mpvDa, mpvAbschalten, mpvFaehigkeiten, mpvBefehl, mpvAnbinden, mpvGeraete, mpvTonausgabe,
   mpvTonausgabeWaehlen, mpvHardware, mpvHardwareWaehlen } from './desktopplayer.js';
+// Downloads auf diesen Computer — nur in Bobcine für Windows.
+import { dlDa, dlLaden, dlVergessen, dlEinrichten, dlKnopf, dlFolgeKnopf, dlStaffelKnopf, dlSeite, dlAufbau, dlPatch, dlKlick,
+  dlKurz, dlFuerDatei, dlKontoWeg, dlSeiteDerApp, dlStand } from './desktopdownloads.js';
 import { tr, texte, sprachName, sprache, datum, datumZeit, uhrzeit as uhrzeitText, zahl,
   SPRACHEN as SPRACH_WAHL, sprachWechseln, beiWechsel, gemerkt, browserSprache } from './sprache.js';
 
@@ -771,6 +774,7 @@ const NAV = () => [
   ['collections', I.reihe, tr('Filmreihen')],
   ['wishes', I.wish, tr('Wünsche')],
   ['news', I.glocke, tr('Neuigkeiten')],
+  ...(dlDa() ? [['downloads', I.laden, tr('Downloads')]] : []),
 ];
 
 function sidebar() {
@@ -818,7 +822,7 @@ function tabbar() {
   if (!p) return '';
   // Merkliste, Gesehen und Listen (ein Bereich mit Reitern) erreicht man
   // über „Ich" — dort ist die Merkliste der erste Eintrag.
-  const ich = ['settings', 'wishes', 'news', 'favorites', 'collections', 'collection', 'sammlungen', 'sammlung',
+  const ich = ['settings', 'wishes', 'news', 'downloads', 'favorites', 'collections', 'collection', 'sammlungen', 'sammlung',
     'watchlist', 'gesehen', 'playlists', 'playlist', ...ADMIN_VIEWS].includes(S.view);
   return `<nav class="tabbar glass glass--regular" aria-label="${tr('Navigation')}">
     ${TABS().map(([v, d, label]) => `<a href="${adresseFuer(v) || '#'}" class="tab" data-go="${v}"${
@@ -841,7 +845,7 @@ const loading = text => `<div class="loading"><span class="spin"></span>${esc(te
    springt nicht, wenn er eintrifft. */
 const SEITEN_TITEL = () => ({ movies: tr('Filme'), series: tr('Serien'), watchlist: tr('Merkliste'), gesehen: tr('Merkliste'),
   playlists: tr('Listen'), favorites: tr('Favoriten'), collections: tr('Filmreihen'), sammlungen: tr('Filmreihen'), wishes: tr('Wünsche'),
-  news: tr('Neuigkeiten'), search: tr('Suchen'), admin: tr('Verwaltung'), adminLibraries: tr('Bibliotheken'), accounts: tr('Konten und Rechte'),
+  news: tr('Neuigkeiten'), downloads: tr('Downloads'), search: tr('Suchen'), admin: tr('Verwaltung'), adminLibraries: tr('Bibliotheken'), accounts: tr('Konten und Rechte'),
   adminGroups: tr('Gruppen'), logs: tr('Protokoll'), cleanup: tr('Aufräumen'), metadata: tr('Poster und Beschreibungen'),
   adminUpdate: tr('Updates'), adminBackups: tr('Sicherung'), adminUmwandlung: tr('Umwandeln'), adminKodieren: tr('Neu kodieren'), sessions: tr('Aktive Wiedergaben'),
   adminWishes: tr('Wünsche'), adminLock: tr('Verwaltung sperren') });
@@ -896,6 +900,8 @@ async function go(view, opts = {}) {
   }
   // Die Verwaltung gibt es nur am Computer — auch über eine Adresse nicht.
   if (ADMIN_VIEWS.includes(view) && nurBeruehrung()) view = 'amComputer';
+  // Downloads gibt es nur in der Windows-App.
+  if (view === 'downloads' && !dlDa()) { view = 'home'; opts = { ...opts, ersetzen: true }; }
   // Wer nicht verwaltet, landet über eine Verwaltungs-Adresse auf der
   // Startseite — nicht in einer Fehlermeldung, bei der „Nochmal" nie hilft.
   if (ADMIN_VIEWS.includes(view) && S.me && !S.me.account?.isAdmin) { view = 'home'; opts = { ...opts, ersetzen: true }; }
@@ -974,6 +980,7 @@ function nachherLaden(ms) {
 }
 
 async function load() {
+  if (dlDa() && S.me && !dlStand.geladen) dlLaden();
   // Jede Anfrage bekommt eine Nummer. Kommt eine ältere Antwort an,
   // nachdem schon eine neuere unterwegs ist (schnell weitergeklickt,
   // weitergetippt), wird sie verworfen — sonst überschriebe sie die
@@ -1138,6 +1145,7 @@ async function fetchFor(view) {
       if (f) d.download = await ladenUnterwegs;
       return d;
     }
+    case 'downloads': await dlLaden(); return {};
     case 'wishes':    return { wishes: await api.wishes() };
     case 'settings':  {
       const [devices, playbacks, , schienen] = await Promise.all([api.devices(), api.myPlaybacks().catch(() => []),
@@ -1186,6 +1194,8 @@ async function fetchFor(view) {
   }
 }
 
+// Aufbau der Seite „Downloads“, wie sie zuletzt gezeichnet wurde (dlAufbau).
+let dlGezeichnet = '';
 function render() {
   // Hat das Profil eine andere Sprache als die Oberfläche gerade zeigt (nach
   // dem Anmelden, nach einem Wechsel auf einem anderen Gerät), wechseln –
@@ -1206,6 +1216,7 @@ function render() {
     // Dasselbe Muster wie jeder leere Zustand: Symbol, Titel, Satz, Knopf.
     html = shell(`<div class="wrap wrap--flat">${leer({ symbol: I.wolkeAus, h1: true, titel: tr('Das hat nicht geklappt'), text: esc(S.error),
       aktion: `<div class="leer-knoepfe">${verlaufTiefe > 0 ? zurueckKnopf() : ''}
+        ${dlDa() && !S.fehlerStatus ? `<button class="btn btn-pill btn-pill--fill" data-dl-ordner>${tr('Zu den Downloads')}</button>` : ''}
         <button class="btn btn-primary" data-retry>${tr('Nochmal versuchen')}</button></div>` })}</div>`);
   } else {
     switch (S.view) {
@@ -1223,6 +1234,7 @@ function render() {
       case 'search':    html = viewSearch(); break;
       case 'person':    html = viewPerson(); break;
       case 'news':      html = viewNews(); break;
+      case 'downloads': dlGezeichnet = dlAufbau(); html = shell(dlSeite()); break;
       case 'detail':    html = viewDetail(); break;
       case 'player':    html = viewPlayer(); break;
       case 'wishes':    html = viewWishes(); break;
@@ -2386,6 +2398,7 @@ function viewDetail() {
       <button class="btn btn-pill btn-pill--fill nur-breit folge-ansehen" data-play="${esc(e.id)}">
         ${e.progress > 1 && !e.finished ? tr('Weiter') : tr('Ansehen')}</button>
       ${folgeBearbeiten(e)}
+      ${dlFolgeKnopf(e)}
       <button class="btn btn-round sm folge-haken folge-knopf${e.finished ? ' folge-haken--an' : ''}"
         data-folge-gesehen="${esc(e.id)}" aria-pressed="${!!e.finished}"
         aria-label="${esc(e.title)}: ${e.finished ? tr('gesehen') : tr('als gesehen markieren')}"
@@ -2539,7 +2552,7 @@ function viewDetail() {
           ${it.kind === 'movie' || it.kind === 'series'
             ? `<button class="aktion" data-zurliste aria-expanded="false">
                 <span class="aktion-rund">${svg(I.liste, 18, 2)}</span><span class="aktion-text">${tr('Zur Liste')}</span></button>` : ''}
-          ${(() => {
+          ${dlDa() ? dlKnopf(it, d.download, playable?.id) : (() => {
             // Herunterladen: die Fassung, die „Ansehen" spielt, sonst die erste.
             const dl = d.download?.erlaubt ? (d.download.dateien || []) : [];
             const datei = dl.find(x => x.fileId === playable?.id) || dl[0];
@@ -2593,7 +2606,7 @@ function viewDetail() {
       ${seasons ? `<div class="detail-folgen">
         <section class="staffeln" style="margin-top:28px">
             ${seasons}
-            <div class="staffel-werkzeuge">${String(d.staffel).startsWith(STAFFEL_FEHLT) ? '' : staffelBearbeiten(d.staffel)}${staffelKnopf}</div>
+            <div class="staffel-werkzeuge">${String(d.staffel).startsWith(STAFFEL_FEHLT) ? '' : staffelBearbeiten(d.staffel) + dlStaffelKnopf(d.episodes)}${staffelKnopf}</div>
             ${vorherFrage}
             ${fehltJetzt && !(d.episodes || []).length ? staffelFehltInfo(d, fehltJetzt)
               : `<div class="group group--inset" style="margin-top:14px">${episodes
@@ -3965,6 +3978,7 @@ async function startPlayer(itemId, fromSec, fileId = null, opts = {}) {
       mode: plan?.plan?.direct ? 'direct' : 'transcode',
       // Eigener Player (mpv) — und ob er über HLS spielt (unterwegs mit
       // Bandbreitengrenze) statt die Datei direkt.
+      ausDownload: !!opts.ausDownload,
       mpv: mitMpv, hls: mitMpv && !!plan && !plan.plan?.direct,
       // Ton und Untertitel: was die Datei hat, und was gewählt ist.
       tracks: file.tracks || [],
@@ -4106,6 +4120,9 @@ async function mpvOeffnen(p, atSec, { abspielen = false, anhalten = false } = {}
     if (e?.code === 'bildschirmzeit') { await stopPlayer(); return bzSchluss(e.message); }
   }
   if (S.playing !== p) return;
+  // Als Download auf diesem Computer: nie umwandeln, auch unterwegs nicht.
+  const lokal = dlFuerDatei(p.fileId, p.ausDownload);
+  if (lokal) { p.hls = false; p.mode = 'direct'; }
   p.offset = 0;
   p.current = atSec || 0;
   const id = encodeURIComponent(p.fileId);
@@ -4122,6 +4139,8 @@ async function mpvOeffnen(p, atSec, { abspielen = false, anhalten = false } = {}
   const v = $('#v');
   p.mpvBindung?.neu(p.current);
   const auftrag = {
+    // Liegt die Datei schon auf diesem Computer, spielt mpv sie von dort.
+    download: lokal?.id || '',
     pfad: p.hls ? `/api/v1/stream/${id}/hls/master.m3u8?${qs}` : `/api/v1/stream/${id}?${qs}`,
     token: api.token || '',
     hls: !!p.hls,
@@ -4191,7 +4210,7 @@ function mpvFehler(p, e) {
   // libmpv selbst lässt sich nicht starten: der Browser-Player.
   if (e.kaputt) return mpvRueckfall(p, p.offset + p.current, p.paused);
   if (e.status) {
-    if (e.code === 'bildschirmzeit') { stopPlayer().then(() => bzSchluss(e.text)); return; }
+    if (e.code === 'bildschirmzeit') { stopPlayer().then(() => bzSchluss(e.ohneServer ? tr('Für dieses Profil gilt eine Bildschirmzeit. Ohne Verbindung zum Server lässt sich darum nichts abspielen.') : e.text)); return; }
     const t = String(e.text || '');
     p.loading = false;
     p.paused = true;
@@ -5787,7 +5806,8 @@ function kontoLoeschenZeile(a) {
 function kontoLoeschenFuss(a) {
   if (a.isOwner) return tr('Das Konto des Besitzers gehört zum Server und lässt sich nicht löschen. Wer Bobcine nicht mehr betreiben will, entfernt den Server samt Datenordner.');
   if (a.isKid) return tr('Ein Kinderprofil entfernt die Verwaltung.');
-  return tr('Löscht dein Profil auf diesem Server – mit Verlauf, Merkliste, Bewertungen und eigenen Listen.');
+  return tr('Löscht dein Profil auf diesem Server – mit Verlauf, Merkliste, Bewertungen und eigenen Listen.')
+    + (dlDa() ? ' ' + tr('Auch deine Downloads auf diesem Computer verschwinden.') : '');
 }
 
 /* „Ich" am Handy: was einem gehört, gleich zu sehen — kleine Reihen statt
@@ -5811,7 +5831,8 @@ function ichHandy() {
   const d = S.data?.schienen;
   const n = S.me?.neuigkeiten || 0;
   const offen = wuenscheTeilen(Array.isArray(d?.wuensche) ? d.wuensche : []).meine.filter(g => g.stand === 'open' || g.stand === 'working').length;
-  return grp('', linkRow(tr('Neuigkeiten'), n ? tr('{n} ungelesen', { n }) : tr('was dazugekommen ist'), 'news'))
+  return grp('', linkRow(tr('Neuigkeiten'), n ? tr('{n} ungelesen', { n }) : tr('was dazugekommen ist'), 'news')
+      + (dlDa() ? linkRow(tr('Downloads'), dlKurz(), 'downloads') : ''))
     + (d ? ichSchiene(tr('Weiterschauen'), d.weiter, '', x => weiterKarte(x))
         + ichSchiene(tr('Merkliste'), d.merkliste, 'watchlist', x => posterCard(x), tr('Auf einer Titelseite legst du mit „Merken“ etwas hierher.'))
         + ichSchiene(tr('Favoriten'), d.favoriten, 'favorites', x => posterCard(x))
@@ -7941,6 +7962,7 @@ function metadatenUebersetzen(d) {
 app.addEventListener('click', async e => {
   const hit = sel => e.target.closest(`[${sel}]`);
   let n;
+  if (dlKlick(e)) return;
   // Handbearbeitung, Sammlungen, Übernahme, Untertitel (funktionen.js).
   if (funktionenKlick(e, { nachSpuren: spurenNachHolen })) return;
   if (bewertungenKlick(e)) return;
@@ -8549,6 +8571,8 @@ app.addEventListener('click', async e => {
     const weg = await kontoLoeschenDialog({ art: a.lockKind || 'none',
       senden: (code, wort) => api.kontoLoeschen(code, wort) });
     if (!weg) return;
+    // Auch die Downloads dieses Profils auf diesem Computer (Windows-App).
+    await dlKontoWeg();
     // Das Token gilt nicht mehr; wie beim Abmelden zurück zur Auswahl.
     api.signOut(); profilVergessen(); abgemeldet();
     toast(tr('Dein Konto ist gelöscht'));
@@ -9578,7 +9602,7 @@ const verwaltungHier = () => !!S.me?.account?.isAdmin && !nurBeruehrung();
 const ADRESSEN = [
   ['home', 'startseite'], ['movies', 'filme'], ['series', 'serien'], ['watchlist', 'merkliste'],
   ['gesehen', 'gesehen'], ['favorites', 'favoriten'], ['collections', 'filmreihen'], ['collection', 'filmreihe'],
-  ['playlists', 'listen'], ['playlist', 'liste'], ['wishes', 'wuensche'], ['news', 'neuigkeiten'],
+  ['playlists', 'listen'], ['playlist', 'liste'], ['wishes', 'wuensche'], ['news', 'neuigkeiten'], ['downloads', 'downloads'],
   ['search', 'suche'], ['person', 'person'], ['detail', 'titel'], ['settings', 'ich'],
   ['admin', 'verwaltung'], ['adminLibraries', 'verwaltung/bibliotheken'], ['adminWishes', 'verwaltung/wuensche'],
   ['adminUpdate', 'verwaltung/updates'], ['adminBackups', 'verwaltung/sicherung'], ['adminGroups', 'verwaltung/gruppen'],
@@ -9804,6 +9828,7 @@ function aufraeumen() {
 // Das Profil verlässt dieses Gerät (abgemeldet, gelöscht, Anmeldung
 // ungültig): Seine letzten Suchen gehen mit.
 function profilVergessen() {
+  dlVergessen();
   suchenLoeschen(S.me?.account?.id);
   S.me = null;
 }
@@ -9922,8 +9947,9 @@ function abmeldeFrage(alle) {
         : tr('Alle Geräte – auch dieses – brauchen danach wieder deine PIN oder dein Passwort.') };
   }
   return { titel: tr('Abmelden?'), ja: tr('Abmelden'),
-    text: ohneCode ? tr('Danach zeigt dieses Gerät wieder die Profilauswahl.')
-      : tr('Danach brauchst du auf diesem Gerät wieder deine PIN oder dein Passwort.') };
+    text: (ohneCode ? tr('Danach zeigt dieses Gerät wieder die Profilauswahl.')
+      : tr('Danach brauchst du auf diesem Gerät wieder deine PIN oder dein Passwort.'))
+      + (dlDa() && dlStand.liste.length ? ' ' + tr('Deine Downloads bleiben auf diesem Computer; du siehst sie wieder, sobald du dich anmeldest.') : '') };
 }
 
 /* ---------------------------------------------------------------- Menüs und Esc */
@@ -10115,7 +10141,26 @@ async function boot() {
 }
 
 // Die Hilfen dieser Datei für die Module der Fenster (fenster.js).
-Object.assign(FU, { S, esc, svg, I, toast, artOf, posterCard, shell, loading, go, load, render, PLAY, rueckfrage, leer });
+Object.assign(FU, { S, esc, svg, I, toast, artOf, posterCard, shell, loading, go, load, render, PLAY, rueckfrage, leer, groesse, titelZahl, dlAbspielen });
+// Downloads (Windows-App): Meldet die App etwas Neues, reicht meist ein
+// Nachbessern; neu gezeichnet wird nur, wenn sich der Aufbau ändert.
+dlEinrichten(() => {
+  if (!S.me) return;
+  if (S.view === 'downloads' && dlAufbau() !== dlGezeichnet && !document.querySelector('dialog[open]')) return render();
+  dlPatch(app);
+});
+/* Einen Download abspielen: wie „Ansehen“, nur von der Platte. Antwortet
+   der Server nicht, führt die Meldung zur Seite der App — dort läuft er
+   ohne ihn. */
+async function dlAbspielen(d) {
+  S.warteschlange = null;
+  try { await api.item(d.itemId); }
+  catch (e) {
+    if (e instanceof ApiError && e.status) return toast(e.message);
+    return toast(tr('Der Server ist nicht erreichbar.'), { text: tr('Ohne Server ansehen'), tun: dlSeiteDerApp });
+  }
+  return startPlayer(d.itemId, undefined, d.fileIds?.[0] || null, { ausDownload: true });
+}
 zusammenAnbinden({ S, toast, neuZeichnen: () => render(), filmPos: () => (S.playing ? filmPos(S.playing) : 0),
   springen: sek => filmSprung(sek), imPuffer, einstieg, starten: (id, sek, anhalten) => startPlayer(id, sek, null, { anhalten }),
   wechseln: zusammenWechsel });

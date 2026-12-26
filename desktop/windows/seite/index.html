@@ -15,6 +15,7 @@
 <link rel="icon" href="/symbol.png">
 <link rel="stylesheet" href="/seite.css">
 <script src="/seite.js" defer></script>
+<script src="/downloads.js" defer></script>
 </head>
 <body>
 <main class="seite" id="seite">
@@ -28,6 +29,14 @@
     <span class="meldung-text" id="meldung-text"></span>
     <button type="button" class="btn btn-pill btn-pill--fill" id="erneut" hidden></button>
   </div>
+
+  <!-- Downloads des Profils, das an diesem Server angemeldet ist — ohne
+       Verbindung zum Server (downloads.js, downloads_app.go). -->
+  <section class="block block--breit" id="dl-block" hidden aria-labelledby="dl-titel">
+    <h2 class="t-overline c-3" id="dl-titel"></h2>
+    <p class="hint dl-hinweis" id="dl-hinweis" hidden></p>
+    <div class="gruppe" id="dl-liste" role="list"></div>
+  </section>
 
   <section class="block" id="liste-block" hidden>
     <h2 class="t-overline c-3" id="liste-titel"></h2>
@@ -68,6 +77,12 @@
     <div id="helfer-einst"></div>
   </section>
 
+  <section class="block" id="dl-einst-block" hidden aria-labelledby="dl-einst-titel">
+    <h2 class="t-overline c-3" id="dl-einst-titel"></h2>
+    <div class="gruppe" id="dl-einst"></div>
+    <p class="hint einstellungen-hinweis" id="dl-einst-hinweis"></p>
+  </section>
+
   <section class="block" id="einstellungen-block" hidden>
     <h2 class="t-overline c-3" id="einstellungen-titel"></h2>
     <div class="gruppe">
@@ -81,5 +96,33 @@
 
   <footer class="fuss t-caption c-3" id="fuss"></footer>
 </main>
+
+<!-- Der Player für Downloads ohne Server: Das Bild zeichnet mpv unter der
+     Seite, hier liegen nur die Bedienelemente (downloads.js). -->
+<div class="player" id="player" role="dialog" aria-modal="true" aria-labelledby="pl-titel" hidden>
+  <div class="pl-oben pl-teil">
+    <button type="button" class="pl-knopf" id="pl-zu"></button>
+    <div class="pl-namen"><div class="t-headline" id="pl-titel"></div><div class="t-caption c-2" id="pl-unter"></div></div>
+  </div>
+  <div class="pl-mitte pl-teil">
+    <button type="button" class="pl-knopf pl-knopf--mittel" id="pl-zurueck10"></button>
+    <button type="button" class="pl-knopf pl-knopf--gross" id="pl-toggle"></button>
+    <button type="button" class="pl-knopf pl-knopf--mittel" id="pl-vor10"></button>
+  </div>
+  <div class="pl-unten pl-teil">
+    <div class="pl-reihe">
+      <button type="button" class="pl-knopf" id="pl-stumm" aria-pressed="false"></button>
+      <input type="range" class="pl-laut" id="pl-laut" min="0" max="1" step="0.05" value="1">
+      <span class="pl-luecke"></span>
+      <span class="pl-wahl" id="pl-ut-huelle" hidden><button type="button" class="pl-knopf" id="pl-ut" aria-haspopup="true" aria-expanded="false"></button></span>
+      <span class="pl-wahl" id="pl-ton-huelle" hidden><button type="button" class="pl-knopf" id="pl-ton" aria-haspopup="true" aria-expanded="false"></button></span>
+      <button type="button" class="pl-knopf" id="pl-voll"></button>
+    </div>
+    <input type="range" class="pl-zeit" id="pl-zeit" min="0" max="0" step="1" value="0">
+    <div class="pl-zeiten t-caption"><span id="pl-pos">0:00</span><span id="pl-rest"></span></div>
+  </div>
+  <div class="pl-menue" id="pl-menue" role="menu" hidden></div>
+  <div class="pl-meldung" id="pl-meldung" role="alert" hidden></div>
+</div>
 </body>
 </html>

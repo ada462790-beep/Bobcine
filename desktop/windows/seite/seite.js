@@ -243,6 +243,7 @@ function zeichnen() {
   // Der Helfer braucht einen gemerkten Server.
   $('helfer-block').hidden = !(mitListe && S.modus === 'liste');
   helferZeichnen();
+  if (S.geladen) dlEinstellungen();
 
   const liste = $('liste');
   liste.replaceChildren();
@@ -256,7 +257,8 @@ function zeichnen() {
       text.style.cursor = 'default';
       text.innerHTML = '<span class="zeile-text"><span class="t-headline"></span><span class="t-caption c-2"></span></span>';
       text.querySelector('.t-headline').textContent = s.name;
-      text.querySelector('.t-caption').textContent = T.entfernenFrage;
+      text.querySelector('.t-caption').textContent = dlEntfernenFrage(s.id) || T.entfernenFrage;
+      text.querySelector('.t-caption').classList.add('umbruch');
       const frageBox = document.createElement('div');
       frageBox.className = 'frage';
       const nein = knopf(T.abbrechen, 'btn btn-pill btn-pill--fill', () => { S.fragtWeg = ''; zeichnen(); fokus(`[data-weg="${s.id}"]`); });
@@ -341,7 +343,10 @@ async function laden() {
     S.version = d.version || '';
     S.autoUpdate = !!d.updateAutomatisch;
   } catch { /* ohne Liste bleibt das Formular */ }
+  S.geladen = true;
   zeichnen();
+  // Downloads ohne Server (downloads.js)
+  document.dispatchEvent(new Event('bobcine-liste'));
 }
 
 async function waehlen(id) {
@@ -358,6 +363,7 @@ async function entfernen(id) {
   } catch { /* Liste bleibt */ }
   if (params.get('id') === id) meldung('');
   zeichnen();
+  document.dispatchEvent(new Event('bobcine-liste'));
   if (S.modus === 'liste') fokus('#neu'); else fokus('#adresse');
 }
 
@@ -428,6 +434,8 @@ function start() {
       $('helfer-block').scrollIntoView({ block: 'start' });
       $('helfer-an').focus({ preventScroll: true });
     }
+    // „Ordner ändern" in den Downloads der Web-App: gleich dorthin.
+    if (params.get('downloads') === '1') setTimeout(() => { $('dl-einst-block').scrollIntoView({ block: 'center' }); $('dl-ordner')?.focus({ preventScroll: true }); }, 300);
     // Kam die Seite, weil ein Server nicht lud? Dann sagen, welcher.
     const art = params.get('fehler'), id = params.get('id');
     const s = S.server.find(x => x.id === id);
@@ -778,4 +786,6 @@ function helferEinstellungen(d, ziel) {
   ziel.append(fuss);
 }
 
-start();
+// Erst wenn auch downloads.js geladen ist (beide „defer"): zeichnen() braucht
+// ihre Funktionen, und eine schnelle Antwort der App käme sonst zu früh.
+document.addEventListener('DOMContentLoaded', start);

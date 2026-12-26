@@ -648,6 +648,20 @@ eigenen Fenster:
   das Ausgabegerät. Unterwegs, wenn der Server die Bandbreite begrenzt,
   spielt mpv die umgewandelte Fassung (HLS). Fortschritt und „gesehen"
   gehen wie im Browser an den Server.
+- **Downloads für unterwegs:** „Herunterladen" auf der Seite eines Films,
+  bei einer Folge oder für eine ganze Staffel, als Originaldatei oder in
+  kleinerer Qualität (wenn der Server sie vorbereiten kann). Die Seite
+  *Downloads* zeigt Fortschritt und freien Platz; anhalten, fortsetzen und
+  löschen geht dort. Geladen wird, solange Bobcine offen und das Profil
+  angemeldet ist; nach einem Abbruch oder Neustart geht es an derselben
+  Stelle weiter. Antwortet der Server nicht, stehen die Downloads des zuletzt
+  angemeldeten Profils auf der Startseite der App und laufen mit mpv; die
+  Stelle geht an den Server, sobald er wieder da ist. Es gelten die Regeln
+  des Servers: Wer nicht herunterladen darf, kann es auch hier nicht, und mit
+  einer Bildschirmzeit läuft ohne Server nichts. Die Dateien liegen unter
+  `%LOCALAPPDATA%\Bobcine\Downloads` oder in einem Ordner deiner Wahl. Sie
+  sind nicht verschlüsselt: Wer dasselbe Windows-Konto benutzt, kann sie im
+  Explorer öffnen.
 - **Vollbild:** F11 (oder Alt+Eingabe) für das ganze Fenster; der
   Vollbild-Knopf im Player füllt den ganzen Bildschirm.
 - **Medientasten und Mediensteuerung von Windows:** Abspielen/Pause,
@@ -695,8 +709,9 @@ will, vergleicht vorher die Prüfsumme mit `pruefsummen.txt` derselben
 Veröffentlichung (`Get-FileHash Bobcine-Setup-….exe` in PowerShell).
 
 Entfernen geht unter *Einstellungen › Apps*. Dabei fragt Bobcine, ob auch die
-Serverliste und die Anmeldungen weg sollen (`%APPDATA%\Bobcine`,
-`%LOCALAPPDATA%\Bobcine`).
+Serverliste, die Anmeldungen und die Downloads weg sollen
+(`%APPDATA%\Bobcine`, `%LOCALAPPDATA%\Bobcine`). Downloads in einem selbst
+gewählten Ordner bleiben liegen.
 
 Gebaut wird die App mit Go und WebView2, dem Chromium, das in Windows
 steckt — kein eigener Browser, kein Electron. Dazu kommt `libmpv-2.dll`

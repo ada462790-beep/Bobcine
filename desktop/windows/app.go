@@ -52,6 +52,9 @@ type Host interface {
 	PlayerDa() bool
 	PlayerAbspielen(ursprung string, a PlayerAuftrag) error
 	PlayerBefehl(ursprung string, b PlayerBefehl) error
+	// OrdnerWaehlen zeigt die Ordnerauswahl von Windows; fertig bekommt den
+	// Pfad oder "" (abgebrochen).
+	OrdnerWaehlen(start string, fertig func(pfad string))
 }
 
 type App struct {
@@ -67,7 +70,8 @@ type App struct {
 	stand UpdateStand
 	veroe *Veroeffentlichung
 
-	helfer *HelferDienst // Umwandlungs-Helfer (helfer.go)
+	helfer *HelferDienst   // Umwandlungs-Helfer (helfer.go)
+	dl     *DownloadDienst // Downloads (downloads.go)
 
 	// Welcher Server gerade über die Adresse von aussen geladen ist, und
 	// bei welchen /hello zu Hause in dieser Sitzung schon gelesen wurde
@@ -91,7 +95,7 @@ func NeueApp(host Host, ordner, lokal string) (*App, error) {
 		// geschrieben.
 		log.Printf("Serverliste unlesbar, beginne leer: %v", err)
 	}
-	return &App{
+	a := &App{
 		host:   host,
 		liste:  liste,
 		ordner: ordner,
@@ -99,7 +103,10 @@ func NeueApp(host Host, ordner, lokal string) (*App, error) {
 		http:   &http.Client{Timeout: 10 * time.Second},
 		upd:    neuerAktualisierer(),
 		helfer: neuerHelferDienst(helferSystemNeu(), ordner, lokal, helferProgramm()),
-	}, nil
+		dl:     neuerDownloadDienst(lokal),
+	}
+	a.downloadsEinrichten()
+	return a, nil
 }
 
 // StartAdresse: der zuletzt gewählte Server, sonst die Auswahl. Kennt er
@@ -282,8 +289,13 @@ func (a *App) Nachricht(quelle, roh string) {
 		antworte(map[string]any{"version": version, "plattform": "windows"}, nil)
 	case "playerAbspielen", "playerBefehl":
 		// Wie die Tonausgabe: nur die Web-App eines gemerkten Servers, und
-		// mpv holt nur von genau diesem Server (PlayerAuftrag.Adresse).
+		// mpv holt nur von genau diesem Server (PlayerAuftrag.Adresse). Die
+		// eingebaute Seite steuert nur, was sie selbst mit dlSpielen
+		// gestartet hat (der Player vergleicht den Ursprung).
 		ursprung, ok := a.serverUrsprung(quelle)
+		if intern && n.Art == "playerBefehl" {
+			ursprung, ok = seitenUrsprung, true
+		}
 		if !ok {
 			antworte(nil, codeFehler{fehlerNichtErlaub})
 			return
@@ -294,6 +306,7 @@ func (a *App) Nachricht(quelle, roh string) {
 				antworte(nil, codeFehler{fehlerUnbekannt})
 				return
 			}
+			a.lokaleDatei(quelle, &auftrag)
 			err := a.host.PlayerAbspielen(ursprung, auftrag)
 			if err != nil {
 				log.Printf("Player: %v", err)
@@ -317,6 +330,8 @@ func (a *App) Nachricht(quelle, roh string) {
 		_ = json.Unmarshal(n.Daten, &b)
 		a.BeweisMerken(quelle, b.Token)
 		antworte(nil, nil)
+	case "dlListe", "dlLaden", "dlAnhalten", "dlWeiter", "dlLoeschen", "dlKontoWeg", "dlOrdner":
+		a.downloadNachricht(quelle, n.Art, n.Daten, antworte)
 	case "serverWechseln":
 		antworte(nil, nil)
 		a.host.Auftrag(a.ServerWechseln)
@@ -360,6 +375,9 @@ func (a *App) Nachricht(quelle, roh string) {
 	default:
 		if !intern {
 			antworte(nil, codeFehler{fehlerNichtErlaub})
+			return
+		}
+		if a.downloadIntern(n.Art, n.Daten, antworte) {
 			return
 		}
 		a.intern(n.Art, d.Adresse, d.ID, d.An, antworte)
@@ -420,7 +438,10 @@ func (a *App) intern(art, adresse, id string, an bool, antworte func(any, error)
 			a.host.Auftrag(func() { a.host.Navigieren(ziel) })
 		}()
 	case "entfernen":
-		_, err := a.liste.Entfernen(id)
+		weg, err := a.liste.Entfernen(id)
+		if weg {
+			a.dl.ServerWeg(id)
+		}
 		if err != nil {
 			log.Printf("Serverliste nicht gespeichert: %v", err)
 		}

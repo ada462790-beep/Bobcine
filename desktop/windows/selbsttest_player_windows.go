@@ -49,6 +49,9 @@ type scheinPlayer struct {
 	plaene        []string
 	staende       []string
 	gesehen       int
+	aus           bool     // der Server „antwortet nicht" (selbsttest_downloads_windows.go)
+	downloads     []string // Range jeder Download-Anfrage
+	dlOhneKopf    int
 }
 
 const (
@@ -104,6 +107,10 @@ func (t *selbsttest) playerRouten(mux *http.ServeMux, angemeldet func(*http.Requ
 		}
 		rest := strings.TrimPrefix(r.URL.Path, "/api/v1/items/"+filmID+"/")
 		switch {
+		case rest == "download/info":
+			d := datei()
+			antwort(w, 200, map[string]any{"erlaubt": true, "vorbereiten": false, "dateien": []any{map[string]any{
+				"fileId": dateiID, "dateiname": downloadName, "groesse": d["sizeBytes"], "hoehe": 720}}})
 		case rest == "progress" && r.Method == http.MethodPost:
 			var b struct {
 				PositionMs int64 `json:"positionMs"`
@@ -161,10 +168,17 @@ func (t *selbsttest) playerRouten(mux *http.ServeMux, angemeldet func(*http.Requ
 	})
 	mux.HandleFunc("/api/v1/stream/"+dateiID+"/", func(w http.ResponseWriter, r *http.Request) {
 		if !angemeldet(r) {
+			if strings.HasSuffix(r.URL.Path, "/download") {
+				t.srv.mu.Lock()
+				t.srv.dlOhneKopf++
+				t.srv.mu.Unlock()
+			}
 			antwort(w, 401, map[string]string{"error": "nicht angemeldet"})
 			return
 		}
 		switch strings.TrimPrefix(r.URL.Path, "/api/v1/stream/"+dateiID+"/") {
+		case "download":
+			t.downloadAusliefern(w, r)
 		case "plan":
 			// Direkt nur, wenn das Gerät HEVC und AC3 meldet — so sieht der
 			// Test, dass die Web-App mit den Fähigkeiten von mpv fragt.

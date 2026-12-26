@@ -36,6 +36,7 @@ const dateien = [
   ...readdirSync(web).filter(n => n.endsWith('.js')).map(n => join(web, n)),
   join(wurzel, 'desktop/windows/bruecke.js'),
   join(wurzel, 'desktop/windows/seite/seite.js'),
+  join(wurzel, 'desktop/windows/seite/downloads.js'),
 ];
 
 let fehler = 0;
