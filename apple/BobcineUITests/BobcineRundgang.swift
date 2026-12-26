@@ -98,9 +98,12 @@ final class BobcineRundgang: Rundgang {
         if bereich("ich", "^(Ich|Me|Profil|Profile)$") {
             nachUnten(2)
             foto("ich-unten")
-            if schritt("einstellungen-profil", "^(Profil|Profile), .*") {
-                nachUnten(3)
-                foto("einstellungen-profil-unten")
+            if seite("einstellungen", einstellungenMuster, ziel: "^(Einstellungen|Settings)$") {
+                if schritt("einstellungen-profil", "^(Profil|Profile), .*") {
+                    nachUnten(3)
+                    foto("einstellungen-profil-unten")
+                    zurueck()
+                }
                 zurueck()
             }
         }
@@ -225,10 +228,10 @@ final class BobcineRundgang: Rundgang {
             foto("ich-unten")
             nachUnten(2)
             foto("ich-ganz-unten")
-            // Am iPhone steht „Einstellungen" unten unter „Ich"; an iPad
-            // und Mac ist „Profil" schon die Einstellungsseite — dort geht
-            // es eine Ebene tiefer, zu „Profil schützen".
-            // Die Einstellungen stehen in Bereichen, wie im Browser.
+            // Am iPhone führt unter „Ich" eine Zeile zu den Einstellungen;
+            // an iPad und Mac stehen sie gleich auf der Seite „Profil". In
+            // Bereichen, wie im Browser.
+            if telefon { seite("einstellungen", einstellungenMuster, ziel: "^(Einstellungen|Settings)$") }
             if schritt("einstellungen-wiedergabe", "^(Wiedergabe|Playback), .*") { zurueck() }
             // Profil: ganz unten „Konto löschen" — für den Besitzer
             // ausgegraut, mit dem Grund darunter.
@@ -246,9 +249,10 @@ final class BobcineRundgang: Rundgang {
                 if schritt("bewertungen-tmdb", "^(Mit TMDb abgleichen|Sync with TMDb).*", warten: 4) { zurueck() }
                 zurueck()
             }
-            // Wünsche: am iPhone eine Zeile unter „Mehr", an iPad und Mac
+            if telefon { zurueck() }
+            // Wünsche: am iPhone eine Zeile unter „Ich", an iPad und Mac
             // ein Eintrag der Seitenleiste.
-            if schritt("wuensche", "^(Wünsche|Requests)(,.*)?$", warten: 3) {
+            if seite("wuensche", "^(Wünsche|Requests)(,.*)?$", ziel: "^(Wünsche|Requests)$") {
                 nachUnten()
                 foto("wuensche-unten")
                 if telefon { zurueck() }
@@ -326,6 +330,335 @@ final class BobcineRundgang: Rundgang {
         berichtAnhaengen()
     }
     #endif
+
+    #if os(iOS)
+    // MARK: - Startseite, Suche, Ich, Wünsche, Downloads, Verwaltung
+
+    private let ichMuster = "^(Ich|Me)$"
+
+    private func drehen(_ lage: UIDeviceOrientation) {
+        XCUIDevice.shared.orientation = lage
+        Thread.sleep(forTimeInterval: 3)
+    }
+
+    /// Den Inhalt mit dem Finger ziehen, in Anteilen der Höhe — ohne Schwung,
+    /// und nicht vom Rand aus wie `swipeUp`, das quer die Leiste unten traf.
+    private func ziehen(von: CGFloat, nach: CGFloat) {
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: von))
+            .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: nach)))
+        Thread.sleep(forTimeInterval: 1.5)
+    }
+
+    private func anfang() {
+        let start = warte("^(Startseite|Home|Weiterschauen|Continue Watching)$", 45)
+        Thread.sleep(forTimeInterval: 5)
+        foto("startseite", start == nil ? "keine Startseite nach der Anmeldung" : "", ok: start != nil)
+        XCTAssertNotNil(start, "keine Startseite nach der Anmeldung")
+    }
+
+    /// Text ins Suchfeld; mit „\n" wird gesucht.
+    private func eintippen(_ text: String) {
+        let feld = app.searchFields.firstMatch
+        guard feld.waitForExistence(timeout: 5) else { XCTFail("kein Suchfeld"); return }
+        feld.tap()
+        feld.typeText(text)
+        Thread.sleep(forTimeInterval: 2.5)
+    }
+
+    private func suchfeldLeeren() {
+        let leeren = app.searchFields.firstMatch.buttons.firstMatch
+        if leeren.exists { leeren.tap() }
+        Thread.sleep(forTimeInterval: 1)
+    }
+
+    /// Der Gang durch alles, was zusammen neu gestaltet wurde (v0.1.71). Jede
+    /// Seite wird an ihrem Titel erkannt; was nicht stimmt, ist ein Fehler.
+    func testDesign() {
+        // Der Ordner für die Fotos nennt das Gerät (simulator.yml): „iphone",
+        // „iphone-klein", „ipad".
+        let ordner = ProcessInfo.processInfo.environment["SIM_FOTOS"] ?? ""
+        geraet = (ordner.isEmpty ? (telefon ? "iphone" : "ipad") : (ordner as NSString).lastPathComponent) + "-design"
+        drehen(telefon ? .portrait : .landscapeLeft)
+        starten()
+        anfang()
+
+        // Startseite: gescrollt, im Querformat, und die Knöpfe der Leiste.
+        ziehen(von: 0.7, nach: 0.35)
+        foto("startseite-gescrollt")
+        ziehen(von: 0.35, nach: 0.85)
+        drehen(telefon ? .landscapeLeft : .portrait)
+        foto(telefon ? "startseite-quer" : "startseite-hochkant")
+        ziehen(von: 0.6, nach: 0.15)
+        Thread.sleep(forTimeInterval: 1)
+        foto(telefon ? "startseite-quer-gescrollt" : "startseite-hochkant-gescrollt")
+        // Nicht `swipeDown`: Quer begann es so weit oben, dass die
+        // Mitteilungszentrale aufging.
+        ziehen(von: 0.35, nach: 0.85)
+        drehen(telefon ? .portrait : .landscapeLeft)
+        // Am iPad ist die erste Leiste die der Seitenleiste.
+        let leiste = app.navigationBars.element(boundBy: telefon ? 0 : 1)
+        if seite("start-downloads", "^Downloads$", ziel: "^Downloads$", in: leiste) { zurueck() }
+        if seite("start-neuigkeiten", "^(Neuigkeiten|News)(,.*)?$", ziel: "^(Neuigkeiten|News|What.s New)$",
+                 in: leiste) { zurueck() }
+
+        suchgang()
+        if telefon {
+            _ = bereich("ich", ichMuster)
+            nachUnten()
+            foto("ich-mitte")
+            nachUnten(2)
+            foto("ich-unten")
+            nachOben(4)
+        }
+        wunschgang()
+        downloadgang()
+        if telefon { verwaltungsgang() }
+        berichtAnhaengen()
+    }
+
+    private func suchgang() {
+        guard bereich("suche-leer", "^(Suchen|Suche|Search)$") else { return }
+        // Ein geöffneter Treffer zählt …
+        eintippen("Dark")
+        foto("suche-treffer")
+        if seite("suche-geoeffnet", "^Dark(,.*)?$", ziel: "^Dark$") { zurueck() }
+        suchfeldLeeren()
+        // … und die Eingabetaste; blosses Tippen nicht.
+        eintippen("Matrix\n")
+        suchfeldLeeren()
+        eintippen("Verworfen")
+        suchfeldLeeren()
+        if app.buttons["Abbrechen"].exists { app.buttons["Abbrechen"].tap() }
+        Thread.sleep(forTimeInterval: 1)
+        erwarte("suche-verlauf", "^(Matrix)$")
+        XCTAssertNotNil(element("^Dark$"), "der geöffnete Treffer fehlt im Verlauf")
+        XCTAssertNil(element("^Verworfen$"), "blosses Tippen zählt als Suche")
+        nachUnten()
+        foto("suche-empfohlen")
+        nachOben(2)
+        // Einen Eintrag entfernen, dann alle.
+        if let x = warte("^Matrix (aus dem Verlauf entfernen|.*history.*)$", 3) { druecken(x) }
+        erwarte("suche-eintrag-weg", "^Matrix$", da: false)
+        if let alle = warte("^(Verlauf löschen|Delete History|Clear History)$", 3) { druecken(alle) }
+        erwarte("suche-verlauf-weg", "^(Zuletzt gesucht|Recent Searches)$", da: false)
+    }
+
+    /// Ein Wunsch von Anfang bis Ende: tippen, Vorschlag, wünschen, unter
+    /// „Meine Wünsche" finden, löschen. Getippt wird mitten auf die Zeile —
+    /// dort, wo früher nichts geschah.
+    private func wunschgang() {
+        guard seite("wuensche", "^(Wünsche|Requests)(,.*)?$", ziel: "^(Wünsche|Requests)$") else { return }
+        let feld = app.textFields.firstMatch
+        guard feld.waitForExistence(timeout: 5) else { XCTFail("kein Eingabefeld"); return }
+        feld.tap()
+        feld.typeText("Dune")
+        Thread.sleep(forTimeInterval: 3)
+        foto("wuensche-vorschlaege")
+        let vorschlag = "^Dune, 2021.*"
+        guard let zeile = warte(vorschlag, 6) else {
+            foto("wuensche-gewuenscht", "kein Vorschlag", ok: false)
+            XCTFail("kein Vorschlag zu Dune")
+            return
+        }
+        app.coordinate(withNormalizedOffset: .zero)
+            .withOffset(CGVector(dx: zeile.frame.minX + zeile.frame.width * 0.72, dy: zeile.frame.midY)).tap()
+        erwarte("wuensche-gewuenscht", ".*(Gewünscht|Requested|Wunsch an den Besitzer|Request sent).*", 6)
+        Thread.sleep(forTimeInterval: 3)
+        guard erwarte("wuensche-meine", "^Dune, 2021.*(offen|open)$") else { return }
+        nachUnten()
+        foto("wuensche-von-allen")
+        // Eine Serie mit 23 einzelnen Folgen: eine Zeile.
+        if seite("wuensche-gruppe", "^Küstenlinie, S1: 4–24.*", ziel: "^Küstenlinie$") { zurueck() }
+        nachOben(3)
+        guard seite("wuensche-einer", "^Dune, 2021.*(offen|open)$", ziel: "^Dune$") else { return }
+        if let weg = warte("^(Dune löschen|Delete Dune)$", 4) { druecken(weg) }
+        Thread.sleep(forTimeInterval: 1)
+        foto("wuensche-loeschen-frage")
+        if let ja = warte("^(Löschen|Delete)$", 4) { druecken(ja) }
+        _ = seiteOffen("^(Wünsche|Requests)$")
+        erwarte("wuensche-geloescht", "^Dune, 2021.*(offen|open)$", da: false)
+        if telefon { zurueck() }
+    }
+
+    /// Herunterladen: Knopf auf der Titelseite, Fortschritt, die Liste,
+    /// abspielen vom Gerät, löschen. Und die Frage bei einer ganzen Staffel.
+    private func downloadgang() {
+        guard bereich("filme-downloads", "^(Filme|Movies)$") else { return }
+        // Das Raster lädt seine Zeilen erst beim Scrollen.
+        for _ in 0..<5 where warte("^Das Leben der Anderen.*", 2) == nil { ziehen(von: 0.7, nach: 0.35) }
+        guard seite("download-knopf", "^Das Leben der Anderen.*", ziel: "^Das Leben der Anderen$") else { return }
+        guard let knopf = warte("^(Herunterladen|Download)$", 6) else {
+            foto("download-gewaehlt", "kein Download-Knopf", ok: false)
+            XCTFail("kein Download-Knopf auf der Titelseite")
+            return
+        }
+        druecken(knopf)
+        Thread.sleep(forTimeInterval: 2)
+        foto("download-qualitaet")
+        // Mehrere Stufen: das Original nehmen.
+        if let original = warte("^Original.*", 2) {
+            druecken(original)
+            let los = app.navigationBars.buttons.matching(NSPredicate(format: "label MATCHES[c] %@", "^(Herunterladen|Download)$"))
+            if los.firstMatch.exists { los.firstMatch.tap() }
+        }
+        erwarte("download-fertig", "^(Heruntergeladen|Downloaded).*", 40)
+        zurueck()
+        if telefon {
+            _ = bereich("ich-mit-download", ichMuster)
+            seite("downloads", "^Downloads(,.*)?$", ziel: "^Downloads$")
+        } else {
+            seite("downloads", "^Downloads$", ziel: "^Downloads$")
+        }
+        if let film = warte("^Das Leben der Anderen.*", 4) {
+            druecken(film)
+            Thread.sleep(forTimeInterval: 8)
+            foto("downloads-spielt")
+            playerSchliessen()
+        }
+        if let weg = warte("^(Das Leben der Anderen löschen|Delete Das Leben der Anderen)$", 4) { druecken(weg) }
+        Thread.sleep(forTimeInterval: 1)
+        if let ja = warte("^(Löschen|Delete)$", 3) { druecken(ja) }
+        erwarte("downloads-leer", "^(Noch nichts geladen|Nothing Downloaded.*|No Downloads.*)$")
+        if telefon { zurueck() }
+        guard bereich("serien-downloads", "^(Serien|Shows|TV Shows)$"),
+              seite("serie", "^Dark(,.*)?$", ziel: "^Dark$") else { return }
+        nachUnten()
+        let folge = warte("^(Herunterladen|Download).*(Geheimnisse|Lügen|Secrets|Lies).*|.*(Geheimnisse|Lügen).*(herunterladen|download).*", 4)
+        foto("serie-folgen-downloads", folge == nil ? "kein Download-Knopf an der Folge" : "", ok: folge != nil)
+        XCTAssertNotNil(folge, "kein Download-Knopf an der Folge")
+        if let staffel = warte("^(Staffel herunterladen|Download Season)$", 4) {
+            druecken(staffel)
+            erwarte("staffel-frage", ".*\\d (Folgen|episodes), .*", 10)
+            // Als Sprechblase (iOS 26) hat die Frage kein „Abbrechen": ein
+            // Tipp daneben schliesst sie.
+            if let nein = warte("^(Abbrechen|Cancel)$", 2) { druecken(nein) } else {
+                app.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.85)).tap()
+            }
+            Thread.sleep(forTimeInterval: 1.5)
+        } else {
+            foto("staffel-frage", "kein Knopf für die Staffel", ok: false)
+            XCTFail("kein Knopf „Staffel herunterladen“")
+        }
+        zurueck()
+    }
+
+    /// Die kleine Verwaltung: Code, Zustand, prüfen, Protokoll, Wünsche.
+    private func verwaltungsgang() {
+        guard bereich("ich-verwaltung", ichMuster) else { return }
+        guard let zeile = warte("^(Verwaltung|Admin)(,.*)?$", 6) else {
+            foto("verwaltung", "keine Zeile „Verwaltung“", ok: false)
+            XCTFail("keine Zeile „Verwaltung“")
+            return
+        }
+        druecken(zeile)
+        let feld = app.secureTextFields.firstMatch
+        XCTAssertTrue(feld.waitForExistence(timeout: 10), "am Handy muss die Verwaltung nach dem Code fragen")
+        foto("verwaltung-code", feld.exists ? "" : "keine Frage nach dem Code", ok: feld.exists)
+        if feld.exists {
+            feld.tap()
+            feld.typeText(testPasswort + "\n")
+        }
+        erwarte("verwaltung", "^(Installiert|Installed)(,.*)?$", 15)
+        XCTAssertTrue(seiteOffen("^(Verwaltung|Admin)$", 3))
+        updategang()
+        nachUnten()
+        foto("verwaltung-unten")
+        if let pruefen = warte("^(Mediathek prüfen|Scan library)$", 4) {
+            druecken(pruefen)
+            Thread.sleep(forTimeInterval: 1)
+            foto("verwaltung-prueft")
+        }
+        if seite("verwaltung-protokoll", "^(Protokoll|Log)$", ziel: "^(Protokoll|Log)$") {
+            if let warnungen = warte("^(Warnungen|Warnings)$", 3) { druecken(warnungen); Thread.sleep(forTimeInterval: 2) }
+            foto("verwaltung-protokoll-warnungen")
+            zurueck()
+        }
+        if seite("verwaltung-wuensche", "^(Wünsche der Familie|Family Requests)$",
+                 ziel: "^(Wünsche der Familie|Family Requests)$") {
+            if let titel = warte("^Beispielfilm 3,.*", 4) {
+                druecken(titel)
+                Thread.sleep(forTimeInterval: 1)
+                foto("verwaltung-wunsch-menue")
+                if let ziel = warte("^(In Arbeit|In Progress)$", 3) { app.buttons.matching(NSPredicate(format: "label == %@", ziel.label)).allElementsBoundByIndex.last?.tap() }
+                erwarte("verwaltung-wunsch-geaendert", "^Beispielfilm 3,.*(offen|open).*", da: false)
+            }
+            zurueck()
+        }
+        zurueck()
+    }
+
+    /// Ein Update vom Handy aus. Die Attrappe (tools/simulator/tmdb_attrappe.py)
+    /// meldet eine neuere Fassung ohne Dateien: Es geht also bis zur Meldung
+    /// des Servers, dass es nicht klappte — der Testserver bleibt, wie er ist.
+    private func updategang() {
+        guard let suchen = warte("^(Nach Updates suchen|Check for Updates)$", 5) else { return }
+        druecken(suchen)
+        guard erwarte("verwaltung-update-da", "^(Jetzt aktualisieren|Update Now)$", 30),
+              let los = warte("^(Jetzt aktualisieren|Update Now)$", 3) else { return }
+        druecken(los)
+        erwarte("verwaltung-update-frage", "^(Der Server startet dabei neu|The server restarts).*")
+        let gleiche = app.buttons.matching(NSPredicate(format: "label == %@", los.label))
+        // Zwei Knöpfe heissen so; der in der Liste liegt jetzt dahinter.
+        guard let ja = gleiche.allElementsBoundByIndex.first(where: { $0.isHittable }) else {
+            XCTFail("kein Knopf „Jetzt aktualisieren“ in der Rückfrage")
+            return
+        }
+        ja.tap()
+        Thread.sleep(forTimeInterval: 1)
+        foto("verwaltung-update-laeuft")
+        erwarte("verwaltung-update-gescheitert", "^(Wird aktualisiert|Updating)$", da: false, 60)
+    }
+
+    /// Downloads ohne Server, in zwei Aufrufen (simulator.yml): „laden" holt
+    /// einen Film aufs Gerät; danach hält der Ablauf den Server an, und
+    /// „ohne" öffnet die App noch einmal.
+    func testOhneServer() throws {
+        let teil = ProcessInfo.processInfo.environment["OHNE_SERVER"] ?? ""
+        try XCTSkipIf(teil.isEmpty, "nur im eigenen Schritt von simulator.yml")
+        geraet = "iphone-klein-ohne-server-" + teil
+        XCUIDevice.shared.orientation = .portrait
+        starten(wieSonst: teil == "ohne")
+        if teil == "laden" {
+            anfang()
+            guard suchen("Zurück in die Zukunft"),
+                  seite("film", "^Zurück in die Zukunft.*", ziel: "^Zurück in die Zukunft$"),
+                  let knopf = warte("^(Herunterladen|Download)$", 6) else { XCTFail("kein Download-Knopf"); return }
+            druecken(knopf)
+            if let original = warte("^Original.*", 2) { druecken(original) }
+            erwarte("geladen", "^(Heruntergeladen|Downloaded).*", 40)
+        } else {
+            guard erwarte("start", "^(Downloads ansehen|View Downloads)$", 90),
+                  seite("downloads", "^(Downloads ansehen|View Downloads)$", ziel: "^Downloads$"),
+                  let film = warte("^Zurück in die Zukunft.*", 6) else { XCTFail("kein Weg zu den Downloads"); return }
+            druecken(film)
+            Thread.sleep(forTimeInterval: 8)
+            foto("spielt")
+            playerSchliessen()
+            foto("danach")
+        }
+        berichtAnhaengen()
+    }
+
+    /// Hell statt dunkel — dieselben Seiten, nur angesehen.
+    func testHell() {
+        geraet = telefon ? "iphone-hell" : "ipad-hell"
+        app.launchArguments += ["-bobine.darstellung", "hell"]
+        drehen(telefon ? .portrait : .landscapeLeft)
+        starten()
+        anfang()
+        app.swipeUp(velocity: .slow)
+        Thread.sleep(forTimeInterval: 1)
+        foto("startseite-gescrollt")
+        nachOben(2)
+        _ = bereich("suche", "^(Suchen|Suche|Search)$")
+        if telefon { _ = bereich("ich", ichMuster) }
+        if seite("wuensche", "^(Wünsche|Requests)(,.*)?$", ziel: "^(Wünsche|Requests)$"), telefon { zurueck() }
+        if bereich("filme", "^(Filme|Movies)$"), schritt("film", "^Interstellar.*") { zurueck() }
+        berichtAnhaengen()
+    }
+    #endif
+
+    private let einstellungenMuster = "^(Einstellungen|Settings)$"
 
     private let abspielenMuster = "^(Weiterschauen|Fortsetzen|Weiter bei.*|Weiter mit.*|Abspielen|Ansehen.*|Nochmal ansehen|Play|Resume.*|Continue.*)$"
 

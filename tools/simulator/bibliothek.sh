@@ -94,18 +94,29 @@ video_spuren() {
 # Breite Bilder (Hintergründe) bleiben ohne Schrift: Der Titel stand sonst
 # mitten im Bild — in den Apps genau unter den Knöpfen, und er sah aus wie
 # ein falsch gesetzter Schriftzug. Den Schriftzug gibt es eigens (logo).
+#
+# Kein einfarbiges Rechteck, sondern Dämmerung über einer Stadt: Erst auf
+# einem Bild mit hellen und dunklen Stellen sieht man, ob Uhr, Symbole und
+# Titel darüber lesbar sind und wie der Zuschnitt sitzt. Die Häuser stehen je
+# nach Titel anders.
 bild() {
   local out="$1" w="$2" h="$3" farbe="$4" text="$5"
   mkdir -p "$(dirname "$out")"
-  local filter="drawbox=x=0:y=ih*0.62:w=iw:h=ih*0.38:color=black@0.45:t=fill"
-  if [ "$w" -gt "$h" ]; then
-    filter="drawbox=x=0:y=ih*0.62:w=iw:h=ih*0.38:color=black@0.25:t=fill"
-  elif [ -n "$SCHRIFT" ]; then
+  local saat; saat=$(printf '%s' "$text" | cksum | cut -d' ' -f1)
+  local haeuser="" i n=16
+  [ "$w" -gt "$h" ] || n=8
+  for i in $(seq 0 $((n - 1))); do
+    saat=$(( (saat * 1103515245 + 12345) % 2147483648 ))
+    haeuser="$haeuser,drawbox=x=iw*$i/$n:y=ih*(0.55+0.3*$(( saat / 65536 % 100 ))/100):w=iw/$n+1:h=ih:color=0x0a0c12@0.82:t=fill"
+  done
+  local schrift=""
+  if [ "$w" -le "$h" ] && [ -n "$SCHRIFT" ]; then
     local t="${text//:/\\:}"; t="${t//\'/}"
-    filter="$filter,drawtext=fontfile='$SCHRIFT':text='$t':fontcolor=white:fontsize=h/14:x=(w-text_w)/2:y=h*0.72"
+    schrift=",drawtext=fontfile='$SCHRIFT':text='$t':fontcolor=white:fontsize=min(h/14\\,w*1.5/$(( ${#text} + 1 ))):x=(w-text_w)/2:y=h*0.8"
   fi
-  ffmpeg -nostdin -y -loglevel error -f lavfi -i "color=c=$farbe:s=${w}x${h}" \
-    -vf "$filter" -frames:v 1 "$out" 2>/dev/null \
+  ffmpeg -nostdin -y -loglevel error \
+    -f lavfi -i "gradients=s=${w}x${h}:c0=$farbe:c1=0xf0b27a:x0=0:y0=0:x1=$(( w * 7 / 10 )):y1=$(( h * 7 / 10 )):n=2:d=1:r=1" \
+    -vf "format=rgb24$haeuser$schrift" -frames:v 1 "$out" 2>/dev/null \
   || ffmpeg -nostdin -y -loglevel error -f lavfi -i "color=c=$farbe:s=${w}x${h}" -frames:v 1 "$out"
 }
 
@@ -241,7 +252,7 @@ bild "$bb/poster.jpg" 400 600 0x2f4f1f "Breaking Bad"
 bild "$bb/fanart.jpg" 1280 720 0x2f4f1f "Breaking Bad"
 folge() { # <ordner> <serie> <s> <e> <titel> [spuren]
   local f="$1/$2 - S$(printf %02d "$3")E$(printf %02d "$4") - $5"
-  if [ "${6:-}" = spuren ]; then video_spuren "$f.mkv"; else video "$f.mkv"; fi
+  case "${6:-}" in spuren) video_spuren "$f.mkv";; mp4) video "$f.mp4";; *) video "$f.mkv";; esac
   cat > "$f.nfo" <<X
 <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <episodedetails>
@@ -276,10 +287,26 @@ cat > "$dk/tvshow.nfo" <<'X'
 </tvshow>
 X
 bild "$dk/poster.jpg" 400 600 0x1a1a24 "Dark"
-folge "$dk/Staffel 01" "Dark" 1 1 "Geheimnisse"
-folge "$dk/Staffel 01" "Dark" 1 2 "Lügen"
-folge "$dk/Staffel 01" "Dark" 1 3 "Vergangenheit und Gegenwart"
+folge "$dk/Staffel 01" "Dark" 1 1 "Geheimnisse" mp4
+folge "$dk/Staffel 01" "Dark" 1 2 "Lügen" mp4
+folge "$dk/Staffel 01" "Dark" 1 3 "Vergangenheit und Gegenwart" mp4
 cp "$TMP/de.srt" "$dk/Staffel 01/Dark - S01E01 - Geheimnisse.de.srt"
+
+# --- Mehr Filme, damit Reihen über den Rand laufen — mit langen Titeln und
+# ohne Schriftzug. Als MP4: Nur das spielen iPhone und iPad auch vom Gerät,
+# ohne Server (Downloads).
+mehr() { # <titel> <jahr> <note> <fsk> <genre> <farbe>
+  local d="$F/$1 ($2)"
+  video "$d/$1 ($2).mp4" 40
+  film_nfo "$d/$1 ($2).nfo" "$1" "$2" "$3" 300000 "$4" "" "$5" "$1 – eine Inhaltsangabe, wie sie in der Mediathek steht."
+  bild "$d/poster.jpg" 400 600 "$6" "$1"
+  bild "$d/fanart.jpg" 1280 720 "$6" "$1"
+}
+mehr "Der Herr der Ringe - Die Rückkehr des Königs" 2003 9.0 "FSK 12" "Fantasy" 0x3d5a3a
+mehr "Das Leben der Anderen" 2006 8.4 "FSK 12" "Drama" 0x4a5d6b
+mehr "Wer früher stirbt ist länger tot" 2006 7.4 "FSK 12" "Komödie" 0x8c4a2f
+mehr "Zurück in die Zukunft" 1985 8.5 "FSK 12" "Science-Fiction" 0x2b3f8c
+mehr "Die fabelhafte Welt der Amélie" 2001 8.3 "FSK 6" "Komödie" 0x7a1f2b
 
 echo "Testbibliothek in $ZIEL:"
 find "$ZIEL" -type f | sed "s|$ZIEL/||" | sort

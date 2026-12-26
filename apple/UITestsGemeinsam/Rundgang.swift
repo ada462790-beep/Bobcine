@@ -38,7 +38,10 @@ class Rundgang: XCTestCase {
     /// `erststart`: nicht anmelden, sondern abgemeldet bei der Profilwahl
     /// stehen bleiben — mit einer Adresse von aussen in der Serverliste
     /// (TestAnmeldung.swift).
-    func starten(erststart: Bool = false) {
+    ///
+    /// `wieSonst`: ohne Test-Anmeldung, so wie die App beim zweiten Öffnen
+    /// startet — sie nimmt den Server, den sie schon kennt.
+    func starten(erststart: Bool = false, wieSonst: Bool = false) {
         let umgebung = ProcessInfo.processInfo.environment
         for schluessel in ["BOBCINE_TEST_SERVER", "BOBCINE_TEST_NAME", "BOBCINE_TEST_PASSWORT"] {
             if let wert = umgebung[schluessel] { app.launchEnvironment[schluessel] = wert }
@@ -50,6 +53,7 @@ class Rundgang: XCTestCase {
         if app.launchEnvironment["BOBCINE_TEST_SERVER"] == nil {
             app.launchEnvironment["BOBCINE_TEST_SERVER"] = "http://127.0.0.1:8097"
         }
+        if wieSonst { app.launchEnvironment = [:] }
         // Das Gerät spricht Schweizer Hochdeutsch, wie bei den meisten, die
         // Bobcine nutzen — sonst stünden die Teile, die das System selbst
         // beschriftet (Suchfeld: „Cancel", „Clear text"), auf Englisch da.
@@ -194,11 +198,103 @@ class Rundgang: XCTestCase {
             if e.exists && e.frame.minY > app.frame.midY { app.swipeUp() } else { app.swipeDown() }
             n += 1
         }
+        // Am Rand des Bildschirms, aber unter der Navigationsleiste oder der
+        // Leiste unten: Der Tipp träfe die Leiste. So kam einmal ein Bild
+        // „Wünsche" zustande, das „Ich" zeigte. Den Inhalt ein Stück rücken.
+        n = 0
+        while let weg = verdecktVonLeiste(e), n < 5 {
+            // Mitten im freien Teil anfassen — am iPad reicht die Tastatur
+            // bis über die Mitte des Bildschirms.
+            let tasten = app.keyboards.firstMatch
+            let hoehe = tasten.exists ? tasten.frame.minY / max(1, app.frame.height) : 1
+            let mitte = app.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.25 + 0.3 * hoehe))
+            mitte.press(forDuration: 0.05, thenDragTo: mitte.withOffset(CGVector(dx: 0, dy: weg)))
+            Thread.sleep(forTimeInterval: 0.8)
+            n += 1
+        }
         if e.exists && !e.frame.isEmpty {
             app.coordinate(withNormalizedOffset: .zero)
                 .withOffset(CGVector(dx: e.frame.midX, dy: e.frame.midY)).tap()
         }
         #endif
+    }
+
+    #if os(iOS)
+    /// Liegt das Element unter einer Leiste? Dann, um wie viel der Inhalt
+    /// rücken muss. nil: Es ist frei — oder gehört selbst zur Leiste.
+    private func verdecktVonLeiste(_ e: XCUIElement) -> CGFloat? {
+        guard sichtbar(e) else { return nil }
+        let y = e.frame.midY
+        let kopf = app.navigationBars.firstMatch, fuss = app.tabBars.firstMatch, tasten = app.keyboards.firstMatch
+        let oben = kopf.exists ? kopf.frame.maxY : 0
+        var unten = fuss.exists ? fuss.frame.minY : app.frame.maxY
+        if tasten.exists { unten = min(unten, tasten.frame.minY) }
+        guard y < oben + 8 || y > unten - 8 else { return nil }
+        // Gehört es selbst zur Leiste, ist es dort richtig. `isHittable`
+        // taugt dafür nicht: Unter der schwebenden Leiste von iOS 26 meldete
+        // es auch die Zeile dahinter als erreichbar.
+        let gleich = NSPredicate(format: "label == %@", e.label)
+        for leiste in [kopf, fuss] where leiste.exists {
+            let darin = leiste.descendants(matching: .any).matching(gleich).firstMatch
+            if darin.exists, darin.frame.intersects(e.frame) { return nil }
+        }
+        return y < oben + 8 ? 150 : -150
+    }
+    #endif
+
+    // MARK: - Seiten prüfen
+
+    /// Der Titel der Seite, auf der man gerade ist, soweit eine
+    /// Navigationsleiste ihn nennt.
+    func seitenTitel() -> String {
+        app.navigationBars.firstMatch.exists ? app.navigationBars.firstMatch.identifier : ""
+    }
+
+    /// Ob die Seite mit diesem Titel offen ist (regulärer Ausdruck).
+    func seiteOffen(_ titel: String, _ sekunden: TimeInterval = 8) -> Bool {
+        #if os(macOS)
+        let da = app.windows.matching(NSPredicate(format: "title MATCHES[c] %@", titel)).firstMatch
+        #else
+        let da = app.navigationBars.matching(NSPredicate(format: "identifier MATCHES[c] %@", titel)).firstMatch
+        #endif
+        return da.waitForExistence(timeout: sekunden)
+    }
+
+    /// Ein Schritt auf eine andere Seite: drücken, warten, Foto — und
+    /// prüfen, dass die Seite wirklich so heisst. Ein Bild unter falschem
+    /// Namen beweist nichts, darum ist das hier ein Testfehler und nicht nur
+    /// eine Notiz; der Rundgang geht trotzdem weiter.
+    @discardableResult
+    func seite(_ name: String, _ muster: String, ziel: String, in wurzel: XCUIElement? = nil,
+               warten: TimeInterval = 2) -> Bool {
+        guard let e = warte(muster, 8, in: wurzel) else {
+            foto(name, "nicht gefunden: \(muster)", ok: false)
+            XCTFail("\(name): nicht gefunden: \(muster)")
+            return false
+        }
+        druecken(e)
+        let offen = seiteOffen(ziel)
+        Thread.sleep(forTimeInterval: warten)
+        foto(name, offen ? "" : "falsche Seite: „\(seitenTitel())“ statt \(ziel)", ok: offen)
+        XCTAssertTrue(offen, "\(name): „\(seitenTitel())“ statt \(ziel)")
+        return offen
+    }
+
+    /// Etwas, das jetzt da sein (oder weg sein) muss — mit Foto.
+    @discardableResult
+    func erwarte(_ name: String, _ muster: String, da soll: Bool = true, _ sekunden: TimeInterval = 8) -> Bool {
+        var ist = warte(muster, soll ? sekunden : 1) != nil
+        if !soll {
+            let ende = Date().addingTimeInterval(sekunden)
+            while ist, Date() < ende {
+                Thread.sleep(forTimeInterval: 1)
+                ist = element(muster) != nil
+            }
+        }
+        let ok = ist == soll
+        foto(name, ok ? "" : (soll ? "fehlt: " : "noch da: ") + muster, ok: ok)
+        XCTAssertTrue(ok, "\(name): " + (soll ? "fehlt: " : "noch da: ") + muster)
+        return ok
     }
 
     #if os(macOS)
@@ -302,6 +398,21 @@ class Rundgang: XCTestCase {
         Thread.sleep(forTimeInterval: 1.5)
     }
 
+    #if os(iOS)
+    /// Am iPhone hochkant mit Schwung wischen. Quer und am iPad dagegen mit
+    /// dem Finger ziehen, mitten im Inhalt: `swipeDown` begann dort so weit
+    /// oben, dass es die Mitteilungszentrale aufzog oder das Fenster wegschob.
+    private func wischen(von: CGFloat, nach: CGFloat) {
+        let telefon = UIDevice.current.userInterfaceIdiom == .phone
+        if telefon, app.frame.height > app.frame.width {
+            if von > nach { app.swipeUp() } else { app.swipeDown() }
+            return
+        }
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: von))
+            .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: nach)))
+    }
+    #endif
+
     func nachUnten(_ mal: Int = 1) {
         for _ in 0..<mal {
             #if os(tvOS)
@@ -311,7 +422,7 @@ class Rundgang: XCTestCase {
             // Falls das Mausrad nicht ankommt: Bild ab.
             app.typeKey(.pageDown, modifierFlags: [])
             #else
-            app.swipeUp()
+            wischen(von: 0.75, nach: 0.25)
             #endif
             Thread.sleep(forTimeInterval: 1)
         }
@@ -325,7 +436,7 @@ class Rundgang: XCTestCase {
             fensterScrollen(400)
             app.typeKey(.pageUp, modifierFlags: [])
             #else
-            app.swipeDown()
+            wischen(von: 0.35, nach: 0.85)
             #endif
             Thread.sleep(forTimeInterval: 0.8)
         }
