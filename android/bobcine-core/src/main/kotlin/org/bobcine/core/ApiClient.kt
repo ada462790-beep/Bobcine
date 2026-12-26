@@ -131,6 +131,9 @@ class ApiClient(
      */
     @Volatile private var verwaltungsToken: String? = null
 
+    /** Ob die Verwaltung hier noch als aufgeschlossen gilt. */
+    val verwaltungOffen: Boolean get() = verwaltungsToken != null
+
     val isSignedIn: Boolean get() = !token.isNullOrEmpty()
 
     /**

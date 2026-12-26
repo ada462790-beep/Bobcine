@@ -34,6 +34,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -60,6 +62,15 @@ internal fun VerwaltungScreen(model: BobcineViewModel, onBack: () -> Unit, onSpe
     val v = remember { VerwaltungsZentrale(model) }
     var seite by rememberSaveable { mutableStateOf(Seite.HAUPT) }
     LaunchedEffect(Unit) { v.nachsehen() }
+    // Hier geladen, nicht im Formular: Das verschwindet mit dem Aufschliessen,
+    // und mit ihm bräche alles ab, was es angestossen hat.
+    val aufgeschlossen = v.zugang == Zugang.Offen
+    LaunchedEffect(aufgeschlossen) { if (aufgeschlossen) v.nachOeffnen() }
+    // War die App lange weg, ist wieder zugeschlossen (MainActivity.onStart) —
+    // dann soll auch nicht mehr dastehen, was zuletzt zu sehen war.
+    LifecycleEventEffect(Lifecycle.Event.ON_START) {
+        if (v.zugang == Zugang.Offen && !model.client.verwaltungOffen) scope.launch { v.nachsehen() }
+    }
     BackHandler(enabled = seite != Seite.HAUPT) { seite = Seite.HAUPT }
 
     SchmaleSeite {
@@ -179,7 +190,7 @@ private class VerwaltungsZentrale(private val model: BobcineViewModel) {
             !s.kleineVerwaltung -> zugang = Zugang.Zu(tx(R.string.verwaltung_server_zu_alt))
             s.profilSperre == "none" -> zugang = Zugang.Zu(tx(R.string.verwaltung_erst_schuetzen), schutzFehlt = true)
             !s.entsperrt -> zugang = Zugang.Gesperrt(s.art)
-            else -> { zugang = Zugang.Offen; laden() }
+            else -> zugang = Zugang.Offen
         }
     }
 
@@ -189,14 +200,18 @@ private class VerwaltungsZentrale(private val model: BobcineViewModel) {
         val antwort = model.abfragen { it.verwaltungOeffnen(code) }
         if (antwort.fehler != null) return antwort.fehler
         zugang = Zugang.Offen
+        return null
+    }
+
+    /** Alles laden — und wiederholen, was an der Sperre hängen blieb. */
+    suspend fun nachOeffnen() {
         val rest = nochmal
         nochmal = null
         laden()
         rest?.invoke()
-        return null
     }
 
-    suspend fun laden() {
+    private suspend fun laden() {
         fehler = null
         frage { it.verwaltungsZustand() }?.let { zustand = it }
         if (zugang != Zugang.Offen) return
@@ -280,7 +295,8 @@ private class VerwaltungsZentrale(private val model: BobcineViewModel) {
             val version = withContext(Dispatchers.IO) { oderNull { model.client.hello().version } }?.removePrefix("v") ?: continue
             if (if (nach != null) version == nach.removePrefix("v") else alt != null && version != alt.removePrefix("v")) {
                 lauf = UpdateLauf.Fertig(version)
-                nachsehen()
+                // Mit dem Neustart ist die Sperre meist wieder zu: dann fragt laden nach dem Code.
+                laden()
                 return
             }
             // Nach dem Neustart ist die Sperre wieder zu — dann genügt die Fassung oben.
@@ -359,7 +375,9 @@ private fun VerwaltungHaupt(v: VerwaltungsZentrale, onBack: () -> Unit, onProtok
                          if (it.wiedergaben == 0) tx(R.string.keine) else tx(R.string.mindestens_x, it.wiedergaben))
                     if (it.freiMB > 0) Wert(tx(R.string.freier_platz), Herunterladen.groesse(it.freiMB * 1024 * 1024))
                 }
-                Wert(tx(R.string.letzte_pruefung), KleineVerwaltung.letztePruefung(v.bibliotheken)?.let { wann(it) } ?: tx(R.string.noch_nie))
+                if (v.bibliotheken.isNotEmpty()) {
+                    Wert(tx(R.string.letzte_pruefung), KleineVerwaltung.letztePruefung(v.bibliotheken)?.let { wann(it) } ?: tx(R.string.noch_nie))
+                }
             }
         }
         if (v.darfAktualisieren) item(key = "update") { UpdateKarte(v) }
@@ -565,7 +583,6 @@ private fun FamilienWuensche(model: BobcineViewModel, v: VerwaltungsZentrale, on
     var offen by rememberSaveable { mutableStateOf<String?>(null) }
     var alle by rememberSaveable { mutableStateOf(false) }
     var arbeitet by remember { mutableStateOf(false) }
-    val scope = rememberCoroutineScope()
     LaunchedEffect(Unit) { v.fehler = null; if (v.wuensche == null) v.wuenscheLaden() }
     val gruppen = remember(v.wuensche) { WunschGruppen.buendeln(v.wuensche.orEmpty()) }
     val gezeigt = if (alle) gruppen else gruppen.filter { it.offen }
@@ -598,7 +615,9 @@ private fun FamilienWuensche(model: BobcineViewModel, v: VerwaltungsZentrale, on
                 listOf("open" to Tx.WUNSCH_OFFEN, "working" to Tx.WUNSCH_IN_ARBEIT, "done" to Tx.WUNSCH_ERFUELLT,
                        "declined" to Tx.WUNSCH_ABGELEHNT).forEach { (stand, text) ->
                     FilterChip(selected = g.stand == stand, enabled = !arbeitet, onClick = {
-                        if (g.stand != stand) scope.launch {
+                        // Läuft zu Ende, auch wenn man die Seite verlässt — sonst
+                        // stünde eine Staffel halb auf „in Arbeit".
+                        if (g.stand != stand) model.nebenbei {
                             arbeitet = true
                             try { v.standSetzen(g, stand) } finally { arbeitet = false }
                         }

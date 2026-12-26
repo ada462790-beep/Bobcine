@@ -822,6 +822,9 @@ def wunsch_pruefen():
             tippen_bei(*k[-1].mitte); time.sleep(3)
         weg = finde(r"^Dune: Part Two \(2024\)$") is None
         pruefe("wunsch-geloescht", weg, "der Wunsch ist weg")
+    if waehle(r"^Hafenwache"):
+        seite("wunsch-eigene-serie", r"Alle 4 Wünsche löschen|Delete All 4")
+        zurueck()
     k = finde(r"^Küstenlinie")
     if k is None:
         suche_nach_unten(r"^Küstenlinie", 3)
@@ -833,7 +836,7 @@ def wunsch_pruefen():
 
 def verwaltung_pruefen():
     reiter(ICH)
-    if not oeffne("verwaltung-zu", r"^(Verwaltung|Administration)$", r"jedes Mal deine PIN|every time|0\.1\.71|Computer"):
+    if not oeffne("verwaltung-zu", r"^(Verwaltung|Administration)$", r"Zum Öffnen brauchst|Opening this requires|0\.1\.71|Computer"):
         return
     felder = textfelder()
     if not felder:
@@ -849,10 +852,17 @@ def verwaltung_pruefen():
         tippen_bei(*felder[0].mitte); time.sleep(1)
         eingeben(PASSWORT); taste("KEYCODE_ENTER", pause=3)
         tastatur_zu()
-    if not seite("verwaltung", r"^(Zustand|Status)$"):
+    # Nicht nur die Überschrift: Die Angaben des Servers müssen dastehen.
+    if not seite("verwaltung", r"^(erreichbar|reachable)$"):
         return
-    waehle(r"^(Mediathek prüfen|Scan Library)$"); time.sleep(0.5)
+    k = aufbau()
+    pruefe("verwaltung-angaben", all(finde(m, k) for m in (r"^(Letzte Prüfung|Last scan)$", r"^(Freier Platz|Free space)$",
+                                                          r"^(Installiert|Installed)$", r"^(Filme|Movies)$")),
+           "Letzte Prüfung, freier Platz, installierte Fassung und Bibliotheken")
+    waehle(r"^(Mediathek prüfen|Scan Library)$"); time.sleep(0.3)
     foto("verwaltung-prueft")
+    time.sleep(5)
+    pruefe("verwaltung-geprueft", bool(finde(r"^(Mediathek prüfen|Scan Library)$")), "Durchlauf fertig, Knopf wieder da")
     wischen("hoch")
     foto("verwaltung-unten")
     if oeffne("verwaltung-protokoll", r"^(Protokoll|Log)$", r"Wer was schaut|Who watches what"):
@@ -929,6 +939,9 @@ def groessen():
     sh(f"am force-stop {PAKET}"); app_starten(); warte(START, 30); time.sleep(4)
     satz("tablet")
     drehen(True)
+    k = finde(START)
+    if k:
+        tippen_bei(*k.mitte); time.sleep(3)
     foto("tablet-quer-startseite")
     k = finde(ICH)
     if k:

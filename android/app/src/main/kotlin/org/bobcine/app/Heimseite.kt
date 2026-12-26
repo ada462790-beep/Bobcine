@@ -161,9 +161,9 @@ internal fun HomeScreen(model: BobcineViewModel, liste: LazyListState,
                 // Folge, an der man ist. Ein Tipp aufs Bild führt zur Titelseite
                 // (bei einer Folge zur Serie), ebenso „Mehr Infos".
                 // Kurz bevor Schriftzug und Knöpfe unter den Kopf rutschen, blenden sie aus.
-                val sichtbar = with(dichte) { hoehe.toPx() }.let { h ->
-                    { 1f - ((liste.firstVisibleItemScrollOffset / h - 0.55f) / 0.2f).coerceIn(0f, 1f) }
-                }
+                val weg = with(dichte) { 60.dp.toPx() }
+                val ende = with(dichte) { (hoehe - oben - KOPF - 68.dp).toPx() }
+                val sichtbar = { ((ende - liste.firstVisibleItemScrollOffset) / weg).coerceIn(0f, 1f) }
                 Hero(model, erster, hoehe, quer, PaddingValues(start = links, end = rechts, top = oben + KOPF), sichtbar,
                      onClick = { onOpen(erster) }, onAnsehen = {
                     if (erster.kind == "series") {
@@ -215,7 +215,7 @@ internal fun HomeScreen(model: BobcineViewModel, liste: LazyListState,
     // Der Kopf schwebt über dem Bild und bekommt erst beim Scrollen einen
     // dunklen Grund. Der Wert wird nur beim Zeichnen gelesen — sonst baute
     // sich die Seite bei jedem Bild neu auf.
-    val halb = with(dichte) { (hoehe * 0.6f).toPx() }
+    val halb = with(dichte) { (hoehe * 0.45f).toPx() }
     val deckung = {
         if (erster == null || liste.firstVisibleItemIndex > 0) 1f
         else (liste.firstVisibleItemScrollOffset / halb).coerceIn(0f, 1f)
@@ -237,7 +237,7 @@ private fun HeimKopf(model: BobcineViewModel, deckung: () -> Float, rand: Paddin
             .drawBehind {
                 // Unten ein kurzer Auslauf statt einer harten Kante.
                 val auslauf = 14.dp.toPx()
-                val a = 0.97f * deckung()
+                val a = deckung()
                 drawRect(Bobcine.background, alpha = a)
                 drawRect(Brush.verticalGradient(listOf(Bobcine.background, Color.Transparent), size.height, size.height + auslauf),
                          topLeft = Offset(0f, size.height), size = Size(size.width, auslauf), alpha = a)

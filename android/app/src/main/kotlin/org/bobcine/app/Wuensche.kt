@@ -42,7 +42,6 @@ import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.bobcine.core.BobcineException
 import org.bobcine.core.SchonDa
@@ -94,7 +93,6 @@ fun WuenscheScreen(model: BobcineViewModel, onBack: () -> Unit, onOpen: (String)
     // Welche Zeile gerade geschickt wird, und welche eben gewünscht wurden.
     var laeuft by remember { mutableStateOf<String?>(null) }
     var fertig by remember { mutableStateOf(setOf<String>()) }
-    val scope = rememberCoroutineScope()
     val fokus = LocalFocusManager.current
 
     LaunchedEffect(reload) {
@@ -128,7 +126,8 @@ fun WuenscheScreen(model: BobcineViewModel, onBack: () -> Unit, onOpen: (String)
         fehler = null
         schonDa = null
         fokus.clearFocus()
-        scope.launch {
+        // Läuft zu Ende, auch wenn man die Seite verlässt.
+        model.nebenbei {
             try { block() } finally { laeuft = null }
         }
     }

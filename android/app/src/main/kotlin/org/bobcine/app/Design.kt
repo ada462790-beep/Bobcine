@@ -426,12 +426,12 @@ fun Modifier.randlos(raender: PaddingValues): Modifier {
  * Ein dunkler Streifen hinter der Statusleiste, für Seiten, die von Rand zu
  * Rand zeichnen (die Titelseite mit ihrem Kopfbild). Über dem Bild leicht,
  * damit Uhr und Akku auch auf hellem Bild lesbar bleiben; läuft Text
- * darunter durch ([dicht]), fast deckend — mit 70 % schien er durch.
+ * darunter durch ([dicht]), ganz deckend — schon mit 94 % schien er durch.
  */
 @Composable
 fun StatusleistenSchleier(dicht: Boolean) {
     val deckkraft by androidx.compose.animation.core.animateFloatAsState(
-        if (dicht) 0.94f else 0.55f, label = "schleier")
+        if (dicht) 1f else 0.55f, label = "schleier")
     Box(Modifier.fillMaxWidth().windowInsetsTopHeight(WindowInsets.statusBars)
             .background(Bobcine.background.copy(alpha = deckkraft)))
 }

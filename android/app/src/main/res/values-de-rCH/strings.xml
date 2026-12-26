@@ -406,7 +406,6 @@
     <string name="wunsch_x_loeschen">Wunsch „%1$s“ löschen</string>
     <string name="verwaltung_server_zu_alt">Dafür braucht der Server Bobcine 0.1.71 oder neuer.</string>
     <string name="verwaltung_erst_schuetzen">Schütze dein Profil zuerst mit einer PIN oder einem Passwort.</string>
-    <string name="verwaltung_aufschliessen">Zum Öffnen brauchst du jedes Mal deine PIN, dein Passwort oder deinen Code.</string>
     <string name="code_authenticator">Code aus der Authenticator-App</string>
     <string name="oeffnen">Öffnen</string>
     <string name="update_dauert_zu_lange">Der Server meldet sich nicht mit der neuen Fassung. Schau am Computer nach, ob er läuft.</string>
@@ -453,4 +452,5 @@
     <string name="keine_offenen_wuensche">Keine offenen Wünsche.</string>
     <string name="stand_aendern">Stand ändern</string>
     <string name="noch_nichts_heruntergeladen_auf_der">Noch nichts heruntergeladen. Auf der Seite eines Films steht „Download“, bei einer Serie das Symbol neben jeder Folge.</string>
+    <string name="verwaltung_aufschliessen">Zum Öffnen brauchst du deine PIN, dein Passwort oder deinen Code.</string>
 </resources>

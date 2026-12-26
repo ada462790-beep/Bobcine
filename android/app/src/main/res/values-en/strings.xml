@@ -405,7 +405,6 @@
     <string name="wunsch_x_loeschen">Delete request “%1$s”</string>
     <string name="verwaltung_server_zu_alt">This needs Bobcine 0.1.71 or later on the server.</string>
     <string name="verwaltung_erst_schuetzen">Protect your profile with a PIN or password first.</string>
-    <string name="verwaltung_aufschliessen">Opening this requires your PIN, password, or code every time.</string>
     <string name="code_authenticator">Code from your authenticator app</string>
     <string name="oeffnen">Open</string>
     <string name="update_dauert_zu_lange">The server hasn’t come back with the new version. Check on the computer whether it’s running.</string>
@@ -452,4 +451,5 @@
     <string name="keine_offenen_wuensche">No open requests.</string>
     <string name="stand_aendern">Change status</string>
     <string name="noch_nichts_heruntergeladen_auf_der">Nothing downloaded yet. Look for “Download” on a movie’s page, or the icon next to each episode of a show.</string>
+    <string name="verwaltung_aufschliessen">Opening this requires your PIN, password, or code.</string>
 </resources>
