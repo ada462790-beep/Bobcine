@@ -365,6 +365,39 @@ def schritt(name: str, muster: str, bereich: str = "", warten_danach: float = 3,
     return ok
 
 
+def seite(name: str, ueberschrift: str, notiz: str = "", warten: float = 12) -> bool:
+    """Steht die Überschrift der Zielseite wirklich da? Erst dann zählt das
+    Foto. Ein Tipp, der danebenging, zeigte sonst die alte Seite unter dem
+    Namen der neuen — und niemand merkte es."""
+    k = warte(ueberschrift, warten)
+    foto(name, notiz if k else f"falsche Seite: „{ueberschrift}“ fehlt. {notiz}", bool(k))
+    return bool(k)
+
+
+def oeffne(name: str, ziel: str, ueberschrift: str, bereich: str = "") -> bool:
+    """Antippen und prüfen, dass die richtige Seite aufging."""
+    if not waehle(ziel, bereich=bereich):
+        foto(name, f"nicht gefunden: {ziel}", False)
+        return False
+    return seite(name, ueberschrift)
+
+
+def reiter(muster: str):
+    """Ein Reiter unten (quer flach, aber auch unten)."""
+    ok = waehle(muster, bereich="unten")
+    time.sleep(1.5)
+    return ok
+
+
+def drehen(quer: bool):
+    sh(f"settings put system user_rotation {1 if quer else 0}")
+    time.sleep(3)
+
+
+def pruefe(name: str, ok: bool, notiz: str = ""):
+    foto(name, ("" if ok else "NICHT ERFÜLLT: ") + notiz, ok)
+
+
 def zurueck(n: int = 1):
     taste(*(["KEYCODE_BACK"] * n), pause=1.2)
 
@@ -451,7 +484,7 @@ def anmelden():
     else:
         print("   kein Passwortfeld gefunden", flush=True)
     k = warte(r"^(Startseite|Home)$|Weiterschauen|Continue Watching", 40)
-    time.sleep(4)
+    time.sleep(6)
     foto("startseite", "" if k else "nach der Anmeldung keine Startseite", bool(k))
     return bool(k)
 
@@ -572,57 +605,374 @@ def serie_direkt():
         taste(*(["KEYCODE_DPAD_UP"] * 8), pause=0.4)
 
 
-def ich_unterseiten():
-    """Unter „Ich"/„Profil": Konto löschen (der Besitzer sieht es
-    ausgegraut, mit Grund), Wünsche, Downloads, Über Bobcine und die
-    Serverliste mit beiden Adressen (zu Hause und unterwegs)."""
-    if suche_nach_unten(r"^(Konto löschen|Delete Account)$", 8):
-        foto("ich-konto-loeschen")
-    for name, muster in (("ich-wuensche", r"^(Wünsche|Requests)$"),
-                         ("ich-downloads", r"^Downloads$")):
-        if waehle(muster):
-            time.sleep(2.5)
-            foto(name)
+SUCHE = r"^(Suche|Search)$"
+ICH = r"^(Ich|Me)$"
+FILME = r"^(Filme|Movies)$"
+START = r"^(Startseite|Home)$"
+
+
+def systemfrage_erlauben():
+    """„Allow Bobcine to send you notifications?" gehört dem System."""
+    for k in aufbau():
+        if re.fullmatch(r"Allow|Zulassen", k.beschriftung.strip()) and k.paket != PAKET:
+            tippen_bei(*k.mitte)
+            time.sleep(1.5)
+            return
+
+
+def startseite_pruefen():
+    """Das Bild von Rand zu Rand, hochkant und quer; der Kopf beim Scrollen;
+    und was seine Symbole öffnen."""
+    wischen("hoch")
+    foto("startseite-gescrollt")
+    wischen("runter"); wischen("runter")
+    drehen(True)
+    foto("startseite-quer")
+    sh(f"input swipe {HOEHE // 2} {int(BREITE * 0.75)} {HOEHE // 2} {int(BREITE * 0.35)} 350")
+    time.sleep(1.5)
+    foto("startseite-quer-gescrollt")
+    drehen(False)
+    wischen("runter"); wischen("runter")
+    if oeffne("kopf-downloads-leer", r"^Downloads$", r"Noch nichts heruntergeladen|Nothing downloaded", bereich="oben"):
+        zurueck()
+    if oeffne("kopf-neuigkeiten", r"^(Neuigkeiten|News|What.s New)", r"neue Filme|new movies|Neue Folgen", bereich="oben"):
+        zurueck()
+
+
+def suche_pruefen():
+    reiter(SUCHE)
+    seite("suche-leer", r"^(Empfohlen|Recommended)$")
+    felder = textfelder()
+    if not felder:
+        foto("suche", "kein Suchfeld", False)
+        return
+    tippen_bei(*felder[0].mitte); time.sleep(1)
+    eingeben("Dark")
+    foto("suche-tastatur")
+    taste("KEYCODE_ENTER", pause=2)
+    tastatur_zu()
+    seite("suche-dark", r"Treffer|results|^Dark$")
+    waehle(r"^(Leeren|Clear)$")
+    # Nur getippt und einen Treffer geöffnet — auch das zählt.
+    felder = textfelder()
+    if felder:
+        tippen_bei(*felder[0].mitte); time.sleep(1)
+        eingeben("Pate"); time.sleep(2)
+        tastatur_zu()
+        waehle(r"^Der Pate$"); time.sleep(3)
+        foto("suche-treffer-offen", "", bool(finde(r"^(Ansehen|▶.*|Merkliste)$")))
+        zurueck()
+        waehle(r"^(Leeren|Clear)$")
+    tastatur_zu()
+    k = aufbau()
+    beide = bool(finde(r"^Pate$", k)) and bool(finde(r"^Dark$", k)) and bool(finde(r"Zuletzt gesucht|Recent", k))
+    pruefe("suche-verlauf", beide, "„Pate“ und „Dark“ stehen unter „Zuletzt gesucht“")
+    drehen(True); foto("suche-verlauf-quer"); drehen(False)
+    waehle(r"„Pate“ aus|Remove “Pate”"); time.sleep(1)
+    k = aufbau()
+    pruefe("suche-einer-weg", finde(r"^Pate$", k) is None and finde(r"^Dark$", k) is not None, "nur „Dark“ bleibt")
+
+
+def download_pruefen():
+    """Ein Film und eine Staffel aufs Gerät — und ohne Netz abspielen."""
+    reiter(FILME)
+    if not waehle(r"^Inception$"):
+        foto("download-film", "Inception nicht gefunden", False)
+        return
+    time.sleep(3)
+    waehle(r"^(Merken|Add to Watchlist|Merkliste)$"); time.sleep(1.5)
+    waehle(r"^(Zu Favoriten|Favorit|Add to Favorites|Favorite)$"); time.sleep(1.5)
+    pruefe("film-vor-download", bool(finde(r"^(Herunterladen|Download)$")), "Knopf „Download“ auf der Titelseite")
+    waehle(r"^(Herunterladen|Download)$"); time.sleep(3)
+    systemfrage_erlauben()
+    if warte(r"^Original$", 6):
+        foto("download-qualitaet")
+        waehle(r"^Original$")
+        waehle(r"^(Herunterladen|Download)$")
+    k = warte(r"^(Geladen|Heruntergeladen|Downloaded)$", 40)
+    foto("film-geladen", "", bool(k))
+    zurueck()
+
+    reiter(r"^(Serien|Shows)$")
+    if waehle(r"^Breaking Bad$"):
+        time.sleep(4)
+        suche_nach_unten(r"Staffel herunterladen|Download Season", 4)
+        k = aufbau()
+        je_folge = len([x for x in k if re.fullmatch(r"Herunterladen|Download", x.desc.strip())])
+        pruefe("serie-download-knoepfe", je_folge > 0 and bool(finde(r"Staffel herunterladen|Download Season", k)),
+               f"{je_folge} Folgen mit Download-Symbol, dazu „Staffel herunterladen“")
+        waehle(r"Staffel herunterladen|Download Season"); time.sleep(3)
+        systemfrage_erlauben()
+        if warte(r"Folgen? herunterladen|Download \d+ Episode", 10):
+            foto("staffel-dialog")
+            waehle(r"^Original$")
+            waehle(r"^(Herunterladen|Download)$")
+        time.sleep(1.5)
+        foto("staffel-laedt")
+        k = warte(r"Staffel auf dem Gerät|Season on This Device", 60)
+        foto("staffel-geladen", "", bool(k))
+        zurueck()
+
+    reiter(ICH)
+    sh("input swipe 500 500 500 1500 200"); time.sleep(2)
+    if not oeffne("downloads-liste", r"^Downloads$", r"\d+ Titel · .*(MB|GB)|\d+ titles? · "):
+        return
+    pruefe("downloads-inhalt", bool(finde(r"^Inception$")) and bool(finde(r"^Breaking Bad$")), "Film und Folgen in der Liste")
+    # Ohne Netz: erst aus der laufenden App, dann nach einem Kaltstart.
+    sh("svc wifi disable"); sh("svc data disable"); time.sleep(4)
+    waehle(r"^Inception$"); time.sleep(6)
+    pruefe("offline-wiedergabe", finde(r"^Downloads$") is None and im_vordergrund(), "spielt ohne Netz")
+    zurueck(); time.sleep(1)
+    drehen(False)
+    sh(f"am force-stop {PAKET}")
+    app_starten()
+    k = warte(r"Downloads? ansehen|View \d+ Download", 60)
+    foto("offline-kaltstart", "" if k else "kein Weg zu den Downloads ohne Server", bool(k))
+    if k:
+        tippen_bei(*k.mitte); time.sleep(2)
+        seite("offline-kaltstart-downloads", r"^Inception$")
+        waehle(r"^Inception$"); time.sleep(6)
+        pruefe("offline-kaltstart-wiedergabe", finde(r"^Downloads$") is None and im_vordergrund(), "spielt nach Kaltstart ohne Netz")
+        zurueck(); time.sleep(1)
+        drehen(False)
+        # Wieder löschen: der Eintrag verschwindet.
+        waehle(r"^(Löschen|Delete)$"); time.sleep(1.5)
+        foto("download-loeschen-frage")
+        k = [x for x in aufbau() if re.fullmatch(r"Löschen|Delete", x.text.strip())]
+        if k:
+            tippen_bei(*k[-1].mitte); time.sleep(2)
+        foto("download-geloescht")
+    sh("svc wifi enable"); sh("svc data enable"); time.sleep(12)
+    sh(f"am force-stop {PAKET}")
+    app_starten()
+    warte(START, 40)
+    time.sleep(3)
+
+
+def ich_pruefen():
+    reiter(ICH)
+    seite("ich", r"^(Profil wechseln|Switch Profile)$")
+    drehen(True); foto("ich-quer"); drehen(False)
+    wischen("hoch")
+    foto("ich-unten")
+    suche_nach_oben(r"^(Merkliste|Watchlist)$")
+    if oeffne("ich-merkliste-alle", r"^(Merkliste|Watchlist)$", r"Nur du siehst diese Liste|Only you"):
+        zurueck()
+    for name, ziel, titel in (
+            ("ich-filmreihen", r"^(Filmreihen|Franchises)$", r"von Bobcine|Filmreihen durchsuchen|Reihe|franchise"),
+            ("ich-listen", r"^(Listen|Playlists)$", r"Neue Liste|New Playlist"),
+            ("ich-einstellungen", r"^(Einstellungen|Settings)$", r"^(PROFILBILD|PROFILE PICTURE|PROFIL SCHÜTZEN)")):
+        if oeffne(name, ziel, titel):
+            if name == "ich-einstellungen":
+                if suche_nach_unten(r"^(Konto löschen|Delete Account)$", 8):
+                    foto("einstellungen-konto")
+                if suche_nach_unten(r"^(ÜBER BOBCINE|ABOUT BOBCINE)$", 8):
+                    wischen("hoch")
+                    foto("einstellungen-ueber")
+                    if oeffne("einstellungen-drittsoftware", r"Drittsoftware|Third-party", r"Apache|MIT|BSD|Lizenz|Licen"):
+                        zurueck()
             zurueck()
             time.sleep(1)
-    # „Über Bobcine" ist ein Abschnitt der Seite, keine eigene Seite; die
-    # Lizenzen dagegen schon.
-    if suche_nach_unten(r"^(ÜBER BOBCINE|ABOUT BOBCINE|Über Bobcine|About Bobcine)$", 8):
-        wischen("hoch")
-        foto("ich-ueber")
-        if waehle(r"Drittsoftware|Third-party|Lizenzen|Licen[cs]es"):
-            time.sleep(2)
-            foto("ich-drittsoftware")
-            zurueck()
-            time.sleep(1)
-    if suche_nach_unten(r"^(Server wechseln|Switch Server)$", 8) and waehle(r"^(Server wechseln|Switch Server)$"):
+
+
+def suche_nach_oben(muster: str, max_wischer: int = 5) -> bool:
+    for _ in range(max_wischer):
+        if finde(muster):
+            return True
+        wischen("runter")
+    return bool(finde(muster))
+
+
+def wunsch_pruefen():
+    """Der ganze Weg: öffnen, tippen, Vorschlag, wünschen, unter „Meine
+    Wünsche" finden, löschen."""
+    reiter(ICH)
+    if not oeffne("wuensche", r"^(Wünsche|Requests)$", r"^(Meine Wünsche|My Requests)"):
+        return
+    felder = textfelder()
+    if not felder:
+        foto("wunsch-feld", "kein Feld", False)
+        return
+    tippen_bei(*felder[0].mitte); time.sleep(1)
+    eingeben("dune"); time.sleep(3)
+    k = finde(r"^Dune: Part Two$")
+    foto("wunsch-vorschlaege", "", bool(k))
+    if not k:
+        return
+    # In die leere Mitte der Zeile, nicht auf den Titel: Die ganze Zeile zählt.
+    tippen_bei(int(BREITE * 0.80), k.mitte[1])
+    k = warte(r"✓ (Gewünscht|Requested)", 15)
+    foto("wunsch-gewuenscht", "", bool(k))
+    waehle(r"^(Leeren|Clear)$"); tastatur_zu(); time.sleep(1)
+    k = finde(r"^Dune: Part Two \(2024\)$")
+    foto("wunsch-in-meinen", "" if k else "der neue Wunsch steht nicht unter „Meine Wünsche“", bool(k))
+    if k:
+        tippen_bei(*k.mitte); time.sleep(2)
+        seite("wunsch-blatt", r"Der ganze Titel|The whole title")
+        waehle(r"^(Wunsch „Dune|Delete request “Dune)"); time.sleep(1.5)
+        seite("wunsch-loeschen-frage", r"Wunsch löschen\?|Delete request\?|Delete this")
+        k = [x for x in aufbau() if re.fullmatch(r"Löschen|Delete", x.text.strip())]
+        if k:
+            tippen_bei(*k[-1].mitte); time.sleep(3)
+        weg = finde(r"^Dune: Part Two \(2024\)$") is None
+        pruefe("wunsch-geloescht", weg, "der Wunsch ist weg")
+    k = finde(r"^Küstenlinie")
+    if k is None:
+        suche_nach_unten(r"^Küstenlinie", 3)
+    if waehle(r"^Küstenlinie"):
+        seite("wunsch-gruppe-serie", r"S1: 4–24")
+        zurueck()
+    zurueck()
+
+
+def verwaltung_pruefen():
+    reiter(ICH)
+    if not oeffne("verwaltung-zu", r"^(Verwaltung|Administration)$", r"jedes Mal deine PIN|every time|0\.1\.71|Computer"):
+        return
+    felder = textfelder()
+    if not felder:
+        return
+    tippen_bei(*felder[0].mitte); time.sleep(1)
+    eingeben("falsch123"); taste("KEYCODE_ENTER", pause=3)
+    tastatur_zu()
+    pruefe("verwaltung-falsch", bool(textfelder()) and finde(r"^(Zustand|Status)$") is None, "falscher Code öffnet nicht")
+    # Nach einem Fehlversuch bremst der Server kurz.
+    time.sleep(4)
+    felder = textfelder()
+    if felder:
+        tippen_bei(*felder[0].mitte); time.sleep(1)
+        eingeben(PASSWORT); taste("KEYCODE_ENTER", pause=3)
+        tastatur_zu()
+    if not seite("verwaltung", r"^(Zustand|Status)$"):
+        return
+    waehle(r"^(Mediathek prüfen|Scan Library)$"); time.sleep(0.5)
+    foto("verwaltung-prueft")
+    wischen("hoch")
+    foto("verwaltung-unten")
+    if oeffne("verwaltung-protokoll", r"^(Protokoll|Log)$", r"Wer was schaut|Who watches what"):
+        waehle(r"^(Warnungen|Warnings)$"); time.sleep(2)
+        foto("verwaltung-protokoll-warnungen")
+        waehle(r"^(Teilen|Share)$"); time.sleep(3)
+        foto("verwaltung-teilen", "Teilen-Blatt des Systems", True)
+        taste("KEYCODE_BACK", pause=1.5)
+        zurueck()
+    if oeffne("verwaltung-wuensche", r"^(Wünsche der Familie|Family Requests)$", r"^Küstenlinie"):
+        waehle(r"^Küstenlinie"); time.sleep(2)
+        foto("verwaltung-wunsch-blatt")
+        k = [x for x in aufbau() if re.fullmatch(r"in Arbeit|in progress", x.text.strip(), re.I)]
+        if k:
+            tippen_bei(*k[0].mitte); time.sleep(8)
+        ok = len([x for x in aufbau() if re.fullmatch(r"in Arbeit|in progress", x.text.strip(), re.I)]) > 3
+        pruefe("verwaltung-wunsch-in-arbeit", ok, "alle Folgen stehen auf „in Arbeit“")
+        zurueck()
+        zurueck()
+    zurueck()
+
+
+def zweites_profil():
+    """Nina darf nicht herunterladen und nichts verwalten — und findet
+    nichts vom Suchverlauf der anderen."""
+    reiter(ICH)
+    sh("input swipe 500 500 500 1500 200"); time.sleep(1)
+    waehle(r"^(Profil wechseln|Switch Profile)$"); time.sleep(4)
+    if not waehle(r"^Nina$"):
+        foto("nina", "Profil Nina nicht gefunden", False)
+        return
+    warte(START, 30); time.sleep(4)
+    foto("nina-startseite")
+    reiter(SUCHE)
+    pruefe("nina-suche", finde(r"Zuletzt gesucht|Recent") is None, "kein fremder Suchverlauf")
+    reiter(ICH)
+    seite("nina-ich", r"Noch nichts gemerkt|Nothing saved")
+    wischen("hoch")
+    pruefe("nina-ich-unten", finde(r"^(Verwaltung|Administration)$") is None, "keine Verwaltung")
+    reiter(FILME)
+    if waehle(r"^Inception$"):
         time.sleep(3)
-        # einrichten.py trägt eine Adresse von aussen ein: zwei Zeilen.
-        zwei = bool(finde(r"Unterwegs|Away")) and bool(finde(r"Zu Hause|At home"))
-        foto("serverliste", "" if zwei else "Serverliste ohne „Zu Hause“/„Unterwegs“", zwei)
-        # Zurück in den Server: die Zeile antippen (Token noch gültig).
-        if waehle(r"Zu Hause|At home|10\.0\.2\.2"):
-            k = warte(r"^(Startseite|Home)$|Weiterschauen|Continue Watching", 30)
-            foto("serverliste-zurueck", "" if k else "nach der Serverliste keine Startseite", bool(k))
-        else:
-            zurueck()
+        pruefe("nina-film", bool(finde(r"Downloads nicht freigegeben|Downloads aren.t|not allowed")),
+               "Download grau, mit Grund")
+        zurueck()
+
+
+def groessen():
+    """Kleines Telefon, grosse Schrift, Tablet — Startseite, Ich, Wünsche, Titelseite."""
+    global BREITE, HOEHE
+    def satz(name, titelseite=True):
+        reiter(START); time.sleep(2); foto(f"{name}-startseite")
+        reiter(ICH); time.sleep(2); foto(f"{name}-ich")
+        if waehle(r"^(Wünsche|Requests)$"):
+            time.sleep(2); foto(f"{name}-wuensche"); zurueck()
+        if titelseite:
+            reiter(FILME); time.sleep(1); foto(f"{name}-filme")
+            if waehle(r"^Avatar"):
+                time.sleep(3); foto(f"{name}-film"); zurueck()
+
+    sh("settings put system font_scale 1.6"); time.sleep(4)
+    satz("grosse-schrift")
+    sh("settings put system font_scale 1.0"); time.sleep(3)
+
+    alt = (BREITE, HOEHE)
+    sh("wm size 720x1280"); sh("wm density 320"); time.sleep(5)
+    BREITE, HOEHE = 720, 1280
     sicherstellen()
+    satz("klein")
+    drehen(True); reiter(START); foto("klein-startseite-quer"); drehen(False)
+
+    sh("wm size 1600x2560"); sh("wm density 320"); time.sleep(5)
+    BREITE, HOEHE = 1600, 2560
+    sh(f"am force-stop {PAKET}"); app_starten(); warte(START, 30); time.sleep(4)
+    satz("tablet")
+    drehen(True)
+    foto("tablet-quer-startseite")
+    k = finde(ICH)
+    if k:
+        tippen_bei(*k.mitte); time.sleep(3)
+    foto("tablet-quer-ich")
+    drehen(False)
+    sh("wm size reset"); sh("wm density reset"); time.sleep(4)
+    BREITE, HOEHE = alt
 
 
 def rundgang_handy():
     # Hochkant festhalten: der Player dreht sonst ins Querformat.
     sh("settings put system accelerometer_rotation 0")
     sh("settings put system user_rotation 0")
-    wischen("hoch")
-    foto("startseite-weiter-unten")
-    wischen("hoch")
-    foto("startseite-ganz-unten")
-    wischen("runter"); wischen("runter"); wischen("runter")
+    teile = os.environ.get("TEILE", "").split(",") if os.environ.get("TEILE") else None
 
+    def teil(name, f):
+        if teile and name not in teile:
+            return
+        try:
+            f()
+        except Exception as e:  # noqa: BLE001 — die übrigen Teile laufen trotzdem
+            print(f"Teil {name} abgebrochen:", repr(e), flush=True)
+            foto(f"abbruch-{name}", repr(e), False)
+        drehen(False)
+        # Von irgendwo zurück auf die Startseite.
+        for _ in range(4):
+            sicherstellen()
+            if finde(START, bereich="unten"):
+                break
+            taste("KEYCODE_BACK", pause=1.2)
+        waehle(START, bereich="unten")
+
+    teil("start", startseite_pruefen)
+    teil("suche", suche_pruefen)
+    teil("download", download_pruefen)
+    teil("ich", ich_pruefen)
+    teil("wunsch", wunsch_pruefen)
+    teil("verwaltung", verwaltung_pruefen)
+    teil("mediathek", mediathek_handy)
+    teil("wiedergabe", wiedergabe_handy)
+    teil("groessen", groessen)
+    teil("nina", zweites_profil)
+
+
+def mediathek_handy():
     serie_direkt()
     folge_von_startseite()
 
-    schritt("filme", r"^(Filme|Movies)$", bereich="unten")
+    schritt("filme", FILME, bereich="unten")
     schritt("filmreihen", r"^(Filmreihen|Franchises)$", bereich="oben")
     schritt("filmreihe-dark-knight", r"Dark Knight Collection|Dark Knight")
     zurueck()
@@ -630,61 +980,43 @@ def rundgang_handy():
     if schritt("film-inception", r"^Inception$"):
         wischen("hoch")
         foto("film-inception-unten")
+        drehen(True)
+        foto("film-quer-unten")
+        sh(f"input swipe {HOEHE // 2} {int(BREITE * 0.3)} {HOEHE // 2} {int(BREITE * 0.9)} 200")
+        sh(f"input swipe {HOEHE // 2} {int(BREITE * 0.3)} {HOEHE // 2} {int(BREITE * 0.9)} 200")
+        time.sleep(1)
+        foto("film-quer")
+        drehen(False)
         zurueck()
     if schritt("film-avatar", r"^Avatar"):
-        # Zwei Dateien (de/en): steht „Fassung" oder „Qualitäten" am Knopf?
-        # (Der Knopf selbst spielt ab — darum nur das Foto oben.)
-        zurueck()
-    if schritt("film-der-pate", r"^Der Pate$"):
         zurueck()
 
     schritt("serien", r"^(Serien|Shows)$", bereich="unten")
     if schritt("serie-breaking-bad", r"^Breaking Bad$"):
         wischen("hoch")
         foto("serie-breaking-bad-folgen")
-        schritt("serie-staffelwahl", r"^(Staffel 1|Season 1|Staffel 01)$|Staffel|Season")
         schritt("serie-specials", r"^(Specials|Staffel 0|Season 0|Extras)$")
-        if finde(r"^(Staffel 2|Season 2)$") is None:
-            # Staffelwahl als Menü: noch einmal öffnen.
-            waehle(r"Specials|Staffel|Season")
         schritt("serie-staffel-2", r"^(Staffel 2|Season 2)$")
-        zurueck(2)
-
-    # Suche: oben auf der Startseite (Lupe) oder in den Filmen.
-    schritt("startseite-zurueck", r"^(Startseite|Home)$", bereich="unten")
-    if waehle(r"^(Suche|Suchen|Search)$|Titel, Schauspieler|Title, actor"):
-        felder = textfelder()
-        if felder:
-            tippen_bei(*felder[0].mitte)
-            eingeben("Dark")
-            taste("KEYCODE_ENTER", pause=2)
-            tastatur_zu()
-        foto("suche-dark")
         zurueck()
-    else:
-        foto("suche", "Suche nicht gefunden", False)
 
-    schritt("profil", r"^(Profil|Profile)$", bereich="unten")
-    wischen("hoch")
-    foto("profil-unten")
-    wischen("hoch")
-    foto("profil-ganz-unten")
-    ich_unterseiten()
-
-    schritt("merkliste", r"^(Merkliste|Watchlist)$", bereich="unten")
-
-    # Titelseite quer: Hauptaktion und Symbolreihe auch im Querformat.
-    schritt("filme-quer-vorher", r"^(Filme|Movies)$", bereich="unten")
-    if waehle(r"^Inception$"):
-        sh("settings put system user_rotation 1")
+    # Die Serverliste mit beiden Adressen (zu Hause und unterwegs).
+    reiter(ICH)
+    if suche_nach_unten(r"^(Server wechseln|Switch Server)$", 8) and waehle(r"^(Server wechseln|Switch Server)$"):
         time.sleep(3)
-        foto("film-quer")
-        sh("settings put system user_rotation 0")
-        time.sleep(2)
-        zurueck()
+        # einrichten.py trägt eine Adresse von aussen ein: zwei Zeilen.
+        zwei = bool(finde(r"Unterwegs|Away")) and bool(finde(r"Zu Hause|At home"))
+        foto("serverliste", "" if zwei else "Serverliste ohne „Zu Hause“/„Unterwegs“", zwei)
+        if waehle(r"Zu Hause|At home|10\.0\.2\.2"):
+            k = warte(START, 30)
+            foto("serverliste-zurueck", "" if k else "nach der Serverliste keine Startseite", bool(k))
+        else:
+            zurueck()
+    sicherstellen()
 
+
+def wiedergabe_handy():
     # Wiedergabe: Interstellar aus „Weiterschauen".
-    schritt("startseite-fuer-wiedergabe", r"^(Startseite|Home)$", bereich="unten")
+    reiter(START)
     if waehle(r"^Interstellar$"):
         time.sleep(2)
         foto("film-interstellar")
