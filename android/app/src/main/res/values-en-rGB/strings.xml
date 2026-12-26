@@ -41,4 +41,10 @@
     <string name="weitere_filme_und_serien">More films and programmes</string>
     <string name="konto_loeschen_text">Your profile disappears from all devices, along with your history, watchlist, favourites, ratings and your own lists. Anything you added to other people’s shared lists stays there. Downloads of this profile on this device are deleted too.</string>
     <string name="zur_bestaetigung_wort">Type ‘%1$s’ to confirm</string>
+    <string name="x_aus_dem_verlauf">Remove ‘%1$s’ from history</string>
+    <string name="merkliste_leer_hinweis">Nothing saved yet. Tap ‘Watchlist’ on the page of a film or show, and it will appear here.</string>
+    <string name="wunsch_x_loeschen">Delete request ‘%1$s’</string>
+    <string name="verwaltung_aufschliessen">Opening this requires your PIN, password or code every time.</string>
+    <string name="alles_weitere_am_computer">Everything else is on the computer: in the browser under ‘Administration’.</string>
+    <string name="zur_bestaetigung_code">To confirm: PIN, password or code</string>
 </resources>

@@ -73,6 +73,9 @@ class BobcineViewModel(private val store: Serverliste) : ViewModel() {
      */
     var startseite: Startseite? = null
 
+    /** Etwas im Hintergrund, das auch weiterläuft, wenn die Seite zugeht. */
+    fun nebenbei(block: suspend () -> Unit) { viewModelScope.launch { block() } }
+
     // ---------------------------------------------------------- Chromecast
 
     /** Ob ein Chromecast verbunden ist — dann spielt „Abspielen" dort. */
@@ -108,8 +111,8 @@ class BobcineViewModel(private val store: Serverliste) : ViewModel() {
     val me: Me? get() = (stage.value as? Stage.SignedIn)?.me
     /** Nur der Besitzer — für das, was der Server nur ihm erlaubt. */
     val isOwner: Boolean get() = me?.account?.isOwner == true
-    /** Wer am Server Vollzugriff hat — nur für Hinweistexte; verwaltet wird
-     *  auf Android nichts. */
+    /** Wer am Server verwalten darf — am Telefon die kleine Verwaltung
+     *  (KleineVerwaltung.kt), alles Weitere am Computer. */
     val isAdmin: Boolean get() = me?.account?.isAdmin == true
     val serverVersion: String get() = controller.serverVersion
     /** Die Sprache für die Oberfläche: des Profils, sonst des Servers; null: keine Angabe. */
@@ -122,6 +125,23 @@ class BobcineViewModel(private val store: Serverliste) : ViewModel() {
     override fun onCleared() {
         client.beiAbmeldung = null
         super.onCleared()
+    }
+
+    /**
+     * Weiter zur nächsten Stufe. Wer nicht mehr angemeldet ist, nimmt mit,
+     * was die Seiten zuletzt zeigten — das nächste Profil soll nicht einen
+     * Augenblick lang „Weiterschauen" des vorigen sehen.
+     */
+    private fun stufe(neu: Stage) {
+        val vorher = me?.account?.id
+        if (neu !is Stage.SignedIn || (vorher != null && vorher != neu.me.account.id)) {
+            startseite = null
+            ich = null
+            raster.clear()
+            _suchverlauf.value = emptyList()
+            Startvorschlag.vergessen()
+        }
+        _stage.value = neu
     }
 
     private val abmeldeSperre = Any()
@@ -138,7 +158,7 @@ class BobcineViewModel(private val store: Serverliste) : ViewModel() {
             controller.signOut()
         }
         val danach = controller.stage
-        viewModelScope.launch(Dispatchers.Main) { _stage.value = danach }
+        viewModelScope.launch(Dispatchers.Main) { stufe(danach) }
     }
 
     /**
@@ -204,7 +224,7 @@ class BobcineViewModel(private val store: Serverliste) : ViewModel() {
             // Antwortete zu Hause etwas anderes: Liste mit Meldung oder
             // dessen Profilwahl.
             val s = controller.stage
-            if (s !is Stage.SignedIn && _stage.value is Stage.SignedIn) _stage.value = s
+            if (s !is Stage.SignedIn && _stage.value is Stage.SignedIn) stufe(s)
         }
     }
     fun angemeldetBei(id: String): Boolean = controller.serverliste?.angemeldet(id) == true
@@ -215,6 +235,50 @@ class BobcineViewModel(private val store: Serverliste) : ViewModel() {
     fun verbinden(id: String) = run { controller.verbinden(id) }
     fun serverUmbenennen(id: String, name: String) = run { controller.serverUmbenennen(id, name) }
     fun serverEntfernen(id: String) = run { controller.serverEntfernen(id) }
+
+    // ---------------------------------------------------------- Suchverlauf
+
+    /** Was dieses Profil zuletzt gesucht hat — nur auf diesem Gerät ([Suchverlauf]). */
+    private val _suchverlauf = MutableStateFlow<List<String>>(emptyList())
+    val suchverlauf: StateFlow<List<String>> = _suchverlauf.asStateFlow()
+
+    fun suchverlaufLaden() = verlaufAendern { it }
+    fun sucheMerken(suche: String) = verlaufAendern { Suchverlauf.dazu(it, suche) }
+    fun sucheVergessen(suche: String) = verlaufAendern { Suchverlauf.ohne(it, suche) }
+    fun suchverlaufLeeren() = verlaufAendern { emptyList() }
+
+    private fun verlaufAendern(wie: (List<String>) -> List<String>) {
+        val server = aktiverServer?.id ?: return
+        val konto = me?.account?.id ?: return
+        viewModelScope.launch {
+            _suchverlauf.value = withContext(Dispatchers.IO) {
+                val alt = store.suchverlauf(server, konto)
+                wie(alt).also { if (it != alt) store.suchverlaufSetzen(server, konto, it) }
+            }
+        }
+    }
+
+    // ---------------------------------------------------------- Ohne Server
+
+    /**
+     * Server und Profil, deren Downloads auch ohne Verbindung zu sehen sind:
+     * das zuletzt angemeldete, solange das Gerät dort angemeldet ist.
+     */
+    val offlineKonto: DownloadKonto?
+        get() {
+            val s = store.aktiv?.id ?: return null
+            return store.offlineKonto(s)?.let { DownloadKonto(it, s) }
+        }
+
+    /** Dasselbe für das angemeldete Profil. */
+    val downloadKonto: DownloadKonto?
+        get() {
+            val s = aktiverServer?.id ?: return null
+            return me?.account?.id?.let { DownloadKonto(it, s) }
+        }
+
+    /** Was „Ich" zuletzt gezeigt hat — steht beim Zurückkommen gleich da. */
+    var ich: IchDaten? = null
 
     // ---------------------------------------------------------- Mit Code
 
@@ -228,7 +292,7 @@ class BobcineViewModel(private val store: Serverliste) : ViewModel() {
     suspend fun codeNachfragen(geheim: String): CodeStand {
         val stand = withContext(Dispatchers.IO) { controller.codeNachfragen(geheim) }
         if (stand == CodeStand.ANGEMELDET) {
-            _stage.value = controller.stage
+            stufe(controller.stage)
             _error.value = null
         }
         return stand
@@ -248,7 +312,7 @@ class BobcineViewModel(private val store: Serverliste) : ViewModel() {
             _busy.value = true
             withContext(Dispatchers.IO) { block() }
             _ueberAussen.value = controller.weg
-            _stage.value = controller.stage
+            stufe(controller.stage)
             _error.value = controller.lastError
             _neuerSchutz.value = controller.neuerSchutz
             _busy.value = false

@@ -28,11 +28,12 @@ import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.PlaylistAdd
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Dns
-import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.DownloadDone
+import androidx.compose.material.icons.filled.FileDownloadOff
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Tv
+import androidx.compose.material.icons.outlined.FileDownload
 import androidx.compose.material.icons.outlined.StarBorder
 import androidx.compose.material.icons.outlined.CheckCircle as CheckCircleOutlined
 import androidx.compose.material3.*
@@ -149,6 +150,9 @@ fun DetailScreen(
     var fehlendeLaeuft by remember(itemId) { mutableStateOf(false) }
     var fehlendeMeldung by remember(itemId) { mutableStateOf<String?>(null) }
 
+    // Herunterladen: der Knopf, das Symbol je Folge und die ganze Staffel.
+    val dl = rememberDownloads(model)
+
     val d = detail
     if (d == null) {
         Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
@@ -159,6 +163,11 @@ fun DetailScreen(
     }
     val item = d.item
     val staffeln = AmStueck.staffelnOrdnen(d.seasons)
+    // Darf dieses Profil? Beim Film gefragt für ihn selbst, bei der Serie
+    // für die erste gezeigte Folge — die Antwort gilt für alle.
+    val ladbar = if (item.kind == "series") episodes?.firstOrNull()?.id else item.id.takeIf { d.playable != null }
+    LaunchedEffect(ladbar) { ladbar?.let { dl.pruefen(it) } }
+    dl.Dialoge()
     // Die Leiste mit den fehlenden Staffeln dazwischen (ausgegraut).
     val eintraege = StaffelLuecken.eintraege(d.seasons, d.fehlendeStaffeln)
 
@@ -275,16 +284,17 @@ fun DetailScreen(
     // und Kamera-Aussparung) und unten hält die Liste Abstand, damit die
     // letzte Folge nicht hinter der Gestenleiste liegt.
     val seitlich = WindowInsets.systemBars.union(WindowInsets.displayCutout)
-    LazyColumn(state = liste,
-               modifier = Modifier.windowInsetsPadding(seitlich.only(WindowInsetsSides.Horizontal)),
-               contentPadding = seitlich.only(WindowInsetsSides.Bottom).asPaddingValues()) {
+    val raender = seitlich.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom).asPaddingValues()
+    LazyColumn(state = liste, contentPadding = raender) {
         item {
             // Die Höhe des Kopfbilds: am Telefon hochkant wie bisher 230 dp,
             // auf dem Tablet 16:9 zur Breite — aber quer nie mehr als knapp
             // die Hälfte des Bildschirms, sonst sah man am Telefon quer
             // ausser dem Bild nichts.
             val bildschirm = fensterHoehe()
-            BoxWithConstraints {
+            // Das Bild auch hinter der Aussparung: von Rand zu Rand. Der
+            // Zurück-Knopf hält den Abstand.
+            BoxWithConstraints(Modifier.randlos(raender)) {
                 val hoehe = maxOf(230.dp, maxWidth * 9f / 16f).coerceAtMost(bildschirm * 0.45f).coerceAtLeast(150.dp)
                 Artwork(
                     model.client.wideUrl(item),
@@ -293,13 +303,14 @@ fun DetailScreen(
                     corner = 0.dp)
                 Box(Modifier.matchParentSize().background(Brush.verticalGradient(
                     listOf(Color(0x66050507), Color.Transparent, Bobcine.background))))
-                IconButton(onClick = onBack, modifier = Modifier.statusBarsPadding().padding(6.dp)) {
+                val seite = Modifier.windowInsetsPadding(seitlich.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)).padding(6.dp)
+                IconButton(onClick = onBack, modifier = seite) {
                     Icon(Icons.Filled.ArrowBack, tx(R.string.zurueck), tint = Color.White)
                 }
                 // Auf einen Chromecast schicken — oben rechts, wie in den
                 // anderen Streaming-Apps; nur, wenn einer da ist.
                 if (d.playable != null) {
-                    CastKnopf(model, Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(6.dp))
+                    CastKnopf(model, Modifier.align(Alignment.TopEnd).then(seite))
                 }
             }
         }
@@ -433,9 +444,10 @@ fun DetailScreen(
                     }
                     // Herunterladen für unterwegs — nur Filme und Folgen.
                     if (d.playable != null && (item.kind == "movie" || item.kind == "episode")) {
-                        DownloadKnopf(model, item, onDownloads, alsSymbol = zelle)
+                        DownloadKnopf(model, dl, item, zelle, onDownloads)
                     }
                 }
+                if (item.kind == "movie" || item.kind == "episode") DownloadHinweis(dl, item)
                 (hinweis ?: Titelseite.nichtAbspielbar(d))?.let {
                     Spacer(Modifier.height(8.dp))
                     Text(it, color = Bobcine.label2, fontSize = 13.sp)
@@ -531,14 +543,28 @@ fun DetailScreen(
             if (!folgen.isNullOrEmpty() && staffelNr != null) {
                 val alleGesehen = folgen.all { it.finished }
                 item {
-                    TextButton(onClick = {
-                        model.send(onDone = { reload++ }) {
-                            if (alleGesehen) it.clearFinished(item.id, staffel = staffelNr)
-                            else it.markFinished(item.id, staffel = staffelNr)
+                    Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 4.dp)) {
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            StaffelKnopf(if (alleGesehen) Icons.Filled.CheckCircle else Icons.Outlined.CheckCircleOutlined,
+                                if (alleGesehen) tx(R.string.staffel_nicht_mehr_als_gesehen) else tx(R.string.staffel_als_gesehen_markieren)) {
+                                model.send(onDone = { reload++ }) {
+                                    if (alleGesehen) it.clearFinished(item.id, staffel = staffelNr)
+                                    else it.markFinished(item.id, staffel = staffelNr)
+                                }
+                            }
+                            val fehlt = folgen.count { f -> dl.stand(f.id).let { it == null || it.zustand == Heruntergeladen.FEHLER } }
+                            val erlaubnis = benachrichtigungErlauben()
+                            StaffelKnopf(if (dl.hindernis != null) Icons.Filled.FileDownloadOff
+                                         else if (fehlt == 0) Icons.Filled.DownloadDone else Icons.Outlined.FileDownload,
+                                if (fehlt == 0) tx(R.string.staffel_auf_dem_geraet) else tx(R.string.staffel_herunterladen),
+                                enabled = dl.hindernis == null || fehlt == 0,
+                                laeuft = dl.fragt.isNotEmpty()) {
+                                if (fehlt == 0) onDownloads() else { erlaubnis(); dl.starten(folgen) }
+                            }
                         }
-                    }, modifier = Modifier.padding(horizontal = 8.dp)) {
-                        Text(if (alleGesehen) tx(R.string.staffel_nicht_mehr_als_gesehen) else tx(R.string.staffel_als_gesehen_markieren),
-                             color = Bobcine.label2)
+                        (dl.meldung ?: dl.hindernis)?.let {
+                            Text(it, color = if (dl.meldung != null) Bobcine.bad else Bobcine.label2, fontSize = 13.sp)
+                        }
                     }
                 }
             }
@@ -601,7 +627,7 @@ fun DetailScreen(
                         }
                         is FolgenZeile.Da -> {
                             val episode = zeile.folge
-                            EpisodeRow(model, episode,
+                            EpisodeRow(model, episode, dl, onDownloads,
                                 onGesehen = {
                                     model.send(onDone = { reload++ }) {
                                         if (episode.finished) it.clearFinished(episode.id) else it.markFinished(episode.id)
@@ -747,7 +773,8 @@ private fun BesetzungKarte(model: BobcineViewModel, p: Besetzung, onClick: () ->
 
 /** Eine Folge: Bild mit Balken, Nummer und Name, Haken, Länge und Datum, Beschreibung. */
 @Composable
-private fun EpisodeRow(model: BobcineViewModel, episode: Item, onGesehen: () -> Unit, onPlay: () -> Unit) {
+private fun EpisodeRow(model: BobcineViewModel, episode: Item, dl: DownloadSteuerung, onDownloads: () -> Unit,
+                       onGesehen: () -> Unit, onPlay: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().clickableRow(onPlay).padding(start = 16.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.Top,
@@ -781,35 +808,52 @@ private fun EpisodeRow(model: BobcineViewModel, episode: Item, onGesehen: () -> 
                      overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 2.dp))
             }
         }
-        // Eine Folge einzeln als gesehen markieren oder zurücknehmen.
-        IconButton(onClick = onGesehen) {
-            Icon(if (episode.finished) Icons.Filled.CheckCircle else Icons.Outlined.CheckCircleOutlined,
-                 if (episode.finished) tx(R.string.nicht_mehr_als_gesehen) else tx(R.string.als_gesehen_markieren),
-                 tint = if (episode.finished) Bobcine.label else Bobcine.label3)
+        // Übereinander, damit der Name neben dem Bild Platz behält: laden,
+        // und die Folge einzeln als gesehen markieren oder zurücknehmen.
+        Column {
+            FolgeDownload(dl, episode, onDownloads)
+            IconButton(onClick = onGesehen) {
+                Icon(if (episode.finished) Icons.Filled.CheckCircle else Icons.Outlined.CheckCircleOutlined,
+                     if (episode.finished) tx(R.string.nicht_mehr_als_gesehen) else tx(R.string.als_gesehen_markieren),
+                     tint = if (episode.finished) Bobcine.label else Bobcine.label3)
+            }
         }
+    }
+}
+
+/** Was für die ganze gewählte Staffel gilt: ruhig, mit Symbol. */
+@Composable
+private fun StaffelKnopf(symbol: androidx.compose.ui.graphics.vector.ImageVector, text: String, enabled: Boolean = true,
+                         laeuft: Boolean = false, onClick: () -> Unit) {
+    TextButton(onClick = onClick, enabled = enabled && !laeuft, contentPadding = PaddingValues(horizontal = 8.dp),
+               modifier = Modifier.heightIn(min = 48.dp),
+               colors = ButtonDefaults.textButtonColors(contentColor = Bobcine.label2,
+                                                        disabledContentColor = Bobcine.label3.copy(alpha = 0.6f))) {
+        if (laeuft) DownloadRing(null, 20.dp) else Icon(symbol, null, modifier = Modifier.size(20.dp))
+        Spacer(Modifier.width(8.dp))
+        Text(text)
     }
 }
 
 // ---------------------------------------------------------------- Profil
 
+/**
+ * Die Einstellungen des eigenen Profils — hinter „Ich". Alles hier gilt nur
+ * für die eigene Person; Merkliste, Downloads und Wünsche stehen auf „Ich"
+ * selbst ([IchScreen]).
+ */
 @Composable
-fun ProfileScreen(
+internal fun EinstellungenScreen(
     model: BobcineViewModel,
-    onNeuigkeiten: () -> Unit = {},
-    onReihen: () -> Unit = {},
-    onListen: () -> Unit = {},
-    onFavoriten: () -> Unit = {},
-    onWuensche: () -> Unit = {},
-    onFernseher: () -> Unit = {},
-    onSperre: () -> Unit = {},
-    onDownloads: () -> Unit = {},
-    onDrittsoftware: () -> Unit = {},
+    onBack: () -> Unit,
+    onFernseher: () -> Unit,
+    onSperre: () -> Unit,
+    onDrittsoftware: () -> Unit,
 ) {
     // Über den Zustand gelesen, nicht über model.me: nach einer Änderung
     // (Profilbild, Untertitel, Schalter) soll die Seite sie gleich zeigen.
     val stage by model.stage.collectAsStateWithLifecycle()
     val me = (stage as? Stage.SignedIn)?.me ?: return
-    val stand by model.avatarStand.collectAsStateWithLifecycle()
     var confirmClear by remember { mutableStateOf(false) }
     var ueberallAbmelden by remember { mutableStateOf(false) }
     var kontoLoeschen by remember { mutableStateOf(false) }
@@ -824,14 +868,6 @@ fun ProfileScreen(
     LaunchedEffect(wiedergabenStand) {
         wiedergaben = model.fetch { it.meineWiedergaben() } ?: emptyList()
     }
-    // Wie viel Bildschirmzeit heute bleibt — nur Kinderprofile haben eine
-    // Regel, die anderen fragen gar nicht erst. Beiwerk: ohne Antwort
-    // bleibt der Abschnitt weg.
-    var bildschirmzeit by remember { mutableStateOf<Bildschirmzeit?>(null) }
-    LaunchedEffect(me.account.id, me.account.isKid) {
-        bildschirmzeit = if (!me.account.isKid) null
-            else withContext(Dispatchers.IO) { oderNull { model.client.bildschirmzeit() } }
-    }
 
     fun pref(key: String, wert: String) {
         // Die Tonsprache schreibt mit: Profilsprache oder Originalton (tonWahl).
@@ -839,75 +875,9 @@ fun ProfileScreen(
         model.send(onDone = { model.refreshMe() }) { it.updatePrefs(werte) }
     }
 
+    SchmaleSeite {
     LazyColumn(contentPadding = PaddingValues(16.dp)) {
-        item {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Avatar(me.account.initial, me.account.avatar, 52.dp,
-                       model.client.profilbildUrl(me.account.id, me.account.avatar, stand))
-                Spacer(Modifier.width(12.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(me.account.name, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
-                    // Wer über eine Gruppe Vollzugriff hat, liest das hier —
-                    // verwaltet wird trotzdem nur im Browser.
-                    Text(Einstellungen.rolle(me.account), color = Bobcine.label2, fontSize = 13.sp)
-                }
-                QuietButton(tx(R.string.abmelden)) { model.signOut() }
-            }
-            Spacer(Modifier.height(24.dp))
-        }
-
-        // Neuigkeiten: neue Folgen deiner Serien, neue Filme deiner Reihen.
-        // Gleich unter dem Kopf — weiter unten stand die Zeile ohne eigene
-        // Überschrift und sah aus, als gehörte sie zu „Profil schützen".
-        item {
-            ListItem(
-                headlineContent = { Text(tx(R.string.neuigkeiten)) },
-                supportingContent = {
-                    Text(if (me.neuigkeiten > 0) tx(R.string.x_ungelesen, me.neuigkeiten) else tx(R.string.alles_gelesen),
-                         color = Bobcine.label3)
-                },
-                leadingContent = { Icon(Icons.Filled.Notifications, null, tint = Bobcine.label2) },
-                trailingContent = {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        if (me.neuigkeiten > 0) {
-                            Badge(containerColor = Color(0xFFFF453A), contentColor = Color.White) {
-                                Text(if (me.neuigkeiten > 9) "9+" else me.neuigkeiten.toString())
-                            }
-                            Spacer(Modifier.width(8.dp))
-                        }
-                        Text("›", color = Bobcine.label3, fontSize = 20.sp)
-                    }
-                },
-                colors = ListItemDefaults.colors(containerColor = Bobcine.background),
-                modifier = Modifier.clickableRow(onNeuigkeiten))
-            Spacer(Modifier.height(18.dp))
-        }
-
-        bildschirmzeit?.takeIf { it.aktiv }?.let { bz ->
-            item {
-                SettingGroup(tx(R.string.bildschirmzeit))
-                val zeile = bz.nebenzeile
-                ListItem(
-                    headlineContent = { Text(bz.hauptzeile) },
-                    supportingContent = if (zeile != null) {
-                        { Text(zeile, color = Bobcine.label3) }
-                    } else null,
-                    colors = ListItemDefaults.colors(containerColor = Bobcine.background))
-                Spacer(Modifier.height(18.dp))
-            }
-        }
-
-        // Mehr: was nicht in der unteren Leiste steht — wie im Browser auf
-        // dem Telefon unter „Ich".
-        item {
-            SettingGroup(tx(R.string.mehr))
-            LinkZeile(tx(R.string.filmreihen), tx(R.string.von_bobcine_zusammengestellt), onReihen)
-            LinkZeile(tx(R.string.favoriten), tx(R.string.was_du_mit_dem_herz), onFavoriten)
-            LinkZeile(tx(R.string.listen), tx(R.string.eigene_und_geteilte), onListen)
-            LinkZeile(tx(R.string.wuensche), tx(R.string.ansehen_und_wuenschen), onWuensche)
-            LinkZeile(tx(R.string.downloads), tx(R.string.zum_schauen_ohne_netz), onDownloads)
-            Spacer(Modifier.height(18.dp))
-        }
+        item { SeitenKopf(tx(R.string.einstellungen), onBack) }
 
         // Den eigenen Schutz ändern — nur, solange der Server das kann.
         if (!model.sperreUnbekannt) {
@@ -965,10 +935,6 @@ fun ProfileScreen(
             Text(tx(R.string.gilt_im_browser_und_in), color = Bobcine.label3, fontSize = 12.sp,
                  modifier = Modifier.padding(top = 6.dp, bottom = 22.dp))
         }
-
-        // Keine Verwaltung auf dem Telefon: Sie gibt es nur im Browser und in
-        // der Mac-App (Vorgabe des Besitzers). Alles für die eigene Person
-        // — Geräte, eigene Wiedergaben, Einstellungen — bleibt hier.
 
         item {
             // Die Sprache gehört zum Profil: gilt im Browser und in allen
@@ -1082,27 +1048,6 @@ fun ProfileScreen(
                  modifier = Modifier.padding(top = 6.dp, bottom = 22.dp))
         }
 
-        // Mehrere Server: wechseln, ohne sich abzumelden — wie bei Emby.
-        item {
-            SettingGroup(tx(R.string.server))
-            val aktiv = model.aktiverServer
-            // Über welche Adresse die App gerade spricht — von aussen mit
-            // dem Zusatz „Unterwegs".
-            val ueberAussen by model.ueberAussen.collectAsStateWithLifecycle()
-            val weg = model.aktiveAdresseKurz?.let { if (ueberAussen == true) tx(R.string.unterwegs_x, it) else it }
-            ListItem(
-                headlineContent = { Text(tx(R.string.server_wechseln)) },
-                supportingContent = {
-                    Text(aktiv?.let { "${it.name} · $weg" } ?: "", color = Bobcine.label3,
-                         maxLines = 1, overflow = TextOverflow.Ellipsis)
-                },
-                leadingContent = { Icon(Icons.Filled.Dns, null, tint = Bobcine.label2) },
-                trailingContent = { Text("›", color = Bobcine.label3, fontSize = 20.sp) },
-                colors = ListItemDefaults.colors(containerColor = Bobcine.background),
-                modifier = Modifier.clickableRow { model.serverWahl() })
-            Spacer(Modifier.height(26.dp))
-        }
-
         item { SettingGroup(tx(R.string.ueber_bobcine)) }
 
         item {
@@ -1160,6 +1105,7 @@ fun ProfileScreen(
                 Text(tx(R.string.tmdb_hinweis), color = Bobcine.label3, fontSize = 12.sp)
             }
         }
+    }
     }
 
     if (ueberallAbmelden) {

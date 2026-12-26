@@ -1536,11 +1536,13 @@ class ApiClient(
      * Das Update anstossen, auf dem Weg, den der Server kennt
      * ([UpdateStand.weg]). [trotzdem]: auch wenn Wiedergaben laufen (sonst
      * 409 „wiedergaben_laufen"). [code]: im Container verlangt der Server
-     * PIN oder Passwort noch einmal (428 „bestaetigen").
+     * PIN oder Passwort noch einmal (428 „bestaetigen"). Zurück kommt die
+     * neue Fassung.
      */
-    fun updateStarten(weg: UpdateStand.Weg, trotzdem: Boolean = false, code: String? = null) {
+    fun updateStarten(weg: UpdateStand.Weg, trotzdem: Boolean = false, code: String? = null): String? {
         val pfad = if (weg == UpdateStand.Weg.CONTAINER) "/update/container" else "/update/run"
-        verwaltung("POST", pfad, if (trotzdem) mapOf("trotzdem" to "1") else emptyMap(), bestaetigung = code)
+        val antwort = verwaltung("POST", pfad, if (trotzdem) mapOf("trotzdem" to "1") else emptyMap(), bestaetigung = code)
+        return parseOrThrow(antwort, "/admin$pfad")["nach"].text?.removePrefix("v")
     }
 
     // ---------------------------------------------------------- Wiedergabe
