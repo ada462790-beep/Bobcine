@@ -16,6 +16,11 @@ Titel und einfarbige Plakate. Der Server findet sie über BOBCINE_TMDB_URL
 und BOBCINE_TMDB_IMG_URL; einen Schlüssel braucht er trotzdem, irgendeinen
 (`meta.tmdb_key`).
 
+Nebenbei spielt sie die Stelle, an der der Server nach Updates sieht
+(BOBCINE_UPDATE_API): Es gibt eine neuere Fassung, aber ohne Dateien —
+so lässt sich „Jetzt aktualisieren" in den Apps bis zur Meldung prüfen,
+dass es nicht ging, ohne den Testserver je zu tauschen.
+
 Alles, was die Attrappe nicht kennt, beantwortet sie mit 404 — für den
 Server heisst das „bei TMDb gibt es das nicht".
 """
@@ -89,6 +94,10 @@ class Antwort(BaseHTTPRequestHandler):
             for t in TITEL:
                 if t[0] == int(m.group(2)) and t[1] == m.group(1):
                     return self._schicken(200, json.dumps(eintrag(t)).encode())
+        if u.path.endswith("/releases/latest"):
+            return self._schicken(200, json.dumps({
+                "tag_name": "v9.9.9", "html_url": "https://example.org/", "published_at": "2026-12-01T00:00:00Z",
+                "body": "Nur zum Prüfen.", "assets": []}).encode())
         self._schicken(404, b'{"status_code":34,"status_message":"not found"}')
 
     def log_message(self, *_):  # still: das Protokoll des Servers genügt

@@ -863,6 +863,18 @@ def verwaltung_pruefen():
     foto("verwaltung-prueft")
     time.sleep(5)
     pruefe("verwaltung-geprueft", bool(finde(r"^(Mediathek prüfen|Scan Library)$")), "Durchlauf fertig, Knopf wieder da")
+    suche_nach_oben(r"^(Installiert|Installed)$", 2)
+    # Die Attrappe bietet eine neuere Fassung an, die sich nicht laden lässt.
+    if waehle(r"^(Nach Updates suchen|Check for Updates)$"):
+        k = warte(r"^(Jetzt aktualisieren|Update Now)$", 40)
+        foto("verwaltung-update-da", "", bool(k))
+        if k:
+            tippen_bei(*k.mitte); time.sleep(1.5)
+            seite("verwaltung-update-frage", r"^(Jetzt aktualisieren\?|Update now\?)$")
+            waehle(r"^(Aktualisieren|Update)$"); time.sleep(1.5)
+            foto("verwaltung-update-laeuft")
+            time.sleep(8)
+            pruefe("verwaltung-update-gescheitert", finde(r"Das Update läuft|Updating") is None, "die Meldung des Servers steht da")
     wischen("hoch")
     foto("verwaltung-unten")
     if oeffne("verwaltung-protokoll", r"^(Protokoll|Log)$", r"Wer was schaut|Who watches what"):
