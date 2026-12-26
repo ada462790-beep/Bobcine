@@ -92,9 +92,11 @@ export function zusammenBeitretenKnopf() {
   if (zusammenStand.an === null) {
     // Ohne neu zu zeichnen: Das Suchfeld behält Fokus und Eingabe.
     anLaden().then(() => {
-      const leer = document.querySelector('#suchtreffer > .leer');
-      if (A?.S?.view === 'search' && leer && !document.querySelector('[data-zusammen-beitreten]'))
-        leer.insertAdjacentHTML('beforeend', `<div class="leer-aktion">${zusammenBeitretenKnopf()}</div>`);
+      if (A?.S?.view !== 'search' || document.querySelector('[data-zusammen-beitreten]')) return;
+      // Unter „Zuletzt gesucht" und „Empfohlen" — oder unter der leeren Ansicht.
+      const fuss = document.querySelector('#suchtreffer > .such-fuss'), leer = document.querySelector('#suchtreffer > .leer');
+      if (fuss) fuss.insertAdjacentHTML('beforeend', zusammenBeitretenKnopf());
+      else if (leer) leer.insertAdjacentHTML('beforeend', `<div class="leer-aktion">${zusammenBeitretenKnopf()}</div>`);
     });
     return '';
   }
