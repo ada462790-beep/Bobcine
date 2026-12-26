@@ -125,8 +125,7 @@ func (s *Server) dateiAnspielen(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if d := deviceOf(r); d != nil && !verwaltungsGeraet(d.Kind) {
-			failCode(w, http.StatusForbidden, "verwaltung_nur_desktop",
-				"Die Verwaltung gibt es nur im Browser am Computer und in der Mac-App.")
+			nurDesktop(w)
 			return
 		}
 	} else if !s.verwaltungDarf(w, r, r.Header.Get(kopfVerwaltung)) {

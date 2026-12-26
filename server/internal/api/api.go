@@ -379,9 +379,9 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("GET /api/v1/admin/wishes", admin(s.adminWishes))
 	// Die Sperre selbst: lesen und entsperren gehen auch gesperrt — sonst
 	// käme niemand je hinein.
-	mux.Handle("GET /api/v1/admin/lock", auth(s.adminSperre))
-	mux.Handle("POST /api/v1/admin/unlock", auth(s.adminEntsperren))
-	mux.Handle("POST /api/v1/admin/relock", auth(s.adminSperren))
+	mux.Handle("GET /api/v1/admin/lock", s.sperrWeg(s.adminSperre))
+	mux.Handle("POST /api/v1/admin/unlock", s.sperrWeg(s.adminEntsperren))
+	mux.Handle("POST /api/v1/admin/relock", s.sperrWeg(s.adminSperren))
 	mux.Handle("POST /api/v1/admin/lock/totp", admin(s.adminSperreTOTP))
 	mux.Handle("PUT /api/v1/admin/lock", admin(s.sperreAendern(s.adminSperreSetzen)))
 	// Gruppen: nur der Besitzer.

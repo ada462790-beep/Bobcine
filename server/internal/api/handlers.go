@@ -1795,6 +1795,11 @@ func (s *Server) adminOverview(w http.ResponseWriter, r *http.Request) {
 		}
 		libs = sichtbar
 	}
+	if istHandy(deviceOf(r)) {
+		for i := range libs {
+			libs[i].Path = ""
+		}
+	}
 	accs, _ := s.st.Accounts(r.Context())
 	// Die Übersicht zeigt nur die Zahlen — gezählt wird in der Datenbank,
 	// statt alle Doppel samt Dateien und alle fehlenden Dateien zu laden.
@@ -1919,6 +1924,14 @@ func (s *Server) adminLibraries(w http.ResponseWriter, r *http.Request) {
 		} else {
 			e.Erreichbar = true
 		}
+		if istHandy(deviceOf(r)) {
+			e.Path, e.Stand.Datei, e.Problem = "", "", ohnePfade(e.Problem)
+			if e.Metadaten != nil {
+				ohneTitel := *e.Metadaten
+				ohneTitel.Titel = ""
+				e.Metadaten = &ohneTitel
+			}
+		}
 		out[i] = e
 	}
 	ok(w, out)
@@ -1993,7 +2006,7 @@ func (s *Server) adminScan(w http.ResponseWriter, r *http.Request) {
 		// hier kann es dem, der gerade auf „Prüfen" gedrückt hat, direkt
 		// gesagt werden.
 		if err := pfadPruefen(l.Path); err != nil {
-			fail(w, http.StatusConflict, err.Error())
+			fail(w, http.StatusConflict, fuersHandy(r, err.Error()))
 			return
 		}
 		// Läuft oder wartet schon ein Durchlauf, kommt kein zweiter dazu.
@@ -2082,6 +2095,9 @@ func (s *Server) adminLog(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		lines = gefiltert
+	}
+	for i := range lines {
+		lines[i].Message = fuersHandy(r, lines[i].Message)
 	}
 	ok(w, lines)
 }

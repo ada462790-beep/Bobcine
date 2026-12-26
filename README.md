@@ -893,9 +893,15 @@ Verwaltung gibt es in drei Stufen: *keine* (nur schauen), *verwaltet mit*
 *Vollzugriff* (alles wie der Besitzer, auch Gruppen, Rechte, Updates und
 Sicherungen). Wer was schaut, sieht auch mit Vollzugriff niemand.
 
-Die Verwaltung gibt es **nur am Computer** (Browser oder Mac-App), mit
+Die ganze Verwaltung gibt es **nur am Computer** (Browser oder Mac-App), mit
 Absicht: Auf Handy und Tablet bleibt Bobcine zum Schauen, und ein Tipp
-daneben ändert dort keine Rechte. Wer `#/verwaltung` auf dem Handy öffnet,
+daneben ändert dort keine Rechte. Die Handy-Apps haben ab Version 0.1.71
+eine kleine Verwaltung unter *Ich*: Zustand des Servers, Update, Mediathek
+prüfen, Protokoll und die Wünsche der Familie. Sie öffnet sich immer erst
+nach dem Code der Verwaltung (oder, ohne eigene Verwaltungssperre, nach der
+PIN des Profils) und kann nichts löschen und keine Konten, Rechte oder
+Ordner ändern; der Server lässt vom Handy aus nur diese Anfragen zu, von
+Tablet und Fernseher aus gar keine. Wer `#/verwaltung` auf dem Handy öffnet,
 bekommt einen Hinweis statt der Seiten. Einladungen lassen sich unter
 *Verwaltung › Konten* auch wieder zurückziehen, solange sie niemand
 eingelöst hat; der Code für den Fernseher hat 16 Zeichen in Vierergruppen

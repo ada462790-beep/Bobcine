@@ -152,37 +152,39 @@ func (s *Server) verwaltungDarf(w http.ResponseWriter, r *http.Request, tok stri
 		fail(w, http.StatusNotFound, "nicht gefunden")
 		return false
 	}
-	// Verwaltung nur am Desktop (Entscheidung des Besitzers): Ein Token,
-	// das sich beim Anmelden als Handy, Tablet oder Fernseher ausgewiesen
-	// hat, kommt nicht hinein — etwa das eines liegen gelassenen iPads.
-	// Die Art meldet das Gerät selbst; ein Browser auf einem Tablet sagt
-	// „browser" und lässt sich vom Server nicht sicher erkennen. Dort
-	// bleibt es bei der Oberfläche.
-	if d := deviceOf(r); d != nil && !verwaltungsGeraet(d.Kind) {
-		failCode(w, http.StatusForbidden, "verwaltung_nur_desktop",
-			"Die Verwaltung gibt es nur im Browser am Computer und in der Mac-App.")
+	// Die ganze Verwaltung nur am Desktop (Entscheidung des Besitzers): Ein
+	// Token, das sich beim Anmelden als Handy, Tablet oder Fernseher
+	// ausgewiesen hat, kommt nicht hinein — etwa das eines liegen
+	// gelassenen iPads. Die Art meldet das Gerät selbst; ein Browser auf
+	// einem Tablet sagt „browser" und lässt sich vom Server nicht sicher
+	// erkennen. Dort bleibt es bei der Oberfläche. Seit v0.1.71, auf Wunsch
+	// des Besitzers, hat das Handy eine kleine Verwaltung: wenige Wege aus
+	// einer festen Liste, nie ohne Code (verwaltung_klein.go). Tablet und
+	// Fernseher bleiben ganz draussen.
+	handy := istHandy(deviceOf(r))
+	if d := deviceOf(r); d != nil && !verwaltungsGeraet(d.Kind) && !(handy && kleineVerwaltung[r.Pattern]) {
+		nurDesktop(w)
 		return false
 	}
 	// Ein Verwaltungsprofil ohne PIN wäre zu Hause für jeden offen: ein
 	// Klick in der Profilauswahl, und man steht in der Verwaltung. Die
 	// Oberfläche fragt dann nach einer PIN (GET /admin/lock sagt es).
 	if a.LockKind == "" || a.LockKind == "none" {
-		failCode(w, http.StatusForbidden, "profil_sperre_fehlt",
-			"Bevor du die Verwaltung öffnest, schütze dein Profil mit einer PIN oder einem Passwort.")
+		profilSperreFehlt(w)
 		return false
 	}
-	if a.AdminLock != "" && a.AdminLock != "none" && !sperre.gilt(tok, a.ID, geraetKennung(deviceOf(r))) {
+	if art := sperreArt(a, handy); art != "none" && !sperre.gilt(tok, a.ID, geraetKennung(deviceOf(r))) {
 		writeJSON(w, http.StatusLocked, map[string]any{
 			"error":  tr(w, "die Verwaltung ist gesperrt"),
 			"code":   "verwaltung_gesperrt",
-			"sperre": a.AdminLock,
+			"sperre": art,
 		})
 		return false
 	}
 	return true
 }
 
-// verwaltungsGeraet: Gerätearten, die die Verwaltung öffnen dürfen. Die
+// verwaltungsGeraet: Gerätearten, die die ganze Verwaltung öffnen dürfen. Die
 // Apps melden tv, phone oder tablet (iOS, iPadOS, tvOS, Android, Fire TV),
 // die Mac-App desktop, die Web-App browser. Unbekannte Arten bleiben
 // erlaubt, damit eine ältere oder fremde Oberfläche nicht ausgesperrt wird.
@@ -192,6 +194,16 @@ func verwaltungsGeraet(art string) bool {
 		return false
 	}
 	return true
+}
+
+func nurDesktop(w http.ResponseWriter) {
+	failCode(w, http.StatusForbidden, "verwaltung_nur_desktop",
+		"Die Verwaltung gibt es nur im Browser am Computer und in der Mac-App.")
+}
+
+func profilSperreFehlt(w http.ResponseWriter) {
+	failCode(w, http.StatusForbidden, "profil_sperre_fehlt",
+		"Bevor du die Verwaltung öffnest, schütze dein Profil mit einer PIN oder einem Passwort.")
 }
 
 // requireOwner: nur der Besitzer selbst — für Gruppen und Zuweisungen.
@@ -213,11 +225,18 @@ func (s *Server) adminSperre(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusNotFound, "nicht gefunden")
 		return
 	}
+	handy := istHandy(deviceOf(r))
+	art, zeigen := sperreArt(a, handy), a.AdminLock
+	if handy {
+		zeigen = art
+	}
 	ok(w, map[string]any{
-		"sperre":    a.AdminLock,
-		"entsperrt": a.AdminLock == "none" || a.AdminLock == "" || sperre.gilt(r.Header.Get(kopfVerwaltung), a.ID, geraetKennung(deviceOf(r))),
+		"sperre":    zeigen,
+		"entsperrt": art == "none" || sperre.gilt(r.Header.Get(kopfVerwaltung), a.ID, geraetKennung(deviceOf(r))),
 		// Ohne Profilsperre bleibt die Verwaltung zu, bis eine gesetzt ist.
 		"profilSperre": a.LockKind,
+		// Dieser Server kennt die kleine Verwaltung am Handy.
+		"kleineVerwaltung": true,
 	})
 }
 
@@ -243,8 +262,14 @@ func (s *Server) adminEntsperren(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusTooManyRequests, wartetext(w, warte))
 		return
 	}
-	err := s.codePruefen(r, a, in.Code, false)
-	s.bremse.beenden(err == nil, schluessel...)
+	// Am Handy gilt ohne eigene Verwaltungssperre die PIN des Profils
+	// (sperreArt); ohne beides gibt es dort kein Entsperren.
+	err := s.codePruefen(r, a, in.Code, istHandy(deviceOf(r)))
+	s.bremse.beenden(err == nil || errors.Is(err, errErstPin), schluessel...)
+	if errors.Is(err, errErstPin) {
+		profilSperreFehlt(w)
+		return
+	}
 	if err != nil {
 		s.st.Log(r.Context(), "warn", "verwaltung", "Entsperren der Verwaltung fehlgeschlagen")
 		fail(w, http.StatusForbidden, "das stimmt nicht")

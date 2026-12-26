@@ -331,14 +331,31 @@ func (s *Server) updateAntwort(ctx context.Context) map[string]any {
 }
 
 func (s *Server) adminUpdate(w http.ResponseWriter, r *http.Request) {
-	ok(w, s.updateAntwort(r.Context()))
+	ok(w, s.updateAntwortFuer(r))
+}
+
+// updateAntwortFuer: am Handy ohne Pfade in Fehlern und Verlauf.
+func (s *Server) updateAntwortFuer(r *http.Request) map[string]any {
+	out := s.updateAntwort(r.Context())
+	if !istHandy(deviceOf(r)) {
+		return out
+	}
+	if t, da := out["fehler"].(string); da {
+		out["fehler"] = ohnePfade(t)
+	}
+	if liste, da := out["protokoll"].([]updateEintrag); da {
+		for i := range liste {
+			liste[i].Notiz = ohnePfade(liste[i].Notiz)
+		}
+	}
+	return out
 }
 
 func (s *Server) adminUpdatePruefen(w http.ResponseWriter, r *http.Request) {
 	if _, err := s.UpdatePruefen(r.Context()); err != nil {
 		s.log.Warn("update", "err", err)
 	}
-	ok(w, s.updateAntwort(r.Context()))
+	ok(w, s.updateAntwortFuer(r))
 }
 
 func (s *Server) adminUpdateEinstellen(w http.ResponseWriter, r *http.Request) {
