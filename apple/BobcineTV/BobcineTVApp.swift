@@ -331,7 +331,7 @@ struct TVHomeView: View {
                     // Filmreihen, dann der Rest („Für dich" bleibt unter
                     // Weiterschauen).
                     ForEach(rows.prefix(Startseite.vorDenFilmreihen(rows))) { row in
-                        TVRail(title: row.title, items: row.items, focused: $focused, menu: { item in
+                        TVRail(title: row.title, items: row.items, focused: $focused, ohneNeu: row.key == "resume", menu: { item in
                             tvKartenMenue(item, session: session) { playing = $0 }
                             // Nur in „Weiterschauen" — im Browser das × an der Karte.
                             if row.key == "resume" {
@@ -347,7 +347,7 @@ struct TVHomeView: View {
                         TVReihenRail(reihen: reihen)
                     }
                     ForEach(rows.dropFirst(Startseite.vorDenFilmreihen(rows))) { row in
-                        TVRail(title: row.title, items: row.items, focused: $focused, menu: { item in
+                        TVRail(title: row.title, items: row.items, focused: $focused, ohneNeu: row.key == "resume", menu: { item in
                             tvKartenMenue(item, session: session) { playing = $0 }
                             // Nur in „Weiterschauen" — im Browser das × an der Karte.
                             if row.key == "resume" {
@@ -552,6 +552,8 @@ struct TVRail<Menu: View>: View {
     let items: [Item]
     @Binding var focused: Item?
     var play: ((Item) -> Void)? = nil
+    /// Für „Weiterschauen": Angefangenes ist nicht mehr „Neu".
+    var ohneNeu = false
     @ViewBuilder var menu: (Item) -> Menu
     /// Welche Karte dieser Reihe gerade den Fokus hat — für die bewegte
     /// Vorschau. Anders als `focused` wird das beim Verlassen wieder leer.
@@ -567,7 +569,7 @@ struct TVRail<Menu: View>: View {
                         // Knopf mit `.card`-Stil, und ein zweiter Fokus-
                         // Halter darüber schluckte den Klick.
                         TVCard(item: item, play: play == nil ? nil : { if let play { play(item) } },
-                               vorschauAn: fokusId == item.id,
+                               vorschauAn: fokusId == item.id, ohneNeu: ohneNeu,
                                menu: { menu(item) })
                             .onFocusChangeCompat { jetzt in
                                 if jetzt {
@@ -596,6 +598,8 @@ struct TVCard<Menu: View>: View {
     /// Die Karte hat den Fokus: nach einer Sekunde läuft im Bild eine
     /// stumme Vorschau, wie auf dem Apple TV üblich.
     var vorschauAn = false
+    /// Ohne das rote „Neu" links oben.
+    var ohneNeu = false
     @ViewBuilder var menu: () -> Menu
     @State private var url: URL?
     @State private var vorschau: URL?
@@ -633,7 +637,7 @@ struct TVCard<Menu: View>: View {
                             .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                     }
                 }
-                .overlay(alignment: .top) { KartenAbzeichen(item: item, gross: true) }
+                .overlay(alignment: .top) { KartenAbzeichen(item: item, gross: true, ohneNeu: ohneNeu) }
                 .overlay(alignment: .bottomTrailing) { if item.isSeen { SeenBadge() } }
                 .overlay(alignment: .bottom) {
                     // Bei Serien zählt der Balken die gesehenen Folgen.

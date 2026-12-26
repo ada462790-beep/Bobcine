@@ -27,9 +27,11 @@ struct KartenAbzeichen: View {
     let item: Item
     /// Auf dem Fernseher grösser, man sitzt drei Meter weg.
     var gross = false
+    /// In „Weiterschauen" kein „Neu": Was man angefangen hat, kennt man.
+    var ohneNeu = false
 
     var body: some View {
-        let links = item.abzeichenNeu
+        let links = ohneNeu ? nil : item.abzeichenNeu
         let rechts = item.abzeichenTechnik
         if links != nil || !rechts.isEmpty {
             HStack(alignment: .top, spacing: 4) {
@@ -128,7 +130,10 @@ struct FlussLayout: Layout {
         var x: CGFloat = 0, y: CGFloat = 0, zeile: CGFloat = 0, weiteste: CGFloat = 0
         for v in subviews {
             let g = v.sizeThatFits(.unspecified)
-            if x > 0 && x + g.width > breite {
+            // Ein halber Punkt Spiel: Aufgerundete Breiten brachen sonst beim
+            // Platzieren um, wo beim Messen noch alles in eine Zeile passte —
+            // die zweite Zeile lag dann über dem, was darunter kommt.
+            if x > 0 && x + g.width > breite + 0.5 {
                 y += zeile + abstand; x = 0; zeile = 0
             }
             x += g.width + abstand
@@ -142,12 +147,31 @@ struct FlussLayout: Layout {
         var x = bounds.minX, y = bounds.minY, zeile: CGFloat = 0
         for v in subviews {
             let g = v.sizeThatFits(.unspecified)
-            if x > bounds.minX && x + g.width > bounds.maxX {
+            if x > bounds.minX && x + g.width > bounds.maxX + 0.5 {
                 y += zeile + abstand; x = bounds.minX; zeile = 0
             }
             v.place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(g))
             x += g.width + abstand
             zeile = max(zeile, g.height)
+        }
+    }
+}
+
+/// Alle Kinder in einer Zeile, jedes gleich breit.
+struct GleichBreit: Layout {
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        guard !subviews.isEmpty else { return .zero }
+        let breite = proposal.width ?? subviews.reduce(0) { $0 + $1.sizeThatFits(.unspecified).width }
+        let teil = ProposedViewSize(width: breite / CGFloat(subviews.count), height: nil)
+        return CGSize(width: breite, height: subviews.map { $0.sizeThatFits(teil).height }.max() ?? 0)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        guard !subviews.isEmpty else { return }
+        let teil = bounds.width / CGFloat(subviews.count)
+        for (i, v) in subviews.enumerated() {
+            v.place(at: CGPoint(x: bounds.minX + teil * (CGFloat(i) + 0.5), y: bounds.minY), anchor: .top,
+                    proposal: ProposedViewSize(width: teil, height: nil))
         }
     }
 }

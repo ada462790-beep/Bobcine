@@ -215,7 +215,10 @@ struct TVZusammenBeitretenKnopf: View {
     @State private var titel: Item?
 
     var body: some View {
-        Group {
+        // Nicht `Group`: An einem leeren Group hängt SwiftUI kein `.task` —
+        // die Frage an den Server liefe nie, und der Knopf käme nie.
+        ZStack {
+            Color.clear.frame(width: 0, height: 0)
             if hier.an == true {
                 Button { offen = true } label: {
                     Label("Sitzung beitreten", systemImage: "person.2")

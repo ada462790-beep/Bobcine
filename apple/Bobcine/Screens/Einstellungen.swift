@@ -62,6 +62,9 @@ enum EinstellungsBereich: String, CaseIterable, Identifiable, Hashable {
 /// Die Bereiche als Abschnitt einer Liste — unter „Ich" (iPhone) und auf
 /// der Seite „Profil" (iPad, Mac).
 struct EinstellungsBereiche: View {
+    /// Auf der eigenen Seite „Einstellungen" steht der Name schon oben.
+    var mitTitel = true
+
     var body: some View {
         Section {
             ForEach(EinstellungsBereich.allCases) { bereich in
@@ -81,7 +84,7 @@ struct EinstellungsBereiche: View {
                 }
             }
         } header: {
-            Text("Einstellungen")
+            if mitTitel { Text("Einstellungen") }
         }
     }
 }

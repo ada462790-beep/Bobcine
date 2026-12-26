@@ -394,13 +394,15 @@ final class Chromecast {
 /// Der Cast-Knopf des SDK: öffnet die Geräteauswahl, bei verbundenem Gerät
 /// dessen Steuerung.
 struct CastKnopf: UIViewRepresentable {
+    var farbe: UIColor = .white
+
     func makeUIView(context: Context) -> GCKUICastButton {
         let knopf = GCKUICastButton(frame: CGRect(x: 0, y: 0, width: 24, height: 24))
-        knopf.tintColor = .white
+        knopf.tintColor = farbe
         return knopf
     }
 
-    func updateUIView(_ knopf: GCKUICastButton, context: Context) {}
+    func updateUIView(_ knopf: GCKUICastButton, context: Context) { knopf.tintColor = farbe }
 }
 
 /// Die Fernbedienung, solange ein Titel auf dem Chromecast läuft: was, wo,

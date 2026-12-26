@@ -84,6 +84,7 @@ WERT_AUFRUFE = {"String", "AttributedString", "LocalizedStringResource"}
 # nehmen (Name → Argument-Label oder None fürs erste).
 EIGENE = {
     "Leer": None, "Hinweiszeile": None, "Leerzustand": None,
+    "KartenLink": None, "KleineReihe": "titel",
 }
 
 # Wo ein Literal nie ein sichtbarer Text ist.

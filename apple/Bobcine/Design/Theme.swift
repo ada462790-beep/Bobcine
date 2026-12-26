@@ -73,11 +73,43 @@ public enum Theme {
 
     // MARK: - Masse
 
-    public static let posterWidth: CGFloat = 164
+    /// Ein Poster im Raster. Auf einem schmalen iPhone (375 Punkte und
+    /// weniger) so viel kleiner, dass zwei nebeneinander passen — mit 164
+    /// stand dort nur eine Karte je Zeile.
+    public static let posterWidth: CGFloat = {
+        #if os(iOS)
+        return MainActor.assumeIsolated {
+            let schmal = min(UIScreen.main.bounds.width, UIScreen.main.bounds.height)
+            // Zwei Karten, dazwischen 18, links und rechts 20.
+            return min(164, ((schmal - 58) / 2).rounded(.down))
+        }
+        #else
+        return 164
+        #endif
+    }()
     public static let posterRatio: CGFloat = 2.0 / 3.0
     public static let wideWidth: CGFloat = 300
     public static let corner: CGFloat = 12
-    public static let railSpacing: CGFloat = 18
+    /// Der Abstand der Karten einer Reihe. Am Handy enger — dort zählt jeder
+    /// Punkt.
+    public static let railSpacing: CGFloat = {
+        #if os(iOS)
+        return 12
+        #else
+        return 18
+        #endif
+    }()
+
+    /// Wie breit ein Poster in einer Reihe ist — am iPhone einen Tick
+    /// schmaler als im Raster (`posterWidth`): Dort passen so gut zweieinhalb
+    /// Karten nebeneinander, und man sieht, dass es weitergeht.
+    @MainActor public static var railWidth: CGFloat {
+        #if os(iOS)
+        return UIDevice.current.userInterfaceIdiom == .phone ? 136 : 150
+        #else
+        return posterWidth
+        #endif
+    }
 
     // MARK: - Profilbilder
 
@@ -345,6 +377,21 @@ public struct QuietButtonStyle: ButtonStyle {
     }
 }
 
+private struct SeitenrandSchluessel: EnvironmentKey {
+    static let defaultValue = EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20)
+}
+
+extension EnvironmentValues {
+    /// Wie weit Überschriften und die erste Karte einer Reihe vom Rand
+    /// stehen. Die Startseite läuft bis an den Bildschirmrand: Im
+    /// Querformat kommt am iPhone der Platz neben der Kamera dazu, am iPad
+    /// links die Seitenleiste.
+    var seitenrand: EdgeInsets {
+        get { self[SeitenrandSchluessel.self] }
+        set { self[SeitenrandSchluessel.self] = newValue }
+    }
+}
+
 extension View {
     /// Der dunkle Verlauf über einem Bild, damit Text darauf lesbar bleibt.
     public func scrim(_ strength: Double = 0.85) -> some View {
@@ -358,6 +405,49 @@ extension View {
                 startPoint: .bottom, endPoint: .top)
         )
     }
+}
+
+/// Ein Schleier oben auf einem Bild, das bis unter die Statusleiste läuft:
+/// dunkel in „Dunkel", hell in „Hell" — Uhr und Symbole haben dort dieselbe
+/// Farbe wie überall und bleiben auch auf einem Bild lesbar.
+private struct ObenSchleier: ViewModifier {
+    @Environment(\.colorScheme) private var schema
+
+    func body(content: Content) -> some View {
+        let farbe: Color = schema == .dark ? .black : .white
+        let kraft = schema == .dark ? 0.55 : 0.8
+        content.overlay(alignment: .top) {
+            // Vier Stufen, damit unten keine Kante zu sehen ist.
+            LinearGradient(stops: [
+                .init(color: farbe.opacity(kraft), location: 0),
+                .init(color: farbe.opacity(kraft * 0.7), location: 0.4),
+                .init(color: farbe.opacity(kraft * 0.2), location: 0.75),
+                .init(color: farbe.opacity(0), location: 1),
+            ], startPoint: .top, endPoint: .bottom)
+                .frame(height: 170)
+                .allowsHitTesting(false)
+        }
+    }
+}
+
+extension View {
+    /// Unter der Navigationsleiste ein klarer Grund: In iOS 26 läuft der
+    /// Inhalt sonst durchsichtig darunter, und der kleine Titel stand mitten
+    /// auf einem Poster. Davor hat die Leiste ihn ohnehin.
+    @ViewBuilder
+    func leisteMitKante() -> some View {
+        #if compiler(>=6.2) && !os(tvOS)
+        if #available(iOS 26.0, macOS 26.0, *) {
+            scrollEdgeEffectStyle(.hard, for: .top)
+        } else {
+            self
+        }
+        #else
+        self
+        #endif
+    }
+
+    func obenSchleier() -> some View { modifier(ObenSchleier()) }
 }
 
 // MARK: - Schrift

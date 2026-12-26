@@ -96,17 +96,28 @@ Dieselben Funktionen wie im Browser, auf jedem Gerät so, wie es dort
 üblich ist:
 
 - **Navigation:** auf dem iPhone unten fünf Reiter — Startseite, Filme,
-  Serien, Suche, Ich; unter „Ich" Merkliste und Gesehen, Favoriten,
-  Listen, Filmreihen, Neuigkeiten (der Zähler hängt am Reiter), Wünsche,
-  Downloads, Profil schützen und die Einstellungen. Auf iPad und Mac alles
-  in der Seitenleiste links (am Mac dazu die Verwaltung). Auf dem Apple TV
-  oben sechs Punkte — Startseite, Filme, Serien, Merkliste, Suche und der
-  eigene Name, darunter der Rest.
+  Serien, Suchen, Ich. Die Startseite hat keine Titelleiste: Das grosse Bild
+  läuft bis unter die Statusleiste, darüber stehen nur das Zeichen,
+  Chromecast (wenn eingeschaltet), Downloads und Neuigkeiten. Unter „Ich"
+  der Reihe nach: Neuigkeiten, Downloads und Wünsche, die Reihen
+  Weiterschauen, Merkliste, Favoriten und Zuletzt gesehen, dann Filmreihen
+  und Listen, die kleine Verwaltung, Einstellungen und Server. Auf iPad und Mac
+  alles in der Seitenleiste links (am Mac dazu die Verwaltung). Auf dem
+  Apple TV oben sechs Punkte — Startseite, Filme, Serien, Merkliste, Suche
+  und der eigene Name, darunter der Rest.
+- **Suchen:** solange nichts im Feld steht, „Zuletzt gesucht" und
+  „Empfohlen". Der Verlauf bleibt auf dem Gerät, je Profil und Server, und
+  verschwindet beim Abmelden (`Suchverlauf` in BobcineKit).
+- **Wünsche:** je Titel eine Zeile, erst die eigenen, dann die der anderen;
+  die Regeln zum Zusammenfassen stehen in `Wunschgruppen` (BobcineKit) und
+  gelten in allen Apps und im Browser.
 - **Mac:** der Player läuft in einem eigenen Fenster (Vollbild mit ⌃⌘F);
   ⌘F springt zur Suche, die Leertaste spielt und hält an, ⌘, öffnet die
   Einstellungen.
-- **Downloads** (iPhone, iPad, Mac): auf der Titelseite, wenn der Server
-  es für das Profil erlaubt; geladen wird im Hintergrund. Offline gespielt
+- **Downloads** (iPhone, iPad, Mac): auf jeder Titelseite, neben jeder
+  Folge und für eine ganze Staffel. Darf das Profil nicht laden, ist der
+  Knopf blass und sagt warum; geladen wird im Hintergrund. Antwortet der
+  Server beim Start nicht, führt ein Knopf direkt zu den Downloads. Offline gespielt
   merkt sich die App die Stelle und reicht sie nach, sobald der Server
   wieder erreichbar ist.
 - **Filme und Serien:** die Genres des Servers als Filter, das Raster lädt
@@ -182,9 +193,11 @@ Der Mac baut ohne SDK, das Apple TV auch.
 
 ## Verwaltung
 
-Die Verwaltung gehört an den Schreibtisch: es gibt sie nur in der Mac-App
-(und im Browser am Computer). iPhone, iPad und Apple TV sind zum Schauen da
-— dort gibt es keine Verwaltungsaktionen, auch nicht für den Besitzer
+Die ganze Verwaltung gehört an den Schreibtisch: es gibt sie nur in der
+Mac-App (und im Browser am Computer). Am iPhone gibt es für Besitzer und
+Mitverwalter eine kleine (`HandyVerwaltung.swift`): Zustand, Update,
+Mediathek prüfen, Protokoll und Wünsche, immer mit Code. iPad und Apple TV
+sind zum Schauen da — dort gibt es keine Verwaltungsaktionen, auch nicht für den Besitzer
 (kein „Diese Fassung als Standard", kein Vorspann-Markieren, keine fremden
 Wünsche). Was der eigenen Person gehört — eigene Wünsche, Geräte, eigene
 Wiedergaben, Profil schützen — bleibt überall.

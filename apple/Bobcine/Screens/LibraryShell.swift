@@ -27,6 +27,15 @@ struct LibraryShell: View {
     /// Kontextmenü, `titelMenue`). Titelseiten haben ihren eigenen.
     @State private var abspielstart: Abspielstart?
 
+    #if os(iOS)
+    @Environment(\.scenePhase) private var phase
+    /// Seit wann die App im Hintergrund liegt.
+    @State private var hintergrundSeit: Date?
+    /// Danach ist die Verwaltung wieder zu — wer das Handy später in die Hand
+    /// bekommt, braucht den Code.
+    private static let verwaltungZuNach: TimeInterval = 3 * 60
+    #endif
+
     enum Tab: Hashable, CaseIterable {
         case home, movies, series, search, watchlist, favorites, collections, playlists, news, wishes
         case downloads, ich, verwaltung
@@ -147,6 +156,18 @@ struct LibraryShell: View {
         .onChange(of: abspielstart == nil) { _, zu in
             if zu { session.standGeaendert() }
         }
+        #if os(iOS)
+        .onChange(of: phase) { _, neu in
+            if neu == .background {
+                hintergrundSeit = Date()
+            } else if neu == .active {
+                if let seit = hintergrundSeit, Date().timeIntervalSince(seit) > Self.verwaltungZuNach {
+                    Task { await session.adminVergessen() }
+                }
+                hintergrundSeit = nil
+            }
+        }
+        #endif
         #endif
     }
 
@@ -271,181 +292,6 @@ struct LibraryShell: View {
     }
 }
 
-// MARK: - Startseite
-
-struct HomeView: View {
-    /// So viele Filmreihen zeigt die Startseite — wie im Browser.
-    static let reihenAnzahl = 12
-    @Environment(Session.self) private var session
-    @State private var rows: [HomeRow] = []
-    @State private var reihen: [Reihe] = []
-    @State private var loading = true
-    @State private var error: String?
-    /// Der Vorschlag oben (Startseite.vorschlag); nil: wie bisher der erste
-    /// Titel der ersten Reihe.
-    @State private var vorschlag: Startvorschlag?
-    /// Der Hinweis unten nach „Aus „Weiterschauen“ entfernen" — mit
-    /// „Rückgängig", wie der Toast im Browser.
-    @State private var hinweis: WeiterHinweis?
-    /// Kinderprofile: ist die Bildschirmzeit für heute aufgebraucht, steht
-    /// oben ein Band — wie im Browser (bzBand).
-    @State private var bildschirmzeit: Bildschirmzeit?
-
-    var body: some View {
-        // Gesucht wird unter „Suchen" — ein Feld, nicht eins je Seite.
-        ScrollView {
-            LazyVStack(alignment: .leading, spacing: 30) {
-                if let bz = bildschirmzeit, bz.aktiv, bz.erlaubt != true {
-                    Label(bz.hauptzeile, systemImage: "moon")
-                        .font(.body)
-                        .padding(.horizontal, 16).padding(.vertical, 12)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Theme.fill))
-                        .padding(.horizontal, 20)
-                        .padding(.top, 12)
-                }
-                if let vorschlag {
-                    HeroBanner(item: vorschlag.item, quelle: vorschlag.quelle)
-                } else if let first = rows.first?.items.first {
-                    HeroBanner(item: first)
-                }
-                // Wie im Browser: die erste Reihe des Servers, dann die
-                // Filmreihen, dann der Rest („Für dich" bleibt unter
-                // Weiterschauen).
-                ForEach(rows.prefix(Startseite.vorDenFilmreihen(rows))) { row in
-                    Rail(title: row.title, items: row.items, wide: row.isWide,
-                         ausWeiterschauen: ausWeiterschauen(row))
-                }
-                if !reihen.isEmpty {
-                    ReihenRail(reihen: Array(reihen.prefix(12)))
-                }
-                ForEach(rows.dropFirst(Startseite.vorDenFilmreihen(rows))) { row in
-                    Rail(title: row.title, items: row.items, wide: row.isWide,
-                         ausWeiterschauen: ausWeiterschauen(row))
-                }
-            }
-            .padding(.bottom, 40)
-        }
-        .overlay {
-            if !loading, error == nil, rows.isEmpty {
-                ContentUnavailableView("Noch nichts da", systemImage: "film.stack",
-                    description: Text(leerText))
-            } else if rows.isEmpty {
-                Loading(loading: loading, error: error, retry: load)
-            }
-        }
-        .overlay(alignment: .bottom) {
-            if let hinweis {
-                WeiterHinweisLeiste(hinweis: hinweis) { id in
-                    Task { await zurueckholen(id) }
-                }
-                .padding(.horizontal, 20).padding(.bottom, 16)
-                .transition(.move(edge: .bottom).combined(with: .opacity))
-            }
-        }
-        .animation(.easeOut(duration: 0.25), value: hinweis?.id)
-        // Der Hinweis geht nach ein paar Sekunden von selbst.
-        .task(id: hinweis?.id) {
-            guard hinweis != nil else { return }
-            try? await Task.sleep(for: .seconds(6))
-            if Task.isCancelled { return }
-            hinweis = nil
-        }
-        .navigationTitle(String(localized: "Startseite", bundle: .bobcine, locale: .bobcine))
-        #if !os(macOS)
-        .navigationBarTitleDisplayMode(.inline)
-        #endif
-        .task { await load() }
-        .refreshable { await load() }
-        // „Weiterschauen", Haken und Merkliste nach jeder Änderung sofort
-        // stimmen lassen — auch wenn die Startseite gerade nicht vorn ist.
-        .onChange(of: session.standAenderung) { Task { await load() } }
-    }
-
-    /// Was ein Admin tun kann, hängt vom Gerät ab: am Mac gibt es die
-    /// Verwaltung, auf iPhone und iPad nicht.
-    private var leerText: LocalizedStringKey {
-        if session.verwaltungHier {
-            return "Lege unter „Verwaltung“ eine Bibliothek an und zeige Bobcine, wo deine Filme liegen."
-        }
-        if session.isAdmin {
-            return "Lege in der Mac-App oder im Browser eine Bibliothek an und zeige Bobcine, wo deine Filme liegen."
-        }
-        // Kinderprofil: Es gibt Filme, nur ist noch keiner für dieses Alter
-        // freigegeben — „Noch nichts da" stimmte dann nicht (wie im Browser).
-        if session.me?.account.isKid == true {
-            return "Für dein Profil ist noch nichts freigegeben. Frag jemanden, der Bobcine verwaltet."
-        }
-        return "Sobald der Besitzer Filme hinzufügt, erscheinen sie hier."
-    }
-
-    /// Nur die Reihe „Weiterschauen" bekommt im Kontextmenü „Aus
-    /// „Weiterschauen“ entfernen" — im Browser das × an der Karte.
-    private func ausWeiterschauen(_ row: HomeRow) -> (@MainActor (Item) -> Void)? {
-        guard row.key == "resume" else { return nil }
-        return { item in Task { await ausblenden(item) } }
-    }
-
-    private func load() async {
-        error = nil
-        // Alle Reihen so, wie der Server sie schickt — keine fest
-        // verdrahteten Schlüssel. Neue Reihen erscheinen ohne neue App.
-        // Startseite und Filmreihen gleichzeitig. Die Reihe „Filmreihen"
-        // braucht nur zwölf Reihen mit mindestens zwei Filmen (?limit=12) —
-        // die Seite „Filmreihen" zeigt alle.
-        let client = session.client
-        async let filmreihen = try? client.collections(limit: Self.reihenAnzahl)
-        do {
-            rows = Startseite.aufbereitet(try await client.home().rows)
-            // Der Vorschlag bleibt, solange er passt — auch über Neuladen
-            // hinweg, bis die App neu startet (Session.startVorschlag).
-            vorschlag = Startseite.vorschlag(rows, bisher: session.startVorschlag)
-            if let vorschlag { session.startVorschlag = vorschlag.item.id }
-        }
-        catch {
-            if APIClient.istAbbruch(error) { return }
-            self.error = Session.text(error)
-        }
-        reihen = await filmreihen ?? []
-        loading = false
-        bildschirmzeit = await BildschirmzeitAbschnitt.laden(session)
-        // Den Zähler der Neuigkeiten nebenbei auffrischen, wie im Browser —
-        // sonst bliebe der Punkt bis zur nächsten Anmeldung alt.
-        await session.refreshMe()
-    }
-
-    /// Einen Titel aus „Weiterschauen" nehmen. Bei einer Folge geht die
-    /// Kennung der Folge an den Server; er nimmt die ganze Serie heraus.
-    /// Stand und Haken bleiben.
-    private func ausblenden(_ item: Item) async {
-        do {
-            try await session.client.weiterschauenAusblenden(item.id)
-        } catch {
-            if APIClient.istAbbruch(error) { return }
-            hinweis = WeiterHinweis(text: Session.text(error), rueckgaengig: nil)
-            return
-        }
-        let name = item.kind == "episode" ? (item.seriesTitle ?? item.title) : item.title
-        hinweis = WeiterHinweis(
-            text: String(localized: "„\(name)“ aus „Weiterschauen“ entfernt", bundle: .bobcine, locale: .bobcine),
-            rueckgaengig: item.id)
-        // Das grosse Bild oben kann genau diesen Titel zeigen: neu laden.
-        await load()
-    }
-
-    private func zurueckholen(_ id: String) async {
-        hinweis = nil
-        do {
-            try await session.client.weiterschauenAusblenden(id, ausblenden: false)
-        } catch {
-            if APIClient.istAbbruch(error) { return }
-            hinweis = WeiterHinweis(text: Session.text(error), rueckgaengig: nil)
-            return
-        }
-        await load()
-    }
-}
-
 /// Was nach dem Ausblenden unten steht: der Text und, wenn es geklappt
 /// hat, die Kennung zum Zurückholen.
 struct WeiterHinweis: Identifiable {
@@ -478,203 +324,6 @@ struct WeiterHinweisLeiste: View {
     }
 }
 
-/// Das grosse Bild oben. Mit `quelle` ist es der Vorschlag
-/// (Startseite.vorschlag): darüber klein die Reihe, aus der er kommt, der
-/// Schriftzug des Titels, wenn es einen gibt, und die Knöpfe „Ansehen" und
-/// „Mehr Infos" — wie im Browser. Ohne `quelle` wie bisher der erste Titel
-/// der ersten Reihe, als Ganzes ein Link zur Titelseite. Auf dem Mac
-/// läuft nach einer Sekunde Zeiger darüber stumm ein Schnipsel aus dem
-/// Film, wie im Browser; auf iPhone und iPad nicht — dort wäre es Akku
-/// und Datenvolumen für nichts.
-struct HeroBanner: View {
-    @Environment(Session.self) private var session
-    @Environment(\.abspielen) private var abspielen
-    let item: Item
-    var quelle: String? = nil
-    @State private var url: URL?
-    @State private var logo: URL?
-    @State private var vorschau: URL?
-    @State private var zeigerDrauf = false
-    @Environment(\.dynamicTypeSize) private var schrift
-
-    /// Die grössten Schriften der Bedienungshilfen: Über dem Bild (am
-    /// iPhone gut 200 Punkte hoch) hätten Titel und Knöpfe keinen Platz —
-    /// „Ansehen" stand als „Anse…" da. Dann steht alles unter dem Bild,
-    /// die Knöpfe untereinander.
-    private var gross: Bool { schrift.isAccessibilitySize }
-
-    var body: some View {
-        Group {
-            if let quelle {
-                if gross {
-                    VStack(alignment: .leading, spacing: 0) {
-                        NavigationLink { DetailView(itemId: item.id) } label: { bild }
-                            .buttonStyle(.plain)
-                        vorschlagInhalt(quelle)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .background(Color.black)
-                    }
-                } else {
-                    mitKnoepfen(quelle)
-                }
-            } else {
-                ganzAlsLink
-            }
-        }
-        .titelMenue(item)
-        #if os(macOS)
-        .onHover { zeigerDrauf = $0 }
-        .task(id: zeigerDrauf) {
-            guard zeigerDrauf else { vorschau = nil; return }
-            try? await Task.sleep(for: .seconds(1))
-            if Task.isCancelled { return }
-            vorschau = await session.client.vorschauURL(itemId: item.id)
-        }
-        #endif
-        // Je Titel: der Vorschlag kann nach dem Neuladen ein anderer sein.
-        .task(id: item.id) {
-            vorschau = nil
-            url = await session.client.artworkURL(for: item, wide: true, breite: Bildbreite.kopf)
-            if quelle != nil {
-                logo = await session.client.logoURL(for: item)
-            } else {
-                logo = nil
-            }
-        }
-    }
-
-    private var bild: some View {
-        Artwork(url: url, title: "", corner: 0)
-            .aspectRatio(16.0 / 9.0, contentMode: .fill)
-            .frame(maxWidth: .infinity)
-            .frame(maxHeight: 420)
-            .overlay { if let vorschau { StummeVorschau(url: vorschau) } }
-            .clipped()
-            .scrim()
-    }
-
-    /// Wie bisher: das ganze Bild führt zur Titelseite.
-    private var ganzAlsLink: some View {
-        // Bei einer Folge die Serie — wie im Browser.
-        NavigationLink { DetailView(itemId: Weiterschauen.titelseite(item)) } label: {
-            if gross {
-                VStack(alignment: .leading, spacing: 0) {
-                    bild
-                    linkInhalt
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(Color.black)
-                }
-            } else {
-                bild.overlay(alignment: .bottomLeading) { linkInhalt }
-            }
-        }
-        .buttonStyle(.plain)
-    }
-
-    private var linkInhalt: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            titelText
-            angaben
-            ansehenLabel.padding(.top, 6)
-        }
-        // Über dem Bild ist es immer dunkel — auch wenn die App hell
-        // eingestellt ist (und darunter steht es auf Schwarz). Darum fest weiss.
-        .foregroundStyle(.white)
-        .padding(gross ? 20 : 24)
-    }
-
-    /// Der Vorschlag: das Bild führt zur Titelseite, darüber zwei Knöpfe.
-    /// Die Schrift lässt Tipps zum Bild durch.
-    private func mitKnoepfen(_ quelle: String) -> some View {
-        NavigationLink { DetailView(itemId: item.id) } label: { bild }
-            .buttonStyle(.plain)
-            .overlay(alignment: .bottomLeading) { vorschlagInhalt(quelle) }
-    }
-
-    /// Reihe, Titel, Angaben und die zwei Knöpfe des Vorschlags — über dem
-    /// Bild oder, bei den grössten Schriften, darunter.
-    private func vorschlagInhalt(_ quelle: String) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            VStack(alignment: .leading, spacing: 8) {
-                Text(quelle)
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(.white.opacity(0.85))
-                if let logo {
-                    TitelLogo(url: logo, titel: item.title, maxBreite: 360, maxHoehe: 110) { titelText }
-                } else {
-                    titelText
-                }
-                angaben
-            }
-            .allowsHitTesting(false)
-            knoepfeLayout {
-                if let abspielen {
-                    Button { abspielen(Abspielstart(item: item)) } label: { ansehenLabel }
-                        .buttonStyle(.plain)
-                }
-                NavigationLink { DetailView(itemId: item.id) } label: {
-                    Text("Mehr Infos")
-                        .font(.subheadline.weight(.semibold))
-                        .fixedSize(horizontal: false, vertical: true)
-                        .padding(.horizontal, 18).padding(.vertical, 9)
-                        .background(Capsule().fill(.white.opacity(0.22)))
-                }
-                .buttonStyle(.plain)
-            }
-            .padding(.top, 6)
-        }
-        .foregroundStyle(.white)
-        .padding(gross ? 20 : 24)
-    }
-
-    /// Die Knöpfe nebeneinander — bei den grössten Schriften untereinander.
-    private var knoepfeLayout: AnyLayout {
-        gross ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10))
-              : AnyLayout(HStackLayout(spacing: 12))
-    }
-
-    private var titelText: some View {
-        Text(Weiterschauen.oben(item))
-            .font(.largeTitle.weight(.bold))
-            .lineLimit(gross ? 4 : 2)
-            .minimumScaleFactor(0.7)
-            .fixedSize(horizontal: false, vertical: gross)
-    }
-
-    @ViewBuilder
-    private var angaben: some View {
-        Text(heroZeile)
-            .font(.subheadline).foregroundStyle(.white.opacity(0.72))
-            .fixedSize(horizontal: false, vertical: true)
-        // Die Inhaltsangabe nur bei gewöhnlichen Schriften: Bei den
-        // grössten wäre sie zwei Zeilen mit drei Wörtern.
-        if !gross, let overview = item.overview, !overview.isEmpty {
-            Text(overview)
-                .font(.callout).foregroundStyle(.white.opacity(0.72))
-                .lineLimit(2).frame(maxWidth: 520, alignment: .leading)
-        }
-    }
-
-    private var ansehenLabel: some View {
-        Label("Ansehen", systemImage: "play.fill")
-            .font(.subheadline.weight(.semibold))
-            // Nie „Anse…": lieber umbrechen (oder darunter, siehe gross).
-            .fixedSize(horizontal: !gross, vertical: true)
-            .foregroundStyle(.black)
-            .padding(.horizontal, 18).padding(.vertical, 9)
-            .background(Capsule().fill(.white))
-    }
-
-    /// „2019 · 1 Std. 58 Min. · Drama · Mystery · ★ 7,8" — wie im Browser;
-    /// bei einer Folge „S1 F6 · Folgentitel".
-    private var heroZeile: String {
-        if item.kind == "episode" { return Weiterschauen.folgenName(item) }
-        var teile = [item.subtitleLine]
-        if let note = Wertungen.kurz(item) { teile.append(note) }
-        return teile.filter { !$0.isEmpty }.joined(separator: " · ")
-    }
-}
-
 /// Eine waagerechte Reihe. `hier` hebt einen Titel hervor — auf der
 /// Titelseite eines Films den Film selbst in seiner Reihe.
 struct Rail: View {
@@ -684,10 +333,12 @@ struct Rail: View {
     var hier: String? = nil
     /// Nur in „Weiterschauen": nimmt einen Titel aus der Reihe.
     var ausWeiterschauen: (@MainActor (Item) -> Void)? = nil
+    @Environment(\.seitenrand) private var rand
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text(title).font(.title3.weight(.semibold)).padding(.horizontal, 20)
+        VStack(alignment: .leading, spacing: 10) {
+            Text(title).font(.title3.weight(.semibold)).padding(rand)
+                .accessibilityAddTraits(.isHeader)
             RailInhalt(items: items, wide: wide, hier: hier, ausWeiterschauen: ausWeiterschauen)
         }
     }
@@ -702,6 +353,7 @@ struct RailInhalt: View {
     /// Nur in „Weiterschauen": nimmt einen Titel aus der Reihe — im
     /// Kontextmenü der Karte (langer Druck, am Mac Rechtsklick).
     var ausWeiterschauen: (@MainActor (Item) -> Void)? = nil
+    @Environment(\.seitenrand) private var rand
 
     var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
@@ -710,7 +362,7 @@ struct RailInhalt: View {
                     karte(item)
                 }
             }
-            .padding(.horizontal, 20)
+            .padding(rand)
         }
     }
 
@@ -719,10 +371,10 @@ struct RailInhalt: View {
     @ViewBuilder
     private func karte(_ item: Item) -> some View {
         if wide {
-            WeiterKarte(item: item, entfernen: entfernen(item))
+            WeiterKarte(item: item, entfernen: entfernen(item), posterBreite: Theme.railWidth)
         } else {
             NavigationLink { DetailView(itemId: item.id) } label: {
-                PosterCard(item: item, hier: item.id == hier)
+                PosterCard(item: item, hier: item.id == hier, posterBreite: Theme.railWidth, inReihe: true)
             }
             .buttonStyle(.plain)
             .titelMenue(item, ausWeiterschauen: entfernen(item))
@@ -752,19 +404,27 @@ struct WeiterKarte: View {
     /// Breit, mit dem Standbild der Folge — für Folgen in der Suche, wo man
     /// die Folge sucht, nicht die Serie (wie im Browser: wideCard).
     var breit = false
+    /// In einer Reihe etwas schmaler als im Raster.
+    var posterBreite: CGFloat = Theme.posterWidth
+    /// Ganz klein, wie unter „Ich": ohne Info-Symbol, mit kürzerem Text —
+    /// zur Titelseite geht es dort über „Alle".
+    var klein = false
+    /// Abgespielt oder geöffnet — für „Zuletzt gesucht".
+    var geoeffnet: (() -> Void)? = nil
     @State private var url: URL?
 
     private var oben: String { Weiterschauen.oben(item) }
     private var unten: String { Weiterschauen.unten(item) }
-    private var breite: CGFloat { breit ? Theme.wideWidth : Theme.posterWidth }
-    private var hoehe: CGFloat { breit ? Theme.wideWidth * 9 / 16 : Theme.posterWidth / Theme.posterRatio }
+    private var breite: CGFloat { breit ? Theme.wideWidth : posterBreite }
+    private var hoehe: CGFloat { breit ? Theme.wideWidth * 9 / 16 : posterBreite / Theme.posterRatio }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 9) {
+        VStack(alignment: .leading, spacing: 3) {
             bild
-                .overlay(alignment: .topTrailing) { infoKnopf }
-            Text(oben).font(.subheadline).lineLimit(2, reservesSpace: true)
-            Text(unten).font(.caption).foregroundStyle(Theme.label2).lineLimit(2)
+                .overlay(alignment: .topTrailing) { if !klein { infoKnopf } }
+                .padding(.bottom, 5)
+            Text(oben).font(.subheadline.weight(.medium)).lineLimit(1)
+            Text(unten).font(.caption).foregroundStyle(Theme.label2).lineLimit(klein ? 1 : 2)
         }
         .frame(width: breite, alignment: .leading)
         .titelMenue(item, ausWeiterschauen: entfernen)
@@ -785,6 +445,7 @@ struct WeiterKarte: View {
     private var bild: some View {
         if let abspielen {
             Button {
+                geoeffnet?()
                 abspielen(Abspielstart(item: item))
             } label: {
                 posterInhalt
@@ -803,9 +464,9 @@ struct WeiterKarte: View {
             .clipShape(RoundedRectangle(cornerRadius: Theme.corner, style: .continuous))
             .overlay {
                 Image(systemName: "play.fill")
-                    .font(.title2.weight(.semibold))
+                    .font(.title3.weight(.semibold))
                     .foregroundStyle(.white)
-                    .frame(width: 52, height: 52)
+                    .frame(width: klein ? 36 : 46, height: klein ? 36 : 46)
                     .background(Circle().fill(.black.opacity(0.45)))
             }
             .overlay(alignment: .bottom) {
@@ -815,7 +476,9 @@ struct WeiterKarte: View {
     }
 
     private var infoKnopf: some View {
-        NavigationLink { DetailView(itemId: Weiterschauen.titelseite(item)) } label: {
+        NavigationLink {
+            DetailView(itemId: Weiterschauen.titelseite(item)).onAppear { geoeffnet?() }
+        } label: {
             Image(systemName: "info.circle")
                 .font(.body.weight(.semibold))
                 .foregroundStyle(.white)
@@ -834,30 +497,33 @@ struct WeiterKarte: View {
 /// allen Reihen.
 struct ReihenRail: View {
     let reihen: [Reihe]
+    @Environment(\.seitenrand) private var rand
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: 10) {
             NavigationLink { CollectionsView() } label: {
                 HStack(spacing: 6) {
                     Text("Filmreihen").font(.title3.weight(.semibold))
                     Image(systemName: "chevron.right").font(.subheadline.weight(.bold))
                         .foregroundStyle(Theme.label2)
                 }
+                .accessibilityElement(children: .combine)
+                .accessibilityAddTraits(.isHeader)
             }
             .buttonStyle(.plain)
-            .padding(.horizontal, 20)
+            .padding(rand)
             ScrollView(.horizontal, showsIndicators: false) {
                 LazyHStack(alignment: .top, spacing: Theme.railSpacing) {
                     ForEach(reihen) { reihe in
                         NavigationLink {
                             CollectionView(reiheId: reihe.id, name: reihe.name)
                         } label: {
-                            CollectionCard(reihe: reihe)
+                            CollectionCard(reihe: reihe, breite: Theme.railWidth, inReihe: true)
                         }
                         .buttonStyle(.plain)
                     }
                 }
-                .padding(.horizontal, 20)
+                .padding(rand)
             }
         }
     }
@@ -871,6 +537,12 @@ struct PosterCard: View {
     var wide = false
     /// Der Titel, auf dessen Seite man gerade ist — hervorgehoben.
     var hier = false
+    /// In einer Reihe etwas schmaler als im Raster, und mit einer Zeile für
+    /// den Titel statt zwei.
+    var posterBreite: CGFloat = Theme.posterWidth
+    var inReihe = false
+    /// Ganz klein, wie unter „Ich": ohne die Zeile mit Jahr und Wertung.
+    var nurTitel = false
     @State private var url: URL?
     @State private var vorschau: URL?
     @State private var zeigerDrauf = false
@@ -881,11 +553,11 @@ struct PosterCard: View {
     /// Rahmen sanft näher. Der Rahmen selbst wächst nicht.
     private var gehoben: Bool { zeigerDrauf && !wenigBewegung }
 
-    private var width: CGFloat { wide ? Theme.wideWidth : Theme.posterWidth }
-    private var height: CGFloat { wide ? Theme.wideWidth * 9 / 16 : Theme.posterWidth / Theme.posterRatio }
+    private var width: CGFloat { wide ? Theme.wideWidth : posterBreite }
+    private var height: CGFloat { wide ? Theme.wideWidth * 9 / 16 : posterBreite / Theme.posterRatio }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 9) {
+        VStack(alignment: .leading, spacing: 3) {
             Artwork(url: url, title: item.title)
                 .scaleEffect(gehoben ? 1.06 : 1)
                 .brightness(gehoben ? 0.04 : 0)
@@ -897,7 +569,7 @@ struct PosterCard: View {
                             .clipShape(RoundedRectangle(cornerRadius: Theme.corner, style: .continuous))
                     }
                 }
-                .overlay(alignment: .top) { KartenAbzeichen(item: item) }
+                .overlay(alignment: .top) { if !nurTitel { KartenAbzeichen(item: item) } }
                 .overlay(alignment: .bottomTrailing) { if item.isSeen { SeenBadge() } }
                 .overlay(alignment: .bottom) {
                     // Bei Serien zählt der Balken die gesehenen Folgen.
@@ -923,11 +595,13 @@ struct PosterCard: View {
                     vorschau = await session.client.vorschauURL(itemId: item.id)
                 }
                 #endif
-            // Zwei Zeilen für den Titel, immer reserviert: „Der Herr der
-            // Ringe: Die Gefährten" passt sonst nicht, und die Karten einer
-            // Reihe stehen trotzdem auf gleicher Höhe.
-            Text(item.title).font(.subheadline).lineLimit(2, reservesSpace: true)
-            Text(subtitle).font(.caption).foregroundStyle(Theme.label2).lineLimit(1)
+                .padding(.bottom, 5)
+            // Oben bündig und ohne reservierte Zeile: Vorher blieb unter
+            // einem kurzen Titel ein Loch, bevor Jahr und Wertung kamen.
+            Text(item.title).font(.subheadline.weight(.medium)).lineLimit(inReihe ? 1 : 2)
+            if !nurTitel {
+                Text(subtitle).font(.caption).foregroundStyle(Theme.label2).lineLimit(1)
+            }
         }
         .frame(width: width, alignment: .leading)
         .accessibilityLabel(zugaenglich)
@@ -965,15 +639,19 @@ struct PosterRaster: View {
     let items: [Item]
     /// Wird für jede Karte gerufen, die erscheint — zum Nachladen.
     var erscheint: ((Item) -> Void)? = nil
+    /// Eine Titelseite wurde wirklich geöffnet — für „Zuletzt gesucht".
+    var geoeffnet: (() -> Void)? = nil
 
     private var columns: [GridItem] {
-        [GridItem(.adaptive(minimum: Theme.posterWidth, maximum: 220), spacing: 18)]
+        [GridItem(.adaptive(minimum: Theme.posterWidth, maximum: 220), spacing: 18, alignment: .top)]
     }
 
     var body: some View {
         LazyVGrid(columns: columns, spacing: 24) {
             ForEach(items) { item in
-                NavigationLink { DetailView(itemId: item.id) } label: { PosterCard(item: item) }
+                NavigationLink {
+                    DetailView(itemId: item.id).onAppear { geoeffnet?() }
+                } label: { PosterCard(item: item) }
                     .buttonStyle(.plain)
                     .titelMenue(item)
                     .onAppear { erscheint?(item) }
@@ -1142,7 +820,10 @@ struct BuchstabenLeiste: View {
 struct WatchlistView: View {
     @Environment(Session.self) private var session
     /// „merkliste" oder „gesehen" — wie die Reiter im Browser.
-    @State private var liste = "merkliste"
+    @State private var liste: String
+
+    init(start: String = "merkliste") { _liste = State(initialValue: start) }
+
     @State private var items: [Item] = []
     @State private var loading = true
     /// Ein Fehler ist nicht „noch nichts gemerkt" — er bekommt seine

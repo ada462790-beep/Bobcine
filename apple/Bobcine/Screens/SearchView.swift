@@ -25,6 +25,8 @@ struct SuchErgebnisse: View {
     let query: String
     /// „Meintest du …?" setzt die Eingabe neu.
     var neueSuche: ((String) -> Void)? = nil
+    /// Ein Treffer wurde geöffnet: Dann zählt die Eingabe als Suche.
+    var geoeffnet: (() -> Void)? = nil
 
     @State private var ergebnis: Suchergebnis?
     @State private var loading = false
@@ -43,17 +45,18 @@ struct SuchErgebnisse: View {
             // Browser). „Nichts gefunden" gilt nur für die aktuelle Eingabe.
             if let ergebnis, geladenFuer == query.trimmingCharacters(in: .whitespacesAndNewlines) || !ergebnis.leer {
                 if ergebnis.hatReihenOderSammlungen {
-                    ReihenUndSammlungenReihe(reihen: ergebnis.reihen ?? [], sammlungen: ergebnis.sammlungen ?? [])
+                    ReihenUndSammlungenReihe(reihen: ergebnis.reihen ?? [], sammlungen: ergebnis.sammlungen ?? [],
+                                             geoeffnet: geoeffnet)
                 }
                 if let personen = ergebnis.personen, !personen.isEmpty {
-                    PersonenReihe(personen: personen)
+                    PersonenReihe(personen: personen, geoeffnet: geoeffnet)
                 }
                 if let genres = ergebnis.genres, !genres.isEmpty {
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: 8) {
                             ForEach(genres, id: \.self) { genre in
                                 NavigationLink {
-                                    GenreView(kind: "movie", genre: genre)
+                                    GenreView(kind: "movie", genre: genre).onAppear { geoeffnet?() }
                                 } label: {
                                     Text(genre)
                                         .font(.subheadline.weight(.medium))
@@ -88,7 +91,7 @@ struct SuchErgebnisse: View {
                     Text(ergebnis.trefferzeile)
                         .font(.subheadline).foregroundStyle(Theme.label2)
                         .padding(.horizontal, 20)
-                    PosterRaster(items: ergebnis.items)
+                    PosterRaster(items: ergebnis.items, geoeffnet: geoeffnet)
                         .padding(.horizontal, 20)
                     folgenReihe(ergebnis.folgen ?? [])
                 } else if !(ergebnis.folgen ?? []).isEmpty {
@@ -133,7 +136,7 @@ struct SuchErgebnisse: View {
                 ScrollView(.horizontal, showsIndicators: false) {
                     LazyHStack(alignment: .top, spacing: Theme.railSpacing) {
                         ForEach(folgen) { folge in
-                            WeiterKarte(item: folge, breit: true)
+                            WeiterKarte(item: folge, breit: true, geoeffnet: geoeffnet)
                         }
                     }
                     .padding(.horizontal, 20)
@@ -200,6 +203,7 @@ struct SuchErgebnisse: View {
 /// Name, „3 Titel". Ein Tipp öffnet „alles mit …".
 struct PersonenReihe: View {
     let personen: [PersonTreffer]
+    var geoeffnet: (() -> Void)? = nil
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -207,7 +211,7 @@ struct PersonenReihe: View {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(alignment: .top, spacing: 16) {
                     ForEach(personen) { person in
-                        NavigationLink { PersonView(name: person.name) } label: {
+                        NavigationLink { PersonView(name: person.name).onAppear { geoeffnet?() } } label: {
                             VStack(spacing: 6) {
                                 PersonBild(person: person, size: 76)
                                 Text(person.name)
@@ -352,7 +356,7 @@ struct PersonView: View {
             if let fehler = wuensche.fehler {
                 Text(fehler).font(.footnote).foregroundStyle(Theme.label2)
             }
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: Theme.posterWidth, maximum: 220), spacing: 18)],
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: Theme.posterWidth, maximum: 220), spacing: 18, alignment: .top)],
                       alignment: .leading, spacing: 24) {
                 ForEach(gezeigt) { titel in
                     FilmografieKarte(titel: titel, wuensche: wuensche)
@@ -559,8 +563,8 @@ struct GenreView: View {
 
 // MARK: - Die Suche als eigener Reiter
 
-/// Der Reiter „Suchen": das Suchfeld, und solange nichts drinsteht, ein
-/// Hinweis, was alles geht.
+/// Der Reiter „Suchen": das Suchfeld, und solange nichts drinsteht, die
+/// letzten Suchen und Empfehlungen.
 /// Am Mac kommt man mit ⌘F hierher — dann soll man gleich tippen können.
 /// Das Feld lässt sich erst ab macOS 15 und iOS 18 in den Fokus setzen;
 /// davor bleibt es beim Wechsel zur Suche.
@@ -584,34 +588,98 @@ private struct SuchfeldFokus: ViewModifier {
 }
 
 struct SuchenView: View {
+    @Environment(Session.self) private var session
     @State private var search = ""
+    @State private var verlauf = Suchverlauf()
+    /// „Empfohlen" — aus den Reihen der Startseite.
+    @State private var empfohlen: [Item] = []
 
-    private var sucht: Bool { !search.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+    private var eingabe: String { search.trimmingCharacters(in: .whitespacesAndNewlines) }
+    private var sucht: Bool { !eingabe.isEmpty }
 
     var body: some View {
         ScrollView {
             if sucht {
-                SuchErgebnisse(query: search, neueSuche: { search = $0 })
+                SuchErgebnisse(query: search, neueSuche: { search = $0 }, geoeffnet: merken)
+                    .padding(.top, 8)
             } else {
-                // Wie im Browser: „Wonach suchst du?" mit Beispielen,
-                // darunter „Sitzung beitreten".
-                VStack(spacing: 18) {
-                    ContentUnavailableView {
-                        Label("Wonach suchst du?", systemImage: "magnifyingglass")
-                    } description: {
-                        Text("Titel, Schauspieler, Genre oder Jahr — auch „Komödie 2019“, „Filme mit Tom Hanks“ oder „Thriller 80er“.")
-                    }
-                    // Gemeinsam schauen: mit dem Code eines anderen Geräts (Zusammen.swift).
-                    ZusammenBeitretenKnopf()
-                }
-                .frame(maxWidth: .infinity)
-                .padding(.top, 40)
-                .padding(20)
+                leer
             }
         }
+        #if os(iOS)
+        .scrollDismissesKeyboard(.immediately)
+        #endif
         .searchable(text: $search, placement: suchfeldOrt, prompt: suchPlatzhalter)
+        // Die Eingabetaste (am iPhone „Suchen") zählt als Suche.
+        .onSubmit(of: .search) { merken() }
         .modifier(SuchfeldFokus())
         .navigationTitle(String(localized: "Suchen", bundle: .bobcine, locale: .bobcine))
+        .task(id: session.me?.account.id) {
+            verlaufLaden()
+            await empfehlungenLaden()
+        }
+    }
+
+    /// Solange nichts im Feld steht: was zuletzt gesucht wurde, Empfehlungen,
+    /// und „Sitzung beitreten".
+    private var leer: some View {
+        VStack(alignment: .leading, spacing: 30) {
+            if verlauf.leer {
+                // Noch nichts gesucht: was alles geht.
+                Text("Auch „Komödie 2019“, „Filme mit Tom Hanks“ oder „Thriller 80er“.")
+                    .font(.subheadline).foregroundStyle(Theme.label2)
+                    .fixedSize(horizontal: false, vertical: true)
+            } else {
+                ZuletztGesucht(verlauf: verlauf, suchen: { search = $0 }, entfernen: entfernen, leeren: leeren)
+            }
+            if !empfohlen.isEmpty {
+                EmpfohlenListe(items: empfohlen)
+            }
+            // Gemeinsam schauen: mit dem Code eines anderen Geräts (Zusammen.swift).
+            ZusammenBeitretenKnopf()
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 20)
+        .padding(.top, 14)
+        .padding(.bottom, 40)
+    }
+
+    // MARK: Verlauf
+
+    private var konto: (server: String, konto: String)? {
+        guard let server = session.aktiverServer?.id, let me = session.me else { return nil }
+        return (server, me.account.id)
+    }
+
+    private func verlaufLaden() {
+        guard let k = konto else { verlauf = Suchverlauf(); return }
+        verlauf = SuchverlaufSpeicher.laden(serverId: k.server, accountId: k.konto)
+    }
+
+    private func sichern() {
+        guard let k = konto else { return }
+        SuchverlaufSpeicher.sichern(verlauf, serverId: k.server, accountId: k.konto)
+    }
+
+    private func merken() {
+        guard sucht else { return }
+        verlauf.merken(eingabe)
+        sichern()
+    }
+
+    private func entfernen(_ text: String) {
+        withAnimation { verlauf.entfernen(text) }
+        sichern()
+    }
+
+    private func leeren() {
+        withAnimation { verlauf.leeren() }
+        sichern()
+    }
+
+    private func empfehlungenLaden() async {
+        guard let rows = try? await session.client.home().rows else { return }
+        empfohlen = Startseite.empfohlen(rows)
     }
 
     /// Auf iPhone und iPad steht das Feld fest oben, statt sich beim
@@ -622,5 +690,125 @@ struct SuchenView: View {
         #else
         .automatic
         #endif
+    }
+}
+
+/// „Zuletzt gesucht": ein Tipp sucht noch einmal, das × nimmt einen Eintrag
+/// weg, „Verlauf löschen" alle. Bleibt auf diesem Gerät (Suchverlauf.swift).
+private struct ZuletztGesucht: View {
+    let verlauf: Suchverlauf
+    let suchen: (String) -> Void
+    let entfernen: (String) -> Void
+    let leeren: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(alignment: .firstTextBaseline) {
+                Text("Zuletzt gesucht").font(.title3.weight(.semibold))
+                    .accessibilityAddTraits(.isHeader)
+                Spacer(minLength: 12)
+                Button(action: leeren) {
+                    Text("Verlauf löschen")
+                        .font(.subheadline)
+                        .foregroundStyle(Theme.label2)
+                        .frame(minHeight: 44)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
+            ForEach(verlauf.eintraege, id: \.self) { text in
+                zeile(text)
+                if text != verlauf.eintraege.last { Divider().overlay(Theme.hairline) }
+            }
+        }
+        .frame(maxWidth: 680)
+    }
+
+    private func zeile(_ text: String) -> some View {
+        HStack(spacing: 0) {
+            Button { suchen(text) } label: {
+                HStack(spacing: 14) {
+                    Image(systemName: "clock.arrow.circlepath")
+                        .foregroundStyle(Theme.label2)
+                        .accessibilityHidden(true)
+                    Text(verbatim: text).lineLimit(1)
+                    Spacer(minLength: 0)
+                }
+                .frame(minHeight: 46)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint("Noch einmal suchen")
+            Button { entfernen(text) } label: {
+                Image(systemName: "xmark")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(Theme.label2)
+                    .frame(width: 44, height: 46)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .padding(.trailing, -14)
+            .accessibilityLabel("\(text) aus dem Verlauf entfernen")
+        }
+    }
+}
+
+/// „Empfohlen": niedrige Zeilen mit Standbild und Titel — ein Tipp öffnet
+/// die Titelseite, das Dreieck spielt gleich ab. Auf breiten Bildschirmen
+/// zwei nebeneinander.
+private struct EmpfohlenListe: View {
+    let items: [Item]
+    private let spalten = [GridItem(.adaptive(minimum: 320), spacing: 24, alignment: .top)]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Empfohlen").font(.title3.weight(.semibold))
+                .accessibilityAddTraits(.isHeader)
+            LazyVGrid(columns: spalten, alignment: .leading, spacing: 10) {
+                ForEach(items) { EmpfohlenZeile(item: $0) }
+            }
+        }
+    }
+}
+
+private struct EmpfohlenZeile: View {
+    @Environment(Session.self) private var session
+    @Environment(\.abspielen) private var abspielen
+    let item: Item
+    @State private var url: URL?
+
+    var body: some View {
+        HStack(spacing: 4) {
+            NavigationLink { DetailView(itemId: item.id) } label: {
+                HStack(spacing: 14) {
+                    Artwork(url: url, title: "", corner: 8)
+                        .frame(width: 124, height: 70)
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(item.title).font(.callout.weight(.medium)).lineLimit(2)
+                        if let jahr = item.jahresText {
+                            Text(verbatim: jahr).font(.caption).foregroundStyle(Theme.label2)
+                        }
+                    }
+                    Spacer(minLength: 0)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .titelMenue(item)
+            if let abspielen {
+                Button { abspielen(Abspielstart(item: item)) } label: {
+                    Image(systemName: "play.circle")
+                        .font(.title2)
+                        .foregroundStyle(Theme.label)
+                        .frame(width: 44, height: 70)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("\(item.title) abspielen")
+            }
+        }
+        .task(id: item.id) {
+            url = await session.client.artworkURL(for: item, wide: true, breite: Bildbreite.stufe(372))
+        }
     }
 }

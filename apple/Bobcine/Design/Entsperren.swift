@@ -30,6 +30,7 @@ struct AdminUnlockView: View {
     @State private var code = ""
     @State private var fehler: String?
     @State private var laeuft = false
+    @FocusState private var tippt: Bool
 
     private var art: String { session.adminSperre ?? "password" }
 
@@ -49,13 +50,18 @@ struct AdminUnlockView: View {
                 .font(.title2.weight(.semibold))
             Text(hinweis)
                 .font(.callout)
+                .fixedSize(horizontal: false, vertical: true)
                 .foregroundStyle(Theme.label2)
                 .multilineTextAlignment(.center)
                 .frame(maxWidth: breite + 160)
 
             feld
-                .frame(width: breite)
+                .frame(maxWidth: breite)
                 .disabled(laeuft)
+                .focused($tippt)
+                #if !os(tvOS)
+                .onAppear { tippt = true }
+                #endif
 
             if let fehler {
                 Text(fehler)
@@ -79,9 +85,7 @@ struct AdminUnlockView: View {
             Button("Abbrechen") { session.adminEntsperrenAbbrechen() }
                 .nebenknopf()
         }
-        .padding(40)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Theme.background)
+        .modifier(DialogFlaeche())
     }
 
     /// Das Eingabefeld, passend zur Sperre.
@@ -106,7 +110,14 @@ struct AdminUnlockView: View {
 
     private var hinweis: String {
         switch art {
+        #if os(iOS)
+        // Am Handy fragt der Server immer — ohne eigene Sperre nach PIN oder
+        // Passwort des Profils.
+        case "pin": String(localized: "Gib deinen PIN ein. Am Handy fragt die Verwaltung immer danach.", bundle: .bobcine, locale: .bobcine)
+        case "password": String(localized: "Gib dein Passwort ein. Am Handy fragt die Verwaltung immer danach.", bundle: .bobcine, locale: .bobcine)
+        #else
         case "pin": String(localized: "Gib den PIN deiner Verwaltungssperre ein.", bundle: .bobcine, locale: .bobcine)
+        #endif
         case "totp": String(localized: "Gib den sechsstelligen Code aus deiner Authenticator-App ein.", bundle: .bobcine, locale: .bobcine)
         default: String(localized: "Gib das Passwort deiner Verwaltungssperre ein.", bundle: .bobcine, locale: .bobcine)
         }
@@ -135,6 +146,28 @@ struct AdminUnlockView: View {
     }
 }
 
+/// Die Fläche des Dialogs. Auf dem kleinen iPhone lässt die Tastatur
+/// nur eine halbe Seite frei: Dort rollt der Inhalt, statt den Text zu kürzen.
+private struct DialogFlaeche: ViewModifier {
+    func body(content: Content) -> some View {
+        #if os(iOS)
+        ScrollView {
+            content
+                .padding(.horizontal, 40)
+                .padding(.vertical, 28)
+                .frame(maxWidth: .infinity)
+        }
+        .scrollBounceBehavior(.basedOnSize)
+        .background(Theme.background)
+        #else
+        content
+            .padding(40)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(Theme.background)
+        #endif
+    }
+}
+
 // MARK: - Bestätigung
 
 /// „Rechte ändern": Gruppen anlegen, ändern, auflösen, jemanden einer
@@ -157,14 +190,19 @@ struct BestaetigenView: View {
                 .font(.bobcine(.largeTitle, tv: 44))
                 .foregroundStyle(Theme.label2)
                 .padding(.top, 6)
-            Text("Rechte ändern")
-                .font(.title2.weight(.semibold))
+            // Am iPhone fragt so nur das Aktualisieren nach.
+            #if os(iOS)
+            Text("Bestätigen").font(.title2.weight(.semibold))
+            #else
+            Text("Rechte ändern").font(.title2.weight(.semibold))
+            #endif
             Text(session.bestaetigungFalsch
                  ? String(localized: "Das stimmt nicht. Noch einmal:", bundle: .bobcine, locale: .bobcine)
                  : String(localized: "Zur Sicherheit noch einmal deinen PIN, dein Passwort oder den Code aus der Authenticator-App.", bundle: .bobcine, locale: .bobcine))
                 .font(.callout)
                 .foregroundStyle(session.bestaetigungFalsch ? Theme.bad : Theme.label2)
                 .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: 380)
 
             SecureField("PIN, Passwort oder Code", text: $code)
@@ -185,7 +223,12 @@ struct BestaetigenView: View {
             }
         }
         .padding(36)
+        #if os(iOS)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .presentationDetents([.medium, .large])
+        #else
         .frame(minWidth: 420)
+        #endif
         .background(Theme.background)
         // Ein abgelehnter Versuch: das Feld leer, damit niemand im alten
         // Code weitertippt.
@@ -209,6 +252,12 @@ extension View {
     func feldstil() -> some View {
         #if os(tvOS)
         return textFieldStyle(.plain)
+        #elseif os(iOS)
+        // Der Rahmen des Systems war auf dunklem Grund kaum zu sehen.
+        return textFieldStyle(.plain)
+            .padding(.horizontal, 16)
+            .frame(minHeight: 50)
+            .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Theme.fill))
         #else
         return textFieldStyle(.roundedBorder)
         #endif
@@ -294,9 +343,9 @@ struct DatenBild: View {
 // MARK: - Wo es die Verwaltung gibt
 
 extension Session {
-    /// Ob dieses Gerät die Verwaltung anbietet. Vorgabe des Besitzers: nur
-    /// im Browser und in der Mac-App — iPhone, iPad und Fernseher sind zum
-    /// Schauen da. Was der eigenen Person gehört (Geräte, eigene
+    /// Ob dieses Gerät die ganze Verwaltung anbietet. Vorgabe des Besitzers:
+    /// nur im Browser und in der Mac-App — iPhone, iPad und Fernseher sind
+    /// zum Schauen da (am iPhone gibt es die kleine, siehe unten). Was der eigenen Person gehört (Geräte, eigene
     /// Wiedergaben, Einstellungen), bleibt überall.
     var verwaltungHier: Bool {
         #if os(macOS)
@@ -305,4 +354,13 @@ extension Session {
         return false
         #endif
     }
+
+    #if os(iOS)
+    /// Die kleine Verwaltung (HandyVerwaltungView): nur am iPhone, nur für
+    /// Besitzer und Mitverwalter. iPad und Fernseher lässt der Server gar
+    /// nicht hinein — dieselbe Geräteart, die die App beim Anmelden nennt.
+    var kleineVerwaltungHier: Bool {
+        isAdmin && UIDevice.current.userInterfaceIdiom == .phone
+    }
+    #endif
 }
