@@ -899,6 +899,14 @@ a.aktion, a.aktion:hover, a.aktion:visited { color:var(--label) }
 .lumen .aktion:focus-visible .aktion-rund { outline:3px solid var(--fokus); outline-offset:3px }
 .hero-text .aktionen + * { align-self:flex-start }
 @media (prefers-reduced-motion:reduce) { .aktion-rund { transition:none } }
+/* Am Handy hochkant teilen sich alle Knöpfe eine Zeile — sechs passen, statt
+   dass „Herunterladen" allein auf der nächsten steht. */
+@media (max-width:480px) and (orientation:portrait) {
+  .aktionen { gap:8px 4px; flex:1 0 100% }
+  .aktion { flex:1 1 auto; min-width:44px; max-width:84px; padding:0 }
+}
+@media (max-width:389px) and (orientation:portrait) { .aktion-text { font-size:.6875rem } }
+@media (max-width:359px) and (orientation:portrait) { .aktionen:has(> .aktion:nth-child(6)) .aktion { flex-basis:30%; max-width:33% } }
 
 /* Verwaltung: eine Spaltenbreite für alle Seiten (das Protokoll nutzt die
    ganze Breite). Unabhängig davon, ob die Leiste offen ist — vorher sprang
