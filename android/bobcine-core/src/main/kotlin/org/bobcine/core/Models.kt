@@ -33,6 +33,8 @@ data class Account(
     // Die Gruppe, in der das Konto steckt — falls eine.
     val groupId: String? = null,
     val groupName: String? = null,
+    // Über eine Gruppe dieselben Rechte wie der Besitzer.
+    val vollzugriff: Boolean = false,
 ) {
     val initial: String get() = name.take(1).uppercase()
     val needsCode: Boolean get() = lockKind != "none"
@@ -55,6 +57,7 @@ data class Account(
                 adminLock = j["adminLock"].text ?: "none",
                 groupId = j["groupId"].text,
                 groupName = j["groupName"].text,
+                vollzugriff = j["vollzugriff"].bool ?: false,
             )
         }
     }
@@ -1580,6 +1583,15 @@ data class Wish(
     val staffel: Int = 0,
     // Der Wunsch gilt dieser einen Folge der Staffel („… – S03E06"); 0 = die ganze Staffel.
     val folge: Int = 0,
+    // Mit einem Vorschlag gewünscht: movie oder series, die Kennung bei
+    // TMDb, das Poster (Pfad bei Bobcine, [ApiClient.bildUrl]) und der
+    // Originaltitel. Sonst null.
+    val art: String? = null,
+    val tmdbId: String? = null,
+    val poster: String? = null,
+    val originaltitel: String? = null,
+    // Erfüllt: der Titel in der Mediathek, wenn dieses Profil ihn sieht.
+    val itemId: String? = null,
 ) {
     /**
      * Was nach dem Wünschen gemeldet wird — wie im Browser (app.js,
@@ -1639,6 +1651,11 @@ data class Wish(
             vorhanden = j["vorhanden"].bool ?: false,
             staffel = j["staffel"].int ?: 0,
             folge = j["folge"].int ?: 0,
+            art = j["art"].text?.takeIf { it.isNotBlank() },
+            tmdbId = (j["tmdbId"].text ?: j["tmdbId"].long?.toString())?.takeIf { it.isNotBlank() },
+            poster = j["poster"].text?.takeIf { it.isNotBlank() },
+            originaltitel = j["originaltitel"].text?.takeIf { it.isNotBlank() },
+            itemId = j["itemId"].text?.takeIf { it.isNotBlank() },
         )
     }
 }
