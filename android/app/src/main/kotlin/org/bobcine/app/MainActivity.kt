@@ -1120,7 +1120,11 @@ private fun LibraryScaffold(model: BobcineViewModel) {
                                 selected = tab == entry,
                                 onClick = { waehlen(entry) },
                                 icon = { TabSymbol(entry, ungelesen) },
-                                label = { Text(entry.title, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                                label = {
+                                    SchriftBis(1.25f) {
+                                        Text(entry.title, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    }
+                                },
                                 colors = NavigationBarItemDefaults.colors(
                                     selectedIconColor = Bobcine.label,
                                     selectedTextColor = Bobcine.label,
@@ -1156,8 +1160,8 @@ private fun FlacheLeiste(tab: Tab, ungelesen: Int, rand: WindowInsets, onWahl: (
                 val farbe = if (an) Bobcine.label else Bobcine.label3
                 CompositionLocalProvider(LocalContentColor provides farbe) { TabSymbol(entry, ungelesen, beschriftet = true) }
                 Spacer(Modifier.width(8.dp))
-                Text(entry.title, color = farbe, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                     fontWeight = if (an) FontWeight.SemiBold else FontWeight.Normal)
+                SchriftBis(1.25f) { Text(entry.title, color = farbe, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                     fontWeight = if (an) FontWeight.SemiBold else FontWeight.Normal) }
             }
         }
     }

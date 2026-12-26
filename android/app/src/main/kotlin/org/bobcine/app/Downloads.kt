@@ -276,6 +276,7 @@ class DownloadArbeiter(context: Context, params: WorkerParameters) : CoroutineWo
         }
         val ziel = ablage.datei(d)
         var zuletzt = 0L
+        if (d.auftragId.isEmpty()) ablage.aktualisieren(d.copy(zustand = Heruntergeladen.LAEDT, geladen = ziel.length(), fehler = null))
         // Vorbereiteter Download: erst, wenn der Server fertig ist.
         var pfad: String? = null
         if (d.auftragId.isNotEmpty()) {

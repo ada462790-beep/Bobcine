@@ -95,7 +95,10 @@ def tastatur_zu():
     """Die Bildschirmtastatur schliessen, falls sie offen ist — sie liegt
     sonst über den Knöpfen, und ein Tippen träfe eine Taste."""
     if tastatur_offen():
-        sh("input keyevent KEYCODE_BACK")
+        # Nach dem Absenden meldet das System die Tastatur noch einen Moment
+        # als offen. „Zurück" ginge dann aus der Seite hinaus — die
+        # Escape-Taste schliesst nur die Tastatur.
+        sh("input keyevent KEYCODE_BACK" if TV else "input keyevent KEYCODE_ESCAPE")
         time.sleep(1)
 
 
@@ -390,6 +393,8 @@ def reiter(muster: str):
 
 
 def drehen(quer: bool):
+    # `monkey` (app_starten) schaltet das Drehen von selbst wieder ein.
+    sh("settings put system accelerometer_rotation 0")
     sh(f"settings put system user_rotation {1 if quer else 0}")
     time.sleep(3)
 
@@ -670,7 +675,8 @@ def suche_pruefen():
     drehen(True); foto("suche-verlauf-quer"); drehen(False)
     waehle(r"„Pate“ aus|Remove “Pate”"); time.sleep(1)
     k = aufbau()
-    pruefe("suche-einer-weg", finde(r"^Pate$", k) is None and finde(r"^Dark$", k) is not None, "nur „Dark“ bleibt")
+    pruefe("suche-einer-weg", bool(finde(r"Zuletzt gesucht|Recent", k)) and finde(r"^Pate$", k) is None
+           and finde(r"^Dark$", k) is not None, "nur „Dark“ bleibt")
 
 
 def download_pruefen():

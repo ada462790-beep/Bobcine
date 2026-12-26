@@ -333,6 +333,20 @@ fun Artwork(
  */
 val LocalImRaster = androidx.compose.runtime.staticCompositionLocalOf { false }
 
+/**
+ * Für Wörter unter Symbolen, die sich die Breite teilen: Die Schrift wächst
+ * mit der Einstellung des Geräts, aber höchstens auf das [faktor]-Fache —
+ * sonst bräche „Merkliste" mitten im Wort. Bildschirmleser lesen die ganze
+ * Beschreibung.
+ */
+@Composable
+fun SchriftBis(faktor: Float, inhalt: @Composable () -> Unit) {
+    val d = androidx.compose.ui.platform.LocalDensity.current
+    androidx.compose.runtime.CompositionLocalProvider(
+        androidx.compose.ui.platform.LocalDensity provides
+            androidx.compose.ui.unit.Density(d.density, d.fontScale.coerceAtMost(faktor)), content = inhalt)
+}
+
 /** Ein Raster von Karten: alles darin füllt seine Zelle, siehe [LocalImRaster]. */
 @Composable
 fun KartenRaster(inhalt: @Composable () -> Unit) =
@@ -525,9 +539,11 @@ fun AktionsKnopf(
         else Icon(icon, contentDescription = null, tint = if (enabled) farbe else Bobcine.label3.copy(alpha = 0.45f),
                   modifier = Modifier.size(26.dp))
         Spacer(Modifier.height(6.dp))
-        Text(label, fontSize = 12.sp, lineHeight = 14.sp, textAlign = TextAlign.Center,
-             color = if (enabled) Bobcine.label2 else Bobcine.label3,
-             maxLines = 2, overflow = TextOverflow.Ellipsis)
+        SchriftBis(1.25f) {
+            Text(label, fontSize = 12.sp, lineHeight = 14.sp, textAlign = TextAlign.Center,
+                 color = if (enabled) Bobcine.label2 else Bobcine.label3,
+                 maxLines = 2, overflow = TextOverflow.Ellipsis)
+        }
     }
 }
 

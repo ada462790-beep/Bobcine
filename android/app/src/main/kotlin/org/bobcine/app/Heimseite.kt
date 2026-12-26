@@ -26,7 +26,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
@@ -157,7 +160,11 @@ internal fun HomeScreen(model: BobcineViewModel, liste: LazyListState,
                 // „Ansehen" spielt ab, wie im Browser — bei einer Serie die
                 // Folge, an der man ist. Ein Tipp aufs Bild führt zur Titelseite
                 // (bei einer Folge zur Serie), ebenso „Mehr Infos".
-                Hero(model, erster, hoehe, quer, PaddingValues(start = links, end = rechts, top = oben + KOPF),
+                // Kurz bevor Schriftzug und Knöpfe unter den Kopf rutschen, blenden sie aus.
+                val sichtbar = with(dichte) { hoehe.toPx() }.let { h ->
+                    { 1f - ((liste.firstVisibleItemScrollOffset / h - 0.55f) / 0.2f).coerceIn(0f, 1f) }
+                }
+                Hero(model, erster, hoehe, quer, PaddingValues(start = links, end = rechts, top = oben + KOPF), sichtbar,
                      onClick = { onOpen(erster) }, onAnsehen = {
                     if (erster.kind == "series") {
                         scope.launch {
@@ -227,7 +234,14 @@ private fun HeimKopf(model: BobcineViewModel, deckung: () -> Float, rand: Paddin
                      ungelesen: Int, onDownloads: () -> Unit, onNeuigkeiten: () -> Unit) {
     val name = tx(R.string.startseite)
     Row(Modifier.fillMaxWidth()
-            .drawBehind { drawRect(Bobcine.background, alpha = 0.93f * deckung()) }
+            .drawBehind {
+                // Unten ein kurzer Auslauf statt einer harten Kante.
+                val auslauf = 14.dp.toPx()
+                val a = 0.97f * deckung()
+                drawRect(Bobcine.background, alpha = a)
+                drawRect(Brush.verticalGradient(listOf(Bobcine.background, Color.Transparent), size.height, size.height + auslauf),
+                         topLeft = Offset(0f, size.height), size = Size(size.width, auslauf), alpha = a)
+            }
             .padding(rand).height(KOPF).padding(start = 16.dp, end = 4.dp),
         verticalAlignment = Alignment.CenterVertically) {
         // Für Bildschirmleser bleibt eine Überschrift: Sie sagt, wo man ist.
@@ -264,6 +278,7 @@ private fun HeimKopf(model: BobcineViewModel, deckung: () -> Float, rand: Paddin
  */
 @Composable
 private fun Hero(model: BobcineViewModel, item: Item, hoehe: Dp, quer: Boolean, rand: PaddingValues,
+                 sichtbar: () -> Float,
                  onClick: () -> Unit, onAnsehen: () -> Unit) {
     Box(Modifier.fillMaxWidth().heightIn(min = hoehe).clickableRow(onClick), Alignment.BottomStart) {
         Artwork(model.client.wideUrl(item), "", Modifier.matchParentSize(), corner = 0.dp)
@@ -275,7 +290,7 @@ private fun Hero(model: BobcineViewModel, item: Item, hoehe: Dp, quer: Boolean, 
             0.30f to Color.Transparent, 0.72f to Color(0xB3050507), 1f to Bobcine.background)))
         if (quer) Box(Modifier.matchParentSize().background(Brush.horizontalGradient(
             0f to Color(0x99050507), 0.6f to Color.Transparent)))
-        Column(Modifier.padding(rand).padding(start = 16.dp, end = 16.dp, bottom = if (quer) 12.dp else 20.dp)
+        Column(Modifier.graphicsLayer { alpha = sichtbar() }.padding(rand).padding(start = 16.dp, end = 16.dp, bottom = if (quer) 12.dp else 20.dp)
                    .widthIn(max = 460.dp)) {
             // Der Schriftzug, wenn es einen gibt — lädt er nicht, steht der Name da.
             var logoKaputt by remember(item.id) { mutableStateOf(false) }
