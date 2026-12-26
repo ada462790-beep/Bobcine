@@ -17,6 +17,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material3.*
@@ -36,7 +37,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -78,9 +81,12 @@ object Bobcine {
     val warn = Color(0xFFFF9F0A)
     val bad = Color(0xFFFF6961)
     val star = Color(0xFFFFD60A)
+    /** Der Punkt für Ungelesenes. */
+    val marke = Color(0xFFFF453A)
 
     val posterWidth = 150.dp
-    val posterHeight = 225.dp
+    /** In den Reihen am Telefon: ein Ticken kleiner als im Raster. */
+    val posterReihe = 132.dp
     val corner = 12.dp
 
     fun avatarColors(key: String): List<Color> = when (key) {
@@ -327,32 +333,105 @@ fun Artwork(
  */
 val LocalImRaster = androidx.compose.runtime.staticCompositionLocalOf { false }
 
+/**
+ * Für Wörter unter Symbolen, die sich die Breite teilen: Die Schrift wächst
+ * mit der Einstellung des Geräts, aber höchstens auf das [faktor]-Fache —
+ * sonst bräche „Merkliste" mitten im Wort. Bildschirmleser lesen die ganze
+ * Beschreibung.
+ */
+@Composable
+fun SchriftBis(faktor: Float, inhalt: @Composable () -> Unit) {
+    val d = androidx.compose.ui.platform.LocalDensity.current
+    androidx.compose.runtime.CompositionLocalProvider(
+        androidx.compose.ui.platform.LocalDensity provides
+            androidx.compose.ui.unit.Density(d.density, d.fontScale.coerceAtMost(faktor)), content = inhalt)
+}
+
 /** Ein Raster von Karten: alles darin füllt seine Zelle, siehe [LocalImRaster]. */
 @Composable
 fun KartenRaster(inhalt: @Composable () -> Unit) =
     androidx.compose.runtime.CompositionLocalProvider(LocalImRaster provides true, content = inhalt)
 
-/** Die Breite einer Karte: feste Posterbreite, im Raster die ganze Zelle. */
+/** Die Breite einer Karte in einer Reihe zum Wischen — [KartenReihe] setzt sie. */
+val LocalKartenBreite = androidx.compose.runtime.compositionLocalOf { Bobcine.posterWidth }
+
+/** Karten in einer Reihe: am Telefon ein wenig kleiner als im Raster, mit [breite] nach Wunsch. */
+@Composable
+fun KartenReihe(breite: androidx.compose.ui.unit.Dp = reihenBreite(), inhalt: @Composable () -> Unit) =
+    androidx.compose.runtime.CompositionLocalProvider(
+        LocalImRaster provides false, LocalKartenBreite provides breite, content = inhalt)
+
+/** Wie breit Poster in den Reihen stehen: am Telefon knapp drei nebeneinander, am Tablet wie im Raster. */
+@Composable
+fun reihenBreite(): androidx.compose.ui.unit.Dp =
+    if (androidx.compose.ui.platform.LocalConfiguration.current.smallestScreenWidthDp >= 600) Bobcine.posterWidth
+    else Bobcine.posterReihe
+
+/** Die Breite einer Karte: die der Reihe, im Raster die ganze Zelle. */
 @Composable
 fun Modifier.kartenBreite(): Modifier =
-    if (LocalImRaster.current) fillMaxWidth() else width(Bobcine.posterWidth)
+    if (LocalImRaster.current) fillMaxWidth() else width(LocalKartenBreite.current)
 
-/** Das Bild einer Karte: 150 × 225, im Raster die Zellbreite im selben Verhältnis. */
+/** Das Bild einer Karte: Poster 2:3, so breit wie die Karte. */
 @Composable
-fun Modifier.kartenBild(): Modifier =
-    if (LocalImRaster.current) fillMaxWidth().aspectRatio(2f / 3f)
-    else width(Bobcine.posterWidth).height(Bobcine.posterHeight)
+fun Modifier.kartenBild(): Modifier = kartenBreite().aspectRatio(2f / 3f)
+
+/**
+ * Eine Seite mit Zeilen: auf dem Tablet höchstens 840 dp breit und mittig —
+ * sonst stünde links ein Wort und der Pfeil dazu einen halben Meter weiter
+ * rechts.
+ */
+@Composable
+fun SchmaleSeite(inhalt: @Composable () -> Unit) =
+    Box(Modifier.fillMaxSize(), Alignment.TopCenter) {
+        Box(Modifier.widthIn(max = 840.dp).fillMaxSize()) { inhalt() }
+    }
+
+/** Der Kopf einer Seite über den Reitern: Zurück, gross der Titel, darunter ein Satz. */
+@Composable
+fun SeitenKopf(titel: String, onBack: () -> Unit, zeile: String? = null,
+               aktionen: @Composable RowScope.() -> Unit = {}) {
+    Column(Modifier.padding(bottom = 14.dp)) {
+        Row(Modifier.fillMaxWidth().offset(x = (-12).dp), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onBack) {
+                Icon(Icons.Filled.ArrowBack, tx(R.string.zurueck), tint = Color.White)
+            }
+            Spacer(Modifier.weight(1f))
+            aktionen()
+        }
+        Text(titel, fontSize = 28.sp, fontWeight = FontWeight.Bold,
+             modifier = Modifier.semantics { heading() })
+        zeile?.let { Text(it, color = Bobcine.label2, fontSize = 14.sp, modifier = Modifier.padding(top = 2.dp)) }
+    }
+}
+
+/**
+ * In einer Liste mit seitlichem Abstand trotzdem von Rand zu Rand: so breit
+ * wie der Platz samt [raender], um den linken nach aussen geschoben.
+ */
+@Composable
+fun Modifier.randlos(raender: PaddingValues): Modifier {
+    val richtung = androidx.compose.ui.platform.LocalLayoutDirection.current
+    val links = raender.calculateLeftPadding(richtung)
+    val rechts = raender.calculateRightPadding(richtung)
+    return layout { messbar, grenzen ->
+        val l = links.roundToPx()
+        val r = rechts.roundToPx()
+        val p = messbar.measure(grenzen.copy(minWidth = 0, maxWidth = grenzen.maxWidth + l + r))
+        layout(grenzen.maxWidth, p.height) { p.place(-l, 0) }
+    }
+}
 
 /**
  * Ein dunkler Streifen hinter der Statusleiste, für Seiten, die von Rand zu
  * Rand zeichnen (die Titelseite mit ihrem Kopfbild). Über dem Bild leicht,
  * damit Uhr und Akku auch auf hellem Bild lesbar bleiben; läuft Text
- * darunter durch ([dicht]), fast deckend — mit 70 % schien er durch.
+ * darunter durch ([dicht]), ganz deckend — schon mit 94 % schien er durch.
  */
 @Composable
 fun StatusleistenSchleier(dicht: Boolean) {
     val deckkraft by androidx.compose.animation.core.animateFloatAsState(
-        if (dicht) 0.94f else 0.55f, label = "schleier")
+        if (dicht) 1f else 0.55f, label = "schleier")
     Box(Modifier.fillMaxWidth().windowInsetsTopHeight(WindowInsets.statusBars)
             .background(Bobcine.background.copy(alpha = deckkraft)))
 }
@@ -443,6 +522,8 @@ fun AktionsKnopf(
     // In der Reihe meist weight(1f): gleich breite Ziele, die zusammen
     // genau die Breite füllen.
     modifier: Modifier = Modifier.width(76.dp),
+    // Statt des Symbols — etwa der Ring mit dem Fortschritt.
+    symbol: (@Composable () -> Unit)? = null,
     onClick: () -> Unit,
 ) {
     Column(
@@ -454,12 +535,15 @@ fun AktionsKnopf(
             .padding(vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Icon(icon, contentDescription = null, tint = if (enabled) farbe else Bobcine.label3,
-             modifier = Modifier.size(26.dp))
+        if (symbol != null) symbol()
+        else Icon(icon, contentDescription = null, tint = if (enabled) farbe else Bobcine.label3.copy(alpha = 0.45f),
+                  modifier = Modifier.size(26.dp))
         Spacer(Modifier.height(6.dp))
-        Text(label, fontSize = 12.sp, lineHeight = 14.sp, textAlign = TextAlign.Center,
-             color = if (enabled) Bobcine.label2 else Bobcine.label3,
-             maxLines = 2, overflow = TextOverflow.Ellipsis)
+        SchriftBis(1.25f) {
+            Text(label, fontSize = 12.sp, lineHeight = 14.sp, textAlign = TextAlign.Center,
+                 color = if (enabled) Bobcine.label2 else Bobcine.label3,
+                 maxLines = 2, overflow = TextOverflow.Ellipsis)
+        }
     }
 }
 

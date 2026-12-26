@@ -16,24 +16,32 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Movie
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Tv
+import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.bobcine.core.BobcineException
 import org.bobcine.core.SchonDa
@@ -42,43 +50,56 @@ import org.bobcine.core.Texte
 import org.bobcine.core.Tx
 import org.bobcine.core.TxN
 import org.bobcine.core.Wish
+import org.bobcine.core.WunschGruppe
+import org.bobcine.core.WunschGruppen
 import org.bobcine.core.WunschStaffel
 import org.bobcine.core.WunschVorschlaege
 import org.bobcine.core.WunschVorschlag
 import org.bobcine.core.WunschWeg
 
 /**
- * Die Wünsche: was ich mir gewünscht habe, und wie es steht — dazu ein
- * Feld, um mir etwas zu wünschen. Der Besitzer sieht den Titel und wer ihn
- * gewünscht hat, sonst nichts.
+ * Die Wünsche: ein Feld, um sich etwas zu wünschen, darunter „Meine
+ * Wünsche" und — für Verwalter, denen der Server alle zeigt — „Von allen".
+ *
+ * Gebündelt nach Titeln ([WunschGruppen]): Eine Serie mit zwanzig
+ * gewünschten Folgen ist eine Zeile, nicht zwanzig. Ein Tipp öffnet sie,
+ * mit den einzelnen Wünschen und dem, was sich damit tun lässt.
  *
  * Beim Tippen schlägt das Feld Titel vor, wie im Browser: was TMDb kennt,
  * über den Server gefragt, mit Poster und Jahr — und dazu, ob der Titel
- * schon da ist („Ansehen") oder schon gewünscht. „Wünschen" daneben nimmt
- * den getippten Namen allein.
+ * schon da ist („Ansehen") oder schon gewünscht. „Wünschen" auf der
+ * Tastatur nimmt den getippten Namen allein.
  *
- * Annehmen, Ablehnen und fremde Wünsche löschen gehören zur Verwaltung,
- * und die gibt es nur am Computer. Hier steht deshalb nur der Stand; den
- * eigenen offenen Wunsch löschen oder einen angeschlossenen verlassen
- * geht auch hier.
+ * Den eigenen offenen Wunsch löschen oder einen angeschlossenen verlassen
+ * geht hier; den Stand ändern Verwalter in der Verwaltung.
  */
 @Composable
 fun WuenscheScreen(model: BobcineViewModel, onBack: () -> Unit, onOpen: (String) -> Unit = {}) {
     var wuensche by remember { mutableStateOf<List<Wish>?>(null) }
-    var eingabe by remember { mutableStateOf("") }
+    var ladefehler by remember { mutableStateOf<String?>(null) }
+    var eingabe by rememberSaveable { mutableStateOf("") }
     var hinweis by remember { mutableStateOf<String?>(null) }
+    var fehler by remember { mutableStateOf<String?>(null) }
     // Der Titel steht schon da: der Satz des Servers und „Ansehen" dazu.
     var schonDa by remember { mutableStateOf<SchonDa?>(null) }
     var reload by remember { mutableStateOf(0) }
+    // Die geöffnete Gruppe, nach Schlüssel — nach dem Neuladen steht sie frisch da.
+    var offen by rememberSaveable { mutableStateOf<String?>(null) }
     // Löschen oder austreten: erst nach einer Rückfrage.
-    var weg by remember { mutableStateOf<Wish?>(null) }
+    var weg by remember { mutableStateOf<List<Wish>?>(null) }
     // Die Vorschläge zum Getippten; ohne TMDb-Schlüssel beim Server gar keine.
     var vorschlaege by remember { mutableStateOf<List<WunschVorschlag>>(emptyList()) }
     var ohneTmdb by remember { mutableStateOf(false) }
-    val error by model.error.collectAsStateWithLifecycle()
-    val scope = rememberCoroutineScope()
+    // Welche Zeile gerade geschickt wird, und welche eben gewünscht wurden.
+    var laeuft by remember { mutableStateOf<String?>(null) }
+    var fertig by remember { mutableStateOf(setOf<String>()) }
+    val fokus = LocalFocusManager.current
 
-    LaunchedEffect(reload) { wuensche = model.fetch { it.wishes() } ?: wuensche ?: emptyList() }
+    LaunchedEffect(reload) {
+        val antwort = model.abfragen { it.wishes() }
+        antwort.wert?.let { wuensche = it }
+        ladefehler = antwort.fehler.takeIf { wuensche == null }
+    }
 
     // Erst fragen, wenn eine kurze Pause entsteht (wie im Browser). Tippt
     // jemand weiter, bricht Compose die alte Frage ab. Gebremst oder TMDb
@@ -97,26 +118,43 @@ fun WuenscheScreen(model: BobcineViewModel, onBack: () -> Unit, onOpen: (String)
         vorschlaege = antwort.liste
     }
 
+    /** Schicken und melden; [schluessel] ist die Zeile, an der es sich zeigt. */
+    fun schicken(schluessel: String, block: suspend () -> Unit) {
+        if (laeuft != null) return
+        laeuft = schluessel
+        hinweis = null
+        fehler = null
+        schonDa = null
+        fokus.clearFocus()
+        // Läuft zu Ende, auch wenn man die Seite verlässt.
+        model.nebenbei {
+            try { block() } finally { laeuft = null }
+        }
+    }
+
     fun wuenschen(v: WunschVorschlag? = null) {
         val t = eingabe.trim()
         if (v == null && t.isEmpty()) return
         // Steht schon da: zur Titelseite statt eines Wunschs.
-        if (v != null && v.schonDa && v.itemId != null) {
-            onOpen(v.itemId!!)
-            return
-        }
-        scope.launch {
-            val a = model.fetch {
+        val da = v?.itemId?.takeIf { v.schonDa }
+        if (da != null) { onOpen(da); return }
+        val k = v?.schluessel ?: FREI
+        schicken(k) {
+            val antwort = model.abfragen {
                 if (v == null) it.wuenschen(t)
                 else it.wuenschen(v.titel, v.jahr, art = v.art, tmdbId = v.tmdbId.toLongOrNull(),
                                   originaltitel = v.originaltitel, imdbId = v.imdbId)
-            } ?: return@launch
+            }
+            fehler = antwort.fehler
+            val a = antwort.wert ?: return@schicken
             schonDa = a.schonDa
             a.wunsch?.let { w ->
-                eingabe = ""
-                vorschlaege = emptyList()
                 // Neu, schon eigen oder angeschlossen — wie im Browser.
                 hinweis = w.rueckmeldung
+                fertig = fertig + k
+                // Der gewünschte Vorschlag bleibt mit „Gewünscht" stehen, die
+                // übrigen machen der Liste Platz.
+                if (v == null) eingabe = "" else vorschlaege = listOf(v)
                 reload++
             }
         }
@@ -126,55 +164,72 @@ fun WuenscheScreen(model: BobcineViewModel, onBack: () -> Unit, onOpen: (String)
     // eine nach der anderen, jede ist ein eigener Wunsch.
     fun staffelnWuenschen(v: WunschVorschlag, nummern: List<Int>) {
         if (nummern.isEmpty()) return
-        scope.launch {
+        schicken(v.schluessel) {
             var n = 0
             var letzter: Wish? = null
             for (nr in nummern) {
-                val a = model.fetch {
+                val antwort = model.abfragen {
                     it.wuenschen(v.titel, v.jahr, art = "series", tmdbId = v.tmdbId.toLongOrNull(), staffel = nr)
-                } ?: break
+                }
+                fehler = antwort.fehler
+                val a = antwort.wert ?: break
                 schonDa = a.schonDa
                 a.wunsch?.let { letzter = it; n++ }
             }
             if (n > 0) {
                 eingabe = ""
-                vorschlaege = emptyList()
                 hinweis = if (n > 1) Texte.n(TxN.STAFFELN_GEWUENSCHT, n) else letzter?.rueckmeldung
                 reload++
             }
         }
     }
 
-    LazyColumn(contentPadding = PaddingValues(16.dp)) {
-        item {
-            IconButton(onClick = onBack) { Icon(Icons.Filled.ArrowBack, tx(R.string.zurueck), tint = Color.White) }
-            Text(tx(R.string.wuensche), fontSize = 28.sp, fontWeight = FontWeight.Bold)
-            Text(if (model.isAdmin) tx(R.string.was_sich_der_haushalt_wuenscht)
-                 else tx(R.string.was_du_dir_gewuenscht_hast),
-                 color = Bobcine.label2, fontSize = 14.sp)
-            Spacer(Modifier.height(18.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                OutlinedTextField(
-                    value = eingabe,
-                    onValueChange = { eingabe = it; hinweis = null; schonDa = null },
-                    singleLine = true,
-                    placeholder = { Text(tx(R.string.titel_wuenschen), color = Bobcine.label3) },
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
-                    keyboardActions = KeyboardActions(onSend = { wuenschen() }),
-                    shape = RoundedCornerShape(12.dp),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedContainerColor = Bobcine.fill,
-                        unfocusedContainerColor = Bobcine.fill,
-                        focusedBorderColor = Bobcine.accent,
-                        unfocusedBorderColor = Color.Transparent,
-                    ),
-                    modifier = Modifier.weight(1f),
-                )
-                Spacer(Modifier.width(10.dp))
-                PrimaryButton(tx(R.string.wuenschen), eingabe.isNotBlank()) { wuenschen() }
+    fun loeschen(liste: List<Wish>) {
+        schicken(WEG) {
+            for (w in liste) {
+                // 409 nicht_offen: Der Satz des Servers steht dann als Fehler da.
+                fehler = model.abfragen { it.wunschLoeschen(w.id) }.fehler
+                if (fehler != null) break
             }
+            // Fehlt der Titel danach in der eigenen Liste, ist auch das Blatt zu.
+            reload++
+        }
+    }
+
+    val (meine, andere) = remember(wuensche) { WunschGruppen.teilen(wuensche.orEmpty()) }
+    val gruppe = offen?.let { k ->
+        (if (k.startsWith(MEINE)) meine else andere).firstOrNull { it.schluessel == k.substring(1) }
+    }
+
+    SchmaleSeite {
+    LazyColumn(contentPadding = PaddingValues(16.dp)) {
+        item(key = "kopf") {
+            SeitenKopf(tx(R.string.wuensche), onBack)
+            OutlinedTextField(
+                value = eingabe,
+                onValueChange = { eingabe = it; hinweis = null; fehler = null; schonDa = null; fertig = emptySet() },
+                singleLine = true,
+                placeholder = { Text(tx(R.string.titel_wuenschen), color = Bobcine.label3) },
+                leadingIcon = { Icon(Icons.Filled.Search, null, tint = Bobcine.label3) },
+                trailingIcon = {
+                    if (eingabe.isNotEmpty()) IconButton(onClick = { eingabe = ""; vorschlaege = emptyList() }) {
+                        Icon(Icons.Filled.Close, tx(R.string.leeren), tint = Bobcine.label2)
+                    }
+                },
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
+                keyboardActions = KeyboardActions(onSend = { wuenschen() }),
+                shape = RoundedCornerShape(12.dp),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedContainerColor = Bobcine.fill,
+                    unfocusedContainerColor = Bobcine.fill,
+                    focusedBorderColor = Bobcine.accent,
+                    unfocusedBorderColor = Color.Transparent,
+                ),
+                modifier = Modifier.fillMaxWidth(),
+            )
             vorschlaege.forEach { v ->
-                VorschlagZeile(model, v) { wuenschen(v) }
+                val k = v.schluessel
+                VorschlagZeile(model, v, laeuft = laeuft == k, gewuenscht = k in fertig, enabled = laeuft == null) { wuenschen(v) }
                 // Bei einer Serie, die schon da ist: je fehlender Staffel
                 // „Staffel 2 wünschen", bei mehreren auch alle auf einmal.
                 if (v.schonDa) {
@@ -188,44 +243,91 @@ fun WuenscheScreen(model: BobcineViewModel, onBack: () -> Unit, onOpen: (String)
                     }
                 }
             }
-            Text(tx(R.string.der_besitzer_sieht_den_titel),
-                 color = Bobcine.label3, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
-            hinweis?.let { Text(it, color = Bobcine.good, fontSize = 14.sp, modifier = Modifier.padding(top = 6.dp)) }
+            // Kein Vorschlag passt: den Namen so wünschen, wie er dasteht.
+            if (eingabe.isNotBlank() && FREI !in fertig && vorschlaege.none { it.schluessel in fertig }) {
+                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+                        .clickable(enabled = laeuft == null, role = Role.Button) { wuenschen() }
+                        .heightIn(min = 52.dp).padding(horizontal = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.width(36.dp), Alignment.Center) {
+                        if (laeuft == FREI) CircularProgressIndicator(color = Bobcine.label2, strokeWidth = 2.dp, modifier = Modifier.size(20.dp))
+                        else Icon(Icons.Filled.Add, null, tint = Bobcine.accent)
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    Text(tx(R.string.x_wuenschen, eingabe.trim()), color = Bobcine.accent, fontSize = 15.sp,
+                         fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                }
+            }
+            hinweis?.let { Text(it, color = Bobcine.good, fontSize = 14.sp, modifier = Modifier.padding(top = 8.dp)) }
             schonDa?.let { SchonDaZeile(it) { onOpen(it.itemId) } }
-            error?.let { Text(it, color = Bobcine.bad, fontSize = 14.sp, modifier = Modifier.padding(top = 6.dp)) }
-            Spacer(Modifier.height(18.dp))
+            fehler?.let { Text(it, color = Bobcine.bad, fontSize = 14.sp, modifier = Modifier.padding(top = 8.dp)) }
+            Text(tx(R.string.der_besitzer_sieht_den_titel),
+                 color = Bobcine.label3, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp, bottom = 10.dp))
         }
-        val liste = wuensche
         when {
-            liste == null -> item {
+            ladefehler != null -> item(key = "fehler") {
+                Column(Modifier.padding(vertical = 16.dp)) {
+                    Text(ladefehler!!, color = Bobcine.bad)
+                    Spacer(Modifier.height(10.dp))
+                    QuietButton(tx(R.string.nochmal_versuchen)) { ladefehler = null; reload++ }
+                }
+            }
+            wuensche == null -> item(key = "laedt") {
                 Box(Modifier.fillMaxWidth().height(80.dp), Alignment.Center) {
                     CircularProgressIndicator(color = Bobcine.label2)
                 }
             }
-            liste.isEmpty() -> item { Text(tx(R.string.noch_keine_wuensche), color = Bobcine.label2) }
-            else -> items(liste, key = { it.id }) { w -> WunschZeile(w) { weg = w } }
+            else -> {
+                item(key = "meine") { WunschTitel(tx(R.string.meine_wuensche), meine.size) }
+                if (meine.isEmpty()) {
+                    item(key = "meine:leer") {
+                        Text(tx(R.string.noch_keine_eigenen_wuensche), color = Bobcine.label2, fontSize = 14.sp,
+                             modifier = Modifier.padding(bottom = 14.dp))
+                    }
+                }
+                items(meine, key = { MEINE + it.schluessel }) { g ->
+                    WunschGruppenZeile(model, g, mitNamen = false) { offen = MEINE + g.schluessel }
+                }
+                if (andere.isNotEmpty()) {
+                    item(key = "alle") {
+                        Spacer(Modifier.height(18.dp))
+                        WunschTitel(tx(R.string.von_allen), andere.size)
+                    }
+                    items(andere, key = { ANDERE + it.schluessel }) { g ->
+                        WunschGruppenZeile(model, g, mitNamen = true) { offen = ANDERE + g.schluessel }
+                    }
+                }
+            }
         }
     }
+    }
 
-    weg?.let { w ->
-        val art = w.wegArt ?: WunschWeg.LOESCHEN
-        val austreten = art == WunschWeg.AUSTRETEN
+    gruppe?.let { g ->
+        WunschBlatt(model, g, laeuft = laeuft == WEG, fehler = fehler, onZu = { offen = null },
+                    onOpen = { offen = null; onOpen(it) }, onWeg = { weg = it })
+    }
+
+    weg?.let { liste ->
+        val erster = liste.first()
+        val austreten = erster.wegArt == WunschWeg.AUSTRETEN
+        val mehrere = liste.size > 1
         AlertDialog(
             onDismissRequest = { weg = null },
-            title = { Text(tx(if (austreten) R.string.nicht_mehr_wuenschen_frage else R.string.wunsch_loeschen_frage)) },
+            title = {
+                Text(if (mehrere) txn(R.plurals.n_wuensche_loeschen_frage, liste.size)
+                     else tx(if (austreten) R.string.nicht_mehr_wuenschen_frage else R.string.wunsch_loeschen_frage))
+            },
             text = {
-                Text(if (austreten) tx(R.string.wunsch_austreten_text, w.name)
-                     else tx(R.string.wunsch_loeschen_text, w.name))
+                Text(when {
+                    mehrere -> WunschGruppen.titelVon(erster) + "\n" + WunschGruppen.umfang(liste)
+                    austreten -> tx(R.string.wunsch_austreten_text, erster.name)
+                    else -> tx(R.string.wunsch_loeschen_text, erster.name)
+                })
             },
             confirmButton = {
-                TextButton(onClick = {
-                    weg = null
-                    hinweis = null
-                    // 409 nicht_offen: Der Satz des Servers steht dann als Fehler da.
-                    model.send(onDone = { reload++ }) { it.wunschLoeschen(w.id) }
-                }) {
-                    Text(tx(if (austreten) R.string.nicht_mehr_wuenschen else R.string.loeschen),
-                         color = if (austreten) Bobcine.accent else Bobcine.bad)
+                TextButton(onClick = { weg = null; loeschen(liste) }) {
+                    Text(tx(if (austreten && !mehrere) R.string.nicht_mehr_wuenschen else R.string.loeschen),
+                         color = if (austreten && !mehrere) Bobcine.accent else Bobcine.bad)
                 }
             },
             dismissButton = { TextButton(onClick = { weg = null }) { Text(tx(R.string.abbrechen)) } },
@@ -233,11 +335,150 @@ fun WuenscheScreen(model: BobcineViewModel, onBack: () -> Unit, onOpen: (String)
     }
 }
 
+/** Zeilen, die keine Kennung haben: der frei getippte Name und das Löschen. */
+private const val FREI = "frei"
+private const val WEG = "weg"
+
+/** Vor dem Schlüssel einer Gruppe, zu welchem Teil sie gehört — derselbe Titel kann in beiden stehen. */
+private const val MEINE = "m"
+private const val ANDERE = "a"
+
+private val WunschVorschlag.schluessel: String get() = "$art:$tmdbId"
+
+@Composable
+private fun WunschTitel(titel: String, anzahl: Int) {
+    Row(Modifier.padding(top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(titel, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.semantics { heading() })
+        if (anzahl > 0) Text("  $anzahl", fontSize = 15.sp, color = Bobcine.label2)
+    }
+}
+
+/** Ein gewünschter Titel: Poster, Name, was davon gewünscht ist, der Stand. */
+@Composable
+internal fun WunschGruppenZeile(model: BobcineViewModel, g: WunschGruppe, mitNamen: Boolean, onClick: () -> Unit) {
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickableRow(onClick).padding(vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        WunschPoster(model, g, 48.dp)
+        Spacer(Modifier.width(14.dp))
+        Column(Modifier.weight(1f)) {
+            Text(g.titelZeile, fontSize = 16.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            wunschUmfang(g).takeIf { it.isNotEmpty() }?.let {
+                Text(it, color = Bobcine.label2, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
+            if (mitNamen && g.namen.isNotEmpty()) {
+                Text(Texte.t(Tx.VON_X, g.namen.joinToString(", ")), color = Bobcine.label3, fontSize = 13.sp,
+                     maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+        Spacer(Modifier.width(10.dp))
+        WunschStandPille(g.stand ?: "open", g.stand?.let { g.standText } ?: tx(R.string.gemischt))
+        Text("›", color = Bobcine.label3, fontSize = 20.sp, modifier = Modifier.padding(horizontal = 8.dp))
+    }
+}
+
+/** „S1: 4–24 · 21 Folgen", „S2", „Film" */
+internal fun wunschUmfang(g: WunschGruppe): String = listOf(
+    g.umfang.ifEmpty { if (g.art == null) "" else tx(if (g.istSerie) R.string.wv_serie else R.string.wv_film) },
+    if (g.folgen > 1) Texte.n(TxN.FOLGEN_ANZAHL, g.folgen) else "",
+).filter { it.isNotEmpty() }.joinToString(" · ")
+
+@Composable
+internal fun WunschPoster(model: BobcineViewModel, g: WunschGruppe, breite: androidx.compose.ui.unit.Dp) {
+    Box(Modifier.width(breite).aspectRatio(2f / 3f).clip(RoundedCornerShape(6.dp)).background(Bobcine.fill), Alignment.Center) {
+        // Ohne Poster das Symbol der Art, statt eines leeren Kastens.
+        Icon(if (g.istSerie) Icons.Filled.Tv else Icons.Filled.Movie, null, tint = Bobcine.label3,
+             modifier = Modifier.size(breite * 0.42f))
+        model.client.bildUrl(g.poster)?.let { url ->
+            AsyncImage(model = url, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+        }
+    }
+}
+
+@Composable
+internal fun WunschStandPille(stand: String, text: String) {
+    val (grund, schrift) = wunschFarben(stand)
+    Text(text, color = schrift, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
+         modifier = Modifier.clip(CircleShape).background(grund).padding(horizontal = 10.dp, vertical = 4.dp))
+}
+
+/**
+ * Die Einzelheiten zu einem gewünschten Titel: jeder Wunsch mit seinem
+ * Stand, die eigenen mit „Löschen" oder „Nicht mehr wünschen" — und
+ * „Ansehen", wenn der Titel inzwischen da ist. [aktionen]: was die
+ * Verwaltung zusätzlich anbietet.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun WunschBlatt(model: BobcineViewModel, g: WunschGruppe, laeuft: Boolean, fehler: String?,
+                         onZu: () -> Unit, onOpen: ((String) -> Unit)? = null, onWeg: ((List<Wish>) -> Unit)? = null,
+                         aktionen: @Composable () -> Unit = {}) {
+    ModalBottomSheet(onDismissRequest = onZu, containerColor = Color(0xFF16161A), contentColor = Bobcine.label,
+                     sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        LazyColumn(contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 24.dp)) {
+            item(key = "kopf") {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    WunschPoster(model, g, 72.dp)
+                    Spacer(Modifier.width(16.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(g.titelZeile, fontSize = 20.sp, fontWeight = FontWeight.Bold, lineHeight = 26.sp,
+                             modifier = Modifier.semantics { heading() })
+                        g.originaltitel?.takeIf { it != g.titel }?.let { Text(it, color = Bobcine.label2, fontSize = 13.sp) }
+                        wunschUmfang(g).takeIf { it.isNotEmpty() }?.let { Text(it, color = Bobcine.label2, fontSize = 14.sp) }
+                        Text(g.standText, color = Bobcine.label2, fontSize = 14.sp)
+                    }
+                }
+                Spacer(Modifier.height(14.dp))
+                g.itemId?.let { id ->
+                    if (onOpen != null) PrimaryButton(Texte.t(Tx.ANSEHEN), modifier = Modifier.fillMaxWidth()) { onOpen(id) }
+                }
+                aktionen()
+                fehler?.let { Text(it, color = Bobcine.bad, fontSize = 14.sp, modifier = Modifier.padding(vertical = 8.dp)) }
+                if (laeuft) LinearProgressIndicator(modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                                                    color = Bobcine.accent, trackColor = Bobcine.fill)
+            }
+            items(g.wuensche, key = { it.id }) { w ->
+                Row(Modifier.fillMaxWidth().heightIn(min = 52.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(einzelwunsch(w), fontSize = 15.sp)
+                        if (w.by.isNotBlank()) Text(w.vonText, color = Bobcine.label2, fontSize = 13.sp)
+                    }
+                    WunschStandPille(w.state, w.stateLabel)
+                    val art = w.wegArt
+                    if (art != null && onWeg != null) {
+                        IconButton(onClick = { onWeg(listOf(w)) }, enabled = !laeuft) {
+                            Icon(Icons.Outlined.Delete,
+                                 tx(if (art == WunschWeg.AUSTRETEN) R.string.nicht_mehr_wuenschen else R.string.wunsch_x_loeschen, w.name),
+                                 tint = Bobcine.label2)
+                        }
+                    }
+                }
+            }
+            val meine = g.loeschbar
+            if (onWeg != null && meine.size > 1) {
+                item(key = "alle") {
+                    TextButton(onClick = { onWeg(meine) }, enabled = !laeuft) {
+                        Text(txn(R.plurals.alle_n_loeschen, meine.size), color = Bobcine.bad)
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** „Staffel 1, Folge 4", „Staffel 2" oder der ganze Titel. */
+private fun einzelwunsch(w: Wish): String = when {
+    w.staffel > 0 && w.folge > 0 -> Texte.t(Tx.STAFFEL_N, w.staffel) + ", " + Texte.t(Tx.FOLGE_N, w.folge)
+    w.staffel > 0 -> Texte.t(Tx.STAFFEL_N, w.staffel)
+    else -> tx(R.string.der_ganze_titel)
+}
+
 /** Ein Vorschlag: kleines Poster, Titel, darunter Jahr · Art · Originaltitel, rechts der Stand. */
 @Composable
-private fun VorschlagZeile(model: BobcineViewModel, v: WunschVorschlag, onWahl: () -> Unit) {
+private fun VorschlagZeile(model: BobcineViewModel, v: WunschVorschlag, laeuft: Boolean, gewuenscht: Boolean,
+                           enabled: Boolean, onWahl: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(onClick = onWahl)
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+            .clickable(enabled = enabled && !gewuenscht, role = Role.Button, onClick = onWahl)
             .padding(vertical = 8.dp, horizontal = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -259,14 +500,21 @@ private fun VorschlagZeile(model: BobcineViewModel, v: WunschVorschlag, onWahl: 
                 Text(it, color = Bobcine.label, fontSize = 13.sp)
             }
         }
+        // Gleich an der Zeile, was der Tipp bewirkt: Kreis, dann „Gewünscht".
+        if (laeuft) {
+            Spacer(Modifier.width(8.dp))
+            CircularProgressIndicator(color = Bobcine.label2, strokeWidth = 2.dp, modifier = Modifier.size(22.dp))
+            return@Row
+        }
         val marke = when {
+            gewuenscht -> "✓ " + Texte.t(Tx.WUNSCH_GEWUENSCHT)
             v.schonDa -> tx(R.string.wv_schon_da)
             v.schonGewuenscht -> tx(R.string.wv_schon_gewuenscht)
             else -> null
         }
         marke?.let {
             Spacer(Modifier.width(8.dp))
-            Text(it, color = if (v.schonDa) Bobcine.good else Bobcine.label2, fontSize = 12.sp,
+            Text(it, color = if (v.schonDa || gewuenscht) Bobcine.good else Bobcine.label2, fontSize = 12.sp,
                  fontWeight = FontWeight.SemiBold,
                  modifier = Modifier.clip(CircleShape).background(Bobcine.fill)
                      .padding(horizontal = 10.dp, vertical = 4.dp))
@@ -306,27 +554,6 @@ private fun StaffelVorschlagZeile(
             Spacer(Modifier.width(8.dp))
             Text(it, color = Bobcine.label2, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
                  modifier = Modifier.clip(CircleShape).background(Bobcine.fill).padding(horizontal = 10.dp, vertical = 4.dp))
-        }
-    }
-}
-
-@Composable
-private fun WunschZeile(w: Wish, onWeg: () -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) {
-            Text(w.titelZeile, fontSize = 16.sp)
-            Text(w.vonText, color = Bobcine.label2, fontSize = 13.sp)
-        }
-        val (grund, schrift) = wunschFarben(w.state)
-        Text(w.stateLabel, color = schrift, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
-             modifier = Modifier.clip(CircleShape).background(grund)
-                 .padding(horizontal = 10.dp, vertical = 4.dp))
-        // Den eigenen offenen Wunsch löschen, einen angeschlossenen verlassen.
-        w.wegArt?.let { art ->
-            TextButton(onClick = onWeg) {
-                Text(tx(if (art == WunschWeg.AUSTRETEN) R.string.nicht_mehr_wuenschen else R.string.loeschen),
-                     color = Bobcine.label2, fontSize = 13.sp)
-            }
         }
     }
 }

@@ -55,11 +55,16 @@ import org.bobcine.core.*
  * dort angemeldet ist. Nichts darüber, wer auf welchem Server was schaut.
  */
 @Composable
-fun ServerListeScreen(model: BobcineViewModel, stand: Stage.ChoosingServer) {
+fun ServerListeScreen(model: BobcineViewModel, stand: Stage.ChoosingServer, onDownloads: () -> Unit = {}) {
     val busy by model.busy.collectAsStateWithLifecycle()
     var umbenennen by remember { mutableStateOf<GespeicherterServer?>(null) }
     val context = androidx.compose.ui.platform.LocalContext.current
     var entfernen by remember { mutableStateOf<GespeicherterServer?>(null) }
+    // Kein Server antwortet: Was heruntergeladen ist, läuft trotzdem.
+    val downloads = remember(stand) {
+        if (stand.message == null) 0
+        else model.offlineKonto?.let { k -> DownloadAblage(context).alle(k).count { it.fertig } } ?: 0
+    }
 
     // Zurück: zum Server, von dem man kam — solange er antwortet.
     val zurueck = stand.aktivId?.takeIf { stand.message == null }
@@ -80,6 +85,10 @@ fun ServerListeScreen(model: BobcineViewModel, stand: Stage.ChoosingServer) {
             stand.message?.let {
                 Text(it, color = Bobcine.bad, fontSize = 14.sp,
                      modifier = Modifier.padding(start = 4.dp, bottom = 14.dp))
+                if (downloads > 0) {
+                    PrimaryButton(txn(R.plurals.downloads_ansehen, downloads), modifier = Modifier.padding(bottom = 18.dp),
+                                  onClick = onDownloads)
+                }
             }
         }
         items(stand.server, key = { it.id }) { s ->

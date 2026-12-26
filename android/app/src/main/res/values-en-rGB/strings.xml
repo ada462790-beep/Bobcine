@@ -25,7 +25,6 @@
     <string name="noch_keine_reihen_bobcine_erkennt">No franchises yet. Bobcine detects them on its own as soon as two films of a franchise are there — by title (‘Part 2’, ‘II’) or, with a TMDb key, reliably via TMDb.</string>
     <string name="noch_leer_auf_der_seite">Still empty. Every title page has ‘Add to Playlist’.</string>
     <string name="noch_nichts_da_sobald_der">Nothing here yet. As soon as the owner adds films, they’ll appear here.</string>
-    <string name="noch_nichts_heruntergeladen_auf_der">Nothing downloaded yet. The page of a film or episode shows ‘Download’ if your server allows it.</string>
     <string name="nur_du_siehst_deine_favoriten">Only you can see your favourites</string>
     <string name="tippe_los_auch_komoedie_2019">Start typing — even ‘comedy 2019’, ‘films with Tom Hanks’ or ‘thriller 80s’.</string>
     <string name="x_entfernen">Remove ‘%1$s’?</string>
@@ -41,4 +40,11 @@
     <string name="weitere_filme_und_serien">More films and programmes</string>
     <string name="konto_loeschen_text">Your profile disappears from all devices, along with your history, watchlist, favourites, ratings and your own lists. Anything you added to other people’s shared lists stays there. Downloads of this profile on this device are deleted too.</string>
     <string name="zur_bestaetigung_wort">Type ‘%1$s’ to confirm</string>
+    <string name="x_aus_dem_verlauf">Remove ‘%1$s’ from history</string>
+    <string name="merkliste_leer_hinweis">Nothing saved yet. Tap ‘Watchlist’ on the page of a film or show, and it will appear here.</string>
+    <string name="wunsch_x_loeschen">Delete request ‘%1$s’</string>
+    <string name="alles_weitere_am_computer">Everything else is on the computer: in the browser under ‘Administration’.</string>
+    <string name="zur_bestaetigung_code">To confirm: PIN, password or code</string>
+    <string name="noch_nichts_heruntergeladen_auf_der">Nothing downloaded yet. Look for ‘Download’ on a film’s page, or the icon next to each episode of a show.</string>
+    <string name="verwaltung_aufschliessen">Opening this requires your PIN, password or code.</string>
 </resources>

@@ -76,7 +76,8 @@ jobs:
 
       - name: Server bauen
         working-directory: server
-        run: CGO_ENABLED=1 go build -mod=vendor -trimpath -o "$SIM/bobcine-linux" ./cmd/bobcine
+        # Mit einer Fassung: „dev" bekommt nie ein Update angeboten.
+        run: CGO_ENABLED=1 go build -mod=vendor -trimpath -ldflags "-X main.version=0.1.71" -o "$SIM/bobcine-linux" ./cmd/bobcine
 
       - name: Testbibliothek erzeugen
         run: tools/simulator/bibliothek.sh "$SIM/medien"
@@ -161,6 +162,7 @@ jobs:
           sqlite3 "$SIM/daten/bobcine.db" "INSERT INTO setting (key, value) VALUES ('meta.tmdb_key', 'attrappe') \
             ON CONFLICT (key) DO UPDATE SET value = excluded.value;"
           nohup python3 tools/simulator/tmdb_attrappe.py 8099 > "$SIM/tmdb.log" 2>&1 &
+          export BOBCINE_UPDATE_API=http://127.0.0.1:8099
           export BOBCINE_TMDB_URL=http://127.0.0.1:8099 BOBCINE_TMDB_IMG_URL=http://127.0.0.1:8099
           BOBCINE_HEIMNETZ=127.0.0.1,::1 nohup "$SIM/bobcine-linux" --addr 127.0.0.1:8097 --data "$SIM/daten" \
             > "$SIM/server.log" 2>&1 &

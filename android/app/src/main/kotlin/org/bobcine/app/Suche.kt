@@ -6,6 +6,7 @@
 
 package org.bobcine.app
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
@@ -21,9 +22,12 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.outlined.PlayCircle
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -33,6 +37,9 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
@@ -63,111 +70,199 @@ import org.bobcine.core.*
 val SUCH_PLATZHALTER: String get() = tx(R.string.titel_schauspieler_genre_jahr)
 
 /**
- * Die Zeile, die wie ein Suchfeld aussieht und die Suche öffnet. Steht auf
- * der Startseite und über den Rastern: ein Feld pro Reiter mit eigener
- * Eingabe wäre dreimal dasselbe, und die Tastatur ginge jedes Mal auf.
+ * Der Reiter „Suche": oben das Feld. Leer steht darunter, was man zuletzt
+ * gesucht hat, und „Empfohlen"; getippt die Treffer.
+ *
+ * [feldRuf] zählt hoch, wenn jemand noch einmal auf den Reiter tippt —
+ * dann geht die Tastatur auf. Von selbst nicht: Wer herkommt, will oft
+ * nur eine alte Suche antippen, und die Tastatur läge darüber.
  */
-@Composable
-fun SuchLeiste(onClick: () -> Unit, modifier: Modifier = Modifier) {
-    Row(
-        modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .background(Bobcine.fill)
-            .clickableRow(onClick)
-            .padding(horizontal = 14.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(Icons.Filled.Search, null, tint = Bobcine.label3, modifier = Modifier.size(20.dp))
-        Spacer(Modifier.width(10.dp))
-        Text(SUCH_PLATZHALTER, color = Bobcine.label3, fontSize = 15.sp)
-    }
-}
-
 @Composable
 fun SuchScreen(
     model: BobcineViewModel,
-    onBack: () -> Unit,
+    feldRuf: Int,
     onOpen: (Item) -> Unit,
+    onPlay: (Abspielen) -> Unit,
     onPerson: (String) -> Unit,
     onGenre: (String) -> Unit,
     onReihe: (Reihe) -> Unit = {},
     onSammlung: (Sammlung) -> Unit = {},
 ) {
-    var eingabe by remember { mutableStateOf("") }
+    var eingabe by rememberSaveable { mutableStateOf("") }
     var ergebnis by remember { mutableStateOf<Suchergebnis?>(null) }
     var sucht by remember { mutableStateOf(false) }
-    val error by model.error.collectAsStateWithLifecycle()
+    var fehler by remember { mutableStateOf<String?>(null) }
+    var versuch by remember { mutableStateOf(0) }
     val feld = remember { FocusRequester() }
+    val fokus = LocalFocusManager.current
+    val verlauf by model.suchverlauf.collectAsStateWithLifecycle()
 
-    // Die Tastatur gleich auf — man kommt hierher, um zu tippen.
-    LaunchedEffect(Unit) {
-        delay(80)
-        runCatching { feld.requestFocus() }
+    LaunchedEffect(Unit) { model.suchverlaufLaden() }
+    var zuletztGerufen by rememberSaveable { mutableStateOf(feldRuf) }
+    LaunchedEffect(feldRuf) {
+        if (feldRuf != zuletztGerufen) {
+            zuletztGerufen = feldRuf
+            runCatching { feld.requestFocus() }
+        }
     }
 
     // Erst suchen, wenn das Tippen kurz ruht — sonst eine Anfrage je Taste.
-    LaunchedEffect(eingabe) {
+    LaunchedEffect(eingabe, versuch) {
         val q = eingabe.trim()
         if (q.isEmpty()) {
             ergebnis = null
             sucht = false
+            fehler = null
             return@LaunchedEffect
         }
-        delay(250)
         sucht = true
-        ergebnis = model.fetch { it.search(q) }
+        delay(250)
+        val antwort = model.abfragen { it.search(q) }
+        ergebnis = antwort.wert
+        fehler = antwort.fehler
         sucht = false
     }
 
+    // In den Verlauf kommt, was wirklich gesucht wurde: die Suchtaste
+    // gedrückt oder einen Treffer geöffnet — nicht jeder Buchstabe.
+    fun gemerkt(weiter: () -> Unit) {
+        model.sucheMerken(eingabe)
+        fokus.clearFocus()
+        weiter()
+    }
+    BackHandler(enabled = eingabe.isNotEmpty()) { eingabe = "" }
+
     Column(Modifier.fillMaxSize()) {
-        Row(
-            Modifier.fillMaxWidth().padding(start = 4.dp, end = 16.dp, top = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            IconButton(onClick = onBack) {
-                Icon(Icons.Filled.ArrowBack, tx(R.string.zurueck), tint = Color.White)
-            }
-            OutlinedTextField(
-                value = eingabe,
-                onValueChange = { eingabe = it },
-                singleLine = true,
-                placeholder = { Text(SUCH_PLATZHALTER, color = Bobcine.label3) },
-                leadingIcon = { Icon(Icons.Filled.Search, null, tint = Bobcine.label3) },
-                trailingIcon = {
-                    if (eingabe.isNotEmpty()) {
-                        IconButton(onClick = { eingabe = "" }) {
-                            Icon(Icons.Filled.Close, tx(R.string.leeren), tint = Bobcine.label2)
-                        }
+        OutlinedTextField(
+            value = eingabe,
+            onValueChange = { eingabe = it },
+            singleLine = true,
+            placeholder = {
+                Text(SUCH_PLATZHALTER, color = Bobcine.label3, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            },
+            leadingIcon = { Icon(Icons.Filled.Search, null, tint = Bobcine.label3) },
+            trailingIcon = {
+                if (eingabe.isNotEmpty()) {
+                    IconButton(onClick = { eingabe = "" }) {
+                        Icon(Icons.Filled.Close, tx(R.string.leeren), tint = Bobcine.label2)
                     }
-                },
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                keyboardActions = KeyboardActions(onSearch = { /* läuft ohnehin beim Tippen */ }),
-                shape = RoundedCornerShape(12.dp),
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedContainerColor = Bobcine.fill,
-                    unfocusedContainerColor = Bobcine.fill,
-                    focusedBorderColor = Bobcine.accent,
-                    unfocusedBorderColor = Color.Transparent,
-                ),
-                modifier = Modifier.weight(1f).focusRequester(feld),
-            )
-        }
+                }
+            },
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+            keyboardActions = KeyboardActions(onSearch = {
+                if (eingabe.isNotBlank()) model.sucheMerken(eingabe)
+                fokus.clearFocus()
+            }),
+            shape = RoundedCornerShape(12.dp),
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedContainerColor = Bobcine.fill,
+                unfocusedContainerColor = Bobcine.fill,
+                focusedBorderColor = Bobcine.accent,
+                unfocusedBorderColor = Color.Transparent,
+            ),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).focusRequester(feld),
+        )
 
         val q = eingabe.trim()
         val e = ergebnis
-        when {
-            q.isEmpty() -> Box(Modifier.fillMaxSize().padding(32.dp), Alignment.Center) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(
-                        tx(R.string.tippe_los_auch_komoedie_2019),
-                        color = Bobcine.label2, textAlign = TextAlign.Center)
-                    // Gemeinsam schauen: mit dem Code eines anderen Geräts (Zusammen.kt).
-                    ZusammenBeitretenKnopf(model, Modifier.padding(top = 20.dp))
+        // Die Tastatur liegt über dem Reiter — ihr Platz fehlt sonst am Ende.
+        Box(Modifier.fillMaxSize().imePadding()) {
+            when {
+                q.isEmpty() -> SuchStart(model, verlauf, onSuche = { eingabe = it; model.sucheMerken(it); fokus.clearFocus() },
+                                         onOpen = onOpen, onPlay = onPlay)
+                e == null -> StateOverlay(sucht, fehler, onRetry = { fehler = null; versuch++ })
+                else -> Suchergebnisse(model, q, e,
+                    onOpen = { gemerkt { onOpen(it) } }, onPerson = { gemerkt { onPerson(it) } },
+                    onGenre = { gemerkt { onGenre(it) } }, onReihe = { gemerkt { onReihe(it) } },
+                    onSammlung = { gemerkt { onSammlung(it) } })
+            }
+        }
+    }
+}
+
+/** Die leere Suchseite: „Zuletzt gesucht" und „Empfohlen". */
+@Composable
+private fun SuchStart(
+    model: BobcineViewModel,
+    verlauf: List<String>,
+    onSuche: (String) -> Unit,
+    onOpen: (Item) -> Unit,
+    onPlay: (Abspielen) -> Unit,
+) {
+    // Die Reihen der Startseite, die ohnehin schon da sind; sonst einmal holen.
+    var empfohlen by remember { mutableStateOf(Suchempfehlung.aus(model.startseite?.reihen ?: emptyList())) }
+    LaunchedEffect(Unit) {
+        if (empfohlen.isEmpty()) model.abfragen { it.home() }.wert?.let { empfohlen = Suchempfehlung.aus(it) }
+    }
+    val scope = rememberCoroutineScope()
+    fun abspielen(item: Item) {
+        if (item.kind != "series") { onPlay(Abspielen(item)); return }
+        scope.launch {
+            model.fetch { c -> Abspielfolge(c).naechstesInListe(listOf(item), 0) }
+                ?.let { onPlay(Abspielen(it.titel)) } ?: onOpen(item)
+        }
+    }
+
+    LazyVerticalGrid(columns = GridCells.Adaptive(340.dp),
+                     contentPadding = PaddingValues(bottom = 24.dp),
+                     modifier = Modifier.fillMaxSize()) {
+        if (verlauf.isEmpty()) {
+            item(key = "bobcine:hinweis", span = { GridItemSpan(maxLineSpan) }) {
+                Text(tx(R.string.tippe_los_auch_komoedie_2019), color = Bobcine.label2, fontSize = 14.sp,
+                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+            }
+        } else {
+            item(key = "bobcine:zuletzt", span = { GridItemSpan(maxLineSpan) }) {
+                Row(Modifier.padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(tx(R.string.zuletzt_gesucht), fontSize = 18.sp, fontWeight = FontWeight.SemiBold,
+                         modifier = Modifier.weight(1f).semantics { heading() })
+                    TextButton(onClick = { model.suchverlaufLeeren() }) {
+                        Text(tx(R.string.suchverlauf_loeschen), color = Bobcine.label2)
+                    }
                 }
             }
-            e == null -> StateOverlay(sucht, error)
-            else -> Suchergebnisse(model, q, e, onOpen, onPerson, onGenre, onReihe, onSammlung)
+            items(verlauf, key = { "suche:$it" }) { alt ->
+                Row(Modifier.fillMaxWidth().clickableRow { onSuche(alt) }.padding(start = 16.dp, end = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Filled.History, null, tint = Bobcine.label3, modifier = Modifier.size(20.dp))
+                    Spacer(Modifier.width(14.dp))
+                    Text(alt, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                         modifier = Modifier.weight(1f))
+                    IconButton(onClick = { model.sucheVergessen(alt) }) {
+                        Icon(Icons.Filled.Close, tx(R.string.x_aus_dem_verlauf, alt), tint = Bobcine.label3,
+                             modifier = Modifier.size(18.dp))
+                    }
+                }
+            }
+        }
+        if (empfohlen.isNotEmpty()) {
+            item(key = "bobcine:empfohlen", span = { GridItemSpan(maxLineSpan) }) {
+                Text(tx(R.string.empfohlen), fontSize = 18.sp, fontWeight = FontWeight.SemiBold,
+                     modifier = Modifier.padding(start = 16.dp, top = 18.dp, bottom = 6.dp).semantics { heading() })
+            }
+            items(empfohlen, key = { "empfohlen:" + it.id }) { t ->
+                Row(Modifier.fillMaxWidth().clickableRow { onOpen(t) }.padding(start = 16.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Artwork(model.client.wideUrl(t), t.kartenTitel, Modifier.width(128.dp).height(72.dp), corner = 8.dp)
+                    Spacer(Modifier.width(14.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(t.kartenTitel, fontSize = 15.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        listOfNotNull(t.jahresText, Titelseite.kachelNote(t)).joinToString(" · ").takeIf { it.isNotEmpty() }?.let {
+                            Text(it, fontSize = 13.sp, color = Bobcine.label2, maxLines = 1)
+                        }
+                    }
+                    IconButton(onClick = { abspielen(t) }) {
+                        Icon(Icons.Outlined.PlayCircle, tx(R.string.x_abspielen, t.kartenTitel), tint = Bobcine.label,
+                             modifier = Modifier.size(28.dp))
+                    }
+                }
+            }
+        }
+        item(key = "bobcine:zusammen", span = { GridItemSpan(maxLineSpan) }) {
+            Box(Modifier.fillMaxWidth(), Alignment.Center) {
+                // Gemeinsam schauen: mit dem Code eines anderen Geräts (Zusammen.kt).
+                ZusammenBeitretenKnopf(model, Modifier.padding(top = 20.dp))
+            }
         }
     }
 }
