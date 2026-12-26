@@ -516,7 +516,11 @@ class SessionController(
             angemeldet(client.me())
             true
         } catch (e: BobcineException.SignedOut) {
-            // Token abgelaufen oder zurückgezogen.
+            // Token abgelaufen oder zurückgezogen — auch das ist abgemeldet.
+            aktiverServer?.let { s ->
+                serverliste?.offlineKonto(s.id)?.let { serverliste.suchverlaufSetzen(s.id, it, emptyList()) }
+                serverliste?.offlineKontoMerken(s.id, null)
+            }
             store.token = null
             client.signOut()
             false
@@ -549,6 +553,7 @@ class SessionController(
      */
     private fun angemeldet(me: Me) {
         client.medienSchluesselSichern()
+        aktiverServer?.let { serverliste?.offlineKontoMerken(it.id, me.account.id) }
         stage = Stage.SignedIn(me)
     }
 
@@ -766,6 +771,13 @@ class SessionController(
 
     fun signOut() {
         neuerSchutz = null
+        // Der Suchverlauf geht mit dem Abmelden — das nächste Profil auf
+        // diesem Gerät soll ihn nicht finden.
+        val konto = me?.account?.id
+        aktiverServer?.let { s ->
+            if (konto != null) serverliste?.suchverlaufSetzen(s.id, konto, emptyList())
+            serverliste?.offlineKontoMerken(s.id, null)
+        }
         abmeldenBeimServer(client)
         store.token = null
         client.signOut()

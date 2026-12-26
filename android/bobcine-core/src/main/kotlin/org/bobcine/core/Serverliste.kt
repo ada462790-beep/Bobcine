@@ -105,6 +105,8 @@ class Serverliste(
         const val LISTE = "serverliste"
         const val AKTIV = "serverliste.aktiv"
         private const val TOKEN = "serverliste.token."
+        private const val SUCHE = "suchverlauf."
+        private const val KONTO = "serverliste.konto."
 
         // Die Schlüssel aus der Zeit, als es nur einen Server gab.
         const val ALT_SERVER = "server"
@@ -265,6 +267,8 @@ class Serverliste(
     fun entfernen(id: String) {
         schreibenListe(lesenListe().filter { it.id != id })
         ablage.schreiben(tokenSchluessel(id), null)
+        ablage.schreiben(SUCHE + id, null)
+        ablage.schreiben(KONTO + id, null)
         if (ablage.lesen(AKTIV) == id) ablage.schreiben(AKTIV, null)
     }
 
@@ -276,6 +280,34 @@ class Serverliste(
         // Unverändert: nicht schreiben — das geschieht bei jedem Hallo.
         if (neu == liste[i]) return
         schreibenListe(liste.toMutableList().also { it[i] = neu })
+    }
+
+    // ---------------------------------------------------------- Suchverlauf
+
+    /** Was dieses Profil auf diesem Gerät zuletzt gesucht hat ([Suchverlauf]). */
+    fun suchverlauf(id: String, konto: String): List<String> =
+        Suchverlauf.ausText(ablage.lesen(SUCHE + id))[konto] ?: emptyList()
+
+    @Synchronized
+    fun suchverlaufSetzen(id: String, konto: String, verlauf: List<String>) {
+        // Nur für einen Server, den es noch gibt — sonst bliebe ein Rest.
+        if (finde(id) == null) return
+        val alle = Suchverlauf.ausText(ablage.lesen(SUCHE + id)) + (konto to verlauf)
+        ablage.schreiben(SUCHE + id, alle.filterValues { it.isNotEmpty() }
+            .takeIf { it.isNotEmpty() }?.let { Suchverlauf.alsText(it) })
+    }
+
+    // ---------------------------------------------------------- Ohne Netz
+
+    /**
+     * Welches Profil auf diesem Server zuletzt angemeldet war — solange das
+     * Gerät dort noch angemeldet ist. Ist der Server beim Start nicht
+     * erreichbar, zeigt die App damit die Downloads genau dieses Profils.
+     */
+    fun offlineKonto(id: String): String? = if (angemeldet(id)) ablage.lesen(KONTO + id) else null
+
+    fun offlineKontoMerken(id: String, konto: String?) {
+        if (ablage.lesen(KONTO + id) != konto) ablage.schreiben(KONTO + id, konto)
     }
 
     // ---------------------------------------------------------- TokenStore

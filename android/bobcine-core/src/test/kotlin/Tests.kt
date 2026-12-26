@@ -66,6 +66,9 @@ fun main(args: Array<String>) {
     neuigkeitenTests()
     titelseiteTests()
     wunschTests()
+    wunschGruppenTests()
+    suchverlaufTests()
+    kleineVerwaltungTests()
     reiheFehlendTests()
     staffelLueckenTests()
     folgenWuenschenTests()
@@ -3892,4 +3895,129 @@ private fun heimBeweisTests() {
     } finally {
         neu.stop()
     }
+}
+
+// ---------------------------------------------------------------- v0.1.71
+
+/** Wünsche bündeln (WunschGruppen.kt): derselbe Titel eine Zeile, Folgen als Bereiche. */
+private fun wunschGruppenTests() {
+    fun w(id: String, felder: String) = Wish.from(Json.parse("""{"id":"$id",$felder}"""))
+    val liste = buildList {
+        for (f in 4..24) add(w("k$f", """"title":"Küstenlinie","year":2021,"art":"series","tmdbId":"9","staffel":1,"folge":$f,"by":"Nina""""))
+        add(w("k2", """"title":"Küstenlinie – Staffel 2","year":2021,"art":"series","tmdbId":"9","staffel":2,"by":"Kim","state":"working""""))
+        add(w("a", """"title":" Nordlicht ","year":2023,"by":"Nina","state":"done","itemId":"it_1""""))
+        add(w("b", """"title":"NORDLICHT","year":2023,"by":"Kim","state":"done""""))
+        add(w("c", """"title":"Nordlicht","year":1999,"by":"Kim","poster":"/api/v1/wishes/poster/w185/x.jpg""""))
+        add(w("m", """"title":"Dune","year":2021,"art":"movie","tmdbId":438631,"by":"Admin","mine":true"""))
+        add(w("d", """"title":"Arrival","art":"movie","tmdbId":"1","dabei":true"""))
+    }
+    val (meine, andere) = WunschGruppen.teilen(liste)
+    gleich("Wünsche: meine und angeschlossene", listOf("Dune", "Arrival"), meine.map { it.titel })
+    gleich("Wünsche: Zahl unter „Ich“", 2, WunschGruppen.eigeneOffene(liste))
+    gleich("Wünsche: Offenes vor Erledigtem", listOf("Küstenlinie", "Nordlicht", "Nordlicht"), andere.map { it.titel })
+    val k = andere.first()
+    gleich("Wünsche: 22 Einträge, eine Zeile", 22, k.wuensche.size)
+    gleich("Wünsche: Bereich", "S1: 4–24 · S2", k.umfang)
+    gleich("Wünsche: Folgen gezählt", 21, k.folgen)
+    gleich("Wünsche: gemischter Stand", "21 offen · 1 in Arbeit", k.standText)
+    gleich("Wünsche: kein gemeinsamer Stand", null, k.stand)
+    gleich("Wünsche: Namen einmal", listOf("Nina", "Kim"), k.namen)
+    pruefe("Wünsche: fremde nicht löschbar", k.loeschbar.isEmpty())
+    gleich("Wünsche: eigener löschbar", listOf("m"), meine[0].loeschbar.map { it.id })
+    gleich("Wünsche: Jahr trennt", 1999, andere[1].jahr)
+    gleich("Wünsche: ohne Kennung nach Name und Jahr", listOf("a", "b"), andere[2].wuensche.map { it.id })
+    gleich("Wünsche: erfüllt führt zum Titel", "it_1", andere[2].itemId)
+    gleich("Wünsche: Kennung als Zahl", "movie:438631", meine[0].schluessel)
+    gleich("Wünsche: ganzer Titel ohne Umfang", "", meine[0].umfang)
+    gleich("Bereiche: leer", "", WunschGruppen.bereiche(emptyList()))
+    gleich("Bereiche: gemischt", "1, 3–5, 9", WunschGruppen.bereiche(listOf(9, 3, 1, 4, 5, 4)))
+    gleich("Zusatz „S01E04“ fällt weg", "Stick",
+        WunschGruppen.titelVon(w("x", """"title":"Stick – S01E04","staffel":1,"folge":4""")))
+    gleich("Zusatz bleibt ohne Staffel", "Akte X – Staffel 1", WunschGruppen.titelVon(w("x", """"title":"Akte X – Staffel 1"""")))
+    gleich("Zu ändern: nur, was anders ist", 21, KleineVerwaltung.zuAendern(k, "working").size)
+}
+
+/** Der Suchverlauf (Suchverlauf.kt): nur auf dem Gerät, je Server und Profil. */
+private fun suchverlaufTests() {
+    var v = emptyList<String>()
+    for (i in 1..12) v = Suchverlauf.dazu(v, "Suche $i")
+    gleich("Verlauf: höchstens zehn", 10, v.size)
+    gleich("Verlauf: das Neueste zuerst", "Suche 12", v.first())
+    v = Suchverlauf.dazu(v, "  suche   5 ")
+    gleich("Verlauf: keine Doppel, nach vorn", listOf("suche 5", "Suche 12"), v.take(2))
+    gleich("Verlauf: Doppel zählen nicht mit", 10, v.size)
+    gleich("Verlauf: Leeres ändert nichts", v, Suchverlauf.dazu(v, "   "))
+    gleich("Verlauf: eine weg", 9, Suchverlauf.ohne(v, "Suche 12").size)
+
+    val ablage = MemorySchluesselablage()
+    val liste = Serverliste(ablage)
+    val a = liste.merken("http://nas:8097")
+    val b = liste.merken("http://zwei:8097")
+    liste.suchverlaufSetzen(a.id, "ich", listOf("Dune", "Sagt \"Hallo\""))
+    liste.suchverlaufSetzen(a.id, "kind", listOf("Biene"))
+    liste.suchverlaufSetzen(b.id, "ich", listOf("Arrival"))
+    gleich("Verlauf: je Profil", listOf("Dune", "Sagt \"Hallo\""), liste.suchverlauf(a.id, "ich"))
+    gleich("Verlauf: Kinderprofil eigen", listOf("Biene"), liste.suchverlauf(a.id, "kind"))
+    gleich("Verlauf: je Server", listOf("Arrival"), liste.suchverlauf(b.id, "ich"))
+    liste.suchverlaufSetzen(a.id, "ich", emptyList())
+    gleich("Verlauf: gelöscht", emptyList<String>(), liste.suchverlauf(a.id, "ich"))
+    liste.entfernen(a.id)
+    pruefe("Verlauf: mit dem Server weg", ablage.schluessel().none { a.id in it })
+    liste.suchverlaufSetzen(a.id, "ich", listOf("spät"))
+    pruefe("Verlauf: nicht für einen entfernten Server", ablage.schluessel().none { a.id in it })
+    gleich("Verlauf: Unlesbares ist leer", emptyMap<String, List<String>>(), Suchverlauf.ausText("{kaputt"))
+
+    // Abmelden löscht den Verlauf und das Profil für die Downloads ohne Netz.
+    val c = liste.merken("http://127.0.0.1:9")
+    liste.token = "t"
+    liste.offlineKontoMerken(c.id, "ich")
+    gleich("Ohne Netz: das zuletzt angemeldete Profil", "ich", liste.offlineKonto(c.id))
+    liste.token = null
+    gleich("Ohne Netz: abgemeldet keines", null, liste.offlineKonto(c.id))
+
+    val rows = { k: String, ids: List<String> -> HomeRow(k, k, false, ids.map { Item.from(Json.parse("""{"id":"$it","title":"$it","kind":"movie"}""")) }) }
+    gleich("Empfohlen: für dich, dann top, dann neu, ohne Doppel", listOf("a", "b", "c"),
+        Suchempfehlung.aus(listOf(rows("new", listOf("c", "a")), rows("fuerdich", listOf("a", "b")))).map { it.id })
+    gleich("Empfohlen: begrenzt", 1, Suchempfehlung.aus(listOf(rows("top", listOf("a", "b"))), 1).size)
+}
+
+/** Die kleine Verwaltung (KleineVerwaltung.kt). */
+private fun kleineVerwaltungTests() {
+    val konto = { j: String -> Account.from(Json.parse("""{"id":"a","name":"A",$j}""")) }
+    val besitzer = konto(""""isOwner":true""")
+    val mit = konto(""""isAdmin":true""")
+    val voll = konto(""""isAdmin":true,"vollzugriff":true""")
+    pruefe("Verwaltung: Besitzer am Telefon", KleineVerwaltung.zeigen("phone", besitzer))
+    pruefe("Verwaltung: nicht am Tablet", !KleineVerwaltung.zeigen("tablet", besitzer))
+    pruefe("Verwaltung: nicht am Fernseher", !KleineVerwaltung.zeigen("tv", besitzer))
+    pruefe("Verwaltung: nicht für andere", !KleineVerwaltung.zeigen("phone", konto(""""isAdmin":false""")))
+    pruefe("Update: Mitverwalter nicht", !KleineVerwaltung.darfAktualisieren(mit))
+    pruefe("Update: Vollzugriff schon", KleineVerwaltung.darfAktualisieren(voll) && KleineVerwaltung.darfAktualisieren(besitzer))
+
+    val u = { j: String -> UpdateStand.from(Json.parse(j)) }
+    gleich("Weg: selbst", UpdateStand.Weg.SELBST, u("""{"installiert":"0.1.70"}""").weg)
+    gleich("Weg: Container", UpdateStand.Weg.CONTAINER, u("""{"container":true,"aktualisierer":true}""").weg)
+    gleich("Weg: Container ohne Aktualisierer", UpdateStand.Weg.KEINER, u("""{"container":true}""").weg)
+    gleich("Weg: Synology-Paket", UpdateStand.Weg.KEINER, u("""{"paket":"synology"}""").weg)
+    val vorher = u("""{"protokoll":[{"at":"2026-12-01T00:00:00Z","ergebnis":"fehler","notiz":"alt"}]}""")
+    gleich("Update: alter Fehler zählt nicht", null, vorher.gescheitertSeit(vorher))
+    gleich("Update: neuer Fehler zählt", "neu",
+        u("""{"protokoll":[{"at":"2026-12-02T00:00:00Z","ergebnis":"fehler","notiz":"neu"}]}""").gescheitertSeit(vorher))
+    gleich("Update: läuft noch", null,
+        u("""{"laeuft":true,"protokoll":[{"at":"2026-12-02T00:00:00Z","ergebnis":"fehler"}]}""").gescheitertSeit(vorher))
+
+    val b = VerwaltungsBibliothek.from(Json.parse(
+        """{"id":"l","name":"Filme","scanning":true,"stand":{"fertig":5,"gesamt":20},"scannedAt":"2026-12-01T10:00:00Z"}"""))
+    gleich("Durchlauf: Anteil", 0.25f, b.anteil)
+    gleich("Durchlauf: ohne Gesamtzahl kein Anteil", null, b.copy(gesamt = 0).anteil)
+    gleich("Letzte Prüfung: die neueste", 5L, KleineVerwaltung.letztePruefung(listOf(b.copy(zuletzt = 5), b.copy(zuletzt = 3), b.copy(zuletzt = null))))
+    gleich("Zeit: Jahr 1 heisst nie", null, KleineVerwaltung.zeit("0001-01-01T00:00:00Z"))
+
+    val h = { st: Int, code: String? -> KleineVerwaltung.hindernis(BobcineException.Server("x", st, code)) }
+    gleich("Hindernis: gesperrt", KleineVerwaltung.Hindernis.GESPERRT, h(423, "verwaltung_gesperrt"))
+    gleich("Hindernis: nicht hier", KleineVerwaltung.Hindernis.NICHT_HIER, h(403, "verwaltung_nur_desktop"))
+    gleich("Hindernis: ohne Schutz", KleineVerwaltung.Hindernis.PROFIL_OHNE_SCHUTZ, h(403, "profil_sperre_fehlt"))
+    gleich("Hindernis: nicht erlaubt", KleineVerwaltung.Hindernis.NICHT_ERLAUBT, h(404, null))
+    gleich("Protokoll als Text", "1970-01-01T00:00:00Z  WARN  scan  Ordner fehlt",
+        KleineVerwaltung.alsText(listOf(Protokollzeile(0, "warn", "scan", "Ordner fehlt"))))
 }

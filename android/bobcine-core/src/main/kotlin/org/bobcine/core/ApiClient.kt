@@ -116,9 +116,20 @@ class ApiClient(
         set(value) = synchronized(tokenSperre) {
             // Neues Token, neue Person oder abgemeldet: der Schlüssel des
             // alten Tokens öffnet dann nichts mehr, was uns gehört.
-            if (value != field) medienSchluesselVergessen()
+            if (value != field) {
+                medienSchluesselVergessen()
+                verwaltungsToken = null
+            }
             field = value
         }
+
+    /**
+     * Das Token der geöffneten Verwaltungssperre ([verwaltungOeffnen]). Nur
+     * im Arbeitsspeicher, nie in der Ablage: Es gilt für dieses Gerät und
+     * eine Viertelstunde ohne Verwaltung, und mit einem anderen Profil oder
+     * dem Abmelden ist es weg.
+     */
+    @Volatile private var verwaltungsToken: String? = null
 
     val isSignedIn: Boolean get() = !token.isNullOrEmpty()
 
@@ -473,7 +484,8 @@ class ApiClient(
         // Roh statt JSON — etwa ein Bild fürs Profil. Dann zählt [typ].
         roh: ByteArray? = null,
         typ: String = "application/octet-stream",
-    ): String = senden(method, path, query, body, roh, typ).text
+        kopf: Map<String, String> = emptyMap(),
+    ): String = senden(method, path, query, body, roh, typ, kopf = kopf).text
 
     /**
      * Wie [send], aber mit dem Statuscode — für die wenigen Stellen, an
@@ -494,6 +506,8 @@ class ApiClient(
         // Ein anderes Ziel als das eingestellte — nur für /hello beim
         // Prüfen eines Wegs ([helloUnter]), und dann nie mit Token.
         an: Ziel? = null,
+        // Weitere Kopfzeilen — für die Verwaltung.
+        kopf: Map<String, String> = emptyMap(),
     ): Paar {
         // Das Token, mit dem diese Anfrage losgeht. Kommt die 401 erst
         // später — nach einem Profilwechsel —, darf sie nicht das Token des
@@ -527,6 +541,7 @@ class ApiClient(
             // Sprache der App kommen; danach gilt die Sprache des Profils.
             c.setRequestProperty("Accept-Language", Texte.sprache)
             gesendet?.let { c.setRequestProperty("Authorization", "Bearer $it") }
+            kopf.forEach { (k, v) -> c.setRequestProperty(k, v) }
 
             if (body != null || roh != null) {
                 c.doOutput = true
@@ -1434,6 +1449,99 @@ class ApiClient(
 
     // Fremde Wünsche löschen und die Standardfassung eines Titels festlegen
     // gehören zur Verwaltung — die gibt es nur am Computer, nicht hier.
+
+    // ---------------------------------------------------------- Kleine Verwaltung
+
+    /**
+     * Die Verwaltung am Telefon (KleineVerwaltung.kt). Welche Aufrufe ein
+     * Telefon machen darf, entscheidet der Server; alles hier braucht die
+     * offene Verwaltungssperre ([verwaltungOeffnen]).
+     */
+    private fun verwaltung(methode: String, pfad: String, query: Map<String, String> = emptyMap(),
+                           body: String? = null, bestaetigung: String? = null): String {
+        val kopf = buildMap {
+            verwaltungsToken?.let { put("X-Lumen-Admin", it) }
+            bestaetigung?.let { put("X-Lumen-Bestaetigung", it) }
+        }
+        return try {
+            send(methode, "/admin$pfad", query, body, kopf = kopf)
+        } catch (e: BobcineException.Server) {
+            // Abgelaufen oder der Server neu gestartet: Das Token taugt nichts mehr.
+            if (e.status == 423) verwaltungsToken = null
+            throw e
+        }
+    }
+
+    private fun verwaltungJson(pfad: String, query: Map<String, String> = emptyMap()): JsonValue =
+        parseOrThrow(verwaltung("GET", pfad, query), "/admin$pfad")
+
+    fun verwaltungsSperre(): VerwaltungsSperre = VerwaltungsSperre.from(verwaltungJson("/lock"))
+
+    /** Mit PIN, Passwort oder Code aufschliessen. 403: falsch; 429: warten — die Meldung sagt, wie lange. */
+    fun verwaltungOeffnen(code: String) {
+        val pfad = "/unlock"
+        val j = parseOrThrow(verwaltung("POST", pfad, body = JsonWriter.obj("code" to code)), "/admin$pfad")
+        verwaltungsToken = j["token"].text
+    }
+
+    /** Zuschliessen — hier sofort, beim Server so gut es geht. Blockiert. */
+    fun verwaltungSchliessen() {
+        if (verwaltungsToken == null) return
+        try { verwaltung("POST", "/relock") } catch (e: BobcineException) { /* läuft dort von selbst ab */ }
+        verwaltungsToken = null
+    }
+
+    /** Nur hier vergessen, ohne Anfrage — wenn die App lange im Hintergrund war. */
+    fun verwaltungVergessen() { verwaltungsToken = null }
+
+    fun verwaltungsZustand(): VerwaltungsZustand = VerwaltungsZustand.from(verwaltungJson("/overview"))
+
+    fun verwaltungsBibliotheken(): List<VerwaltungsBibliothek> =
+        verwaltungJson("/libraries").list.map { VerwaltungsBibliothek.from(it) }
+
+    /** Eine Bibliothek prüfen. Läuft sie schon (409), ist das kein Fehler — false. */
+    fun bibliothekPruefen(id: String): Boolean =
+        try {
+            verwaltung("POST", "/libraries/${pfadTeil(id)}/scan")
+            true
+        } catch (e: BobcineException.Server) {
+            if (e.status != 409) throw e
+            // 409 heisst auch „Ordner nicht erreichbar" — das soll man lesen.
+            val b = verwaltungsBibliotheken().firstOrNull { it.id == id }
+            if (b == null || !b.beschaeftigt) throw e
+            false
+        }
+
+    /** [stufe]: leer für alle, warn oder error. */
+    fun serverProtokoll(stufe: String = "", limit: Int = 200): List<Protokollzeile> =
+        verwaltungJson("/log", buildMap {
+            put("limit", limit.toString())
+            if (stufe.isNotEmpty()) put("level", stufe)
+        }).list.map { Protokollzeile.from(it) }
+
+    fun familienWuensche(): List<Wish> = verwaltungJson("/wishes")["wishes"].list.map { Wish.from(it) }
+
+    /** [stand]: open, working, done oder declined. Eine frühere Notiz bleibt stehen. */
+    fun wunschStandSetzen(id: String, stand: String) {
+        verwaltung("PUT", "/wishes/${pfadTeil(id)}", body = JsonWriter.obj("state" to stand, "note" to ""))
+    }
+
+    fun updateStand(): UpdateStand = UpdateStand.from(verwaltungJson("/update"))
+
+    /** Jetzt bei GitHub nachsehen — dauert bis zu einer halben Minute. */
+    fun updatePruefen(): UpdateStand =
+        UpdateStand.from(parseOrThrow(verwaltung("POST", "/update/check"), "/admin/update/check"))
+
+    /**
+     * Das Update anstossen, auf dem Weg, den der Server kennt
+     * ([UpdateStand.weg]). [trotzdem]: auch wenn Wiedergaben laufen (sonst
+     * 409 „wiedergaben_laufen"). [code]: im Container verlangt der Server
+     * PIN oder Passwort noch einmal (428 „bestaetigen").
+     */
+    fun updateStarten(weg: UpdateStand.Weg, trotzdem: Boolean = false, code: String? = null) {
+        val pfad = if (weg == UpdateStand.Weg.CONTAINER) "/update/container" else "/update/run"
+        verwaltung("POST", pfad, if (trotzdem) mapOf("trotzdem" to "1") else emptyMap(), bestaetigung = code)
+    }
 
     // ---------------------------------------------------------- Wiedergabe
 
