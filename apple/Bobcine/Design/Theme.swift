@@ -18,7 +18,9 @@ extension View {
     /// iPhone, iPad und Mac ändert das nichts.
     @ViewBuilder func abschnittKopf() -> some View {
         #if os(tvOS)
-        foregroundStyle(Theme.label2)
+        // Mit etwas Luft: Die Zeile im Fokus ist grösser als ihr Platz und
+        // stiess an die Unterlängen des Titels darüber.
+        textCase(nil).foregroundStyle(Theme.label2).padding(.bottom, 10)
         #else
         self
         #endif
@@ -31,6 +33,25 @@ extension View {
         font(.caption).foregroundStyle(Theme.label2)
         #else
         self
+        #endif
+    }
+}
+
+extension View {
+    /// Der Titel einer Seite mit Zeilen. Am Apple TV steht er selbst über
+    /// der Liste: Den der Navigationsleiste zeichnet tvOS dunkelgrau auf
+    /// Schwarz, kaum zu lesen. Überall sonst der übliche Titel.
+    @ViewBuilder func seitenTitel(_ titel: String) -> some View {
+        #if os(tvOS)
+        VStack(alignment: .leading, spacing: 24) {
+            Text(verbatim: titel).font(.system(size: 54, weight: .bold)).lineLimit(1)
+                // So weit eingerückt wie die Schrift der Zeilen darunter.
+                .padding(.leading, 20)
+            self
+        }
+        .padding(.top, 40)
+        #else
+        navigationTitle(titel)
         #endif
     }
 }

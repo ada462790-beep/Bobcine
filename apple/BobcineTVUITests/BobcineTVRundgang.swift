@@ -29,13 +29,14 @@ final class BobcineTVRundgang: Rundgang {
         fokus()?.label ?? "keiner"
     }
 
-    /// Hinunterblättern, bis es das Element gibt (Listen legen ihre Zeilen
-    /// erst an, wenn sie ins Bild kommen), dann hin und OK.
+    /// Hinunter, bis die Zeile den Fokus hat, dann OK. Nicht über den Rahmen
+    /// des Elements: Eine Liste meldet für Zeilen ausserhalb des Bilds alte
+    /// Rahmen — so landete der Druck einmal auf „Profil wechseln".
     @discardableResult
-    private func oeffne(_ name: String, _ muster: String, runter: Int = 30, warten: TimeInterval = 3) -> Bool {
+    private func oeffne(_ name: String, _ muster: String, runter: Int = 34, warten: TimeInterval = 3) -> Bool {
         for _ in 0..<runter {
-            if let e = element(muster), e.exists {
-                druecken(e)
+            if fokusName().range(of: muster, options: [.regularExpression, .caseInsensitive]) != nil {
+                taste(.select)
                 Thread.sleep(forTimeInterval: warten)
                 foto(name, "Fokus: \(fokusName())")
                 return true
@@ -163,7 +164,10 @@ final class BobcineTVRundgang: Rundgang {
             druecken(feld)
             Thread.sleep(forTimeInterval: 2)
             foto("profil-pin-tastatur")
-            app.typeText("1111\n")
+            app.typeText("1111")
+            if let fertig = warte("^(Fertig|Done)$", 3) { druecken(fertig) }
+            Thread.sleep(forTimeInterval: 2)
+            if let weiter = warte("^(Weiter|Continue)$", 2) { druecken(weiter) }
             Thread.sleep(forTimeInterval: 3)
             foto("profil-pin-falsch")
             if app.keyboards.firstMatch.exists { taste(.menu) }
@@ -311,15 +315,21 @@ final class BobcineTVRundgang: Rundgang {
             taste(.down, 2)
             foto("suche-treffer-fokus", "Fokus: \(fokusName())")
         }
+        berichtAnhaengen()
+    }
+
+    /// Eigener Start: Beim zweiten Öffnen steht noch die alte Suche da.
+    func testRundgangSucheLeer() {
+        geraet = "appletv-8"
+        starten()
+        _ = warte("^(Startseite|Home|Weiterschauen|Continue Watching)$", 45)
+        Thread.sleep(forTimeInterval: 4)
         if reiter("suche-leer", "^(Suche|Suchen|Search)$") {
-            for _ in 0..<4 where !(app.keyboards.firstMatch.exists && app.keyboards.firstMatch.hasFocus) { taste(.up) }
-            if inLeiste() { taste(.down) }
             _ = tippen("zzyzx")
             Thread.sleep(forTimeInterval: 4)
             let leer = warte(".*(Nichts gefunden|Nothing found|No results).*", 4) != nil
             foto("suche-nichts-gefunden", "", ok: leer)
         }
-
         berichtAnhaengen()
     }
 
@@ -346,7 +356,10 @@ final class BobcineTVRundgang: Rundgang {
         _ = warte("^(Startseite|Home|Weiterschauen|Continue Watching)$", 45)
         Thread.sleep(forTimeInterval: 4)
         if reiter("ich-seiten", "^(Ich|Me|Profil|Profile|Admin.*)$") {
+            // Der Reihe nach, wie sie untereinander stehen.
+            if oeffne("profilbild", "^(Profilbild|Profile Picture)$") { zurueck() }
             if oeffne("neuigkeiten", "^(Neuigkeiten|News|What.s New).*") { zurueck() }
+            wuensche()
             if oeffne("favoriten", "^(Favoriten|Favorites|Favourites)$") { zurueck() }
             if oeffne("filmreihen", "^(Filmreihen|Franchises|Collections)$") {
                 _ = schritt("filmreihe-dark-knight", ".*Dark Knight.*")
@@ -362,15 +375,13 @@ final class BobcineTVRundgang: Rundgang {
             if oeffne("ton", "^(Ton|Audio)(,.*)?$") { zurueck() }
             if oeffne("drittsoftware", "^(Lizenzen der Drittsoftware|Third-Party Licenses|Third-Party Licences)$") { zurueck() }
         }
-        if reiter("ich-profilbild", "^(Ich|Me|Profil|Profile|Admin.*)$") {
-            if oeffne("profilbild", "^(Profilbild|Profile Picture)$") { zurueck() }
-            wuensche()
-        }
 
         berichtAnhaengen()
     }
 
-    func testRundgangPlayer() {
+    /// Heisst nicht „testRundgang…“, damit es zuletzt läuft: Danach ist eine
+    /// Folge weiter, und die Serienseite wählt eine andere Staffel vor.
+    func testWiedergabe() {
         geraet = "appletv-7"
         starten()
         _ = warte("^(Startseite|Home|Weiterschauen|Continue Watching)$", 45)
@@ -379,33 +390,14 @@ final class BobcineTVRundgang: Rundgang {
         if reiter("serien-player", "^(Serien|Shows|TV Shows)$"), schritt("serie-fuer-player", "^Breaking Bad.*") {
             if schritt("player-folge", "^(Ansehen|Weiterschauen|Fortsetzen|Weiter mit.*|Weiter bei.*|Abspielen|Play|Resume.*|Continue.*)$",
                        warten: 10) {
-                taste(.select)
+                // Die Testfolgen sind kurz: „Als Nächstes" steht gleich da.
+                if warte("^(Abbrechen|Cancel)$", 2) != nil { taste(.select) }
+                Thread.sleep(forTimeInterval: 1)
+                // Anhalten blendet die Leiste ein, und sie bleibt stehen.
+                fernbedienung.press(.playPause)
+                Thread.sleep(forTimeInterval: 1.2)
                 foto("player-leiste", "Fokus: \(fokusName())")
-                // Hinauf zu den Knöpfen rechts über der Zeitleiste; jeder
-                // öffnet sein Menü. „Menü" schliesst nur das Menü, die
-                // Leiste bleibt (der Film steht).
-                taste(.up)
-                foto("player-knoepfe", "Fokus: \(fokusName())")
-                for n in 1...6 {
-                    let vorher = fokusName()
-                    taste(.select)
-                    Thread.sleep(forTimeInterval: 1.2)
-                    foto("player-menue-\(n)", "Knopf: \(vorher)")
-                    if vorher.range(of: "Gemeinsam|together", options: [.regularExpression, .caseInsensitive]) != nil,
-                       let code = warte("^(Code erzeugen|Create Code|Generate Code)$", 3) {
-                        druecken(code)
-                        Thread.sleep(forTimeInterval: 3)
-                        foto("gemeinsam-code")
-                        if let ende = warte("^(Sitzung beenden|End Session)$", 3) { druecken(ende) }
-                        break
-                    }
-                    taste(.menu)
-                    Thread.sleep(forTimeInterval: 1)
-                    // Schloss das Menü den Player gleich mit, ist Schluss.
-                    if app.tabBars.firstMatch.exists { break }
-                    taste(.right)
-                    if fokusName() == vorher { break }
-                }
+                spielerMenues("folge")
                 zurueck()
             }
             zurueck()
@@ -435,11 +427,39 @@ final class BobcineTVRundgang: Rundgang {
                     // Hinauf: das Infofeld mit Titel, Jahr, Laufzeit und Inhalt.
                     taste(.up, 2)
                     foto("wiedergabe-info")
+                    spielerMenues("film")
                     zurueck()
                 }
             }
         }
         berichtAnhaengen()
+    }
+
+    /// Die Knöpfe rechts über der Zeitleiste, einer nach dem anderen: Jeder
+    /// öffnet sein Menü, „Menü" schliesst es wieder. Der Film steht dabei.
+    private func spielerMenues(_ wovon: String) {
+        if fokusName() == "keiner" { taste(.up) }
+        foto("\(wovon)-knoepfe", "Fokus: \(fokusName())")
+        for n in 1...7 {
+            let vorher = fokusName()
+            taste(.select)
+            Thread.sleep(forTimeInterval: 1.2)
+            foto("\(wovon)-menue-\(n)", "Knopf: \(vorher)")
+            if vorher.range(of: "Gemeinsam|together", options: [.regularExpression, .caseInsensitive]) != nil,
+               let code = warte("^(Code erzeugen|Create Code|Generate Code)$", 3) {
+                druecken(code)
+                Thread.sleep(forTimeInterval: 3)
+                foto("\(wovon)-gemeinsam-code")
+                if let ende = warte("^(Sitzung beenden|End Session)$", 3) { druecken(ende) }
+            } else {
+                taste(.menu)
+            }
+            Thread.sleep(forTimeInterval: 1)
+            // Schloss das Menü den Player gleich mit, ist Schluss.
+            if app.tabBars.firstMatch.exists { break }
+            taste(.right)
+            if fokusName() == vorher { break }
+        }
     }
 
     /// Wünsche: die Seite, dann „Inception" wünschen. Das steht in der
@@ -448,7 +468,7 @@ final class BobcineTVRundgang: Rundgang {
     /// gibt es im Simulator nicht (kein Schlüssel); dann wünscht „Fertig"
     /// den Text gleich.
     private func wuensche() {
-        guard schritt("wuensche", "^(Wünsche|Wishes|Requests)$") else { return }
+        guard oeffne("wuensche", "^(Wünsche|Wishes|Requests)$") else { return }
         let feld = app.textFields.firstMatch
         guard feld.waitForExistence(timeout: 5) else {
             foto("wuensche-feld", "kein Eingabefeld", ok: false)

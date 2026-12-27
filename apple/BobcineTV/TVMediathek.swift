@@ -457,6 +457,8 @@ struct TVFilmreihenView: View {
                         .buttonStyle(.card)
                     }
                 }
+                // Platz für die Karte im Fokus — sie stiess an die Zeile darüber.
+                .padding(.top, 16)
                 if !sammlungen.isEmpty {
                     Text("Sammlungen").font(.title2.weight(.semibold))
                         .padding(.top, 20)
@@ -530,6 +532,7 @@ struct TVListenView: View {
                     }
                     .buttonStyle(.card)
                 }
+                .padding(.top, 10)
 
                 if !andere.isEmpty {
                     Text("Im Haushalt geteilt").font(.title2.weight(.semibold)).padding(.top, 20)

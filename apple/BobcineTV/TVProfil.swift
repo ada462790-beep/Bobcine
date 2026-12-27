@@ -286,12 +286,10 @@ struct TVAuswahlView: View {
                         }
                     }
                 }
-            } header: {
-                // Nur hier: Als Seitentitel stand derselbe Name ein zweites
-                // Mal darüber, dunkelgrau und kaum lesbar.
-                Text(titel).abschnittKopf()
             }
         }
+        // Der Name steht einmal: Vorher als Seitentitel und als Abschnitt.
+        .seitenTitel(titel)
     }
 }
 

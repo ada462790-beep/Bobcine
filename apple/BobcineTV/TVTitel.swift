@@ -360,6 +360,9 @@ struct TVDetailView: View {
                     }
                 }
                 .padding(.vertical, 20)
+                // Das runde Bild ist schmaler als sein Platz: ein Stück nach
+                // links, damit es näher am Seitenrand steht.
+                .padding(.leading, -24)
             }
         }
     }

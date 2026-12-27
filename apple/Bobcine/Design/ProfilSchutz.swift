@@ -130,7 +130,7 @@ struct ProfilSchutzView: View {
                 }
             }
         }
-        .navigationTitle(String(localized: "Profil schützen", bundle: .bobcine, locale: .bobcine))
+        .seitenTitel(String(localized: "Profil schützen", bundle: .bobcine, locale: .bobcine))
         .onAppear { art = bisher == .none ? .pin : bisher }
     }
 

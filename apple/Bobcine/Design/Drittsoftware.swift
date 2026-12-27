@@ -109,7 +109,7 @@ struct DrittsoftwareView: View {
                     .foregroundStyle(Theme.label2)
             }
         }
-        .navigationTitle(String(localized: "Lizenzen der Drittsoftware", bundle: .bobcine, locale: .bobcine))
+        .seitenTitel(String(localized: "Lizenzen der Drittsoftware", bundle: .bobcine, locale: .bobcine))
     }
 }
 
@@ -144,7 +144,7 @@ struct LizenztextView: View {
             .padding(20)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .navigationTitle(Text(verbatim: paket.name))
+        .seitenTitel(paket.name)
         .task {
             abschnitte = paket.texte.flatMap { Drittsoftware.abschnitte($0) }
         }

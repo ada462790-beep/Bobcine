@@ -113,7 +113,7 @@ struct TVGeraeteView: View {
                 Text("Alle Geräte müssen sich danach neu anmelden — dieses auch.").abschnittFuss()
             }
         }
-        .navigationTitle(String(localized: "Meine Geräte", bundle: .bobcine, locale: .bobcine))
+        .seitenTitel(String(localized: "Meine Geräte", bundle: .bobcine, locale: .bobcine))
         .task { await laden() }
         .confirmationDialog("Überall abmelden?", isPresented: $fragen) {
             Button("Abmelden", role: .destructive) {
