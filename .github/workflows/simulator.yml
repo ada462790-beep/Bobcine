@@ -42,9 +42,9 @@ on:
         options: [alle, android, apple]
         default: alle
       geraete:
-        description: 'Apple: alle Geräte, nur iPhone und iPad oder nur Apple TV (schneller, zum Eingrenzen)'
+        description: 'Apple: alle Geräte, nur iPhone und iPad (ios), oder nur eins: iphone, ipad, mac, tv (schneller, zum Eingrenzen)'
         type: choice
-        options: [alle, ios, tv]
+        options: [alle, ios, iphone, ipad, mac, tv]
         default: alle
       test:
         description: 'Apple: nur dieser Rundgang, etwa testDesign (leer: alle)'
@@ -239,6 +239,9 @@ jobs:
       NUR_TEST: ${{ inputs.test }}
       # Mit „geraete: tv" gilt der Name für die Rundgänge am Apple TV.
       NUR_TV_TEST: ${{ inputs.geraete == 'tv' && inputs.test || '' }}
+      # Mit „geraete: mac" gilt der Name für die Rundgänge am Mac (sonst
+      # laufen dort alle: sie heissen teils anders als am iPhone).
+      NUR_MAC_TEST: ${{ inputs.geraete == 'mac' && inputs.test || '' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
@@ -334,7 +337,7 @@ jobs:
           cat "$GITHUB_ENV"
 
       - name: iPhone und iPad — bauen
-        if: ${{ inputs.geraete != 'tv' }}
+        if: ${{ inputs.geraete != 'mac' && inputs.geraete != 'tv' }}
         working-directory: apple
         timeout-minutes: 30
         run: |
@@ -344,7 +347,7 @@ jobs:
             CODE_SIGNING_ALLOWED=NO -quiet 2>&1 | tail -50
 
       - name: iPhone — Rundgang
-        if: ${{ inputs.geraete != 'tv' }}
+        if: ${{ contains(fromJSON('["alle","ios","iphone"]'), inputs.geraete || 'alle') }}
         working-directory: apple
         timeout-minutes: 45
         continue-on-error: true
@@ -371,7 +374,7 @@ jobs:
 
       # Ein kleines iPhone: nur der Gang durch die Seiten, bei denen es eng wird.
       - name: Kleines iPhone — Startseite, Suche, Ich, Wünsche, Downloads
-        if: ${{ inputs.geraete != 'tv' }}
+        if: ${{ contains(fromJSON('["alle","ios","iphone"]'), inputs.geraete || 'alle') }}
         working-directory: apple
         timeout-minutes: 35
         continue-on-error: true
@@ -387,7 +390,7 @@ jobs:
       # Im Zug: einen Film laden, den Server anhalten, die App neu öffnen —
       # der Weg zu den Downloads muss da sein und der Film spielen.
       - name: Kleines iPhone — Downloads ohne Server
-        if: ${{ inputs.geraete != 'tv' && (inputs.test == '' || inputs.test == 'testOhneServer') }}
+        if: ${{ contains(fromJSON('["alle","ios","iphone"]'), inputs.geraete || 'alle') && (inputs.test == '' || inputs.test == 'testOhneServer') }}
         working-directory: apple
         timeout-minutes: 20
         continue-on-error: true
@@ -408,7 +411,7 @@ jobs:
       # Dasselbe mit MKV-Dateien: Der Server packt sie um, dann müssen sie
       # ohne ihn spielen — ein Film, eine Folge, der Rest der Staffel.
       - name: Kleines iPhone — MKV herunterladen und ohne Server spielen
-        if: ${{ inputs.test == '' || inputs.test == 'testMKVOhneServer' }}
+        if: ${{ contains(fromJSON('["alle","ios","iphone"]'), inputs.geraete || 'alle') && (inputs.test == '' || inputs.test == 'testMKVOhneServer') }}
         working-directory: apple
         timeout-minutes: 30
         continue-on-error: true
@@ -442,7 +445,7 @@ jobs:
           for _ in $(seq 60); do curl -fsS http://127.0.0.1:8097/api/v1/hello && break; sleep 1; done
 
       - name: iPad — Rundgang
-        if: ${{ inputs.geraete != 'tv' }}
+        if: ${{ contains(fromJSON('["alle","ios","ipad"]'), inputs.geraete || 'alle') }}
         working-directory: apple
         timeout-minutes: 45
         continue-on-error: true
@@ -468,7 +471,7 @@ jobs:
           kill $waechter 2>/dev/null || true
 
       - name: Apple TV — Rundgang
-        if: ${{ inputs.geraete != 'ios' }}
+        if: ${{ contains(fromJSON('["alle","tv"]'), inputs.geraete || 'alle') }}
         working-directory: apple
         timeout-minutes: 40
         continue-on-error: true
@@ -485,9 +488,9 @@ jobs:
       # UI-Tests am Mac brauchen den Automatisierungsmodus ohne Rückfrage
       # und eine Signatur — „zum lokalen Ausführen" genügt.
       - name: Mac — Rundgang
-        if: ${{ inputs.geraete != 'ios' && inputs.geraete != 'tv' }}
+        if: ${{ contains(fromJSON('["alle","mac"]'), inputs.geraete || 'alle') }}
         working-directory: apple
-        timeout-minutes: 30
+        timeout-minutes: 45
         continue-on-error: true
         run: |
           mkdir -p "$GITHUB_WORKSPACE/fotos/mac"
@@ -495,13 +498,14 @@ jobs:
           TEST_RUNNER_SIM_FOTOS="$GITHUB_WORKSPACE/fotos/mac" \
           xcodebuild test -project Bobcine.xcodeproj -scheme Bobcine \
             -destination 'platform=macOS' -derivedDataPath "$RUNNER_TEMP/dd-mac" \
+            ${NUR_MAC_TEST:+"-only-testing:BobcineUITests/BobcineRundgang/$NUR_MAC_TEST"} \
             -resultBundlePath "$RUNNER_TEMP/mac.xcresult" \
             CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= 2>&1 | grep -v '^\s*$' | tail -80
 
       # Hat der UI-Test am Mac nicht geklappt: die App wenigstens starten
       # und den Bildschirm fotografieren.
       - name: Mac — Bildschirmfoto ohne UI-Test
-        if: ${{ always() && inputs.geraete != 'ios' && inputs.geraete != 'tv' }}
+        if: ${{ always() && contains(fromJSON('["alle","mac"]'), inputs.geraete || 'alle') }}
         continue-on-error: true
         run: |
           ls "$GITHUB_WORKSPACE/fotos/mac"/*.png >/dev/null 2>&1 && exit 0

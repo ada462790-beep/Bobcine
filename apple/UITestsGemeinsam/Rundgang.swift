@@ -58,6 +58,11 @@ class Rundgang: XCTestCase {
         // Bobcine nutzen — sonst stünden die Teile, die das System selbst
         // beschriftet (Suchfeld: „Cancel", „Clear text"), auf Englisch da.
         app.launchArguments += ["-AppleLanguages", "(de-CH)", "-AppleLocale", "de_CH"]
+        #if os(macOS)
+        // Keine Fenster vom letzten Mal: Der wieder geöffnete Player lag sonst
+        // vor der Mediathek, und der Rundgang fand nichts.
+        app.launchArguments += ["-ApplePersistenceIgnoreState", "YES"]
+        #endif
         app.launch()
     }
 
@@ -163,7 +168,15 @@ class Rundgang: XCTestCase {
         // laufen (die Bedienungshilfen der App hingen danach).
         let p = NSPredicate(format: "label MATCHES[c] %@ OR identifier MATCHES[c] %@ OR title MATCHES[c] %@",
                             muster, muster, muster)
-        return (wurzel ?? app).descendants(matching: .any).matching(p)
+        #if os(macOS)
+        // Nur im Fenster: Die Menüleiste hat Einträge mit denselben Namen
+        // („Filme"), die sich so nicht anklicken lassen — der ganze
+        // Rundgang blieb darum auf der Startseite stehen.
+        let start = wurzel ?? app.windows.firstMatch
+        #else
+        let start = wurzel ?? app
+        #endif
+        return start.descendants(matching: .any).matching(p)
     }
 
     /// Das erste Element zum Muster — Knöpfe zuerst. Bewusst nur
@@ -174,8 +187,25 @@ class Rundgang: XCTestCase {
         let knopf = (wurzel ?? app).buttons.matching(p).firstMatch
         if knopf.exists { return knopf }
         let e = alle(muster, in: wurzel).firstMatch
+        #if os(macOS)
+        return e.exists ? e : zeilentext(muster)
+        #else
+        return e.exists ? e : nil
+        #endif
+    }
+
+    #if os(macOS)
+    /// Eine Zeile einer Liste: Am Mac steht ihr Text nur im `value` des
+    /// Textfelds, ein label hat sie nicht. Nur unter den Texten des Fensters
+    /// gesucht — über den ganzen Baum lief die Abfrage in eine Zeitüberschreitung.
+    /// Aus „Name, Beschreibung" zählt der Name: Es sind zwei Texte.
+    func zeilentext(_ muster: String, in wurzel: XCUIElement? = nil) -> XCUIElement? {
+        let kurz = muster.replacingOccurrences(of: ", .*", with: "").replacingOccurrences(of: "(,.*)?$", with: "$")
+        let p = NSPredicate(format: "value MATCHES[c] %@", kurz)
+        let e = (wurzel ?? app.windows.firstMatch).staticTexts.matching(p).firstMatch
         return e.exists ? e : nil
     }
+    #endif
 
     @discardableResult
     func warte(_ muster: String, _ sekunden: TimeInterval = 15, in wurzel: XCUIElement? = nil) -> XCUIElement? {
@@ -187,18 +217,20 @@ class Rundgang: XCTestCase {
         return nil
     }
 
-    func druecken(_ e: XCUIElement) {
+    /// `scrollen`: nein für Knöpfe der Titelleiste (Mac) — die liegen
+    /// ausserhalb dessen, was als Inhalt des Fensters zählt.
+    func druecken(_ e: XCUIElement, scrollen: Bool = true) {
         #if os(macOS)
         // Nicht `click()` auf ein Element ausserhalb des Fensters: das
         // bricht den ganzen Rundgang ab („Unable to find hit point").
         // Erst hinscrollen, dann über Koordinaten klicken.
         let fenster = app.windows.firstMatch
         var n = 0
-        while e.exists && !imFenster(e) && n < 6 {
+        while scrollen && e.exists && !imFenster(e) && n < 6 {
             fensterScrollen(e.frame.midY > fenster.frame.midY ? -300 : 300)
             n += 1
         }
-        if e.exists && !e.frame.isEmpty && imFenster(e) {
+        if e.exists && !e.frame.isEmpty && (!scrollen || imFenster(e)) {
             fenster.coordinate(withNormalizedOffset: .zero)
                 .withOffset(CGVector(dx: e.frame.midX - fenster.frame.minX, dy: e.frame.midY - fenster.frame.minY))
                 .click()
@@ -397,7 +429,9 @@ class Rundgang: XCTestCase {
         #if os(tvOS)
         XCUIRemote.shared.press(.menu)
         #elseif os(macOS)
-        app.typeKey("[", modifierFlags: .command)
+        // Der Zurück-Knopf der Titelleiste; ⌘[ kennt die App nicht.
+        let knopf = app.windows.firstMatch.buttons.matching(identifier: "chevron.backward").firstMatch
+        if knopf.exists { druecken(knopf, scrollen: false) }
         #else
         // Der Zurück-Knopf — am iPad ist der erste Knopf der Leiste der für
         // die Seitenleiste.

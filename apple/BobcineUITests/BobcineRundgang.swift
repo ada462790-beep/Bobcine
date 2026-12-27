@@ -19,6 +19,23 @@ final class BobcineRundgang: Rundgang {
         #endif
     }
 
+    /// Nach dem Start auf die Startseite warten. Auf einem ausgelasteten
+    /// Rechner antwortete der Testserver beim ersten Start einmal erst nach
+    /// einer halben Minute — die App zeigte da schon „Der Server ist nicht
+    /// erreichbar", und der ganze Rundgang lief ins Leere. Dann die App
+    /// einmal neu starten; sie meldet sich wieder selbst an.
+    private func aufStartseiteWarten() -> XCUIElement? {
+        let muster = "^(Startseite|Home|Weiterschauen|Continue Watching)$"
+        for _ in 0..<2 {
+            if let da = warte(muster, 45) { return da }
+            guard element("^(Verbinden|Connect)$") != nil else { return nil }
+            app.terminate()
+            Thread.sleep(forTimeInterval: 3)
+            app.launch()
+        }
+        return warte(muster, 45)
+    }
+
     private func bereich(_ name: String, _ muster: String) -> Bool {
         #if os(iOS)
         if telefon {
@@ -30,6 +47,16 @@ final class BobcineRundgang: Rundgang {
                 foto(name)
                 return true
             }
+        }
+        #elseif os(macOS)
+        // Die Zeile der Seitenleiste, nicht eine gleichnamige Überschrift
+        // auf der Seite („Filmreihen").
+        let leiste = app.windows.firstMatch.outlines.firstMatch
+        if leiste.waitForExistence(timeout: 5), let zeile = zeilentext(muster, in: leiste) {
+            druecken(zeile)
+            Thread.sleep(forTimeInterval: 3)
+            foto(name)
+            return true
         }
         #endif
         return schritt(name, muster)
@@ -85,15 +112,21 @@ final class BobcineRundgang: Rundgang {
         geraet = "iphone-gross"
         app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"]
         starten()
-        let start = warte("^(Startseite|Home|Weiterschauen|Continue Watching)$", 45)
+        let start = aufStartseiteWarten()
         Thread.sleep(forTimeInterval: 4)
         foto("startseite", start == nil ? "keine Startseite nach der Anmeldung" : "", ok: start != nil)
         nachUnten()
         foto("startseite-unten")
-        if bereich("filme", "^(Filme|Movies)$"), schritt("film-inception", "^Inception.*") {
-            nachUnten()
-            foto("film-inception-unten")
-            zurueck()
+        if bereich("filme", "^(Filme|Movies)$") {
+            // Mit so grosser Schrift steht der Film weiter unten im Raster.
+            for _ in 0..<6 where warte("^Inception.*", 1) == nil { nachUnten() }
+            if schritt("film-inception", "^Inception.*") {
+                nachUnten()
+                foto("film-inception-unten")
+                nachUnten()
+                foto("film-inception-ganz-unten")
+                zurueck()
+            }
         }
         if bereich("ich", "^(Ich|Me|Profil|Profile)$") {
             nachUnten(2)
@@ -120,7 +153,7 @@ final class BobcineRundgang: Rundgang {
         #endif
         starten()
 
-        let start = warte("^(Startseite|Home|Weiterschauen|Continue Watching)$", 45)
+        let start = aufStartseiteWarten()
         Thread.sleep(forTimeInterval: 4)
         foto("startseite", start == nil ? "keine Startseite nach der Anmeldung" : "", ok: start != nil)
         nachUnten()
@@ -259,6 +292,19 @@ final class BobcineRundgang: Rundgang {
             }
         }
 
+        #if os(macOS)
+        // Am Mac noch, was in der Seitenleiste steht und oben nicht vorkam.
+        for (name, muster) in [
+            ("merkliste", "^(Merkliste|Watchlist)$"),
+            ("favoriten", "^(Favoriten|Favorites|Favourites)$"),
+            ("listen", "^(Listen|Lists|Playlists)$"),
+            ("neuigkeiten", "^(Neuigkeiten|News|What.s New)(,.*)?$"),
+            ("downloads", "^Downloads$"),
+        ] {
+            _ = bereich(name, muster)
+        }
+        #endif
+
         // Wiedergabe aus „Weiterschauen"
         if bereich("startseite-wiedergabe", "^(Startseite|Home)$") {
             // „Weiterschauen" spielt beim Tipp gleich ab, wie im Browser —
@@ -268,11 +314,11 @@ final class BobcineRundgang: Rundgang {
             // Nur am iPhone: am iPad zog das Wischen vom Rand das Fenster weg,
             // und die Seitenleiste setzt den Stapel ohnehin zurück.
             if telefon {
-                for _ in 0..<3 where warte("^Interstellar, .*", 3) == nil {
+                for _ in 0..<3 where warte(weiterKarte, 3) == nil {
                     zurueck()
                 }
             }
-            if schritt("wiedergabe", "^Interstellar, .*", warten: 12) {
+            if schritt("wiedergabe", weiterKarte, warten: 12) {
                 #if os(iOS)
                 app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
                 #endif
@@ -294,6 +340,130 @@ final class BobcineRundgang: Rundgang {
         berichtAnhaengen()
     }
 
+    #if os(macOS)
+    // MARK: - Mac: Verwaltung und „Hell"
+
+    /// Die Unterseiten der Verwaltung, wie sie in der Liste stehen.
+    private let verwaltungsSeiten: [(String, String)] = [
+        ("bibliotheken", "^(Bibliotheken|Libraries)$"),
+        ("wuensche", "^(Wünsche|Requests)$"),
+        ("aufraeumen", "^(Aufräumen|Clean ?Up)$"),
+        ("sammlungen", "^(Sammlungen|Collections)$"),
+        ("untertitel", "^(Untertitel von OpenSubtitles|Subtitles from OpenSubtitles)$"),
+        ("wiedergaben", "^(Aktive Wiedergaben|Active .*)$"),
+        ("protokoll", "^(Protokoll|Log)$"),
+        ("konten", "^(Konten und Rechte|Accounts and .*)$"),
+        ("server", "^(Name, Sprache, Metadaten, Fernzugriff|Name, Language, .*)$"),
+        ("plus", "^Bobcine Plus$"),
+        ("umwandeln", "^(Umwandeln|Transcoding|Conversion)$"),
+        ("mkv", "^(In MKV umwandeln|Convert to MKV)$"),
+        ("gruppen", "^(Gruppen|Groups)$"),
+        ("updates", "^Updates(,.*)?$"),
+        ("sicherung", "^(Sicherung|Backup)$"),
+        ("sperre", "^(Verwaltungssperre|Admin Lock)$"),
+    ]
+
+    /// Das Element am weitesten rechts im Fenster — die Zeile im Inhalt,
+    /// nicht der gleichnamige Eintrag der Seitenleiste („Wünsche").
+    private func rechts(_ muster: String) -> XCUIElement? {
+        let fenster = app.windows.firstMatch
+        let p = NSPredicate(format: "value MATCHES[c] %@", muster)
+        let l = NSPredicate(format: "label MATCHES[c] %@", muster.replacingOccurrences(of: "$", with: "(,.*)?$"))
+        // Mehrmals: Gleich nach dem Zurück ist die Liste noch nicht da.
+        for _ in 0..<5 {
+            let da = (fenster.staticTexts.matching(p).allElementsBoundByIndex
+                      + fenster.buttons.matching(l).allElementsBoundByIndex)
+                .filter { $0.exists && !$0.frame.isEmpty && $0.frame.minX > fenster.frame.minX + 215 }
+                .max { $0.frame.minX < $1.frame.minX }
+            if let da { return da }
+            Thread.sleep(forTimeInterval: 1.5)
+        }
+        return nil
+    }
+
+    /// In die Verwaltung und durch ihre Unterseiten: je ein Bild oben und
+    /// eins weiter unten.
+    private func verwaltungAnsehen(_ seiten: [(String, String)]) {
+        guard bereich("verwaltung", "^(Verwaltung|Admin)$") else { return }
+        // Mit einer Verwaltungssperre fragt der Mac zuerst nach dem Code.
+        let feld = app.secureTextFields.firstMatch
+        if feld.waitForExistence(timeout: 3) {
+            feld.click()
+            feld.typeText(testPasswort + "\n")
+            Thread.sleep(forTimeInterval: 2)
+            foto("verwaltung-entsperrt")
+        }
+        nachUnten()
+        foto("verwaltung-unten")
+        nachOben(2)
+        for (name, muster) in seiten {
+            guard let zeile = rechts(muster) else {
+                foto("verwaltung-" + name, "nicht gefunden: \(muster)", ok: false)
+                continue
+            }
+            druecken(zeile)
+            Thread.sleep(forTimeInterval: 3)
+            foto("verwaltung-" + name)
+            nachUnten()
+            foto("verwaltung-" + name + "-unten")
+            zurueck()
+        }
+    }
+
+    /// Die Verwaltung am Mac, jede Unterseite einmal.
+    func testVerwaltung() {
+        geraet = "mac-verwaltung"
+        starten()
+        let start = aufStartseiteWarten()
+        Thread.sleep(forTimeInterval: 3)
+        foto("startseite", start == nil ? "keine Startseite nach der Anmeldung" : "", ok: start != nil)
+        verwaltungAnsehen(verwaltungsSeiten)
+        berichtAnhaengen()
+    }
+
+    /// Der Mac in „Hell": Startseite, Raster, Titelseiten, was in der
+    /// Seitenleiste steht, und ein Teil der Verwaltung.
+    func testHellMac() {
+        geraet = "mac-hell"
+        app.launchArguments += ["-bobine.darstellung", "hell"]
+        starten()
+        let start = aufStartseiteWarten()
+        Thread.sleep(forTimeInterval: 4)
+        foto("startseite", start == nil ? "keine Startseite nach der Anmeldung" : "", ok: start != nil)
+        nachUnten()
+        foto("startseite-unten")
+        nachOben(2)
+        if bereich("filme", "^(Filme|Movies)$"), schritt("film", "^Inception.*") {
+            nachUnten()
+            foto("film-unten")
+            zurueck()
+        }
+        if bereich("serien", "^(Serien|Shows|TV Shows)$"), schritt("serie", "^Breaking Bad.*") {
+            nachUnten()
+            foto("serie-folgen")
+            zurueck()
+        }
+        for (name, muster) in [
+            ("suche", "^(Suchen|Suche|Search)$"),
+            ("merkliste", "^(Merkliste|Watchlist)$"),
+            ("favoriten", "^(Favoriten|Favorites|Favourites)$"),
+            ("filmreihen", "^(Filmreihen|Franchises|Collections)$"),
+            ("listen", "^(Listen|Lists|Playlists)$"),
+            ("neuigkeiten", "^(Neuigkeiten|News|What.s New)(,.*)?$"),
+            ("wuensche", "^(Wünsche|Requests)$"),
+            ("downloads", "^Downloads$"),
+            ("profil", "^(Profil|Profile)$"),
+        ] {
+            _ = bereich(name, muster)
+        }
+        if schritt("einstellungen-darstellung", "^(Darstellung|Appearance), .*") { zurueck() }
+        verwaltungAnsehen(verwaltungsSeiten.filter {
+            ["bibliotheken", "wuensche", "konten", "server", "updates"].contains($0.0)
+        })
+        berichtAnhaengen()
+    }
+    #endif
+
     #if os(iOS)
     /// Der Player für sich, in einem frischen Start. Läuft vor dem Rundgang
     /// (XCTest ordnet nach Namen): Am iPad verschob ein Wischen im Rundgang
@@ -303,16 +473,29 @@ final class BobcineRundgang: Rundgang {
         geraet = telefon ? "iphone-player" : "ipad-player"
         if !telefon { XCUIDevice.shared.orientation = .landscapeLeft }
         starten()
-        let start = warte("^(Startseite|Home|Weiterschauen|Continue Watching)$", 45)
+        let start = aufStartseiteWarten()
         Thread.sleep(forTimeInterval: 4)
         foto("start", start == nil ? "keine Startseite nach der Anmeldung" : "", ok: start != nil)
         // „Weiterschauen" spielt beim Tipp gleich ab. Steht Interstellar dort
         // nicht mehr (am iPad nach dem Lauf am iPhone, derselbe Server),
         // über die Suche.
-        if warte("^Interstellar, .*", 5) != nil {
-            if schritt("wiedergabe", "^Interstellar, .*", warten: 8) { playerRundgang() }
+        // Nur die Karte aus „Weiterschauen" („Interstellar, Weiter bei 1:10
+        // ansehen"). Das frühere Muster „Interstellar, .*" traf auch eine
+        // gewöhnliche Posterkarte weiter unten, ausserhalb des Bildschirms —
+        // der Tipp ging daneben, eine Titelseite ging auf, und alle Schritte
+        // am Player scheiterten („Pause wirkt nicht"), obwohl er ging.
+        var offen = false
+        if warte(weiterInterstellar, 5) != nil {
+            offen = schritt("wiedergabe", weiterInterstellar, warten: 8)
         } else if suchen("Interstellar"), schritt("film-interstellar", "^Interstellar.*") {
-            if schritt("wiedergabe", abspielenMuster, warten: 8) { playerRundgang() }
+            offen = schritt("wiedergabe", abspielenMuster, warten: 8)
+        }
+        if offen {
+            // Erst prüfen, dass wirklich der Player offen ist.
+            steuerungZeigen()
+            let da = steuerungDa
+            XCTAssertTrue(da, "nach dem Tipp ist kein Player offen")
+            if da { playerRundgang() } else { foto("wiedergabe-kein-player", "kein Player offen", ok: false) }
         }
         // Untertitel und Ton: Der Pate hat zwei Tonspuren und Untertitel.
         if suchen("Der Pate"), schritt("film-der-pate", "^Der Pate.*") {
@@ -350,7 +533,7 @@ final class BobcineRundgang: Rundgang {
     }
 
     private func anfang() {
-        let start = warte("^(Startseite|Home|Weiterschauen|Continue Watching)$", 45)
+        let start = aufStartseiteWarten()
         Thread.sleep(forTimeInterval: 5)
         foto("startseite", start == nil ? "keine Startseite nach der Anmeldung" : "", ok: start != nil)
         XCTAssertNotNil(start, "keine Startseite nach der Anmeldung")
@@ -363,6 +546,19 @@ final class BobcineRundgang: Rundgang {
         feld.tap()
         feld.typeText(text)
         Thread.sleep(forTimeInterval: 2.5)
+    }
+
+    /// Die Tastatur schliessen, ohne die Suche abzuschicken: ein kurzes
+    /// Ziehen im Inhalt (die Seite schliesst sie beim Scrollen). In iOS 26
+    /// lag sie über den Treffern, und der Tipp auf einen Treffer dahinter
+    /// ging ins Leere — das Bild „geöffnet" zeigte dann weiter die Suche.
+    private func tastaturWeg() {
+        let tasten = app.keyboards.firstMatch
+        guard tasten.exists else { return }
+        let oben = max(0.2, min(0.45, tasten.frame.minY / max(1, app.frame.height) - 0.1))
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: oben))
+            .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: oben - 0.08)))
+        Thread.sleep(forTimeInterval: 1.2)
     }
 
     private func suchfeldLeeren() {
@@ -396,9 +592,10 @@ final class BobcineRundgang: Rundgang {
         ziehen(von: 0.35, nach: 0.85)
         drehen(telefon ? .portrait : .landscapeLeft)
         // Am iPad ist die erste Leiste die der Seitenleiste.
-        let leiste = app.navigationBars.element(boundBy: telefon ? 0 : 1)
-        if seite("start-downloads", "^Downloads$", ziel: "^Downloads$", in: leiste) { zurueck() }
-        if seite("start-neuigkeiten", "^(Neuigkeiten|News)(,.*)?$", ziel: "^(Neuigkeiten|News|What.s New)$",
+        // Gesucht wird darum über das Symbol, nicht über den Namen.
+        let leiste: XCUIElement? = telefon ? app.navigationBars.firstMatch : nil
+        if seite("start-downloads", telefon ? "^Downloads$" : "^arrow\\.down\\.circle$", ziel: "^Downloads$", in: leiste) { zurueck() }
+        if seite("start-neuigkeiten", telefon ? "^(Neuigkeiten|News)(,.*)?$" : "^bell$", ziel: "^(Neuigkeiten|News|What.s New)$",
                  in: leiste) { zurueck() }
 
         suchgang()
@@ -413,6 +610,7 @@ final class BobcineRundgang: Rundgang {
         wunschgang()
         downloadgang()
         if telefon { verwaltungsgang() }
+        uebrigeSeiten()
         berichtAnhaengen()
     }
 
@@ -420,7 +618,10 @@ final class BobcineRundgang: Rundgang {
         guard bereich("suche-leer", "^(Suchen|Suche|Search)$") else { return }
         // Ein geöffneter Treffer zählt …
         eintippen("Dark")
-        foto("suche-treffer")
+        // Auf den Treffer warten — sonst zeigt das Bild nur das Laderad.
+        let treffer = warte("^Dark(,.*)?$", 15)
+        foto("suche-treffer", treffer == nil ? "kein Treffer für Dark" : "", ok: treffer != nil)
+        tastaturWeg()
         if seite("suche-geoeffnet", "^Dark(,.*)?$", ziel: "^Dark$") { zurueck() }
         suchfeldLeeren()
         // … und die Eingabetaste; blosses Tippen nicht.
@@ -430,6 +631,7 @@ final class BobcineRundgang: Rundgang {
         suchfeldLeeren()
         if app.buttons["Abbrechen"].exists { app.buttons["Abbrechen"].tap() }
         Thread.sleep(forTimeInterval: 1)
+        tastaturWeg()
         erwarte("suche-verlauf", "^(Matrix)$")
         XCTAssertNotNil(element("^Dark$"), "der geöffnete Treffer fehlt im Verlauf")
         XCTAssertNil(element("^Verworfen$"), "blosses Tippen zählt als Suche")
@@ -526,24 +728,90 @@ final class BobcineRundgang: Rundgang {
         let folge = warte("^(Herunterladen|Download).*(Geheimnisse|Lügen|Secrets|Lies).*|.*(Geheimnisse|Lügen).*(herunterladen|download).*", 4)
         foto("serie-folgen-downloads", folge == nil ? "kein Download-Knopf an der Folge" : "", ok: folge != nil)
         XCTAssertNotNil(folge, "kein Download-Knopf an der Folge")
+        // Eine einzelne Folge wirklich laden — bis der Knopf „geladen" zeigt.
+        if let folge {
+            druecken(folge)
+            if let original = warte("^Original.*", 2) {
+                druecken(original)
+                let los = app.navigationBars.buttons.matching(NSPredicate(format: "label MATCHES[c] %@", "^(Herunterladen|Download)$"))
+                if los.firstMatch.exists { los.firstMatch.tap() }
+            }
+            erwarte("folge-geladen", "^(Heruntergeladen|Downloaded).*", 40)
+        }
+        // Dann die ganze Staffel: die Frage mit Anzahl und Grösse, und ja.
         if let staffel = warte("^(Staffel herunterladen|Download Season)$", 4) {
             druecken(staffel)
-            erwarte("staffel-frage", ".*\\d (Folgen|episodes), .*", 10)
-            // Als Sprechblase (iOS 26) hat die Frage kein „Abbrechen": ein
-            // Tipp daneben schliesst sie.
-            if let nein = warte("^(Abbrechen|Cancel)$", 2) { druecken(nein) } else {
-                app.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.85)).tap()
+            if erwarte("staffel-frage", ".*\\d (Folgen|episodes), .*", 10),
+               let ja = warte("^(Herunterladen|Download)$", 4) {
+                druecken(ja)
+                erwarte("staffel-geladen", "^(Staffel geladen|Season downloaded)$", 60)
             }
-            Thread.sleep(forTimeInterval: 1.5)
         } else {
             foto("staffel-frage", "kein Knopf für die Staffel", ok: false)
             XCTFail("kein Knopf „Staffel herunterladen“")
         }
         zurueck()
+        // In der Liste: alle Folgen fertig auf dem Gerät. Danach wieder weg,
+        // damit der nächste Lauf leer beginnt.
+        if telefon {
+            _ = bereich("ich-mit-staffel", ichMuster)
+            seite("downloads-staffel", "^Downloads(,.*)?$", ziel: "^Downloads$")
+        } else {
+            seite("downloads-staffel", "^Downloads$", ziel: "^Downloads$")
+        }
+        erwarte("downloads-staffel-fertig", "^(Wird geladen|Downloading)$", da: false, 90)
+        let folgeLoeschen = "^(.+ · .+ löschen|Delete .+ · .+)$"
+        for _ in 0..<6 {
+            guard let weg = warte(folgeLoeschen, 3) else { break }
+            druecken(weg)
+            Thread.sleep(forTimeInterval: 1)
+            if let ja = warte("^(Löschen|Delete)$", 3) { druecken(ja) }
+            Thread.sleep(forTimeInterval: 1.5)
+        }
+        erwarte("downloads-staffel-weg", "^(Noch nichts geladen|Nothing Downloaded.*|No Downloads.*)$")
+        if telefon { zurueck() }
+    }
+
+    /// Was unter „Ich" (iPhone) bzw. in der Seitenleiste (iPad) noch steht
+    /// und sonst kein Rundgang ansieht: Merkliste, Favoriten, Filmreihen,
+    /// Listen, Neuigkeiten, Downloads, am iPad die Einstellungen.
+    private func uebrigeSeiten() {
+        if telefon {
+            _ = bereich("ich-uebrige", ichMuster)
+            for (name, muster, ziel) in [
+                ("merkliste", "^(Merkliste|Watchlist), (Alle|All)$", "^(Merkliste|Watchlist)$"),
+                ("favoriten", "^(Favoriten|Favorites|Favourites), (Alle|All)$", "^(Favoriten|Favorites|Favourites)$"),
+                ("zuletzt-gesehen", "^(Zuletzt gesehen|Recently Watched), (Alle|All)$", "^(Gesehen|Watched)$"),
+                ("filmreihen", "^(Filmreihen|Franchises|Collections)$", "^(Filmreihen|Franchises|Collections)$"),
+                ("listen", "^(Listen|Lists|Playlists)$", "^(Listen|Lists|Playlists)$"),
+            ] {
+                // Die Reihen stehen weiter unten; fehlt eine (leer), ist das kein Fehler.
+                for _ in 0..<4 where warte(muster, 1).map({ !sichtbar($0) }) ?? true { nachUnten() }
+                if warte(muster, 2) != nil, seite(name, muster, ziel: ziel) { zurueck() }
+                nachOben(4)
+            }
+        } else {
+            for (name, muster, ziel) in [
+                ("merkliste", "^(Merkliste|Watchlist)$", "^(Merkliste|Watchlist)$"),
+                ("favoriten", "^(Favoriten|Favorites|Favourites)$", "^(Favoriten|Favorites|Favourites)$"),
+                ("filmreihen", "^(Filmreihen|Franchises|Collections)$", "^(Filmreihen|Franchises|Collections)$"),
+                ("listen", "^(Listen|Lists|Playlists)$", "^(Listen|Lists|Playlists)$"),
+                ("neuigkeiten", "^(Neuigkeiten|News|What.s New)(,.*)?$", "^(Neuigkeiten|News|What.s New)$"),
+                ("downloads", "^Downloads$", "^Downloads$"),
+                ("profil", "^(Profil|Profile)$", "^(Profil|Profile)$"),
+            ] {
+                seite(name, muster, ziel: ziel)
+            }
+            if schritt("einstellungen-darstellung", "^(Darstellung|Appearance), .*") { zurueck() }
+            if schritt("einstellungen-geraete", "^(Geräte|Devices), .*") { zurueck() }
+            if schritt("einstellungen-ueber", "^(Über Bobcine|About Bobcine), .*") { zurueck() }
+        }
     }
 
     /// Die kleine Verwaltung: Code, Zustand, prüfen, Protokoll, Wünsche.
-    private func verwaltungsgang() {
+    /// `kurz`: nur ansehen — ohne Update, ohne Prüfung, ohne einen Wunsch zu
+    /// ändern.
+    private func verwaltungsgang(kurz: Bool = false) {
         guard bereich("ich-verwaltung", ichMuster) else { return }
         guard let zeile = warte("^(Verwaltung|Admin)(,.*)?$", 6) else {
             foto("verwaltung", "keine Zeile „Verwaltung“", ok: false)
@@ -560,10 +828,10 @@ final class BobcineRundgang: Rundgang {
         }
         erwarte("verwaltung", "^(Installiert|Installed)(,.*)?$", 15)
         XCTAssertTrue(seiteOffen("^(Verwaltung|Admin)$", 3))
-        updategang()
+        if !kurz { updategang() }
         nachUnten()
         foto("verwaltung-unten")
-        if let pruefen = warte("^(Mediathek prüfen|Scan library)$", 4) {
+        if !kurz, let pruefen = warte("^(Mediathek prüfen|Scan library)$", 4) {
             druecken(pruefen)
             Thread.sleep(forTimeInterval: 1)
             foto("verwaltung-prueft")
@@ -575,11 +843,18 @@ final class BobcineRundgang: Rundgang {
         }
         if seite("verwaltung-wuensche", "^(Wünsche der Familie|Family Requests)$",
                  ziel: "^(Wünsche der Familie|Family Requests)$") {
-            if let titel = warte("^Beispielfilm 3,.*", 4) {
+            if !kurz, let titel = warte("^Beispielfilm 3,.*", 4) {
                 druecken(titel)
                 Thread.sleep(forTimeInterval: 1)
                 foto("verwaltung-wunsch-menue")
-                if let ziel = warte("^(In Arbeit|In Progress)$", 3) { app.buttons.matching(NSPredicate(format: "label == %@", ziel.label)).allElementsBoundByIndex.last?.tap() }
+                // Der Eintrag des Menüs, nicht der gleichnamige Reiter oben.
+                if warte("^(In Arbeit|In Progress)$", 3) != nil,
+                   let ziel = app.buttons.matching(NSPredicate(format: "label MATCHES %@", "^(In Arbeit|In Progress)$"))
+                    .allElementsBoundByIndex.filter({ $0.exists }).max(by: { $0.frame.midY < $1.frame.midY }) {
+                    app.coordinate(withNormalizedOffset: .zero)
+                        .withOffset(CGVector(dx: ziel.frame.midX, dy: ziel.frame.midY)).tap()
+                    Thread.sleep(forTimeInterval: 1)
+                }
                 erwarte("verwaltung-wunsch-geaendert", "^Beispielfilm 3,.*(offen|open).*", da: false)
             }
             zurueck()
@@ -779,12 +1054,105 @@ final class BobcineRundgang: Rundgang {
         _ = bereich("suche", "^(Suchen|Suche|Search)$")
         if telefon { _ = bereich("ich", ichMuster) }
         if seite("wuensche", "^(Wünsche|Requests)(,.*)?$", ziel: "^(Wünsche|Requests)$"), telefon { zurueck() }
-        if bereich("filme", "^(Filme|Movies)$"), schritt("film", "^Interstellar.*") { zurueck() }
+        // Drehen und zurück: Das Raster muss wieder schmal werden.
+        if bereich("filme", "^(Filme|Movies)$") {
+            drehen(telefon ? .landscapeLeft : .portrait)
+            foto(telefon ? "filme-quer" : "filme-hochkant")
+            drehen(telefon ? .portrait : .landscapeLeft)
+            foto("filme-zurueckgedreht")
+        }
+        if schritt("film", "^Interstellar.*") {
+            nachUnten()
+            foto("film-unten")
+            zurueck()
+        }
+        if bereich("serien", "^(Serien|Shows|TV Shows)$"), schritt("serie", "^Dark(,.*)?$") {
+            nachUnten()
+            foto("serie-folgen")
+            zurueck()
+        }
+        uebrigeSeiten()
+        if telefon {
+            // Downloads (leer), Einstellungen und die kleine Verwaltung.
+            _ = bereich("ich-unten", ichMuster)
+            if seite("downloads", "^Downloads(,.*)?$", ziel: "^Downloads$") { zurueck() }
+            nachUnten(2)
+            foto("ich-ganz-unten")
+            if seite("einstellungen", einstellungenMuster, ziel: "^(Einstellungen|Settings)$") {
+                if schritt("einstellungen-wiedergabe", "^(Wiedergabe|Playback), .*") { zurueck() }
+                if schritt("einstellungen-profil", "^(Profil|Profile), .*") { zurueck() }
+                zurueck()
+            }
+            verwaltungsgang(kurz: true)
+        }
+        berichtAnhaengen()
+    }
+
+    /// Ein Profil ohne Download-Recht und ohne Verwaltung („Nina",
+    /// tools/simulator/einrichten.py): Der Download-Knopf ist blass, der
+    /// Grund steht darunter und erscheint beim Tippen; unter „Ich" fehlt die
+    /// Verwaltung. Läuft als Letztes (XCTest ordnet nach Namen) und meldet
+    /// sich am Ende ab — der nächste Start meldet wieder den Besitzer an.
+    func testZweitesProfil() {
+        geraet = (telefon ? "iphone" : "ipad") + "-nina"
+        drehen(telefon ? .portrait : .landscapeLeft)
+        starten(erststart: true)
+        guard let nina = warte("^Nina.*", 45) else {
+            foto("profilwahl", "kein Profil Nina", ok: false)
+            XCTFail("kein Profil Nina in der Profilwahl")
+            berichtAnhaengen()
+            return
+        }
+        foto("profilwahl")
+        druecken(nina)
+        anfang()
+        if telefon {
+            _ = bereich("ich", ichMuster)
+            nachUnten(2)
+            let verwaltung = element("^(Verwaltung|Admin)(,.*)?$")
+            foto("ich-unten", verwaltung == nil ? "" : "Verwaltung trotz fehlendem Recht", ok: verwaltung == nil)
+            XCTAssertNil(verwaltung, "Nina darf nichts verwalten, sieht aber die Zeile")
+            nachOben(3)
+        }
+        if bereich("filme", "^(Filme|Movies)$"), seite("film", "^Inception.*", ziel: "^Inception$") {
+            let grund = "^(Für dieses Profil sind Downloads nicht freigegeben|Downloads aren.t allowed for this profile)\\.$"
+            erwarte("download-gesperrt", grund, 8)
+            if let knopf = warte("^(Herunterladen|Download)$", 6) {
+                druecken(knopf)
+                erwarte("download-gesperrt-meldung", ".*(nicht erlaubt|not allowed|isn.t allowed).*", 6)
+                if let ok = warte("^OK$", 2) { druecken(ok) }
+                Thread.sleep(forTimeInterval: 1)
+            } else {
+                foto("download-gesperrt-meldung", "kein Download-Knopf", ok: false)
+                XCTFail("der Download-Knopf fehlt — er soll blass da sein, nicht weg")
+            }
+            zurueck()
+        }
+        if bereich("serien", "^(Serien|Shows|TV Shows)$"), seite("serie", "^Dark(,.*)?$", ziel: "^Dark$") {
+            nachUnten()
+            foto("serie-gesperrt")
+            zurueck()
+        }
+        // Abmelden: zurück zur Profilwahl.
+        if telefon {
+            _ = bereich("ich-abmelden", ichMuster)
+            nachOben(3)
+            _ = schritt("abgemeldet", "^(Profil wechseln|Switch Profile)$", warten: 4)
+        } else if bereich("profil", "^(Profil|Profile)$") {
+            for _ in 0..<5 where warte("^(Profil wechseln|Switch Profile)$", 2) == nil { nachUnten() }
+            _ = schritt("abgemeldet", "^(Profil wechseln|Switch Profile)$", warten: 4)
+        }
         berichtAnhaengen()
     }
     #endif
 
     private let einstellungenMuster = "^(Einstellungen|Settings)$"
+
+    /// Eine Karte aus „Weiterschauen" — sie heisst „Titel, … ansehen" und
+    /// spielt beim Tipp gleich ab. Eine gewöhnliche Posterkarte heisst nur
+    /// nach Titel, Jahr und Wertung.
+    private let weiterKarte = "^(.+, .+ ansehen|Watch .+, .+)$"
+    private let weiterInterstellar = "^(Interstellar, .+ ansehen|Watch Interstellar, .+)$"
 
     private let abspielenMuster = "^(Weiterschauen|Fortsetzen|Weiter bei.*|Weiter mit.*|Abspielen|Ansehen.*|Nochmal ansehen|Play|Resume.*|Continue.*)$"
 
@@ -805,10 +1173,13 @@ final class BobcineRundgang: Rundgang {
     /// Ein Tipp ins Bild, falls die Steuerung ausgeblendet ist (oben in der
     /// Mitte: dort liegt kein Knopf) — notfalls ein zweites Mal.
     private func steuerungZeigen() {
-        for _ in 0..<2 {
-            if steuerungDa { return }
+        for _ in 0..<3 {
+            // Erst kurz warten: Auf einem langsamen Rechner erschien die
+            // Steuerung nach dem ersten Tipp so spät, dass der zweite sie
+            // wieder ausblendete — der Player blieb dann offen.
+            if kennung("player-schliessen").waitForExistence(timeout: 1.5) { return }
             app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3)).tap()
-            _ = kennung("player-schliessen").waitForExistence(timeout: 2)
+            if kennung("player-schliessen").waitForExistence(timeout: 5) { return }
         }
     }
 
