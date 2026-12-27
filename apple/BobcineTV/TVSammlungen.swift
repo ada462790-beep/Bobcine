@@ -99,20 +99,21 @@ struct TVReihenRail: View {
 /// Die letzte Karte einer Reihe: „Alle …" mit Pfeil.
 struct TVAlleLabel: View {
     let titel: String
+    @Environment(\.tvKartenBreite) private var breite
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             RoundedRectangle(cornerRadius: 10, style: .continuous)
                 .fill(Theme.surface)
-                .frame(width: 260, height: 390)
+                .frame(width: breite, height: breite * 1.5)
                 .overlay(
                     Image(systemName: "chevron.right")
                         .font(.system(size: 64, weight: .light))
                         .foregroundStyle(Theme.label2))
             Text(titel).font(.body).lineLimit(1)
-                .tvKartenText(260)
+                .tvKartenText(breite)
             Text(" ").font(.caption)
-                .tvKartenText(260)
+                .tvKartenText(breite)
         }
         .padding(.bottom, 14)
     }
@@ -130,16 +131,17 @@ struct TVStapelLabel: View {
     var reihe: Reihe? = nil
     /// Bei einer eigenen Sammlung zuerst ihr eigenes Bild.
     var sammlung: Sammlung? = nil
+    @Environment(\.tvKartenBreite) private var breite
     @State private var url: URL?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             Artwork(url: url, title: titel, corner: 10)
-                .frame(width: 260, height: 390)
+                .frame(width: breite, height: breite * 1.5)
             Text(titel).font(.body).lineLimit(1)
-                .tvKartenText(260)
+                .tvKartenText(breite)
             Text(zeile).font(.caption).foregroundStyle(Theme.label2).lineLimit(1)
-                .tvKartenText(260)
+                .tvKartenText(breite)
         }
         .padding(.bottom, 14)
         .task(id: reihe?.id ?? sammlung?.id ?? bild?.id) {
@@ -161,20 +163,21 @@ struct TVStapelLabel: View {
 /// nicht springt, aber ohne Bild — ein Plus statt eines Posters.
 struct TVNeuLabel: View {
     let titel: String
+    @Environment(\.tvKartenBreite) private var breite
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             RoundedRectangle(cornerRadius: 10, style: .continuous)
                 .fill(Theme.surface)
-                .frame(width: 260, height: 390)
+                .frame(width: breite, height: breite * 1.5)
                 .overlay(
                     Image(systemName: "plus")
                         .font(.system(size: 64, weight: .light))
                         .foregroundStyle(Theme.label2))
             Text(titel).font(.body).lineLimit(1)
-                .tvKartenText(260)
+                .tvKartenText(breite)
             Text(" ").font(.caption)
-                .tvKartenText(260)
+                .tvKartenText(breite)
         }
         .padding(.bottom, 14)
     }
@@ -259,11 +262,16 @@ struct TVCollectionView: View {
                         Text(reihe?.name ?? name)
                             .font(.system(size: 62, weight: .bold)).lineLimit(2).minimumScaleFactor(0.7)
                         if let reihe {
+                            // Eine Zeile: Mit der Herkunft („aus den NFO-Dateien
+                            // (Sammlung aus Emby, Jellyfin oder Kodi)") brach sie
+                            // um und liess „Kodi)" allein stehen — dann lieber
+                            // etwas kleiner.
                             Text(reihe.unterzeile).font(.title3).foregroundStyle(Theme.label2)
+                                .lineLimit(1).minimumScaleFactor(0.6)
                         }
                         if let overview = reihe?.overview, !overview.isEmpty {
                             Text(overview).font(.body).foregroundStyle(Theme.label2)
-                                .lineLimit(4).frame(maxWidth: 900, alignment: .leading)
+                                .lineLimit(4).frame(maxWidth: 1200, alignment: .leading)
                         }
                         if let fokusFehlend {
                             Text(zeile(fokusFehlend)).font(.title3).foregroundStyle(Theme.label2)
@@ -412,12 +420,13 @@ struct TVReiheFilme<Menu: View>: View {
 struct TVFehlendLabel: View {
     let film: FehlenderFilm
     let laeuft: Bool
+    @Environment(\.tvKartenBreite) private var breite
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            FehlendPoster(film: film, breite: 260, hoehe: 390, corner: 10)
+            FehlendPoster(film: film, breite: breite, hoehe: breite * 1.5, corner: 10)
             Text(film.titel).font(.body).foregroundStyle(Theme.label2).lineLimit(1)
-                .tvKartenText(260)
+                .tvKartenText(breite)
             Group {
                 if let wunsch = film.wunsch {
                     Label(wunsch.text, systemImage: wunsch.abgelehnt ? "xmark.circle" : "checkmark.circle.fill")
@@ -431,7 +440,7 @@ struct TVFehlendLabel: View {
             }
             .font(.caption.weight(.medium))
             .lineLimit(1)
-            .tvKartenText(260)
+            .tvKartenText(breite)
         }
         .padding(.bottom, 14)
     }

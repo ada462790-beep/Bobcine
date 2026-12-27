@@ -475,6 +475,7 @@ struct TVFilmreihenView: View {
             }
             .padding(.horizontal, 60)
             .padding(.bottom, 60)
+            .environment(\.tvKartenBreite, TVRaster.karte)
         }
         .task { await load() }
     }
@@ -545,6 +546,7 @@ struct TVListenView: View {
             }
             .padding(.horizontal, 60)
             .padding(.bottom, 60)
+            .environment(\.tvKartenBreite, TVRaster.karte)
         }
         // Zurück vom Anlegen, Umbenennen oder Löschen: frisch laden.
         .onAppear { Task { await load() } }

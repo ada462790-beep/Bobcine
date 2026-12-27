@@ -112,10 +112,26 @@ struct TVQuerReihe<Inhalt: View>: View {
     }
 }
 
-/// Die Spalten der Raster. Die Karten stehen links in ihrer Zelle: mittig
-/// begann die erste Spalte 10 Punkte rechts vom Seitenrand.
+/// Die Raster: sechs Karten nebeneinander, etwas schmaler als in den Reihen
+/// (dort 260) — wie auf Android TV. Vorher fünf mit 85 Punkten Lücke. Die
+/// Karten stehen links in ihrer Zelle: mittig begann die erste Spalte
+/// 10 Punkte rechts vom Seitenrand.
 enum TVRaster {
-    static let spalten = [GridItem(.adaptive(minimum: 260, maximum: 280), spacing: 40, alignment: .topLeading)]
+    static let karte: CGFloat = 236
+    static let spalten = [GridItem(.adaptive(minimum: karte, maximum: karte + 8), spacing: 36, alignment: .topLeading)]
+}
+
+private struct TVKartenBreite: EnvironmentKey {
+    static let defaultValue: CGFloat = 260
+}
+
+extension EnvironmentValues {
+    /// Wie breit die Poster-Karten hier sind: 260 in den Reihen, in den
+    /// Rastern `TVRaster.karte`.
+    var tvKartenBreite: CGFloat {
+        get { self[TVKartenBreite.self] }
+        set { self[TVKartenBreite.self] = newValue }
+    }
 }
 
 extension View {
@@ -219,6 +235,7 @@ struct TVPosterGrid: View {
                     .onAppear { erscheint?(item) }
             }
         }
+        .environment(\.tvKartenBreite, TVRaster.karte)
     }
 }
 

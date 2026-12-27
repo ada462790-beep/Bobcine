@@ -295,6 +295,8 @@ internal object Tv {
      * Fokus stand unter dem unteren Rand.
      */
     val KARTE: Dp = 136.dp
+    /** Die Breite einer Folgenkarte (Standbild 16:9) — 480 Pixel bei 1080p, vorher 560. */
+    val FOLGE: Dp = 240.dp
     /** Der Abstand zwischen zwei Karten einer Reihe. */
     val KARTEN_ABSTAND: Dp = 20.dp
     /** Der Seitenrand: 56 dp sind 5,8 % der Breite — ausserhalb des Bereichs, den alte Fernseher abschneiden. */

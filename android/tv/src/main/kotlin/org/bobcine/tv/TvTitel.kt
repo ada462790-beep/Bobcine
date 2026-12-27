@@ -793,7 +793,7 @@ private fun TvFolgenKarte(client: ApiClient, folge: Item, modifier: Modifier = M
     val skalierung by animateFloatAsState(if (fokussiert) 1.06f else 1f, label = "fokus")
     Column(
         modifier
-            .width(280.dp)
+            .width(Tv.FOLGE)
             .scale(skalierung)
             .onFocusChanged { fokussiert = it.isFocused }
             // Lange drücken schaltet „gesehen" um — ein Druck spielt ab.
@@ -801,7 +801,7 @@ private fun TvFolgenKarte(client: ApiClient, folge: Item, modifier: Modifier = M
                                onLongClickLabel = tx(R.string.gesehen_umschalten), onClick = onClick)
     ) {
         Box(
-            Modifier.width(280.dp).height(158.dp).clip(RoundedCornerShape(10.dp))
+            Modifier.width(Tv.FOLGE).height(Tv.FOLGE * 9f / 16f).clip(RoundedCornerShape(10.dp))
                 .background(Color(0xFF16161B)),
         ) {
             client.wideUrl(folge)?.let {

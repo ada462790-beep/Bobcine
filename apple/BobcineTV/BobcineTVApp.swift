@@ -609,6 +609,7 @@ struct TVCard<Menu: View>: View {
     /// Ohne das rote „Neu" links oben.
     var ohneNeu = false
     @ViewBuilder var menu: () -> Menu
+    @Environment(\.tvKartenBreite) private var breite
     @State private var url: URL?
     @State private var vorschau: URL?
 
@@ -638,7 +639,7 @@ struct TVCard<Menu: View>: View {
     private var karte: some View {
         VStack(alignment: .leading, spacing: 10) {
             Artwork(url: url, title: item.title, corner: 10)
-                .frame(width: 260, height: 390)
+                .frame(width: breite, height: breite * 1.5)
                 .overlay {
                     if let vorschau {
                         StummeVorschau(url: vorschau)
@@ -656,11 +657,11 @@ struct TVCard<Menu: View>: View {
             // Bei einer Folge oben die Serie, darunter „S2 F1 · Titel" — wie
             // im Browser und auf Android TV. „Lügen" allein sagte nicht, wozu
             // die Folge gehört.
-            Text(Weiterschauen.oben(item)).font(.body).lineLimit(1).tvKartenText(260)
+            Text(Weiterschauen.oben(item)).font(.body).lineLimit(1).tvKartenText(breite)
             // Die zweite Zeile steht immer da, notfalls leer: Sonst sind die
             // Karten einer Reihe verschieden hoch.
             Text(unterzeile.isEmpty ? " " : unterzeile).font(.caption).foregroundStyle(Theme.label2)
-                .lineLimit(1).tvKartenText(260)
+                .lineLimit(1).tvKartenText(breite)
         }
         .padding(.bottom, 14)
     }
