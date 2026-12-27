@@ -429,6 +429,8 @@ jobs:
           find "$SIM/daten/downloads-vorbereitet" -type f | tee "$GITHUB_WORKSPACE/fotos/iphone-klein/server-vorbereitet.txt"
           # Und was auf dem Gerät liegt: Bild kopiert (HEVC bleibt HEVC), Ton,
           # Sprachen — an den Dateien selbst nachgemessen.
+          # Nach dem Test ist das Gerät aus; so gibt es seinen Ordner nicht her.
+          xcrun simctl bootstatus "$IPHONE_KLEIN" -b > /dev/null || true
           geraet=$(xcrun simctl get_app_container "$IPHONE_KLEIN" org.bobcine.app data) || true
           find "$geraet/Library/Application Support/Bobine/Downloads" -name '*.mp4' -print0 2>/dev/null \
             | while IFS= read -r -d '' f; do

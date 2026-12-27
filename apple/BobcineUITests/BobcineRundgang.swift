@@ -721,17 +721,17 @@ final class BobcineRundgang: Rundgang {
                 continue
             }
             druecken(zeile)
-            Thread.sleep(forTimeInterval: 6)
+            Thread.sleep(forTimeInterval: 2)
             // Der richtige Titel muss oben im Player stehen — sonst zeigte ein
             // Player, der noch vom vorigen Titel offen ist, dasselbe Bild.
             let da = steuerungAbwarten() && element("^(.* · )?\(titel)$") != nil
+            // Die Stelle gleich ablesen, vor dem Foto: Danach ist die
+            // Steuerung oft schon wieder weg. Die Folgen dauern nur 30 s.
+            let vorher = da ? stelle() : nil
             foto(name + "-spielt", da ? "" : "kein Player mit \(titel) offen", ok: da)
             XCTAssertTrue(da, "\(titel): kein Player offen")
             // Läuft er wirklich? Die Zeitleiste muss weiterrücken.
-            let vorher = kennung("zeitleiste").exists ? kennung("zeitleiste").value as? String : nil
-            Thread.sleep(forTimeInterval: 4)
-            _ = steuerungAbwarten()
-            let nachher = kennung("zeitleiste").exists ? kennung("zeitleiste").value as? String : nil
+            let nachher = steuerungAbwarten() ? stelle() : nil
             let laeuft = vorher != nil && nachher != nil && vorher != nachher
             foto(name + "-spielt-weiter", "\(vorher ?? "–") → \(nachher ?? "–")", ok: laeuft)
             XCTAssertTrue(laeuft, "\(titel): steht bei \(vorher ?? "–")")
@@ -739,6 +739,12 @@ final class BobcineRundgang: Rundgang {
             playerSchliessen()
             erwarte(name + "-zu", "^(Auf diesem Gerät|On This Device)$")
         }
+    }
+
+    /// Wo der Player steht, wie die Zeitleiste es vorliest („0:11").
+    private func stelle() -> String? {
+        let leiste = kennung("zeitleiste")
+        return leiste.exists ? leiste.value as? String : nil
     }
 
     /// Wie `steuerungZeigen`, aber mit mehr Geduld: Auf einem ausgelasteten
