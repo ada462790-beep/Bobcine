@@ -181,7 +181,7 @@ struct TVWuenscheView: View {
                             if vorschlaege == nil {
                                 Task { await senden() }
                             } else if let erster = vorschlaege?.first {
-                                fokus = erster.id
+                                zuVorschlag(erster.id)
                             } else {
                                 nachEingabe = true
                             }
@@ -189,9 +189,7 @@ struct TVWuenscheView: View {
                     Button("Wünschen") { Task { await senden() } }
                         .disabled(sauber.isEmpty)
                 }
-                Text(vorschlaege == nil
-                     ? String(localized: "Der Besitzer sieht den Titel und wer ihn gewünscht hat — sonst nichts.", bundle: .bobcine, locale: .bobcine)
-                     : String(localized: "Wähle unten den passenden Titel — oder wünsche dir den Text, wie er dasteht. Der Besitzer sieht den Titel und wer ihn gewünscht hat, sonst nichts.", bundle: .bobcine, locale: .bobcine))
+                Text("Der Besitzer sieht den Titel und wer ihn gewünscht hat — sonst nichts.")
                     .font(.callout).foregroundStyle(Theme.label2)
                     .frame(maxWidth: 1300, alignment: .leading)
                 if let schonDa {
@@ -237,7 +235,7 @@ struct TVWuenscheView: View {
             let neu = await TVWunschVorschlaege.laden(session, sauber)
             if Task.isCancelled { return }
             vorschlaege = neu
-            if nachEingabe, let erster = neu?.first { fokus = erster.id }
+            if nachEingabe, let erster = neu?.first { zuVorschlag(erster.id) }
             nachEingabe = false
         }
         .confirmationDialog(wegTitel, isPresented: Binding(
@@ -261,6 +259,15 @@ struct TVWuenscheView: View {
         }
     }
 
+    /// Schliesst sich die Tastatur, gibt tvOS den Fokus dem Feld zurück —
+    /// erst danach gilt der eigene.
+    private func zuVorschlag(_ id: String) {
+        Task {
+            try? await Task.sleep(for: .milliseconds(700))
+            fokus = id
+        }
+    }
+
     /// Nur ein angeschlossener Wunsch: verlassen statt löschen.
     private func nurAustreten(_ g: WunschGruppe) -> Bool {
         g.weg.count == 1 && g.weg.first?.wegArt == .austreten
@@ -280,9 +287,11 @@ struct TVWuenscheView: View {
     /// Ein Teil der Liste: Überschrift mit Anzahl, darunter je Titel eine Zeile.
     private func gruppenTeil(_ titel: String, _ gruppen: [WunschGruppe], mitNamen: Bool) -> some View {
         VStack(alignment: .leading, spacing: 16) {
-            HStack(alignment: .firstTextBaseline, spacing: 16) {
+            // „Meine Wünsche · 3 Titel"
+            HStack(alignment: .firstTextBaseline, spacing: 0) {
                 Text(verbatim: titel).font(.title2.weight(.semibold))
-                Text(verbatim: String(gruppen.count)).font(.title3).foregroundStyle(Theme.label2)
+                Text(verbatim: " · ").font(.title3).foregroundStyle(Theme.label2)
+                Text("\(gruppen.count) Titel").font(.title3).foregroundStyle(Theme.label2)
             }
             ForEach(gruppen) { g in
                 // Mit OK: Ist der Titel inzwischen da, zu ihm. Sonst die
@@ -292,11 +301,11 @@ struct TVWuenscheView: View {
                 // durchblättern lässt.
                 Group {
                     if let itemId = g.itemId, !itemId.isEmpty {
-                        NavigationLink { TVDetailView(itemId: itemId) } label: { zeile(g, mitNamen: mitNamen) }
+                        NavigationLink { TVDetailView(itemId: itemId) } label: { TVWunschZeile(gruppe: g, mitNamen: mitNamen, tut: tut(g)) }
                     } else {
                         Button {
                             if !g.weg.isEmpty { weg = g }
-                        } label: { zeile(g, mitNamen: mitNamen) }
+                        } label: { TVWunschZeile(gruppe: g, mitNamen: mitNamen, tut: tut(g)) }
                     }
                 }
                 .buttonStyle(.card)
@@ -305,59 +314,12 @@ struct TVWuenscheView: View {
         .frame(maxWidth: 1300, alignment: .leading)
     }
 
-    /// Ein gewünschter Titel: Poster, Name, „S1: 4–24 · 21 Folgen" und von
-    /// wem, rechts was OK tut und der Stand.
-    private func zeile(_ g: WunschGruppe, mitNamen: Bool) -> some View {
-        HStack(spacing: 24) {
-            TVWunschPoster(pfad: g.poster)
-            VStack(alignment: .leading, spacing: 4) {
-                Text(verbatim: g.titel).font(.body).lineLimit(1)
-                let unten = [g.zeile, mitNamen ? von(g) : ""].filter { !$0.isEmpty }.joined(separator: " · ")
-                if !unten.isEmpty {
-                    Text(verbatim: unten).font(.callout).foregroundStyle(Theme.label2).lineLimit(1)
-                }
-            }
-            Spacer(minLength: 12)
-            if let tut = tut(g) {
-                Text(verbatim: tut).font(.callout).foregroundStyle(Theme.label2).lineLimit(1)
-            }
-            Text(verbatim: g.zustandText)
-                .font(.callout.weight(.semibold))
-                .foregroundStyle(farbe(g.zustand))
-                .lineLimit(1)
-                .padding(.horizontal, 16).padding(.vertical, 6)
-                .background(Capsule().fill(farbe(g.zustand).opacity(0.16)))
-        }
-        .padding(.horizontal, 24)
-        .padding(.vertical, 14)
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
     /// Was OK auf der Zeile tut — nil, wenn nichts.
     private func tut(_ g: WunschGruppe) -> String? {
         if let itemId = g.itemId, !itemId.isEmpty { return String(localized: "Ansehen", bundle: .bobcine, locale: .bobcine) }
         if g.weg.isEmpty { return nil }
         return nurAustreten(g) ? String(localized: "Nicht mehr wünschen", bundle: .bobcine, locale: .bobcine)
                                : String(localized: "Löschen", bundle: .bobcine, locale: .bobcine)
-    }
-
-    /// „von Mia, Tom" — jeder Name einmal.
-    private func von(_ g: WunschGruppe) -> String {
-        var namen: [String] = []
-        for name in g.wuensche.flatMap({ [$0.by] + ($0.auch ?? []) }) where !name.isEmpty && !namen.contains(name) {
-            namen.append(name)
-        }
-        guard !namen.isEmpty else { return "" }
-        return String(localized: "von \(namen.joined(separator: ", "))", bundle: .bobcine, locale: .bobcine)
-    }
-
-    private func farbe(_ state: String) -> Color {
-        switch state {
-        case "working": Theme.accent
-        case "done": Theme.good
-        case "declined": Theme.bad
-        default: Theme.label2
-        }
     }
 
     private func load() async {
@@ -416,17 +378,91 @@ struct TVWuenscheView: View {
     }
 }
 
-/// Das kleine Poster eines gewünschten Titels. Ohne Bild ein Film-Symbol
-/// statt einer leeren Fläche.
+/// Ein gewünschter Titel: Poster, Name, je eine Zeile für „2022 · Serie",
+/// „S1: 4–24 · 21 Folgen" und von wem, rechts der Stand. Was OK tut
+/// („Löschen", „Ansehen"), steht nur an der Zeile im Fokus — in jeder Zeile
+/// las es sich wie ein zweiter Stand.
+private struct TVWunschZeile: View {
+    let gruppe: WunschGruppe
+    let mitNamen: Bool
+    let tut: String?
+    @Environment(\.isFocused) private var imFokus
+
+    private var istSerie: Bool {
+        gruppe.art == "series" || gruppe.wuensche.contains { ($0.staffel ?? 0) > 0 }
+    }
+
+    var body: some View {
+        HStack(spacing: 24) {
+            TVWunschPoster(pfad: gruppe.poster, serie: istSerie)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(verbatim: gruppe.titel).font(.body).lineLimit(1)
+                ForEach(zeilen, id: \.self) { zeile in
+                    Text(verbatim: zeile).font(.callout).foregroundStyle(Theme.label2).lineLimit(1)
+                }
+            }
+            Spacer(minLength: 12)
+            if imFokus, let tut {
+                Text(verbatim: tut).font(.callout).foregroundStyle(Theme.label2).lineLimit(1)
+            }
+            Text(verbatim: gruppe.zustandText)
+                .font(.callout.weight(.semibold))
+                .foregroundStyle(farbe)
+                .lineLimit(1)
+                .padding(.horizontal, 16).padding(.vertical, 6)
+                .background(Capsule().fill(farbe.opacity(0.16)))
+        }
+        .padding(.horizontal, 24)
+        .padding(.vertical, 14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var zeilen: [String] {
+        var art = ""
+        if istSerie { art = String(localized: "Serie", bundle: .bobcine, locale: .bobcine) }
+        else if gruppe.art != nil { art = String(localized: "Film", bundle: .bobcine, locale: .bobcine) }
+        let jahr = gruppe.jahr.flatMap { $0 > 0 ? String($0) : nil } ?? ""
+        let folgen: Int = gruppe.folgen
+        return [
+            [jahr, art].filter { !$0.isEmpty }.joined(separator: " · "),
+            [gruppe.umfang, folgen > 1 ? String(localized: "\(folgen) Folgen", bundle: .bobcine, locale: .bobcine) : ""]
+                .filter { !$0.isEmpty }.joined(separator: " · "),
+            mitNamen ? von : "",
+        ].filter { !$0.isEmpty }
+    }
+
+    /// „von Mia, Tom" — jeder Name einmal.
+    private var von: String {
+        var namen: [String] = []
+        for name in gruppe.wuensche.flatMap({ [$0.by] + ($0.auch ?? []) }) where !name.isEmpty && !namen.contains(name) {
+            namen.append(name)
+        }
+        guard !namen.isEmpty else { return "" }
+        return String(localized: "von \(namen.joined(separator: ", "))", bundle: .bobcine, locale: .bobcine)
+    }
+
+    private var farbe: Color {
+        switch gruppe.zustand {
+        case "working": Theme.accent
+        case "done": Theme.good
+        case "declined": Theme.bad
+        default: Theme.label2
+        }
+    }
+}
+
+/// Das kleine Poster eines gewünschten Titels. Ohne Bild ein Film- oder
+/// Fernseher-Symbol statt einer leeren Fläche.
 struct TVWunschPoster: View {
     @Environment(Session.self) private var session
     let pfad: String?
+    var serie = false
     var breite: CGFloat = 64
     @State private var url: URL?
 
     var body: some View {
         RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Theme.fill)
-            .overlay { Image(systemName: "film").font(.callout).foregroundStyle(Theme.label3) }
+            .overlay { Image(systemName: serie ? "tv" : "film").font(.callout).foregroundStyle(Theme.label3) }
             .overlay { if let url { MedienBild(url: url) } }
             .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
             .frame(width: breite, height: breite * 1.5)

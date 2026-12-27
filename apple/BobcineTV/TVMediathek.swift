@@ -193,7 +193,7 @@ struct TVMerklisteView: View {
                 } else if !geladen {
                     ProgressView().frame(maxWidth: .infinity).padding(.top, 80)
                 }
-                TVPosterGrid(items: items, abspielen: { playing = $0 })
+                TVPosterGrid(items: items, ohneNeu: true, abspielen: { playing = $0 })
             }
             .padding(.horizontal, 60)
             .padding(.bottom, 60)
@@ -276,7 +276,7 @@ struct TVFavoritenView: View {
                 } else if !geladen {
                     ProgressView().frame(maxWidth: .infinity).padding(.top, 80)
                 }
-                TVPosterGrid(items: items, abspielen: { playing = $0 })
+                TVPosterGrid(items: items, ohneNeu: true, abspielen: { playing = $0 })
             }
             .padding(.horizontal, 60)
             .padding(.bottom, 60)

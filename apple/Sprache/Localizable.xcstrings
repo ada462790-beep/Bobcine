@@ -630,6 +630,100 @@
         }
       }
     },
+    "%lld Folgen" : {
+      "localizations" : {
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Folge"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Folgen"
+                }
+              }
+            }
+          }
+        },
+        "de-AT" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Folge"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Folgen"
+                }
+              }
+            }
+          }
+        },
+        "de-CH" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Folge"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Folgen"
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld episode"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld episodes"
+                }
+              }
+            }
+          }
+        },
+        "en-GB" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld episode"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld episodes"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld Staffeln gewünscht" : {
       "localizations" : {
         "de" : {
@@ -3228,6 +3322,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Off"
+          }
+        }
+      }
+    },
+    "Bewerten" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bewerten"
+          }
+        },
+        "de-AT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bewerten"
+          }
+        },
+        "de-CH" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bewerten"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rate"
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rate"
           }
         }
       }
@@ -8082,34 +8210,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mark Entire Programme as Watched"
-          }
-        }
-      }
-    },
-    "Ganze Serie gesehen" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ganze Serie gesehen"
-          }
-        },
-        "de-AT" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ganze Serie gesehen"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Entire Show Watched"
-          }
-        },
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Entire Programme Watched"
           }
         }
       }
@@ -14641,34 +14741,6 @@
         }
       }
     },
-    "Serie nicht gesehen" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Serie nicht gesehen"
-          }
-        },
-        "de-AT" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Serie nicht gesehen"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Show Unwatched"
-          }
-        },
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Programme Unwatched"
-          }
-        }
-      }
-    },
     "Serie nicht mehr als gesehen" : {
       "localizations" : {
         "de" : {
@@ -15589,62 +15661,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mark Season as Watched"
-          }
-        }
-      }
-    },
-    "Staffel gesehen" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Staffel gesehen"
-          }
-        },
-        "de-AT" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Staffel gesehen"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Season Watched"
-          }
-        },
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Season Watched"
-          }
-        }
-      }
-    },
-    "Staffel nicht gesehen" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Staffel nicht gesehen"
-          }
-        },
-        "de-AT" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Staffel nicht gesehen"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Season Unwatched"
-          }
-        },
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Season Unwatched"
           }
         }
       }
@@ -18420,34 +18436,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Refreshing…"
-          }
-        }
-      }
-    },
-    "Wähle unten den passenden Titel — oder wünsche dir den Text, wie er dasteht. Der Besitzer sieht den Titel und wer ihn gewünscht hat, sonst nichts." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Wähle unten den passenden Titel — oder wünsche dir den Text, wie er dasteht. Der Besitzer sieht den Titel und wer ihn gewünscht hat, sonst nichts."
-          }
-        },
-        "de-AT" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Wähle unten den passenden Titel — oder wünsche dir den Text, wie er dasteht. Der Besitzer sieht den Titel und wer ihn gewünscht hat, sonst nichts."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pick the matching title below — or request the text as typed. The owner sees the title and who requested it, nothing else."
-          }
-        },
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pick the matching title below — or request the text as typed. The owner sees the title and who requested it, nothing else."
           }
         }
       }

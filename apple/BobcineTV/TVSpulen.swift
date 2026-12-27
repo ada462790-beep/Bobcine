@@ -133,7 +133,7 @@ struct TVSpulLeiste: View {
             HStack {
                 Text(verbatim: Playback.clock(ziel))
                 Spacer()
-                Text(verbatim: "-" + Playback.clock(max(0, playback.duration - ziel)))
+                Text(verbatim: "−" + Playback.clock(max(0, playback.duration - ziel)))
             }
             .font(.callout.monospacedDigit())
             .foregroundStyle(Theme.label2)

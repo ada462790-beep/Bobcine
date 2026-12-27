@@ -348,9 +348,10 @@ public struct Item: Codable, Identifiable, Hashable, Sendable {
 
     /// Das Abzeichen links oben: „Neu", „Neue Folge", „3 neue Folgen".
     /// Eine ganz neue Serie ist „Neu", nicht „12 neue Folgen" — wie im
-    /// Browser (app.js: abzeichen).
+    /// Browser (app.js: abzeichen). „Neu" nie auf einem Titel, den man schon
+    /// gesehen oder angefangen hat.
     public var abzeichenNeu: String? {
-        if neu == true { return String(localized: "Neu", bundle: .bobcineKit, locale: .bobcine) }
+        if neu == true, !isSeen, !istAngefangen { return String(localized: "Neu", bundle: .bobcineKit, locale: .bobcine) }
         // Einzahl und Mehrzahl („Neue Folge") stehen im Katalog.
         if let n = neueFolgen, n > 0 {
             // Einzahl im Code, nicht nur im Katalog: ohne übersetzten Katalog
@@ -419,6 +420,8 @@ public struct Item: Codable, Identifiable, Hashable, Sendable {
     }
 
     public var percent: Double { progress ?? 0 }
+    /// Ein Teil ist schon geschaut — bei einer Serie eine Folge.
+    public var istAngefangen: Bool { percent > 0 || resumeSeconds > 0 || (gesehen ?? 0) > 0 }
     public var resumeSeconds: Double { Double(resumeMs ?? 0) / 1000 }
     public var runtimeSeconds: Double { Double(runtimeMs ?? 0) / 1000 }
 

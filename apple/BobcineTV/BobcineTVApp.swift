@@ -331,7 +331,7 @@ struct TVHomeView: View {
                     // Filmreihen, dann der Rest („Für dich" bleibt unter
                     // Weiterschauen).
                     ForEach(rows.prefix(Startseite.vorDenFilmreihen(rows))) { row in
-                        TVRail(title: row.title, items: row.items, focused: $focused, ohneNeu: row.key == "resume", menu: { item in
+                        TVRail(title: row.title, items: row.items, focused: $focused, ohneNeu: row.key == "resume" || row.key == "watchlist", menu: { item in
                             tvKartenMenue(item, session: session) { playing = $0 }
                             // Nur in „Weiterschauen" — im Browser das × an der Karte.
                             if row.key == "resume" {
@@ -347,7 +347,7 @@ struct TVHomeView: View {
                         TVReihenRail(reihen: reihen)
                     }
                     ForEach(rows.dropFirst(Startseite.vorDenFilmreihen(rows))) { row in
-                        TVRail(title: row.title, items: row.items, focused: $focused, ohneNeu: row.key == "resume", menu: { item in
+                        TVRail(title: row.title, items: row.items, focused: $focused, ohneNeu: row.key == "resume" || row.key == "watchlist", menu: { item in
                             tvKartenMenue(item, session: session) { playing = $0 }
                             // Nur in „Weiterschauen" — im Browser das × an der Karte.
                             if row.key == "resume" {
@@ -560,7 +560,7 @@ struct TVRail<Menu: View>: View {
     let items: [Item]
     @Binding var focused: Item?
     var play: ((Item) -> Void)? = nil
-    /// Für „Weiterschauen": Angefangenes ist nicht mehr „Neu".
+    /// Ohne „Neu": in allem Persönlichen (Weiterschauen, Merkliste, Listen).
     var ohneNeu = false
     @ViewBuilder var menu: (Item) -> Menu
     /// Welche Karte dieser Reihe gerade den Fokus hat — für die bewegte

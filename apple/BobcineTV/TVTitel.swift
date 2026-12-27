@@ -31,8 +31,6 @@ struct TVDetailView: View {
     @State private var error: String?
     @State private var playing: Abspielstart?
     @State private var nebenFokus: Item?
-    /// Ob der Fernseher die Datei direkt abspielt — für die Technik-Zeile.
-    @State private var plan: PlaybackPlan?
     /// Staffeln (Specials hinten), die gezeigte und ihre Folgen.
     @State private var staffeln: [Item] = []
     @State private var staffel: String?
@@ -55,6 +53,8 @@ struct TVDetailView: View {
     @State private var untertitelSuche = false
     /// Welcher der Knöpfe oben den Fokus hat — für die Zeile darunter.
     @FocusState private var knopfFokus: Knopf?
+    /// Welcher der zehn Sterne den Fokus hat — „Bewerten" oben springt hin.
+    @FocusState private var sternFokus: Int?
 
     private var item: Item? { detail?.item ?? vorschau }
 
@@ -171,12 +171,14 @@ struct TVDetailView: View {
             // in der grauen Zeile.
             WertungsReihe(wertungen: detail?.wertungen ?? Wertungen.liste(item), gross: true)
             Text(zeile(item)).font(.title3).foregroundStyle(Theme.label2)
-            // 4K, Dolby Vision, 5.1, Sprachen, Untertitel —
-            // kleine umrandete Abzeichen wie im Player.
-            TechnikZeile(abzeichen: Technik.zeile(item: item, file: detail?.playable, plan: plan,
-                                                 fassungen: Fassungen.liste(detail?.files ?? [])),
-                         gross: true)
-                .padding(.top, 4)
+            // „ab 12", 4K, Dolby Vision, 5.1, „Deutsch · Englisch",
+            // Untertitel — wie im Browser und am iPhone. Mit Kürzeln
+            // („DE · EN") nur, wenn die Zeile sonst umbräche.
+            ViewThatFits(in: .horizontal) {
+                TechnikZeile(abzeichen: abzeichen(item, lang: true), gross: true)
+                TechnikZeile(abzeichen: abzeichen(item, lang: false), gross: true)
+            }
+            .padding(.top, 4)
             if let overview = item.overview, !overview.isEmpty {
                 Text(overview).font(.body).foregroundStyle(Theme.label2)
                     .lineLimit(6).frame(maxWidth: 1200, alignment: .leading)
@@ -196,22 +198,31 @@ struct TVDetailView: View {
         detail?.reiheTeil?.text ?? reihe.anzahlText
     }
 
-    /// „2019 · 1 Std. 58 Min. · ab 16 · Drama"
-    private func zeile(_ item: Item) -> String { item.subtitleLine }
+    /// „2019 · 1 Std. 58 Min. · Drama" — die Freigabe steht bei den Abzeichen.
+    private func zeile(_ item: Item) -> String {
+        var teile: [String] = []
+        if let jahr = item.jahresText { teile.append(jahr) }
+        if let ms = item.runtimeMs, ms > 0 { teile.append(Item.duration(ms: ms)) }
+        if let genres = item.genres { teile.append(contentsOf: genres.prefix(3)) }
+        return teile.joined(separator: " · ")
+    }
 
-    /// Abspielen, von vorn, zur Liste, merken, gesehen. Alles in einer
+    private func abzeichen(_ item: Item, lang: Bool) -> [Technik.Abzeichen] {
+        Technik.zeile(item: item, file: detail?.playable, plan: nil,
+                      fassungen: Fassungen.liste(detail?.files ?? []), ausgeschrieben: lang)
+    }
+
+    /// Abspielen, von vorn, merken, Favorit, gesehen, zur Liste, bewerten. Alles in einer
     /// Zeile, damit der Fokus nur nach rechts und links muss.
     ///
-    /// Wie in der TV-App von Apple: Abspielen mit Text, der Rest als runde
-    /// Symbole — mit Text brachen „Merken" und „Ganze Serie gesehen" auf
-    /// drei Meter Abstand in zwei Zeilen um. Was ein Symbol tut, steht
-    /// darunter, sobald es den Fokus hat; „2 Sprachen" steht dort, solange
-    /// Abspielen ihn hat.
+    /// Abspielen als breiter Knopf, der Rest als runde Symbole mit ihrem
+    /// Wort darunter — wie im Browser, am Telefon und auf Android TV. Als
+    /// breite Knöpfe mit Text passten sie nicht nebeneinander.
     @ViewBuilder
     private func knoepfe(_ item: Item) -> some View {
         let hinweis = detail.flatMap { Fassungen.hinweis(Fassungen.liste($0.files)) }
         VStack(alignment: .leading, spacing: 14) {
-            HStack(spacing: 24) {
+            HStack(alignment: .knopfMitte, spacing: 14) {
                 // Eine Serie hat selbst keine Datei — der Player sucht ihre
                 // erste offene Folge. Ein Film braucht eine, die da ist.
                 if item.kind == "series" {
@@ -233,12 +244,35 @@ struct TVDetailView: View {
                     }
                     .focused($knopfFokus, equals: .abspielen)
                     .accessibilityHint(hinweis ?? "")
+                    // Eine Pille mit Wort neben dem grossen Knopf, wie überall.
                     if Titelseite.kannVonVorn(item) {
-                        symbolKnopf(String(localized: "Von vorn", bundle: .bobcine, locale: .bobcine),
-                                    symbol: "backward.end", fokus: .vonVorn) {
+                        Button("Von vorn") {
                             playing = Abspielstart(item: item, vonVorn: true)
                         }
+                        .focused($knopfFokus, equals: .vonVorn)
                     }
+                }
+
+                // Dieselbe Reihenfolge wie in allen Apps: Merken, Favorit,
+                // Gesehen, Zur Liste, Bewerten.
+                symbolKnopf(wort(.merken, item), symbol: item.isOnList ? "bookmark.fill" : "bookmark",
+                            fokus: .merken, gewaehlt: item.isOnList) {
+                    Task { await merken(item) }
+                }
+
+                // Das Herz: was einem gefallen hat — anders als die
+                // Merkliste, die sammelt, was man noch sehen will.
+                if item.kind == "movie" || item.kind == "series" {
+                    symbolKnopf(wort(.favorit, item), symbol: item.isFavorite ? "heart.fill" : "heart",
+                                fokus: .favorit, gewaehlt: item.isFavorite) {
+                        Task { await favorit(item) }
+                    }
+                }
+
+                // Bei einer Serie heisst „gesehen": alle Folgen.
+                symbolKnopf(wort(.gesehen, item), symbol: item.isSeen ? "checkmark.circle.fill" : "checkmark.circle",
+                            fokus: .gesehen, gewaehlt: item.isSeen) {
+                    Task { await gesehen(item) }
                 }
 
                 // Listen nehmen Filme und Serien auf, keine einzelnen Folgen.
@@ -253,35 +287,13 @@ struct TVDetailView: View {
                     .buttonBorderShape(.circle)
                     .focused($knopfFokus, equals: .liste)
                     .accessibilityLabel(Text("Zur Liste"))
+                    .modifier(WortDarunter(wort: wort(.liste, item), imFokus: knopfFokus == .liste))
                 }
 
-                symbolKnopf(item.isOnList ? String(localized: "Aus der Merkliste", bundle: .bobcine, locale: .bobcine)
-                                          : String(localized: "Merken", bundle: .bobcine, locale: .bobcine),
-                            symbol: item.isOnList ? "bookmark.fill" : "bookmark", fokus: .merken,
-                            gewaehlt: item.isOnList) {
-                    Task { await merken(item) }
-                }
-
-                // Das Herz: was einem gefallen hat — anders als die
-                // Merkliste, die sammelt, was man noch sehen will.
-                if item.kind == "movie" || item.kind == "series" {
-                    symbolKnopf(item.isFavorite ? String(localized: "Aus den Favoriten", bundle: .bobcine, locale: .bobcine)
-                                                : String(localized: "Zu den Favoriten", bundle: .bobcine, locale: .bobcine),
-                                symbol: item.isFavorite ? "heart.fill" : "heart", fokus: .favorit,
-                                gewaehlt: item.isFavorite) {
-                        Task { await favorit(item) }
-                    }
-                }
-
-                // Bei einer Serie heisst „gesehen": alle Folgen.
-                symbolKnopf(item.kind == "series"
-                                ? (item.isSeen ? String(localized: "Serie nicht gesehen", bundle: .bobcine, locale: .bobcine)
-                                               : String(localized: "Ganze Serie gesehen", bundle: .bobcine, locale: .bobcine))
-                                : (item.isSeen ? String(localized: "Nicht gesehen", bundle: .bobcine, locale: .bobcine)
-                                               : String(localized: "Gesehen", bundle: .bobcine, locale: .bobcine)),
-                            symbol: item.isSeen ? "checkmark.circle.fill" : "checkmark.circle", fokus: .gesehen,
-                            gewaehlt: item.isSeen) {
-                    Task { await gesehen(item) }
+                // Hinunter zu den zehn Sternen dieser Seite.
+                symbolKnopf(wort(.bewerten, item), symbol: item.eigeneBewertung > 0 ? "star.fill" : "star",
+                            fokus: .bewerten, gewaehlt: item.eigeneBewertung > 0) {
+                    sternFokus = max(1, item.eigeneBewertung)
                 }
 
                 // Untertitel von OpenSubtitles — für alle, wenn eingerichtet.
@@ -295,38 +307,36 @@ struct TVDetailView: View {
             .font(.title3.weight(.semibold))
             .focusSection()
 
-            // Der Name des Symbols im Fokus — eine Zeile, immer reserviert,
-            // damit darunter nichts springt.
-            Text(knopfText(item, hinweis: hinweis) ?? " ")
-                .font(.callout)
-                .foregroundStyle(Theme.label2)
-                .lineLimit(1)
-                .accessibilityHidden(true)
+            // „2 Sprachen – wählbar im Player": bei mehreren Fassungen.
+            if let hinweis {
+                Text("\(hinweis) – wählbar im Player")
+                    .font(.callout)
+                    .foregroundStyle(Theme.label2)
+                    .lineLimit(1)
+                    .accessibilityHidden(true)
+            }
         }
     }
 
     /// Welcher Knopf der Titelseite den Fokus hat.
-    enum Knopf: Hashable { case abspielen, vonVorn, liste, merken, favorit, gesehen, untertitel }
+    enum Knopf: Hashable { case abspielen, vonVorn, merken, favorit, gesehen, liste, bewerten, untertitel }
 
-    /// Was unter der Zeile der Knöpfe steht.
-    private func knopfText(_ item: Item, hinweis: String?) -> String? {
-        switch knopfFokus {
-        case .abspielen?: return hinweis.map { String(localized: "\($0) – wählbar im Player", bundle: .bobcine, locale: .bobcine) }
-        case .vonVorn?: return String(localized: "Von vorn", bundle: .bobcine, locale: .bobcine)
-        case .liste?: return String(localized: "Zur Liste", bundle: .bobcine, locale: .bobcine)
-        case .merken?: return item.isOnList ? String(localized: "Aus der Merkliste", bundle: .bobcine, locale: .bobcine)
-                                            : String(localized: "Merken", bundle: .bobcine, locale: .bobcine)
-        case .favorit?: return item.isFavorite ? String(localized: "Aus den Favoriten", bundle: .bobcine, locale: .bobcine)
-                                               : String(localized: "Zu den Favoriten", bundle: .bobcine, locale: .bobcine)
-        case .gesehen?:
-            if item.kind == "series" {
-                return item.isSeen ? String(localized: "Serie nicht gesehen", bundle: .bobcine, locale: .bobcine)
-                                   : String(localized: "Ganze Serie gesehen", bundle: .bobcine, locale: .bobcine)
-            }
-            return item.isSeen ? String(localized: "Nicht gesehen", bundle: .bobcine, locale: .bobcine)
-                               : String(localized: "Gesehen", bundle: .bobcine, locale: .bobcine)
-        case .untertitel?: return String(localized: "Untertitel suchen", bundle: .bobcine, locale: .bobcine)
-        case nil: return hinweis
+    /// Das Wort zu einem Knopf — dieselben Wörter wie in den anderen Apps:
+    /// Sie nennen den Zustand („Gemerkt"), das Symbol ist dann ausgefüllt.
+    private func wort(_ knopf: Knopf, _ item: Item) -> String {
+        switch knopf {
+        case .abspielen: return ""
+        case .vonVorn: return String(localized: "Von vorn", bundle: .bobcine, locale: .bobcine)
+        case .merken: return item.isOnList ? String(localized: "Gemerkt", bundle: .bobcine, locale: .bobcine)
+                                           : String(localized: "Merken", bundle: .bobcine, locale: .bobcine)
+        case .favorit: return String(localized: "Favorit", bundle: .bobcine, locale: .bobcine)
+        case .gesehen: return String(localized: "Gesehen", bundle: .bobcine, locale: .bobcine)
+        case .liste: return String(localized: "Zur Liste", bundle: .bobcine, locale: .bobcine)
+        case .bewerten:
+            let n: Int = item.eigeneBewertung
+            let wort = String(localized: "Bewerten", bundle: .bobcine, locale: .bobcine)
+            return n > 0 ? "\(n)/10" : wort
+        case .untertitel: return String(localized: "Untertitel", bundle: .bobcine, locale: .bobcine)
         }
     }
 
@@ -336,8 +346,8 @@ struct TVDetailView: View {
             .frame(width: 44, height: 44)
     }
 
-    /// Ein runder Knopf nur mit Symbol; der Name gilt für VoiceOver und
-    /// steht im Fokus unter der Zeile.
+    /// Ein runder Knopf mit Symbol; `name` gilt für VoiceOver, das Wort
+    /// zum Knopf steht darunter.
     private func symbolKnopf(_ name: String, symbol: String, fokus: Knopf, gewaehlt: Bool = false,
                              aktion: @escaping () -> Void) -> some View {
         Button(action: aktion) { symbolBild(symbol) }
@@ -345,6 +355,7 @@ struct TVDetailView: View {
             .focused($knopfFokus, equals: fokus)
             .accessibilityLabel(Text(name))
             .accessibilityAddTraits(gewaehlt ? .isSelected : [])
+            .modifier(WortDarunter(wort: item.map { wort(fokus, $0) } ?? name, imFokus: knopfFokus == fokus))
     }
 
     // MARK: Besetzung
@@ -430,7 +441,7 @@ struct TVDetailView: View {
                     Button {
                         Task { await staffelGesehen(gewaehlt, gesehen: !alle) }
                     } label: {
-                        Label(alle ? "Staffel nicht gesehen" : "Staffel gesehen",
+                        Label(alle ? "Staffel nicht mehr als gesehen" : "Staffel als gesehen markieren",
                               systemImage: alle ? "checkmark.circle.fill" : "checkmark.circle")
                     }
                     .font(.callout.weight(.semibold))
@@ -493,6 +504,7 @@ struct TVDetailView: View {
                     Button("Löschen") { Task { await bewerten(item, wert: 0) } }
                 }
             }
+            .focusSection()
             Text("Nur für dich sichtbar.").font(.callout).foregroundStyle(Theme.label2)
 
             if let geteilt = detail?.sharedRatings, !geteilt.isEmpty {
@@ -515,9 +527,6 @@ struct TVDetailView: View {
         do {
             let neu = try await session.client.item(itemId)
             detail = neu
-            if plan == nil, let file = neu.playable {
-                plan = (try? await session.client.plan(fileId: file.id))?.plan
-            }
             let geordnet = Titelseite.staffeln(neu.seasons ?? [])
             staffeln = geordnet
             if neu.item.kind == "series", !geordnet.isEmpty {
@@ -630,6 +639,7 @@ struct TVDetailView: View {
         } label: {
             Image(systemName: bild).foregroundStyle(farbe)
         }
+        .focused($sternFokus, equals: n)
         .accessibilityLabel(Text("\(n) von 10"))
     }
 
@@ -689,6 +699,37 @@ struct TVFolgenKarte: View {
             }
         }
         return teile.joined(separator: " · ")
+    }
+}
+
+/// Die Mitte des Knopfs selbst, ohne das Wort darunter: So stehen die
+/// runden Knöpfe mittig neben dem breiten.
+private extension VerticalAlignment {
+    enum KnopfMitte: AlignmentID {
+        static func defaultValue(in d: ViewDimensions) -> CGFloat { d[VerticalAlignment.center] }
+    }
+    static let knopfMitte = VerticalAlignment(KnopfMitte.self)
+}
+
+/// Das Wort unter einem runden Knopf.
+private struct WortDarunter: ViewModifier {
+    let wort: String
+    let imFokus: Bool
+
+    func body(content: Content) -> some View {
+        VStack(spacing: 16) {
+            content
+                .alignmentGuide(.knopfMitte) { $0[VerticalAlignment.center] }
+            // Auf Englisch zwei Zeilen („Add to Watchlist").
+            Text(verbatim: wort)
+                .font(.system(size: 23, weight: imFokus ? .semibold : .medium))
+                .foregroundStyle(imFokus ? Color.white : Theme.label2)
+                .multilineTextAlignment(.center)
+                .lineLimit(2)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityHidden(true)
+        }
+        .frame(width: 124)
     }
 }
 

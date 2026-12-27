@@ -599,7 +599,7 @@ struct TVPlaylistView: View {
 
                     if !items.isEmpty {
                         TVRail(title: String(localized: "Titel", bundle: .bobcine, locale: .bobcine), items: items, focused: $focused,
-                               play: { item in starte(ab: item) },
+                               play: { item in starte(ab: item) }, ohneNeu: true,
                                menu: { item in
                             Button { zeige = item } label: {
                                 Label("Titelseite", systemImage: "info.circle")

@@ -219,6 +219,8 @@ struct TVPosterGrid: View {
     let items: [Item]
     /// Wird für jede Karte gerufen, die erscheint — zum Nachladen.
     var erscheint: ((Item) -> Void)? = nil
+    /// Ohne „Neu": Merkliste, Favoriten, Gesehen.
+    var ohneNeu = false
     let abspielen: (Abspielstart) -> Void
     @State private var fokusId: String?
 
@@ -227,7 +229,7 @@ struct TVPosterGrid: View {
     var body: some View {
         LazyVGrid(columns: spalten, alignment: .leading, spacing: 50) {
             ForEach(items) { item in
-                TVCard(item: item, vorschauAn: fokusId == item.id,
+                TVCard(item: item, vorschauAn: fokusId == item.id, ohneNeu: ohneNeu,
                        menu: { tvKartenMenue(item, session: session, abspielen: abspielen) })
                     .onFocusChangeCompat { jetzt in
                         if jetzt { fokusId = item.id } else if fokusId == item.id { fokusId = nil }

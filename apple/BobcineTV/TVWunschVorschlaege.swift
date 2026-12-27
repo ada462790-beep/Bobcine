@@ -54,7 +54,6 @@ struct TVWunschVorschlagReihe: View {
                     }
                 }
                 .padding(.vertical, 30)
-                .padding(.horizontal, 10)
             }
             // Serien, die schon da sind, aber Staffeln fehlen: „Staffel 1 da
             // · Staffel 2 fehlt" und je fehlender Staffel ein Knopf.
@@ -140,7 +139,7 @@ struct TVWunschVorschlagKarte: View {
             Artwork(url: url, title: vorschlag.titel, corner: 10)
                 .frame(width: 200, height: 300)
                 .overlay(alignment: .topTrailing) { abzeichen.padding(10) }
-            Text(vorschlag.titel).font(.callout.weight(.medium)).lineLimit(2)
+            Text(vorschlag.titel).font(.callout.weight(.medium)).lineLimit(2, reservesSpace: true)
                 .tvKartenText(200)
             Text(vorschlag.zeile).font(.caption).foregroundStyle(Theme.label2).lineLimit(1)
                 .tvKartenText(200)
