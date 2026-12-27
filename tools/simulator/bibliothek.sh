@@ -74,6 +74,19 @@ video() {
     -c:a aac -b:a 64k -metadata:s:a:0 language="${SPRACHE:-ger}" "$out"
 }
 
+# video_gross <ausgabe> [dauer] — 1080p mit hoher Bitrate: Nur dafür bietet
+# der Server beim Herunterladen kleinere Stufen an (1080p, 720p, 480p).
+video_gross() {
+  local out="$1" d="${2:-10}"
+  mkdir -p "$(dirname "$out")"
+  ffmpeg -nostdin -y -loglevel error \
+    -f lavfi -i "testsrc2=size=1920x1080:rate=24:duration=$d" \
+    -f lavfi -i "sine=frequency=440:duration=$d" \
+    -map 0:v -map 1:a -c:v libx264 -preset veryfast -pix_fmt yuv420p \
+    -b:v 12M -minrate 12M -maxrate 12M -bufsize 12M -x264-params nal-hrd=cbr \
+    -c:a aac -b:a 64k -metadata:s:a:0 language="${SPRACHE:-ger}" "$out"
+}
+
 # video_spuren <ausgabe> [dauer] — MKV mit deutscher und englischer
 # Tonspur und je einer Untertitelspur.
 video_spuren() {
@@ -196,7 +209,7 @@ bild "$d/fanart.jpg" 1280 720 0x2a2a2a "The Dark Knight"
 
 # --- Filmreihe mit nur einem Film
 d="$F/Matrix (1999)"
-video "$d/Matrix (1999).mp4"
+video_gross "$d/Matrix (1999).mp4"
 film_nfo "$d/Matrix (1999).nfo" "Matrix" 1999 8.7 2100000 "FSK 16" \
   "Matrix Collection" "Science-Fiction" "Ein Hacker erfährt, dass seine Welt eine Simulation ist." tt0133093
 bild "$d/poster.jpg" 400 600 0x0b3d1a "Matrix"

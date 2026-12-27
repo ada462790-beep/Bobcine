@@ -128,7 +128,7 @@ final class BobcineRundgang: Rundgang {
                 zurueck()
             }
         }
-        if bereich("ich", "^(Ich|Me|Profil|Profile)$") {
+        if bereich("ich", "^(Ich|Me|Admin)$") {
             nachUnten(2)
             foto("ich-unten")
             if seite("einstellungen", einstellungenMuster, ziel: "^(Einstellungen|Settings)$") {
@@ -256,7 +256,7 @@ final class BobcineRundgang: Rundgang {
         }
 
         // Profil und Einstellungen
-        if bereich("ich", "^(Ich|Me|Profil|Profile)$") {
+        if bereich("ich", "^(Ich|Me|Admin)$") {
             nachUnten()
             foto("ich-unten")
             nachUnten(2)
@@ -332,7 +332,7 @@ final class BobcineRundgang: Rundgang {
         #if os(iOS)
         // Ganz zuletzt die Profilwahl: Danach ist niemand mehr angemeldet
         // (der nächste Start meldet sich wieder selbst an).
-        if bereich("profilwahl-ich", "^(Ich|Me|Profil|Profile)$") {
+        if bereich("profilwahl-ich", "^(Ich|Me|Admin)$") {
             for _ in 0..<5 where warte("^(Profil wechseln|Switch Profile)$", 2) == nil { nachUnten() }
             _ = schritt("profilwahl", "^(Profil wechseln|Switch Profile)$", warten: 4)
         }
@@ -412,13 +412,13 @@ final class BobcineRundgang: Rundgang {
     }
 
     /// Eine Serie mit mehreren Folgen: aufklappen, die Rückfrage vor dem
-    /// Löschen (und abbrechen), eine einzelne Folge erfüllen, den Rest annehmen.
+    /// Löschen (und abbrechen), eine einzelne Folge erfüllen, den Rest in Arbeit.
     private func wuenscheAufklappen() {
         guard let serie = warte("^.*, S1: \\d+–.*", 6) else {
             foto("verwaltung-wuensche-einzeln", "keine gebündelte Serie", ok: false)
             return
         }
-        let titel = serie.label.components(separatedBy: ", S1:")[0]
+        let titel = serie.label.components(separatedBy: ", ")[0]
         druecken(serie)
         Thread.sleep(forTimeInterval: 1.5)
         foto("verwaltung-wuensche-einzeln", titel)
@@ -435,11 +435,128 @@ final class BobcineRundgang: Rundgang {
             Thread.sleep(forTimeInterval: 4)
             foto("verwaltung-wuensche-eine-erfuellt", titel)
         }
-        if let ja = warte("^\(name): (Annehmen|Accept)$", 4) {
+        if let ja = warte("^\(name): (In Arbeit|In Progress)$", 4) {
             druecken(ja)
             Thread.sleep(forTimeInterval: 5)
-            foto("verwaltung-wuensche-angenommen", titel)
+            foto("verwaltung-wuensche-in-arbeit", titel)
         }
+    }
+
+    /// Der Mac: Suche mit Verlauf, ein Wunsch von Anfang bis Ende, Downloads
+    /// (Qualität, Film, Staffel) und der Player mit der eigenen Steuerung.
+    func testWegeMac() {
+        geraet = "mac-wege"
+        starten()
+        let start = aufStartseiteWarten()
+        Thread.sleep(forTimeInterval: 3)
+        foto("startseite", start == nil ? "keine Startseite nach der Anmeldung" : "", ok: start != nil)
+        fensterScrollen(-120)
+        Thread.sleep(forTimeInterval: 1)
+        foto("startseite-angescrollt")
+        sucheMac()
+        wunschMac()
+        downloadsMac()
+        playerMac()
+        berichtAnhaengen()
+    }
+
+    private func suchfeldMac(_ text: String) {
+        let feld = app.searchFields.firstMatch
+        guard feld.waitForExistence(timeout: 5) else { return }
+        feld.click()
+        app.typeKey("a", modifierFlags: .command)
+        feld.typeText(text)
+        Thread.sleep(forTimeInterval: 3)
+    }
+
+    private func sucheMac() {
+        guard bereich("suche-leer", "^(Suchen|Suche|Search)$") else { return }
+        suchfeldMac("Dark")
+        foto("suche-treffer")
+        suchfeldMac("Matrix\n")
+        app.typeKey("a", modifierFlags: .command)
+        app.typeKey(.delete, modifierFlags: [])
+        Thread.sleep(forTimeInterval: 2)
+        foto("suche-verlauf")
+    }
+
+    private func wunschMac() {
+        guard bereich("wuensche", "^(Wünsche|Requests)$") else { return }
+        let feld = app.windows.firstMatch.textFields.firstMatch
+        guard feld.waitForExistence(timeout: 5) else { foto("wuensche-feld", "kein Feld", ok: false); return }
+        feld.click()
+        feld.typeText("Dune")
+        Thread.sleep(forTimeInterval: 3)
+        foto("wuensche-vorschlaege")
+        guard schritt("wuensche-gewuenscht", "^Dune, 2021.*", warten: 1) else { return }
+        Thread.sleep(forTimeInterval: 3)
+        foto("wuensche-meine")
+        if schritt("wuensche-gruppe", "^Küstenlinie, .*S1: 4–24.*") { zurueck() }
+        nachOben(2)
+        if schritt("wuensche-einer", "^Dune, 2021.*") {
+            if let weg = warte("^(Dune löschen|Delete Dune)$", 4) { druecken(weg) }
+            Thread.sleep(forTimeInterval: 1.5)
+            foto("wuensche-loeschen-frage")
+            // Die Rückfrage ist am Mac ein eigenes Blatt; die Eingabetaste wählt
+            // dort nicht „Löschen" — darum über den Knopf.
+            let ja = app.windows.firstMatch.sheets.firstMatch.buttons
+                .matching(NSPredicate(format: "label MATCHES %@ OR title MATCHES %@", "^(Löschen|Delete)$", "^(Löschen|Delete)$")).firstMatch
+            if ja.waitForExistence(timeout: 3) { ja.click() } else { app.typeKey(.escape, modifierFlags: []) }
+            Thread.sleep(forTimeInterval: 2)
+            foto("wuensche-geloescht")
+        }
+    }
+
+    /// Ein Knopf in einem Blatt des Fensters.
+    private func blattKnopf(_ muster: String) {
+        let p = NSPredicate(format: "label MATCHES %@ OR title MATCHES %@", muster, muster)
+        let e = app.windows.firstMatch.sheets.firstMatch.buttons.matching(p).firstMatch
+        if e.waitForExistence(timeout: 4) { e.click() }
+        Thread.sleep(forTimeInterval: 1.5)
+    }
+
+    private func downloadsMac() {
+        guard bereich("filme", "^(Filme|Movies)$") else { return }
+        for _ in 0..<5 where warte("^Matrix, .*", 2) == nil { nachUnten() }
+        if schritt("film-matrix", "^Matrix, .*"), let knopf = warte("^(Herunterladen|Download)$", 6) {
+            druecken(knopf)
+            Thread.sleep(forTimeInterval: 2)
+            foto("download-qualitaet")
+            blattKnopf("^(Abbrechen|Cancel)$")
+            nachUnten()
+            foto("film-matrix-unten")
+            zurueck()
+        }
+        nachOben(4)
+        for _ in 0..<5 where warte("^Das Leben der Anderen.*", 2) == nil { nachUnten() }
+        if schritt("film-download", "^Das Leben der Anderen.*"), let knopf = warte("^(Herunterladen|Download)$", 6) {
+            druecken(knopf)
+            Thread.sleep(forTimeInterval: 6)
+            foto("download-fertig")
+            zurueck()
+        }
+        if bereich("serien", "^(Serien|Shows|TV Shows)$"), schritt("serie", "^Dark(,.*)?$") {
+            nachUnten()
+            if schritt("staffel-frage", "^(Staffel herunterladen|Download Season)$") {
+                blattKnopf("^(Herunterladen|Download)$")
+                Thread.sleep(forTimeInterval: 12)
+                foto("staffel-geladen")
+            }
+        }
+        _ = bereich("downloads", "^Downloads$")
+    }
+
+    private func playerMac() {
+        guard bereich("startseite-player", "^(Startseite|Home)$"),
+              schritt("player", weiterKarte, warten: 8) else { return }
+        let fenster = app.windows.firstMatch
+        fenster.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.3)).hover()
+        fenster.coordinate(withNormalizedOffset: CGVector(dx: 0.45, dy: 0.35)).hover()
+        foto("player-steuerung")
+        app.typeKey(.space, modifierFlags: [])
+        Thread.sleep(forTimeInterval: 1)
+        fenster.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3)).hover()
+        foto("player-pause")
     }
 
     /// Die Verwaltung am Mac, jede Unterseite einmal.
@@ -484,7 +601,7 @@ final class BobcineRundgang: Rundgang {
             ("neuigkeiten", "^(Neuigkeiten|News|What.s New)(,.*)?$"),
             ("wuensche", "^(Wünsche|Requests)$"),
             ("downloads", "^Downloads$"),
-            ("profil", "^(Profil|Profile)$"),
+            ("profil", "^Admin$"),
         ] {
             _ = bereich(name, muster)
         }
@@ -702,7 +819,7 @@ final class BobcineRundgang: Rundgang {
         nachUnten()
         foto("wuensche-von-allen")
         // Eine Serie mit 23 einzelnen Folgen: eine Zeile.
-        if seite("wuensche-gruppe", "^Küstenlinie, S1: 4–24.*", ziel: "^Küstenlinie$") { zurueck() }
+        if seite("wuensche-gruppe", "^Küstenlinie, .*S1: 4–24.*", ziel: "^Küstenlinie$") { zurueck() }
         nachOben(3)
         guard seite("wuensche-einer", "^Dune, 2021.*(offen|open)$", ziel: "^Dune$") else { return }
         if let weg = warte("^(Dune löschen|Delete Dune)$", 4) { druecken(weg) }
@@ -714,9 +831,42 @@ final class BobcineRundgang: Rundgang {
         if telefon { zurueck() }
     }
 
+    /// Der Knopf rechts oben im Blatt („Herunterladen").
+    @discardableResult
+    private func blattLos() -> Bool {
+        let los = app.navigationBars.buttons.matching(NSPredicate(format: "label MATCHES[c] %@", "^(Herunterladen|Download)$")).firstMatch
+        guard los.waitForExistence(timeout: 4) else { return false }
+        los.tap()
+        return true
+    }
+
+    /// Matrix liegt in 1080p mit hoher Bitrate da: Der Server bietet kleinere
+    /// Stufen an. Nur ansehen, dann abbrechen.
+    private func qualitaetsgang() {
+        guard suchen("Matrix"), seite("film-qualitaeten", "^Matrix, .*", ziel: "^Matrix$"),
+              let knopf = warte("^(Herunterladen|Download)$", 6) else { return }
+        druecken(knopf)
+        erwarte("download-qualitaet", "^720p.*", 8)
+        if let kleiner = warte("^720p.*", 2) {
+            druecken(kleiner)
+            Thread.sleep(forTimeInterval: 1)
+            foto("download-qualitaet-wann")
+        } else if let geladen = warte("^(Heruntergeladen|Downloaded).*", 20) {
+            // Ohne FFmpeg gibt es nur das Original, und es lädt sofort: wieder weg.
+            druecken(geladen)
+            if let weg = warte("^(Download löschen|Delete Download)$", 4) { druecken(weg) }
+        }
+        if let ab = warte("^(Abbrechen|Cancel)$", 3) { druecken(ab) }
+        Thread.sleep(forTimeInterval: 1)
+        // Das Suchfeld bleibt gefüllt: Beim Leeren käme die Tastatur zurück
+        // und läge in iOS 26 über den Reitern.
+        zurueck()
+    }
+
     /// Herunterladen: Knopf auf der Titelseite, Fortschritt, die Liste,
     /// abspielen vom Gerät, löschen. Und die Frage bei einer ganzen Staffel.
     private func downloadgang() {
+        qualitaetsgang()
         guard bereich("filme-downloads", "^(Filme|Movies)$") else { return }
         // Das Raster lädt seine Zeilen erst beim Scrollen.
         for _ in 0..<5 where warte("^Das Leben der Anderen.*", 2) == nil { ziehen(von: 0.7, nach: 0.35) }
@@ -728,7 +878,6 @@ final class BobcineRundgang: Rundgang {
         }
         druecken(knopf)
         Thread.sleep(forTimeInterval: 2)
-        foto("download-qualitaet")
         // Mehrere Stufen: das Original nehmen.
         if let original = warte("^Original.*", 2) {
             druecken(original)
@@ -773,9 +922,7 @@ final class BobcineRundgang: Rundgang {
         // Dann die ganze Staffel: die Frage mit Anzahl und Grösse, und ja.
         if let staffel = warte("^(Staffel herunterladen|Download Season)$", 4) {
             druecken(staffel)
-            if erwarte("staffel-frage", ".*\\d (Folgen|episodes), .*", 10),
-               let ja = warte("^(Herunterladen|Download)$", 4) {
-                druecken(ja)
+            if erwarte("staffel-frage", ".*\\d (Folgen|episodes) · .*", 10), blattLos() {
                 erwarte("staffel-geladen", "^(Staffel geladen|Season downloaded)$", 60)
             }
         } else {
@@ -830,7 +977,7 @@ final class BobcineRundgang: Rundgang {
                 ("listen", "^(Listen|Lists|Playlists)$", "^(Listen|Lists|Playlists)$"),
                 ("neuigkeiten", "^(Neuigkeiten|News|What.s New)(,.*)?$", "^(Neuigkeiten|News|What.s New)$"),
                 ("downloads", "^Downloads$", "^Downloads$"),
-                ("profil", "^(Profil|Profile)$", "^(Profil|Profile)$"),
+                ("profil", "^Admin$", "^(Ich|Me)$"),
             ] {
                 seite(name, muster, ziel: ziel)
             }
@@ -873,7 +1020,7 @@ final class BobcineRundgang: Rundgang {
             foto("verwaltung-protokoll-warnungen")
             zurueck()
         }
-        if seite("verwaltung-wuensche", "^(Wünsche der Familie|Family Requests)$",
+        if seite("verwaltung-wuensche", "^(Wünsche der Familie|Family Requests)(,.*)?$",
                  ziel: "^(Wünsche der Familie|Family Requests)$") {
             if !kurz, let titel = warte("^Beispielfilm 3,.*", 4) {
                 druecken(titel)
@@ -903,7 +1050,7 @@ final class BobcineRundgang: Rundgang {
         guard erwarte("verwaltung-update-da", "^(Jetzt aktualisieren|Update Now)$", 30),
               let los = warte("^(Jetzt aktualisieren|Update Now)$", 3) else { return }
         druecken(los)
-        erwarte("verwaltung-update-frage", "^(Der Server startet dabei neu|The server restarts).*")
+        erwarte("verwaltung-update-frage", "^(Bobcine wird aktualisiert|Bobcine will update).*")
         let gleiche = app.buttons.matching(NSPredicate(format: "label == %@", los.label))
         // Zwei Knöpfe heissen so; der in der Liste liegt jetzt dahinter.
         guard let ja = gleiche.allElementsBoundByIndex.first(where: { $0.isHittable }) else {
@@ -913,7 +1060,7 @@ final class BobcineRundgang: Rundgang {
         ja.tap()
         Thread.sleep(forTimeInterval: 1)
         foto("verwaltung-update-laeuft")
-        erwarte("verwaltung-update-gescheitert", "^(Wird aktualisiert|Updating)$", da: false, 60)
+        erwarte("verwaltung-update-gescheitert", "^(Das Update läuft|Updating)\\..*", da: false, 60)
     }
 
     /// Downloads ohne Server, in zwei Aufrufen (simulator.yml): „laden" holt
@@ -989,9 +1136,8 @@ final class BobcineRundgang: Rundgang {
         }
         druecken(staffel)
         // Die eine Folge ist schon da: Es fehlt noch eine.
-        erwarte("staffel-frage", ".*1 (Folgen?|episodes?), .*", 15)
-        guard let ja = warte("^(Herunterladen|Download)$", 4) else { XCTFail("keine Rückfrage zur Staffel"); return }
-        druecken(ja)
+        erwarte("staffel-frage", ".*1 (Folgen?|episodes?) · .*", 15)
+        guard blattLos() else { XCTFail("keine Rückfrage zur Staffel"); return }
         Thread.sleep(forTimeInterval: 3)
         foto("staffel-laedt")
         _ = bereich("ich", ichMuster)
@@ -1170,7 +1316,7 @@ final class BobcineRundgang: Rundgang {
             _ = bereich("ich-abmelden", ichMuster)
             nachOben(3)
             _ = schritt("abgemeldet", "^(Profil wechseln|Switch Profile)$", warten: 4)
-        } else if bereich("profil", "^(Profil|Profile)$") {
+        } else if bereich("profil", "^Nina$") {
             for _ in 0..<5 where warte("^(Profil wechseln|Switch Profile)$", 2) == nil { nachUnten() }
             _ = schritt("abgemeldet", "^(Profil wechseln|Switch Profile)$", warten: 4)
         }
