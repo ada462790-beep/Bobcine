@@ -10,6 +10,7 @@ import android.view.View
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
@@ -996,6 +997,10 @@ private fun Wiedergabe(
                                 findViewById<View>(androidx.media3.ui.R.id.exo_settings)?.visibility = View.GONE
                             })
                         findViewById<View>(androidx.media3.ui.R.id.exo_settings)?.visibility = View.GONE
+                        // Ohne den dunklen Balken von Media3 unter der Zeitleiste:
+                        // Seine harte Kante lag quer im Bild, und die ganze
+                        // Steuerung liegt ohnehin auf einem Schatten.
+                        findViewById<View>(androidx.media3.ui.R.id.exo_bottom_bar)?.background = null
                         // Zu Beginn einmal die ganze Steuerung samt Zeitleiste.
                         post { showController() }
                         // Beim Spulen über die Zeitleiste: wo man landen würde.
@@ -1068,28 +1073,45 @@ private fun Wiedergabe(
                 spult / 1000.0, Modifier.align(Alignment.BottomCenter).padding(bottom = 96.dp))
         }
 
-        // Oben links, solange die Steuerung steht: was läuft.
+        // Oben links, solange die Steuerung steht: zurück, und was läuft.
+        // Der Pfeil steht sichtbar da — hinaus ging es sonst nur mit der
+        // Zurück-Geste des Systems, und die sieht man nicht.
         if (p != null && steuerungSichtbar && offen == null && fehler == null && !imFenster) {
-            Column(Modifier.align(Alignment.TopStart).padding(start = 18.dp, top = 16.dp, end = 120.dp)
-                       .background(Color(0x66000000), androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
-                       .padding(horizontal = 12.dp, vertical = 8.dp)) {
-                Text(item.title, fontSize = 16.sp, maxLines = 1,
-                     overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-                // Bei einem Film in Teilen: „Teil 2 von 3".
-                val unten = unterzeile ?: teile?.beschriftung(teil) ?: if (istFolge)
-                    Titelseite.folgenKennung(item) else ""
-                if (unten.isNotEmpty()) Text(unten, fontSize = 12.sp, color = Bobcine.label2)
+            Row(Modifier.align(Alignment.TopStart).padding(start = 12.dp, top = 12.dp, end = 176.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                BildKnopf(tx(R.string.zurueck), onClick = { beenden() }) { farbe ->
+                    androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Filled.ArrowBack, null, tint = farbe,
+                                                    modifier = Modifier.size(22.dp))
+                }
+                Spacer(Modifier.width(8.dp))
+                Column(Modifier.background(Color(0x66000000), androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
+                           .padding(horizontal = 12.dp, vertical = 8.dp)) {
+                    Text(item.title, fontSize = 16.sp, maxLines = 1,
+                         overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                    // Bei einem Film in Teilen: „Teil 2 von 3".
+                    val unten = unterzeile ?: teile?.beschriftung(teil) ?: if (istFolge)
+                        Titelseite.folgenKennung(item) else ""
+                    if (unten.isNotEmpty()) Text(unten, fontSize = 12.sp, color = Bobcine.label2)
+                }
             }
         }
 
-        // Auf den Chromecast: das Gerüst übernimmt, sobald er verbunden ist.
+        // Oben rechts, auf der Höhe des Titels und bündig mit dem Zahnrad
+        // unten: „Wird umgewandelt", zusammen schauen und der Chromecast
+        // (das Gerüst übernimmt, sobald er verbunden ist). In einer Reihe —
+        // ohne Chromecast blieb sonst rechts eine Lücke.
+        val hinweisUmgewandelt = umgewandelt && fehler == null && !imFenster
         if (p != null && steuerungSichtbar && offen == null && !imFenster) {
-            CastKnopf(model, Modifier.align(Alignment.TopEnd).padding(top = 34.dp, end = 8.dp))
-            ZusammenKnopf(model, item, p, { (vorher * 1000).toLong() },
-                Modifier.align(Alignment.TopEnd).padding(top = 34.dp, end = 56.dp))
-        }
-
-        if (umgewandelt && fehler == null && !imFenster) {
+            Row(Modifier.align(Alignment.TopEnd).padding(top = 12.dp, end = 14.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                if (hinweisUmgewandelt) {
+                    Text(tx(R.string.wird_umgewandelt), color = Bobcine.accent, fontSize = 12.sp,
+                         modifier = Modifier.padding(end = 6.dp))
+                }
+                ZusammenKnopf(model, item, p, { (vorher * 1000).toLong() })
+                CastKnopf(model)
+            }
+        } else if (hinweisUmgewandelt) {
             Text(
                 tx(R.string.wird_umgewandelt),
                 color = Bobcine.accent, fontSize = 12.sp,
@@ -1105,8 +1127,8 @@ private fun Wiedergabe(
         if (p != null && (steuerungSichtbar || offen != null) &&
             naechstes == null && !imFenster) {
             Row(
-                Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = 92.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                Modifier.align(Alignment.BottomEnd).padding(end = 14.dp, bottom = 90.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 // Bei einer Folge: weiter zur nächsten und das Folgen-Feld.

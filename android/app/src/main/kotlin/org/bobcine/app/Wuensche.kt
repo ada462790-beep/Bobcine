@@ -202,7 +202,7 @@ fun WuenscheScreen(model: BobcineViewModel, onBack: () -> Unit, onOpen: (String)
     }
 
     SchmaleSeite {
-    LazyColumn(contentPadding = PaddingValues(16.dp)) {
+    LazyColumn(contentPadding = SeitenRand) {
         item(key = "kopf") {
             SeitenKopf(tx(R.string.wuensche), onBack)
             OutlinedTextField(
@@ -456,7 +456,8 @@ internal fun WunschBlatt(model: BobcineViewModel, g: WunschGruppe, laeuft: Boole
             val meine = g.loeschbar
             if (onWeg != null && meine.size > 1) {
                 item(key = "alle") {
-                    TextButton(onClick = { onWeg(meine) }, enabled = !laeuft) {
+                    // Bündig mit den Zeilen darüber: Der Knopf bringt 12 dp Rand mit.
+                    TextButton(onClick = { onWeg(meine) }, enabled = !laeuft, modifier = Modifier.offset(x = (-12).dp)) {
                         Text(txn(R.plurals.alle_n_loeschen, meine.size), color = Bobcine.bad)
                     }
                 }

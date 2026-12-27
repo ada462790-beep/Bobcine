@@ -8,6 +8,7 @@ package org.bobcine.app
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -29,6 +30,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -183,20 +187,45 @@ fun NaechsteFolgeKnopf(onClick: () -> Unit) {
     }
 }
 
-/** Ein runder Knopf mit einem der Symbole. */
+/**
+ * Ein runder Knopf mit einem der Symbole. Der Kreis ist 44 dp gross, das
+ * Ziel für den Finger 48 dp — und der Knopf hat einen Namen: Ein
+ * Bildschirmleser sagte sonst zu allen vieren nur „Schaltfläche".
+ */
 @Composable
 fun SpurKnopf(feld: Spurfeld, aktiv: Boolean, onClick: () -> Unit) {
-    val hintergrund = if (aktiv) Color.White else Color(0x8C000000)
-    val glyph = if (aktiv) Color.Black else Color.White
-    Box(
-        Modifier.size(44.dp).clip(CircleShape).background(hintergrund).clickableRow(onClick),
-        contentAlignment = Alignment.Center,
-    ) {
+    val name = when (feld) {
+        Spurfeld.UNTERTITEL -> tx(R.string.untertitel)
+        Spurfeld.TON -> tx(R.string.tonspur)
+        Spurfeld.FOLGEN -> tx(R.string.pl_folgen)
+        Spurfeld.QUALITAET -> tx(R.string.pl_qualitaet)
+    }
+    BildKnopf(name, aktiv, onClick) { glyph ->
         when (feld) {
             Spurfeld.UNTERTITEL -> SprechblaseSymbol(glyph, Modifier.size(22.dp))
             Spurfeld.TON -> TonSymbol(glyph, Modifier.size(22.dp))
             Spurfeld.FOLGEN -> FolgenSymbol(glyph, Modifier.size(22.dp))
             Spurfeld.QUALITAET -> ZahnradSymbol(glyph, Modifier.size(22.dp))
+        }
+    }
+}
+
+/**
+ * Ein runder Knopf über dem laufenden Bild: dunkler Kreis (44 dp, weiss,
+ * wenn sein Feld offen ist) in einem Ziel von 48 dp, mit [name] für
+ * Bildschirmleser. [symbol] bekommt die Farbe, in der es zeichnen soll.
+ */
+@Composable
+fun BildKnopf(name: String, aktiv: Boolean = false, onClick: () -> Unit, symbol: @Composable (Color) -> Unit) {
+    Box(
+        Modifier.size(48.dp).clip(CircleShape)
+            .clickable(role = androidx.compose.ui.semantics.Role.Button, onClickLabel = name, onClick = onClick)
+            .semantics { contentDescription = name; selected = aktiv },
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(Modifier.size(44.dp).clip(CircleShape).background(if (aktiv) Color.White else Color(0x8C000000)),
+            contentAlignment = Alignment.Center) {
+            symbol(if (aktiv) Color.Black else Color.White)
         }
     }
 }

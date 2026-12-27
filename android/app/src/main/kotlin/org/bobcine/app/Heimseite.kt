@@ -45,8 +45,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.bobcine.core.*
 
-/** Wie hoch der schwebende Kopf ist — ohne die Statusleiste darüber. */
+/** Wie hoch der schwebende Kopf ist — ohne die Statusleiste darüber. Am Telefon quer flacher. */
 private val KOPF = 56.dp
+private val KOPF_FLACH = 48.dp
 
 /**
  * Die Startseite: oben ein Vorschlag gross ([Startvorschlag] — ein Film
@@ -142,16 +143,31 @@ internal fun HomeScreen(model: BobcineViewModel, liste: LazyListState,
 
     val ziehen = rememberPullToRefreshState()
     BoxWithConstraints(Modifier.fillMaxSize()) {
-    // Wie hoch das Bild ist: hochkant gut die Hälfte des Fensters, quer
-    // höchstens drei Viertel dessen, was über der Leiste bleibt — die erste
-    // Reihe schaut darunter hervor.
+    // Wie hoch das Bild ist: hochkant gut die Hälfte des Fensters, am Tablet
+    // quer 55 % dessen, was über der Leiste bleibt — so steht die erste Reihe
+    // samt Titeln ganz darunter. Am Telefon quer ist die Höhe knapp:
+    // Dort ist das Bild nur so hoch, wie Kopf, Schriftzug und Knöpfe es
+    // brauchen (rund 40 % des Fensters), damit darunter die erste Reihe mit
+    // ihren kleineren Karten ([Bobcine.posterQuer]) ganz zu sehen ist.
     val quer = maxWidth > maxHeight
-    val hoehe = if (quer) maxHeight * 0.72f else fensterHoehe() * 0.57f
+    val flach = quer && maxHeight < FLACH_UNTER
+    // 360 dp hoch: Da zählt jedes dp, damit die erste Reihe samt Titelzeile passt.
+    val klein = fensterHoehe() < SEHR_FLACH_UNTER
+    val kopf = if (flach) KOPF_FLACH else KOPF
+    val hoehe = when {
+        flach -> fensterHoehe() * (if (klein) 0.38f else 0.40f)
+        quer -> maxHeight * 0.55f
+        // Auf einem kleinen Telefon oder mit grosser Schrift weniger: Die
+        // erste Reihe — Überschrift, Bild, zwei Zeilen — soll über der Leiste
+        // ganz zu sehen sein.
+        else -> minOf(fensterHoehe() * 0.57f, (maxHeight - reihenBreite() * 1.5f -
+            100.dp * dichte.fontScale.coerceAtLeast(1f)).coerceAtLeast(240.dp))
+    }
     PullToRefreshBox(isRefreshing = zieht, onRefresh = { zieht = true; versuch++ }, state = ziehen,
                      indicator = {
                          // Unter dem Kopf, nicht hinter der Uhr.
                          PullToRefreshDefaults.Indicator(ziehen, zieht,
-                             Modifier.align(Alignment.TopCenter).padding(top = oben + KOPF))
+                             Modifier.align(Alignment.TopCenter).padding(top = oben + kopf))
                      },
                      modifier = Modifier.fillMaxSize()) {
     LazyColumn(state = liste, modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 16.dp)) {
@@ -161,10 +177,11 @@ internal fun HomeScreen(model: BobcineViewModel, liste: LazyListState,
                 // Folge, an der man ist. Ein Tipp aufs Bild führt zur Titelseite
                 // (bei einer Folge zur Serie), ebenso „Mehr Infos".
                 // Kurz bevor Schriftzug und Knöpfe unter den Kopf rutschen, blenden sie aus.
+                // (Quer am Telefon stehen sie gleich unter dem Kopf: dort vom ersten Wischen an.)
                 val weg = with(dichte) { 60.dp.toPx() }
-                val ende = with(dichte) { (hoehe - oben - KOPF - 68.dp).toPx() }
+                val ende = with(dichte) { (hoehe - oben - kopf - 68.dp).coerceAtLeast(60.dp).toPx() }
                 val sichtbar = { ((ende - liste.firstVisibleItemScrollOffset) / weg).coerceIn(0f, 1f) }
-                Hero(model, erster, hoehe, quer, PaddingValues(start = links, end = rechts, top = oben + KOPF), sichtbar,
+                Hero(model, erster, hoehe, quer, flach, PaddingValues(start = links, end = rechts, top = oben + kopf), sichtbar,
                      onClick = { onOpen(erster) }, onAnsehen = {
                     if (erster.kind == "series") {
                         scope.launch {
@@ -177,7 +194,7 @@ internal fun HomeScreen(model: BobcineViewModel, liste: LazyListState,
                 })
             }
         } else {
-            item(key = "bobcine:kopfplatz") { Spacer(Modifier.height(oben + KOPF)) }
+            item(key = "bobcine:kopfplatz") { Spacer(Modifier.height(oben + kopf)) }
         }
         // Doppelte Titel in einer Reihe würden die Schlüssel der Liste
         // sprengen — „Zufällig" ist dafür nicht gefeit.
@@ -185,7 +202,7 @@ internal fun HomeScreen(model: BobcineViewModel, liste: LazyListState,
             item(key = "reihe:" + row.key) {
                 // In „Weiterschauen" lässt sich eine Karte lange drücken: „Aus
                 // „Weiterschauen" entfernen" — das × des Browsers.
-                Reihenzeile(model, row.title, row.items, onOpen, links = links, rechts = rechts,
+                Reihenzeile(model, row.title, neuGedaempft(row), onOpen, links = links, rechts = rechts,
                             onEntfernen = { t: Item -> ausWeiterschauen(t) }.takeIf { row.key == HomeRow.WEITERSCHAUEN })
             }
             if (i == HomeRow.vorDenFilmreihen(gefuellt) - 1 && reihen.isNotEmpty()) {
@@ -220,7 +237,7 @@ internal fun HomeScreen(model: BobcineViewModel, liste: LazyListState,
         if (erster == null || liste.firstVisibleItemIndex > 0) 1f
         else (liste.firstVisibleItemScrollOffset / halb).coerceIn(0f, 1f)
     }
-    HeimKopf(model, deckung, PaddingValues(start = links, end = rechts, top = oben), ungelesen, onDownloads, onNeuigkeiten)
+    HeimKopf(model, deckung, PaddingValues(start = links, end = rechts, top = oben), kopf, ungelesen, onDownloads, onNeuigkeiten)
     }
 }
 
@@ -230,7 +247,7 @@ internal fun HomeScreen(model: BobcineViewModel, liste: LazyListState,
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun HeimKopf(model: BobcineViewModel, deckung: () -> Float, rand: PaddingValues,
+private fun HeimKopf(model: BobcineViewModel, deckung: () -> Float, rand: PaddingValues, hoehe: Dp,
                      ungelesen: Int, onDownloads: () -> Unit, onNeuigkeiten: () -> Unit) {
     val name = tx(R.string.startseite)
     Row(Modifier.fillMaxWidth()
@@ -242,7 +259,7 @@ private fun HeimKopf(model: BobcineViewModel, deckung: () -> Float, rand: Paddin
                 drawRect(Brush.verticalGradient(listOf(Bobcine.background, Color.Transparent), size.height, size.height + auslauf),
                          topLeft = Offset(0f, size.height), size = Size(size.width, auslauf), alpha = a)
             }
-            .padding(rand).height(KOPF).padding(start = 16.dp, end = 4.dp),
+            .padding(rand).height(hoehe).padding(start = 16.dp, end = 4.dp),
         verticalAlignment = Alignment.CenterVertically) {
         // Für Bildschirmleser bleibt eine Überschrift: Sie sagt, wo man ist.
         Image(painterResource(R.drawable.bobcine_zeichen), contentDescription = null,
@@ -275,60 +292,91 @@ private fun HeimKopf(model: BobcineViewModel, deckung: () -> Float, rand: Paddin
  *
  * [hoehe] ist ein Mindestmass: Mit grosser Schrift wächst das Bild mit,
  * statt dass Text über seinen Rand ragt.
+ *
+ * [flach]: am Telefon quer. Dort stehen die Knöpfe rechts neben Schriftzug
+ * und Angaben statt darunter — untereinander nähme der Block die halbe
+ * Bildschirmhöhe, und von der ersten Reihe bliebe ein Streifen.
  */
 @Composable
-private fun Hero(model: BobcineViewModel, item: Item, hoehe: Dp, quer: Boolean, rand: PaddingValues,
+private fun Hero(model: BobcineViewModel, item: Item, hoehe: Dp, quer: Boolean, flach: Boolean, rand: PaddingValues,
                  sichtbar: () -> Float,
                  onClick: () -> Unit, onAnsehen: () -> Unit) {
+    val klein = fensterHoehe() < SEHR_FLACH_UNTER
     Box(Modifier.fillMaxWidth().heightIn(min = hoehe).clickableRow(onClick), Alignment.BottomStart) {
         Artwork(model.client.wideUrl(item), "", Modifier.matchParentSize(), corner = 0.dp)
         // Oben ein Schatten, damit Uhr und Symbole auch auf hellem Bild
         // stehen; unten läuft das Bild in die Seite aus.
-        Box(Modifier.fillMaxWidth().height(140.dp).align(Alignment.TopCenter)
+        Box(Modifier.fillMaxWidth().height(if (flach) 84.dp else 140.dp).align(Alignment.TopCenter)
                 .background(Brush.verticalGradient(listOf(Color(0xA6050507), Color.Transparent))))
         Box(Modifier.matchParentSize().background(Brush.verticalGradient(
             0.30f to Color.Transparent, 0.72f to Color(0xB3050507), 1f to Bobcine.background)))
         if (quer) Box(Modifier.matchParentSize().background(Brush.horizontalGradient(
             0f to Color(0x99050507), 0.6f to Color.Transparent)))
+        // Die unterste Zeile fest in der Farbe der Seite: Auf einem kleinen
+        // Telefon quer blieb dort sonst ein heller Strich vom Bild stehen.
+        Box(Modifier.fillMaxWidth().height(1.dp).align(Alignment.BottomCenter).background(Bobcine.background))
+        val knoepfe: @Composable RowScope.(Modifier) -> Unit = { m ->
+            PrimaryButton(when {
+                item.kind == "series" -> Titelseite.serienText(item)
+                item.naechsteFolge -> tx(R.string.ansehen)
+                else -> Titelseite.abspielText(item)
+            }, modifier = m.heightIn(min = 48.dp), onClick = onAnsehen)
+            HeroNebenknopf(tx(R.string.mehr_infos), m.heightIn(min = 48.dp), onClick)
+        }
+        if (flach) {
+            Row(Modifier.graphicsLayer { alpha = sichtbar() }.padding(rand).padding(start = 16.dp, end = 16.dp, bottom = if (klein) 4.dp else 10.dp).fillMaxWidth(),
+                verticalAlignment = Alignment.Bottom) {
+                Column(Modifier.weight(1f)) { HeroText(model, item, flach = true) }
+                Spacer(Modifier.width(16.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    knoepfe(Modifier.widthIn(min = 148.dp))
+                }
+            }
+            return@Box
+        }
         Column(Modifier.graphicsLayer { alpha = sichtbar() }.padding(rand).padding(start = 16.dp, end = 16.dp, bottom = if (quer) 12.dp else 20.dp)
                    .widthIn(max = 460.dp)) {
-            // Der Schriftzug, wenn es einen gibt — lädt er nicht, steht der Name da.
-            var logoKaputt by remember(item.id) { mutableStateOf(false) }
-            val logo = if (!logoKaputt) model.client.logoUrl(item) else null
-            if (logo != null) {
-                coil.compose.AsyncImage(
-                    model = logo, contentDescription = item.title,
-                    contentScale = ContentScale.Fit,
-                    alignment = Alignment.BottomStart,
-                    onError = { logoKaputt = true },
-                    // Feste Fläche (siehe TV): sonst zeichnete der Bildlader
-                    // den Schriftzug grösser als seinen Platz und schnitt ihn ab.
-                    modifier = Modifier.padding(bottom = 8.dp)
-                        .size(width = 260.dp, height = if (quer) 60.dp else 84.dp))
-            } else {
-                Text(item.kartenTitel, fontSize = if (quer) 26.sp else 30.sp, fontWeight = FontWeight.Bold,
-                     lineHeight = if (quer) 32.sp else 36.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                Spacer(Modifier.height(4.dp))
-            }
-            val zeile = item.folgenUnterzeile ?: buildList {
-                item.jahresText?.let { add(it) }
-                item.runtimeMs?.takeIf { it > 0 }?.let { add(Item.duration(it)) }
-                if (item.genres.isNotEmpty()) add(item.genres.take(2).joinToString(" · "))
-                Titelseite.kachelNote(item)?.let { add(it) }
-            }.joinToString(" · ")
-            if (zeile.isNotEmpty()) {
-                Text(zeile, color = Bobcine.label, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
+            HeroText(model, item, flach = false, quer = quer)
             Spacer(Modifier.height(if (quer) 10.dp else 16.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                PrimaryButton(when {
-                    item.kind == "series" -> Titelseite.serienText(item)
-                    item.naechsteFolge -> tx(R.string.ansehen)
-                    else -> Titelseite.abspielText(item)
-                }, modifier = Modifier.weight(1f).heightIn(min = 48.dp), onClick = onAnsehen)
-                HeroNebenknopf(tx(R.string.mehr_infos), Modifier.weight(1f).heightIn(min = 48.dp), onClick)
+                knoepfe(Modifier.weight(1f))
             }
         }
+    }
+}
+
+/** Schriftzug (oder Name) und die Zeile Angaben darunter. */
+@Composable
+private fun ColumnScope.HeroText(model: BobcineViewModel, item: Item, flach: Boolean, quer: Boolean = flach) {
+    // Der Schriftzug, wenn es einen gibt — lädt er nicht, steht der Name da.
+    var logoKaputt by remember(item.id) { mutableStateOf(false) }
+    val logo = if (!logoKaputt) model.client.logoUrl(item) else null
+    if (logo != null) {
+        coil.compose.AsyncImage(
+            model = logo, contentDescription = item.title,
+            contentScale = ContentScale.Fit,
+            alignment = Alignment.BottomStart,
+            onError = { logoKaputt = true },
+            // Feste Fläche (siehe TV): sonst zeichnete der Bildlader
+            // den Schriftzug grösser als seinen Platz und schnitt ihn ab.
+            modifier = Modifier.padding(bottom = 8.dp)
+                .size(width = 260.dp, height = if (flach) (if (fensterHoehe() < SEHR_FLACH_UNTER) 32.dp else 44.dp) else if (quer) 60.dp else 84.dp))
+    } else {
+        // Am Tablet etwas grösser: Auf 800 dp Breite wirkte die Schrift des Telefons verloren.
+        val tablet = androidx.compose.ui.platform.LocalConfiguration.current.smallestScreenWidthDp >= 600
+        val gross = if (tablet) 36.sp else if (quer) 26.sp else 30.sp
+        Text(item.kartenTitel, fontSize = gross, fontWeight = FontWeight.Bold,
+             lineHeight = gross * 1.2f, maxLines = if (flach) 1 else 2, overflow = TextOverflow.Ellipsis)
+        Spacer(Modifier.height(4.dp))
+    }
+    val zeile = item.folgenUnterzeile ?: buildList {
+        item.jahresText?.let { add(it) }
+        item.runtimeMs?.takeIf { it > 0 }?.let { add(Item.duration(it)) }
+        if (item.genres.isNotEmpty()) add(item.genres.take(2).joinToString(" · "))
+        Titelseite.kachelNote(item)?.let { add(it) }
+    }.joinToString(" · ")
+    if (zeile.isNotEmpty()) {
+        Text(zeile, color = Bobcine.label, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -340,6 +388,21 @@ private fun HeroNebenknopf(text: String, modifier: Modifier, onClick: () -> Unit
            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp)) {
         Text(text, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
+}
+
+/** Dieselben Titel, keiner davon mit „Neu" auf dem Poster. */
+internal fun ohneNeu(titel: List<Item>): List<Item> = titel.map { if (it.neu) it.copy(neu = false) else it }
+
+/**
+ * „Neu" auf dem Poster sagt nur etwas, wenn es nicht auf allem steht — wie im
+ * Browser und auf dem iPhone (neuGedaempft): nie in „Weiterschauen" (dort
+ * steht, was man angefangen hat), nicht in „Neu dazugekommen" (das sagt die
+ * Reihe schon) und nicht, wo mehr als ein Drittel der Reihe neu ist.
+ */
+internal fun neuGedaempft(reihe: HomeRow): List<Item> {
+    val neu = reihe.items.count { it.neu && !it.finished }
+    return if (reihe.key == HomeRow.WEITERSCHAUEN || reihe.key == "new" || neu * 3 > reihe.items.size) ohneNeu(reihe.items)
+           else reihe.items
 }
 
 /** Zwischen zwei Karten und unter einer Reihe. */
@@ -371,10 +434,17 @@ fun Reihenzeile(model: BobcineViewModel, titel: String, eintraege: List<Item>,
                 // „Alle ›" rechts neben der Überschrift.
                 onAlle: (() -> Unit)? = null,
                 onEntfernen: ((Item) -> Unit)? = null) {
+    // Stand die Reihe am Anfang, bleibt sie dort — auch wenn vorn ein Titel
+    // dazukommt. Sonst hält die Liste den bisher ersten fest, und was man
+    // eben geschaut hat, steckt in „Weiterschauen" links ausserhalb des Bilds:
+    // Zu sehen war davon nur ein schmaler Streifen am Rand.
+    val reihe = androidx.compose.foundation.lazy.rememberLazyListState()
+    SideEffect { if (!reihe.canScrollBackward) reihe.requestScrollToItem(0) }
     Column(Modifier.padding(bottom = REIHEN_ABSTAND)) {
         ReihenTitel(titel, links, onAlle, tx(R.string.alle).takeIf { onAlle != null })
         KartenReihe(breite) {
             LazyRow(
+                state = reihe,
                 contentPadding = PaddingValues(start = 16.dp + links, end = 16.dp + rechts),
                 horizontalArrangement = Arrangement.spacedBy(KARTEN_ABSTAND),
             ) {

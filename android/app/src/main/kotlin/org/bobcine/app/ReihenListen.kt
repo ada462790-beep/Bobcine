@@ -17,7 +17,6 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
@@ -34,6 +33,7 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import coil.compose.AsyncImage
@@ -63,6 +63,12 @@ fun ReihenScreen(
     model: BobcineViewModel,
     // Eine eigene Sammlung — sie stehen über den Reihen, wenn es welche gibt.
     onSammlung: (Sammlung) -> Unit = {},
+    // Der Abstand über dem Inhalt: unter einem [SeitenKopf] keiner — der bringt ihn mit.
+    oben: androidx.compose.ui.unit.Dp = 16.dp,
+    // Im Reiter „Filme": der Titel der Ansicht, gross wie „Filme" nebenan.
+    titel: String? = null,
+    // Am Telefon quer rechts neben dem Titel: „Alle Filme | Filmreihen".
+    ansicht: (@Composable () -> Unit)? = null,
     onOpen: (Reihe) -> Unit,
 ) {
     var reihen by remember { mutableStateOf<List<Reihe>>(emptyList()) }
@@ -70,6 +76,7 @@ fun ReihenScreen(
     var loading by remember { mutableStateOf(true) }
     var suche by rememberSaveable { mutableStateOf("") }
     var sortierung by rememberSaveable { mutableStateOf(ReihenSortierung.NAME) }
+    val zeile = tx(R.string.reihen_zeile, Texte.n(TxN.REIHEN_ANZAHL, reihen.size))
     val gezeigt = remember(reihen, suche, sortierung) { ReihenAuswahl.auswahl(reihen, suche, sortierung) }
     val error by model.error.collectAsStateWithLifecycle()
 
@@ -85,10 +92,23 @@ fun ReihenScreen(
     KartenRaster {
     LazyVerticalGrid(
         columns = GridCells.Adaptive(Bobcine.posterWidth),
-        contentPadding = PaddingValues(16.dp),
+        contentPadding = PaddingValues(start = 16.dp, top = oben, end = 16.dp, bottom = 16.dp),
         horizontalArrangement = Arrangement.spacedBy(14.dp),
         verticalArrangement = Arrangement.spacedBy(18.dp),
     ) {
+        if (titel != null) {
+            item(span = { GridItemSpan(maxLineSpan) }, key = "bobcine:titel") {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(titel, fontSize = 28.sp, fontWeight = FontWeight.Bold,
+                             modifier = Modifier.semantics { heading() })
+                        // Gleich unter dem Titel, wie „13 Titel" nebenan.
+                        if (reihen.isNotEmpty()) Text(zeile, color = Bobcine.label2, fontSize = 14.sp)
+                    }
+                    ansicht?.invoke()
+                }
+            }
+        }
         if (sammlungen.isNotEmpty()) {
             item(span = { GridItemSpan(maxLineSpan) }, key = "bobcine:sammlungen") {
                 Abschnitt(tx(R.string.sammlungen))
@@ -103,11 +123,12 @@ fun ReihenScreen(
         item(span = { GridItemSpan(maxLineSpan) }) {
             if (reihen.isNotEmpty()) {
                 Column {
-                    Text(tx(R.string.reihen_zeile, Texte.n(TxN.REIHEN_ANZAHL, reihen.size)),
-                         color = Bobcine.label2, fontSize = 14.sp)
+                    if (titel == null) {
+                        Text(zeile, color = Bobcine.label2, fontSize = 14.sp)
+                        Spacer(Modifier.height(12.dp))
+                    }
                     // Suchen und sortieren — wie im Browser (bei 240 Reihen nötig).
                     if (reihen.size >= 2) {
-                        Spacer(Modifier.height(10.dp))
                         OutlinedTextField(
                             value = suche, onValueChange = { suche = it }, singleLine = true,
                             placeholder = { Text(Texte.t(Tx.REIHEN_DURCHSUCHEN), color = Bobcine.label3) },
@@ -184,8 +205,8 @@ fun SammlungScreen(
 
     val x = sammlung
     if (x == null) {
-        Column(Modifier.fillMaxSize()) {
-            ZurueckZeile(onBack)
+        Column(Modifier.fillMaxSize().padding(start = 16.dp, top = SEITE_OBEN, end = 16.dp)) {
+            ZurueckKnopf(onBack)
             StateOverlay(loading, error, onRetry = { reload++ })
         }
         return
@@ -194,17 +215,14 @@ fun SammlungScreen(
     KartenRaster {
     LazyVerticalGrid(
         columns = GridCells.Adaptive(Bobcine.posterWidth),
-        contentPadding = PaddingValues(16.dp),
+        contentPadding = SeitenRand,
         horizontalArrangement = Arrangement.spacedBy(14.dp),
         verticalArrangement = Arrangement.spacedBy(18.dp),
     ) {
         item(span = { GridItemSpan(maxLineSpan) }) {
             Column {
-                ZurueckZeile(onBack)
-                Text(x.name, fontSize = 24.sp, fontWeight = FontWeight.Bold)
-                Text(x.anzahlText, color = Bobcine.label2, fontSize = 14.sp)
+                SeitenKopf(x.name, onBack, x.anzahlText)
                 x.beschreibung?.let {
-                    Spacer(Modifier.height(10.dp))
                     Text(it, color = Bobcine.label, fontSize = 15.sp, lineHeight = 22.sp)
                 }
             }
@@ -282,8 +300,8 @@ fun ReiheScreen(
 
     val r = reihe
     if (r == null) {
-        Column(Modifier.fillMaxSize()) {
-            ZurueckZeile(onBack)
+        Column(Modifier.fillMaxSize().padding(start = 16.dp, top = SEITE_OBEN, end = 16.dp)) {
+            ZurueckKnopf(onBack)
             StateOverlay(loading, error, onRetry = { reload++ })
         }
         return
@@ -293,28 +311,30 @@ fun ReiheScreen(
         KartenRaster {
         LazyVerticalGrid(
             columns = GridCells.Adaptive(Bobcine.posterWidth),
-            contentPadding = PaddingValues(16.dp),
+            contentPadding = SeitenRand,
             horizontalArrangement = Arrangement.spacedBy(14.dp),
             verticalArrangement = Arrangement.spacedBy(18.dp),
         ) {
             item(span = { GridItemSpan(maxLineSpan) }) {
                 Column {
                     // Mit eigenem Hintergrund der Reihe wird daraus ein Kopf
-                    // wie bei einem Film; ohne bleibt es die schlichte Überschrift.
+                    // wie bei einem Film; ohne bleibt es der Kopf jeder Unterseite.
                     if (r.backdrop != null) {
-                        Box {
-                            Artwork(model.client.reiheBildUrl(r, breit = true), r.name,
-                                    Modifier.fillMaxWidth().aspectRatio(16f / 9f))
-                            ZurueckZeile(onBack)
-                        }
+                        // Der Pfeil über dem Bild, nicht darauf: an derselben
+                        // Stelle wie auf jeder Unterseite, und auf einem
+                        // hellen Bild bliebe er sonst unsichtbar.
+                        ZurueckKnopf(onBack)
+                        Artwork(model.client.reiheBildUrl(r, breit = true), r.name,
+                                Modifier.fillMaxWidth().aspectRatio(16f / 9f))
                         Spacer(Modifier.height(12.dp))
+                        Text(r.name, fontSize = 28.sp, fontWeight = FontWeight.Bold, lineHeight = 34.sp,
+                             modifier = Modifier.semantics { heading() })
+                        Text(r.unterzeile, color = Bobcine.label2, fontSize = 14.sp, modifier = Modifier.padding(top = 2.dp))
                     } else {
-                        ZurueckZeile(onBack)
+                        SeitenKopf(r.name, onBack, r.unterzeile)
                     }
-                    Text(r.name, fontSize = 24.sp, fontWeight = FontWeight.Bold)
-                    Text(r.unterzeile, color = Bobcine.label2, fontSize = 14.sp)
                     r.naechster?.let { n ->
-                        Spacer(Modifier.height(14.dp))
+                        if (r.backdrop != null) Spacer(Modifier.height(14.dp))
                         PrimaryButton("▶  " + r.abspielText) { onPlay(n) }
                     }
                     r.overview?.takeIf { it.isNotBlank() }?.let {
@@ -433,13 +453,15 @@ fun ListenScreen(model: BobcineViewModel, onOpen: (String) -> Unit) {
     val meine = listen.filter { it.meine }
     val geteilte = listen.filter { !it.meine }
 
-    LazyColumn(contentPadding = PaddingValues(16.dp)) {
+    // Unter dem Kopf der Seite (SeitenKopf): oben kein eigener Abstand.
+    LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp)) {
         item {
-            Text(tx(R.string.eigene_zusammenstellungen_fuer_dich_oder),
-                 color = Bobcine.label2, fontSize = 14.sp)
-            Spacer(Modifier.height(12.dp))
-            QuietButton(tx(R.string.neue_liste_2)) { neu = true }
+            QuietButton(tx(R.string.neue_liste_2), modifier = Modifier.heightIn(min = 48.dp)) { neu = true }
             Spacer(Modifier.height(18.dp))
+            // Noch keine: gleich hier sagen, statt mitten auf der leeren Seite.
+            if (!loading && listen.isEmpty() && error == null) {
+                Text(tx(R.string.noch_keine_listen_leg_eine), color = Bobcine.label2, fontSize = 15.sp)
+            }
         }
         if (meine.isNotEmpty()) {
             item { Abschnitt(tx(R.string.meine_listen)) }
@@ -454,16 +476,10 @@ fun ListenScreen(model: BobcineViewModel, onOpen: (String) -> Unit) {
         }
         item {
             Text(tx(R.string.eine_liste_sieht_nur_wer),
-                 color = Bobcine.label3, fontSize = 12.sp, modifier = Modifier.padding(top = 26.dp))
+                 color = Bobcine.label3, fontSize = 12.sp, modifier = Modifier.padding(top = 18.dp))
         }
     }
     StateOverlay(loading && listen.isEmpty(), error, false)
-    if (!loading && listen.isEmpty() && error == null) {
-        Box(Modifier.fillMaxSize().padding(32.dp), Alignment.Center) {
-            Text(tx(R.string.noch_keine_listen_leg_eine),
-                 color = Bobcine.label2)
-        }
-    }
 
     if (neu) {
         NameDialog(tx(R.string.neue_liste_2), "", tx(R.string.anlegen), onDismiss = { neu = false }) { name ->
@@ -529,8 +545,8 @@ fun ListeScreen(
 
     val l = liste
     if (l == null) {
-        Column(Modifier.fillMaxSize()) {
-            ZurueckZeile(onBack)
+        Column(Modifier.fillMaxSize().padding(start = 16.dp, top = SEITE_OBEN, end = 16.dp)) {
+            ZurueckKnopf(onBack)
             StateOverlay(loading, error, onRetry = { reload++ })
         }
         return
@@ -571,13 +587,10 @@ fun ListeScreen(
 
     LazyColumn(contentPadding = PaddingValues(bottom = 32.dp)) {
         item {
-            Column(Modifier.padding(horizontal = 16.dp)) {
-                ZurueckZeile(onBack)
-                Text(l.name, fontSize = 24.sp, fontWeight = FontWeight.Bold)
-                Text(
-                    if (l.meine) l.anzahlText else tx(R.string.x_von_x_2, l.anzahlText, l.von.name),
-                    color = Bobcine.label2, fontSize = 14.sp)
-                Spacer(Modifier.height(16.dp))
+            Column(Modifier.padding(start = 16.dp, top = SEITE_OBEN, end = 16.dp)) {
+                SeitenKopf(l.name, onBack,
+                           if (l.meine) l.anzahlText else tx(R.string.x_von_x_2, l.anzahlText, l.von.name))
+                Spacer(Modifier.height(2.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     if (l.items.isNotEmpty()) {
                         PrimaryButton(tx(R.string.abspielen), enabled = !sucht) { abspielen() }
@@ -820,13 +833,6 @@ private fun NameDialog(
             TextButton(onClick = onDismiss) { Text(tx(R.string.abbrechen)) }
         },
         containerColor = Color(0xFF16161A))
-}
-
-@Composable
-private fun ZurueckZeile(onBack: () -> Unit) {
-    IconButton(onClick = onBack) {
-        Icon(Icons.Filled.ArrowBack, tx(R.string.zurueck), tint = Color.White)
-    }
 }
 
 @Composable

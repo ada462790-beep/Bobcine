@@ -17,7 +17,6 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Dns
@@ -77,14 +76,15 @@ fun ServerListeScreen(model: BobcineViewModel, stand: Stage.ChoosingServer, onDo
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 24.dp),
     ) {
         item {
-            Text(tx(R.string.server), fontSize = 32.sp, fontWeight = FontWeight.Bold,
-                 modifier = Modifier.padding(start = 4.dp))
+            // An derselben Kante wie die Zeilen darunter (vorher 4 dp eingerückt),
+            // der Titel so gross wie auf jeder Seite.
+            Text(tx(R.string.server), fontSize = 28.sp, fontWeight = FontWeight.Bold)
             Text(tx(R.string.tippe_auf_einen_server_um),
                  color = Bobcine.label2, fontSize = 15.sp,
-                 modifier = Modifier.padding(start = 4.dp, top = 4.dp, bottom = 18.dp))
+                 modifier = Modifier.padding(top = 4.dp, bottom = 18.dp))
             stand.message?.let {
                 Text(it, color = Bobcine.bad, fontSize = 14.sp,
-                     modifier = Modifier.padding(start = 4.dp, bottom = 14.dp))
+                     modifier = Modifier.padding(bottom = 14.dp))
                 if (downloads > 0) {
                     PrimaryButton(txn(R.plurals.downloads_ansehen, downloads), modifier = Modifier.padding(bottom = 18.dp),
                                   onClick = onDownloads)
@@ -296,14 +296,15 @@ fun CodeAnmeldenScreen(model: BobcineViewModel, onBack: () -> Unit) {
     }
 
     Column(
-        Modifier.fillMaxSize().systemBarsPadding().padding(28.dp).verticalScrollable(),
+        Modifier.fillMaxSize().systemBarsPadding().padding(start = 28.dp, top = SEITE_OBEN, end = 28.dp, bottom = 28.dp)
+            .verticalScrollable(),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Row(Modifier.fillMaxWidth()) {
-            IconButton(onClick = onBack) { Icon(Icons.Filled.ArrowBack, tx(R.string.zurueck), tint = Color.White) }
-        }
+        // Der Pfeil wie auf jeder Unterseite 16 dp vom Rand, auch wenn der Text hier weiter innen steht.
+        Row(Modifier.fillMaxWidth().offset(x = (-12).dp)) { ZurueckKnopf(onBack) }
         Spacer(Modifier.height(24.dp))
-        Text(tx(R.string.mit_code_anmelden), fontSize = 28.sp, fontWeight = FontWeight.Bold)
+        Text(tx(R.string.mit_code_anmelden), fontSize = 28.sp, fontWeight = FontWeight.Bold,
+             textAlign = TextAlign.Center)
         Spacer(Modifier.height(10.dp))
         Text(Anmeldecode.ERKLAERUNG_HANDY, color = Bobcine.label2, textAlign = TextAlign.Center,
              modifier = Modifier.widthIn(max = 420.dp))
@@ -367,14 +368,13 @@ fun FernseherAnmeldenScreen(model: BobcineViewModel, onBack: () -> Unit) {
     }
 
     Column(
-        Modifier.fillMaxSize().padding(16.dp).verticalScrollable(),
+        Modifier.fillMaxSize().padding(SeitenRand).verticalScrollable(),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Row(Modifier.fillMaxWidth()) {
-            IconButton(onClick = onBack) { Icon(Icons.Filled.ArrowBack, tx(R.string.zurueck), tint = Color.White) }
-        }
+        Row(Modifier.fillMaxWidth()) { ZurueckKnopf(onBack) }
         Spacer(Modifier.height(16.dp))
-        Text(tx(R.string.fernseher_anmelden), fontSize = 28.sp, fontWeight = FontWeight.Bold)
+        Text(tx(R.string.fernseher_anmelden), fontSize = 28.sp, fontWeight = FontWeight.Bold,
+             textAlign = TextAlign.Center)
         Spacer(Modifier.height(10.dp))
 
         val name = fertig

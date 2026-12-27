@@ -643,14 +643,15 @@ internal fun DownloadKnopf(model: BobcineViewModel, dl: DownloadSteuerung, item:
             beschreibung = DownloadStatus.text(d), aktiv = true, modifier = modifier,
             symbol = { DownloadRing(d, 26.dp) }, onClick = onZuDenDownloads)
         dl.hindernis != null -> AktionsKnopf(Icons.Filled.FileDownloadOff, tx(R.string.download_kurz),
-            beschreibung = tx(R.string.herunterladen) + ". " + dl.hindernis, enabled = false, modifier = modifier) {}
+            beschreibung = tx(R.string.x_herunterladen, item.title) + ". " + dl.hindernis, enabled = false, modifier = modifier) {}
         item.id in dl.fragt -> AktionsKnopf(Icons.Filled.Download, tx(R.string.laedt), modifier = modifier,
             symbol = { DownloadRing(null, 26.dp) }) {}
         else -> {
             val fehler = d?.zustand == Heruntergeladen.FEHLER
             AktionsKnopf(if (fehler) Icons.Filled.ErrorOutline else Icons.Filled.Download,
                 if (fehler) tx(R.string.erneut) else tx(R.string.download_kurz),
-                beschreibung = if (fehler) tx(R.string.erneut_herunterladen) else tx(R.string.herunterladen),
+                // Für Bildschirmleser mit dem Titel: „Inception herunterladen".
+                beschreibung = if (fehler) tx(R.string.erneut_herunterladen) else tx(R.string.x_herunterladen, item.title),
                 farbe = if (fehler) Bobcine.bad else Bobcine.label,
                 modifier = modifier) { erlaubnis(); dl.starten(listOf(item)) }
         }
@@ -676,9 +677,10 @@ internal fun FolgeDownload(dl: DownloadSteuerung, folge: Item, onZuDenDownloads:
     val beschreibung = when {
         d?.fertig == true -> tx(R.string.heruntergeladen)
         d != null && laeuft -> DownloadStatus.text(d)
-        gesperrt -> tx(R.string.herunterladen) + ". " + dl.hindernis
+        gesperrt -> tx(R.string.x_herunterladen, folge.title) + ". " + dl.hindernis
         d?.zustand == Heruntergeladen.FEHLER -> tx(R.string.erneut_herunterladen)
-        else -> tx(R.string.herunterladen)
+        // Mit dem Namen der Folge: In einer Staffel hiessen sonst alle Knöpfe gleich.
+        else -> tx(R.string.x_herunterladen, folge.title)
     }
     IconButton(enabled = !gesperrt, onClick = {
         if (d?.fertig == true || laeuft) onZuDenDownloads()
@@ -839,7 +841,7 @@ fun DownloadsScreen(model: BobcineViewModel, onBack: () -> Unit, onPlay: (Herunt
     BackHandler { onBack() }
     val da = liste
     SchmaleSeite {
-    LazyColumn(contentPadding = PaddingValues(16.dp)) {
+    LazyColumn(contentPadding = SeitenRand) {
         item(key = "kopf") {
             val fertig = da.orEmpty().filter { it.fertig }
             SeitenKopf(tx(R.string.downloads), onBack, tx(R.string.zum_schauen_ohne_netz_nur))
@@ -918,7 +920,9 @@ private fun DownloadZeile(d: Heruntergeladen, bild: File, onPlay: () -> Unit, on
             if ((d.zustand == Heruntergeladen.LAEDT && d.groesse > 0) || d.zustand == Heruntergeladen.VORBEREITEN) {
                 Spacer(Modifier.height(6.dp))
                 LinearProgressIndicator(progress = { (if (d.zustand == Heruntergeladen.VORBEREITEN) d.vorbereitet else d.prozent) / 100f },
-                                        modifier = Modifier.fillMaxWidth(), color = Bobcine.accent, trackColor = Bobcine.fill)
+                                        modifier = Modifier.fillMaxWidth(), color = Bobcine.accent, trackColor = Bobcine.fill,
+                                        // Ohne den Punkt von Material am rechten Ende: Er sah aus wie ein Fehler.
+                                        gapSize = 0.dp, drawStopIndicator = {})
             }
             onErneut?.let {
                 TextButton(onClick = it, contentPadding = PaddingValues(0.dp)) { Text(tx(R.string.erneut_herunterladen), color = Bobcine.accent) }

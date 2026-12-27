@@ -75,7 +75,7 @@ internal fun VerwaltungScreen(model: BobcineViewModel, onBack: () -> Unit, onSpe
 
     SchmaleSeite {
         when (val z = v.zugang) {
-            Zugang.Laedt, is Zugang.Zu -> LazyColumn(contentPadding = PaddingValues(16.dp)) {
+            Zugang.Laedt, is Zugang.Zu -> LazyColumn(contentPadding = SeitenRand) {
                 item { SeitenKopf(tx(R.string.verwaltung), onBack) }
                 item {
                     if (z is Zugang.Zu) Column(Modifier.fillMaxWidth().padding(vertical = 40.dp, horizontal = 8.dp),
@@ -119,7 +119,8 @@ private sealed interface UpdateLauf {
     data class Code(val trotzdem: Boolean, val fehler: String?) : UpdateLauf
     data class Unterwegs(val nach: String?) : UpdateLauf
     data class Fertig(val version: String) : UpdateLauf
-    data class Gescheitert(val grund: String) : UpdateLauf
+    /** [grund]: ein Satz der App (etwa „meldet sich nicht"); null, wenn der Server es gemeldet hat. */
+    data class Gescheitert(val grund: String?) : UpdateLauf
 }
 
 /**
@@ -301,9 +302,12 @@ private class VerwaltungsZentrale(private val model: BobcineViewModel) {
             }
             // Nach dem Neustart ist die Sperre wieder zu — dann genügt die Fassung oben.
             val stand = withContext(Dispatchers.IO) { oderNull { model.client.updateStand() } } ?: continue
-            stand.gescheitertSeit(vorher)?.let {
+            // Was der Server dazu notiert, ist ein technischer Satz („für
+            // linux/amd64 gibt es in v9.9.9 kein Paket") — der gehört ins
+            // Protokoll, nicht auf die Karte.
+            if (stand.gescheitertSeit(vorher) != null) {
                 update = stand
-                lauf = UpdateLauf.Gescheitert(it)
+                lauf = UpdateLauf.Gescheitert(null)
                 return
             }
         }
@@ -328,7 +332,7 @@ private fun Aufschliessen(art: String, onBack: () -> Unit, onCode: suspend (Stri
             prueft = false
         }
     }
-    LazyColumn(contentPadding = PaddingValues(16.dp)) {
+    LazyColumn(contentPadding = SeitenRand) {
         item { SeitenKopf(tx(R.string.verwaltung), onBack, tx(R.string.verwaltung_aufschliessen)) }
         item {
             Column(Modifier.widthIn(max = 420.dp).padding(top = 8.dp)) {
@@ -358,7 +362,7 @@ private fun VerwaltungHaupt(v: VerwaltungsZentrale, onBack: () -> Unit, onProtok
     val lauf = v.lauf
     LaunchedEffect(lauf) { if (lauf is UpdateLauf.Unterwegs) v.mitgehen(lauf.nach) }
 
-    LazyColumn(contentPadding = PaddingValues(16.dp)) {
+    LazyColumn(contentPadding = SeitenRand) {
         item(key = "kopf") {
             SeitenKopf(tx(R.string.verwaltung), onBack)
             v.fehler?.let { Text(it, color = Bobcine.bad, fontSize = 14.sp, modifier = Modifier.padding(bottom = 12.dp)) }
@@ -386,19 +390,20 @@ private fun VerwaltungHaupt(v: VerwaltungsZentrale, onBack: () -> Unit, onProtok
                 v.bibliotheken.forEach { b ->
                     Column(Modifier.padding(vertical = 6.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(b.name, modifier = Modifier.weight(1f))
+                            // Dieselbe Schriftgrösse wie die Zeilen der anderen Karten (15 sp).
+                            Text(b.name, fontSize = 15.sp, modifier = Modifier.weight(1f))
                             Text(when {
                                 b.laeuft && b.gesamt > 0 -> tx(R.string.x_von_x_2_zahlen, b.fertig, b.gesamt)
                                 b.laeuft -> tx(R.string.wird_geprueft)
                                 b.wartet -> tx(R.string.wartet_kurz)
                                 else -> txn(R.plurals.n_titel, b.anzahl)
-                            }, color = Bobcine.label2, fontSize = 14.sp)
+                            }, color = Bobcine.label2, fontSize = 15.sp)
                         }
                         if (b.laeuft) {
                             Spacer(Modifier.height(6.dp))
                             val anteil = b.anteil
                             if (anteil != null) LinearProgressIndicator(progress = { anteil }, modifier = Modifier.fillMaxWidth(),
-                                                                        color = Bobcine.accent, trackColor = Bobcine.fill)
+                                                                        color = Bobcine.accent, trackColor = Bobcine.fill, gapSize = 0.dp, drawStopIndicator = {})
                             else LinearProgressIndicator(modifier = Modifier.fillMaxWidth(), color = Bobcine.accent, trackColor = Bobcine.fill)
                         }
                         b.problem?.let { Text(it, color = Bobcine.bad, fontSize = 13.sp) }
@@ -438,7 +443,11 @@ private fun UpdateKarte(v: VerwaltungsZentrale) {
             }
             is UpdateLauf.Fertig -> Text(tx(R.string.update_fertig, l.version), color = Bobcine.good, fontSize = 14.sp,
                                          modifier = Modifier.padding(vertical = 6.dp))
-            is UpdateLauf.Gescheitert -> Text(l.grund, color = Bobcine.bad, fontSize = 14.sp, modifier = Modifier.padding(vertical = 6.dp))
+            is UpdateLauf.Gescheitert -> Column(Modifier.padding(vertical = 6.dp)) {
+                Text(l.grund ?: tx(R.string.update_gescheitert), color = Bobcine.bad, fontSize = 14.sp)
+                if (l.grund == null) Text(tx(R.string.einzelheiten_im_protokoll), color = Bobcine.label2, fontSize = 13.sp,
+                                          modifier = Modifier.padding(top = 2.dp))
+            }
             else -> Unit
         }
         if (u.neuer) {
@@ -449,7 +458,9 @@ private fun UpdateKarte(v: VerwaltungsZentrale) {
             }
         } else {
             // „Aktuell" nur, wenn der Server auch nachgesehen hat.
-            Text(u.fehler ?: u.geprueft?.let { tx(R.string.aktuell) + " · " + tx(R.string.geprueft_x, wann(it)) }
+            // Der Grund des Servers ist ein technischer Satz: hier in Worten, die jeder versteht.
+            Text(if (u.fehler != null) tx(R.string.update_suche_gescheitert)
+                 else u.geprueft?.let { tx(R.string.aktuell) + " · " + tx(R.string.geprueft_x, wann(it)) }
                      ?: tx(R.string.noch_nicht_nachgesehen),
                  color = if (u.fehler != null) Bobcine.bad else Bobcine.label2, fontSize = 14.sp)
             Spacer(Modifier.height(8.dp))
@@ -527,7 +538,7 @@ private fun ProtokollSeite(v: VerwaltungsZentrale, onBack: () -> Unit) {
     }
     val da = !zeilen.isNullOrEmpty()
 
-    LazyColumn(contentPadding = PaddingValues(16.dp)) {
+    LazyColumn(contentPadding = SeitenRand) {
         item(key = "kopf") {
             SeitenKopf(tx(R.string.protokoll), onBack, tx(R.string.protokoll_zeile)) {
                 IconButton(enabled = da, onClick = {
@@ -588,7 +599,7 @@ private fun FamilienWuensche(model: BobcineViewModel, v: VerwaltungsZentrale, on
     val gruppen = remember(v.wuensche) { WunschGruppen.buendeln(v.wuensche.orEmpty()) }
     val gezeigt = if (alle) gruppen else gruppen.filter { it.offen }
 
-    LazyColumn(contentPadding = PaddingValues(16.dp)) {
+    LazyColumn(contentPadding = SeitenRand) {
         item(key = "kopf") {
             SeitenKopf(tx(R.string.wuensche_der_familie), onBack)
             Umschalter(tx(R.string.wunsch_filter_offen), tx(R.string.alle), alle, abstand = 0.dp) { alle = it }
@@ -637,7 +648,7 @@ private fun FamilienWuensche(model: BobcineViewModel, v: VerwaltungsZentrale, on
 private fun Karte(titel: String, inhalt: @Composable ColumnScope.() -> Unit) {
     Column(Modifier.fillMaxWidth().padding(bottom = 14.dp).clip(RoundedCornerShape(16.dp))
                .background(Color(0xFF131317)).padding(16.dp)) {
-        Text(titel, fontSize = 17.sp, fontWeight = FontWeight.SemiBold,
+        Text(titel, fontSize = 18.sp, fontWeight = FontWeight.SemiBold,
              modifier = Modifier.padding(bottom = 8.dp).semantics { heading() })
         inhalt()
     }

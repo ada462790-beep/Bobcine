@@ -87,6 +87,14 @@ object Bobcine {
     val posterWidth = 150.dp
     /** In den Reihen am Telefon: ein Ticken kleiner als im Raster. */
     val posterReihe = 132.dp
+    /**
+     * In den Reihen am Telefon quer: Dort ist das Fenster nur gut 400 dp hoch.
+     * Mit 84 dp (Bild 126 dp) passt unter dem Bild der Startseite die erste
+     * Reihe samt Titelzeile über die Leiste, statt halb darunter zu liegen.
+     */
+    val posterQuer = 84.dp
+    /** Dasselbe auf einem kleinen Telefon quer (360 dp hoch): Bild 102 dp, Titelzeile gerade über der Leiste. */
+    val posterQuerKlein = 68.dp
     val corner = 12.dp
 
     fun avatarColors(key: String): List<Color> = when (key) {
@@ -140,7 +148,9 @@ fun BobcineTheme(content: @Composable () -> Unit) {
             surfaceContainerLowest = Bobcine.background,
             surfaceContainerLow = Color(0xFF111114),
             surfaceContainer = Color(0xFF17171B),
-            surfaceContainerHigh = Color(0xFF1C1C21),
+            // Dialoge (AlertDialog) nehmen diese Farbe: dieselbe, die die
+            // Dialoge mit eigener Angabe tragen — vorher gab es zwei Grautöne.
+            surfaceContainerHigh = Color(0xFF16161A),
             surfaceContainerHighest = Color(0xFF242429),
             outline = Bobcine.label3,
             outlineVariant = Color(0x29FFFFFF),
@@ -214,7 +224,10 @@ fun FigurZeichnung(figur: Figur, modifier: Modifier = Modifier) {
  */
 @Composable
 fun KartenAbzeichen(item: Item, modifier: Modifier = Modifier, gross: Boolean = false) {
-    val links = item.abzeichenLinks
+    // „Neu" nur, solange man den Titel noch nicht angefangen hat — wie im
+    // Browser. Sonst stünde es eine Woche lang auf allem, was man längst
+    // kennt, und in „Weiterschauen" neben dem eigenen Fortschritt.
+    val links = (if (item.neu && (item.finished || item.progress > 1)) item.copy(neu = false) else item).abzeichenLinks
     val rechts = item.abzeichenRechts
     if (links == null && rechts.isEmpty()) return
     Row(
@@ -361,11 +374,32 @@ fun KartenReihe(breite: androidx.compose.ui.unit.Dp = reihenBreite(), inhalt: @C
     androidx.compose.runtime.CompositionLocalProvider(
         LocalImRaster provides false, LocalKartenBreite provides breite, content = inhalt)
 
-/** Wie breit Poster in den Reihen stehen: am Telefon knapp drei nebeneinander, am Tablet wie im Raster. */
+/**
+ * Wie breit Poster in den Reihen stehen: am Telefon knapp drei nebeneinander
+ * (quer kleiner, siehe [Bobcine.posterQuer]), am Tablet wie im Raster.
+ */
 @Composable
-fun reihenBreite(): androidx.compose.ui.unit.Dp =
-    if (androidx.compose.ui.platform.LocalConfiguration.current.smallestScreenWidthDp >= 600) Bobcine.posterWidth
-    else Bobcine.posterReihe
+fun reihenBreite(): androidx.compose.ui.unit.Dp = when {
+    androidx.compose.ui.platform.LocalConfiguration.current.smallestScreenWidthDp >= 600 -> mitSchrift(Bobcine.posterWidth)
+    fensterHoehe() < SEHR_FLACH_UNTER -> Bobcine.posterQuerKlein
+    fensterHoehe() < FLACH_UNTER -> Bobcine.posterQuer
+    else -> mitSchrift(Bobcine.posterReihe)
+}
+
+/**
+ * Eine Kartenbreite, die mit grosser Schrift ein Stück mitwächst (höchstens
+ * auf das 1,3-Fache) — sonst blieb unter einer kleinen Karte von „1985 · ★ 8.5"
+ * nur „1985 · ★ …" übrig.
+ */
+@Composable
+fun mitSchrift(breite: androidx.compose.ui.unit.Dp): androidx.compose.ui.unit.Dp =
+    breite * androidx.compose.ui.platform.LocalDensity.current.fontScale.coerceIn(1f, 1.3f)
+
+/** Unter dieser Fensterhöhe gilt die Ansicht als flach — ein Telefon im Querformat. */
+val FLACH_UNTER = 480.dp
+
+/** Ein kleines Telefon im Querformat (360 dp hoch, etwa viele Samsung-Geräte). */
+val SEHR_FLACH_UNTER = 390.dp
 
 /** Die Breite einer Karte: die der Reihe, im Raster die ganze Zelle. */
 @Composable
@@ -379,29 +413,61 @@ fun Modifier.kartenBild(): Modifier = kartenBreite().aspectRatio(2f / 3f)
 /**
  * Eine Seite mit Zeilen: auf dem Tablet höchstens 840 dp breit und mittig —
  * sonst stünde links ein Wort und der Pfeil dazu einen halben Meter weiter
- * rechts.
+ * rechts. Am Telefon quer immer über die ganze Breite: Dort ist der Platz
+ * nur wenig breiter, und die Seite stünde ein paar dp neben den anderen.
  */
 @Composable
-fun SchmaleSeite(inhalt: @Composable () -> Unit) =
+fun SchmaleSeite(inhalt: @Composable () -> Unit) {
+    val hoechstens = if (fensterHoehe() < FLACH_UNTER) androidx.compose.ui.unit.Dp.Infinity else 840.dp
     Box(Modifier.fillMaxSize(), Alignment.TopCenter) {
-        Box(Modifier.widthIn(max = 840.dp).fillMaxSize()) { inhalt() }
+        Box(Modifier.widthIn(max = hoechstens).fillMaxSize()) { inhalt() }
     }
+}
 
-/** Der Kopf einer Seite über den Reitern: Zurück, gross der Titel, darunter ein Satz. */
+/**
+ * Der Rand einer Seite über den Reitern, die mit [SeitenKopf] beginnt: seitlich
+ * und unten 16 dp, oben nur 4 — der Zurück-Knopf bringt seinen eigenen
+ * Abstand mit. Mit 16 dp oben stand zwischen Statusleiste, Pfeil und Titel
+ * ein leeres Band.
+ */
+val SeitenRand = PaddingValues(start = 16.dp, top = 4.dp, end = 16.dp, bottom = 16.dp)
+
+/** Der Abstand über [SeitenKopf], für Seiten mit eigenen Rändern. */
+val SEITE_OBEN = 4.dp
+
+/**
+ * Der Kopf einer Seite über den Reitern: Zurück, gleich darunter gross der
+ * Titel, darunter ein Satz — auf jeder Unterseite derselbe. Der Pfeil steht
+ * bündig mit dem Titel ([ZurueckKnopf]), Aktionen rechts ebenso bündig mit
+ * dem rechten Rand.
+ */
 @Composable
 fun SeitenKopf(titel: String, onBack: () -> Unit, zeile: String? = null,
+               // Weniger, wenn die Seite gleich mit einer Zeile Text weitergeht.
+               unten: androidx.compose.ui.unit.Dp = 14.dp,
                aktionen: @Composable RowScope.() -> Unit = {}) {
-    Column(Modifier.padding(bottom = 14.dp)) {
-        Row(Modifier.fillMaxWidth().offset(x = (-12).dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack) {
-                Icon(Icons.Filled.ArrowBack, tx(R.string.zurueck), tint = Color.White)
-            }
+    Column(Modifier.padding(bottom = unten)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            ZurueckKnopf(onBack)
             Spacer(Modifier.weight(1f))
-            aktionen()
+            Row(Modifier.offset(x = 12.dp), verticalAlignment = Alignment.CenterVertically, content = aktionen)
         }
-        Text(titel, fontSize = 28.sp, fontWeight = FontWeight.Bold,
+        Text(titel, fontSize = 28.sp, fontWeight = FontWeight.Bold, lineHeight = 34.sp,
+             maxLines = 3, overflow = TextOverflow.Ellipsis,
              modifier = Modifier.semantics { heading() })
         zeile?.let { Text(it, color = Bobcine.label2, fontSize = 14.sp, modifier = Modifier.padding(top = 2.dp)) }
+    }
+}
+
+/**
+ * Der Zurück-Pfeil einer Unterseite, für einen Rand von 16 dp: Der Knopf ragt
+ * 14 dp in den Rand, damit die Pfeilspitze genau über dem Anfang von Titel
+ * und Text steht (das Symbol hat selbst 4 dp Luft). Überall derselbe.
+ */
+@Composable
+fun ZurueckKnopf(onBack: () -> Unit, modifier: Modifier = Modifier) {
+    IconButton(onClick = onBack, modifier = modifier.offset(x = (-14).dp)) {
+        Icon(Icons.Filled.ArrowBack, tx(R.string.zurueck), tint = Color.White)
     }
 }
 
@@ -423,17 +489,20 @@ fun Modifier.randlos(raender: PaddingValues): Modifier {
 }
 
 /**
- * Ein dunkler Streifen hinter der Statusleiste, für Seiten, die von Rand zu
- * Rand zeichnen (die Titelseite mit ihrem Kopfbild). Über dem Bild leicht,
- * damit Uhr und Akku auch auf hellem Bild lesbar bleiben; läuft Text
- * darunter durch ([dicht]), ganz deckend — schon mit 94 % schien er durch.
+ * Der dunkle Grund hinter der Statusleiste, für Seiten, die von Rand zu
+ * Rand zeichnen (die Titelseite mit ihrem Kopfbild). Über dem Bild ein
+ * Schatten, der nach unten ausläuft — ein Streifen mit Kante sah aus wie ein
+ * Balken quer über dem Bild; läuft Text darunter durch ([dicht]), ganz
+ * deckend — schon mit 94 % schien er durch.
  */
 @Composable
 fun StatusleistenSchleier(dicht: Boolean) {
-    val deckkraft by androidx.compose.animation.core.animateFloatAsState(
-        if (dicht) 1f else 0.55f, label = "schleier")
-    Box(Modifier.fillMaxWidth().windowInsetsTopHeight(WindowInsets.statusBars)
-            .background(Bobcine.background.copy(alpha = deckkraft)))
+    val deckend by androidx.compose.animation.core.animateFloatAsState(
+        if (dicht) 1f else 0f, label = "schleier")
+    val leiste = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    Box(Modifier.fillMaxWidth().height(leiste + 40.dp).background(Brush.verticalGradient(
+        listOf(Bobcine.background.copy(alpha = 0.65f), Color.Transparent))))
+    Box(Modifier.fillMaxWidth().height(leiste).background(Bobcine.background.copy(alpha = deckend)))
 }
 
 /** Der Fortschrittsbalken unten auf einem Poster. */
@@ -540,9 +609,16 @@ fun AktionsKnopf(
                   modifier = Modifier.size(26.dp))
         Spacer(Modifier.height(6.dp))
         SchriftBis(1.25f) {
+            // Ein einzelnes Wort bricht nie mitten durch („Downloade-d"): Es
+            // bleibt auf einer Zeile und wird, wenn es eng ist, etwas
+            // kleiner. Zwei Wörter („Zur Liste") dürfen am Leerzeichen umbrechen.
+            val einWort = ' ' !in label.trim()
             Text(label, fontSize = 12.sp, lineHeight = 14.sp, textAlign = TextAlign.Center,
                  color = if (enabled) Bobcine.label2 else Bobcine.label3,
-                 maxLines = 2, overflow = TextOverflow.Ellipsis)
+                 maxLines = if (einWort) 1 else 2, softWrap = !einWort, overflow = TextOverflow.Ellipsis,
+                 autoSize = if (einWort) androidx.compose.foundation.text.TextAutoSize.StepBased(
+                     minFontSize = 9.sp, maxFontSize = 12.sp, stepSize = 0.5.sp) else null,
+                 modifier = Modifier.padding(horizontal = 2.dp))
         }
     }
 }
@@ -665,8 +741,10 @@ fun StateOverlay(
         loading -> Box(Modifier.fillMaxSize(), Alignment.Center) {
             CircularProgressIndicator(color = Bobcine.label2)
         }
-        empty -> Box(Modifier.fillMaxSize(), Alignment.Center) {
-            Text(emptyText, color = Bobcine.label2)
+        // Mit Rand und mittig gesetzt: Ein langer Satz lief sonst von
+        // Kante zu Kante und stand linksbündig in der Luft.
+        empty -> Box(Modifier.fillMaxSize().padding(32.dp), Alignment.Center) {
+            Text(emptyText, color = Bobcine.label2, textAlign = TextAlign.Center)
         }
     }
 }

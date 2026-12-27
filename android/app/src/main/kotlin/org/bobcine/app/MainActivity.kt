@@ -39,6 +39,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -951,11 +952,11 @@ private fun LibraryScaffold(model: BobcineViewModel) {
         Ziel.Filmreihen -> {
             Rand {
                 Column {
-                    Box(Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp)) {
-                        SeitenKopf(tx(R.string.filmreihen), onBack = { zurueck() })
+                    Box(Modifier.padding(start = 16.dp, end = 16.dp, top = SEITE_OBEN)) {
+                        SeitenKopf(tx(R.string.filmreihen), onBack = { zurueck() }, unten = 2.dp)
                     }
                     Box(Modifier.fillMaxSize()) {
-                        ReihenScreen(model, onSammlung = { oeffnen(Ziel.SammlungOffen(it.id)) }) {
+                        ReihenScreen(model, onSammlung = { oeffnen(Ziel.SammlungOffen(it.id)) }, oben = 0.dp) {
                             oeffnen(Ziel.ReiheOffen(it.id))
                         }
                     }
@@ -967,8 +968,9 @@ private fun LibraryScaffold(model: BobcineViewModel) {
             Rand {
                 SchmaleSeite {
                     Column {
-                        Box(Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp)) {
-                            SeitenKopf(tx(R.string.listen), onBack = { zurueck() })
+                        Box(Modifier.padding(start = 16.dp, end = 16.dp, top = SEITE_OBEN)) {
+                            SeitenKopf(tx(R.string.listen), onBack = { zurueck() },
+                                       zeile = tx(R.string.eigene_zusammenstellungen_fuer_dich_oder))
                         }
                         Box(Modifier.fillMaxSize()) { ListenScreen(model) { oeffnen(Ziel.ListeOffen(it)) } }
                     }
@@ -1013,15 +1015,22 @@ private fun LibraryScaffold(model: BobcineViewModel) {
                 onPlay = { model.abspielen = it })
             // Filmreihen gehören zu den Filmen. Oben im Reiter wählt man die Ansicht.
             Tab.Movies -> Column {
-                Umschalter(tx(R.string.alle_filme), tx(R.string.filmreihen), reihenZeigen) { reihenZeigen = it }
+                // Quer am Telefon steht die Wahl neben dem Titel: In einer
+                // eigenen Zeile schob sie die Poster ganz unter die Leiste.
+                val daneben: (@Composable () -> Unit)? = if (fensterHoehe() < FLACH_UNTER) ({
+                    AnsichtWahl(tx(R.string.alle_filme), tx(R.string.filmreihen), reihenZeigen) { reihenZeigen = it }
+                }) else null
+                if (daneben == null)
+                    Umschalter(tx(R.string.alle_filme), tx(R.string.filmreihen), reihenZeigen) { reihenZeigen = it }
                 Box(Modifier.fillMaxSize()) {
                     if (reihenZeigen) {
-                        ReihenScreen(model, onSammlung = { oeffnen(Ziel.SammlungOffen(it.id)) }) {
+                        ReihenScreen(model, onSammlung = { oeffnen(Ziel.SammlungOffen(it.id)) },
+                                     titel = tx(R.string.filmreihen), ansicht = daneben) {
                             oeffnen(Ziel.ReiheOffen(it.id))
                         }
                     } else {
                         BrowseScreen(model, "movie", filmRaster, filmWahl,
-                                     { sortierungMerken(model, "movie", filmWahl, it); filmWahl = it }, titelOeffnen)
+                                     { sortierungMerken(model, "movie", filmWahl, it); filmWahl = it }, titelOeffnen, daneben)
                     }
                 }
             }
@@ -1074,7 +1083,7 @@ private fun LibraryScaffold(model: BobcineViewModel) {
     // sie schöbe sonst die Leiste mit hoch.
     val sicher = WindowInsets.systemBars.union(WindowInsets.displayCutout)
     BoxWithConstraints(Modifier.fillMaxSize().background(Bobcine.background)) {
-        val flach = maxHeight < 480.dp
+        val flach = maxHeight < FLACH_UNTER
         if (maxWidth >= 840.dp && !flach) {
             Row(Modifier.fillMaxSize()) {
                 // Die Leiste nimmt den Rand links; der Inhalt nur, was
@@ -1147,15 +1156,23 @@ private val LEISTE = Color(0xFF101014)
 /**
  * Die Leiste am Telefon im Querformat: flach, Symbol und Name nebeneinander.
  * Die gewöhnliche nähme ein Fünftel der Höhe weg.
+ *
+ * So flach, wie es geht: Liegt darunter der Streifen für die Wischgeste des
+ * Systems, genügen 36 dp für Symbol und Wort — das Ziel reicht bis an den
+ * unteren Rand und bleibt damit mindestens 48 dp hoch. Ohne den Streifen
+ * (Tasten an der Seite) sind es die vollen 48 dp.
  */
 @Composable
 private fun FlacheLeiste(tab: Tab, ungelesen: Int, rand: WindowInsets, onWahl: (Tab) -> Unit) {
-    Row(Modifier.fillMaxWidth().background(LEISTE).windowInsetsPadding(rand).height(48.dp),
+    val unten = with(androidx.compose.ui.platform.LocalDensity.current) { rand.getBottom(this).toDp() }
+    val hoehe = if (unten >= 12.dp) 36.dp else 48.dp
+    Row(Modifier.fillMaxWidth().background(LEISTE).windowInsetsPadding(rand.only(WindowInsetsSides.Horizontal)),
         verticalAlignment = Alignment.CenterVertically) {
         Tab.entries.forEach { entry ->
             val an = entry == tab
-            Row(Modifier.weight(1f).fillMaxHeight()
-                    .selectable(selected = an, role = androidx.compose.ui.semantics.Role.Tab) { onWahl(entry) },
+            Row(Modifier.weight(1f)
+                    .selectable(selected = an, role = androidx.compose.ui.semantics.Role.Tab) { onWahl(entry) }
+                    .padding(bottom = unten).height(hoehe),
                 horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
                 val farbe = if (an) Bobcine.label else Bobcine.label3
                 CompositionLocalProvider(LocalContentColor provides farbe) { TabSymbol(entry, ungelesen, beschriftet = true) }
@@ -1202,10 +1219,16 @@ private fun TabSymbol(entry: Tab, ungelesen: Int, beschriftet: Boolean = false) 
 internal fun Umschalter(links: String, rechts: String, zweite: Boolean,
                         abstand: androidx.compose.ui.unit.Dp = 16.dp,
                         onChange: (Boolean) -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().padding(start = abstand, end = abstand, top = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
+    Box(Modifier.fillMaxWidth().padding(start = abstand, end = abstand, top = 8.dp)) {
+        AnsichtWahl(links, rechts, zweite, onChange)
+    }
+}
+
+/** Die beiden Knöpfe von [Umschalter], ohne eigene Zeile. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun AnsichtWahl(links: String, rechts: String, zweite: Boolean, onChange: (Boolean) -> Unit) {
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         listOf(false to links, true to rechts).forEach { (wert, text) ->
             FilterChip(
                 selected = zweite == wert,
@@ -1255,7 +1278,9 @@ data class RasterWahl(
 private fun BrowseScreen(model: BobcineViewModel, kind: String,
                          raster: androidx.compose.foundation.lazy.grid.LazyGridState,
                          wahl: RasterWahl, onWahl: (RasterWahl) -> Unit,
-                         onOpen: (Item) -> Unit) {
+                         onOpen: (Item) -> Unit,
+                         // Am Telefon quer rechts neben dem Titel: „Alle Filme | Filmreihen".
+                         ansicht: (@Composable () -> Unit)? = null) {
     val genre = wahl.genre
     // Unter diesem Schlüssel hält das ViewModel, was zuletzt geladen war —
     // samt nachgeladener Seiten. So steht das Raster nach der Rückkehr von
@@ -1337,27 +1362,40 @@ private fun BrowseScreen(model: BobcineViewModel, kind: String,
     LaunchedEffect(amEnde, seite) { if (amEnde) mehr() }
 
     val items = seite?.items ?: emptyList()
+    // Am Telefon quer eng gesetzt und mit kleineren Postern: Kopf und
+    // Knöpfe nahmen dort alles über der Leiste, von den Titeln blieb ein Streifen.
+    val flach = fensterHoehe() < FLACH_UNTER
     Column {
         KartenRaster {
         LazyVerticalGrid(
-            columns = GridCells.Adaptive(Bobcine.posterWidth),
+            columns = GridCells.Adaptive(if (flach) 112.dp else Bobcine.posterWidth),
             state = raster,
-            contentPadding = PaddingValues(16.dp),
+            contentPadding = PaddingValues(start = 16.dp, top = if (flach) 4.dp else 16.dp, end = 16.dp, bottom = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(14.dp),
             verticalArrangement = Arrangement.spacedBy(18.dp),
         ) {
             item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) },
                  key = "bobcine:kopf") {
                 Column {
-                    Text(if (kind == "movie") tx(R.string.filme) else tx(R.string.serien),
-                         fontSize = 28.sp, fontWeight = FontWeight.Bold)
-                    seite?.let { Text(it.zeile(genre), color = Bobcine.label2, fontSize = 14.sp) }
+                    Row(Modifier.heightIn(min = if (flach) 48.dp else 0.dp), verticalAlignment = Alignment.CenterVertically) {
+                        val name: @Composable () -> Unit = {
+                            Text(if (kind == "movie") tx(R.string.filme) else tx(R.string.serien),
+                                 fontSize = 28.sp, fontWeight = FontWeight.Bold, modifier = Modifier.semantics { heading() })
+                        }
+                        val anzahl: @Composable () -> Unit = {
+                            seite?.let { Text(it.zeile(genre), color = Bobcine.label2, fontSize = 14.sp) }
+                        }
+                        if (flach) {
+                            name(); Spacer(Modifier.width(12.dp)); anzahl(); Spacer(Modifier.weight(1f))
+                        } else Column(Modifier.weight(1f)) { name(); anzahl() }
+                        ansicht?.invoke()
+                    }
                     if (genres.isNotEmpty()) {
-                        Spacer(Modifier.height(12.dp))
+                        if (!flach) Spacer(Modifier.height(12.dp))
                         // Ein anderes Genre: der Buchstabe gilt dort womöglich nicht.
                         GenreKnoepfe(genres, genre) { waehlen(wahl.copy(genre = it, buchstabe = null)) }
                     }
-                    Spacer(Modifier.height(8.dp))
+                    if (!flach) Spacer(Modifier.height(8.dp))
                     SortierKnoepfe(kind, wahl,
                         onWahl = { waehlen(wahl.copy(sortierung = it, absteigend = it.vorgabeAbsteigend, buchstabe = null)) },
                         onRichtung = {
@@ -1365,7 +1403,7 @@ private fun BrowseScreen(model: BobcineViewModel, kind: String,
                                     else wahl.copy(absteigend = !wahl.absteigend, buchstabe = null))
                         })
                     if (wahl.sortierung.mitLeiste) {
-                        Spacer(Modifier.height(8.dp))
+                        if (!flach) Spacer(Modifier.height(8.dp))
                         BuchstabenLeiste(buchstaben, wahl.buchstabe, wahl.absteigend) { waehlen(wahl.copy(buchstabe = it)) }
                     }
                 }
@@ -1391,13 +1429,20 @@ private fun BrowseScreen(model: BobcineViewModel, kind: String,
 }
 
 /**
+ * Der seitliche Rand des Rasters. Die Knopfreihen darin wischen darüber
+ * hinaus bis an den Bildschirmrand — sonst endete ein Wort mitten im Leeren
+ * („Komödi").
+ */
+private val RASTER_RAND = PaddingValues(horizontal = 16.dp)
+
+/**
  * Die Richtung vorn — „Aufsteigend"/„Absteigend", bei „Zufällig" „Neu
  * mischen" —, dahinter die Sortierungen zum Wischen, wie im Browser.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun SortierKnoepfe(kind: String, wahl: RasterWahl, onWahl: (Sortierung) -> Unit, onRichtung: () -> Unit) {
-    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    LazyRow(Modifier.randlos(RASTER_RAND), contentPadding = RASTER_RAND, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         item(key = "bobcine:richtung") {
             AssistChip(onClick = onRichtung,
                        label = { Text(if (wahl.sortierung == Sortierung.ZUFALL) Sortierung.neuMischen
@@ -1421,7 +1466,7 @@ private fun SortierKnoepfe(kind: String, wahl: RasterWahl, onWahl: (Sortierung) 
  */
 @Composable
 private fun BuchstabenLeiste(buchstaben: Buchstaben, gewaehlt: String?, absteigend: Boolean, onWahl: (String?) -> Unit) {
-    LazyRow(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+    LazyRow(Modifier.randlos(RASTER_RAND), contentPadding = RASTER_RAND, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
         item(key = "bobcine:alle") {
             BuchstabenPunkt(tx(R.string.alle), gewaehlt == null, true, tx(R.string.alle_buchstaben)) { onWahl(null) }
         }
@@ -1462,7 +1507,7 @@ private fun BuchstabenPunkt(text: String, gewaehlt: Boolean, waehlbar: Boolean, 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun GenreKnoepfe(genres: List<String>, gewaehlt: String?, onGenre: (String?) -> Unit) {
-    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    LazyRow(Modifier.randlos(RASTER_RAND), contentPadding = RASTER_RAND, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         item(key = "bobcine:alle") {
             FilterChip(selected = gewaehlt == null, onClick = { onGenre(null) },
                        label = { Text(tx(R.string.alle)) },

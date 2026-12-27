@@ -20,7 +20,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Search
@@ -291,7 +290,8 @@ private fun Suchergebnisse(
                 Column {
                     Text(tx(R.string.filmreihen_und_sammlungen), fontSize = 18.sp, fontWeight = FontWeight.SemiBold,
                          modifier = Modifier.padding(bottom = 10.dp))
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                    LazyRow(Modifier.randlos(PaddingValues(horizontal = 16.dp)), contentPadding = PaddingValues(horizontal = 16.dp),
+                            horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                         items(e.reihen, key = { "reihe:" + it.id }) { r -> ReiheKarte(model, r) { onReihe(r) } }
                         items(e.sammlungen, key = { "sammlung:" + it.id }) { x -> SammlungKarte(model, x) { onSammlung(x) } }
                     }
@@ -303,7 +303,8 @@ private fun Suchergebnisse(
                 Column {
                     Text(tx(R.string.personen), fontSize = 18.sp, fontWeight = FontWeight.SemiBold,
                          modifier = Modifier.padding(bottom = 10.dp))
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    LazyRow(Modifier.randlos(PaddingValues(horizontal = 16.dp)), contentPadding = PaddingValues(horizontal = 16.dp),
+                            horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                         items(e.personen, key = { it.name }) { p ->
                             PersonKarte(model, p) { onPerson(p.name) }
                         }
@@ -314,7 +315,8 @@ private fun Suchergebnisse(
         if (e.genres.isNotEmpty()) {
             item(span = { GridItemSpan(maxLineSpan) }) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.horizontalScrollable()) {
+                    modifier = Modifier.randlos(PaddingValues(horizontal = 16.dp)).horizontalScrollable()
+                        .padding(horizontal = 16.dp)) {
                     e.genres.forEach { g ->
                         GenreChip(g) { onGenre(g) }
                     }
@@ -496,23 +498,24 @@ fun PersonScreen(model: BobcineViewModel, name: String, onBack: () -> Unit, onOp
     KartenRaster {
     LazyVerticalGrid(
         columns = GridCells.Adaptive(Bobcine.posterWidth),
-        contentPadding = PaddingValues(16.dp),
+        contentPadding = SeitenRand,
         horizontalArrangement = Arrangement.spacedBy(14.dp),
         verticalArrangement = Arrangement.spacedBy(18.dp),
     ) {
         item(span = { GridItemSpan(maxLineSpan) }) {
             Column {
-                IconButton(onClick = onBack) {
-                    Icon(Icons.Filled.ArrowBack, tx(R.string.zurueck), tint = Color.White)
-                }
-                Text(name, fontSize = 24.sp, fontWeight = FontWeight.Bold)
-                Spacer(Modifier.height(8.dp))
+                val anzahl = txn(R.plurals.titel_in_mediathek, oben.size)
+                // Ohne Angaben zur Person steht die Zahl gleich unter dem Namen, wie auf jeder Unterseite.
+                val schlicht = info == null && fehlend.isEmpty()
+                SeitenKopf(name, onBack, anzahl.takeIf { schlicht })
                 info?.let { p -> PersonKopf(model, p) }
                 if (fehlend.isNotEmpty()) {
                     Text(tx(R.string.in_der_mediathek), fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
                 }
-                Text(txn(R.plurals.titel_in_mediathek, oben.size), color = Bobcine.label2, fontSize = 14.sp)
-                Spacer(Modifier.height(6.dp))
+                if (!schlicht) {
+                    Text(anzahl, color = Bobcine.label2, fontSize = 14.sp)
+                    Spacer(Modifier.height(6.dp))
+                }
             }
         }
         items(oben, key = { it.id }) { item -> PosterCard(model, item, onOpen) }
@@ -636,27 +639,16 @@ private fun Raster(
     model: BobcineViewModel,
     onBack: () -> Unit,
     onOpen: (Item) -> Unit,
-    // Was zwischen Überschrift und Titeln steht — bei einer Person ihre Angaben.
-    kopf: @Composable () -> Unit = {},
 ) {
     KartenRaster {
     LazyVerticalGrid(
         columns = GridCells.Adaptive(Bobcine.posterWidth),
-        contentPadding = PaddingValues(16.dp),
+        contentPadding = SeitenRand,
         horizontalArrangement = Arrangement.spacedBy(14.dp),
         verticalArrangement = Arrangement.spacedBy(18.dp),
     ) {
         item(span = { GridItemSpan(maxLineSpan) }) {
-            Column {
-                IconButton(onClick = onBack) {
-                    Icon(Icons.Filled.ArrowBack, tx(R.string.zurueck), tint = Color.White)
-                }
-                Text(titel, fontSize = 24.sp, fontWeight = FontWeight.Bold)
-                Spacer(Modifier.height(8.dp))
-                kopf()
-                Text(zeile, color = Bobcine.label2, fontSize = 14.sp)
-                Spacer(Modifier.height(6.dp))
-            }
+            SeitenKopf(titel, onBack, zeile)
         }
         items(items, key = { it.id }) { item -> PosterCard(model, item, onOpen) }
     }

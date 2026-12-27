@@ -44,7 +44,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -155,7 +158,8 @@ fun DetailScreen(
 
     val d = detail
     if (d == null) {
-        Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
+        Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)
+                   .padding(horizontal = 2.dp, vertical = SEITE_OBEN)) {
             IconButton(onClick = onBack) { Icon(Icons.Filled.ArrowBack, tx(R.string.zurueck), tint = Color.White) }
             StateOverlay(loading, error, onRetry = { reload++ })
         }
@@ -303,8 +307,17 @@ fun DetailScreen(
                     corner = 0.dp)
                 Box(Modifier.matchParentSize().background(Brush.verticalGradient(
                     listOf(Color(0x66050507), Color.Transparent, Bobcine.background))))
-                val seite = Modifier.windowInsetsPadding(seitlich.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)).padding(6.dp)
-                IconButton(onClick = onBack, modifier = seite) {
+                // Der Pfeil an derselben Stelle wie auf jeder Unterseite
+                // ([SeitenKopf]): 4 dp unter der Statusleiste, die Spitze
+                // über dem Anfang von Titel und Text.
+                val seite = Modifier.windowInsetsPadding(seitlich.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
+                    .padding(horizontal = 2.dp, vertical = SEITE_OBEN)
+                // Beim Scrollen verblasst er, bevor er unter die Uhr rutscht.
+                val weg = with(androidx.compose.ui.platform.LocalDensity.current) { 36.dp.toPx() }
+                IconButton(onClick = onBack, modifier = seite.graphicsLayer {
+                    alpha = if (liste.firstVisibleItemIndex > 0) 0f
+                            else (1f - liste.firstVisibleItemScrollOffset / weg).coerceIn(0f, 1f)
+                }) {
                     Icon(Icons.Filled.ArrowBack, tx(R.string.zurueck), tint = Color.White)
                 }
                 // Auf einen Chromecast schicken — oben rechts, wie in den
@@ -396,8 +409,10 @@ fun DetailScreen(
                 // das den letzten Eintrag am Rand abschnitt.
                 Row(breit.fillMaxWidth()) {
                     val zelle = Modifier.weight(1f)
+                    // Das Wort sagt, was ein Tipp tut — und danach, dass es getan ist
+                    // („Merken" → „Gemerkt"), wie im Browser und auf dem iPhone.
                     AktionsKnopf(if (item.onList) Icons.Filled.Check else Icons.Filled.Add,
-                                 tx(R.string.merkliste),
+                                 tx(if (item.onList) R.string.gemerkt_kurz else R.string.merken_kurz),
                                  beschreibung = if (item.onList) tx(R.string.aus_der_merkliste) else tx(R.string.merken),
                                  aktiv = item.onList, modifier = zelle) {
                         model.send(onDone = { reload++ }) {
@@ -424,7 +439,7 @@ fun DetailScreen(
                     // In eine Liste kommen nur Filme und Serien — so will es
                     // der Server, und so ist es auch gemeint.
                     if (item.kind == "movie" || item.kind == "series") {
-                        AktionsKnopf(Icons.Filled.PlaylistAdd, tx(R.string.liste),
+                        AktionsKnopf(Icons.Filled.PlaylistAdd, tx(R.string.zur_liste_kurz),
                                      beschreibung = tx(R.string.zur_liste), modifier = zelle) { zurListe = true }
                     }
                     // Bei einer Serie heisst das: alle Folgen (der Server
@@ -464,9 +479,13 @@ fun DetailScreen(
                 }
 
                 Spacer(Modifier.height(22.dp))
-                Text(tx(R.string.deine_bewertung), fontWeight = FontWeight.SemiBold)
+                // Wie jede Überschrift auf dieser Seite: 18 sp, halbfett.
+                Text(tx(R.string.deine_bewertung), fontSize = 18.sp, fontWeight = FontWeight.SemiBold,
+                     modifier = Modifier.padding(bottom = 2.dp).semantics { heading() })
                 // Von 1 bis 10 wie bei IMDb: zehn schmale Sterne, darunter „8/10".
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                // 4 dp nach links: Der erste Stern steht dann an der Kante des
+                // Texts darüber, nicht um den Rand seines Knopfs eingerückt.
+                Row(Modifier.offset(x = (-4).dp), verticalAlignment = Alignment.CenterVertically) {
                     (1..10).forEach { n ->
                         IconButton(onClick = { bewerten(n) }, modifier = Modifier.size(32.dp)) {
                             Icon(
@@ -506,7 +525,7 @@ fun DetailScreen(
                 }
                 if (kompakt) {
                     Text(Texte.t(Tx.STAFFELN), fontSize = 18.sp, fontWeight = FontWeight.SemiBold,
-                         modifier = Modifier.padding(start = 16.dp, top = 10.dp))
+                         modifier = Modifier.padding(start = 16.dp, top = 10.dp).semantics { heading() })
                 }
                 LazyRow(state = leiste, contentPadding = PaddingValues(horizontal = 16.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -521,10 +540,14 @@ fun DetailScreen(
                             },
                             label = { Text(st.knopf(kompakt), maxLines = 1) },
                             modifier = Modifier.semantics { contentDescription = st.beschreibung },
+                            // Mit Rand wie jede andere Knopfreihe der App (Genres,
+                            // Sortierung): Ohne ihn stand „Staffel 1" scheinbar
+                            // eingerückt in der Luft. Fehlende Staffeln blasser.
                             border = if (fehlt) FilterChipDefaults.filterChipBorder(
                                 enabled = true, selected = staffel == st.id,
                                 borderColor = Bobcine.label3.copy(alpha = 0.35f),
-                                selectedBorderColor = Bobcine.label3.copy(alpha = 0.5f)) else null,
+                                selectedBorderColor = Bobcine.label3.copy(alpha = 0.5f))
+                            else FilterChipDefaults.filterChipBorder(enabled = true, selected = staffel == st.id),
                             colors = FilterChipDefaults.filterChipColors(
                                 labelColor = if (fehlt) Bobcine.label3 else Bobcine.label2,
                                 selectedContainerColor = Bobcine.fill,
@@ -544,7 +567,9 @@ fun DetailScreen(
                 val alleGesehen = folgen.all { it.finished }
                 item {
                     Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 4.dp)) {
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        // 8 dp nach links: Die Symbole stehen dann an der Kante des
+                        // Texts, nicht um den Rand ihres Knopfs eingerückt.
+                        FlowRow(Modifier.offset(x = (-8).dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             StaffelKnopf(if (alleGesehen) Icons.Filled.CheckCircle else Icons.Outlined.CheckCircleOutlined,
                                 if (alleGesehen) tx(R.string.staffel_nicht_mehr_als_gesehen) else tx(R.string.staffel_als_gesehen_markieren)) {
                                 model.send(onDone = { reload++ }) {
@@ -645,9 +670,11 @@ fun DetailScreen(
             item {
                 Column(Modifier.padding(bottom = 22.dp)) {
                     Text(tx(R.string.besetzung), fontSize = 18.sp, fontWeight = FontWeight.SemiBold,
-                         modifier = Modifier.padding(start = 16.dp, bottom = 10.dp))
+                         modifier = Modifier.padding(start = 16.dp, bottom = 10.dp).semantics { heading() })
+                    // 10 dp statt 16: Das Bild ist 6 dp schmaler als seine Karte —
+                    // so steht das erste an der Kante der Überschrift.
                     LazyRow(
-                        contentPadding = PaddingValues(horizontal = 16.dp),
+                        contentPadding = PaddingValues(start = 10.dp, end = 16.dp),
                         horizontalArrangement = Arrangement.spacedBy(14.dp),
                     ) {
                         items(d.cast.distinctBy { it.name }, key = { it.name }) { p ->
@@ -665,7 +692,8 @@ fun DetailScreen(
                 Column(Modifier.padding(bottom = 22.dp)) {
                     Row(Modifier.padding(start = 16.dp, bottom = 10.dp).clickableRow { onReihe(reihe.id) },
                         verticalAlignment = Alignment.CenterVertically) {
-                        Text(reihe.name, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+                        Text(reihe.name, fontSize = 18.sp, fontWeight = FontWeight.SemiBold,
+                             modifier = Modifier.semantics { heading() })
                         Text("  ›  ${reihe.anzahlText}", fontSize = 14.sp, color = Bobcine.label2)
                     }
                     LazyRow(
@@ -693,7 +721,8 @@ fun DetailScreen(
         if (d.sharedRatings.isNotEmpty()) {
             item {
                 Column(Modifier.padding(16.dp)) {
-                    Text(tx(R.string.im_haushalt), fontWeight = FontWeight.SemiBold)
+                    Text(tx(R.string.im_haushalt), fontSize = 18.sp, fontWeight = FontWeight.SemiBold,
+                         modifier = Modifier.semantics { heading() })
                     Spacer(Modifier.height(6.dp))
                     d.sharedRatings.forEach { r ->
                         Row(verticalAlignment = Alignment.CenterVertically,
@@ -712,7 +741,8 @@ fun DetailScreen(
         if (d.files.isNotEmpty()) {
             item {
                 Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-                    Text(tx(R.string.dateien), fontWeight = FontWeight.SemiBold)
+                    Text(tx(R.string.dateien), fontSize = 18.sp, fontWeight = FontWeight.SemiBold,
+                         modifier = Modifier.semantics { heading() })
                     Spacer(Modifier.height(6.dp))
                     d.files.forEach { f ->
                         Column(Modifier.padding(vertical = 4.dp)) {
@@ -731,10 +761,13 @@ fun DetailScreen(
     }
     // Ist das Kopfbild hinausgescrollt, liefen Titel und Knöpfe unter Uhr
     // und Akku durch. Dann ein dunkler Streifen hinter der Statusleiste.
-    // Das Kopfbild ist 230 dp hoch: ab 170 dp Scrollweg kommt der Titel.
-    val abHier = with(androidx.compose.ui.platform.LocalDensity.current) { 170.dp.roundToPx() }
-    val dicht by remember { derivedStateOf {
-        liste.firstVisibleItemIndex > 0 || liste.firstVisibleItemScrollOffset > abHier
+    // Erst wenn das Bild fast weg ist — am Tablet ist es höher als am Telefon,
+    // und der Streifen lag sonst schwarz quer darüber.
+    val dichte = androidx.compose.ui.platform.LocalDensity.current
+    val abHier = WindowInsets.statusBars.getTop(dichte) + with(dichte) { 16.dp.roundToPx() }
+    val dicht by remember(abHier) { derivedStateOf {
+        val bild = liste.layoutInfo.visibleItemsInfo.firstOrNull()
+        liste.firstVisibleItemIndex > 0 || (bild != null && bild.offset + bild.size < abHier)
     } }
     StatusleistenSchleier(dicht)
 
@@ -762,7 +795,8 @@ private fun BesetzungKarte(model: BobcineViewModel, p: Besetzung, onClick: () ->
             }
         }
         Spacer(Modifier.height(6.dp))
-        Text(p.name, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+        // Zwei Zeilen: Vor- und Nachname passen selten in eine („Leonardo Di…").
+        Text(p.name, fontSize = 13.sp, lineHeight = 16.sp, maxLines = 2, overflow = TextOverflow.Ellipsis,
              textAlign = TextAlign.Center)
         p.rolle?.takeIf { it.isNotBlank() }?.let {
             Text(it, fontSize = 12.sp, color = Bobcine.label2, maxLines = 1,
@@ -876,8 +910,11 @@ internal fun EinstellungenScreen(
     }
 
     SchmaleSeite {
-    LazyColumn(contentPadding = PaddingValues(16.dp)) {
-        item { SeitenKopf(tx(R.string.einstellungen), onBack) }
+    // Ohne seitlichen Rand: Die Zeilen bringen ihre 16 dp selbst mit, alles
+    // Übrige (Kopf, Überschriften, Hinweise) bekommt sie hier — so steht die
+    // ganze Seite an einer Kante statt an dreien.
+    LazyColumn(contentPadding = PaddingValues(top = SEITE_OBEN, bottom = 16.dp)) {
+        item { Box(Modifier.padding(horizontal = 16.dp)) { SeitenKopf(tx(R.string.einstellungen), onBack) } }
 
         // Den eigenen Schutz ändern — nur, solange der Server das kann.
         if (!model.sperreUnbekannt) {
@@ -896,10 +933,10 @@ internal fun EinstellungenScreen(
 
         item {
             SettingGroup(tx(R.string.profilbild))
-            ProfilbildWahl(model, me)
+            Box(Modifier.padding(horizontal = 16.dp)) { ProfilbildWahl(model, me) }
             Text(tx(R.string.eine_farbe_eine_figur_oder),
                  color = Bobcine.label3, fontSize = 12.sp,
-                 modifier = Modifier.padding(top = 6.dp, bottom = 22.dp))
+                 modifier = Modifier.padding(start = 16.dp, top = 6.dp, end = 16.dp, bottom = 22.dp))
         }
 
         item {
@@ -933,7 +970,7 @@ internal fun EinstellungenScreen(
                 }
             }
             Text(tx(R.string.gilt_im_browser_und_in), color = Bobcine.label3, fontSize = 12.sp,
-                 modifier = Modifier.padding(top = 6.dp, bottom = 22.dp))
+                 modifier = Modifier.padding(start = 16.dp, top = 6.dp, end = 16.dp, bottom = 22.dp))
         }
 
         item {
@@ -946,7 +983,7 @@ internal fun EinstellungenScreen(
                 sprachwahl = Sprachen.PREF
             }
             Text(Sprachwahl.hinweis(ctx), color = Bobcine.label3, fontSize = 12.sp,
-                 modifier = Modifier.padding(top = 6.dp, bottom = 22.dp))
+                 modifier = Modifier.padding(start = 16.dp, top = 6.dp, end = 16.dp, bottom = 22.dp))
         }
 
         item {
@@ -961,7 +998,7 @@ internal fun EinstellungenScreen(
             // auch, wenn man im Player eine Spur wählt.
             LinkZeile(tx(R.string.tonsprache), Einstellungen.tonText(me.prefs)) { sprachwahl = Spuren.PREF_TON }
             LinkZeile(tx(R.string.untertitel), Einstellungen.untertitelText(me.prefs)) { sprachwahl = Spuren.PREF_UNTERTITEL }
-            SettingRow(tx(R.string.qualitaet_unterwegs), me.limits.remoteQuality)
+            SettingRow(tx(R.string.qualitaet_unterwegs), me.limits.remoteQuality.replaceFirstChar { it.uppercase() })
             Spacer(Modifier.height(22.dp))
         }
 
@@ -973,7 +1010,7 @@ internal fun EinstellungenScreen(
             Text(
                 tx(R.string.dein_verlauf_und_deine_bewertungen),
                 color = Bobcine.label3, fontSize = 12.sp,
-                modifier = Modifier.padding(top = 6.dp, bottom = 22.dp))
+                modifier = Modifier.padding(start = 16.dp, top = 6.dp, end = 16.dp, bottom = 22.dp))
         }
 
         item {
@@ -984,7 +1021,7 @@ internal fun EinstellungenScreen(
                 modifier = Modifier.clickableRow { confirmClear = true })
             Text(tx(R.string.entfernt_alle_fortschritte_und_haken),
                  color = Bobcine.label3, fontSize = 12.sp,
-                 modifier = Modifier.padding(top = 6.dp, bottom = 22.dp))
+                 modifier = Modifier.padding(start = 16.dp, top = 6.dp, end = 16.dp, bottom = 22.dp))
         }
 
         item {
@@ -1009,7 +1046,7 @@ internal fun EinstellungenScreen(
             // Nur, wenn gerade etwas läuft.
             if (wiedergaben.isNotEmpty()) {
                 Text(tx(R.string.laeuft_gerade_in_deinem_profil), color = Bobcine.label2, fontSize = 13.sp,
-                     modifier = Modifier.padding(start = 4.dp, top = 12.dp, bottom = 2.dp))
+                     modifier = Modifier.padding(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 2.dp))
                 wiedergaben.forEach { w ->
                     ListItem(
                         headlineContent = { Text(w.geraet) },
@@ -1045,7 +1082,7 @@ internal fun EinstellungenScreen(
                 colors = ListItemDefaults.colors(containerColor = Bobcine.background),
                 modifier = if (gesperrt) Modifier else Modifier.clickableRow { kontoLoeschen = true })
             Text(kontoLoeschenHinweis(me.account), color = Bobcine.label3, fontSize = 12.sp,
-                 modifier = Modifier.padding(top = 6.dp, bottom = 22.dp))
+                 modifier = Modifier.padding(start = 16.dp, top = 6.dp, end = 16.dp, bottom = 22.dp))
         }
 
         item { SettingGroup(tx(R.string.ueber_bobcine)) }
@@ -1092,11 +1129,11 @@ internal fun EinstellungenScreen(
                     if (model.hasFfmpeg) ""
                     else tx(R.string.ffmpeg_fehlt_auf_dem_server),
                 color = Bobcine.label3, fontSize = 12.sp,
-                modifier = Modifier.padding(top = 8.dp))
+                modifier = Modifier.padding(start = 16.dp, top = 8.dp, end = 16.dp))
             // Quellenangabe für TMDb, wie TMDb sie von Apps mit seiner
             // Schnittstelle verlangt: Logo und Hinweis, klein.
             Row(verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.padding(top = 14.dp, bottom = 28.dp)) {
+                modifier = Modifier.padding(start = 16.dp, top = 14.dp, end = 16.dp, bottom = 28.dp)) {
                 androidx.compose.foundation.Image(
                     painter = androidx.compose.ui.res.painterResource(R.drawable.tmdb_logo),
                     contentDescription = "TMDb", // sprache: fest
@@ -1285,11 +1322,14 @@ private fun ProfilbildKnopf(
 
 @Composable
 fun SettingSwitch(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    // Die ganze Zeile schaltet, und ein Bildschirmleser liest Name und Stand
+    // zusammen vor — der Schalter allein hatte keinen Namen.
     ListItem(
+        modifier = Modifier.toggleable(value = checked, role = androidx.compose.ui.semantics.Role.Switch, onValueChange = onChange),
         headlineContent = { Text(label) },
         trailingContent = {
             // Der Knopf weiss: Material nähme onPrimary, im dunklen Schema ein Violett.
-            Switch(checked = checked, onCheckedChange = onChange,
+            Switch(checked = checked, onCheckedChange = null,
                    colors = SwitchDefaults.colors(
                        checkedThumbColor = Color.White, checkedTrackColor = Bobcine.good,
                        checkedBorderColor = Color.Transparent,
@@ -1325,7 +1365,7 @@ private fun LinkZeile(label: String, wert: String, onClick: () -> Unit) {
 private fun SettingGroup(title: String) {
     Text(title.uppercase(), color = Bobcine.label3, fontSize = 12.sp,
          fontWeight = FontWeight.SemiBold,
-         modifier = Modifier.padding(start = 4.dp, bottom = 4.dp))
+         modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 4.dp))
 }
 
 /** Eine Zeile, die nur etwas anzeigt — Beschriftung links, Wert rechts. */

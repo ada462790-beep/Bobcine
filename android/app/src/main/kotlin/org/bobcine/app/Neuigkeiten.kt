@@ -15,7 +15,6 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Collections
 import androidx.compose.material.icons.filled.Movie
 import androidx.compose.material.icons.filled.Tv
@@ -70,16 +69,9 @@ fun NeuigkeitenScreen(
     }
 
     val d = daten
-    LazyColumn(contentPadding = PaddingValues(16.dp)) {
-        item {
-            IconButton(onClick = onBack) {
-                Icon(Icons.Filled.ArrowBack, tx(R.string.zurueck), tint = Color.White)
-            }
-            Text(tx(R.string.neuigkeiten), fontSize = 28.sp, fontWeight = FontWeight.Bold)
-            Text(tx(R.string.neue_folgen_deiner_serien_neue),
-                 color = Bobcine.label2, fontSize = 14.sp,
-                 modifier = Modifier.padding(top = 4.dp, bottom = 18.dp))
-        }
+    SchmaleSeite {
+    LazyColumn(contentPadding = SeitenRand) {
+        item { SeitenKopf(tx(R.string.neuigkeiten), onBack, tx(R.string.neue_folgen_deiner_serien_neue)) }
         if (d != null) {
             if (d.eintraege.isEmpty()) {
                 item {
@@ -102,6 +94,7 @@ fun NeuigkeitenScreen(
                 if (offen) NeueTitel(model, n, onOpen)
             }
         }
+    }
     }
     if (d == null) StateOverlay(loading, error, onRetry = { reload++ })
 }

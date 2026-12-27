@@ -74,10 +74,11 @@ data class IchDaten internal constructor(
 )
 
 /**
- * „Ich": das Profil, was es Neues gibt, was heruntergeladen ist, die eigenen
- * Listen als Reihen — und erst darunter alles Übrige. Merkliste und
- * Downloads standen früher als Textzeilen zwischen anderen, und niemand
- * fand sie.
+ * „Ich": das Profil, was es Neues gibt, was heruntergeladen ist, die
+ * Wünsche, die eigenen Listen als Reihen — und erst darunter alles Übrige.
+ * Merkliste und Downloads standen früher als Textzeilen zwischen anderen, und
+ * niemand fand sie. Dieselbe Reihenfolge wie auf dem iPhone und im Browser am
+ * Handy.
  *
  * Die Einstellungen haben ihre eigene Seite ([EinstellungenScreen]).
  */
@@ -132,17 +133,30 @@ internal fun IchScreen(
     SchmaleSeite {
     LazyColumn(state = liste, contentPadding = PaddingValues(top = 12.dp, bottom = 24.dp)) {
         item(key = "kopf") {
-            Row(Modifier.padding(horizontal = 16.dp).padding(bottom = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-                Avatar(me.account.initial, me.account.avatar, 60.dp,
-                       model.client.profilbildUrl(me.account.id, me.account.avatar, stand))
-                Spacer(Modifier.width(14.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(me.account.name, fontSize = 22.sp, fontWeight = FontWeight.Bold, maxLines = 1,
-                         overflow = TextOverflow.Ellipsis, modifier = Modifier.semantics { heading() })
-                    Text(Einstellungen.rolle(me.account), color = Bobcine.label2, fontSize = 13.sp)
+            // Mit grosser Schrift steht „Profil wechseln" unter dem Namen statt
+            // daneben — sonst blieb für „Besitzer dieses Servers" eine Spalte,
+            // in der jedes Wort auf einer eigenen Zeile stand.
+            val gross = androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.3f
+            Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 14.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Avatar(me.account.initial, me.account.avatar, 60.dp,
+                           model.client.profilbildUrl(me.account.id, me.account.avatar, stand))
+                    Spacer(Modifier.width(14.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(me.account.name, fontSize = 22.sp, fontWeight = FontWeight.Bold, maxLines = 1,
+                             overflow = TextOverflow.Ellipsis, modifier = Modifier.semantics { heading() })
+                        Text(Einstellungen.rolle(me.account), color = Bobcine.label2, fontSize = 13.sp,
+                             maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    }
+                    if (!gross) {
+                        Spacer(Modifier.width(10.dp))
+                        QuietButton(tx(R.string.profil_wechseln), modifier = Modifier.heightIn(min = 48.dp)) { model.signOut() }
+                    }
                 }
-                Spacer(Modifier.width(10.dp))
-                QuietButton(tx(R.string.profil_wechseln), modifier = Modifier.heightIn(min = 48.dp)) { model.signOut() }
+                if (gross) {
+                    Spacer(Modifier.height(12.dp))
+                    QuietButton(tx(R.string.profil_wechseln), modifier = Modifier.heightIn(min = 48.dp)) { model.signOut() }
+                }
             }
         }
 
@@ -172,6 +186,13 @@ internal fun IchScreen(
                 else -> tx(R.string.titel_und_groesse, txn(R.plurals.n_titel, fertig.size),
                            Herunterladen.groesse(fertig.sumOf { it.groesse }))
             }, onClick = onDownloads)
+        }
+        // Die Wünsche gehören zu dem, was man oft braucht: oben bei
+        // Neuigkeiten und Downloads, nicht erst unter allen Reihen.
+        item(key = "wuensche") {
+            val offen = daten?.offeneWuensche ?: 0
+            IchZeile(Icons.Filled.AddCircleOutline, tx(R.string.wuensche),
+                     if (offen > 0) txn(R.plurals.n_offen, offen) else tx(R.string.ansehen_und_wuenschen), onClick = onWuensche)
             Spacer(Modifier.height(18.dp))
         }
 
@@ -179,7 +200,12 @@ internal fun IchScreen(
             val titel = daten?.listen?.get(l).orEmpty()
             if (titel.isNotEmpty()) {
                 item(key = "reihe:" + l.name) {
-                    Reihenzeile(model, l.titel, titel, onOpen, breite = 108.dp, onAlle = { onAlle(l) })
+                    // Kleine Karten: am Telefon gut drei nebeneinander, am Tablet
+                    // etwas grösser — dort wirkten 108 dp wie Briefmarken.
+                    val tablet = androidx.compose.ui.platform.LocalConfiguration.current.smallestScreenWidthDp >= 600
+                    // In „Weiterschauen" steht Angefangenes — „Neu" gehört dort nicht hin.
+                    Reihenzeile(model, l.titel, if (l == MeineListe.WEITER) ohneNeu(titel) else titel, onOpen,
+                                breite = if (tablet) mitSchrift(132.dp) else minOf(mitSchrift(108.dp), reihenBreite()), onAlle = { onAlle(l) })
                 }
             } else if (l == MeineListe.MERKLISTE && daten != null) {
                 // Leere Reihen fehlen — nur die Merkliste sagt, wie man sie füllt.
@@ -195,9 +221,6 @@ internal fun IchScreen(
 
         item(key = "mehr") {
             HorizontalDivider(color = Bobcine.hairline, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
-            val offen = daten?.offeneWuensche ?: 0
-            IchZeile(Icons.Filled.AddCircleOutline, tx(R.string.wuensche),
-                     if (offen > 0) txn(R.plurals.n_offen, offen) else tx(R.string.ansehen_und_wuenschen), onClick = onWuensche)
             IchZeile(Icons.Filled.Collections, tx(R.string.filmreihen), tx(R.string.von_bobcine_zusammengestellt), onClick = onReihen)
             IchZeile(Icons.Filled.PlaylistPlay, tx(R.string.listen), tx(R.string.eigene_und_geteilte), onClick = onListen)
         }
@@ -270,7 +293,7 @@ internal fun MeineTitelScreen(model: BobcineViewModel, art: MeineListe, onBack: 
     KartenRaster {
     LazyVerticalGrid(
         columns = GridCells.Adaptive(Bobcine.posterWidth),
-        contentPadding = PaddingValues(16.dp),
+        contentPadding = SeitenRand,
         horizontalArrangement = Arrangement.spacedBy(14.dp),
         verticalArrangement = Arrangement.spacedBy(18.dp),
     ) {

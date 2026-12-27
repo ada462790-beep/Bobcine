@@ -120,6 +120,7 @@
     <string name="groesse">Grösse</string>
     <string name="heruntergeladen">✓ Heruntergeladen</string>
     <string name="herunterladen">Herunterladen</string>
+    <string name="x_herunterladen">%1$s herunterladen</string>
     <string name="hier_ist_noch_nichts">Hier ist noch nichts.</string>
     <string name="ich_habe_eine_einladung">Ich habe eine Einladung</string>
     <string name="im_haushalt">Im Haushalt</string>
@@ -298,6 +299,7 @@
     <string name="neu_und_weitere">und %1$d weitere — alle unter „Filme“ und „Serien“, sortiert nach „Hinzugefügt“.</string>
     <string name="pl_fassung">Fassung</string>
     <string name="pl_qualitaet">Qualität</string>
+    <string name="pl_folgen">Folgen</string>
     <string name="pl_qualitaet_x">Qualität: %1$s</string>
     <string name="pl_fassung_x">Fassung: %1$s</string>
     <string name="wv_schon_da">Schon da — ansehen</string>
@@ -346,9 +348,12 @@
     <string name="angemeldet">angemeldet</string>
     <string name="download_kurz">Download</string>
     <string name="geladen_kurz">Geladen</string>
+    <string name="merken_kurz">Merken</string>
+    <string name="gemerkt_kurz">Gemerkt</string>
+    <string name="zur_liste_kurz">Zur Liste</string>
     <string name="wartet_kurz">Wartet</string>
     <string name="prozent_x">%1$s %%</string>
-    <string name="suche">Suche</string>
+    <string name="suche">Suchen</string>
     <string name="ich">Ich</string>
     <string name="zuletzt_gesucht">Zuletzt gesucht</string>
     <string name="suchverlauf_loeschen">Verlauf löschen</string>
@@ -361,7 +366,7 @@
     </plurals>
     <string name="weiterschauen">Weiterschauen</string>
     <string name="zuletzt_gesehen">Zuletzt gesehen</string>
-    <string name="merkliste_leer_hinweis">Noch nichts gemerkt. Tippe auf der Seite eines Films oder einer Serie auf „Merkliste“ – dann steht der Titel hier.</string>
+    <string name="merkliste_leer_hinweis">Noch nichts gemerkt. Tippe auf der Seite eines Films oder einer Serie auf „Merken“ – dann steht der Titel hier.</string>
     <string name="ich_downloads_leer">noch nichts geladen</string>
     <plurals name="ich_downloads_laeuft">
         <item quantity="one">%1$d wird geladen</item>
@@ -431,6 +436,9 @@
     <string name="neu_verfuegbar">Neu verfügbar</string>
     <string name="update_laeuft">Das Update läuft. Der Server startet dabei neu und ist kurz nicht erreichbar.</string>
     <string name="update_fertig">Bobcine %1$s läuft.</string>
+    <string name="update_gescheitert">Das Update hat nicht geklappt. Bobcine läuft mit der bisherigen Fassung weiter.</string>
+    <string name="einzelheiten_im_protokoll">Einzelheiten stehen unten im Protokoll.</string>
+    <string name="update_suche_gescheitert">Die Suche nach Updates hat nicht geklappt. Versuch es später noch einmal.</string>
     <string name="jetzt_aktualisieren">Jetzt aktualisieren</string>
     <string name="jetzt_aktualisieren_frage">Jetzt aktualisieren?</string>
     <string name="update_unterbricht">Der Server startet neu und ist ein paar Minuten nicht erreichbar.</string>

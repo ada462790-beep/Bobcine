@@ -14,9 +14,9 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -55,31 +55,26 @@ fun DrittsoftwareScreen(onBack: () -> Unit) {
         return
     }
 
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp)) {
-        item {
-            IconButton(onClick = onBack) { Icon(Icons.Filled.ArrowBack, tx(R.string.zurueck), tint = Color.White) }
-            Spacer(Modifier.height(8.dp))
-            Text(tx(R.string.lizenzen_drittsoftware), fontSize = 28.sp, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.height(6.dp))
-            Text(tx(R.string.drittsoftware_einleitung), color = Bobcine.label2, fontSize = 14.sp)
-            Spacer(Modifier.height(14.dp))
-        }
+    SchmaleSeite {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = SeitenRand) {
+        item { SeitenKopf(tx(R.string.lizenzen_drittsoftware), onBack, tx(R.string.drittsoftware_einleitung)) }
         val d = daten
         when {
             d == null -> item { CircularProgressIndicator(color = Bobcine.label2) }
             d.bibliotheken.isEmpty() -> item { Text(tx(R.string.drittsoftware_leer), color = Bobcine.label2) }
             else -> items(d.bibliotheken, key = { it.kennung }) { b ->
-                ListItem(
-                    headlineContent = { Text(b.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                    supportingContent = {
+                Row(Modifier.fillMaxWidth().clickableRow { offen = b }.padding(vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(b.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(listOf(b.kennung, b.lizenzNamen).filter { it.isNotBlank() }.joinToString("\n"),
                              color = Bobcine.label3, fontSize = 12.sp)
-                    },
-                    trailingContent = { Text("›", color = Bobcine.label3, fontSize = 20.sp) },
-                    colors = ListItemDefaults.colors(containerColor = Bobcine.background),
-                    modifier = Modifier.clickableRow { offen = b })
+                    }
+                    Text("  ›", color = Bobcine.label3, fontSize = 20.sp)
+                }
             }
         }
+    }
     }
 }
 
@@ -97,12 +92,9 @@ private fun BibliothekSeite(b: Drittsoftware.Bibliothek, lizenztexte: Map<String
             b.texte(lizenztexte).forEach { (k, t) -> add(k to t.split(Regex("\n\\s*\n"))) }
         }
     }
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp)) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = SeitenRand) {
         item {
-            IconButton(onClick = onBack) { Icon(Icons.Filled.ArrowBack, tx(R.string.zurueck), tint = Color.White) }
-            Spacer(Modifier.height(8.dp))
-            Text(b.name, fontSize = 24.sp, fontWeight = FontWeight.Bold)
-            Text(b.kennung, color = Bobcine.label2, fontSize = 13.sp)
+            SeitenKopf(b.name, onBack, b.kennung)
             org.bobcine.core.Quelle(b.name, b.url).sichereUrl?.let { url ->
                 Text(tx(R.string.projektseite) + ": " + url.removePrefix("https://").removePrefix("http://"),
                      color = Bobcine.accent, fontSize = 14.sp,

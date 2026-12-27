@@ -157,7 +157,9 @@ object Titelseite {
         f.height?.takeIf { it > 0 }?.let { add("${it}p") }
         f.videoCodec?.takeIf { it.isNotBlank() }?.let { add(it) }
         f.hdr?.takeIf { it.isNotBlank() }?.let { add(it) }
-        if (f.sizeBytes > 0) add(komma(f.sizeBytes / 1e9) + " GB")
+        // Unter einem GB in MB — „0.0 GB" stand sonst an einer kleinen Datei.
+        if (f.sizeBytes >= 1_000_000_000L) add(komma(f.sizeBytes / 1e9) + " GB")
+        else Fassungen.groesse(f.sizeBytes)?.let { add(it) }
         if (f.missing) add(Texte.t(Tx.DATEI_FEHLT))
         else if (f.defekt != null) add(Texte.t(Tx.DATEI_DEFEKT))
     }.joinToString(" · ")

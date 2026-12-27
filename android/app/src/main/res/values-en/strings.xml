@@ -119,6 +119,7 @@
     <string name="groesse">Size</string>
     <string name="heruntergeladen">✓ Downloaded</string>
     <string name="herunterladen">Download</string>
+    <string name="x_herunterladen">Download %1$s</string>
     <string name="hier_ist_noch_nichts">Nothing here yet.</string>
     <string name="ich_habe_eine_einladung">I Have an Invitation</string>
     <string name="im_haushalt">In Your Household</string>
@@ -297,6 +298,7 @@
     <string name="neu_und_weitere">and %1$d more — see all under “Movies” and “TV Shows”, sorted by “Date Added”.</string>
     <string name="pl_fassung">Version</string>
     <string name="pl_qualitaet">Quality</string>
+    <string name="pl_folgen">Episodes</string>
     <string name="pl_qualitaet_x">Quality: %1$s</string>
     <string name="pl_fassung_x">Version: %1$s</string>
     <string name="wv_schon_da">Already here — watch</string>
@@ -344,7 +346,10 @@
     <string name="verbunden">connected</string>
     <string name="angemeldet">signed in</string>
     <string name="download_kurz">Download</string>
-    <string name="geladen_kurz">Offline</string>
+    <string name="geladen_kurz">Downloaded</string>
+    <string name="merken_kurz">Watchlist</string>
+    <string name="gemerkt_kurz">Watchlist</string>
+    <string name="zur_liste_kurz">Playlist</string>
     <string name="wartet_kurz">Queued</string>
     <string name="prozent_x">%1$s%%</string>
     <string name="suche">Search</string>
@@ -430,6 +435,9 @@
     <string name="neu_verfuegbar">Available</string>
     <string name="update_laeuft">Updating. The server restarts and will be unreachable for a moment.</string>
     <string name="update_fertig">Bobcine %1$s is running.</string>
+    <string name="update_gescheitert">The update didn’t work. Bobcine keeps running on the current version.</string>
+    <string name="einzelheiten_im_protokoll">See the log below for details.</string>
+    <string name="update_suche_gescheitert">Checking for updates didn’t work. Try again later.</string>
     <string name="jetzt_aktualisieren">Update Now</string>
     <string name="jetzt_aktualisieren_frage">Update now?</string>
     <string name="update_unterbricht">The server will restart and be unreachable for a few minutes.</string>

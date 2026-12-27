@@ -8,7 +8,6 @@ package org.bobcine.app
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -77,17 +76,13 @@ fun SperreScreen(model: BobcineViewModel, onBack: () -> Unit) {
         }
     }
 
-    Column(Modifier.fillMaxSize().padding(16.dp).verticalScrollable()) {
-        IconButton(onClick = onBack) { Icon(Icons.Filled.ArrowBack, tx(R.string.zurueck), tint = Color.White) }
+    Column(Modifier.fillMaxSize().padding(SeitenRand).verticalScrollable()) {
+        SeitenKopf(tx(R.string.profil_schuetzen), onBack, when (bisher) {
+            "pin" -> tx(R.string.dein_profil_ist_mit_einem_2)
+            "password" -> tx(R.string.dein_profil_ist_mit_einem)
+            else -> tx(R.string.dein_profil_ist_offen_jeder)
+        })
         Spacer(Modifier.height(8.dp))
-        Text(tx(R.string.profil_schuetzen), fontSize = 28.sp, fontWeight = FontWeight.Bold)
-        Spacer(Modifier.height(6.dp))
-        Text(when (bisher) {
-                "pin" -> tx(R.string.dein_profil_ist_mit_einem_2)
-                "password" -> tx(R.string.dein_profil_ist_mit_einem)
-                else -> tx(R.string.dein_profil_ist_offen_jeder)
-             }, color = Bobcine.label2)
-        Spacer(Modifier.height(22.dp))
 
         if (fertig) {
             Row(verticalAlignment = Alignment.CenterVertically) {
