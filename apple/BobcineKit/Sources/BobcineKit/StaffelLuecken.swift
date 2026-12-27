@@ -376,9 +376,9 @@ public enum StaffelLuecken {
         return zeilen
     }
 
-    /// „S03E06" — so heisst eine gewünschte Folge in Listen, wie im Browser.
+    /// „S3 F6" — so heisst eine einzelne Folge in jeder Liste.
     public static func folgenName(staffel: Int, folge: Int) -> String {
-        String(format: "S%02dE%02d", staffel, folge)
+        String(localized: "S\(staffel) F\(folge)", bundle: .bobcineKit, locale: .bobcine)
     }
 
     /// Wie viel „Fehlende Folgen wünschen" anlegen würde: gesendete Staffeln,

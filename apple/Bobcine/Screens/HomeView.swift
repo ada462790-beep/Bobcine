@@ -242,8 +242,9 @@ struct Seitenmass: Equatable {
         // Am Mac läuft die Seite nicht unter die Seitenleiste: Sie liegt schon
         // daneben. Ihren Rand noch einmal dazuzuzählen, rückte den ganzen
         // Inhalt um die Breite der Seitenleiste nach rechts.
+        // Oben dagegen läuft das grosse Bild unter die Titelleiste.
         #if os(macOS)
-        let innen = EdgeInsets()
+        let innen = EdgeInsets(top: geo.safeAreaInsets.top, leading: 0, bottom: 0, trailing: 0)
         #else
         let innen = geo.safeAreaInsets
         #endif
@@ -255,11 +256,11 @@ struct Seitenmass: Equatable {
         unten = innen.bottom
     }
 
-    /// Wohin die Seite unter die Leisten läuft. Am Mac bleibt die
-    /// Titelleiste des Fensters darüber.
+    /// Wohin die Seite unter die Leisten läuft — am Mac unter die
+    /// durchsichtige Titelleiste, wie im Browser bis an den oberen Rand.
     static var unterlaufen: Edge.Set {
         #if os(macOS)
-        return []
+        return .top
         #else
         return [.top, .horizontal]
         #endif
@@ -297,11 +298,14 @@ struct Seitenmass: Equatable {
             let sichtbar = hoehe - max(unten, 60)
             // Abstand, Überschrift, Bild, Titelzeile der ersten Reihe.
             let reihe = 28 + 34 + flachBreite * 9 / 16 + 5 + 20
-            return min(max(niedrig ? 134 : 150, sichtbar - reihe - 4), hoehe * 0.55).rounded()
+            var hoch = min(max(niedrig ? 134 : 150, sichtbar - reihe - 4), hoehe * 0.55)
+            // Die Leiste oben sitzt in iOS 26 tiefer; unten schwebt sie frei.
+            if #available(iOS 26.0, *), !niedrig { hoch += 8 }
+            return hoch.rounded()
         }
         return (hochkant ? hoehe * 0.46 : hoehe * 0.58).rounded()
         #else
-        return min(max(hoehe * 0.58, 320), 620).rounded()
+        return min(max(hoehe * 0.6, 360), 660).rounded()
         #endif
     }
 }
@@ -331,8 +335,17 @@ private struct Startleiste: ViewModifier {
                 }
                 ToolbarItem(placement: .topBarTrailing) { knoepfe }
             }
-            .toolbarBackground(.ultraThinMaterial, for: .navigationBar)
-            .toolbarBackground(ueberBild ? .hidden : .visible, for: .navigationBar)
+            .leisteUeberBild(klar: ueberBild)
+        #elseif os(macOS)
+        // Ohne Titel und immer ohne Grund: Die Leiste ist hier leer, die Karten
+        // laufen beim Scrollen bis an den oberen Rand. Wo man ist, sagt die
+        // Seitenleiste. Das Fenster heisst weiter „Startseite" (Menü
+        // „Fenster", VoiceOver).
+        if #available(macOS 15.0, *) {
+            content.toolbar(removing: .title).leisteUeberBild(klar: true)
+        } else {
+            content.navigationTitle(Text(verbatim: "")).leisteUeberBild(klar: true)
+        }
         #else
         content
         #endif
@@ -398,7 +411,7 @@ private struct Startleiste: ViewModifier {
     private func symbol(_ name: String) -> some View {
         Image(systemName: name)
             .font(.system(size: 21, weight: .medium))
-            .foregroundStyle(Theme.label)
+            .foregroundStyle(schema == .dark ? Color.white : Color.black.opacity(0.88))
             .frame(width: 44, height: 44)
             .contentShape(Rectangle())
     }
@@ -451,10 +464,10 @@ struct HeroBanner: View {
             if gross {
                 VStack(alignment: .leading, spacing: 0) {
                     bildLink(hoehe: (mass.bildhoehe * 0.6).rounded())
-                    inhalt.background(Color.black)
+                    inhalt.background(Color.black).untenAuslauf(auslauf)
                 }
             } else {
-                bildLink(hoehe: mass.bildhoehe)
+                bildLink(hoehe: mass.bildhoehe + Auslauf.platz(schema, auslauf))
                     .overlay(alignment: .bottomLeading) { inhalt }
             }
         }
@@ -476,6 +489,9 @@ struct HeroBanner: View {
         }
     }
 
+    /// Wie hoch der helle Auslauf unten ist. Am iPhone quer zählt jeder Punkt.
+    private var auslauf: CGFloat { mass.flach ? 26 : Auslauf.hoehe }
+
     // MARK: Bild
 
     private func bildLink(hoehe: CGFloat) -> some View {
@@ -490,14 +506,14 @@ struct HeroBanner: View {
             .frame(height: hoehe)
             .overlay { if let vorschau { StummeVorschau(url: vorschau) } }
             .overlay { verlauf }
+            .untenAuslauf(gross ? 0 : auslauf)
             .obenSchleier()
             .clipped()
             .contentShape(Rectangle())
     }
 
-    /// Nach unten läuft das Bild in den Seitengrund aus. In „Hell" bleibt es
-    /// unten schwarz mit klarer Kante — ein Verlauf von Schwarz nach Weiss
-    /// sähe schmutzig aus.
+    /// Nach unten wird das Bild dunkel, damit Text und Knöpfe lesbar sind;
+    /// in „Hell" läuft es darunter in den Seitengrund aus (`untenAuslauf`).
     private var verlauf: some View {
         let grund: Color = schema == .dark ? Theme.background : .black
         return ZStack {
@@ -540,9 +556,9 @@ struct HeroBanner: View {
         .foregroundStyle(.white)
         .padding(mass.rand)
         .padding(.top, gross ? 20 : 0)
-        // Am kleinen iPhone quer tiefer: Der Titel lag sonst mit der Oberkante
+        // Am iPhone quer tiefer: Titel und Knöpfe lagen sonst mit der Oberkante
         // im Schatten der Leiste.
-        .padding(.bottom, mass.hochkant ? 18 : (mass.flach && mass.niedrig ? 4 : 14))
+        .padding(.bottom, (mass.hochkant ? 18 : (mass.flach ? 4 : 14)) + Auslauf.platz(schema, auslauf))
     }
 
     /// Das iPhone quer (ausser bei den grössten Schriften): Das Bild ist nur

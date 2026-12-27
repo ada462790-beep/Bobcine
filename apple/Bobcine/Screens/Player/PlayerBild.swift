@@ -4,12 +4,12 @@
 // Proprietär – siehe LICENSE.
 // SPDX-License-Identifier: LicenseRef-Bobcine-Proprietary
 
-#if os(iOS)
 import SwiftUI
 import AVKit
 import MediaPlayer
 
-// Das Bild und die Technik unter der eigenen Steuerung auf iPhone und iPad.
+// Das Bild und die Technik unter der eigenen Steuerung auf iPhone, iPad und
+// Mac.
 //
 // Warum `AVPlayerLayer` und nicht `AVPlayerViewController` ohne Steuerung
 // (`showsPlaybackControls = false`): Bild-in-Bild gäbe es dort nur von
@@ -20,6 +20,46 @@ import MediaPlayer
 // vorher mitbrachte, übernimmt `JetztLaeuft`; AirPlay kann AVPlayer selbst
 // (`allowsExternalPlayback`), gewählt wird es mit `RoutenKnopf`.
 
+#if os(macOS)
+/// Die Fläche, auf der das Video läuft: eine Ansicht, deren Schicht eine
+/// `AVPlayerLayer` ist.
+final class BildFlaeche: NSView {
+    let schicht = AVPlayerLayer()
+
+    override init(frame: NSRect) {
+        super.init(frame: frame)
+        // Erst die Schicht, dann `wantsLayer`: So ist sie die der Ansicht.
+        layer = schicht
+        wantsLayer = true
+        schicht.backgroundColor = NSColor.black.cgColor
+    }
+
+    required init?(coder: NSCoder) { fatalError("nicht aus einer Datei") } // sprache: fest
+}
+
+/// Das Video als SwiftUI-Ansicht, ohne jede Steuerung des Systems.
+struct PlayerBild: NSViewRepresentable {
+    let player: AVPlayer
+    let bildImBild: BildImBild
+
+    func makeNSView(context: Context) -> BildFlaeche {
+        let flaeche = BildFlaeche(frame: .zero)
+        flaeche.schicht.player = player
+        flaeche.schicht.videoGravity = .resizeAspect
+        bildImBild.einrichten(flaeche.schicht)
+        return flaeche
+    }
+
+    func updateNSView(_ flaeche: BildFlaeche, context: Context) {
+        // Ein neuer Player (Tonspur gewechselt, nächste Folge): übernehmen.
+        if flaeche.schicht.player !== player { flaeche.schicht.player = player }
+    }
+
+    static func dismantleNSView(_ flaeche: BildFlaeche, coordinator: ()) {
+        flaeche.schicht.player = nil
+    }
+}
+#else
 /// Die Fläche, auf der das Video läuft: eine Ansicht, deren Schicht eine
 /// `AVPlayerLayer` ist.
 final class BildFlaeche: UIView {
@@ -57,6 +97,7 @@ struct PlayerBild: UIViewRepresentable {
 
     private var schwerkraft: AVLayerVideoGravity { fuellen ? .resizeAspectFill : .resizeAspect }
 }
+#endif
 
 // MARK: - Bild-in-Bild
 
@@ -77,7 +118,9 @@ final class BildImBild {
               let neu = AVPictureInPictureController(playerLayer: schicht) else { return }
         // Wer die App verlässt, während der Film läuft, sieht ihn im
         // kleinen Fenster weiter — wie vorher mit AVPlayerViewController.
+        #if os(iOS)
         neu.canStartPictureInPictureAutomaticallyFromInline = true
+        #endif
         neu.delegate = vermittler
         beobachter.append(neu.observe(\.isPictureInPicturePossible, options: [.initial, .new]) { [weak self] s, _ in
             let wert = s.isPictureInPicturePossible
@@ -178,6 +221,25 @@ final class PlayerTakt {
 
 // MARK: - AirPlay und Lautstärke
 
+#if os(macOS)
+/// Der AirPlay-Knopf des Systems.
+struct RoutenKnopf: NSViewRepresentable {
+    let player: AVPlayer?
+
+    func makeNSView(context: Context) -> AVRoutePickerView {
+        let knopf = AVRoutePickerView()
+        knopf.isRoutePickerButtonBordered = false
+        knopf.setRoutePickerButtonColor(.white, for: .normal)
+        knopf.setRoutePickerButtonColor(NSColor(Theme.accent), for: .active)
+        knopf.player = player
+        return knopf
+    }
+
+    func updateNSView(_ knopf: AVRoutePickerView, context: Context) {
+        if knopf.player !== player { knopf.player = player }
+    }
+}
+#else
 /// Der AirPlay-Knopf des Systems (`AVRoutePickerView`).
 struct RoutenKnopf: UIViewRepresentable {
     func makeUIView(context: Context) -> AVRoutePickerView {

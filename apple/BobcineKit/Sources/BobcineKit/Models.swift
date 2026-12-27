@@ -322,10 +322,10 @@ public struct Item: Codable, Identifiable, Hashable, Sendable {
         return episodeNo.map(String.init) ?? ""
     }
 
-    /// „3. Titel" in Folgenlisten, bei Specials ohne Nummer nur der Titel.
+    /// „3 Titel" in Folgenlisten, bei Specials ohne Nummer nur der Titel.
     public var folgenListenName: String {
         let nr = folgenNummer
-        return nr.isEmpty ? title : nr + ". " + title
+        return nr.isEmpty ? title : nr + " " + title
     }
 
     /// „S1 F2" — oder „Special" bei Specials ohne eigene Nummer; nil ohne Nummern.
@@ -400,6 +400,13 @@ public struct Item: Codable, Identifiable, Hashable, Sendable {
         // Ein Halbgeviertstrich, kein Bindestrich: so schreibt man Spannen.
         if let endYear, endYear > 0, endYear != year { return "\(year)–\(endYear)" }
         return String(year)
+    }
+
+    /// „Film · 2013", „Serie · seit 2015" — in „Empfohlen" unter der Suche.
+    public var artUndJahr: String {
+        let art = kind == "movie" ? String(localized: "Film", bundle: .bobcineKit, locale: .bobcine)
+                                  : String(localized: "Serie", bundle: .bobcineKit, locale: .bobcine)
+        return [art, jahresText].compactMap { $0 }.joined(separator: " · ")
     }
 
     /// Der Stand eines Bildes (`?v=` in der Adresse, die der Server am
@@ -1493,7 +1500,7 @@ public struct Wish: Codable, Identifiable, Hashable, Sendable {
     }
 
     /// „Stick – Staffel 2" bei einem Wunsch für eine Staffel, „9-1-1: Lone
-    /// Star – S03E06" bei einem für eine Folge, sonst der Titel.
+    /// Star – S3 F6" bei einem für eine Folge, sonst der Titel.
     public var name: String {
         guard let staffel, staffel > 0 else { return title }
         if let folge, folge > 0 { return title + " – " + StaffelLuecken.folgenName(staffel: staffel, folge: folge) }
@@ -1501,13 +1508,12 @@ public struct Wish: Codable, Identifiable, Hashable, Sendable {
     }
 
     /// In der Liste zu einem Titel, wo der Titel schon darüber steht:
-    /// „S01E04", „Staffel 2" — oder der Titel, wenn er dem Ganzen gilt.
+    /// „S1 F4", „Staffel 2" — oder „Ganzer Titel".
     public var kurzname: String {
-        guard let staffel, staffel > 0 else { return title }
-        if let folge, folge > 0 {
-            // „S1 F4" wie überall sonst, nicht „S01E04".
-            return String(localized: "S\(staffel) F\(folge)", bundle: .bobcineKit, locale: .bobcine)
+        guard let staffel, staffel > 0 else {
+            return String(localized: "Ganzer Titel", bundle: .bobcineKit, locale: .bobcine)
         }
+        if let folge, folge > 0 { return StaffelLuecken.folgenName(staffel: staffel, folge: folge) }
         return String(localized: "Staffel \(staffel)", bundle: .bobcineKit, locale: .bobcine)
     }
 

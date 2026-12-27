@@ -25,8 +25,9 @@ import Foundation
 //   3. Staffeln und Folgen kompakt: „S1: 4–24", mehrere Lücken mit Komma
 //      („S1: 2, 4–6"), mehrere Staffeln mit „ · " („S1: 4–24 · S2"). Eine
 //      ganze Staffel steht ohne Doppelpunkt und schluckt ihre Folgen.
-//   4. Reihenfolge: die des Servers (das Neueste zuerst); was noch offen oder
-//      in Arbeit ist, steht vor dem Erledigten.
+//   4. Reihenfolge: die des Servers (das Neueste zuerst — nur er kennt sie
+//      genau, das Datum sagt bloss den Tag); was noch offen oder in Arbeit
+//      ist, steht vor dem Erledigten.
 //   5. Stand: einer für alle, wenn alle gleich sind — sonst gezählt
 //      („2 offen · 1 erfüllt").
 
@@ -60,15 +61,23 @@ public struct WunschGruppe: Identifiable, Hashable, Sendable {
             guard folgen > 1 else { return umfang }
             return umfang + " · " + String(localized: "\(folgen) Folgen", bundle: .bobcineKit, locale: .bobcine)
         }
+        return artZeile
+    }
+
+    /// „2022 · Serie" — die Zeile gleich unter dem Titel, auch bei Serien.
+    public var artZeile: String {
         var teile: [String] = []
         if let jahr { teile.append(String(jahr)) }
-        switch art {
+        switch art ?? (umfang.isEmpty ? nil : "series") {
         case "series": teile.append(String(localized: "Serie", bundle: .bobcineKit, locale: .bobcine))
         case "movie": teile.append(String(localized: "Film", bundle: .bobcineKit, locale: .bobcine))
         default: break
         }
         return teile.joined(separator: " · ")
     }
+
+    /// „S1: 1–3, 7 · 4 Folgen" — leer bei einem Wunsch für den ganzen Titel.
+    public var umfangZeile: String { umfang.isEmpty ? "" : zeile }
 
     /// Der Stand, nach dem sich die Farbe richtet: der gemeinsame, sonst
     /// „open", solange noch etwas offen ist, sonst „working".

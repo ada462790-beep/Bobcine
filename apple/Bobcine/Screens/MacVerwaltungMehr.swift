@@ -341,7 +341,7 @@ struct EinladenAbschnitt: View {
 
     /// „gilt bis 9. Dezember, 14:00 · 2 Bibliotheken · von Anna"
     private func zeile(_ e: OffeneEinladung) -> String {
-        let wann = e.expiresAt.formatted(Date.FormatStyle(date: .long, time: .shortened).locale(.bobcine))
+        let wann = Sprache.zeitpunkt(e.expiresAt)
         var teile = [String(localized: "gilt bis \(wann)", bundle: .bobcine, locale: .bobcine),
                      String(localized: "\(e.bibliotheken) Bibliotheken", bundle: .bobcine, locale: .bobcine)]
         if let von = e.von, !von.isEmpty { teile.append(String(localized: "von \(von)", bundle: .bobcine, locale: .bobcine)) }

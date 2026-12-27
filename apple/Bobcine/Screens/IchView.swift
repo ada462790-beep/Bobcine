@@ -131,7 +131,7 @@ struct IchView: View {
     private var verwaltung: some View {
         ZeilenKarte {
             KartenLink("Verwaltung", symbol: "server.rack",
-                       wert: String(localized: "Server und Updates", bundle: .bobcine, locale: .bobcine)) {
+                       wert: String(localized: "Status, Update, Protokoll", bundle: .bobcine, locale: .bobcine)) {
                 HandyVerwaltungView()
             }
         }
@@ -190,7 +190,6 @@ struct IchView: View {
 
 /// Bild, Name, Rolle und „Profil wechseln".
 private struct IchKopf: View {
-    @Environment(Session.self) private var session
     @Environment(\.dynamicTypeSize) private var schrift
     let account: Account
 
@@ -233,21 +232,8 @@ private struct IchKopf: View {
     }
 
     /// Etwas kleiner als die Knöpfe sonst: So passt er auch am kleinen
-    /// iPhone neben Name und Rolle. Die Fläche zum Tippen bleibt 44 hoch.
-    private var wechseln: some View {
-        Button { Task { await session.signOut() } } label: {
-            Text("Profil wechseln")
-                .font(.footnote.weight(.medium))
-                .foregroundStyle(Theme.label)
-                .padding(.horizontal, 14)
-                .frame(minHeight: 36)
-                .background(Capsule().fill(Theme.fill))
-                .frame(minHeight: 44)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .fixedSize()
-    }
+    /// iPhone neben Name und Rolle.
+    private var wechseln: some View { ProfilWechselKnopf() }
 }
 
 // MARK: - Bausteine

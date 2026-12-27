@@ -16,10 +16,8 @@ import BobcineKit
 // `Trickplay.kachel` in BobcineKit aus; hier werden die Blätter geladen und
 // die Kachel ausgeschnitten.
 //
-// Auf iPhone und iPad zeigt die Zeitleiste der eigenen Steuerung das Bild
-// über dem Finger (Screens/Player/Zeitleiste.swift). Am Mac lässt sich der
-// Steuerung von AVKit kein eigenes Bild unterschieben; dort legt Bobcine eine
-// eigene, schmale Leiste über das Bild — `VorschauLeiste`. Auf dem
+// Auf iPhone, iPad und Mac zeigt die Zeitleiste der eigenen Steuerung das Bild
+// über dem Finger oder Zeiger (Screens/Player/Zeitleiste.swift). Auf dem
 // Fernseher eine eigene Spulleiste für die Siri Remote (BobcineTV/TVSpulen.swift).
 
 /// Lädt die Blätter einer Datei und schneidet Kacheln daraus.
@@ -73,82 +71,4 @@ final class Vorschaubilder {
     }
 }
 
-#if !os(tvOS)
-/// Eine schmale Zeitleiste mit Vorschaubild über dem Finger (oder Zeiger).
-/// Loslassen springt an die Stelle. Nicht auf dem Fernseher: dort gibt es
-/// kein Ziehen, und die Leiste des Systems ist die gewohnte.
-struct VorschauLeiste: View {
-    let playback: Playback
-    let vorschau: Vorschaubilder
-    /// Wo gerade hingezogen wird, 0 bis 1 — nil, solange niemand zieht.
-    @State private var ziel: Double?
 
-    var body: some View {
-        TimelineView(.periodic(from: .now, by: 0.5)) { _ in
-            GeometryReader { geo in
-                let breite = max(1, geo.size.width)
-                let anteil = ziel ?? jetzt
-                ZStack(alignment: .bottomLeading) {
-                    Capsule().fill(Color.white.opacity(0.25)).frame(height: 5)
-                    Capsule().fill(Color.white).frame(width: breite * anteil, height: 5)
-                    if let ziel {
-                        vorschauBild(bei: ziel * playback.duration)
-                            .position(x: min(max(80, breite * ziel), breite - 80), y: -62)
-                    }
-                }
-                .frame(height: 28, alignment: .bottom)
-                .contentShape(Rectangle())
-                .gesture(
-                    DragGesture(minimumDistance: 0)
-                        .onChanged { wert in
-                            if ziel == nil { vorschau.vorladen(bei: jetzt * playback.duration) }
-                            ziel = min(1, max(0, wert.location.x / breite))
-                        }
-                        .onEnded { _ in
-                            if let ziel, playback.duration > 0 { playback.seek(to: ziel * playback.duration) }
-                            ziel = nil
-                        }
-                )
-            }
-            .frame(height: 28)
-        }
-        .accessibilityElement()
-        .accessibilityLabel("Spulen")
-        .accessibilityValue(Text(verbatim: "\(Playback.clock(playback.currentTime)) / \(Playback.clock(playback.duration))"))
-        .accessibilityAdjustableAction { richtung in
-            switch richtung {
-            case .increment: playback.skip(10)
-            case .decrement: playback.skip(-10)
-            @unknown default: break
-            }
-        }
-    }
-
-    private var jetzt: Double {
-        guard playback.duration > 0 else { return 0 }
-        return min(1, max(0, playback.currentTime / playback.duration))
-    }
-
-    private func vorschauBild(bei sekunden: Double) -> some View {
-        VStack(spacing: 4) {
-            Group {
-                if let bild = vorschau.bild(bei: sekunden) {
-                    Image(decorative: bild, scale: 1)
-                        .resizable()
-                        .aspectRatio(contentMode: .fit)
-                } else {
-                    Color.black.opacity(0.6)
-                }
-            }
-            .frame(width: 160, height: 90)
-            .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).strokeBorder(Color.white.opacity(0.6)))
-            Text(verbatim: Playback.clock(sekunden))
-                .font(.caption.monospacedDigit().weight(.semibold))
-                .foregroundStyle(.white)
-                .shadow(color: .black, radius: 2)
-        }
-        .allowsHitTesting(false)
-    }
-}
-#endif

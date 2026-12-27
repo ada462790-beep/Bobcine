@@ -4,12 +4,11 @@
 // Proprietär – siehe LICENSE.
 // SPDX-License-Identifier: LicenseRef-Bobcine-Proprietary
 
-#if os(iOS)
 import SwiftUI
 import AVKit
 import BobcineKit
 
-// Die eigene Steuerung des Players auf iPhone und iPad — Aufbau, Verhalten
+// Die eigene Steuerung des Players auf iPhone, iPad und Mac — Aufbau, Verhalten
 // und Texte wie im Browser (viewPlayer, showChrome in app.js):
 //
 // - oben: Schliessen, Titel (bei Folgen „S1 F3 · Name", darunter die
@@ -25,6 +24,9 @@ import BobcineKit
 // Ziehen der Zeitleiste und nicht mit VoiceOver. „Vorspann überspringen",
 // „Als Nächstes" und die Untertitel bleiben auch ohne Steuerung im Bild;
 // die Untertitel rücken hoch, solange die Steuerung da ist.
+//
+// Am Mac holt der Zeiger die Steuerung, ein Klick auch; Titel und Schliessen
+// hat dort das Fenster, die Lautstärke gilt nur für diesen Player.
 
 /// Wovon das Ausblenden abhängt — ändert sich etwas, beginnt es neu.
 struct AusblendeStand: Equatable {
@@ -84,6 +86,11 @@ extension PlayerView {
                 }
             }
         }
+        #if os(macOS)
+        .onContinuousHover { zustand in
+            if case .active(let ort) = zustand { zeigerBewegt(ort) }
+        }
+        #endif
         .animation(.easeInOut(duration: 0.25), value: showInfo)
         .animation(.easeInOut(duration: 0.2), value: playback.imVorspann)
     }
@@ -93,6 +100,9 @@ extension PlayerView {
         GeometryReader { geo in
             Color.clear
                 .contentShape(Rectangle())
+                #if os(macOS)
+                .onTapGesture { klick() }
+                #else
                 .onTapGesture(count: 2) { ort in
                     doppeltipp(bei: ort.x, breite: geo.size.width)
                 }
@@ -102,6 +112,7 @@ extension PlayerView {
                 .gesture(MagnifyGesture().onEnded { wert in
                     withAnimation(.easeInOut(duration: 0.25)) { fuellen = wert.magnification > 1 }
                 })
+                #endif
         }
         .ignoresSafeArea()
         .accessibilityHidden(true)
@@ -152,16 +163,20 @@ extension PlayerView {
 
     private func obereLeiste(_ playback: Playback) -> some View {
         HStack(spacing: 10) {
+            #if os(macOS)
+            if playback.isTranscoding { umgewandelt }
+            #else
             symbol("xmark", hilfe: String(localized: "Player schliessen", bundle: .bobcine, locale: .bobcine),
                    aktiv: false) { close() }
                 .accessibilityIdentifier("player-schliessen")
             titelBlock(playback)
+            #endif
             Spacer(minLength: 4)
             ZusammenKnopf(playback: playback)
             #if canImport(GoogleCast)
             castSymbol(playback)
             #endif
-            RoutenKnopf()
+            routenKnopf
                 .frame(width: 40, height: 40)
                 .background(Circle().fill(.black.opacity(0.45)))
             if bildImBild.moeglich || bildImBild.aktiv {
@@ -171,6 +186,21 @@ extension PlayerView {
         }
         .padding(.horizontal, 16)
         .padding(.top, 8)
+    }
+
+    private var routenKnopf: RoutenKnopf {
+        #if os(macOS)
+        RoutenKnopf(player: playback?.player)
+        #else
+        RoutenKnopf()
+        #endif
+    }
+
+    private var umgewandelt: some View {
+        Text("wird umgewandelt")
+            .font(.caption.weight(.medium))
+            .foregroundStyle(Theme.accent)
+            .lineLimit(1)
     }
 
     private var bildImBildSymbol: String { bildImBild.aktiv ? "pip.exit" : "pip.enter" }
@@ -186,18 +216,13 @@ extension PlayerView {
                     .foregroundStyle(.white.opacity(0.72))
                     .lineLimit(1)
             }
-            if playback.isTranscoding {
-                Text("wird umgewandelt")
-                    .font(.caption.weight(.medium))
-                    .foregroundStyle(Theme.accent)
-                    .lineLimit(1)
-            }
+            if playback.isTranscoding { umgewandelt }
         }
         .accessibilityElement(children: .combine)
     }
 
     /// „S1 F3 · Name" bei Folgen, sonst der Titel.
-    private func titelZeile(_ playback: Playback) -> String {
+    func titelZeile(_ playback: Playback) -> String {
         let laufend = playback.item ?? item
         if laufend.kind == "episode", let kurz = laufend.folgenKurz {
             return kurz + " · " + laufend.title
@@ -206,7 +231,7 @@ extension PlayerView {
     }
 
     /// Bei Folgen die Serie, bei einem Film in Teilen „Teil 2 von 3".
-    private func unterZeile(_ playback: Playback) -> String? {
+    func unterZeile(_ playback: Playback) -> String? {
         let laufend = playback.item ?? item
         if laufend.kind == "episode", let serie = laufend.seriesTitle, !serie.isEmpty {
             return serie
@@ -297,6 +322,25 @@ extension PlayerView {
         .padding(.bottom, 6)
     }
 
+    #if os(macOS)
+    /// Links unten: stumm und lauter oder leiser — für diesen Player.
+    private var lautstaerke: some View {
+        HStack(spacing: 8) {
+            symbol(laut == 0 ? "speaker.slash.fill" : "speaker.wave.2.fill",
+                   hilfe: laut == 0 ? String(localized: "Ton an", bundle: .bobcine, locale: .bobcine)
+                                    : String(localized: "Stumm", bundle: .bobcine, locale: .bobcine),
+                   aktiv: false) {
+                if laut == 0 { laut = lautVorher } else { lautVorher = laut; laut = 0 }
+            }
+            Slider(value: $laut, in: 0...1)
+                .controlSize(.small)
+                .tint(.white)
+                .frame(width: 110)
+                .accessibilityLabel(Text("Lautstärke"))
+        }
+        .onChange(of: laut) { _, neu in playback?.player?.volume = neu }
+    }
+    #else
     /// Im Querformat links unten: Lautsprecher und der Regler des Systems.
     private var lautstaerke: some View {
         HStack(spacing: 8) {
@@ -309,6 +353,7 @@ extension PlayerView {
                 .accessibilityLabel(Text("Lautstärke"))
         }
     }
+    #endif
 
     private func zeiten(_ playback: Playback) -> some View {
         let jetzt = ziel ?? takt.stelle
@@ -320,7 +365,7 @@ extension PlayerView {
                 Text(verbatim: "−" + Playback.clock(rest))
             }
         }
-        .font(.footnote.monospacedDigit().weight(.medium))
+        .font(.zeile(.footnote, .medium).monospacedDigit())
         .foregroundStyle(.white.opacity(0.85))
         .accessibilityHidden(true)
     }
@@ -584,6 +629,26 @@ extension PlayerView {
 
     // MARK: - Verhalten
 
+    #if os(macOS)
+    /// Der Zeiger bewegt sich: Steuerung zeigen und stehen lassen. Höchstens
+    /// zweimal in der Sekunde — jede Bewegung einzeln wäre Arbeit für nichts.
+    private func zeigerBewegt(_ ort: CGPoint) {
+        guard ort != zeigerOrt else { return }
+        zeigerOrt = ort
+        let jetzt = Date()
+        guard jetzt.timeIntervalSince(zeigerZeit) > 0.5 else { return }
+        zeigerZeit = jetzt
+        klick(nurZeigen: true)
+    }
+
+    /// Ein Klick ins Bild: ein offenes Feld schliessen, sonst die Steuerung holen.
+    private func klick(nurZeigen: Bool = false) {
+        if !nurZeigen, feld != nil { feldZu(); return }
+        if !showInfo { withAnimation(.easeOut(duration: 0.15)) { showInfo = true } }
+        beruehrt += 1
+    }
+    #endif
+
     func steuerungUmschalten() {
         if feld != nil {
             feldZu()
@@ -640,6 +705,10 @@ extension PlayerView {
         try? await Task.sleep(for: .milliseconds(ausblendenNach))
         if Task.isCancelled { return }
         withAnimation(.easeOut(duration: 0.35)) { showInfo = false }
+        #if os(macOS)
+        // Auch der Zeiger verschwindet, bis er sich wieder bewegt.
+        NSCursor.setHiddenUntilMouseMoves(true)
+        #endif
     }
 
     /// Wie lange die Steuerung ohne Berührung stehen bleibt: 3,5 s. Im
@@ -667,6 +736,9 @@ extension PlayerView {
         takt.binde(player)
         jetztLaeuft.binde(player)
         guard let player, let playback else { return }
+        #if os(macOS)
+        player.volume = laut
+        #endif
         player.defaultRate = tempo
         if player.rate != 0, player.rate != tempo { player.rate = tempo }
         jetztLaeuft.befehleAn(playback)
@@ -686,4 +758,3 @@ extension PlayerView {
         bildImBild.abbauen()
     }
 }
-#endif

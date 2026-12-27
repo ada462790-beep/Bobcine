@@ -26,6 +26,8 @@ struct HandyVerwaltungView: View {
     @State private var zustand: Zustand = .laedt
     @State private var uebersicht: Uebersicht?
     @State private var bibliotheken: [Library] = []
+    /// Wie viele Titel noch offen oder in Arbeit sind.
+    @State private var offeneWuensche: Int?
     @State private var pruefungFehler: String?
     @State private var startet = false
 
@@ -59,15 +61,18 @@ struct HandyVerwaltungView: View {
             if session.isOwner { HandyUpdateAbschnitt() }
             mediathekTeil
             Section {
+                NavigationLink { HandyWuenscheView() } label: {
+                    LabeledContent {
+                        if let offeneWuensche { Text("\(offeneWuensche) offen") }
+                    } label: {
+                        Label("Wünsche der Familie", systemImage: "plus.circle")
+                    }
+                }
                 NavigationLink { HandyProtokollView() } label: {
                     Label("Protokoll", systemImage: "list.bullet.rectangle")
                 }
-                NavigationLink { HandyWuenscheView() } label: {
-                    Label("Wünsche der Familie", systemImage: "plus.circle")
-                }
             } footer: {
-                Label("Alles Weitere am Computer: Konten, Rechte, Bibliotheken und Sicherungen findest du im Browser oder in der Mac-App.",
-                      systemImage: "desktopcomputer")
+                Text("Alles Weitere am Computer: im Browser unter „Verwaltung“.")
                     .padding(.top, 8)
             }
         }
@@ -95,13 +100,18 @@ struct HandyVerwaltungView: View {
             }
         } header: {
             Text("Zustand")
-        } footer: {
-            Text("Wer was schaut, zeigt Bobcine auch hier nicht.")
         }
     }
 
     private var mediathekTeil: some View {
         Section {
+            ForEach(bibliotheken) { b in
+                LabeledContent {
+                    Text("\(b.count) Titel")
+                } label: {
+                    Text(verbatim: b.name)
+                }
+            }
             LabeledContent("Letzte Prüfung") {
                 Text(verbatim: KleineVerwaltung.letztePruefung(bibliotheken).map(Self.wann)
                      ?? String(localized: "noch nie", bundle: .bobcine, locale: .bobcine))
@@ -132,8 +142,6 @@ struct HandyVerwaltungView: View {
             }
         } header: {
             Text("Mediathek")
-        } footer: {
-            Text("Sieht nach, ob Filme oder Folgen dazugekommen oder weg sind.")
         }
     }
 
@@ -179,6 +187,10 @@ struct HandyVerwaltungView: View {
             uebersicht = try await session.verwaltet { try await session.client.adminOverview() }
             bibliotheken = try await session.verwaltet { try await session.client.adminLibraries() }
             zustand = .da
+            // Beiwerk: Ohne die Zahl steht die Zeile eben ohne sie da.
+            if let alle = try? await session.verwaltet({ try await session.client.adminWuensche() }) {
+                offeneWuensche = Wunschgruppen.gruppieren(alle).filter(\.offen).count
+            }
         } catch {
             if let neu = Self.zustand(fuer: error) { zustand = neu }
         }
@@ -222,7 +234,7 @@ struct HandyVerwaltungView: View {
     // MARK: - Texte
 
     static func wann(_ d: Date) -> String {
-        d.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened).locale(.bobcine))
+        Sprache.zeitpunkt(d)
     }
 
     /// „3 Tagen", „5 Stunden" — die zwei grössten Einheiten genügen.
@@ -269,7 +281,7 @@ private struct HandyUpdateAbschnitt: View {
                 Label(fehler, systemImage: "exclamationmark.triangle").font(.footnote).foregroundStyle(Theme.warn)
             }
         } header: {
-            Text("Aktualisieren")
+            Text("Update")
         }
         .task { await laden() }
     }
@@ -287,14 +299,14 @@ private struct HandyUpdateAbschnitt: View {
                 aktualisierenKnopf
             }
         } else {
-            LabeledContent("Zuletzt nachgesehen") {
+            LabeledContent("Zuletzt gesucht (Update)") {
                 Text(verbatim: u.geprueft.map(HandyVerwaltungView.wann)
                      ?? String(localized: "noch nie", bundle: .bobcine, locale: .bobcine))
             }
             // Der Server schickt hier seinen rohen Fehlertext (Netzwerk,
             // GitHub): Der steht im Protokoll; hier genügt, was los ist.
             if let text = u.fehler, !text.isEmpty {
-                Text("Die Suche nach Updates hat zuletzt nicht geklappt. Hat der Server Internet?")
+                Text("Die Suche nach Updates hat nicht geklappt. Versuch es später noch einmal.")
                     .font(.footnote).foregroundStyle(Theme.warn)
             }
             Button { Task { await nachsehen() } } label: {
@@ -318,11 +330,10 @@ private struct HandyUpdateAbschnitt: View {
             }
         }
         .disabled(arbeitet)
-        .confirmationDialog("Jetzt aktualisieren?", isPresented: $frage, titleVisibility: .visible) {
+        .confirmationDialog("Bobcine wird aktualisiert und ist kurz nicht erreichbar.", isPresented: $frage,
+                            titleVisibility: .visible) {
             Button("Jetzt aktualisieren") { Task { await aktualisieren(trotzdem: false) } }
             Button("Abbrechen", role: .cancel) {}
-        } message: {
-            Text("Der Server startet dabei neu und ist kurz nicht erreichbar.")
         }
         .confirmationDialog("Es laufen Wiedergaben", isPresented: $trotzdemFrage, titleVisibility: .visible) {
             Button("Trotzdem aktualisieren", role: .destructive) { Task { await aktualisieren(trotzdem: true) } }
@@ -336,13 +347,12 @@ private struct HandyUpdateAbschnitt: View {
         HStack(alignment: .top, spacing: 14) {
             ProgressView()
             VStack(alignment: .leading, spacing: 4) {
-                Text("Wird aktualisiert")
+                // Dieselben Sätze wie auf Android.
                 if dauertLange {
-                    Text("Das dauert länger als üblich. Sieh am Computer nach, ob der Server noch läuft.")
-                        .font(.footnote).foregroundStyle(Theme.warn)
+                    Text("Der Server meldet sich nicht mit der neuen Fassung. Schau am Computer nach, ob er läuft.")
+                        .foregroundStyle(Theme.warn)
                 } else {
-                    Text("Der Server startet neu. Diese Seite meldet sich, sobald er wieder da ist.")
-                        .font(.footnote).foregroundStyle(Theme.label2)
+                    Text("Das Update läuft. Der Server startet dabei neu und ist kurz nicht erreichbar.")
                 }
             }
         }
@@ -414,7 +424,7 @@ private struct HandyUpdateAbschnitt: View {
             if Task.isCancelled { return }
             if let v = (try? await session.client.hello())?.version, !v.isEmpty {
                 if v != von {
-                    erfolg = String(localized: "Bobcine läuft wieder — jetzt mit \(v)", bundle: .bobcine, locale: .bobcine)
+                    erfolg = String(localized: "Bobcine \(v) läuft.", bundle: .bobcine, locale: .bobcine)
                     wartetSeit = nil
                     await laden()
                     return
@@ -423,7 +433,7 @@ private struct HandyUpdateAbschnitt: View {
                     stand = u
                     // Was der Aktualisierer meldet, ist schon ein Satz; die
                     // Notiz des Servers dagegen ist roher Text.
-                    fehler = u.aktualisiererFehler != nil ? grund : Self.klartext(grund)
+                    fehler = u.aktualisiererFehler != nil ? grund : Self.klartext
                     return
                 }
             }
@@ -434,13 +444,11 @@ private struct HandyUpdateAbschnitt: View {
 
 extension HandyUpdateAbschnitt {
     /// Warum das Update scheiterte, in Worten. Der Server notiert rohen Text
-    /// („für darwin/amd64 gibt es in v9.9.9 kein Paket") — der gehört in
-    /// die Verwaltung am Computer, nicht aufs Handy.
-    static func klartext(_ roh: String) -> String {
-        if roh.localizedCaseInsensitiveContains("kein Paket") { // sprache: fest
-            return String(localized: "Für diesen Server gibt es die neue Fassung noch nicht. Bobcine läuft weiter wie bisher.", bundle: .bobcine, locale: .bobcine)
-        }
-        return String(localized: "Das Update hat nicht geklappt. Bobcine läuft weiter wie bisher. Was genau schiefging, steht am Computer in der Verwaltung.", bundle: .bobcine, locale: .bobcine)
+    /// („für darwin/amd64 gibt es in v9.9.9 kein Paket") — der gehört
+    /// ins Protokoll. Derselbe Satz wie auf Android.
+    static var klartext: String {
+        String(localized: "Das Update hat nicht geklappt. Bobcine läuft mit der bisherigen Fassung weiter.", bundle: .bobcine, locale: .bobcine)
+            + "\n" + String(localized: "Einzelheiten stehen unten im Protokoll.", bundle: .bobcine, locale: .bobcine)
     }
 }
 

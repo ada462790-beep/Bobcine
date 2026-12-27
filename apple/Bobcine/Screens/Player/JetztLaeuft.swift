@@ -4,8 +4,13 @@
 // Proprietär – siehe LICENSE.
 // SPDX-License-Identifier: LicenseRef-Bobcine-Proprietary
 
-#if os(iOS)
+#if canImport(UIKit)
 import UIKit
+private typealias SystemBild = UIImage
+#else
+import AppKit
+private typealias SystemBild = NSImage
+#endif
 import AVFoundation
 import MediaPlayer
 import BobcineKit
@@ -110,7 +115,7 @@ final class JetztLaeuft {
         let fuer = titel
         guard let adresse,
               let antwort = try? await Vertrauen.sitzung.data(from: adresse),
-              let geladen = UIImage(data: antwort.0),
+              let geladen = SystemBild(data: antwort.0),
               // Inzwischen läuft schon die nächste Folge: deren Bild kommt selbst.
               titel == fuer else { return }
         bild = Self.kunstwerk(geladen)
@@ -119,7 +124,7 @@ final class JetztLaeuft {
 
     /// Ausserhalb des Haupt-Akteurs: das System fragt das Bild auf einem
     /// beliebigen Thread ab.
-    private nonisolated static func kunstwerk(_ bild: UIImage) -> MPMediaItemArtwork {
+    private nonisolated static func kunstwerk(_ bild: SystemBild) -> MPMediaItemArtwork {
         MPMediaItemArtwork(boundsSize: bild.size) { _ in bild }
     }
 
@@ -137,6 +142,10 @@ final class JetztLaeuft {
         if stelle.isFinite, stelle >= 0 { info[MPNowPlayingInfoPropertyElapsedPlaybackTime] = stelle }
         if let bild { info[MPMediaItemPropertyArtwork] = bild }
         MPNowPlayingInfoCenter.default().nowPlayingInfo = info
+        #if os(macOS)
+        // Der Mac liest den Zustand nicht aus dem Tempo.
+        MPNowPlayingInfoCenter.default().playbackState = player.rate == 0 ? .paused : .playing
+        #endif
     }
 
     /// Player zu: Befehle abmelden, Anzeige leeren.
@@ -146,6 +155,9 @@ final class JetztLaeuft {
         for (befehl, ziel) in ziele { befehl.removeTarget(ziel) }
         ziele = []
         MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
+        #if os(macOS)
+        MPNowPlayingInfoCenter.default().playbackState = .stopped
+        #endif
     }
 
     private func beobachterEntfernen() {
@@ -157,4 +169,3 @@ final class JetztLaeuft {
         zeitBeobachter = nil
     }
 }
-#endif

@@ -57,6 +57,13 @@ public enum Weiterschauen {
         return teile.joined(separator: " · ")
     }
 
+    /// Die untere Zeile ohne den Namen der Folge: „S1 F2 · Weiter bei 0:12" —
+    /// für Karten, auf denen die ganze nicht in eine Zeile passt.
+    public static func untenKurz(_ item: Item) -> String {
+        guard item.kind == "episode", let kurz = item.folgenKurz else { return unten(item) }
+        return [kurz, weiterText(item)].compactMap { $0 }.joined(separator: " · ")
+    }
+
     /// Wohin das Info-Symbol führt: bei einer Folge zur Serie.
     public static func titelseite(_ item: Item) -> String {
         if item.kind == "episode", let serie = item.seriesId, !serie.isEmpty { return serie }

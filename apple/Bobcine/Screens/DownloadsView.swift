@@ -313,12 +313,13 @@ struct StaffelDownloadKnopf: View {
         .buttonStyle(QuietButtonStyle())
         .disabled(fragt || alleDa)
         .opacity(gesperrt ? 0.45 : 1)
-        .confirmationDialog("Staffel herunterladen?", isPresented: Binding(
-            get: { plan != nil }, set: { if !$0 { plan = nil } }), titleVisibility: .visible, presenting: plan) { p in
-            Button("Herunterladen") { Task { await laden(p) } }
-            Button("Abbrechen", role: .cancel) {}
-        } message: { p in
-            Text(verbatim: umfang(p))
+        .sheet(isPresented: Binding(get: { plan != nil }, set: { if !$0 { plan = nil } })) {
+            if let plan {
+                StaffelWahl(plan: plan) { wahl, dringend in
+                    self.plan = nil
+                    Task { await laden(plan, wahl: wahl, dringend: dringend) }
+                }
+            }
         }
         .alert("Download", isPresented: Binding(
             get: { meldung != nil }, set: { if !$0 { meldung = nil } })) {
@@ -326,12 +327,6 @@ struct StaffelDownloadKnopf: View {
         } message: {
             Text(meldung ?? "")
         }
-    }
-
-    private func umfang(_ p: StaffelDownload) -> String {
-        let zahl = String(localized: "\(p.folgen.count) Folgen, \(Downloads.groesseText(p.groesse))", bundle: .bobcine, locale: .bobcine)
-        guard let frei = Downloads.freierPlatz() else { return zahl }
-        return zahl + "\n" + String(localized: "Frei auf diesem Gerät: \(Downloads.groesseText(frei))", bundle: .bobcine, locale: .bobcine)
     }
 
     private func nachsehen() async {
@@ -355,10 +350,10 @@ struct StaffelDownloadKnopf: View {
         }
     }
 
-    private func laden(_ p: StaffelDownload) async {
+    private func laden(_ p: StaffelDownload, wahl: String, dringend: Bool) async {
         guard let k = session.downloadKonto else { return }
         for f in p.folgen {
-            let ok = await Downloads.shared.bestellen(item: f.item, datei: f.datei, stufe: f.stufe, dringend: true,
+            let ok = await Downloads.shared.bestellen(item: f.item, datei: f.datei, stufe: p.stufe(f, wahl), dringend: dringend,
                                                       client: session.client, serverId: k.serverId, accountId: k.accountId)
             // Kein Platz mehr oder schon von jemand anderem: sagen und aufhören.
             if !ok, let text = Downloads.shared.meldung {
@@ -367,6 +362,95 @@ struct StaffelDownloadKnopf: View {
                 return
             }
         }
+    }
+}
+
+/// Die Frage vor einer ganzen Staffel: wie viele Folgen, wie gross, wie viel
+/// Platz da ist, und in welcher Qualität — wie auf Android und in der
+/// Windows-App.
+private struct StaffelWahl: View {
+    let plan: StaffelDownload
+    let los: (String, Bool) -> Void
+    @Environment(\.dismiss) private var schliessen
+    @State private var wahl = DownloadStufe.original
+    @State private var dringend = true
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(verbatim: umfang).fontWeight(.medium)
+                        if let frei = Downloads.freierPlatz() {
+                            Text("Frei auf diesem Gerät: \(Downloads.groesseText(frei))")
+                                .font(.subheadline).foregroundStyle(Theme.label2)
+                        }
+                    }
+                    .accessibilityElement(children: .combine)
+                }
+                Section("Qualität") {
+                    Picker("Qualität", selection: $wahl) {
+                        ForEach(plan.qualitaeten, id: \.self) { q in
+                            VStack(alignment: .leading) {
+                                if q == DownloadStufe.original { Text("Original") } else { Text(verbatim: q) }
+                                Text("etwa \(Downloads.groesseText(plan.groesse(q)))")
+                                    .font(.caption).foregroundStyle(.secondary)
+                            }
+                            .tag(q)
+                        }
+                    }
+                    .pickerStyle(.inline)
+                    .labelsHidden()
+                }
+                if plan.umwandeln(wahl) { WannWahl(dringend: $dringend) }
+            }
+            .formStyle(.grouped)
+            .navigationTitle(Text("Staffel herunterladen"))
+            // Gross: Zwischen den zwei Knöpfen blieb „Staffel herunter…".
+            .grosserTitel()
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Abbrechen") { schliessen() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Herunterladen") { los(wahl, dringend) }
+                }
+            }
+        }
+        .presentationDetents([.medium, .large])
+        #if os(macOS)
+        .frame(minWidth: 420, minHeight: 380)
+        #endif
+    }
+
+    /// „3 Folgen · etwa 4.2 GB"
+    private var umfang: String {
+        String(localized: "\(plan.folgen.count) Folgen", bundle: .bobcine, locale: .bobcine) + " · "
+            + String(localized: "etwa \(Downloads.groesseText(plan.groesse(wahl)))", bundle: .bobcine, locale: .bobcine)
+    }
+}
+
+/// „Wann?" — sofort vorbereiten oder nachts.
+private struct WannWahl: View {
+    @Binding var dringend: Bool
+
+    var body: some View {
+        Section {
+            Picker("Wann?", selection: $dringend) {
+                Text("Dringend").tag(true)
+                Text("Hat Zeit").tag(false)
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+        } header: {
+            Text("Wann?")
+        } footer: { Group {
+            if dringend {
+                Text("Sofort vorbereiten")
+            } else {
+                Text("Nachts vorbereiten, wenn der Server sonst nichts zu tun hat")
+            }
+        }.fussnote() }
     }
 }
 
@@ -389,7 +473,7 @@ struct DownloadsView: View {
         Group {
             if eintraege.isEmpty {
                 ContentUnavailableView("Noch nichts geladen", systemImage: "arrow.down.circle",
-                    description: Text("Auf der Titelseite eines Films oder neben einer Folge tippst du auf „Download“. Danach läuft der Titel auch ohne Netz."))
+                    description: Text("Auf der Seite eines Films oder einer Folge steht „Download“."))
                     .frame(maxWidth: 440)
             } else {
                 liste
@@ -418,46 +502,58 @@ struct DownloadsView: View {
     }
 
     private var liste: some View {
-        List {
-            let gescheitert = eintraege.filter { $0.zustand == .fehler }
-            if !gescheitert.isEmpty {
-                Section("Hat nicht geklappt") {
-                    ForEach(gescheitert) { e in zeile(e) }
-                        .onDelete { stellen in loeschen(stellen, aus: gescheitert) }
+        KartenListe {
+            Section {
+                teil(eintraege.filter { $0.zustand == .fehler })
+            } header: {
+                // Zuoberst, über allem: wie viel es ist und was noch Platz hat.
+                VStack(alignment: .leading, spacing: 16) {
+                    Text(verbatim: DownloadKatalog.summe(eintraege, frei: Downloads.freierPlatz()))
+                        .font(.zeile(.subheadline, .medium))
+                        .foregroundStyle(Theme.label)
+                        .textCase(nil)
+                    if eintraege.contains(where: { $0.zustand == .fehler }) { Text("Hat nicht geklappt") }
                 }
+                .padding(.bottom, 4)
             }
             let laufend = eintraege.filter { $0.zustand != .fertig && $0.zustand != .fehler }
             if !laufend.isEmpty {
-                Section("Wird geladen") {
-                    ForEach(laufend) { e in zeile(e) }
-                        .onDelete { stellen in loeschen(stellen, aus: laufend) }
-                }
+                Section("Wird geladen") { teil(laufend) }
             }
             let fertig = eintraege.filter { $0.zustand == .fertig }
             if !fertig.isEmpty {
-                Section("Auf diesem Gerät") {
-                    ForEach(fertig) { e in zeile(e) }
-                        .onDelete { stellen in loeschen(stellen, aus: fertig) }
-                }
-            }
-            Section {
-                LabeledContent("Belegt", value: Downloads.groesseText(DownloadKatalog(eintraege: eintraege).belegt))
-                if DownloadKatalog(eintraege: eintraege).nochNoetig > 0 {
-                    LabeledContent("Kommt noch dazu", value: Downloads.groesseText(DownloadKatalog(eintraege: eintraege).nochNoetig))
-                }
-                if let frei = Downloads.freierPlatz() {
-                    LabeledContent("Frei auf diesem Gerät", value: Downloads.groesseText(frei))
-                }
-            } footer: {
-                Text("Geladene Titel spielen auch ohne Netz. Wo du stehen bleibst, geht an den Server, sobald er wieder erreichbar ist.")
+                Section {
+                    teil(fertig)
+                } header: {
+                    Text("Auf diesem Gerät")
+                } footer: { Group {
+                    Text("Geladene Titel spielen auch ohne Netz. Wo du stehen bleibst, geht an den Server, sobald er wieder erreichbar ist.")
+                }.fussnote() }
             }
         }
     }
 
-    private func zeile(_ e: DownloadEintrag) -> some View {
-        DownloadZeile(eintrag: e, unterzeile: unterzeile(e),
+    /// Filme als Zeile, eine Serie als Block: „Dark · 3 Folgen" und darunter
+    /// ihre Folgen, die erste zuerst — wie in der Windows-App.
+    @ViewBuilder
+    private func teil(_ liste: [DownloadEintrag]) -> some View {
+        ForEach(DownloadKatalog.gruppen(liste)) { g in
+            if g.serie != nil {
+                SerienKopf(gruppe: g)
+                ForEach(g.eintraege) { e in zeile(e, inSerie: true) }
+            } else {
+                ForEach(g.eintraege) { e in zeile(e) }
+            }
+        }
+    }
+
+    private func zeile(_ e: DownloadEintrag, inSerie: Bool = false) -> some View {
+        DownloadZeile(eintrag: e, unterzeile: unterzeile(e), inSerie: inSerie,
                       tippen: { tippen(e) },
                       loeschen: { downloads.loeschen(e.fileId, client: session.client) })
+            .swipeActions(edge: .trailing) {
+                Button("Löschen", role: .destructive) { downloads.loeschen(e.fileId, client: session.client) }
+            }
     }
 
     /// Fertig: abspielen. Gescheitert: noch einmal versuchen.
@@ -491,22 +587,57 @@ struct DownloadsView: View {
         return teile.joined(separator: " · ")
     }
 
-    private func loeschen(_ stellen: IndexSet, aus liste: [DownloadEintrag]) {
-        for i in stellen where liste.indices.contains(i) {
-            downloads.loeschen(liste[i].fileId, client: session.client)
+}
+
+/// Über den geladenen Folgen einer Serie: Poster und „Dark · 3 Folgen".
+private struct SerienKopf: View {
+    let gruppe: DownloadGruppe
+
+    var body: some View {
+        HStack(spacing: 14) {
+            if let erste = gruppe.eintraege.first { DownloadPoster(eintrag: erste) }
+            Text(verbatim: gruppe.ueberschrift).font(.zeile(.callout, .medium)).lineLimit(2)
+            Spacer(minLength: 0)
         }
+        .padding(.vertical, 4)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
+    }
+}
+
+/// Das Poster eines Downloads — vom Gerät, wenn es dort liegt, auch ohne
+/// Server. Bei einer Folge das der Serie.
+private struct DownloadPoster: View {
+    @Environment(Session.self) private var session
+    let eintrag: DownloadEintrag
+    @State private var poster: URL?
+
+    var body: some View {
+        Artwork(url: poster, title: "", corner: 6)
+            .frame(width: 48, height: 72)
+            .task(id: eintrag.fileId) {
+                await Downloads.shared.posterSichern(eintrag, client: session.client)
+                let lokal = Downloads.posterDatei(eintrag.fileId)
+                if FileManager.default.fileExists(atPath: lokal.path) { poster = lokal; return }
+                let item = eintrag.item
+                if let pfad = Weiterschauen.serienPoster(item) {
+                    poster = await session.client.pfadBildURL(pfad, breite: Bildbreite.stufe(180))
+                } else {
+                    poster = await session.client.artworkURL(for: item, breite: Bildbreite.stufe(180))
+                }
+            }
     }
 }
 
 /// Ein Download: Poster, Titel, Grösse oder Stand — ein Tipp spielt ihn ab,
 /// rechts lässt er sich löschen oder abbrechen.
 private struct DownloadZeile: View {
-    @Environment(Session.self) private var session
     let eintrag: DownloadEintrag
     let unterzeile: String
+    /// Unter „Dark · 3 Folgen": ohne Poster und ohne den Namen der Serie.
+    var inSerie = false
     let tippen: () -> Void
     let loeschen: () -> Void
-    @State private var poster: URL?
     @State private var frage = false
 
     private var fertig: Bool { eintrag.zustand == .fertig }
@@ -538,40 +669,32 @@ private struct DownloadZeile: View {
         } message: {
             Text(verbatim: eintrag.anzeige)
         }
-        .task(id: eintrag.fileId) {
-            // Vom Gerät, wenn es dort liegt — auch ohne Server.
-            await Downloads.shared.posterSichern(eintrag, client: session.client)
-            let lokal = Downloads.posterDatei(eintrag.fileId)
-            if FileManager.default.fileExists(atPath: lokal.path) { poster = lokal; return }
-            let item = eintrag.item
-            if let pfad = Weiterschauen.serienPoster(item) {
-                poster = await session.client.pfadBildURL(pfad, breite: Bildbreite.stufe(180))
-            } else {
-                poster = await session.client.artworkURL(for: item, breite: Bildbreite.stufe(180))
-            }
+    }
+
+    @ViewBuilder
+    private func symbol(vorne: Color, grund: Color) -> some View {
+        if fertig || gescheitert {
+            Image(systemName: fertig ? "play.fill" : "arrow.clockwise").font(.footnote.weight(.semibold))
+                .foregroundStyle(vorne)
+                .frame(width: 30, height: 30)
+                .background(Circle().fill(grund))
         }
     }
 
     private var inhalt: some View {
         HStack(spacing: 14) {
-            Artwork(url: poster, title: "", corner: 6)
-                .frame(width: 48, height: 72)
-                .overlay {
-                    if fertig || gescheitert {
-                        Image(systemName: fertig ? "play.fill" : "arrow.clockwise").font(.footnote.weight(.semibold))
-                            .foregroundStyle(.white)
-                            .frame(width: 28, height: 28)
-                            .background(Circle().fill(.black.opacity(0.55)))
-                    }
-                }
+            if inSerie {
+                // In der Spalte der Poster: So stehen alle Titel an einer Kante.
+                symbol(vorne: Theme.label, grund: Theme.fill)
+                    .frame(width: 48, height: 44)
+            } else {
+                DownloadPoster(eintrag: eintrag)
+                    .overlay { symbol(vorne: .white, grund: .black.opacity(0.55)) }
+            }
             VStack(alignment: .leading, spacing: 4) {
-                if let serie = eintrag.item.seriesTitle, eintrag.item.kind == "episode" {
-                    Text(verbatim: serie).font(.callout.weight(.medium)).lineLimit(1)
-                    Text(verbatim: eintrag.anzeige).font(.subheadline).foregroundStyle(Theme.label2).lineLimit(1)
-                } else {
-                    Text(verbatim: eintrag.anzeige).font(.callout.weight(.medium)).lineLimit(2)
-                }
-                Text(verbatim: unterzeile).font(.caption).foregroundStyle(Theme.label2)
+                Text(verbatim: eintrag.anzeige)
+                    .font(.zeile(.callout, inSerie ? .regular : .medium)).lineLimit(2)
+                Text(verbatim: unterzeile).font(.zeile(.caption)).foregroundStyle(Theme.label2)
                 if !fertig, eintrag.zustand != .fehler {
                     ProgressView(value: eintrag.anteil)
                 }
@@ -615,33 +738,17 @@ struct QualitaetsWahl: View {
                     .labelsHidden()
                 } header: {
                     Text("Qualität")
-                } footer: {
+                } footer: { Group {
                     if gewaehlt?.istUmgepackt == true {
                         Text("Der Server bereitet die Datei zuerst für dieses Gerät vor. Die Auflösung bleibt, wie sie ist.")
                     } else if !datei.originalSpielbar {
                         Text("Die Originaldatei (\(datei.format)) spielt dieses Gerät nicht ohne Server. Darum wandelt der Server sie vorher um.")
                     }
-                }
-                if gewaehlt?.istOriginal == false {
-                    Section {
-                        Picker("Wann?", selection: $dringend) {
-                            Text("Dringend").tag(true)
-                            Text("Hat Zeit").tag(false)
-                        }
-                        .pickerStyle(.segmented)
-                    } header: {
-                        Text("Wann?")
-                    } footer: {
-                        if dringend {
-                            Text("Sofort vorbereiten")
-                        } else {
-                            Text("Nachts vorbereiten, wenn der Server sonst nichts zu tun hat")
-                        }
-                    }
-                }
+                }.fussnote() }
+                if gewaehlt?.istOriginal == false { WannWahl(dringend: $dringend) }
             }
             .formStyle(.grouped)
-            .navigationTitle(Text("Herunterladen"))
+            .navigationTitle(Text("Download"))
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif

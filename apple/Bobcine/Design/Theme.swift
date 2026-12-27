@@ -347,8 +347,13 @@ public struct Artwork: View {
     /// Statt des Titels, wo der schon daneben steht: ein blasses Zeichen,
     /// damit ein Titel ohne Bild nicht als leeres Feld dasteht.
     var symbol: String?
+    /// Der Titel steht unten statt in der Mitte — wo dort der Kreis zum
+    /// Abspielen sitzt („Br▶g Bad").
+    var titelUnten = false
 
-    public init(url: URL?, title: String, corner: CGFloat = Theme.corner, symbol: String? = nil) {
+    public init(url: URL?, title: String, corner: CGFloat = Theme.corner, symbol: String? = nil,
+                titelUnten: Bool = false) {
+        self.titelUnten = titelUnten
         self.url = url
         self.title = title
         self.corner = corner
@@ -373,14 +378,14 @@ public struct Artwork: View {
     private var placeholder: some View {
         LinearGradient(colors: [Theme.platzhalterOben, Theme.platzhalterUnten],
                        startPoint: .topLeading, endPoint: .bottomTrailing)
-            .overlay(
+            .overlay(alignment: titelUnten ? .bottom : .center) {
                 Text(title)
-                    .font(.footnote.weight(.semibold))
+                    .font(titelUnten ? .caption.weight(.semibold) : .footnote.weight(.semibold))
                     .foregroundStyle(Theme.label3)
                     .multilineTextAlignment(.center)
-                    .lineLimit(4)
+                    .lineLimit(titelUnten ? 1 : 4)
                     .padding(8)
-            )
+            }
             .overlay {
                 if let symbol {
                     Image(systemName: symbol).font(.title3).foregroundStyle(Theme.label3)
@@ -448,6 +453,38 @@ public struct QuietButtonStyle: ButtonStyle {
     }
 }
 
+/// Eine Liste mit Karten. Am Mac zeichnet `List` nackte Zeilen mit Strichen
+/// über die ganze Breite, in 11 bis 13 Punkt — ein Formular im Stil der
+/// Systemeinstellungen hat dieselben Karten wie das iPad. Die Schrift in den
+/// Zeilen: `Font.zeile`.
+struct KartenListe<Inhalt: View>: View {
+    @ViewBuilder let inhalt: () -> Inhalt
+
+    var body: some View {
+        #if os(macOS)
+        Form { inhalt() }
+            .font(.zeile(.body))
+            .labelStyle(ZeilenLabel())
+            .seitenGrund()
+        #else
+        List { inhalt() }
+        #endif
+    }
+}
+
+#if os(macOS)
+/// Symbol und Text in einer Zeile: das Symbol in einer Spalte fester Breite,
+/// damit alle Texte an einer Kante beginnen, und in der Akzentfarbe wie am iPad.
+private struct ZeilenLabel: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: 10) {
+            configuration.icon.foregroundStyle(Theme.accent).frame(width: 24)
+            configuration.title
+        }
+    }
+}
+#endif
+
 private struct SeitenrandSchluessel: EnvironmentKey {
     static let defaultValue = EdgeInsets(top: 0, leading: Theme.seitenRand, bottom: 0, trailing: Theme.seitenRand)
 }
@@ -508,6 +545,9 @@ extension View {
     func fussnote() -> some View {
         #if os(macOS)
         lineLimit(nil).fixedSize(horizontal: false, vertical: true)
+            .font(.zeile(.caption)).foregroundStyle(Theme.label2)
+            // Vor macOS 26 stünde sie rechts.
+            .frame(maxWidth: .infinity, alignment: .leading)
         #else
         self
         #endif
@@ -542,14 +582,32 @@ extension View {
 }
 
 /// Ein Schleier oben auf einem Bild, das bis unter die Statusleiste läuft:
-/// dunkel in „Dunkel", hell in „Hell" — Uhr und Symbole haben dort dieselbe
-/// Farbe wie überall und bleiben auch auf einem Bild lesbar.
+/// dunkel, auf iPhone und iPad in „Hell" hell. Weisse Schrift wie im Browser
+/// geht dort nicht: Die Farbe der Uhr folgt der Einstellung der App, nicht
+/// dem Bild — schwarz auf einem dunklen Bild war sie nicht zu lesen.
 private struct ObenSchleier: ViewModifier {
     @Environment(\.colorScheme) private var schema
 
+    private var hell: Bool {
+        #if os(iOS)
+        return schema == .light
+        #else
+        return false
+        #endif
+    }
+
+    /// Am iPad liegen Uhr und Leiste enger beisammen.
+    private var hoehe: CGFloat {
+        #if os(iOS)
+        return hell && UIDevice.current.userInterfaceIdiom == .pad ? 120 : 170
+        #else
+        return 170
+        #endif
+    }
+
     func body(content: Content) -> some View {
-        let farbe: Color = schema == .dark ? .black : .white
-        let kraft = schema == .dark ? 0.55 : 0.8
+        let farbe: Color = hell ? Theme.background : .black
+        let kraft = hell ? 0.85 : 0.55
         content.overlay(alignment: .top) {
             // Vier Stufen, damit unten keine Kante zu sehen ist.
             LinearGradient(stops: [
@@ -558,7 +616,7 @@ private struct ObenSchleier: ViewModifier {
                 .init(color: farbe.opacity(kraft * 0.2), location: 0.75),
                 .init(color: farbe.opacity(0), location: 1),
             ], startPoint: .top, endPoint: .bottom)
-                .frame(height: 170)
+                .frame(height: hoehe)
                 .allowsHitTesting(false)
         }
     }
@@ -568,11 +626,32 @@ extension View {
     /// Unter der Navigationsleiste ein klarer Grund: In iOS 26 läuft der
     /// Inhalt sonst durchsichtig darunter, und der kleine Titel stand mitten
     /// auf einem Poster. Davor hat die Leiste ihn ohnehin.
+    func leisteMitKante() -> some View { leistenKante(klar: false) }
+
+    #if os(iOS)
+    /// iOS 26 zeichnet unter der Leiste alles weich und blass — auch Titel und
+    /// Knöpfe auf dem grossen Bild, am stärksten am iPhone quer.
     @ViewBuilder
-    func leisteMitKante() -> some View {
+    func ohneRandWeichzeichner(_ ohne: Bool) -> some View {
+        #if compiler(>=6.2)
+        if #available(iOS 26.0, *) {
+            scrollEdgeEffectHidden(ohne, for: .top)
+        } else {
+            self
+        }
+        #else
+        self
+        #endif
+    }
+    #endif
+
+    /// `klar`: über einem grossen Bild ohne Kante. Die harte Art legt auch dann
+    /// einen Streifen in der Farbe der Seite darüber, wenn sie ausgeblendet ist.
+    @ViewBuilder
+    func leistenKante(klar: Bool) -> some View {
         #if compiler(>=6.2) && !os(tvOS)
         if #available(iOS 26.0, macOS 26.0, *) {
-            scrollEdgeEffectStyle(.hard, for: .top)
+            scrollEdgeEffectStyle(klar ? .automatic : .hard, for: .top)
         } else {
             self
         }
@@ -582,11 +661,115 @@ extension View {
     }
 
     func obenSchleier() -> some View { modifier(ObenSchleier()) }
+
+    /// Unten läuft ein grosses Bild weich in den Grund der Seite aus, wie im
+    /// Browser. In „Hell" endete es sonst mit einer harten schwarzen Kante.
+    func untenAuslauf(_ hoehe: CGFloat = Auslauf.hoehe) -> some View { modifier(Auslauf(hoehe: hoehe)) }
+}
+
+/// Der helle Auslauf unter dem Kopfbild. In „Dunkel" ist der Schleier schon
+/// so dunkel wie die Seite; dort braucht es ihn nicht.
+struct Auslauf: ViewModifier {
+    /// So viel Platz lassen Text und Knöpfe darunter frei.
+    static let hoehe: CGFloat = 56
+    @Environment(\.colorScheme) private var schema
+    let hoehe: CGFloat
+
+    /// Der Platz unter den Knöpfen: in „Hell" steht dort der Auslauf.
+    static func platz(_ schema: ColorScheme, _ hoehe: CGFloat = Self.hoehe) -> CGFloat {
+        schema == .light ? hoehe - 12 : 0
+    }
+
+    func body(content: Content) -> some View {
+        content.overlay(alignment: .bottom) {
+            if schema == .light {
+                // Weich an beiden Enden, sonst sieht man den Beginn als Linie.
+                LinearGradient(stops: [
+                    .init(color: Theme.background.opacity(0), location: 0),
+                    .init(color: Theme.background.opacity(0.1), location: 0.25),
+                    .init(color: Theme.background.opacity(0.5), location: 0.55),
+                    .init(color: Theme.background.opacity(0.9), location: 0.82),
+                    .init(color: Theme.background, location: 1),
+                ], startPoint: .top, endPoint: .bottom)
+                    .frame(height: hoehe)
+                    .allowsHitTesting(false)
+            }
+        }
+    }
+}
+
+/// Die Leiste über einer Seite, die mit einem grossen Bild beginnt
+/// (Startseite, Titelseite): durchsichtig, solange das Bild darunter liegt,
+/// und mit einem Grund, sobald etwas anderes darunter rückt.
+private struct LeisteUeberBild: ViewModifier {
+    /// Das Bild (oder noch gar nichts) liegt unter der Leiste.
+    let klar: Bool
+
+    func body(content: Content) -> some View {
+        #if os(macOS)
+        // Ab macOS 26 deckte ein eigener Grund auch das obere Stück der
+        // Seitenleiste zu. Dort übernimmt das System den Übergang.
+        if #available(macOS 26.0, *) {
+            content.leistenKante(klar: klar)
+                .toolbarBackground(klar ? .hidden : .automatic, for: .windowToolbar)
+        } else {
+            content
+                .toolbarBackground(Theme.background, for: .windowToolbar)
+                .toolbarBackground(klar ? .hidden : .visible, for: .windowToolbar)
+        }
+        #elseif os(iOS)
+        // In iOS 26 schien das Bild durch den Grund der Leiste, samt seinen
+        // Knöpfen. Darum liegt der Grund dort deckend über dem Inhalt.
+        if #available(iOS 26.0, *) {
+            content
+                .overlay(alignment: .top) {
+                    Color.clear
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 0)
+                        .background(Theme.background, ignoresSafeAreaEdges: [.top, .horizontal])
+                        .opacity(klar ? 0 : 1)
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                }
+                .ohneRandWeichzeichner(true)
+                .toolbarBackground(.hidden, for: .navigationBar)
+        } else {
+            content
+                .toolbarBackground(Theme.background.opacity(0.94), for: .navigationBar)
+                .toolbarBackground(klar ? .hidden : .visible, for: .navigationBar)
+        }
+        #else
+        content
+        #endif
+    }
+}
+
+extension View {
+    func leisteUeberBild(klar: Bool) -> some View { modifier(LeisteUeberBild(klar: klar)) }
 }
 
 // MARK: - Schrift
 
 extension Font {
+    /// Schrift in Zeilen und Karten. Der Mac kennt keine einstellbare
+    /// Schriftgrösse, und seine Textstile sind klein (Fliesstext 13, „caption"
+    /// 10 Punkt) — neben Postern und Karten las sich das wie Kleingedrucktes.
+    static func zeile(_ stil: Font.TextStyle, _ weight: Font.Weight = .regular) -> Font {
+        #if os(macOS)
+        let punkte: CGFloat
+        switch stil {
+        case .title3: punkte = 18
+        case .body: punkte = 15
+        case .callout: punkte = 15
+        case .subheadline: punkte = 13
+        default: punkte = 12
+        }
+        return .system(size: punkte, weight: weight)
+        #else
+        return .system(stil, weight: weight)
+        #endif
+    }
+
     /// Ein Textstil, der mit der eingestellten Schriftgrösse mitwächst —
     /// auf dem Fernseher dagegen eine feste Grösse. Dort gibt es keine
     /// dynamische Schrift, und die Textstile sind für drei Meter Abstand
