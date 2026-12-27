@@ -405,12 +405,31 @@ class ZusammenVerbindung private constructor(
 
     fun senden(text: String) = rahmen(0x1, text.toByteArray(Charsets.UTF_8))
 
-    /** Senden, ohne dass ein Fehler stört — die Leseschleife merkt ihn ohnehin. */
-    fun sendenStill(text: String) {
-        try { senden(text) } catch (e: IOException) { schliessen() }
+    /**
+     * Alles, was die Oberfläche auslöst (Pause, Spulen, Code, Verlassen), geht
+     * über diesen Faden: Android bricht die App ab, wenn der Hauptfaden ins
+     * Netz schreibt. Einer allein, damit die Reihenfolge stimmt.
+     */
+    private val schreiber = java.util.concurrent.Executors.newSingleThreadExecutor { r ->
+        Thread(r, "bobcine-zusammen-senden").apply { isDaemon = true }
     }
 
+    /** Senden, ohne dass ein Fehler stört — die Leseschleife merkt ihn ohnehin. */
+    fun sendenStill(text: String) {
+        spaeter { try { senden(text) } catch (e: IOException) { trennen() } }
+    }
+
+    /** Schliessen — nachdem hinaus ist, was noch wartet. */
     fun schliessen() {
+        spaeter { trennen() }
+        schreiber.shutdown()
+    }
+
+    private fun spaeter(arbeit: () -> Unit) {
+        try { schreiber.execute(arbeit) } catch (e: java.util.concurrent.RejectedExecutionException) { /* schon zu */ }
+    }
+
+    private fun trennen() {
         if (zu) return
         try { rahmen(0x8, byteArrayOf(0x03, 0xE8.toByte())) } catch (e: IOException) {}
         zu = true
