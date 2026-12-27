@@ -108,7 +108,7 @@ struct EinstellungsBereiche: View {
                                 .layoutPriority(1)
                             Spacer(minLength: 8)
                             Text(bereich.inhalt)
-                                .font(.subheadline)
+                                .font(.zeile(.subheadline))
                                 .foregroundStyle(Theme.label2)
                                 .lineLimit(1)
                         }
@@ -189,12 +189,13 @@ struct EinstWiedergabe: View {
     }
 
     var body: some View {
-        List {
+        KartenListe {
             Section {
                 Toggle("Folgen automatisch weiter", isOn: prefs.schalter("autoplay", vorgabe: true))
                 Toggle("Vorspann überspringen", isOn: prefs.schalter("skipIntro", vorgabe: false))
                 if let limits = session.me?.limits {
-                    LabeledContent("Qualität unterwegs", value: limits.remoteQuality)
+                    LabeledContent("Qualität unterwegs", value: limits.remoteQuality == "original"
+                        ? String(localized: "Original", bundle: .bobcine, locale: .bobcine) : limits.remoteQuality)
                     LabeledContent("Gleichzeitig schauen", value: String(localized: "\(limits.maxStreams) Geräte", bundle: .bobcine, locale: .bobcine))
                 }
             }
@@ -236,9 +237,9 @@ struct EinstWiedergabe: View {
                        isOn: prefs.schalter(UntertitelStil.prefHintergrund, vorgabe: true))
             } header: {
                 Text("Untertitel")
-            } footer: {
+            } footer: { Group {
                 Text("Gilt im Browser und in den Apps.")
-            }
+            }.fussnote() }
         }
     }
 }
@@ -261,7 +262,7 @@ struct EinstDarstellung: View {
     }
 
     var body: some View {
-        List {
+        KartenListe {
             Section {
                 Picker("Darstellung", selection: $darstellung) {
                     ForEach(Darstellung.allCases) { d in Text(d.name).tag(d.rawValue) }
@@ -269,9 +270,9 @@ struct EinstDarstellung: View {
                 .pickerStyle(.segmented)
             } header: {
                 Text("Erscheinungsbild")
-            } footer: {
+            } footer: { Group {
                 Text("Gilt für dieses Gerät.")
-            }
+            }.fussnote() }
 
             Section {
                 Picker("Sprache", selection: appSprache) {
@@ -282,9 +283,9 @@ struct EinstDarstellung: View {
                 }
             } header: {
                 Text("Sprache")
-            } footer: {
+            } footer: { Group {
                 Text("Gilt für dein Profil — in allen Apps und im Browser.")
-            }
+            }.fussnote() }
         }
     }
 }
@@ -299,7 +300,7 @@ struct EinstProfil: View {
     @State private var bildschirmzeit: Bildschirmzeit?
 
     var body: some View {
-        List {
+        KartenListe {
             if let account = session.me?.account {
                 profilbild(account)
                 Section {
@@ -310,13 +311,13 @@ struct EinstProfil: View {
                             Label("Profil schützen", systemImage: "lock")
                         }
                     }
-                } footer: {
+                } footer: { Group {
                     if account.darfVerwalten {
                         Text("Mit Zugang zur Verwaltung braucht dein Profil eine PIN oder ein Passwort.")
                     } else {
                         Text("Wer die PIN vergessen hat, kann sie von der Verwaltung zurücksetzen lassen.")
                     }
-                }
+                }.fussnote() }
             }
             BildschirmzeitAbschnitt(stand: bildschirmzeit)
             // Zuletzt, wie im Browser: das eigene Konto löschen (KontoLoeschen.swift).
@@ -355,9 +356,9 @@ struct EinstProfil: View {
             }
         } header: {
             Text("Profilbild")
-        } footer: {
+        } footer: { Group {
             Text("Eine Farbe, eine Figur oder ein eigenes Bild — Bobcine verkleinert es auf 256 Pixel.")
-        }
+        }.fussnote() }
         .onChange(of: fotoWahl) { _, neu in
             guard let neu else { return }
             Task { await hochladen(neu) }
@@ -421,7 +422,7 @@ struct EinstPrivat: View {
     private var teilt: Bool { prefs.werte["shareRatings"] == "1" }
 
     var body: some View {
-        List {
+        KartenListe {
             Section {
                 Toggle("Bewertungen im Haushalt zeigen", isOn: prefs.schalter("shareRatings", vorgabe: false))
             } footer: { Group {
@@ -447,9 +448,9 @@ struct EinstPrivat: View {
                 }
             } header: {
                 Text("Verlauf")
-            } footer: {
+            } footer: { Group {
                 Text("Entfernt alle Fortschritte und Haken. Die Dateien bleiben.")
-            }
+            }.fussnote() }
         }
         .confirmationDialog("Verlauf löschen?", isPresented: $verlaufFrage) {
             Button("Löschen", role: .destructive) {
@@ -480,16 +481,16 @@ struct EinstGeraete: View {
     @State private var abmeldenFrage = false
 
     var body: some View {
-        List {
+        KartenListe {
             // Einen Fernseher mit dem eigenen Profil anmelden: er zeigt
             // einen Code, hier wird er eingegeben.
             Section {
                 NavigationLink { FernseherAnmeldenView() } label: {
                     Label("Fernseher anmelden", systemImage: "tv")
                 }
-            } footer: {
+            } footer: { Group {
                 Text("Zeigt ein Fernseher einen Code, meldest du ihn hier mit deinem Profil an.")
-            }
+            }.fussnote() }
 
             // Ein Fernseher, der noch läuft, obwohl niemand mehr davor sitzt:
             // hier lässt er sich beenden. Nur, wenn überhaupt etwas läuft.
@@ -523,9 +524,9 @@ struct EinstGeraete: View {
                 Button("Überall abmelden", role: .destructive) { abmeldenFrage = true }
             } header: {
                 Text("Geräte")
-            } footer: {
+            } footer: { Group {
                 Text("Zuletzt aktiv steht nur auf den Tag genau da — und nur hier, in deinem Profil.")
-            }
+            }.fussnote() }
         }
         .task {
             do {
@@ -571,7 +572,7 @@ struct EinstUeber: View {
     @Environment(Session.self) private var session
 
     var body: some View {
-        List {
+        KartenListe {
             Section {
                 LabeledContent("Fassung", value: session.serverVersion)
                 LabeledContent("App-Fassung", value: AppFassung.text)
@@ -648,7 +649,7 @@ struct ImdbImportView: View {
     @State private var fehler: String?
 
     var body: some View {
-        List {
+        KartenListe {
             Section {
                 Text("Auf imdb.com unter „Your Ratings“ über das Menü „⋯“ die Liste exportieren und die CSV-Datei hier auswählen. Zugeordnet wird über die IMDb-Nummer (etwa tt0133093), nicht über den Titel.")
                     .font(.callout).foregroundStyle(Theme.label2)
@@ -745,7 +746,7 @@ struct AbgleichDienstView: View {
     @State private var beschaeftigt = false
 
     var body: some View {
-        List {
+        KartenListe {
             if laden && stand == nil {
                 Section { ProgressView().frame(maxWidth: .infinity) }
             } else if kind {

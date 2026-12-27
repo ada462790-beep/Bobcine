@@ -162,7 +162,7 @@ final class FassungsWahlTests: XCTestCase {
         XCTAssertEqual(special.folgenListenName, "The Last Watch")
         let echt = try folge(0, 2)
         XCTAssertFalse(echt.specialOhneNummer)
-        XCTAssertEqual(echt.folgenListenName, "2. The Last Watch")
+        XCTAssertEqual(echt.folgenListenName, "2 The Last Watch")
         XCTAssertFalse(try folge(1, 1001).specialOhneNummer)
     }
 }

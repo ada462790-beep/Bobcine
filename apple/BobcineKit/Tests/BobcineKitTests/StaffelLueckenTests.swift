@@ -97,12 +97,12 @@ final class StaffelLueckenTests: XCTestCase {
         XCTAssertEqual(folgen.map(\.wunsch?.id), ["w", nil, nil])
         XCTAssertEqual(folgen.map(\.wuenschbar), [false, true, false])
         XCTAssertEqual(StaffelLuecken.offenZuWuenschen(d), 2, "Staffel 2 und Folge 4")
-        XCTAssertEqual(StaffelLuecken.folgenName(staffel: 3, folge: 6), "S03E06")
+        XCTAssertEqual(StaffelLuecken.folgenName(staffel: 3, folge: 6), "S3 F6")
 
         let w = try JSONDecoder.bobcine.decode(Wish.self, from: Data(#"""
         {"id":"w","by":"Alex","avatar":"av-a","title":"9-1-1: Lone Star","state":"open","createdAt":"2026-12-03T00:00:00Z","mine":true,"staffel":3,"folge":6}
         """#.utf8))
-        XCTAssertEqual(w.name, "9-1-1: Lone Star – S03E06")
+        XCTAssertEqual(w.name, "9-1-1: Lone Star – S3 F6")
 
         let n = try JSONDecoder.bobcine.decode(FehlendeGewuenscht.self, from: Data(#"{"staffeln":0,"folgen":12,"schonGewuenscht":3}"#.utf8))
         XCTAssertEqual(n.folgen, 12)

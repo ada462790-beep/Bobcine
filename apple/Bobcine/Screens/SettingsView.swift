@@ -13,10 +13,10 @@ import UIKit
 import AppKit
 #endif
 
-/// Die Seite „Profil" (iPad, Mac; am iPhone dasselbe unter „Ich"): oben
+/// Die Seite „Ich" auf iPad und Mac (am iPhone: `IchView`): oben
 /// wer man ist, darunter die Bereiche der Einstellungen — jeder öffnet sich
 /// allein, wie im Browser (EinstellungsBereiche). Dann Verwaltung (nur
-/// Mac), Profil und Server wechseln.
+/// Mac) und Server wechseln.
 struct SettingsView: View {
     @Environment(Session.self) private var session
     /// Wie viel Bildschirmzeit heute bleibt — nur bei Kinderprofilen.
@@ -25,10 +25,15 @@ struct SettingsView: View {
     private var account: Account? { session.me?.account }
 
     var body: some View {
-        List {
+        KartenListe {
             if let account {
                 Section {
-                    ProfilKopf(account: account)
+                    // „Profil wechseln" steht beim Namen, wie am iPhone.
+                    HStack(spacing: 12) {
+                        ProfilKopf(account: account)
+                        Spacer(minLength: 8)
+                        ProfilWechselKnopf()
+                    }
                 }
             }
 
@@ -52,14 +57,14 @@ struct SettingsView: View {
                     }
                 } header: {
                     Text("Verwaltung")
-                } footer: {
+                } footer: { Group {
                     Text("Auch in der Verwaltung zeigt Bobcine nicht, wer was schaut.")
-                }
+                }.fussnote() }
             }
 
-            ProfilUndServer()
+            ServerAbschnitt()
         }
-        .navigationTitle(String(localized: "Profil", bundle: .bobcine, locale: .bobcine))
+        .navigationTitle(String(localized: "Ich", bundle: .bobcine, locale: .bobcine))
         .grosserTitel()
         .task { bildschirmzeit = await BildschirmzeitAbschnitt.laden(session) }
     }
@@ -112,8 +117,8 @@ struct ProfilKopf: View {
         HStack(spacing: 14) {
             ProfilAvatar(name: account.name, avatar: account.avatar, accountId: account.id, size: groesse)
             VStack(alignment: .leading, spacing: 2) {
-                Text(account.name).font(.title3.weight(.semibold))
-                Text(Self.rolle(account)).font(.caption).foregroundStyle(Theme.label2)
+                Text(account.name).font(.zeile(.title3, .semibold))
+                Text(Self.rolle(account)).font(.zeile(.caption)).foregroundStyle(Theme.label2)
             }
         }
         .padding(.vertical, 6)
@@ -135,15 +140,24 @@ struct ProfilKopf: View {
     }
 }
 
-/// Profil wechseln, Server wechseln — unten auf der Seite „Profil".
-struct ProfilUndServer: View {
+/// „Profil wechseln" neben Name und Rolle. Die Fläche zum Tippen ist 44 hoch,
+/// auch wenn der Knopf kleiner aussieht.
+struct ProfilWechselKnopf: View {
     @Environment(Session.self) private var session
 
     var body: some View {
-        Section {
-            Button("Profil wechseln") { Task { await session.signOut() } }
+        Button { Task { await session.signOut() } } label: {
+            Text("Profil wechseln")
+                .font(.zeile(.footnote, .medium))
+                .foregroundStyle(Theme.label)
+                .padding(.horizontal, 14)
+                .frame(minHeight: 36)
+                .background(Capsule().fill(Theme.fill))
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
         }
-        ServerAbschnitt()
+        .buttonStyle(.plain)
+        .fixedSize()
     }
 }
 
@@ -166,8 +180,8 @@ struct ServerAbschnitt: View {
             Button("Server wechseln") { session.serverWechseln() }
         } header: {
             Text("Server")
-        } footer: {
+        } footer: { Group {
             Text("Du bleibst auf jedem Server angemeldet und kannst jederzeit zurückwechseln.")
-        }
+        }.fussnote() }
     }
 }

@@ -41,7 +41,7 @@ struct WishesView: View {
     private static let zuerst = 20
 
     var body: some View {
-        List {
+        KartenListe {
             eingabe
             if !vorschlaege.isEmpty { vorschlagsTeil }
             if geladen {
@@ -69,7 +69,11 @@ struct WishesView: View {
     private var eingabe: some View {
         Section {
             HStack(spacing: 12) {
-                TextField("Titel wünschen …", text: $newTitle)
+                Image(systemName: "plus").foregroundStyle(Theme.label2)
+                    .accessibilityHidden(true)
+                // Am Mac stünde der Name des Felds sonst links daneben.
+                TextField(text: $newTitle, prompt: Text("Titel wünschen …")) { Text("Titel wünschen …") }
+                    .labelsHidden()
                     .textFieldStyle(.plain)
                     .submitLabel(.done)
                     .autocorrectionDisabled()
@@ -78,23 +82,29 @@ struct WishesView: View {
                 if laeuft == "" {
                     ProgressView().controlSize(.small)
                 } else {
-                    Button("Wünschen") { Task { await namenWuenschen() } }
-                        .buttonStyle(.borderless)
-                        .fontWeight(.semibold)
-                        .disabled(eingegeben.isEmpty || laeuft != nil)
+                    Button { Task { await namenWuenschen() } } label: {
+                        Text("Wünschen")
+                            .font(.zeile(.subheadline, .semibold))
+                            .foregroundStyle(eingegeben.isEmpty ? Theme.label2 : Theme.label)
+                            .padding(.horizontal, 14).padding(.vertical, 7)
+                            .background(Capsule().fill(Theme.fill))
+                            .contentShape(Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(eingegeben.isEmpty || laeuft != nil)
                 }
             }
-            .frame(minHeight: 30)
+            .frame(minHeight: 34)
             // Sonst beginnt die Linie darunter erst beim Knopf.
             .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
             rueckmeldung
-        } footer: {
+        } footer: { Group {
             if ohneVorschlaege {
                 Text("Vorschläge gibt es gerade nicht. Schreib den Titel aus, am besten mit Jahr, und tippe auf „Wünschen“.")
             } else {
                 Text("Der Besitzer sieht den Titel und wer ihn gewünscht hat — sonst nichts.")
             }
-        }
+        }.fussnote() }
     }
 
     @ViewBuilder
@@ -199,12 +209,12 @@ struct WishesView: View {
         Section {
             if meine.isEmpty {
                 Text("Du hast dir noch nichts gewünscht. Tippe oben einen Titel ein.")
-                    .font(.callout).foregroundStyle(Theme.label2)
+                    .font(.zeile(.callout)).foregroundStyle(Theme.label2)
                     .padding(.vertical, 6)
             }
             ForEach(meine) { g in gruppenLink(g, eigene: true) }
         } header: {
-            Text("Meine Wünsche")
+            kopf(String(localized: "Meine Wünsche", bundle: .bobcine, locale: .bobcine), meine.count)
         }
     }
 
@@ -217,8 +227,15 @@ struct WishesView: View {
                 Button("Alle \(andere.count) anzeigen") { alleZeigen = true }
             }
         } header: {
-            Text("Von allen")
+            kopf(String(localized: "Von allen", bundle: .bobcine, locale: .bobcine), andere.count)
         }
+    }
+
+    /// „Von allen · 65 Titel" — bei hundert Titeln die einzige Orientierung.
+    private func kopf(_ name: String, _ zahl: Int) -> some View {
+        Text(verbatim: zahl == 0 ? name
+             : name + " · " + String(localized: "\(zahl) Titel", bundle: .bobcine, locale: .bobcine))
+            .textCase(nil)
     }
 
     private func gruppenLink(_ g: WunschGruppe, eigene: Bool) -> some View {
@@ -229,7 +246,7 @@ struct WishesView: View {
                 await load()
             }
         } label: {
-            WunschGruppenZeile(gruppe: g)
+            WunschGruppenZeile(gruppe: g, von: eigene ? nil : g.von)
         }
     }
 
@@ -331,8 +348,8 @@ private struct VorschlagZeile: View {
         HStack(spacing: 14) {
             WunschPoster(pfad: vorschlag.poster)
             VStack(alignment: .leading, spacing: 2) {
-                Text(verbatim: vorschlag.titel).font(.callout.weight(.medium)).lineLimit(2)
-                Text(verbatim: vorschlag.zeile).font(.caption).foregroundStyle(Theme.label2)
+                Text(verbatim: vorschlag.titel).font(.zeile(.callout, .medium)).lineLimit(2)
+                Text(verbatim: vorschlag.zeile).font(.zeile(.caption)).foregroundStyle(Theme.label2)
                 // „Staffel 1 da · Staffel 2 fehlt" bei einer Serie, die schon da ist.
                 if vorschlag.schonDa, let stand = vorschlag.staffeln?.stand, !stand.isEmpty {
                     Text(verbatim: stand).font(.caption)
@@ -374,7 +391,7 @@ private struct WunschZeichen: View {
     }
 }
 
-/// Eine Zeile je Titel: Poster, Titel, „S1: 4–24 · 21 Folgen", rechts der
+/// Eine Zeile je Titel: Poster, Titel, „2021 · Serie", „S1: 4–24 · 21 Folgen", rechts der
 /// Stand als Pille.
 struct WunschGruppenZeile: View {
     @Environment(\.dynamicTypeSize) private var schrift
@@ -386,12 +403,16 @@ struct WunschGruppenZeile: View {
         HStack(spacing: 14) {
             WunschPoster(pfad: gruppe.poster, serie: gruppe.art == "series" || !gruppe.umfang.isEmpty)
             VStack(alignment: .leading, spacing: 2) {
-                Text(verbatim: gruppe.titel).font(.callout.weight(.medium)).lineLimit(3)
-                if !gruppe.zeile.isEmpty {
-                    Text(verbatim: gruppe.zeile).font(.caption).foregroundStyle(Theme.label2).lineLimit(2)
+                Text(verbatim: gruppe.titel).font(.zeile(.callout, .medium)).lineLimit(3)
+                // „2022 · Serie", darunter „S1: 1–3, 7 · 4 Folgen", „von Nina".
+                if !gruppe.artZeile.isEmpty {
+                    Text(verbatim: gruppe.artZeile).font(.zeile(.caption)).foregroundStyle(Theme.label2).lineLimit(1)
+                }
+                if !gruppe.umfangZeile.isEmpty {
+                    Text(verbatim: gruppe.umfangZeile).font(.zeile(.caption)).foregroundStyle(Theme.label).lineLimit(2)
                 }
                 if let von, !von.isEmpty {
-                    Text(verbatim: von).font(.caption).foregroundStyle(Theme.label2).lineLimit(1)
+                    Text(verbatim: von).font(.zeile(.caption)).foregroundStyle(Theme.label2).lineLimit(1)
                 }
                 // Sehr grosse Schrift: darunter, sonst bleibt dem Titel kein Platz.
                 if schrift.isAccessibilitySize { pille }
@@ -417,12 +438,26 @@ struct WunschStandPille: View {
 
     var body: some View {
         Text(verbatim: text)
-            .font(.caption.weight(.semibold))
+            .font(.zeile(.caption, .semibold))
             .foregroundStyle(WunschFarbe.farbe(stand))
             .lineLimit(1)
             .fixedSize()
             .padding(.horizontal, 10).padding(.vertical, 4)
             .background(Capsule().fill(WunschFarbe.farbe(stand).opacity(0.16)))
+    }
+}
+
+extension Wish {
+    /// „von Nina · 27.12.2026", bei eigenen „von Admin (du) · 27.12.2026".
+    var vonUndWann: String {
+        var teile: [String] = []
+        if !by.isEmpty {
+            teile.append(mine ? String(localized: "von \(by) (du)", bundle: .bobcine, locale: .bobcine)
+                              : String(localized: "von \(by)", bundle: .bobcine, locale: .bobcine))
+        }
+        if !mine, dabei == true { teile.append(String(localized: "du bist dabei", bundle: .bobcine, locale: .bobcine)) }
+        teile.append(Sprache.tag(createdAt))
+        return teile.joined(separator: " · ")
     }
 }
 
@@ -492,7 +527,7 @@ struct WunschDetailView: View {
     @State private var problem: String?
 
     var body: some View {
-        List {
+        KartenListe {
             Section { kopf }
             if let itemId = gruppe.itemId {
                 Section {
@@ -509,7 +544,7 @@ struct WunschDetailView: View {
             if gruppe.weg.count > 1 {
                 Section {
                     Button(role: .destructive) { weg = gruppe.weg; fragt = true } label: {
-                        Text("Alle \(gruppe.weg.count) entfernen").foregroundStyle(Theme.bad)
+                        Text("Alle \(gruppe.weg.count) löschen").foregroundStyle(Theme.bad)
                     }
                     .modifier(rueckfrage(hier: weg.count > 1))
                 }
@@ -517,7 +552,6 @@ struct WunschDetailView: View {
         }
         .disabled(arbeitet)
         .overlay { if arbeitet { ProgressView().controlSize(.large) } }
-        .seitenGrund()
         .navigationTitle(gruppe.titel)
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
@@ -529,13 +563,15 @@ struct WunschDetailView: View {
         HStack(alignment: .top, spacing: 16) {
             WunschPoster(pfad: gruppe.poster, breite: 76, serie: gruppe.art == "series" || !gruppe.umfang.isEmpty)
             VStack(alignment: .leading, spacing: 5) {
-                Text(verbatim: gruppe.titel).font(.title3.weight(.semibold))
-                if !gruppe.zeile.isEmpty {
-                    Text(verbatim: gruppe.zeile).font(.subheadline).foregroundStyle(Theme.label2)
+                Text(verbatim: gruppe.titel).font(.zeile(.title3, .semibold))
+                if !gruppe.artZeile.isEmpty {
+                    Text(verbatim: gruppe.artZeile).font(.zeile(.subheadline)).foregroundStyle(Theme.label2)
                 }
-                Text(verbatim: gruppe.zustandText)
-                    .font(.subheadline.weight(.medium))
-                    .foregroundStyle(WunschFarbe.farbe(gruppe.zustand))
+                if !gruppe.umfangZeile.isEmpty {
+                    Text(verbatim: gruppe.umfangZeile).font(.zeile(.subheadline))
+                }
+                WunschStandPille(stand: gruppe.zustand, text: gruppe.zustandText)
+                    .padding(.top, 2)
             }
         }
         .padding(.vertical, 4)
@@ -546,9 +582,9 @@ struct WunschDetailView: View {
         HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(verbatim: w.kurzname)
-                Text(verbatim: unterzeile(w)).font(.caption).foregroundStyle(Theme.label2)
+                Text(verbatim: w.vonUndWann).font(.zeile(.caption)).foregroundStyle(Theme.label2)
                 if let note = w.note, !note.isEmpty {
-                    Text("Notiz: \(note)").font(.caption).foregroundStyle(Theme.label2)
+                    Text("Notiz: \(note)").font(.zeile(.caption)).foregroundStyle(Theme.label2)
                 }
             }
             Spacer(minLength: 8)
@@ -568,17 +604,10 @@ struct WunschDetailView: View {
         .frame(minHeight: 44)
     }
 
-    private func unterzeile(_ w: Wish) -> String {
-        let wann = w.createdAt.formatted(.dateTime.day().month().year().locale(.bobcine))
-        if w.mine { return wann }
-        if w.dabei == true { return String(localized: "du bist dabei", bundle: .bobcine, locale: .bobcine) + " · " + wann }
-        return w.by.isEmpty ? wann : String(localized: "von \(w.by)", bundle: .bobcine, locale: .bobcine) + " · " + wann
-    }
-
     /// Die Frage hängt an dem Knopf, der fragt: iOS 26 zeigt sie als
     /// Sprechblase, und die soll auf ihn zeigen.
     private func rueckfrage(hier: Bool) -> WunschRueckfrage {
-        WunschRueckfrage(frage: frage, nurAustreten: nurAustreten,
+        WunschRueckfrage(frage: frage, name: gruppe.titel, nurAustreten: nurAustreten,
                          offen: Binding(get: { fragt && hier }, set: { if !$0 { fragt = false } })) {
             Task { await entfernen(weg) }
         }
@@ -588,7 +617,7 @@ struct WunschDetailView: View {
 
     private var frage: String {
         if weg.count > 1 {
-            return String(localized: "\(weg.count) Wünsche entfernen?", bundle: .bobcine, locale: .bobcine)
+            return String(localized: "\(weg.count) Wünsche löschen?", bundle: .bobcine, locale: .bobcine)
         }
         return nurAustreten ? String(localized: "Nicht mehr wünschen?", bundle: .bobcine, locale: .bobcine)
                             : String(localized: "Wunsch löschen?", bundle: .bobcine, locale: .bobcine)
@@ -620,6 +649,7 @@ struct WunschDetailView: View {
 /// „Wunsch löschen?" — an dem Knopf, der fragt.
 private struct WunschRueckfrage: ViewModifier {
     let frage: String
+    let name: String
     let nurAustreten: Bool
     @Binding var offen: Bool
     let ja: () -> Void
@@ -632,7 +662,7 @@ private struct WunschRueckfrage: ViewModifier {
             if nurAustreten {
                 Text("Der Wunsch der anderen bleibt.")
             } else {
-                Text("Danach sieht ihn der Besitzer nicht mehr.")
+                Text("„\(name)“ verschwindet aus der Liste.")
             }
         }
     }

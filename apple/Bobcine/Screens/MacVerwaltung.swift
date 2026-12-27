@@ -45,7 +45,7 @@ struct AdminWuenscheView: View {
     @State private var fragt = false
 
     var body: some View {
-        List {
+        KartenListe {
             teil(String(localized: "Offen", bundle: .bobcine, locale: .bobcine), ["open"])
             teil(String(localized: "In Arbeit", bundle: .bobcine, locale: .bobcine), ["working"])
             teil(String(localized: "Erledigt", bundle: .bobcine, locale: .bobcine), ["done", "declined"])
@@ -142,9 +142,7 @@ struct AdminWuenscheView: View {
         HStack(spacing: 8) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(verbatim: w.kurzname)
-                Text(w.mine
-                     ? "von \(w.by) (du) · \(w.createdAt.formatted(.dateTime.day().month().year().locale(.bobcine)))"
-                     : "von \(w.by) · \(w.createdAt.formatted(.dateTime.day().month().year().locale(.bobcine)))")
+                Text(verbatim: w.vonUndWann)
                     .font(.caption).foregroundStyle(Theme.label2)
                 if let note = w.note, !note.isEmpty {
                     Text("Notiz: \(note)").font(.caption).foregroundStyle(Theme.label2)
@@ -166,7 +164,7 @@ struct AdminWuenscheView: View {
         let neu = liste.contains { $0.state == "open" }
         let unerledigt = neu || liste.contains { $0.state == "working" }
         Group {
-            if neu { knopf(liste, g, "working", String(localized: "Annehmen", bundle: .bobcine, locale: .bobcine), name) }
+            if neu { knopf(liste, g, "working", String(localized: "In Arbeit", bundle: .bobcine, locale: .bobcine), name) }
             if unerledigt {
                 knopf(liste, g, "done", String(localized: "Erfüllt", bundle: .bobcine, locale: .bobcine), name)
                 knopf(liste, g, "declined", String(localized: "Ablehnen", bundle: .bobcine, locale: .bobcine), name)
@@ -189,7 +187,7 @@ struct AdminWuenscheView: View {
             .accessibilityLabel(Text(verbatim: name + ": " + text))
     }
 
-    /// Für wen ein Knopf gilt (wuensche.js: wuenscheFuerStand): „Annehmen" nur
+    /// Für wen ein Knopf gilt (wuensche.js: wuenscheFuerStand): „In Arbeit" nur
     /// für offene, „Erfüllt" und „Ablehnen" für alles Unerledigte, „Wieder
     /// offen" für das Erledigte.
     private static func betroffen(_ liste: [Wish], _ zu: String) -> [Wish] {
@@ -312,9 +310,9 @@ struct AufraeumenView: View {
                         }
                     } header: {
                         Text("Fehlende Dateien · \(fehlt.count)")
-                    } footer: {
+                    } footer: { Group {
                         Text("Die Titel bleiben stehen — eine abgehängte Platte soll die Mediathek nicht leeren.")
-                    }
+                    }.fussnote() }
                 }
                 if let offen = d.unmatched, !offen.isEmpty {
                     Section {
@@ -354,9 +352,9 @@ struct AufraeumenView: View {
                         }
                     } header: {
                         Text("Aufgelöste Filmreihen · \(aufgeloest.count)")
-                    } footer: {
+                    } footer: { Group {
                         Text("Bobcine bildet sie nicht wieder, bis du sie zurückholst.")
-                    }
+                    }.fussnote() }
                 }
             }
         }
@@ -704,9 +702,9 @@ struct SicherungView: View {
                     }
                 } header: {
                     Text("Sicherungen")
-                } footer: {
+                } footer: { Group {
                     if let h = d.hinweis, !h.isEmpty { Text(h) }
-                }
+                }.fussnote() }
 
                 Section {
                     if let f = d.fehler, !f.isEmpty {
@@ -844,7 +842,7 @@ enum Uhrzeit {
 
 /// „12. Okt. 2026, 04:01" — oder ein Strich, wenn es noch nichts gibt.
 private func zeitText(_ datum: Date?) -> String {
-    datum?.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened).locale(.bobcine)) ?? "–"
+    datum.map(Sprache.zeitpunkt) ?? "–"
 }
 
 // MARK: - Grenzen

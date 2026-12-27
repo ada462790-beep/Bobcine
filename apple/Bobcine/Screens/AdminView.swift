@@ -33,7 +33,7 @@ struct AdminView: View {
     #endif
 
     var body: some View {
-        List {
+        KartenListe {
             #if os(macOS)
             serverZustand
             diesesGeraet
@@ -314,9 +314,9 @@ struct LibrariesView: View {
             if session.isOwner {
                 Section {
                     Button("Neue Bibliothek …") { anlegen = true }
-                } footer: {
+                } footer: { Group {
                     Text("Den Ordner wählst du auf dem Server, nicht auf diesem Mac — der Server liest die Filme.")
-                }
+                }.fussnote() }
             }
             #else
             Section {
@@ -368,7 +368,7 @@ struct LibrariesView: View {
     /// „120 Titel · zuletzt geprüft … · von selbst: 3 neu"
     private func infoZeile(_ library: Library) -> String {
         var text = String(localized: "\(library.count) Titel", bundle: .bobcine, locale: .bobcine) + " · " + (library.scannedAt.map {
-            let wann = $0.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened).locale(.bobcine))
+            let wann = Sprache.zeitpunkt($0)
             return String(localized: "zuletzt geprüft \(wann)", bundle: .bobcine, locale: .bobcine)
         } ?? String(localized: "noch nie geprüft", bundle: .bobcine, locale: .bobcine))
         if let e = library.lastResult { text += " · " + e.text }
@@ -520,7 +520,7 @@ struct SessionsView: View {
     @State private var error: String?
 
     var body: some View {
-        List {
+        KartenListe {
             if let data, !data.sessions.isEmpty {
                 // Bewusst ohne Person, Gerät, Ort und Startzeit: nur die Last.
                 ForEach(Array(data.sessions.enumerated()), id: \.element.id) { nr, live in

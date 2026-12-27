@@ -88,8 +88,10 @@ struct SuchErgebnisse: View {
                     .padding(.horizontal, Theme.seitenRand)
                 }
                 if !ergebnis.items.isEmpty {
-                    Text(ergebnis.trefferzeile)
-                        .font(.subheadline).foregroundStyle(Theme.label2)
+                    // „Filme und Serien · 2 Treffer" — wie im Browser.
+                    (Text("Filme und Serien").font(.title3.weight(.semibold))
+                     + Text(verbatim: " · " + ergebnis.trefferzeile).font(.subheadline).foregroundStyle(Theme.label2))
+                        .accessibilityAddTraits(.isHeader)
                         .padding(.horizontal, Theme.seitenRand)
                     PosterRaster(items: ergebnis.items, geoeffnet: geoeffnet)
                         .padding(.horizontal, Theme.seitenRand)
@@ -631,12 +633,11 @@ struct SuchenView: View {
     /// und „Sitzung beitreten".
     private var leer: some View {
         VStack(alignment: .leading, spacing: 30) {
-            if verlauf.leer {
-                // Noch nichts gesucht: was alles geht.
-                Text("Auch „Komödie 2019“, „Filme mit Tom Hanks“ oder „Thriller 80er“.")
-                    .font(.subheadline).foregroundStyle(Theme.label2)
-                    .fixedSize(horizontal: false, vertical: true)
-            } else {
+            // Was alles geht — immer gleich unter dem Feld.
+            Text("Auch „Komödie 2019“, „Filme mit Tom Hanks“ oder „Thriller 80er“.")
+                .font(.subheadline).foregroundStyle(Theme.label2)
+                .fixedSize(horizontal: false, vertical: true)
+            if !verlauf.leer {
                 ZuletztGesucht(verlauf: verlauf, suchen: { search = $0 }, entfernen: entfernen, leeren: leeren)
             }
             if !empfohlen.isEmpty {
@@ -793,9 +794,7 @@ private struct EmpfohlenZeile: View {
                         .frame(width: 124, height: 70)
                     VStack(alignment: .leading, spacing: 3) {
                         Text(item.title).font(.callout.weight(.medium)).lineLimit(2)
-                        if let jahr = item.jahresText {
-                            Text(verbatim: jahr).font(.caption).foregroundStyle(Theme.label2)
-                        }
+                        Text(verbatim: item.artUndJahr).font(.caption).foregroundStyle(Theme.label2)
                     }
                     Spacer(minLength: 0)
                 }

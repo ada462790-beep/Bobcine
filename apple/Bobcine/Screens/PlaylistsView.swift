@@ -27,7 +27,7 @@ struct PlaylistsView: View {
     private var geteilte: [Liste] { listen.filter { !$0.meine } }
 
     var body: some View {
-        List {
+        KartenListe {
             Section {
                 ForEach(meine) { liste in
                     NavigationLink { PlaylistView(listeId: liste.id, name: liste.name) } label: {
@@ -42,9 +42,9 @@ struct PlaylistsView: View {
                 }
             } header: {
                 Text("Meine Listen")
-            } footer: {
+            } footer: { Group {
                 Text("Deine Listen sieht nur du — ausser du zeigst eine davon im Haushalt.")
-            }
+            }.fussnote() }
 
             if !geteilte.isEmpty {
                 Section("Im Haushalt geteilt") {
@@ -164,11 +164,11 @@ struct PlaylistView: View {
                         row(item, geteilt: liste.geteilt)
                     }
                     .onMove(perform: darf ? moveItems : nil)
-                } footer: {
+                } footer: { Group {
                     if items.isEmpty {
                         Text("Noch leer. Auf einer Titelseite legst du mit „Zur Liste“ etwas hierher.")
                     }
-                }
+                }.fussnote() }
 
                 if liste.meine {
                     settings(liste)
@@ -273,9 +273,9 @@ struct PlaylistView: View {
             Button("Liste löschen", role: .destructive) { confirmDelete = true }
         } header: {
             Text("Einstellungen")
-        } footer: {
+        } footer: { Group {
             Text("Im Haushalt sieht jedes Profil diese Liste — mit den Titeln, die es ohnehin sehen darf. Wer mitschreiben darf, kann Titel hinzufügen, herausnehmen und umstellen.")
-        }
+        }.fussnote() }
     }
 
     // MARK: - Laden und Ändern
@@ -444,11 +444,11 @@ struct AddToPlaylistSheet: View {
                             Label("Neue Liste …", systemImage: "plus")
                         }
                         .disabled(wahl.isBusy)
-                    } footer: {
+                    } footer: { Group {
                         if !title.isEmpty {
                             Text("Tippe auf eine Liste, um „\(title)“ hineinzulegen oder herauszunehmen.")
                         }
-                    }
+                    }.fussnote() }
                 }
             }
             .overlay {

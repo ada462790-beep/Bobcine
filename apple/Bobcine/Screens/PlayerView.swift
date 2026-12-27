@@ -23,12 +23,9 @@ import BobcineKit
 /// `AVPictureInPictureController`, Sperrbildschirm und Kontrollzentrum
 /// von `JetztLaeuft` — beides hatte vorher AVKit erledigt.
 ///
-/// Auf dem Mac bleibt `VideoPlayer` mit der Steuerung des Systems; Bobcine
-/// legt dort nur die Angaben darüber, die das System nicht kennt:
+/// Auf dem Mac dieselbe Steuerung: Die von AVKit sprang 15 s statt 10 und
+/// zeigte die ganze Länge statt der Restzeit. Über dem Bild liegen ausserdem
 ///
-/// - rechts unten, über der Zeitleiste, zwei Symbole wie im Player des
-///   Apple TV: Sprechblase für Untertitel, Wellen für den Ton. Jedes öffnet
-///   ein dunkles Feld am rechten Rand (`SpurenFeld`);
 /// - „Vorspann überspringen", solange die Stelle im Vorspann liegt;
 /// - „Als Nächstes" im Abspann und nach dem Ende;
 /// - die Untertitel selbst, als Text unten im Bild — die direkte Datei hat
@@ -62,7 +59,7 @@ struct PlayerView: View {
     @State private var geschlossen = false
 
     @State var folge: Abspielfolge?
-    /// Ob die Steuerung (iPhone, iPad) bzw. die Einblendungen (Mac) zu sehen sind.
+    /// Ob die Steuerung zu sehen ist.
     @State var showInfo = true
     @State var feld: SpurenFeld.Art?
     @State private var hinweis: String?
@@ -78,7 +75,6 @@ struct PlayerView: View {
     /// nil, solange Chromecast aus ist.
     @State var castBasis: CastAdresse.Ergebnis?
 
-    #if os(iOS)
     // Für die eigene Steuerung (Screens/Player/PlayerSteuerung.swift).
     @Environment(\.accessibilityVoiceOverEnabled) var voiceOver
     /// Spielt, wartet, Stelle — was AVPlayer gerade tut.
@@ -97,21 +93,46 @@ struct PlayerView: View {
     @State var beruehrt = 0
     /// Bild füllt den Bildschirm (mit zwei Fingern aufgezogen).
     @State var fuellen = false
+    #if os(macOS)
+    /// Die Lautstärke dieses Players; gilt auch für die nächste Folge.
+    @State var laut: Float = 1
+    /// Wie laut es vor „Stumm" war.
+    @State var lautVorher: Float = 1
+    /// Wo der Zeiger zuletzt war, und wann er die Steuerung zuletzt holte.
+    @State var zeigerOrt = CGPoint.zero
+    @State var zeigerZeit = Date.distantPast
     #endif
 
     var playback: Playback? { folge?.playback }
 
-    /// Wie weit die eigenen Einblendungen über dem unteren Rand liegen —
-    /// dort sitzt die Steuerung von AVKit.
-    private var steuerungHoehe: CGFloat {
+    // In Schritten: Am Stück brauchte der Compiler für die Typen am Mac zu lange.
+    var body: some View {
+        mitAblauf
         #if os(macOS)
-        86
-        #else
-        96
+        // Für das Menü: Leertaste und Pfeile wirken auf diesen Player,
+        // solange sein Fenster vorne ist.
+        .focusedSceneValue(\.bobcineWiedergabe, playback)
+        .navigationTitle(fensterTitel)
+        .navigationSubtitle(fensterZeile)
         #endif
+        // Die Verwaltungssperre: antwortet der Server beim Markieren des
+        // Vorspanns mit „gesperrt", erscheint der Entsperr-Dialog hier,
+        // über dem Player — der im Gerüst darunter käme nicht nach oben.
+        .sheet(isPresented: Binding(
+            get: { session.adminSperre != nil },
+            set: { if !$0 { session.adminEntsperrenAbbrechen() } })) {
+            AdminUnlockView().environment(session)
+        }
+        #if os(iOS)
+        .statusBarHidden()
+        .persistentSystemOverlays(.hidden)
+        #endif
+        // Der Player ist immer dunkel — auch wenn die App hell eingestellt ist.
+        .preferredColorScheme(.dark)
     }
 
-    var body: some View {
+    /// Bild, Steuerung, Meldungen.
+    private var inhalt: some View {
         ZStack {
             Color.black.ignoresSafeArea()
 
@@ -121,10 +142,9 @@ struct PlayerView: View {
                     .ignoresSafeArea()
                     .accessibilityHidden(true)
                 #else
-                // Nicht unter die Titelleiste: Dort lag der Lautstärkeregler
-                // von AVKit, halb verdeckt und nicht zu bedienen.
-                VideoPlayer(player: player)
+                PlayerBild(player: player, bildImBild: bildImBild)
                     .ignoresSafeArea(edges: [.horizontal, .bottom])
+                    .accessibilityHidden(true)
                 #endif
             } else if folge?.naechster == nil, (hinweisOffline ?? folge?.hinweis ?? playback?.error) == nil {
                 // Nicht unter einer Meldung: Der Titel stand sonst hinter
@@ -136,11 +156,9 @@ struct PlayerView: View {
                 }
             }
 
-            #if os(iOS)
             if let playback, playback.laeuft {
                 steuerung(playback)
             }
-            #endif
 
             if let error = hinweisOffline ?? folge?.hinweis ?? playback?.error {
                 VStack(spacing: 16) {
@@ -161,12 +179,6 @@ struct PlayerView: View {
                 .background(.black.opacity(0.75))
             }
 
-            #if os(macOS)
-            if let playback, playback.laeuft {
-                einblendungen(playback)
-            }
-            #endif
-
             #if canImport(GoogleCast) && os(iOS)
             // Läuft dieser Titel auf dem Chromecast, liegt die Fernbedienung
             // über dem angehaltenen Bild.
@@ -185,23 +197,14 @@ struct PlayerView: View {
                     .transition(.opacity)
             }
         }
+    }
+
+    /// Dazu, was beim Öffnen geschieht und darüber erscheint.
+    private var mitStart: some View {
+        inhalt
         .overlay(alignment: .topLeading) { closeButton }
-        #if os(macOS)
-        .overlay(alignment: .topTrailing) { transcodeBadge }
-        // Gemeinsam schauen (Zusammen.swift): der Knopf, und der Player hängt
-        // an der Sitzung. Auf iPhone und iPad steht er in der Steuerung oben.
-        .overlay(alignment: .topTrailing) {
-            if let playback, playback.laeuft, showInfo {
-                ZusammenKnopf(playback: playback).padding(.top, 58).padding(.trailing, 18)
-            }
-        }
-        #endif
         .zusammenAbgleich(playback) { await folge?.springe(zu: $0) }
         .overlay(alignment: .top) { hinweisZeile }
-        #if os(macOS)
-        // Ein Klick aufs Bild holt die eigenen Einblendungen zurück.
-        .simultaneousGesture(TapGesture().onEnded { einblenden() })
-        #endif
         // VoiceOver: das Wischen mit zwei Fingern (Z) schliesst, auch wenn
         // der Knopf gerade ausgeblendet ist.
         .accessibilityAction(.escape) { close() }
@@ -227,15 +230,11 @@ struct PlayerView: View {
                 .environment(session)
             }
         }
-        #if os(macOS)
-        .task(id: EinblendeStand(an: showInfo, bild: playback?.player != nil)) {
-            // Nach ein paar Sekunden tritt die Einblendung wieder zurück.
-            guard showInfo, playback?.player != nil else { return }
-            try? await Task.sleep(for: .seconds(4))
-            if Task.isCancelled { return }
-            withAnimation { showInfo = false }
-        }
-        #else
+    }
+
+    /// Dazu, was die Wiedergabe begleitet.
+    private var mitAblauf: some View {
+        mitStart
         // Die Steuerung tritt zurück, wenn eine Weile niemand etwas tut
         // (PlayerSteuerung.swift) …
         .task(id: ausblendeStand) { await vielleichtAusblenden() }
@@ -245,7 +244,6 @@ struct PlayerView: View {
         .task(id: playback?.item?.id) { await jetztLaeuftAngaben() }
         .onChange(of: playback?.duration) { _, _ in jetztLaeuft.aktualisieren() }
         .task(id: sprung?.nr) { await sprungAusblenden() }
-        #endif
         .task(id: playback?.trickplay) {
             if let info = playback?.trickplay, let fileId = playback?.file?.id {
                 vorschau = Vorschaubilder(client: session.client, fileId: fileId, info: info)
@@ -266,133 +264,28 @@ struct PlayerView: View {
             if let teil = playback?.teilBeschriftung { Task { await melde(teil) } }
         }
         .onDisappear {
-            #if os(iOS)
             steuerungAbbauen()
-            #endif
             Task { await folge?.stop() }
             #if os(macOS)
             NotificationCenter.default.post(name: .bobcinePlayerZu, object: nil)
             #endif
         }
-        #if os(macOS)
-        // Für das Menü: Leertaste und Pfeile wirken auf diesen Player,
-        // solange sein Fenster vorne ist.
-        .focusedSceneValue(\.bobcineWiedergabe, playback)
-        .navigationTitle(folge?.aktuell?.title ?? item.title)
-        #endif
-        // Die Verwaltungssperre: antwortet der Server beim Markieren des
-        // Vorspanns mit „gesperrt", erscheint der Entsperr-Dialog hier,
-        // über dem Player — der im Gerüst darunter käme nicht nach oben.
-        .sheet(isPresented: Binding(
-            get: { session.adminSperre != nil },
-            set: { if !$0 { session.adminEntsperrenAbbrechen() } })) {
-            AdminUnlockView().environment(session)
-        }
-        #if os(iOS)
-        .statusBarHidden()
-        .persistentSystemOverlays(.hidden)
-        #endif
-        // Der Player ist immer dunkel — auch wenn die App hell eingestellt ist.
-        .preferredColorScheme(.dark)
     }
+
+    #if os(macOS)
+    /// Wie das Fenster heisst: „S1 F3 · Name", darunter die Serie.
+    private var fensterTitel: String {
+        if let playback { return titelZeile(playback) }
+        return folge?.aktuell?.title ?? item.title
+    }
+
+    private var fensterZeile: String {
+        guard let playback else { return "" }
+        return unterZeile(playback) ?? ""
+    }
+    #endif
 
     // MARK: - Über dem Bild
-
-    /// Alles, was während der Wiedergabe über dem Bild liegt: Untertitel,
-    /// die beiden Symbole, der Vorspann-Knopf, die Ankündigung im Abspann
-    /// und das offene Feld.
-    @ViewBuilder
-    private func einblendungen(_ playback: Playback) -> some View {
-        if let text = playback.untertitelText {
-            VStack {
-                Spacer()
-                UntertitelText(text: text, stil: UntertitelStil(prefs: session.me?.prefs))
-                    .padding(.bottom, steuerungHoehe)
-                    .padding(.horizontal, 40)
-            }
-            .allowsHitTesting(false)
-        }
-
-        if showInfo, feld == nil, let vorschau {
-            // Eigene Leiste mit Vorschaubildern, über der von AVKit.
-            VStack {
-                Spacer()
-                VorschauLeiste(playback: playback, vorschau: vorschau)
-                    .padding(.horizontal, 40)
-                    .padding(.bottom, steuerungHoehe + 64)
-            }
-            .transition(.opacity)
-        }
-
-        VStack(alignment: .trailing, spacing: 12) {
-            Spacer()
-            if let folge, folge.imAbspann, folge.naechster != nil {
-                UpNextCard(folge: folge, kompakt: true)
-            }
-            if playback.imVorspann {
-                Button {
-                    playback.vorspannUeberspringen()
-                } label: {
-                    Label("Vorspann überspringen", systemImage: "forward.fill")
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(.black)
-                        .padding(.horizontal, 16).padding(.vertical, 10)
-                        .background(Capsule().fill(.white))
-                }
-                .buttonStyle(.plain)
-                .transition(.opacity)
-            }
-            #if canImport(GoogleCast) && os(iOS)
-            // Schon mit einem Chromecast verbunden, als der Player aufging.
-            if Chromecast.shared.verbunden, Chromecast.shared.laufend == nil,
-               case .im? = castBasis, !playback.spieltOffline {
-                Button {
-                    Task { await aufChromecast(playback) }
-                } label: {
-                    Label("Auf \(Chromecast.shared.geraet ?? String(localized: "Chromecast", bundle: .bobcine, locale: .bobcine)) abspielen",
-                          systemImage: "tv")
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(.black)
-                        .padding(.horizontal, 16).padding(.vertical, 10)
-                        .background(Capsule().fill(.white))
-                }
-                .buttonStyle(.plain)
-                .transition(.opacity)
-            }
-            #endif
-            if feld == nil {
-                spurSymbole(playback)
-            }
-        }
-        .padding(.trailing, 20)
-        .padding(.bottom, steuerungHoehe + 8)
-        .frame(maxWidth: .infinity, alignment: .trailing)
-
-        if let art = feld {
-            // Ein Tipp neben das Feld schliesst es.
-            Color.black.opacity(0.001)
-                .ignoresSafeArea()
-                .onTapGesture { withAnimation(.easeOut(duration: 0.15)) { feld = nil } }
-            HStack {
-                Spacer()
-                if art == .folgen, let folgenwahl, let folge {
-                    FolgenFeld(wahl: folgenwahl, laufend: playback.item?.id,
-                               schliessen: { withAnimation(.easeOut(duration: 0.15)) { feld = nil } },
-                               waehle: { ziel in Task { await folge.springe(zu: ziel) } })
-                        .padding(.trailing, 20)
-                        .padding(.vertical, 60)
-                } else {
-                    SpurenFeld(art: art, playback: playback, istAdmin: session.verwaltungHier,
-                               schliessen: { withAnimation(.easeOut(duration: 0.15)) { feld = nil } },
-                               verwaltet: { arbeit in await verwaltet(arbeit) },
-                               untertitelSuchen: untertitelSuchAktion(playback))
-                        .padding(.trailing, 20)
-                        .padding(.vertical, 60)
-                }
-            }
-            .transition(.move(edge: .trailing).combined(with: .opacity))
-        }
-    }
 
     /// „Untertitel suchen …" gibt es bei Filmen und Folgen, nicht offline.
     func untertitelSuchbar(_ playback: Playback) -> Bool {
@@ -410,63 +303,10 @@ struct PlayerView: View {
         }
     }
 
-    /// Die beiden Symbole wie im Player des Apple TV: Sprechblase für
-    /// Untertitel, Wellen für den Ton — und für die Verwaltung die Schere,
-    /// mit der sich der Vorspann markieren lässt.
-    private func spurSymbole(_ playback: Playback) -> some View {
-        HStack(spacing: 10) {
-            #if canImport(GoogleCast) && os(iOS)
-            castSymbol(playback)
-            #endif
-            // Bei Folgen: „Nächste Folge" und das Folgen-Feld, wie im Browser.
-            // Offline weiss nur der Server, welche Folge danach kommt.
-            if playback.item?.kind == "episode", !playback.spieltOffline {
-                Button {
-                    Task { await naechsteFolge() }
-                } label: {
-                    Label("Nächste Folge", systemImage: "forward.end.fill")
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(.white)
-                        .padding(.horizontal, 14)
-                        .frame(height: 40)
-                        .background(Capsule().fill(.black.opacity(0.45)))
-                }
-                .buttonStyle(.plain)
-                symbol("list.bullet", hilfe: String(localized: "Folgen", bundle: .bobcine, locale: .bobcine), aktiv: false) {
-                    folgenOeffnen(playback)
-                }
-            }
-            // Den Vorspann markieren gehört zur Verwaltung — nur am Mac.
-            if session.verwaltungHier, playback.kannVorspannMarkieren {
-                symbol("scissors", hilfe: String(localized: "Vorspann markieren", bundle: .bobcine, locale: .bobcine), aktiv: playback.introMarke != nil) {
-                    oeffne(.vorspann)
-                }
-            }
-            if !playback.textspuren.isEmpty || untertitelSuchbar(playback) {
-                symbol("captions.bubble", hilfe: String(localized: "Untertitel", bundle: .bobcine, locale: .bobcine), aktiv: playback.untertitelSpur != nil) {
-                    oeffne(.untertitel)
-                }
-            }
-            if playback.tonspuren.count > 1 {
-                symbol("waveform", hilfe: String(localized: "Ton", bundle: .bobcine, locale: .bobcine), aktiv: playback.tonspur != nil) {
-                    oeffne(.ton)
-                }
-            }
-            // „Qualität" wie im Browser: Fassungen und Stufen fürs Umwandeln.
-            // Offline spielt die Datei, wie sie ist.
-            if !playback.spieltOffline {
-                symbol("gearshape", hilfe: String(localized: "Qualität", bundle: .bobcine, locale: .bobcine),
-                       aktiv: playback.stufeWirksam != Qualitaet.auto) {
-                    oeffne(.qualitaet)
-                }
-            }
-        }
-    }
-
     func symbol(_ name: String, hilfe: String, aktiv: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: name)
-                .font(.callout.weight(.semibold))
+                .font(.zeile(.callout, .semibold))
                 .foregroundStyle(.white)
                 .frame(width: 40, height: 40)
                 .background(Circle().fill(aktiv ? Theme.accent.opacity(0.75) : .black.opacity(0.5)))
@@ -515,35 +355,9 @@ struct PlayerView: View {
     }
 
     /// Ohne laufendes Bild gibt es keine Steuerung, die zurückführt — dann
-    /// steht der Knopf da. Auf iPhone und iPad steht das Schliessen sonst in
-    /// der eigenen Steuerung; am Mac zeigt er sich mit den Einblendungen.
-    /// Unsichtbar ist er auch für VoiceOver nicht da (dort schliesst das
-    /// Z-Wischen).
-    private var closeSichtbar: Bool {
-        #if os(iOS)
-        return playback?.player == nil
-        #else
-        return showInfo || playback?.player == nil
-        #endif
-    }
-
-    private func einblenden() {
-        guard !showInfo else { return }
-        withAnimation(.easeOut(duration: 0.15)) { showInfo = true }
-    }
-
-    @ViewBuilder
-    private var transcodeBadge: some View {
-        if playback?.isTranscoding == true, showInfo {
-            Text("wird umgewandelt")
-                .font(.caption.weight(.medium))
-                .foregroundStyle(Theme.accent)
-                .padding(.horizontal, 10).padding(.vertical, 5)
-                .background(Capsule().fill(Theme.accent.opacity(0.16)))
-                .padding(18)
-                .transition(.opacity)
-        }
-    }
+    /// steht der Knopf da. Sonst steht das Schliessen in der Steuerung, am Mac
+    /// in der Titelleiste des Fensters.
+    private var closeSichtbar: Bool { playback?.player == nil }
 
     /// Eine kurze Meldung oben — etwa „Vorspann markiert".
     @ViewBuilder
@@ -711,12 +525,6 @@ extension PlayerView {
     }
 }
 #endif
-
-/// Wann die Einblendung zurücktritt: erst, wenn ein Bild läuft.
-private struct EinblendeStand: Equatable {
-    let an: Bool
-    let bild: Bool
-}
 
 extension PlayerView {
     /// Aus einem Auftrag — so starten Vollbild (iPhone, iPad) und Fenster

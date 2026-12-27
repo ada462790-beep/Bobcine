@@ -43,6 +43,10 @@ final class DesignRundeTests: XCTestCase {
         XCTAssertEqual(gruppen[0].umfang, "S1: 4–24 · S2")
         XCTAssertEqual(gruppen[0].zeile, "S1: 4–24 · S2 · 21 Folgen")
         XCTAssertEqual(gruppen[1].zeile, "2021 · Film")
+        XCTAssertEqual(gruppen[1].umfangZeile, "")
+        XCTAssertEqual(gruppen[0].umfangZeile, "S1: 4–24 · S2 · 21 Folgen")
+        XCTAssertEqual(gruppen[0].artZeile, "Serie")
+        XCTAssertEqual(gruppen[1].wuensche[0].kurzname, "Ganzer Titel")
         XCTAssertEqual(gruppen[0].zustandText, "offen")
     }
 
@@ -187,7 +191,7 @@ final class DesignRundeTests: XCTestCase {
     }
 
     func testWiedergabenGrob() {
-        XCTAssertEqual(KleineVerwaltung.wiedergaben(0), "0")
+        XCTAssertEqual(KleineVerwaltung.wiedergaben(0), "keine")
         XCTAssertEqual(KleineVerwaltung.wiedergaben(5), "mind. 5")
     }
 

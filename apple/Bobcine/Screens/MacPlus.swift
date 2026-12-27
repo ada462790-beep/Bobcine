@@ -143,7 +143,7 @@ struct PlusVerwaltungView: View {
     }
 
     private func tag(_ d: Date) -> String {
-        d.formatted(Date.FormatStyle(date: .long, time: .omitted).locale(.bobcine))
+        Sprache.tag(d)
     }
 
     private func stufeText(_ s: LizenzStand) -> String {

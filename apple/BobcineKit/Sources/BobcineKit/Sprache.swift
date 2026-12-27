@@ -258,6 +258,16 @@ public enum Sprache {
             : tagDatum.formatted(stil.day(.defaultDigits).month(.defaultDigits).year())
     }
 
+    /// Ein Tag, wie er in Listen steht: „27.12.2026" — in allen Apps gleich.
+    public static func tag(_ d: Date) -> String {
+        d.formatted(Date.FormatStyle(locale: locale).day(.defaultDigits).month(.defaultDigits).year())
+    }
+
+    /// Mit der Uhrzeit: „27.12.2026, 13:29".
+    public static func zeitpunkt(_ d: Date) -> String {
+        tag(d) + ", " + d.formatted(Date.FormatStyle(date: .omitted, time: .shortened, locale: locale))
+    }
+
     /// Eine ganze Zahl mit Tausendertrennung („12’345", „12.345", „12,345").
     public static func zahl(_ wert: Int) -> String {
         wert.formatted(.number.locale(locale))
