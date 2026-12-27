@@ -222,7 +222,15 @@ struct LibraryShell: View {
                     if session.verwaltungHier {
                         Label(Tab.verwaltung.title, systemImage: Tab.verwaltung.symbol).tag(Tab.verwaltung)
                     }
-                    Label("Profil", systemImage: Tab.ich.symbol).tag(Tab.ich)
+                    // Mit Bild und Namen, wie im Browser.
+                    if let account = session.me?.account {
+                        Label {
+                            Text(verbatim: account.name).lineLimit(1)
+                        } icon: {
+                            ProfilAvatar(name: account.name, avatar: account.avatar, accountId: account.id, size: 22)
+                        }
+                        .tag(Tab.ich)
+                    }
                 }
             }
             #if os(macOS)
@@ -231,6 +239,7 @@ struct LibraryShell: View {
             // Breit genug für „Neuigkeiten" samt Zähler — vorher „Neuigke…".
             .navigationSplitViewColumnWidth(min: 190, ideal: 210)
             #else
+            .modifier(SeitenleistenGrund())
             // Das Bobcine-Zeichen, ein Tipp führt zur Startseite.
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
@@ -257,8 +266,7 @@ struct LibraryShell: View {
                 // Grund wie Startseite und Raster — in „Hell" waren sie weiss.
                 .scrollContentBackground(.hidden)
                 .background(Theme.background)
-                // Auch die Titelleiste, wo das System ihr einen Grund gibt.
-                .toolbarBackground(Theme.background, for: .windowToolbar)
+                .modifier(TitelleistenGrund())
                 #endif
         }
         // Kein Admin mehr (Rechte entzogen, Profil gewechselt): nicht in der
@@ -296,6 +304,37 @@ struct LibraryShell: View {
         }
     }
 }
+
+#if os(macOS)
+/// Die Titelleiste in der Farbe der Seite, wo das System ihr einen eigenen
+/// Grund gibt. Ab macOS 26 hat sie keinen: Dort deckte die Farbe das obere
+/// Stück der schwebenden Seitenleiste zu.
+private struct TitelleistenGrund: ViewModifier {
+    func body(content: Content) -> some View {
+        if #available(macOS 26.0, *) {
+            content
+        } else {
+            content.toolbarBackground(Theme.background, for: .windowToolbar)
+        }
+    }
+}
+#else
+/// iPad in „Hell": Die Seitenleiste schwebt über dem grossen Bild der
+/// Startseite. Durchscheinend war sie oben grau und darunter weiss, mit
+/// einer Kante mitten durch die Liste — darum hier deckend.
+private struct SeitenleistenGrund: ViewModifier {
+    @Environment(\.colorScheme) private var schema
+
+    func body(content: Content) -> some View {
+        if schema == .light {
+            content.scrollContentBackground(.hidden)
+                .background(Color(white: 0.985), ignoresSafeAreaEdges: .all)
+        } else {
+            content
+        }
+    }
+}
+#endif
 
 /// Was nach dem Ausblenden unten steht: der Text und, wenn es geklappt
 /// hat, die Kennung zum Zurückholen.
@@ -441,9 +480,7 @@ struct WeiterKarte: View {
                 .overlay(alignment: .topTrailing) { if !klein { infoKnopf } }
                 .padding(.bottom, 5)
             Text(oben).font(.subheadline.weight(.medium)).lineLimit(1)
-            // Flach (iPhone quer) eine Zeile: Die zweite läge unter der Leiste.
-            Text(unten).font(.caption).foregroundStyle(Theme.label2)
-                .lineLimit(klein || (breit && breitBreite < Theme.wideWidth) ? 1 : 2)
+            unterzeile
         }
         .frame(width: breite, alignment: .leading)
         .titelMenue(item, ausWeiterschauen: entfernen)
@@ -457,6 +494,19 @@ struct WeiterKarte: View {
                 url = await session.client.artworkURL(for: item, breite: Bildbreite.karte)
             }
         }
+    }
+
+    /// Immer eine Zeile, damit die Karten gleich hoch sind. Passt sie nicht
+    /// ganz, entfällt der Name der Folge: „S1 F2 · Weiter bei 0:12".
+    private var unterzeile: some View {
+        ViewThatFits(in: .horizontal) {
+            Text(unten).lineLimit(1)
+            Text(Weiterschauen.untenKurz(item)).lineLimit(1).minimumScaleFactor(klein ? 0.75 : 0.85)
+        }
+        .font(.caption)
+        .foregroundStyle(Theme.label2)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(unten))
     }
 
     /// Das Poster spielt ab. Ohne Player (sollte nicht vorkommen) führt es
@@ -479,7 +529,7 @@ struct WeiterKarte: View {
     }
 
     private var posterInhalt: some View {
-        Artwork(url: url, title: oben)
+        Artwork(url: url, title: oben, titelUnten: true)
             .frame(width: breite, height: hoehe)
             .clipShape(RoundedRectangle(cornerRadius: Theme.corner, style: .continuous))
             .overlay {
@@ -563,6 +613,8 @@ struct PosterCard: View {
     var inReihe = false
     /// Ganz klein, wie unter „Ich": ohne die Zeile mit Jahr und Wertung.
     var nurTitel = false
+    /// In persönlichen Listen (Merkliste, Favoriten …) kein „Neu".
+    var ohneNeu = false
     /// Wie breit die Karte mit breitem Bild ist — am iPhone quer schmaler.
     var breitBreite: CGFloat = Theme.wideWidth
     @State private var url: URL?
@@ -591,7 +643,7 @@ struct PosterCard: View {
                             .clipShape(RoundedRectangle(cornerRadius: Theme.corner, style: .continuous))
                     }
                 }
-                .overlay(alignment: .top) { if !nurTitel { KartenAbzeichen(item: item) } }
+                .overlay(alignment: .top) { if !nurTitel { KartenAbzeichen(item: item, ohneNeu: ohneNeu) } }
                 .overlay(alignment: .bottomTrailing) { if item.isSeen { SeenBadge() } }
                 .overlay(alignment: .bottom) {
                     // Bei Serien zählt der Balken die gesehenen Folgen.
@@ -673,6 +725,8 @@ struct PosterCard: View {
 /// Ein Raster aus Postern — Filme, Serien, Merkliste, Suche, Person.
 struct PosterRaster: View {
     let items: [Item]
+    /// Eine persönliche Liste: dort steht kein „Neu".
+    var ohneNeu = false
     /// Wird für jede Karte gerufen, die erscheint — zum Nachladen.
     var erscheint: ((Item) -> Void)? = nil
     /// Eine Titelseite wurde wirklich geöffnet — für „Zuletzt gesucht".
@@ -682,7 +736,7 @@ struct PosterRaster: View {
         KartenRaster(daten: items) { item, breite in
             NavigationLink {
                 DetailView(itemId: item.id).onAppear { geoeffnet?() }
-            } label: { PosterCard(item: item, posterBreite: breite) }
+            } label: { PosterCard(item: item, posterBreite: breite, ohneNeu: ohneNeu) }
                 .buttonStyle(.plain)
                 .titelMenue(item)
                 .onAppear { erscheint?(item) }
@@ -934,7 +988,7 @@ struct WatchlistView: View {
                          : "Nur du siehst diese Liste")
                         .font(.subheadline).foregroundStyle(Theme.label2)
                 }
-                PosterRaster(items: items)
+                PosterRaster(items: items, ohneNeu: true)
             }
             .padding(.horizontal, Theme.seitenRand).padding(.vertical, 20)
         }
@@ -1011,7 +1065,7 @@ struct FavoritenView: View {
                 .frame(maxWidth: 420, alignment: .leading)
                 Text("Was dir besonders gefallen hat · nur du siehst das")
                     .font(.subheadline).foregroundStyle(Theme.label2)
-                PosterRaster(items: items)
+                PosterRaster(items: items, ohneNeu: true)
             }
             .padding(.horizontal, Theme.seitenRand).padding(.vertical, 20)
         }

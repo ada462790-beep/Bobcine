@@ -101,6 +101,25 @@ public struct DownloadEintrag: Codable, Identifiable, Hashable, Sendable {
     }
 }
 
+/// Was in der Liste „Downloads" zusammensteht (`DownloadKatalog.gruppen`).
+public struct DownloadGruppe: Identifiable, Hashable, Sendable {
+    public let id: String
+    public let eintraege: [DownloadEintrag]
+
+    /// Der Name der Serie; nil bei einem Film.
+    public var serie: String? {
+        guard let item = eintraege.first?.item, item.kind == "episode",
+              let name = item.seriesTitle, !name.isEmpty else { return nil }
+        return name
+    }
+
+    /// „Dark · 3 Folgen"
+    public var ueberschrift: String {
+        guard let serie else { return eintraege.first?.anzeige ?? "" }
+        return serie + " · " + String(localized: "\(eintraege.count) Folgen", bundle: .bobcineKit, locale: .bobcine)
+    }
+}
+
 /// Die Buchhaltung der Downloads — ohne Netz und ohne Dateien.
 public struct DownloadKatalog: Codable, Sendable, Equatable {
     public private(set) var eintraege: [DownloadEintrag] = []
@@ -142,6 +161,31 @@ public struct DownloadKatalog: Codable, Sendable, Equatable {
         let titel = String(localized: "\(eintraege.count) Titel", bundle: .bobcineKit, locale: .bobcine)
         let bytes = eintraege.reduce(Int64(0)) { $0 + ($1.zustand == .fertig ? max($1.geladen, $1.groesse) : $1.geladen) }
         return bytes > 0 ? titel + " · " + Downloads.groesseText(bytes) : titel
+    }
+
+    /// Zuoberst auf der Seite: „3 Titel · 7 MB · 5.1 GB frei".
+    public static func summe(_ eintraege: [DownloadEintrag], frei: Int64?) -> String {
+        guard let frei else { return kurz(eintraege) }
+        return kurz(eintraege) + " · "
+            + String(localized: "\(Downloads.groesseText(frei)) frei", bundle: .bobcineKit, locale: .bobcine)
+    }
+
+    /// Ein Film oder eine Serie mit ihren geladenen Folgen, die erste zuerst.
+    /// Die Reihenfolge der Gruppen ist die der Liste.
+    public static func gruppen(_ eintraege: [DownloadEintrag]) -> [DownloadGruppe] {
+        var reihenfolge: [String] = []
+        var teile: [String: [DownloadEintrag]] = [:]
+        for e in eintraege {
+            let serie = e.item.kind == "episode" ? (e.item.seriesId ?? e.item.seriesTitle) : nil
+            let k = serie.map { "serie:" + $0 } ?? "titel:" + e.fileId // sprache: fest
+            if teile[k] == nil { reihenfolge.append(k) }
+            teile[k, default: []].append(e)
+        }
+        return reihenfolge.map { k in
+            DownloadGruppe(id: k, eintraege: (teile[k] ?? []).sorted {
+                ($0.item.seasonNo ?? 0, $0.item.episodeNo ?? 0) < ($1.item.seasonNo ?? 0, $1.item.episodeNo ?? 0)
+            })
+        }
     }
 
     /// Einen Download aufnehmen. Dieselbe Datei zweimal gibt es nicht —
@@ -293,11 +337,14 @@ public struct StaffelDownload: Sendable, Equatable {
         public let datei: DownloadDatei
         /// Das Original — oder eine Stufe, die der Server zuerst vorbereitet.
         public let stufe: DownloadStufe
+        /// Alles, was sich von dieser Datei mitnehmen lässt.
+        public let moeglich: [DownloadStufe]
 
-        public init(item: Item, datei: DownloadDatei, stufe: DownloadStufe) {
+        public init(item: Item, datei: DownloadDatei, stufe: DownloadStufe, moeglich: [DownloadStufe] = []) {
             self.item = item
             self.datei = datei
             self.stufe = stufe
+            self.moeglich = moeglich
         }
     }
 
@@ -310,9 +357,33 @@ public struct StaffelDownload: Sendable, Equatable {
         self.folgen = folgen
     }
 
-    public var groesse: Int64 {
-        folgen.reduce(0) { $0 + ($1.stufe.istOriginal ? $1.datei.groesse : $1.stufe.erwartet) }
+    public var groesse: Int64 { groesse(nil) }
+
+    /// Was sich für alle wählen lässt: „original" (je Folge das Beste) und
+    /// die Auflösungen darunter, die höchste zuerst.
+    public var qualitaeten: [String] {
+        let kleiner = Set(folgen.flatMap { f in
+            f.moeglich.filter { !$0.istOriginal && !$0.istUmgepackt }.map(\.id)
+        })
+        let hoehe = { (id: String) in Int(id.filter(\.isNumber)) ?? 0 }
+        return [DownloadStufe.original] + kleiner.sorted { hoehe($0) > hoehe($1) }
     }
+
+    /// Diese Folge in der gewählten Qualität — gibt es sie dort nicht, das Beste.
+    public func stufe(_ f: Folge, _ wahl: String?) -> DownloadStufe {
+        guard let wahl, wahl != DownloadStufe.original else { return f.stufe }
+        return f.moeglich.first { $0.id == wahl } ?? f.stufe
+    }
+
+    public func groesse(_ wahl: String?) -> Int64 {
+        folgen.reduce(0) { summe, f in
+            let s = stufe(f, wahl)
+            return summe + (s.istOriginal ? f.datei.groesse : s.erwartet)
+        }
+    }
+
+    /// Muss der Server dafür zuerst etwas umwandeln? Dann gibt es „Wann?".
+    public func umwandeln(_ wahl: String?) -> Bool { folgen.contains { !stufe($0, wahl).istOriginal } }
 }
 
 // MARK: - Herunterladen
@@ -481,7 +552,8 @@ public final class Downloads {
             let brauchbar = info.dateien.filter { !$0.waehlbar(vorbereiten: info.vorbereiten).isEmpty }
             if let datei = DownloadKatalog.vorschlag(brauchbar, frei: nil),
                let stufe = datei.stufe(vorbereiten: info.vorbereiten) {
-                offen.append(StaffelDownload.Folge(item: folge, datei: datei, stufe: stufe))
+                offen.append(StaffelDownload.Folge(item: folge, datei: datei, stufe: stufe,
+                                                   moeglich: datei.waehlbar(vorbereiten: info.vorbereiten)))
             }
         }
         return StaffelDownload(erlaubt: true, folgen: offen)

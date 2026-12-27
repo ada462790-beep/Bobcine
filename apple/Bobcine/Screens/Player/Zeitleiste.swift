@@ -4,7 +4,6 @@
 // Proprietär – siehe LICENSE.
 // SPDX-License-Identifier: LicenseRef-Bobcine-Proprietary
 
-#if os(iOS)
 import SwiftUI
 import BobcineKit
 
@@ -131,4 +130,3 @@ struct Zeitleiste: View {
         .shadow(color: .black.opacity(0.5), radius: 8)
     }
 }
-#endif

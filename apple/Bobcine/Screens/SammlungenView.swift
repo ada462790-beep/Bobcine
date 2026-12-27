@@ -116,15 +116,9 @@ struct ReihenUndSammlungenReihe: View {
     let sammlungen: [Sammlung]
     var geoeffnet: (() -> Void)? = nil
 
-    /// Am iPhone klein: Die Reihe steht über den Treffern, und in voller
-    /// Grösse schob sie diese hinter die Tastatur.
-    private var breite: CGFloat {
-        #if os(iOS)
-        return UIDevice.current.userInterfaceIdiom == .phone ? 88 : Theme.posterWidth
-        #else
-        return Theme.posterWidth
-        #endif
-    }
+    /// So breit wie die Karten der Treffer darunter: In der kleinen Karte
+    /// blieb vom Namen „The Dark…".
+    private var breite: CGFloat { Theme.posterWidth }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -135,7 +129,7 @@ struct ReihenUndSammlungenReihe: View {
                         NavigationLink {
                             CollectionView(reiheId: reihe.id, name: reihe.name).onAppear { geoeffnet?() }
                         } label: {
-                            CollectionCard(reihe: reihe, breite: breite, inReihe: breite < Theme.posterWidth)
+                            CollectionCard(reihe: reihe, breite: breite)
                         }
                         .buttonStyle(.plain)
                     }

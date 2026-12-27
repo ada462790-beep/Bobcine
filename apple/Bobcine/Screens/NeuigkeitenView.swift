@@ -20,16 +20,18 @@ struct NeuigkeitenView: View {
     @State private var daten: Neuigkeiten?
     @State private var loading = true
     @State private var error: String?
+    /// Welche Zeilen aufgeklappt sind.
+    @State private var offen: Set<Int> = []
 
     var body: some View {
-        List {
+        KartenListe {
             Section {
-                ForEach(Array((daten?.eintraege ?? []).enumerated()), id: \.offset) { _, n in
-                    zeile(n)
+                ForEach(Array((daten?.eintraege ?? []).enumerated()), id: \.offset) { nr, n in
+                    zeile(n, nr)
                 }
-            } footer: {
+            } footer: { Group {
                 Text("Nur für dich — aus dem, was du schaust und gemerkt hast.")
-            }
+            }.fussnote() }
         }
         .overlay {
             if let error {
@@ -50,7 +52,7 @@ struct NeuigkeitenView: View {
     }
 
     @ViewBuilder
-    private func zeile(_ n: Neuigkeit) -> some View {
+    private func zeile(_ n: Neuigkeit, _ nr: Int) -> some View {
         let neu = n.istNeu(gelesenBis: daten?.gelesenBis)
         let inhalt = HStack(spacing: 14) {
             Image(systemName: n.symbol)
@@ -61,10 +63,10 @@ struct NeuigkeitenView: View {
                     .fill(neu ? Theme.accent.opacity(0.18) : Theme.fill))
             VStack(alignment: .leading, spacing: 2) {
                 Text(n.titel)
-                    .font(.body.weight(neu ? .semibold : .regular))
+                    .font(.zeile(.body, neu ? .semibold : .regular))
                     .lineLimit(1)
-                Text("\(n.text) · \(n.at.formatted(.dateTime.day().month(.abbreviated).locale(.bobcine)))")
-                    .font(.caption).foregroundStyle(Theme.label2).lineLimit(2)
+                Text("\(n.text) · \(Sprache.tag(n.at))")
+                    .font(.zeile(.caption)).foregroundStyle(Theme.label2).lineLimit(2)
             }
             Spacer(minLength: 8)
             if neu {
@@ -79,19 +81,36 @@ struct NeuigkeitenView: View {
         } else if n.klappbar {
             // „{n} neue Titel": aufklappen und die Titel mit Poster zeigen —
             // wie im Browser, statt ins Leere zu führen.
-            DisclosureGroup {
+            // Mit ⌄ rechts wie überall sonst, was sich öffnet; das › des
+            // Systems versprach eine neue Seite.
+            let auf = offen.contains(nr)
+            Button {
+                withAnimation(.easeInOut(duration: 0.2)) {
+                    if auf { offen.remove(nr) } else { offen.insert(nr) }
+                }
+            } label: {
+                HStack(spacing: 8) {
+                    inhalt
+                    Image(systemName: "chevron.down")
+                        .font(.footnote.weight(.semibold)).foregroundStyle(Theme.label3)
+                        .rotationEffect(.degrees(auf ? 180 : 0))
+                        .accessibilityHidden(true)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint(auf ? "Zuklappen" : "Aufklappen")
+            if auf {
                 VStack(alignment: .leading, spacing: 8) {
                     RailInhalt(items: n.titelListe ?? [])
                         .padding(.horizontal, -Theme.seitenRand)
                     if n.weitere > 0 {
                         Text("und \(n.weitere) weitere — alle unter „Filme“ und „Serien“, sortiert nach „Hinzugefügt“.")
-                            .font(.caption).foregroundStyle(Theme.label2)
+                            .font(.zeile(.caption)).foregroundStyle(Theme.label2)
                     }
                 }
                 .padding(.vertical, 6)
-            } label: { inhalt }
-            // Der Pfeil grau wie der der Zeilen daneben, nicht blau.
-            .tint(Theme.label3)
+            }
         } else {
             inhalt
         }

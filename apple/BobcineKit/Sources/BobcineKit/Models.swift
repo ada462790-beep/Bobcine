@@ -322,10 +322,10 @@ public struct Item: Codable, Identifiable, Hashable, Sendable {
         return episodeNo.map(String.init) ?? ""
     }
 
-    /// „3. Titel" in Folgenlisten, bei Specials ohne Nummer nur der Titel.
+    /// „3 Titel" in Folgenlisten, bei Specials ohne Nummer nur der Titel.
     public var folgenListenName: String {
         let nr = folgenNummer
-        return nr.isEmpty ? title : nr + ". " + title
+        return nr.isEmpty ? title : nr + " " + title
     }
 
     /// „S1 F2" — oder „Special" bei Specials ohne eigene Nummer; nil ohne Nummern.
@@ -348,9 +348,10 @@ public struct Item: Codable, Identifiable, Hashable, Sendable {
 
     /// Das Abzeichen links oben: „Neu", „Neue Folge", „3 neue Folgen".
     /// Eine ganz neue Serie ist „Neu", nicht „12 neue Folgen" — wie im
-    /// Browser (app.js: abzeichen).
+    /// Browser (app.js: abzeichen). „Neu" nie auf einem Titel, den man schon
+    /// gesehen oder angefangen hat.
     public var abzeichenNeu: String? {
-        if neu == true { return String(localized: "Neu", bundle: .bobcineKit, locale: .bobcine) }
+        if neu == true, !isSeen, !istAngefangen { return String(localized: "Neu", bundle: .bobcineKit, locale: .bobcine) }
         // Einzahl und Mehrzahl („Neue Folge") stehen im Katalog.
         if let n = neueFolgen, n > 0 {
             // Einzahl im Code, nicht nur im Katalog: ohne übersetzten Katalog
@@ -401,6 +402,13 @@ public struct Item: Codable, Identifiable, Hashable, Sendable {
         return String(year)
     }
 
+    /// „Film · 2013", „Serie · seit 2015" — in „Empfohlen" unter der Suche.
+    public var artUndJahr: String {
+        let art = kind == "movie" ? String(localized: "Film", bundle: .bobcineKit, locale: .bobcine)
+                                  : String(localized: "Serie", bundle: .bobcineKit, locale: .bobcine)
+        return [art, jahresText].compactMap { $0 }.joined(separator: " · ")
+    }
+
     /// Der Stand eines Bildes (`?v=` in der Adresse, die der Server am
     /// Titel schickt): „poster", „backdrop" oder „frame". nil ohne Stand.
     public func bildStand(_ art: String) -> String? {
@@ -419,6 +427,8 @@ public struct Item: Codable, Identifiable, Hashable, Sendable {
     }
 
     public var percent: Double { progress ?? 0 }
+    /// Ein Teil ist schon geschaut — bei einer Serie eine Folge.
+    public var istAngefangen: Bool { percent > 0 || resumeSeconds > 0 || (gesehen ?? 0) > 0 }
     public var resumeSeconds: Double { Double(resumeMs ?? 0) / 1000 }
     public var runtimeSeconds: Double { Double(runtimeMs ?? 0) / 1000 }
 
@@ -1490,7 +1500,7 @@ public struct Wish: Codable, Identifiable, Hashable, Sendable {
     }
 
     /// „Stick – Staffel 2" bei einem Wunsch für eine Staffel, „9-1-1: Lone
-    /// Star – S03E06" bei einem für eine Folge, sonst der Titel.
+    /// Star – S3 F6" bei einem für eine Folge, sonst der Titel.
     public var name: String {
         guard let staffel, staffel > 0 else { return title }
         if let folge, folge > 0 { return title + " – " + StaffelLuecken.folgenName(staffel: staffel, folge: folge) }
@@ -1498,13 +1508,12 @@ public struct Wish: Codable, Identifiable, Hashable, Sendable {
     }
 
     /// In der Liste zu einem Titel, wo der Titel schon darüber steht:
-    /// „S01E04", „Staffel 2" — oder der Titel, wenn er dem Ganzen gilt.
+    /// „S1 F4", „Staffel 2" — oder „Ganzer Titel".
     public var kurzname: String {
-        guard let staffel, staffel > 0 else { return title }
-        if let folge, folge > 0 {
-            // „S1 F4" wie überall sonst, nicht „S01E04".
-            return String(localized: "S\(staffel) F\(folge)", bundle: .bobcineKit, locale: .bobcine)
+        guard let staffel, staffel > 0 else {
+            return String(localized: "Ganzer Titel", bundle: .bobcineKit, locale: .bobcine)
         }
+        if let folge, folge > 0 { return StaffelLuecken.folgenName(staffel: staffel, folge: folge) }
         return String(localized: "Staffel \(staffel)", bundle: .bobcineKit, locale: .bobcine)
     }
 

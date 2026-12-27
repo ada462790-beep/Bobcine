@@ -33,7 +33,7 @@ public enum KleineVerwaltung {
     /// Wie viele Wiedergaben laufen — so grob, wie der Server es sagt (er
     /// rundet ab, damit niemand daraus liest, wann jemand schaut).
     public static func wiedergaben(_ anzahl: Int) -> String {
-        anzahl <= 0 ? "0" // sprache: fest
+        anzahl <= 0 ? String(localized: "keine", bundle: .bobcineKit, locale: .bobcine)
             : String(localized: "mind. \(anzahl)", bundle: .bobcineKit, locale: .bobcine)
     }
 

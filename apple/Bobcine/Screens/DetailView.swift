@@ -17,6 +17,7 @@ struct DetailView: View {
     @Environment(\.horizontalSizeClass) private var breite
     #endif
     @Environment(\.dynamicTypeSize) private var schrift
+    @Environment(\.colorScheme) private var schema
     let itemId: String
 
     @State private var detail: ItemDetail?
@@ -120,7 +121,7 @@ struct DetailView: View {
         .background(Theme.background)
         .overlay { Loading(loading: loading, error: error, retry: load) }
         .ignoresSafeArea(edges: .top)
-        .modifier(LeistenTitel(titel: item?.title ?? "", stand: leiste))
+        .modifier(LeistenTitel(titel: item?.title ?? "", bild: item != nil, stand: leiste))
         .task { await load() }
         .modifier(Umschaltgefuehl(item: item))
         // Eine gewünschte Staffel war inzwischen doch da: neu laden.
@@ -231,10 +232,12 @@ struct DetailView: View {
         // Überschriften der Seite zwei Punkte daneben.
         .padding(.horizontal, Theme.seitenRand).padding(.vertical, 20)
         .padding(.top, 150)
+        .padding(.bottom, Auslauf.platz(schema))
         .frame(maxWidth: .infinity, minHeight: 400, alignment: .bottomLeading)
         .background {
             Artwork(url: backdrop, title: "", corner: 0)
                 .overlay { kopfSchleier }
+                .untenAuslauf()
                 .obenSchleier()
         }
         .clipped()
@@ -257,15 +260,19 @@ struct DetailView: View {
 
     private static let raum = "titelseite" // sprache: fest
 
-    /// Ab hier ist der grosse Titel verschwunden: Auf iPhone und iPad läuft
-    /// die Seite unter die Leiste, am Mac beginnt sie darunter.
+    /// Ab hier ist der grosse Titel verschwunden: Die Seite läuft unter die
+    /// Leiste, am Mac unter die Titelleiste.
     private static let leistenKante: CGFloat = {
         #if os(macOS)
-        return 0
+        return 52
         #else
         return 72
         #endif
     }()
+
+    /// So weit darf das Bild rücken, bevor die Leiste ihren Grund bekommt.
+    /// Danach stünden Titel und Knöpfe durchscheinend unter „Zurück".
+    private static let klarBis: CGFloat = 40
 
     private static let inhalt = "titelseite-inhalt" // sprache: fest
 
@@ -293,6 +300,10 @@ struct DetailView: View {
                           initial: true) { _, weg in
                     guard weg != leiste.sichtbar else { return }
                     withAnimation(.easeInOut(duration: 0.2)) { leiste.sichtbar = weg }
+                }
+                .onChange(of: geo.frame(in: .named(Self.raum)).minY < -Self.klarBis, initial: true) { _, weg in
+                    guard weg != leiste.gescrollt else { return }
+                    withAnimation(.easeInOut(duration: 0.2)) { leiste.gescrollt = weg }
                 }
         }
         .accessibilityHidden(true)
@@ -1082,7 +1093,7 @@ struct EpisodeRow: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: schmal ? 12 : 14) {
-            Artwork(url: thumb, title: episode.title, corner: 8)
+            Artwork(url: thumb, title: "", corner: 8)
                 .frame(width: schmal ? 112 : 128, height: schmal ? 63 : 72)
                 .overlay(alignment: .bottom) {
                     if episode.percent > 1 && !episode.isSeen { ProgressStripe(percent: episode.percent) }
@@ -1141,15 +1152,10 @@ struct EpisodeRow: View {
 
     private var text: some View {
         VStack(alignment: .leading, spacing: 3) {
-            HStack(alignment: .firstTextBaseline, spacing: 6) {
-                Text(episode.folgenListenName)
-                    .font(.subheadline.weight(.medium))
-                    .lineLimit(2)
-                if episode.isSeen {
-                    Image(systemName: "checkmark").font(.caption2.weight(.bold))
-                        .foregroundStyle(Theme.label3)
-                }
-            }
+            // Gesehen sagt der Haken rechts — hier stand er ein zweites Mal.
+            Text(episode.folgenListenName)
+                .font(.subheadline.weight(.medium))
+                .lineLimit(2)
             // Länge und Ausstrahlung, wie im Browser: „47 Min. · 20.01.2008".
             if !Titelseite.folgenAngaben(episode).isEmpty {
                 Text(Titelseite.folgenAngaben(episode)).font(.caption).foregroundStyle(Theme.label3)
@@ -1327,6 +1333,8 @@ struct TechnischeAngaben: View {
 @Observable
 private final class LeistenStand {
     var sichtbar = false
+    /// Das Kopfbild ist ein Stück unter die Leiste gerückt.
+    var gescrollt = false
     /// Die Unterkante des grossen Titels, gemessen im Inhalt der Seite.
     var titelUnten: CGFloat = 0
 }
@@ -1338,9 +1346,16 @@ private final class LeistenStand {
 /// VoiceOver). Am Mac ebenso in der Titelleiste des Fensters (ab macOS 15).
 private struct LeistenTitel: ViewModifier {
     let titel: String
+    let bild: Bool
     let stand: LeistenStand
 
     func body(content: Content) -> some View {
+        mitTitel(content)
+            .leisteUeberBild(klar: !stand.gescrollt, bild: bild)
+    }
+
+    @ViewBuilder
+    private func mitTitel(_ content: Content) -> some View {
         #if os(macOS)
         // Das Fenster heisst weiter nach dem Titel (Menü „Fenster",
         // VoiceOver); nur gezeigt wird er in der Titelleiste erst später.
