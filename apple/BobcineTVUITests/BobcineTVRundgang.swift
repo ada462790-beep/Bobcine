@@ -236,6 +236,10 @@ final class BobcineTVRundgang: Rundgang {
             taste(.down)
             foto("filme-zweite-zeile", "Fokus: \(fokusName())")
             if schritt("film-inception", "^Inception.*") {
+                // Der erste runde Knopf im Fokus, sein Wort steht darunter.
+                taste(.right)
+                foto("film-knopf-fokus", "Fokus: \(fokusName())")
+                taste(.left)
                 taste(.down, 2)
                 foto("film-inception-unten")
                 taste(.down, 2)
@@ -243,6 +247,12 @@ final class BobcineTVRundgang: Rundgang {
                 taste(.up, 6)
                 if schritt("film-zur-liste", "^(Zur Liste|Add to List)$") {
                     zurueck()
+                }
+                // „Bewerten" springt hinunter auf die Sterne.
+                if schritt("film-bewerten", "^(Bewerten|Rate).*$") {
+                    foto("film-bewerten-sterne", "Fokus: \(fokusName())",
+                         ok: fokusName().range(of: "von 10|out of 10|of 10", options: .regularExpression) != nil)
+                    taste(.up, 6)
                 }
                 if schritt("person", "^(Alles mit Darsteller Eins|Everything with Darsteller Eins|.*Darsteller Eins.*)$") {
                     zurueck()
@@ -467,36 +477,48 @@ final class BobcineTVRundgang: Rundgang {
         }
     }
 
-    /// Wünsche: die Seite, dann „Inception" wünschen. Das steht in der
-    /// Bibliothek, also antwortet der Server mit 409 „schon_da", und die
-    /// Seite zeigt „Ansehen" — das geht ohne Netz. Vorschläge von TMDb
-    /// gibt es im Simulator nicht (kein Schlüssel); dann wünscht „Fertig"
-    /// den Text gleich.
-    private func wuensche() {
-        guard oeffne("wuensche", "^(Wünsche|Wishes|Requests)$") else { return }
+    /// In das Feld, tippen, „Fertig". „\n" schickt ab (onSubmit), die
+    /// Tastatur bleibt aber offen — erst „Fertig" zeigt die Seite wieder.
+    private func wunschTippen(_ text: String) -> Bool {
         let feld = app.textFields.firstMatch
         guard feld.waitForExistence(timeout: 5) else {
             foto("wuensche-feld", "kein Eingabefeld", ok: false)
-            zurueck()
-            return
+            return false
         }
         druecken(feld)
         Thread.sleep(forTimeInterval: 2)
-        guard tippen("Inception") else {
+        guard tippen(text) else {
             foto("wuensche-tastatur", "Tastatur nicht offen", ok: false)
-            zurueck()
-            return
+            return false
         }
         Thread.sleep(forTimeInterval: 1)
         foto("wuensche-tastatur")
-        // „\n" schickt ab (onSubmit), die Tastatur bleibt aber offen —
-        // „Fertig" schliesst sie, dann ist die Seite wieder zu sehen.
         app.typeText("\n")
         Thread.sleep(forTimeInterval: 2)
         let fertig = app.buttons.matching(NSPredicate(format: "label MATCHES[c] %@", "^(Fertig|Done)$")).firstMatch
         if fertig.exists { druecken(fertig) }
         Thread.sleep(forTimeInterval: 2)
-        foto("wuensche-vorschlaege", "Fokus: \(fokusName())")
+        return true
+    }
+
+    /// Wünsche: die Seite, dann „Dune" — die Attrappe von TMDb
+    /// (tools/simulator/tmdb_attrappe.py) kennt vier Titel dazu, einer davon
+    /// wird gewünscht. Danach „Inception": Das steht in der Bibliothek, der
+    /// Server antwortet mit 409 „schon_da", und die Seite zeigt „Ansehen".
+    private func wuensche() {
+        guard oeffne("wuensche", "^(Wünsche|Wishes|Requests)$") else { return }
+        guard wunschTippen("Dune") else { zurueck(); return }
+        let da = warte(".*Dune: Part Two.*", 6) != nil
+        foto("wuensche-vorschlaege", (da ? "" : "keine Vorschläge — ") + "Fokus: \(fokusName())", ok: da)
+        if da {
+            taste(.right)
+            foto("wuensche-vorschlag-rechts", "Fokus: \(fokusName())")
+            taste(.select)
+            Thread.sleep(forTimeInterval: 3)
+            let geschickt = warte(".*(an den Besitzer geschickt|sent to the owner).*", 4) != nil
+            foto("wuensche-gewuenscht", "Fokus: \(fokusName())", ok: geschickt)
+        }
+        guard wunschTippen("Inception") else { zurueck(); return }
         // Mit Vorschlägen (der Server kennt TMDb) schickt „Fertig" nichts ab:
         // den Text, wie er dasteht, wünscht der Knopf daneben.
         if warte("^(Ansehen|View|Watch)$", 1) == nil, let knopf = warte("^(Wünschen|Request)$", 3) {

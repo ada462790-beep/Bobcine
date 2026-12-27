@@ -1851,14 +1851,23 @@ def rundgang_tv_mehr():
     # Titelseite: Bewerten, Zur Liste, eine Person.
     if waehle(r"^(Filme|Movies)$", bereich="oben") and waehle(r"^Inception$"):
         time.sleep(3)
-        if tv_knopf("film-bewerten", r"^(Bewerten|Rate)$|^★"):
+        if tv_knopf("film-bewerten", r"^(Bewerten|Rate)$|^\d+/10"):
             zurueck()
             foto("film-knoepfe-rechts", f"Fokus: {fokus_name()}")
             taste(*(["KEYCODE_DPAD_LEFT"] * 7), pause=0.4)
         if waehle(r"^(Zur Liste|Add to List|Add to list)$"):
             time.sleep(2)
             foto("film-zur-liste")
-            zurueck()
+            # Eine Liste mit diesem Film: Von dort geöffnet hat die Titelseite
+            # drei Knöpfe mehr (siehe „listen" weiter unten).
+            if waehle(r"^(Neue Liste|New Playlist|New List)…?$"):
+                time.sleep(1.5)
+                eingeben("Filmabend")
+                tastatur_zu()
+                waehle(r"^(Anlegen|Create)$")
+                time.sleep(2)
+            if finde(r"^Filmabend"):
+                zurueck()
         if waehle(r"^Darsteller Eins$"):
             time.sleep(3)
             foto("person", "", finde(r"Darsteller Eins") is not None)
@@ -1893,6 +1902,23 @@ def rundgang_tv_mehr():
         foto("wuensche-von-allen", f"Fokus: {fokus_name()}")
         zurueck()
         time.sleep(1.5)
+    # Tippen: die Vorschläge unter dem Feld, dann einen davon wünschen.
+    if tv_bereich("wuensche-wieder", r"^(Wünsche|Requests|Wishes)$", r"^(Wünsche|Requests|Wishes)$"):
+        felder = textfelder()
+        if felder:
+            fokussiere_feld(felder[0])
+            eingeben("Dune")
+            time.sleep(3)
+            tastatur_zu()
+            foto("wuensche-getippt", f"Fokus: {fokus_name()}")
+            fokussiere(r"^Dune: Part Two$")
+            da = finde(r"^Dune: Part Two$") is not None
+            foto("wuensche-vorschlaege", f"Fokus: {fokus_name()}", da)
+            if da and waehle(r"^Dune: Part Two$"):
+                time.sleep(2.5)
+                foto("wuensche-gewuenscht", "", finde(r"an den Besitzer geschickt|sent to the owner") is not None)
+        zurueck()
+        time.sleep(1.5)
     if tv_bereich("favoriten", r"^(Favoriten|Favorites|Favourites)$", r"^(Favoriten|Favorites|Favourites)$"):
         zurueck()
     if tv_bereich("listen", r"^(Listen|Playlists|Lists)$", r"^(Listen|Playlists|Lists)$"):
@@ -1900,6 +1926,14 @@ def rundgang_tv_mehr():
             time.sleep(1.5)
             tastatur_zu()
             foto("liste-neu-dialog")
+            zurueck()
+        if waehle(r"^Filmabend$"):
+            time.sleep(2.5)
+            foto("liste-offen", f"Fokus: {fokus_name()}")
+            if waehle(r"^Inception$"):
+                time.sleep(3)
+                foto("liste-film", f"Fokus: {fokus_name()}", finde(r"^(Aus der Liste nehmen|Remove from Playlist|Remove from List)$") is not None)
+                zurueck()
             zurueck()
         zurueck()
 
