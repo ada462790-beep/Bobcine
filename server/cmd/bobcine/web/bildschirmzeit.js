@@ -191,12 +191,22 @@ export function bzIchZeile(s = stand) {
 
 /* Beim Schauen: jede Minute nachsehen, einmal leise sagen, wenn es knapp
    wird, und amEnde(meldung) rufen, wenn die Zeit um ist. Die eigentliche
-   Grenze zieht der Server. */
+   Grenze zieht der Server.
+
+   Antwortet der Server mitten im Film nicht mehr, kann niemand sagen, ob
+   noch Schauzeit ist. Ein Strom vom Server reisst dann ohnehin ab — ein
+   Download auf diesem Computer (Bobcine für Windows) liefe aber von der
+   Platte weiter, auch über das Ende des Zeitfensters hinaus. Darum fragt
+   die Seite nach der ersten Abfrage ohne Antwort bald noch einmal, und
+   bleibt auch die aus, ruft sie ohneServer(): Gibt das true zurück, hat
+   der Aufrufer die Wiedergabe beendet. */
 let zeitgeber = null;
 let gewarnt = 0;
-export function bzBeimSchauen(laeuft, amEnde) {
+const SERVER_WEG = e => !e?.abgebrochen && (!e?.status || (e.status >= 502 && e.status <= 504));
+export function bzBeimSchauen(laeuft, amEnde, ohneServer) {
   clearTimeout(zeitgeber);
   gewarnt = 0;
+  let stumm = 0;
   if (!stand?.aktiv) return;
   /* Gefragt wird jede Minute — gegen Ende öfter: Der Server sagt die
      Restzeit auf die Sekunde (restSekunden), und die App fragt gleich
@@ -208,8 +218,16 @@ export function bzBeimSchauen(laeuft, amEnde) {
   };
   const pruefen = async () => {
     if (!laeuft()) { clearTimeout(zeitgeber); return; }
-    const s = await bzLaden();
+    let s = null, weg = false;
+    try { s = stand = await api.meineBildschirmzeit(); } catch (e) { stand = null; weg = SERVER_WEG(e); }
     if (!laeuft()) return;
+    if (weg) {
+      stumm++;
+      if (stumm >= 2 && ohneServer?.()) { clearTimeout(zeitgeber); return; }
+      naechste(stumm < 2 ? 15 : 60);
+      return;
+    }
+    stumm = 0;
     // Zeit um: Der Server hat die Wiedergabe schon beendet. Hat der
     // Browser aber weit vorgeladen, liefe der Film aus dem Puffer weiter —
     // darum hier anhalten und die Meldung zeigen.

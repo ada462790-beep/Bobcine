@@ -4033,7 +4033,15 @@ async function startPlayer(itemId, fromSec, fileId = null, opts = {}) {
     if (S.me?.account?.isKid) {
       const p = S.playing;
       bzLaden().then(() => bzBeimSchauen(() => S.playing === p && S.view === 'player',
-        async meldung => { await stopPlayer(); bzSchluss(meldung); }));
+        async meldung => { await stopPlayer(); bzSchluss(meldung); },
+        // Der Server antwortet mitten im Film nicht mehr: Ein Download auf
+        // diesem Computer liefe von der Platte weiter, auch über das Ende
+        // des Zeitfensters hinaus. Wie beim Start ohne Server: Schluss.
+        () => {
+          if (!p.lokal) return false;
+          stopPlayer().then(() => bzSchluss(tr('Für dieses Profil gilt eine Bildschirmzeit. Ohne Verbindung zum Server lässt sich darum nichts abspielen.')));
+          return true;
+        }));
     }
     await openStream(start, { anhalten: !!opts.anhalten });
   } catch (e) {
@@ -4122,6 +4130,7 @@ async function mpvOeffnen(p, atSec, { abspielen = false, anhalten = false } = {}
   if (S.playing !== p) return;
   // Als Download auf diesem Computer: nie umwandeln, auch unterwegs nicht.
   const lokal = dlFuerDatei(p.fileId, p.ausDownload);
+  p.lokal = !!lokal;
   if (lokal) { p.hls = false; p.mode = 'direct'; }
   p.offset = 0;
   p.current = atSec || 0;
