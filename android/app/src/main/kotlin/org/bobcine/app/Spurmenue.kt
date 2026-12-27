@@ -31,7 +31,6 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -193,14 +192,14 @@ fun NaechsteFolgeKnopf(onClick: () -> Unit) {
  * Bildschirmleser sagte sonst zu allen vieren nur „Schaltfläche".
  */
 @Composable
-fun SpurKnopf(feld: Spurfeld, aktiv: Boolean, onClick: () -> Unit) {
+fun SpurKnopf(feld: Spurfeld, onClick: () -> Unit) {
     val name = when (feld) {
         Spurfeld.UNTERTITEL -> tx(R.string.untertitel)
         Spurfeld.TON -> tx(R.string.tonspur)
         Spurfeld.FOLGEN -> tx(R.string.pl_folgen)
         Spurfeld.QUALITAET -> tx(R.string.pl_qualitaet)
     }
-    BildKnopf(name, aktiv, onClick) { glyph ->
+    BildKnopf(name, onClick) { glyph ->
         when (feld) {
             Spurfeld.UNTERTITEL -> SprechblaseSymbol(glyph, Modifier.size(22.dp))
             Spurfeld.TON -> TonSymbol(glyph, Modifier.size(22.dp))
@@ -211,21 +210,21 @@ fun SpurKnopf(feld: Spurfeld, aktiv: Boolean, onClick: () -> Unit) {
 }
 
 /**
- * Ein runder Knopf über dem laufenden Bild: dunkler Kreis (44 dp, weiss,
- * wenn sein Feld offen ist) in einem Ziel von 48 dp, mit [name] für
- * Bildschirmleser. [symbol] bekommt die Farbe, in der es zeichnen soll.
+ * Ein runder Knopf über dem laufenden Bild: dunkler Kreis (44 dp) in einem
+ * Ziel von 48 dp, mit [name] für Bildschirmleser. [symbol] bekommt die
+ * Farbe, in der es zeichnen soll.
  */
 @Composable
-fun BildKnopf(name: String, aktiv: Boolean = false, onClick: () -> Unit, symbol: @Composable (Color) -> Unit) {
+fun BildKnopf(name: String, onClick: () -> Unit, symbol: @Composable (Color) -> Unit) {
     Box(
         Modifier.size(48.dp).clip(CircleShape)
             .clickable(role = androidx.compose.ui.semantics.Role.Button, onClickLabel = name, onClick = onClick)
-            .semantics { contentDescription = name; selected = aktiv },
+            .semantics { contentDescription = name },
         contentAlignment = Alignment.Center,
     ) {
-        Box(Modifier.size(44.dp).clip(CircleShape).background(if (aktiv) Color.White else Color(0x8C000000)),
+        Box(Modifier.size(44.dp).clip(CircleShape).background(Color(0x8C000000)),
             contentAlignment = Alignment.Center) {
-            symbol(if (aktiv) Color.Black else Color.White)
+            symbol(Color.White)
         }
     }
 }
@@ -244,7 +243,7 @@ fun SpurfeldAnsicht(abschnitte: List<Spurabschnitt>, onClose: () -> Unit) {
                 .padding(end = 16.dp, top = 24.dp, bottom = 24.dp)
                 .width(320.dp)
                 .clip(RoundedCornerShape(20.dp))
-                .background(Color(0xD912121A))
+                .background(Color(0xF212121A))
                 // Tippen im Feld soll es nicht schliessen.
                 .clickableRow {}
                 .padding(vertical = 14.dp, horizontal = 10.dp)
@@ -316,7 +315,7 @@ fun FolgenfeldAnsicht(
                 .padding(end = 16.dp, top = 24.dp, bottom = 24.dp)
                 .width(380.dp)
                 .clip(RoundedCornerShape(20.dp))
-                .background(Color(0xD912121A))
+                .background(Color(0xF212121A))
                 .clickableRow {}
                 .padding(vertical = 14.dp, horizontal = 10.dp),
         ) {

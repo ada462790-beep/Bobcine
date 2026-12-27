@@ -1124,7 +1124,9 @@ private fun Wiedergabe(
         val zeigeTon = Spuren.ton(spuren()).size > 1
         val zeigeText = Spuren.text(spuren()).isNotEmpty() || utStand?.verfuegbar == true
         // „Qualität" (Zahnrad) gibt es immer: Stufen fürs Umwandeln, dazu die Fassungen.
-        if (p != null && (steuerungSichtbar || offen != null) &&
+        // Ist ein Feld offen, treten die Knöpfe weg: Am Telefon lag das Feld
+        // halb darüber. Ein Tipp daneben schliesst es, auch an dieser Stelle.
+        if (p != null && steuerungSichtbar && offen == null &&
             naechstes == null && !imFenster) {
             Row(
                 Modifier.align(Alignment.BottomEnd).padding(end = 14.dp, bottom = 90.dp),
@@ -1134,24 +1136,15 @@ private fun Wiedergabe(
                 // Bei einer Folge: weiter zur nächsten und das Folgen-Feld.
                 if (istFolge) {
                     NaechsteFolgeKnopf { naechsteFolge() }
-                    SpurKnopf(Spurfeld.FOLGEN, offen == Offen.FOLGEN) {
-                        if (offen == Offen.FOLGEN) offen = null else folgenOeffnen()
-                    }
+                    SpurKnopf(Spurfeld.FOLGEN) { folgenOeffnen() }
                 }
                 if (zeigeText) {
-                    val utOffen = offen == Offen.UNTERTITEL || offen == Offen.UT_SUCHE
-                    SpurKnopf(Spurfeld.UNTERTITEL, utOffen) {
-                        offen = if (utOffen) null else Offen.UNTERTITEL
-                    }
+                    SpurKnopf(Spurfeld.UNTERTITEL) { offen = Offen.UNTERTITEL }
                 }
                 if (zeigeTon) {
-                    SpurKnopf(Spurfeld.TON, offen == Offen.TON) {
-                        offen = if (offen == Offen.TON) null else Offen.TON
-                    }
+                    SpurKnopf(Spurfeld.TON) { offen = Offen.TON }
                 }
-                SpurKnopf(Spurfeld.QUALITAET, offen == Offen.QUALITAET) {
-                    offen = if (offen == Offen.QUALITAET) null else Offen.QUALITAET
-                }
+                SpurKnopf(Spurfeld.QUALITAET) { offen = Offen.QUALITAET }
             }
         }
 

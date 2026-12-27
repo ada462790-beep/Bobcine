@@ -500,8 +500,9 @@ fun StatusleistenSchleier(dicht: Boolean) {
     val deckend by androidx.compose.animation.core.animateFloatAsState(
         if (dicht) 1f else 0f, label = "schleier")
     val leiste = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    // Ist das Bild weg, geht auch der Schatten: Er lag sonst auf Text und Knöpfen.
     Box(Modifier.fillMaxWidth().height(leiste + 40.dp).background(Brush.verticalGradient(
-        listOf(Bobcine.background.copy(alpha = 0.65f), Color.Transparent))))
+        listOf(Bobcine.background.copy(alpha = 0.65f * (1f - deckend)), Color.Transparent))))
     Box(Modifier.fillMaxWidth().height(leiste).background(Bobcine.background.copy(alpha = deckend)))
 }
 
