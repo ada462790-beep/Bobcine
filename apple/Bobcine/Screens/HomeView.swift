@@ -81,7 +81,7 @@ struct HomeView: View {
             LazyVStack(alignment: .leading, spacing: 28) {
                 if let held {
                     HeroBanner(item: held, mass: mass)
-                        .padding(.bottom, mass.flach ? -10 : 0)
+                        .padding(.bottom, mass.flach ? (mass.niedrig ? -18 : -10) : 0)
                 }
                 if let bz = bildschirmzeit, bz.aktiv, bz.erlaubt != true {
                     Label(bz.hauptzeile, systemImage: "moon")
@@ -280,7 +280,9 @@ struct Seitenmass: Equatable {
     /// So breit sind die flachen Karten der ersten Reihe (16:9). Am kleinen
     /// iPhone (quer nur 375 Punkte hoch) schmaler — sonst lag die Titelzeile
     /// unter der Leiste.
-    var flachBreite: CGFloat { hoehe < 385 ? 150 : 176 }
+    var flachBreite: CGFloat { niedrig ? 150 : 176 }
+    /// Der Bildschirm ist kaum höher als 375 Punkte — das kleine iPhone quer.
+    var niedrig: Bool { hoehe < 385 }
 
     /// Wie hoch das grosse Bild ist: hochkant am iPhone gut die Hälfte des
     /// Bildschirms. Quer so viel, dass die erste Reihe mit Bild und Titel
@@ -295,7 +297,7 @@ struct Seitenmass: Equatable {
             let sichtbar = hoehe - max(unten, 60)
             // Abstand, Überschrift, Bild, Titelzeile der ersten Reihe.
             let reihe = 28 + 34 + flachBreite * 9 / 16 + 5 + 20
-            return min(max(hoehe < 385 ? 134 : 150, sichtbar - reihe - 4), hoehe * 0.55).rounded()
+            return min(max(niedrig ? 134 : 150, sichtbar - reihe - 4), hoehe * 0.55).rounded()
         }
         return (hochkant ? hoehe * 0.46 : hoehe * 0.58).rounded()
         #else
@@ -538,7 +540,9 @@ struct HeroBanner: View {
         .foregroundStyle(.white)
         .padding(mass.rand)
         .padding(.top, gross ? 20 : 0)
-        .padding(.bottom, mass.hochkant ? 18 : 14)
+        // Am kleinen iPhone quer tiefer: Der Titel lag sonst mit der Oberkante
+        // im Schatten der Leiste.
+        .padding(.bottom, mass.hochkant ? 18 : (mass.flach && mass.niedrig ? 4 : 14))
     }
 
     /// Das iPhone quer (ausser bei den grössten Schriften): Das Bild ist nur

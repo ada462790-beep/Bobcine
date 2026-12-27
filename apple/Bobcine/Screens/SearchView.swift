@@ -789,7 +789,7 @@ private struct EmpfohlenZeile: View {
         HStack(spacing: 4) {
             NavigationLink { DetailView(itemId: item.id) } label: {
                 HStack(spacing: 14) {
-                    Artwork(url: url, title: "", corner: 8)
+                    Artwork(url: url, title: "", corner: 8, symbol: item.kind == "movie" ? "film" : "tv")
                         .frame(width: 124, height: 70)
                     VStack(alignment: .leading, spacing: 3) {
                         Text(item.title).font(.callout.weight(.medium)).lineLimit(2)

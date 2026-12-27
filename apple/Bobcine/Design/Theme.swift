@@ -344,11 +344,15 @@ public struct Artwork: View {
     let url: URL?
     let title: String
     var corner: CGFloat = Theme.corner
+    /// Statt des Titels, wo der schon daneben steht: ein blasses Zeichen,
+    /// damit ein Titel ohne Bild nicht als leeres Feld dasteht.
+    var symbol: String?
 
-    public init(url: URL?, title: String, corner: CGFloat = Theme.corner) {
+    public init(url: URL?, title: String, corner: CGFloat = Theme.corner, symbol: String? = nil) {
         self.url = url
         self.title = title
         self.corner = corner
+        self.symbol = symbol
     }
 
     public var body: some View {
@@ -377,6 +381,12 @@ public struct Artwork: View {
                     .lineLimit(4)
                     .padding(8)
             )
+            .overlay {
+                if let symbol {
+                    Image(systemName: symbol).font(.title3).foregroundStyle(Theme.label3)
+                        .accessibilityHidden(true)
+                }
+            }
     }
 }
 
