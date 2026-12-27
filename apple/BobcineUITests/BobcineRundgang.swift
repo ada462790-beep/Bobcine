@@ -722,21 +722,35 @@ final class BobcineRundgang: Rundgang {
             }
             druecken(zeile)
             Thread.sleep(forTimeInterval: 6)
-            steuerungZeigen()
-            let da = steuerungDa
-            foto(name + "-spielt", da ? "" : "kein Player offen", ok: da)
+            // Der richtige Titel muss oben im Player stehen — sonst zeigte ein
+            // Player, der noch vom vorigen Titel offen ist, dasselbe Bild.
+            let da = steuerungAbwarten() && element("^(.* · )?\(titel)$") != nil
+            foto(name + "-spielt", da ? "" : "kein Player mit \(titel) offen", ok: da)
             XCTAssertTrue(da, "\(titel): kein Player offen")
             // Läuft er wirklich? Die Zeitleiste muss weiterrücken.
             let vorher = kennung("zeitleiste").exists ? kennung("zeitleiste").value as? String : nil
             Thread.sleep(forTimeInterval: 4)
-            steuerungZeigen()
+            _ = steuerungAbwarten()
             let nachher = kennung("zeitleiste").exists ? kennung("zeitleiste").value as? String : nil
             let laeuft = vorher != nil && nachher != nil && vorher != nachher
             foto(name + "-spielt-weiter", "\(vorher ?? "–") → \(nachher ?? "–")", ok: laeuft)
             XCTAssertTrue(laeuft, "\(titel): steht bei \(vorher ?? "–")")
-            if da { playerSchliessen() }
+            _ = steuerungAbwarten()
+            playerSchliessen()
+            erwarte(name + "-zu", "^(Auf diesem Gerät|On This Device)$")
         }
-        foto("danach")
+    }
+
+    /// Wie `steuerungZeigen`, aber mit mehr Geduld: Auf einem ausgelasteten
+    /// Rechner erscheint die Steuerung erst nach Sekunden, und ein zweiter
+    /// Tipp blendete sie gleich wieder aus.
+    private func steuerungAbwarten() -> Bool {
+        for _ in 0..<3 {
+            if steuerungDa { return true }
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3)).tap()
+            if kennung("player-schliessen").waitForExistence(timeout: 8) { return true }
+        }
+        return false
     }
 
     /// Hell statt dunkel — dieselben Seiten, nur angesehen.
