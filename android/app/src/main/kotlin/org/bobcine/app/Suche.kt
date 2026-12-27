@@ -506,9 +506,11 @@ fun PersonScreen(model: BobcineViewModel, name: String, onBack: () -> Unit, onOp
             Column {
                 val anzahl = txn(R.plurals.titel_in_mediathek, oben.size)
                 // Ohne Angaben zur Person steht die Zahl gleich unter dem Namen, wie auf jeder Unterseite.
-                val schlicht = info == null && fehlend.isEmpty()
+                // (Der Server antwortet auch, wenn er nichts über sie weiss.)
+                val leer = info?.let { it.lebensZeile == null && it.bio.isNullOrBlank() && model.client.personBildUrl(it) == null } ?: true
+                val schlicht = leer && fehlend.isEmpty()
                 SeitenKopf(name, onBack, anzahl.takeIf { schlicht })
-                info?.let { p -> PersonKopf(model, p) }
+                info?.takeIf { !leer }?.let { p -> PersonKopf(model, p) }
                 if (fehlend.isNotEmpty()) {
                     Text(tx(R.string.in_der_mediathek), fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
                 }
