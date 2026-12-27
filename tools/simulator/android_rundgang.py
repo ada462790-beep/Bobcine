@@ -1541,25 +1541,24 @@ def mediathek_handy():
 
 def player_felder(flaeche: Knoten):
     """Angehalten bleibt die Steuerung stehen: Zeit für ein Foto mit allen
-    Knöpfen — und für die Felder hinter Qualität und Untertitel. Die Knöpfe
-    haben Namen; nur so findet sie auch ein Bildschirmleser."""
-    # Angehalten wird mit der Taste — ein Tipp in die Mitte traf je nach
-    # Zeitpunkt nur die Steuerung. Steht sie danach nicht da, zeigt sie ein Tipp.
+    Knöpfen — und für das Feld hinter dem Zahnrad (Qualität, Fassung).
+
+    Solange die Steuerung steht, liefert `uiautomator dump` hier nichts (der
+    Bildschirm gilt ihm nie als ruhig). Das Zahnrad trifft das Skript darum
+    über seine Stelle: 38 dp vom rechten Rand der Steuerung, 114 dp vom unteren."""
+    # Die Steuerung ist wieder weg: dann sagt der Aufbau, wie breit das Bild ist
+    # (der Rand mit der Aussparung gehört nicht dazu).
+    time.sleep(4)
+    bild = finde(r"Steuerelemente|controls", nur_sichtbar=False)
+    rechts = bild.x2 if bild else flaeche.x2
     taste("KEYCODE_MEDIA_PAUSE", pause=2.5)
-    foto("wiedergabe-pause")
-    k = LETZTER_AUFBAU
-    if not finde(r"^(Zurück|Back)$", k, nur_sichtbar=False):
-        tippen_bei(*flaeche.mitte); time.sleep(2)
-        k = aufbau()
-    namen = [m for m in (r"^(Zurück|Back)$", r"^(Qualität|Quality)$") if finde(m, k, nur_sichtbar=False)]
-    pruefe("wiedergabe-angehalten", len(namen) == 2, "Zurück-Pfeil und Zahnrad stehen da und haben Namen")
-    for name, muster in (("qualitaet", r"^(Qualität|Quality)$"), ("untertitel", r"^(Untertitel|Subtitles)$")):
-        knopf = finde(muster, nur_sichtbar=False)
-        if not knopf:
-            continue
-        tippen_bei(*knopf.mitte); time.sleep(1.5)
-        foto(f"wiedergabe-{name}")
-        taste("KEYCODE_BACK", pause=1.2)
+    foto("wiedergabe-angehalten", "Steuerung bleibt stehen; Textliste hier meist leer")
+    d = dichte()
+    x, y = int(rechts - 38 * d), int(flaeche.y2 - 114 * d)
+    tippen_bei(x, y)
+    time.sleep(2)
+    foto("wiedergabe-qualitaet", "das Feld hinter dem Zahnrad")
+    taste("KEYCODE_BACK", pause=1.2)
 
 
 def wiedergabe_handy():
