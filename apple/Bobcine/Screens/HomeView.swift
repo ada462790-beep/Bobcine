@@ -68,7 +68,7 @@ struct HomeView: View {
         .navigationTitle(String(localized: "Startseite", bundle: .bobcine, locale: .bobcine))
         // Solange noch geladen wird, bleibt die Leiste ohne Grund — sonst
         // stand über dem Laderad ein grauer Balken.
-        .modifier(Startleiste(ueberBild: (held != nil || rows.isEmpty) && !gescrollt, bild: held != nil,
+        .modifier(Startleiste(ueberBild: (held != nil || rows.isEmpty) && !gescrollt,
                               ungelesen: session.me?.ungelesen ?? 0))
         .task { await load() }
         // „Weiterschauen", Haken und Merkliste nach jeder Änderung sofort
@@ -315,16 +315,7 @@ struct Seitenmass: Equatable {
 private struct Startleiste: ViewModifier {
     @Environment(\.colorScheme) private var schema
     let ueberBild: Bool
-    let bild: Bool
     let ungelesen: Int
-    /// Weisse Symbole: in „Dunkel" immer, in „Hell" über dem grossen Bild.
-    private var weiss: Bool {
-        #if os(iOS)
-        return schema == .dark || (ueberBild && bild && telefon)
-        #else
-        return true
-        #endif
-    }
 
     func body(content: Content) -> some View {
         #if os(iOS)
@@ -341,16 +332,16 @@ private struct Startleiste: ViewModifier {
                 }
                 ToolbarItem(placement: .topBarTrailing) { knoepfe }
             }
-            .leisteUeberBild(klar: ueberBild, bild: bild)
+            .leisteUeberBild(klar: ueberBild)
         #elseif os(macOS)
         // Ohne Titel und immer ohne Grund: Die Leiste ist hier leer, die Karten
         // laufen beim Scrollen bis an den oberen Rand. Wo man ist, sagt die
-        // Seitenleiste. Das Fenster heisst
-        // weiter „Startseite" (Menü „Fenster", VoiceOver).
+        // Seitenleiste. Das Fenster heisst weiter „Startseite" (Menü
+        // „Fenster", VoiceOver).
         if #available(macOS 15.0, *) {
-            content.toolbar(removing: .title).leisteUeberBild(klar: true, bild: bild)
+            content.toolbar(removing: .title).leisteUeberBild(klar: true)
         } else {
-            content.navigationTitle(Text(verbatim: "")).leisteUeberBild(klar: true, bild: bild)
+            content.navigationTitle(Text(verbatim: "")).leisteUeberBild(klar: true)
         }
         #else
         content
@@ -385,7 +376,7 @@ private struct Startleiste: ViewModifier {
     private var zeichen: some View {
         if telefon {
             BobcineZeichen()
-                .fill(weiss ? Color.white : Color.black.opacity(0.88), style: FillStyle(eoFill: true))
+                .fill(schema == .dark ? Color.white : Color.black.opacity(0.88), style: FillStyle(eoFill: true))
                 .frame(width: 25, height: 25)
                 // Fest die Farbe der Seite: In „Hell“ kehrte iOS 26 sie beim
                 // Scrollen um — das Zeichen wurde weiss, die Symbole rechts
@@ -400,7 +391,7 @@ private struct Startleiste: ViewModifier {
         HStack(spacing: 0) {
             #if canImport(GoogleCast)
             if Chromecast.shared.aktiv {
-                CastKnopf(farbe: weiss ? .white : .label)
+                CastKnopf(farbe: .label)
                     .frame(width: 44, height: 44)
             }
             #endif
@@ -417,7 +408,7 @@ private struct Startleiste: ViewModifier {
     private func symbol(_ name: String) -> some View {
         Image(systemName: name)
             .font(.system(size: 21, weight: .medium))
-            .foregroundStyle(weiss ? Color.white : Color.black.opacity(0.88))
+            .foregroundStyle(schema == .dark ? Color.white : Color.black.opacity(0.88))
             .frame(width: 44, height: 44)
             .contentShape(Rectangle())
     }

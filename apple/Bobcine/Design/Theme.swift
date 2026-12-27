@@ -580,23 +580,32 @@ extension View {
 }
 
 /// Ein Schleier oben auf einem Bild, das bis unter die Statusleiste läuft:
-/// dunkel, wie im Browser — Uhr und Symbole sind über dem Bild weiss, auch in
-/// „Hell" (`leisteUeberBild`). Nur am iPad in „Hell" hell und niedrig: Die
-/// Uhr steht dort halb über der hellen Seite und bleibt darum schwarz.
+/// dunkel, auf iPhone und iPad in „Hell" hell. Weisse Schrift wie im Browser
+/// geht dort nicht: Die Farbe der Uhr folgt der Einstellung der App, nicht
+/// dem Bild — schwarz auf einem dunklen Bild war sie nicht zu lesen.
 private struct ObenSchleier: ViewModifier {
     @Environment(\.colorScheme) private var schema
 
     private var hell: Bool {
         #if os(iOS)
-        return schema == .light && UIDevice.current.userInterfaceIdiom == .pad
+        return schema == .light
         #else
         return false
         #endif
     }
 
+    /// Am iPad liegen Uhr und Leiste enger beisammen.
+    private var hoehe: CGFloat {
+        #if os(iOS)
+        return hell && UIDevice.current.userInterfaceIdiom == .pad ? 120 : 170
+        #else
+        return 170
+        #endif
+    }
+
     func body(content: Content) -> some View {
         let farbe: Color = hell ? Theme.background : .black
-        let kraft = hell ? 0.92 : 0.55
+        let kraft = hell ? 0.85 : 0.55
         content.overlay(alignment: .top) {
             // Vier Stufen, damit unten keine Kante zu sehen ist.
             LinearGradient(stops: [
@@ -605,7 +614,7 @@ private struct ObenSchleier: ViewModifier {
                 .init(color: farbe.opacity(kraft * 0.2), location: 0.75),
                 .init(color: farbe.opacity(0), location: 1),
             ], startPoint: .top, endPoint: .bottom)
-                .frame(height: hell ? 84 : 170)
+                .frame(height: hoehe)
                 .allowsHitTesting(false)
         }
     }
@@ -672,14 +681,10 @@ struct Auslauf: ViewModifier {
 
 /// Die Leiste über einer Seite, die mit einem grossen Bild beginnt
 /// (Startseite, Titelseite): durchsichtig, solange das Bild darunter liegt,
-/// und mit einem Grund, sobald etwas anderes darunter rückt. Über dem Bild
-/// sind Uhr und Symbole weiss, auch in „Hell".
+/// und mit einem Grund, sobald etwas anderes darunter rückt.
 private struct LeisteUeberBild: ViewModifier {
-    @Environment(\.colorScheme) private var schema
     /// Das Bild (oder noch gar nichts) liegt unter der Leiste.
     let klar: Bool
-    /// Es ist schon ein Bild da — ohne bleibt die Uhr in der Farbe der Seite.
-    let bild: Bool
 
     func body(content: Content) -> some View {
         #if os(macOS)
@@ -694,18 +699,9 @@ private struct LeisteUeberBild: ViewModifier {
                 .toolbarBackground(klar ? .hidden : .visible, for: .windowToolbar)
         }
         #elseif os(iOS)
-        // Die Farbe der Leiste gilt nur, wenn sie einen Grund hat: In „Hell"
-        // bekommt sie über dem Bild einen durchsichtigen.
-        // Nur am iPhone: Am iPad gilt die Farbe der Uhr auch über der
-        // Seitenleiste — dort hellt der Schleier das Bild oben auf.
-        let hellUeberBild = klar && bild && schema == .light && UIDevice.current.userInterfaceIdiom == .phone
         content
-            .toolbarBackground(hellUeberBild ? AnyShapeStyle(Color.clear) : AnyShapeStyle(Theme.background.opacity(0.94)),
-                               for: .navigationBar)
-            .toolbarBackground(klar && !hellUeberBild ? .hidden : .visible, for: .navigationBar)
-            // Nie `nil`: Damit blieb die Leiste nach dem Scrollen dunkel, die
-            // Symbole weiss auf Hell.
-            .toolbarColorScheme(hellUeberBild ? .dark : schema, for: .navigationBar)
+            .toolbarBackground(Theme.background.opacity(0.94), for: .navigationBar)
+            .toolbarBackground(klar ? .hidden : .visible, for: .navigationBar)
         #else
         content
         #endif
@@ -713,7 +709,7 @@ private struct LeisteUeberBild: ViewModifier {
 }
 
 extension View {
-    func leisteUeberBild(klar: Bool, bild: Bool) -> some View { modifier(LeisteUeberBild(klar: klar, bild: bild)) }
+    func leisteUeberBild(klar: Bool) -> some View { modifier(LeisteUeberBild(klar: klar)) }
 }
 
 // MARK: - Schrift

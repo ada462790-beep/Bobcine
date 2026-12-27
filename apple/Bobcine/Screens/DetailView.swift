@@ -121,7 +121,7 @@ struct DetailView: View {
         .background(Theme.background)
         .overlay { Loading(loading: loading, error: error, retry: load) }
         .ignoresSafeArea(edges: .top)
-        .modifier(LeistenTitel(titel: item?.title ?? "", bild: item != nil, stand: leiste))
+        .modifier(LeistenTitel(titel: item?.title ?? "", stand: leiste))
         .task { await load() }
         .modifier(Umschaltgefuehl(item: item))
         // Eine gewünschte Staffel war inzwischen doch da: neu laden.
@@ -1346,12 +1346,11 @@ private final class LeistenStand {
 /// VoiceOver). Am Mac ebenso in der Titelleiste des Fensters (ab macOS 15).
 private struct LeistenTitel: ViewModifier {
     let titel: String
-    let bild: Bool
     let stand: LeistenStand
 
     func body(content: Content) -> some View {
         mitTitel(content)
-            .leisteUeberBild(klar: !stand.gescrollt, bild: bild)
+            .leisteUeberBild(klar: !stand.gescrollt)
     }
 
     @ViewBuilder
