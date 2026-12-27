@@ -213,7 +213,6 @@ private fun TvServerZeile(
  * Code ab, holt er von selbst einen neuen. Daneben bleibt die gewohnte
  * Profilauswahl — für wen das Passwort griffbereit hat.
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun TvCodeAnmelden(
     controller: SessionController,
@@ -230,8 +229,14 @@ internal fun TvCodeAnmelden(
     var fehler by remember { mutableStateOf<String?>(null) }
     val anfang = remember { FocusRequester() }
 
+    // Kam zuletzt ein Tippen (Touch-Modus — etwa die Adresse über eine
+    // Fernbedienungs-App eingegeben), nähme kein Knopf den Fokus an, und auf
+    // der Seite stünde nichts hervorgehoben: zurück in den Tastenmodus.
+    val eingabeArt = androidx.compose.ui.platform.LocalInputModeManager.current
     LaunchedEffect(Unit) {
         delay(120)
+        @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
+        eingabeArt.requestInputMode(androidx.compose.ui.input.InputMode.Keyboard)
         runCatching { anfang.requestFocus() }
     }
 
@@ -273,51 +278,53 @@ internal fun TvCodeAnmelden(
             Modifier.widthIn(max = 1180.dp).fillMaxWidth().padding(horizontal = 64.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Column(Modifier.weight(1f).padding(end = 48.dp)) {
-                Text(tx(R.string.mit_code_anmelden), fontSize = 42.sp, fontWeight = FontWeight.Bold)
-                serverName?.let {
-                    Spacer(Modifier.height(6.dp))
-                    Text(tx(R.string.bei_x, it), color = Tv.label3, fontSize = 20.sp)
-                }
-                Spacer(Modifier.height(20.dp))
-                Text(Anmeldecode.ERKLAERUNG, color = Tv.label2, fontSize = 22.sp,
-                     lineHeight = 32.sp, modifier = Modifier.widthIn(max = 560.dp))
-                Spacer(Modifier.height(40.dp))
-                // Umbrechend: Neben der Karte mit dem Code bleibt auf einem
-                // Fernseher mit 960 dp Breite wenig Platz — in einer Zeile
-                // wurde der zweite Knopf zu einer leeren Pille gequetscht.
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(18.dp),
-                        verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                    TvButton(profilHierText, modifier = Modifier.focusRequester(anfang)) { onProfilHier() }
-                    TvButton(tx(R.string.server_wechseln)) { onServerWechseln() }
-                }
-            }
-            Column(
-                Modifier
-                    .clip(RoundedCornerShape(28.dp))
-                    .background(Color(0x14FFFFFF))
-                    .border(1.dp, Color(0x1FFFFFFF), RoundedCornerShape(28.dp))
-                    .padding(horizontal = 40.dp, vertical = 40.dp)
-                    .widthIn(min = 360.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                val c = code
-                if (c == null) {
-                    Box(Modifier.height(110.dp), Alignment.Center) {
+            // Links, was zu tun ist, und gleich darunter der Code — wie auf dem
+            // Apple TV. Vorher stand der Code rechts in einer grossen Karte,
+            // die Knöpfe für den anderen Weg unter der Erklärung, und für die
+            // Überschrift blieb so wenig Platz, dass sie umbrach.
+            Column(Modifier.weight(1f)) {
+                Text(tx(R.string.mit_code_anmelden), fontSize = 42.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                Spacer(Modifier.height(14.dp))
+                Text(Anmeldecode.ERKLAERUNG, color = Tv.label2, fontSize = 20.sp,
+                     lineHeight = 29.sp, modifier = Modifier.widthIn(max = 470.dp))
+                Spacer(Modifier.height(22.dp))
+                Box(
+                    Modifier
+                        .widthIn(max = 470.dp).fillMaxWidth().height(132.dp)
+                        .clip(RoundedCornerShape(24.dp))
+                        .background(Color(0x14FFFFFF))
+                        .border(1.dp, Color(0x1FFFFFFF), RoundedCornerShape(24.dp)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    val c = code
+                    if (c == null) {
                         CircularProgressIndicator(color = Tv.label2)
+                    } else {
+                        Text(c.anzeige, fontSize = 76.sp, fontWeight = FontWeight.Bold,
+                             fontFamily = FontFamily.Monospace, letterSpacing = 6.sp,
+                             textAlign = TextAlign.Center, maxLines = 1)
                     }
-                } else {
-                    Text(c.anzeige, fontSize = 76.sp, fontWeight = FontWeight.Bold,
-                         fontFamily = FontFamily.Monospace, letterSpacing = 6.sp,
-                         textAlign = TextAlign.Center)
                 }
-                Spacer(Modifier.height(16.dp))
-                Text(if (c == null) tx(R.string.code_wird_geholt) else Anmeldecode.restText(rest),
+                Spacer(Modifier.height(14.dp))
+                Text(if (code == null) tx(R.string.code_wird_geholt) else Anmeldecode.restText(rest),
                      color = Tv.label3, fontSize = 18.sp)
                 fehler?.let {
-                    Spacer(Modifier.height(12.dp))
-                    Text(it, color = Tv.bad, fontSize = 16.sp, textAlign = TextAlign.Center,
-                         modifier = Modifier.widthIn(max = 420.dp))
+                    Spacer(Modifier.height(10.dp))
+                    Text(it, color = Tv.bad, fontSize = 16.sp, modifier = Modifier.widthIn(max = 470.dp))
+                }
+            }
+            // Rechts der andere Weg — sichtbar zweitrangig.
+            Column(Modifier.padding(start = 48.dp).width(308.dp)) {
+                Text(tx(R.string.oder_hier_am_fernseher), color = Tv.label2, fontSize = 18.sp,
+                     fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.height(16.dp))
+                TvButton(profilHierText, modifier = Modifier.focusRequester(anfang)) { onProfilHier() }
+                Spacer(Modifier.height(14.dp))
+                TvButton(tx(R.string.server_wechseln)) { onServerWechseln() }
+                serverName?.let {
+                    Spacer(Modifier.height(16.dp))
+                    Text(tx(R.string.verbunden_mit_x, it), color = Tv.label3, fontSize = 16.sp,
+                         maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                 }
             }
         }

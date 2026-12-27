@@ -127,13 +127,19 @@ internal fun TvProfil(
         }
     }
 
+    val rueck = LocalTvRueckkehr.current
+    val seite = androidx.compose.foundation.lazy.rememberLazyListState()
     // Lizenzen der Drittsoftware: eine eigene Seite über dem Profil.
     if (drittsoftwareOffen) {
-        TvDrittsoftware(onZurueck = { drittsoftwareOffen = false })
+        TvDrittsoftware(onZurueck = {
+            // Zurück auf die Zeile, von der man kam.
+            rueck.id = "drittsoftware"
+            drittsoftwareOffen = false
+        })
         return
     }
 
-    LazyColumn(contentPadding = PaddingValues(start = 56.dp, end = 56.dp, top = 16.dp, bottom = 64.dp)) {
+    LazyColumn(state = seite, contentPadding = PaddingValues(start = 56.dp, end = 56.dp, top = 16.dp, bottom = 64.dp)) {
         item {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(bottom = 24.dp)) {
                 TvAvatar(a.initial, a.avatar, 88.dp, client.profilbildUrl(a.id, a.avatar))
@@ -156,15 +162,31 @@ internal fun TvProfil(
 
         // Was nicht oben in der Navigation steht, liegt hier.
         item { TvGruppe(tx(R.string.mehr)) }
+        // Dieselbe Reihenfolge wie auf dem Apple TV und am Handy: zuerst, was
+        // sich ändert (Neuigkeiten, Wünsche), dann die Sammlungen. Wer aus
+        // einem Bereich zurückkommt, steht wieder auf seiner Zeile.
         item {
-            TvEinstellung(tx(R.string.neuigkeiten), wert = if (ungelesen > 0) tx(R.string.x_ungelesen, ungelesen) else tx(R.string.alles_gelesen)) {
+            TvEinstellung(tx(R.string.neuigkeiten), wert = if (ungelesen > 0) tx(R.string.x_ungelesen, ungelesen) else tx(R.string.alles_gelesen),
+                          modifier = Modifier.rueckkehrFokus(TvRueckkehr.bereich(TvBereich.NEUIGKEITEN))) {
                 onBereich(TvBereich.NEUIGKEITEN)
             }
         }
-        item { TvEinstellung(tx(R.string.favoriten), wert = tx(R.string.was_du_mit_dem_herz)) { onBereich(TvBereich.FAVORITEN) } }
-        item { TvEinstellung(tx(R.string.filmreihen), wert = tx(R.string.von_bobcine_zusammengestellt)) { onBereich(TvBereich.REIHEN) } }
-        item { TvEinstellung(tx(R.string.listen), wert = tx(R.string.eigene_und_geteilte)) { onBereich(TvBereich.LISTEN) } }
-        item { TvEinstellung(tx(R.string.wuensche), wert = tx(R.string.ansehen_und_wuenschen)) { onBereich(TvBereich.WUENSCHE) } }
+        item {
+            TvEinstellung(tx(R.string.wuensche), wert = tx(R.string.ansehen_und_wuenschen),
+                          modifier = Modifier.rueckkehrFokus(TvRueckkehr.bereich(TvBereich.WUENSCHE))) { onBereich(TvBereich.WUENSCHE) }
+        }
+        item {
+            TvEinstellung(tx(R.string.favoriten), wert = tx(R.string.was_du_mit_dem_herz),
+                          modifier = Modifier.rueckkehrFokus(TvRueckkehr.bereich(TvBereich.FAVORITEN))) { onBereich(TvBereich.FAVORITEN) }
+        }
+        item {
+            TvEinstellung(tx(R.string.filmreihen), wert = tx(R.string.von_bobcine_zusammengestellt),
+                          modifier = Modifier.rueckkehrFokus(TvRueckkehr.bereich(TvBereich.REIHEN))) { onBereich(TvBereich.REIHEN) }
+        }
+        item {
+            TvEinstellung(tx(R.string.listen), wert = tx(R.string.eigene_und_geteilte),
+                          modifier = Modifier.rueckkehrFokus(TvRueckkehr.bereich(TvBereich.LISTEN))) { onBereich(TvBereich.LISTEN) }
+        }
 
         if (!sperreUnbekannt) {
             item { TvGruppe(tx(R.string.profil_schuetzen)) }
@@ -312,7 +334,11 @@ internal fun TvProfil(
         // der Fernseher hat oft keinen Browser. Die Lizenzen der
         // Drittsoftware stecken in der App selbst (TvDrittsoftware.kt).
         item { TvEinstellung(tx(R.string.lizenz), wert = Verweise.anzeige(Verweise.PROJEKT)) }
-        item { TvEinstellung(tx(R.string.lizenzen_drittsoftware)) { drittsoftwareOffen = true } }
+        item {
+            TvEinstellung(tx(R.string.lizenzen_drittsoftware), modifier = Modifier.rueckkehrFokus("drittsoftware")) {
+                drittsoftwareOffen = true
+            }
+        }
         // Nur angezeigt: Der Fernseher hat oft keinen Browser, und die App
         // fragt bei der Webseite nie von selbst an.
         item { TvEinstellung(tx(R.string.webseite), wert = Verweise.anzeige(Verweise.WEBSEITE)) }
@@ -409,11 +435,11 @@ internal fun TvProfil(
     }
 }
 
-/** Die Überschrift einer Gruppe, in gedämpften Grossbuchstaben. */
+/** Die Überschrift einer Gruppe — gedämpft, bündig mit der Schrift der Zeilen darunter, wie auf dem Apple TV. */
 @Composable
 private fun TvGruppe(titel: String) {
-    Text(titel.uppercase(), color = Tv.label3, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
-         letterSpacing = 1.5.sp, modifier = Modifier.padding(top = 26.dp, bottom = 8.dp, start = 4.dp))
+    Text(titel, color = Tv.label2, fontSize = 18.sp, fontWeight = FontWeight.SemiBold,
+         modifier = Modifier.padding(top = 26.dp, bottom = 8.dp, start = 20.dp))
 }
 
 @Composable
@@ -433,11 +459,12 @@ internal fun TvEinstellung(
     wert: String? = null,
     schalter: Boolean? = null,
     farbe: Color = Color.White,
+    modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null,
 ) {
     var fokussiert by remember { mutableStateOf(false) }
     Row(
-        Modifier
+        modifier
             .widthIn(max = 980.dp)
             .fillMaxWidth()
             .onFocusChanged { fokussiert = it.isFocused }
@@ -510,7 +537,9 @@ internal fun TvAuswahlDialog(
     TvDialogRahmen(onDismiss = onClose) {
         Text(titel, fontSize = 30.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(16.dp))
-        Column(Modifier.heightIn(max = 460.dp).verticalScroll(rememberScrollState())) {
+        // Mit Titel und Rand muss es in 540 dp passen: Bei 460 stand das
+        // Fenster an beiden Bildrändern an.
+        Column(Modifier.heightIn(max = 374.dp).verticalScroll(rememberScrollState())) {
             wahl.forEachIndexed { i, (wert, name) ->
                 TvZeile(text = name, rechts = if (wert == aktuell) "✓" else "",
                         modifier = if (i == gewaehlt) Modifier.focusRequester(anfang) else Modifier) {

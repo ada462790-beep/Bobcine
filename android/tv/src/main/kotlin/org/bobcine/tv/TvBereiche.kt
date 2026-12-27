@@ -7,6 +7,7 @@
 package org.bobcine.tv
 
 import androidx.annotation.StringRes
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -31,6 +32,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -91,6 +93,11 @@ internal sealed interface TvSeite {
  */
 internal class TvRueckkehr {
     var id: String? by mutableStateOf(null)
+
+    companion object {
+        /** Die Kennung der Zeile unter „Ich", die einen Bereich öffnet. */
+        fun bereich(b: TvBereich): String = "bereich:" + b.name
+    }
 }
 
 internal val LocalTvRueckkehr = staticCompositionLocalOf { TvRueckkehr() }
@@ -144,7 +151,9 @@ internal fun TvNavLeiste(
     // nach rechts hinaus, rollt die Zeile von selbst mit.
     Row(
         Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())
-            .padding(start = 48.dp, end = 48.dp, top = 22.dp, bottom = 6.dp),
+            // 43 + 13 (Innenabstand der Pille) = 56: Die Schrift der Leiste
+            // steht am selben linken Rand wie der Inhalt darunter.
+            .padding(start = 43.dp, end = 48.dp, top = 22.dp, bottom = 6.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -181,8 +190,10 @@ private fun TvNavPunkt(
     vorn: @Composable RowScope.() -> Unit,
 ) {
     var fokussiert by remember { mutableStateOf(false) }
+    val skalierung by animateFloatAsState(if (fokussiert) Tv.FOKUS_KNOPF else 1f, label = "fokus")
     Row(
         modifier
+            .scale(skalierung)
             .onFocusChanged { fokussiert = it.isFocused }
             .clickable(role = Role.Button, onClick = onClick)
             .clip(RoundedCornerShape(22.dp))
@@ -220,6 +231,7 @@ internal fun TvWahlPille(text: String, gewaehlt: Boolean, modifier: Modifier = M
     // blass: eine fehlende Staffel (StaffelLuecken) — ausgegraut und
     // dünn umrandet, aber wählbar wie jede andere.
     var fokussiert by remember { mutableStateOf(false) }
+    val skalierung by animateFloatAsState(if (fokussiert) Tv.FOKUS_KNOPF else 1f, label = "fokus")
     Text(
         text, fontSize = 17.sp,
         fontWeight = if (gewaehlt) FontWeight.SemiBold else FontWeight.Normal,
@@ -230,6 +242,7 @@ internal fun TvWahlPille(text: String, gewaehlt: Boolean, modifier: Modifier = M
         },
         maxLines = 1,
         modifier = modifier
+            .scale(skalierung)
             .onFocusChanged { fokussiert = it.isFocused }
             .clickable(role = Role.Button, onClick = onClick)
             .clip(CircleShape)
@@ -255,8 +268,15 @@ internal fun TvKopf(titel: String, zeile: String?) {
     }
 }
 
-/** Die Breite der Karten im Raster — kleiner als auf Home, damit mehr nebeneinander passen. */
-private val RASTER_KARTE: Dp = 170.dp
+/**
+ * Die Raster: sechs Karten nebeneinander, jede so breit wie ihre Zelle (bei
+ * 1080p 256 Pixel) — wie auf dem Apple TV. Vorher vier feste 170-dp-Karten
+ * in breiteren Zellen: grosse Lücken, und weil die Zelle ihre Breite
+ * vorgibt, war die Fläche der Karte breiter als ihr Bild — rechts fehlten
+ * die runden Ecken, und der Fokusrahmen stand neben dem Poster.
+ */
+internal const val RASTER_SPALTEN = 6
+internal val RASTER_ABSTAND: Dp = 16.dp
 
 // ---------------------------------------------------------------- Raster
 
@@ -373,14 +393,23 @@ internal fun TvRaster(
     LaunchedEffect(amEnde, seite) { if (amEnde) mehr() }
 
     val titel = if (fest) (genre ?: "") else if (kind == "movie") tx(R.string.filme) else tx(R.string.serien)
+    // Wer den Bereich wieder öffnet, sieht oben die ganze Überschrift: Die
+    // gerettete Scrollstelle war um ein paar Zeilen verrutscht, und „Serien"
+    // lag halb unter der Leiste. Zurück von einem Titel bleibt sie.
+    val rueck = LocalTvRueckkehr.current
+    LaunchedEffect(Unit) {
+        if (rueck.id == null && raster.firstVisibleItemIndex == 0) raster.scrollToItem(0)
+    }
     TvGitter(raster) {
         item(span = { GridItemSpan(maxLineSpan) }, key = "bobcine:kopf") {
-            Column(Modifier.padding(bottom = 8.dp)) {
+            // Steht der Fokus auf einer der Knopfzeilen, gehört der ganze Kopf ins Bild.
+            Column(Modifier.padding(bottom = 8.dp).onFocusChanged {
+                if (it.hasFocus) scope.launch { raster.animateScrollToItem(0) }
+            }) {
                 TvKopf(titel, seite?.zeile(if (fest) null else genre))
                 if (!fest && genres.isNotEmpty()) {
                     Spacer(Modifier.height(16.dp))
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            contentPadding = PaddingValues(vertical = 6.dp, horizontal = 2.dp)) {
+                    TvQuerReihe(abstand = 10.dp, vertikal = 6.dp, randRechts = Tv.RAND) {
                         // Ein anderes Genre: der Buchstabe gilt dort womöglich nicht.
                         item(key = "bobcine:alle") {
                             TvWahlPille(tx(R.string.alle), genre == null) { onWahl(wahl.copy(genre = null, buchstabe = null)) }
@@ -392,8 +421,7 @@ internal fun TvRaster(
                 }
                 if (!fest) {
                     Spacer(Modifier.height(6.dp))
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            contentPadding = PaddingValues(vertical = 6.dp, horizontal = 2.dp)) {
+                    TvQuerReihe(abstand = 10.dp, vertikal = 6.dp, randRechts = Tv.RAND) {
                         // Die Richtung vorn; bei „Zufällig" neu mischen.
                         item(key = "bobcine:richtung") {
                             TvWahlPille(if (wahl.sortierung == Sortierung.ZUFALL) Sortierung.neuMischen
@@ -435,7 +463,7 @@ internal fun TvRaster(
             // Mit dem eigenen Stand der zuletzt geöffneten Titel: Haken und
             // Merkliste stimmen gleich, auch wenn das Raster aus dem Speicher kommt.
             items(s.items, key = { it.id }) { t ->
-                TvCard(client, client.mitEigenemStand(t), onFocus = {}, onClick = { onOpen(t) }, breite = RASTER_KARTE)
+                TvCard(client, client.mitEigenemStand(t), onFocus = {}, onClick = { onOpen(t) }, breite = null)
             }
             if (s.weiter) item(span = { GridItemSpan(maxLineSpan) }, key = "bobcine:mehr") { TvLadeZeile() }
         }
@@ -449,8 +477,7 @@ internal fun TvRaster(
  */
 @Composable
 private fun TvBuchstabenLeiste(buchstaben: Buchstaben, gewaehlt: String?, absteigend: Boolean, onWahl: (String?) -> Unit) {
-    LazyRow(horizontalArrangement = Arrangement.spacedBy(4.dp),
-            contentPadding = PaddingValues(vertical = 6.dp, horizontal = 2.dp)) {
+    TvQuerReihe(abstand = 4.dp, vertikal = 6.dp, randRechts = Tv.RAND) {
         item(key = "bobcine:alle") { TvBuchstabe(tx(R.string.alle), gewaehlt == null, true) { onWahl(null) } }
         items(Buchstaben.reihe(absteigend), key = { it }) { b ->
             TvBuchstabe(b, gewaehlt == b, buchstaben.waehlbar(b)) { onWahl(b) }
@@ -461,8 +488,10 @@ private fun TvBuchstabenLeiste(buchstaben: Buchstaben, gewaehlt: String?, abstei
 @Composable
 private fun TvBuchstabe(text: String, gewaehlt: Boolean, waehlbar: Boolean, onClick: () -> Unit) {
     var fokussiert by remember { mutableStateOf(false) }
+    val skalierung by animateFloatAsState(if (fokussiert) 1.12f else 1f, label = "fokus")
     Box(
         Modifier
+            .scale(skalierung)
             .onFocusChanged { fokussiert = it.isFocused }
             .clickable(enabled = waehlbar, role = Role.Button, onClick = onClick)
             .heightIn(min = 40.dp).widthIn(min = 40.dp)
@@ -489,14 +518,13 @@ private fun TvBuchstabe(text: String, gewaehlt: Boolean, waehlbar: Boolean, onCl
 @Composable
 internal fun TvGitter(
     zustand: androidx.compose.foundation.lazy.grid.LazyGridState = rememberLazyGridState(),
-    breite: Dp = RASTER_KARTE,
     inhalt: androidx.compose.foundation.lazy.grid.LazyGridScope.() -> Unit,
 ) {
     LazyVerticalGrid(
-        columns = GridCells.Adaptive(breite + 24.dp),
+        columns = GridCells.Fixed(RASTER_SPALTEN),
         state = zustand,
         contentPadding = PaddingValues(start = 56.dp, end = 56.dp, top = 16.dp, bottom = 48.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(RASTER_ABSTAND),
         verticalArrangement = Arrangement.spacedBy(26.dp),
         modifier = Modifier.fillMaxSize(),
         content = inhalt,
@@ -571,7 +599,7 @@ internal fun TvMerkliste(client: ApiClient, gesehen: Boolean, onGesehen: (Boolea
                 }
             }
             t != null -> items(t, key = { it.id }) { x ->
-                TvCard(client, x, onFocus = {}, onClick = { onOpen(x) }, breite = RASTER_KARTE)
+                TvCard(client, x, onFocus = {}, onClick = { onOpen(x) }, breite = null)
             }
         }
     }
@@ -621,7 +649,7 @@ internal fun TvFavoriten(client: ApiClient, serien: Boolean, onSerien: (Boolean)
                      color = Tv.label2, fontSize = 20.sp)
             }
             t != null -> items(t, key = { it.id }) { x ->
-                TvCard(client, x, onFocus = {}, onClick = { onOpen(x) }, breite = RASTER_KARTE)
+                TvCard(client, x, onFocus = {}, onClick = { onOpen(x) }, breite = null)
             }
         }
     }
@@ -676,7 +704,7 @@ internal fun TvFilmreihen(client: ApiClient, onSammlung: (Sammlung) -> Unit = {}
             }
             r != null -> items(ReihenAuswahl.auswahl(r, "", sortierung), key = { it.id }) { reihe ->
                 TvKachel(client.reiheBildUrl(reihe), reihe.name, reihe.anzahlText,
-                         breite = RASTER_KARTE) { onOpen(reihe) }
+                         breite = null) { onOpen(reihe) }
             }
         }
         if (sammlungen.isNotEmpty()) {
@@ -686,7 +714,7 @@ internal fun TvFilmreihen(client: ApiClient, onSammlung: (Sammlung) -> Unit = {}
             }
             items(sammlungen, key = { "sammlung:" + it.id }) { x ->
                 TvKachel(client.sammlungBildUrl(x), x.name, x.anzahlText,
-                         breite = RASTER_KARTE) { onSammlung(x) }
+                         breite = null) { onSammlung(x) }
             }
         }
     }
@@ -728,7 +756,7 @@ internal fun TvSammlung(client: ApiClient, sammlungId: String, onOpen: (Item) ->
         when {
             x == null && fehler == null -> item(span = { GridItemSpan(maxLineSpan) }) { TvLadeZeile() }
             x != null -> items(x.items, key = { it.id }) { t ->
-                TvCard(client, t, onFocus = {}, onClick = { onOpen(t) }, breite = RASTER_KARTE)
+                TvCard(client, t, onFocus = {}, onClick = { onOpen(t) }, breite = null)
             }
         }
     }
@@ -778,7 +806,7 @@ internal fun TvListen(client: ApiClient, stand: Int, onOpen: (String) -> Unit, o
             }
         }
         item(key = "bobcine:neue-liste") {
-            TvKachel(null, tx(R.string.neue_liste), tx(R.string.anlegen), symbol = "+", breite = RASTER_KARTE) { neu = true }
+            TvKachel(null, tx(R.string.neue_liste), tx(R.string.anlegen), symbol = "+", breite = null) { neu = true }
         }
         val l = listen
         if (l == null && fehler == null) {
@@ -788,7 +816,7 @@ internal fun TvListen(client: ApiClient, stand: Int, onOpen: (String) -> Unit, o
                 TvKachel(
                     liste.vorschau.firstOrNull()?.let { client.posterUrl(it) }, liste.name,
                     if (liste.meine) liste.anzahlText else tx(R.string.x_von_x, liste.anzahlText, liste.von.name),
-                    breite = RASTER_KARTE) { onOpen(liste.id) }
+                    breite = null) { onOpen(liste.id) }
             }
         }
     }
@@ -836,7 +864,7 @@ internal fun TvPersonSeite(client: ApiClient, name: String, onOpen: (Item) -> Un
                 Text(tx(R.string.nichts_dabei_was_du_sehen), color = Tv.label2, fontSize = 20.sp)
             }
             t != null -> items(t, key = { it.id }) { x ->
-                TvCard(client, x, onFocus = {}, onClick = { onOpen(x) }, breite = RASTER_KARTE)
+                TvCard(client, x, onFocus = {}, onClick = { onOpen(x) }, breite = null)
             }
         }
     }
@@ -882,9 +910,11 @@ private fun TvPersonKopf(client: ApiClient, p: PersonInfo) {
 internal fun TvPersonKachel(client: ApiClient, name: String, bild: String?, zeile: String?,
                             onClick: () -> Unit) {
     var fokussiert by remember { mutableStateOf(false) }
+    val skalierung by animateFloatAsState(if (fokussiert) 1.06f else 1f, label = "fokus")
     Column(
         Modifier
             .width(130.dp)
+            .scale(skalierung)
             .onFocusChanged { fokussiert = it.isFocused }
             .clickable(role = Role.Button, onClick = onClick),
         horizontalAlignment = Alignment.CenterHorizontally,

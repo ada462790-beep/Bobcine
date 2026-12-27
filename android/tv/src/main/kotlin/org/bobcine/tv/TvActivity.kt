@@ -107,7 +107,7 @@ class BobcineTvApplication : Application(), coil.ImageLoaderFactory {
         // Bilder in der Grösse, in der dieses Gerät sie zeigt (?w=): Kachel
         // und längste Bildschirmseite — wie die Web-App mit srcset.
         resources.displayMetrics.let { m ->
-            org.bobcine.core.Bildgroesse.einrichten(220f * 1.08f, maxOf(m.widthPixels, m.heightPixels) / m.density, m.density)
+            org.bobcine.core.Bildgroesse.einrichten(Tv.KARTE.value * 1.08f, maxOf(m.widthPixels, m.heightPixels) / m.density, m.density)
         }
         val sicher = sichereEinstellungen(this)
         speicherHinweis = sicher.hinweis
@@ -197,9 +197,15 @@ class TvActivity : ComponentActivity() {
         val store = (application as BobcineTvApplication).store
 
         setContent {
+            // Mit Weiss als Hauptfarbe: Ohne das nahm Material sein Flieder —
+            // Rahmen und Cursor der Eingabefelder standen in einer Farbe da,
+            // die es bei Bobcine sonst nirgends gibt.
             MaterialTheme(colorScheme = darkColorScheme(
+                primary = Color.White, onPrimary = Color.Black,
+                secondary = Tv.label2, tertiary = Tv.accent,
                 background = Tv.background, surface = Tv.background,
-                onBackground = Color.White, onSurface = Color.White),
+                onBackground = Color.White, onSurface = Color.White,
+                onSurfaceVariant = Tv.label2, outline = Color(0x66FFFFFF)),
                 typography = TvSchrift) {
                 // Ohne das graue Rechteck, das Material bei Fokus über jedes
                 // Anklickbare legt: Es sass eckig hinter runden Knöpfen und
@@ -258,6 +264,13 @@ private object NurWennVerdeckt : androidx.compose.foundation.gestures.BringIntoV
     }
 }
 
+/** Wie [NurWennVerdeckt], aber für Reihen, die bis an den Bildrand laufen — siehe [TvQuerReihe]. */
+private class ImSeitenrand(private val rand: Float) : androidx.compose.foundation.gestures.BringIntoViewSpec {
+    override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float =
+        if (offset >= rand - 1f && offset + size <= containerSize - rand + 1f) 0f
+        else offset - maxOf(rand, minOf(0.3f * containerSize, containerSize - rand - size))
+}
+
 /** Eine Anzeige, die nichts zeichnet — siehe LocalIndication oben. */
 private object OhneFokusFlaeche : androidx.compose.foundation.IndicationNodeFactory {
     override fun create(interactionSource: androidx.compose.foundation.interaction.InteractionSource):
@@ -282,6 +295,21 @@ internal object TvTastatur {
 }
 
 internal object Tv {
+    /**
+     * Die Breite einer Karte in einer Reihe (Poster 2:3). 136 dp sind bei
+     * 1080p 272 Pixel — wie auf dem Apple TV (260). Vorher 200 bis 220 dp:
+     * Eine einzige Reihe füllte den Bildschirm, und der Titel der Karte im
+     * Fokus stand unter dem unteren Rand.
+     */
+    val KARTE: Dp = 136.dp
+    /** Die Breite einer Folgenkarte (Standbild 16:9) — 480 Pixel bei 1080p, vorher 560. */
+    val FOLGE: Dp = 240.dp
+    /** Der Abstand zwischen zwei Karten einer Reihe. */
+    val KARTEN_ABSTAND: Dp = 20.dp
+    /** Der Seitenrand: 56 dp sind 5,8 % der Breite — ausserhalb des Bereichs, den alte Fernseher abschneiden. */
+    val RAND: Dp = 56.dp
+    /** Knöpfe und Pillen werden im Fokus um so viel grösser (zusätzlich zur hellen Fläche). */
+    const val FOKUS_KNOPF = 1.05f
     val background = Color(0xFF050507)
     // Wie --label-2/--label-3 im Browser (ds-shared.css, v3): mindestens
     // 4,5:1 auf dem Hintergrund. Vorher 38 % Weiss für label3 — auf drei
@@ -714,7 +742,7 @@ private fun TvUnlock(client: ApiClient, profile: ProfileCard, fehlerVorher: Stri
                 singleLine = true,
                 visualTransformation =
                     androidx.compose.ui.text.input.PasswordVisualTransformation(),
-                keyboardOptions = TvTastatur.GEHEIM,
+                keyboardOptions = if (art == "pin") TvTastatur.PIN else TvTastatur.GEHEIM,
                 placeholder = { Text(if (art == "pin") tx(R.string.pin) else tx(R.string.passwort)) },
                 modifier = Modifier.width(420.dp))
             fehler?.let { f ->
@@ -906,6 +934,24 @@ private fun TvHome(client: ApiClient, me: Me, info: TvServerInfo, onAbmelden: ()
         onDispose { besitzer.lifecycle.removeObserver(beobachter) }
     }
 
+    // Wechselt der Bereich aus dem Inhalt heraus (eine Zeile unter „Ich",
+    // „Filme ansehen" in der leeren Merkliste), verschwindet das Element, das
+    // den Fokus hatte — und der Fokus sprang auf „Startseite" ganz links in
+    // der Leiste. Dann holt ihn der neue Inhalt: so lange nachfassen, bis
+    // dort etwas steht, das ihn nimmt (die Seite lädt erst).
+    val inhaltFokus = remember { FocusRequester() }
+    var inhaltHatFokus by remember { mutableStateOf(false) }
+    var hinein by remember { mutableStateOf(0) }
+    LaunchedEffect(hinein) {
+        if (hinein == 0) return@LaunchedEffect
+        repeat(24) {
+            kotlinx.coroutines.delay(if (it == 0) 60 else 150)
+            if (inhaltHatFokus) return@LaunchedEffect
+            runCatching { inhaltFokus.requestFocus() }
+        }
+    }
+    fun bereichAusInhalt(b: TvBereich) { bereich = b; hinein++ }
+
     fun oeffnen(seite: TvSeite) { stapel = stapel + seite }
     val titelOeffnen: (Item) -> Unit = {
         // Beim Zurückkommen soll genau diese Karte den Fokus bekommen.
@@ -941,8 +987,12 @@ private fun TvHome(client: ApiClient, me: Me, info: TvServerInfo, onAbmelden: ()
     androidx.activity.compose.BackHandler(enabled = stapel.isNotEmpty() || bereich != TvBereich.HOME) {
         when {
             stapel.isNotEmpty() -> stapel = stapel.dropLast(1)
-            // Was unter „Ich" liegt, geht zurück zu „Ich".
-            !bereich.oben -> bereich = TvBereich.PROFIL
+            // Was unter „Ich" liegt, geht zurück zu „Ich" — auf die Zeile,
+            // von der man kam.
+            !bereich.oben -> {
+                rueckkehr.id = TvRueckkehr.bereich(bereich)
+                bereich = TvBereich.PROFIL
+            }
             else -> bereich = TvBereich.HOME
         }
     }
@@ -997,7 +1047,8 @@ private fun TvHome(client: ApiClient, me: Me, info: TvServerInfo, onAbmelden: ()
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
             TvNavLeiste(bereich, ungelesen, ich, client) { bereich = it }
-            Box(Modifier.fillMaxSize()) {
+            Box(Modifier.fillMaxSize().focusRequester(inhaltFokus)
+                    .onFocusChanged { inhaltHatFokus = it.hasFocus }) {
                 halter.SaveableStateProvider(bereich.name) {
                 when (bereich) {
                     TvBereich.HOME -> TvStartseite(client, vorschau, listenStand,
@@ -1020,7 +1071,7 @@ private fun TvHome(client: ApiClient, me: Me, info: TvServerInfo, onAbmelden: ()
                         onZusammen = { titel, ab -> laeuft = TvAbspielen(titel, ab = ab) })
                     TvBereich.MERKLISTE -> TvMerkliste(client, merklisteGesehen, { merklisteGesehen = it },
                         onOpen = titelOeffnen) {
-                        bereich = TvBereich.FILME
+                        bereichAusInhalt(TvBereich.FILME)
                     }
                     TvBereich.FAVORITEN -> TvFavoriten(client, favoritenSerien,
                         onSerien = { favoritenSerien = it }, onOpen = titelOeffnen)
@@ -1033,7 +1084,7 @@ private fun TvHome(client: ApiClient, me: Me, info: TvServerInfo, onAbmelden: ()
                     TvBereich.NEUIGKEITEN -> TvNeuigkeiten(client,
                         onGelesen = { ungelesen = 0 },
                         onOpen = titelOeffnen,
-                        onHome = { bereich = TvBereich.HOME })
+                        onHome = { bereichAusInhalt(TvBereich.HOME) })
                     TvBereich.WUENSCHE -> TvWuensche(client, onOpen = titelOeffnen)
                     TvBereich.PROFIL -> TvProfil(client, ich, prefs, info,
                         onPref = { k, w -> if (k == Sprachen.PREF) spracheSetzen(w) else prefSetzen(k, w) },
@@ -1041,7 +1092,9 @@ private fun TvHome(client: ApiClient, me: Me, info: TvServerInfo, onAbmelden: ()
                         onAbmelden = onAbmelden,
                         onServerWechseln = onServerWechseln,
                         ungelesen = ungelesen,
-                        onBereich = { bereich = it })
+                        // Die Wünsche holen sich den Fokus selbst (auf den
+                        // ersten Wunsch statt aufs Eingabefeld).
+                        onBereich = { if (it == TvBereich.WUENSCHE) bereich = it else bereichAusInhalt(it) })
                 }
                 }
             }
@@ -1305,6 +1358,10 @@ private fun TvStartseite(
             TvVorschauBild(vorschau, client, fokus ?: held)
             Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(
                 listOf(Color(0xF2050507), Color(0x8C050507), Color(0xE6050507)))))
+            // Oben weich in den Grund der Leiste: Das Bild begann sonst mit
+            // einer harten Kante quer über den Bildschirm.
+            Box(Modifier.fillMaxWidth().height(72.dp).background(Brush.verticalGradient(
+                listOf(Tv.background, Color(0x00050507)))))
         }
 
         LazyColumn(
@@ -1321,45 +1378,51 @@ private fun TvStartseite(
             if (geladen || gefuellt.isNotEmpty()) {
             if (gezeigt != null) {
                 item(key = "bobcine:kopf") {
-                    Column(Modifier.padding(bottom = 32.dp, end = 56.dp)) {
+                    Column(Modifier.padding(bottom = 28.dp, end = 56.dp)) {
                         // Der Vorschlag: klein die Reihe, aus der er kommt,
                         // und der Schriftzug statt des Namens, wenn es einen gibt.
                         val vorschlagZeigen = held != null && gezeigt.id == held.id
+                        val quelle = vorschlag?.quelle.takeIf { vorschlagZeigen }.orEmpty()
+                        var logoKaputt by remember(gezeigt.id) { mutableStateOf(false) }
+                        val logo = if (vorschlagZeigen && !logoKaputt) client.logoUrl(gezeigt) else null
                         // Der Kopf bleibt gleich hoch, ob er den Vorschlag
                         // (Reihe darüber, Schriftzug) oder die fokussierte Karte
                         // (Name) zeigt: Sonst schrumpfte er beim Hinuntergehen,
                         // alles rückte nach oben, und die Überschrift der ersten
-                        // Reihe verschwand unter der Leiste.
-                        val quelle = vorschlag?.quelle.takeIf { vorschlagZeigen }.orEmpty()
-                        Text(quelle.ifEmpty { " " }, color = Tv.label2, fontSize = 20.sp,
-                             fontWeight = FontWeight.SemiBold, maxLines = 1,
-                             modifier = Modifier.alpha(if (quelle.isEmpty()) 0f else 1f))
-                        Spacer(Modifier.height(6.dp))
-                        var logoKaputt by remember(gezeigt.id) { mutableStateOf(false) }
-                        val logo = if (vorschlagZeigen && !logoKaputt) client.logoUrl(gezeigt) else null
-                        Box(Modifier.height(136.dp).widthIn(max = 1000.dp), contentAlignment = Alignment.BottomStart) {
+                        // Reihe verschwand unter der Leiste. Die Zeilen stehen
+                        // als ein Block unten, direkt über den Knöpfen — der
+                        // freie Platz liegt darüber im Bild. Vorher hatte jede
+                        // Zeile ihren festen Platz, mit Löchern von 200 Pixeln
+                        // über dem Titel und 130 unter der Beschreibung.
+                        Column(Modifier.height(224.dp), verticalArrangement = Arrangement.Bottom) {
+                            if (quelle.isNotEmpty()) {
+                                Text(quelle, color = Tv.label2, fontSize = 20.sp,
+                                     fontWeight = FontWeight.SemiBold, maxLines = 1)
+                                Spacer(Modifier.height(6.dp))
+                            }
                             if (logo != null) {
                                 AsyncImage(model = logo, contentDescription = gezeigt.title,
                                            contentScale = ContentScale.Fit, alignment = Alignment.BottomStart,
                                            onError = { logoKaputt = true },
                                            // Eine feste Fläche: Mit heightIn/widthIn rechnete der
-                                           // Bildlader mit 560 × 130, die Fläche war aber flacher —
-                                           // der Schriftzug wurde oben abgeschnitten.
-                                           modifier = Modifier.size(width = 560.dp, height = 120.dp))
+                                           // Bildlader mit einer anderen Grösse, als die Fläche
+                                           // hatte — der Schriftzug wurde oben abgeschnitten.
+                                           modifier = Modifier.size(width = 480.dp, height = 104.dp))
                             } else {
-                                Text(gezeigt.title, fontSize = 50.sp, fontWeight = FontWeight.Bold,
-                                     maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                Text(gezeigt.title, fontSize = 44.sp, lineHeight = 52.sp, fontWeight = FontWeight.Bold,
+                                     maxLines = 2, overflow = TextOverflow.Ellipsis,
+                                     modifier = Modifier.widthIn(max = 840.dp))
+                            }
+                            Spacer(Modifier.height(8.dp))
+                            Text(gezeigt.subtitleLine, color = Tv.label2, fontSize = 18.sp, maxLines = 1,
+                                 overflow = TextOverflow.Ellipsis)
+                            gezeigt.overview?.takeIf { it.isNotBlank() }?.let {
+                                Spacer(Modifier.height(10.dp))
+                                Text(it, color = Tv.label2, fontSize = 16.sp, maxLines = 2,
+                                     overflow = TextOverflow.Ellipsis,
+                                     modifier = Modifier.widthIn(max = 840.dp))
                             }
                         }
-                        Spacer(Modifier.height(8.dp))
-                        Text(gezeigt.subtitleLine, color = Tv.label2, fontSize = 18.sp, maxLines = 1,
-                             overflow = TextOverflow.Ellipsis)
-                        // Drei Zeilen Platz, auch wenn der Text kürzer ist oder fehlt
-                        // — aus demselben Grund wie oben.
-                        Spacer(Modifier.height(10.dp))
-                        Text(gezeigt.overview.orEmpty(), color = Tv.label2, fontSize = 16.sp, maxLines = 3,
-                             minLines = 3, overflow = TextOverflow.Ellipsis,
-                             modifier = Modifier.widthIn(max = 860.dp))
                         // „Ansehen" und „Mehr Infos" gehören zum Vorschlag.
                         // Steht der Fokus auf einer Karte, zeigt der Kopf
                         // deren Titel — die Knöpfe bleiben dann unsichtbar
@@ -1389,15 +1452,15 @@ private fun TvStartseite(
                     TvKartenReihe(client, row.title, row.items,
                         onFocus = { fokus = it; fokusReihe = i + versatz }, onOpen = onOpen,
                         ersterFokus = if (i == 0 && held == null) ersteKarte else null,
-                        onMenue = { karte: Item -> menueFuer = karte }.takeIf { row.key == HomeRow.WEITERSCHAUEN })
+                        onMenue = { karte: Item -> menueFuer = karte }.takeIf { row.key == HomeRow.WEITERSCHAUEN },
+                        ohneNeu = row.key == HomeRow.WEITERSCHAUEN)
                 }
                 if (i == HomeRow.vorDenFilmreihen(gefuellt) - 1 && reihen.isNotEmpty()) {
                     item(key = "bobcine:filmreihen") {
-                        Column(Modifier.padding(bottom = 40.dp)) {
+                        Column(Modifier.padding(bottom = 28.dp)) {
                             Text(tx(R.string.filmreihen), fontSize = 24.sp, fontWeight = FontWeight.SemiBold)
-                            Spacer(Modifier.height(16.dp))
-                            LazyRow(horizontalArrangement = Arrangement.spacedBy(28.dp),
-                                    contentPadding = PaddingValues(vertical = 12.dp, horizontal = 12.dp)) {
+                            Spacer(Modifier.height(4.dp))
+                            TvQuerReihe {
                                 items(reihen, key = { it.id }) { reihe ->
                                     TvKachel(
                                         bild = client.reiheBildUrl(reihe),
@@ -1415,15 +1478,14 @@ private fun TvStartseite(
             // Die Listen stehen immer da — auch leer: dann nur mit „Neue
             // Liste", denn anlegen soll man sie auch hier können.
             item(key = "bobcine:listen") {
-                Column(Modifier.padding(bottom = 40.dp)) {
+                Column(Modifier.padding(bottom = 28.dp)) {
                     Text(tx(R.string.listen), fontSize = 24.sp, fontWeight = FontWeight.SemiBold)
                     listenHinweis?.let {
                         Spacer(Modifier.height(6.dp))
                         Text(it, color = Tv.bad, fontSize = 16.sp)
                     }
-                    Spacer(Modifier.height(16.dp))
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(28.dp),
-                            contentPadding = PaddingValues(vertical = 12.dp, horizontal = 12.dp)) {
+                    Spacer(Modifier.height(4.dp))
+                    TvQuerReihe {
                         items(listen, key = { it.id }) { liste ->
                             TvKachel(
                                 bild = liste.vorschau.firstOrNull()?.let { client.posterUrl(it) },
@@ -1537,16 +1599,19 @@ internal fun TvKartenReihe(
     onFocus: (Item) -> Unit = {},
     onOpen: (Item) -> Unit,
     hier: String? = null,
-    breite: Dp = 200.dp,
+    breite: Dp = Tv.KARTE,
     ersterFokus: FocusRequester? = null,
     // Lange OK oder die Menütaste auf einer Karte (etwa in „Weiterschauen").
     onMenue: ((Item) -> Unit)? = null,
+    // „Weiterschauen": Was man angefangen hat, ist nicht mehr „Neu".
+    ohneNeu: Boolean = false,
+    // Was der Behälter rechts frei lässt — die Reihe läuft darüber bis an den Bildrand.
+    randRechts: Dp = 0.dp,
 ) {
-    Column(Modifier.padding(bottom = 36.dp)) {
+    Column(Modifier.padding(bottom = 28.dp)) {
         Text(titel, fontSize = 24.sp, fontWeight = FontWeight.SemiBold)
-        Spacer(Modifier.height(12.dp))
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(28.dp),
-                contentPadding = PaddingValues(vertical = 12.dp, horizontal = 12.dp)) {
+        Spacer(Modifier.height(4.dp))
+        TvQuerReihe(randRechts = randRechts) {
             val gezeigt = eintraege.distinctBy { it.id }
             items(gezeigt, key = { it.id }) { item ->
                 // Ein Druck öffnet die Titelseite; dort steht „Abspielen"
@@ -1558,7 +1623,8 @@ internal fun TvKartenReihe(
                     onClick = { onOpen(item) },
                     breite = breite,
                     hervorgehoben = item.id == hier,
-                    onMenue = onMenue?.let { m -> { m(item) } })
+                    onMenue = onMenue?.let { m -> { m(item) } },
+                    ohneNeu = ohneNeu)
             }
         }
     }
@@ -1682,8 +1748,7 @@ private fun TvReihe(client: ApiClient, reiheId: String, onOpen: (Item) -> Unit, 
                 TvButton(r.abspielText, gross = true, modifier = Modifier.focusRequester(anfang)) { onPlay(n) }
             }
             Spacer(Modifier.height(24.dp))
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(28.dp),
-                    contentPadding = PaddingValues(vertical = 16.dp, horizontal = 4.dp)) {
+            TvQuerReihe(vertikal = 16.dp, randRechts = Tv.RAND) {
                 items(eintraege.size, key = { eintraege[it].schluessel }) { i ->
                     val start = if (n == null && i == 0) Modifier.focusRequester(anfang) else Modifier
                     when (val e = eintraege[i]) {
@@ -1826,9 +1891,7 @@ private fun TvListe(
                 }.joinToString(" · "),
                 color = Tv.label2, fontSize = 18.sp)
             Spacer(Modifier.height(28.dp))
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(18.dp),
-                    contentPadding = PaddingValues(vertical = 4.dp, horizontal = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically) {
+            TvQuerReihe(abstand = 18.dp, vertikal = 6.dp, randRechts = Tv.RAND, ausrichtung = Alignment.CenterVertically) {
                 if (l.items.isNotEmpty()) {
                     item {
                         TvButton(tx(R.string.abspielen), gross = true,
@@ -1874,8 +1937,7 @@ private fun TvListe(
                 Text(it, color = Tv.label2, fontSize = 17.sp)
             }
             Spacer(Modifier.height(24.dp))
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(28.dp),
-                    contentPadding = PaddingValues(vertical = 16.dp, horizontal = 4.dp)) {
+            TvQuerReihe(vertikal = 16.dp, randRechts = Tv.RAND) {
                 items(l.items.size, key = { l.items[it].id }) { i ->
                     val titel = l.items[i]
                     TvCard(client, titel,
@@ -1968,12 +2030,15 @@ internal fun TvCard(
     onFocus: () -> Unit,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    breite: Dp = 220.dp,
+    // null: so breit wie der Platz (eine Zelle im Raster).
+    breite: Dp? = Tv.KARTE,
     hervorgehoben: Boolean = false,
     unterzeile: String? = null,
     // Gesetzt: lange OK drücken oder die Menütaste öffnet ein Menü
     // (Fire-TV-Fernbedienungen haben eine, viele andere nicht).
     onMenue: (() -> Unit)? = null,
+    // Ohne das rote „Neu" links oben (in „Weiterschauen").
+    ohneNeu: Boolean = false,
 ) {
     var fokussiert by remember { mutableStateOf(false) }
     val skalierung by animateFloatAsState(if (fokussiert) 1.08f else 1f, label = "fokus")
@@ -1987,7 +2052,7 @@ internal fun TvCard(
 
     Column(
         modifier
-            .width(breite)
+            .then(if (breite != null) Modifier.width(breite) else Modifier.fillMaxWidth())
             .scale(skalierung)
             .rueckkehrFokus(item.id)
             .onFocusChanged { if (it.isFocused) { fokussiert = true; onFocus() } else fokussiert = false }
@@ -2003,7 +2068,8 @@ internal fun TvCard(
         Box(Modifier.clip(RoundedCornerShape(10.dp))) {
             Box(
                 Modifier
-                    .width(breite).height(breite * 1.5f)
+                    .then(if (breite != null) Modifier.width(breite).height(breite * 1.5f)
+                          else Modifier.fillMaxWidth().aspectRatio(2f / 3f))
                     .background(Color(0xFF16161B)),
                 contentAlignment = Alignment.Center,
             ) {
@@ -2020,7 +2086,7 @@ internal fun TvCard(
                 }
             }
             // „Neu", „3 neue Folgen", 4K, HDR — wie im Browser.
-            TvKartenAbzeichen(item, Modifier.align(Alignment.TopCenter))
+            TvKartenAbzeichen(item, Modifier.align(Alignment.TopCenter), ohneNeu = ohneNeu)
             // Der Balken: beim Film der Stand, bei der Serie der Anteil der
             // eigenen gesehenen Folgen — der Server rechnet beides in progress.
             if (item.progress > 1 && !item.finished) {
@@ -2059,32 +2125,75 @@ internal fun TvCard(
 }
 
 /**
- * Eine Reihe, die links und rechts [rand] über ihren Platz hinausreicht —
- * dazu gehört ein ebenso grösserer Innenabstand. So bleibt die erste Karte
- * dort, wo sie ohne das stünde, aber vergrössert (Fokus) wird sie nicht
- * mehr am Rand der Reihe abgeschnitten.
+ * Eine Reihe, die links [links] und rechts [rechts] über ihren Platz
+ * hinausreicht — dazu gehört links ein ebenso grösserer Innenabstand. So
+ * bleibt die erste Karte dort, wo sie ohne das stünde, aber vergrössert
+ * (Fokus) wird sie nicht mehr am Rand der Reihe abgeschnitten; und rechts
+ * läuft die Reihe bis an den Bildrand, statt am Seitenrand mitten in einer
+ * Karte zu enden.
  */
-internal fun Modifier.ueberRand(rand: Dp): Modifier = layout { messbar, grenzen ->
-    val px = rand.roundToPx()
+internal fun Modifier.ueberRand(links: Dp, rechts: Dp = links): Modifier = layout { messbar, grenzen ->
+    val l = links.roundToPx()
+    val r = rechts.roundToPx()
     if (!grenzen.hasBoundedWidth) {
         val p = messbar.measure(grenzen)
         return@layout layout(p.width, p.height) { p.place(0, 0) }
     }
-    val p = messbar.measure(grenzen.copy(minWidth = grenzen.minWidth + 2 * px, maxWidth = grenzen.maxWidth + 2 * px))
-    layout((p.width - 2 * px).coerceAtLeast(0), p.height) { p.place(-px, 0) }
+    val p = messbar.measure(grenzen.copy(minWidth = grenzen.minWidth + l + r, maxWidth = grenzen.maxWidth + l + r))
+    layout((p.width - l - r).coerceAtLeast(0), p.height) { p.place(-l, 0) }
+}
+
+/**
+ * Der Platz einer Reihe von Karten: links und rechts bis an den Bildrand
+ * (die erste Karte steht bündig unter der Überschrift, und beim Blättern
+ * wird links keine mitten im Bild abgeschnitten) — [randRechts] ist, was
+ * der Behälter rechts frei lässt. Dazu gehört [kartenPolster].
+ */
+internal fun Modifier.kartenReihe(randRechts: Dp = 0.dp): Modifier = ueberRand(Tv.RAND, randRechts)
+
+/** Der Innenabstand zu [kartenReihe]: Erste und letzte Karte halten am Seitenrand, nicht am Bildrand. */
+internal fun kartenPolster(vertikal: Dp = 12.dp): PaddingValues =
+    PaddingValues(start = Tv.RAND, end = Tv.RAND, top = vertikal, bottom = vertikal)
+
+/**
+ * Eine Reihe (Karten, Pillen, Knöpfe), die bis an beide Bildränder läuft. Was im
+ * Fokus steht, bleibt dabei immer innerhalb des Seitenrands: Die Regel für die
+ * ganze App ([NurWennVerdeckt]) liesse sie am Bildrand stehen, solange sie
+ * gerade noch ganz zu sehen ist — dort schneiden alte Fernseher ab.
+ */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@Composable
+internal fun TvQuerReihe(
+    modifier: Modifier = Modifier,
+    state: androidx.compose.foundation.lazy.LazyListState = androidx.compose.foundation.lazy.rememberLazyListState(),
+    abstand: Dp = Tv.KARTEN_ABSTAND,
+    vertikal: Dp = 12.dp,
+    // Was der Behälter rechts frei lässt.
+    randRechts: Dp = 0.dp,
+    ausrichtung: Alignment.Vertical = Alignment.Top,
+    inhalt: androidx.compose.foundation.lazy.LazyListScope.() -> Unit,
+) {
+    val rand = with(androidx.compose.ui.platform.LocalDensity.current) { Tv.RAND.toPx() }
+    val regel = remember(rand) { ImSeitenrand(rand) }
+    CompositionLocalProvider(androidx.compose.foundation.gestures.LocalBringIntoViewSpec provides regel) {
+        LazyRow(state = state, horizontalArrangement = Arrangement.spacedBy(abstand), verticalAlignment = ausrichtung,
+                contentPadding = kartenPolster(vertikal), modifier = Modifier.kartenReihe(randRechts).then(modifier),
+                content = inhalt)
+    }
 }
 
 /** Eine Kachel für etwas, das kein einzelner Titel ist: eine Reihe, eine Liste. */
 @Composable
 internal fun TvKachel(bild: String?, titel: String, zeile: String,
-                      symbol: String? = null, breite: Dp = 220.dp, onFocus: () -> Unit = {},
+                      // breite null: so breit wie der Platz (eine Zelle im Raster).
+                      symbol: String? = null, breite: Dp? = Tv.KARTE, onFocus: () -> Unit = {},
                       onClick: () -> Unit) {
     var fokussiert by remember { mutableStateOf(false) }
     val skalierung by animateFloatAsState(if (fokussiert) 1.08f else 1f, label = "fokus")
 
     Column(
         Modifier
-            .width(breite)
+            .then(if (breite != null) Modifier.width(breite) else Modifier.fillMaxWidth())
             .scale(skalierung)
             .onFocusChanged { fokussiert = it.isFocused; if (it.isFocused) onFocus() }
             .semantics { contentDescription = titel }
@@ -2092,7 +2201,8 @@ internal fun TvKachel(bild: String?, titel: String, zeile: String,
     ) {
         Box(
             Modifier
-                .width(breite).height(breite * 1.5f)
+                .then(if (breite != null) Modifier.width(breite).height(breite * 1.5f)
+                      else Modifier.fillMaxWidth().aspectRatio(2f / 3f))
                 .clip(RoundedCornerShape(10.dp))
                 .background(Color(0xFF16161B))
                 .then(if (fokussiert)
@@ -2102,7 +2212,7 @@ internal fun TvKachel(bild: String?, titel: String, zeile: String,
         ) {
             if (symbol != null) {
                 // Eine Kachel, die etwas tut statt etwas zu zeigen: „+".
-                Text(symbol, color = Color.White, fontSize = 72.sp, fontWeight = FontWeight.Light)
+                Text(symbol, color = Color.White, fontSize = 56.sp, fontWeight = FontWeight.Light)
             } else if (bild == null) {
                 Text(titel, color = Tv.label3, fontSize = 16.sp,
                      textAlign = TextAlign.Center, modifier = Modifier.padding(12.dp))
@@ -2170,6 +2280,7 @@ internal fun TvFocusable(
             .clickable(role = Role.Button, onClick = onClick)
             .clip(RoundedCornerShape(22.dp))
             .background(if (fokussiert) Color(0x29FFFFFF) else Color.Transparent)
+            .border(3.dp, if (fokussiert) Color.White else Color.Transparent, RoundedCornerShape(22.dp))
             .padding(horizontal = 18.dp, vertical = 14.dp)
     ) { content() }
 }
@@ -2184,8 +2295,12 @@ internal fun TvButton(
     onClick: () -> Unit,
 ) {
     var fokussiert by remember { mutableStateOf(false) }
+    // Im Fokus hell und eine Spur grösser: Die Farbe allein soll nie sagen
+    // müssen, wo man steht.
+    val skalierung by animateFloatAsState(if (fokussiert) Tv.FOKUS_KNOPF else 1f, label = "fokus")
     Box(
         modifier
+            .scale(skalierung)
             .onFocusChanged { fokussiert = it.isFocused }
             .clickable(role = Role.Button, onClick = onClick)
             .clip(RoundedCornerShape(if (gross) 34.dp else 28.dp))
@@ -2196,6 +2311,8 @@ internal fun TvButton(
             })
             .padding(horizontal = if (gross) 40.dp else 28.dp,
                      vertical = if (gross) 16.dp else 12.dp),
+        // Mit fester Breite (Ziffernfeld) steht die Schrift in der Mitte.
+        contentAlignment = Alignment.Center,
     ) {
         Text(text, fontSize = if (gross) 22.sp else 18.sp, fontWeight = FontWeight.SemiBold,
              color = when {

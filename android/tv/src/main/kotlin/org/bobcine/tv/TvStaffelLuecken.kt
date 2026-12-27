@@ -111,14 +111,14 @@ internal fun TvFehlendeFolgeKarte(
     val skalierung by animateFloatAsState(if (fokussiert) 1.04f else 1f, label = "fokus")
     val wuenschbar = f.erschienen && wunsch == null && onWuenschen != null
     Column(
-        Modifier.width(280.dp).scale(skalierung)
+        Modifier.width(Tv.FOLGE).scale(skalierung)
             .onFocusChanged { fokussiert = it.isFocused }
             .semantics(mergeDescendants = true) { contentDescription = "${f.nr} ${f.name}, ${f.hinweis}" }
             .then(if (wuenschbar) Modifier.clickable(role = Role.Button) { if (!laeuft) onWuenschen?.invoke() }
                   else Modifier.focusable())
     ) {
         Box(
-            Modifier.width(280.dp).height(158.dp).clip(RoundedCornerShape(10.dp))
+            Modifier.width(Tv.FOLGE).height(Tv.FOLGE * 9f / 16f).clip(RoundedCornerShape(10.dp))
                 .background(Color(0xFF101014))
                 .border(if (fokussiert) 3.dp else 1.dp, if (fokussiert) Color.White else Color(0x29FFFFFF), RoundedCornerShape(10.dp)),
             contentAlignment = Alignment.BottomStart,
@@ -153,8 +153,7 @@ internal fun TvStaffelVorschlagZeile(titel: String, zusatz: String?, marke: Stri
         Modifier.widthIn(max = 980.dp).fillMaxWidth()
             .onFocusChanged { fokussiert = it.isFocused }
             .clickable(role = Role.Button, onClick = onWahl)
-            .clip(RoundedCornerShape(14.dp))
-            .background(if (fokussiert) Color(0x33FFFFFF) else Color.Transparent)
+            .zeilenFokus(fokussiert)
             .padding(start = 76.dp, end = 16.dp, top = 6.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

@@ -66,12 +66,13 @@ import org.bobcine.core.*
 
 /** „Neu" oder „3 neue Folgen" links, 4K und HDR rechts — gross genug für drei Meter. */
 @Composable
-internal fun TvKartenAbzeichen(item: Item, modifier: Modifier = Modifier) {
-    val links = item.abzeichenLinks
+internal fun TvKartenAbzeichen(item: Item, modifier: Modifier = Modifier, ohneNeu: Boolean = false) {
+    // In „Weiterschauen" kein „Neu": Was man angefangen hat, kennt man.
+    val links = if (ohneNeu) null else item.abzeichenLinks
     val rechts = item.abzeichenRechts
     if (links == null && rechts.isEmpty()) return
     Row(
-        modifier.fillMaxWidth().padding(10.dp),
+        modifier.fillMaxWidth().padding(8.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.Top,
     ) {
@@ -295,11 +296,9 @@ internal fun TvNeuigkeiten(
         }
     }
 
-    Column(Modifier.fillMaxSize().padding(start = 56.dp, top = 48.dp, end = 56.dp)) {
-        Text(tx(R.string.neuigkeiten), fontSize = 46.sp, fontWeight = FontWeight.Bold)
-        Spacer(Modifier.height(8.dp))
-        Text(tx(R.string.neue_folgen_deiner_serien_neue),
-             color = Tv.label2, fontSize = 18.sp)
+    Column(Modifier.fillMaxSize().padding(start = 56.dp, top = 16.dp, end = 56.dp)) {
+        // Derselbe Kopf wie auf Filme, Merkliste, Listen und Wünsche.
+        TvKopf(tx(R.string.neuigkeiten), tx(R.string.neue_folgen_deiner_serien_neue))
         fehler?.let {
             Spacer(Modifier.height(8.dp))
             Text(it, color = Tv.bad, fontSize = 16.sp)
@@ -324,10 +323,10 @@ internal fun TvNeuigkeiten(
                     // Mit der Fernbedienung: Pfeil nach unten in die Poster,
                     // nach rechts durch die Titel, OK öffnet die Titelseite.
                     Column(Modifier.padding(start = 20.dp, bottom = 12.dp)) {
-                        LazyRow(horizontalArrangement = Arrangement.spacedBy(24.dp),
-                                contentPadding = PaddingValues(vertical = 12.dp, horizontal = 4.dp)) {
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(Tv.KARTEN_ABSTAND),
+                                contentPadding = PaddingValues(vertical = 12.dp, horizontal = 12.dp)) {
                             items(n.titelListe, key = { it.id }) { t ->
-                                TvCard(client, t, onFocus = {}, onClick = { onOpen(t) }, breite = 160.dp)
+                                TvCard(client, t, onFocus = {}, onClick = { onOpen(t) })
                             }
                         }
                         if (n.weitere > 0) {

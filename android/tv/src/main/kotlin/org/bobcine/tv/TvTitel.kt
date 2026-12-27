@@ -41,6 +41,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -372,18 +373,21 @@ internal fun TvTitel(
                         Spacer(Modifier.height(12.dp))
                         WertungenZeile(wertungen, gross = true)
                     }
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        buildList {
-                            val zeile = Titelseite.eckdaten(item)
-                            if (zeile.isNotEmpty()) add(zeile)
-                            if (item.kind == "series") add(tx(R.string.serie))
-                            if (item.kind != "series" && item.finished) add(tx(R.string.gesehen))
-                            // „Teil 2 von 5" bei einem Film aus einer Filmreihe.
-                            d?.reiheTeil?.let { add(it.text) }
-                            if (l != null) add(tx(R.string.aus_x_x_von_x, l.name, platz + 1, l.items.size))
-                        }.joinToString(" · "),
-                        color = Tv.label2, fontSize = 18.sp)
+                    val eckdaten = buildList {
+                        val zeile = Titelseite.eckdaten(item)
+                        if (zeile.isNotEmpty()) add(zeile)
+                        if (item.kind == "series") add(tx(R.string.serie))
+                        if (item.kind != "series" && item.finished) add(tx(R.string.gesehen))
+                        // „Teil 2 von 5" bei einem Film aus einer Filmreihe.
+                        d?.reiheTeil?.let { add(it.text) }
+                        if (l != null) add(tx(R.string.aus_x_x_von_x, l.name, platz + 1, l.items.size))
+                    }.joinToString(" · ")
+                    // Eine Folge ohne Angaben hat keine Zeile — auch keine
+                    // leere: Sie riss ein Loch unter den Titel.
+                    if (eckdaten.isNotEmpty()) {
+                        Spacer(Modifier.height(8.dp))
+                        Text(eckdaten, color = Tv.label2, fontSize = 18.sp)
+                    }
                     // Auflösung, HDR, Ton, Sprachen, Untertitel, direkt oder umgewandelt.
                     val technik = Technik.abzeichen(item, d?.playable, direkt, d?.files ?: emptyList())
                     if (technik.isNotEmpty()) {
@@ -407,9 +411,7 @@ internal fun TvTitel(
                     // davor, und schnitt den letzten Knopf mitten im Wort ab
                     // („Als gesehen m") — es sah kaputt aus statt nach „da
                     // geht es weiter".
-                    LazyRow(Modifier.fillMaxWidth().bisZumRand(56.dp), horizontalArrangement = Arrangement.spacedBy(14.dp),
-                            contentPadding = PaddingValues(start = 2.dp, end = 56.dp, top = 6.dp, bottom = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically) {
+                    TvQuerReihe(abstand = 14.dp, vertikal = 6.dp, randRechts = Tv.RAND, ausrichtung = Alignment.CenterVertically) {
                         item(key = "abspielen") {
                             TvButton(
                                 when {
@@ -516,10 +518,8 @@ internal fun TvTitel(
                                 val i = eintraege.indexOfFirst { it.id == staffel }
                                 if (i >= 0) leiste.scrollToItem(maxOf(0, i - 2))
                             }
-                            LazyRow(state = leiste,
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                    contentPadding = PaddingValues(vertical = 6.dp, horizontal = 2.dp),
-                                    modifier = Modifier.focusRestorer { gewaehlt }) {
+                            TvQuerReihe(state = leiste, abstand = 10.dp, vertikal = 6.dp, randRechts = Tv.RAND,
+                                        modifier = Modifier.focusRestorer { gewaehlt }) {
                                 items(eintraege, key = { it.id }) { st ->
                                     TvWahlPille(st.knopf(kompakt), st.id == staffel,
                                                 modifier = (if (st.id == staffel) Modifier.focusRequester(gewaehlt) else Modifier)
@@ -587,15 +587,10 @@ internal fun TvTitel(
                                     Text(tx(R.string.in_dieser_staffel_liegt_noch), color = Tv.label2, fontSize = 18.sp)
                                 }
                             }
-                            else -> LazyRow(state = folgenLeiste,
-                                            horizontalArrangement = Arrangement.spacedBy(24.dp),
-                                            // 12 dp über den Rand hinaus, als Innenabstand
-                                            // zurück: Die vergrösserte erste Karte wurde
-                                            // links abgeschnitten („I Sieben Dreissig …").
-                                            contentPadding = PaddingValues(vertical = 12.dp, horizontal = 16.dp),
-                                            modifier = Modifier.ueberRand(12.dp).focusRestorer {
-                                                if (fokusKarteDa) folgenFokus else FocusRequester.Default
-                                            }) {
+                            else -> TvQuerReihe(state = folgenLeiste, randRechts = Tv.RAND,
+                                                modifier = Modifier.focusRestorer {
+                                                    if (fokusKarteDa) folgenFokus else FocusRequester.Default
+                                                }) {
                                 // Fehlende Folgen (nach TMDb) stehen blass an ihrem Platz.
                                 val zeilen = StaffelLuecken.folgenMitLuecken(f,
                                     staffeln.firstOrNull { it.id == staffel }?.seasonNo, d?.fehlendeFolgen ?: emptyList())
@@ -640,8 +635,7 @@ internal fun TvTitel(
                     Column(Modifier.padding(bottom = 30.dp)) {
                         Text(tx(R.string.besetzung), fontSize = 24.sp, fontWeight = FontWeight.SemiBold)
                         Spacer(Modifier.height(12.dp))
-                        LazyRow(horizontalArrangement = Arrangement.spacedBy(20.dp),
-                                contentPadding = PaddingValues(vertical = 6.dp, horizontal = 2.dp)) {
+                        TvQuerReihe(abstand = 20.dp, vertikal = 8.dp, randRechts = Tv.RAND) {
                             items(d.cast.distinctBy { it.name }, key = { it.name }) { p ->
                                 TvPersonKachel(client, p.name, p.bild, p.rolle) { onPerson(p.name) }
                             }
@@ -655,17 +649,16 @@ internal fun TvTitel(
                 item(key = "bobcine:reihe") {
                     Column(Modifier.padding(bottom = 30.dp)) {
                         Text("${reihe.name} · ${reihe.anzahlText}", fontSize = 24.sp, fontWeight = FontWeight.SemiBold)
-                        Spacer(Modifier.height(12.dp))
-                        LazyRow(horizontalArrangement = Arrangement.spacedBy(28.dp),
-                                contentPadding = PaddingValues(vertical = 12.dp, horizontal = 4.dp)) {
+                        Spacer(Modifier.height(4.dp))
+                        TvQuerReihe(randRechts = Tv.RAND) {
                             item(key = "bobcine:ganze-reihe") {
                                 TvKachel(bild = null, titel = tx(R.string.ganze_reihe), zeile = reihe.anzahlText,
-                                         symbol = "›", breite = 180.dp) { onReihe(reihe.id) }
+                                         symbol = "›") { onReihe(reihe.id) }
                             }
                             items(reihe.items, key = { it.id }) { film ->
                                 TvCard(client, film, onFocus = {},
                                        onClick = { if (film.id != item.id) onOpen(film) },
-                                       breite = 180.dp, hervorgehoben = film.id == item.id)
+                                       hervorgehoben = film.id == item.id)
                             }
                         }
                     }
@@ -676,7 +669,7 @@ internal fun TvTitel(
             if (d != null && d.similar.isNotEmpty()) {
                 item(key = "bobcine:aehnlich") {
                     TvKartenReihe(client, tx(R.string.aehnliche_titel), d.similar,
-                                  onOpen = { if (it.id != item.id) onOpen(it) }, breite = 180.dp)
+                                  onOpen = { if (it.id != item.id) onOpen(it) }, randRechts = Tv.RAND)
                 }
             }
 
@@ -744,8 +737,10 @@ internal fun TvTitel(
 @Composable
 private fun TvHerz(an: Boolean, onClick: () -> Unit) {
     var fokussiert by remember { mutableStateOf(false) }
+    val skalierung by animateFloatAsState(if (fokussiert) Tv.FOKUS_KNOPF else 1f, label = "fokus")
     Row(
         Modifier
+            .scale(skalierung)
             .onFocusChanged { fokussiert = it.isFocused }
             .clickable(role = Role.Button, onClick = onClick)
             .clip(RoundedCornerShape(28.dp))
@@ -788,7 +783,7 @@ private fun TvFolgenKarte(client: ApiClient, folge: Item, modifier: Modifier = M
     val skalierung by animateFloatAsState(if (fokussiert) 1.06f else 1f, label = "fokus")
     Column(
         modifier
-            .width(280.dp)
+            .width(Tv.FOLGE)
             .scale(skalierung)
             .onFocusChanged { fokussiert = it.isFocused }
             // Lange drücken schaltet „gesehen" um — ein Druck spielt ab.
@@ -796,7 +791,7 @@ private fun TvFolgenKarte(client: ApiClient, folge: Item, modifier: Modifier = M
                                onLongClickLabel = tx(R.string.gesehen_umschalten), onClick = onClick)
     ) {
         Box(
-            Modifier.width(280.dp).height(158.dp).clip(RoundedCornerShape(10.dp))
+            Modifier.width(Tv.FOLGE).height(Tv.FOLGE * 9f / 16f).clip(RoundedCornerShape(10.dp))
                 .background(Color(0xFF16161B)),
         ) {
             client.wideUrl(folge)?.let {
@@ -847,7 +842,7 @@ private fun TvBewerten(jetzt: Int, onClose: () -> Unit, onWahl: (Int) -> Unit) {
         // Bewertung (sonst bei 8).
         val start = if (jetzt in 1..10) jetzt else 8
         // Zehn Zeilen sind höher als der Bildschirm: Die Liste rollt mit dem Fokus.
-        Column(Modifier.heightIn(max = 400.dp).verticalScroll(rememberScrollState())) {
+        Column(Modifier.heightIn(max = 318.dp).verticalScroll(rememberScrollState())) {
             (10 downTo 1).forEach { n ->
                 TvZeile(text = "★".repeat(n) + "☆".repeat(10 - n) + tx(R.string.x_von_10, n),
                         rechts = if (n == jetzt) "✓" else "",
@@ -944,7 +939,7 @@ internal fun TvZurListe(
                 CircularProgressIndicator(color = Tv.label2)
             }
         } else {
-            Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
+            Column(Modifier.heightIn(max = 260.dp).verticalScroll(rememberScrollState())) {
                 alle.forEachIndexed { i, l ->
                     TvZeile(
                         text = l.name,
@@ -953,7 +948,7 @@ internal fun TvZurListe(
                         modifier = if (i == 0) Modifier.focusRequester(anfang) else Modifier,
                     ) { umschalten(l) }
                 }
-                TvZeile(text = tx(R.string.neue_liste_2), farbe = Tv.accent,
+                TvZeile(text = tx(R.string.neue_liste_2),
                         modifier = if (alle.isEmpty()) Modifier.focusRequester(anfang) else Modifier) {
                     neu = true
                 }
@@ -1052,6 +1047,16 @@ internal fun TvFrage(
     }
 }
 
+/**
+ * Der Fokus einer Zeile, deren Schrift ihre Farbe behält (Dialoge, Wünsche,
+ * Vorschläge): helle Fläche und ein weisser Rahmen. Die Fläche allein — ein
+ * Fünftel Weiss auf fast Schwarz — war vom Sofa aus kaum zu sehen.
+ */
+internal fun Modifier.zeilenFokus(fokussiert: Boolean, ecke: Dp = 14.dp): Modifier =
+    clip(RoundedCornerShape(ecke))
+        .background(if (fokussiert) Color(0x33FFFFFF) else Color.Transparent)
+        .border(2.dp, if (fokussiert) Color.White else Color.Transparent, RoundedCornerShape(ecke))
+
 /** Eine Zeile in einem Dialog: Text links, ein Haken rechts, fokussierbar. */
 @Composable
 internal fun TvZeile(
@@ -1068,8 +1073,7 @@ internal fun TvZeile(
             .fillMaxWidth()
             .onFocusChanged { fokussiert = it.isFocused }
             .clickable(role = Role.Button, onClick = onClick)
-            .clip(RoundedCornerShape(12.dp))
-            .background(if (fokussiert) Color(0x33FFFFFF) else Color.Transparent)
+            .zeilenFokus(fokussiert, 12.dp)
             .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -1080,17 +1084,3 @@ internal fun TvZeile(
         if (rechts.isNotEmpty()) Text(rechts, fontSize = 22.sp, color = Color(0xFF30D158))
     }
 }
-
-/**
- * Über den rechten Seitenrand hinaus bis an den Bildrand zeichnen: misst
- * um [rand] breiter, belegt aber nur die eigene Breite. Für Reihen, die
- * seitlich weiterscrollen — sie sollen am Bildschirmrand enden, nicht am
- * Seitenrand mitten in einem Element.
- */
-internal fun Modifier.bisZumRand(rand: androidx.compose.ui.unit.Dp): Modifier =
-    this.layout { messbar, grenzen ->
-        val mehr = rand.roundToPx()
-        val breite = if (grenzen.hasBoundedWidth) grenzen.maxWidth + mehr else grenzen.maxWidth
-        val p = messbar.measure(grenzen.copy(minWidth = breite.coerceAtMost(grenzen.minWidth + mehr), maxWidth = breite))
-        layout(if (grenzen.hasBoundedWidth) grenzen.maxWidth else p.width, p.height) { p.placeRelative(0, 0) }
-    }
