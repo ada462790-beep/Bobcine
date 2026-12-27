@@ -250,6 +250,7 @@ private class BobcinePlayerView(context: Context, private val hoch: () -> Boolea
             if (unten > 0) mass.bottomMargin = (unten * dp).toInt()
             teil.layoutParams = mass
         }
+        eigeneZeiten()
         // Der dunkle Streifen unten reichte sonst nur bis zum Seitenrand; das
         // Bild ist hinter der Steuerung ohnehin abgedunkelt.
         findViewById<View>(androidx.media3.ui.R.id.exo_bottom_bar)?.background = null
@@ -267,6 +268,55 @@ private class BobcinePlayerView(context: Context, private val hoch: () -> Boolea
                 k.scaleY = if (an) 1.15f else 1f
             }
         }
+    }
+
+    private var zeitLinks: android.widget.TextView? = null
+    private var zeitRechts: android.widget.TextView? = null
+    /** Wohin gerade gespult wird — dann zeigt die Zeit das Ziel, nicht die Stelle im Film. */
+    private var spultBei: Long? = null
+
+    /**
+     * Die Zeiten unter der Leiste wie in allen Playern: links die Stelle
+     * („0:07"), rechts, was bleibt („−1:59:52"). Media3 schrieb beides nach
+     * links, mit führender Null („01:25 · 02:30"). Beide stehen in seiner
+     * Leiste und blenden sich mit ihr ein und aus.
+     */
+    private fun eigeneZeiten() {
+        val dp = resources.displayMetrics.density
+        val leiste = findViewById<android.widget.FrameLayout>(androidx.media3.ui.R.id.exo_bottom_bar) ?: return
+        val platz = findViewById<ViewGroup>(androidx.media3.ui.R.id.exo_time) ?: return
+        fun text(farbe: Int) = android.widget.TextView(context).apply {
+            setTextColor(farbe)
+            textSize = 18f
+            typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
+            // Gleich breite Ziffern: Sonst zittert die Zeit im Sekundentakt.
+            fontFeatureSettings = "tnum"
+        }
+        // Die Zeitleiste beginnt 8 dp neben ihrem Rand (Platz für den Knopf).
+        val einzug = (8 * dp).toInt()
+        platz.removeAllViews()
+        platz.setPaddingRelative(einzug, 0, 0, 0)
+        (platz.layoutParams as? ViewGroup.MarginLayoutParams)?.let { it.marginStart = 0; platz.layoutParams = it }
+        zeitLinks = text(android.graphics.Color.WHITE).also { platz.addView(it) }
+        zeitRechts = text(0xE6FFFFFF.toInt()).also {
+            leiste.addView(it, android.widget.FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+                android.view.Gravity.END or android.view.Gravity.CENTER_VERTICAL).apply { marginEnd = einzug })
+        }
+        findViewById<androidx.media3.ui.PlayerControlView>(androidx.media3.ui.R.id.exo_controller)
+            ?.setProgressUpdateListener { stelle, _ -> zeitZeigen(spultBei ?: stelle) }
+    }
+
+    /** Beim Spulen das Ziel; null: wieder die Stelle im Film. */
+    fun spulenZeigen(ziel: Long?) {
+        spultBei = ziel
+        zeitZeigen(ziel ?: player?.currentPosition ?: return)
+    }
+
+    private fun zeitZeigen(stelle: Long) {
+        val dauer = player?.duration ?: 0L
+        zeitLinks?.text = clock(stelle / 1000.0)
+        zeitRechts?.text = if (dauer > 0) "−" + clock((dauer - stelle).coerceAtLeast(0L) / 1000.0) else ""
     }
 
     /** Die Zeitleiste einblenden und den Fokus daraufsetzen. */
@@ -686,6 +736,9 @@ private fun TvWiedergabe(
 
             player = ExoPlayer.Builder(context)
                 .setMediaSourceFactory(abspielQuelle(context, client))
+                // Zurück und vor je zehn Sekunden, wie in allen Playern —
+                // Media3 nähme 5 und 15; die Zahl im Zeichen folgt von selbst.
+                .setSeekBackIncrementMs(10_000).setSeekForwardIncrementMs(10_000)
                 // Tonfokus: ein Anruf oder eine andere App, die spielt,
                 // hält den Film an (und gibt ihn danach wieder frei);
                 // Kopfhörer abgezogen: anhalten statt laut weiter.
@@ -1098,13 +1151,16 @@ private fun TvWiedergabe(
                             ?.addListener(object : androidx.media3.ui.TimeBar.OnScrubListener {
                                 override fun onScrubStart(timeBar: androidx.media3.ui.TimeBar, position: Long) {
                                     spultBei = position
+                                    spulenZeigen(position)
                                 }
                                 override fun onScrubMove(timeBar: androidx.media3.ui.TimeBar, position: Long) {
                                     spultBei = position
+                                    spulenZeigen(position)
                                 }
                                 override fun onScrubStop(timeBar: androidx.media3.ui.TimeBar, position: Long,
                                                          canceled: Boolean) {
                                     spultBei = null
+                                    spulenZeigen(null)
                                 }
                             })
                         // Untertitel wie eingestellt — Grösse und Hintergrund.

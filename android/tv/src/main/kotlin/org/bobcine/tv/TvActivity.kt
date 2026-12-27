@@ -308,6 +308,8 @@ internal object Tv {
     val KARTEN_ABSTAND: Dp = 20.dp
     /** Der Seitenrand: 56 dp sind 5,8 % der Breite — ausserhalb des Bereichs, den alte Fernseher abschneiden. */
     val RAND: Dp = 56.dp
+    /** Die Höhe der Knöpfe auf der Titelseite: der grosse und die runden daneben. */
+    val AKTION: Dp = 58.dp
     /** Knöpfe und Pillen werden im Fokus um so viel grösser (zusätzlich zur hellen Fläche). */
     const val FOKUS_KNOPF = 1.05f
     val background = Color(0xFF050507)
@@ -1085,7 +1087,7 @@ private fun TvHome(client: ApiClient, me: Me, info: TvServerInfo, onAbmelden: ()
                         onGelesen = { ungelesen = 0 },
                         onOpen = titelOeffnen,
                         onHome = { bereichAusInhalt(TvBereich.HOME) })
-                    TvBereich.WUENSCHE -> TvWuensche(client, onOpen = titelOeffnen)
+                    TvBereich.WUENSCHE -> TvWuensche(client, verwalter = ich.account.isAdmin, onOpen = titelOeffnen)
                     TvBereich.PROFIL -> TvProfil(client, ich, prefs, info,
                         onPref = { k, w -> if (k == Sprachen.PREF) spracheSetzen(w) else prefSetzen(k, w) },
                         onIch = { ich = it },
@@ -1437,6 +1439,7 @@ private fun TvStartseite(
                                 horizontalArrangement = Arrangement.spacedBy(18.dp)) {
                                 TvButton(
                                     if (held.kind == "series") Titelseite.serienText(held) else Titelseite.abspielText(held),
+                                    spielen = true,
                                     modifier = Modifier.focusRequester(ersteKarte).then(knopfFokus),
                                 ) { heldAnsehen(held) }
                                 TvButton(tx(R.string.mehr_infos), modifier = knopfFokus) { onOpen(held) }
@@ -1453,7 +1456,7 @@ private fun TvStartseite(
                         onFocus = { fokus = it; fokusReihe = i + versatz }, onOpen = onOpen,
                         ersterFokus = if (i == 0 && held == null) ersteKarte else null,
                         onMenue = { karte: Item -> menueFuer = karte }.takeIf { row.key == HomeRow.WEITERSCHAUEN },
-                        ohneNeu = row.key == HomeRow.WEITERSCHAUEN)
+                        ohneNeu = row.key == HomeRow.WEITERSCHAUEN || row.key == "watchlist")
                 }
                 if (i == HomeRow.vorDenFilmreihen(gefuellt) - 1 && reihen.isNotEmpty()) {
                     item(key = "bobcine:filmreihen") {
@@ -1745,7 +1748,7 @@ private fun TvReihe(client: ApiClient, reiheId: String, onOpen: (Item) -> Unit, 
             val n = r.naechster
             if (n != null) {
                 Spacer(Modifier.height(24.dp))
-                TvButton(r.abspielText, gross = true, modifier = Modifier.focusRequester(anfang)) { onPlay(n) }
+                TvButton(r.abspielText, gross = true, spielen = true, modifier = Modifier.focusRequester(anfang)) { onPlay(n) }
             }
             Spacer(Modifier.height(24.dp))
             TvQuerReihe(vertikal = 16.dp, randRechts = Tv.RAND) {
@@ -1894,7 +1897,7 @@ private fun TvListe(
             TvQuerReihe(abstand = 18.dp, vertikal = 6.dp, randRechts = Tv.RAND, ausrichtung = Alignment.CenterVertically) {
                 if (l.items.isNotEmpty()) {
                     item {
-                        TvButton(tx(R.string.abspielen), gross = true,
+                        TvButton(tx(R.string.abspielen), gross = true, spielen = true,
                                  modifier = Modifier.focusRequester(abspielenFokus)) { abspielenAb(0) }
                     }
                 }
@@ -1943,6 +1946,7 @@ private fun TvListe(
                     TvCard(client, titel,
                         onFocus = { fokus = titel },
                         onClick = { onOpen(titel, l, i) },
+                        ohneNeu = true,
                         // Wer etwas hineingelegt hat, zählt nur, wo mehrere mitschreiben.
                         unterzeile = if (l.gemeinsam || !l.meine) titel.hinzugefuegtVon?.let { tx(R.string.von_x, it) } else null)
                 }
@@ -2037,7 +2041,8 @@ internal fun TvCard(
     // Gesetzt: lange OK drücken oder die Menütaste öffnet ein Menü
     // (Fire-TV-Fernbedienungen haben eine, viele andere nicht).
     onMenue: (() -> Unit)? = null,
-    // Ohne das rote „Neu" links oben (in „Weiterschauen").
+    // Ohne das rote „Neu" links oben: in allem Persönlichen (Weiterschauen,
+    // Merkliste, Favoriten, Gesehen, Listen).
     ohneNeu: Boolean = false,
 ) {
     var fokussiert by remember { mutableStateOf(false) }
@@ -2292,6 +2297,8 @@ internal fun TvButton(
     gross: Boolean = false,
     // Etwas, das sich nicht rückgängig machen lässt (Konto löschen): rot.
     gefahr: Boolean = false,
+    // Startet die Wiedergabe: das Dreieck davor, wie in allen Apps.
+    spielen: Boolean = false,
     onClick: () -> Unit,
 ) {
     var fokussiert by remember { mutableStateOf(false) }
@@ -2309,17 +2316,26 @@ internal fun TvButton(
                 fokussiert -> Color.White
                 else -> Color(0x22FFFFFF)
             })
-            .padding(horizontal = if (gross) 40.dp else 28.dp,
-                     vertical = if (gross) 16.dp else 12.dp),
+            // Mit dem Dreieck davor etwas knapper: Es bringt selbst Luft mit.
+            .padding(start = if (gross) (if (spielen) 26.dp else 40.dp) else (if (spielen) 20.dp else 28.dp),
+                     end = if (gross) (if (spielen) 32.dp else 40.dp) else (if (spielen) 26.dp else 28.dp),
+                     top = if (gross) 16.dp else 12.dp, bottom = if (gross) 16.dp else 12.dp),
         // Mit fester Breite (Ziffernfeld) steht die Schrift in der Mitte.
         contentAlignment = Alignment.Center,
     ) {
-        Text(text, fontSize = if (gross) 22.sp else 18.sp, fontWeight = FontWeight.SemiBold,
-             color = when {
-                 fokussiert && gefahr -> Color.White
-                 fokussiert -> Color.Black
-                 gefahr -> Tv.bad
-                 else -> Color.White
-             }, maxLines = 1)
+        val farbe = when {
+            fokussiert && gefahr -> Color.White
+            fokussiert -> Color.Black
+            gefahr -> Tv.bad
+            else -> Color.White
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (spielen) {
+                TvZeichenBild(TvZeichen.SPIELEN, farbe, if (gross) 24.dp else 20.dp)
+                Spacer(Modifier.width(4.dp))
+            }
+            Text(text, fontSize = if (gross) 22.sp else 18.sp, fontWeight = FontWeight.SemiBold,
+                 color = farbe, maxLines = 1)
+        }
     }
 }

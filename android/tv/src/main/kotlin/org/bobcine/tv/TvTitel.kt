@@ -58,8 +58,8 @@ import org.bobcine.core.*
  *
  * Ein Druck auf einen Titel öffnet seine Seite: dort steht „Abspielen"
  * vorn unter dem Fokus — ein zweiter Druck, und es läuft. Darunter, wie im
- * Browser: die Technik-Zeile, „Von vorn", Merken, Zur Liste, Gesehen,
- * Bewerten; bei einer Serie die Staffeln mit ihren Folgen; die Besetzung
+ * Browser: die Technik-Zeile, „Von vorn", Merken, Favorit, Gesehen, Zur
+ * Liste, Bewerten; bei einer Serie die Staffeln mit ihren Folgen; die Besetzung
  * (ein Druck führt zu allem mit der Person), die Filmreihe, ähnliche
  * Titel, die geteilten Bewertungen im Haushalt und die Dateien.
  *
@@ -96,8 +96,6 @@ internal fun TvTitel(
 ) {
     var detail by remember { mutableStateOf<ItemDetail?>(null) }
     var stand by remember { mutableStateOf(0) }
-    // Ob dieses Gerät die Datei direkt abspielt — für die Technik-Zeile.
-    var direkt by remember { mutableStateOf<Boolean?>(null) }
     var staffel by remember { mutableStateOf<String?>(null) }
     var folgen by remember { mutableStateOf<List<Item>?>(null) }
     // Bei einer Serie die Folge, die „Weiterschauen" startet (der Server
@@ -132,12 +130,6 @@ internal fun TvTitel(
                 // Eine fehlende Staffel (zuletzt gewählt) bleibt gewählt — wie im Browser.
                 staffel = if (StaffelLuecken.istFehlend(gemerkt) && StaffelLuecken.fehltZu(d, gemerkt) != null) gemerkt
                           else AmStueck.startStaffel(d.seasons, weiter?.parentId, gemerkt)?.id
-            }
-            val datei = d.playable
-            if (datei != null && direkt == null) {
-                direkt = withContext(Dispatchers.IO) {
-                    oderNull { client.istDirekt(datei, client.plan(datei.id)) }
-                }
             }
         } catch (e: BobcineException) {
             hinweis = e.message
@@ -349,7 +341,10 @@ internal fun TvTitel(
         TvHintergrund(client, item)
         LazyColumn(state = seite, contentPadding = PaddingValues(start = 56.dp, end = 56.dp, bottom = 56.dp)) {
             item(key = "bobcine:kopf") {
-                Column(Modifier.fillParentMaxHeight(0.94f).padding(top = 48.dp),
+                // Mindestens fast der ganze Bildschirm; mit langer Beschreibung
+                // oder den Knöpfen einer Liste auch mehr, statt unten zu stauchen.
+                Column(Modifier.heightIn(min = ((androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp - 56) * 0.94f).dp)
+                           .padding(top = 48.dp),
                        verticalArrangement = Arrangement.Bottom) {
                     // Eine Folge sagt, zu welcher Serie sie gehört.
                     if (item.kind == "episode") {
@@ -374,7 +369,7 @@ internal fun TvTitel(
                         WertungenZeile(wertungen, gross = true)
                     }
                     val eckdaten = buildList {
-                        val zeile = Titelseite.eckdaten(item)
+                        val zeile = Titelseite.eckdaten(item, mitAlter = false)
                         if (zeile.isNotEmpty()) add(zeile)
                         if (item.kind == "series") add(tx(R.string.serie))
                         if (item.kind != "series" && item.finished) add(tx(R.string.gesehen))
@@ -388,11 +383,13 @@ internal fun TvTitel(
                         Spacer(Modifier.height(8.dp))
                         Text(eckdaten, color = Tv.label2, fontSize = 18.sp)
                     }
-                    // Auflösung, HDR, Ton, Sprachen, Untertitel, direkt oder umgewandelt.
-                    val technik = Technik.abzeichen(item, d?.playable, direkt, d?.files ?: emptyList())
+                    // Freigabe, Auflösung, HDR, Ton, Sprachen, Untertitel — wie im Browser.
+                    fun abzeichen(lang: Boolean) =
+                        Technik.abzeichen(item, d?.playable, null, d?.files ?: emptyList(), ausgeschrieben = lang)
+                    val technik = abzeichen(true)
                     if (technik.isNotEmpty()) {
                         Spacer(Modifier.height(12.dp))
-                        TvTechnikZeile(technik)
+                        TvTechnikZeile(technik, abzeichen(false))
                     }
                     item.overview?.takeIf { it.isNotBlank() }?.let {
                         Spacer(Modifier.height(14.dp))
@@ -406,29 +403,26 @@ internal fun TvTitel(
                         }
                     }
                     Spacer(Modifier.height(26.dp))
-                    // Die Reihe läuft bis an den rechten Bildrand (wie auf
-                    // Apple TV): Vorher endete sie am Seitenrand, 56 dp
-                    // davor, und schnitt den letzten Knopf mitten im Wort ab
-                    // („Als gesehen m") — es sah kaputt aus statt nach „da
-                    // geht es weiter".
-                    TvQuerReihe(abstand = 14.dp, vertikal = 6.dp, randRechts = Tv.RAND, ausrichtung = Alignment.CenterVertically) {
+                    // Der grosse Knopf, daneben rund mit dem Wort darunter —
+                    // dieselben Wörter in derselben Reihenfolge wie überall:
+                    // Merken, Favorit, Gesehen, Zur Liste, Bewerten.
+                    val fassungen = if (l == null && item.kind != "series")
+                        Fassungen.hinweis(Fassungen.liste(d?.files ?: emptyList())) else null
+                    TvQuerReihe(abstand = 6.dp, vertikal = 6.dp, randRechts = Tv.RAND) {
                         item(key = "abspielen") {
                             TvButton(
                                 when {
                                     l != null -> tx(R.string.ab_hier_abspielen)
                                     item.kind == "series" -> Titelseite.serienText(item, folgen ?: emptyList())
-                                    // „· 2 Sprachen", „· 2 Qualitäten" oder „· 2 Fassungen";
-                                    // gewählt wird im Player.
-                                    else -> Titelseite.abspielText(item) +
-                                        (Fassungen.hinweis(Fassungen.liste(d?.files ?: emptyList()))?.let { " · $it" } ?: "")
+                                    else -> Titelseite.abspielText(item)
                                 },
-                                gross = true,
-                                modifier = Modifier.focusRequester(anfang),
+                                gross = true, spielen = true,
+                                modifier = Modifier.padding(end = 8.dp).heightIn(min = Tv.AKTION).focusRequester(anfang),
                             ) { abspielen() }
                         }
                         if (l == null && item.kind != "series" && Titelseite.hatStand(item)) {
                             item(key = "vonvorn") {
-                                TvButton(tx(R.string.von_vorn)) {
+                                TvButton(tx(R.string.von_vorn), modifier = Modifier.padding(end = 8.dp).heightIn(min = Tv.AKTION)) {
                                     abspielen(ab = 0.0)
                                 }
                             }
@@ -437,7 +431,7 @@ internal fun TvTitel(
                         val serie = d?.seriesId ?: item.seriesId
                         if (item.kind == "episode" && serie != null) {
                             item(key = "serie") {
-                                TvButton(tx(R.string.serie)) {
+                                TvButton(tx(R.string.serie), modifier = Modifier.padding(end = 8.dp).heightIn(min = Tv.AKTION)) {
                                     scope.launch {
                                         try {
                                             // Mit der Staffel dieser Folge, nicht mit Staffel 1 —
@@ -453,25 +447,25 @@ internal fun TvTitel(
                             }
                         }
                         item(key = "merken") {
-                            TvButton(if (item.onList) tx(R.string.aus_der_merkliste) else tx(R.string.merken)) {
+                            TvRundKnopf(TvZeichen.MERKEN, if (item.onList) tx(R.string.gemerkt) else tx(R.string.merken),
+                                an = item.onList, tut = if (item.onList) tx(R.string.aus_der_merkliste) else tx(R.string.merken)) {
                                 aendern { c -> if (item.onList) c.removeFromWatchlist(item.id) else c.addToWatchlist(item.id) }
                             }
                         }
-                        // Das Herz gleich neben „Merken" — für Filme und Serien.
-                        if (item.kind == "movie" || item.kind == "series") {
+                        // Favoriten und Listen nehmen Filme und Serien — so will es der Server.
+                        val ganz = item.kind == "movie" || item.kind == "series"
+                        if (ganz) {
                             item(key = "herz") {
-                                TvHerz(item.favorite) {
+                                TvRundKnopf(TvZeichen.HERZ, tx(R.string.favorit), an = item.favorite,
+                                    anFarbe = Color(0xFFFF453A),
+                                    tut = if (item.favorite) tx(R.string.aus_den_favoriten) else tx(R.string.zu_den_favoriten)) {
                                     aendern { c -> if (item.favorite) c.removeFavorite(item.id) else c.addFavorite(item.id) }
                                 }
                             }
                         }
-                        // In eine Liste kommen Filme und Serien — so will es der Server.
-                        if (item.kind == "movie" || item.kind == "series") {
-                            item(key = "zurliste") { TvButton(tx(R.string.zur_liste)) { zurListe = true } }
-                        }
                         item(key = "gesehen") {
                             // Bei einer Serie: alle Folgen (der Server markiert sie).
-                            TvButton(when {
+                            TvRundKnopf(TvZeichen.GESEHEN, tx(R.string.gesehen), an = item.finished, tut = when {
                                 item.finished && item.kind == "series" -> tx(R.string.serie_nicht_mehr_als_gesehen)
                                 item.kind == "series" -> tx(R.string.ganze_serie_als_gesehen)
                                 item.finished -> tx(R.string.nicht_mehr_als_gesehen)
@@ -480,18 +474,27 @@ internal fun TvTitel(
                                 aendern { c -> if (item.finished) c.clearFinished(item.id) else c.markFinished(item.id) }
                             }
                         }
-                        item(key = "bewerten") {
-                            TvButton(if (item.myRating > 0) "★ " + tx(R.string.x_zehntel, item.myRating)
-                                     else tx(R.string.bewerten)) { bewerten = true }
+                        if (ganz) {
+                            item(key = "zurliste") { TvRundKnopf(TvZeichen.LISTE, tx(R.string.zur_liste)) { zurListe = true } }
                         }
-                        if (l != null && l.darfAendern) {
+                        item(key = "bewerten") {
+                            TvRundKnopf(TvZeichen.STERN,
+                                if (item.myRating > 0) tx(R.string.x_zehntel, item.myRating) else tx(R.string.bewerten),
+                                an = item.myRating > 0, anFarbe = Color(0xFFFFB800), tut = tx(R.string.bewerten)) { bewerten = true }
+                        }
+                    }
+                    // Aus einer Liste geöffnet: was die Liste betrifft, in
+                    // einer eigenen Reihe — so bleibt darüber alles im Bild.
+                    if (l != null && l.darfAendern) {
+                        Spacer(Modifier.height(8.dp))
+                        TvQuerReihe(abstand = 14.dp, vertikal = 6.dp, randRechts = Tv.RAND) {
                             item(key = "vor") { TvButton(tx(R.string.nach_vorn)) { verschieben(-1) } }
                             item(key = "zurueck") { TvButton(tx(R.string.nach_hinten)) { verschieben(1) } }
                             item(key = "raus") { TvButton(tx(R.string.aus_der_liste_nehmen)) { entfernen = true } }
                         }
-                        item(key = "schliessen") { TvButton(tx(R.string.zurueck)) { onClose() } }
                     }
-                    (hinweis ?: d?.let { Titelseite.nichtAbspielbar(it) })?.let {
+                    // „2 Sprachen" — gewählt wird im Player.
+                    (hinweis ?: d?.let { Titelseite.nichtAbspielbar(it) } ?: fassungen?.let { tx(R.string.x_waehlbar_im_player, it) })?.let {
                         Spacer(Modifier.height(12.dp))
                         Text(it, color = Tv.label2, fontSize = 17.sp)
                     }
@@ -728,41 +731,29 @@ internal fun TvTitel(
     }
 }
 
-/** Die Technik-Zeile: kleine umrandete Abzeichen; „Direkt abspielbar" grün, „Wird umgewandelt" blau. */
 /**
- * Der Herz-Knopf: wie die übrigen Knöpfe, das Herz rot, wenn der Titel zu
- * den Favoriten gehört. Mit Wort daneben — ein Symbol allein ist vom Sofa
- * aus schwer zu deuten.
+ * Die Technik-Zeile: die Freigabe gefüllt, der Rest umrandet. [lang] mit
+ * ausgeschriebenen Sprachen; nur wenn das nicht in eine Zeile passt, [kurz]
+ * mit den Kürzeln.
  */
 @Composable
-private fun TvHerz(an: Boolean, onClick: () -> Unit) {
-    var fokussiert by remember { mutableStateOf(false) }
-    val skalierung by animateFloatAsState(if (fokussiert) Tv.FOKUS_KNOPF else 1f, label = "fokus")
-    Row(
-        Modifier
-            .scale(skalierung)
-            .onFocusChanged { fokussiert = it.isFocused }
-            .clickable(role = Role.Button, onClick = onClick)
-            .clip(RoundedCornerShape(28.dp))
-            .background(if (fokussiert) Color.White else Color(0x22FFFFFF))
-            .padding(horizontal = 24.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(if (an) "♥" else "♡", fontSize = 20.sp,
-             color = if (an) Color(0xFFFF453A) else if (fokussiert) Color.Black else Color.White)
-        Spacer(Modifier.width(8.dp))
-        Text(if (an) tx(R.string.favorit) else tx(R.string.zu_den_favoriten), fontSize = 18.sp, fontWeight = FontWeight.SemiBold,
-             color = if (fokussiert) Color.Black else Color.White, maxLines = 1)
+private fun TvTechnikZeile(lang: List<TechAbzeichen>, kurz: List<TechAbzeichen>) {
+    androidx.compose.ui.layout.Layout(contents = listOf({ TvAbzeichenReihe(lang) }, { TvAbzeichenReihe(kurz) })) { (a, b), grenzen ->
+        val frei = androidx.compose.ui.unit.Constraints()
+        val erste = a.first().measure(frei)
+        val zeile = if (erste.width <= grenzen.maxWidth) erste else b.first().measure(frei)
+        layout(zeile.width.coerceAtMost(grenzen.maxWidth), zeile.height) { zeile.place(0, 0) }
     }
 }
 
 @Composable
-private fun TvTechnikZeile(abzeichen: List<TechAbzeichen>) {
+private fun TvAbzeichenReihe(abzeichen: List<TechAbzeichen>) {
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         abzeichen.forEach { a ->
             val (rand, grund, schrift) = when (a.art) {
                 "gut" -> Triple(Color.Transparent, Color(0x2930D158), Tv.good)
                 "blau" -> Triple(Color.Transparent, Color(0x2E0A84FF), Color(0xFF4AA3FF))
+                "alter" -> Triple(Color.Transparent, Color(0x33FFFFFF), Color.White)
                 else -> Triple(Color(0x33FFFFFF), Color.Transparent, Color.White)
             }
             Text((if (a.untertitel) "▭ " else "") + a.text, color = schrift, fontSize = 15.sp,

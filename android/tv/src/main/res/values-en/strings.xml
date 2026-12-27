@@ -26,6 +26,7 @@
     <string name="aus">Off</string>
     <string name="aus_der_liste_nehmen">Remove from Playlist</string>
     <string name="aus_der_merkliste">Remove from Watchlist</string>
+    <string name="aus_den_favoriten">Remove from Favorites</string>
     <string name="aus_x_x_von_x">from “%1$s” · %2$s of %3$s</string>
     <string name="bearbeiten">Edit</string>
     <string name="beenden">Stop</string>
@@ -91,6 +92,7 @@
     <string name="folgen_automatisch_weiter">Autoplay next episode</string>
     <string name="ganze_reihe">Entire Franchise</string>
     <string name="ganze_serie_als_gesehen">Mark Entire Show as Watched</string>
+    <string name="gemerkt">On Watchlist</string>
     <string name="geraete">Devices</string>
     <string name="gesehen">Watched</string>
     <string name="gesehen_umschalten">Toggle Watched</string>
@@ -185,7 +187,7 @@
     <string name="server_wechseln">Switch Server</string>
     <string name="sichern">Save</string>
     <string name="speichern">Save</string>
-    <string name="staffel_als_gesehen">Season Watched</string>
+    <string name="staffel_als_gesehen">Mark Season as Watched</string>
     <string name="staffel_nicht_mehr_als_gesehen">Mark Season as Unwatched</string>
     <string name="standard">Default</string>
     <string name="startseite">Home</string>
@@ -217,6 +219,7 @@
     <string name="vorspann_ueberspringen">Skip Intro</string>
     <string name="waehle_einen_server">Choose a server.</string>
     <string name="was_du_dir_gewuenscht_hast">What you’ve requested, and where it stands</string>
+    <string name="was_sich_der_haushalt_wuenscht">What the household is requesting</string>
     <string name="was_du_mit_dem_herz">what you’ve marked with the heart</string>
     <string name="weiter">Continue</string>
     <string name="weniger">Less</string>
@@ -230,6 +233,7 @@
     <string name="x_loeschen">Delete “%1$s”?</string>
     <string name="x_ungelesen">%1$s unread</string>
     <string name="x_von_10">"   %1$s of 10"</string>
+    <string name="x_waehlbar_im_player">%1$s – choose in the player</string>
     <string name="x_zehntel">%1$s/10</string>
     <string name="x_von_x">%1$s · by %2$s</string>
     <string name="x_wuenschen">Request “%1$s”</string>

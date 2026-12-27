@@ -27,6 +27,7 @@
     <string name="aus">Aus</string>
     <string name="aus_der_liste_nehmen">Aus der Liste nehmen</string>
     <string name="aus_der_merkliste">Aus der Merkliste</string>
+    <string name="aus_den_favoriten">Aus den Favoriten</string>
     <string name="aus_x_x_von_x">aus „%1$s“ · %2$s von %3$s</string>
     <string name="bearbeiten">Bearbeiten</string>
     <string name="beenden">Beenden</string>
@@ -92,6 +93,7 @@
     <string name="folgen_automatisch_weiter">Folgen automatisch weiter</string>
     <string name="ganze_reihe">Ganze Reihe</string>
     <string name="ganze_serie_als_gesehen">Ganze Serie als gesehen</string>
+    <string name="gemerkt">Gemerkt</string>
     <string name="geraete">Geräte</string>
     <string name="gesehen">Gesehen</string>
     <string name="gesehen_umschalten">Gesehen umschalten</string>
@@ -186,7 +188,7 @@
     <string name="server_wechseln">Server wechseln</string>
     <string name="sichern">Sichern</string>
     <string name="speichern">Speichern</string>
-    <string name="staffel_als_gesehen">Staffel als gesehen</string>
+    <string name="staffel_als_gesehen">Staffel als gesehen markieren</string>
     <string name="staffel_nicht_mehr_als_gesehen">Staffel nicht mehr als gesehen</string>
     <string name="standard">Standard</string>
     <string name="startseite">Startseite</string>
@@ -218,6 +220,7 @@
     <string name="vorspann_ueberspringen">Vorspann überspringen</string>
     <string name="waehle_einen_server">Wähle einen Server.</string>
     <string name="was_du_dir_gewuenscht_hast">Was du dir gewünscht hast, und wie es steht</string>
+    <string name="was_sich_der_haushalt_wuenscht">Was sich der Haushalt wünscht</string>
     <string name="was_du_mit_dem_herz">was du mit dem Herz markiert hast</string>
     <string name="weiter">Weiter</string>
     <string name="weniger">Weniger</string>
@@ -231,6 +234,7 @@
     <string name="x_loeschen">„%1$s“ löschen?</string>
     <string name="x_ungelesen">%1$s ungelesen</string>
     <string name="x_von_10">"   %1$s von 10"</string>
+    <string name="x_waehlbar_im_player">%1$s – wählbar im Player</string>
     <string name="x_zehntel">%1$s/10</string>
     <string name="x_von_x">%1$s · von %2$s</string>
     <string name="x_wuenschen">„%1$s“ wünschen</string>

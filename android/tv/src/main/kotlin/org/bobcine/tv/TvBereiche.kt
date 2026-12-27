@@ -599,7 +599,7 @@ internal fun TvMerkliste(client: ApiClient, gesehen: Boolean, onGesehen: (Boolea
                 }
             }
             t != null -> items(t, key = { it.id }) { x ->
-                TvCard(client, x, onFocus = {}, onClick = { onOpen(x) }, breite = null)
+                TvCard(client, x, onFocus = {}, onClick = { onOpen(x) }, breite = null, ohneNeu = true)
             }
         }
     }
@@ -649,7 +649,7 @@ internal fun TvFavoriten(client: ApiClient, serien: Boolean, onSerien: (Boolean)
                      color = Tv.label2, fontSize = 20.sp)
             }
             t != null -> items(t, key = { it.id }) { x ->
-                TvCard(client, x, onFocus = {}, onClick = { onOpen(x) }, breite = null)
+                TvCard(client, x, onFocus = {}, onClick = { onOpen(x) }, breite = null, ohneNeu = true)
             }
         }
     }

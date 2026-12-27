@@ -246,7 +246,7 @@ internal fun TvSuche(
  * getippten Namen allein. Steht ein Titel schon da, führt OK zu ihm.
  */
 @Composable
-internal fun TvWuensche(client: ApiClient, onOpen: (Item) -> Unit = {}) {
+internal fun TvWuensche(client: ApiClient, verwalter: Boolean, onOpen: (Item) -> Unit = {}) {
     var wuensche by remember { mutableStateOf<List<Wish>?>(null) }
     var eingabe by remember { mutableStateOf("") }
     var hinweis by remember { mutableStateOf<String?>(null) }
@@ -264,6 +264,7 @@ internal fun TvWuensche(client: ApiClient, onOpen: (Item) -> Unit = {}) {
     // Gibt es noch keinen Wunsch, dann doch dort: Tippen ist das Einzige.
     val ersteZeile = remember { FocusRequester() }
     val feldFokus = remember { FocusRequester() }
+    val knopfFokus = remember { FocusRequester() }
     var fokusGeholt by remember { mutableStateOf(false) }
     LaunchedEffect(gruppen) {
         val g = gruppen ?: return@LaunchedEffect
@@ -319,6 +320,9 @@ internal fun TvWuensche(client: ApiClient, onOpen: (Item) -> Unit = {}) {
                 schonDa = a.schonDa
                 fehler = null
                 a.wunsch?.let { w ->
+                    // Die gewählte Zeile verschwindet gleich: Der Fokus geht auf
+                    // „Wünschen", sonst spränge er hinauf in die Leiste.
+                    runCatching { knopfFokus.requestFocus() }
                     eingabe = ""
                     vorschlaege = emptyList()
                     hinweis = w.rueckmeldung
@@ -350,6 +354,7 @@ internal fun TvWuensche(client: ApiClient, onOpen: (Item) -> Unit = {}) {
                 fehler = e.message
             }
             if (n > 0) {
+                runCatching { knopfFokus.requestFocus() }
                 eingabe = ""
                 vorschlaege = emptyList()
                 hinweis = if (n > 1) Texte.n(TxN.STAFFELN_GEWUENSCHT, n) else letzter?.rueckmeldung
@@ -361,7 +366,7 @@ internal fun TvWuensche(client: ApiClient, onOpen: (Item) -> Unit = {}) {
     LazyColumn(contentPadding = PaddingValues(start = 56.dp, end = 56.dp, top = 16.dp, bottom = 48.dp)) {
         item {
             Column(Modifier.padding(bottom = 24.dp)) {
-                TvKopf(tx(R.string.wuensche), tx(R.string.was_du_dir_gewuenscht_hast))
+                TvKopf(tx(R.string.wuensche), tx(if (verwalter) R.string.was_sich_der_haushalt_wuenscht else R.string.was_du_dir_gewuenscht_hast))
                 Spacer(Modifier.height(20.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     OutlinedTextField(
@@ -372,9 +377,12 @@ internal fun TvWuensche(client: ApiClient, onOpen: (Item) -> Unit = {}) {
                         textStyle = TextStyle(fontSize = 20.sp),
                         modifier = Modifier.width(560.dp).focusRequester(feldFokus))
                     Spacer(Modifier.width(18.dp))
-                    TvButton(tx(R.string.wuenschen)) { wuenschen() }
+                    TvButton(tx(R.string.wuenschen), modifier = Modifier.focusRequester(knopfFokus)) { wuenschen() }
                 }
                 Spacer(Modifier.height(8.dp))
+                Text(tx(R.string.der_besitzer_sieht_den_titel),
+                     color = Tv.label3, fontSize = 15.sp)
+                if (vorschlaege.isNotEmpty()) Spacer(Modifier.height(8.dp))
                 vorschlaege.forEach { v ->
                     TvVorschlagZeile(client, v) { wuenschen(v) }
                     // Bei einer Serie, die schon da ist: je fehlender Staffel
@@ -397,8 +405,6 @@ internal fun TvWuensche(client: ApiClient, onOpen: (Item) -> Unit = {}) {
                         }
                     }
                 }
-                Text(tx(R.string.der_besitzer_sieht_den_titel),
-                     color = Tv.label3, fontSize = 15.sp)
                 hinweis?.let { Text(it, color = Tv.good, fontSize = 17.sp) }
                 schonDa?.let { da -> TvSchonDa(client, da, onOpen) { fehler = it } }
                 fehler?.let { Text(it, color = Tv.bad, fontSize = 17.sp) }
@@ -466,19 +472,19 @@ internal fun TvWuensche(client: ApiClient, onOpen: (Item) -> Unit = {}) {
     }
 }
 
-/** „Meine Wünsche  3" — die Überschrift eines Teils der Wünsche. */
+/** „Meine Wünsche · 3 Titel" — die Überschrift eines Teils der Wünsche. */
 @Composable
 private fun TvWunschTitel(titel: String, anzahl: Int) {
-    Row(Modifier.padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(titel, fontSize = 24.sp, fontWeight = FontWeight.SemiBold)
-        Spacer(Modifier.width(14.dp))
-        Text(anzahl.toString(), color = Tv.label2, fontSize = 18.sp)
+    Row(Modifier.padding(bottom = 8.dp)) {
+        Text(titel, fontSize = 24.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.alignByBaseline())
+        Text(" · " + Texte.n(TxN.TITEL_ANZAHL, anzahl), color = Tv.label2, fontSize = 18.sp,
+             modifier = Modifier.alignByBaseline())
     }
 }
 
 /**
- * Ein gewünschter Titel: Poster, Name, was davon gewünscht ist („S1: 4–24 ·
- * 21 Folgen") und von wem, rechts der Stand. Mit OK: ist der Titel da, zu
+ * Ein gewünschter Titel: Poster, Name, darunter „2022 · Serie", was davon
+ * gewünscht ist („S1: 4–24 · 21 Folgen") und von wem, rechts der Stand. Mit OK: ist der Titel da, zu
  * ihm; sonst die eigenen offenen Wünsche dazu löschen oder verlassen. Ohne
  * beides nur fokussierbar, damit sich die Liste blättern lässt.
  */
@@ -526,13 +532,21 @@ private fun TvWunschGruppenZeile(client: ApiClient, g: WunschGruppe, mitNamen: B
         Spacer(Modifier.width(16.dp))
         Column(Modifier.weight(1f)) {
             Text(g.titel, fontSize = 20.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            // „S1: 4–24 · 21 Folgen" bzw. „2021 · Film", dahinter von wem.
-            val umfang = listOf(
-                g.zeile(if (g.art == null) "" else tx(if (g.istSerie) R.string.wv_serie else R.string.wv_film)),
+            // Je eine Zeile, wie in allen Apps: „2022 · Serie", dann „S1: 4–24 ·
+            // 21 Folgen", unter „Von allen" noch, wer es wünscht.
+            val art = when {
+                g.istSerie -> tx(R.string.wv_serie)
+                g.art != null -> tx(R.string.wv_film)
+                else -> ""
+            }
+            listOf(
+                listOf(g.jahr?.takeIf { it > 0 }?.toString().orEmpty(), art).filter { it.isNotEmpty() }.joinToString(" · "),
+                listOf(g.umfang, if (g.folgen > 1) Texte.n(TxN.FOLGEN_ANZAHL, g.folgen) else "")
+                    .filter { it.isNotEmpty() }.joinToString(" · "),
                 if (mitNamen && g.namen.isNotEmpty()) Texte.t(Tx.VON_X, g.namen.joinToString(", ")) else "",
-            ).filter { it.isNotEmpty() }.joinToString(" · ")
-            if (umfang.isNotEmpty()) {
-                Text(umfang, color = Tv.label2, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            ).filter { it.isNotEmpty() }.forEach {
+                Text(it, color = Tv.label2, fontSize = 15.sp, lineHeight = 20.sp, maxLines = 1,
+                     overflow = TextOverflow.Ellipsis)
             }
         }
         // Was OK tut — nur an der Zeile im Fokus.

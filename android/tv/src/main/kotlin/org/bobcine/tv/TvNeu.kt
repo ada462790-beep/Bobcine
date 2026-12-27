@@ -68,7 +68,9 @@ import org.bobcine.core.*
 @Composable
 internal fun TvKartenAbzeichen(item: Item, modifier: Modifier = Modifier, ohneNeu: Boolean = false) {
     // In „Weiterschauen" kein „Neu": Was man angefangen hat, kennt man.
-    val links = if (ohneNeu) null else item.abzeichenLinks
+    // Auch sonst nie auf Gesehenem oder Angefangenem — überall dieselbe Regel.
+    val bekannt = item.finished || item.progress > 1 || item.gesehen > 0
+    val links = if (ohneNeu) null else (if (item.neu && bekannt) item.copy(neu = false) else item).abzeichenLinks
     val rechts = item.abzeichenRechts
     if (links == null && rechts.isEmpty()) return
     Row(
