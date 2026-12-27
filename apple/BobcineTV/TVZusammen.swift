@@ -201,7 +201,7 @@ private struct TVZusammenTafel: View {
             hier.sitzung?.anbinden(playback)
             fehler = nil
         } catch {
-            fehler = error.localizedDescription
+            fehler = Session.text(error)
         }
     }
 }
@@ -300,7 +300,7 @@ private struct TVZusammenBeitreten: View {
             beigetreten(titel)
             dismiss()
         } catch {
-            fehler = error.localizedDescription
+            fehler = Session.text(error)
             ziffern = ""
         }
     }

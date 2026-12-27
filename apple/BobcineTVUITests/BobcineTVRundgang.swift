@@ -19,11 +19,49 @@ final class BobcineTVRundgang: Rundgang {
         }
     }
 
+    /// Ob der Fokus schon in der Leiste oben steht.
+    private func inLeiste() -> Bool {
+        app.tabBars.buttons.matching(NSPredicate(format: "hasFocus == true")).firstMatch.exists
+    }
+
+    /// Was gerade den Fokus hat — für die Notiz am Foto.
+    private func fokusName() -> String {
+        fokus()?.label ?? "keiner"
+    }
+
+    /// Hinunterblättern, bis es das Element gibt (Listen legen ihre Zeilen
+    /// erst an, wenn sie ins Bild kommen), dann hin und OK.
+    @discardableResult
+    private func oeffne(_ name: String, _ muster: String, runter: Int = 30, warten: TimeInterval = 3) -> Bool {
+        for _ in 0..<runter {
+            if let e = element(muster), e.exists {
+                druecken(e)
+                Thread.sleep(forTimeInterval: warten)
+                foto(name, "Fokus: \(fokusName())")
+                return true
+            }
+            taste(.down)
+        }
+        foto(name, "nicht gefunden: \(muster)", ok: false)
+        return false
+    }
+
     /// Zu einem Reiter oben: erst hinauf zur Leiste, dann hin.
     @discardableResult
     private func reiter(_ name: String, _ muster: String) -> Bool {
-        taste(.menu)
+        // „Menü" nur, wenn der Fokus nicht schon oben steht: Dort verlässt
+        // die Taste die App — der Rundgang fotografierte danach die
+        // Einstellungen von tvOS.
+        if app.state != .runningForeground {
+            app.activate()
+            Thread.sleep(forTimeInterval: 3)
+        }
+        if !inLeiste() { taste(.menu) }
         Thread.sleep(forTimeInterval: 1)
+        if app.state != .runningForeground {
+            app.activate()
+            Thread.sleep(forTimeInterval: 3)
+        }
         let p = NSPredicate(format: "label MATCHES[c] %@", muster)
         let knopf = app.tabBars.buttons.matching(p).firstMatch
         let ziel = knopf.waitForExistence(timeout: 4) ? knopf : element(muster)
@@ -81,24 +119,27 @@ final class BobcineTVRundgang: Rundgang {
         foto("angemeldet", start == nil ? "nach dem Passwort nicht angemeldet" : "", ok: start != nil)
         guard start != nil else { berichtAnhaengen(); return }
 
+        // Ich › Konto löschen: für den Besitzer ausgegraut, mit dem Grund.
+        // Vor der Serverliste: Im Simulator (ohne Signatur) hält der
+        // Schlüsselbund kein Token, danach steht wieder die Profilwahl da.
+        if reiter("ich-konto", "^(Ich|Me|Profil|Profile|Admin.*)$") {
+            for _ in 0..<14 where warte("^(Meine Geräte|My Devices)$", 1).map({ !$0.hasFocus }) ?? true {
+                taste(.down)
+            }
+            taste(.down, 2)
+            let da = warte(".*(Konto löschen|Delete Account).*", 3) != nil
+            foto("konto-loeschen", da ? "" : "„Konto löschen“ nicht im Bild", ok: da)
+        }
+
         // Ich › Server wechseln: die Liste mit „Zu Hause" und „Unterwegs".
         if reiter("ich", "^(Ich|Me|Profil|Profile|Admin.*)$"),
            schritt("serverliste", "^(Server wechseln|Switch Server).*", warten: 3) {
             let zuHause = warte(".*(Zu Hause|At home).*", 4)
             foto("serverliste-wege", zuHause == nil ? "keine zwei Adressen in der Karte" : "", ok: zuHause != nil)
-            // Wieder hinein: derselbe Server, die Anmeldung bleibt.
+            // Wieder hinein: derselbe Server.
             taste(.select)
             Thread.sleep(forTimeInterval: 4)
             foto("serverliste-wieder-drin")
-        }
-
-        // Ich › Konto löschen: für den Besitzer ausgegraut, mit dem Grund.
-        if reiter("ich-konto", "^(Ich|Me|Profil|Profile|Admin.*)$") {
-            for _ in 0..<12 where warte("^(Meine Geräte|My Devices)$", 1).map({ !$0.hasFocus }) ?? true {
-                taste(.down)
-            }
-            taste(.down, 2)
-            foto("konto-loeschen")
         }
         berichtAnhaengen()
     }
@@ -115,11 +156,33 @@ final class BobcineTVRundgang: Rundgang {
         foto("startseite-zeile-4")
         taste(.right, 2)
         foto("startseite-rechts")
+        taste(.right, 5)
+        foto("startseite-ganz-rechts", "Fokus: \(fokusName())")
+        taste(.down, 3)
+        foto("startseite-unten", "Fokus: \(fokusName())")
+        taste(.down, 3)
+        foto("startseite-listen", "Fokus: \(fokusName())")
 
         if reiter("filme", "^(Filme|Movies)$") {
+            // Hinunter bis auf die erste Karte des Rasters, dann nach rechts.
+            taste(.down, 3)
+            foto("filme-karte-fokus", "Fokus: \(fokusName())")
+            taste(.right, 5)
+            foto("filme-karte-rechts", "Fokus: \(fokusName())")
+            taste(.down)
+            foto("filme-zweite-zeile", "Fokus: \(fokusName())")
             if schritt("film-inception", "^Inception.*") {
                 taste(.down, 2)
                 foto("film-inception-unten")
+                taste(.down, 2)
+                foto("film-inception-ganz-unten", "Fokus: \(fokusName())")
+                taste(.up, 6)
+                if schritt("film-zur-liste", "^(Zur Liste|Add to List)$") {
+                    zurueck()
+                }
+                if schritt("person", "^(Alles mit Darsteller Eins|Everything with Darsteller Eins|.*Darsteller Eins.*)$") {
+                    zurueck()
+                }
                 zurueck()
             }
             if schritt("film-avatar", "^Avatar.*") {
@@ -146,22 +209,87 @@ final class BobcineTVRundgang: Rundgang {
             }
         }
 
+        if reiter("merkliste", "^(Merkliste|Watchlist)$") {
+            if schritt("merkliste-gesehen", "^(Gesehen|Watched)$") {
+                taste(.down)
+                foto("merkliste-gesehen-karte", "Fokus: \(fokusName())")
+            }
+        }
+
         if reiter("suche", "^(Suche|Suchen|Search)$") {
-            // Tippen mit der Bildschirmtastatur lässt der Rundgang aus;
-            // das Foto zeigt, ob Suchfeld und Tastatur erreichbar sind.
             taste(.down)
             foto("suche-tastatur")
+            // „Sitzung beitreten": das Ziffernfeld.
+            if schritt("sitzung-beitreten", "^(Sitzung beitreten|Join Session)$") {
+                zurueck()
+            }
+        }
+        if reiter("suche-tippen", "^(Suche|Suchen|Search)$") {
+            // Steht der Fokus in der Tastaturzeile, nimmt sie getippten Text.
+            app.typeText("Dark")
+            Thread.sleep(forTimeInterval: 4)
+            let treffer = warte(".*Dark Knight.*", 4) != nil
+            foto("suche-treffer", treffer ? "" : "kein Treffer zu sehen (Tippen kam nicht an?)", ok: treffer)
+            taste(.down, 2)
+            foto("suche-treffer-fokus", "Fokus: \(fokusName())")
         }
 
         if reiter("ich", "^(Ich|Me|Profil|Profile|Admin.*)$") {
             taste(.down, 3)
             foto("ich-runter")
-            if schritt("filmreihen", "^(Filmreihen|Franchises|Collections)$") {
+            // Die ganze Seite, Stück für Stück.
+            for n in 2...6 {
+                taste(.down, 6)
+                foto("ich-\(n)", "Fokus: \(fokusName())")
+            }
+        }
+        if reiter("ich-seiten", "^(Ich|Me|Profil|Profile|Admin.*)$") {
+            if oeffne("neuigkeiten", "^(Neuigkeiten|News|What.s New).*") { zurueck() }
+            if oeffne("favoriten", "^(Favoriten|Favorites|Favourites)$") { zurueck() }
+            if oeffne("filmreihen", "^(Filmreihen|Franchises|Collections)$") {
                 _ = schritt("filmreihe-dark-knight", ".*Dark Knight.*")
                 zurueck()
                 zurueck()
             }
+            if oeffne("listen", "^(Listen|Playlists|Lists)$") {
+                if schritt("liste-neu", "^(Neue Liste|New Playlist|New List)$") { zurueck() }
+                zurueck()
+            }
+            if oeffne("profil-schuetzen", "^(Profil schützen|Protect Profile).*") { zurueck() }
+            if oeffne("geraete", "^(Meine Geräte|My Devices)$") { zurueck() }
+            if oeffne("ton", "^(Ton|Audio)(,.*)?$") { zurueck() }
+            if oeffne("drittsoftware", "^(Lizenzen der Drittsoftware|Third-Party Licenses|Third-Party Licences)$") { zurueck() }
+        }
+        if reiter("ich-profilbild", "^(Ich|Me|Profil|Profile|Admin.*)$") {
+            if oeffne("profilbild", "^(Profilbild|Profile Picture)$") { zurueck() }
             wuensche()
+        }
+
+        // Der Player bei einer Folge: Leiste, eigene Menüs, „Gemeinsam schauen".
+        if reiter("serien-player", "^(Serien|Shows|TV Shows)$"), schritt("serie-fuer-player", "^Breaking Bad.*") {
+            if schritt("player-folge", "^(Ansehen|Weiterschauen|Fortsetzen|Weiter mit.*|Weiter bei.*|Abspielen|Play|Resume.*|Continue.*)$",
+                       warten: 10) {
+                taste(.select)
+                foto("player-leiste", "Fokus: \(fokusName())")
+                // Hinauf zu den Knöpfen rechts über der Zeitleiste; jeder
+                // öffnet sein Menü.
+                taste(.up)
+                foto("player-knoepfe", "Fokus: \(fokusName())")
+                for n in 1...6 {
+                    taste(.select)
+                    Thread.sleep(forTimeInterval: 1)
+                    foto("player-menue-\(n)", "Fokus: \(fokusName())")
+                    taste(.menu)
+                    Thread.sleep(forTimeInterval: 1)
+                    // Schloss das Menü den Player gleich mit, ist Schluss.
+                    if warte("^(Folgen|Episodes|Staffel.*|Season.*)$", 1) != nil { break }
+                    taste(.select)
+                    taste(.up)
+                    for _ in 0..<n { taste(.left) }
+                }
+                zurueck()
+            }
+            zurueck()
         }
 
         if reiter("startseite-wiedergabe", "^(Startseite|Home)$") {
@@ -220,14 +348,25 @@ final class BobcineTVRundgang: Rundgang {
         let fertig = app.buttons.matching(NSPredicate(format: "label MATCHES[c] %@", "^(Fertig|Done)$")).firstMatch
         if fertig.exists { druecken(fertig) }
         Thread.sleep(forTimeInterval: 2)
+        foto("wuensche-vorschlaege", "Fokus: \(fokusName())")
+        // Mit Vorschlägen (der Server kennt TMDb) schickt „Fertig" nichts ab:
+        // den Text, wie er dasteht, wünscht der Knopf daneben.
+        if warte("^(Ansehen|View|Watch)$", 1) == nil, let knopf = warte("^(Wünschen|Request)$", 3) {
+            druecken(knopf)
+            Thread.sleep(forTimeInterval: 2)
+        }
         let ansehen = warte("^(Ansehen|View|Watch)$", 8)
         foto("wuensche-schon-da", ansehen == nil ? "kein „Ansehen“ nach dem Wunsch" : "", ok: ansehen != nil)
-        if let ansehen {
-            druecken(ansehen)
-            Thread.sleep(forTimeInterval: 3)
-            foto("wuensche-ansehen")
-            zurueck()
-        }
+        // Die Liste: je Titel eine Zeile, „Meine Wünsche" vor „Von allen".
+        let meine = warte("^(Meine Wünsche|My Requests)$", 4) != nil
+        taste(.down, 3)
+        foto("wuensche-liste", (meine ? "" : "„Meine Wünsche“ fehlt — ") + "Fokus: \(fokusName())", ok: meine)
+        taste(.select)
+        Thread.sleep(forTimeInterval: 1.5)
+        foto("wuensche-loeschen-frage", "Fokus: \(fokusName())")
+        if warte("^(Abbrechen|Cancel)$", 2) != nil { taste(.menu) }
+        taste(.down, 5)
+        foto("wuensche-liste-weiter", "Fokus: \(fokusName())")
         zurueck()
     }
 }
