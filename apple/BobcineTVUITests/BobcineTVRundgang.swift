@@ -167,8 +167,8 @@ final class BobcineTVRundgang: Rundgang {
             app.typeText("1111")
             if let fertig = warte("^(Fertig|Done)$", 3) { druecken(fertig) }
             Thread.sleep(forTimeInterval: 2)
-            if let weiter = warte("^(Weiter|Continue)$", 2) { druecken(weiter) }
-            Thread.sleep(forTimeInterval: 3)
+            // „Fertig" schickt gleich ab — kein „Weiter" nötig.
+            Thread.sleep(forTimeInterval: 2)
             foto("profil-pin-falsch")
             if app.keyboards.firstMatch.exists { taste(.menu) }
         }
@@ -391,12 +391,17 @@ final class BobcineTVRundgang: Rundgang {
             if schritt("player-folge", "^(Ansehen|Weiterschauen|Fortsetzen|Weiter mit.*|Weiter bei.*|Abspielen|Play|Resume.*|Continue.*)$",
                        warten: 10) {
                 // Die Testfolgen sind kurz: „Als Nächstes" steht gleich da.
-                if warte("^(Abbrechen|Cancel)$", 2) != nil { taste(.select) }
+                // „Abbrechen" hat den Fokus; der Elementbaum kennt es nicht.
+                taste(.select)
                 Thread.sleep(forTimeInterval: 1)
                 // Anhalten blendet die Leiste ein, und sie bleibt stehen.
                 fernbedienung.press(.playPause)
                 Thread.sleep(forTimeInterval: 1.2)
                 foto("player-leiste", "Fokus: \(fokusName())")
+                // Hinunter zur Info, dann hinauf zu den Knöpfen: Die Taste
+                // gehörte sonst noch dem Knopf „Nächste Folge".
+                taste(.down)
+                taste(.up, 2)
                 spielerMenues("folge")
                 zurueck()
             }
@@ -456,7 +461,7 @@ final class BobcineTVRundgang: Rundgang {
             }
             Thread.sleep(forTimeInterval: 1)
             // Schloss das Menü den Player gleich mit, ist Schluss.
-            if app.tabBars.firstMatch.exists { break }
+            if inLeiste() || element("^(Zur Liste|Add to List)$")?.isHittable == true { break }
             taste(.right)
             if fokusName() == vorher { break }
         }
