@@ -69,6 +69,23 @@ class Rundgang: XCTestCase {
         nummer += 1
         let datei = String(format: "%02d-%@-%@", nummer, geraet, name)
         if vorab == nil { Thread.sleep(forTimeInterval: 0.8) }
+        #if os(tvOS)
+        // Am Fernseher verlässt ein „Menü" zu viel die App. Das Foto zeigte
+        // dann die Einstellungen von tvOS — unter dem Namen einer Seite von
+        // Bobcine und mit „ok" im Bericht. So ein Bild zählt nicht.
+        var ok = ok, notiz = notiz
+        let vorne = app.state == .runningForeground
+        if !vorne {
+            ok = false
+            notiz = (notiz.isEmpty ? "" : notiz + " — ") + "App nicht im Vordergrund"
+        }
+        defer {
+            if !vorne {
+                app.activate()
+                Thread.sleep(forTimeInterval: 3)
+            }
+        }
+        #endif
         #if os(macOS)
         let bild = app.windows.firstMatch.exists ? app.windows.firstMatch.screenshot() : XCUIScreen.main.screenshot()
         let png = bild.pngRepresentation

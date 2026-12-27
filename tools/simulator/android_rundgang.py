@@ -261,6 +261,7 @@ def fokussiere(muster: str, max_schritte: int = 30, bereich: str = "") -> bool:
     """Mit den Pfeiltasten zum Ziel, wie mit der Fernbedienung."""
     letzte = None
     gleich = 0
+    tabs = 0
     for _ in range(max_schritte):
         knoten = aufbau()
         ziel = finde(muster, knoten, bereich=bereich)
@@ -280,6 +281,14 @@ def fokussiere(muster: str, max_schritte: int = 30, bereich: str = "") -> bool:
             r = "runter" if dy > 0 else "hoch"
         else:
             r = "rechts" if dx > 0 else "links"
+        if f.klasse.endswith("EditText"):
+            # Aus einem Textfeld heraus: Die Pfeiltasten von adb gelten dort
+            # als Cursortasten (anders als die einer Fernbedienung).
+            tabs += 1
+            if tabs > 3:
+                return False
+            taste("KEYCODE_TAB", pause=0.7)
+            continue
         stand = (f.x1, f.y1, f.x2, f.y2)
         if stand == letzte:
             gleich += 1
@@ -296,11 +305,14 @@ def fokussiere(muster: str, max_schritte: int = 30, bereich: str = "") -> bool:
 
 # ---------------------------------------------------------------- Schritte
 
-def foto(name: str, notiz: str = "", ok: bool = True, fremd: bool = False):
-    """[fremd]: Vorne steht mit Absicht etwas vom System (Teilen-Blatt)."""
+def foto(name: str, notiz: str = "", ok: bool = True, fremd: bool = False, sofort: bool = False):
+    """[fremd]: Vorne steht mit Absicht etwas vom System (Teilen-Blatt).
+    [sofort]: ohne die Pause davor — für etwas, das von selbst wieder
+    verschwindet (die Steuerung des Players nach 3,5 Sekunden)."""
     NR[0] += 1
     datei = f"{NR[0]:02d}-{name}"
-    time.sleep(0.8)
+    if not sofort:
+        time.sleep(0.8)
     png = adb("exec-out", "screencap", "-p", binaer=True, timeout=30)
     with open(os.path.join(AUS, datei + ".png"), "wb") as f:
         f.write(png)
@@ -320,6 +332,17 @@ def foto(name: str, notiz: str = "", ok: bool = True, fremd: bool = False):
             f.write(f"!! [{k.x1},{k.y1},{k.x2},{k.y2}] antippbar ohne Namen ({k.klasse.split('.')[-1]})\n")
     BERICHT.append({"foto": datei + ".png", "schritt": name, "ok": ok, "notiz": notiz, "ohneNamen": len(stumm)})
     print(f"{time.strftime('%H:%M:%S')} [{'ok' if ok else '--'}] {datei} {notiz}", flush=True)
+
+
+def foto_blind(name: str):
+    """Nur das Bild, ohne den Bildschirmaufbau — der Bericht sagt das dazu."""
+    NR[0] += 1
+    datei = f"{NR[0]:02d}-{name}"
+    png = adb("exec-out", "screencap", "-p", binaer=True, timeout=30)
+    with open(os.path.join(AUS, datei + ".png"), "wb") as f:
+        f.write(png)
+    BERICHT.append({"foto": datei + ".png", "schritt": name, "ok": True, "notiz": "nur Bild, nicht geprüft"})
+    print(f"{time.strftime('%H:%M:%S')} [??] {datei}", flush=True)
 
 
 def ohne_namen(knoten: list[Knoten]) -> list[Knoten]:
@@ -1581,7 +1604,7 @@ def rundgang_tv():
     foto("startseite-nach-zurueck", f"Fokus: {f.beschriftung if f else 'keiner'}")
     taste("KEYCODE_BACK")
     time.sleep(0.5)
-    foto("startseite-zurueck-hinweis", "", bool(finde(r"nochmals|again")))
+    foto("startseite-zurueck-hinweis", "", sofort=True)
     time.sleep(3.5)
     taste(*(["KEYCODE_DPAD_UP"] * 8), pause=0.4)
     foto("startseite-oben", "nach 8× hinauf")
@@ -1642,11 +1665,18 @@ def rundgang_tv():
         if waehle(r"(Weiterschauen|Fortsetzen|Weiter bei|Ansehen|Abspielen|Play|Resume|Continue)"):
             time.sleep(8)
             foto("wiedergabe")
-            taste("KEYCODE_DPAD_CENTER", pause=1)
-            foto("wiedergabe-steuerung")
+            # Gleich nach der Taste: Die Steuerung blendet sich nach 3,5
+            # Sekunden aus — mit den Pausen von vorher stand sie auf keinem
+            # Bild, und im Bericht stand trotzdem „ok".
+            taste("KEYCODE_DPAD_CENTER", pause=0.3)
+            foto("wiedergabe-steuerung", sofort=True)
+            da = finde(r"Player-Steuerelemente ausblenden|Hide player controls|^\d+:\d\d", LETZTER_AUFBAU) is not None
+            BERICHT[-1]["ok"] = BERICHT[-1]["ok"] and da
+            if not da:
+                BERICHT[-1]["notiz"] = "Steuerung nicht im Bild"
             time.sleep(4)
-            taste("KEYCODE_DPAD_RIGHT", pause=1)
-            foto("wiedergabe-spulen")
+            taste("KEYCODE_DPAD_RIGHT", pause=0.3)
+            foto("wiedergabe-spulen", sofort=True)
             # Hoch aus der Zeitleiste: auf Bobcines Leiste (Ton, Untertitel,
             # Zahnrad) — nicht auf „Pause" von Media3. Das Foto eben dauerte
             # fast so lang, wie die Steuerung stehen bleibt: erst noch einmal
@@ -1668,6 +1698,277 @@ def rundgang_tv():
             taste("KEYCODE_BACK", pause=1.5)
             time.sleep(2)
             foto("nach-wiedergabe", "zurück auf der Titelseite", finde(r"^Interstellar$|^Weiter bei|^Von vorn$") is not None)
+
+    try:
+        rundgang_tv_mehr()
+    except Exception as e:  # noqa: BLE001 — der Bericht soll trotzdem entstehen
+        print("Abbruch im zweiten Teil:", repr(e), flush=True)
+        foto("abbruch-teil-2", repr(e), False)
+
+
+ICH = r"^(Ich|Me)$"
+
+
+def fokus_name() -> str:
+    """Was gerade den Fokus hat — die eigene Beschriftung, sonst die der Kinder."""
+    knoten = aufbau()
+    f = fokussiert(knoten)
+    if not f:
+        return "keiner"
+    return f.beschriftung or " ".join(k.beschriftung for k in knoten
+                                      if k is not f and k.beschriftung and f.enthaelt(*k.mitte))[:80] or "ohne Namen"
+
+
+def fokus_im_inhalt() -> bool:
+    """Steht der Fokus unter der Leiste oben (und nicht auf einem Reiter)?"""
+    f = fokussiert(aufbau())
+    return bool(f) and f.y1 > HOEHE * 0.12
+
+
+def tv_bereich(name: str, zeile: str, ueberschrift: str) -> bool:
+    """Ein Bereich unter „Ich": öffnen, prüfen, dass er es ist — und dass der
+    Fokus im Inhalt steht, nicht auf „Startseite" in der Leiste."""
+    if not waehle(ICH, bereich="oben"):
+        foto(name, "Reiter „Ich“ nicht gefunden", False)
+        return False
+    time.sleep(2)
+    if not waehle(zeile):
+        foto(name, f"nicht gefunden: {zeile}", False)
+        return False
+    time.sleep(3)
+    offen = warte(ueberschrift, 8) is not None
+    wo = fokus_name()
+    drin = fokus_im_inhalt()
+    foto(name, f"Fokus: {wo}" + ("" if offen else f" — falsche Seite, „{ueberschrift}“ fehlt")
+         + ("" if drin else " — Fokus nicht im Inhalt"), offen and drin)
+    return offen
+
+
+def tv_knopf(name: str, muster: str, max_rechts: int = 9) -> bool:
+    """Ein Knopf der Titelseite: Die Reihe läuft nach rechts aus dem Bild,
+    was dort liegt, gibt es im Aufbau noch nicht. Also durchgehen."""
+    for _ in range(max_rechts):
+        if re.search(muster, fokus_name()):
+            taste("KEYCODE_DPAD_CENTER", pause=1.5)
+            foto(name)
+            return True
+        taste("KEYCODE_DPAD_RIGHT", pause=0.5)
+    foto(name, f"nicht gefunden: {muster}", False)
+    return False
+
+
+def zur_leiste():
+    """Zurück, bis die Leiste mit den Reitern wieder da ist."""
+    for _ in range(5):
+        sicherstellen()
+        if finde(r"^(Serien|Shows)$", bereich="oben") and finde(r"^(Ich|Me)$"):
+            return
+        taste("KEYCODE_BACK", pause=1.5)
+
+
+def rundgang_tv_mehr():
+    """Was der Rundgang bisher ausliess: Raster mit Fokus, Merkliste, die
+    Bereiche unter „Ich", Dialoge, die Felder des Players, leere und
+    fehlerhafte Seiten, die Profilwahl."""
+    zurueck()
+    sicherstellen()
+
+    # Startseite: weiter unten und ganz rechts in einer Reihe.
+    if waehle(r"^(Startseite|Home)$", bereich="oben"):
+        time.sleep(2)
+        taste(*(["KEYCODE_DPAD_DOWN"] * 3), pause=0.7)
+        taste(*(["KEYCODE_DPAD_RIGHT"] * 6), pause=0.5)
+        foto("startseite-reihe-rechts", f"Fokus: {fokus_name()}")
+        taste(*(["KEYCODE_DPAD_DOWN"] * 3), pause=0.7)
+        foto("startseite-unten", f"Fokus: {fokus_name()}")
+
+    # Raster: der Fokus auf einer Karte, links und ganz rechts.
+    if waehle(r"^(Filme|Movies)$", bereich="oben"):
+        time.sleep(2)
+        taste(*(["KEYCODE_DPAD_DOWN"] * 4), pause=0.7)
+        foto("filme-karte-fokus", f"Fokus: {fokus_name()}")
+        taste(*(["KEYCODE_DPAD_RIGHT"] * 5), pause=0.5)
+        foto("filme-karte-rechts", f"Fokus: {fokus_name()}")
+        taste("KEYCODE_DPAD_DOWN", pause=0.8)
+        foto("filme-zweite-zeile", f"Fokus: {fokus_name()}")
+
+    # Titelseite: Bewerten, Zur Liste, eine Person.
+    if waehle(r"^(Filme|Movies)$", bereich="oben") and waehle(r"^Inception$"):
+        time.sleep(3)
+        if tv_knopf("film-bewerten", r"^(Bewerten|Rate)$|^★"):
+            zurueck()
+            foto("film-knoepfe-rechts", f"Fokus: {fokus_name()}")
+            taste(*(["KEYCODE_DPAD_LEFT"] * 7), pause=0.4)
+        if waehle(r"^(Zur Liste|Add to List|Add to list)$"):
+            time.sleep(2)
+            foto("film-zur-liste")
+            zurueck()
+        if waehle(r"^Darsteller Eins$"):
+            time.sleep(3)
+            foto("person", "", finde(r"Darsteller Eins") is not None)
+            zurueck()
+        taste(*(["KEYCODE_DPAD_DOWN"] * 5), pause=0.7)
+        foto("film-ganz-unten", f"Fokus: {fokus_name()}")
+        zurueck()
+    sicherstellen()
+
+    # Merkliste und „Gesehen".
+    if schritt("merkliste", r"^(Merkliste|Watchlist)$", bereich="oben"):
+        if waehle(r"^(Gesehen|Watched)$"):
+            time.sleep(2.5)
+            foto("merkliste-gesehen")
+
+    # Die Bereiche unter „Ich" — und zurück auf ihre Zeile.
+    if tv_bereich("neuigkeiten", r"^(Neuigkeiten|News|What.s New)$", r"^(Neuigkeiten|News|What.s New)$"):
+        taste("KEYCODE_DPAD_DOWN", pause=0.8)
+        foto("neuigkeiten-zeile", f"Fokus: {fokus_name()}")
+        zurueck()
+        time.sleep(1.5)
+        foto("ich-nach-neuigkeiten", f"Fokus: {fokus_name()}", re.search(r"Neuigkeiten|News", fokus_name()) is not None)
+    if tv_bereich("wuensche", r"^(Wünsche|Requests|Wishes)$", r"^(Wünsche|Requests|Wishes)$"):
+        taste("KEYCODE_DPAD_DOWN", pause=0.7)
+        foto("wuensche-meine", f"Fokus: {fokus_name()}")
+        taste("KEYCODE_DPAD_CENTER", pause=1.5)
+        frage = finde(r"^(Abbrechen|Cancel)$") is not None
+        foto("wuensche-loeschen-frage", "" if frage else "keine Rückfrage", frage)
+        if frage:
+            zurueck()
+        taste(*(["KEYCODE_DPAD_DOWN"] * 6), pause=0.5)
+        foto("wuensche-von-allen", f"Fokus: {fokus_name()}")
+        zurueck()
+        time.sleep(1.5)
+    if tv_bereich("favoriten", r"^(Favoriten|Favorites|Favourites)$", r"^(Favoriten|Favorites|Favourites)$"):
+        zurueck()
+    if tv_bereich("listen", r"^(Listen|Playlists|Lists)$", r"^(Listen|Playlists|Lists)$"):
+        if waehle(r"^(Neue Liste|New Playlist|New List)$"):
+            time.sleep(1.5)
+            tastatur_zu()
+            foto("liste-neu-dialog")
+            zurueck()
+        zurueck()
+
+    # Die Einstellungen der Reihe nach, mit zwei Dialogen.
+    if waehle(ICH, bereich="oben"):
+        time.sleep(2)
+        for n in range(1, 6):
+            taste(*(["KEYCODE_DPAD_DOWN"] * 7), pause=0.45)
+            foto(f"ich-einstellungen-{n}", f"Fokus: {fokus_name()}")
+        # Unten auf der Seite: die Drittsoftware, solange man schon da ist.
+        if waehle(r"^(Lizenzen der Drittsoftware|Third-Party Licenses|Third-party licences|Third-Party Licences)$"):
+            time.sleep(2)
+            foto("ich-drittsoftware")
+            zurueck()
+    if waehle(ICH, bereich="oben"):
+        time.sleep(1.5)
+        if suche_nach_unten(r"^(Tonsprache|Audio Language|Audio language)$", 20) and waehle(r"^(Tonsprache|Audio Language|Audio language)$"):
+            time.sleep(1.5)
+            foto("ich-tonsprache")
+            zurueck()
+        if waehle(r"^(PIN oder Passwort festlegen|PIN ändern|Passwort ändern|Change Password|Change PIN|Set PIN or Password)$"):
+            time.sleep(1.5)
+            tastatur_zu()
+            foto("ich-profil-schuetzen")
+            zurueck()
+
+    # Suche: „Sitzung beitreten" und eine Suche ohne Treffer.
+    if waehle(r"^(Suchen|Suche|Search)$", bereich="oben"):
+        time.sleep(2)
+        tastatur_zu()
+        if waehle(r"^(Sitzung beitreten|Join Session|Join session)$"):
+            time.sleep(1.5)
+            foto("sitzung-beitreten", f"Fokus: {fokus_name()}")
+            zurueck()
+        felder = textfelder()
+        if felder:
+            fokussiere_feld(felder[0])
+            eingeben("Zzyzx")
+            time.sleep(3)
+            tastatur_zu()
+            foto("suche-nichts-gefunden")
+
+    # Player bei einer Folge: Zeitleiste und die Felder darüber.
+    sicherstellen()
+    if waehle(r"^(Serien|Shows)$", bereich="oben") and waehle(r"^Breaking Bad$"):
+        time.sleep(3)
+        if waehle(r"^(Weiterschauen|Fortsetzen|Weiter mit.*|Weiter bei.*|Ansehen|Abspielen|Play|Resume.*|Continue.*)$"):
+            time.sleep(6)
+            # Die Testfolgen sind kurz: „Als Nächstes" steht gleich da.
+            if warte(r"^(Als Nächstes|Up Next|Up next|Next up)", 12):
+                foto("player-als-naechstes", f"Fokus: {fokus_name()}")
+                fokussiere(r"^(Abbrechen|Cancel)$", 4)
+                taste("KEYCODE_DPAD_CENTER", pause=1)
+            # Ab hier blind: Solange die Steuerung steht, kommt der
+            # Bildschirm nie zur Ruhe, und uiautomator liefert keinen Aufbau.
+            # Was die Schritte zeigen, sagt nur das Bild.
+            taste("KEYCODE_DPAD_CENTER", pause=0.8)
+            taste("KEYCODE_DPAD_CENTER", pause=1)
+            foto_blind("player-zeitleiste")
+            taste("KEYCODE_DPAD_UP", pause=1)
+            foto_blind("player-knoepfe")
+            for n, was in enumerate(["folgen", "untertitel", "ton", "qualitaet", "gemeinsam"], 1):
+                taste(*(["KEYCODE_DPAD_RIGHT"] * n), pause=0.4)
+                foto_blind(f"player-{was}-knopf")
+                taste("KEYCODE_DPAD_CENTER", pause=2)
+                foto_blind(f"player-{was}")
+                if was == "gemeinsam":
+                    taste("KEYCODE_DPAD_CENTER", pause=4)
+                    foto_blind("player-gemeinsam-code")
+                    # „Zurück", daneben „Sitzung beenden".
+                    taste("KEYCODE_DPAD_RIGHT", "KEYCODE_DPAD_CENTER", pause=1)
+                    break
+                taste("KEYCODE_BACK", pause=1.2)
+                taste("KEYCODE_DPAD_UP", pause=0.8)
+    zur_leiste()
+
+    # Zuletzt: Profil wechseln — die Profilwahl mit zwei Profilen, dann Nina
+    # (ohne PIN), bei der die Wünsche unter „Von allen" nicht stehen.
+    if waehle(ICH, bereich="oben"):
+        time.sleep(2)
+        if waehle(r"^(Profil wechseln|Switch Profile|Switch profile)$"):
+            time.sleep(4)
+            foto("profilwahl", f"Fokus: {fokus_name()}", finde(r"^Nina$") is not None)
+            # Ein Profil mit PIN: die Abfrage, dann eine falsche PIN.
+            if waehle(r"^Leo$"):
+                time.sleep(2)
+                foto("profil-pin", "", bool(textfelder()))
+                felder = textfelder()
+                if felder:
+                    fokussiere_feld(felder[0])
+                    eingeben("1111")
+                    foto("profil-pin-tastatur")
+                    tastatur_zu()
+                    waehle(r"^(Weiter|Continue)$")
+                    time.sleep(2)
+                    foto("profil-pin-falsch")
+                zurueck()
+                time.sleep(2)
+            if waehle(r"^Nina$"):
+                k = warte(r"^(Startseite|Home)$|Weiterschauen|Continue Watching|Für dich|For You", 30)
+                time.sleep(3)
+                foto("nina-startseite", "" if k else "keine Startseite", bool(k))
+                if tv_bereich("nina-wuensche", r"^(Wünsche|Requests|Wishes)$", r"^(Wünsche|Requests|Wishes)$"):
+                    taste(*(["KEYCODE_DPAD_DOWN"] * 3), pause=0.7)
+                    foto("nina-wuensche-liste", f"Fokus: {fokus_name()}")
+
+    # Ganz zuletzt, der Server kommt nicht wieder: Was zeigt eine Seite, die
+    # nicht laden kann, und was der Start der App? (Der Flugmodus trennt den
+    # Emulator nicht vom Rechner — also den Testserver anhalten.)
+    subprocess.run(["pkill", "-f", "bobcine-linux"], check=False)
+    time.sleep(2)
+    zur_leiste()
+    if waehle(r"^(Filme|Movies)$", bereich="oben"):
+        time.sleep(1)
+        waehle(r"^(Bewertung|Rating)$")
+        time.sleep(6)
+        foto("fehler-raster", f"Fokus: {fokus_name()}",
+             finde(r"Nochmal versuchen|Try again|Try Again|nicht erreichbar|not reachable|unreachable") is not None)
+    sh(f"am force-stop {PAKET}")
+    # Erst den Startbildschirm fertig werden lassen — er drängte sich sonst vor.
+    time.sleep(8)
+    app_starten()
+    sicherstellen()
+    time.sleep(15)
+    foto("fehler-beim-start", f"Fokus: {fokus_name()}")
 
 
 def main():

@@ -99,6 +99,18 @@ def familie(sql):
     nina = neu["account"]["id"]
     print("zweites Profil Nina", nina)
 
+    # Ein drittes mit PIN: für die PIN-Abfrage nach der Profilwahl.
+    TOKEN = besitzer
+    inv = rufe("POST", "/admin/invites", {"days": 7, "libraries": libs, "limits": {
+        "maxAge": 18, "allowUnrated": True, "maxStreams": 2, "allowTranscode": True,
+        "allowDownload": False, "maxDownloads": 1, "remoteQuality": "1080p"}}, erwarte_fehler=True)
+    if "_status" not in inv:
+        TOKEN = ""
+        rufe("POST", "/invite/redeem", {"code": inv["code"], "name": "Leo", "lockKind": "pin", "secret": "2580",
+                                        "deviceName": "Simulator-Einrichtung", "deviceKind": "browser"},
+             erwarte_fehler=True)
+        TOKEN = besitzer
+
     jetzt = int(time.time())
     nr = [0]
 

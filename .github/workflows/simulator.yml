@@ -42,9 +42,9 @@ on:
         options: [alle, android, apple]
         default: alle
       geraete:
-        description: 'Apple: alle Geräte oder nur iPhone und iPad (schneller, zum Eingrenzen)'
+        description: 'Apple: alle Geräte, nur iPhone und iPad oder nur Apple TV (schneller, zum Eingrenzen)'
         type: choice
-        options: [alle, ios]
+        options: [alle, ios, tv]
         default: alle
       test:
         description: 'Apple: nur dieser Rundgang, etwa testDesign (leer: alle)'
@@ -237,6 +237,8 @@ jobs:
       TEST_RUNNER_BOBCINE_TEST_NAME: Admin
       TEST_RUNNER_BOBCINE_TEST_PASSWORT: lumen-sim-2026
       NUR_TEST: ${{ inputs.test }}
+      # Mit „geraete: tv" gilt der Name für die Rundgänge am Apple TV.
+      NUR_TV_TEST: ${{ inputs.geraete == 'tv' && inputs.test || '' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
@@ -286,6 +288,7 @@ jobs:
       # Die Tests von BobcineKit (Modelle, Schnittstelle, Logik ohne
       # Oberfläche) — schnell, und rot, wenn etwas nicht stimmt.
       - name: BobcineKit prüfen
+        if: ${{ inputs.geraete != 'tv' }}
         working-directory: apple/BobcineKit
         timeout-minutes: 20
         run: |
@@ -331,6 +334,7 @@ jobs:
           cat "$GITHUB_ENV"
 
       - name: iPhone und iPad — bauen
+        if: ${{ inputs.geraete != 'tv' }}
         working-directory: apple
         timeout-minutes: 30
         run: |
@@ -340,6 +344,7 @@ jobs:
             CODE_SIGNING_ALLOWED=NO -quiet 2>&1 | tail -50
 
       - name: iPhone — Rundgang
+        if: ${{ inputs.geraete != 'tv' }}
         working-directory: apple
         timeout-minutes: 45
         continue-on-error: true
@@ -366,6 +371,7 @@ jobs:
 
       # Ein kleines iPhone: nur der Gang durch die Seiten, bei denen es eng wird.
       - name: Kleines iPhone — Startseite, Suche, Ich, Wünsche, Downloads
+        if: ${{ inputs.geraete != 'tv' }}
         working-directory: apple
         timeout-minutes: 35
         continue-on-error: true
@@ -381,7 +387,7 @@ jobs:
       # Im Zug: einen Film laden, den Server anhalten, die App neu öffnen —
       # der Weg zu den Downloads muss da sein und der Film spielen.
       - name: Kleines iPhone — Downloads ohne Server
-        if: ${{ inputs.test == '' || inputs.test == 'testOhneServer' }}
+        if: ${{ inputs.geraete != 'tv' && (inputs.test == '' || inputs.test == 'testOhneServer') }}
         working-directory: apple
         timeout-minutes: 20
         continue-on-error: true
@@ -434,6 +440,7 @@ jobs:
           for _ in $(seq 60); do curl -fsS http://127.0.0.1:8097/api/v1/hello && break; sleep 1; done
 
       - name: iPad — Rundgang
+        if: ${{ inputs.geraete != 'tv' }}
         working-directory: apple
         timeout-minutes: 45
         continue-on-error: true
@@ -469,13 +476,14 @@ jobs:
           TEST_RUNNER_SIM_FOTOS="$GITHUB_WORKSPACE/fotos/appletv" \
           xcodebuild test -project Bobcine.xcodeproj -scheme BobcineTV \
             -destination "id=$APPLETV" -derivedDataPath "$RUNNER_TEMP/dd-tv" \
+            ${NUR_TV_TEST:+"-only-testing:BobcineTVUITests/BobcineTVRundgang/$NUR_TV_TEST"} \
             -resultBundlePath "$RUNNER_TEMP/appletv.xcresult" \
             CODE_SIGNING_ALLOWED=NO 2>&1 | grep -v '^\s*$' | tail -80
 
       # UI-Tests am Mac brauchen den Automatisierungsmodus ohne Rückfrage
       # und eine Signatur — „zum lokalen Ausführen" genügt.
       - name: Mac — Rundgang
-        if: ${{ inputs.geraete != 'ios' }}
+        if: ${{ inputs.geraete != 'ios' && inputs.geraete != 'tv' }}
         working-directory: apple
         timeout-minutes: 30
         continue-on-error: true
@@ -491,7 +499,7 @@ jobs:
       # Hat der UI-Test am Mac nicht geklappt: die App wenigstens starten
       # und den Bildschirm fotografieren.
       - name: Mac — Bildschirmfoto ohne UI-Test
-        if: ${{ always() && inputs.geraete != 'ios' }}
+        if: ${{ always() && inputs.geraete != 'ios' && inputs.geraete != 'tv' }}
         continue-on-error: true
         run: |
           ls "$GITHUB_WORKSPACE/fotos/mac"/*.png >/dev/null 2>&1 && exit 0
