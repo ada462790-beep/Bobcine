@@ -1345,6 +1345,7 @@ private final class LeistenStand {
 /// heisst weiter nach dem Titel (für „Zurück" der nächsten Seite und für
 /// VoiceOver). Am Mac ebenso in der Titelleiste des Fensters (ab macOS 15).
 private struct LeistenTitel: ViewModifier {
+    @Environment(\.colorScheme) private var schema
     let titel: String
     let stand: LeistenStand
 
@@ -1375,6 +1376,17 @@ private struct LeistenTitel: ViewModifier {
                 if !stand.sichtbar {
                     ToolbarItem(placement: .principal) {
                         Color.clear.frame(width: 1, height: 1).accessibilityHidden(true)
+                    }
+                } else if #available(iOS 26.0, *) {
+                    // Feste Farbe: Das System färbt den Titel sonst nach dem
+                    // Bild, das unter dem Grund der Leiste liegt — in „Hell"
+                    // stand er weiss auf hell.
+                    ToolbarItem(placement: .principal) {
+                        Text(verbatim: titel)
+                            .font(.headline)
+                            .lineLimit(1)
+                            .foregroundStyle(schema == .light ? Color.black : Color.white)
+                            .accessibilityAddTraits(.isHeader)
                     }
                 }
             }

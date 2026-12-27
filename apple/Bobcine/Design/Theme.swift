@@ -718,9 +718,8 @@ private struct LeisteUeberBild: ViewModifier {
                 .toolbarBackground(klar ? .hidden : .visible, for: .windowToolbar)
         }
         #elseif os(iOS)
-        // Ab iOS 26 richten Titel und Knöpfe ihre Farbe nach dem Inhalt unter
-        // der Leiste, nicht nach deren Grund: Über einem dunklen Bild stand der
-        // Titel weiss auf hell. Darum liegt der Grund dort im Inhalt.
+        // In iOS 26 schien das Bild durch den Grund der Leiste, samt seinen
+        // Knöpfen. Darum liegt der Grund dort deckend über dem Inhalt.
         if #available(iOS 26.0, *) {
             content
                 .overlay(alignment: .top) {
