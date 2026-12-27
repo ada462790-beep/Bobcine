@@ -423,13 +423,17 @@ enum TVAngaben {
         if item.kind == "episode" {
             if let kurz = item.folgenKurz { titel = kurz + " · " + item.title }
             unter = item.seriesTitle
-        } else if let jahr = item.year {
-            unter = String(jahr)
         }
         if let teil { unter = [unter, teil].compactMap { $0 }.joined(separator: " · ") }
         var liste = [eintrag(.commonIdentifierTitle, titel as NSString)]
         if let unter, !unter.isEmpty {
             liste.append(eintrag(.iTunesMetadataTrackSubTitle, unter as NSString))
+        }
+        // Das Jahr eines Films als Datum, nicht als Unterzeile: Das Info-Feld
+        // nimmt die Unterzeile als Überschrift — dort stand gross „2014"
+        // statt des Titels.
+        if item.kind != "episode", let jahr = item.year {
+            liste.append(eintrag(.commonIdentifierCreationDate, String(jahr) as NSString))
         }
         if let inhalt = item.overview, !inhalt.isEmpty {
             liste.append(eintrag(.commonIdentifierDescription, inhalt as NSString))
