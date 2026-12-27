@@ -1469,7 +1469,10 @@ def rundgang_tv_mehr():
         foto("fehler-raster", f"Fokus: {fokus_name()}",
              finde(r"Nochmal versuchen|Try again|Try Again|nicht erreichbar|not reachable|unreachable") is not None)
     sh(f"am force-stop {PAKET}")
+    # Erst den Startbildschirm fertig werden lassen — er drängte sich sonst vor.
+    time.sleep(8)
     app_starten()
+    sicherstellen()
     time.sleep(15)
     foto("fehler-beim-start", f"Fokus: {fokus_name()}")
 
