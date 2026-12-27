@@ -743,8 +743,14 @@ final class BobcineRundgang: Rundgang {
 
     /// Wo der Player steht, wie die Zeitleiste es vorliest („0:11").
     private func stelle() -> String? {
-        let leiste = kennung("zeitleiste")
-        return leiste.exists ? leiste.value as? String : nil
+        // Beim ersten Titel kommt die Zeitleiste erst, wenn die Länge bekannt
+        // ist — auf einem ausgelasteten Rechner nach Sekunden.
+        for _ in 0..<3 {
+            guard steuerungAbwarten() else { return nil }
+            let leiste = kennung("zeitleiste")
+            if leiste.waitForExistence(timeout: 3), leiste.exists, let wo = leiste.value as? String, !wo.isEmpty { return wo }
+        }
+        return nil
     }
 
     /// Wie `steuerungZeigen`, aber mit mehr Geduld: Auf einem ausgelasteten
