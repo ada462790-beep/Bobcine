@@ -858,9 +858,9 @@ final class BobcineRundgang: Rundgang {
         }
         if let ab = warte("^(Abbrechen|Cancel)$", 3) { druecken(ab) }
         Thread.sleep(forTimeInterval: 1)
+        // Das Suchfeld bleibt gefüllt: Beim Leeren käme die Tastatur zurück
+        // und läge in iOS 26 über den Reitern.
         zurueck()
-        suchfeldLeeren()
-        if app.buttons["Abbrechen"].exists { app.buttons["Abbrechen"].tap() }
     }
 
     /// Herunterladen: Knopf auf der Titelseite, Fortschritt, die Liste,

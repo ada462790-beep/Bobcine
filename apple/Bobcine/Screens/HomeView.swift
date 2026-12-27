@@ -298,7 +298,10 @@ struct Seitenmass: Equatable {
             let sichtbar = hoehe - max(unten, 60)
             // Abstand, Überschrift, Bild, Titelzeile der ersten Reihe.
             let reihe = 28 + 34 + flachBreite * 9 / 16 + 5 + 20
-            return min(max(niedrig ? 134 : 150, sichtbar - reihe - 4), hoehe * 0.55).rounded()
+            var hoch = min(max(niedrig ? 134 : 150, sichtbar - reihe - 4), hoehe * 0.55)
+            // Die Leiste oben sitzt in iOS 26 tiefer; unten schwebt sie frei.
+            if #available(iOS 26.0, *), !niedrig { hoch += 8 }
+            return hoch.rounded()
         }
         return (hochkant ? hoehe * 0.46 : hoehe * 0.58).rounded()
         #else
@@ -553,9 +556,9 @@ struct HeroBanner: View {
         .foregroundStyle(.white)
         .padding(mass.rand)
         .padding(.top, gross ? 20 : 0)
-        // Am kleinen iPhone quer tiefer: Der Titel lag sonst mit der Oberkante
+        // Am iPhone quer tiefer: Titel und Knöpfe lagen sonst mit der Oberkante
         // im Schatten der Leiste.
-        .padding(.bottom, (mass.hochkant ? 18 : (mass.flach && mass.niedrig ? 4 : 14)) + Auslauf.platz(schema, auslauf))
+        .padding(.bottom, (mass.hochkant ? 18 : (mass.flach ? 4 : 14)) + Auslauf.platz(schema, auslauf))
     }
 
     /// Das iPhone quer (ausser bei den grössten Schriften): Das Bild ist nur

@@ -628,6 +628,23 @@ extension View {
     /// auf einem Poster. Davor hat die Leiste ihn ohnehin.
     func leisteMitKante() -> some View { leistenKante(klar: false) }
 
+    #if os(iOS)
+    /// iOS 26 zeichnet unter der Leiste alles weich und blass — auch Titel und
+    /// Knöpfe auf dem grossen Bild, am stärksten am iPhone quer.
+    @ViewBuilder
+    func ohneRandWeichzeichner(_ ohne: Bool) -> some View {
+        #if compiler(>=6.2)
+        if #available(iOS 26.0, *) {
+            scrollEdgeEffectHidden(ohne, for: .top)
+        } else {
+            self
+        }
+        #else
+        self
+        #endif
+    }
+    #endif
+
     /// `klar`: über einem grossen Bild ohne Kante. Die harte Art legt auch dann
     /// einen Streifen in der Farbe der Seite darüber, wenn sie ausgeblendet ist.
     @ViewBuilder
@@ -702,6 +719,7 @@ private struct LeisteUeberBild: ViewModifier {
         }
         #elseif os(iOS)
         content
+            .ohneRandWeichzeichner(klar)
             .toolbarBackground(Theme.background.opacity(0.94), for: .navigationBar)
             .toolbarBackground(klar ? .hidden : .visible, for: .navigationBar)
         #else
