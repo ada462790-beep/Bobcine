@@ -157,7 +157,7 @@ private fun autoBildImBild(activity: MainActivity, an: Boolean) {
  * bleibt beim System — die Tasten werden nie geschluckt.
  */
 @Composable
-internal fun Tasten(player: Player?, sprungMs: Long = 10_000) {
+internal fun Tasten(player: Player?, sprungMs: Long = SPRUNG_MS) {
     val activity = LocalContext.current.activity() as? MainActivity ?: return
     DisposableEffect(activity, player) {
         val p = player
@@ -238,5 +238,50 @@ internal fun TrickplayVorschau(
         Text(clock(sekunden), fontSize = 13.sp, color = Color.White,
              modifier = Modifier.background(Color(0x99000000), RoundedCornerShape(6.dp))
                  .padding(horizontal = 8.dp, vertical = 2.dp))
+    }
+}
+
+/** So weit springen ⟲ und ⟳ in jedem Player von Bobcine; Media3 schreibt die Zahl ins Symbol. */
+internal const val SPRUNG_MS = 10_000L
+
+/**
+ * Die Zeitangabe von Media3 („01:25 · 02:30") weg — [SpielzeitZeile] steht an
+ * ihrer Stelle — und beim Ziehen an der Zeitleiste melden, wo man landet
+ * (null: losgelassen).
+ */
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+internal fun androidx.media3.ui.PlayerView.ohneMedia3Zeit(spult: (Long?) -> Unit) {
+    findViewById<android.view.View>(androidx.media3.ui.R.id.exo_time)?.visibility = android.view.View.INVISIBLE
+    findViewById<androidx.media3.ui.DefaultTimeBar>(androidx.media3.ui.R.id.exo_progress)
+        ?.addListener(object : androidx.media3.ui.TimeBar.OnScrubListener {
+            override fun onScrubStart(timeBar: androidx.media3.ui.TimeBar, position: Long) = spult(position)
+            override fun onScrubMove(timeBar: androidx.media3.ui.TimeBar, position: Long) = spult(position)
+            override fun onScrubStop(timeBar: androidx.media3.ui.TimeBar, position: Long, canceled: Boolean) = spult(null)
+        })
+}
+
+/**
+ * Unter der Zeitleiste: links, was gelaufen ist („0:07"), rechts, was
+ * bleibt („−1:59:52") — in jedem Player gleich. [spultBei]: die Stelle, über
+ * der man gerade zieht.
+ */
+@Composable
+internal fun SpielzeitZeile(player: Player, spultBei: Long?, modifier: Modifier = Modifier,
+                            // Was rechts unten schon steht (ohne Netz die Knöpfe von Media3).
+                            rechts: Dp = 0.dp) {
+    var stelle by remember(player) { mutableStateOf(player.currentPosition) }
+    var dauer by remember(player) { mutableStateOf(player.duration) }
+    LaunchedEffect(player) {
+        while (true) {
+            stelle = player.currentPosition
+            dauer = player.duration
+            kotlinx.coroutines.delay(500)
+        }
+    }
+    val jetzt = (spultBei ?: stelle).coerceAtLeast(0)
+    Row(modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp + rechts, bottom = 16.dp),
+        horizontalArrangement = Arrangement.SpaceBetween) {
+        Text(clock(jetzt / 1000.0), fontSize = 14.sp, color = Color.White)
+        if (dauer > 0) Text("−" + clock((dauer - jetzt).coerceAtLeast(0) / 1000.0), fontSize = 14.sp, color = Color.White)
     }
 }

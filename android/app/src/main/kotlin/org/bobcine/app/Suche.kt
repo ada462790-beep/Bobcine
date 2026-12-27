@@ -132,6 +132,11 @@ fun SuchScreen(
     BackHandler(enabled = eingabe.isNotEmpty()) { eingabe = "" }
 
     Column(Modifier.fillMaxSize()) {
+        // Der Titel wie in den anderen Reitern — am Telefon quer nicht, dort zählt jede Zeile.
+        if (fensterHoehe() >= FLACH_UNTER) {
+            Text(tx(R.string.suche), fontSize = 28.sp, fontWeight = FontWeight.Bold,
+                 modifier = Modifier.padding(start = 16.dp, top = 16.dp).semantics { heading() })
+        }
         OutlinedTextField(
             value = eingabe,
             onValueChange = { eingabe = it },
@@ -205,12 +210,11 @@ private fun SuchStart(
     LazyVerticalGrid(columns = GridCells.Adaptive(340.dp),
                      contentPadding = PaddingValues(bottom = 24.dp),
                      modifier = Modifier.fillMaxSize()) {
-        if (verlauf.isEmpty()) {
-            item(key = "bobcine:hinweis", span = { GridItemSpan(maxLineSpan) }) {
-                Text(tx(R.string.tippe_los_auch_komoedie_2019), color = Bobcine.label2, fontSize = 14.sp,
-                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
-            }
-        } else {
+        item(key = "bobcine:hinweis", span = { GridItemSpan(maxLineSpan) }) {
+            Text(tx(R.string.suchhinweis), color = Bobcine.label2, fontSize = 14.sp,
+                 modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 10.dp))
+        }
+        if (verlauf.isNotEmpty()) {
             item(key = "bobcine:zuletzt", span = { GridItemSpan(maxLineSpan) }) {
                 Row(Modifier.padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(tx(R.string.zuletzt_gesucht), fontSize = 18.sp, fontWeight = FontWeight.SemiBold,
@@ -220,7 +224,8 @@ private fun SuchStart(
                     }
                 }
             }
-            items(verlauf, key = { "suche:$it" }) { alt ->
+            // Je eine ganze Zeile, auch am Tablet: Das × steht dann unter „Verlauf löschen".
+            items(verlauf, key = { "suche:$it" }, span = { GridItemSpan(maxLineSpan) }) { alt ->
                 Row(Modifier.fillMaxWidth().clickableRow { onSuche(alt) }.padding(start = 16.dp, end = 4.dp),
                     verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Filled.History, null, tint = Bobcine.label3, modifier = Modifier.size(20.dp))
@@ -246,9 +251,9 @@ private fun SuchStart(
                     Spacer(Modifier.width(14.dp))
                     Column(Modifier.weight(1f)) {
                         Text(t.kartenTitel, fontSize = 15.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        listOfNotNull(t.jahresText, Titelseite.kachelNote(t)).joinToString(" · ").takeIf { it.isNotEmpty() }?.let {
-                            Text(it, fontSize = 13.sp, color = Bobcine.label2, maxLines = 1)
-                        }
+                        // „Film · 2013", „Serie · seit 2015" — auf jedem Gerät dieselbe Zeile.
+                        Text(listOfNotNull(tx(if (t.kind == "movie") R.string.wv_film else R.string.wv_serie), t.jahresText).joinToString(" · "),
+                             fontSize = 13.sp, color = Bobcine.label2, maxLines = 1)
                     }
                     IconButton(onClick = { abspielen(t) }) {
                         Icon(Icons.Outlined.PlayCircle, tx(R.string.x_abspielen, t.kartenTitel), tint = Bobcine.label,
@@ -325,7 +330,12 @@ private fun Suchergebnisse(
         }
         if (e.items.isNotEmpty()) {
             item(span = { GridItemSpan(maxLineSpan) }) {
-                Text(e.trefferZeile, color = Bobcine.label2, fontSize = 14.sp)
+                Column {
+                    Text(tx(R.string.titel_und_groesse, tx(R.string.filme_und_serien), Texte.n(TxN.TREFFER, e.items.size)),
+                         fontSize = 18.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.semantics { heading() })
+                    // Was der Server aus der Eingabe gelesen hat: „mit Tom Hanks · 1990–1999".
+                    e.deutung?.takeIf { it.gedeutet }?.let { Text(it.beschreibung, color = Bobcine.label2, fontSize = 14.sp) }
+                }
             }
             // Nur die Treffer füllen ihre Zelle; die Reihen oben wischen.
             items(e.items, key = { it.id }) { item -> KartenRaster { PosterCard(model, item, onOpen) } }

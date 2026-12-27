@@ -202,8 +202,15 @@ internal fun HomeScreen(model: BobcineViewModel, liste: LazyListState,
             item(key = "reihe:" + row.key) {
                 // In „Weiterschauen" lässt sich eine Karte lange drücken: „Aus
                 // „Weiterschauen" entfernen" — das × des Browsers.
+                // Am Telefon quer stehen in der ersten Reihe breite Karten, wie auf
+                // dem iPhone: Hochkant blieben dort nur Briefmarken mit
+                // abgeschnittenem Titel.
+                val weiter = row.key == HomeRow.WEITERSCHAUEN
                 Reihenzeile(model, row.title, neuGedaempft(row), onOpen, links = links, rechts = rechts,
-                            onEntfernen = { t: Item -> ausWeiterschauen(t) }.takeIf { row.key == HomeRow.WEITERSCHAUEN })
+                            breite = if (flach && i == 0) (if (klein) Bobcine.breitQuerKlein else Bobcine.breitQuer) else reihenBreite(),
+                            breitbild = flach && i == 0,
+                            onEntfernen = { t: Item -> ausWeiterschauen(t) }.takeIf { weiter },
+                            onPlay = onPlay.takeIf { weiter })
             }
             if (i == HomeRow.vorDenFilmreihen(gefuellt) - 1 && reihen.isNotEmpty()) {
                 item(key = "bobcine:filmreihen") {
@@ -318,9 +325,9 @@ private fun Hero(model: BobcineViewModel, item: Item, hoehe: Dp, quer: Boolean, 
         val knoepfe: @Composable RowScope.(Modifier) -> Unit = { m ->
             PrimaryButton(when {
                 item.kind == "series" -> Titelseite.serienText(item)
-                item.naechsteFolge -> tx(R.string.ansehen)
+                item.naechsteFolge -> Texte.t(Tx.ANSEHEN)
                 else -> Titelseite.abspielText(item)
-            }, modifier = m.heightIn(min = 48.dp), onClick = onAnsehen)
+            }, modifier = m.heightIn(min = 48.dp), spielt = true, onClick = onAnsehen)
             HeroNebenknopf(tx(R.string.mehr_infos), m.heightIn(min = 48.dp), onClick)
         }
         if (flach) {
@@ -390,7 +397,11 @@ private fun HeroNebenknopf(text: String, modifier: Modifier, onClick: () -> Unit
     }
 }
 
-/** Dieselben Titel, keiner davon mit „Neu" auf dem Poster. */
+/**
+ * Dieselben Titel, keiner davon mit „Neu" auf dem Poster: für die eigenen
+ * Reihen (Weiterschauen, Merkliste, Favoriten, Zuletzt gesehen). „Neu" steht
+ * nur in den Reihen und Rastern der Mediathek — auf jedem Gerät.
+ */
 internal fun ohneNeu(titel: List<Item>): List<Item> = titel.map { if (it.neu) it.copy(neu = false) else it }
 
 /**
@@ -431,9 +442,13 @@ fun Reihenzeile(model: BobcineViewModel, titel: String, eintraege: List<Item>,
                 onOpen: (Item) -> Unit, hier: String? = null,
                 links: Dp = 0.dp, rechts: Dp = 0.dp,
                 breite: Dp = reihenBreite(),
+                // Breite Karten (16:9) statt Poster.
+                breitbild: Boolean = false,
                 // „Alle ›" rechts neben der Überschrift.
                 onAlle: (() -> Unit)? = null,
-                onEntfernen: ((Item) -> Unit)? = null) {
+                onEntfernen: ((Item) -> Unit)? = null,
+                // „Weiterschauen": Ein Tipp spielt an der gemerkten Stelle weiter.
+                onPlay: ((Abspielen) -> Unit)? = null) {
     // Stand die Reihe am Anfang, bleibt sie dort — auch wenn vorn ein Titel
     // dazukommt. Sonst hält die Liste den bisher ersten fest, und was man
     // eben geschaut hat, steckt in „Weiterschauen" links ausserhalb des Bilds:
@@ -449,7 +464,7 @@ fun Reihenzeile(model: BobcineViewModel, titel: String, eintraege: List<Item>,
                 horizontalArrangement = Arrangement.spacedBy(KARTEN_ABSTAND),
             ) {
                 items(eintraege.distinctBy { it.id }, key = { it.id }) { item ->
-                    PosterCard(model, item, onOpen, hervorgehoben = item.id == hier,
+                    PosterCard(model, item, onOpen, hervorgehoben = item.id == hier, breitbild = breitbild, onPlay = onPlay,
                                onEntfernen = onEntfernen?.let { weg -> { weg(item) } })
                 }
             }

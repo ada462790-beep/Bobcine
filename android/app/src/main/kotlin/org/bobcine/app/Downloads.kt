@@ -26,7 +26,7 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Download
-import androidx.compose.material.icons.filled.DownloadDone
+import androidx.compose.material.icons.filled.DownloadForOffline
 import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.FileDownloadOff
 import androidx.compose.material.icons.filled.Movie
@@ -43,6 +43,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -535,11 +536,13 @@ internal class DownloadSteuerung(private val model: BobcineViewModel, private va
                 itemId = item.id, fileId = datei.fileId,
                 titel = if (item.kind == "episode") item.kartenTitel else item.title,
                 unterzeile = if (item.kind == "episode")
-                    listOf(Titelseite.folgenKennung(item), item.title).filter { it.isNotBlank() }.distinct().joinToString(" · ")
+                    listOf(Titelseite.folgenKennungKurz(item), item.title).filter { it.isNotBlank() }.distinct().joinToString(" · ")
                 else item.jahresText ?: "",
                 dateiname = datei.dateiname, groesse = datei.groesse, zustand = Heruntergeladen.WARTET,
                 dauer = item.runtimeSeconds, kontoId = k.konto, serverId = k.server,
-                stufe = DownloadStufe.ORIGINAL)
+                stufe = DownloadStufe.ORIGINAL, hoehe = datei.hoehe,
+                staffel = item.seasonNo.takeIf { item.kind == "episode" }, folge = item.episodeNo.takeIf { item.kind == "episode" },
+                folgenTitel = if (item.kind == "episode") item.title else "")
             val d = if (stufe == null || stufe.original) basis else {
                 // Eine kleinere Stufe: erst beim Server bestellen, dann wartet
                 // der Arbeiter, bis die Datei fertig ist.
@@ -599,7 +602,7 @@ internal class DownloadSteuerung(private val model: BobcineViewModel, private va
             )
             return
         }
-        QualitaetDialog(w.titel.map { it.second }, w.vorbereiten, onAbbrechen = { wahl = null }) { stufe, dringend ->
+        QualitaetDialog(w.titel.map { it.second }, w.vorbereiten, remember(w) { ablage.frei() }, onAbbrechen = { wahl = null }) { stufe, dringend ->
             wahl = null
             model.nebenbei { laden(w.titel, stufe, dringend) }
         }
@@ -637,22 +640,22 @@ internal fun DownloadKnopf(model: BobcineViewModel, dl: DownloadSteuerung, item:
     val erlaubnis = benachrichtigungErlauben()
     val d = dl.stand(item.id)
     when {
-        d != null && d.fertig -> AktionsKnopf(Icons.Filled.DownloadDone, tx(R.string.geladen_kurz),
+        d != null && d.fertig -> AktionsKnopf(Icons.Filled.DownloadForOffline, tx(R.string.geladen_kurz),
             beschreibung = tx(R.string.heruntergeladen), aktiv = true, modifier = modifier, onClick = onZuDenDownloads)
-        d != null && d.zustand in DownloadStatus.LAUFEND -> AktionsKnopf(Icons.Filled.Download, DownloadStatus.kurz(d),
-            beschreibung = DownloadStatus.text(d), aktiv = true, modifier = modifier,
+        d != null && d.zustand in DownloadStatus.LAUFEND -> AktionsKnopf(Icons.Outlined.FileDownload, DownloadStatus.kurz(d),
+            beschreibung = DownloadStatus.text(d), modifier = modifier,
             symbol = { DownloadRing(d, 26.dp) }, onClick = onZuDenDownloads)
         dl.hindernis != null -> AktionsKnopf(Icons.Filled.FileDownloadOff, tx(R.string.download_kurz),
             beschreibung = tx(R.string.x_herunterladen, item.title) + ". " + dl.hindernis, enabled = false, modifier = modifier) {}
-        item.id in dl.fragt -> AktionsKnopf(Icons.Filled.Download, tx(R.string.laedt), modifier = modifier,
+        item.id in dl.fragt -> AktionsKnopf(Icons.Outlined.FileDownload, tx(R.string.laedt), modifier = modifier,
             symbol = { DownloadRing(null, 26.dp) }) {}
         else -> {
             val fehler = d?.zustand == Heruntergeladen.FEHLER
-            AktionsKnopf(if (fehler) Icons.Filled.ErrorOutline else Icons.Filled.Download,
+            AktionsKnopf(if (fehler) Icons.Filled.ErrorOutline else Icons.Outlined.FileDownload,
                 if (fehler) tx(R.string.erneut) else tx(R.string.download_kurz),
                 // Für Bildschirmleser mit dem Titel: „Inception herunterladen".
                 beschreibung = if (fehler) tx(R.string.erneut_herunterladen) else tx(R.string.x_herunterladen, item.title),
-                farbe = if (fehler) Bobcine.bad else Bobcine.label,
+                farbe = Bobcine.bad.takeIf { fehler },
                 modifier = modifier) { erlaubnis(); dl.starten(listOf(item)) }
         }
     }
@@ -688,7 +691,7 @@ internal fun FolgeDownload(dl: DownloadSteuerung, folge: Item, onZuDenDownloads:
     }, modifier = Modifier.semantics { contentDescription = beschreibung }) {
         when {
             laeuft -> DownloadRing(d, 22.dp)
-            d?.fertig == true -> Icon(Icons.Filled.DownloadDone, null, tint = Bobcine.accent)
+            d?.fertig == true -> Icon(Icons.Filled.DownloadForOffline, null, tint = Bobcine.good)
             d?.zustand == Heruntergeladen.FEHLER -> Icon(Icons.Filled.ErrorOutline, null, tint = Bobcine.bad)
             else -> Icon(Icons.Outlined.FileDownload, null, tint = if (gesperrt) Bobcine.label3.copy(alpha = 0.4f) else Bobcine.label2)
         }
@@ -746,6 +749,8 @@ private fun QualitaetDialog(
     // Eine Datei — oder alle einer Staffel: dann gelten die Stufen, die jede hat.
     dateien: List<DownloadDatei>,
     vorbereiten: Boolean,
+    /** Was auf dem Gerät noch frei ist, in Bytes. */
+    frei: Long,
     onAbbrechen: () -> Unit,
     onLos: (DownloadStufe?, Boolean) -> Unit,
 ) {
@@ -760,9 +765,19 @@ private fun QualitaetDialog(
     var dringend by remember { mutableStateOf(true) }
     AlertDialog(
         onDismissRequest = onAbbrechen,
-        title = { Text(if (dateien.size > 1) txn(R.plurals.dl_n_folgen, dateien.size) else tx(R.string.dl_qualitaet)) },
+        title = { Text(tx(if (dateien.size > 1) R.string.staffel_herunterladen else R.string.dl_qualitaet)) },
         text = {
             Column(Modifier.verticalScrollable()) {
+                // Bei einer Staffel zuerst, worum es geht: wie viele Folgen, wie
+                // viel Platz sie brauchen und wie viel frei ist.
+                if (dateien.size > 1) {
+                    val braucht = gewaehlt?.let { groesse(it) } ?: 0L
+                    Text(listOfNotNull(Texte.n(TxN.FOLGEN_ANZAHL, dateien.size),
+                                       braucht.takeIf { it > 0 }?.let { tx(R.string.dl_etwa_x, Herunterladen.groesse(it)) }).joinToString(" · "),
+                         color = Bobcine.label)
+                    if (frei > 0) Text(tx(R.string.dl_frei_auf_dem_geraet, Herunterladen.groesse(frei)), color = Bobcine.label2, fontSize = 14.sp)
+                    Spacer(Modifier.height(10.dp))
+                }
                 // Ein älterer Server nennt keine Stufen: dann nur das Original.
                 if (stufen.isEmpty()) {
                     dateien.sumOf { it.groesse }.takeIf { it > 0 }?.let {
@@ -853,25 +868,33 @@ fun DownloadsScreen(model: BobcineViewModel, onBack: () -> Unit, onPlay: (Herunt
             }
         }
         if (da != null && da.isEmpty()) {
+            // Mittig auf der leeren Seite, wie auf dem iPhone.
             item(key = "leer") {
-                Column(Modifier.fillMaxWidth().padding(vertical = 40.dp, horizontal = 16.dp),
-                       horizontalAlignment = Alignment.CenterHorizontally) {
-                    Icon(Icons.Outlined.FileDownload, null, tint = Bobcine.label3, modifier = Modifier.size(44.dp))
+                Column(Modifier.fillParentMaxHeight(0.62f).fillMaxWidth().padding(horizontal = 24.dp),
+                       verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+                    Icon(Icons.Outlined.FileDownload, null, tint = Bobcine.label3, modifier = Modifier.size(52.dp))
                     Spacer(Modifier.height(14.dp))
-                    Text(tx(R.string.noch_nichts_heruntergeladen_auf_der), color = Bobcine.label2,
+                    Text(tx(R.string.dl_noch_nichts_geladen), fontSize = 20.sp, fontWeight = FontWeight.Bold,
+                         textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                    Spacer(Modifier.height(6.dp))
+                    Text(tx(R.string.dl_wo_steht_download), color = Bobcine.label2, fontSize = 15.sp,
                          textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                 }
             }
         }
-        items(da.orEmpty(), key = { it.itemId }) { d ->
-            DownloadZeile(d, ablage.bild(d), onPlay = { onPlay(d) }, onLoeschen = { loeschen = d }, onErneut = {
-                // Ein gescheiterter vorbereiteter Download fragt den Server neu;
-                // gibt es den Auftrag nicht mehr, wählt man auf der Titelseite neu.
-                scope.launch(Dispatchers.IO) {
-                    DownloadAblage.starten(context, d.copy(zustand = Heruntergeladen.WARTET, fehler = null))
-                }
-                Unit
-            }.takeIf { d.zustand == Heruntergeladen.FEHLER && model.me != null })
+        // Eine Serie ist eine Gruppe mit ihren Folgen der Reihe nach, ein Film eine Zeile.
+        Herunterladen.gruppen(da.orEmpty()).forEach { g ->
+            if (g.serie) item(key = "serie:" + g.titel) { SerienZeile(g, ablage.bild(g.eintraege.first())) }
+            items(g.eintraege, key = { it.itemId }) { d ->
+                DownloadZeile(d, ablage.bild(d).takeIf { !g.serie }, onPlay = { onPlay(d) }, onLoeschen = { loeschen = d }, onErneut = {
+                    // Ein gescheiterter vorbereiteter Download fragt den Server neu;
+                    // gibt es den Auftrag nicht mehr, wählt man auf der Titelseite neu.
+                    scope.launch(Dispatchers.IO) {
+                        DownloadAblage.starten(context, d.copy(zustand = Heruntergeladen.WARTET, fehler = null))
+                    }
+                    Unit
+                }.takeIf { d.zustand == Heruntergeladen.FEHLER && model.me != null })
+            }
         }
     }
     }
@@ -895,23 +918,48 @@ fun DownloadsScreen(model: BobcineViewModel, onBack: () -> Unit, onPlay: (Herunt
     }
 }
 
-/** Ein Download: Bild, Name, Stand — ein Tipp spielt ab, was fertig ist. */
+/** Über den Folgen einer Serie: Bild, Name, „3 Folgen". */
 @Composable
-private fun DownloadZeile(d: Heruntergeladen, bild: File, onPlay: () -> Unit, onLoeschen: () -> Unit, onErneut: (() -> Unit)?) {
+private fun SerienZeile(g: DownloadGruppe, bild: File) {
+    Row(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 2.dp).semantics(mergeDescendants = true) { heading() },
+        verticalAlignment = Alignment.CenterVertically) {
+        DownloadBild(bild)
+        Spacer(Modifier.width(14.dp))
+        Text(tx(R.string.titel_und_groesse, g.titel, Texte.n(TxN.FOLGEN_ANZAHL, g.eintraege.size)),
+             fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+@Composable
+private fun DownloadBild(bild: File) {
+    Box(Modifier.width(56.dp).height(84.dp).clip(RoundedCornerShape(8.dp)).background(Bobcine.fill), Alignment.Center) {
+        Icon(Icons.Filled.Movie, null, tint = Bobcine.label3)
+        AsyncImage(model = bild, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+    }
+}
+
+/**
+ * Ein Download: Bild, Name, Stand — ein Tipp spielt ab, was fertig ist. Ohne
+ * [bild] eine Folge unter ihrer Serie: eingerückt, „S1 F2 · Titel".
+ */
+@Composable
+private fun DownloadZeile(d: Heruntergeladen, bild: File?, onPlay: () -> Unit, onLoeschen: () -> Unit, onErneut: (() -> Unit)?) {
     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
             .then(if (d.fertig) Modifier.clickableRow(onPlay) else Modifier).padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.width(56.dp).height(84.dp).clip(RoundedCornerShape(8.dp)).background(Bobcine.fill), Alignment.Center) {
-            Icon(Icons.Filled.Movie, null, tint = Bobcine.label3)
-            AsyncImage(model = bild, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-        }
+        if (bild != null) DownloadBild(bild) else Spacer(Modifier.width(56.dp))
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
-            Text(d.titel, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            if (d.unterzeile.isNotEmpty()) {
-                Text(d.unterzeile, fontSize = 13.sp, color = Bobcine.label2, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            val folge = d.alsFolge
+            if (bild == null && folge != null) {
+                Text(folgenName(folge), fontSize = 15.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            } else {
+                Text(d.titel, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                if (d.unterzeile.isNotEmpty()) {
+                    Text(d.unterzeile, fontSize = 13.sp, color = Bobcine.label2, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                }
             }
-            val stufe = d.stufe.takeIf { it.isNotEmpty() && it != DownloadStufe.ORIGINAL }
+            val stufe = d.qualitaet
             Text(when (d.zustand) {
                 Heruntergeladen.FERTIG -> listOfNotNull(stufe, Herunterladen.groesse(d.groesse)).joinToString(" · ")
                 in DownloadStatus.LAUFEND -> d.fehler ?: listOfNotNull(stufe, DownloadStatus.text(d)).joinToString(" · ")
@@ -937,6 +985,13 @@ private fun DownloadZeile(d: Heruntergeladen, bild: File, onPlay: () -> Unit, on
     }
 }
 
+/** „S1 F2 · Lügen" — ein Special ohne eigene Nummer heisst „Special". */
+private fun folgenName(f: Heruntergeladen.Folge): String {
+    val kennung = if (f.staffel == 0 && f.folge >= Item.SPECIAL_OHNE_NUMMER_AB) Texte.t(Tx.SPECIAL)
+                  else Texte.t(Tx.STAFFEL_FOLGE_KURZ, f.staffel, f.folge)
+    return listOf(kennung, f.titel).filter { it.isNotBlank() }.distinct().joinToString(" · ")
+}
+
 // ---------------------------------------------------------------- Ohne Netz abspielen
 
 /**
@@ -953,7 +1008,7 @@ fun OfflineSpieler(model: BobcineViewModel, start: Heruntergeladen, onClose: () 
     val ablage = remember { DownloadAblage(context) }
     val datei = remember { ablage.datei(start) }
     val player = remember {
-        ExoPlayer.Builder(context).build().apply {
+        ExoPlayer.Builder(context).setSeekBackIncrementMs(SPRUNG_MS).setSeekForwardIncrementMs(SPRUNG_MS).build().apply {
             setMediaItem(MediaItem.fromUri(Uri.fromFile(datei)), (start.stelle * 1000).toLong())
             prepare()
             playWhenReady = true
@@ -972,6 +1027,8 @@ fun OfflineSpieler(model: BobcineViewModel, start: Heruntergeladen, onClose: () 
     Vollbild()
     BeimVerlassenAnhalten(player) { merken() }
     val imFenster = imBildImBild(aktiv = true)
+    var steuerung by remember { mutableStateOf(false) }
+    var spult by remember { mutableStateOf<Long?>(null) }
     Tasten(player)
     LaunchedEffect(Unit) {
         while (true) { delay(5000); merken() }
@@ -999,10 +1056,18 @@ fun OfflineSpieler(model: BobcineViewModel, start: Heruntergeladen, onClose: () 
                     setShowNextButton(false)
                     setShowPreviousButton(false)
                     controllerShowTimeoutMs = 2800
+                    setControllerVisibilityListener(PlayerView.ControllerVisibilityListener { steuerung = it == android.view.View.VISIBLE })
+                    ohneMedia3Zeit { spult = it }
+                    // Ohne den dunklen Balken, wie im Player mit Netz.
+                    findViewById<android.view.View>(androidx.media3.ui.R.id.exo_bottom_bar)?.background = null
+                    // Zu Beginn einmal die ganze Steuerung, wie im Player mit Netz.
+                    post { showController() }
                 }
             },
             update = { it.useController = !imFenster },
             modifier = Modifier.fillMaxSize())
+        // Rechts unten stehen hier Untertitel und Zahnrad von Media3, je 48 dp.
+        if (steuerung && !imFenster) SpielzeitZeile(player, spult, Modifier.align(Alignment.BottomCenter), rechts = 96.dp)
         if (!datei.exists()) {
             Text(tx(R.string.die_datei_ist_nicht_mehr), modifier = Modifier.align(Alignment.Center))
         }

@@ -56,6 +56,8 @@ data class VerwaltungsZustand(
 data class VerwaltungsBibliothek(
     val id: String,
     val name: String,
+    /** movie oder series. */
+    val art: String,
     val anzahl: Int,
     val zuletzt: Long?,
     val laeuft: Boolean,
@@ -74,6 +76,7 @@ data class VerwaltungsBibliothek(
         fun from(j: JsonValue?) = VerwaltungsBibliothek(
             id = j.requiredText("id"),
             name = j["name"].text ?: "",
+            art = j["kind"].text ?: "",
             anzahl = j["count"].int ?: 0,
             zuletzt = KleineVerwaltung.zeit(j["scannedAt"].text),
             laeuft = j["scanning"].bool ?: false,

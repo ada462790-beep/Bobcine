@@ -620,6 +620,8 @@ data class ItemDetail(
     // Die Beschreibung hat ein Dienst (DeepL, LibreTranslate) übersetzt —
     // darunter steht dann leise „maschinell übersetzt".
     val beschreibungMaschinell: Boolean = false,
+    // Seiten des Titels anderswo: IMDb, TMDB, Trakt.
+    val links: List<Quelle> = emptyList(),
 ) {
     /** Die Wertungen für die eigene Reihe unter dem Titel. */
     val wertungen: List<Titelseite.Wertung> get() = Titelseite.wertungen(item, bewertungNeutral)
@@ -658,6 +660,7 @@ data class ItemDetail(
             reiheTeil = ReiheTeil.from(j["reiheTeil"]),
             // Ältere Server nennen nur den Dienst (overviewMaschinell).
             beschreibungMaschinell = j["beschreibungMaschinell"].bool == true || j["overviewMaschinell"].text != null,
+            links = j["links"].list.map { Quelle.from(it) }.filter { it.sichereUrl != null && it.name.isNotBlank() },
         )
     }
 }
@@ -1592,6 +1595,8 @@ data class Wish(
     val originaltitel: String? = null,
     // Erfüllt: der Titel in der Mediathek, wenn dieses Profil ihn sieht.
     val itemId: String? = null,
+    // Der Tag, an dem gewünscht wurde (der Server nennt nur den Tag), in Millisekunden.
+    val erstellt: Long? = null,
 ) {
     /**
      * Was nach dem Wünschen gemeldet wird — wie im Browser (app.js,
@@ -1656,6 +1661,7 @@ data class Wish(
             poster = j["poster"].text?.takeIf { it.isNotBlank() },
             originaltitel = j["originaltitel"].text?.takeIf { it.isNotBlank() },
             itemId = j["itemId"].text?.takeIf { it.isNotBlank() },
+            erstellt = Zeitpunkt.ms(j["createdAt"].text),
         )
     }
 }

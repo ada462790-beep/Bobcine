@@ -19,7 +19,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Movie
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Tv
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material3.*
@@ -205,12 +204,12 @@ fun WuenscheScreen(model: BobcineViewModel, onBack: () -> Unit, onOpen: (String)
     LazyColumn(contentPadding = SeitenRand) {
         item(key = "kopf") {
             SeitenKopf(tx(R.string.wuensche), onBack)
+            Row(verticalAlignment = Alignment.CenterVertically) {
             OutlinedTextField(
                 value = eingabe,
                 onValueChange = { eingabe = it; hinweis = null; fehler = null; schonDa = null; fertig = emptySet() },
                 singleLine = true,
-                placeholder = { Text(tx(R.string.titel_wuenschen), color = Bobcine.label3) },
-                leadingIcon = { Icon(Icons.Filled.Search, null, tint = Bobcine.label3) },
+                placeholder = { Text(tx(R.string.titel_wuenschen), color = Bobcine.label3, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 trailingIcon = {
                     if (eingabe.isNotEmpty()) IconButton(onClick = { eingabe = ""; vorschlaege = emptyList() }) {
                         Icon(Icons.Filled.Close, tx(R.string.leeren), tint = Bobcine.label2)
@@ -225,8 +224,13 @@ fun WuenscheScreen(model: BobcineViewModel, onBack: () -> Unit, onOpen: (String)
                     focusedBorderColor = Bobcine.accent,
                     unfocusedBorderColor = Color.Transparent,
                 ),
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.weight(1f),
             )
+            // Wie im Browser und auf dem iPhone: ein Knopf, der sagt, was das Feld tut.
+            Spacer(Modifier.width(10.dp))
+            QuietButton(tx(R.string.wuenschen), enabled = eingabe.isNotBlank() && laeuft == null,
+                        modifier = Modifier.heightIn(min = 48.dp)) { wuenschen() }
+            }
             vorschlaege.forEach { v ->
                 val k = v.schluessel
                 VorschlagZeile(model, v, laeuft = laeuft == k, gewuenscht = k in fertig, enabled = laeuft == null) { wuenschen(v) }
@@ -319,9 +323,10 @@ fun WuenscheScreen(model: BobcineViewModel, onBack: () -> Unit, onOpen: (String)
             },
             text = {
                 Text(when {
-                    mehrere -> WunschGruppen.titelVon(erster) + "\n" + WunschGruppen.umfang(liste)
+                    mehrere -> tx(R.string.wunsch_loeschen_text, WunschGruppen.titelVon(erster) + " · " + WunschGruppen.umfang(liste))
                     austreten -> tx(R.string.wunsch_austreten_text, erster.name)
-                    else -> tx(R.string.wunsch_loeschen_text, erster.name)
+                    else -> tx(R.string.wunsch_loeschen_text, listOf(WunschGruppen.titelVon(erster), wunschKennung(erster))
+                        .filter { it.isNotEmpty() }.joinToString(" · "))
                 })
             },
             confirmButton = {
@@ -347,10 +352,10 @@ private val WunschVorschlag.schluessel: String get() = "$art:$tmdbId"
 
 @Composable
 private fun WunschTitel(titel: String, anzahl: Int) {
-    Row(Modifier.padding(top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(titel, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.semantics { heading() })
-        if (anzahl > 0) Text("  $anzahl", fontSize = 15.sp, color = Bobcine.label2)
-    }
+    // „Meine Wünsche · 3 Titel" — auf jedem Gerät so.
+    Text(if (anzahl > 0) tx(R.string.titel_und_groesse, titel, txn(R.plurals.n_titel, anzahl)) else titel,
+         fontSize = 18.sp, fontWeight = FontWeight.SemiBold,
+         modifier = Modifier.padding(vertical = 6.dp).semantics { heading() })
 }
 
 /** Ein gewünschter Titel: Poster, Name, was davon gewünscht ist, der Stand. */
@@ -362,7 +367,7 @@ internal fun WunschGruppenZeile(model: BobcineViewModel, g: WunschGruppe, mitNam
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
             Text(g.titel, fontSize = 16.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            wunschZeile(g).takeIf { it.isNotEmpty() }?.let {
+            wunschZeilen(g).forEach {
                 Text(it, color = Bobcine.label2, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
             if (mitNamen && g.namen.isNotEmpty()) {
@@ -376,9 +381,11 @@ internal fun WunschGruppenZeile(model: BobcineViewModel, g: WunschGruppe, mitNam
     }
 }
 
-/** „S1: 4–24 · 21 Folgen", „S2", „2021 · Film" */
-internal fun wunschZeile(g: WunschGruppe): String =
-    g.zeile(if (g.art == null) "" else tx(if (g.istSerie) R.string.wv_serie else R.string.wv_film))
+/** „2022 · Serie", darunter bei gewünschten Staffeln oder Folgen „S1: 1–3, 7 · 4 Folgen" — auf jedem Gerät so. */
+internal fun wunschZeilen(g: WunschGruppe): List<String> = listOf(
+    listOfNotNull(g.jahr?.toString(), if (g.istSerie) tx(R.string.wv_serie) else if (g.art != null) tx(R.string.wv_film) else null),
+    listOfNotNull(g.umfang.takeIf { it.isNotEmpty() }, g.folgen.takeIf { it > 1 }?.let { Texte.n(TxN.FOLGEN_ANZAHL, it) }),
+).map { it.joinToString(" · ") }.filter { it.isNotEmpty() }
 
 @Composable
 internal fun WunschPoster(model: BobcineViewModel, g: WunschGruppe, breite: androidx.compose.ui.unit.Dp) {
@@ -421,7 +428,7 @@ internal fun WunschBlatt(model: BobcineViewModel, g: WunschGruppe, laeuft: Boole
                         Text(g.titel, fontSize = 20.sp, fontWeight = FontWeight.Bold, lineHeight = 26.sp,
                              modifier = Modifier.semantics { heading() })
                         g.originaltitel?.takeIf { it != g.titel }?.let { Text(it, color = Bobcine.label2, fontSize = 13.sp) }
-                        wunschZeile(g).takeIf { it.isNotEmpty() }?.let { Text(it, color = Bobcine.label2, fontSize = 14.sp) }
+                        wunschZeilen(g).forEach { Text(it, color = Bobcine.label2, fontSize = 14.sp) }
                         Text(g.standText, color = Bobcine.label2, fontSize = 14.sp)
                     }
                 }
@@ -438,7 +445,8 @@ internal fun WunschBlatt(model: BobcineViewModel, g: WunschGruppe, laeuft: Boole
                 Row(Modifier.fillMaxWidth().heightIn(min = 52.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(einzelwunsch(w), fontSize = 15.sp)
-                        if (w.by.isNotBlank()) Text(w.vonText, color = Bobcine.label2, fontSize = 13.sp)
+                        val von = listOfNotNull(w.vonText.takeIf { w.by.isNotBlank() }, w.erstellt?.let { datum(it) }).joinToString(" · ")
+                        if (von.isNotEmpty()) Text(von, color = Bobcine.label2, fontSize = 13.sp)
                     }
                     WunschStandPille(w.state, w.stateLabel)
                     val art = w.wegArt
@@ -464,12 +472,14 @@ internal fun WunschBlatt(model: BobcineViewModel, g: WunschGruppe, laeuft: Boole
     }
 }
 
-/** „Staffel 1, Folge 4", „Staffel 2" oder der ganze Titel. */
-private fun einzelwunsch(w: Wish): String = when {
-    w.staffel > 0 && w.folge > 0 -> Texte.t(Tx.STAFFEL_N, w.staffel) + ", " + Texte.t(Tx.FOLGE_N, w.folge)
-    w.staffel > 0 -> Texte.t(Tx.STAFFEL_N, w.staffel)
-    else -> tx(R.string.der_ganze_titel)
+/** „S1 F4", „S2" — leer, wenn der ganze Titel gemeint ist. */
+private fun wunschKennung(w: Wish): String = when {
+    w.staffel > 0 && w.folge > 0 -> Texte.t(Tx.STAFFEL_FOLGE_KURZ, w.staffel, w.folge)
+    w.staffel > 0 -> "S${w.staffel}" // sprache: fest
+    else -> ""
 }
+
+private fun einzelwunsch(w: Wish): String = wunschKennung(w).ifEmpty { tx(R.string.ganzer_titel) }
 
 /** Ein Vorschlag: kleines Poster, Titel, darunter Jahr · Art · Originaltitel, rechts der Stand. */
 @Composable

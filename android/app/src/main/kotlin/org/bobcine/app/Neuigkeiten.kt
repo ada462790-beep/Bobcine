@@ -143,8 +143,9 @@ private fun NeuigkeitZeile(n: Neuigkeit, neu: Boolean, offen: Boolean, onClick: 
         Column(Modifier.weight(1f)) {
             Text(n.titel, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
                  fontWeight = if (neu) FontWeight.SemiBold else FontWeight.Normal)
-            Text(listOf(n.text, Zeitpunkt.kurz(n.at)).filter { it.isNotBlank() }.joinToString(" · "),
-                 color = Bobcine.label2, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            // Zwei Zeilen: In einer blieb vom Datum nichts übrig.
+            Text(listOf(n.text, Zeitpunkt.ms(n.at)?.let { datum(it) }.orEmpty()).filter { it.isNotBlank() }.joinToString(" · "),
+                 color = Bobcine.label2, fontSize = 13.sp, lineHeight = 18.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
         if (neu) {
             Box(Modifier.padding(horizontal = 8.dp).size(9.dp).clip(CircleShape)

@@ -251,8 +251,8 @@ fun SpurfeldAnsicht(abschnitte: List<Spurabschnitt>, onClose: () -> Unit) {
         ) {
             abschnitte.forEachIndexed { i, a ->
                 if (i > 0) Spacer(Modifier.height(16.dp))
-                Text(a.titel.uppercase(), color = Bobcine.label3, fontSize = 12.sp,
-                     fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp,
+                Text(a.titel, color = Bobcine.label2, fontSize = 13.sp,
+                     fontWeight = FontWeight.SemiBold,
                      modifier = Modifier.padding(start = 14.dp, bottom = 6.dp))
                 a.eintraege.forEach { e -> SpurZeile(e) }
             }
@@ -319,8 +319,8 @@ fun FolgenfeldAnsicht(
                 .clickableRow {}
                 .padding(vertical = 14.dp, horizontal = 10.dp),
         ) {
-            Text(tx(R.string.folgen), color = Bobcine.label3, fontSize = 12.sp,
-                 fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp,
+            Text(tx(R.string.pl_folgen), color = Bobcine.label2, fontSize = 13.sp,
+                 fontWeight = FontWeight.SemiBold,
                  modifier = Modifier.padding(start = 14.dp, bottom = 8.dp))
             if (staffeln.size > 1) {
                 LazyRow(

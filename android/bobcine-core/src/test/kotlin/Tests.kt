@@ -2908,6 +2908,20 @@ private fun herunterladenTests() {
     gleich("zu_viele_downloads", "Es laufen gerade zu viele Downloads. Versuch es später noch einmal.",
         Herunterladen.meldung(BobcineException.Server("x", 429, "zu_viele_downloads")))
 
+    // Alte Einträge kennen Staffel und Folge nur als Satz, neue als Zahlen.
+    fun folge(id: String, serie: String, unten: String, s: Int? = null, f: Int? = null, t: String = "") =
+        Heruntergeladen(id, "f", serie, unten, "x.mkv", 1, Heruntergeladen.FERTIG, staffel = s, folge = f, folgenTitel = t)
+    val alt = folge("a", "Dark", "Staffel 1, Folge 3 · Vergangenheit")
+    gleich("Download: alter Eintrag als Folge", Heruntergeladen.Folge(1, 3, "Vergangenheit"), alt.alsFolge)
+    gleich("Download: Film ist keine Folge", null, folge("m", "Film", "2010").alsFolge)
+    val neu = folge("b", "Dark", "S1 F2 · Lügen", 1, 2, "Lügen")
+    gleich("Download: Folge übersteht das Speichern", neu, Heruntergeladen.aus(neu.alsJson()))
+    val gruppen = Herunterladen.gruppen(listOf(alt, folge("m", "Film", "2010"), neu))
+    gleich("Downloads: eine Serie ist eine Gruppe", listOf("Dark", "Film"), gruppen.map { it.titel })
+    gleich("Downloads: Folgen der Reihe nach", listOf("b", "a"), gruppen[0].eintraege.map { it.itemId })
+    gleich("Download: Höhe der Originaldatei", "360p", neu.copy(stufe = "original", hoehe = 360).qualitaet)
+    gleich("Download: gewählte Stufe", "720p", neu.copy(stufe = "720p", hoehe = 1080).qualitaet)
+    gleich("Download: Qualität unbekannt", null, neu.qualitaet)
     val d = Heruntergeladen("it1", "f1", "Film", "2020", "Film.mkv", 1000, Heruntergeladen.FERTIG,
         geladen = 1000, stelle = 61.5, dauer = 5400.0, stelleOffen = true, kontoId = "a", serverId = "s")
     gleich("hin und zurück", d, Heruntergeladen.aus(d.alsJson()))

@@ -89,7 +89,26 @@ data class Heruntergeladen(
     val dringend: Boolean = false,
     /** Wie weit der Server mit dem Vorbereiten ist, in Prozent. */
     val vorbereitet: Int = 0,
+    /** Bei einer Folge: Staffel und Nummer, und wie die Folge heisst. Fehlt bei älteren Einträgen. */
+    val staffel: Int? = null,
+    val folge: Int? = null,
+    val folgenTitel: String = "",
+    /** Bildhöhe der Originaldatei in Pixeln; 0, wenn unbekannt. */
+    val hoehe: Int = 0,
 ) {
+    /** Eine Folge: [titel] ist dann die Serie. Ältere Einträge nennen sie nur als Satz („Staffel 1, Folge 3 · Titel"). */
+    val alsFolge: Folge? get() {
+        if (staffel != null && folge != null) return Folge(staffel, folge, folgenTitel)
+        val m = ALTE_FOLGE.find(unterzeile) ?: return null
+        return Folge(m.groupValues[1].toInt(), m.groupValues[2].toInt(), m.groupValues[3])
+    }
+
+    data class Folge(val staffel: Int, val folge: Int, val titel: String)
+
+    /** „720p" — die geladene Stufe, beim Original die Höhe der Datei; null, wenn unbekannt. */
+    val qualitaet: String? get() =
+        stufe.takeIf { it.isNotEmpty() && it != DownloadStufe.ORIGINAL } ?: hoehe.takeIf { it > 0 }?.let { "${it}p" }
+
     val fertig: Boolean get() = zustand == FERTIG
 
     /** Wie weit, in Prozent; 0, solange die Grösse unbekannt ist. */
@@ -100,9 +119,12 @@ data class Heruntergeladen(
         "dateiname" to dateiname, "groesse" to groesse, "zustand" to zustand, "geladen" to geladen,
         "fehler" to fehler, "stelle" to stelle, "dauer" to dauer, "stelleOffen" to stelleOffen,
         "kontoId" to kontoId, "serverId" to serverId, "auftragId" to auftragId, "stufe" to stufe,
-        "dringend" to dringend, "vorbereitet" to vorbereitet)
+        "dringend" to dringend, "vorbereitet" to vorbereitet,
+        "staffel" to staffel, "folge" to folge, "folgenTitel" to folgenTitel, "hoehe" to hoehe)
 
     companion object {
+        private val ALTE_FOLGE = Regex("""^\p{L}+ (\d+), \p{L}+ (\d+)(?: · (.*))?$""")
+
         const val FERTIG = "fertig"
         const val LAEDT = "laedt"
         const val FEHLER = "fehler"
@@ -132,12 +154,19 @@ data class Heruntergeladen(
                 stufe = j["stufe"].text ?: "",
                 dringend = j["dringend"].bool ?: false,
                 vorbereitet = j["vorbereitet"].int ?: 0,
+                staffel = j["staffel"].int,
+                folge = j["folge"].int,
+                folgenTitel = j["folgenTitel"].text ?: "",
+                hoehe = j["hoehe"].int ?: 0,
             )
         } catch (e: JsonException) {
             null
         }
     }
 }
+
+/** Was auf der Seite „Downloads" untereinander steht: ein Titel für sich, oder eine Serie mit ihren Folgen. */
+data class DownloadGruppe(val titel: String, val eintraege: List<Heruntergeladen>, val serie: Boolean)
 
 /** Kleine Rechnungen rund ums Herunterladen — ohne Android prüfbar. */
 object Herunterladen {
@@ -151,6 +180,16 @@ object Herunterladen {
         hinten?.toLongOrNull()?.let { if (it > 0) return it }
         return if (laenge > 0) laenge + schon else 0L
     }
+
+    /**
+     * Die Folgen einer Serie zusammen, in ihrer Reihenfolge — wie auf der
+     * Seite in Windows. Die Gruppen selbst bleiben, wie sie kommen.
+     */
+    fun gruppen(alle: List<Heruntergeladen>): List<DownloadGruppe> =
+        alle.groupBy { d -> if (d.alsFolge != null) "s:" + d.titel else "t:" + d.itemId }.map { (_, l) ->
+            DownloadGruppe(l.first().titel, l.sortedWith(compareBy({ it.alsFolge?.staffel ?: 0 }, { it.alsFolge?.folge ?: 0 })),
+                           l.first().alsFolge != null)
+        }
 
     /** „850 MB", „4,2 GB" — mit dem Dezimalzeichen der Sprache. */
     fun groesse(bytes: Long): String {

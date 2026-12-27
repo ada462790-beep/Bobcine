@@ -67,7 +67,7 @@ fun ReihenScreen(
     oben: androidx.compose.ui.unit.Dp = 16.dp,
     // Im Reiter „Filme": der Titel der Ansicht, gross wie „Filme" nebenan.
     titel: String? = null,
-    // Am Telefon quer rechts neben dem Titel: „Alle Filme | Filmreihen".
+    // Unter dem Titel, am Telefon quer rechts daneben: „Alle Filme | Filmreihen".
     ansicht: (@Composable () -> Unit)? = null,
     onOpen: (Reihe) -> Unit,
 ) {
@@ -98,6 +98,8 @@ fun ReihenScreen(
     ) {
         if (titel != null) {
             item(span = { GridItemSpan(maxLineSpan) }, key = "bobcine:titel") {
+                val flach = fensterHoehe() < FLACH_UNTER
+                Column {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(titel, fontSize = 28.sp, fontWeight = FontWeight.Bold,
@@ -105,7 +107,12 @@ fun ReihenScreen(
                         // Gleich unter dem Titel, wie „13 Titel" nebenan.
                         if (reihen.isNotEmpty()) Text(zeile, color = Bobcine.label2, fontSize = 14.sp)
                     }
-                    ansicht?.invoke()
+                    if (flach) ansicht?.invoke()
+                }
+                if (!flach && ansicht != null) {
+                    Spacer(Modifier.height(8.dp))
+                    ansicht()
+                }
                 }
             }
         }
@@ -335,7 +342,7 @@ fun ReiheScreen(
                     }
                     r.naechster?.let { n ->
                         if (r.backdrop != null) Spacer(Modifier.height(14.dp))
-                        PrimaryButton("▶  " + r.abspielText) { onPlay(n) }
+                        PrimaryButton(r.abspielText, spielt = true) { onPlay(n) }
                     }
                     r.overview?.takeIf { it.isNotBlank() }?.let {
                         Spacer(Modifier.height(10.dp))
@@ -593,7 +600,7 @@ fun ListeScreen(
                 Spacer(Modifier.height(2.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     if (l.items.isNotEmpty()) {
-                        PrimaryButton(tx(R.string.abspielen), enabled = !sucht) { abspielen() }
+                        PrimaryButton(tx(R.string.abspielen), enabled = !sucht, spielt = true) { abspielen() }
                     }
                     if (l.meine) QuietButton(tx(R.string.umbenennen)) { umbenennen = true }
                 }

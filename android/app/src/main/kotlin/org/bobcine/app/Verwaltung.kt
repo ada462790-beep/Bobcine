@@ -333,7 +333,7 @@ private fun Aufschliessen(art: String, onBack: () -> Unit, onCode: suspend (Stri
         }
     }
     LazyColumn(contentPadding = SeitenRand) {
-        item { SeitenKopf(tx(R.string.verwaltung), onBack, tx(R.string.verwaltung_aufschliessen)) }
+        item { SeitenKopf(tx(R.string.verwaltung_entsperren), onBack, tx(R.string.verwaltung_aufschliessen)) }
         item {
             Column(Modifier.widthIn(max = 420.dp).padding(top = 8.dp)) {
                 Field(when (art) {
@@ -345,7 +345,7 @@ private fun Aufschliessen(art: String, onBack: () -> Unit, onCode: suspend (Stri
                 fehler?.let { Text(it, color = Bobcine.bad, fontSize = 14.sp, modifier = Modifier.padding(top = 8.dp)) }
                 Spacer(Modifier.height(18.dp))
                 if (prueft) CircularProgressIndicator(color = Bobcine.label2)
-                else PrimaryButton(tx(R.string.oeffnen), code.isNotEmpty(), Modifier.fillMaxWidth().heightIn(min = 48.dp)) { los() }
+                else PrimaryButton(tx(R.string.entsperren), code.isNotEmpty(), Modifier.fillMaxWidth().heightIn(min = 48.dp)) { los() }
             }
         }
     }
@@ -368,46 +368,48 @@ private fun VerwaltungHaupt(v: VerwaltungsZentrale, onBack: () -> Unit, onProtok
             v.fehler?.let { Text(it, color = Bobcine.bad, fontSize = 14.sp, modifier = Modifier.padding(bottom = 12.dp)) }
         }
         item(key = "zustand") {
+            // Dieselben Zeilen in derselben Folge wie auf dem iPhone.
             Karte(tx(R.string.zustand)) {
                 val z = v.zustand
                 Wert(tx(R.string.server), if (z == null) tx(R.string.wird_geladen) else tx(R.string.server_laeuft),
                      farbe = if (z == null) Bobcine.label2 else Bobcine.good)
                 z?.version?.takeIf { it.isNotEmpty() }?.let { Wert(tx(R.string.fassung), it) }
                 z?.let {
+                    laufzeit(it.laufzeitMs)?.let { t -> Wert(tx(R.string.laeuft_seit), t) }
                     // Der Server rundet mit Absicht grob ab: nie, wer gerade was schaut.
-                    Wert(tx(R.string.laufende_wiedergaben),
-                         if (it.wiedergaben == 0) tx(R.string.keine) else tx(R.string.mindestens_x, it.wiedergaben))
+                    Wert(tx(R.string.laufende_wiedergaben), when (it.wiedergaben) {
+                        0 -> tx(R.string.keine)
+                        1 -> "1"
+                        else -> tx(R.string.mindestens_x, it.wiedergaben)
+                    })
                     if (it.freiMB > 0) Wert(tx(R.string.freier_platz), Herunterladen.groesse(it.freiMB * 1024 * 1024))
-                }
-                if (v.bibliotheken.isNotEmpty()) {
-                    Wert(tx(R.string.letzte_pruefung), KleineVerwaltung.letztePruefung(v.bibliotheken)?.let { wann(it) } ?: tx(R.string.noch_nie))
                 }
             }
         }
         if (v.darfAktualisieren) item(key = "update") { UpdateKarte(v) }
         item(key = "mediathek") {
             Karte(tx(R.string.mediathek)) {
-                v.bibliotheken.forEach { b ->
-                    Column(Modifier.padding(vertical = 6.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            // Dieselbe Schriftgrösse wie die Zeilen der anderen Karten (15 sp).
-                            Text(b.name, fontSize = 15.sp, modifier = Modifier.weight(1f))
-                            Text(when {
-                                b.laeuft && b.gesamt > 0 -> tx(R.string.x_von_x_2_zahlen, b.fertig, b.gesamt)
-                                b.laeuft -> tx(R.string.wird_geprueft)
-                                b.wartet -> tx(R.string.wartet_kurz)
-                                else -> txn(R.plurals.n_titel, b.anzahl)
-                            }, color = Bobcine.label2, fontSize = 15.sp)
-                        }
-                        if (b.laeuft) {
-                            Spacer(Modifier.height(6.dp))
-                            val anteil = b.anteil
-                            if (anteil != null) LinearProgressIndicator(progress = { anteil }, modifier = Modifier.fillMaxWidth(),
-                                                                        color = Bobcine.accent, trackColor = Bobcine.fill, gapSize = 0.dp, drawStopIndicator = {})
-                            else LinearProgressIndicator(modifier = Modifier.fillMaxWidth(), color = Bobcine.accent, trackColor = Bobcine.fill)
-                        }
-                        b.problem?.let { Text(it, color = Bobcine.bad, fontSize = 13.sp) }
+                // Filme und Serien zusammengezählt; wie viele Bibliotheken es
+                // sind, gehört an den Computer.
+                listOf("movie" to R.string.filme, "series" to R.string.serien).forEach { (art, name) ->
+                    v.bibliotheken.filter { it.art == art }.takeIf { it.isNotEmpty() }?.let { l ->
+                        Wert(tx(name), txn(R.plurals.n_titel, l.sumOf { it.anzahl }))
                     }
+                }
+                if (v.bibliotheken.isNotEmpty()) {
+                    Wert(tx(R.string.letzte_pruefung), KleineVerwaltung.letztePruefung(v.bibliotheken)?.let { datumZeit(it) } ?: tx(R.string.noch_nie))
+                }
+                if (arbeitet) {
+                    Spacer(Modifier.height(6.dp))
+                    val laufend = v.bibliotheken.filter { it.laeuft && it.gesamt > 0 }
+                    val gesamt = laufend.sumOf { it.gesamt }
+                    if (gesamt > 0) LinearProgressIndicator(progress = { (laufend.sumOf { it.fertig }.toFloat() / gesamt).coerceIn(0f, 1f) },
+                                                            modifier = Modifier.fillMaxWidth(), color = Bobcine.accent, trackColor = Bobcine.fill,
+                                                            gapSize = 0.dp, drawStopIndicator = {})
+                    else LinearProgressIndicator(modifier = Modifier.fillMaxWidth(), color = Bobcine.accent, trackColor = Bobcine.fill)
+                }
+                v.bibliotheken.forEach { b ->
+                    b.problem?.let { Text(b.name + ": " + it, color = Bobcine.bad, fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp)) }
                 }
                 Spacer(Modifier.height(8.dp))
                 QuietButton(if (arbeitet) tx(R.string.wird_geprueft) else tx(R.string.mediathek_pruefen),
@@ -433,6 +435,7 @@ private fun UpdateKarte(v: VerwaltungsZentrale) {
     Karte(tx(R.string.update)) {
         if (u == null) { Text(tx(R.string.wird_geladen), color = Bobcine.label2); return@Karte }
         Wert(tx(R.string.installiert), u.installiert)
+        Wert(tx(R.string.update_zuletzt_gesucht), u.geprueft?.let { datumZeit(it) } ?: tx(R.string.noch_nie))
         if (u.neuer && u.neueste != null) Wert(tx(R.string.neu_verfuegbar), u.neueste!!, farbe = Bobcine.good)
         when (val l = v.lauf) {
             is UpdateLauf.Unterwegs -> {
@@ -457,12 +460,8 @@ private fun UpdateKarte(v: VerwaltungsZentrale) {
                 v.lauf = UpdateLauf.Frage
             }
         } else {
-            // „Aktuell" nur, wenn der Server auch nachgesehen hat.
             // Der Grund des Servers ist ein technischer Satz: hier in Worten, die jeder versteht.
-            Text(if (u.fehler != null) tx(R.string.update_suche_gescheitert)
-                 else u.geprueft?.let { tx(R.string.aktuell) + " · " + tx(R.string.geprueft_x, wann(it)) }
-                     ?: tx(R.string.noch_nicht_nachgesehen),
-                 color = if (u.fehler != null) Bobcine.bad else Bobcine.label2, fontSize = 14.sp)
+            if (u.fehler != null) Text(tx(R.string.update_suche_gescheitert), color = Bobcine.bad, fontSize = 14.sp)
             Spacer(Modifier.height(8.dp))
             QuietButton(if (v.updateSucht) tx(R.string.sucht) else tx(R.string.nach_updates_suchen), enabled = !v.updateSucht,
                         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { scope.launch { v.nachUpdatesSehen() } }
@@ -484,7 +483,7 @@ private fun UpdateFragen(v: VerwaltungsZentrale) {
                 text = { Text(tx(if (trotzdem) R.string.es_laufen_wiedergaben_trotzdem else R.string.update_unterbricht)) },
                 confirmButton = {
                     TextButton(onClick = { scope.launch { v.aktualisieren(trotzdem) } }) {
-                        Text(tx(if (trotzdem) R.string.trotzdem else R.string.aktualisieren), color = Bobcine.accent)
+                        Text(tx(if (trotzdem) R.string.trotzdem else R.string.jetzt_aktualisieren), color = Bobcine.accent)
                     }
                 },
                 dismissButton = { TextButton(onClick = { v.lauf = null }) { Text(tx(R.string.abbrechen)) } },
@@ -504,7 +503,7 @@ private fun UpdateFragen(v: VerwaltungsZentrale) {
                 },
                 confirmButton = {
                     TextButton(onClick = { scope.launch { v.aktualisieren(l.trotzdem, code) } }, enabled = code.isNotEmpty()) {
-                        Text(tx(R.string.aktualisieren))
+                        Text(tx(R.string.jetzt_aktualisieren))
                     }
                 },
                 dismissButton = { TextButton(onClick = { v.lauf = null }) { Text(tx(R.string.abbrechen)) } },
@@ -580,7 +579,7 @@ private fun ProtokollSeite(v: VerwaltungsZentrale, onBack: () -> Unit) {
                     Text(z.text, fontSize = 14.sp)
                     // Die Stufe auch als Wort — die Farbe allein sagt nicht jedem etwas.
                     Text(listOfNotNull(when (z.stufe) { "error" -> tx(R.string.stufe_fehler); "warn" -> tx(R.string.stufe_warnung); else -> null },
-                                       z.at?.let { wann(it) }, z.bereich.takeIf { it.isNotEmpty() }).joinToString(" · "),
+                                       z.at?.let { datumZeit(it) }, z.bereich.takeIf { it.isNotEmpty() }).joinToString(" · "),
                          fontSize = 12.sp, color = if (z.stufe == "error" || z.stufe == "warn") farbe else Bobcine.label3)
                 }
             }
@@ -590,19 +589,36 @@ private fun ProtokollSeite(v: VerwaltungsZentrale, onBack: () -> Unit) {
 
 // ---------------------------------------------------------------- Wünsche der Familie
 
+/** „Offen · In Arbeit · Erledigt" — eine Gruppe steht unter dem, was als Nächstes zu tun ist. */
+private enum class WunschFilter(val titel: Int) {
+    OFFEN(R.string.wunsch_filter_offen), IN_ARBEIT(R.string.in_arbeit), ERLEDIGT(R.string.erledigt);
+
+    fun zeigt(g: WunschGruppe): Boolean = this == when {
+        g.wuensche.any { it.state == "open" } -> OFFEN
+        g.offen -> IN_ARBEIT
+        else -> ERLEDIGT
+    }
+}
+
 @Composable
 private fun FamilienWuensche(model: BobcineViewModel, v: VerwaltungsZentrale, onBack: () -> Unit) {
     var offen by rememberSaveable { mutableStateOf<String?>(null) }
-    var alle by rememberSaveable { mutableStateOf(false) }
+    var filter by rememberSaveable { mutableStateOf(WunschFilter.OFFEN) }
     var arbeitet by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { v.fehler = null; if (v.wuensche == null) v.wuenscheLaden() }
     val gruppen = remember(v.wuensche) { WunschGruppen.buendeln(v.wuensche.orEmpty()) }
-    val gezeigt = if (alle) gruppen else gruppen.filter { it.offen }
+    val gezeigt = gruppen.filter { filter.zeigt(it) }
 
     LazyColumn(contentPadding = SeitenRand) {
         item(key = "kopf") {
             SeitenKopf(tx(R.string.wuensche_der_familie), onBack)
-            Umschalter(tx(R.string.wunsch_filter_offen), tx(R.string.alle), alle, abstand = 0.dp) { alle = it }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.horizontalScrollable()) {
+                WunschFilter.entries.forEach { f ->
+                    FilterChip(selected = filter == f, onClick = { filter = f }, label = { Text(tx(f.titel)) },
+                               colors = FilterChipDefaults.filterChipColors(labelColor = Bobcine.label2,
+                                   selectedContainerColor = Bobcine.fill, selectedLabelColor = Bobcine.label))
+                }
+            }
             Spacer(Modifier.height(8.dp))
             v.fehler?.let { Text(it, color = Bobcine.bad, fontSize = 14.sp) }
         }
@@ -611,7 +627,7 @@ private fun FamilienWuensche(model: BobcineViewModel, v: VerwaltungsZentrale, on
                 Box(Modifier.fillMaxWidth().height(120.dp), Alignment.Center) { CircularProgressIndicator(color = Bobcine.label2) }
             }
             gezeigt.isEmpty() && v.wuensche != null -> item(key = "leer") {
-                Text(tx(if (alle) R.string.noch_keine_wuensche else R.string.keine_offenen_wuensche), color = Bobcine.label2,
+                Text(tx(if (filter == WunschFilter.OFFEN) R.string.keine_offenen_wuensche else R.string.keine_wuensche_hier), color = Bobcine.label2,
                      modifier = Modifier.padding(vertical = 24.dp))
             }
         }
@@ -622,20 +638,18 @@ private fun FamilienWuensche(model: BobcineViewModel, v: VerwaltungsZentrale, on
 
     gruppen.firstOrNull { it.schluessel == offen }?.let { g ->
         WunschBlatt(model, g, laeuft = arbeitet, fehler = v.fehler, onZu = { offen = null }) {
-            Text(tx(R.string.stand_aendern), fontSize = 13.sp, color = Bobcine.label2)
             Row(Modifier.horizontalScrollable().padding(bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf("open" to Tx.WUNSCH_OFFEN, "working" to Tx.WUNSCH_IN_ARBEIT, "done" to Tx.WUNSCH_ERFUELLT,
-                       "declined" to Tx.WUNSCH_ABGELEHNT).forEach { (stand, text) ->
-                    FilterChip(selected = g.stand == stand, enabled = !arbeitet, onClick = {
+                // Dieselben drei Schritte wie im Browser, am Mac und auf dem iPhone.
+                listOf("working" to R.string.in_arbeit, "done" to R.string.erfuellt,
+                       "declined" to R.string.ablehnen).forEach { (stand, text) ->
+                    QuietButton(tx(text), enabled = !arbeitet && g.stand != stand, modifier = Modifier.heightIn(min = 44.dp)) {
                         // Läuft zu Ende, auch wenn man die Seite verlässt — sonst
                         // stünde eine Staffel halb auf „in Arbeit".
                         if (g.stand != stand) model.nebenbei {
                             arbeitet = true
                             try { v.standSetzen(g, stand) } finally { arbeitet = false }
                         }
-                    }, label = { Text(Texte.t(text)) },
-                       colors = FilterChipDefaults.filterChipColors(labelColor = Bobcine.label2,
-                           selectedContainerColor = wunschFarben(stand).first, selectedLabelColor = Bobcine.label))
+                    }
                 }
             }
         }
@@ -673,7 +687,12 @@ private fun Weiter(titel: String, wert: String, onClick: () -> Unit) {
     }
 }
 
-/** „26.12.26, 14:05" — kurz, in der Sprache der Oberfläche. */
-private fun wann(ms: Long): String =
-    DateTimeFormatter.ofLocalizedDateTime(FormatStyle.SHORT).withLocale(Texte.locale)
-        .format(Instant.ofEpochMilli(ms).atZone(ZoneId.systemDefault()))
+/** „14 Min.", „5 Std. 12 Min.", „3 Tg. 5 Std." — die zwei grössten Einheiten genügen. Unter einer Minute nichts. */
+private fun laufzeit(ms: Long): String? {
+    val std = ms / 3_600_000
+    return when {
+        ms < 60_000 -> null
+        std >= 24 -> tx(R.string.x_tage_x_std, (std / 24).toInt(), (std % 24).toInt())
+        else -> Item.duration(ms)
+    }
+}

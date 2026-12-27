@@ -87,6 +87,7 @@ internal fun IchScreen(
     model: BobcineViewModel,
     liste: LazyListState,
     onOpen: (Item) -> Unit,
+    onPlay: (Abspielen) -> Unit,
     onNeuigkeiten: () -> Unit,
     onDownloads: () -> Unit,
     onAlle: (MeineListe) -> Unit,
@@ -203,9 +204,11 @@ internal fun IchScreen(
                     // Kleine Karten: am Telefon gut drei nebeneinander, am Tablet
                     // etwas grösser — dort wirkten 108 dp wie Briefmarken.
                     val tablet = androidx.compose.ui.platform.LocalConfiguration.current.smallestScreenWidthDp >= 600
-                    // In „Weiterschauen" steht Angefangenes — „Neu" gehört dort nicht hin.
-                    Reihenzeile(model, l.titel, if (l == MeineListe.WEITER) ohneNeu(titel) else titel, onOpen,
-                                breite = if (tablet) mitSchrift(132.dp) else minOf(mitSchrift(108.dp), reihenBreite()), onAlle = { onAlle(l) })
+                    // „Weiterschauen" etwas breiter: „S1 F2 · Weiter bei 0:12" soll ganz dastehen.
+                    val weiter = l == MeineListe.WEITER
+                    Reihenzeile(model, l.titel, ohneNeu(titel), onOpen,
+                                breite = if (tablet) mitSchrift(132.dp) else if (weiter) reihenBreite() else minOf(mitSchrift(108.dp), reihenBreite()),
+                                onPlay = onPlay.takeIf { weiter }, onAlle = { onAlle(l) })
                 }
             } else if (l == MeineListe.MERKLISTE && daten != null) {
                 // Leere Reihen fehlen — nur die Merkliste sagt, wie man sie füllt.
@@ -236,8 +239,10 @@ internal fun IchScreen(
             // Über welche Adresse die App gerade spricht — von aussen mit
             // dem Zusatz „Unterwegs".
             val ueberAussen by model.ueberAussen.collectAsStateWithLifecycle()
-            val weg = model.aktiveAdresseKurz?.let { if (ueberAussen == true) tx(R.string.unterwegs_x, it) else it }
-            IchZeile(Icons.Filled.Dns, tx(R.string.server_wechseln),
+            // Die Adresse nur, wenn sie etwas anderes sagt als der Name („10.0.0.5 · 10.0.0.5:8097").
+            val adresse = model.aktiveAdresseKurz?.takeIf { it != aktiv?.name && it.substringBeforeLast(':') != aktiv?.name }
+            val weg = if (ueberAussen == true) model.aktiveAdresseKurz?.let { tx(R.string.unterwegs_x, it) } else adresse
+            IchZeile(Icons.Filled.Dns, tx(R.string.server),
                      aktiv?.let { listOfNotNull(it.name, weg).joinToString(" · ") } ?: "", onClick = { model.serverWahl() })
         }
     }
@@ -276,7 +281,13 @@ private fun IchZeile(symbol: ImageVector, titel: String, zeile: String, marke: I
  */
 @Composable
 internal fun MeineTitelScreen(model: BobcineViewModel, art: MeineListe, onBack: () -> Unit,
-                              onOpen: (Item) -> Unit, onFilme: () -> Unit) {
+                              onOpen: (Item) -> Unit, onPlay: (Abspielen) -> Unit, onFilme: () -> Unit) {
+    // Auf der Merkliste lässt sich zum Gesehenen umschalten — wie im Browser und auf dem iPhone.
+    val mitGesehen = art == MeineListe.MERKLISTE
+    var gesehen by rememberSaveable(art) { mutableStateOf(false) }
+    val seite = art
+    @Suppress("NAME_SHADOWING")
+    val art = if (mitGesehen && gesehen) MeineListe.GESEHEN else art
     var alle by remember(art) { mutableStateOf<List<Item>?>(null) }
     var fehler by remember(art) { mutableStateOf<String?>(null) }
     var versuch by remember(art) { mutableStateOf(0) }
@@ -299,11 +310,12 @@ internal fun MeineTitelScreen(model: BobcineViewModel, art: MeineListe, onBack: 
     ) {
         item(key = "bobcine:kopf", span = { GridItemSpan(maxLineSpan) }) {
             Column {
-                SeitenKopf(art.titel, onBack, when (art) {
-                    MeineListe.GESEHEN -> tx(R.string.fertig_geschaut_zuletzt_beendetes_zuerst)
+                SeitenKopf(seite.titel, onBack, when (art) {
+                    MeineListe.GESEHEN -> if (mitGesehen) tx(R.string.nur_du_siehst_diese_liste) else tx(R.string.fertig_geschaut_zuletzt_beendetes_zuerst)
                     MeineListe.FAVORITEN -> tx(R.string.nur_du_siehst_deine_favoriten)
                     else -> tx(R.string.nur_du_siehst_diese_liste)
                 })
+                if (mitGesehen) Umschalter(tx(R.string.merkliste), tx(R.string.gesehen), gesehen, abstand = 0.dp) { gesehen = it }
                 if (getrennt) Umschalter(tx(R.string.filme), tx(R.string.serien), serien, abstand = 0.dp) { serien = it }
             }
         }
@@ -324,7 +336,9 @@ internal fun MeineTitelScreen(model: BobcineViewModel, art: MeineListe, onBack: 
                 }
             }
         }
-        items(gezeigt, key = { it.id }) { item -> PosterCard(model, item, onOpen) }
+        items(ohneNeu(gezeigt), key = { it.id }) { item ->
+            PosterCard(model, item, onOpen, onPlay = onPlay.takeIf { art == MeineListe.WEITER })
+        }
     }
     }
     // Ein Fehler ist keine leere Liste: „Noch nichts gemerkt" wäre hier gelogen.

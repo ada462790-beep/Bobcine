@@ -22,13 +22,14 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.Bookmark
+import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.filled.PlaylistAdd
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.DownloadDone
+import androidx.compose.material.icons.filled.DownloadForOffline
 import androidx.compose.material.icons.filled.FileDownloadOff
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Star
@@ -94,15 +95,14 @@ fun DetailScreen(
     startFolge: String? = null,
 ) {
     var zurListe by remember(itemId) { mutableStateOf(false) }
-    // Ob dieses Gerät die Datei direkt abspielt — für die Technik-Zeile.
-    // Null, solange der Plan nicht da ist; dann fehlt nur dieses Abzeichen.
-    var direkt by remember(itemId) { mutableStateOf<Boolean?>(null) }
     var detail by remember(itemId) { mutableStateOf<ItemDetail?>(null) }
     // Die Staffeln in der Reihenfolge zum Schauen (Specials ans Ende) und
     // die Folgen der gewählten — die erste Staffel gleich mit, damit die
     // Seite nicht mit einer leeren Liste aufgeht.
     var staffel by remember(itemId) { mutableStateOf<String?>(null) }
     var episodes by remember(itemId) { mutableStateOf<List<Item>?>(null) }
+    // Bei einer Serie die Folge, an der man ist — der Hauptknopf nennt sie.
+    var weiter by remember(itemId) { mutableStateOf<Item?>(null) }
     var loading by remember(itemId) { mutableStateOf(true) }
     var sucht by remember(itemId) { mutableStateOf(false) }
     var hinweis by remember(itemId) { mutableStateOf<String?>(null) }
@@ -114,24 +114,17 @@ fun DetailScreen(
         detail = model.fetch { it.item(itemId) }
         loading = false
         val d = detail ?: return@LaunchedEffect
+        if (d.item.kind == "series") weiter = withContext(Dispatchers.IO) { oderNull { model.client.weiterInSerie(itemId) } }
         if (staffel == null && d.seasons.isNotEmpty()) {
             // Welche Staffel offen ist — wie im Browser: die zuletzt gewählte
             // (von einer Folge aus geöffnet, eine Staffel gedrückt, zurück aus
             // dem Player), sonst die der nächsten Folge, sonst die erste.
             // Nicht immer Staffel 1, wenn man längst in Staffel 4 ist.
             val gemerkt = model.client.gemerkteStaffel(itemId) ?: startStaffel
-            val weiter = if (d.item.kind == "series" && gemerkt == null)
-                withContext(Dispatchers.IO) { oderNull { model.client.weiterInSerie(itemId) } } else null
             // Eine fehlende Staffel (zuletzt gewählt) bleibt gewählt — wie im Browser.
             if (staffel == null && StaffelLuecken.istFehlend(gemerkt) && StaffelLuecken.fehltZu(d, gemerkt) != null)
                 staffel = gemerkt
             if (staffel == null) staffel = AmStueck.startStaffel(d.seasons, weiter?.parentId, gemerkt)?.id
-        }
-        val datei = d.playable
-        if (datei != null && direkt == null) {
-            direkt = withContext(Dispatchers.IO) {
-                oderNull { model.client.istDirekt(datei, model.client.plan(datei.id)) }
-            }
         }
     }
     LaunchedEffect(staffel, reload) {
@@ -287,7 +280,9 @@ fun DetailScreen(
     // Das Kopfbild reicht bis unter die Statusleiste; seitlich (quer: Navigation
     // und Kamera-Aussparung) und unten hält die Liste Abstand, damit die
     // letzte Folge nicht hinter der Gestenleiste liegt.
-    val seitlich = WindowInsets.systemBars.union(WindowInsets.displayCutout)
+    val seitlich = WindowInsets.systemBars.union(WindowInsets.displayCutout).let {
+        if (LocalNebenLeiste.current) it.only(WindowInsetsSides.Vertical + WindowInsetsSides.End) else it
+    }
     val raender = seitlich.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom).asPaddingValues()
     LazyColumn(state = liste, contentPadding = raender) {
         item {
@@ -330,7 +325,7 @@ fun DetailScreen(
 
         item {
             // Auf dem Tablet nicht über die ganze Breite: Zeilen von 1200 dp liest niemand gern.
-            Column(Modifier.widthIn(max = 900.dp).padding(16.dp)) {
+            Column(Modifier.widthIn(max = 1100.dp).padding(16.dp)) {
                 // Eine Folge sagt, zu welcher Serie sie gehört — ein Tipp darauf
                 // führt zur Serie mit allen Staffeln.
                 if (item.kind == "episode") {
@@ -346,7 +341,9 @@ fun DetailScreen(
                         Text(it, color = Bobcine.label2, fontSize = 13.sp)
                     }
                 }
-                Text(item.title, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+                val gross = if (istTablet()) 38.sp else 26.sp
+                Text(item.title, fontSize = gross, lineHeight = gross * 1.2f, fontWeight = FontWeight.Bold,
+                     modifier = Modifier.semantics { heading() })
                 item.originalTitle?.takeIf { it != item.title && it.isNotBlank() }?.let {
                     Text(it, color = Bobcine.label2, fontSize = 14.sp)
                 }
@@ -358,7 +355,7 @@ fun DetailScreen(
                     WertungenZeile(wertungen)
                 }
                 Spacer(Modifier.height(8.dp))
-                Text(Titelseite.eckdaten(item), color = Bobcine.label2, fontSize = 14.sp)
+                Text(Titelseite.eckdaten(item, mitAlter = false), color = Bobcine.label2, fontSize = 14.sp)
                 // „Teil 2 von 5 · Reihe" bei einem Film aus einer Filmreihe —
                 // der Name führt zur Reihe.
                 d.reiheTeil?.let { teil ->
@@ -368,8 +365,9 @@ fun DetailScreen(
                          modifier = Modifier.padding(top = 2.dp)
                              .then(if (reihe != null) Modifier.clickableRow { onReihe(reihe.id) } else Modifier))
                 }
-                // Auflösung, HDR, Ton, Sprachen, Untertitel, direkt oder umgewandelt.
-                val technik = Technik.abzeichen(item, d.playable, direkt, d.files)
+                // Freigabe, Auflösung, HDR, Ton, Sprachen, Untertitel — ausgeschrieben
+                // wie im Browser und auf dem iPhone.
+                val technik = Technik.abzeichen(item, d.playable, null, d.files, ausgeschrieben = true)
                 if (technik.isNotEmpty()) {
                     Spacer(Modifier.height(12.dp))
                     TechnikZeile(technik)
@@ -391,7 +389,7 @@ fun DetailScreen(
                     val mehr = Fassungen.hinweis(fassungen)?.let { " · $it" } ?: ""
                     Row(breit.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp),
                         verticalAlignment = Alignment.CenterVertically) {
-                        PrimaryButton("▶  " + Titelseite.abspielText(item) + mehr, modifier = Modifier.weight(1f)) {
+                        PrimaryButton(Titelseite.abspielText(item) + mehr, modifier = Modifier.weight(1f), spielt = true) {
                             onPlay(Abspielen(item))
                         }
                         if (Titelseite.hatStand(item)) {
@@ -400,8 +398,8 @@ fun DetailScreen(
                     }
                 }
                 if (item.kind == "series" && staffeln.isNotEmpty()) {
-                    PrimaryButton("▶  " + Titelseite.serienText(item, episodes ?: emptyList()),
-                                  enabled = !sucht, modifier = breit.fillMaxWidth()) { serieAbspielen() }
+                    PrimaryButton(serienKnopf(item, weiter, episodes ?: emptyList()),
+                                  enabled = !sucht, modifier = breit.fillMaxWidth(), spielt = true) { serieAbspielen() }
                 }
                 Spacer(Modifier.height(10.dp))
                 // Gleich breite Ziele über die ganze Breite (auf dem Tablet
@@ -411,7 +409,7 @@ fun DetailScreen(
                     val zelle = Modifier.weight(1f)
                     // Das Wort sagt, was ein Tipp tut — und danach, dass es getan ist
                     // („Merken" → „Gemerkt"), wie im Browser und auf dem iPhone.
-                    AktionsKnopf(if (item.onList) Icons.Filled.Check else Icons.Filled.Add,
+                    AktionsKnopf(if (item.onList) Icons.Filled.Bookmark else Icons.Outlined.BookmarkBorder,
                                  tx(if (item.onList) R.string.gemerkt_kurz else R.string.merken_kurz),
                                  beschreibung = if (item.onList) tx(R.string.aus_der_merkliste) else tx(R.string.merken),
                                  aktiv = item.onList, modifier = zelle) {
@@ -428,7 +426,7 @@ fun DetailScreen(
                                      tx(R.string.favorit),
                                      beschreibung = if (item.favorite) tx(R.string.favorit) else tx(R.string.zu_favoriten),
                                      aktiv = item.favorite,
-                                     farbe = if (item.favorite) Color(0xFFFF453A) else Bobcine.label,
+                                     farbe = Color(0xFFFF453A).takeIf { item.favorite },
                                      modifier = zelle) {
                             model.send(onDone = { reload++ }) {
                                 if (item.favorite) it.removeFavorite(item.id)
@@ -438,7 +436,7 @@ fun DetailScreen(
                     }
                     // Bei einer Serie heisst das: alle Folgen (der Server
                     // markiert sie); die Staffel geht weiter unten einzeln.
-                    AktionsKnopf(if (item.finished) Icons.Filled.CheckCircle else Icons.Outlined.CheckCircleOutlined,
+                    AktionsKnopf(Icons.Filled.Check,
                                  tx(R.string.gesehen),
                                  beschreibung = when {
                                      item.finished && item.kind == "series" -> tx(R.string.serie_nicht_mehr_als_gesehen)
@@ -477,34 +475,6 @@ fun DetailScreen(
                              modifier = Modifier.padding(top = 4.dp))
                     }
                 }
-
-                Spacer(Modifier.height(22.dp))
-                // Wie jede Überschrift auf dieser Seite: 18 sp, halbfett.
-                Text(tx(R.string.deine_bewertung), fontSize = 18.sp, fontWeight = FontWeight.SemiBold,
-                     modifier = Modifier.padding(bottom = 2.dp).semantics { heading() })
-                // Von 1 bis 10 wie bei IMDb: zehn schmale Sterne, darunter „8/10".
-                // 4 dp nach links: Der erste Stern steht dann an der Kante des
-                // Texts darüber, nicht um den Rand seines Knopfs eingerückt.
-                Row(Modifier.offset(x = (-4).dp), verticalAlignment = Alignment.CenterVertically) {
-                    (1..10).forEach { n ->
-                        IconButton(onClick = { bewerten(n) }, modifier = Modifier.size(32.dp)) {
-                            Icon(
-                                if (item.myRating >= n) Icons.Filled.Star
-                                else Icons.Outlined.StarBorder,
-                                tx(R.string.x_von_10, n),
-                                tint = if (item.myRating >= n) Bobcine.star else Bobcine.label3,
-                                modifier = Modifier.size(24.dp))
-                        }
-                    }
-                }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (item.myRating > 0) {
-                        Text("★ " + tx(R.string.x_zehntel, item.myRating), color = Bobcine.label2, fontSize = 15.sp)
-                        Spacer(Modifier.width(6.dp))
-                        TextButton(onClick = { bewerten(0) }) { Text(tx(R.string.loeschen), color = Bobcine.label2) }
-                    }
-                }
-                Text(tx(R.string.nur_fuer_dich_sichtbar), color = Bobcine.label3, fontSize = 12.sp)
             }
         }
 
@@ -567,9 +537,7 @@ fun DetailScreen(
                 val alleGesehen = folgen.all { it.finished }
                 item {
                     Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 4.dp)) {
-                        // 8 dp nach links: Die Symbole stehen dann an der Kante des
-                        // Texts, nicht um den Rand ihres Knopfs eingerückt.
-                        FlowRow(Modifier.offset(x = (-8).dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             StaffelKnopf(if (alleGesehen) Icons.Filled.CheckCircle else Icons.Outlined.CheckCircleOutlined,
                                 if (alleGesehen) tx(R.string.staffel_nicht_mehr_als_gesehen) else tx(R.string.staffel_als_gesehen_markieren)) {
                                 model.send(onDone = { reload++ }) {
@@ -580,8 +548,8 @@ fun DetailScreen(
                             val fehlt = folgen.count { f -> dl.stand(f.id).let { it == null || it.zustand == Heruntergeladen.FEHLER } }
                             val erlaubnis = benachrichtigungErlauben()
                             StaffelKnopf(if (dl.hindernis != null) Icons.Filled.FileDownloadOff
-                                         else if (fehlt == 0) Icons.Filled.DownloadDone else Icons.Outlined.FileDownload,
-                                if (fehlt == 0) tx(R.string.staffel_auf_dem_geraet) else tx(R.string.staffel_herunterladen),
+                                         else if (fehlt == 0) Icons.Filled.DownloadForOffline else Icons.Outlined.FileDownload,
+                                if (fehlt == 0) tx(R.string.staffel_geladen) else tx(R.string.staffel_herunterladen),
                                 enabled = dl.hindernis == null || fehlt == 0,
                                 laeuft = dl.fragt.isNotEmpty()) {
                                 if (fehlt == 0) onDownloads() else { erlaubnis(); dl.starten(folgen) }
@@ -685,6 +653,99 @@ fun DetailScreen(
             }
         }
 
+        // Die Reihenfolge ist auf jedem Gerät dieselbe: Beschreibung (bei einer
+        // Serie die Folgen), Besetzung, Bewertung, technische Angaben, Links,
+        // Ähnliche.
+        item {
+            Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 22.dp)) {
+                // Wie jede Überschrift auf dieser Seite: 18 sp, halbfett.
+                Text(tx(R.string.deine_bewertung), fontSize = 18.sp, fontWeight = FontWeight.SemiBold,
+                     modifier = Modifier.padding(bottom = 2.dp).semantics { heading() })
+                // Von 1 bis 10 wie bei IMDb: zehn schmale Sterne, darunter „8/10".
+                // 4 dp nach links: Der erste Stern steht dann an der Kante des
+                // Texts darüber, nicht um den Rand seines Knopfs eingerückt.
+                Row(Modifier.offset(x = (-4).dp), verticalAlignment = Alignment.CenterVertically) {
+                    (1..10).forEach { n ->
+                        IconButton(onClick = { bewerten(n) }, modifier = Modifier.size(32.dp)) {
+                            Icon(
+                                if (item.myRating >= n) Icons.Filled.Star
+                                else Icons.Outlined.StarBorder,
+                                tx(R.string.x_von_10, n),
+                                tint = if (item.myRating >= n) Bobcine.star else Bobcine.label3,
+                                modifier = Modifier.size(24.dp))
+                        }
+                    }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (item.myRating > 0) {
+                        Text("★ " + tx(R.string.x_zehntel, item.myRating), color = Bobcine.label2, fontSize = 15.sp)
+                        Spacer(Modifier.width(6.dp))
+                        TextButton(onClick = { bewerten(0) }) { Text(tx(R.string.loeschen), color = Bobcine.label2) }
+                    }
+                }
+                Text(tx(R.string.nur_fuer_dich_sichtbar), color = Bobcine.label3, fontSize = 12.sp)
+            }
+        }
+
+        if (d.sharedRatings.isNotEmpty()) {
+            item {
+                Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 22.dp)) {
+                    Text(tx(R.string.im_haushalt), fontSize = 18.sp, fontWeight = FontWeight.SemiBold,
+                         modifier = Modifier.semantics { heading() })
+                    Spacer(Modifier.height(6.dp))
+                    d.sharedRatings.forEach { r ->
+                        Row(verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.padding(vertical = 4.dp)) {
+                            Avatar(r.name.take(1), r.avatar, 24.dp)
+                            Spacer(Modifier.width(8.dp))
+                            Text(r.name, Modifier.weight(1f))
+                            Text("★ " + tx(R.string.x_zehntel, r.rating), color = Bobcine.star)
+                        }
+                    }
+                }
+            }
+        }
+
+        // Die Dateien: Name, Auflösung, Codec, HDR, Grösse — wie im Browser.
+        if (d.files.isNotEmpty()) {
+            item {
+                Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 22.dp)) {
+                    Text(tx(R.string.technische_angaben), fontSize = 18.sp, fontWeight = FontWeight.SemiBold,
+                         modifier = Modifier.semantics { heading() })
+                    Spacer(Modifier.height(6.dp))
+                    d.files.forEach { f ->
+                        Column(Modifier.padding(vertical = 4.dp)) {
+                            Text(f.fileName, fontSize = 13.sp, color = Bobcine.label2, maxLines = 1,
+                                 overflow = TextOverflow.Ellipsis,
+                                 fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace)
+                            Text(Titelseite.dateiZeile(f), fontSize = 12.sp,
+                                 color = if (f.missing) Bobcine.bad else Bobcine.label3)
+                        }
+                    }
+                }
+            }
+        }
+
+        // Der Titel anderswo — dieselben Links wie im Browser.
+        if (d.links.isNotEmpty()) {
+            item {
+                val ctx = LocalContext.current
+                Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 14.dp)) {
+                    Text(tx(R.string.links), fontSize = 18.sp, fontWeight = FontWeight.SemiBold,
+                         modifier = Modifier.semantics { heading() })
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+                        d.links.forEach { l ->
+                            Box(Modifier.heightIn(min = 48.dp).clickableRow {
+                                runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(l.sichereUrl))) }
+                            }, Alignment.CenterStart) {
+                                Text(if (l.name == "TheMovieDb") "TMDB" else l.name, color = Bobcine.accent, fontSize = 15.sp) // sprache: fest
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
         // Die Filmreihe: der Name führt zur ganzen Reihe; der Film, auf
         // dessen Seite man ist, steht hervorgehoben darin.
         d.collection?.let { reihe ->
@@ -718,45 +779,6 @@ fun DetailScreen(
             }
         }
 
-        if (d.sharedRatings.isNotEmpty()) {
-            item {
-                Column(Modifier.padding(16.dp)) {
-                    Text(tx(R.string.im_haushalt), fontSize = 18.sp, fontWeight = FontWeight.SemiBold,
-                         modifier = Modifier.semantics { heading() })
-                    Spacer(Modifier.height(6.dp))
-                    d.sharedRatings.forEach { r ->
-                        Row(verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.padding(vertical = 4.dp)) {
-                            Avatar(r.name.take(1), r.avatar, 24.dp)
-                            Spacer(Modifier.width(8.dp))
-                            Text(r.name, Modifier.weight(1f))
-                            Text("★ " + tx(R.string.x_zehntel, r.rating), color = Bobcine.star)
-                        }
-                    }
-                }
-            }
-        }
-
-        // Die Dateien: Name, Auflösung, Codec, HDR, Grösse — wie im Browser.
-        if (d.files.isNotEmpty()) {
-            item {
-                Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-                    Text(tx(R.string.dateien), fontSize = 18.sp, fontWeight = FontWeight.SemiBold,
-                         modifier = Modifier.semantics { heading() })
-                    Spacer(Modifier.height(6.dp))
-                    d.files.forEach { f ->
-                        Column(Modifier.padding(vertical = 4.dp)) {
-                            Text(f.fileName, fontSize = 13.sp, color = Bobcine.label2, maxLines = 1,
-                                 overflow = TextOverflow.Ellipsis,
-                                 fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace)
-                            Text(Titelseite.dateiZeile(f), fontSize = 12.sp,
-                                 color = if (f.missing) Bobcine.bad else Bobcine.label3)
-                        }
-                    }
-                }
-            }
-        }
-
         item { Spacer(Modifier.height(32.dp)) }
     }
     // Ist das Kopfbild hinausgescrollt, liefen Titel und Knöpfe unter Uhr
@@ -775,6 +797,22 @@ fun DetailScreen(
         ZurListeDialog(model, item.id) { zurListe = false }
     }
 }
+
+/**
+ * Der Hauptknopf einer Serie, wie im Browser und auf dem iPhone: „Weiter bei
+ * 0:12 · S1 F2", „Weiter mit S1 F3", „Nochmal ansehen" oder „Ansehen".
+ */
+private fun serienKnopf(serie: Item, weiter: Item?, folgen: List<Item>): String = when {
+    weiter == null -> Titelseite.serienText(serie, folgen)
+    weiter.resumeSeconds > 0 -> weiterBei(weiter)
+    serie.finished -> tx(R.string.nochmal_ansehen)
+    serie.gesehen > 0 -> Texte.t(Tx.WEITER_MIT, Titelseite.folgenKennungKurz(weiter))
+    else -> Texte.t(Tx.ANSEHEN)
+}
+
+/** „Weiter bei 0:12 · S1 F2" — bei einem Film nur „Weiter bei 0:12". */
+internal fun weiterBei(t: Item): String = listOf(Texte.t(Tx.WEITER_BEI, clock(t.resumeSeconds)),
+    if (t.kind == "episode") Titelseite.folgenKennungKurz(t) else "").filter { it.isNotEmpty() }.joinToString(" · ")
 
 /** Jemand aus der Besetzung: rund, Bild oder Anfangsbuchstabe, Name, Rolle. */
 @Composable
@@ -833,7 +871,6 @@ private fun EpisodeRow(model: BobcineViewModel, episode: Item, dl: DownloadSteue
                      modifier = Modifier.padding(end = 8.dp))
                 Text(episode.title, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
                      modifier = Modifier.weight(1f, fill = false))
-                if (episode.finished) Text("  ✓", fontSize = 13.sp, color = Bobcine.label2)
             }
             val zeile = Titelseite.folgenZeile(episode)
             if (zeile.isNotEmpty()) Text(zeile, fontSize = 12.sp, color = Bobcine.label3)
@@ -855,13 +892,14 @@ private fun EpisodeRow(model: BobcineViewModel, episode: Item, dl: DownloadSteue
     }
 }
 
-/** Was für die ganze gewählte Staffel gilt: ruhig, mit Symbol. */
+/** Was für die ganze gewählte Staffel gilt: eine Pille mit Symbol, wie auf dem iPhone. */
 @Composable
 private fun StaffelKnopf(symbol: androidx.compose.ui.graphics.vector.ImageVector, text: String, enabled: Boolean = true,
                          laeuft: Boolean = false, onClick: () -> Unit) {
-    TextButton(onClick = onClick, enabled = enabled && !laeuft, contentPadding = PaddingValues(horizontal = 8.dp),
-               modifier = Modifier.heightIn(min = 48.dp),
-               colors = ButtonDefaults.textButtonColors(contentColor = Bobcine.label2,
+    TextButton(onClick = onClick, enabled = enabled && !laeuft, contentPadding = PaddingValues(horizontal = 14.dp),
+               modifier = Modifier.heightIn(min = 40.dp),
+               colors = ButtonDefaults.textButtonColors(containerColor = Bobcine.knopf, contentColor = Bobcine.label,
+                                                        disabledContainerColor = Bobcine.knopf,
                                                         disabledContentColor = Bobcine.label3.copy(alpha = 0.6f))) {
         if (laeuft) DownloadRing(null, 20.dp) else Icon(symbol, null, modifier = Modifier.size(20.dp))
         Spacer(Modifier.width(8.dp))
@@ -916,31 +954,27 @@ internal fun EinstellungenScreen(
     LazyColumn(contentPadding = PaddingValues(top = SEITE_OBEN, bottom = 16.dp)) {
         item { Box(Modifier.padding(horizontal = 16.dp)) { SeitenKopf(tx(R.string.einstellungen), onBack) } }
 
-        // Den eigenen Schutz ändern — nur, solange der Server das kann.
-        if (!model.sperreUnbekannt) {
-            item {
-                SettingGroup(tx(R.string.profil_schuetzen))
-                LinkZeile(
-                    when (me.account.lockKind) {
-                        "pin" -> tx(R.string.pin_aendern)
-                        "password" -> tx(R.string.passwort_aendern)
-                        else -> tx(R.string.pin_oder_passwort_festlegen)
-                    },
-                    Profilschutz.name(me.account.lockKind), onSperre)
-                Spacer(Modifier.height(18.dp))
+        // Dieselben sechs Gruppen in derselben Folge wie im Browser, auf dem
+        // iPad und am Mac: Wiedergabe, Darstellung, Profil, Privatsphäre,
+        // Geräte, Über Bobcine.
+        item {
+            SettingGroup(tx(R.string.wiedergabe))
+            SettingSwitch(tx(R.string.folgen_automatisch_weiter), Einstellungen.autoplay(me.prefs)) { on ->
+                pref(Einstellungen.AUTOPLAY, Einstellungen.schalter(on))
             }
+            SettingSwitch(tx(R.string.vorspann_ueberspringen), Einstellungen.vorspann(me.prefs)) { on ->
+                pref(Einstellungen.VORSPANN, Einstellungen.schalter(on))
+            }
+            // Die Sprachen, die der Player vorbelegt. Bobcine merkt sie sich
+            // auch, wenn man im Player eine Spur wählt.
+            LinkZeile(tx(R.string.tonsprache), Einstellungen.tonText(me.prefs)) { sprachwahl = Spuren.PREF_TON }
+            LinkZeile(tx(R.string.untertitel), Einstellungen.untertitelText(me.prefs)) { sprachwahl = Spuren.PREF_UNTERTITEL }
+            SettingRow(tx(R.string.qualitaet_unterwegs), me.limits.remoteQuality.replaceFirstChar { it.uppercase() })
+            Spacer(Modifier.height(10.dp))
         }
 
         item {
-            SettingGroup(tx(R.string.profilbild))
-            Box(Modifier.padding(horizontal = 16.dp)) { ProfilbildWahl(model, me) }
-            Text(tx(R.string.eine_farbe_eine_figur_oder),
-                 color = Bobcine.label3, fontSize = 12.sp,
-                 modifier = Modifier.padding(start = 16.dp, top = 6.dp, end = 16.dp, bottom = 22.dp))
-        }
-
-        item {
-            SettingGroup(tx(R.string.untertitel))
+            SettingUntergruppe(tx(R.string.untertitel))
             val stil = UntertitelStil.aus(me.prefs)
             ListItem(
                 headlineContent = { Text(tx(R.string.groesse)) },
@@ -977,7 +1011,7 @@ internal fun EinstellungenScreen(
             // Die Sprache gehört zum Profil: gilt im Browser und in allen
             // Apps. Leer heisst: wie der Server.
             val ctx = LocalContext.current
-            SettingGroup(Sprachwahl.titel(ctx))
+            SettingGroup(tx(R.string.darstellung))
             LinkZeile(Sprachwahl.titel(ctx),
                       Sprachwahl.wahlText(ctx, me.prefs, model.serverSprachen, model.serverSprache)) {
                 sprachwahl = Sprachen.PREF
@@ -987,19 +1021,39 @@ internal fun EinstellungenScreen(
         }
 
         item {
-            SettingGroup(tx(R.string.wiedergabe))
-            SettingSwitch(tx(R.string.folgen_automatisch_weiter), Einstellungen.autoplay(me.prefs)) { on ->
-                pref(Einstellungen.AUTOPLAY, Einstellungen.schalter(on))
+            SettingGroup(tx(R.string.profil))
+            SettingUntergruppe(tx(R.string.profilbild))
+            Box(Modifier.padding(horizontal = 16.dp)) { ProfilbildWahl(model, me) }
+            Text(tx(R.string.eine_farbe_eine_figur_oder),
+                 color = Bobcine.label3, fontSize = 12.sp,
+                 modifier = Modifier.padding(start = 16.dp, top = 6.dp, end = 16.dp, bottom = 8.dp))
+        }
+
+        // PIN oder Passwort — nur, solange der Server das kann.
+        if (!model.sperreUnbekannt) {
+            item {
+                LinkZeile(
+                    when (me.account.lockKind) {
+                        "pin" -> tx(R.string.pin_aendern)
+                        "password" -> tx(R.string.passwort_aendern)
+                        else -> tx(R.string.pin_oder_passwort_festlegen)
+                    },
+                    Profilschutz.name(me.account.lockKind), onSperre)
             }
-            SettingSwitch(tx(R.string.vorspann_ueberspringen), Einstellungen.vorspann(me.prefs)) { on ->
-                pref(Einstellungen.VORSPANN, Einstellungen.schalter(on))
-            }
-            // Die Sprachen, die der Player vorbelegt. Bobcine merkt sie sich
-            // auch, wenn man im Player eine Spur wählt.
-            LinkZeile(tx(R.string.tonsprache), Einstellungen.tonText(me.prefs)) { sprachwahl = Spuren.PREF_TON }
-            LinkZeile(tx(R.string.untertitel), Einstellungen.untertitelText(me.prefs)) { sprachwahl = Spuren.PREF_UNTERTITEL }
-            SettingRow(tx(R.string.qualitaet_unterwegs), me.limits.remoteQuality.replaceFirstChar { it.uppercase() })
-            Spacer(Modifier.height(22.dp))
+        }
+
+        // Das eigene Konto löschen (KontoLoeschen.kt). Der Besitzer und
+        // Kinderprofile sehen die Zeile ausgegraut, mit dem Grund darunter.
+        item {
+            val gesperrt = kontoLoeschenGesperrt(me.account)
+            ListItem(
+                headlineContent = {
+                    Text(tx(R.string.konto_loeschen), color = if (gesperrt) Bobcine.label3 else Bobcine.bad)
+                },
+                colors = ListItemDefaults.colors(containerColor = Bobcine.background),
+                modifier = if (gesperrt) Modifier else Modifier.clickableRow { kontoLoeschen = true })
+            Text(kontoLoeschenHinweis(me.account), color = Bobcine.label3, fontSize = 12.sp,
+                 modifier = Modifier.padding(start = 16.dp, top = 6.dp, end = 16.dp, bottom = 22.dp))
         }
 
         item {
@@ -1010,11 +1064,10 @@ internal fun EinstellungenScreen(
             Text(
                 tx(R.string.dein_verlauf_und_deine_bewertungen),
                 color = Bobcine.label3, fontSize = 12.sp,
-                modifier = Modifier.padding(start = 16.dp, top = 6.dp, end = 16.dp, bottom = 22.dp))
+                modifier = Modifier.padding(start = 16.dp, top = 6.dp, end = 16.dp, bottom = 8.dp))
         }
 
         item {
-            SettingGroup(tx(R.string.verlauf))
             ListItem(
                 headlineContent = { Text(tx(R.string.verlauf_loeschen_2), color = Bobcine.bad) },
                 colors = ListItemDefaults.colors(containerColor = Bobcine.background),
@@ -1068,21 +1121,6 @@ internal fun EinstellungenScreen(
                 colors = ListItemDefaults.colors(containerColor = Bobcine.background),
                 modifier = Modifier.clickableRow { model.signOut() })
             Spacer(Modifier.height(26.dp))
-        }
-
-        // Das eigene Konto löschen (KontoLoeschen.kt). Der Besitzer und
-        // Kinderprofile sehen die Zeile ausgegraut, mit dem Grund darunter.
-        item {
-            SettingGroup(tx(R.string.konto))
-            val gesperrt = kontoLoeschenGesperrt(me.account)
-            ListItem(
-                headlineContent = {
-                    Text(tx(R.string.konto_loeschen), color = if (gesperrt) Bobcine.label3 else Bobcine.bad)
-                },
-                colors = ListItemDefaults.colors(containerColor = Bobcine.background),
-                modifier = if (gesperrt) Modifier else Modifier.clickableRow { kontoLoeschen = true })
-            Text(kontoLoeschenHinweis(me.account), color = Bobcine.label3, fontSize = 12.sp,
-                 modifier = Modifier.padding(start = 16.dp, top = 6.dp, end = 16.dp, bottom = 22.dp))
         }
 
         item { SettingGroup(tx(R.string.ueber_bobcine)) }
@@ -1360,12 +1398,18 @@ private fun LinkZeile(label: String, wert: String, onClick: () -> Unit) {
         modifier = Modifier.clickableRow(onClick))
 }
 
-/** Überschrift über einer Gruppe von Einstellungen. */
+/** Überschrift über einer Gruppe von Einstellungen — wie jede Überschrift in der App. */
 @Composable
 private fun SettingGroup(title: String) {
-    Text(title.uppercase(), color = Bobcine.label3, fontSize = 12.sp,
-         fontWeight = FontWeight.SemiBold,
-         modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 4.dp))
+    Text(title, fontSize = 18.sp, fontWeight = FontWeight.SemiBold,
+         modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 4.dp).semantics { heading() })
+}
+
+/** Darin, was zusammengehört („Untertitel" unter „Wiedergabe"): klein und leise. */
+@Composable
+private fun SettingUntergruppe(title: String) {
+    Text(title, color = Bobcine.label2, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+         modifier = Modifier.padding(start = 16.dp, top = 6.dp, end = 16.dp, bottom = 2.dp))
 }
 
 /** Eine Zeile, die nur etwas anzeigt — Beschriftung links, Wert rechts. */

@@ -30,6 +30,13 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.outlined.AddCircleOutline
+import androidx.compose.material.icons.outlined.BookmarkBorder
+import androidx.compose.material.icons.outlined.Collections
+import androidx.compose.material.icons.outlined.FavoriteBorder
+import androidx.compose.material.icons.outlined.FileDownload
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.listSaver
@@ -852,7 +859,7 @@ private fun LibraryScaffold(model: BobcineViewModel) {
         if (stapel.isNotEmpty()) zurueck() else tab = Tab.Home
     }
 
-    when (val oben = stapel.lastOrNull()) {
+    val ueberSeite: @Composable (Ziel) -> Unit = { oben -> when (oben) {
         is Ziel.Titel -> {
             // Das Bild oben reicht bis unter die Statusleiste; damit Uhr und
             // Symbole beim Scrollen nicht auf Text stehen, liegt dort ein
@@ -867,20 +874,17 @@ private fun LibraryScaffold(model: BobcineViewModel) {
                              onDownloads = { oeffnen(Ziel.Downloads) },
                              onSerie = { folge -> oeffnen(serieVon(folge)) })
             }
-            return
         }
         is Ziel.ReiheOffen -> {
             Rand {
                 ReiheScreen(model, oben.id, onBack = { zurueck() }, onOpen = titelOeffnen,
                             onPlay = { model.abspielen = Abspielen(it) })
             }
-            return
         }
         is Ziel.SammlungOffen -> {
             Rand {
                 SammlungScreen(model, oben.id, onBack = { zurueck() }, onOpen = titelOeffnen)
             }
-            return
         }
         is Ziel.ListeOffen -> {
             Rand {
@@ -889,65 +893,56 @@ private fun LibraryScaffold(model: BobcineViewModel) {
                                 model.abspielen = Abspielen(n.titel, eintraege, n.index, listenName = name)
                             })
             }
-            return
         }
         is Ziel.Person -> {
             Rand {
                 PersonScreen(model, oben.name, onBack = { zurueck() }, onOpen = titelOeffnen)
             }
-            return
         }
         is Ziel.Genre -> {
             Rand {
                 GenreScreen(model, oben.name, onBack = { zurueck() }, onOpen = titelOeffnen)
             }
-            return
         }
         Ziel.Neuigkeiten -> {
             Rand {
                 NeuigkeitenScreen(model, onBack = { zurueck() },
                                   onOpen = { oeffnen(Ziel.Titel(it)) })
             }
-            return
         }
         Ziel.Wuensche -> {
             Rand {
                 WuenscheScreen(model, onBack = { zurueck() }, onOpen = { oeffnen(Ziel.Titel(it)) })
             }
-            return
         }
         Ziel.FernseherAnmelden -> {
             Rand {
                 FernseherAnmeldenScreen(model, onBack = { zurueck() })
             }
-            return
         }
         Ziel.Sperre -> {
             Rand {
                 SperreScreen(model, onBack = { zurueck() })
             }
-            return
         }
         Ziel.Downloads -> {
             Rand {
                 DownloadsScreen(model, onBack = { zurueck() },
                                 onPlay = { model.offline = it })
             }
-            return
         }
         Ziel.Drittsoftware -> {
             Rand {
                 DrittsoftwareScreen(onBack = { zurueck() })
             }
-            return
         }
         is Ziel.MeineTitel -> {
             Rand {
                 MeineTitelScreen(model, oben.art, onBack = { zurueck() },
                                  onOpen = { oeffnen(serieVon(it)) },
+                                 onPlay = { model.abspielen = it },
                                  onFilme = { stapel = emptyList(); tab = Tab.Movies; reihenZeigen = false })
             }
-            return
         }
         Ziel.Filmreihen -> {
             Rand {
@@ -962,7 +957,6 @@ private fun LibraryScaffold(model: BobcineViewModel) {
                     }
                 }
             }
-            return
         }
         Ziel.Listen -> {
             Rand {
@@ -976,7 +970,6 @@ private fun LibraryScaffold(model: BobcineViewModel) {
                     }
                 }
             }
-            return
         }
         Ziel.Einstellungen -> {
             Rand {
@@ -985,14 +978,11 @@ private fun LibraryScaffold(model: BobcineViewModel) {
                     onSperre = { oeffnen(Ziel.Sperre) },
                     onDrittsoftware = { oeffnen(Ziel.Drittsoftware) })
             }
-            return
         }
         Ziel.Verwaltung -> {
             Rand { VerwaltungScreen(model, onBack = { zurueck() }, onSperre = { oeffnen(Ziel.Sperre) }) }
-            return
         }
-        null -> Unit
-    }
+    } }
 
     // Was die Reiter an Rändern beachten. Die Startseite zeichnet ihr Bild
     // von Rand zu Rand und hält nur Text und Knöpfe davon ab; alle anderen
@@ -1015,13 +1005,11 @@ private fun LibraryScaffold(model: BobcineViewModel) {
                 onPlay = { model.abspielen = it })
             // Filmreihen gehören zu den Filmen. Oben im Reiter wählt man die Ansicht.
             Tab.Movies -> Column {
-                // Quer am Telefon steht die Wahl neben dem Titel: In einer
-                // eigenen Zeile schob sie die Poster ganz unter die Leiste.
-                val daneben: (@Composable () -> Unit)? = if (fensterHoehe() < FLACH_UNTER) ({
+                // Unter dem Titel, wie auf jeder Seite mit zwei Ansichten; am
+                // Telefon quer daneben, dort ist die Höhe knapp.
+                val daneben: @Composable () -> Unit = {
                     AnsichtWahl(tx(R.string.alle_filme), tx(R.string.filmreihen), reihenZeigen) { reihenZeigen = it }
-                }) else null
-                if (daneben == null)
-                    Umschalter(tx(R.string.alle_filme), tx(R.string.filmreihen), reihenZeigen) { reihenZeigen = it }
+                }
                 Box(Modifier.fillMaxSize()) {
                     if (reihenZeigen) {
                         ReihenScreen(model, onSammlung = { oeffnen(Ziel.SammlungOffen(it.id)) },
@@ -1046,6 +1034,7 @@ private fun LibraryScaffold(model: BobcineViewModel) {
             Tab.Profile -> IchScreen(
                 model, ichListe,
                 onOpen = { oeffnen(serieVon(it)) },
+                onPlay = { model.abspielen = it },
                 onNeuigkeiten = neuigkeiten,
                 onDownloads = downloads,
                 onAlle = { oeffnen(Ziel.MeineTitel(it)) },
@@ -1082,6 +1071,14 @@ private fun LibraryScaffold(model: BobcineViewModel) {
     // Aussparung dann seitlich und gehört mit zum Rand. Die Tastatur nicht:
     // sie schöbe sonst die Leiste mit hoch.
     val sicher = WindowInsets.systemBars.union(WindowInsets.displayCutout)
+    val offen = stapel.lastOrNull()
+    // Am Tablet steht die Seite quer neben der Leiste, hochkant darüber. Beim
+    // Drehen wandert sie mit allem, was sie sich merkt (Stelle, Getipptes),
+    // statt neu zu entstehen.
+    val seiteJetzt by rememberUpdatedState(ueberSeite)
+    val seite = remember { movableContentOf<Ziel> { z -> key(z) { seiteJetzt(z) } } }
+    val inhaltJetzt by rememberUpdatedState(inhalt)
+    val reiterInhalt = remember { movableContentOf<WindowInsets> { r -> inhaltJetzt(r) } }
     BoxWithConstraints(Modifier.fillMaxSize().background(Bobcine.background)) {
         val flach = maxHeight < FLACH_UNTER
         if (maxWidth >= 840.dp && !flach) {
@@ -1089,35 +1086,28 @@ private fun LibraryScaffold(model: BobcineViewModel) {
                 // Die Leiste nimmt den Rand links; der Inhalt nur, was
                 // rechts, oben und unten übrig bleibt — sonst zählte der
                 // linke Rand doppelt.
-                NavigationRail(containerColor = LEISTE,
-                               windowInsets = sicher.only(WindowInsetsSides.Vertical + WindowInsetsSides.Start),
-                               modifier = Modifier.fillMaxHeight()) {
-                    Spacer(Modifier.height(12.dp))
-                    Tab.entries.forEach { entry ->
-                        NavigationRailItem(
-                            selected = tab == entry,
-                            onClick = { waehlen(entry) },
-                            icon = { TabSymbol(entry, ungelesen) },
-                            label = { Text(entry.title, fontSize = 12.sp) },
-                            colors = NavigationRailItemDefaults.colors(
-                                selectedIconColor = Bobcine.label,
-                                selectedTextColor = Bobcine.label,
-                                unselectedIconColor = Bobcine.label3,
-                                unselectedTextColor = Bobcine.label3,
-                                indicatorColor = Bobcine.fill,
-                            ),
-                        )
+                Seitenleiste(model, tab, stapel.firstOrNull(), ungelesen,
+                             sicher.only(WindowInsetsSides.Vertical + WindowInsetsSides.Start),
+                             onTab = { stapel = emptyList(); waehlen(it) },
+                             onZiel = { stapel = listOf(it) })
+                Box(Modifier.weight(1f).fillMaxHeight().consumeWindowInsets(sicher.only(WindowInsetsSides.Start))) {
+                    if (offen != null) {
+                        CompositionLocalProvider(
+                            LocalNebenLeiste provides true,
+                            LocalAusSeitenleiste provides (stapel.size == 1 && offen in SEITENLEISTE.map { it.ziel })) {
+                            seite(offen)
+                        }
+                    } else Box(Modifier.fillMaxSize().windowInsetsPadding(sicher.only(WindowInsetsSides.Bottom))) {
+                        reiterInhalt(sicher.only(WindowInsetsSides.Top + WindowInsetsSides.End))
                     }
                 }
-                Box(Modifier.weight(1f).fillMaxHeight()
-                        .windowInsetsPadding(sicher.only(WindowInsetsSides.Bottom))) {
-                    inhalt(sicher.only(WindowInsetsSides.Top + WindowInsetsSides.End))
-                }
             }
+        } else if (offen != null) {
+            seite(offen)
         } else {
             Column(Modifier.fillMaxSize()) {
                 Box(Modifier.weight(1f).fillMaxWidth()) {
-                    inhalt(sicher.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
+                    reiterInhalt(sicher.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
                 }
                 val leistenRand = sicher.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)
                 if (flach) {
@@ -1135,11 +1125,12 @@ private fun LibraryScaffold(model: BobcineViewModel) {
                                     }
                                 },
                                 colors = NavigationBarItemDefaults.colors(
-                                    selectedIconColor = Bobcine.label,
-                                    selectedTextColor = Bobcine.label,
+                                    // Blau wie im Browser und auf dem iPhone, ohne Pille dahinter.
+                                    selectedIconColor = Bobcine.accent,
+                                    selectedTextColor = Bobcine.accent,
                                     unselectedIconColor = Bobcine.label3,
                                     unselectedTextColor = Bobcine.label3,
-                                    indicatorColor = Bobcine.fill,
+                                    indicatorColor = Color.Transparent,
                                 ),
                             )
                         }
@@ -1147,6 +1138,71 @@ private fun LibraryScaffold(model: BobcineViewModel) {
                 }
             }
         }
+    }
+}
+
+/** Was in der Seitenleiste nach den Reitern steht — Reihenfolge und Wörter wie im Browser, am Mac und auf dem iPad. */
+private class LeistenZiel(val ziel: Ziel, @StringRes val titel: Int, val icon: androidx.compose.ui.graphics.vector.ImageVector)
+
+private val SEITENLEISTE = listOf(
+    LeistenZiel(Ziel.MeineTitel(MeineListe.MERKLISTE), R.string.merkliste, Icons.Outlined.BookmarkBorder),
+    LeistenZiel(Ziel.MeineTitel(MeineListe.FAVORITEN), R.string.favoriten, Icons.Outlined.FavoriteBorder),
+    LeistenZiel(Ziel.Filmreihen, R.string.filmreihen, Icons.Outlined.Collections),
+    LeistenZiel(Ziel.Listen, R.string.listen, Icons.Filled.PlaylistPlay),
+    LeistenZiel(Ziel.Neuigkeiten, R.string.neuigkeiten, Icons.Outlined.Notifications),
+    LeistenZiel(Ziel.Wuensche, R.string.wuensche, Icons.Outlined.AddCircleOutline),
+    LeistenZiel(Ziel.Downloads, R.string.downloads, Icons.Outlined.FileDownload),
+)
+
+/**
+ * Die Leiste links am Tablet quer: die Reiter, darunter die eigenen Listen,
+ * Neuigkeiten, Wünsche und Downloads, zuunterst das eigene Profil. Sie
+ * bleibt stehen, auch wenn eine Titelseite offen ist.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun Seitenleiste(model: BobcineViewModel, tab: Tab, unten: Ziel?, ungelesen: Int, rand: WindowInsets,
+                         onTab: (Tab) -> Unit, onZiel: (Ziel) -> Unit) {
+    val stage by model.stage.collectAsStateWithLifecycle()
+    val konto = (stage as? Stage.SignedIn)?.me?.account
+    val stand by model.avatarStand.collectAsStateWithLifecycle()
+    // Eine Titelseite gehört zu dem, wovon aus sie geöffnet wurde.
+    val gewaehlt = SEITENLEISTE.firstOrNull { it.ziel == unten }
+    Column(Modifier.fillMaxHeight().background(LEISTE).windowInsetsPadding(rand).width(216.dp)
+               .verticalScrollable().padding(horizontal = 10.dp, vertical = 12.dp),
+           verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        listOf(Tab.Home, Tab.Movies, Tab.Series, Tab.Search).forEach { t ->
+            LeistenZeile(t.title, gewaehlt == null && tab == t, { onTab(t) }) { Icon(t.icon, null, tint = it, modifier = Modifier.size(22.dp)) }
+        }
+        Spacer(Modifier.height(10.dp))
+        SEITENLEISTE.forEach { z ->
+            LeistenZeile(tx(z.titel), gewaehlt == z, { onZiel(z.ziel) },
+                         marke = if (z.ziel == Ziel.Neuigkeiten) ungelesen else 0) {
+                Icon(z.icon, null, tint = it, modifier = Modifier.size(22.dp))
+            }
+        }
+        Spacer(Modifier.height(10.dp))
+        konto?.let { k ->
+            LeistenZeile(k.name, gewaehlt == null && tab == Tab.Profile, { onTab(Tab.Profile) }) {
+                Avatar(k.initial, k.avatar, 24.dp, model.client.profilbildUrl(k.id, k.avatar, stand))
+            }
+        }
+    }
+}
+
+@Composable
+private fun LeistenZeile(titel: String, an: Boolean, onClick: () -> Unit, marke: Int = 0, symbol: @Composable (Color) -> Unit) {
+    Row(Modifier.fillMaxWidth().clip(androidx.compose.foundation.shape.RoundedCornerShape(10.dp))
+            .background(if (an) Bobcine.fill else Color.Transparent)
+            .selectable(selected = an, role = androidx.compose.ui.semantics.Role.Tab, onClick = onClick)
+            .heightIn(min = 48.dp).padding(horizontal = 12.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.width(24.dp), Alignment.Center) { symbol(if (an) Bobcine.accent else Bobcine.label2) }
+        Spacer(Modifier.width(14.dp))
+        Text(titel, color = if (an) Bobcine.accent else Bobcine.label, fontSize = 15.sp, maxLines = 1,
+             overflow = TextOverflow.Ellipsis, fontWeight = if (an) FontWeight.SemiBold else FontWeight.Normal,
+             modifier = Modifier.weight(1f))
+        if (marke > 0) Badge(containerColor = Bobcine.marke, contentColor = Color.White) { Text(if (marke > 9) "9+" else marke.toString()) }
     }
 }
 
@@ -1174,7 +1230,7 @@ private fun FlacheLeiste(tab: Tab, ungelesen: Int, rand: WindowInsets, onWahl: (
                     .selectable(selected = an, role = androidx.compose.ui.semantics.Role.Tab) { onWahl(entry) }
                     .padding(bottom = unten).height(hoehe),
                 horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                val farbe = if (an) Bobcine.label else Bobcine.label3
+                val farbe = if (an) Bobcine.accent else Bobcine.label3
                 CompositionLocalProvider(LocalContentColor provides farbe) { TabSymbol(entry, ungelesen, beschriftet = true) }
                 Spacer(Modifier.width(8.dp))
                 SchriftBis(1.25f) { Text(entry.title, color = farbe, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
@@ -1279,7 +1335,7 @@ private fun BrowseScreen(model: BobcineViewModel, kind: String,
                          raster: androidx.compose.foundation.lazy.grid.LazyGridState,
                          wahl: RasterWahl, onWahl: (RasterWahl) -> Unit,
                          onOpen: (Item) -> Unit,
-                         // Am Telefon quer rechts neben dem Titel: „Alle Filme | Filmreihen".
+                         // Unter dem Titel, am Telefon quer rechts daneben: „Alle Filme | Filmreihen".
                          ansicht: (@Composable () -> Unit)? = null) {
     val genre = wahl.genre
     // Unter diesem Schlüssel hält das ViewModel, was zuletzt geladen war —
@@ -1388,22 +1444,24 @@ private fun BrowseScreen(model: BobcineViewModel, kind: String,
                         if (flach) {
                             name(); Spacer(Modifier.width(12.dp)); anzahl(); Spacer(Modifier.weight(1f))
                         } else Column(Modifier.weight(1f)) { name(); anzahl() }
-                        ansicht?.invoke()
+                        if (flach) { ansicht?.invoke(); Spacer(Modifier.width(8.dp)) }
+                        SortierMenue(kind, wahl,
+                            onWahl = { waehlen(wahl.copy(sortierung = it, absteigend = it.vorgabeAbsteigend, buchstabe = null)) },
+                            onRichtung = {
+                                waehlen(if (wahl.sortierung == Sortierung.ZUFALL) wahl.copy(mischung = wahl.mischung + 1)
+                                        else wahl.copy(absteigend = !wahl.absteigend, buchstabe = null))
+                            })
+                    }
+                    if (!flach && ansicht != null) {
+                        Spacer(Modifier.height(8.dp))
+                        ansicht()
                     }
                     if (genres.isNotEmpty()) {
-                        if (!flach) Spacer(Modifier.height(12.dp))
+                        if (!flach && ansicht == null) Spacer(Modifier.height(8.dp))
                         // Ein anderes Genre: der Buchstabe gilt dort womöglich nicht.
                         GenreKnoepfe(genres, genre) { waehlen(wahl.copy(genre = it, buchstabe = null)) }
                     }
-                    if (!flach) Spacer(Modifier.height(8.dp))
-                    SortierKnoepfe(kind, wahl,
-                        onWahl = { waehlen(wahl.copy(sortierung = it, absteigend = it.vorgabeAbsteigend, buchstabe = null)) },
-                        onRichtung = {
-                            waehlen(if (wahl.sortierung == Sortierung.ZUFALL) wahl.copy(mischung = wahl.mischung + 1)
-                                    else wahl.copy(absteigend = !wahl.absteigend, buchstabe = null))
-                        })
                     if (wahl.sortierung.mitLeiste) {
-                        if (!flach) Spacer(Modifier.height(8.dp))
                         BuchstabenLeiste(buchstaben, wahl.buchstabe, wahl.absteigend) { waehlen(wahl.copy(buchstabe = it)) }
                     }
                 }
@@ -1436,25 +1494,34 @@ private fun BrowseScreen(model: BobcineViewModel, kind: String,
 private val RASTER_RAND = PaddingValues(horizontal = 16.dp)
 
 /**
- * Die Richtung vorn — „Aufsteigend"/„Absteigend", bei „Zufällig" „Neu
- * mischen" —, dahinter die Sortierungen zum Wischen, wie im Browser.
+ * Die Sortierung als ein Knopf rechts neben dem Titel: Er nennt, was gilt
+ * („Titel ↑"), und öffnet die Wahl mit der Richtung zuunterst. Als Reihe
+ * von acht Knöpfen schob sie die Poster unter die Mitte des Bildschirms.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun SortierKnoepfe(kind: String, wahl: RasterWahl, onWahl: (Sortierung) -> Unit, onRichtung: () -> Unit) {
-    LazyRow(Modifier.randlos(RASTER_RAND), contentPadding = RASTER_RAND, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        item(key = "bobcine:richtung") {
-            AssistChip(onClick = onRichtung,
-                       label = { Text(if (wahl.sortierung == Sortierung.ZUFALL) Sortierung.neuMischen
-                                      else Sortierung.richtung(wahl.absteigend)) },
-                       colors = AssistChipDefaults.assistChipColors(labelColor = Bobcine.label))
-        }
-        items(Sortierung.faelle(kind), key = { it.schluessel }) { s ->
-            FilterChip(selected = wahl.sortierung == s, onClick = { onWahl(s) },
-                       label = { Text(s.titel(kind)) },
-                       colors = FilterChipDefaults.filterChipColors(
-                           labelColor = Bobcine.label2, selectedContainerColor = Bobcine.fill,
-                           selectedLabelColor = Bobcine.label))
+private fun SortierMenue(kind: String, wahl: RasterWahl, onWahl: (Sortierung) -> Unit, onRichtung: () -> Unit) {
+    var auf by remember { mutableStateOf(false) }
+    val zufall = wahl.sortierung == Sortierung.ZUFALL
+    val richtung = if (zufall) Sortierung.neuMischen else Sortierung.richtung(wahl.absteigend)
+    val beschreibung = tx(R.string.sortieren) + ": " + wahl.sortierung.titel(kind) + ", " + richtung
+    Box {
+        AssistChip(onClick = { auf = true },
+                   label = { Text(wahl.sortierung.titel(kind), maxLines = 1) },
+                   trailingIcon = {
+                       Icon(if (zufall) Icons.Filled.Shuffle else if (wahl.absteigend) Icons.Filled.ArrowDownward else Icons.Filled.ArrowUpward,
+                            null, modifier = Modifier.size(16.dp))
+                   },
+                   colors = AssistChipDefaults.assistChipColors(labelColor = Bobcine.label, trailingIconContentColor = Bobcine.label2),
+                   modifier = Modifier.semantics { contentDescription = beschreibung })
+        DropdownMenu(expanded = auf, onDismissRequest = { auf = false }) {
+            Sortierung.faelle(kind).forEach { s ->
+                val an = wahl.sortierung == s
+                DropdownMenuItem(text = { Text(s.titel(kind)) }, onClick = { auf = false; if (!an) onWahl(s) },
+                                 trailingIcon = if (an) { { Icon(Icons.Filled.Check, null, tint = Bobcine.accent) } } else null)
+            }
+            HorizontalDivider(color = Bobcine.hairline)
+            DropdownMenuItem(text = { Text(richtung) }, onClick = { auf = false; onRichtung() },
+                             leadingIcon = { Icon(if (zufall) Icons.Filled.Shuffle else Icons.Filled.SwapVert, null) })
         }
     }
 }
@@ -1525,6 +1592,16 @@ private fun GenreKnoepfe(genres: List<String>, gewaehlt: String?, onGenre: (Stri
     }
 }
 
+/** Unter einer Karte in „Weiterschauen": „S1 F2 · Weiter bei 0:12", bei einem Film „Weiter bei 48:20". */
+private fun weiterZeile(t: Item): String = listOfNotNull(
+    Titelseite.folgenKennungKurz(t).takeIf { t.kind == "episode" && it.isNotEmpty() },
+    when {
+        t.naechsteFolge -> tx(R.string.naechste_folge)
+        t.resumeSeconds > 0 -> Texte.t(Tx.WEITER_BEI, clock(t.resumeSeconds))
+        t.kind != "episode" -> t.jahresText
+        else -> null
+    }).joinToString(" · ")
+
 /** Ein Titel als Poster mit Namen darunter — überall gleich. */
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
@@ -1532,14 +1609,20 @@ fun PosterCard(model: BobcineViewModel, item: Item, onOpen: (Item) -> Unit,
                hervorgehoben: Boolean = false,
                // In „Weiterschauen": lange drücken öffnet ein Menü mit
                // „Aus „Weiterschauen" entfernen".
-               onEntfernen: (() -> Unit)? = null) {
+               onEntfernen: (() -> Unit)? = null,
+               // Das Bild 16:9 statt hochkant.
+               breitbild: Boolean = false,
+               // In „Weiterschauen": Ein Tipp spielt weiter (▶), zur Titelseite
+               // geht es über ⓘ — wie im Browser und auf dem iPhone.
+               onPlay: ((Abspielen) -> Unit)? = null) {
     var menue by remember { mutableStateOf(false) }
-    val klick = if (onEntfernen == null) Modifier.clickableRow { onOpen(item) }
+    val antippen = { if (onPlay != null) onPlay(Abspielen(item)) else onOpen(item) }
+    val klick = if (onEntfernen == null) Modifier.clickableRow(antippen)
         else Modifier.combinedClickable(
             role = androidx.compose.ui.semantics.Role.Button,
             onLongClickLabel = tx(R.string.aus_weiterschauen_entfernen),
             onLongClick = { menue = true },
-            onClick = { onOpen(item) })
+            onClick = antippen)
     Column(Modifier.kartenBreite().then(klick)) {
         // Beschnitten wie das Bild: sonst ragte der Fortschrittsbalken mit
         // eckigen Enden über die runden Ecken unten hinaus.
@@ -1553,12 +1636,29 @@ fun PosterCard(model: BobcineViewModel, item: Item, onOpen: (Item) -> Unit,
                 }
             }
             Artwork(
-                model.client.posterUrl(item), item.title,
-                Modifier.kartenBild()
+                if (breitbild) model.client.wideUrl(item) else model.client.posterUrl(item), item.kartenTitel,
+                nameUnten = onPlay != null,
+                modifier = (if (breitbild) Modifier.kartenBreite().aspectRatio(16f / 9f) else Modifier.kartenBild())
                     .then(if (hervorgehoben) Modifier.border(2.dp, Color.White,
                         androidx.compose.foundation.shape.RoundedCornerShape(Bobcine.corner)) else Modifier))
-            // „Neu", „3 neue Folgen", 4K, HDR — oben über dem Bild.
-            KartenAbzeichen(item, Modifier.align(Alignment.TopCenter))
+            if (onPlay != null) {
+                Box(Modifier.align(Alignment.Center).size(42.dp).clip(androidx.compose.foundation.shape.CircleShape)
+                        .background(Color(0x99141418)), Alignment.Center) {
+                    Icon(Icons.Filled.PlayArrow, null, tint = Color.White, modifier = Modifier.size(26.dp))
+                }
+                // Der Kreis ist 28 dp, das Ziel 48.
+                Box(Modifier.align(Alignment.TopEnd).size(48.dp).clickableRow { onOpen(item) }.padding(6.dp),
+                    Alignment.TopEnd) {
+                    Box(Modifier.size(28.dp).clip(androidx.compose.foundation.shape.CircleShape).background(Color(0x99141418)),
+                        Alignment.Center) {
+                        Icon(Icons.Outlined.Info, tx(R.string.infos_zu_x, item.kartenTitel), tint = Color.White,
+                             modifier = Modifier.size(18.dp))
+                    }
+                }
+            } else {
+                // „Neu", „3 neue Folgen", 4K, HDR — oben über dem Bild.
+                KartenAbzeichen(item, Modifier.align(Alignment.TopCenter))
+            }
             // Bei Serien zählt der Server die eigenen Folgen: der Balken
             // zeigt den Anteil, alle gesehen heisst fertig. Der Haken steht
             // unten, damit oben Platz für die Abzeichen bleibt.
@@ -1570,9 +1670,17 @@ fun PosterCard(model: BobcineViewModel, item: Item, onOpen: (Item) -> Unit,
         }
         Spacer(Modifier.height(7.dp))
         // Eine Folge steht unter dem Namen ihrer Serie, darunter „S1 F3 · Titel" — wie im Browser.
-        Text(item.kartenTitel, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+        // Im Raster zwei Zeilen: Dort ist Platz, und lange Titel stehen ganz da.
+        Text(item.kartenTitel, fontSize = 14.sp, lineHeight = 18.sp,
+             maxLines = if (LocalImRaster.current) 2 else 1, overflow = TextOverflow.Ellipsis,
              fontWeight = if (hervorgehoben) FontWeight.SemiBold else FontWeight.Normal)
-        Text(
+        if (onPlay != null) {
+            // Eine Zeile, die immer ganz dasteht: Reicht die Breite knapp nicht,
+            // wird sie etwas kleiner.
+            Text(weiterZeile(item), fontSize = 12.sp, color = Bobcine.label2, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                 autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(
+                     minFontSize = 8.sp, maxFontSize = 12.sp, stepSize = 0.5.sp))
+        } else Text(
             // „4 von 10 Folgen" bei einer angefangenen Serie — sonst Jahr und Wertung.
             item.folgenUnterzeile ?: item.serienStand ?: listOfNotNull(
                 // Bei Serien der Zeitraum: „seit 2014", „2014–2020".

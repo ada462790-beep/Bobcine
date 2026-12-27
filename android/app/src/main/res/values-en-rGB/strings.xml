@@ -26,7 +26,6 @@
     <string name="noch_leer_auf_der_seite">Still empty. Every title page has ‘Add to Playlist’.</string>
     <string name="noch_nichts_da_sobald_der">Nothing here yet. As soon as the owner adds films, they’ll appear here.</string>
     <string name="nur_du_siehst_deine_favoriten">Only you can see your favourites</string>
-    <string name="tippe_los_auch_komoedie_2019">Start typing — even ‘comedy 2019’, ‘films with Tom Hanks’ or ‘thriller 80s’.</string>
     <string name="x_entfernen">Remove ‘%1$s’?</string>
     <string name="x_loeschen">Delete ‘%1$s’?</string>
     <string name="x_wuenschen">Request ‘%1$s’</string>
@@ -45,6 +44,8 @@
     <string name="wunsch_x_loeschen">Delete request ‘%1$s’</string>
     <string name="alles_weitere_am_computer">Everything else is on the computer: in the browser under ‘Administration’.</string>
     <string name="zur_bestaetigung_code">To confirm: PIN, password or code</string>
-    <string name="noch_nichts_heruntergeladen_auf_der">Nothing downloaded yet. Look for ‘Download’ on a film’s page, or the icon next to each episode of a show.</string>
     <string name="verwaltung_aufschliessen">Opening this requires your PIN, password or code.</string>
+    <string name="suchhinweis">Try ‘comedy 2019’, ‘films with Tom Hanks’ or ‘80s thriller’.</string>
+    <string name="filme_und_serien">Films and TV programmes</string>
+    <string name="dl_wo_steht_download">Look for ‘Download’ on the page of a film or an episode.</string>
 </resources>

@@ -18,8 +18,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
-import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.outlined.FavoriteBorder
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -66,6 +65,8 @@ object Bobcine {
     val surface = Color(0x0FFFFFFF)
     val fill = Color(0x17FFFFFF)
     val hairline = Color(0x14FFFFFF)
+    /** Der Kreis hinter den Aktionen der Titelseite. */
+    val knopf = Color(0xFF232328)
 
     val label = Color.White
     // Wie --label-2/--label-3 im Browser (ds-shared.css, v3): beide halten
@@ -95,6 +96,9 @@ object Bobcine {
     val posterQuer = 84.dp
     /** Dasselbe auf einem kleinen Telefon quer (360 dp hoch): Bild 102 dp, Titelzeile gerade über der Leiste. */
     val posterQuerKlein = 68.dp
+    /** Die breiten Karten der ersten Reihe am Telefon quer; ihr Bild ist 99 bzw. 81 dp hoch. */
+    val breitQuer = 176.dp
+    val breitQuerKlein = 144.dp
     val corner = 12.dp
 
     fun avatarColors(key: String): List<Color> = when (key) {
@@ -275,6 +279,8 @@ fun TechnikZeile(abzeichen: List<TechAbzeichen>, modifier: Modifier = Modifier) 
         abzeichen.forEach { a ->
             val (rand, grund, schrift) = when (a.art) {
                 "gut" -> Triple(Color.Transparent, Color(0x2930D158), Bobcine.good)
+                // Die Freigabe („ab 12") vorn, gefüllt statt umrandet.
+                "alter" -> Triple(Color.Transparent, Color(0x38FFFFFF), Bobcine.label)
                 "blau" -> Triple(Color.Transparent, Color(0x2E0A84FF), Color(0xFF4AA3FF))
                 else -> Triple(Color(0x33FFFFFF), Color.Transparent, Bobcine.label)
             }
@@ -292,7 +298,7 @@ fun TechnikZeile(abzeichen: List<TechAbzeichen>, modifier: Modifier = Modifier) 
                     Spacer(Modifier.width(5.dp))
                 }
                 Text(a.text, color = schrift, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
-                     letterSpacing = 0.3.sp, maxLines = 1)
+                     letterSpacing = 0.3.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }
@@ -308,13 +314,15 @@ fun Artwork(
     title: String,
     modifier: Modifier = Modifier,
     corner: androidx.compose.ui.unit.Dp = Bobcine.corner,
+    // Der Name unten statt in der Mitte: Dort liegt das ▶ einer Karte.
+    nameUnten: Boolean = false,
 ) {
     Box(
         modifier = modifier
             .clip(RoundedCornerShape(corner))
             .background(Brush.linearGradient(
                 listOf(Color(0xFF1C1C21), Color(0xFF0D0D10)))),
-        contentAlignment = Alignment.Center,
+        contentAlignment = if (nameUnten) Alignment.BottomCenter else Alignment.Center,
     ) {
         if (url == null) {
             Text(
@@ -323,7 +331,7 @@ fun Artwork(
                 fontSize = 13.sp,
                 fontWeight = FontWeight.SemiBold,
                 textAlign = TextAlign.Center,
-                maxLines = 4,
+                maxLines = if (nameUnten) 1 else 4,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.padding(8.dp),
             )
@@ -459,6 +467,16 @@ fun SeitenKopf(titel: String, onBack: () -> Unit, zeile: String? = null,
     }
 }
 
+/** Ob die Seite direkt aus der Seitenleiste am Tablet geöffnet ist — dann braucht sie keinen Weg zurück. */
+val LocalAusSeitenleiste = androidx.compose.runtime.compositionLocalOf { false }
+
+/** Ob links schon die Seitenleiste steht: Dann hält sie den Abstand zum linken Rand. */
+val LocalNebenLeiste = androidx.compose.runtime.compositionLocalOf { false }
+
+/** Ein Tablet: Dort darf ein Titel grösser stehen und die Seite breiter. */
+@Composable
+fun istTablet(): Boolean = androidx.compose.ui.platform.LocalConfiguration.current.smallestScreenWidthDp >= 600
+
 /**
  * Der Zurück-Pfeil einer Unterseite, für einen Rand von 16 dp: Der Knopf ragt
  * 14 dp in den Rand, damit die Pfeilspitze genau über dem Anfang von Titel
@@ -466,6 +484,8 @@ fun SeitenKopf(titel: String, onBack: () -> Unit, zeile: String? = null,
  */
 @Composable
 fun ZurueckKnopf(onBack: () -> Unit, modifier: Modifier = Modifier) {
+    // Aus der Seitenleiste geöffnet (Tablet quer): Die Leiste daneben sagt, wo man ist.
+    if (LocalAusSeitenleiste.current) { Spacer(Modifier.height(12.dp)); return }
     IconButton(onClick = onBack, modifier = modifier.offset(x = (-14).dp)) {
         Icon(Icons.Filled.ArrowBack, tx(R.string.zurueck), tint = Color.White)
     }
@@ -536,7 +556,10 @@ fun SeenBadge(modifier: Modifier = Modifier) {
 
 /** Die eine Hauptaktion einer Ansicht. */
 @Composable
-fun PrimaryButton(text: String, enabled: Boolean = true, modifier: Modifier = Modifier, onClick: () -> Unit) {
+fun PrimaryButton(text: String, enabled: Boolean = true, modifier: Modifier = Modifier,
+                  // Das Zeichen ▶ davor: Der Knopf spielt etwas ab.
+                  spielt: Boolean = false,
+                  onClick: () -> Unit) {
     Button(
         onClick = onClick,
         enabled = enabled,
@@ -545,38 +568,22 @@ fun PrimaryButton(text: String, enabled: Boolean = true, modifier: Modifier = Mo
         colors = ButtonDefaults.buttonColors(
             containerColor = Color.White, contentColor = Color.Black,
             disabledContainerColor = Bobcine.fill, disabledContentColor = Bobcine.label3),
-        contentPadding = PaddingValues(horizontal = 22.dp, vertical = 12.dp),
-    ) { Text(text, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-}
-
-/**
- * Das Herz neben „Merken": rund wie die übrigen Knöpfe, rot,
- * wenn der Titel zu den eigenen Favoriten gehört. Die Merkliste ist „will
- * ich noch sehen", das Herz „mag ich" — darum zwei Knöpfe. Mit Wort wie im
- * Browser („Zu Favoriten" / „Favorit"): ein Herz allein lässt offen, ob
- * ein Tipp es setzt oder schon gesetzt ist.
- */
-@Composable
-fun HerzKnopf(an: Boolean, onClick: () -> Unit) {
-    Button(
-        onClick = onClick,
-        shape = CircleShape,
-        colors = ButtonDefaults.buttonColors(
-            containerColor = Bobcine.fill, contentColor = if (an) Color(0xFFFF453A) else Bobcine.label),
-        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 12.dp),
+        // Etwas schmaler am Rand mit dem Zeichen: „Weiter bei 1:12:04" neben „Von vorn".
+        contentPadding = PaddingValues(horizontal = if (spielt) 16.dp else 22.dp, vertical = 12.dp),
     ) {
-        Icon(
-            if (an) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
-            contentDescription = null,
-            modifier = Modifier.size(18.dp))
-        Spacer(Modifier.width(6.dp))
-        Text(if (an) tx(R.string.favorit) else tx(R.string.zu_favoriten), fontWeight = FontWeight.SemiBold)
+        if (spielt) {
+            Icon(Icons.Filled.PlayArrow, null, modifier = Modifier.size(22.dp))
+            Spacer(Modifier.width(6.dp))
+        }
+        Text(text, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
 /**
  * Eine Aktion in der Symbolreihe unter der Hauptaktion (Titelseite): Symbol
- * über einem kurzen Wort, wie in den grossen Streaming-Apps. Statt bis zu
+ * im Kreis über einem kurzen Wort, wie im Browser und auf dem iPhone. Was
+ * [aktiv] ist, füllt den Kreis weiss — ausser es hat eine eigene [farbe]
+ * (das rote Herz). Statt bis zu
  * sechs runder Knöpfe, die auf dem Telefon über drei Zeilen umbrachen,
  * steht so eine ruhige Reihe gleich breiter Ziele. [beschreibung] sagt
  * Bildschirmlesern ausführlich, was ein Tipp tut („Aus der Merkliste").
@@ -587,7 +594,7 @@ fun AktionsKnopf(
     label: String,
     beschreibung: String = label,
     aktiv: Boolean = false,
-    farbe: Color = if (aktiv) Bobcine.accent else Bobcine.label,
+    farbe: Color? = null,
     enabled: Boolean = true,
     // In der Reihe meist weight(1f): gleich breite Ziele, die zusammen
     // genau die Breite füllen.
@@ -602,12 +609,20 @@ fun AktionsKnopf(
             .clickable(enabled = enabled, onClickLabel = beschreibung,
                        role = androidx.compose.ui.semantics.Role.Button, onClick = onClick)
             .aktionsSemantik(beschreibung, aktiv)
-            .padding(vertical = 8.dp),
+            .padding(vertical = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        if (symbol != null) symbol()
-        else Icon(icon, contentDescription = null, tint = if (enabled) farbe else Bobcine.label3.copy(alpha = 0.45f),
-                  modifier = Modifier.size(26.dp))
+        val hell = aktiv && farbe == null && enabled
+        Box(Modifier.size(46.dp).clip(CircleShape).background(if (hell) Color.White else Bobcine.knopf),
+            contentAlignment = Alignment.Center) {
+            if (symbol != null) symbol()
+            else Icon(icon, contentDescription = null, modifier = Modifier.size(22.dp),
+                      tint = when {
+                          !enabled -> Bobcine.label3.copy(alpha = 0.45f)
+                          farbe != null -> farbe
+                          else -> if (hell) Color.Black else Bobcine.label
+                      })
+        }
         Spacer(Modifier.height(6.dp))
         SchriftBis(1.25f) {
             // Ein einzelnes Wort bricht nie mitten durch („Downloade-d"): Es

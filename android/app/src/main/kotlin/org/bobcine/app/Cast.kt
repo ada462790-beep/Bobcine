@@ -384,7 +384,9 @@ fun CastWiedergabe(model: BobcineViewModel, start: Abspielen, onHier: () -> Unit
                         Text(clock((((ziehen ?: -1f).takeIf { it >= 0 }?.times(laenge))?.toLong() ?: stelle) / 1000.0),
                              color = Bobcine.label2, fontSize = 13.sp)
                         Spacer(Modifier.weight(1f))
-                        Text(clock(laenge / 1000.0), color = Bobcine.label2, fontSize = 13.sp)
+                        // Rechts, was noch bleibt — wie in jedem Player.
+                        val jetzt = ziehen?.times(laenge)?.toLong() ?: stelle
+                        Text("−" + clock((laenge - jetzt).coerceAtLeast(0) / 1000.0), color = Bobcine.label2, fontSize = 13.sp)
                     }
                 }
                 Spacer(Modifier.height(16.dp))

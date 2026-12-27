@@ -15,7 +15,7 @@
     <string name="alle_duerfen_mitschreiben">Alle dürfen mitschreiben</string>
     <string name="alle_filme">Alle Filme</string>
     <string name="alle_fortschritte_und_haken_werden">Alle Fortschritte und Haken werden entfernt. Die Dateien bleiben.</string>
-    <string name="alles_gelesen">Alles gelesen</string>
+    <string name="alles_gelesen">alles gelesen</string>
     <string name="als_gesehen_markieren">Als gesehen markieren</string>
     <string name="als_naechstes_in_x_s">Als Nächstes · in %1$s s</string>
     <string name="am_fernseher_steht_ein_sechsstelliger">Am Fernseher steht ein sechsstelliger Code. Gib ihn hier ein — der Fernseher meldet sich dann mit deinem Profil an.</string>
@@ -25,7 +25,6 @@
     <string name="anmelden">Anmelden</string>
     <string name="anmelden_mit">Anmelden mit</string>
     <string name="anmeldung_nicht_dauerhaft_gespeichert">Anmeldung nicht dauerhaft gespeichert</string>
-    <string name="ansehen">"▶  Ansehen"</string>
     <string name="ansehen_und_wuenschen">ansehen und wünschen</string>
     <string name="auf_diesem_geraet_abspielen">Auf diesem Gerät abspielen</string>
     <string name="aus">Aus</string>
@@ -50,7 +49,6 @@
     <string name="das_sind_nicht_64_zeichen">Das sind nicht 64 Zeichen aus 0–9 und a–f. Am einfachsten in der Verwaltung kopieren.</string>
     <string name="http_ausserhalb_heimnetz">Diese Adresse liegt nicht im Heimnetz, und über http ist die Verbindung unverschlüsselt — PIN, Passwort und Anmeldung liessen sich unterwegs mitlesen. Von aussen besser über https verbinden.</string>
     <string name="das_war_die_letzte_folge">Das war die letzte Folge.</string>
-    <string name="dateien">Dateien</string>
     <string name="dein_name">Dein Name</string>
     <string name="dein_profil_ist_mit_einem">Dein Profil ist mit einem Passwort geschützt.</string>
     <string name="dein_profil_ist_mit_einem_2">Dein Profil ist mit einem PIN geschützt.</string>
@@ -108,7 +106,6 @@
     <string name="filmreihen_und_sammlungen">Filmreihen und Sammlungen</string>
     <string name="bildschirmzeit">Bildschirmzeit</string>
     <string name="fingerabdruck">Fingerabdruck</string>
-    <string name="folgen">FOLGEN</string>
     <string name="folgen_automatisch_weiter">Folgen automatisch weiter</string>
     <string name="ganze_serie_als_gesehen">Ganze Serie als gesehen</string>
     <string name="geraete">Geräte</string>
@@ -227,7 +224,6 @@
     <string name="startseite">Startseite</string>
     <string name="t_64_zeichen_aus_09_und">64 Zeichen aus 0–9 und a–f</string>
     <string name="tippe_auf_einen_server_um">Tippe auf einen Server, um dich zu verbinden.</string>
-    <string name="tippe_los_auch_komoedie_2019">Tippe los — auch „Komödie 2019“, „Filme mit Tom Hanks“ oder „Thriller 80er“.</string>
     <string name="titel_schauspieler_genre_jahr">Titel, Schauspieler, Genre, Jahr …</string>
     <string name="titel_wuenschen">Titel wünschen …</string>
     <string name="tonsprache">Tonsprache</string>
@@ -384,16 +380,11 @@
     <string name="einstellungen">Einstellungen</string>
     <string name="einstellungen_zeile">Wiedergabe, Untertitel, Geräte</string>
     <string name="verwaltung">Verwaltung</string>
-    <string name="verwaltung_zeile">Zustand, Update, Protokoll</string>
+    <string name="verwaltung_zeile">Status, Update, Protokoll</string>
     <string name="dl_server_kennt_es_nicht">Dieser Server bietet keine Downloads an.</string>
     <string name="dl_keine_datei">Zu diesem Titel gibt es auf dem Server gerade keine Datei.</string>
     <string name="dl_kein_platz">Dafür braucht es %1$s, auf dem Gerät sind nur noch %2$s frei.</string>
-    <plurals name="dl_n_folgen">
-        <item quantity="one">%1$d Folge herunterladen</item>
-        <item quantity="other">%1$d Folgen herunterladen</item>
-    </plurals>
     <string name="staffel_herunterladen">Staffel herunterladen</string>
-    <string name="staffel_auf_dem_geraet">Staffel auf dem Gerät</string>
     <string name="x_frei">%1$s frei</string>
     <string name="meine_wuensche">Meine Wünsche</string>
     <string name="von_allen">Von allen</string>
@@ -403,7 +394,6 @@
         <item quantity="other">%1$d Wünsche löschen?</item>
     </plurals>
     <string name="gemischt">gemischt</string>
-    <string name="der_ganze_titel">Der ganze Titel</string>
     <plurals name="alle_n_loeschen">
         <item quantity="one">%1$d Wunsch löschen</item>
         <item quantity="other">Alle %1$d Wünsche löschen</item>
@@ -412,13 +402,12 @@
     <string name="verwaltung_server_zu_alt">Dafür braucht der Server Bobcine 0.1.71 oder neuer.</string>
     <string name="verwaltung_erst_schuetzen">Schütze dein Profil zuerst mit einer PIN oder einem Passwort.</string>
     <string name="code_authenticator">Code aus der Authenticator-App</string>
-    <string name="oeffnen">Öffnen</string>
     <string name="update_dauert_zu_lange">Der Server meldet sich nicht mit der neuen Fassung. Schau am Computer nach, ob er läuft.</string>
     <string name="zustand">Zustand</string>
     <string name="server_laeuft">erreichbar</string>
     <string name="laufende_wiedergaben">Laufende Wiedergaben</string>
     <string name="keine">keine</string>
-    <string name="mindestens_x">mindestens %1$d</string>
+    <string name="mindestens_x">mind. %1$d</string>
     <string name="freier_platz">Freier Platz</string>
     <string name="letzte_pruefung">Letzte Prüfung</string>
     <string name="noch_nie">noch nie</string>
@@ -433,7 +422,7 @@
     <string name="alles_weitere_am_computer">Alles Weitere am Computer: im Browser unter „Verwaltung“.</string>
     <string name="update">Update</string>
     <string name="installiert">Installiert</string>
-    <string name="neu_verfuegbar">Neu verfügbar</string>
+    <string name="neu_verfuegbar">Neu</string>
     <string name="update_laeuft">Das Update läuft. Der Server startet dabei neu und ist kurz nicht erreichbar.</string>
     <string name="update_fertig">Bobcine %1$s läuft.</string>
     <string name="update_gescheitert">Das Update hat nicht geklappt. Bobcine läuft mit der bisherigen Fassung weiter.</string>
@@ -441,13 +430,10 @@
     <string name="update_suche_gescheitert">Die Suche nach Updates hat nicht geklappt. Versuch es später noch einmal.</string>
     <string name="jetzt_aktualisieren">Jetzt aktualisieren</string>
     <string name="jetzt_aktualisieren_frage">Jetzt aktualisieren?</string>
-    <string name="update_unterbricht">Der Server startet neu und ist ein paar Minuten nicht erreichbar.</string>
+    <string name="update_unterbricht">Bobcine wird aktualisiert und ist kurz nicht erreichbar.</string>
     <string name="es_laufen_wiedergaben_trotzdem">Es laufen gerade Wiedergaben. Ein Update unterbricht sie.</string>
     <string name="trotzdem">Trotzdem</string>
-    <string name="aktualisieren">Aktualisieren</string>
     <string name="zur_bestaetigung_code">Zur Bestätigung: PIN, Passwort oder Code</string>
-    <string name="aktuell">Bobcine ist aktuell</string>
-    <string name="geprueft_x">geprüft %1$s</string>
     <string name="sucht">Sucht …</string>
     <string name="nach_updates_suchen">Nach Updates suchen</string>
     <string name="warnungen">Warnungen</string>
@@ -458,8 +444,29 @@
     <string name="als_text_sichern">Als Text sichern</string>
     <string name="wunsch_filter_offen">Offen</string>
     <string name="keine_offenen_wuensche">Keine offenen Wünsche.</string>
-    <string name="stand_aendern">Stand ändern</string>
-    <string name="noch_nichts_heruntergeladen_auf_der">Noch nichts heruntergeladen. Auf der Seite eines Films steht „Download“, bei einer Serie das Symbol neben jeder Folge.</string>
     <string name="verwaltung_aufschliessen">Zum Öffnen brauchst du deine PIN, dein Passwort oder deinen Code.</string>
-    <string name="noch_nicht_nachgesehen">Noch nicht nach Updates gesucht</string>
+    <string name="suchhinweis">Auch „Komödie 2019“, „Filme mit Tom Hanks“ oder „Thriller 80er“.</string>
+    <string name="filme_und_serien">Filme und Serien</string>
+    <string name="technische_angaben">Technische Angaben</string>
+    <string name="links">Links</string>
+    <string name="nochmal_ansehen">Nochmal ansehen</string>
+    <string name="infos_zu_x">Infos zu %1$s</string>
+    <string name="staffel_geladen">Staffel geladen</string>
+    <string name="dl_frei_auf_dem_geraet">Frei auf diesem Gerät: %1$s</string>
+    <string name="dl_noch_nichts_geladen">Noch nichts geladen</string>
+    <string name="dl_wo_steht_download">Auf der Seite eines Films oder einer Folge steht „Download“.</string>
+    <string name="ganzer_titel">Ganzer Titel</string>
+    <string name="entsperren">Entsperren</string>
+    <string name="verwaltung_entsperren">Verwaltung entsperren</string>
+    <string name="laeuft_seit">Läuft seit</string>
+    <string name="x_tage_x_std">%1$d Tg. %2$d Std.</string>
+    <string name="update_zuletzt_gesucht">Zuletzt gesucht</string>
+    <string name="in_arbeit">In Arbeit</string>
+    <string name="erfuellt">Erfüllt</string>
+    <string name="ablehnen">Ablehnen</string>
+    <string name="erledigt">Erledigt</string>
+    <string name="keine_wuensche_hier">Hier steht gerade kein Wunsch.</string>
+    <string name="darstellung">Darstellung</string>
+    <string name="profil">Profil</string>
+    <string name="sortieren">Sortieren</string>
 </resources>

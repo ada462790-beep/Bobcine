@@ -663,6 +663,7 @@ private fun Wiedergabe(
         // geschlossen, blieb ein Player übrig, den niemand mehr freigab.
         // LaunchedEffect läuft ohnehin auf dem Hauptfaden.
         player = ExoPlayer.Builder(context)
+            .setSeekBackIncrementMs(SPRUNG_MS).setSeekForwardIncrementMs(SPRUNG_MS)
             .setMediaSourceFactory(abspielQuelle(context, model.client))
             // Tonfokus: ein Anruf oder eine andere App, die spielt,
             // hält den Film an (und gibt ihn danach wieder frei);
@@ -1004,19 +1005,7 @@ private fun Wiedergabe(
                         // Zu Beginn einmal die ganze Steuerung samt Zeitleiste.
                         post { showController() }
                         // Beim Spulen über die Zeitleiste: wo man landen würde.
-                        findViewById<androidx.media3.ui.DefaultTimeBar>(androidx.media3.ui.R.id.exo_progress)
-                            ?.addListener(object : androidx.media3.ui.TimeBar.OnScrubListener {
-                                override fun onScrubStart(timeBar: androidx.media3.ui.TimeBar, position: Long) {
-                                    spultBei = position
-                                }
-                                override fun onScrubMove(timeBar: androidx.media3.ui.TimeBar, position: Long) {
-                                    spultBei = position
-                                }
-                                override fun onScrubStop(timeBar: androidx.media3.ui.TimeBar, position: Long,
-                                                         canceled: Boolean) {
-                                    spultBei = null
-                                }
-                            })
+                        ohneMedia3Zeit { spultBei = it }
                         // Untertitel wie eingestellt: Grösse und Hintergrund
                         // aus den Prefs, eingebettete Schriftgrössen nicht.
                         subtitleView?.apply {
@@ -1063,6 +1052,10 @@ private fun Wiedergabe(
                 Spacer(Modifier.height(18.dp))
                 QuietButton(tx(R.string.zurueck)) { beenden() }
             }
+        }
+
+        if (p != null && steuerungSichtbar && fehler == null && !imFenster) {
+            SpielzeitZeile(p, spultBei, Modifier.align(Alignment.BottomCenter))
         }
 
         // Beim Spulen: das Vorschaubild über der Zeitleiste.
