@@ -50,7 +50,8 @@ object Abzeichen {
 
 /**
  * Ein Abzeichen der Technik-Zeile. [art] färbt es: „gut" grün (direkt
- * abspielbar), „blau" (wird umgewandelt), sonst nur umrandet. [untertitel]
+ * abspielbar), „blau" (wird umgewandelt), „alter" gefüllt (die Freigabe),
+ * sonst nur umrandet. [untertitel]
  * bekommt das Sprechblasen-Symbol davor.
  */
 data class TechAbzeichen(val text: String, val art: String = "normal", val untertitel: Boolean = false)
@@ -67,10 +68,20 @@ object Technik {
      * [fassungen] sind alle Dateien des Titels: liegt er etwa einmal auf
      * Deutsch und einmal auf Englisch vor, stehen beide Sprachen da — die
      * der gewählten Datei zuerst.
+     *
+     * [ausgeschrieben]: wie im Browser und am iPhone — die Freigabe
+     * („ab 12") vorn als eigenes Abzeichen, Sprachen ausgeschrieben
+     * („Deutsch · Englisch" statt „DE · EN"), mehr als drei als „4 Sprachen".
      */
     fun abzeichen(item: Item, datei: MediaFile?, direkt: Boolean?,
-                  fassungen: List<MediaFile> = emptyList()): List<TechAbzeichen> {
-        if (datei == null && item.qualitaet.isNullOrBlank()) return emptyList()
+                  fassungen: List<MediaFile> = emptyList(), ausgeschrieben: Boolean = false): List<TechAbzeichen> {
+        val alter = item.ageYears?.takeIf { ausgeschrieben }?.let { TechAbzeichen(Texte.t(Tx.AB_ALTER, it), "alter") }
+        if (datei == null && item.qualitaet.isNullOrBlank()) return listOfNotNull(alter)
+        fun namen(kuerzel: List<String>): List<String> = when {
+            !ausgeschrieben -> kuerzel
+            kuerzel.size > 3 -> listOf(Texte.n(TxN.SPRACHEN_ANZAHL, kuerzel.size))
+            else -> kuerzel.map { Spuren.sprache(it) }
+        }
         val spuren = datei?.tracks ?: emptyList()
         val ton = spuren.filter { it.isAudio }
         val text = spuren.filter { it.isSubtitle && !it.bitmap }
@@ -81,14 +92,15 @@ object Technik {
         val utSprachen = sprachenVon(text)
 
         val out = mutableListOf<TechAbzeichen>()
+        alter?.let { out += it }
         item.qualitaet?.takeIf { it.isNotBlank() }?.let { out += TechAbzeichen(it) }
         Abzeichen.hdrName(item.hdr ?: datei?.hdr)?.let { out += TechAbzeichen(it) }
         tonName(kanaele)?.let { out += TechAbzeichen(it) }
-        if (sprachen.isNotEmpty()) out += TechAbzeichen(sprachen.joinToString(" · "))
+        if (sprachen.isNotEmpty()) out += TechAbzeichen(namen(sprachen).joinToString(" · "))
         if (text.isNotEmpty()) {
             out += TechAbzeichen(
                 if (utSprachen.isEmpty()) Texte.t(Tx.UNTERTITEL)
-                else Texte.t(Tx.UNTERTITEL_SPRACHEN, utSprachen.joinToString(" · ")),
+                else Texte.t(Tx.UNTERTITEL_SPRACHEN, namen(utSprachen).joinToString(" · ")),
                 untertitel = true)
         }
         when (direkt) {

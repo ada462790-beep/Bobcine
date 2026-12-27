@@ -1235,6 +1235,11 @@ private fun technikTests() {
         Technik.abzeichen(film, datei, direkt = false).last().text)
     pruefe("Ohne Plan kein Urteil",
         Technik.abzeichen(film, datei, direkt = null).none { it.art != "normal" })
+    val ab12 = titel("""{"id":"m","title":"M","year":2010,"qualitaet":"4K","hdr":"HDR10","ageYears":12}""")
+    gleich("Ausgeschrieben: Freigabe vorn, Sprachen als Wort",
+        listOf("ab 12", "4K", "HDR10", "5.1", "Deutsch · Englisch", "Untertitel Deutsch"),
+        Technik.abzeichen(ab12, datei, null, ausgeschrieben = true).map { it.text })
+    gleich("Eckdaten ohne Freigabe", "2010", Titelseite.eckdaten(ab12, mitAlter = false))
     val englisch = MediaFile.from(Json.parse("""{"id":"g","tracks":[
         {"index":1,"kind":"audio","language":"en","channels":2}]}"""))
     val deutsch = MediaFile.from(Json.parse("""{"id":"h","tracks":[

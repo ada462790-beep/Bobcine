@@ -69,10 +69,11 @@ object Titelseite {
      * 58 Min. · Drama · Thriller" und bei einer Serie der eigene Stand.
      * Die Wertungen stehen eigens darüber ([wertungen]) — vorher suchte man
      * die Note in einer langen grauen Zeile (wie im Browser geändert).
+     * [mitAlter] false: Die Freigabe steht schon als Abzeichen darunter.
      */
-    fun eckdaten(item: Item): String = buildList {
+    fun eckdaten(item: Item, mitAlter: Boolean = true): String = buildList {
         item.jahresText?.let { add(it) }
-        item.ageYears?.let { add(Texte.t(Tx.AB_ALTER, it)) }
+        item.ageYears?.takeIf { mitAlter }?.let { add(Texte.t(Tx.AB_ALTER, it)) }
         item.runtimeMs?.takeIf { it > 0 }?.let { add(Item.duration(it)) }
         if (item.genres.isNotEmpty()) add(item.genres.joinToString(" · "))
         item.serienStand?.let { add(it) }
