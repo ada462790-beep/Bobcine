@@ -60,6 +60,7 @@ struct SettingsView: View {
             ProfilUndServer()
         }
         .navigationTitle(String(localized: "Profil", bundle: .bobcine, locale: .bobcine))
+        .grosserTitel()
         .task { bildschirmzeit = await BildschirmzeitAbschnitt.laden(session) }
     }
 

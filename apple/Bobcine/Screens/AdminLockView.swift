@@ -46,9 +46,9 @@ struct AdminLockView: View {
                 if let meldung {
                     Text(meldung).font(.caption).foregroundStyle(Theme.good)
                 }
-            } footer: {
+            } footer: { Group {
                 Text("Nach dem Entsperren bleibt die Verwaltung eine Viertelstunde offen, solange du darin arbeitest. Beim Beenden der App ist sie wieder zu.")
-            }
+            }.fussnote() }
 
             Section("Neue Sperre") {
                 Picker("Art", selection: $wahl) {
@@ -83,6 +83,7 @@ struct AdminLockView: View {
                 }
             }
         }
+        .seitenGrund()
         .navigationTitle(String(localized: "Verwaltungssperre", bundle: .bobcine, locale: .bobcine))
         .problemAlert($problem)
         .task { await laden() }
@@ -156,16 +157,16 @@ struct AdminLockView: View {
                 .disabled(laeuft || !(code.count == 6 && code.allSatisfy(\.isNumber)))
             } header: {
                 Text("2. Code aus der App eingeben")
-            } footer: {
+            } footer: { Group {
                 Text("Erst wenn ein Code stimmt, gilt die Sperre. Stimmt die Uhrzeit auf dem Handy nicht, stimmt auch kein Code.")
-            }
+            }.fussnote() }
         } else {
             Section {
                 Button("Authenticator-App einrichten") { Task { await totpBeginnen() } }
                     .disabled(laeuft)
-            } footer: {
+            } footer: { Group {
                 Text("Bobcine zeigt dir einen QR-Code für Google Authenticator, Aegis, 1Password und ähnliche Apps. Kein E-Mail, kein SMS — der Code entsteht auf deinem Handy.")
-            }
+            }.fussnote() }
         }
     }
 

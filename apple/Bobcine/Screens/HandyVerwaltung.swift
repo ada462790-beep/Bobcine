@@ -291,8 +291,11 @@ private struct HandyUpdateAbschnitt: View {
                 Text(verbatim: u.geprueft.map(HandyVerwaltungView.wann)
                      ?? String(localized: "noch nie", bundle: .bobcine, locale: .bobcine))
             }
+            // Der Server schickt hier seinen rohen Fehlertext (Netzwerk,
+            // GitHub): Der steht im Protokoll; hier genügt, was los ist.
             if let text = u.fehler, !text.isEmpty {
-                Text(verbatim: text).font(.footnote).foregroundStyle(Theme.warn)
+                Text("Die Suche nach Updates hat zuletzt nicht geklappt. Hat der Server Internet?")
+                    .font(.footnote).foregroundStyle(Theme.warn)
             }
             Button { Task { await nachsehen() } } label: {
                 HStack {
@@ -418,12 +421,26 @@ private struct HandyUpdateAbschnitt: View {
                 }
                 if let u = try? await session.client.adminUpdate(), let grund = u.fehlgeschlagen(seit: seit) {
                     stand = u
-                    fehler = grund
+                    // Was der Aktualisierer meldet, ist schon ein Satz; die
+                    // Notiz des Servers dagegen ist roher Text.
+                    fehler = u.aktualisiererFehler != nil ? grund : Self.klartext(grund)
                     return
                 }
             }
             dauertLange = Date().timeIntervalSince(seit) > 10 * 60
         }
+    }
+}
+
+extension HandyUpdateAbschnitt {
+    /// Warum das Update scheiterte, in Worten. Der Server notiert rohen Text
+    /// („für darwin/amd64 gibt es in v9.9.9 kein Paket") — der gehört in
+    /// die Verwaltung am Computer, nicht aufs Handy.
+    static func klartext(_ roh: String) -> String {
+        if roh.localizedCaseInsensitiveContains("kein Paket") { // sprache: fest
+            return String(localized: "Für diesen Server gibt es die neue Fassung noch nicht. Bobcine läuft weiter wie bisher.", bundle: .bobcine, locale: .bobcine)
+        }
+        return String(localized: "Das Update hat nicht geklappt. Bobcine läuft weiter wie bisher. Was genau schiefging, steht am Computer in der Verwaltung.", bundle: .bobcine, locale: .bobcine)
     }
 }
 
@@ -574,7 +591,7 @@ private struct HandyWuenscheView: View {
         Menu {
             Section(g.titel) {
                 knopf(g, "working", LocalizedStringKey("In Arbeit"), "hammer")
-                knopf(g, "done", LocalizedStringKey("Erledigt"), "checkmark.circle")
+                knopf(g, "done", LocalizedStringKey("Erfüllt"), "checkmark.circle")
                 knopf(g, "declined", LocalizedStringKey("Ablehnen"), "xmark.circle")
                 knopf(g, "open", LocalizedStringKey("Wieder offen"), "arrow.uturn.backward")
             }

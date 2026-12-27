@@ -73,6 +73,9 @@ public enum Theme {
     public static let background = dynamisch(hell: (0.949, 0.949, 0.969, 1), dunkel: (0.020, 0.020, 0.027, 1))
     public static let surface    = dynamisch(hell: (0, 0, 0, 0.04), dunkel: (1, 1, 1, 0.06))
     public static let fill       = dynamisch(hell: (0.47, 0.47, 0.50, 0.10), dunkel: (1, 1, 1, 0.09))
+    /// Eine Karte mit Zeilen (unter „Ich“): in „Hell“ weiss wie die Listen
+    /// des Systems auf den Seiten daneben, nicht grau auf grau.
+    public static let karte      = dynamisch(hell: (1, 1, 1, 1), dunkel: (1, 1, 1, 0.09))
     public static let hairline   = dynamisch(hell: (0.235, 0.235, 0.263, 0.16), dunkel: (1, 1, 1, 0.08))
 
     public static let label      = dynamisch(hell: (0, 0, 0, 0.88), dunkel: (1, 1, 1, 1))
@@ -129,6 +132,20 @@ public enum Theme {
         }
         #else
         return 164
+        #endif
+    }()
+    /// Der Rand zwischen Bildschirm und Inhalt — so viel, wie das System
+    /// selbst lässt (grosse Titel, Suchfeld, Listen): 16 am iPhone, 20 an
+    /// den breiten iPhones, am iPad und am Mac. Mit festen 20 stand der
+    /// Inhalt am iPhone vier Punkte neben dem Seitentitel.
+    public static let seitenRand: CGFloat = {
+        #if os(iOS)
+        return MainActor.assumeIsolated {
+            guard UIDevice.current.userInterfaceIdiom == .phone else { return 20 }
+            return min(UIScreen.main.bounds.width, UIScreen.main.bounds.height) >= 414 ? 20 : 16
+        }
+        #else
+        return 20
         #endif
     }()
     public static let posterRatio: CGFloat = 2.0 / 3.0
@@ -422,7 +439,7 @@ public struct QuietButtonStyle: ButtonStyle {
 }
 
 private struct SeitenrandSchluessel: EnvironmentKey {
-    static let defaultValue = EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20)
+    static let defaultValue = EdgeInsets(top: 0, leading: Theme.seitenRand, bottom: 0, trailing: Theme.seitenRand)
 }
 
 extension EnvironmentValues {
@@ -433,6 +450,69 @@ extension EnvironmentValues {
     var seitenrand: EdgeInsets {
         get { self[SeitenrandSchluessel.self] }
         set { self[SeitenrandSchluessel.self] = newValue }
+    }
+
+    /// Wie breit die flachen Karten der ersten Reihe sind — am iPhone quer,
+    /// je nach Höhe des Bildschirms (Seitenmass.flachBreite).
+    var flachBreite: CGFloat {
+        get { self[FlachBreiteSchluessel.self] }
+        set { self[FlachBreiteSchluessel.self] = newValue }
+    }
+}
+
+private struct FlachBreiteSchluessel: EnvironmentKey {
+    static let defaultValue: CGFloat = 176
+}
+
+extension View {
+    /// Der grosse Seitentitel, egal woher man kommt: Von der Startseite aus
+    /// (ohne grossen Titel) stand „Downloads" klein in der Leiste, aus „Ich"
+    /// dagegen gross.
+    @ViewBuilder
+    func grosserTitel() -> some View {
+        #if os(iOS)
+        navigationBarTitleDisplayMode(.large)
+        #else
+        self
+        #endif
+    }
+
+    /// Listen und Formulare am Mac auf dem Grund der übrigen Seiten. Das
+    /// System nahm sonst seinen eigenen: in „Hell" weiss statt hellgrau, in
+    /// „Dunkel" ein helleres Grau — beim Öffnen einer Unterseite sprang der Ton.
+    @ViewBuilder
+    func seitenGrund() -> some View {
+        #if os(macOS)
+        // `.grouped`: Ein Formular ohne Stil stand am Mac mitten im Fenster,
+        // links und rechts abgeschnitten (Verwaltungssperre). Listen betrifft
+        // es nicht.
+        formStyle(.grouped).scrollContentBackground(.hidden).background(Theme.background)
+        #else
+        self
+        #endif
+    }
+
+    /// Eine längere Fusszeile einer Liste: Am Mac kürzt das System sie sonst
+    /// auf eine Zeile („… der dein Gerät in der Han…").
+    @ViewBuilder
+    func fussnote() -> some View {
+        #if os(macOS)
+        lineLimit(nil).fixedSize(horizontal: false, vertical: true)
+        #else
+        self
+        #endif
+    }
+
+    /// Seiten, die nach einem Namen heissen (Filmreihe, Sammlung, Person):
+    /// Der Name steht immer klein in der Leiste — lange Namen passten gross
+    /// nicht, und je nach Weg hierher stand er mal so, mal so.
+    @ViewBuilder
+    func kleinerTitel() -> some View {
+        #if os(iOS)
+        navigationBarTitleDisplayMode(.inline)
+        #else
+        self
+        #endif
     }
 }
 

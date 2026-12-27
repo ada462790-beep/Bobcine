@@ -66,7 +66,10 @@ struct HomeView: View {
             hinweis = nil
         }
         .navigationTitle(String(localized: "Startseite", bundle: .bobcine, locale: .bobcine))
-        .modifier(Startleiste(ueberBild: held != nil && !gescrollt, ungelesen: session.me?.ungelesen ?? 0))
+        // Solange noch geladen wird, bleibt die Leiste ohne Grund — sonst
+        // stand über dem Laderad ein grauer Balken.
+        .modifier(Startleiste(ueberBild: (held != nil || rows.isEmpty) && !gescrollt,
+                              ungelesen: session.me?.ungelesen ?? 0))
         .task { await load() }
         // „Weiterschauen", Haken und Merkliste nach jeder Änderung sofort
         // stimmen lassen — auch wenn die Startseite gerade nicht vorn ist.
@@ -78,6 +81,7 @@ struct HomeView: View {
             LazyVStack(alignment: .leading, spacing: 28) {
                 if let held {
                     HeroBanner(item: held, mass: mass)
+                        .padding(.bottom, mass.flach ? -10 : 0)
                 }
                 if let bz = bildschirmzeit, bz.aktiv, bz.erlaubt != true {
                     Label(bz.hauptzeile, systemImage: "moon")
@@ -87,24 +91,30 @@ struct HomeView: View {
                         .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Theme.fill))
                         .padding(mass.rand)
                 }
-                reihenTeil
+                reihenTeil(flach: mass.flach && held != nil)
             }
             .padding(.bottom, 40)
             .background(alignment: .top) { scrollMelder }
         }
         .coordinateSpace(name: Self.raum)
         .environment(\.seitenrand, mass.rand)
+        .environment(\.flachBreite, mass.flachBreite)
         .refreshable { await load() }
         .ignoresSafeArea(edges: held == nil ? [] : Seitenmass.unterlaufen)
     }
 
     /// Wie im Browser: die erste Reihe des Servers, dann die Filmreihen,
     /// dann der Rest („Für dich" bleibt unter Weiterschauen).
+    ///
+    /// `flach`: das iPhone quer. Dort ist unter dem grossen Bild nur Platz
+    /// für niedrige Karten — die erste Reihe zeigt darum breite Bilder, damit
+    /// Bild und Titel ganz über der Leiste unten stehen.
     @ViewBuilder
-    private var reihenTeil: some View {
+    private func reihenTeil(flach: Bool) -> some View {
         let vorn = Startseite.vorDenFilmreihen(rows)
         ForEach(rows.prefix(vorn)) { row in
             Rail(title: row.title, items: row.items, wide: row.isWide,
+                 flach: flach && row.id == rows.first?.id,
                  ausWeiterschauen: ausWeiterschauen(row))
         }
         if !reihen.isEmpty {
@@ -225,13 +235,24 @@ struct Seitenmass: Equatable {
     /// Abstand vom Bildschirmrand, links und rechts eigens: Quer liegt am
     /// iPhone die Kamera daneben, am iPad links die Seitenleiste darüber.
     let rand: EdgeInsets
+    /// Was unten verdeckt ist — am iPhone die Leiste mit den Reitern.
+    let unten: CGFloat
 
     init(_ geo: GeometryProxy) {
+        // Am Mac läuft die Seite nicht unter die Seitenleiste: Sie liegt schon
+        // daneben. Ihren Rand noch einmal dazuzuzählen, rückte den ganzen
+        // Inhalt um die Breite der Seitenleiste nach rechts.
+        #if os(macOS)
+        let innen = EdgeInsets()
+        #else
         let innen = geo.safeAreaInsets
+        #endif
         breite = geo.size.width + innen.leading + innen.trailing
         hoehe = geo.size.height + innen.top + innen.bottom
-        frei = geo.size.width - 40
-        rand = EdgeInsets(top: 0, leading: 20 + innen.leading, bottom: 0, trailing: 20 + innen.trailing)
+        frei = geo.size.width - 2 * Theme.seitenRand
+        rand = EdgeInsets(top: 0, leading: Theme.seitenRand + innen.leading, bottom: 0,
+                          trailing: Theme.seitenRand + innen.trailing)
+        unten = innen.bottom
     }
 
     /// Wohin die Seite unter die Leisten läuft. Am Mac bleibt die
@@ -246,12 +267,35 @@ struct Seitenmass: Equatable {
 
     var hochkant: Bool { hoehe >= breite }
 
+    /// Das iPhone quer: Der Bildschirm ist nur 375 bis 440 Punkte hoch. Das
+    /// grosse Bild wird zum Band, die erste Reihe zeigt flache Karten.
+    @MainActor var flach: Bool {
+        #if os(iOS)
+        return UIDevice.current.userInterfaceIdiom == .phone && !hochkant
+        #else
+        return false
+        #endif
+    }
+
+    /// So breit sind die flachen Karten der ersten Reihe (16:9). Am kleinen
+    /// iPhone (quer nur 375 Punkte hoch) schmaler — sonst lag die Titelzeile
+    /// unter der Leiste.
+    var flachBreite: CGFloat { hoehe < 385 ? 150 : 176 }
+
     /// Wie hoch das grosse Bild ist: hochkant am iPhone gut die Hälfte des
-    /// Bildschirms, quer so viel, dass die erste Reihe noch hervorschaut.
+    /// Bildschirms. Quer so viel, dass die erste Reihe mit Bild und Titel
+    /// ganz über der Leiste unten steht — vorher nahm das Bild zwei Drittel,
+    /// und von den Karten schaute nur ein Streifen hervor.
     @MainActor var bildhoehe: CGFloat {
         #if os(iOS)
         if UIDevice.current.userInterfaceIdiom == .phone {
-            return (hochkant ? hoehe * 0.58 : hoehe * 0.64).rounded()
+            if hochkant { return (hoehe * 0.58).rounded() }
+            // Die Leiste unten: mindestens 60 — die schwebende von iOS 26
+            // meldet sich nicht als Rand, verdeckt aber so viel.
+            let sichtbar = hoehe - max(unten, 60)
+            // Abstand, Überschrift, Bild, Titelzeile der ersten Reihe.
+            let reihe = 28 + 34 + flachBreite * 9 / 16 + 5 + 20
+            return min(max(hoehe < 385 ? 134 : 150, sichtbar - reihe - 4), hoehe * 0.55).rounded()
         }
         return (hochkant ? hoehe * 0.46 : hoehe * 0.58).rounded()
         #else
@@ -266,6 +310,7 @@ struct Seitenmass: Equatable {
 /// sie der Schleier, `obenSchleier`); beim Scrollen kommt ein weicher Grund
 /// dazu.
 private struct Startleiste: ViewModifier {
+    @Environment(\.colorScheme) private var schema
     let ueberBild: Bool
     let ungelesen: Int
 
@@ -310,14 +355,22 @@ private struct Startleiste: ViewModifier {
         #endif
     }
 
+    /// Das schlichte Spulenzeichen, so gross wie die Symbole rechts und in
+    /// ihrer Farbe — ohne Kachel dahinter, wie auf Android und im Browser.
+    /// Bündig mit dem Inhalt darunter (Theme.seitenRand): Die Leiste beginnt
+    /// bei 16.
     /// Am iPad steht das Zeichen schon in der Seitenleiste.
     @ViewBuilder
     private var zeichen: some View {
         if telefon {
-            Image("Zeichen")
-                .resizable()
-                .frame(width: 30, height: 30)
-                .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+            BobcineZeichen()
+                .fill(schema == .dark ? Color.white : Color.black.opacity(0.88), style: FillStyle(eoFill: true))
+                .frame(width: 25, height: 25)
+                // Fest die Farbe der Seite: In „Hell“ kehrte iOS 26 sie beim
+                // Scrollen um — das Zeichen wurde weiss, die Symbole rechts
+                // blieben schwarz.
+                .padding(.leading, Theme.seitenRand - 16)
+                .accessibilityElement()
                 .accessibilityLabel(Text(verbatim: "Bobcine"))
         }
     }
@@ -463,25 +516,45 @@ struct HeroBanner: View {
     // MARK: Text
 
     private var inhalt: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            VStack(alignment: .leading, spacing: mass.hochkant ? 8 : 5) {
-                titel
-                Text(zeile)
-                    .font(.subheadline).foregroundStyle(.white.opacity(0.85))
-                    .lineLimit(gross ? nil : 1)
-                    .fixedSize(horizontal: false, vertical: gross)
+        Group {
+            if band {
+                // Text links, die Knöpfe rechts daneben: Untereinander
+                // bräuchten sie mehr Höhe, als das Band hat.
+                HStack(alignment: .center, spacing: 16) {
+                    text
+                    Spacer(minLength: 0)
+                    knoepfe.fixedSize()
+                }
+            } else {
+                VStack(alignment: .leading, spacing: 0) {
+                    text
+                    knoepfe.padding(.top, mass.hochkant ? 16 : 12)
+                }
+                .frame(maxWidth: mass.hochkant || gross ? .infinity : max(300, mass.frei * 0.7), alignment: .leading)
             }
-            // Tipps auf die Schrift gehen durch zum Bild.
-            .allowsHitTesting(false)
-            knoepfe.padding(.top, mass.hochkant ? 16 : 12)
         }
         // Über dem Bild ist es immer dunkel — auch wenn die App hell
         // eingestellt ist. Darum fest weiss.
         .foregroundStyle(.white)
-        .frame(maxWidth: mass.hochkant || gross ? .infinity : max(300, mass.frei * 0.55), alignment: .leading)
         .padding(mass.rand)
         .padding(.top, gross ? 20 : 0)
         .padding(.bottom, mass.hochkant ? 18 : 14)
+    }
+
+    /// Das iPhone quer (ausser bei den grössten Schriften): Das Bild ist nur
+    /// ein Band über die Breite.
+    private var band: Bool { mass.flach && !gross }
+
+    private var text: some View {
+        VStack(alignment: .leading, spacing: mass.hochkant ? 8 : 5) {
+            titel
+            Text(zeile)
+                .font(.subheadline).foregroundStyle(.white.opacity(0.85))
+                .lineLimit(gross ? nil : 1)
+                .fixedSize(horizontal: false, vertical: gross)
+        }
+        // Tipps auf die Schrift gehen durch zum Bild.
+        .allowsHitTesting(false)
     }
 
     @ViewBuilder
@@ -489,19 +562,19 @@ struct HeroBanner: View {
         if let logo {
             TitelLogo(url: logo, titel: item.title,
                       maxBreite: min(mass.hochkant ? 300 : 280, mass.frei),
-                      maxHoehe: flach ? 64 : 100) { titelText }
+                      maxHoehe: band ? 46 : (flach ? 64 : 100), titelBeimWarten: true) { titelText }
         } else {
             titelText
         }
     }
 
-    /// Das iPhone quer: wenig Höhe.
+    /// Wenig Höhe (das iPhone quer): kleinere Schrift.
     private var flach: Bool { mass.bildhoehe < 330 }
 
     private var titelText: some View {
         Text(Weiterschauen.oben(item))
             .font((flach ? Font.title : .largeTitle).weight(.bold))
-            .lineLimit(gross ? 4 : 2)
+            .lineLimit(gross ? 4 : (band ? 1 : 2))
             .minimumScaleFactor(0.7)
             .fixedSize(horizontal: false, vertical: true)
             .accessibilityAddTraits(.isHeader)

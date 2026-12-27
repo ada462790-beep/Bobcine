@@ -231,18 +231,15 @@ struct LibraryShell: View {
             // Breit genug für „Neuigkeiten" samt Zähler — vorher „Neuigke…".
             .navigationSplitViewColumnWidth(min: 190, ideal: 210)
             #else
-            // Wie im Browser: das Bobcine-Zeichen neben dem Namen, ein Tipp
-            // führt zur Startseite.
+            // Das Bobcine-Zeichen, ein Tipp führt zur Startseite.
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
                     Button { tab = .home } label: {
-                        HStack(spacing: 9) {
-                            Image("Zeichen")
-                                .resizable()
-                                .frame(width: 26, height: 26)
-                                .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
-                            Text(verbatim: "Bobcine").font(.title3.weight(.bold))
-                        }
+                        // Ohne den Namen: iOS 26 gibt dem Platz hier nur
+                        // wenige Punkte, vom Wort blieb ein Strich übrig.
+                        BobcineZeichen()
+                            .fill(Theme.label, style: FillStyle(eoFill: true))
+                            .frame(width: 24, height: 24)
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel(Text("Bobcine – Startseite"))
@@ -255,6 +252,14 @@ struct LibraryShell: View {
             // im Stapel des vorigen Eintrags.
             NavigationStack { screen(for: tab) }
                 .id(tab)
+                #if os(macOS)
+                // Listen (Neuigkeiten, Wünsche, Verwaltung …) auf demselben
+                // Grund wie Startseite und Raster — in „Hell" waren sie weiss.
+                .scrollContentBackground(.hidden)
+                .background(Theme.background)
+                // Auch die Titelleiste, wo das System ihr einen Grund gibt.
+                .toolbarBackground(Theme.background, for: .windowToolbar)
+                #endif
         }
         // Kein Admin mehr (Rechte entzogen, Profil gewechselt): nicht in der
         // Verwaltung stehen bleiben.
@@ -331,6 +336,9 @@ struct Rail: View {
     let items: [Item]
     var wide = false
     var hier: String? = nil
+    /// Niedrige Karten mit breitem Bild — die erste Reihe der Startseite am
+    /// iPhone quer (Seitenmass.flach).
+    var flach = false
     /// Nur in „Weiterschauen": nimmt einen Titel aus der Reihe.
     var ausWeiterschauen: (@MainActor (Item) -> Void)? = nil
     @Environment(\.seitenrand) private var rand
@@ -339,7 +347,7 @@ struct Rail: View {
         VStack(alignment: .leading, spacing: 10) {
             Text(title).font(.title3.weight(.semibold)).padding(rand)
                 .accessibilityAddTraits(.isHeader)
-            RailInhalt(items: items, wide: wide, hier: hier, ausWeiterschauen: ausWeiterschauen)
+            RailInhalt(items: items, wide: wide, hier: hier, flach: flach, ausWeiterschauen: ausWeiterschauen)
         }
     }
 }
@@ -350,6 +358,8 @@ struct RailInhalt: View {
     let items: [Item]
     var wide = false
     var hier: String? = nil
+    /// Niedrige Karten mit breitem Bild (16:9) statt der Poster.
+    var flach = false
     /// Nur in „Weiterschauen": nimmt einen Titel aus der Reihe — im
     /// Kontextmenü der Karte (langer Druck, am Mac Rechtsklick).
     var ausWeiterschauen: (@MainActor (Item) -> Void)? = nil
@@ -371,15 +381,20 @@ struct RailInhalt: View {
     @ViewBuilder
     private func karte(_ item: Item) -> some View {
         if wide {
-            WeiterKarte(item: item, entfernen: entfernen(item), posterBreite: Theme.railWidth)
+            WeiterKarte(item: item, entfernen: entfernen(item), breit: flach, breitBreite: flachBreite,
+                        posterBreite: Theme.railWidth)
         } else {
             NavigationLink { DetailView(itemId: item.id) } label: {
-                PosterCard(item: item, hier: item.id == hier, posterBreite: Theme.railWidth, inReihe: true)
+                PosterCard(item: item, wide: flach, hier: item.id == hier, posterBreite: Theme.railWidth,
+                           inReihe: true, breitBreite: flachBreite)
             }
             .buttonStyle(.plain)
             .titelMenue(item, ausWeiterschauen: entfernen(item))
         }
     }
+
+    @Environment(\.flachBreite) private var schmal
+    private var flachBreite: CGFloat { flach ? schmal : Theme.wideWidth }
 
     /// Der Menüeintrag „Aus „Weiterschauen“ entfernen" für eine Karte —
     /// nur in dieser Reihe. (Als eigene Funktion: Inline als Bedingung
@@ -404,6 +419,8 @@ struct WeiterKarte: View {
     /// Breit, mit dem Standbild der Folge — für Folgen in der Suche, wo man
     /// die Folge sucht, nicht die Serie (wie im Browser: wideCard).
     var breit = false
+    /// Wie breit die breite Karte ist — am iPhone quer schmaler.
+    var breitBreite: CGFloat = Theme.wideWidth
     /// In einer Reihe etwas schmaler als im Raster.
     var posterBreite: CGFloat = Theme.posterWidth
     /// Ganz klein, wie unter „Ich": ohne Info-Symbol, mit kürzerem Text —
@@ -415,8 +432,8 @@ struct WeiterKarte: View {
 
     private var oben: String { Weiterschauen.oben(item) }
     private var unten: String { Weiterschauen.unten(item) }
-    private var breite: CGFloat { breit ? Theme.wideWidth : posterBreite }
-    private var hoehe: CGFloat { breit ? Theme.wideWidth * 9 / 16 : posterBreite / Theme.posterRatio }
+    private var breite: CGFloat { breit ? breitBreite : posterBreite }
+    private var hoehe: CGFloat { breit ? (breitBreite * 9 / 16).rounded() : posterBreite / Theme.posterRatio }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
@@ -424,11 +441,14 @@ struct WeiterKarte: View {
                 .overlay(alignment: .topTrailing) { if !klein { infoKnopf } }
                 .padding(.bottom, 5)
             Text(oben).font(.subheadline.weight(.medium)).lineLimit(1)
-            Text(unten).font(.caption).foregroundStyle(Theme.label2).lineLimit(klein ? 1 : 2)
+            // Flach (iPhone quer) eine Zeile: Die zweite läge unter der Leiste.
+            Text(unten).font(.caption).foregroundStyle(Theme.label2)
+                .lineLimit(klein || (breit && breitBreite < Theme.wideWidth) ? 1 : 2)
         }
         .frame(width: breite, alignment: .leading)
         .titelMenue(item, ausWeiterschauen: entfernen)
-        .task(id: item.id) {
+        // Auch beim Drehen neu: Quer zeigt die Karte ein anderes Bild.
+        .task(id: "\(item.id) \(breit)") {
             if breit {
                 url = await session.client.artworkURL(for: item, wide: true, breite: Bildbreite.breiteKarte)
             } else if let pfad = Weiterschauen.serienPoster(item) {
@@ -543,6 +563,8 @@ struct PosterCard: View {
     var inReihe = false
     /// Ganz klein, wie unter „Ich": ohne die Zeile mit Jahr und Wertung.
     var nurTitel = false
+    /// Wie breit die Karte mit breitem Bild ist — am iPhone quer schmaler.
+    var breitBreite: CGFloat = Theme.wideWidth
     @State private var url: URL?
     @State private var vorschau: URL?
     @State private var zeigerDrauf = false
@@ -553,8 +575,8 @@ struct PosterCard: View {
     /// Rahmen sanft näher. Der Rahmen selbst wächst nicht.
     private var gehoben: Bool { zeigerDrauf && !wenigBewegung }
 
-    private var width: CGFloat { wide ? Theme.wideWidth : posterBreite }
-    private var height: CGFloat { wide ? Theme.wideWidth * 9 / 16 : posterBreite / Theme.posterRatio }
+    private var width: CGFloat { wide ? breitBreite : posterBreite }
+    private var height: CGFloat { wide ? (breitBreite * 9 / 16).rounded() : posterBreite / Theme.posterRatio }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
@@ -604,8 +626,13 @@ struct PosterCard: View {
             }
         }
         .frame(width: width, alignment: .leading)
+        // Ein Element für VoiceOver. Ohne das ersetzte der Text unten jede
+        // Zeile der Karte einzeln — vorgelesen wurde der Titel dreimal, Jahr
+        // und Wertung gar nicht.
+        .accessibilityElement(children: .ignore)
         .accessibilityLabel(zugaenglich)
-        .task {
+        // Auch beim Drehen neu: Quer zeigt die Karte ein anderes Bild.
+        .task(id: wide) {
             url = await session.client.artworkURL(for: item, wide: wide,
                                                   breite: wide ? Bildbreite.breiteKarte : Bildbreite.karte)
         }
@@ -615,10 +642,19 @@ struct PosterCard: View {
         item.kind == "series" ? max(item.percent, item.folgenAnteil) : item.percent
     }
 
+    /// „Inception, gesehen, 2010 · ★ 8,8" — Titel, Stand, dann die Zeile
+    /// darunter.
     private var zugaenglich: String {
-        if item.isSeen { return String(localized: "\(item.title), gesehen", bundle: .bobcine, locale: .bobcine) }
-        if let stand = item.folgenStand { return String(localized: "\(item.title), \(stand) gesehen", bundle: .bobcine, locale: .bobcine) }
-        return item.title
+        var teile: [String]
+        if item.isSeen {
+            teile = [String(localized: "\(item.title), gesehen", bundle: .bobcine, locale: .bobcine)]
+        } else if let stand = item.folgenStand {
+            return String(localized: "\(item.title), \(stand) gesehen", bundle: .bobcine, locale: .bobcine)
+        } else {
+            teile = [item.title]
+        }
+        if !nurTitel, !subtitle.isEmpty { teile.append(subtitle) }
+        return teile.joined(separator: ", ")
     }
 
     /// „4 von 10 Folgen" bei Serien mit Stand; sonst Jahr und Wertung.
@@ -642,19 +678,67 @@ struct PosterRaster: View {
     /// Eine Titelseite wurde wirklich geöffnet — für „Zuletzt gesucht".
     var geoeffnet: (() -> Void)? = nil
 
-    private var columns: [GridItem] {
-        [GridItem(.adaptive(minimum: Theme.posterWidth, maximum: 220), spacing: 18, alignment: .top)]
+    var body: some View {
+        KartenRaster(daten: items) { item, breite in
+            NavigationLink {
+                DetailView(itemId: item.id).onAppear { geoeffnet?() }
+            } label: { PosterCard(item: item, posterBreite: breite) }
+                .buttonStyle(.plain)
+                .titelMenue(item)
+                .onAppear { erscheint?(item) }
+        }
+    }
+}
+
+/// Ein Raster aus Karten, links und rechts bündig mit dem Seitenrand: so
+/// viele Spalten, wie mit der kleinsten Kartenbreite passen, und die Karten
+/// so breit, dass sie die Zeile genau füllen. Die Breite bekommt jede Karte
+/// mit.
+///
+/// Vorher standen die Karten mit fester Breite mittig in breiteren Zellen —
+/// das Raster begann am iPad zehn Punkte rechts der Überschrift und der
+/// Knöpfe darüber, am iPhone vier.
+struct KartenRaster<Daten: RandomAccessCollection, Karte: View>: View where Daten.Element: Identifiable {
+    let daten: Daten
+    @ViewBuilder let karte: (Daten.Element, CGFloat) -> Karte
+    /// Wie breit das Raster ist — 0, solange es noch nicht gemessen ist.
+    @State private var breite: CGFloat = 0
+
+    private static var abstand: CGFloat { 18 }
+
+    private var anzahl: Int {
+        max(1, Int((breite + Self.abstand) / (Theme.posterWidth + Self.abstand)))
+    }
+
+    private var kartenBreite: CGFloat {
+        guard breite > 0 else { return Theme.posterWidth }
+        return ((breite - CGFloat(anzahl - 1) * Self.abstand) / CGFloat(anzahl)).rounded(.down)
+    }
+
+    private var spalten: [GridItem] {
+        // Vor dem ersten Messen wie bisher: so viele, wie eben passen.
+        guard breite > 0 else {
+            return [GridItem(.adaptive(minimum: Theme.posterWidth, maximum: 220), spacing: Self.abstand, alignment: .top)]
+        }
+        return Array(repeating: GridItem(.fixed(kartenBreite), spacing: Self.abstand, alignment: .top), count: anzahl)
     }
 
     var body: some View {
-        LazyVGrid(columns: columns, spacing: 24) {
-            ForEach(items) { item in
-                NavigationLink {
-                    DetailView(itemId: item.id).onAppear { geoeffnet?() }
-                } label: { PosterCard(item: item) }
-                    .buttonStyle(.plain)
-                    .titelMenue(item)
-                    .onAppear { erscheint?(item) }
+        LazyVGrid(columns: spalten, alignment: .leading, spacing: 24) {
+            ForEach(daten) { eintrag in
+                karte(eintrag, kartenBreite)
+            }
+        }
+        // `minWidth: 0`: Sonst wird das Raster nie schmaler, als seine Karten
+        // schon sind — nach dem Drehen oder mit eingeblendeter Seitenleiste
+        // stand es links und rechts über den Rand hinaus.
+        .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
+        .background {
+            GeometryReader { geo in
+                Color.clear
+                    .onChange(of: geo.size.width, initial: true) { _, neu in
+                        if abs(neu - breite) > 0.5 { breite = neu }
+                    }
             }
         }
     }
@@ -681,7 +765,7 @@ struct BrowseView: View {
                     if raster.geladen {
                         Text(raster.zeile)
                             .font(.subheadline).foregroundStyle(Theme.label2)
-                            .padding(.horizontal, 20)
+                            .padding(.horizontal, Theme.seitenRand)
                     }
                     if !raster.genres.isEmpty {
                         ScrollView(.horizontal, showsIndicators: false) {
@@ -695,7 +779,7 @@ struct BrowseView: View {
                                     }
                                 }
                             }
-                            .padding(.horizontal, 20)
+                            .padding(.horizontal, Theme.seitenRand)
                         }
                     }
                     if raster.zeigtBuchstaben {
@@ -704,7 +788,7 @@ struct BrowseView: View {
                     PosterRaster(items: raster.items) { item in
                         Task { await raster.erscheint(item) }
                     }
-                    .padding(.horizontal, 20)
+                    .padding(.horizontal, Theme.seitenRand)
                     .padding(.top, 6)
                     if raster.weiter {
                         ProgressView().frame(maxWidth: .infinity).padding(.vertical, 24)
@@ -719,7 +803,11 @@ struct BrowseView: View {
                         retry: { await raster.neu() })
             }
         }
+        // Derselbe Grund wie Startseite und „Ich" — in „Hell" war diese Seite
+        // weiss, die anderen hellgrau.
+        .background(Theme.background)
         .navigationTitle(title)
+        .grosserTitel()
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 if let raster { sortierMenue(raster) }
@@ -791,7 +879,7 @@ struct BuchstabenLeiste: View {
                     knopf(b, text: b)
                 }
             }
-            .padding(.horizontal, 20)
+            .padding(.horizontal, Theme.seitenRand)
         }
     }
 
@@ -839,7 +927,7 @@ struct WatchlistView: View {
                 }
                 .pickerStyle(.segmented)
                 .labelsHidden()
-                .frame(maxWidth: 320)
+                .frame(maxWidth: 420, alignment: .leading)
                 if !items.isEmpty {
                     Text(liste == "gesehen"
                          ? "Fertig geschaut, zuletzt Beendetes zuerst · nur du siehst das"
@@ -848,7 +936,7 @@ struct WatchlistView: View {
                 }
                 PosterRaster(items: items)
             }
-            .padding(20)
+            .padding(.horizontal, Theme.seitenRand).padding(.vertical, 20)
         }
         .overlay {
             if let error, items.isEmpty {
@@ -867,8 +955,12 @@ struct WatchlistView: View {
                 ProgressView().controlSize(.large)
             }
         }
+        // Derselbe Grund wie Startseite und „Ich" — in „Hell" war diese Seite
+        // weiss, die anderen hellgrau.
+        .background(Theme.background)
         .navigationTitle(liste == "gesehen" ? String(localized: "Gesehen", bundle: .bobcine, locale: .bobcine)
                                                 : String(localized: "Merkliste", bundle: .bobcine, locale: .bobcine))
+        .grosserTitel()
         .task(id: liste) { await load() }
         .refreshable { await load() }
         // Gemerkt oder gesehen auf einer Titelseite: sofort hier.
@@ -916,12 +1008,12 @@ struct FavoritenView: View {
                 }
                 .pickerStyle(.segmented)
                 .labelsHidden()
-                .frame(maxWidth: 320)
+                .frame(maxWidth: 420, alignment: .leading)
                 Text("Was dir besonders gefallen hat · nur du siehst das")
                     .font(.subheadline).foregroundStyle(Theme.label2)
                 PosterRaster(items: items)
             }
-            .padding(20)
+            .padding(.horizontal, Theme.seitenRand).padding(.vertical, 20)
         }
         .overlay {
             // Nur über einer leeren Seite — sonst lag die Meldung mitten
@@ -936,7 +1028,11 @@ struct FavoritenView: View {
                     description: Text("Auf einer Titelseite setzt du eins. Nur du siehst deine Favoriten."))
             }
         }
+        // Derselbe Grund wie Startseite und „Ich" — in „Hell" war diese Seite
+        // weiss, die anderen hellgrau.
+        .background(Theme.background)
         .navigationTitle(String(localized: "Favoriten", bundle: .bobcine, locale: .bobcine))
+        .grosserTitel()
         .task(id: art) { await load() }
         // Zurück von einer Titelseite: dort kann ein Herz dazugekommen
         // oder weggefallen sein.

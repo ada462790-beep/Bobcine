@@ -121,10 +121,14 @@ struct PlayerView: View {
                     .ignoresSafeArea()
                     .accessibilityHidden(true)
                 #else
+                // Nicht unter die Titelleiste: Dort lag der Lautstärkeregler
+                // von AVKit, halb verdeckt und nicht zu bedienen.
                 VideoPlayer(player: player)
-                    .ignoresSafeArea()
+                    .ignoresSafeArea(edges: [.horizontal, .bottom])
                 #endif
-            } else if folge?.naechster == nil, hinweisOffline == nil {
+            } else if folge?.naechster == nil, (hinweisOffline ?? folge?.hinweis ?? playback?.error) == nil {
+                // Nicht unter einer Meldung: Der Titel stand sonst hinter
+                // ihrem Knopf „Zurück“.
                 VStack(spacing: 16) {
                     ProgressView().controlSize(.large)
                     Text(folge?.aktuell?.title ?? item.title)

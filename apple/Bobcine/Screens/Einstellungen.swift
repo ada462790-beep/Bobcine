@@ -64,22 +64,54 @@ enum EinstellungsBereich: String, CaseIterable, Identifiable, Hashable {
 struct EinstellungsBereiche: View {
     /// Auf der eigenen Seite „Einstellungen" steht der Name schon oben.
     var mitTitel = true
+    @Environment(\.dynamicTypeSize) private var schrift
+    #if os(iOS)
+    @Environment(\.horizontalSizeClass) private var breite
+    #endif
+
+    /// Am iPhone und bei den grössten Schriften steht die Beschreibung unter
+    /// dem Namen: Daneben passte sie nicht — fünf von sechs endeten in „…".
+    private var gestapelt: Bool {
+        #if os(iOS)
+        return schrift.isAccessibilitySize || breite == .compact
+        #else
+        return schrift.isAccessibilitySize
+        #endif
+    }
 
     var body: some View {
         Section {
             ForEach(EinstellungsBereich.allCases) { bereich in
                 NavigationLink { EinstellungsSeite(bereich: bereich) } label: {
-                    HStack(spacing: 12) {
-                        // Der Name zuerst: „Über Bobcine" brach sonst in zwei
-                        // Zeilen um, während rechts noch die Beschreibung stand.
-                        Label(bereich.titel, systemImage: bereich.symbol)
-                            .lineLimit(1)
-                            .layoutPriority(1)
-                        Spacer(minLength: 8)
-                        Text(bereich.inhalt)
-                            .font(.subheadline)
-                            .foregroundStyle(Theme.label2)
-                            .lineLimit(1)
+                    if gestapelt {
+                        // Kein `Label`: Bei den grössten Schriften lief dessen
+                        // Text unter dem Symbol weiter („… dunkel, / Sprache").
+                        HStack(spacing: 14) {
+                            Image(systemName: bereich.symbol)
+                                .foregroundStyle(Theme.accent)
+                                .frame(minWidth: 28)
+                                .accessibilityHidden(true)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(bereich.titel)
+                                Text(bereich.inhalt)
+                                    .font(.caption)
+                                    .foregroundStyle(Theme.label2)
+                            }
+                        }
+                        .accessibilityElement(children: .combine)
+                    } else {
+                        HStack(spacing: 12) {
+                            // Der Name zuerst: „Über Bobcine" brach sonst in zwei
+                            // Zeilen um, während rechts noch die Beschreibung stand.
+                            Label(bereich.titel, systemImage: bereich.symbol)
+                                .lineLimit(1)
+                                .layoutPriority(1)
+                            Spacer(minLength: 8)
+                            Text(bereich.inhalt)
+                                .font(.subheadline)
+                                .foregroundStyle(Theme.label2)
+                                .lineLimit(1)
+                        }
                     }
                 }
             }
@@ -104,6 +136,7 @@ struct EinstellungsSeite: View {
             case .ueber: EinstUeber()
             }
         }
+        .seitenGrund()
         .navigationTitle(Text(bereich.titel))
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
@@ -170,9 +203,9 @@ struct EinstWiedergabe: View {
                 Section {
                     Toggle("Chromecast", isOn: $chromecast)
                         .onChange(of: chromecast) { _, an in CastEinstellung.geaendert(an) }
-                } footer: {
+                } footer: { Group {
                     Text("Das Cast-Programm von Google steckt in der App, startet aber erst, wenn du Chromecast hier einschaltest, und sucht erst nach Geräten im Heimnetz, wenn du im Player auf das Cast-Symbol tippst. Es schickt Google Diagnosedaten und Angaben dazu, wie du es bedienst. Der Chromecast bekommt den Titel und eine Adresse, die nur diesen einen Titel öffnet.")
-                }
+                }.fussnote() }
             }
 
             Section {
@@ -188,9 +221,9 @@ struct EinstWiedergabe: View {
                 }
             } header: {
                 Text("Sprachen")
-            } footer: {
+            } footer: { Group {
                 Text("Was beim Start vorgewählt ist. Wählst du im Player etwas anderes, merkt sich Bobcine das — im Browser und in allen Apps.")
-            }
+            }.fussnote() }
 
             Section {
                 Picker("Grösse", selection: untertitelGroesse) {
@@ -391,7 +424,7 @@ struct EinstPrivat: View {
         List {
             Section {
                 Toggle("Bewertungen im Haushalt zeigen", isOn: prefs.schalter("shareRatings", vorgabe: false))
-            } footer: {
+            } footer: { Group {
                 VStack(alignment: .leading, spacing: 6) {
                     Text("Dein Verlauf und deine Bewertungen gehören dir. Auch der Besitzer des Servers kann nicht sehen, wann oder wie lange du etwas schaust.")
                     if teilt {
@@ -401,7 +434,7 @@ struct EinstPrivat: View {
                         Text("Ohne PIN kann jede Person zu Hause dieses Profil öffnen und alles darin sehen.")
                     }
                 }
-            }
+            }.fussnote() }
 
             // Bewertungen von IMDb übernehmen, mit TMDb und Trakt abgleichen —
             // im Browser in demselben Bereich.
@@ -551,10 +584,10 @@ struct EinstUeber: View {
                 NavigationLink("Lizenzen der Drittsoftware") { DrittsoftwareView() }
                 // Nur ein Link: Die App fragt bei der Webseite nie von selbst an.
                 Link("Webseite ansehen", destination: URL(string: "https://bobcine.com")!)
-            } footer: {
+            } footer: { Group {
                 Text(String(localized: "Bobcine ist proprietäre Software: Du darfst die Programme für dich und deinen Haushalt benutzen, aber nicht kopieren, verändern oder weitergeben. Die genauen Bedingungen stehen in der Lizenz.", bundle: .bobcine, locale: .bobcine)
                      + (session.hasFFmpeg ? "" : "\n\n" + String(localized: "FFmpeg fehlt auf dem Server, darum kann er nicht umwandeln.", bundle: .bobcine, locale: .bobcine)))
-            }
+            }.fussnote() }
 
             TMDbHinweis()
         }
@@ -585,13 +618,13 @@ struct BewertungenAbschnitt: View {
                 }
             } header: {
                 Text("Bewertungen")
-            } footer: {
+            } footer: { Group {
                 if kind {
                     Text("Bewertet wird von 1 bis 10, wie bei IMDb.")
                 } else {
                     Text("Bewertet wird von 1 bis 10, wie bei IMDb. TMDb und Trakt verbindest nur du selbst; die Verwaltung sieht höchstens, dass dein Profil verbunden ist.")
                 }
-            }
+            }.fussnote() }
     }
 
     private func zeile(_ titel: Text, _ unter: Text) -> some View {
@@ -659,6 +692,7 @@ struct ImdbImportView: View {
                 }
             }
         }
+        .seitenGrund()
         .navigationTitle(String(localized: "Von IMDb übernehmen", bundle: .bobcine, locale: .bobcine))
         .fileImporter(isPresented: $waehlen, allowedContentTypes: [.commaSeparatedText, .plainText, .data]) { antwort in
             switch antwort {
@@ -728,6 +762,7 @@ struct AbgleichDienstView: View {
                 Section { Text(info).foregroundStyle(Theme.label2) }
             }
         }
+        .seitenGrund()
         .navigationTitle(String(localized: "Mit \(name) abgleichen", bundle: .bobcine, locale: .bobcine))
         .task { await neuLaden() }
         .refreshable { await neuLaden() }
@@ -775,9 +810,9 @@ struct AbgleichDienstView: View {
                         Text(verbatim: Abgleich.modusName(m, dienst: name)).tag(m)
                     }
                 }
-            } footer: {
+            } footer: { Group {
                 Text("Bewertest du in Bobcine, geht es sofort hinüber. Geholt wird einmal am Tag. Bei einem Widerspruch gewinnt die neuere Bewertung.")
-            }
+            }.fussnote() }
             Section {
                 Button("Jetzt abgleichen") { Task { await jetzt() } }
                     .disabled(beschaeftigt || d.laeuft == true)

@@ -156,9 +156,9 @@ struct UmwandlungView: View {
                         }
                     } header: {
                         Text("Nicht lesbar für die Erkennung")
-                    } footer: {
+                    } footer: { Group {
                         Text("Nach \(d.vorspannErkennung?.hoechstVersuche ?? 3) Fehlschlägen versucht Bobcine es nicht mehr jede Nacht. Erneut versucht wird beim nächsten Durchgang der Erkennung.")
-                    }
+                    }.fussnote() }
                 }
 
                 Section {
@@ -190,6 +190,7 @@ struct UmwandlungView: View {
         .overlay {
             if stand == nil { Loading(loading: loading, error: error, retry: load) }
         }
+        .seitenGrund()
         .navigationTitle(String(localized: "Umwandeln", bundle: .bobcine, locale: .bobcine))
         .task { await load() }
     }
@@ -364,13 +365,13 @@ struct UntertitelEinstellungenView: View {
                                 prompt: Text(st.passwort == true ? "•••••••• — hinterlegt" : ""))
                 } header: {
                     Text("Zugang")
-                } footer: {
+                } footer: { Group {
                     VStack(alignment: .leading, spacing: 4) {
                         Text("Kostenlos auf opensubtitles.com unter „API Consumers“ anlegen. Der Schlüssel verlässt den Server nie.")
                         Link("opensubtitles.com", destination: URL(string: "https://www.opensubtitles.com/consumers")!)
                         Text("Ohne Konto erlaubt OpenSubtitles nur wenige Downloads am Tag, mit kostenlosem Konto etwa 20.")
                     }
-                }
+                }.fussnote() }
                 Section {
                     Toggle("Einschalten", isOn: $auto)
                     TextField("Sprachen", text: $sprachen,
@@ -380,9 +381,9 @@ struct UntertitelEinstellungenView: View {
                     }
                 } header: {
                     Text("Fehlende Untertitel von selbst holen")
-                } footer: {
+                } footer: { Group {
                     Text("Läuft im Hintergrund, nie während etwas umgewandelt wird, und nimmt nur, was sicher passt. Heute automatisch geholt: \(st.heuteGeholt ?? 0).")
-                }
+                }.fussnote() }
                 }
                 // Mitverwalter sehen die Einstellungen nur.
                 .disabled(!darfAendern)
@@ -402,15 +403,16 @@ struct UntertitelEinstellungenView: View {
                         Text("Diese Einstellungen ändert nur der Besitzer des Servers.")
                             .foregroundStyle(Theme.label2)
                     }
-                } footer: {
+                } footer: { Group {
                     Text("Damit alle im Haushalt im Player und auf der Titelseite Untertitel suchen können. Gilt für alle Profile — niemand braucht ein eigenes Konto.")
-                }
+                }.fussnote() }
             }
         }
         .formStyle(.grouped)
         .overlay {
             if stand == nil { Loading(loading: loading, error: error, retry: load) }
         }
+        .seitenGrund()
         .navigationTitle(String(localized: "Untertitel von OpenSubtitles", bundle: .bobcine, locale: .bobcine))
         .task { await load() }
     }
@@ -503,9 +505,9 @@ struct BildschirmzeitBearbeitenView: View {
         Form {
             Section {
                 Toggle("Bildschirmzeit einschalten", isOn: $regel.aktiv)
-            } footer: {
+            } footer: { Group {
                 Text("Gezählt wird nur, solange ein Video läuft. Zwei Geräte gleichzeitig zählen einmal. Es gilt die Uhr des Servers; um Mitternacht beginnt ein neuer Tag — ausser mitten in einem Zeitfenster über Mitternacht, das zählt bis zu seinem Ende zum Vortag. Die Verwaltung sieht die Minuten nur ungefähr, in Viertelstunden, und erst eine Weile später. Mit einer Tagesgrenze gibt es keine Downloads.")
-            }
+            }.fussnote() }
             tagesart(String(localized: "Schultage (Montag bis Freitag)", bundle: .bobcine, locale: .bobcine), $regel.schultage)
             tagesart(String(localized: "Wochenende (Samstag und Sonntag)", bundle: .bobcine, locale: .bobcine), $regel.wochenende)
             Section {
@@ -545,6 +547,7 @@ struct BildschirmzeitBearbeitenView: View {
             }
         }
         .formStyle(.grouped)
+        .seitenGrund()
         .navigationTitle(String(localized: "Bildschirmzeit für \(konto.name)", bundle: .bobcine, locale: .bobcine))
     }
 
@@ -688,6 +691,7 @@ struct MetadatenBearbeitenView: View {
             .overlay {
                 if stand == nil { Loading(loading: loading, error: error, retry: load) }
             }
+            .seitenGrund()
             .navigationTitle(String(localized: "Bearbeiten", bundle: .bobcine, locale: .bobcine))
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -1021,11 +1025,12 @@ struct AdminSammlungenView: View {
                     }
                 }
                 Button("Neue Sammlung …") { neu = true }
-            } footer: {
+            } footer: { Group {
                 Text("Sammlungen stellt die Verwaltung zusammen — für alle sichtbar, aber jede Person sieht darin nur, was sie sehen darf.")
-            }
+            }.fussnote() }
         }
         .overlay { if zeilen.isEmpty, loading || error != nil { Loading(loading: loading, error: error, retry: load) } }
+        .seitenGrund()
         .navigationTitle(String(localized: "Sammlungen", bundle: .bobcine, locale: .bobcine))
         .task { await load() }
         .sheet(isPresented: $neu) {
@@ -1109,9 +1114,9 @@ struct SammlungBearbeitenView: View {
                 }
             } header: {
                 Text("Regel")
-            } footer: {
+            } footer: { Group {
                 Text("Mit Regel kommen alle passenden Titel von selbst dazu; von Hand hinzugefügte bleiben zusätzlich drin.")
-            }
+            }.fussnote() }
             if let s = sammlung {
                 titelTeil(s)
                 Section {
@@ -1154,6 +1159,7 @@ struct SammlungBearbeitenView: View {
         .overlay {
             if sammlungId != nil, sammlung == nil { Loading(loading: loading, error: error, retry: load) }
         }
+        .seitenGrund()
         .navigationTitle(sammlungId == nil ? String(localized: "Neue Sammlung", bundle: .bobcine, locale: .bobcine) : name)
         .task { await load() }
         .confirmationDialog("Sammlung entfernen?", isPresented: $loeschenFrage, titleVisibility: .visible) {
@@ -1377,6 +1383,7 @@ struct ZuSammlungView: View {
                 }
             }
             .formStyle(.grouped)
+            .seitenGrund()
             .navigationTitle(String(localized: "Zu Sammlung hinzufügen", bundle: .bobcine, locale: .bobcine))
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {

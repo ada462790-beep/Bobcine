@@ -56,6 +56,7 @@ struct WishesView: View {
             if !geladen { Loading(loading: ladeFehler == nil, error: ladeFehler, retry: load) }
         }
         .navigationTitle(String(localized: "Wünsche", bundle: .bobcine, locale: .bobcine))
+        .grosserTitel()
         .problemAlert($problem)
         .task { await load() }
         .refreshable { await load() }
@@ -381,7 +382,7 @@ struct WunschGruppenZeile: View {
 
     var body: some View {
         HStack(spacing: 14) {
-            WunschPoster(pfad: gruppe.poster)
+            WunschPoster(pfad: gruppe.poster, serie: gruppe.art == "series" || !gruppe.umfang.isEmpty)
             VStack(alignment: .leading, spacing: 2) {
                 Text(verbatim: gruppe.titel).font(.callout.weight(.medium)).lineLimit(2)
                 if !gruppe.zeile.isEmpty {
@@ -412,19 +413,21 @@ enum WunschFarbe {
     }
 }
 
-/// Das kleine Poster eines Wunschs oder Vorschlags. Ohne Bild ein Film-
-/// Symbol statt einer leeren Fläche.
+/// Das kleine Poster eines Wunschs oder Vorschlags. Ohne Bild ein Symbol
+/// statt einer leeren Fläche.
 struct WunschPoster: View {
     @Environment(Session.self) private var session
     let pfad: String?
     var breite: CGFloat = 44
+    /// Eine Serie: ein Fernseher statt des Filmstreifens.
+    var serie = false
     @State private var url: URL?
 
     var body: some View {
         // Das Symbol liegt unter dem Bild: So bleibt es auch stehen, wenn das
         // Poster nicht lädt.
         RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Theme.fill)
-            .overlay { Image(systemName: "film").font(.body).foregroundStyle(Theme.label3) }
+            .overlay { Image(systemName: serie ? "tv" : "film").font(.body).foregroundStyle(Theme.label3) }
             .overlay { if let url { MedienBild(url: url) } }
             .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
             .frame(width: breite, height: breite * 1.5)
@@ -478,6 +481,7 @@ struct WunschDetailView: View {
         }
         .disabled(arbeitet)
         .overlay { if arbeitet { ProgressView().controlSize(.large) } }
+        .seitenGrund()
         .navigationTitle(gruppe.titel)
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
@@ -487,7 +491,7 @@ struct WunschDetailView: View {
 
     private var kopf: some View {
         HStack(alignment: .top, spacing: 16) {
-            WunschPoster(pfad: gruppe.poster, breite: 76)
+            WunschPoster(pfad: gruppe.poster, breite: 76, serie: gruppe.art == "series" || !gruppe.umfang.isEmpty)
             VStack(alignment: .leading, spacing: 5) {
                 Text(verbatim: gruppe.titel).font(.title3.weight(.semibold))
                 if !gruppe.zeile.isEmpty {

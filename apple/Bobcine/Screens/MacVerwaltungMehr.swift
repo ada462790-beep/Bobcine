@@ -165,10 +165,10 @@ struct BibliothekAnlegenView: View {
                     Text("Filme").tag("movie")
                     Text("Serien").tag("series")
                 }
-            } footer: {
+            } footer: { Group {
                 Text("Bei Filmen und Serien nur eine Angabe darüber, was hier liegt. Folgen erkennt Bobcine am Namen (S01E02) oder am Staffelordner darüber — auch wenn hier „Filme“ steht.")
                     .font(.caption)
-            }
+            }.fussnote() }
             Section {
                 HStack {
                     TextField("Ordner auf dem Server", text: $pfad, prompt: Text(verbatim: "/volume1/video/Filme"))
@@ -182,16 +182,17 @@ struct BibliothekAnlegenView: View {
                         waehlerOffen = false
                     }
                 }
-            } footer: {
+            } footer: { Group {
                 Text("Der Pfad, unter dem der Server die Dateien sieht — bei Docker der Pfad im Container. Unterordner werden mitgelesen.")
                     .font(.caption)
-            }
+            }.fussnote() }
             if let fehler {
                 Section { Text(fehler).foregroundStyle(Theme.bad) }
             }
         }
         .formStyle(.grouped)
         .frame(minWidth: 520, minHeight: waehlerOffen ? 560 : 340)
+        .seitenGrund()
         .navigationTitle(String(localized: "Neue Bibliothek", bundle: .bobcine, locale: .bobcine))
         .toolbar {
             ToolbarItem(placement: .cancellationAction) {
@@ -293,9 +294,9 @@ struct EinladenAbschnitt: View {
             }
         } header: {
             Text("Jemanden einladen")
-        } footer: {
+        } footer: { Group {
             Text("Gilt sieben Tage und nur einmal. Was jemand sehen darf, stellst du danach am Konto ein — oder für mehrere zusammen unter „Gruppen“.")
-        }
+        }.fussnote() }
         .task { await laden() }
 
         if !offen.isEmpty {
@@ -488,9 +489,9 @@ struct InMkvUmwandelnView: View {
                     ForEach(scheiben, id: \.self) { pfad in scheibenZeile(pfad) }
                 } header: {
                     Text("ISO-Dateien und DVD-/Blu-ray-Ordner · \(scheiben.count)")
-                } footer: {
+                } footer: { Group {
                     Text("Der Hauptfilm wird ohne Qualitätsverlust als MKV daneben gelegt — mit allen Ton- und Untertitelspuren und den Kapiteln. Die ISO bzw. der Ordner bleibt. Eine Umwandlung zur Zeit.")
-                }
+                }.fussnote() }
             }
             if let m = mkv, !(m.dateien ?? []).isEmpty {
                 Section {
@@ -513,9 +514,9 @@ struct InMkvUmwandelnView: View {
                     }
                 } header: {
                     Text("Ältere Dateiformate · \(m.gesamt)")
-                } footer: {
+                } footer: { Group {
                     Text("Packt Bild, Ton, Untertitel und Kapitel ohne Neurechnen in eine MKV – nichts geht an Qualität verloren. Bobcine schreibt erst eine vorläufige Datei, prüft sie und ersetzt das Original nur, wenn alles stimmt. Stand, Gesehen und Vorschaubilder bleiben am Titel.")
-                }
+                }.fussnote() }
             }
         }
         .overlay {
@@ -526,6 +527,7 @@ struct InMkvUmwandelnView: View {
                 Loading(loading: loading, error: error, retry: laden)
             }
         }
+        .seitenGrund()
         .navigationTitle(String(localized: "In MKV umwandeln", bundle: .bobcine, locale: .bobcine))
         .task { await laden() }
         .onDisappear { takt?.cancel(); takt = nil }

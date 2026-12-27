@@ -29,10 +29,6 @@ struct CollectionsView: View {
     @State private var filter: ReihenAuswahl.Filter = .alle
     @AppStorage(ReihenAuswahl.sortSchluessel) private var sortGemerkt = ""
 
-    private var columns: [GridItem] {
-        [GridItem(.adaptive(minimum: Theme.posterWidth, maximum: 220), spacing: 18, alignment: .top)]
-    }
-
     private var sortierung: ReihenAuswahl.Sortierung {
         let s = ReihenAuswahl.sortierung(sortGemerkt)
         // „Unvollständig zuerst" gibt es bei Sammlungen nicht.
@@ -67,7 +63,7 @@ struct CollectionsView: View {
                     }
                     .pickerStyle(.segmented)
                     .labelsHidden()
-                    .frame(maxWidth: 360)
+                    .frame(maxWidth: 360, alignment: .leading)
                 }
                 if zeigtSammlungen {
                     SammlungenRaster(sammlungen: sammlungAuswahl)
@@ -84,17 +80,15 @@ struct CollectionsView: View {
                         }
                         .pickerStyle(.segmented)
                         .labelsHidden()
-                        .frame(maxWidth: 420)
+                        .frame(maxWidth: 420, alignment: .leading)
                     }
-                    LazyVGrid(columns: columns, spacing: 24) {
-                        ForEach(auswahl) { reihe in
-                            NavigationLink {
-                                CollectionView(reiheId: reihe.id, name: reihe.name)
-                            } label: {
-                                CollectionCard(reihe: reihe)
-                            }
-                            .buttonStyle(.plain)
+                    KartenRaster(daten: auswahl) { reihe, breite in
+                        NavigationLink {
+                            CollectionView(reiheId: reihe.id, name: reihe.name)
+                        } label: {
+                            CollectionCard(reihe: reihe, breite: breite)
                         }
+                        .buttonStyle(.plain)
                     }
                     if !reihen.isEmpty && auswahl.isEmpty {
                         Text(nichtsText)
@@ -102,7 +96,7 @@ struct CollectionsView: View {
                     }
                 }
             }
-            .padding(20)
+            .padding(.horizontal, Theme.seitenRand).padding(.vertical, 20)
         }
         .overlay {
             if !loading && error == nil && reihen.isEmpty && sammlungen.isEmpty {
@@ -120,8 +114,12 @@ struct CollectionsView: View {
                 ToolbarItem(placement: .primaryAction) { sortMenue }
             }
         }
+        // Derselbe Grund wie Startseite und „Ich" — in „Hell" war diese Seite
+        // weiss, die anderen hellgrau.
+        .background(Theme.background)
         .navigationTitle(zeigtSammlungen ? String(localized: "Sammlungen", bundle: .bobcine, locale: .bobcine)
                                          : String(localized: "Filmreihen", bundle: .bobcine, locale: .bobcine))
+        .grosserTitel()
         .task { await load() }
         .refreshable { await load() }
     }
@@ -198,6 +196,9 @@ struct CollectionCard: View {
                 .lineLimit(1)
         }
         .frame(width: breite, alignment: .leading)
+        // Ein Element für VoiceOver, der Name nur einmal (auch das Bild trägt ihn).
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(verbatim: "\(reihe.name), \(reihe.anzahlText)"))
         .task(id: reihe.id) {
             url = await session.client.reiheBildURL(reihe, breite: Bildbreite.karte)
         }
@@ -213,12 +214,14 @@ struct CollectionCard: View {
 struct FehlendKarte: View {
     let film: FehlenderFilm
     let wuensche: FehlendWuensche
+    /// So breit wie die Karten daneben im Raster.
+    var breite: CGFloat = Theme.posterWidth
     @Environment(Session.self) private var session
 
     var body: some View {
         VStack(alignment: .leading, spacing: 9) {
-            FehlendPoster(film: film, breite: Theme.posterWidth,
-                          hoehe: Theme.posterWidth / Theme.posterRatio)
+            FehlendPoster(film: film, breite: breite,
+                          hoehe: (breite / Theme.posterRatio).rounded())
             Text(film.titel).font(.subheadline).foregroundStyle(Theme.label2).lineLimit(1)
             if !film.jahrText.isEmpty {
                 Text(film.jahrText).font(.caption).foregroundStyle(Theme.label3).lineLimit(1)
@@ -242,7 +245,7 @@ struct FehlendKarte: View {
                 .disabled(wuensche.laeuft.contains(film.tmdbId))
             }
         }
-        .frame(width: Theme.posterWidth, alignment: .leading)
+        .frame(width: breite, alignment: .leading)
         .help(film.beschreibung ?? "")
         .accessibilityElement(children: .contain)
     }
@@ -266,10 +269,6 @@ struct CollectionView: View {
     @State private var error: String?
     @State private var confirmDissolve = false
     @State private var wuensche = FehlendWuensche()
-
-    private var columns: [GridItem] {
-        [GridItem(.adaptive(minimum: Theme.posterWidth, maximum: 220), spacing: 18, alignment: .top)]
-    }
 
     /// Nach einem Wunsch: „schon da" mit „Ansehen" oder ein Fehler.
     @ViewBuilder
@@ -312,24 +311,28 @@ struct CollectionView: View {
                     // auch die, die nicht in der Mediathek liegen (blass,
                     // nicht abspielbar, aber zu wünschen). Ein älterer
                     // Server schickt nur die vorhandenen.
-                    LazyVGrid(columns: columns, spacing: 24) {
-                        ForEach(reihe.alleFilme(gewuenscht: wuensche.gewuenscht)) { eintrag in
-                            switch eintrag {
-                            case .vorhanden(let item):
-                                NavigationLink { DetailView(itemId: item.id) } label: { PosterCard(item: item) }
-                                    .buttonStyle(.plain)
-                                    .titelMenue(item)
-                            case .fehlend(let film):
-                                FehlendKarte(film: film, wuensche: wuensche)
+                    KartenRaster(daten: reihe.alleFilme(gewuenscht: wuensche.gewuenscht)) { eintrag, breite in
+                        switch eintrag {
+                        case .vorhanden(let item):
+                            NavigationLink { DetailView(itemId: item.id) } label: {
+                                PosterCard(item: item, posterBreite: breite)
                             }
+                            .buttonStyle(.plain)
+                            .titelMenue(item)
+                        case .fehlend(let film):
+                            FehlendKarte(film: film, wuensche: wuensche, breite: breite)
                         }
                     }
                 }
-                .padding(20)
+                .padding(.horizontal, Theme.seitenRand).padding(.vertical, 20)
             }
         }
         .overlay { Loading(loading: loading, error: error, retry: load) }
+        // Derselbe Grund wie Startseite und „Ich" — in „Hell" war diese Seite
+        // weiss, die anderen hellgrau.
+        .background(Theme.background)
         .navigationTitle(reihe?.name ?? name)
+        .kleinerTitel()
         .toolbar {
             // Auflösen dürfen Besitzer und Mitverwalter — sie pflegen die
             // Mediathek. Das gehört zur Verwaltung, also nur am Mac; für

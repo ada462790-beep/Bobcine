@@ -163,6 +163,7 @@ struct ServerEinstellungenView: View {
         }
         .formStyle(.grouped)
         .overlay { if laedt { ProgressView() } }
+        .seitenGrund()
         .navigationTitle(String(localized: "Server", bundle: .bobcine, locale: .bobcine))
         .task { await load() }
     }

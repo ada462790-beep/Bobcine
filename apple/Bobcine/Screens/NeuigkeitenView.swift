@@ -44,6 +44,7 @@ struct NeuigkeitenView: View {
             }
         }
         .navigationTitle(String(localized: "Neuigkeiten", bundle: .bobcine, locale: .bobcine))
+        .grosserTitel()
         .task { await load() }
         .refreshable { await load() }
     }
@@ -63,7 +64,7 @@ struct NeuigkeitenView: View {
                     .font(.body.weight(neu ? .semibold : .regular))
                     .lineLimit(1)
                 Text("\(n.text) · \(n.at.formatted(.dateTime.day().month(.abbreviated).locale(.bobcine)))")
-                    .font(.caption).foregroundStyle(Theme.label2).lineLimit(1)
+                    .font(.caption).foregroundStyle(Theme.label2).lineLimit(2)
             }
             Spacer(minLength: 8)
             if neu {
@@ -81,7 +82,7 @@ struct NeuigkeitenView: View {
             DisclosureGroup {
                 VStack(alignment: .leading, spacing: 8) {
                     RailInhalt(items: n.titelListe ?? [])
-                        .padding(.horizontal, -20)
+                        .padding(.horizontal, -Theme.seitenRand)
                     if n.weitere > 0 {
                         Text("und \(n.weitere) weitere — alle unter „Filme“ und „Serien“, sortiert nach „Hinzugefügt“.")
                             .font(.caption).foregroundStyle(Theme.label2)
@@ -89,6 +90,8 @@ struct NeuigkeitenView: View {
                 }
                 .padding(.vertical, 6)
             } label: { inhalt }
+            // Der Pfeil grau wie der der Zeilen daneben, nicht blau.
+            .tint(Theme.label3)
         } else {
             inhalt
         }
@@ -99,6 +102,9 @@ struct NeuigkeitenView: View {
         do {
             let neu = try await session.client.news()
             daten = neu
+            // Die Liste steht da: Das Laderad darf nicht darüber stehen
+            // bleiben, bis auch „gelesen“ gemeldet ist.
+            loading = false
             if neu.ungelesen > 0 { await session.neuigkeitenGelesen() }
         } catch {
             self.error = Session.text(error)

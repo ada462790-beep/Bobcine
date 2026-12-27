@@ -159,6 +159,9 @@ private struct DialogFlaeche: ViewModifier {
         }
         .scrollBounceBehavior(.basedOnSize)
         .background(Theme.background)
+        // Das ganze Blatt in einem Ton: Unter dem Inhalt (dort, wo sonst die
+        // Tastatur liegt) schaute sonst das Grau des Systems hervor.
+        .presentationBackground(Theme.background)
         #else
         content
             .padding(40)

@@ -53,6 +53,7 @@ struct AdminWuenscheView: View {
                 Loading(loading: loading, error: error, retry: load)
             }
         }
+        .seitenGrund()
         .navigationTitle(String(localized: "Wünsche", bundle: .bobcine, locale: .bobcine))
         .task { await load() }
         .confirmationDialog("Wunsch entfernen?", isPresented: Binding(
@@ -182,19 +183,25 @@ struct AufraeumenView: View {
                 if !teile.isEmpty {
                     Section {
                         ForEach(teile) { x in teileZeile(x) }
+                        // Als Zeile, nicht als Fusszeile: Die ist am Mac höchstens zwei
+                        // Zeilen hoch, der Rest war abgeschnitten.
+                        Text("Ein Film, auf mehrere Dateien verteilt (a/b/c, CD1/CD2). Die Teile laufen nacheinander; zusammengeführt läuft der Film überall am Stück. Zusammenführen hängt die Teile ohne Neurechnen aneinander; die Teile wandern in den Ordner „.lumen-teile“.")
+                            .font(.caption).foregroundStyle(Theme.label2)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .padding(.vertical, 3)
                     } header: {
                         Text("Filme in Teilen · \(teile.count)")
-                    } footer: {
-                        Text("Ein Film, auf mehrere Dateien verteilt (a/b/c, CD1/CD2). Die Teile laufen nacheinander; zusammengeführt läuft der Film überall am Stück. Zusammenführen hängt die Teile ohne Neurechnen aneinander; die Teile wandern in den Ordner „.lumen-teile“.")
                     }
                 }
                 if !doppelt.isEmpty {
                     Section {
                         ForEach(doppelt) { x in doppeltZeile(x) }
+                        Text("„Dieselbe Datei mehrfach“: gleiche Grösse und Laufzeit in zwei Ordnern – eine Kopie kann weg (Bobcine löscht keine Dateien). „Verschiedene Filme“: Die Dateien heissen nach verschiedenen Filmen – trenne die falsche ab. Echte Fassungen (Sprache, Qualität) stehen hier nicht; man wählt sie im Player unter „Qualität“.")
+                            .font(.caption).foregroundStyle(Theme.label2)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .padding(.vertical, 3)
                     } header: {
                         Text("Doppelt oder falsch zugeordnet · \(doppelt.count)")
-                    } footer: {
-                        Text("„Dieselbe Datei mehrfach“: gleiche Grösse und Laufzeit in zwei Ordnern – eine Kopie kann weg (Bobcine löscht keine Dateien). „Verschiedene Filme“: Die Dateien heissen nach verschiedenen Filmen – trenne die falsche ab. Echte Fassungen (Sprache, Qualität) stehen hier nicht; man wählt sie im Player unter „Qualität“.")
                     }
                 }
                 if let fehlt = d.missing, !fehlt.isEmpty {
@@ -230,9 +237,9 @@ struct AufraeumenView: View {
                         }
                     } header: {
                         Text("Nicht erkannt · \(offen.count)")
-                    } footer: {
+                    } footer: { Group {
                         Text("Hier war die Zuordnung zu unsicher. Lieber nichts als der falsche Film. Auf der Titelseite unter „Anderen Titel zuweisen“ suchen — oder den Link von TMDb oder IMDb einfügen.")
-                    }
+                    }.fussnote() }
                 }
                 if !aufgeloest.isEmpty {
                     Section {
@@ -255,6 +262,10 @@ struct AufraeumenView: View {
                 }
             }
         }
+        // Neu, sobald die Daten da sind: Das System mass die erste Zeile
+        // sonst an der leeren Liste — ihre zweite Zeile und der Knopf
+        // daneben waren abgeschnitten.
+        .id(daten == nil)
         .overlay {
             if !loading, error == nil, alleLeer {
                 ContentUnavailableView("Hier ist alles in Ordnung", systemImage: "checkmark.circle")
@@ -262,6 +273,7 @@ struct AufraeumenView: View {
                 Loading(loading: loading, error: error, retry: load)
             }
         }
+        .seitenGrund()
         .navigationTitle(String(localized: "Aufräumen", bundle: .bobcine, locale: .bobcine))
         .task { await load() }
     }
@@ -478,6 +490,7 @@ struct KontenView: View {
             EinladenAbschnitt()
         }
         .overlay { if konten.isEmpty { Loading(loading: loading, error: error, retry: load) } }
+        .seitenGrund()
         .navigationTitle(String(localized: "Konten und Rechte", bundle: .bobcine, locale: .bobcine))
         .task { await load() }
         .confirmationDialog(Text(zuEntfernen.map { String(localized: "\($0.name) entfernen?", bundle: .bobcine, locale: .bobcine) } ?? ""),
@@ -613,9 +626,14 @@ struct SicherungView: View {
                 }
             }
         }
+        // Neu, sobald die Daten da sind: Das System mass die erste Zeile
+        // sonst an der leeren Liste — ihre zweite Zeile und der Knopf
+        // daneben waren abgeschnitten.
+        .id(daten == nil)
         .overlay {
             if daten == nil { Loading(loading: loading, error: error, retry: load) }
         }
+        .seitenGrund()
         .navigationTitle(String(localized: "Sicherung", bundle: .bobcine, locale: .bobcine))
         .task { await load() }
         // Den Neustart nicht weiter abwarten, wenn niemand mehr hinschaut.
@@ -832,10 +850,10 @@ struct KontoRechteView: View {
                             }
                         }
                     }
-                } footer: {
+                } footer: { Group {
                     Text("Verwaltet mit: Bibliotheken prüfen, Konten ohne Verwaltung, Wünsche, Protokoll. Vollzugriff: alles wie der Besitzer — auch Gruppen, Rechte, Updates und Sicherungen. Wer was schaut, sieht niemand.")
                         .font(.caption)
-                }
+                }.fussnote() }
             }
             if let g = konto.groupName, !g.isEmpty {
                 Section {
@@ -901,6 +919,7 @@ struct KontoRechteView: View {
             }
         }
         .formStyle(.grouped)
+        .seitenGrund()
         .navigationTitle(konto.name)
         .task {
             bibliotheken = (try? await session.verwaltet { try await session.client.adminLibraries() }) ?? []
@@ -984,6 +1003,7 @@ struct GruppenView: View {
                 Loading(loading: loading, error: error, retry: load)
             }
         }
+        .seitenGrund()
         .navigationTitle(String(localized: "Gruppen", bundle: .bobcine, locale: .bobcine))
         .task { await load() }
     }
@@ -1255,7 +1275,7 @@ struct UpdatesView: View {
                     .disabled(u.container && !u.perAktualisierer)
                 } header: {
                     Text("Von selbst")
-                } footer: {
+                } footer: { Group {
                     if u.perAktualisierer {
                         Text("Läuft im Fenster eine Wiedergabe, wartet Bobcine und versucht es später nochmal. Im Container bittet Bobcine dafür den Aktualisierer.")
                     } else if u.container {
@@ -1263,7 +1283,7 @@ struct UpdatesView: View {
                     } else {
                         Text("Läuft im Fenster eine Wiedergabe, wartet Bobcine und versucht es später nochmal.")
                     }
-                }
+                }.fussnote() }
 
                 Section {
                     if u.tokenUngueltig {
@@ -1309,6 +1329,7 @@ struct UpdatesView: View {
         .overlay {
             if stand == nil { Loading(loading: loading, error: error, retry: load) }
         }
+        .seitenGrund()
         .navigationTitle(String(localized: "Updates", bundle: .bobcine, locale: .bobcine))
         .task { await load() }
         .confirmationDialog(wiedergabenFrage, isPresented: $trotzdemFrage, titleVisibility: .visible) {

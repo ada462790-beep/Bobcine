@@ -34,7 +34,7 @@ struct IchView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 28) {
                 if let account = session.me?.account {
-                    IchKopf(account: account).padding(.horizontal, 20)
+                    IchKopf(account: account).padding(.horizontal, Theme.seitenRand)
                 }
                 if let bz = bildschirmzeit, bz.aktiv { bildschirmzeitKarte(bz) }
                 oben
@@ -51,6 +51,7 @@ struct IchView: View {
         .background(Theme.background)
         .leisteMitKante()
         .navigationTitle(String(localized: "Ich", bundle: .bobcine, locale: .bobcine))
+        .grosserTitel()
         .task { await laden() }
         .refreshable { await laden() }
         .onChange(of: session.standAenderung) { Task { await laden() } }
@@ -67,8 +68,8 @@ struct IchView: View {
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Theme.fill))
-        .padding(.horizontal, 20)
+        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Theme.karte))
+        .padding(.horizontal, Theme.seitenRand)
     }
 
     private var oben: some View {
@@ -113,9 +114,9 @@ struct IchView: View {
             }
             .padding(16)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Theme.fill))
+            .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Theme.karte))
         }
-        .padding(.horizontal, 20)
+        .padding(.horizontal, Theme.seitenRand)
     }
 
     private var mitte: some View {
@@ -194,23 +195,58 @@ private struct IchKopf: View {
     let account: Account
 
     var body: some View {
-        let anordnung = schrift.isAccessibilitySize
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 14))
-            : AnyLayout(HStackLayout(spacing: 14))
-        anordnung {
-            HStack(spacing: 14) {
-                ProfilAvatar(name: account.name, avatar: account.avatar, accountId: account.id, size: 60)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(account.name).font(.title3.weight(.semibold)).lineLimit(2)
-                    Text(ProfilKopf.rolle(account)).font(.caption).foregroundStyle(Theme.label2).lineLimit(2)
+        if schrift.isAccessibilitySize {
+            gestapelt
+        } else {
+            // Nebeneinander, wenn Name und Rolle je in einer Zeile neben den
+            // Knopf passen — sonst der Knopf darunter. Vorher brach „Besitzer
+            // dieses Servers" neben dem Knopf auf zwei Zeilen um.
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 0) {
+                    person(einzeilig: true)
+                    Spacer(minLength: 10)
+                    wechseln
                 }
+                gestapelt
             }
-            .accessibilityElement(children: .combine)
-            Spacer(minLength: 0)
-            Button("Profil wechseln") { Task { await session.signOut() } }
-                .buttonStyle(QuietButtonStyle())
-                .fixedSize()
         }
+    }
+
+    private var gestapelt: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            person(einzeilig: false)
+            wechseln
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func person(einzeilig: Bool) -> some View {
+        HStack(spacing: 12) {
+            ProfilAvatar(name: account.name, avatar: account.avatar, accountId: account.id, size: 54)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(account.name).font(.title3.weight(.semibold)).lineLimit(einzeilig ? 1 : 2)
+                Text(ProfilKopf.rolle(account)).font(.caption).foregroundStyle(Theme.label2)
+                    .lineLimit(einzeilig ? 1 : 2)
+            }
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    /// Etwas kleiner als die Knöpfe sonst: So passt er auch am kleinen
+    /// iPhone neben Name und Rolle. Die Fläche zum Tippen bleibt 44 hoch.
+    private var wechseln: some View {
+        Button { Task { await session.signOut() } } label: {
+            Text("Profil wechseln")
+                .font(.footnote.weight(.medium))
+                .foregroundStyle(Theme.label)
+                .padding(.horizontal, 14)
+                .frame(minHeight: 36)
+                .background(Capsule().fill(Theme.fill))
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .fixedSize()
     }
 }
 
@@ -222,8 +258,8 @@ private struct ZeilenKarte<Inhalt: View>: View {
 
     var body: some View {
         VStack(spacing: 0) { inhalt() }
-            .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Theme.fill))
-            .padding(.horizontal, 20)
+            .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Theme.karte))
+            .padding(.horizontal, Theme.seitenRand)
     }
 }
 
@@ -319,12 +355,12 @@ private struct KleineReihe<Ziel: View>: View {
                 .accessibilityAddTraits(.isHeader)
             }
             .buttonStyle(.plain)
-            .padding(.horizontal, 20)
+            .padding(.horizontal, Theme.seitenRand)
             ScrollView(.horizontal, showsIndicators: false) {
                 LazyHStack(alignment: .top, spacing: 10) {
                     ForEach(items) { item in karte(item) }
                 }
-                .padding(.horizontal, 20)
+                .padding(.horizontal, Theme.seitenRand)
             }
         }
     }
@@ -352,21 +388,21 @@ struct WeiterschauenSeite: View {
     @State private var loading = true
     @State private var error: String?
 
-    private let spalten = [GridItem(.adaptive(minimum: Theme.posterWidth, maximum: 220), spacing: 18, alignment: .top)]
-
     var body: some View {
         ScrollView {
-            LazyVGrid(columns: spalten, spacing: 24) {
-                ForEach(items) { item in
-                    WeiterKarte(item: item, entfernen: { Task { await ausblenden(item) } })
-                }
+            KartenRaster(daten: items) { item, breite in
+                WeiterKarte(item: item, entfernen: { Task { await ausblenden(item) } }, posterBreite: breite)
             }
-            .padding(20)
+            .padding(.horizontal, Theme.seitenRand).padding(.vertical, 20)
         }
         .overlay {
             if items.isEmpty { Loading(loading: loading, error: error, empty: !loading, retry: laden) }
         }
+        // Derselbe Grund wie Startseite und „Ich" — in „Hell" war diese Seite
+        // weiss, die anderen hellgrau.
+        .background(Theme.background)
         .navigationTitle(String(localized: "Weiterschauen", bundle: .bobcine, locale: .bobcine))
+        .grosserTitel()
         .task { await laden() }
         .refreshable { await laden() }
         .onChange(of: session.standAenderung) { Task { await laden() } }

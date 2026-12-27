@@ -67,7 +67,7 @@ struct SuchErgebnisse: View {
                                 .buttonStyle(.plain)
                             }
                         }
-                        .padding(.horizontal, 20)
+                        .padding(.horizontal, Theme.seitenRand)
                     }
                 }
                 // Kein genauer Treffer, aber ein naher: der Server hat mit
@@ -85,14 +85,14 @@ struct SuchErgebnisse: View {
                         .disabled(neueSuche == nil)
                     }
                     .font(.body)
-                    .padding(.horizontal, 20)
+                    .padding(.horizontal, Theme.seitenRand)
                 }
                 if !ergebnis.items.isEmpty {
                     Text(ergebnis.trefferzeile)
                         .font(.subheadline).foregroundStyle(Theme.label2)
-                        .padding(.horizontal, 20)
+                        .padding(.horizontal, Theme.seitenRand)
                     PosterRaster(items: ergebnis.items, geoeffnet: geoeffnet)
-                        .padding(.horizontal, 20)
+                        .padding(.horizontal, Theme.seitenRand)
                     folgenReihe(ergebnis.folgen ?? [])
                 } else if !(ergebnis.folgen ?? []).isEmpty {
                     folgenReihe(ergebnis.folgen ?? [])
@@ -101,7 +101,7 @@ struct SuchErgebnisse: View {
                          ? "Kein Titel passt genau — gesucht wurde \(ergebnis.deutung?.beschreibung ?? "")."
                          : "Kein Titel passt genau — aber die Personen und Genres oben.")
                         .font(.callout).foregroundStyle(Theme.label2)
-                        .padding(.horizontal, 20)
+                        .padding(.horizontal, Theme.seitenRand)
                 } else {
                     nichtsGefunden
                 }
@@ -132,14 +132,14 @@ struct SuchErgebnisse: View {
     private func folgenReihe(_ folgen: [Item]) -> some View {
         if !folgen.isEmpty {
             VStack(alignment: .leading, spacing: 12) {
-                Text("Folgen").font(.title3.weight(.semibold)).padding(.horizontal, 20)
+                Text("Folgen").font(.title3.weight(.semibold)).padding(.horizontal, Theme.seitenRand)
                 ScrollView(.horizontal, showsIndicators: false) {
                     LazyHStack(alignment: .top, spacing: Theme.railSpacing) {
                         ForEach(folgen) { folge in
                             WeiterKarte(item: folge, breit: true, geoeffnet: geoeffnet)
                         }
                     }
-                    .padding(.horizontal, 20)
+                    .padding(.horizontal, Theme.seitenRand)
                 }
             }
             .padding(.top, 8)
@@ -169,7 +169,7 @@ struct SuchErgebnisse: View {
             }
         }
         .frame(maxWidth: 460, alignment: .leading)
-        .padding(.horizontal, 20)
+        .padding(.horizontal, Theme.seitenRand)
     }
 
     private func wuenschen(_ titel: String) async {
@@ -207,7 +207,7 @@ struct PersonenReihe: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("Personen").font(.title3.weight(.semibold)).padding(.horizontal, 20)
+            Text("Personen").font(.title3.weight(.semibold)).padding(.horizontal, Theme.seitenRand)
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(alignment: .top, spacing: 16) {
                     ForEach(personen) { person in
@@ -225,7 +225,7 @@ struct PersonenReihe: View {
                         .buttonStyle(.plain)
                     }
                 }
-                .padding(.horizontal, 20)
+                .padding(.horizontal, Theme.seitenRand)
             }
         }
     }
@@ -300,25 +300,29 @@ struct PersonView: View {
                 if let info {
                     kopf(info)
                 } else if !loading {
-                    foto.padding(.horizontal, 20)
+                    foto.padding(.horizontal, Theme.seitenRand)
                 }
                 if !weitere.isEmpty {
                     Text("In der Mediathek")
                         .font(.title3.weight(.semibold))
-                        .padding(.horizontal, 20)
+                        .padding(.horizontal, Theme.seitenRand)
                 }
                 Text(alleTitel.count == 1 ? "1 Titel in deiner Mediathek" : "\(alleTitel.count) Titel in deiner Mediathek")
                     .font(.subheadline).foregroundStyle(Theme.label2)
-                    .padding(.horizontal, 20)
+                    .padding(.horizontal, Theme.seitenRand)
                 PosterRaster(items: alleTitel)
-                    .padding(.horizontal, 20)
+                    .padding(.horizontal, Theme.seitenRand)
                 if !weitere.isEmpty { weitereBereich }
             }
             .padding(.top, 8)
             .padding(.bottom, 40)
         }
         .overlay { Loading(loading: loading, error: error, empty: items.isEmpty && info == nil, retry: load) }
+        // Derselbe Grund wie Startseite und „Ich" — in „Hell" war diese Seite
+        // weiss, die anderen hellgrau.
+        .background(Theme.background)
         .navigationTitle(name)
+        .kleinerTitel()
         .task { await load() }
     }
 
@@ -356,18 +360,15 @@ struct PersonView: View {
             if let fehler = wuensche.fehler {
                 Text(fehler).font(.footnote).foregroundStyle(Theme.label2)
             }
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: Theme.posterWidth, maximum: 220), spacing: 18, alignment: .top)],
-                      alignment: .leading, spacing: 24) {
-                ForEach(gezeigt) { titel in
-                    FilmografieKarte(titel: titel, wuensche: wuensche)
-                }
+            KartenRaster(daten: gezeigt) { titel, breite in
+                FilmografieKarte(titel: titel, wuensche: wuensche, breite: breite)
             }
             if gezeigt.count < liste.count {
                 Button("Alle \(liste.count) anzeigen") { alleWeiteren = true }
                     .buttonStyle(QuietButtonStyle())
             }
         }
-        .padding(.horizontal, 20)
+        .padding(.horizontal, Theme.seitenRand)
         .padding(.top, 14)
     }
 
@@ -382,7 +383,7 @@ struct PersonView: View {
             foto
             angaben(info).frame(maxWidth: 680, alignment: .leading)
         }
-        .padding(.horizontal, 20)
+        .padding(.horizontal, Theme.seitenRand)
         .padding(.bottom, 8)
     }
 
@@ -511,12 +512,14 @@ final class FilmografieWuensche {
 struct FilmografieKarte: View {
     let titel: FilmografieTitel
     let wuensche: FilmografieWuensche
+    /// So breit wie die Karten daneben im Raster.
+    var breite: CGFloat = Theme.posterWidth
     @Environment(Session.self) private var session
 
     var body: some View {
         VStack(alignment: .leading, spacing: 9) {
-            FehlendPoster(film: titel.film, breite: Theme.posterWidth,
-                          hoehe: Theme.posterWidth / Theme.posterRatio)
+            FehlendPoster(film: titel.film, breite: breite,
+                          hoehe: (breite / Theme.posterRatio).rounded())
             Text(titel.film.titel).font(.subheadline).foregroundStyle(Theme.label2).lineLimit(1)
             if !titel.film.jahrText.isEmpty {
                 Text(titel.film.jahrText).font(.caption).foregroundStyle(Theme.label3).lineLimit(1)
@@ -543,7 +546,7 @@ struct FilmografieKarte: View {
                 .disabled(wuensche.laeuft.contains(titel.id))
             }
         }
-        .frame(width: Theme.posterWidth, alignment: .leading)
+        .frame(width: breite, alignment: .leading)
         .help(titel.film.beschreibung ?? "")
         .accessibilityElement(children: .contain)
     }
@@ -613,7 +616,11 @@ struct SuchenView: View {
         // Die Eingabetaste (am iPhone „Suchen") zählt als Suche.
         .onSubmit(of: .search) { merken() }
         .modifier(SuchfeldFokus())
+        // Derselbe Grund wie Startseite und „Ich" — in „Hell" war diese Seite
+        // weiss, die anderen hellgrau.
+        .background(Theme.background)
         .navigationTitle(String(localized: "Suchen", bundle: .bobcine, locale: .bobcine))
+        .grosserTitel()
         .task(id: session.me?.account.id) {
             verlaufLaden()
             await empfehlungenLaden()
@@ -639,7 +646,7 @@ struct SuchenView: View {
             ZusammenBeitretenKnopf()
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, 20)
+        .padding(.horizontal, Theme.seitenRand)
         .padding(.top, 14)
         .padding(.bottom, 40)
     }
@@ -721,7 +728,8 @@ private struct ZuletztGesucht: View {
                 if text != verlauf.eintraege.last { Divider().overlay(Theme.hairline) }
             }
         }
-        .frame(maxWidth: 680)
+        // Über die ganze Breite, wie das Suchfeld darüber und „Empfohlen"
+        // darunter — an iPad und Mac endete die Liste sonst mitten auf der Seite.
     }
 
     private func zeile(_ text: String) -> some View {
@@ -804,6 +812,9 @@ private struct EmpfohlenZeile: View {
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                // Der Kreis schliesst rechts mit dem Seitenrand ab, wie das ×
+                // unter „Zuletzt gesucht".
+                .padding(.trailing, -10)
                 .accessibilityLabel("\(item.title) abspielen")
             }
         }

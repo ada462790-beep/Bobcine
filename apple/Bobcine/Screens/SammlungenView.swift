@@ -24,13 +24,17 @@ struct SammlungCard: View {
     @State private var url: URL?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 9) {
+        // Abstände und Schrift wie bei den Filmreihen daneben (CollectionCard).
+        VStack(alignment: .leading, spacing: 3) {
             Artwork(url: url, title: sammlung.name)
                 .frame(width: breite, height: breite / Theme.posterRatio)
-            Text(sammlung.name).font(.subheadline).lineLimit(1)
+                .padding(.bottom, 5)
+            Text(sammlung.name).font(.subheadline.weight(.medium)).lineLimit(1)
             Text(sammlung.anzahlText).font(.caption).foregroundStyle(Theme.label2).lineLimit(1)
         }
         .frame(width: breite, alignment: .leading)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(verbatim: "\(sammlung.name), \(sammlung.anzahlText)"))
         .task(id: sammlung.id) {
             url = await session.client.sammlungBildURL(sammlung, breite: Bildbreite.karte)
         }
@@ -43,20 +47,14 @@ struct SammlungCard: View {
 struct SammlungenRaster: View {
     let sammlungen: [Sammlung]
 
-    private var columns: [GridItem] {
-        [GridItem(.adaptive(minimum: Theme.posterWidth, maximum: 220), spacing: 18, alignment: .top)]
-    }
-
     var body: some View {
-        LazyVGrid(columns: columns, spacing: 24) {
-            ForEach(sammlungen) { sammlung in
-                NavigationLink {
-                    SammlungView(sammlungId: sammlung.id, name: sammlung.name)
-                } label: {
-                    SammlungCard(sammlung: sammlung)
-                }
-                .buttonStyle(.plain)
+        KartenRaster(daten: sammlungen) { sammlung, breite in
+            NavigationLink {
+                SammlungView(sammlungId: sammlung.id, name: sammlung.name)
+            } label: {
+                SammlungCard(sammlung: sammlung, breite: breite)
             }
+            .buttonStyle(.plain)
         }
     }
 }
@@ -87,11 +85,15 @@ struct SammlungView: View {
                     }
                     PosterRaster(items: sammlung.items)
                 }
-                .padding(20)
+                .padding(.horizontal, Theme.seitenRand).padding(.vertical, 20)
             }
         }
         .overlay { Loading(loading: loading, error: error, retry: load) }
+        // Derselbe Grund wie Startseite und „Ich" — in „Hell" war diese Seite
+        // weiss, die anderen hellgrau.
+        .background(Theme.background)
         .navigationTitle(sammlung?.name ?? name)
+        .kleinerTitel()
         .task { await load() }
         .refreshable { await load() }
     }
@@ -126,7 +128,7 @@ struct ReihenUndSammlungenReihe: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("Filmreihen und Sammlungen").font(.title3.weight(.semibold)).padding(.horizontal, 20)
+            Text("Filmreihen und Sammlungen").font(.title3.weight(.semibold)).padding(.horizontal, Theme.seitenRand)
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(alignment: .top, spacing: 18) {
                     ForEach(reihen) { reihe in
@@ -146,7 +148,7 @@ struct ReihenUndSammlungenReihe: View {
                         .buttonStyle(.plain)
                     }
                 }
-                .padding(.horizontal, 20)
+                .padding(.horizontal, Theme.seitenRand)
             }
         }
     }

@@ -131,6 +131,7 @@ struct PlusVerwaltungView: View {
             }
         }
         .formStyle(.grouped)
+        .seitenGrund()
         .navigationTitle(String(localized: "Bobcine Plus", bundle: .bobcine, locale: .bobcine))
         .confirmationDialog(String(localized: "Schlüssel entfernen?", bundle: .bobcine, locale: .bobcine),
                             isPresented: $entfernenFragen) {

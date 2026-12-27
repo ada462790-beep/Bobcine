@@ -2980,6 +2980,34 @@
         }
       }
     },
+    "Auf der Titelseite eines Films oder neben einer Folge tippst du auf „Download“. Danach läuft der Titel auch ohne Netz." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auf der Titelseite eines Films oder neben einer Folge tippst du auf „Download“. Danach läuft der Titel auch ohne Netz."
+          }
+        },
+        "de-AT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auf der Titelseite eines Films oder neben einer Folge tippst du auf „Download“. Danach läuft der Titel auch ohne Netz."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tap “Download” on a movie’s page or next to an episode. After that, it plays even without a connection."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tap “Download” on a film’s page or next to an episode. After that, it plays even without a connection."
+          }
+        }
+      }
+    },
     "Auf der Titelseite sagst du Bobcine unter „Anderen Titel zuweisen“, welcher Film es wirklich ist." : {
       "localizations" : {
         "de" : {
@@ -4436,6 +4464,34 @@
         }
       }
     },
+    "Das Update hat nicht geklappt. Bobcine läuft weiter wie bisher. Was genau schiefging, steht am Computer in der Verwaltung." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Update hat nicht geklappt. Bobcine läuft weiter wie bisher. Was genau schiefging, steht am Computer in der Verwaltung."
+          }
+        },
+        "de-AT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Update hat nicht geklappt. Bobcine läuft weiter wie bisher. Was genau schiefging, steht am Computer in der Verwaltung."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The update didn’t work. Bobcine keeps running as before. See Admin on a computer for what went wrong."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The update didn’t work. Bobcine keeps running as before. See Admin on a computer for what went wrong."
+          }
+        }
+      }
+    },
     "Das war die letzte Folge." : {
       "localizations" : {
         "de" : {
@@ -5108,6 +5164,34 @@
         }
       }
     },
+    "Die Suche nach Updates hat zuletzt nicht geklappt. Hat der Server Internet?" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Suche nach Updates hat zuletzt nicht geklappt. Hat der Server Internet?"
+          }
+        },
+        "de-AT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Suche nach Updates hat zuletzt nicht geklappt. Hat der Server Internet?"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The last check for updates didn’t work. Is the server connected to the internet?"
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The last check for updates didn’t work. Is the server connected to the internet?"
+          }
+        }
+      }
+    },
     "Die Titel bleiben in der Mediathek. Nur die Liste verschwindet — auch für alle, die sie sehen." : {
       "localizations" : {
         "de" : {
@@ -5580,6 +5664,62 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "FFmpeg took too long."
+          }
+        }
+      }
+    },
+    "Für diesen Server gibt es die neue Fassung noch nicht. Bobcine läuft weiter wie bisher." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Für diesen Server gibt es die neue Fassung noch nicht. Bobcine läuft weiter wie bisher."
+          }
+        },
+        "de-AT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Für diesen Server gibt es die neue Fassung noch nicht. Bobcine läuft weiter wie bisher."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The new version isn’t available for this server yet. Bobcine keeps running as before."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The new version isn’t available for this server yet. Bobcine keeps running as before."
+          }
+        }
+      }
+    },
+    "Für dieses Profil sind Downloads nicht freigegeben." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Für dieses Profil sind Downloads nicht freigegeben."
+          }
+        },
+        "de-AT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Für dieses Profil sind Downloads nicht freigegeben."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Downloads aren’t allowed for this profile."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Downloads aren’t allowed for this profile."
           }
         }
       }
@@ -10238,34 +10378,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Copy"
-          }
-        }
-      }
-    },
-    "Laden" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Laden"
-          }
-        },
-        "de-AT" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Laden"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Download"
-          }
-        },
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Download"
           }
         }
       }
@@ -35581,34 +35693,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Download season?"
-          }
-        }
-      }
-    },
-    "Auf der Titelseite eines Films oder neben einer Folge tippst du auf „Laden“. Danach läuft der Titel auch ohne Netz." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Auf der Titelseite eines Films oder neben einer Folge tippst du auf „Laden“. Danach läuft der Titel auch ohne Netz."
-          }
-        },
-        "de-AT" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Auf der Titelseite eines Films oder neben einer Folge tippst du auf „Laden“. Danach läuft der Titel auch ohne Netz."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tap “Download” on a movie’s page or next to an episode. After that, it plays even without a connection."
-          }
-        },
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tap “Download” on a film’s page or next to an episode. After that, it plays even without a connection."
           }
         }
       }

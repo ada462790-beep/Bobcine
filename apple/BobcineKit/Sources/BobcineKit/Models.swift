@@ -1501,7 +1501,10 @@ public struct Wish: Codable, Identifiable, Hashable, Sendable {
     /// „S01E04", „Staffel 2" — oder der Titel, wenn er dem Ganzen gilt.
     public var kurzname: String {
         guard let staffel, staffel > 0 else { return title }
-        if let folge, folge > 0 { return StaffelLuecken.folgenName(staffel: staffel, folge: folge) }
+        if let folge, folge > 0 {
+            // „S1 F4" wie überall sonst, nicht „S01E04".
+            return String(localized: "S\(staffel) F\(folge)", bundle: .bobcineKit, locale: .bobcine)
+        }
         return String(localized: "Staffel \(staffel)", bundle: .bobcineKit, locale: .bobcine)
     }
 

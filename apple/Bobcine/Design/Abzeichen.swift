@@ -93,6 +93,7 @@ struct TechnikZeile: View {
                 .font(gross ? .bobcine(.title3, tv: 24, weight: .semibold) : .bobcine(.caption, tv: 12, weight: .semibold))
                 .tracking(0.3)
                 .lineLimit(1)
+                .minimumScaleFactor(0.7)
         }
         .foregroundStyle(vorne(a.art))
         .padding(.horizontal, gross ? 14 : 9)
@@ -126,11 +127,21 @@ struct TechnikZeile: View {
 struct FlussLayout: Layout {
     var abstand: CGFloat = 8
 
+    /// So gross, wie das Kind will — aber nie breiter als die Zeile. Bei sehr
+    /// grosser Schrift war ein einziges Abzeichen („Untertitel Deutsch ·
+    /// Englisch") breiter als das iPhone, und die ganze Titelseite verlor
+    /// ihren Rand.
+    private func groesse(_ v: LayoutSubview, hoechstens breite: CGFloat) -> CGSize {
+        let g = v.sizeThatFits(.unspecified)
+        guard g.width > breite else { return g }
+        return v.sizeThatFits(ProposedViewSize(width: breite, height: nil))
+    }
+
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         let breite = proposal.width ?? .infinity
         var x: CGFloat = 0, y: CGFloat = 0, zeile: CGFloat = 0, weiteste: CGFloat = 0
         for v in subviews {
-            let g = v.sizeThatFits(.unspecified)
+            let g = groesse(v, hoechstens: breite)
             // Ein halber Punkt Spiel: Aufgerundete Breiten brachen sonst beim
             // Platzieren um, wo beim Messen noch alles in eine Zeile passte —
             // die zweite Zeile lag dann über dem, was darunter kommt.
@@ -147,7 +158,7 @@ struct FlussLayout: Layout {
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
         var x = bounds.minX, y = bounds.minY, zeile: CGFloat = 0
         for v in subviews {
-            let g = v.sizeThatFits(.unspecified)
+            let g = groesse(v, hoechstens: bounds.width)
             if x > bounds.minX && x + g.width > bounds.maxX + 0.5 {
                 y += zeile + abstand; x = bounds.minX; zeile = 0
             }

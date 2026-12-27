@@ -58,6 +58,7 @@ struct PlaylistsView: View {
         }
         .overlay { Loading(loading: loading, error: error, retry: load) }
         .navigationTitle(String(localized: "Listen", bundle: .bobcine, locale: .bobcine))
+        .grosserTitel()
         .alert("Neue Liste", isPresented: $askName) {
             TextField("Name", text: $newName)
             Button("Anlegen") { Task { await create() } }
@@ -175,6 +176,7 @@ struct PlaylistView: View {
             }
         }
         .overlay { Loading(loading: loading, error: error, retry: load) }
+        .seitenGrund()
         .navigationTitle(liste?.name ?? name)
         #if os(iOS)
         .toolbar {

@@ -89,7 +89,7 @@ struct AdminView: View {
                         Label("In MKV umwandeln", systemImage: "arrow.triangle.2.circlepath")
                     }
                     NavigationLink { GruppenView() } label: {
-                        Label("Gruppen", systemImage: "person.3")
+                        Label("Gruppen", systemImage: "person.2.circle")
                     }
                     NavigationLink { UpdatesView() } label: {
                         LabeledContent {
@@ -108,9 +108,9 @@ struct AdminView: View {
                 NavigationLink { AdminLockView() } label: {
                     Label("Verwaltungssperre", systemImage: "lock.shield")
                 }
-            } footer: {
+            } footer: { Group {
                 Text("Ein eigener PIN, ein Passwort oder ein Code aus einer Authenticator-App vor der Verwaltung — damit niemand, der dein Gerät in der Hand hat, am Server herumstellt.")
-            }
+            }.fussnote() }
             Section {
                 EmptyView()
             } footer: {
@@ -118,6 +118,7 @@ struct AdminView: View {
                     .font(.caption)
             }
         }
+        .seitenGrund()
         .navigationTitle(String(localized: "Verwaltung", bundle: .bobcine, locale: .bobcine))
         #if os(macOS)
         .task {
@@ -157,11 +158,11 @@ struct AdminView: View {
                 }
             } header: {
                 Text("Dieses Gerät")
-            } footer: {
+            } footer: { Group {
                 Text(n.hostNetz == true
                      ? "Bobcine läuft im Netz des NAS und sieht die echten Adressen der Geräte."
                      : "Zu Hause gibt es die Profilauswahl, die Übernahme aus Emby und Jellyfin und keine Qualitätsgrenze für unterwegs.")
-            }
+            }.fussnote() }
         }
     }
 
@@ -301,9 +302,9 @@ struct LibrariesView: View {
             if !libraries.isEmpty {
                 Section {
                     Button("Alle Metadaten neu laden") { Task { await metadatenNeu(nil) } }
-                } footer: {
+                } footer: { Group {
                     Text("Holt Beschreibungen, Besetzung und Bilder für alle Titel noch einmal. Von Hand zugewiesene bleiben.")
-                }
+                }.fussnote() }
             }
             #endif
 
@@ -320,12 +321,13 @@ struct LibrariesView: View {
             #else
             Section {
                 EmptyView()
-            } footer: {
+            } footer: { Group {
                 Text("Neue Bibliotheken legst du im Browser an — dort lässt sich der Ordner anklicken, statt den Pfad abzutippen.")
-            }
+            }.fussnote() }
             #endif
         }
         .overlay { if loading { ProgressView() } }
+        .seitenGrund()
         .navigationTitle(String(localized: "Bibliotheken", bundle: .bobcine, locale: .bobcine))
         .task { await load() }
         .refreshable { await load() }
@@ -563,12 +565,15 @@ struct SessionsView: View {
 
             if let note = data?.note {
                 Section {
-                    EmptyView()
-                } footer: {
-                    Label(note, systemImage: "lock").font(.caption)
+                    Label(note, systemImage: "lock")
+                        .font(.caption).foregroundStyle(Theme.label2)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
             }
         }
+        // Neu, sobald die Daten da sind — sonst bleibt die Zeile so niedrig,
+        // wie sie in der leeren Liste gemessen wurde (wie bei „Aufräumen").
+        .id(data == nil)
         .overlay {
             if loading && data == nil { ProgressView() }
             else if let error, data?.sessions.isEmpty != false {
@@ -577,6 +582,7 @@ struct SessionsView: View {
                 ContentUnavailableView("Gerade läuft nichts", systemImage: "play.slash")
             }
         }
+        .seitenGrund()
         .navigationTitle(String(localized: "Aktive Wiedergaben", bundle: .bobcine, locale: .bobcine))
         .task { await load() }
         .refreshable { await load() }
@@ -632,6 +638,7 @@ struct LogView: View {
             }
         }
         .overlay { if loading { ProgressView() } }
+        .seitenGrund()
         .navigationTitle(String(localized: "Protokoll", bundle: .bobcine, locale: .bobcine))
         .task { await load() }
         .refreshable { await load() }

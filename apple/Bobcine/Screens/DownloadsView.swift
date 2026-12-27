@@ -29,6 +29,9 @@ struct DownloadKnopf: View {
     /// Schon bekannt, dass dieses Profil nicht laden darf (die Titelseite
     /// fragt einmal für alle Folgen).
     var gesperrt = false
+    /// Die Titelseite erfährt, ob dieses Profil laden darf — sie schreibt
+    /// den Grund unter die Knöpfe.
+    var gesperrtMelden: ((Bool) -> Void)? = nil
 
     @State private var info: DownloadInfo?
     @State private var fragt = false
@@ -120,7 +123,8 @@ struct DownloadKnopf: View {
 
     private var laden: some View {
         Button { Task { await tippen() } } label: {
-            beschriftung(Text("Laden")) {
+            // „Download", nicht „Laden": Das las sich wie „lädt gerade".
+            beschriftung(Text("Download")) {
                 if fragt { ProgressView().controlSize(.small) } else { Image(systemName: "arrow.down.to.line") }
             }
         }
@@ -137,7 +141,7 @@ struct DownloadKnopf: View {
                 downloads.loeschen(e.fileId, client: session.client)
             }
         } label: {
-            beschriftung(Text("Geladen"), an: true) { Image(systemName: "checkmark.circle.fill") }
+            beschriftung(Text("Geladen"), an: true) { Image(systemName: "arrow.down.circle.fill") }
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Heruntergeladen. Antippen zum Löschen.")
@@ -224,6 +228,7 @@ struct DownloadKnopf: View {
     private func infoHolen() async throws -> DownloadInfo {
         let neu = try await session.client.downloadInfo(itemId: item.id)
         info = neu
+        gesperrtMelden?(!neu.erlaubt)
         return neu
     }
 
@@ -301,7 +306,7 @@ struct StaffelDownloadKnopf: View {
                 Text(alleDa ? "Staffel geladen" : "Staffel herunterladen")
             } icon: {
                 if fragt { ProgressView().controlSize(.small) } else {
-                    Image(systemName: alleDa ? "checkmark.circle.fill" : "arrow.down.to.line")
+                    Image(systemName: alleDa ? "arrow.down.circle.fill" : "arrow.down.to.line")
                 }
             }
         }
@@ -384,13 +389,17 @@ struct DownloadsView: View {
         Group {
             if eintraege.isEmpty {
                 ContentUnavailableView("Noch nichts geladen", systemImage: "arrow.down.circle",
-                    description: Text("Auf der Titelseite eines Films oder neben einer Folge tippst du auf „Laden“. Danach läuft der Titel auch ohne Netz."))
+                    description: Text("Auf der Titelseite eines Films oder neben einer Folge tippst du auf „Download“. Danach läuft der Titel auch ohne Netz."))
+                    .frame(maxWidth: 440)
             } else {
                 liste
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .navigationTitle(String(localized: "Downloads", bundle: .bobcine, locale: .bobcine))
+        .grosserTitel()
+        // In „Hell“ war die leere Seite weiss, die anderen hellgrau.
+        .background(Theme.background)
         .onAppear { downloads.vorbereiten() }
         // Vorbereitete Downloads: beim Server nachfragen, solange die Liste offen ist.
         .task {
@@ -631,6 +640,7 @@ struct QualitaetsWahl: View {
                     }
                 }
             }
+            .formStyle(.grouped)
             .navigationTitle(Text("Herunterladen"))
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)

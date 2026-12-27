@@ -52,6 +52,9 @@ struct DetailView: View {
     @State private var untertitelSuche = false
     /// Dieses Profil darf nicht herunterladen — einmal für alle Folgen gefragt.
     @State private var ladenGesperrt = false
+    /// Der grosse Titel ist unter die Navigationsleiste gescrollt. Erst dann
+    /// steht er klein in der Leiste — vorher stünde er zweimal da.
+    @State private var leiste = LeistenStand()
     #if os(macOS)
     /// Verwaltung am Titel: „Anderen Titel zuweisen" offen, und was zuletzt
     /// geschah („wird neu geholt …", „zugewiesen").
@@ -96,7 +99,7 @@ struct DetailView: View {
                                 }
                             }
                             .buttonStyle(.plain)
-                            .padding(.horizontal, 20)
+                            .padding(.horizontal, Theme.seitenRand)
                             RailInhalt(items: reihe.items, hier: item.id)
                         }
                         .padding(.bottom, 32)
@@ -109,14 +112,15 @@ struct DetailView: View {
                             .padding(.bottom, 32)
                     }
                 }
+                .background { scrollMelder }
+                .coordinateSpace(name: Self.inhalt)
             }
         }
+        .coordinateSpace(name: Self.raum)
+        .background(Theme.background)
         .overlay { Loading(loading: loading, error: error, retry: load) }
         .ignoresSafeArea(edges: .top)
-        .navigationTitle(item?.title ?? "")
-        #if !os(macOS)
-        .navigationBarTitleDisplayMode(.inline)
-        #endif
+        .modifier(LeistenTitel(titel: item?.title ?? "", stand: leiste))
         .task { await load() }
         .modifier(Umschaltgefuehl(item: item))
         // Eine gewünschte Staffel war inzwischen doch da: neu laden.
@@ -186,11 +190,15 @@ struct DetailView: View {
     /// — auf dem iPhone brechen die Knöpfe um, dann wächst das Bild mit.
     private func header(_ item: Item, _ detail: ItemDetail) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            if let logo {
-                TitelLogo(url: logo, titel: item.title, maxBreite: 340, maxHoehe: 120) { titelText(item) }
-            } else {
-                titelText(item)
+            Group {
+                if let logo {
+                    TitelLogo(url: logo, titel: item.title, maxBreite: 340, maxHoehe: 120,
+                              titelBeimWarten: true) { titelText(item) }
+                } else {
+                    titelText(item)
+                }
             }
+            .background { titelMelder }
             if let original = item.originalTitle, original != item.title, !original.isEmpty {
                 Text(original).font(.subheadline).foregroundStyle(.white.opacity(0.72))
             }
@@ -219,15 +227,75 @@ struct DetailView: View {
         }
         // Über dem Bild immer hell auf dunkel, auch in „Hell".
         .foregroundStyle(.white)
-        .padding(22)
+        // 20 wie die Reihen darunter („Ähnliche Titel") — mit 22 standen die
+        // Überschriften der Seite zwei Punkte daneben.
+        .padding(.horizontal, Theme.seitenRand).padding(.vertical, 20)
         .padding(.top, 150)
         .frame(maxWidth: .infinity, minHeight: 400, alignment: .bottomLeading)
         .background {
             Artwork(url: backdrop, title: "", corner: 0)
-                .scrim(0.9)
+                .overlay { kopfSchleier }
                 .obenSchleier()
         }
         .clipped()
+    }
+
+    /// Der Schleier über dem Bild im Kopf. Titel und Angaben stehen über
+    /// fast die ganze Höhe — darum bleibt er bis oben dunkel genug, dass
+    /// weisse Schrift auch auf einem hellen Bild lesbar ist. Vorher war er
+    /// in der Mitte fast durchsichtig: Auf hellem Grund verschwanden Jahr
+    /// und Genre.
+    private var kopfSchleier: some View {
+        LinearGradient(stops: [
+            .init(color: .black.opacity(0.92), location: 0),
+            .init(color: .black.opacity(0.72), location: 0.45),
+            .init(color: .black.opacity(0.5), location: 0.8),
+            .init(color: .black.opacity(0.4), location: 1),
+        ], startPoint: .bottom, endPoint: .top)
+        .allowsHitTesting(false)
+    }
+
+    private static let raum = "titelseite" // sprache: fest
+
+    /// Ab hier ist der grosse Titel verschwunden: Auf iPhone und iPad läuft
+    /// die Seite unter die Leiste, am Mac beginnt sie darunter.
+    private static let leistenKante: CGFloat = {
+        #if os(macOS)
+        return 0
+        #else
+        return 72
+        #endif
+    }()
+
+    private static let inhalt = "titelseite-inhalt" // sprache: fest
+
+    /// Merkt, wo im Inhalt der grosse Titel endet.
+    private var titelMelder: some View {
+        GeometryReader { geo in
+            Color.clear
+                .onChange(of: geo.frame(in: .named(Self.inhalt)).maxY, initial: true) { _, unten in
+                    if abs(unten - leiste.titelUnten) > 0.5 { leiste.titelUnten = unten }
+                }
+        }
+        .accessibilityHidden(true)
+    }
+
+    /// Meldet, sobald der grosse Titel oben aus dem Bild ist (seine
+    /// Unterkante über der Navigationsleiste) — nur dieses Ja oder Nein,
+    /// nicht jeden Punkt beim Scrollen. Hinter dem ganzen Inhalt, nicht am
+    /// Titel selbst: Was aus dem Bild gescrollt ist, meldete iOS 26 nicht
+    /// mehr, und der Titel in der Leiste blieb aus.
+    private var scrollMelder: some View {
+        GeometryReader { geo in
+            Color.clear
+                .onChange(of: leiste.titelUnten > 0
+                          && geo.frame(in: .named(Self.raum)).minY + leiste.titelUnten < Self.leistenKante,
+                          initial: true) { _, weg in
+                    guard weg != leiste.sichtbar else { return }
+                    withAnimation(.easeInOut(duration: 0.2)) { leiste.sichtbar = weg }
+                }
+        }
+        .accessibilityHidden(true)
     }
 
     /// Der Titel in Schrift — lange Titel etwas kleiner, höchstens drei Zeilen.
@@ -361,19 +429,29 @@ struct DetailView: View {
             // Mitnehmen. Der Knopf ist immer da; darf das Profil nicht
             // laden, sagt er warum (DownloadsView.swift).
             if item.kind == "movie" || item.kind == "episode" {
-                DownloadKnopf(item: item)
+                DownloadKnopf(item: item, gesperrtMelden: { ladenGesperrt = $0 })
             }
         }
         .padding(.top, 6)
+        // Der blasse Knopf allein sagt nicht, warum — wie auf Android steht
+        // der Grund gleich darunter.
+        if ladenGesperrt, item.kind == "movie" || item.kind == "episode" {
+            Text("Für dieses Profil sind Downloads nicht freigegeben.")
+                .font(.footnote)
+                .foregroundStyle(.white.opacity(0.72))
+                .fixedSize(horizontal: false, vertical: true)
+        }
     }
 
     /// Am iPhone hochkant gleich breit nebeneinander, sonst fliessend — auch
-    /// bei sehr grosser Schrift, die sonst zusammengedrückt würde.
+    /// bei sehr grosser Schrift, die sonst zusammengedrückt würde. Mit so
+    /// viel Abstand, dass sich die Beschriftungen nicht berühren (an iPad
+    /// und Mac standen „Gesehen" und „Zur Liste" fast aneinander).
     private var symbolReihe: AnyLayout {
         #if os(iOS)
         if breite == .compact, !schrift.isAccessibilitySize { return AnyLayout(GleichBreit()) }
         #endif
-        return AnyLayout(FlussLayout(abstand: 6))
+        return AnyLayout(FlussLayout(abstand: 14))
     }
 
     // MARK: - Rumpf
@@ -451,7 +529,7 @@ struct DetailView: View {
                 }
             }
         }
-        .padding(22)
+        .padding(.horizontal, Theme.seitenRand).padding(.vertical, 20)
     }
 
     /// Staffeln als Reiter, darunter die Folgen der gewählten — wie im
@@ -466,6 +544,11 @@ struct DetailView: View {
                 Text(einzige.name).font(.headline)
             }
             if !episodes.isEmpty { staffelKnoepfe }
+            if ladenGesperrt, !episodes.isEmpty {
+                Text("Für dieses Profil sind Downloads nicht freigegeben.")
+                    .font(.footnote).foregroundStyle(Theme.label2)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             // Alles, was fehlt und schon gesendet ist, auf einmal wünschen.
             if let detail {
                 FehlendeWuenschenKnopf(serie: detail, wuensche: staffelWuensche)
@@ -1094,9 +1177,14 @@ struct RatingBar: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("Deine Bewertung").font(.headline)
-            HStack(spacing: 2) {
-                ForEach(1...10, id: \.self) { n in
-                    sternKnopf(n)
+            // Zehn Sterne in einer Zeile — wo die nicht passt (sehr grosse
+            // Schrift), fünf und fünf. Vorher war die Zeile breiter als der
+            // Bildschirm, und die ganze Seite verlor ihren Rand.
+            ViewThatFits(in: .horizontal) {
+                sterne(1...10)
+                VStack(alignment: .leading, spacing: 4) {
+                    sterne(1...5)
+                    sterne(6...10)
                 }
             }
             if wert > 0 {
@@ -1115,6 +1203,14 @@ struct RatingBar: View {
                     .font(.caption).foregroundStyle(Theme.label3)
             } else {
                 Text("Nur für dich sichtbar.").font(.caption).foregroundStyle(Theme.label3)
+            }
+        }
+    }
+
+    private func sterne(_ bereich: ClosedRange<Int>) -> some View {
+        HStack(spacing: 2) {
+            ForEach(bereich, id: \.self) { n in
+                sternKnopf(n)
             }
         }
     }
@@ -1223,6 +1319,52 @@ struct TechnischeAngaben: View {
                 Text(wert).foregroundStyle(Theme.label2).frame(maxWidth: .infinity, alignment: .leading)
             }
         }
+    }
+}
+
+/// Ob der grosse Titel aus dem Bild gescrollt ist. Als eigenes Objekt: So
+/// baut sich beim Scrollen nur die Leiste neu, nicht die ganze Seite.
+@Observable
+private final class LeistenStand {
+    var sichtbar = false
+    /// Die Unterkante des grossen Titels, gemessen im Inhalt der Seite.
+    var titelUnten: CGFloat = 0
+}
+
+/// Der Titel in der Navigationsleiste von iPhone und iPad: erst, wenn der
+/// grosse Titel der Seite unter ihr verschwunden ist — vorher stand er
+/// zweimal da, klein in der Leiste und gross gleich darunter. Die Seite
+/// heisst weiter nach dem Titel (für „Zurück" der nächsten Seite und für
+/// VoiceOver). Am Mac ebenso in der Titelleiste des Fensters (ab macOS 15).
+private struct LeistenTitel: ViewModifier {
+    let titel: String
+    let stand: LeistenStand
+
+    func body(content: Content) -> some View {
+        #if os(macOS)
+        // Das Fenster heisst weiter nach dem Titel (Menü „Fenster",
+        // VoiceOver); nur gezeigt wird er in der Titelleiste erst später.
+        if #available(macOS 15.0, *) {
+            content.navigationTitle(titel).toolbar(removing: stand.sichtbar ? nil : .title)
+        } else {
+            content.navigationTitle(titel)
+        }
+        #else
+        content
+            .navigationTitle(titel)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                // Solange der grosse Titel zu sehen ist, hält ein leeres
+                // Stück den Platz in der Mitte frei; danach fällt es weg, und
+                // das System zeigt den Titel selbst. Nur ein- und ausgeblendet
+                // (Deckkraft) blieb der Text in iOS 26 unsichtbar stehen.
+                if !stand.sichtbar {
+                    ToolbarItem(placement: .principal) {
+                        Color.clear.frame(width: 1, height: 1).accessibilityHidden(true)
+                    }
+                }
+            }
+        #endif
     }
 }
 

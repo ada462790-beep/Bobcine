@@ -99,13 +99,21 @@ struct ServerListeView: View {
                             .font(.body.weight(.medium))
                             .foregroundStyle(Theme.label)
                             .lineLimit(1)
-                        // Zwei Zeilen: „Zu Hause: … · verbunden · angemeldet"
-                        // passte am iPhone nicht in eine und endete in „ve…".
-                        Text(untertitel(eintrag))
-                            .font(.caption)
-                            .foregroundStyle(Theme.label2)
-                            .lineLimit(2)
-                            .fixedSize(horizontal: false, vertical: true)
+                        // „Zu Hause: … · verbunden · angemeldet" in einer
+                        // Zeile, wo sie passt. Sonst die Adresse oben und der
+                        // Stand darunter — vorher brach der Text irgendwo um,
+                        // und der Trennpunkt hing am Zeilenende.
+                        ViewThatFits(in: .horizontal) {
+                            Text(untertitel(eintrag)).lineLimit(1)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(untertitelTeile(eintrag).adresse).lineLimit(1)
+                                if !untertitelTeile(eintrag).stand.isEmpty {
+                                    Text(untertitelTeile(eintrag).stand).lineLimit(1)
+                                }
+                            }
+                        }
+                        .font(.caption)
+                        .foregroundStyle(Theme.label2)
                         // Mit einer eigenen Adresse von aussen: der Weg von
                         // unterwegs auf einer eigenen Zeile.
                         if let aussen = untertitelAussen(eintrag) {
@@ -163,15 +171,23 @@ struct ServerListeView: View {
     }
 
     private func untertitel(_ eintrag: ServerEintrag) -> String {
+        let teile = untertitelTeile(eintrag)
+        return teile.stand.isEmpty ? teile.adresse : teile.adresse + " · " + teile.stand
+    }
+
+    /// Die Adresse und, getrennt davon, was über die Verbindung zu sagen ist
+    /// („verbunden · angemeldet").
+    private func untertitelTeile(_ eintrag: ServerEintrag) -> (adresse: String, stand: String) {
         let aktiv = session.aktiverServer?.id == eintrag.id
-        var teile = [eintrag.adresseAussen == nil ? eintrag.adresseKurz
-                     : String(localized: "Zu Hause: \(eintrag.adresseKurz)", bundle: .bobcine, locale: .bobcine)]
+        let adresse = eintrag.adresseAussen == nil ? eintrag.adresseKurz
+            : String(localized: "Zu Hause: \(eintrag.adresseKurz)", bundle: .bobcine, locale: .bobcine)
+        var stand: [String] = []
         if eintrag.adresseAussen != nil, aktiv, !session.ueberAussen {
-            teile.append(String(localized: "verbunden", bundle: .bobcine, locale: .bobcine))
+            stand.append(String(localized: "verbunden", bundle: .bobcine, locale: .bobcine))
         }
-        if eintrag.vonUnterwegs { teile.append(String(localized: "von unterwegs", bundle: .bobcine, locale: .bobcine)) }
-        if session.angemeldeteServer.contains(eintrag.id) { teile.append(String(localized: "angemeldet", bundle: .bobcine, locale: .bobcine)) }
-        return teile.joined(separator: " · ")
+        if eintrag.vonUnterwegs { stand.append(String(localized: "von unterwegs", bundle: .bobcine, locale: .bobcine)) }
+        if session.angemeldeteServer.contains(eintrag.id) { stand.append(String(localized: "angemeldet", bundle: .bobcine, locale: .bobcine)) }
+        return (adresse, stand.joined(separator: " · "))
     }
 
     /// „Unterwegs: name.synology.me" — und ob die App gerade darüber spricht.
