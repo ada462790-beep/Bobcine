@@ -73,7 +73,7 @@ struct TVProfilView: View {
                 TVSchalterZeile(Text("Folgen automatisch weiter"), isOn: schalter("autoplay", standard: true))
                 TVSchalterZeile(Text("Vorspann überspringen"), isOn: schalter("skipIntro", standard: false))
                 if let limits = session.me?.limits {
-                    LabeledContent("Qualität unterwegs", value: limits.remoteQuality)
+                    LabeledContent("Qualität unterwegs", value: limits.remoteQuality.prefix(1).uppercased() + limits.remoteQuality.dropFirst())
                 }
             } header: {
                 Text("Wiedergabe").abschnittKopf()

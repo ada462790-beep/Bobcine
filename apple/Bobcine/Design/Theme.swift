@@ -50,9 +50,6 @@ extension View {
             self
         }
         .padding(.top, 40)
-        // Die Leiste bleibt da: War sie beim Blättern verschwunden, stand
-        // hier oben sonst nur ein leeres Band.
-        .toolbar(.visible, for: .tabBar)
         #else
         navigationTitle(titel)
         #endif
