@@ -240,8 +240,16 @@ private class BobcinePlayerView(context: Context, private val hoch: () -> Boolea
      */
     fun fuerFernseher() {
         val dp = resources.displayMetrics.density
-        findViewById<View>(androidx.media3.ui.R.id.exo_controller)
-            ?.setPadding((48 * dp).toInt(), 0, (48 * dp).toInt(), (20 * dp).toInt())
+        // Den Abstand nach unten setzt res/values/media3.xml — Media3
+        // rechnet ihn bei jeder Grössenänderung neu.
+        listOf(androidx.media3.ui.R.id.exo_progress to 0, androidx.media3.ui.R.id.exo_bottom_bar to 20).forEach { (id, unten) ->
+            val teil = findViewById<View>(id) ?: return@forEach
+            val mass = teil.layoutParams as? ViewGroup.MarginLayoutParams ?: return@forEach
+            mass.leftMargin = (48 * dp).toInt()
+            mass.rightMargin = (48 * dp).toInt()
+            if (unten > 0) mass.bottomMargin = (unten * dp).toInt()
+            teil.layoutParams = mass
+        }
         // Der dunkle Streifen unten reichte sonst nur bis zum Seitenrand; das
         // Bild ist hinter der Steuerung ohnehin abgedunkelt.
         findViewById<View>(androidx.media3.ui.R.id.exo_bottom_bar)?.background = null
@@ -1003,18 +1011,8 @@ private fun TvWiedergabe(
         composeFlaeche.requestFocus()
         val ok = runCatching { leisteFokus.requestFocus() }.isSuccess
         // Erst nach dem Fokuswechsel wieder freigeben — zurück ins Bild geht
-        // es mit runter oder Zurück (zumBild). Steht der Film, klappte der
-        // erste Versuch nicht immer: dann noch ein paarmal.
-        scope.launch {
-            var versuche = 0
-            while (!leisteFokussiert && versuche < 6) {
-                delay(50)
-                if (leisteFokussiert) break
-                composeFlaeche.requestFocus()
-                runCatching { leisteFokus.requestFocus() }
-                versuche++
-            }
-            if (versuche > 0) android.util.Log.d("bobcine", "Leiste: nach $versuche weiteren Versuchen, Fokus $leisteFokussiert")
+        // es mit runter oder Zurück (zumBild).
+        v.post {
             v.descendantFocusability = vorherBild
             if (halter != null && vorher != null) halter.descendantFocusability = vorher
         }
@@ -1390,7 +1388,7 @@ private fun TvSpurfeld(abschnitte: List<TvSpurabschnitt>, onClose: () -> Unit) {
                     .padding(end = 48.dp)
                     .width(420.dp)
                     .clip(RoundedCornerShape(24.dp))
-                    .background(Color(0xD912121A))
+                    .background(Color(0xF712121A))
                     .padding(vertical = 20.dp, horizontal = 14.dp)
                     .verticalScroll(rememberScrollState()),
             ) {
@@ -1576,7 +1574,7 @@ private fun TvFolgenfeld(
                     .padding(end = 48.dp, top = 40.dp, bottom = 40.dp)
                     .width(560.dp)
                     .clip(RoundedCornerShape(24.dp))
-                    .background(Color(0xD912121A))
+                    .background(Color(0xF712121A))
                     .padding(vertical = 20.dp, horizontal = 14.dp),
             ) {
                 Text(tx(R.string.folgen_2), color = Tv.label2, fontSize = 18.sp,

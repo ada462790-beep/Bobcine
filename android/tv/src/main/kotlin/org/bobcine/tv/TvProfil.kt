@@ -539,7 +539,7 @@ internal fun TvAuswahlDialog(
         Spacer(Modifier.height(16.dp))
         // Mit Titel und Rand muss es in 540 dp passen: Bei 460 stand das
         // Fenster an beiden Bildrändern an.
-        Column(Modifier.heightIn(max = 350.dp).verticalScroll(rememberScrollState())) {
+        Column(Modifier.heightIn(max = 374.dp).verticalScroll(rememberScrollState())) {
             wahl.forEachIndexed { i, (wert, name) ->
                 TvZeile(text = name, rechts = if (wert == aktuell) "✓" else "",
                         modifier = if (i == gewaehlt) Modifier.focusRequester(anfang) else Modifier) {

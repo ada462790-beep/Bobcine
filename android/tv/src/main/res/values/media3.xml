@@ -6,4 +6,6 @@
     <dimen name="exo_styled_progress_bar_height">4dp</dimen>
     <dimen name="exo_styled_progress_enabled_thumb_size">14dp</dimen>
     <dimen name="exo_styled_progress_dragged_thumb_size">20dp</dimen>
+    <!-- 52 dp wie dort, dazu 20 dp Abstand zum unteren Bildrand. -->
+    <dimen name="exo_styled_progress_margin_bottom">72dp</dimen>
 </resources>

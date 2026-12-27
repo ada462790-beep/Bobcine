@@ -1426,18 +1426,6 @@ def rundgang_tv_mehr():
                 taste("KEYCODE_DPAD_UP", pause=0.8)
     zur_leiste()
 
-    # Ohne Netz: Was zeigt eine Seite, die nicht laden kann?
-    sh("cmd connectivity airplane-mode enable")
-    time.sleep(3)
-    if waehle(r"^(Filme|Movies)$", bereich="oben"):
-        time.sleep(1)
-        waehle(r"^(Hinzugefügt|Added|Date Added)$")
-        time.sleep(8)
-        foto("fehler-ohne-netz", f"Fokus: {fokus_name()}",
-             finde(r"Nochmal versuchen|Try again|Try Again|nicht erreichbar|not reachable|unreachable") is not None)
-    sh("cmd connectivity airplane-mode disable")
-    time.sleep(6)
-
     # Zuletzt: Profil wechseln — die Profilwahl mit zwei Profilen, dann Nina
     # (ohne PIN), bei der die Wünsche unter „Von allen" nicht stehen.
     if waehle(ICH, bereich="oben"):
@@ -1465,9 +1453,25 @@ def rundgang_tv_mehr():
                 time.sleep(3)
                 foto("nina-startseite", "" if k else "keine Startseite", bool(k))
                 if tv_bereich("nina-wuensche", r"^(Wünsche|Requests|Wishes)$", r"^(Wünsche|Requests|Wishes)$"):
-                    tastatur_zu()
                     taste(*(["KEYCODE_DPAD_DOWN"] * 3), pause=0.7)
                     foto("nina-wuensche-liste", f"Fokus: {fokus_name()}")
+
+    # Ganz zuletzt, der Server kommt nicht wieder: Was zeigt eine Seite, die
+    # nicht laden kann, und was der Start der App? (Der Flugmodus trennt den
+    # Emulator nicht vom Rechner — also den Testserver anhalten.)
+    subprocess.run(["pkill", "-f", "bobcine-linux"], check=False)
+    time.sleep(2)
+    zur_leiste()
+    if waehle(r"^(Filme|Movies)$", bereich="oben"):
+        time.sleep(1)
+        waehle(r"^(Bewertung|Rating)$")
+        time.sleep(6)
+        foto("fehler-raster", f"Fokus: {fokus_name()}",
+             finde(r"Nochmal versuchen|Try again|Try Again|nicht erreichbar|not reachable|unreachable") is not None)
+    sh(f"am force-stop {PAKET}")
+    app_starten()
+    time.sleep(15)
+    foto("fehler-beim-start", f"Fokus: {fokus_name()}")
 
 
 def main():
