@@ -8,6 +8,7 @@
 """Ein Rundgang durch die Android-Apps im Emulator — mit Bildschirmfotos.
 
     python3 tools/simulator/android_rundgang.py handy  fotos/android-handy
+    python3 tools/simulator/android_rundgang.py tablet fotos/android-tablet
     python3 tools/simulator/android_rundgang.py tv     fotos/android-tv
 
 Läuft im Simulator-Ablauf (.github/workflows/simulator.yml) neben einem
@@ -42,6 +43,9 @@ from dataclasses import dataclass
 ART = sys.argv[1] if len(sys.argv) > 1 else "handy"
 AUS = sys.argv[2] if len(sys.argv) > 2 else f"fotos/android-{ART}"
 TV = ART == "tv"
+# Dieselbe App wie am Telefon, auf einem Bildschirm von 800 × 1280 dp: jede
+# Seite hochkant und quer.
+TABLET = ART == "tablet"
 PAKET = "org.bobcine.tv" if TV else "org.bobcine.app"
 SERVER = os.environ.get("SERVER", "10.0.2.2:8097")
 NAME = (os.environ.get("BOBCINE_TEST_NAME") or os.environ.get("BOBINE_TEST_NAME")
@@ -107,6 +111,7 @@ def bildschirm() -> tuple[int, int]:
     return (int(m.group(1)), int(m.group(2))) if m else (1080, 1920)
 
 
+# Breite und Höhe so, wie der Bildschirm gerade steht — [drehen] tauscht sie.
 BREITE, HOEHE = 0, 0
 
 
@@ -304,13 +309,30 @@ def foto(name: str, notiz: str = "", ok: bool = True, fremd: bool = False):
     if not fremd and knoten and PAKET not in vorne and not im_vordergrund():
         ok = False
         notiz = (notiz + " " if notiz else "") + f"App nicht im Vordergrund ({', '.join(sorted(vorne))})"
+    stumm = ohne_namen(knoten)
     with open(os.path.join(AUS, datei + ".txt"), "w", encoding="utf-8") as f:
         for k in knoten:
             if k.beschriftung:
-                zeichen = ("*" if k.fokus else " ") + ("+" if k.gewaehlt else " ")
+                zeichen = ("*" if k.fokus else " ") + ("+" if k.gewaehlt else " ") + ("@" if k.klickbar else " ")
                 f.write(f"{zeichen} [{k.x1},{k.y1},{k.x2},{k.y2}] {k.beschriftung!r}\n")
-    BERICHT.append({"foto": datei + ".png", "schritt": name, "ok": ok, "notiz": notiz})
+        # Für Bildschirmleser: was sich antippen lässt, aber keinen Namen hat.
+        for k in stumm:
+            f.write(f"!! [{k.x1},{k.y1},{k.x2},{k.y2}] antippbar ohne Namen ({k.klasse.split('.')[-1]})\n")
+    BERICHT.append({"foto": datei + ".png", "schritt": name, "ok": ok, "notiz": notiz, "ohneNamen": len(stumm)})
     print(f"{time.strftime('%H:%M:%S')} [{'ok' if ok else '--'}] {datei} {notiz}", flush=True)
+
+
+def ohne_namen(knoten: list[Knoten]) -> list[Knoten]:
+    """Was sich antippen lässt, einem Bildschirmleser aber nichts sagt: weder
+    ein eigener Text noch einer darin. (Nur die eigene App.)"""
+    aus = []
+    for k in knoten:
+        if not k.klickbar or k.paket != PAKET or k.flaeche <= 0 or k.beschriftung:
+            continue
+        if any(x is not k and x.beschriftung and k.enthaelt(*x.mitte) for x in knoten):
+            continue
+        aus.append(k)
+    return aus
 
 
 def im_vordergrund() -> bool:
@@ -394,10 +416,21 @@ def reiter(muster: str):
 
 
 def drehen(quer: bool):
+    """Hochkant oder quer — BREITE und HOEHE gelten danach für diese Lage."""
+    global BREITE, HOEHE
     # `monkey` (app_starten) schaltet das Drehen von selbst wieder ein.
     sh("settings put system accelerometer_rotation 0")
     sh(f"settings put system user_rotation {1 if quer else 0}")
+    kurz, lang = min(BREITE, HOEHE), max(BREITE, HOEHE)
+    BREITE, HOEHE = (lang, kurz) if quer else (kurz, lang)
     time.sleep(3)
+
+
+def quer_foto(name: str, notiz: str = "", ok: bool = True):
+    """Dieselbe Seite noch einmal im Querformat."""
+    drehen(True)
+    foto(name, notiz, ok)
+    drehen(False)
 
 
 def pruefe(name: str, ok: bool, notiz: str = ""):
@@ -611,7 +644,7 @@ def serie_direkt():
         taste(*(["KEYCODE_DPAD_UP"] * 8), pause=0.4)
 
 
-SUCHE = r"^(Suche|Search)$"
+SUCHE = r"^(Suchen?|Search)$"
 ICH = r"^(Ich|Me)$"
 FILME = r"^(Filme|Movies)$"
 START = r"^(Startseite|Home)$"
@@ -626,6 +659,30 @@ def systemfrage_erlauben():
             return
 
 
+def dichte() -> float:
+    """Bildpunkte je dp."""
+    m = re.findall(r"(\d+)", sh("wm density"))
+    return (int(m[-1]) if m else 420) / 160
+
+
+def erste_reihe_ganz(k: list[Knoten]) -> bool:
+    """Quer am Telefon: Steht die erste Reihe der Startseite ganz da — das
+    Bild und darunter die Zeile mit dem Titel, nichts davon unter der Leiste?"""
+    kopf = finde(r"^(Weiterschauen|Continue Watching|Für dich|For You)$", k)
+    leiste = finde(START, k, bereich="unten")
+    if not kopf or not leiste:
+        return False
+    d = dichte()
+    # Die Titelzeile: die obersten Texte unterhalb der Bilder (126 dp hoch, auf kleinem Telefon 102).
+    unter = sorted((x for x in k if x.text and x.paket == PAKET and x.flaeche > 0
+                    and x.y1 > kopf.y2 + int(90 * d)), key=lambda x: x.y1)
+    if not unter:
+        return False
+    zeile = [x for x in unter if abs(x.y1 - unter[0].y1) < 8]
+    ganz = max(x.y2 - x.y1 for x in zeile) >= int(13 * d)
+    return ganz and all(x.y2 <= leiste.y1 for x in zeile)
+
+
 def startseite_pruefen():
     """Das Bild von Rand zu Rand, hochkant und quer; der Kopf beim Scrollen;
     und was seine Symbole öffnen."""
@@ -633,9 +690,8 @@ def startseite_pruefen():
     foto("startseite-gescrollt")
     wischen("runter"); wischen("runter")
     drehen(True)
-    foto("startseite-quer")
-    sh(f"input swipe {HOEHE // 2} {int(BREITE * 0.75)} {HOEHE // 2} {int(BREITE * 0.35)} 350")
-    time.sleep(1.5)
+    pruefe("startseite-quer", erste_reihe_ganz(aufbau()), "die erste Reihe steht samt Titelzeile über der Leiste")
+    wischen("hoch")
     foto("startseite-quer-gescrollt")
     drehen(False)
     wischen("runter"); wischen("runter")
@@ -705,7 +761,8 @@ def download_pruefen():
         time.sleep(4)
         suche_nach_unten(r"Staffel herunterladen|Download Season", 4)
         k = aufbau()
-        je_folge = len([x for x in k if re.fullmatch(r"Herunterladen|Download", x.desc.strip())])
+        je_folge = len([x for x in k if re.fullmatch(r"(.+ )?[Hh]erunterladen|Download( .+)?", x.desc.strip())
+                        and not re.search(r"Staffel|Season", x.desc)])
         pruefe("serie-download-knoepfe", je_folge > 0 and bool(finde(r"Staffel herunterladen|Download Season", k)),
                f"{je_folge} Folgen mit Download-Symbol, dazu „Staffel herunterladen“")
         waehle(r"Staffel herunterladen|Download Season"); time.sleep(3)
@@ -875,7 +932,10 @@ def verwaltung_pruefen():
             waehle(r"^(Aktualisieren|Update)$"); time.sleep(1.5)
             foto("verwaltung-update-laeuft")
             time.sleep(8)
-            pruefe("verwaltung-update-gescheitert", finde(r"Das Update läuft|Updating") is None, "die Meldung des Servers steht da")
+            k = aufbau()
+            pruefe("verwaltung-update-gescheitert",
+                   bool(finde(r"Das Update hat nicht geklappt|The update didn", k)) and finde(r"linux/|amd64|kein Paket", k) is None,
+                   "in Worten, die jeder versteht — der rohe Satz des Servers steht nur im Protokoll")
     wischen("hoch")
     foto("verwaltung-unten")
     if oeffne("verwaltung-protokoll", r"^(Protokoll|Log)$", r"Wer was schaut|Who watches what"):
@@ -904,6 +964,20 @@ def zweites_profil():
     reiter(ICH)
     sh("input swipe 500 500 500 1500 200"); time.sleep(1)
     waehle(r"^(Profil wechseln|Switch Profile)$"); time.sleep(4)
+    # Die Seiten vor der Anmeldung, die der erste Start nicht zeigt.
+    foto("profilwahl", "", bool(finde(r"^Nina$")))
+    if waehle(r"^(Mit Code von einem anderen Gerät|With a code from another device)", warten=3):
+        time.sleep(3)
+        foto("anmelden-mit-code")
+        if not waehle(r"^(Zurück|Back)$", warten=3):
+            zurueck()
+        time.sleep(1.5)
+    if waehle(r"^(Ich habe eine Einladung|I have an invit)", warten=3):
+        time.sleep(2)
+        foto("einladung")
+        if not waehle(r"^(Zur Übersicht|Back to Overview|Back)$", warten=3):
+            zurueck()
+        time.sleep(1.5)
     if not waehle(r"^Nina$"):
         foto("nina", "Profil Nina nicht gefunden", False)
         return
@@ -924,7 +998,8 @@ def zweites_profil():
 
 
 def groessen():
-    """Kleines Telefon, grosse Schrift, Tablet — Startseite, Ich, Wünsche, Titelseite."""
+    """Grosse Schrift und kleines Telefon — Startseite, Ich, Wünsche, Titelseite.
+    (Das Tablet hat seinen eigenen Lauf: rundgang_tablet.)"""
     global BREITE, HOEHE
     def satz(name, titelseite=True):
         reiter(START); time.sleep(2); foto(f"{name}-startseite")
@@ -945,48 +1020,440 @@ def groessen():
     BREITE, HOEHE = 720, 1280
     sicherstellen()
     satz("klein")
-    drehen(True); reiter(START); foto("klein-startseite-quer"); drehen(False)
-
-    sh("wm size 1600x2560"); sh("wm density 320"); time.sleep(5)
-    BREITE, HOEHE = 1600, 2560
-    sh(f"am force-stop {PAKET}"); app_starten(); warte(START, 30); time.sleep(4)
-    satz("tablet")
+    reiter(START)
     drehen(True)
-    k = finde(START)
-    if k:
-        tippen_bei(*k.mitte); time.sleep(3)
-    foto("tablet-quer-startseite")
-    k = finde(ICH)
-    if k:
-        tippen_bei(*k.mitte); time.sleep(3)
-    foto("tablet-quer-ich")
+    pruefe("klein-startseite-quer", erste_reihe_ganz(aufbau()), "die erste Reihe steht samt Titelzeile über der Leiste")
+    reiter(FILME); reiter(FILME); time.sleep(2); foto("klein-filme-quer")
     drehen(False)
     sh("wm size reset"); sh("wm density reset"); time.sleep(4)
     BREITE, HOEHE = alt
+
+
+EINSTELLUNGEN = r"^(Einstellungen|Settings)$"
+EINSTELLUNGEN_DA = r"^(PROFILBILD|PROFILE PICTURE|PROFIL SCHÜTZEN|PROTECT PROFILE)"
+
+
+def bremse(an: bool):
+    """Antworten des Servers auf rund 15 kB in der Sekunde begrenzen (nur sein
+    Port, nicht adb). Geht nur auf dem Linux-Rechner von GitHub."""
+    port = SERVER.rsplit(":", 1)[-1]
+    if an:
+        befehle = ["tc qdisc add dev lo root handle 1: prio priomap 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0",
+                   "tc qdisc add dev lo parent 1:3 handle 30: tbf rate 120kbit burst 70kb latency 2s",
+                   f"tc filter add dev lo protocol ip parent 1:0 prio 1 u32 match ip sport {port} 0xffff flowid 1:3"]
+    else:
+        befehle = ["tc qdisc del dev lo root"]
+    for b in befehle:
+        r = subprocess.run(["sudo", "-n", *b.split()], capture_output=True, text=True)
+        if r.returncode:
+            print("   Bremse:", b, "→", r.stderr.strip(), flush=True)
+
+
+def laufender_download():
+    """Ein Download unterwegs: der Ring mit Prozent auf der Titelseite, die
+    Zeile unter „Ich" und die Liste. Die Testdateien sind klein und wären
+    sofort da — darum bremst der Rechner den Server, solange fotografiert wird
+    (die Bremse des Emulators gilt nur fürs Mobilnetz, nicht fürs WLAN)."""
+    reiter(FILME)
+    if not suche_nach_unten(r"^Der Pate$", 8) or not waehle(r"^Der Pate$"):
+        foto("download-laeuft", "Der Pate nicht gefunden", False)
+        return
+    time.sleep(3)
+    try:
+        bremse(True)
+        waehle(r"^(Herunterladen|Download)$"); time.sleep(3)
+        systemfrage_erlauben()
+        if warte(r"^Original$", 8):
+            waehle(r"^Original$")
+            waehle(r"^(Herunterladen|Download)$")
+        time.sleep(4)
+        k = aufbau()
+        prozent = finde(r"^\d+ %$|^\d+%$|^(Lädt …|Downloading…|Wartet|Waiting|Queued)$", k)
+        pruefe("download-laeuft-film", bool(prozent), f"unter dem Ring steht „{prozent.beschriftung if prozent else '—'}“")
+        zurueck()
+        reiter(ICH); reiter(ICH); time.sleep(1)
+        pruefe("download-laeuft-ich", bool(finde(r"wird geladen|werden geladen|downloading")), "„Ich“ nennt den laufenden Download")
+        if waehle(r"^Downloads$"):
+            time.sleep(2)
+            pruefe("download-laeuft-liste", bool(finde(r"^Der Pate$")) and bool(finde(r"Lädt|Downloading|Wartet|Waiting|Queued|%")),
+                   "die Liste zeigt den Fortschritt")
+    finally:
+        bremse(False)
+    k = None
+    for _ in range(20):
+        if not finde(r"^(Lädt|Wartet|Downloading|Waiting|Queued)"):
+            k = finde(r"\d+ Titel · .*(MB|GB)|\d+ titles? · ")
+            break
+        time.sleep(3)
+    foto("download-laeuft-fertig", "" if k else "der gebremste Download wurde nicht fertig", bool(k))
+    zurueck()
+
+
+def unterseiten():
+    """Seiten, die der übrige Rundgang auslässt: Profil schützen, Fernseher
+    anmelden, eine Person aus der Besetzung, „Zur Liste" und eine Liste."""
+    reiter(ICH)
+    if oeffne("einstellungen", EINSTELLUNGEN, EINSTELLUNGEN_DA):
+        if oeffne("profil-schuetzen", r"^(Passwort ändern|PIN ändern|PIN oder Passwort festlegen|Change (Password|PIN)|Set a PIN or Password)$",
+                  r"^(Bisheriges Passwort|Current password|Neues Passwort|New password|Neue PIN|New PIN)"):
+            quer_foto("profil-schuetzen-quer")
+            zurueck()
+        if suche_nach_unten(r"^(Fernseher anmelden|Sign In a TV|Sign in a TV)$", 8) and \
+                oeffne("fernseher-anmelden", r"^(Fernseher anmelden|Sign In a TV|Sign in a TV)$", r"sechsstellig|six-digit|6-digit"):
+            zurueck()
+        if suche_nach_unten(r"^(Verlauf löschen|Clear History)$", 6):
+            waehle(r"^(Verlauf löschen|Clear History)$"); time.sleep(1.5)
+            seite("verlauf-loeschen-frage", r"Verlauf löschen\?|Clear history\?")
+            waehle(r"^(Abbrechen|Cancel)$")
+        zurueck()
+    # Die Titelseite: Besetzung, eine Person, „Zur Liste", bewerten.
+    reiter(FILME)
+    if suche_nach_unten(r"^Inception$", 8) and waehle(r"^Inception$"):
+        time.sleep(3)
+        if waehle(r"^(Zur Liste|Add to Playlist|Playlist|Liste)$"):
+            time.sleep(2)
+            seite("zur-liste", r"^(Neue Liste…|New Playlist…)$")
+            waehle(r"^(Neue Liste…|New Playlist…)$"); time.sleep(1.5)
+            felder = textfelder()
+            if felder:
+                tippen_bei(*felder[0].mitte); time.sleep(1)
+                eingeben("Filmabend"); tastatur_zu()
+                foto("neue-liste")
+                waehle(r"^(Anlegen|Create)$"); time.sleep(3)
+            if finde(r"^(Fertig|Done)$"):
+                foto("zur-liste-mit-haken")
+                waehle(r"^(Fertig|Done)$")
+        if suche_nach_unten(r"^(Besetzung|Cast)$", 5):
+            wischen("hoch")
+            foto("film-besetzung")
+            k = finde(r"^Leonardo DiCaprio$|^Christopher Nolan$|^Darsteller Eins$")
+            if k:
+                tippen_bei(*k.mitte); time.sleep(4)
+                seite("person", r"^(Leonardo DiCaprio|Christopher Nolan|Darsteller Eins)$")
+                zurueck()
+        zurueck()
+    reiter(ICH)
+    if suche_nach_unten(r"^(Listen|Playlists)$", 6) and oeffne("listen-mit-liste", r"^(Listen|Playlists)$", r"^Filmabend$"):
+        if oeffne("liste", r"^Filmabend$", r"^(Abspielen|Play)$"):
+            quer_foto("liste-quer")
+            zurueck()
+        zurueck()
+
+
+def quer_pruefen():
+    """Die übrigen Seiten im Querformat — am Telefon ist dort jeder dp Höhe knapp."""
+    for name, r in (("filme", FILME), ("serien", r"^(Serien|Shows)$"), ("suche", SUCHE), ("ich", ICH)):
+        # Zweimal: der zweite Tipp führt an den Anfang der Seite.
+        # (In der Suche öffnete er die Tastatur.)
+        reiter(r)
+        if r != SUCHE:
+            reiter(r)
+        time.sleep(1.5)
+        quer_foto(f"quer-{name}")
+    reiter(ICH)
+    for name, ziel, da in (("wuensche", r"^(Wünsche|Requests)$", r"^(Meine Wünsche|My Requests)"),
+                           ("downloads", r"^Downloads$", r"^Downloads$"),
+                           ("einstellungen", EINSTELLUNGEN, EINSTELLUNGEN_DA),
+                           ("verwaltung", r"^(Verwaltung|Administration)$", r"Zum Öffnen brauchst|Opening this requires|erreichbar|reachable")):
+        suche_nach_oben(ziel, 3)
+        if suche_nach_unten(ziel, 6) and waehle(ziel):
+            warte(da, 10)
+            quer_foto(f"quer-{name}")
+            zurueck()
+    reiter(r"^(Serien|Shows)$")
+    if waehle(r"^Breaking Bad$"):
+        time.sleep(3)
+        quer_foto("quer-serie")
+        wischen("hoch")
+        quer_foto("quer-serie-folgen")
+        zurueck()
+
+
+def englisch_pruefen():
+    """Die Hauptseiten auf Englisch: Passt, was auf Deutsch passt?"""
+    sprache = r"^(Wie der Server|Same as (the )?[Ss]erver|Deutsch \(|English \()"
+    def umstellen(ziel: str) -> bool:
+        reiter(ICH)
+        if not (suche_nach_unten(EINSTELLUNGEN, 6) and oeffne("sprache-einstellungen", EINSTELLUNGEN, EINSTELLUNGEN_DA)):
+            return False
+        if not (suche_nach_unten(sprache, 6) and waehle(sprache)):
+            foto("sprache", "Zeile „Sprache“ nicht gefunden", False)
+            zurueck()
+            return False
+        time.sleep(1.5)
+        foto("sprache-wahl")
+        ok = waehle(ziel)
+        time.sleep(6)
+        zurueck()
+        return ok
+    if not umstellen(r"^English \((United States|US|USA)\)$|^Englisch \((Vereinigte Staaten|USA)\)$"):
+        return
+    try:
+        reiter(START); time.sleep(3)
+        pruefe("englisch-startseite", bool(finde(r"^Continue Watching$")), "die Startseite spricht Englisch")
+        quer_foto("englisch-startseite-quer")
+        reiter(FILME); time.sleep(2); foto("englisch-filme")
+        if suche_nach_unten(r"^Inception$", 8) and waehle(r"^Inception$"):
+            time.sleep(3); foto("englisch-film")
+            wischen("hoch"); foto("englisch-film-unten")
+            zurueck()
+        reiter(r"^(Serien|Shows|TV Shows)$"); time.sleep(2)
+        if waehle(r"^Breaking Bad$"):
+            time.sleep(3); wischen("hoch"); foto("englisch-serie")
+            zurueck()
+        reiter(SUCHE); time.sleep(2); tastatur_zu(); foto("englisch-suche")
+        reiter(ICH); time.sleep(2)
+        sh("input swipe 500 500 500 1500 200"); time.sleep(1.5)
+        foto("englisch-ich")
+        wischen("hoch"); foto("englisch-ich-unten")
+        suche_nach_oben(r"^Requests$", 3)
+        if oeffne("englisch-wuensche", r"^Requests$", r"^My Requests"):
+            zurueck()
+        if oeffne("englisch-downloads", r"^Downloads$", r"^Downloads$"):
+            zurueck()
+        if suche_nach_unten(r"^Administration$", 6) and waehle(r"^Administration$"):
+            time.sleep(3)
+            felder = textfelder()
+            if felder:
+                tippen_bei(*felder[0].mitte); time.sleep(1)
+                # Ohne tastatur_zu: Das System meldet die Tastatur noch als
+                # offen, und die Escape-Taste ginge aus der Seite hinaus.
+                eingeben(PASSWORT); taste("KEYCODE_ENTER", pause=3)
+                warte(r"^reachable$", 10)
+            seite("englisch-verwaltung", r"^reachable$")
+            wischen("hoch"); foto("englisch-verwaltung-unten")
+            zurueck()
+        if suche_nach_unten(EINSTELLUNGEN, 6) and oeffne("englisch-einstellungen", EINSTELLUNGEN, EINSTELLUNGEN_DA):
+            wischen("hoch"); foto("englisch-einstellungen-2")
+            zurueck()
+    finally:
+        zurueck_ok = umstellen(r"^Deutsch \(Schweiz\)$|^German \(Switzerland\)$")
+        reiter(START); time.sleep(3)
+        pruefe("deutsch-wieder", zurueck_ok and bool(finde(r"^(Weiterschauen|Startseite)$")), "die App spricht wieder Deutsch")
+
+
+def teil(name, f):
+    """Ein Abschnitt des Rundgangs. Bricht er ab, laufen die übrigen trotzdem;
+    danach steht die App wieder hochkant auf der Startseite. Mit TEILE=a,b
+    in der Umgebung laufen nur die genannten."""
+    teile = os.environ.get("TEILE", "").split(",") if os.environ.get("TEILE") else None
+    if teile and name not in teile:
+        return
+    try:
+        f()
+    except Exception as e:  # noqa: BLE001 — die übrigen Teile laufen trotzdem
+        print(f"Teil {name} abgebrochen:", repr(e), flush=True)
+        foto(f"abbruch-{name}", repr(e), False)
+    drehen(False)
+    # Von irgendwo zurück auf die Startseite.
+    for _ in range(4):
+        sicherstellen()
+        if finde(START, bereich="unten"):
+            break
+        taste("KEYCODE_BACK", pause=1.2)
+    waehle(START, bereich="unten")
+
+
+def beide(name: str, notiz: str = "", ok: bool = True):
+    """Dieselbe Seite hochkant und quer — am Tablet zählt beides."""
+    foto(f"{name}-hoch", notiz, ok)
+    drehen(True)
+    foto(f"{name}-quer", notiz, ok)
+    drehen(False)
+
+
+def tablet_start():
+    beide("startseite")
+    wischen("hoch")
+    beide("startseite-gescrollt")
+    wischen("runter"); wischen("runter")
+    if oeffne("kopf-downloads-leer-hoch", r"^Downloads$", r"Noch nichts heruntergeladen|Nothing downloaded", bereich="oben"):
+        quer_foto("kopf-downloads-leer-quer")
+        zurueck()
+    if oeffne("neuigkeiten-hoch", r"^(Neuigkeiten|News|What.s New)", r"neue Filme|new movies|Neue Folgen", bereich="oben"):
+        quer_foto("neuigkeiten-quer")
+        zurueck()
+
+
+def tablet_mediathek():
+    reiter(FILME); time.sleep(2)
+    beide("filme")
+    if waehle(r"^(Filmreihen|Franchises)$", bereich="oben"):
+        time.sleep(2)
+        beide("filmreihen")
+        if waehle(r"Dark Knight Collection|Dark Knight"):
+            time.sleep(3)
+            beide("filmreihe")
+            zurueck()
+        waehle(r"^(Alle Filme|All Movies)$", bereich="oben"); time.sleep(2)
+    if waehle(r"^Inception$"):
+        time.sleep(3)
+        beide("film")
+        wischen("hoch")
+        beide("film-unten")
+        wischen("runter"); wischen("runter")
+        waehle(r"^(Merken|Add to Watchlist|Merkliste)$"); time.sleep(1.5)
+        waehle(r"^(Herunterladen|Download)$"); time.sleep(3)
+        systemfrage_erlauben()
+        if warte(r"^Original$", 6):
+            beide("download-qualitaet")
+            waehle(r"^Original$")
+            waehle(r"^(Herunterladen|Download)$")
+        k = warte(r"^(Geladen|Heruntergeladen|Downloaded)$", 40)
+        beide("film-geladen", "" if k else "Download nicht fertig geworden", bool(k))
+        zurueck()
+    reiter(r"^(Serien|Shows)$"); time.sleep(2)
+    beide("serien")
+    if waehle(r"^Breaking Bad$"):
+        time.sleep(4)
+        beide("serie")
+        wischen("hoch")
+        beide("serie-folgen")
+        zurueck()
+
+
+def tablet_suche():
+    reiter(SUCHE)
+    if not seite("suche-leer-hoch", r"^(Empfohlen|Recommended)$"):
+        return
+    quer_foto("suche-leer-quer")
+    felder = textfelder()
+    if felder:
+        tippen_bei(*felder[0].mitte); time.sleep(1)
+        eingeben("Dark")
+        taste("KEYCODE_ENTER", pause=2)
+        tastatur_zu()
+        beide("suche-dark")
+        waehle(r"^(Leeren|Clear)$")
+        tastatur_zu()
+        beide("suche-verlauf")
+
+
+def tablet_ich():
+    reiter(ICH)
+    if not seite("ich-hoch", r"^(Profil wechseln|Switch Profile)$"):
+        return
+    quer_foto("ich-quer")
+    # Bis ganz unten: Die kleine Verwaltung gibt es nur am Telefon.
+    suche_nach_unten(EINSTELLUNGEN, 6)
+    k = aufbau()
+    ohne = finde(r"^(Verwaltung|Administration)$", k) is None and finde(EINSTELLUNGEN, k) is not None
+    pruefe("ich-unten-hoch", ohne, "am Tablet steht keine „Verwaltung“ (nur am Telefon)")
+    quer_foto("ich-unten-quer")
+    suche_nach_oben(r"^(Wünsche|Requests)$", 3)
+    if oeffne("wuensche-hoch", r"^(Wünsche|Requests)$", r"^(Meine Wünsche|My Requests)"):
+        quer_foto("wuensche-quer")
+        felder = textfelder()
+        if felder:
+            tippen_bei(*felder[0].mitte); time.sleep(1)
+            eingeben("dune"); time.sleep(3)
+            tastatur_zu()
+            beide("wunsch-vorschlaege")
+            waehle(r"^(Leeren|Clear)$"); tastatur_zu(); time.sleep(1)
+        if waehle(r"^Hafenwache"):
+            time.sleep(2)
+            beide("wunsch-blatt")
+            zurueck()
+        zurueck()
+    for name, ziel, da in (("downloads", r"^Downloads$", r"\d+ Titel · .*(MB|GB)|\d+ titles? · |Noch nichts heruntergeladen"),
+                           ("merkliste-alle", r"^(Merkliste|Watchlist)$", r"Nur du siehst diese Liste|Only you"),
+                           ("ich-filmreihen", r"^(Filmreihen|Franchises)$", r"von Bobcine|Filmreihen durchsuchen|Reihe|franchise"),
+                           ("ich-listen", r"^(Listen|Playlists)$", r"Neue Liste|New Playlist"),
+                           ("einstellungen", EINSTELLUNGEN, EINSTELLUNGEN_DA)):
+        suche_nach_oben(ziel, 3)
+        if suche_nach_unten(ziel, 6) and oeffne(f"{name}-hoch", ziel, da):
+            quer_foto(f"{name}-quer")
+            if name == "einstellungen":
+                wischen("hoch")
+                beide("einstellungen-2")
+                wischen("hoch")
+                beide("einstellungen-3")
+            zurueck()
+            time.sleep(1)
+
+
+def tablet_wiedergabe():
+    reiter(START)
+    if waehle(r"^Interstellar$"):
+        time.sleep(2)
+        if waehle(r"(Weiterschauen|Fortsetzen|Weiter bei|Ansehen|Abspielen|Play|Resume|Continue)"):
+            time.sleep(8)
+            foto("wiedergabe")
+            flaeche = max(aufbau() or [Knoten("", "", "", "", 0, 0, BREITE, HOEHE, False, False, False)],
+                          key=lambda k: k.flaeche)
+            if finde(r"Steuerelemente|controls", LETZTER_AUFBAU, nur_sichtbar=False) is None:
+                time.sleep(4)
+            tippen_bei(*flaeche.mitte)
+            time.sleep(1)
+            foto("wiedergabe-steuerung")
+            player_felder(flaeche)
+            player_verlassen()
+            time.sleep(2)
+            beide("nach-wiedergabe")
+
+
+def tablet_profile():
+    """Die Seiten vor der Anmeldung — am Ende, danach ist niemand mehr angemeldet."""
+    reiter(ICH)
+    sh("input swipe 500 500 500 1500 200"); time.sleep(1)
+    if not waehle(r"^(Profil wechseln|Switch Profile)$"):
+        return
+    time.sleep(4)
+    beide("profile")
+    if waehle(r"^(Mit Code von einem anderen Gerät|With a code from another device)"):
+        time.sleep(3)
+        beide("mit-code")
+        if not waehle(r"^(Zurück|Back)$", warten=3):
+            zurueck()
+        time.sleep(1.5)
+    if waehle("^" + re.escape(NAME) + "$"):
+        time.sleep(2.5)
+        beide("passwort")
+
+
+def rundgang_tablet():
+    """Jede Seite hochkant und quer, auf 800 × 1280 dp."""
+    sh("settings put system accelerometer_rotation 0")
+    sh("settings put system user_rotation 0")
+    teil("start", tablet_start)
+    teil("mediathek", tablet_mediathek)
+    teil("suche", tablet_suche)
+    teil("ich", tablet_ich)
+    teil("wiedergabe", tablet_wiedergabe)
+    # Zuletzt: Danach ist niemand mehr angemeldet.
+    if not os.environ.get("TEILE") or "profile" in os.environ["TEILE"].split(","):
+        try:
+            tablet_profile()
+        except Exception as e:  # noqa: BLE001
+            foto("abbruch-profile", repr(e), False)
+        drehen(False)
+
+
+def kaltstart():
+    """Der Moment des Starts: Bleibt es dunkel, auch wenn das Telefon hell
+    eingestellt ist? Zwei Fotos gleich nach dem Antippen des Symbols — ohne
+    Bildschirmaufbau, der dauerte zu lang."""
+    sh(f"am force-stop {PAKET}")
+    time.sleep(1)
+    subprocess.Popen(["adb", "shell", f"monkey -p {PAKET} -c android.intent.category.LAUNCHER 1"],
+                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    for i in (1, 2):
+        NR[0] += 1
+        datei = f"{NR[0]:02d}-kaltstart-{i}"
+        png = adb("exec-out", "screencap", "-p", binaer=True, timeout=30)
+        with open(os.path.join(AUS, datei + ".png"), "wb") as f:
+            f.write(png)
+        BERICHT.append({"foto": datei + ".png", "schritt": f"kaltstart-{i}", "ok": True,
+                        "notiz": "gleich nach dem Start, ohne Prüfung"})
+        print(f"{time.strftime('%H:%M:%S')} [ok] {datei}", flush=True)
+    warte(START, 40)
+    time.sleep(2)
 
 
 def rundgang_handy():
     # Hochkant festhalten: der Player dreht sonst ins Querformat.
     sh("settings put system accelerometer_rotation 0")
     sh("settings put system user_rotation 0")
-    teile = os.environ.get("TEILE", "").split(",") if os.environ.get("TEILE") else None
-
-    def teil(name, f):
-        if teile and name not in teile:
-            return
-        try:
-            f()
-        except Exception as e:  # noqa: BLE001 — die übrigen Teile laufen trotzdem
-            print(f"Teil {name} abgebrochen:", repr(e), flush=True)
-            foto(f"abbruch-{name}", repr(e), False)
-        drehen(False)
-        # Von irgendwo zurück auf die Startseite.
-        for _ in range(4):
-            sicherstellen()
-            if finde(START, bereich="unten"):
-                break
-            taste("KEYCODE_BACK", pause=1.2)
-        waehle(START, bereich="unten")
 
     teil("start", startseite_pruefen)
     teil("suche", suche_pruefen)
@@ -996,8 +1463,13 @@ def rundgang_handy():
     teil("verwaltung", verwaltung_pruefen)
     teil("mediathek", mediathek_handy)
     teil("wiedergabe", wiedergabe_handy)
+    teil("unterseiten", unterseiten)
+    teil("laufend", laufender_download)
+    teil("quer", quer_pruefen)
+    teil("englisch", englisch_pruefen)
     teil("groessen", groessen)
     teil("nina", zweites_profil)
+    teil("kaltstart", kaltstart)
 
 
 def mediathek_handy():
@@ -1014,9 +1486,7 @@ def mediathek_handy():
         foto("film-inception-unten")
         drehen(True)
         foto("film-quer-unten")
-        sh(f"input swipe {HOEHE // 2} {int(BREITE * 0.3)} {HOEHE // 2} {int(BREITE * 0.9)} 200")
-        sh(f"input swipe {HOEHE // 2} {int(BREITE * 0.3)} {HOEHE // 2} {int(BREITE * 0.9)} 200")
-        time.sleep(1)
+        wischen("runter"); wischen("runter")
         foto("film-quer")
         drehen(False)
         zurueck()
@@ -1046,6 +1516,29 @@ def mediathek_handy():
     sicherstellen()
 
 
+def player_felder(flaeche: Knoten):
+    """Angehalten bleibt die Steuerung stehen: Zeit für ein Foto mit allen
+    Knöpfen — und für die Felder hinter Qualität und Untertitel. Die Knöpfe
+    haben Namen; nur so findet sie auch ein Bildschirmleser."""
+    # Angehalten wird mit der Taste — ein Tipp in die Mitte traf je nach
+    # Zeitpunkt nur die Steuerung. Steht sie danach nicht da, zeigt sie ein Tipp.
+    taste("KEYCODE_MEDIA_PAUSE", pause=2.5)
+    foto("wiedergabe-pause")
+    k = LETZTER_AUFBAU
+    if not finde(r"^(Zurück|Back)$", k, nur_sichtbar=False):
+        tippen_bei(*flaeche.mitte); time.sleep(2)
+        k = aufbau()
+    namen = [m for m in (r"^(Zurück|Back)$", r"^(Qualität|Quality)$") if finde(m, k, nur_sichtbar=False)]
+    pruefe("wiedergabe-angehalten", len(namen) == 2, "Zurück-Pfeil und Zahnrad stehen da und haben Namen")
+    for name, muster in (("qualitaet", r"^(Qualität|Quality)$"), ("untertitel", r"^(Untertitel|Subtitles)$")):
+        knopf = finde(muster, nur_sichtbar=False)
+        if not knopf:
+            continue
+        tippen_bei(*knopf.mitte); time.sleep(1.5)
+        foto(f"wiedergabe-{name}")
+        taste("KEYCODE_BACK", pause=1.2)
+
+
 def wiedergabe_handy():
     # Wiedergabe: Interstellar aus „Weiterschauen".
     reiter(START)
@@ -1066,6 +1559,7 @@ def wiedergabe_handy():
             tippen_bei(*flaeche.mitte)
             time.sleep(1)
             foto("wiedergabe-steuerung")
+            player_felder(flaeche)
             player_verlassen()
             time.sleep(2)
             foto("nach-wiedergabe")
@@ -1114,7 +1608,7 @@ def rundgang_tv():
         schritt("serie-staffel-2", r"^(Staffel 2|Season 2)$")
         zurueck()
 
-    if schritt("suche", r"^(Suche|Search)$", bereich="oben"):
+    if schritt("suche", r"^(Suchen?|Search)$", bereich="oben"):
         felder = textfelder()
         if felder:
             fokussiere_feld(felder[0])
@@ -1178,8 +1672,12 @@ def rundgang_tv():
 
 def main():
     global BREITE, HOEHE
-    BREITE, HOEHE = bildschirm()
+    BREITE, HOEHE = (1600, 2560) if TABLET else bildschirm()
     print(f"Bildschirm {BREITE}x{HOEHE}, Paket {PAKET}, Server {SERVER}", flush=True)
+    # „Pixel Launcher isn't responding": Der Startbildschirm des Emulators
+    # hängt gern, vor allem nach einer anderen Bildschirmgrösse. Ohne diese
+    # Einstellung legte sich sein Dialog über jedes Foto.
+    sh("settings put global hide_error_dialogs 1")
     # Ohne Animationen bleibt der Bildschirmaufbau ruhig genug zum Lesen.
     for k in ("window_animation_scale", "transition_animation_scale", "animator_duration_scale"):
         sh(f"settings put global {k} 0")
@@ -1189,10 +1687,17 @@ def main():
     sh(f"am force-stop {PAKET}")
     sh(f"monkey -p {PAKET} -c android.intent.category.{'LEANBACK_LAUNCHER' if TV else 'LAUNCHER'} 1")
     time.sleep(6)
+    if TABLET:
+        # Erst jetzt, mit der App vorn (der Startbildschirm verträgt den
+        # Wechsel im Vordergrund schlecht) — und vor der Anmeldung: Neu
+        # gestartet meldet sich die App als Tablet an.
+        sh("wm size 1600x2560"); sh("wm density 320"); time.sleep(6)
+        sh(f"am force-stop {PAKET}")
+        app_starten()
     dialoge_weg()
     try:
         if anmelden():
-            rundgang_tv() if TV else rundgang_handy()
+            rundgang_tv() if TV else rundgang_tablet() if TABLET else rundgang_handy()
     except Exception as e:  # noqa: BLE001 — der Bericht soll trotzdem entstehen
         print("Abbruch:", repr(e), flush=True)
         foto("abbruch", repr(e), False)
@@ -1214,7 +1719,8 @@ def main():
             json.dump({"art": ART, "schritte": BERICHT, "abstuerze": absturz}, f,
                       ensure_ascii=False, indent=1)
         print(f"{len(BERICHT)} Fotos, {sum(1 for b in BERICHT if not b['ok'])} Schritte ohne Ziel, "
-              f"{len(absturz)} Abstürze", flush=True)
+              f"{len(absturz)} Abstürze, {sum(b.get('ohneNamen', 0) for b in BERICHT)}-mal Antippbares ohne Namen",
+              flush=True)
 
 
 if __name__ == "__main__":

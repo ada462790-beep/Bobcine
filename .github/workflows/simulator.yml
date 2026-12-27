@@ -9,7 +9,7 @@
 #      kleinen Testbibliothek (tools/simulator/bibliothek.sh: Filmreihen,
 #      zwei Sprachfassungen, eine Serie mit Specials, Untertitel …) — ohne
 #      TMDb, nur mit NFO-Dateien, also ohne Netz und API-Schlüssel;
-#   2. startet Emulatoren für Android-Handy und Android TV und geht mit
+#   2. startet Emulatoren für Android-Handy, -Tablet und Android TV und geht mit
 #      tools/simulator/android_rundgang.py durch die App, wie ein Mensch:
 #      tippen bzw. Fernbedienung, Foto nach jedem Schritt;
 #   3. lässt auf dem Mac die UI-Tests BobcineUITests (iPhone, iPad, Mac) und
@@ -115,12 +115,19 @@ jobs:
     needs: bibliothek
     if: ${{ inputs.nur != 'apple' && !contains(github.event.head_commit.message, '[nur apple]') }}
     runs-on: ubuntu-latest
-    timeout-minutes: 50
+    timeout-minutes: 75
     strategy:
       fail-fast: false
       matrix:
         include:
           - art: handy
+            modul: app
+            target: google_apis
+            arch: x86_64
+            profil: pixel_6
+          # Dieselbe App als Tablet (800 × 1280 dp, vom Rundgang so
+          # eingestellt): jede Seite hochkant und quer.
+          - art: tablet
             modul: app
             target: google_apis
             arch: x86_64
