@@ -1123,7 +1123,11 @@ def unterseiten():
             zurueck()
         if suche_nach_unten(r"^(Fernseher anmelden|Sign In a TV|Sign in a TV)$", 8) and \
                 oeffne("fernseher-anmelden", r"^(Fernseher anmelden|Sign In a TV|Sign in a TV)$", r"sechsstellig|six-digit|6-digit"):
+            # Das Feld öffnet die Tastatur; ein „Zurück" schlösse nur sie.
+            tastatur_zu()
             zurueck()
+            if finde(r"sechsstellig|six-digit|6-digit"):
+                zurueck()
         if suche_nach_unten(r"^(Verlauf löschen|Clear History)$", 6):
             waehle(r"^(Verlauf löschen|Clear History)$"); time.sleep(1.5)
             seite("verlauf-loeschen-frage", r"Verlauf löschen\?|Clear history\?")
