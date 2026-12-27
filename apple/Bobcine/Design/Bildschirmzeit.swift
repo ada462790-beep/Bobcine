@@ -31,7 +31,7 @@ struct BildschirmzeitAbschnitt: View {
                 }
                 .padding(.vertical, 2)
             } header: {
-                Text("Bildschirmzeit")
+                Text("Bildschirmzeit").abschnittKopf()
             }
         }
     }

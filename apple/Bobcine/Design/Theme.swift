@@ -12,6 +12,29 @@ import UIKit
 import AppKit
 #endif
 
+extension View {
+    /// Überschrift eines Abschnitts in einer Liste. Das Apple TV zeichnet sie
+    /// von sich aus dunkelgrau auf Schwarz (unter 3:1) — dort heller. Auf
+    /// iPhone, iPad und Mac ändert das nichts.
+    @ViewBuilder func abschnittKopf() -> some View {
+        #if os(tvOS)
+        foregroundStyle(Theme.label2)
+        #else
+        self
+        #endif
+    }
+
+    /// Erklärung unter einem Abschnitt. Das Apple TV zeichnet sie weiss und
+    /// so gross wie die Zeilen darüber — dort leiser und kleiner.
+    @ViewBuilder func abschnittFuss() -> some View {
+        #if os(tvOS)
+        font(.caption).foregroundStyle(Theme.label2)
+        #else
+        self
+        #endif
+    }
+}
+
 /// Das Aussehen. Dieselben Werte wie in der Web-App, damit sich Bobcine auf
 /// jedem Gerät gleich anfühlt.
 ///

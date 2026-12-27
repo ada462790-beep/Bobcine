@@ -244,7 +244,7 @@ struct TVServerListeView: View {
                         }
                         .foregroundStyle(Theme.label2)
                         .padding(.horizontal, 24)
-                        .frame(width: 400, height: 260)
+                        .frame(width: 420, height: 300)
                     }
                     .buttonStyle(.card)
                 }
@@ -254,7 +254,7 @@ struct TVServerListeView: View {
             // So hoch wie die Karten: Die Reihe nahm sonst die ganze
             // restliche Höhe und stellte die Karten in deren Mitte — mit
             // einem Loch von 230 Punkten unter dem Kopf.
-            .frame(height: 340)
+            .frame(height: 380)
 
             if let error = session.lastError {
                 Text(error).foregroundStyle(Theme.bad).padding(.horizontal, 80)
@@ -328,6 +328,8 @@ struct TVServerListeView: View {
                 .foregroundStyle(angemeldet ? Theme.good : Theme.label3)
         }
         .padding(28)
-        .frame(width: 400, height: 260, alignment: .leading)
+        // Hoch genug für zwei Adressen und den Stand: Bei 260 stiessen
+        // Symbol und unterste Zeile an die Ränder der Karte.
+        .frame(width: 420, height: 300, alignment: .leading)
     }
 }

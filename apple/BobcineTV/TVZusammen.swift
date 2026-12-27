@@ -280,6 +280,7 @@ private struct TVZusammenBeitreten: View {
             .disabled(laeuft)
         }
         .padding(60)
+        .tvEigeneSeite()
         .onExitCommand { dismiss() }
     }
 

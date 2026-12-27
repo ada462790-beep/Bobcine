@@ -289,11 +289,12 @@ struct TVPersonKarte: View {
                 // niemandem, wer gemeint ist.
                 Text(name).font(.callout.weight(.medium)).lineLimit(2)
                     .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
                 if let zeile, !zeile.isEmpty {
                     Text(zeile).font(.caption).foregroundStyle(Theme.label2).lineLimit(1)
                 }
             }
-            .frame(width: 200)
+            .frame(width: 230)
             .padding(.vertical, 12)
         }
         .buttonStyle(.borderless)

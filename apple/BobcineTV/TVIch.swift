@@ -41,7 +41,7 @@ struct TVIchBereiche: View {
                 Label("Listen", systemImage: "list.bullet.rectangle")
             }
         } header: {
-            Text("Mehr")
+            Text("Mehr").abschnittKopf()
         }
         Section {
             NavigationLink { ProfilSchutzView() } label: {
@@ -55,7 +55,7 @@ struct TVIchBereiche: View {
                 Label("Meine Geräte", systemImage: "tv.and.mediabox")
             }
         } header: {
-            Text("Sicherheit")
+            Text("Sicherheit").abschnittKopf()
         }
         // Das eigene Konto löschen (KontoLoeschen.swift, mit dem iPhone geteilt).
         KontoLoeschenAbschnitt()
@@ -101,7 +101,7 @@ struct TVGeraeteView: View {
                     }
                 }
             } header: {
-                Text("Angemeldet mit deinem Profil")
+                Text("Angemeldet mit deinem Profil").abschnittKopf()
             }
             Section {
                 Button(role: .destructive) {
@@ -110,7 +110,7 @@ struct TVGeraeteView: View {
                     Text("Überall abmelden")
                 }
             } footer: {
-                Text("Alle Geräte müssen sich danach neu anmelden — dieses auch.")
+                Text("Alle Geräte müssen sich danach neu anmelden — dieses auch.").abschnittFuss()
             }
         }
         .navigationTitle(String(localized: "Meine Geräte", bundle: .bobcine, locale: .bobcine))
@@ -182,6 +182,7 @@ struct TVEinladungView: View {
             }
         }
         .padding(80)
+        .tvEigeneSeite()
         .onAppear { if let offen = session.pendingInvite { code = offen; session.pendingInvite = nil } }
     }
 

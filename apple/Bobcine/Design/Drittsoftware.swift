@@ -102,7 +102,7 @@ struct DrittsoftwareView: View {
                         }
                     }
                 } footer: {
-                    Text("Dazu kommen nur Systemframeworks von Apple; sie gehören zum Betriebssystem.")
+                    Text("Dazu kommen nur Systemframeworks von Apple; sie gehören zum Betriebssystem.").abschnittFuss()
                 }
             } else {
                 Text("Diese App enthält keine Software von Dritten — nur Systemframeworks von Apple, die zum Betriebssystem gehören.")

@@ -354,7 +354,7 @@ struct TVDetailView: View {
         VStack(alignment: .leading, spacing: 10) {
             Text("Besetzung").font(.title2.weight(.semibold))
             TVQuerReihe {
-                LazyHStack(alignment: .top, spacing: 30) {
+                LazyHStack(alignment: .top, spacing: 16) {
                     ForEach(leute) { p in
                         TVPersonKarte(name: p.name, zeile: p.rolle, itemId: item.id, art: p.bildArt)
                     }
@@ -708,13 +708,15 @@ struct TVListenwahlView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 24) {
-            Text("Zur Liste").font(.system(size: 54, weight: .bold))
+            // Die Zeilen der Liste darunter sind 20 Punkte eingerückt —
+            // Titel und Zeilen stehen so am selben linken Rand.
+            Text("Zur Liste").font(.system(size: 54, weight: .bold)).padding(.leading, 20)
             Text("„\(title)“ in eine Liste legen oder herausnehmen.")
-                .font(.title3).foregroundStyle(Theme.label2)
+                .font(.title3).foregroundStyle(Theme.label2).padding(.leading, 20)
 
             if let wahl {
                 if let fehler = wahl.error ?? wahl.problem {
-                    Text(fehler).foregroundStyle(Theme.bad)
+                    Text(fehler).foregroundStyle(Theme.bad).padding(.leading, 20)
                 }
                 List {
                     Section {
@@ -746,7 +748,7 @@ struct TVListenwahlView: View {
                                 .foregroundStyle(Theme.label2)
                         }
                     } header: {
-                        Text("Listen")
+                        Text("Listen").abschnittKopf()
                     }
 
                     Section {
@@ -760,9 +762,9 @@ struct TVListenwahlView: View {
                         .disabled(wahl.isBusy
                                   || neuerName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                     } header: {
-                        Text("Neue Liste")
+                        Text("Neue Liste").abschnittKopf()
                     } footer: {
-                        Text("Deine Listen sieht nur du — ausser du zeigst eine davon im Haushalt. Das stellst du auf der Seite der Liste ein.")
+                        Text("Deine Listen sieht nur du — ausser du zeigst eine davon im Haushalt. Das stellst du auf der Seite der Liste ein.").abschnittFuss()
                     }
                 }
             } else {

@@ -94,7 +94,8 @@ final class BobcineTVRundgang: Rundgang {
         }
         let wer = warte("^Admin$", 8)
         foto("profilwahl", wer == nil ? "Profil Admin nicht da" : "", ok: wer != nil)
-        if let wer {
+        profilMitPin()
+        if let wer = warte("^Admin$", 8) {
             druecken(wer)
             Thread.sleep(forTimeInterval: 2)
             foto("passwort")
@@ -107,6 +108,9 @@ final class BobcineTVRundgang: Rundgang {
                 Thread.sleep(forTimeInterval: 2)
                 let fertig = app.buttons.matching(NSPredicate(format: "label MATCHES[c] %@", "^(Fertig|Done)$")).firstMatch
                 if fertig.exists { druecken(fertig) }
+                // Meist ist man da schon drin: Der Druck auf „Weiter" landete
+                // sonst auf der Startseite und öffnete dort eine Seite.
+                Thread.sleep(forTimeInterval: 4)
                 if app.secureTextFields.firstMatch.exists, let weiter = warte("^(Weiter|Continue)$", 3) {
                     druecken(weiter)
                 }
@@ -144,8 +148,56 @@ final class BobcineTVRundgang: Rundgang {
         berichtAnhaengen()
     }
 
-    func testRundgang() {
-        geraet = "appletv"
+    /// Ein Profil mit PIN (tools/simulator/einrichten.py): die Abfrage, die
+    /// Zifferntastatur, eine falsche PIN — und zurück zur Profilwahl.
+    private func profilMitPin() {
+        guard let leo = warte("^Leo$", 3) else {
+            foto("profil-pin", "Profil mit PIN nicht da", ok: false)
+            return
+        }
+        druecken(leo)
+        Thread.sleep(forTimeInterval: 2)
+        let feld = app.secureTextFields.firstMatch
+        foto("profil-pin", "", ok: feld.exists)
+        if feld.exists {
+            druecken(feld)
+            Thread.sleep(forTimeInterval: 2)
+            foto("profil-pin-tastatur")
+            app.typeText("1111\n")
+            Thread.sleep(forTimeInterval: 3)
+            foto("profil-pin-falsch")
+            if app.keyboards.firstMatch.exists { taste(.menu) }
+        }
+        if warte("^Admin$", 2) == nil { taste(.menu) }
+        Thread.sleep(forTimeInterval: 2)
+    }
+
+    /// Nur tippen, wenn ein Textfeld die Tastatur hat: Sonst bricht
+    /// `typeText` den ganzen Test ab, und alles danach fehlt.
+    private func tippen(_ text: String) -> Bool {
+        let hat = app.descendants(matching: .any).matching(NSPredicate(format: "hasKeyboardFocus == true")).firstMatch
+        guard hat.waitForExistence(timeout: 3) else { return false }
+        app.typeText(text)
+        return true
+    }
+
+    /// Kein Server erreichbar: was dasteht, und wie es weitergeht.
+    func testOhneServer() {
+        geraet = "appletv-ohne"
+        app.launchEnvironment["BOBCINE_TEST_SERVER"] = "http://127.0.0.1:9"
+        app.launchArguments += ["-AppleLanguages", "(de-CH)", "-AppleLocale", "de_CH"]
+        app.launch()
+        Thread.sleep(forTimeInterval: 20)
+        let da = warte("^(Verbinden|Connect|Server hinzufügen|Add Server|Nochmal versuchen|Try Again)$", 25) != nil
+        foto("server-antwortet-nicht", "Fokus: \(fokusName())", ok: da)
+        berichtAnhaengen()
+    }
+
+    // Der Rundgang in Teilen, jeder mit eigenem Start: Bricht einer ab,
+    // fehlen nur seine Bilder — vorher fehlte alles, was danach kam.
+
+    func testRundgangStart() {
+        geraet = "appletv-1"
         starten()
         let start = warte("^(Startseite|Home|Weiterschauen|Continue Watching)$", 45)
         Thread.sleep(forTimeInterval: 4)
@@ -163,6 +215,14 @@ final class BobcineTVRundgang: Rundgang {
         taste(.down, 3)
         foto("startseite-listen", "Fokus: \(fokusName())")
 
+        berichtAnhaengen()
+    }
+
+    func testRundgangFilme() {
+        geraet = "appletv-2"
+        starten()
+        _ = warte("^(Startseite|Home|Weiterschauen|Continue Watching)$", 45)
+        Thread.sleep(forTimeInterval: 4)
         if reiter("filme", "^(Filme|Movies)$") {
             // Hinunter bis auf die erste Karte des Rasters, dann nach rechts.
             taste(.down, 3)
@@ -196,6 +256,14 @@ final class BobcineTVRundgang: Rundgang {
             }
         }
 
+        berichtAnhaengen()
+    }
+
+    func testRundgangSerien() {
+        geraet = "appletv-3"
+        starten()
+        _ = warte("^(Startseite|Home|Weiterschauen|Continue Watching)$", 45)
+        Thread.sleep(forTimeInterval: 4)
         if reiter("serien", "^(Serien|Shows|TV Shows)$") {
             if schritt("serie-breaking-bad", "^Breaking Bad.*") {
                 staffelDerNaechstenFolge()
@@ -209,6 +277,14 @@ final class BobcineTVRundgang: Rundgang {
             }
         }
 
+        berichtAnhaengen()
+    }
+
+    func testRundgangSuche() {
+        geraet = "appletv-4"
+        starten()
+        _ = warte("^(Startseite|Home|Weiterschauen|Continue Watching)$", 45)
+        Thread.sleep(forTimeInterval: 4)
         if reiter("merkliste", "^(Merkliste|Watchlist)$") {
             if schritt("merkliste-gesehen", "^(Gesehen|Watched)$") {
                 taste(.down)
@@ -226,14 +302,32 @@ final class BobcineTVRundgang: Rundgang {
         }
         if reiter("suche-tippen", "^(Suche|Suchen|Search)$") {
             // Steht der Fokus in der Tastaturzeile, nimmt sie getippten Text.
-            app.typeText("Dark")
+            for _ in 0..<3 where !(app.keyboards.firstMatch.exists && app.keyboards.firstMatch.hasFocus) { taste(.up) }
+            if inLeiste() { taste(.down) }
+            _ = tippen("Dark")
             Thread.sleep(forTimeInterval: 4)
             let treffer = warte(".*Dark Knight.*", 4) != nil
             foto("suche-treffer", treffer ? "" : "kein Treffer zu sehen (Tippen kam nicht an?)", ok: treffer)
             taste(.down, 2)
             foto("suche-treffer-fokus", "Fokus: \(fokusName())")
         }
+        if reiter("suche-leer", "^(Suche|Suchen|Search)$") {
+            for _ in 0..<4 where !(app.keyboards.firstMatch.exists && app.keyboards.firstMatch.hasFocus) { taste(.up) }
+            if inLeiste() { taste(.down) }
+            _ = tippen("zzyzx")
+            Thread.sleep(forTimeInterval: 4)
+            let leer = warte(".*(Nichts gefunden|Nothing found|No results).*", 4) != nil
+            foto("suche-nichts-gefunden", "", ok: leer)
+        }
 
+        berichtAnhaengen()
+    }
+
+    func testRundgangIch() {
+        geraet = "appletv-5"
+        starten()
+        _ = warte("^(Startseite|Home|Weiterschauen|Continue Watching)$", 45)
+        Thread.sleep(forTimeInterval: 4)
         if reiter("ich", "^(Ich|Me|Profil|Profile|Admin.*)$") {
             taste(.down, 3)
             foto("ich-runter")
@@ -243,6 +337,14 @@ final class BobcineTVRundgang: Rundgang {
                 foto("ich-\(n)", "Fokus: \(fokusName())")
             }
         }
+        berichtAnhaengen()
+    }
+
+    func testRundgangSeiten() {
+        geraet = "appletv-6"
+        starten()
+        _ = warte("^(Startseite|Home|Weiterschauen|Continue Watching)$", 45)
+        Thread.sleep(forTimeInterval: 4)
         if reiter("ich-seiten", "^(Ich|Me|Profil|Profile|Admin.*)$") {
             if oeffne("neuigkeiten", "^(Neuigkeiten|News|What.s New).*") { zurueck() }
             if oeffne("favoriten", "^(Favoriten|Favorites|Favourites)$") { zurueck() }
@@ -265,6 +367,14 @@ final class BobcineTVRundgang: Rundgang {
             wuensche()
         }
 
+        berichtAnhaengen()
+    }
+
+    func testRundgangPlayer() {
+        geraet = "appletv-7"
+        starten()
+        _ = warte("^(Startseite|Home|Weiterschauen|Continue Watching)$", 45)
+        Thread.sleep(forTimeInterval: 4)
         // Der Player bei einer Folge: Leiste, eigene Menüs, „Gemeinsam schauen".
         if reiter("serien-player", "^(Serien|Shows|TV Shows)$"), schritt("serie-fuer-player", "^Breaking Bad.*") {
             if schritt("player-folge", "^(Ansehen|Weiterschauen|Fortsetzen|Weiter mit.*|Weiter bei.*|Abspielen|Play|Resume.*|Continue.*)$",
@@ -272,20 +382,29 @@ final class BobcineTVRundgang: Rundgang {
                 taste(.select)
                 foto("player-leiste", "Fokus: \(fokusName())")
                 // Hinauf zu den Knöpfen rechts über der Zeitleiste; jeder
-                // öffnet sein Menü.
+                // öffnet sein Menü. „Menü" schliesst nur das Menü, die
+                // Leiste bleibt (der Film steht).
                 taste(.up)
                 foto("player-knoepfe", "Fokus: \(fokusName())")
                 for n in 1...6 {
+                    let vorher = fokusName()
                     taste(.select)
-                    Thread.sleep(forTimeInterval: 1)
-                    foto("player-menue-\(n)", "Fokus: \(fokusName())")
+                    Thread.sleep(forTimeInterval: 1.2)
+                    foto("player-menue-\(n)", "Knopf: \(vorher)")
+                    if vorher.range(of: "Gemeinsam|together", options: [.regularExpression, .caseInsensitive]) != nil,
+                       let code = warte("^(Code erzeugen|Create Code|Generate Code)$", 3) {
+                        druecken(code)
+                        Thread.sleep(forTimeInterval: 3)
+                        foto("gemeinsam-code")
+                        if let ende = warte("^(Sitzung beenden|End Session)$", 3) { druecken(ende) }
+                        break
+                    }
                     taste(.menu)
                     Thread.sleep(forTimeInterval: 1)
                     // Schloss das Menü den Player gleich mit, ist Schluss.
-                    if warte("^(Folgen|Episodes|Staffel.*|Season.*)$", 1) != nil { break }
-                    taste(.select)
-                    taste(.up)
-                    for _ in 0..<n { taste(.left) }
+                    if app.tabBars.firstMatch.exists { break }
+                    taste(.right)
+                    if fokusName() == vorher { break }
                 }
                 zurueck()
             }
@@ -338,7 +457,11 @@ final class BobcineTVRundgang: Rundgang {
         }
         druecken(feld)
         Thread.sleep(forTimeInterval: 2)
-        app.typeText("Inception")
+        guard tippen("Inception") else {
+            foto("wuensche-tastatur", "Tastatur nicht offen", ok: false)
+            zurueck()
+            return
+        }
         Thread.sleep(forTimeInterval: 1)
         foto("wuensche-tastatur")
         // „\n" schickt ab (onSubmit), die Tastatur bleibt aber offen —

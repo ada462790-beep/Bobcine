@@ -28,7 +28,7 @@ struct TMDbHinweis: View {
             .focusable()
             #endif
         } header: {
-            Text("Daten")
+            Text("Daten").abschnittKopf()
         }
     }
 

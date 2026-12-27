@@ -646,12 +646,12 @@ struct TVPlaylistView: View {
     private func einstellungen(_ liste: Liste) -> some View {
         VStack(alignment: .leading, spacing: 18) {
             Text("Einstellungen").font(.title2.weight(.semibold))
-            Toggle("Im Haushalt zeigen", isOn: Binding(
+            TVSchalterZeile(Text("Im Haushalt zeigen"), isOn: Binding(
                 get: { liste.geteilt },
                 // Wer die Liste wieder für sich behält, nimmt den anderen
                 // auch das Mitschreiben — wie auf dem iPhone.
                 set: { neu in Task { await aendern(geteilt: neu, gemeinsam: neu ? nil : false) } }))
-            Toggle("Alle dürfen mitschreiben", isOn: Binding(
+            TVSchalterZeile(Text("Alle dürfen mitschreiben"), isOn: Binding(
                 get: { liste.geteilt && liste.gemeinsam },
                 set: { neu in Task { await aendern(geteilt: nil, gemeinsam: neu) } }))
             HStack(spacing: 24) {
