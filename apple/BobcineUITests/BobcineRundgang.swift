@@ -523,6 +523,8 @@ final class BobcineRundgang: Rundgang {
             Thread.sleep(forTimeInterval: 2)
             foto("download-qualitaet")
             blattKnopf("^(Abbrechen|Cancel)$")
+            nachUnten()
+            foto("film-matrix-unten")
             zurueck()
         }
         nachOben(4)

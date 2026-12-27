@@ -615,11 +615,15 @@ extension View {
     /// Unter der Navigationsleiste ein klarer Grund: In iOS 26 läuft der
     /// Inhalt sonst durchsichtig darunter, und der kleine Titel stand mitten
     /// auf einem Poster. Davor hat die Leiste ihn ohnehin.
+    func leisteMitKante() -> some View { leistenKante(klar: false) }
+
+    /// `klar`: über einem grossen Bild ohne Kante. Die harte Art legt auch dann
+    /// einen Streifen in der Farbe der Seite darüber, wenn sie ausgeblendet ist.
     @ViewBuilder
-    func leisteMitKante(_ an: Bool = true) -> some View {
+    func leistenKante(klar: Bool) -> some View {
         #if compiler(>=6.2) && !os(tvOS)
         if #available(iOS 26.0, macOS 26.0, *) {
-            scrollEdgeEffectStyle(.hard, for: .top).scrollEdgeEffectHidden(!an, for: .top)
+            scrollEdgeEffectStyle(klar ? .automatic : .hard, for: .top)
         } else {
             self
         }
@@ -682,7 +686,7 @@ private struct LeisteUeberBild: ViewModifier {
         // Ab macOS 26 deckte ein eigener Grund auch das obere Stück der
         // Seitenleiste zu. Dort übernimmt das System den Übergang.
         if #available(macOS 26.0, *) {
-            content.leisteMitKante(!klar)
+            content.leistenKante(klar: klar)
                 .toolbarBackground(klar ? .hidden : .automatic, for: .windowToolbar)
         } else {
             content
