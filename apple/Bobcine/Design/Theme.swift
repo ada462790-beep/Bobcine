@@ -687,6 +687,7 @@ private struct LeisteUeberBild: ViewModifier {
         // Seitenleiste zu. Dort übernimmt das System den Übergang.
         if #available(macOS 26.0, *) {
             content.leistenKante(klar: klar)
+                .toolbarBackground(Theme.background, for: .windowToolbar)
                 .toolbarBackground(klar ? .hidden : .automatic, for: .windowToolbar)
         } else {
             content
