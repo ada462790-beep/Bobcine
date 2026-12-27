@@ -104,14 +104,14 @@ export function dlText(e) {
   }
 }
 
-const kurz = e => (e.zustand === 'fertig' ? tr('Heruntergeladen') : e.zustand === 'fehler' ? tr('Fehlgeschlagen')
+const kurz = e => (e.zustand === 'fertig' ? tr('Geladen') : e.zustand === 'fehler' ? tr('Fehlgeschlagen')
   : e.zustand === 'pause' ? tr('Angehalten') : e.zustand === 'wartet' ? tr('Wartet') : `${anteil(e)} %`);
 
 /* ---------------------------------------------------------------- Knöpfe */
 
 const PFAD = {
   laden: '<path d="M12 4v11M7 10.5l5 5 5-5M5 19.5h14"/>',
-  fertig: '<circle cx="12" cy="12" r="8.6"/><path d="M8.3 12.3l2.6 2.6 4.9-5.4"/>',
+  fertig: '<path d="M5 19.5h14"/><path d="M6.5 10.2l3.9 4 7.1-8"/>',
   fehler: '<circle cx="12" cy="12" r="8.6"/><path d="M12 7.8v5M12 16.2v.01"/>',
   pause: '<path d="M9 6v12M15 6v12"/>', weiter: '<path d="M8.5 5.8v12.4l9.6-6.2z"/>',
   weg: '<path d="M4 7h16M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2M6 7l1 12a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1l1-12"/>',
@@ -129,9 +129,9 @@ function symbol(e, s) {
     <rect x="9" y="9" width="6" height="6" rx="1.2" fill="currentColor"/></svg>`;
 }
 
-/* Titelseite: „Herunterladen" mit Wort darunter. info: die Antwort von
-   /download/info. Darf das Profil nicht, steht der Knopf trotzdem da —
-   ausgegraut, mit dem Grund. */
+/* Titelseite: der runde Knopf «Download» (dann Prozent, dann «Geladen»).
+   info: die Antwort von /download/info. Darf das Profil nicht, steht der
+   Knopf trotzdem da — ausgegraut, der Grund in einer Zeile darunter. */
 export function dlKnopf(it, info, fileId = '') {
   if (!dlDa() || !['movie', 'episode'].includes(it.kind)) return '';
   return `<span class="dl-platz" data-dl-platz="${escH(it.id)}" data-dl-art="gross" data-dl-erlaubt="${info && !info.erlaubt ? 'nein' : 'ja'}" data-dl-datei="${escH(fileId)}">${knopfInnen(it.id, 'gross', !(info && !info.erlaubt), it.title)}</span>`;
@@ -144,7 +144,7 @@ export function dlFolgeKnopf(it) {
 function knopfInnen(itemId, art, erlaubt, titel = '') {
   const e = dlVon(itemId);
   const aus = !e && (!erlaubt || !dlStand.erlaubt);
-  const wort = e ? kurz(e) : tr('Herunterladen');
+  const wort = e ? kurz(e) : tr('Download');
   const sagt = aus ? tr('Für dein Profil ist das Herunterladen ausgeschaltet.')
     : e ? `${wort} – ${dlText(e)}` : tr('Auf diesen Computer herunterladen');
   const attr = `type="button" ${aus ? 'aria-disabled="true"' : ''} data-dl-knopf="${escH(itemId)}" title="${escH(sagt)}"`;
@@ -154,7 +154,7 @@ function knopfInnen(itemId, art, erlaubt, titel = '') {
   }
   return `<button class="aktion${e?.zustand === 'fertig' ? ' dl--da' : ''}" ${attr}${aus ? ' aria-describedby="dl-grund"' : ''}>
       <span class="aktion-rund">${symbol(e, 18)}</span><span class="aktion-text">${escH(wort)}</span></button>${
-    aus ? `<span class="sr-only" id="dl-grund">${escH(sagt)}</span>` : ''}`;
+    aus ? `<span class="dl-grund" id="dl-grund">${escH(sagt)}</span>` : ''}`;
 }
 
 /* „Staffel herunterladen" über den Folgen. */
@@ -206,7 +206,7 @@ function wahlFenster({ titel, ids, datei }) {
         ${zeile('wann', 'zeit', false, tr('Hat Zeit'), tr('Nachts vorbereiten, wenn der Server sonst nichts zu tun hat'))}</div></div>
     ${dlStand.frei ? `<p class="t-sub c-2" style="margin:14px 0 0">${tr('Auf dem Laufwerk sind {gb} frei.', { gb: gb(dlStand.frei) })}</p>` : ''}
     <p class="fenster-meldung" data-meldung hidden></p>
-    <div class="fenster-fuss"><button type="button" class="btn btn-pill" data-fenster-zu>${tr('Abbrechen')}</button>
+    <div class="fenster-fuss"><button type="button" class="btn btn-pill btn-pill--fill" style="height:40px" data-fenster-zu>${tr('Abbrechen')}</button>
       <button type="button" class="btn btn-primary" style="height:40px" data-los>${tr('Herunterladen')}</button></div>`;
   const wert = n => d.inhalt.querySelector(`[name="${n}"]:checked`)?.value;
   d.addEventListener('change', () => {
@@ -268,7 +268,12 @@ const unterzeile = e => (e.art === 'episode'
   ? [e.staffel || e.folge ? `S${e.staffel} F${e.folge}${e.folgeBis > e.folge ? `–${e.folgeBis}` : ''}` : '', e.titel].filter(Boolean).join(' · ')
   : [tr('Film'), e.jahr || ''].filter(Boolean).join(' · '));
 
-const poster = (e, titel) => `<span class="dl-bild">${U.artOf({ id: e.itemId, kind: 'movie', title: titel, poster: e.poster }, 'poster', '60px')}</span>`;
+// Das kleine Bild einer Zeile. Darunter liegt immer ein Filmzeichen: Solange
+// das Poster lädt — oder wenn es keines gibt —, steht dort kein leeres
+// graues Feld.
+const BILD_LEER = '<rect x="4" y="4" width="16" height="16" rx="2.5"/><path d="M8 4v16M16 4v16M4 12h16"/>';
+const poster = (e, titel) => `<span class="dl-bild"><span class="dl-bild-leer" aria-hidden="true">${U.svg(BILD_LEER, 18, 1.6)}</span>${
+  e.poster ? U.artOf({ id: e.itemId, kind: 'movie', title: titel, poster: e.poster }, 'poster', '60px') : ''}</span>`;
 const rund = (art, e, pfad, text, gefahr = false) =>
   `<button type="button" class="btn btn-round sm dl-tun${gefahr ? ' dl-tun--weg' : ''}" data-dl-${art}="${escH(e.id)}" aria-label="${escH(`${e.titel}: ${text}`)}" title="${escH(text)}">${U.svg(pfad, 17, 2)}</button>`;
 
@@ -316,7 +321,7 @@ export function dlSeite() {
       <ul class="dl-folgen">${l.map(e => fertigZeile(e, true)).join('')}</ul></li>`;
   };
   const pausierbar = offen.filter(e => ['laedt', 'wartet', 'vorbereitung'].includes(e.zustand)), pausiert = offen.filter(e => e.zustand === 'pause');
-  return `<div class="wrap wrap--flat dl-seite" style="max-width:900px">
+  return `<div class="wrap wrap--flat wrap--spalte dl-seite">
     <h1 class="t-large">${tr('Downloads')}</h1>
     <div class="t-sub c-2 dl-kopf"><span data-dl-summe>${escH(summe())}</span>
       <button type="button" class="link-knopf" data-dl-ordner>${tr('Ordner ändern')}</button></div>
@@ -328,7 +333,7 @@ export function dlSeite() {
       <ul class="group group--inset dl-liste">${filme.map(e => fertigZeile(e)).join('')}${[...serien.values()].map(gruppe).join('')}</ul></section>` : ''}
     ${dlStand.liste.length ? `<p class="t-caption c-2" style="margin:14px 2px 0">${tr('Geladen wird, solange Bobcine offen ist. Ist der Server nicht erreichbar, findest du deine Downloads auf der Startseite der App.')}</p>`
       : `<section style="margin-top:24px">${dlStand.geladen ? U.leer({ symbol: PFAD.laden, titel: tr('Noch nichts heruntergeladen'),
-          text: tr('Drück auf einer Titelseite auf „Herunterladen“, dann kannst du Filme und Folgen auch ohne Verbindung zum Server ansehen.'),
+          text: tr('Drück auf einer Titelseite auf „Download“, dann kannst du Filme und Folgen auch ohne Verbindung zum Server ansehen.'),
           aktion: `<button class="btn btn-primary" data-go="movies">${tr('Filme ansehen')}</button>` })
         : U.leer({ symbol: PFAD.fehler, titel: tr('Die Downloads lassen sich gerade nicht zeigen'), text: tr('Versuch es in einem Moment noch einmal.') })}</section>`}
     <div style="height:40px"></div></div>`;

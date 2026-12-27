@@ -18,7 +18,8 @@
 const TD = DE ? {
   titel: 'Deine Downloads', titelVon: 'Downloads von {name}', film: 'Film', gesehen: 'gesehen',
   folgen: '{n} Folgen', eineFolge: '1 Folge', loeschen: '{titel} löschen', loeschenFrage: 'Vom Computer löschen?', loeschenJa: 'Löschen', abbrechen: 'Abbrechen',
-  laedtNoch: 'Noch nicht fertig: {n}. Es geht weiter, sobald der Server antwortet.',
+  laedtNoch: '{n} Downloads sind noch nicht fertig. Es geht weiter, sobald der Server antwortet.',
+  laedtNochEiner: '1 Download ist noch nicht fertig. Es geht weiter, sobald der Server antwortet.',
   bildschirmzeit: 'Für dieses Profil gilt eine Bildschirmzeit. Ohne Verbindung zum Server lässt sich darum nichts abspielen.',
   verboten: 'Für dieses Profil ist das Herunterladen ausgeschaltet. Darum lässt sich hier nichts abspielen.',
   gesperrt: 'Dein Profil sieht diesen Titel nicht mehr.', weg: 'Die Datei ist nicht mehr da.', keinPlayer: 'Der Player fehlt (libmpv). Bitte Bobcine neu installieren.',
@@ -28,12 +29,13 @@ const TD = DE ? {
   ordnerFehler: 'In diesen Ordner lässt sich nicht schreiben. Wähl einen anderen.',
   serverWeg: 'Entfernen? {n} Downloads ({gb}) werden mitgelöscht.', serverWegEiner: 'Entfernen? 1 Download ({gb}) wird mitgelöscht.',
   p: { zu: 'Schliessen', zurueck: '10 Sekunden zurück', vor: '10 Sekunden vor', abspielen: 'Abspielen', pause: 'Pause', stumm: 'Stumm', ton: 'Ton an', laut: 'Lautstärke',
-    tonspur: 'Ton', untertitel: 'Untertitel', aus: 'Aus', spur: 'Spur {n}', voll: 'Vollbild', vollAus: 'Vollbild beenden', stelle: 'Wiedergabeposition',
+    tonspur: 'Ton', tonspurTitel: 'Tonspur', untertitel: 'Untertitel', aus: 'Aus', spur: 'Spur {n}', voll: 'Vollbild', vollAus: 'Vollbild beenden', stelle: 'Wiedergabeposition',
     fehler: 'Das lässt sich nicht abspielen.', naechste: 'Nächste Folge', von: '{pos} von {gesamt}' },
 } : {
   titel: 'Your Downloads', titelVon: 'Downloads for {name}', film: 'Movie', gesehen: 'watched',
   folgen: '{n} episodes', eineFolge: '1 episode', loeschen: 'Delete {titel}', loeschenFrage: 'Delete from this computer?', loeschenJa: 'Delete', abbrechen: 'Cancel',
-  laedtNoch: 'Not finished yet: {n}. It continues as soon as the server answers.',
+  laedtNoch: '{n} downloads aren’t finished yet. They continue as soon as the server answers.',
+  laedtNochEiner: '1 download isn’t finished yet. It continues as soon as the server answers.',
   bildschirmzeit: 'This profile has a screen time limit. That’s why nothing can be played without a connection to the server.',
   verboten: 'Downloading is turned off for this profile. That’s why nothing can be played here.',
   gesperrt: 'Your profile can no longer see this title.', weg: 'The file is no longer there.', keinPlayer: 'The player is missing (libmpv). Please reinstall Bobcine.',
@@ -43,7 +45,7 @@ const TD = DE ? {
   ordnerFehler: 'Bobcine can’t write to this folder. Choose another one.',
   serverWeg: 'Remove? {n} downloads ({gb}) will be deleted too.', serverWegEiner: 'Remove? 1 download ({gb}) will be deleted too.',
   p: { zu: 'Close', zurueck: 'Back 10 seconds', vor: 'Forward 10 seconds', abspielen: 'Play', pause: 'Pause', stumm: 'Mute', ton: 'Unmute', laut: 'Volume',
-    tonspur: 'Audio', untertitel: 'Subtitles', aus: 'Off', spur: 'Track {n}', voll: 'Full screen', vollAus: 'Exit full screen', stelle: 'Playback position',
+    tonspur: 'Audio', tonspurTitel: 'Audio Track', untertitel: 'Subtitles', aus: 'Off', spur: 'Track {n}', voll: 'Full screen', vollAus: 'Exit full screen', stelle: 'Playback position',
     fehler: 'This can’t be played.', naechste: 'Next Episode', von: '{pos} of {gesamt}' },
 };
 
@@ -54,16 +56,17 @@ const BILD = {
   pause: g => voll('<rect x="6" y="4.5" width="4.2" height="15" rx="1.3"/><rect x="13.8" y="4.5" width="4.2" height="15" rx="1.3"/>', g),
   weg: '<path d="M4 7h16M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2M6 7l1 12a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1l1-12"/>',
   zurueck: '<path d="M15 5l-7 7 7 7"/>', film: '<rect x="4" y="4" width="16" height="16" rx="2.5"/><path d="M8 4v16M16 4v16M4 12h16"/>',
-  minus10: '<path d="M4 12a8 8 0 1 0 2.6-5.9"/><path d="M7 2.5 6.4 6.3l3.8.5"/><path d="M9.3 10.2v5M12.2 11.8v1.9a1.5 1.5 0 0 0 3 0v-1.9a1.5 1.5 0 0 0-3 0z" stroke-width="1.5"/>',
-  plus10: '<path d="M20 12a8 8 0 1 1-2.6-5.9"/><path d="M17 2.5l.6 3.8-3.8.5"/><path d="M9.3 10.2v5M12.2 11.8v1.9a1.5 1.5 0 0 0 3 0v-1.9a1.5 1.5 0 0 0-3 0z" stroke-width="1.5"/>',
+  // Dieselben Zeichen wie im Player der Web-App (app.js: back10, fwd10, untertitel, ton).
+  minus10: '<path d="M11 6l-6 6 6 6M19 6l-6 6 6 6"/>',
+  plus10: '<path d="M13 6l6 6-6 6M5 6l6 6-6 6"/>',
   laut: '<path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/>',
   stumm: '<path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path d="M16 9.5l5 5M21 9.5l-5 5"/>',
-  untertitel: '<rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M7 11h4M13 11h4M7 15h7"/>',
-  tonspur: '<path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/>',
+  untertitel: '<path d="M4 5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1h-7l-4 3v-3H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z"/><path d="M7 10h6M15 10h2M7 13.5h3M12 13.5h5"/>',
+  tonspur: '<path d="M4 14v3M8 9v8M12 5v12M16 10v7M20 13v4"/>',
   voll: '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>', vollAus: '<path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/>',
 };
 
-const dlGb = b => (b >= 1e9 ? (b / 1e9).toLocaleString(document.documentElement.lang, { maximumFractionDigits: 1 }) + ' GB' : Math.max(b > 0 ? 1 : 0, Math.round(b / 1e6)) + ' MB').replace(' ', '\u00a0');
+const dlGb = b => (b >= 1e9 ? (b / 1e9).toLocaleString(DE ? 'de-CH' : 'en-US', { maximumFractionDigits: 1 }) + ' GB' : Math.max(b > 0 ? 1 : 0, Math.round(b / 1e6)) + ' MB').replace(' ', '\u00a0');
 const dlZeit = s => {
   s = Math.max(0, Math.floor(s));
   const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, zwei = n => String(n).padStart(2, '0');
@@ -104,7 +107,7 @@ function dlZeichnen() {
   $('dl-titel').textContent = name ? fuellen(TD.titelVon, { name }) : TD.titel;
   const player = !D.uebersicht || D.uebersicht.player;
   const sperre = !D.liste ? '' : D.liste.bildschirmzeit ? TD.bildschirmzeit : !D.liste.erlaubt ? TD.verboten : !player ? TD.keinPlayer : '';
-  const hinweis = [D.fehler, sperre, offen ? fuellen(TD.laedtNoch, { n: offen }) : ''].filter(Boolean).join(' ');
+  const hinweis = [D.fehler, sperre, offen === 1 ? TD.laedtNochEiner : offen ? fuellen(TD.laedtNoch, { n: offen }) : ''].filter(Boolean).join(' ');
   $('dl-hinweis').textContent = hinweis;
   $('dl-hinweis').hidden = !hinweis;
   const liste = $('dl-liste');
@@ -116,7 +119,7 @@ function dlZeichnen() {
   for (const e of filme) liste.append(dlZeile(e, false, !!sperre));
   for (const l of serien.values()) {
     l.sort((a, b) => (a.staffel || 0) - (b.staffel || 0) || (a.folge || 0) - (b.folge || 0));
-    const kopf = el('div', 'zeile dl-zeile dl-serie');
+    const kopf = el('div', 'zeile dl-zeile dl-serie' + (sperre || l.every(e => e.gesperrt || e.zustand === 'fehler') ? ' dl-serie--zu' : ''));
     kopf.setAttribute('role', 'listitem');
     const text = el('span', 'zeile-text');
     text.append(el('span', 't-headline', l[0].serie), el('span', 't-caption c-2', l.length === 1 ? TD.eineFolge : fuellen(TD.folgen, { n: l.length })));
@@ -198,7 +201,7 @@ function dlEinstellungen() {
   $('dl-einst-hinweis').classList.toggle('helfer-fehlertext', !!D.ordnerFehler);
   const z = el('div', 'zeile');
   const text = el('span', 'zeile-text');
-  text.append(el('span', 't-headline', TD.ordner), el('span', 't-caption c-2 umbruch dl-pfad', u.ordner), el('span', 't-caption c-2', fuellen(TD.frei, { gb: dlGb(u.frei) })));
+  text.append(el('span', 't-headline', TD.ordner), el('span', 't-caption c-2 umbruch dl-pfad', String(u.ordner || '').replace(/([\\/])/g, '$1\u200b')), el('span', 't-caption c-2', fuellen(TD.frei, { gb: dlGb(u.frei) })));
   z.append(text);
   const setzen = art => async () => {
     try { await frage(art); D.ordnerFehler = ''; } catch (e) { D.ordnerFehler = TD.ordnerFehler; }
@@ -273,13 +276,13 @@ function naechsteFolge() {
 function plZeichnen() {
   const setz = (id, html, text) => { const k = $(id); if (k.dataset.bild !== text) { k.innerHTML = html; k.dataset.bild = text; k.setAttribute('aria-label', text); k.title = text; } };
   setz('pl-zu', svgIcon(BILD.zurueck, 20, 2.2), TD.p.zu);
-  setz('pl-zurueck10', svgIcon(BILD.minus10, 26, 1.8), TD.p.zurueck);
-  setz('pl-vor10', svgIcon(BILD.plus10, 26, 1.8), TD.p.vor);
+  setz('pl-zurueck10', svgIcon(BILD.minus10, 24, 2), TD.p.zurueck);
+  setz('pl-vor10', svgIcon(BILD.plus10, 24, 2), TD.p.vor);
   setz('pl-toggle', P.pausiert ? BILD.play(30) : BILD.pause(30), P.pausiert ? TD.p.abspielen : TD.p.pause);
   setz('pl-stumm', svgIcon(P.stumm ? BILD.stumm : BILD.laut, 22, 1.8), P.stumm ? TD.p.ton : TD.p.stumm);
   $('pl-stumm').setAttribute('aria-pressed', String(P.stumm));
   setz('pl-ut', svgIcon(BILD.untertitel, 22, 1.7), TD.p.untertitel);
-  setz('pl-ton', svgIcon(BILD.tonspur, 22, 1.8), TD.p.tonspur);
+  setz('pl-ton', svgIcon(BILD.tonspur, 22, 2), TD.p.tonspur);
   const vb = !!document.fullscreenElement;
   setz('pl-voll', svgIcon(vb ? BILD.vollAus : BILD.voll, 20, 2), vb ? TD.p.vollAus : TD.p.voll);
   $('pl-laut').setAttribute('aria-label', TD.p.laut);
@@ -331,7 +334,7 @@ function plMenue(art) {
   if (!P.menue) return;
   const typ = art === 'ut' ? 'sub' : 'audio';
   m.setAttribute('aria-label', art === 'ut' ? TD.p.untertitel : TD.p.tonspur);
-  m.replaceChildren();
+  m.replaceChildren(el('div', 'pl-menue-titel', art === 'ut' ? TD.p.untertitel : TD.p.tonspurTitel));
   const zeile = (name, an, tun) => {
     const k = knopf(name, 'pl-spur', () => { tun(); plMenue(art); $(art === 'ut' ? 'pl-ut' : 'pl-ton').focus(); });
     k.setAttribute('role', 'menuitemradio');
@@ -341,7 +344,7 @@ function plMenue(art) {
   if (art === 'ut') zeile(TD.p.aus, P.ut < 0, () => plBefehl('untertitel', null, { index: -1 }));
   P.spuren.filter(s => s.typ === typ).forEach((s, i) => zeile(spurName(s, i), (art === 'ut' ? P.ut : P.ton) === s.index,
     () => plBefehl(art === 'ut' ? 'untertitel' : 'ton', null, { index: s.index })));
-  (m.querySelector('[aria-checked=true]') || m.firstChild)?.focus();
+  (m.querySelector('[aria-checked=true]') || m.querySelector('.pl-spur'))?.focus();
 }
 
 function plEreignis(e) {
@@ -380,7 +383,7 @@ function plTaste(ev) {
   let hier = true;
   if (taste === 'Escape') { if (P.menue) { const a = P.menue; plMenue(a); $(a === 'ut' ? 'pl-ut' : 'pl-ton').focus(); } else if (!document.fullscreenElement) plSchliessen(); }
   else if (imMenue && (taste === 'ArrowDown' || taste === 'ArrowUp')) {
-    const l = [...$('pl-menue').children], i = l.indexOf(document.activeElement);
+    const l = [...$('pl-menue').querySelectorAll('.pl-spur')], i = l.indexOf(document.activeElement);
     l[(i + (taste === 'ArrowDown' ? 1 : l.length - 1)) % l.length].focus();
   } else if (taste === 'k' || (taste === ' ' && !(ev.target instanceof HTMLButtonElement))) plUmschalten();
   else if (taste === 'j' || (taste === 'ArrowLeft' && !imRegler)) plSpringen(P.pos - 10);

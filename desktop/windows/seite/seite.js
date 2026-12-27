@@ -222,7 +222,9 @@ const frage = (art, daten) => {
   return d._frage(art, daten);
 };
 
-const S = { server: [], aktiv: '', ueberAussen: '', version: '', modus: 'liste', fragtWeg: '', autoUpdate: false };
+// fehlerBei: der Server, zu dem oben gerade «… nicht erreichbar» steht —
+// sein Punkt in der Liste ist dann rot statt wie sonst «zuletzt gewählt».
+const S = { server: [], aktiv: '', ueberAussen: '', version: '', modus: 'liste', fragtWeg: '', autoUpdate: false, fehlerBei: '' };
 const params = new URLSearchParams(location.search);
 
 const ICON_WEG = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
@@ -273,7 +275,7 @@ function zeichnen() {
     haupt.type = 'button';
     haupt.className = 'zeile-haupt';
     haupt.dataset.waehlen = s.id;
-    haupt.innerHTML = `<span class="punkt${s.id === S.aktiv ? ' punkt--an' : ''}" aria-hidden="true"></span>
+    haupt.innerHTML = `<span class="punkt${s.id === S.fehlerBei ? ' punkt--weg' : s.id === S.aktiv ? ' punkt--an' : ''}" aria-hidden="true"></span>
       <span class="zeile-text"><span class="t-headline"></span><span class="t-caption c-2"></span></span>`;
     haupt.querySelector('.t-headline').textContent = s.name;
     const kurz = a => String(a || '').replace(/^https?:\/\//, '');
@@ -315,6 +317,8 @@ function knopf(text, klasse, aktion) {
 const fokus = sel => setTimeout(() => document.querySelector(sel)?.focus(), 0);
 
 function meldung(text, mitErneut) {
+  // Ohne Meldung gilt auch der rote Punkt nicht mehr (ein Stand je Seite).
+  if (!text && S.fehlerBei) { S.fehlerBei = ''; if (S.geladen) zeichnen(); }
   $('meldung').hidden = !text;
   $('meldung-text').textContent = text || '';
   $('erneut').hidden = !mitErneut;
@@ -344,6 +348,7 @@ async function laden() {
     S.autoUpdate = !!d.updateAutomatisch;
   } catch { /* ohne Liste bleibt das Formular */ }
   S.geladen = true;
+  S.fehlerBei = params.get('fehler') && S.server.some(x => x.id === params.get('id')) ? params.get('id') : '';
   zeichnen();
   // Downloads ohne Server (downloads.js)
   document.dispatchEvent(new Event('bobcine-liste'));

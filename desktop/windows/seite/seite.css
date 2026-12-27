@@ -27,6 +27,8 @@
 }
 * { box-sizing:border-box }
 html, body { margin:0; min-height:100%; background:var(--bg) }
+/* Dunkler Rollbalken (WebView2 zeichnete sonst den hellen von Windows). */
+html { scrollbar-color:rgba(255,255,255,.28) transparent }
 body { font-family:var(--font); color:var(--label); -webkit-font-smoothing:antialiased; letter-spacing:-.01em;
        background:radial-gradient(1200px 600px at 50% -10%, rgba(10,132,255,.10), transparent 60%), var(--bg) }
 [hidden] { display:none !important }
@@ -36,7 +38,9 @@ body { font-family:var(--font); color:var(--label); -webkit-font-smoothing:antia
 .t-body { font-size:.9375rem; line-height:1.3125rem; margin:0 }
 .t-headline { font-size:.9375rem; line-height:1.25rem; font-weight:600 }
 .t-caption { font-size:.75rem; line-height:1rem }
-.t-overline { font-size:.6875rem; line-height:.875rem; font-weight:600; letter-spacing:.06em; text-transform:uppercase; margin:0 0 10px 4px }
+/* Gruppenzeilen wie in der Web-App (.section-h): normale Schreibweise,
+   keine Versalien. */
+.t-overline { font-size:.8125rem; line-height:1.125rem; font-weight:600; letter-spacing:0; margin:0 0 6px 4px }
 .c-2 { color:var(--label-2) } .c-3 { color:var(--label-3) }
 
 .seite { min-height:100vh; display:flex; flex-direction:column; align-items:center; padding:64px 24px 28px; gap:28px }
@@ -55,7 +59,9 @@ body { font-family:var(--font); color:var(--label); -webkit-font-smoothing:antia
 .btn-pill { height:36px; padding:0 16px; border-radius:999px; font-size:.8125rem; font-weight:600 }
 .btn-pill--fill { background:var(--fill-2) }
 .btn-pill--fill:hover { background:rgba(255,255,255,.16) }
-.btn-rot { background:var(--tint-rot); color:var(--text-rot) }
+/* Löschen und Entfernen satt rot wie in der Web-App. */
+.btn-rot { background:#d70015; color:#fff }
+.btn-rot:hover { background:#e2142a }
 
 /* ---- Liste ---- */
 .gruppe { background:var(--fill); border-radius:16px; overflow:hidden }
@@ -67,7 +73,11 @@ body { font-family:var(--font); color:var(--label); -webkit-font-smoothing:antia
 .zeile-text { flex:1; min-width:0; display:flex; flex-direction:column; gap:2px }
 .zeile-text > * { overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
 .punkt { width:8px; height:8px; border-radius:50%; background:transparent; flex:none }
-.punkt--an { background:var(--text-gruen) }
+/* Der Punkt heisst „zuletzt gewählt" — blau wie jede Auswahl, nicht grün:
+   Grün läse sich als „erreichbar", und die Seite erscheint oft gerade,
+   weil der Server es nicht ist. Dann ist der Punkt rot wie die Meldung. */
+.punkt--an { background:var(--accent) }
+.punkt--weg { background:var(--text-rot) }
 .zeile:hover { background:rgba(255,255,255,.03) }
 .weg { width:32px; height:32px; border-radius:50%; color:var(--label-3); flex:none }
 .weg:hover { background:var(--fill-2); color:var(--label) }
@@ -155,6 +165,8 @@ body { font-family:var(--font); color:var(--label); -webkit-font-smoothing:antia
 .dl-zeile { min-height:72px; padding-right:12px }
 .dl-serie { cursor:default }
 .dl-serie:hover { background:none }
+.dl-serie--zu .t-headline { color:var(--label-2) }
+.dl-serie--zu .dl-bild { opacity:.5 }
 .dl-folge { min-height:54px; padding-left:76px }
 .dl-folge::before { left:76px !important }
 .dl-bild { position:relative; flex:none; width:44px; height:66px; border-radius:7px; overflow:hidden; background:var(--fill-2); color:var(--label-3);
@@ -166,7 +178,7 @@ body { font-family:var(--font); color:var(--label); -webkit-font-smoothing:antia
 .dl-play { flex:none; width:34px; height:34px; border-radius:50%; background:var(--fill-2); display:grid; place-items:center; transition:background .2s, color .2s }
 .zeile-haupt:hover .dl-play { background:#fff; color:#000 }
 .dl-stand { width:180px; height:3px; margin-top:4px }
-.dl-pfad { font-family:ui-monospace,"Cascadia Mono",Consolas,monospace; overflow-wrap:anywhere }
+.dl-pfad { font-family:ui-monospace,"Cascadia Mono",Consolas,monospace; overflow-wrap:break-word }
 
 /* Der Player: Das Bild liegt unter der Seite (mpv), darum wird alles
    andere durchsichtig. */
@@ -213,3 +225,5 @@ html.pl-ruhig .pl-teil, html.pl-ruhig .player::before, html.pl-ruhig .player::af
 html.pl-ruhig .player { cursor:none }
 @media (max-width:600px) { .pl-teil { left:16px; right:16px } .pl-laut { width:70px } .dl-folge { padding-left:24px } }
 @media (prefers-reduced-motion:reduce) { .pl-teil, .player::before, .player::after { transition:none } }
+/* Kopfzeile im Menü des Players, wie in der Web-App. */
+.pl-menue-titel { padding:8px 14px 6px; font-size:.8125rem; font-weight:600; color:rgba(255,255,255,.55) }

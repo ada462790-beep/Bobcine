@@ -45,7 +45,7 @@
   // Im Schatten-DOM, damit sich Seite und Pille nicht in die Quere kommen.
   const DE = (navigator.language || 'de').toLowerCase().startsWith('de');
   const T = DE ? {
-    da: 'Bobcine {v} ist da.', laden: 'Laden', laedt: 'Bobcine {v} wird geladen …',
+    da: 'Bobcine {v} ist da.', laden: 'Herunterladen', laedt: 'Bobcine {v} wird geladen …',
     bereit: 'Bobcine {v} ist bereit.', installieren: 'Installieren', fehler: 'Das Laden hat nicht geklappt.',
     erneut: 'Erneut', seite: 'Auf GitHub', spaeter: 'Später',
     beimBeenden: 'Bobcine {v} wird beim Beenden installiert.', jetzt: 'Jetzt installieren',
