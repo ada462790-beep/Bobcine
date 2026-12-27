@@ -256,6 +256,7 @@ def fokussiere(muster: str, max_schritte: int = 30, bereich: str = "") -> bool:
     """Mit den Pfeiltasten zum Ziel, wie mit der Fernbedienung."""
     letzte = None
     gleich = 0
+    tabs = 0
     for _ in range(max_schritte):
         knoten = aufbau()
         ziel = finde(muster, knoten, bereich=bereich)
@@ -278,7 +279,10 @@ def fokussiere(muster: str, max_schritte: int = 30, bereich: str = "") -> bool:
         if f.klasse.endswith("EditText"):
             # Aus einem Textfeld heraus: Die Pfeiltasten von adb gelten dort
             # als Cursortasten (anders als die einer Fernbedienung).
-            taste("KEYCODE_TAB", pause=0.5)
+            tabs += 1
+            if tabs > 3:
+                return False
+            taste("KEYCODE_TAB", pause=0.7)
             continue
         stand = (f.x1, f.y1, f.x2, f.y2)
         if stand == letzte:
@@ -359,8 +363,6 @@ def waehle(muster: str, bereich: str = "", warten: float = 8) -> bool:
         print(f"   nicht gefunden: {muster}", flush=True)
         return False
     if TV:
-        if textfelder(LETZTER_AUFBAU):
-            tastatur_zu()
         if fokussiere(muster, bereich=bereich):
             taste("KEYCODE_DPAD_CENTER", pause=1.5)
             return True
