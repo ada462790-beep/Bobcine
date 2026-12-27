@@ -17,6 +17,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -48,6 +50,14 @@ internal fun TvDrittsoftware(onZurueck: () -> Unit) {
         }
     }
     BackHandler { if (offen != null) offen = null else onZurueck() }
+    // Der Fokus gehört in die Liste: Ohne das stand er auf „Startseite" in
+    // der Leiste, und ein OK führte von der Seite weg.
+    val anfang = remember { FocusRequester() }
+    LaunchedEffect(daten, offen == null) {
+        if (daten == null || offen != null) return@LaunchedEffect
+        kotlinx.coroutines.delay(120)
+        runCatching { anfang.requestFocus() }
+    }
 
     offen?.let { b ->
         TvBibliothek(b, daten?.lizenztexte ?: emptyMap())
@@ -64,7 +74,8 @@ internal fun TvDrittsoftware(onZurueck: () -> Unit) {
             d == null -> item { TvLadeZeile() }
             d.bibliotheken.isEmpty() -> item { Text(tx(R.string.drittsoftware_leer), color = Tv.label2, fontSize = 18.sp) }
             else -> items(d.bibliotheken, key = { it.kennung }) { b ->
-                TvEinstellung(b.name, wert = b.lizenzNamen) { offen = b }
+                TvEinstellung(b.name, wert = b.lizenzNamen,
+                              modifier = if (b === d.bibliotheken.first()) Modifier.focusRequester(anfang) else Modifier) { offen = b }
             }
         }
     }

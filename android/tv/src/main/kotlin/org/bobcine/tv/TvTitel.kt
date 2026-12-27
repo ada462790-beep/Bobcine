@@ -842,7 +842,7 @@ private fun TvBewerten(jetzt: Int, onClose: () -> Unit, onWahl: (Int) -> Unit) {
         // Bewertung (sonst bei 8).
         val start = if (jetzt in 1..10) jetzt else 8
         // Zehn Zeilen sind höher als der Bildschirm: Die Liste rollt mit dem Fokus.
-        Column(Modifier.heightIn(max = 400.dp).verticalScroll(rememberScrollState())) {
+        Column(Modifier.heightIn(max = 300.dp).verticalScroll(rememberScrollState())) {
             (10 downTo 1).forEach { n ->
                 TvZeile(text = "★".repeat(n) + "☆".repeat(10 - n) + tx(R.string.x_von_10, n),
                         rechts = if (n == jetzt) "✓" else "",
@@ -939,7 +939,7 @@ internal fun TvZurListe(
                 CircularProgressIndicator(color = Tv.label2)
             }
         } else {
-            Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
+            Column(Modifier.heightIn(max = 260.dp).verticalScroll(rememberScrollState())) {
                 alle.forEachIndexed { i, l ->
                     TvZeile(
                         text = l.name,

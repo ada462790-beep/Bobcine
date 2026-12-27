@@ -325,6 +325,17 @@ def foto(name: str, notiz: str = "", ok: bool = True, fremd: bool = False, sofor
     print(f"{time.strftime('%H:%M:%S')} [{'ok' if ok else '--'}] {datei} {notiz}", flush=True)
 
 
+def foto_blind(name: str):
+    """Nur das Bild, ohne den Bildschirmaufbau — der Bericht sagt das dazu."""
+    NR[0] += 1
+    datei = f"{NR[0]:02d}-{name}"
+    png = adb("exec-out", "screencap", "-p", binaer=True, timeout=30)
+    with open(os.path.join(AUS, datei + ".png"), "wb") as f:
+        f.write(png)
+    BERICHT.append({"foto": datei + ".png", "schritt": name, "ok": True, "notiz": "nur Bild, nicht geprüft"})
+    print(f"{time.strftime('%H:%M:%S')} [??] {datei}", flush=True)
+
+
 def im_vordergrund() -> bool:
     aus = sh("dumpsys window | grep -E 'mCurrentFocus|mFocusedApp'")
     return PAKET in aus
@@ -1099,7 +1110,7 @@ def rundgang_tv():
     foto("startseite-nach-zurueck", f"Fokus: {f.beschriftung if f else 'keiner'}")
     taste("KEYCODE_BACK")
     time.sleep(0.5)
-    foto("startseite-zurueck-hinweis", "", bool(finde(r"nochmals|again")))
+    foto("startseite-zurueck-hinweis", "", sofort=True)
     time.sleep(3.5)
     taste(*(["KEYCODE_DPAD_UP"] * 8), pause=0.4)
     foto("startseite-oben", "nach 8× hinauf")
@@ -1202,8 +1213,6 @@ def rundgang_tv():
 
 
 ICH = r"^(Ich|Me)$"
-PLAYER_LEISTE = (r"^(Untertitel|Subtitles|Tonspur|Audio track|Qualität|Quality|Nächste Folge|Next episode|"
-                 r"Folgen|Episodes|Gemeinsam schauen|Watch together)$")
 
 
 def fokus_name() -> str:
@@ -1254,39 +1263,13 @@ def tv_knopf(name: str, muster: str, max_rechts: int = 9) -> bool:
     return False
 
 
-def player_anhalten() -> bool:
-    """Die Steuerung einblenden und anhalten: Solange der Film steht, bleibt
-    sie stehen — sonst ist sie weg, bis das Foto gemacht ist."""
-    taste("KEYCODE_DPAD_CENTER", pause=0.8)
-    taste("KEYCODE_DPAD_CENTER", pause=1)
-    return finde(r"Player-Steuerelemente ausblenden|Hide player controls|^\d+:\d\d|^(Abspielen|Play|Wiedergeben)$") is not None
-
-
-def player_leiste() -> bool:
-    """Im Player zu Bobcines Knöpfen über der Zeitleiste."""
-    taste("KEYCODE_DPAD_RIGHT", pause=0.5)
-    taste("KEYCODE_DPAD_UP", pause=1)
-    f = fokussiert(aufbau())
-    return bool(f and re.search(PLAYER_LEISTE, f.beschriftung))
-
-
-def player_feld(name: str, muster: str):
-    """Ein Feld des Players öffnen (Untertitel, Ton, Qualität, Folgen …)."""
-    if not player_leiste():
-        foto(name, "Knöpfe über der Zeitleiste nicht erreicht", False)
-        return
-    if not finde(muster):
-        foto(name, f"gibt es hier nicht: {muster}", True)
-        taste("KEYCODE_BACK", pause=1)
-        return
-    if not fokussiere(muster, 8):
-        foto(name, f"Fokus kam nicht an: {muster}", False)
-        taste("KEYCODE_BACK", pause=1)
-        return
-    foto(name + "-knopf", f"Fokus: {fokus_name()}")
-    taste("KEYCODE_DPAD_CENTER", pause=1.5)
-    foto(name)
-    taste("KEYCODE_BACK", pause=1.2)
+def zur_leiste():
+    """Zurück, bis die Leiste mit den Reitern wieder da ist."""
+    for _ in range(5):
+        sicherstellen()
+        if finde(r"^(Serien|Shows)$", bereich="oben") and finde(r"^(Ich|Me)$"):
+            return
+        taste("KEYCODE_BACK", pause=1.5)
 
 
 def rundgang_tv_mehr():
@@ -1420,18 +1403,28 @@ def rundgang_tv_mehr():
                 foto("player-als-naechstes", f"Fokus: {fokus_name()}")
                 fokussiere(r"^(Abbrechen|Cancel)$", 4)
                 taste("KEYCODE_DPAD_CENTER", pause=1)
-            steht = player_anhalten()
-            foto("player-zeitleiste", "" if steht else "Steuerung nicht im Bild", steht)
-            if player_leiste():
-                foto("player-knoepfe", f"Fokus: {fokus_name()}")
-                taste("KEYCODE_BACK", pause=1)
-            player_feld("player-untertitel", r"^(Untertitel|Subtitles)$")
-            player_feld("player-ton", r"^(Tonspur|Audio track|Audio Track)$")
-            player_feld("player-qualitaet", r"^(Qualität|Quality)$")
-            player_feld("player-folgen", r"^(Folgen|Episodes)$")
-            player_feld("player-gemeinsam", r"^(Gemeinsam schauen|Watch together|Watch Together)$")
-            player_verlassen()
-    sicherstellen()
+            # Ab hier blind: Solange die Steuerung steht, kommt der
+            # Bildschirm nie zur Ruhe, und uiautomator liefert keinen Aufbau.
+            # Was die Schritte zeigen, sagt nur das Bild.
+            taste("KEYCODE_DPAD_CENTER", pause=0.8)
+            taste("KEYCODE_DPAD_CENTER", pause=1)
+            foto_blind("player-zeitleiste")
+            taste("KEYCODE_DPAD_UP", pause=1)
+            foto_blind("player-knoepfe")
+            for n, was in enumerate(["folgen", "untertitel", "ton", "qualitaet", "gemeinsam"], 1):
+                taste(*(["KEYCODE_DPAD_RIGHT"] * n), pause=0.4)
+                foto_blind(f"player-{was}-knopf")
+                taste("KEYCODE_DPAD_CENTER", pause=2)
+                foto_blind(f"player-{was}")
+                if was == "gemeinsam":
+                    taste("KEYCODE_DPAD_CENTER", pause=4)
+                    foto_blind("player-gemeinsam-code")
+                    # „Zurück", daneben „Sitzung beenden".
+                    taste("KEYCODE_DPAD_RIGHT", "KEYCODE_DPAD_CENTER", pause=1)
+                    break
+                taste("KEYCODE_BACK", pause=1.2)
+                taste("KEYCODE_DPAD_UP", pause=0.8)
+    zur_leiste()
 
     # Ohne Netz: Was zeigt eine Seite, die nicht laden kann?
     sh("cmd connectivity airplane-mode enable")

@@ -127,13 +127,19 @@ internal fun TvProfil(
         }
     }
 
+    val rueck = LocalTvRueckkehr.current
+    val seite = androidx.compose.foundation.lazy.rememberLazyListState()
     // Lizenzen der Drittsoftware: eine eigene Seite über dem Profil.
     if (drittsoftwareOffen) {
-        TvDrittsoftware(onZurueck = { drittsoftwareOffen = false })
+        TvDrittsoftware(onZurueck = {
+            // Zurück auf die Zeile, von der man kam.
+            rueck.id = "drittsoftware"
+            drittsoftwareOffen = false
+        })
         return
     }
 
-    LazyColumn(contentPadding = PaddingValues(start = 56.dp, end = 56.dp, top = 16.dp, bottom = 64.dp)) {
+    LazyColumn(state = seite, contentPadding = PaddingValues(start = 56.dp, end = 56.dp, top = 16.dp, bottom = 64.dp)) {
         item {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(bottom = 24.dp)) {
                 TvAvatar(a.initial, a.avatar, 88.dp, client.profilbildUrl(a.id, a.avatar))
@@ -328,7 +334,11 @@ internal fun TvProfil(
         // der Fernseher hat oft keinen Browser. Die Lizenzen der
         // Drittsoftware stecken in der App selbst (TvDrittsoftware.kt).
         item { TvEinstellung(tx(R.string.lizenz), wert = Verweise.anzeige(Verweise.PROJEKT)) }
-        item { TvEinstellung(tx(R.string.lizenzen_drittsoftware)) { drittsoftwareOffen = true } }
+        item {
+            TvEinstellung(tx(R.string.lizenzen_drittsoftware), modifier = Modifier.rueckkehrFokus("drittsoftware")) {
+                drittsoftwareOffen = true
+            }
+        }
         // Nur angezeigt: Der Fernseher hat oft keinen Browser, und die App
         // fragt bei der Webseite nie von selbst an.
         item { TvEinstellung(tx(R.string.webseite), wert = Verweise.anzeige(Verweise.WEBSEITE)) }
@@ -527,7 +537,9 @@ internal fun TvAuswahlDialog(
     TvDialogRahmen(onDismiss = onClose) {
         Text(titel, fontSize = 30.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(16.dp))
-        Column(Modifier.heightIn(max = 460.dp).verticalScroll(rememberScrollState())) {
+        // Mit Titel und Rand muss es in 540 dp passen: Bei 460 stand das
+        // Fenster an beiden Bildrändern an.
+        Column(Modifier.heightIn(max = 350.dp).verticalScroll(rememberScrollState())) {
             wahl.forEachIndexed { i, (wert, name) ->
                 TvZeile(text = name, rechts = if (wert == aktuell) "✓" else "",
                         modifier = if (i == gewaehlt) Modifier.focusRequester(anfang) else Modifier) {

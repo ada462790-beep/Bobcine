@@ -232,6 +232,35 @@ private class BobcinePlayerView(context: Context, private val hoch: () -> Boolea
         isFocusableInTouchMode = true
     }
 
+    /**
+     * Die Steuerung von Media3 ist fürs Telefon gebaut: Zeitleiste und Zeit
+     * liefen bis an den Bildrand, wo alte Fernseher abschneiden, und den
+     * Fokus zeigte nur ein blasser Kreis. Hier: Seitenrand wie überall, und
+     * der Knopf im Fokus grösser und mit weissem Ring.
+     */
+    fun fuerFernseher() {
+        val dp = resources.displayMetrics.density
+        findViewById<View>(androidx.media3.ui.R.id.exo_controller)
+            ?.setPadding((48 * dp).toInt(), 0, (48 * dp).toInt(), (20 * dp).toInt())
+        // Der dunkle Streifen unten reichte sonst nur bis zum Seitenrand; das
+        // Bild ist hinter der Steuerung ohnehin abgedunkelt.
+        findViewById<View>(androidx.media3.ui.R.id.exo_bottom_bar)?.background = null
+        listOf(androidx.media3.ui.R.id.exo_prev, androidx.media3.ui.R.id.exo_rew_with_amount,
+               androidx.media3.ui.R.id.exo_play_pause, androidx.media3.ui.R.id.exo_ffwd_with_amount,
+               androidx.media3.ui.R.id.exo_next).forEach { id ->
+            val knopf = findViewById<View>(id) ?: return@forEach
+            val ring = android.graphics.drawable.GradientDrawable().apply {
+                shape = android.graphics.drawable.GradientDrawable.OVAL
+                setStroke((3 * dp).toInt(), android.graphics.Color.WHITE)
+            }
+            knopf.setOnFocusChangeListener { k, an ->
+                k.foreground = if (an) ring else null
+                k.scaleX = if (an) 1.15f else 1f
+                k.scaleY = if (an) 1.15f else 1f
+            }
+        }
+    }
+
     /** Die Zeitleiste einblenden und den Fokus daraufsetzen. */
     fun zeitleisteZeigen() {
         showController()
@@ -974,8 +1003,18 @@ private fun TvWiedergabe(
         composeFlaeche.requestFocus()
         val ok = runCatching { leisteFokus.requestFocus() }.isSuccess
         // Erst nach dem Fokuswechsel wieder freigeben — zurück ins Bild geht
-        // es mit runter oder Zurück (zumBild).
-        v.post {
+        // es mit runter oder Zurück (zumBild). Steht der Film, klappte der
+        // erste Versuch nicht immer: dann noch ein paarmal.
+        scope.launch {
+            var versuche = 0
+            while (!leisteFokussiert && versuche < 6) {
+                delay(50)
+                if (leisteFokussiert) break
+                composeFlaeche.requestFocus()
+                runCatching { leisteFokus.requestFocus() }
+                versuche++
+            }
+            if (versuche > 0) android.util.Log.d("bobcine", "Leiste: nach $versuche weiteren Versuchen, Fokus $leisteFokussiert")
             v.descendantFocusability = vorherBild
             if (halter != null && vorher != null) halter.descendantFocusability = vorher
         }
@@ -1055,6 +1094,7 @@ private fun TvWiedergabe(
                                 findViewById<View>(androidx.media3.ui.R.id.exo_settings)?.visibility = View.GONE
                             })
                         findViewById<View>(androidx.media3.ui.R.id.exo_settings)?.visibility = View.GONE
+                        fuerFernseher()
                         // Beim Spulen mit links/rechts auf der Zeitleiste: das Vorschaubild.
                         findViewById<androidx.media3.ui.DefaultTimeBar>(androidx.media3.ui.R.id.exo_progress)
                             ?.addListener(object : androidx.media3.ui.TimeBar.OnScrubListener {
