@@ -9,6 +9,7 @@ package org.bobcine.tv
 import android.os.Handler
 import android.os.Looper
 import android.view.KeyEvent
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -20,6 +21,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -34,6 +36,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -229,10 +232,12 @@ internal fun TvZusammenKnopf(client: ApiClient, item: Item, player: ExoPlayer?, 
     if (item.kind != "movie" && item.kind != "episode") return
     val aktiv = s != null && s.itemId == item.id
     var fokussiert by remember { mutableStateOf(false) }
+    val skalierung by animateFloatAsState(if (fokussiert) 1.12f else 1f, label = "fokus")
     val name = if (aktiv) tx(TR.string.zusammen_n_dabei, s!!.teilnehmer.size) else tx(TR.string.zusammen_titel)
     Box(
         modifier
             .size(60.dp)
+            .scale(skalierung)
             .onFocusChanged { fokussiert = it.isFocused; onFocus(it.isFocused) }
             .semantics { contentDescription = name }
             .clickable(role = Role.Button) { tafel = true }
@@ -264,8 +269,8 @@ private fun TvZusammenTafel(client: ApiClient, item: Item, player: ExoPlayer?, v
         Box(Modifier.fillMaxSize()) {
             Column(
                 Modifier.align(Alignment.Center).width(640.dp)
-                    .clip(RoundedCornerShape(28.dp)).background(Color(0xF012121A))
-                    .padding(36.dp),
+                    .clip(RoundedCornerShape(22.dp)).background(Color(0xFF16161B))
+                    .padding(32.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 Text(tx(TR.string.zusammen_titel), fontSize = 30.sp, fontWeight = FontWeight.SemiBold)
@@ -335,6 +340,9 @@ internal fun TvZusammenBeitretenKnopf(client: ApiClient, modifier: Modifier = Mo
     if (offen) TvZusammenBeitreten(client, onClose = { offen = false }, onAbspielen = onAbspielen)
 }
 
+/** Alle Tasten des Ziffernfelds gleich breit — so breit, dass „Abbrechen" hineinpasst. */
+private val ZIFFER = 150.dp
+
 @Composable
 private fun TvZusammenBeitreten(client: ApiClient, onClose: () -> Unit, onAbspielen: (Item, Double) -> Unit) {
     var ziffern by remember { mutableStateOf("") }
@@ -393,31 +401,35 @@ private fun TvZusammenBeitreten(client: ApiClient, onClose: () -> Unit, onAbspie
         ) {
             Column(
                 Modifier.align(Alignment.Center).width(560.dp)
-                    .clip(RoundedCornerShape(28.dp)).background(Color(0xF012121A))
-                    .padding(36.dp),
+                    .clip(RoundedCornerShape(22.dp)).background(Color(0xFF16161B))
+                    .padding(horizontal = 32.dp, vertical = 24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(14.dp),
+                // Knapp gehalten: Mit den grossen Knöpfen war das Feld höher
+                // als der Bildschirm, und von „Löschen", „0" und „Abbrechen"
+                // sah man nur den oberen Rand.
+                verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Text(tx(TR.string.zusammen_beitreten), fontSize = 30.sp, fontWeight = FontWeight.SemiBold)
                 val anzeige = ziffern.padEnd(6, '·')
-                Text(anzeige.substring(0, 3) + " " + anzeige.substring(3), fontSize = 56.sp,
+                Text(anzeige.substring(0, 3) + " " + anzeige.substring(3), fontSize = 44.sp,
                      fontWeight = FontWeight.Bold, letterSpacing = 8.sp,
                      modifier = Modifier.semantics { contentDescription = ziffern })
-                Text(tx(TR.string.zusammen_code_hinweis), fontSize = 17.sp, color = Tv.label2)
+                Text(tx(TR.string.zusammen_code_hinweis), fontSize = 17.sp, color = Tv.label2,
+                     textAlign = TextAlign.Center)
                 fehler?.let { Text(it, color = Tv.bad, fontSize = 18.sp) }
                 val reihen = listOf("123", "456", "789")
                 reihen.forEachIndexed { i, reihe ->
                     Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                         reihe.forEachIndexed { j, z ->
-                            TvButton(z.toString(), if (i == 0 && j == 0) Modifier.focusRequester(anfang).width(96.dp)
-                                     else Modifier.width(96.dp), gross = true) { taste(z) }
+                            TvButton(z.toString(), if (i == 0 && j == 0) Modifier.focusRequester(anfang).width(ZIFFER)
+                                     else Modifier.width(ZIFFER)) { taste(z) }
                         }
                     }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                    TvButton(tx(TR.string.zusammen_loeschen), Modifier.width(150.dp)) { ziffern = ziffern.dropLast(1); fehler = null }
-                    TvButton("0", Modifier.width(96.dp), gross = true) { taste('0') }
-                    TvButton(tx(TR.string.zusammen_abbrechen), Modifier.width(150.dp)) { onClose() }
+                    TvButton(tx(TR.string.zusammen_loeschen), Modifier.width(ZIFFER)) { ziffern = ziffern.dropLast(1); fehler = null }
+                    TvButton("0", Modifier.width(ZIFFER)) { taste('0') }
+                    TvButton(tx(TR.string.zusammen_abbrechen), Modifier.width(ZIFFER)) { onClose() }
                 }
             }
         }
@@ -435,7 +447,7 @@ internal fun TvZusammenMeldung() {
     }
     Dialog(onDismissRequest = { TvZusammenHier.meldung = null }) {
         Column(
-            Modifier.clip(RoundedCornerShape(28.dp)).background(Color(0xF012121A)).padding(32.dp),
+            Modifier.clip(RoundedCornerShape(22.dp)).background(Color(0xFF16161B)).padding(32.dp),
             verticalArrangement = Arrangement.spacedBy(18.dp),
         ) {
             Text(m, fontSize = 20.sp)

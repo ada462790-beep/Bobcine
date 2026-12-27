@@ -425,11 +425,11 @@ internal fun TvProfil(
     }
 }
 
-/** Die Überschrift einer Gruppe, in gedämpften Grossbuchstaben. */
+/** Die Überschrift einer Gruppe — gedämpft, bündig mit der Schrift der Zeilen darunter, wie auf dem Apple TV. */
 @Composable
 private fun TvGruppe(titel: String) {
-    Text(titel.uppercase(), color = Tv.label3, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
-         letterSpacing = 1.5.sp, modifier = Modifier.padding(top = 26.dp, bottom = 8.dp, start = 4.dp))
+    Text(titel, color = Tv.label2, fontSize = 18.sp, fontWeight = FontWeight.SemiBold,
+         modifier = Modifier.padding(top = 26.dp, bottom = 8.dp, start = 20.dp))
 }
 
 @Composable

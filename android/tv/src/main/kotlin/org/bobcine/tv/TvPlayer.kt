@@ -11,6 +11,7 @@ import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -27,6 +28,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -293,6 +295,8 @@ private fun TvWiedergabe(
     var zuletztNetzNeu by remember { mutableStateOf(0L) }
     // Vorschaubilder beim Spulen, und wo gerade gespult wird.
     var trickplay by remember { mutableStateOf<Trickplay?>(null) }
+    // Wie der Knopf in der Leiste heisst, auf dem der Fokus steht.
+    var leisteName by remember { mutableStateOf("") }
     var spultBei by remember { mutableStateOf<Long?>(null) }
     // „Qualität": die Stufe für dieses Gerät (Original, 1080p · 8 Mbit/s …,
     // Auto), die Fassungen des Titels und welche gerade läuft.
@@ -989,6 +993,11 @@ private fun TvWiedergabe(
         }
     }
 
+    // Hat gerade nichts von Bobcine selbst den Fokus (Leiste, Feld,
+    // „Vorspann überspringen", „Als Nächstes", eine Meldung)?
+    val fokusFrei by rememberUpdatedState(
+        offen == null && !leisteFokussiert && !vorspannFokussiert && naechstes == null && fehler == null)
+
     // Gemeinsam schauen: Abspielen, Pause und Sprünge mit den anderen (TvZusammen.kt).
     TvZusammenAbgleich(player, item, ((abSekunden ?: item.resumeSeconds) * 1000).toLong()) { (vorher * 1000).toLong() }
     TvZusammenMeldung()
@@ -1034,6 +1043,13 @@ private fun TvWiedergabe(
                         setControllerVisibilityListener(
                             PlayerView.ControllerVisibilityListener { sichtbarkeit ->
                                 steuerungSichtbar = sichtbarkeit == View.VISIBLE
+                                // Blendet sich die Steuerung aus, verschwindet
+                                // mit ihr der Knopf, der den Fokus hatte — und
+                                // der nächste Druck (OK, links, rechts) ging
+                                // verloren. Die Bildfläche nimmt ihn zurück.
+                                if (sichtbarkeit != View.VISIBLE) post {
+                                    if (!hasFocus() && fokusFrei) requestFocus()
+                                }
                                 // Das Zahnrad von Media3 doppelte das eigene
                                 // (Qualität, Ton, Untertitel): weg damit.
                                 findViewById<View>(androidx.media3.ui.R.id.exo_settings)?.visibility = View.GONE
@@ -1118,6 +1134,14 @@ private fun TvWiedergabe(
         // Rechts unten über der Zeitleiste: Untertitel und Ton.
         if (p != null && etwasZuWaehlen && naechstes == null &&
             (steuerungSichtbar || leisteFokussiert || offen != null)) {
+            // Ein Symbol allein ist vom Sofa aus schwer zu deuten: Der Name
+            // des Knopfs im Fokus steht darüber — wie auf dem Apple TV.
+            if (leisteFokussiert && offen == null && leisteName.isNotEmpty()) {
+                Text(leisteName, fontSize = 18.sp, fontWeight = FontWeight.SemiBold,
+                     modifier = Modifier.align(Alignment.BottomEnd).padding(end = 48.dp, bottom = 196.dp)
+                         .clip(CircleShape).background(Color(0x8C000000))
+                         .padding(horizontal = 16.dp, vertical = 6.dp))
+            }
             Row(
                 Modifier
                     .align(Alignment.BottomEnd)
@@ -1139,34 +1163,35 @@ private fun TvWiedergabe(
                     zeigeTon -> "ton"
                     else -> "qualitaet"
                 }
+                fun imFokus(name: String): (Boolean) -> Unit = { leisteFokussiert = it; if (it) leisteName = name }
                 fun fokus(name: String) = if (name == erster) Modifier.focusRequester(leisteFokus) else Modifier
                 if (istFolge) {
                     TvNaechsteFolgeKnopf(
                         modifier = fokus("naechste"),
-                        onFocus = { leisteFokussiert = it },
+                        onFocus = imFokus(""),
                         onClick = { naechsteFolge() })
                     TvSpurKnopf(TvFeld.FOLGEN,
-                        onFocus = { leisteFokussiert = it },
+                        onFocus = imFokus(tx(R.string.folgen_2)),
                         onClick = { folgenOeffnen() })
                 }
                 if (zeigeText) {
                     TvSpurKnopf(TvFeld.UNTERTITEL,
                         modifier = fokus("untertitel"),
-                        onFocus = { leisteFokussiert = it },
+                        onFocus = imFokus(tx(R.string.untertitel)),
                         onClick = { offen = TvFeld.UNTERTITEL })
                 }
                 if (zeigeTon) {
                     TvSpurKnopf(TvFeld.TON,
                         modifier = fokus("ton"),
-                        onFocus = { leisteFokussiert = it },
+                        onFocus = imFokus(tx(R.string.tonspur)),
                         onClick = { offen = TvFeld.TON })
                 }
                 TvSpurKnopf(TvFeld.QUALITAET,
                     modifier = fokus("qualitaet"),
-                    onFocus = { leisteFokussiert = it },
+                    onFocus = imFokus(tx(R.string.pl_qualitaet)),
                     onClick = { offen = TvFeld.QUALITAET })
                 // Gemeinsam schauen (TvZusammen.kt).
-                TvZusammenKnopf(client, item, p, { (vorher * 1000).toLong() }, onFocus = { leisteFokussiert = it })
+                TvZusammenKnopf(client, item, p, { (vorher * 1000).toLong() }, onFocus = imFokus(tx(org.bobcine.texte.R.string.zusammen_titel)))
             }
         }
 
@@ -1333,8 +1358,8 @@ private fun TvSpurfeld(abschnitte: List<TvSpurabschnitt>, onClose: () -> Unit) {
                 var fokusVergeben = false
                 abschnitte.forEachIndexed { i, a ->
                     if (i > 0) Spacer(Modifier.height(22.dp))
-                    Text(a.titel.uppercase(), color = Tv.label3, fontSize = 14.sp,
-                         fontWeight = FontWeight.SemiBold, letterSpacing = 1.5.sp,
+                    Text(a.titel, color = Tv.label2, fontSize = 18.sp,
+                         fontWeight = FontWeight.SemiBold,
                          modifier = Modifier.padding(start = 18.dp, bottom = 8.dp))
                     val gewaehlter = a.eintraege.indexOfFirst { it.gewaehlt }
                     a.eintraege.forEachIndexed { j, e ->
@@ -1381,6 +1406,7 @@ private fun TvSpurKnopf(
     onClick: () -> Unit,
 ) {
     var fokussiert by remember { mutableStateOf(false) }
+    val skalierung by animateFloatAsState(if (fokussiert) 1.12f else 1f, label = "fokus")
     val hintergrund = if (fokussiert) Color.White else Color(0x8C000000)
     val glyph = if (fokussiert) Color.Black else Color.White
     // Nur ein Symbol: der Name für Bildschirmleser (und den Rundgang).
@@ -1393,6 +1419,7 @@ private fun TvSpurKnopf(
     Box(
         modifier
             .size(60.dp)
+            .scale(skalierung)
             .onFocusChanged { fokussiert = it.isFocused; onFocus(it.isFocused) }
             .semantics { contentDescription = name }
             .clickable(role = Role.Button, onClick = onClick)
@@ -1445,10 +1472,12 @@ private fun TvFolgenStriche(farbe: Color, modifier: Modifier) {
 @Composable
 private fun TvNaechsteFolgeKnopf(modifier: Modifier = Modifier, onFocus: (Boolean) -> Unit, onClick: () -> Unit) {
     var fokussiert by remember { mutableStateOf(false) }
+    val skalierung by animateFloatAsState(if (fokussiert) Tv.FOKUS_KNOPF else 1f, label = "fokus")
     val farbe = if (fokussiert) Color.Black else Color.White
     Row(
         modifier
             .height(60.dp)
+            .scale(skalierung)
             .onFocusChanged { fokussiert = it.isFocused; onFocus(it.isFocused) }
             .clickable(role = Role.Button, onClick = onClick)
             .clip(CircleShape)
@@ -1510,8 +1539,8 @@ private fun TvFolgenfeld(
                     .background(Color(0xD912121A))
                     .padding(vertical = 20.dp, horizontal = 14.dp),
             ) {
-                Text(tx(R.string.folgen), color = Tv.label3, fontSize = 14.sp,
-                     fontWeight = FontWeight.SemiBold, letterSpacing = 1.5.sp,
+                Text(tx(R.string.folgen_2), color = Tv.label2, fontSize = 18.sp,
+                     fontWeight = FontWeight.SemiBold,
                      modifier = Modifier.padding(start = 18.dp, bottom = 10.dp))
                 if (staffeln.size > 1) {
                     androidx.compose.foundation.lazy.LazyRow(

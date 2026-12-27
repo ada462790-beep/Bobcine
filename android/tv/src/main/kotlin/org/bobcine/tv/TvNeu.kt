@@ -296,11 +296,9 @@ internal fun TvNeuigkeiten(
         }
     }
 
-    Column(Modifier.fillMaxSize().padding(start = 56.dp, top = 48.dp, end = 56.dp)) {
-        Text(tx(R.string.neuigkeiten), fontSize = 46.sp, fontWeight = FontWeight.Bold)
-        Spacer(Modifier.height(8.dp))
-        Text(tx(R.string.neue_folgen_deiner_serien_neue),
-             color = Tv.label2, fontSize = 18.sp)
+    Column(Modifier.fillMaxSize().padding(start = 56.dp, top = 16.dp, end = 56.dp)) {
+        // Derselbe Kopf wie auf Filme, Merkliste, Listen und Wünsche.
+        TvKopf(tx(R.string.neuigkeiten), tx(R.string.neue_folgen_deiner_serien_neue))
         fehler?.let {
             Spacer(Modifier.height(8.dp))
             Text(it, color = Tv.bad, fontSize = 16.sp)

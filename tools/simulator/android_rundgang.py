@@ -275,6 +275,11 @@ def fokussiere(muster: str, max_schritte: int = 30, bereich: str = "") -> bool:
             r = "runter" if dy > 0 else "hoch"
         else:
             r = "rechts" if dx > 0 else "links"
+        if f.klasse.endswith("EditText"):
+            # Aus einem Textfeld heraus: Die Pfeiltasten von adb gelten dort
+            # als Cursortasten (anders als die einer Fernbedienung).
+            taste("KEYCODE_TAB", pause=0.5)
+            continue
         stand = (f.x1, f.y1, f.x2, f.y2)
         if stand == letzte:
             gleich += 1
@@ -354,6 +359,8 @@ def waehle(muster: str, bereich: str = "", warten: float = 8) -> bool:
         print(f"   nicht gefunden: {muster}", flush=True)
         return False
     if TV:
+        if textfelder(LETZTER_AUFBAU):
+            tastatur_zu()
         if fokussiere(muster, bereich=bereich):
             taste("KEYCODE_DPAD_CENTER", pause=1.5)
             return True
@@ -1232,6 +1239,27 @@ def tv_bereich(name: str, zeile: str, ueberschrift: str) -> bool:
     return offen
 
 
+def tv_knopf(name: str, muster: str, max_rechts: int = 9) -> bool:
+    """Ein Knopf der Titelseite: Die Reihe läuft nach rechts aus dem Bild,
+    was dort liegt, gibt es im Aufbau noch nicht. Also durchgehen."""
+    for _ in range(max_rechts):
+        if re.search(muster, fokus_name()):
+            taste("KEYCODE_DPAD_CENTER", pause=1.5)
+            foto(name)
+            return True
+        taste("KEYCODE_DPAD_RIGHT", pause=0.5)
+    foto(name, f"nicht gefunden: {muster}", False)
+    return False
+
+
+def player_anhalten() -> bool:
+    """Die Steuerung einblenden und anhalten: Solange der Film steht, bleibt
+    sie stehen — sonst ist sie weg, bis das Foto gemacht ist."""
+    taste("KEYCODE_DPAD_CENTER", pause=0.8)
+    taste("KEYCODE_DPAD_CENTER", pause=1)
+    return finde(r"Player-Steuerelemente ausblenden|Hide player controls|^\d+:\d\d|^(Abspielen|Play|Wiedergeben)$") is not None
+
+
 def player_leiste() -> bool:
     """Im Player zu Bobcines Knöpfen über der Zeitleiste."""
     taste("KEYCODE_DPAD_RIGHT", pause=0.5)
@@ -1288,10 +1316,10 @@ def rundgang_tv_mehr():
     # Titelseite: Bewerten, Zur Liste, eine Person.
     if waehle(r"^(Filme|Movies)$", bereich="oben") and waehle(r"^Inception$"):
         time.sleep(3)
-        if waehle(r"^(Bewerten|Rate)$|^★"):
-            time.sleep(1.5)
-            foto("film-bewerten")
+        if tv_knopf("film-bewerten", r"^(Bewerten|Rate)$|^★"):
             zurueck()
+            foto("film-knoepfe-rechts", f"Fokus: {fokus_name()}")
+            taste(*(["KEYCODE_DPAD_LEFT"] * 7), pause=0.4)
         if waehle(r"^(Zur Liste|Add to List|Add to list)$"):
             time.sleep(2)
             foto("film-zur-liste")
@@ -1319,12 +1347,13 @@ def rundgang_tv_mehr():
         time.sleep(1.5)
         foto("ich-nach-neuigkeiten", f"Fokus: {fokus_name()}", re.search(r"Neuigkeiten|News", fokus_name()) is not None)
     if tv_bereich("wuensche", r"^(Wünsche|Requests|Wishes)$", r"^(Wünsche|Requests|Wishes)$"):
-        tastatur_zu()
-        taste(*(["KEYCODE_DPAD_DOWN"] * 3), pause=0.7)
+        taste("KEYCODE_DPAD_DOWN", pause=0.7)
         foto("wuensche-meine", f"Fokus: {fokus_name()}")
         taste("KEYCODE_DPAD_CENTER", pause=1.5)
-        foto("wuensche-loeschen-frage")
-        zurueck()
+        frage = finde(r"^(Abbrechen|Cancel)$") is not None
+        foto("wuensche-loeschen-frage", "" if frage else "keine Rückfrage", frage)
+        if frage:
+            zurueck()
         taste(*(["KEYCODE_DPAD_DOWN"] * 6), pause=0.5)
         foto("wuensche-von-allen", f"Fokus: {fokus_name()}")
         zurueck()
@@ -1345,9 +1374,14 @@ def rundgang_tv_mehr():
         for n in range(1, 6):
             taste(*(["KEYCODE_DPAD_DOWN"] * 7), pause=0.45)
             foto(f"ich-einstellungen-{n}", f"Fokus: {fokus_name()}")
+        # Unten auf der Seite: die Drittsoftware, solange man schon da ist.
+        if waehle(r"^(Lizenzen der Drittsoftware|Third-Party Licenses|Third-party licences|Third-Party Licences)$"):
+            time.sleep(2)
+            foto("ich-drittsoftware")
+            zurueck()
     if waehle(ICH, bereich="oben"):
         time.sleep(1.5)
-        if waehle(r"^(Tonsprache|Audio Language|Audio language)$"):
+        if suche_nach_unten(r"^(Tonsprache|Audio Language|Audio language)$", 20) and waehle(r"^(Tonsprache|Audio Language|Audio language)$"):
             time.sleep(1.5)
             foto("ich-tonsprache")
             zurueck()
@@ -1355,11 +1389,6 @@ def rundgang_tv_mehr():
             time.sleep(1.5)
             tastatur_zu()
             foto("ich-profil-schuetzen")
-            zurueck()
-            tastatur_zu()
-        if waehle(r"^(Lizenzen der Drittsoftware|Third-Party Licenses|Third-party licences|Third-Party Licences)$"):
-            time.sleep(2)
-            foto("ich-drittsoftware")
             zurueck()
 
     # Suche: „Sitzung beitreten" und eine Suche ohne Treffer.
@@ -1383,9 +1412,14 @@ def rundgang_tv_mehr():
     if waehle(r"^(Serien|Shows)$", bereich="oben") and waehle(r"^Breaking Bad$"):
         time.sleep(3)
         if waehle(r"^(Weiterschauen|Fortsetzen|Weiter mit.*|Weiter bei.*|Ansehen|Abspielen|Play|Resume.*|Continue.*)$"):
-            time.sleep(9)
-            taste("KEYCODE_DPAD_RIGHT", pause=0.3)
-            foto("player-zeitleiste", sofort=True)
+            time.sleep(6)
+            # Die Testfolgen sind kurz: „Als Nächstes" steht gleich da.
+            if warte(r"^(Als Nächstes|Up Next|Up next|Next up)", 12):
+                foto("player-als-naechstes", f"Fokus: {fokus_name()}")
+                fokussiere(r"^(Abbrechen|Cancel)$", 4)
+                taste("KEYCODE_DPAD_CENTER", pause=1)
+            steht = player_anhalten()
+            foto("player-zeitleiste", "" if steht else "Steuerung nicht im Bild", steht)
             if player_leiste():
                 foto("player-knoepfe", f"Fokus: {fokus_name()}")
                 taste("KEYCODE_BACK", pause=1)
@@ -1416,6 +1450,21 @@ def rundgang_tv_mehr():
         if waehle(r"^(Profil wechseln|Switch Profile|Switch profile)$"):
             time.sleep(4)
             foto("profilwahl", f"Fokus: {fokus_name()}", finde(r"^Nina$") is not None)
+            # Ein Profil mit PIN: die Abfrage, dann eine falsche PIN.
+            if waehle(r"^Leo$"):
+                time.sleep(2)
+                foto("profil-pin", "", bool(textfelder()))
+                felder = textfelder()
+                if felder:
+                    fokussiere_feld(felder[0])
+                    eingeben("1111")
+                    foto("profil-pin-tastatur")
+                    tastatur_zu()
+                    waehle(r"^(Weiter|Continue)$")
+                    time.sleep(2)
+                    foto("profil-pin-falsch")
+                zurueck()
+                time.sleep(2)
             if waehle(r"^Nina$"):
                 k = warte(r"^(Startseite|Home)$|Weiterschauen|Continue Watching|Für dich|For You", 30)
                 time.sleep(3)

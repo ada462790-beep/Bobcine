@@ -264,6 +264,13 @@ private object NurWennVerdeckt : androidx.compose.foundation.gestures.BringIntoV
     }
 }
 
+/** Wie [NurWennVerdeckt], aber für Reihen, die bis an den Bildrand laufen — siehe [TvQuerReihe]. */
+private class ImSeitenrand(private val rand: Float) : androidx.compose.foundation.gestures.BringIntoViewSpec {
+    override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float =
+        if (offset >= rand - 1f && offset + size <= containerSize - rand + 1f) 0f
+        else offset - maxOf(rand, minOf(0.3f * containerSize, containerSize - rand - size))
+}
+
 /** Eine Anzeige, die nichts zeichnet — siehe LocalIndication oben. */
 private object OhneFokusFlaeche : androidx.compose.foundation.IndicationNodeFactory {
     override fun create(interactionSource: androidx.compose.foundation.interaction.InteractionSource):
@@ -301,8 +308,6 @@ internal object Tv {
     val KARTEN_ABSTAND: Dp = 20.dp
     /** Der Seitenrand: 56 dp sind 5,8 % der Breite — ausserhalb des Bereichs, den alte Fernseher abschneiden. */
     val RAND: Dp = 56.dp
-    /** So viel Platz braucht eine Karte, die im Fokus grösser wird. */
-    val FOKUS_RAND: Dp = 12.dp
     /** Knöpfe und Pillen werden im Fokus um so viel grösser (zusätzlich zur hellen Fläche). */
     const val FOKUS_KNOPF = 1.05f
     val background = Color(0xFF050507)
@@ -737,7 +742,7 @@ private fun TvUnlock(client: ApiClient, profile: ProfileCard, fehlerVorher: Stri
                 singleLine = true,
                 visualTransformation =
                     androidx.compose.ui.text.input.PasswordVisualTransformation(),
-                keyboardOptions = TvTastatur.GEHEIM,
+                keyboardOptions = if (art == "pin") TvTastatur.PIN else TvTastatur.GEHEIM,
                 placeholder = { Text(if (art == "pin") tx(R.string.pin) else tx(R.string.passwort)) },
                 modifier = Modifier.width(420.dp))
             fehler?.let { f ->
@@ -1353,6 +1358,10 @@ private fun TvStartseite(
             TvVorschauBild(vorschau, client, fokus ?: held)
             Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(
                 listOf(Color(0xF2050507), Color(0x8C050507), Color(0xE6050507)))))
+            // Oben weich in den Grund der Leiste: Das Bild begann sonst mit
+            // einer harten Kante quer über den Bildschirm.
+            Box(Modifier.fillMaxWidth().height(72.dp).background(Brush.verticalGradient(
+                listOf(Tv.background, Color(0x00050507)))))
         }
 
         LazyColumn(
@@ -1451,8 +1460,7 @@ private fun TvStartseite(
                         Column(Modifier.padding(bottom = 28.dp)) {
                             Text(tx(R.string.filmreihen), fontSize = 24.sp, fontWeight = FontWeight.SemiBold)
                             Spacer(Modifier.height(4.dp))
-                            LazyRow(horizontalArrangement = Arrangement.spacedBy(Tv.KARTEN_ABSTAND),
-                                    contentPadding = kartenPolster(), modifier = Modifier.kartenReihe()) {
+                            TvQuerReihe {
                                 items(reihen, key = { it.id }) { reihe ->
                                     TvKachel(
                                         bild = client.reiheBildUrl(reihe),
@@ -1477,8 +1485,7 @@ private fun TvStartseite(
                         Text(it, color = Tv.bad, fontSize = 16.sp)
                     }
                     Spacer(Modifier.height(4.dp))
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(Tv.KARTEN_ABSTAND),
-                            contentPadding = kartenPolster(), modifier = Modifier.kartenReihe()) {
+                    TvQuerReihe {
                         items(listen, key = { it.id }) { liste ->
                             TvKachel(
                                 bild = liste.vorschau.firstOrNull()?.let { client.posterUrl(it) },
@@ -1604,8 +1611,7 @@ internal fun TvKartenReihe(
     Column(Modifier.padding(bottom = 28.dp)) {
         Text(titel, fontSize = 24.sp, fontWeight = FontWeight.SemiBold)
         Spacer(Modifier.height(4.dp))
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(Tv.KARTEN_ABSTAND),
-                contentPadding = kartenPolster(), modifier = Modifier.kartenReihe(randRechts)) {
+        TvQuerReihe(randRechts = randRechts) {
             val gezeigt = eintraege.distinctBy { it.id }
             items(gezeigt, key = { it.id }) { item ->
                 // Ein Druck öffnet die Titelseite; dort steht „Abspielen"
@@ -1742,8 +1748,7 @@ private fun TvReihe(client: ApiClient, reiheId: String, onOpen: (Item) -> Unit, 
                 TvButton(r.abspielText, gross = true, modifier = Modifier.focusRequester(anfang)) { onPlay(n) }
             }
             Spacer(Modifier.height(24.dp))
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(Tv.KARTEN_ABSTAND),
-                    contentPadding = kartenPolster(16.dp), modifier = Modifier.kartenReihe(Tv.RAND)) {
+            TvQuerReihe(vertikal = 16.dp, randRechts = Tv.RAND) {
                 items(eintraege.size, key = { eintraege[it].schluessel }) { i ->
                     val start = if (n == null && i == 0) Modifier.focusRequester(anfang) else Modifier
                     when (val e = eintraege[i]) {
@@ -1886,10 +1891,7 @@ private fun TvListe(
                 }.joinToString(" · "),
                 color = Tv.label2, fontSize = 18.sp)
             Spacer(Modifier.height(28.dp))
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(18.dp),
-                    contentPadding = PaddingValues(start = 8.dp, end = Tv.RAND, top = 6.dp, bottom = 6.dp),
-                    modifier = Modifier.ueberRand(8.dp, Tv.RAND),
-                    verticalAlignment = Alignment.CenterVertically) {
+            TvQuerReihe(abstand = 18.dp, vertikal = 6.dp, randRechts = Tv.RAND, ausrichtung = Alignment.CenterVertically) {
                 if (l.items.isNotEmpty()) {
                     item {
                         TvButton(tx(R.string.abspielen), gross = true,
@@ -1935,8 +1937,7 @@ private fun TvListe(
                 Text(it, color = Tv.label2, fontSize = 17.sp)
             }
             Spacer(Modifier.height(24.dp))
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(Tv.KARTEN_ABSTAND),
-                    contentPadding = kartenPolster(16.dp), modifier = Modifier.kartenReihe(Tv.RAND)) {
+            TvQuerReihe(vertikal = 16.dp, randRechts = Tv.RAND) {
                 items(l.items.size, key = { l.items[it].id }) { i ->
                     val titel = l.items[i]
                     TvCard(client, titel,
@@ -2143,16 +2144,43 @@ internal fun Modifier.ueberRand(links: Dp, rechts: Dp = links): Modifier = layou
 }
 
 /**
- * Der Platz einer Reihe von Karten: links [Tv.FOKUS_RAND] über den Rand
- * hinaus (die erste Karte steht bündig unter der Überschrift und wird im
- * Fokus nicht beschnitten), rechts bis an den Bildrand — [randRechts] ist,
- * was der Behälter dort frei lässt. Dazu gehört [kartenPolster].
+ * Der Platz einer Reihe von Karten: links und rechts bis an den Bildrand
+ * (die erste Karte steht bündig unter der Überschrift, und beim Blättern
+ * wird links keine mitten im Bild abgeschnitten) — [randRechts] ist, was
+ * der Behälter rechts frei lässt. Dazu gehört [kartenPolster].
  */
-internal fun Modifier.kartenReihe(randRechts: Dp = 0.dp): Modifier = ueberRand(Tv.FOKUS_RAND, randRechts)
+internal fun Modifier.kartenReihe(randRechts: Dp = 0.dp): Modifier = ueberRand(Tv.RAND, randRechts)
 
-/** Der Innenabstand zu [kartenReihe]: die letzte Karte hält am Seitenrand, nicht am Bildrand. */
+/** Der Innenabstand zu [kartenReihe]: Erste und letzte Karte halten am Seitenrand, nicht am Bildrand. */
 internal fun kartenPolster(vertikal: Dp = 12.dp): PaddingValues =
-    PaddingValues(start = Tv.FOKUS_RAND, end = Tv.RAND, top = vertikal, bottom = vertikal)
+    PaddingValues(start = Tv.RAND, end = Tv.RAND, top = vertikal, bottom = vertikal)
+
+/**
+ * Eine Reihe (Karten, Pillen, Knöpfe), die bis an beide Bildränder läuft. Was im
+ * Fokus steht, bleibt dabei immer innerhalb des Seitenrands: Die Regel für die
+ * ganze App ([NurWennVerdeckt]) liesse sie am Bildrand stehen, solange sie
+ * gerade noch ganz zu sehen ist — dort schneiden alte Fernseher ab.
+ */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@Composable
+internal fun TvQuerReihe(
+    modifier: Modifier = Modifier,
+    state: androidx.compose.foundation.lazy.LazyListState = androidx.compose.foundation.lazy.rememberLazyListState(),
+    abstand: Dp = Tv.KARTEN_ABSTAND,
+    vertikal: Dp = 12.dp,
+    // Was der Behälter rechts frei lässt.
+    randRechts: Dp = 0.dp,
+    ausrichtung: Alignment.Vertical = Alignment.Top,
+    inhalt: androidx.compose.foundation.lazy.LazyListScope.() -> Unit,
+) {
+    val rand = with(androidx.compose.ui.platform.LocalDensity.current) { Tv.RAND.toPx() }
+    val regel = remember(rand) { ImSeitenrand(rand) }
+    CompositionLocalProvider(androidx.compose.foundation.gestures.LocalBringIntoViewSpec provides regel) {
+        LazyRow(state = state, horizontalArrangement = Arrangement.spacedBy(abstand), verticalAlignment = ausrichtung,
+                contentPadding = kartenPolster(vertikal), modifier = Modifier.kartenReihe(randRechts).then(modifier),
+                content = inhalt)
+    }
+}
 
 /** Eine Kachel für etwas, das kein einzelner Titel ist: eine Reihe, eine Liste. */
 @Composable
@@ -2252,6 +2280,7 @@ internal fun TvFocusable(
             .clickable(role = Role.Button, onClick = onClick)
             .clip(RoundedCornerShape(22.dp))
             .background(if (fokussiert) Color(0x29FFFFFF) else Color.Transparent)
+            .border(3.dp, if (fokussiert) Color.White else Color.Transparent, RoundedCornerShape(22.dp))
             .padding(horizontal = 18.dp, vertical = 14.dp)
     ) { content() }
 }
@@ -2282,6 +2311,8 @@ internal fun TvButton(
             })
             .padding(horizontal = if (gross) 40.dp else 28.dp,
                      vertical = if (gross) 16.dp else 12.dp),
+        // Mit fester Breite (Ziffernfeld) steht die Schrift in der Mitte.
+        contentAlignment = Alignment.Center,
     ) {
         Text(text, fontSize = if (gross) 22.sp else 18.sp, fontWeight = FontWeight.SemiBold,
              color = when {

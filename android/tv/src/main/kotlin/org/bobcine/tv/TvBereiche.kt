@@ -393,15 +393,23 @@ internal fun TvRaster(
     LaunchedEffect(amEnde, seite) { if (amEnde) mehr() }
 
     val titel = if (fest) (genre ?: "") else if (kind == "movie") tx(R.string.filme) else tx(R.string.serien)
+    // Wer den Bereich wieder öffnet, sieht oben die ganze Überschrift: Die
+    // gerettete Scrollstelle war um ein paar Zeilen verrutscht, und „Serien"
+    // lag halb unter der Leiste. Zurück von einem Titel bleibt sie.
+    val rueck = LocalTvRueckkehr.current
+    LaunchedEffect(Unit) {
+        if (rueck.id == null && raster.firstVisibleItemIndex == 0) raster.scrollToItem(0)
+    }
     TvGitter(raster) {
         item(span = { GridItemSpan(maxLineSpan) }, key = "bobcine:kopf") {
-            Column(Modifier.padding(bottom = 8.dp)) {
+            // Steht der Fokus auf einer der Knopfzeilen, gehört der ganze Kopf ins Bild.
+            Column(Modifier.padding(bottom = 8.dp).onFocusChanged {
+                if (it.hasFocus) scope.launch { raster.animateScrollToItem(0) }
+            }) {
                 TvKopf(titel, seite?.zeile(if (fest) null else genre))
                 if (!fest && genres.isNotEmpty()) {
                     Spacer(Modifier.height(16.dp))
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            contentPadding = PaddingValues(start = 6.dp, end = Tv.RAND, top = 6.dp, bottom = 6.dp),
-                            modifier = Modifier.ueberRand(6.dp, Tv.RAND)) {
+                    TvQuerReihe(abstand = 10.dp, vertikal = 6.dp, randRechts = Tv.RAND) {
                         // Ein anderes Genre: der Buchstabe gilt dort womöglich nicht.
                         item(key = "bobcine:alle") {
                             TvWahlPille(tx(R.string.alle), genre == null) { onWahl(wahl.copy(genre = null, buchstabe = null)) }
@@ -413,9 +421,7 @@ internal fun TvRaster(
                 }
                 if (!fest) {
                     Spacer(Modifier.height(6.dp))
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            contentPadding = PaddingValues(start = 6.dp, end = Tv.RAND, top = 6.dp, bottom = 6.dp),
-                            modifier = Modifier.ueberRand(6.dp, Tv.RAND)) {
+                    TvQuerReihe(abstand = 10.dp, vertikal = 6.dp, randRechts = Tv.RAND) {
                         // Die Richtung vorn; bei „Zufällig" neu mischen.
                         item(key = "bobcine:richtung") {
                             TvWahlPille(if (wahl.sortierung == Sortierung.ZUFALL) Sortierung.neuMischen
@@ -471,9 +477,7 @@ internal fun TvRaster(
  */
 @Composable
 private fun TvBuchstabenLeiste(buchstaben: Buchstaben, gewaehlt: String?, absteigend: Boolean, onWahl: (String?) -> Unit) {
-    LazyRow(horizontalArrangement = Arrangement.spacedBy(4.dp),
-            contentPadding = PaddingValues(start = 6.dp, end = Tv.RAND, top = 6.dp, bottom = 6.dp),
-            modifier = Modifier.ueberRand(6.dp, Tv.RAND)) {
+    TvQuerReihe(abstand = 4.dp, vertikal = 6.dp, randRechts = Tv.RAND) {
         item(key = "bobcine:alle") { TvBuchstabe(tx(R.string.alle), gewaehlt == null, true) { onWahl(null) } }
         items(Buchstaben.reihe(absteigend), key = { it }) { b ->
             TvBuchstabe(b, gewaehlt == b, buchstaben.waehlbar(b)) { onWahl(b) }

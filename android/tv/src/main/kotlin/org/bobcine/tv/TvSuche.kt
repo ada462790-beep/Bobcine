@@ -136,8 +136,7 @@ internal fun TvSuche(
                     Column(Modifier.padding(bottom = 28.dp)) {
                         Text(tx(R.string.filmreihen_und_sammlungen), fontSize = 24.sp, fontWeight = FontWeight.SemiBold)
                         Spacer(Modifier.height(4.dp))
-                        LazyRow(horizontalArrangement = Arrangement.spacedBy(Tv.KARTEN_ABSTAND),
-                                contentPadding = kartenPolster(), modifier = Modifier.kartenReihe(Tv.RAND)) {
+                        TvQuerReihe(randRechts = Tv.RAND) {
                             items(e.reihen, key = { "reihe:" + it.id }) { r ->
                                 TvKachel(client.reiheBildUrl(r), r.name, r.anzahlText) { onReihe(r) }
                             }
@@ -153,9 +152,7 @@ internal fun TvSuche(
                     Column(Modifier.padding(bottom = 28.dp)) {
                         Text(tx(R.string.personen), fontSize = 24.sp, fontWeight = FontWeight.SemiBold)
                         Spacer(Modifier.height(12.dp))
-                        LazyRow(horizontalArrangement = Arrangement.spacedBy(20.dp),
-                                contentPadding = PaddingValues(start = 8.dp, end = Tv.RAND, top = 8.dp, bottom = 6.dp),
-                                modifier = Modifier.ueberRand(8.dp, Tv.RAND)) {
+                        TvQuerReihe(abstand = 20.dp, vertikal = 8.dp, randRechts = Tv.RAND) {
                             items(e.personen, key = { it.name }) { p ->
                                 TvPersonKachel(client, p.name, p.bild, p.anzahlText) { onPerson(p.name) }
                             }
@@ -165,10 +162,10 @@ internal fun TvSuche(
             }
             if (e.genres.isNotEmpty()) {
                 item(key = "bobcine:genres") {
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            contentPadding = PaddingValues(start = 6.dp, end = Tv.RAND, top = 6.dp, bottom = 6.dp),
-                            modifier = Modifier.padding(bottom = 24.dp).ueberRand(6.dp, Tv.RAND)) {
-                        items(e.genres, key = { it }) { g -> TvWahlPille(g, false) { onGenre(g) } }
+                    Box(Modifier.padding(bottom = 24.dp)) {
+                        TvQuerReihe(abstand = 10.dp, vertikal = 6.dp, randRechts = Tv.RAND) {
+                            items(e.genres, key = { it }) { g -> TvWahlPille(g, false) { onGenre(g) } }
+                        }
                     }
                 }
             }
@@ -472,7 +469,7 @@ internal fun TvWuensche(client: ApiClient, onOpen: (Item) -> Unit = {}) {
 /** „Meine Wünsche  3" — die Überschrift eines Teils der Wünsche. */
 @Composable
 private fun TvWunschTitel(titel: String, anzahl: Int) {
-    Row(Modifier.padding(start = 4.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(titel, fontSize = 24.sp, fontWeight = FontWeight.SemiBold)
         Spacer(Modifier.width(14.dp))
         Text(anzahl.toString(), color = Tv.label2, fontSize = 18.sp)
@@ -516,7 +513,11 @@ private fun TvWunschGruppenZeile(client: ApiClient, g: WunschGruppe, mitNamen: B
             .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.width(44.dp).height(66.dp).clip(RoundedCornerShape(6.dp)).background(Color(0x1FFFFFFF))) {
+        Box(Modifier.width(44.dp).height(66.dp).clip(RoundedCornerShape(6.dp)).background(Color(0x1FFFFFFF)),
+            contentAlignment = Alignment.Center) {
+            // Ohne Poster (von Hand gewünscht): der Anfangsbuchstabe statt
+            // einer leeren grauen Fläche.
+            Text(g.titelZeile.take(1), color = Tv.label2, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
             client.bildUrl(g.poster)?.let { url ->
                 AsyncImage(model = url, contentDescription = null, contentScale = ContentScale.Crop,
                            modifier = Modifier.fillMaxSize())
@@ -571,7 +572,9 @@ private fun TvVorschlagZeile(client: ApiClient, v: WunschVorschlag, onWahl: () -
             .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.width(44.dp).height(66.dp).clip(RoundedCornerShape(6.dp)).background(Color(0x1FFFFFFF))) {
+        Box(Modifier.width(44.dp).height(66.dp).clip(RoundedCornerShape(6.dp)).background(Color(0x1FFFFFFF)),
+            contentAlignment = Alignment.Center) {
+            Text(v.titel.take(1), color = Tv.label2, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
             client.bildUrl(v.poster)?.let { url ->
                 AsyncImage(model = url, contentDescription = null, contentScale = ContentScale.Crop,
                            modifier = Modifier.fillMaxSize())
