@@ -1214,7 +1214,7 @@ in Bobcine hiessen sie `BOBINE_…`, davor `LUMEN_…` (etwa `BOBINE_ADDR`,
 | `BOBCINE_DATA` | `--data` | `/data` im Container, sonst der Konfigurationsordner des Systems | Datenbank, Poster, Zwischenspeicher, Sicherungen |
 | `BOBCINE_UMWANDLUNG_DIR` | — | der Datenordner | Wohin die Zwischendateien beim Umwandeln kommen. Auf einem schwachen NAS gern in den Arbeitsspeicher: `tmpfs` (in der Compose-Datei vorbereitet) und `BOBCINE_UMWANDLUNG_DIR=/umwandlung` |
 | `BOBCINE_MAX_UMWANDLUNGEN` | — | nach Rechner: ohne Hardware `1` bei höchstens zwei Kernen, `2` bis sieben Kerne, darüber ein Viertel der Kerne; mit Hardware-Beschleunigung `4` (auf zwei Kernen `2`) | Wie viele Filme gleichzeitig umgewandelt werden dürfen. Auf einem ARM-NAS ohne Hardware eher `1` |
-| `BOBCINE_DOWNLOAD_PLATZ_GB` | — | `50` | Wie viel Platz vorbereitete Downloads (kleinere Fassungen zum Mitnehmen) zusammen belegen dürfen. Sie liegen im Datenordner (`downloads-vorbereitet`) |
+| `BOBCINE_DOWNLOAD_PLATZ_GB` | — | `50` | Wie viel Platz vorbereitete Downloads (kleinere Fassungen zum Mitnehmen und Originale, die der Server für iPhone, iPad und Mac als MP4 verpackt) zusammen belegen dürfen. Sie liegen im Datenordner (`downloads-vorbereitet`) |
 | `BOBCINE_HARDWARE` | — | `auto` | Hardware-Beschleunigung: `auto`, `aus`, `vaapi`, `qsv` oder `nvenc`. Hat Vorrang vor der Einstellung in der Verwaltung (Umwandeln) |
 | `BOBCINE_VAAPI_GERAET` | — | `/dev/dri/renderD128` | Welches Grafikgerät VAAPI nutzt, falls es mehrere gibt |
 | `BOBCINE_FFMPEG`, `BOBCINE_FFPROBE` | `--ffmpeg`, `--ffprobe` | `ffmpeg`, `ffprobe` | Pfad zu FFmpeg (im Abbild schon dabei) |
