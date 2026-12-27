@@ -443,7 +443,7 @@ internal fun TvWuensche(client: ApiClient, onOpen: (Item) -> Unit = {}) {
             titel = if (mehrere) txn(R.plurals.n_wuensche_loeschen_frage, liste.size)
                     else tx(if (austreten) R.string.nicht_mehr_wuenschen_frage else R.string.wunsch_loeschen_frage),
             text = when {
-                mehrere -> listOf(x.titelZeile, WunschGruppen.umfang(liste)).filter { it.isNotEmpty() }.joinToString(" · ")
+                mehrere -> listOf(x.titel, WunschGruppen.umfang(liste)).filter { it.isNotEmpty() }.joinToString(" · ")
                 austreten -> tx(R.string.wunsch_austreten_text, erster.name)
                 else -> tx(R.string.wunsch_loeschen_text, erster.name)
             },
@@ -517,7 +517,7 @@ private fun TvWunschGruppenZeile(client: ApiClient, g: WunschGruppe, mitNamen: B
             contentAlignment = Alignment.Center) {
             // Ohne Poster (von Hand gewünscht): der Anfangsbuchstabe statt
             // einer leeren grauen Fläche.
-            Text(g.titelZeile.take(1), color = Tv.label2, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
+            Text(g.titel.take(1), color = Tv.label2, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
             client.bildUrl(g.poster)?.let { url ->
                 AsyncImage(model = url, contentDescription = null, contentScale = ContentScale.Crop,
                            modifier = Modifier.fillMaxSize())
@@ -525,11 +525,10 @@ private fun TvWunschGruppenZeile(client: ApiClient, g: WunschGruppe, mitNamen: B
         }
         Spacer(Modifier.width(16.dp))
         Column(Modifier.weight(1f)) {
-            Text(g.titelZeile, fontSize = 20.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            // „S1: 4–24 · 21 Folgen" bzw. „Serie"/„Film", dahinter von wem.
+            Text(g.titel, fontSize = 20.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            // „S1: 4–24 · 21 Folgen" bzw. „2021 · Film", dahinter von wem.
             val umfang = listOf(
-                g.umfang.ifEmpty { if (g.art == null) "" else tx(if (g.istSerie) R.string.wv_serie else R.string.wv_film) },
-                if (g.folgen > 1) Texte.n(TxN.FOLGEN_ANZAHL, g.folgen) else "",
+                g.zeile(if (g.art == null) "" else tx(if (g.istSerie) R.string.wv_serie else R.string.wv_film)),
                 if (mitNamen && g.namen.isNotEmpty()) Texte.t(Tx.VON_X, g.namen.joinToString(", ")) else "",
             ).filter { it.isNotEmpty() }.joinToString(" · ")
             if (umfang.isNotEmpty()) {

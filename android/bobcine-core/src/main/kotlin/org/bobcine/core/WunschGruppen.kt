@@ -29,14 +29,22 @@ data class WunschGruppe(
 ) {
     val istSerie: Boolean get() = art == "series" || wuensche.any { it.staffel > 0 }
 
-    /** „Dune (2021)" */
-    val titelZeile: String get() = titel + (jahr?.takeIf { it > 0 }?.let { " ($it)" } ?: "")
-
     /** „S1: 4–24 · S2" — leer, wenn der ganze Titel gewünscht ist. */
     val umfang: String get() = WunschGruppen.umfang(wuensche)
 
     /** Wie viele einzelne Folgen gewünscht sind. */
     val folgen: Int get() = wuensche.filter { it.folge > 0 }.distinctBy { it.staffel to it.folge }.size
+
+    /**
+     * Unter dem Titel: „S1: 4–24 · 21 Folgen", sonst „2021 · Film" — das Jahr
+     * steht wie auf dem iPhone hier und nicht im Titel. [artName]: „Film"
+     * oder „Serie" in der Sprache der App, leer, wenn die Art nicht feststeht.
+     */
+    fun zeile(artName: String): String = when {
+        umfang.isEmpty() -> listOf(jahr?.toString().orEmpty(), artName)
+        folgen > 1 -> listOf(umfang, Texte.n(TxN.FOLGEN_ANZAHL, folgen))
+        else -> listOf(umfang)
+    }.filter { it.isNotEmpty() }.joinToString(" · ")
 
     /** Der Stand, wenn er für alle gleich ist — sonst null. */
     val stand: String? get() = wuensche.map { it.state }.distinct().singleOrNull()

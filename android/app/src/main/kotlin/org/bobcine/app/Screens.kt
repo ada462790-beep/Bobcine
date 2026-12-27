@@ -436,12 +436,6 @@ fun DetailScreen(
                             }
                         }
                     }
-                    // In eine Liste kommen nur Filme und Serien — so will es
-                    // der Server, und so ist es auch gemeint.
-                    if (item.kind == "movie" || item.kind == "series") {
-                        AktionsKnopf(Icons.Filled.PlaylistAdd, tx(R.string.zur_liste_kurz),
-                                     beschreibung = tx(R.string.zur_liste), modifier = zelle) { zurListe = true }
-                    }
                     // Bei einer Serie heisst das: alle Folgen (der Server
                     // markiert sie); die Staffel geht weiter unten einzeln.
                     AktionsKnopf(if (item.finished) Icons.Filled.CheckCircle else Icons.Outlined.CheckCircleOutlined,
@@ -456,6 +450,12 @@ fun DetailScreen(
                         model.send(onDone = { reload++ }) {
                             if (item.finished) it.clearFinished(item.id) else it.markFinished(item.id)
                         }
+                    }
+                    // In eine Liste kommen nur Filme und Serien — so will es
+                    // der Server, und so ist es auch gemeint.
+                    if (item.kind == "movie" || item.kind == "series") {
+                        AktionsKnopf(Icons.Filled.PlaylistAdd, tx(R.string.zur_liste_kurz),
+                                     beschreibung = tx(R.string.zur_liste), modifier = zelle) { zurListe = true }
                     }
                     // Herunterladen für unterwegs — nur Filme und Folgen.
                     if (d.playable != null && (item.kind == "movie" || item.kind == "episode")) {

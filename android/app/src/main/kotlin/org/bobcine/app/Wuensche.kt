@@ -361,8 +361,8 @@ internal fun WunschGruppenZeile(model: BobcineViewModel, g: WunschGruppe, mitNam
         WunschPoster(model, g, 48.dp)
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
-            Text(g.titelZeile, fontSize = 16.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            wunschUmfang(g).takeIf { it.isNotEmpty() }?.let {
+            Text(g.titel, fontSize = 16.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            wunschZeile(g).takeIf { it.isNotEmpty() }?.let {
                 Text(it, color = Bobcine.label2, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
             if (mitNamen && g.namen.isNotEmpty()) {
@@ -376,11 +376,9 @@ internal fun WunschGruppenZeile(model: BobcineViewModel, g: WunschGruppe, mitNam
     }
 }
 
-/** „S1: 4–24 · 21 Folgen", „S2", „Film" */
-internal fun wunschUmfang(g: WunschGruppe): String = listOf(
-    g.umfang.ifEmpty { if (g.art == null) "" else tx(if (g.istSerie) R.string.wv_serie else R.string.wv_film) },
-    if (g.folgen > 1) Texte.n(TxN.FOLGEN_ANZAHL, g.folgen) else "",
-).filter { it.isNotEmpty() }.joinToString(" · ")
+/** „S1: 4–24 · 21 Folgen", „S2", „2021 · Film" */
+internal fun wunschZeile(g: WunschGruppe): String =
+    g.zeile(if (g.art == null) "" else tx(if (g.istSerie) R.string.wv_serie else R.string.wv_film))
 
 @Composable
 internal fun WunschPoster(model: BobcineViewModel, g: WunschGruppe, breite: androidx.compose.ui.unit.Dp) {
@@ -420,10 +418,10 @@ internal fun WunschBlatt(model: BobcineViewModel, g: WunschGruppe, laeuft: Boole
                     WunschPoster(model, g, 72.dp)
                     Spacer(Modifier.width(16.dp))
                     Column(Modifier.weight(1f)) {
-                        Text(g.titelZeile, fontSize = 20.sp, fontWeight = FontWeight.Bold, lineHeight = 26.sp,
+                        Text(g.titel, fontSize = 20.sp, fontWeight = FontWeight.Bold, lineHeight = 26.sp,
                              modifier = Modifier.semantics { heading() })
                         g.originaltitel?.takeIf { it != g.titel }?.let { Text(it, color = Bobcine.label2, fontSize = 13.sp) }
-                        wunschUmfang(g).takeIf { it.isNotEmpty() }?.let { Text(it, color = Bobcine.label2, fontSize = 14.sp) }
+                        wunschZeile(g).takeIf { it.isNotEmpty() }?.let { Text(it, color = Bobcine.label2, fontSize = 14.sp) }
                         Text(g.standText, color = Bobcine.label2, fontSize = 14.sp)
                     }
                 }

@@ -891,7 +891,7 @@ def wunsch_pruefen():
     k = warte(r"✓ (Gewünscht|Requested)", 15)
     foto("wunsch-gewuenscht", "", bool(k))
     waehle(r"^(Leeren|Clear)$"); tastatur_zu(); time.sleep(1)
-    k = finde(r"^Dune: Part Two \(2024\)$")
+    k = finde(r"^Dune: Part Two$")
     foto("wunsch-in-meinen", "" if k else "der neue Wunsch steht nicht unter „Meine Wünsche“", bool(k))
     if k:
         tippen_bei(*k.mitte); time.sleep(2)
@@ -901,7 +901,7 @@ def wunsch_pruefen():
         k = [x for x in aufbau() if re.fullmatch(r"Löschen|Delete", x.text.strip())]
         if k:
             tippen_bei(*k[-1].mitte); time.sleep(3)
-        weg = finde(r"^Dune: Part Two \(2024\)$") is None
+        weg = finde(r"^Dune: Part Two$") is None
         pruefe("wunsch-geloescht", weg, "der Wunsch ist weg")
     if waehle(r"^Hafenwache"):
         seite("wunsch-eigene-serie", r"Alle 4 Wünsche löschen|Delete All 4")

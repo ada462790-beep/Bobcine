@@ -228,7 +228,7 @@ internal fun TvProfil(
                 sprachwahl = Spuren.PREF_UNTERTITEL
             }
         }
-        item { TvEinstellung(tx(R.string.qualitaet_unterwegs), wert = ich.limits.remoteQuality) }
+        item { TvEinstellung(tx(R.string.qualitaet_unterwegs), wert = ich.limits.remoteQuality.replaceFirstChar { it.uppercase() }) }
 
         item { TvGruppe(tx(R.string.untertitel)) }
         item {
