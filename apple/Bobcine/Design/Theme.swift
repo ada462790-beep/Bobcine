@@ -546,6 +546,8 @@ extension View {
         #if os(macOS)
         lineLimit(nil).fixedSize(horizontal: false, vertical: true)
             .font(.zeile(.caption)).foregroundStyle(Theme.label2)
+            // Vor macOS 26 stünde sie rechts.
+            .frame(maxWidth: .infinity, alignment: .leading)
         #else
         self
         #endif

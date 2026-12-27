@@ -1050,7 +1050,7 @@ final class BobcineRundgang: Rundgang {
         guard erwarte("verwaltung-update-da", "^(Jetzt aktualisieren|Update Now)$", 30),
               let los = warte("^(Jetzt aktualisieren|Update Now)$", 3) else { return }
         druecken(los)
-        erwarte("verwaltung-update-frage", "^(Bobcine wird aktualisiert|Bobcine is being updated).*")
+        erwarte("verwaltung-update-frage", "^(Bobcine wird aktualisiert|Bobcine will update).*")
         let gleiche = app.buttons.matching(NSPredicate(format: "label == %@", los.label))
         // Zwei Knöpfe heissen so; der in der Liste liegt jetzt dahinter.
         guard let ja = gleiche.allElementsBoundByIndex.first(where: { $0.isHittable }) else {
@@ -1060,7 +1060,7 @@ final class BobcineRundgang: Rundgang {
         ja.tap()
         Thread.sleep(forTimeInterval: 1)
         foto("verwaltung-update-laeuft")
-        erwarte("verwaltung-update-gescheitert", "^(Wird aktualisiert|Updating)$", da: false, 60)
+        erwarte("verwaltung-update-gescheitert", "^(Das Update läuft|Updating)\\..*", da: false, 60)
     }
 
     /// Downloads ohne Server, in zwei Aufrufen (simulator.yml): „laden" holt

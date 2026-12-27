@@ -306,7 +306,7 @@ private struct HandyUpdateAbschnitt: View {
             // Der Server schickt hier seinen rohen Fehlertext (Netzwerk,
             // GitHub): Der steht im Protokoll; hier genügt, was los ist.
             if let text = u.fehler, !text.isEmpty {
-                Text("Die Suche nach Updates hat zuletzt nicht geklappt. Hat der Server Internet?")
+                Text("Die Suche nach Updates hat nicht geklappt. Versuch es später noch einmal.")
                     .font(.footnote).foregroundStyle(Theme.warn)
             }
             Button { Task { await nachsehen() } } label: {
@@ -347,13 +347,12 @@ private struct HandyUpdateAbschnitt: View {
         HStack(alignment: .top, spacing: 14) {
             ProgressView()
             VStack(alignment: .leading, spacing: 4) {
-                Text("Wird aktualisiert")
+                // Dieselben Sätze wie auf Android.
                 if dauertLange {
-                    Text("Das dauert länger als üblich. Sieh am Computer nach, ob der Server noch läuft.")
-                        .font(.footnote).foregroundStyle(Theme.warn)
+                    Text("Der Server meldet sich nicht mit der neuen Fassung. Schau am Computer nach, ob er läuft.")
+                        .foregroundStyle(Theme.warn)
                 } else {
-                    Text("Der Server startet neu. Diese Seite meldet sich, sobald er wieder da ist.")
-                        .font(.footnote).foregroundStyle(Theme.label2)
+                    Text("Das Update läuft. Der Server startet dabei neu und ist kurz nicht erreichbar.")
                 }
             }
         }
@@ -425,7 +424,7 @@ private struct HandyUpdateAbschnitt: View {
             if Task.isCancelled { return }
             if let v = (try? await session.client.hello())?.version, !v.isEmpty {
                 if v != von {
-                    erfolg = String(localized: "Bobcine läuft wieder — jetzt mit \(v)", bundle: .bobcine, locale: .bobcine)
+                    erfolg = String(localized: "Bobcine \(v) läuft.", bundle: .bobcine, locale: .bobcine)
                     wartetSeit = nil
                     await laden()
                     return

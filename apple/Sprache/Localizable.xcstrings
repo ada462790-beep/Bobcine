@@ -2906,34 +2906,6 @@
         }
       }
     },
-    "Annehmen" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Annehmen"
-          }
-        },
-        "de-AT" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Annehmen"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Accept"
-          }
-        },
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Accept"
-          }
-        }
-      }
-    },
     "Ansehen" : {
       "localizations" : {
         "de" : {
@@ -3070,34 +3042,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Download a film or episode from its page to watch on the go."
-          }
-        }
-      }
-    },
-    "Auf der Titelseite eines Films oder neben einer Folge tippst du auf „Download“. Danach läuft der Titel auch ohne Netz." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Auf der Titelseite eines Films oder neben einer Folge tippst du auf „Download“. Danach läuft der Titel auch ohne Netz."
-          }
-        },
-        "de-AT" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Auf der Titelseite eines Films oder neben einer Folge tippst du auf „Download“. Danach läuft der Titel auch ohne Netz."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tap “Download” on a movie’s page or next to an episode. After that, it plays even without a connection."
-          }
-        },
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tap “Download” on a film’s page or next to an episode. After that, it plays even without a connection."
           }
         }
       }
@@ -3748,34 +3692,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Join"
-          }
-        }
-      }
-    },
-    "Belegt" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Belegt"
-          }
-        },
-        "de-AT" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Belegt"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Used"
-          }
-        },
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Used"
           }
         }
       }
@@ -4592,34 +4508,6 @@
         }
       }
     },
-    "Das Update hat nicht geklappt. Bobcine läuft weiter wie bisher. Was genau schiefging, steht am Computer in der Verwaltung." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Das Update hat nicht geklappt. Bobcine läuft weiter wie bisher. Was genau schiefging, steht am Computer in der Verwaltung."
-          }
-        },
-        "de-AT" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Das Update hat nicht geklappt. Bobcine läuft weiter wie bisher. Was genau schiefging, steht am Computer in der Verwaltung."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The update didn’t work. Bobcine keeps running as before. See Admin on a computer for what went wrong."
-          }
-        },
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The update didn’t work. Bobcine keeps running as before. See Admin on a computer for what went wrong."
-          }
-        }
-      }
-    },
     "Das war die letzte Folge." : {
       "localizations" : {
         "de" : {
@@ -5292,34 +5180,6 @@
         }
       }
     },
-    "Die Suche nach Updates hat zuletzt nicht geklappt. Hat der Server Internet?" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Die Suche nach Updates hat zuletzt nicht geklappt. Hat der Server Internet?"
-          }
-        },
-        "de-AT" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Die Suche nach Updates hat zuletzt nicht geklappt. Hat der Server Internet?"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The last check for updates didn’t work. Is the server connected to the internet?"
-          }
-        },
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The last check for updates didn’t work. Is the server connected to the internet?"
-          }
-        }
-      }
-    },
     "Die Titel bleiben in der Mediathek. Nur die Liste verschwindet — auch für alle, die sie sehen." : {
       "localizations" : {
         "de" : {
@@ -5792,34 +5652,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "FFmpeg took too long."
-          }
-        }
-      }
-    },
-    "Für diesen Server gibt es die neue Fassung noch nicht. Bobcine läuft weiter wie bisher." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Für diesen Server gibt es die neue Fassung noch nicht. Bobcine läuft weiter wie bisher."
-          }
-        },
-        "de-AT" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Für diesen Server gibt es die neue Fassung noch nicht. Bobcine läuft weiter wie bisher."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The new version isn’t available for this server yet. Bobcine keeps running as before."
-          }
-        },
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The new version isn’t available for this server yet. Bobcine keeps running as before."
           }
         }
       }
@@ -8070,34 +7902,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Autoplay Next Episode"
-          }
-        }
-      }
-    },
-    "Frei auf diesem Gerät" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Frei auf diesem Gerät"
-          }
-        },
-        "de-AT" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Frei auf diesem Gerät"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Free on This Device"
-          }
-        },
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Free on This Device"
           }
         }
       }
@@ -10394,34 +10198,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Comes from BOBCINE_GITHUB_TOKEN (docker-compose.yml). A token entered here takes precedence — so an expired one can be replaced without touching the container."
-          }
-        }
-      }
-    },
-    "Kommt noch dazu" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Kommt noch dazu"
-          }
-        },
-        "de-AT" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Kommt noch dazu"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Coming Soon"
-          }
-        },
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Coming Soon"
           }
         }
       }
@@ -27233,34 +27009,6 @@
         }
       }
     },
-    "Bobcine läuft wieder — jetzt mit %@" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bobcine läuft wieder — jetzt mit %@"
-          }
-        },
-        "de-AT" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bobcine läuft wieder — jetzt mit %@"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bobcine is back — now running %@"
-          }
-        },
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bobcine is back — now running %@"
-          }
-        }
-      }
-    },
     "In Warteschlange" : {
       "localizations" : {
         "de" : {
@@ -35601,34 +35349,6 @@
         }
       }
     },
-    "Staffel herunterladen?" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Staffel herunterladen?"
-          }
-        },
-        "de-AT" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Staffel herunterladen?"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Download season?"
-          }
-        },
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Download season?"
-          }
-        }
-      }
-    },
     "%@ abbrechen" : {
       "localizations" : {
         "de" : {
@@ -35797,34 +35517,6 @@
         }
       }
     },
-    "Alles Weitere am Computer: Konten, Rechte, Bibliotheken und Sicherungen findest du im Browser oder in der Mac-App." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Alles Weitere am Computer: Konten, Rechte, Bibliotheken und Sicherungen findest du im Browser oder in der Mac-App."
-          }
-        },
-        "de-AT" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Alles Weitere am Computer: Konten, Rechte, Bibliotheken und Sicherungen findest du im Browser oder in der Mac-App."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Everything else is on the computer: find accounts, permissions, libraries and backups in the browser or the Mac app."
-          }
-        },
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Everything else is on the computer: find accounts, permissions, libraries and backups in the browser or the Mac app."
-          }
-        }
-      }
-    },
     "erreichbar" : {
       "localizations" : {
         "de" : {
@@ -35937,34 +35629,6 @@
         }
       }
     },
-    "Wer was schaut, zeigt Bobcine auch hier nicht." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Wer was schaut, zeigt Bobcine auch hier nicht."
-          }
-        },
-        "de-AT" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Wer was schaut, zeigt Bobcine auch hier nicht."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bobcine does not show who is watching what, here either."
-          }
-        },
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bobcine does not show who is watching what, here either."
-          }
-        }
-      }
-    },
     "Letzte Prüfung" : {
       "localizations" : {
         "de" : {
@@ -36073,34 +35737,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Scan library"
-          }
-        }
-      }
-    },
-    "Sieht nach, ob Filme oder Folgen dazugekommen oder weg sind." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sieht nach, ob Filme oder Folgen dazugekommen oder weg sind."
-          }
-        },
-        "de-AT" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sieht nach, ob Filme oder Folgen dazugekommen oder weg sind."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Checks whether movies or episodes have been added or removed."
-          }
-        },
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Checks whether films or episodes have been added or removed."
           }
         }
       }
@@ -36329,90 +35965,6 @@
         }
       }
     },
-    "Aktualisieren" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aktualisieren"
-          }
-        },
-        "de-AT" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aktualisieren"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Update"
-          }
-        },
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Update"
-          }
-        }
-      }
-    },
-    "Jetzt aktualisieren?" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Jetzt aktualisieren?"
-          }
-        },
-        "de-AT" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Jetzt aktualisieren?"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Update now?"
-          }
-        },
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Update now?"
-          }
-        }
-      }
-    },
-    "Der Server startet dabei neu und ist kurz nicht erreichbar." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Der Server startet dabei neu und ist kurz nicht erreichbar."
-          }
-        },
-        "de-AT" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Der Server startet dabei neu und ist kurz nicht erreichbar."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The server restarts and is briefly unavailable."
-          }
-        },
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The server restarts and is briefly unavailable."
-          }
-        }
-      }
-    },
     "Trotzdem aktualisieren" : {
       "localizations" : {
         "de" : {
@@ -36497,34 +36049,6 @@
         }
       }
     },
-    "Zuletzt nachgesehen" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Zuletzt nachgesehen"
-          }
-        },
-        "de-AT" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Zuletzt nachgesehen"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Last checked"
-          }
-        },
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Last checked"
-          }
-        }
-      }
-    },
     "Nach Updates suchen" : {
       "localizations" : {
         "de" : {
@@ -36549,90 +36073,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Check for updates"
-          }
-        }
-      }
-    },
-    "Wird aktualisiert" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Wird aktualisiert"
-          }
-        },
-        "de-AT" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Wird aktualisiert"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Updating"
-          }
-        },
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Updating"
-          }
-        }
-      }
-    },
-    "Das dauert länger als üblich. Sieh am Computer nach, ob der Server noch läuft." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Das dauert länger als üblich. Sieh am Computer nach, ob der Server noch läuft."
-          }
-        },
-        "de-AT" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Das dauert länger als üblich. Sieh am Computer nach, ob der Server noch läuft."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "This is taking longer than usual. Check on the computer whether the server is still running."
-          }
-        },
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "This is taking longer than usual. Check on the computer whether the server is still running."
-          }
-        }
-      }
-    },
-    "Der Server startet neu. Diese Seite meldet sich, sobald er wieder da ist." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Der Server startet neu. Diese Seite meldet sich, sobald er wieder da ist."
-          }
-        },
-        "de-AT" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Der Server startet neu. Diese Seite meldet sich, sobald er wieder da ist."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The server is restarting. This page lets you know as soon as it is back."
-          }
-        },
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The server is restarting. This page lets you know as soon as it is back."
           }
         }
       }
@@ -37309,34 +36749,6 @@
         }
       }
     },
-    "Alle %lld entfernen" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Alle %lld entfernen"
-          }
-        },
-        "de-AT" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Alle %lld entfernen"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Remove all %lld"
-          }
-        },
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Remove all %lld"
-          }
-        }
-      }
-    },
     "Der Wunsch der anderen bleibt." : {
       "localizations" : {
         "de" : {
@@ -37361,34 +36773,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "The other people’s request stays."
-          }
-        }
-      }
-    },
-    "Danach sieht ihn der Besitzer nicht mehr." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Danach sieht ihn der Besitzer nicht mehr."
-          }
-        },
-        "de-AT" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Danach sieht ihn der Besitzer nicht mehr."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The owner will no longer see it."
-          }
-        },
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The owner will no longer see it."
           }
         }
       }
@@ -37449,34 +36833,6 @@
         }
       }
     },
-    "%lld Wünsche entfernen?" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld Wünsche entfernen?"
-          }
-        },
-        "de-AT" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld Wünsche entfernen?"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Remove %lld requests?"
-          }
-        },
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Remove %lld requests?"
-          }
-        }
-      }
-    },
     "Zuletzt gesehen" : {
       "localizations" : {
         "de" : {
@@ -37501,100 +36857,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Recently Watched"
-          }
-        }
-      }
-    },
-    "%lld Folgen, %@" : {
-      "localizations" : {
-        "de" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld Folge, %@"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld Folgen, %@"
-                }
-              }
-            }
-          }
-        },
-        "de-AT" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld Folge, %@"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld Folgen, %@"
-                }
-              }
-            }
-          }
-        },
-        "de-CH" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld Folge, %@"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld Folgen, %@"
-                }
-              }
-            }
-          }
-        },
-        "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld episode, %@"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld episodes, %@"
-                }
-              }
-            }
-          }
-        },
-        "en-GB" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld episode, %@"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld episodes, %@"
-                }
-              }
-            }
           }
         }
       }
@@ -37651,34 +36913,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Try again"
-          }
-        }
-      }
-    },
-    "Server und Updates" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Server und Updates"
-          }
-        },
-        "de-AT" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Server und Updates"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Server and updates"
-          }
-        },
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Server and updates"
           }
         }
       }
@@ -38196,13 +37430,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bobcine is being updated and will be briefly unavailable."
+            "value" : "Bobcine will update and be unreachable for a moment."
           }
         },
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bobcine is being updated and will be briefly unavailable."
+            "value" : "Bobcine will update and be unreachable for a moment."
           }
         }
       }
@@ -38471,6 +37705,118 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Unmute"
+          }
+        }
+      }
+    },
+    "Der Server meldet sich nicht mit der neuen Fassung. Schau am Computer nach, ob er läuft." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Server meldet sich nicht mit der neuen Fassung. Schau am Computer nach, ob er läuft."
+          }
+        },
+        "de-AT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Server meldet sich nicht mit der neuen Fassung. Schau am Computer nach, ob er läuft."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The server hasn’t come back with the new version. Check on the computer whether it’s running."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The server hasn’t come back with the new version. Check on the computer whether it’s running."
+          }
+        }
+      }
+    },
+    "Das Update läuft. Der Server startet dabei neu und ist kurz nicht erreichbar." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Update läuft. Der Server startet dabei neu und ist kurz nicht erreichbar."
+          }
+        },
+        "de-AT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Update läuft. Der Server startet dabei neu und ist kurz nicht erreichbar."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Updating. The server restarts and will be unreachable for a moment."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Updating. The server restarts and will be unreachable for a moment."
+          }
+        }
+      }
+    },
+    "Bobcine %@ läuft." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bobcine %@ läuft."
+          }
+        },
+        "de-AT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bobcine %@ läuft."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bobcine %@ is running."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bobcine %@ is running."
+          }
+        }
+      }
+    },
+    "Die Suche nach Updates hat nicht geklappt. Versuch es später noch einmal." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Suche nach Updates hat nicht geklappt. Versuch es später noch einmal."
+          }
+        },
+        "de-AT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Suche nach Updates hat nicht geklappt. Versuch es später noch einmal."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Checking for updates didn’t work. Try again later."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Checking for updates didn’t work. Try again later."
           }
         }
       }
