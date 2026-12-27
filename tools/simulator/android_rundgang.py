@@ -583,7 +583,8 @@ def staffel_2_offen(knoten: list[Knoten]) -> bool:
 def folge_von_startseite():
     """Eine Folge aus Staffel 2 in „Weiterschauen" (einrichten.py): die
     Serie soll mit Staffel 2 aufgehen und die Folge zeigen — nicht Staffel 1."""
-    muster = FOLGE_S2 + r"|S2 · F1|S2 · E1"
+    # Am Telefon spielt ein Tipp auf die Karte weiter; zur Serie geht es über ⓘ.
+    muster = FOLGE_S2 + r"|S2 · F1|S2 · E1" if TV else r"^(Infos zu|More info about) Breaking Bad$"
     if not waehle(muster):
         foto("folge-startseite", "Breaking Bad S2 F1 nicht auf der Startseite", False)
         return
@@ -696,9 +697,9 @@ def erste_reihe_ganz(k: list[Knoten]) -> bool:
     if not kopf or not leiste:
         return False
     d = dichte()
-    # Die Titelzeile: die obersten Texte unterhalb der Bilder (126 dp hoch, auf kleinem Telefon 102).
+    # Die Titelzeile: die obersten Texte unterhalb der Bilder (99 dp hoch, auf kleinem Telefon 81).
     unter = sorted((x for x in k if x.text and x.paket == PAKET and x.flaeche > 0
-                    and x.y1 > kopf.y2 + int(90 * d)), key=lambda x: x.y1)
+                    and x.y1 > kopf.y2 + int(75 * d)), key=lambda x: x.y1)
     if not unter:
         return False
     zeile = [x for x in unter if abs(x.y1 - unter[0].y1) < 8]
@@ -718,7 +719,7 @@ def startseite_pruefen():
     foto("startseite-quer-gescrollt")
     drehen(False)
     wischen("runter"); wischen("runter")
-    if oeffne("kopf-downloads-leer", r"^Downloads$", r"Noch nichts heruntergeladen|Nothing downloaded", bereich="oben"):
+    if oeffne("kopf-downloads-leer", r"^Downloads$", r"Noch nichts geladen|No Downloads Yet", bereich="oben"):
         zurueck()
     if oeffne("kopf-neuigkeiten", r"^(Neuigkeiten|News|What.s New)", r"neue Filme|new movies|Neue Folgen", bereich="oben"):
         zurueck()
@@ -790,13 +791,13 @@ def download_pruefen():
                f"{je_folge} Folgen mit Download-Symbol, dazu „Staffel herunterladen“")
         waehle(r"Staffel herunterladen|Download Season"); time.sleep(3)
         systemfrage_erlauben()
-        if warte(r"Folgen? herunterladen|Download \d+ Episode", 10):
+        if warte(r"^(Frei auf diesem Gerät|Free on this device)", 10):
             foto("staffel-dialog")
             waehle(r"^Original$")
             waehle(r"^(Herunterladen|Download)$")
         time.sleep(1.5)
         foto("staffel-laedt")
-        k = warte(r"Staffel auf dem Gerät|Season on This Device", 60)
+        k = warte(r"^(Staffel geladen|Season Downloaded)$", 60)
         foto("staffel-geladen", "", bool(k))
         zurueck()
 
@@ -804,11 +805,14 @@ def download_pruefen():
     sh("input swipe 500 500 500 1500 200"); time.sleep(2)
     if not oeffne("downloads-liste", r"^Downloads$", r"\d+ Titel · .*(MB|GB)|\d+ titles? · "):
         return
-    pruefe("downloads-inhalt", bool(finde(r"^Inception$")) and bool(finde(r"^Breaking Bad$")), "Film und Folgen in der Liste")
+    pruefe("downloads-inhalt", bool(finde(r"^Inception$")) and bool(finde(r"^Breaking Bad · 2 (Folgen|episodes)$")) and bool(finde(r"^S2 [FE]1 · ")),
+           "der Film für sich, die Folgen unter ihrer Serie")
     # Ohne Netz: erst aus der laufenden App, dann nach einem Kaltstart.
     sh("svc wifi disable"); sh("svc data disable"); time.sleep(4)
     waehle(r"^Inception$"); time.sleep(6)
     pruefe("offline-wiedergabe", finde(r"^Downloads$") is None and im_vordergrund(), "spielt ohne Netz")
+    taste("KEYCODE_MEDIA_PAUSE", pause=2)
+    foto("offline-wiedergabe-angehalten", "Steuerung mit Zeiten")
     zurueck(); time.sleep(1)
     drehen(False)
     sh(f"am force-stop {PAKET}")
@@ -842,18 +846,24 @@ def ich_pruefen():
     drehen(True); foto("ich-quer"); drehen(False)
     wischen("hoch")
     foto("ich-unten")
+    suche_nach_unten(r"^Server$", 5)
+    foto("ich-ganz-unten")
     suche_nach_oben(r"^(Merkliste|Watchlist)$")
     if oeffne("ich-merkliste-alle", r"^(Merkliste|Watchlist)$", r"Nur du siehst diese Liste|Only you"):
+        waehle(r"^(Gesehen|Watched)$"); time.sleep(2)
+        seite("ich-merkliste-gesehen", r"^Batman Begins$")
         zurueck()
     for name, ziel, titel in (
             ("ich-filmreihen", r"^(Filmreihen|Franchises)$", r"von Bobcine|Filmreihen durchsuchen|Reihe|franchise"),
             ("ich-listen", r"^(Listen|Playlists)$", r"Neue Liste|New Playlist"),
-            ("ich-einstellungen", r"^(Einstellungen|Settings)$", r"^(PROFILBILD|PROFILE PICTURE|PROFIL SCHÜTZEN)")):
+            ("ich-einstellungen", r"^(Einstellungen|Settings)$", EINSTELLUNGEN_DA)):
         if oeffne(name, ziel, titel):
             if name == "ich-einstellungen":
+                wischen("hoch")
+                foto("einstellungen-mitte")
                 if suche_nach_unten(r"^(Konto löschen|Delete Account)$", 8):
                     foto("einstellungen-konto")
-                if suche_nach_unten(r"^(ÜBER BOBCINE|ABOUT BOBCINE)$", 8):
+                if suche_nach_unten(r"^(Über Bobcine|About Bobcine)$", 8):
                     wischen("hoch")
                     foto("einstellungen-ueber")
                     if oeffne("einstellungen-drittsoftware", r"Drittsoftware|Third-party", r"Apache|MIT|BSD|Lizenz|Licen"):
@@ -895,7 +905,7 @@ def wunsch_pruefen():
     foto("wunsch-in-meinen", "" if k else "der neue Wunsch steht nicht unter „Meine Wünsche“", bool(k))
     if k:
         tippen_bei(*k.mitte); time.sleep(2)
-        seite("wunsch-blatt", r"Der ganze Titel|The whole title")
+        seite("wunsch-blatt", r"^(Ganzer Titel|Whole title)$")
         waehle(r"^(Wunsch „Dune|Delete request “Dune)"); time.sleep(1.5)
         seite("wunsch-loeschen-frage", r"Wunsch löschen\?|Delete request\?|Delete this")
         k = [x for x in aufbau() if re.fullmatch(r"Löschen|Delete", x.text.strip())]
@@ -952,8 +962,12 @@ def verwaltung_pruefen():
         if k:
             tippen_bei(*k.mitte); time.sleep(1.5)
             seite("verwaltung-update-frage", r"^(Jetzt aktualisieren\?|Update now\?)$")
-            waehle(r"^(Aktualisieren|Update)$"); time.sleep(1.5)
-            foto("verwaltung-update-laeuft")
+            # Die Attrappe lässt das Update nach wenigen Sekunden scheitern:
+            # gleich nach dem Tippen fotografieren, solange es läuft.
+            k = finde(r"^(Jetzt aktualisieren|Update Now)$")
+            if k:
+                tippen_bei(*k.mitte); time.sleep(0.6)
+            foto("verwaltung-update-laeuft", sofort=True)
             time.sleep(8)
             k = aufbau()
             pruefe("verwaltung-update-gescheitert",
@@ -961,6 +975,7 @@ def verwaltung_pruefen():
                    "in Worten, die jeder versteht — der rohe Satz des Servers steht nur im Protokoll")
     wischen("hoch")
     foto("verwaltung-unten")
+    suche_nach_unten(r"^(Protokoll|Log)$", 3)
     if oeffne("verwaltung-protokoll", r"^(Protokoll|Log)$", r"Wer was schaut|Who watches what"):
         waehle(r"^(Warnungen|Warnings)$"); time.sleep(2)
         foto("verwaltung-protokoll-warnungen")
@@ -977,6 +992,10 @@ def verwaltung_pruefen():
         ok = len([x for x in aufbau() if re.fullmatch(r"in Arbeit|in progress", x.text.strip(), re.I)]) > 3
         pruefe("verwaltung-wunsch-in-arbeit", ok, "alle Folgen stehen auf „in Arbeit“")
         zurueck()
+        waehle(r"^(In Arbeit|In Progress)$"); time.sleep(1.5)
+        pruefe("verwaltung-wuensche-in-arbeit", bool(finde(r"^Küstenlinie")), "Küstenlinie steht jetzt unter „In Arbeit“")
+        waehle(r"^(Erledigt|Done)$"); time.sleep(1.5)
+        foto("verwaltung-wuensche-erledigt")
         zurueck()
     zurueck()
 
@@ -1053,7 +1072,7 @@ def groessen():
 
 
 EINSTELLUNGEN = r"^(Einstellungen|Settings)$"
-EINSTELLUNGEN_DA = r"^(PROFILBILD|PROFILE PICTURE|PROFIL SCHÜTZEN|PROTECT PROFILE)"
+EINSTELLUNGEN_DA = r"^(Wiedergabe|Playback)$"
 
 
 def bremse(an: bool):
@@ -1294,12 +1313,34 @@ def tablet_start():
     wischen("hoch")
     beide("startseite-gescrollt")
     wischen("runter"); wischen("runter")
-    if oeffne("kopf-downloads-leer-hoch", r"^Downloads$", r"Noch nichts heruntergeladen|Nothing downloaded", bereich="oben"):
+    if oeffne("kopf-downloads-leer-hoch", r"^Downloads$", r"Noch nichts geladen|No Downloads Yet", bereich="oben"):
         quer_foto("kopf-downloads-leer-quer")
         zurueck()
     if oeffne("neuigkeiten-hoch", r"^(Neuigkeiten|News|What.s New)", r"neue Filme|new movies|Neue Folgen", bereich="oben"):
         quer_foto("neuigkeiten-quer")
         zurueck()
+
+
+def tablet_leiste():
+    """Quer steht links die Seitenleiste mit allem — auch neben einer Titelseite."""
+    drehen(True)
+    for name, ziel, da in (("merkliste", r"^(Merkliste|Watchlist)$", r"Nur du siehst|Only you"),
+                           ("favoriten", r"^(Favoriten|Favorites)$", r"Nur du siehst|Only you"),
+                           ("filmreihen", r"^(Filmreihen|Franchises)$", r"stellt sie|puts them|durchsuchen"),
+                           ("wuensche", r"^(Wünsche|Requests)$", r"^(Meine Wünsche|My Requests)"),
+                           ("profil", "^" + re.escape(NAME) + "$", r"^(Profil wechseln|Switch Profile)$")):
+        if waehle(ziel, bereich="links"):
+            seite(f"leiste-{name}", da)
+        else:
+            foto(f"leiste-{name}", f"nicht gefunden: {ziel}", False)
+    if waehle(FILME, bereich="links"):
+        time.sleep(2)
+        if waehle(r"^Inception$"):
+            time.sleep(3)
+            pruefe("leiste-titelseite", bool(finde(START, bereich="links")), "die Leiste bleibt neben der Titelseite stehen")
+            zurueck()
+    waehle(START, bereich="links")
+    drehen(False)
 
 
 def tablet_mediathek():
@@ -1351,6 +1392,7 @@ def tablet_suche():
         taste("KEYCODE_ENTER", pause=2)
         tastatur_zu()
         beide("suche-dark")
+        pruefe("suche-dark-nach-drehen", bool(finde(r"Treffer|results")), "die Suche übersteht das Drehen")
         waehle(r"^(Leeren|Clear)$")
         tastatur_zu()
         beide("suche-verlauf")
@@ -1382,7 +1424,7 @@ def tablet_ich():
             beide("wunsch-blatt")
             zurueck()
         zurueck()
-    for name, ziel, da in (("downloads", r"^Downloads$", r"\d+ Titel · .*(MB|GB)|\d+ titles? · |Noch nichts heruntergeladen"),
+    for name, ziel, da in (("downloads", r"^Downloads$", r"\d+ Titel · .*(MB|GB)|\d+ titles? · |Noch nichts geladen"),
                            ("merkliste-alle", r"^(Merkliste|Watchlist)$", r"Nur du siehst diese Liste|Only you"),
                            ("ich-filmreihen", r"^(Filmreihen|Franchises)$", r"von Bobcine|Filmreihen durchsuchen|Reihe|franchise"),
                            ("ich-listen", r"^(Listen|Playlists)$", r"Neue Liste|New Playlist"),
@@ -1401,7 +1443,7 @@ def tablet_ich():
 
 def tablet_wiedergabe():
     reiter(START)
-    if waehle(r"^Interstellar$"):
+    if waehle(r"^(Infos zu|More info about) Interstellar$"):
         time.sleep(2)
         if waehle(r"(Weiterschauen|Fortsetzen|Weiter bei|Ansehen|Abspielen|Play|Resume|Continue)"):
             time.sleep(8)
@@ -1443,6 +1485,7 @@ def rundgang_tablet():
     sh("settings put system accelerometer_rotation 0")
     sh("settings put system user_rotation 0")
     teil("start", tablet_start)
+    teil("leiste", tablet_leiste)
     teil("mediathek", tablet_mediathek)
     teil("suche", tablet_suche)
     teil("ich", tablet_ich)
@@ -1508,6 +1551,8 @@ def mediathek_handy():
     schritt("filmreihe-dark-knight", r"Dark Knight Collection|Dark Knight")
     zurueck()
     schritt("alle-filme", r"^(Alle Filme|All movies|All Movies)$", bereich="oben")
+    schritt("filme-sortieren", r"^(Sortieren|Sort): ", warten_danach=1)
+    zurueck()
     if schritt("film-inception", r"^Inception$"):
         wischen("hoch")
         foto("film-inception-unten")
@@ -1530,7 +1575,7 @@ def mediathek_handy():
 
     # Die Serverliste mit beiden Adressen (zu Hause und unterwegs).
     reiter(ICH)
-    if suche_nach_unten(r"^(Server wechseln|Switch Server)$", 8) and waehle(r"^(Server wechseln|Switch Server)$"):
+    if suche_nach_unten(r"^Server$", 8) and waehle(r"^Server$"):
         time.sleep(3)
         # einrichten.py trägt eine Adresse von aussen ein: zwei Zeilen.
         zwei = bool(finde(r"Unterwegs|Away")) and bool(finde(r"Zu Hause|At home"))
@@ -1568,7 +1613,7 @@ def player_felder(flaeche: Knoten):
 def wiedergabe_handy():
     # Wiedergabe: Interstellar aus „Weiterschauen".
     reiter(START)
-    if waehle(r"^Interstellar$"):
+    if waehle(r"^(Infos zu|More info about) Interstellar$"):
         time.sleep(2)
         foto("film-interstellar")
         if waehle(r"(Weiterschauen|Fortsetzen|Weiter bei|Ansehen|Abspielen|Play|Resume|Continue)"):
@@ -1589,6 +1634,14 @@ def wiedergabe_handy():
             player_verlassen()
             time.sleep(2)
             foto("nach-wiedergabe")
+    # Der Tipp auf die Karte selbst spielt gleich weiter.
+    drehen(False); zurueck()
+    reiter(START); time.sleep(1)
+    if waehle(r"^Interstellar$"):
+        time.sleep(7)
+        k = aufbau()
+        pruefe("karte-spielt", finde(START, k) is None and finde(r"^Von vorn$", k) is None and im_vordergrund(), "ein Tipp auf die Karte in „Weiterschauen“ spielt weiter")
+        player_verlassen()
 
 
 def rundgang_tv():

@@ -111,7 +111,9 @@ def familie(sql):
              erwarte_fehler=True)
         TOKEN = besitzer
 
-    jetzt = int(time.time())
+    # Wie der Server nur der Tag — alle vor heute, damit ein neuer Wunsch im
+    # Rundgang wirklich der neueste ist und zuoberst steht.
+    jetzt = int(time.time()) // 86400 * 86400
     nr = [0]
 
     def wunsch(konto, titel, jahr, art, tmdb, staffel=0, folge=0, stand="open"):
