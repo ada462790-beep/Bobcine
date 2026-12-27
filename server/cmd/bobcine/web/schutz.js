@@ -268,7 +268,7 @@ export function kontoLoeschenDialog({ art = 'none', senden }) {
    Rückfrage alles frei und legte immer ein Erwachsenenkonto an. */
 export function einladungsFormular(bibliotheken, kind) {
   return `<form id="inviteform" style="display:grid;gap:14px">
-    <div role="radiogroup" aria-label="${tr('Art des Profils')}" class="segment segment--wahl" style="margin:0">
+    <div role="radiogroup" aria-label="${tr('Art des Profils')}" class="segment segment--wahl" style="margin:0;justify-self:start">
       <label class="segment-knopf"><input type="radio" name="art" value="erwachsen"${kind ? '' : ' checked'} data-einladungsart>${tr('Erwachsenes Profil')}</label>
       <label class="segment-knopf"><input type="radio" name="art" value="kind"${kind ? ' checked' : ''} data-einladungsart>${esc(T.kinderprofil)}${plusAbzeichen('kinderprofile')}</label>
     </div>

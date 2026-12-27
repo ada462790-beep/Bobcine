@@ -136,6 +136,7 @@ export function wuenscheFuerStand(wuensche, neu) {
   return wuensche.filter(w => von.includes(w.state || 'open'));
 }
 
+const CHEV = `<svg class="wunsch-chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>`;
 /* Eine Zeile je Titel. teil: 'meine' | 'alle' | 'verwaltung' — das
    Fenster sucht die Gruppe darüber wieder. knoepfe: die Schnellwahl der
    Verwaltung gleich in der Zeile. */
@@ -152,14 +153,14 @@ export function wunschGruppeZeile(g, teil, { knoepfe = false } = {}) {
         ${umfang ? `<span class="wunsch-unter wunsch-umfang">${escH(umfang)}${anzahl ? ` <span class="wunsch-anzahl">(${escH(anzahl)})</span>` : ''}</span>` : ''}
         ${wer ? `<span class="wunsch-unter">${escH(wer)}</span>` : ''}
       </span>
-      <span class="wunsch-gruppe-rechts">${gruppenStand(g)}
-        <svg class="wunsch-chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></span>
+      <span class="wunsch-gruppe-rechts">${gruppenStand(g)}${knoepfe ? '' : CHEV}</span>
     </button>
     ${ansehen ? `<button type="button" class="btn btn-pill btn-pill--fill wunsch-ansehen" data-wunsch-ansehen="${escH(g.itemId)}"
         aria-label="${escH(tr('{titel} ansehen', { titel: g.titel }))}">${escH(tr('Ansehen'))}</button>` : ''}
     ${knoepfe ? `<span class="wunsch-gruppe-knoepfe">${gruppenKnoepfe(g).map(([zu, text, rot]) =>
       `<button type="button" class="btn btn-pill btn-pill--fill${rot ? ' btn-pill--gefahr' : ''}" data-wunschstand="${escH(teil)}|${zu}|${escH(g.schluessel)}"
-        aria-label="${escH(`${g.titel}: ${text}`)}">${escH(text)}</button>`).join('')}</span>` : ''}
+        aria-label="${escH(`${g.titel}: ${text}`)}">${escH(text)}</button>`).join('')}</span>
+      <span class="wunsch-chev-aus" data-wunschgruppe="${escH(teil)}|${escH(g.schluessel)}" aria-hidden="true">${CHEV}</span>` : ''}
   </div>`;
 }
 

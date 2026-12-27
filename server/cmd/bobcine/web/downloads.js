@@ -92,7 +92,7 @@ export function downloadDialog(datei) {
     <p class="fenster-meldung" data-meldung hidden></p>
     <div data-liste></div>
     <div class="fenster-fuss">
-      <button type="button" class="btn btn-pill" data-fenster-zu>${tr('Schliessen')}</button>
+      <button type="button" class="btn btn-pill btn-pill--fill" style="height:40px" data-fenster-zu>${tr('Schliessen')}</button>
       <button type="button" class="btn btn-primary" style="height:40px" data-los>${tr('Herunterladen')}</button>
     </div>`;
 

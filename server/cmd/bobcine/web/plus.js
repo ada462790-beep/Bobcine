@@ -218,7 +218,7 @@ export function plusVerwaltung() {
         <input id="plus-schluessel" name="schluessel" class="plus-schluessel" autocomplete="off" spellcheck="false" placeholder="BOBC-…">
         <button class="btn btn-pill btn-pill--fill" type="submit">${escH(lz ? tr('Ersetzen') : tr('Eintragen'))}</button></form>
         <div class="row" style="min-height:48px;gap:10px;justify-content:flex-end">
-          ${v.preiseUrl ? `<a class="btn btn-pill" href="${escH(v.preiseUrl)}" target="_blank" rel="noopener noreferrer">${escH(tr('Preise auf bobcine.com'))}</a>` : ''}
+          ${v.preiseUrl ? `<a class="link" href="${escH(v.preiseUrl)}" target="_blank" rel="noopener noreferrer">${escH(tr('Preise auf bobcine.com'))} ›</a>` : ''}
           ${lz ? `<button type="button" class="btn btn-pill" data-plus-entfernen>${escH(tr('Schlüssel entfernen'))}</button>` : ''}</div>` : ''}
     </div>
     <p class="t-caption c-2" style="margin:8px 16px 0">${escH(fuss)}</p></section>`;

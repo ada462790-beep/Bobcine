@@ -1,11 +1,10 @@
 {
  "/volume1/video/Filme": "/volume1/video/Films",
  "Abgebrochen.": "Cancelled.",
- "Auflösen nimmt nur die Reihe weg, keinen Film. Bobcine bildet sie danach nicht wieder — unter „Aufräumen“ kannst du sie zurückholen.": "Dissolving only removes the franchise, not any film. Bobcine won’t create it again — you can bring it back under “Cleanup”.",
  "Bei Filmen und Serien nur eine Angabe darüber, was hier liegt. Folgen erkennt Bobcine am Namen (S01E02) oder am Staffelordner darüber — auch wenn hier „Filme“ steht.": "For films and TV programmes this just says what’s stored here. Bobcine recognises episodes by their name (S01E02) or by the season folder above them — even if this says “Films”.",
  "Der Vermittler reicht nur verschlüsselte Bytes durch. Was jemand schaut, erfährt er nicht — auch wenn du ihn selbst betreibst. Den Fingerabdruck brauchen die Apps einmal, um diesen Server wiederzuerkennen.": "The relay only passes encrypted bytes through. It never learns what anyone watches — even if you run it yourself. The apps need the fingerprint once to recognise this server.",
  "Die Verwaltung kann hier Filme und Serien zusammenstellen, etwa „Weihnachtsfilme“.": "Admins can put together films and programmes here, e.g. “Christmas Films”.",
- "Drück auf einer Titelseite auf „Herunterladen“, dann kannst du Filme und Folgen auch ohne Verbindung zum Server ansehen.": "Choose “Download” on a title page to watch films and episodes without a connection to the server.",
+ "Drück auf einer Titelseite auf „Download“, dann kannst du Filme und Folgen auch ohne Verbindung zum Server ansehen.": "Choose “Download” on a title page to watch films and episodes without a connection to the server.",
  "Du kannst auch „Komödie 2019“, „Filme mit Tom Hanks“ oder „Thriller 80er“ eingeben.": "You can also type “comedy 2019”, “films with Tom Hanks” or “thriller 80s”.",
  "Ein Film, auf mehrere Dateien verteilt (a/b/c, CD1/CD2). Im Browser laufen die Teile nacheinander; zusammengeführt läuft der Film überall am Stück. Zusammenführen hängt die Teile ohne Neurechnen aneinander; die Teile wandern in den Ordner „.lumen-teile“.": "One film split across several files (a/b/c, CD1/CD2). In the browser the parts play one after another; once merged, the film plays straight through everywhere. Merging joins the parts without re-encoding; the parts are moved to the “.lumen-teile” folder.",
  "Eine Farbe, eine Figur oder ein eigenes Bild — Bobcine verkleinert es auf 256 Pixel.": "A colour, a character or your own picture — Bobcine scales it down to 256 pixels.",
@@ -13,7 +12,6 @@
  "Farbe {nr}": "Colour {nr}",
  "Favorit": "Favourite",
  "Favoriten": "Favourites",
- "Fehlt dir ein Film oder eine Serie? Wünsch sie dir oben.": "Missing a film or programme? Request it above.",
  "Fehlt dir ein Film oder eine Serie? Wünsch sie dir.": "Missing a film or a programme? Request it.",
  "Film": "Film",
  "Filme": "Films",
@@ -30,11 +28,7 @@
  "Bobcine holt aus deinem bisherigen Server, was du gesehen hast, wo du stehen geblieben bist, deine Favoriten und Bewertungen — {nur}.": "Bobcine imports from your previous server what you’ve watched, where you left off, your favourites and ratings — {nur}.",
  "Neue Folgen deiner Serien, neue Filme deiner Reihen, neu Dazugekommenes — nur für dich.": "New episodes of your programmes, new films in your franchises, recently added — just for you.",
  "Nicht erkannt · {n}": "Not Recognised · {n}",
- "Nichts Neues — Bobcine meldet sich, sobald eine Serie, die du schaust, neue Folgen bekommt.": "Nothing new — Bobcine will let you know as soon as a programme you’re watching gets new episodes.",
  "Noch keine Filme": "No Films Yet",
- "Noch keine Lieblingsfilme": "No Favourite Films Yet",
- "Noch keine Lieblingsserien": "No Favourite Programmes Yet",
- "Noch keine Reihen. Bobcine erkennt sie von selbst, sobald zwei Filme einer Reihe da sind — am Titel („Teil 2“, „II“, „Der Herr der Ringe: …“) oder, mit TMDb-Schlüssel, sicher über TMDb.": "No franchises yet. Bobcine detects them automatically as soon as two films of a franchise are here — from the title (“Part 2”, “II”, “The Lord of the Rings: …”) or, with a TMDb key, reliably via TMDb.",
  "Noch keine Serien": "No TV Programmes Yet",
  "Nur Filme": "Films only",
  "Nur Serien": "TV programmes only",
@@ -115,5 +109,9 @@
  "Nur, wenn kein Helfer online ist. Auf einer NAS ohne Grafikkarte dauert ein Film viele Stunden.": "Only when no helper is online. On a NAS without a graphics card, one film takes many hours.",
  "Abgebrochen": "Cancelled",
  "Nachts (1–7 Uhr)": "At night (1–7 am)",
- "Dein Profil verschwindet von allen Geräten, samt Verlauf, Merkliste, Favoriten, Bewertungen und eigenen Listen. Was du in geteilte Listen anderer gelegt hast, bleibt dort.": "Your profile disappears from all devices, along with your history, watchlist, favourites, ratings and your own lists. Anything you added to other people’s shared lists stays there."
+ "Dein Profil verschwindet von allen Geräten, samt Verlauf, Merkliste, Favoriten, Bewertungen und eigenen Listen. Was du in geteilte Listen anderer gelegt hast, bleibt dort.": "Your profile disappears from all devices, along with your history, watchlist, favourites, ratings and your own lists. Anything you added to other people’s shared lists stays there.",
+ "Bobcine meldet sich, sobald eine Serie, die du schaust, neue Folgen bekommt.": "Bobcine lets you know when a programme you’re watching gets new episodes.",
+ "Noch keine Favoriten": "No Favourites Yet",
+ "Bobcine stellt sie von selbst zusammen, sobald zwei Filme einer Reihe da sind.": "Bobcine puts them together by itself once two films of a franchise are in the library.",
+ "Serien ansehen": "Browse TV Programmes"
 }

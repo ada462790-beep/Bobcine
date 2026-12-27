@@ -538,11 +538,15 @@ function weiterKarte(it) {
     ? [it.seriesTitle ? folgenName(it) : sfVon(it), weiterText(it)].filter(Boolean).join(' · ')
     : [weiterText(it) || jahre(it)].filter(Boolean).join(' · ');
   const zurSeite = it.kind === 'episode' && it.seriesId ? it.seriesId : it.id;
-  const bild = it.kind === 'episode' && it.seriesPoster
-    ? artOf({ id: it.seriesId, kind: 'series', title: oben, poster: it.seriesPoster })
-    : artOf(it);
+  // Handy quer: Der Bildschirm ist kaum höher als ein Poster — dort das
+  // breite Bild, damit die Reihe ganz über der Leiste Platz hat.
+  const quer = handyQuer();
+  const bild = quer ? artOf(it, 'quer', '200px')
+    : it.kind === 'episode' && it.seriesPoster
+      ? artOf({ id: it.seriesId, kind: 'series', title: oben, poster: it.seriesPoster })
+      : artOf(it);
   return `<div class="weiter-huelle" style="position:relative">
-    <button class="card poster weiterkarte" data-play="${esc(it.id)}" aria-label="${esc(tr('{titel} ansehen', { titel: [oben, unten].filter(Boolean).join(', ') }))}">
+    <button class="card poster weiterkarte${quer ? ' weiterkarte--quer' : ''}" data-play="${esc(it.id)}" aria-label="${esc(tr('{titel} ansehen', { titel: [oben, unten].filter(Boolean).join(', ') }))}">
       <div class="thumb thumb--poster" style="position:relative;width:168px;height:252px;border-radius:12px;overflow:hidden">
         ${bild}
         <span class="folge-play" aria-hidden="true">${PLAY(26)}</span>
@@ -863,9 +867,9 @@ function ladeSkelett() {
         <div style="display:flex;gap:12px;margin-top:22px">${sk('width:132px;height:44px;border-radius:999px')}${sk('width:110px;height:44px;border-radius:999px')}</div></div></div>
       ${v === 'home' ? `<div class="sec">${sk('height:18px;width:180px;border-radius:6px;margin-bottom:14px')}<div class="rail">${karten(6).replace(/<div>/g, '<div class="poster">')}</div></div>` : ''}</div>`;
   }
-  const kopf = titel ? `<h1 class="t-large"${ADMIN_VIEWS.includes(v) ? ' style="margin:46px 0 0"' : ''}>${esc(titel)}</h1>` : sk('height:34px;width:240px;border-radius:10px');
+  const kopf = titel ? `<h1 class="t-large"${ADMIN_VIEWS.includes(v) ? ' style="margin:30px 0 0"' : ''}>${esc(titel)}</h1>` : sk('height:34px;width:240px;border-radius:10px');
   const inhalt = ['movies', 'series', 'watchlist', 'gesehen', 'favorites', 'collections', 'sammlungen', 'person', 'collection', 'playlists', 'sammlung'].includes(v)
-    ? `<div class="grid" style="margin-top:58px">${karten(12)}</div>` : `<div style="margin-top:28px">${zeilen(5)}</div>`;
+    ? `${v === 'movies' || v === 'series' ? `<div class="sk-filter">${sk('width:188px;border-radius:10px')}${sk('width:min(560px,100%);border-radius:999px')}${sk('width:min(560px,100%);border-radius:999px')}</div>` : ''}<div class="grid" style="margin-top:${v === 'movies' || v === 'series' ? 22 : 58}px">${karten(12)}</div>` : `<div style="margin-top:28px">${zeilen(5)}</div>`;
   return `<div class="wrap wrap--flat${ADMIN_VIEWS.includes(v) ? ' wrap--verwaltung' : ''}" aria-busy="true">${status}${kopf}${inhalt}</div>`;
 }
 
@@ -1317,7 +1321,7 @@ function render() {
 /* Waagerecht scrollende Leisten (Segmente, Genres, A–Z): Ein
    Verlauf am Rand zeigt, dass es dort weitergeht – sonst sähe „Ält…"
    aus wie ein abgeschnittener Knopf. */
-const ROLL_LEISTEN = '.segment, .chips--rollen, .az-leiste, .staffel-roll';
+const ROLL_LEISTEN = '.segment, .chips--rollen, .az-leiste, .staffel-roll, .rail--rand';
 function randHinweis(el) {
   const mehr = el.scrollWidth - el.clientWidth;
   const links = mehr > 2 && el.scrollLeft > 2, rechts = mehr > 2 && el.scrollLeft < mehr - 2;
@@ -1599,13 +1603,18 @@ function heldWahl(rows) {
   return null;
 }
 
+/* Das Zeichen von Bobcine einfarbig (die Spule ohne Kachel dahinter, wie
+   safari-pinned-tab.svg) — in der Farbe des Kopfes, optisch so gross wie
+   die Symbole rechts. */
+const ZEICHEN_WEISS = `<svg class="start-zeichen" viewBox="0 0 512 512" width="26" height="26" role="img" aria-label="Bobcine"><path fill="currentColor" fill-rule="evenodd" d="M496 256A240 240 0 1 0 16 256A240 240 0 1 0 496 256ZM314.8 122.8A58.8 58.8 0 1 0 197.2 122.8A58.8 58.8 0 1 0 314.8 122.8ZM441.48 214.84A58.8 58.8 0 1 0 323.88 214.84A58.8 58.8 0 1 0 441.48 214.84ZM393.09 363.76A58.8 58.8 0 1 0 275.49 363.76A58.8 58.8 0 1 0 393.09 363.76ZM236.51 363.76A58.8 58.8 0 1 0 118.91 363.76A58.8 58.8 0 1 0 236.51 363.76ZM188.12 214.84A58.8 58.8 0 1 0 70.52 214.84A58.8 58.8 0 1 0 188.12 214.84ZM288.76 263.27L250.96 285.1A8.4 8.4 0 0 1 238.36 277.82L238.36 234.18A8.4 8.4 0 0 1 250.96 226.9L288.76 248.73A8.4 8.4 0 0 1 288.76 263.27Z"/></svg>`;
+
 /* Handy: Über dem grossen Bild schwebt nur das Zeichen von Bobcine und
    rechts, was man oft braucht — kein Titel, die Leiste unten sagt schon,
    wo man ist. Beim Rollen bekommt der Kopf einen dunklen Grund (startKopfStand). */
 function startKopf() {
   const n = S.me?.neuigkeiten || 0;
   return `<div class="start-kopf nur-handy">
-    <img class="start-zeichen" src="/favicon.svg" alt="Bobcine" width="30" height="30">
+    ${ZEICHEN_WEISS}
     <span class="start-knoepfe">
       <a class="btn btn-round start-knopf" href="${adresseFuer('news') || '#'}" data-go="news"
         aria-label="${n ? esc(tr('Neuigkeiten, {n} ungelesen', { n })) : tr('Neuigkeiten')}">${svg(I.glocke, 22, 1.8)}${n ? `<span class="punkt start-punkt" aria-hidden="true">${n > 9 ? '9+' : n}</span>` : ''}</a>
@@ -1809,10 +1818,11 @@ function viewFavorites() {
   return shell(`<div class="wrap wrap--flat">
     <h1 class="t-large">${tr('Favoriten')}</h1>
     ${tabs}
-    <div class="t-sub c-2" style="margin:4px 0 24px">${offenesProfil() ? tr('Was dir besonders gefallen hat · alle in diesem Profil sehen das') : tr('Was dir besonders gefallen hat · nur du siehst das')}</div>
+    <div class="t-sub c-2" style="margin:4px 0 24px">${offenesProfil() ? tr('Was dir besonders gefallen hat · für alle in diesem Profil') : tr('Was dir besonders gefallen hat · nur du siehst das')}</div>
     ${items.length ? `<div class="grid">${neuGedaempft({ items }).map(posterCard).join('')}</div>`
-      : leer({ symbol: I.herz, titel: art === 'movie' ? tr('Noch keine Lieblingsfilme') : tr('Noch keine Lieblingsserien'),
-          text: tr('Tippe auf einer Titelseite auf das Herz, dann steht der Titel hier.') })}
+      : leer({ symbol: I.herz, titel: tr('Noch keine Favoriten'),
+          text: tr('Tippe auf einer Titelseite auf das Herz, dann steht der Titel hier.'),
+          aktion: `<button class="btn btn-primary" data-go="${art === 'movie' ? 'movies' : 'series'}">${art === 'movie' ? tr('Filme ansehen') : tr('Serien ansehen')}</button>` })}
     <div style="height:40px"></div></div>`);
 }
 
@@ -1853,7 +1863,7 @@ function viewSearch() {
   // die Suche beim Tippen nur noch #suchtreffer (suchTrefferZeichnen) —
   // sonst verlöre das Feld bei jedem Buchstaben Fokus und Cursor.
   return shell(`<div class="wrap wrap--flat">
-    <h1 class="t-large" style="margin:0 0 16px">${tr('Suchen')}</h1>
+    <h1 class="t-large" style="margin-bottom:16px">${tr('Suchen')}</h1>
     <form id="searchform" class="sfield" autocomplete="off" role="search">
       ${svg(I.search, 18, 2)}
       <input id="q" name="q" type="search" enterkeyhint="search" autocapitalize="off" autocorrect="off" spellcheck="false"
@@ -1935,25 +1945,25 @@ function suchTreffer() {
   const gedeutet = de.person || de.genre || de.jahrVon;
   if (S.suchFehler && q) return `<p class="hint" role="alert">${esc(S.suchFehler)}</p>`;
 
-  const personenHtml = personen.length ? `<section style="margin-bottom:26px">
-      <div class="section-h" style="padding-left:0">${tr('Personen')}</div>
-      <div class="rail" style="gap:14px">${personen.map(p => `
+  const personenHtml = personen.length ? `<section class="sec such-gruppe">
+      <h2 class="t-title3">${tr('Personen')}</h2>
+      <div class="rail rail--personen">${personen.map(p => `
         <button class="person card" data-go="person" data-id="${esc(p.name)}" aria-label="${tr('Alles mit {name}', { name: esc(p.name) })}">
           <div class="person-bild">${p.bild ? `<img src="${esc(p.bild)}${tokenSuffix(p.bild)}" alt="" loading="lazy" data-weg>` : ''}
             <span>${esc(p.name[0])}</span></div>
-          <div class="t-caption clamp-1" style="margin-top:6px">${esc(p.name)}</div>
+          <div class="t-caption person-name">${esc(p.name)}</div>
           <div class="t-caption c-2">${tr('{n} Titel', { n: p.anzahl })}</div>
         </button>`).join('')}</div></section>` : '';
   // Filmreihen und eigene Sammlungen, deren Name passt — „Harry Potter"
   // findet die Reihe, nicht nur die einzelnen Filme.
-  const reihenHtml = reihen.length || sammlungen.length ? `<section style="margin-bottom:26px">
-      <div class="section-h" style="padding-left:0">${tr('Filmreihen und Sammlungen')}</div>
+  const reihenHtml = reihen.length || sammlungen.length ? `<section class="sec such-gruppe">
+      <h2 class="t-title3">${tr('Filmreihen und Sammlungen')}</h2>
       <div class="rail">${reihen.map(reiheKarte).join('')}${sammlungen.map(sammlungKarte).join('')}</div></section>` : '';
   // Folgen, deren Titel passt — als breite Karten, Klick spielt ab.
-  const folgenHtml = folgen.length ? `<section style="margin-top:30px">
-      <div class="section-h" style="padding-left:0">${tr('Folgen')}</div>
+  const folgenHtml = folgen.length ? `<section class="sec such-gruppe">
+      <h2 class="t-title3">${tr('Folgen')}</h2>
       <div class="rail">${folgen.map(wideCard).join('')}</div></section>` : '';
-  const genresHtml = genres.length ? `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:22px">${genres.map(g =>
+  const genresHtml = genres.length ? `<div class="such-genres">${genres.map(g =>
       `<button class="tab-pill" style="background:var(--fill)" data-genre="${esc(g)}">${esc(g)}</button>`).join('')}</div>` : '';
 
   // Kein genauer Treffer, aber ein naher: der Server hat mit der nächsten
@@ -1962,14 +1972,15 @@ function suchTreffer() {
       <button type="button" class="link-knopf" data-meintest="${esc(d.meintest)}">„${esc(d.meintest)}“</button>?</p>` : '';
   return !q ? sucheLeer()
         : `${reihenHtml}${personenHtml}${genresHtml}${meintest}
-           ${items.length ? `<div class="t-sub c-2" style="margin-bottom:18px">${tr('{n} Treffer', { n: items.length })}${gedeutet ? ' · ' + esc(deutung) : ''}</div>
-            <div class="grid">${neuGedaempft({ items }).map(posterCard).join('')}</div>${folgenHtml}`
+           ${items.length ? `<section class="sec such-gruppe"><h2 class="t-title3">${tr('Filme und Serien')}
+              <span class="t-sub c-2 sec-zahl">${tr('{n} Treffer', { n: items.length })}${gedeutet ? ' · ' + esc(deutung) : ''}</span></h2>
+            <div class="grid">${neuGedaempft({ items }).map(posterCard).join('')}</div></section>${folgenHtml}`
            : folgen.length ? folgenHtml
            : personen.length || genres.length || reihen.length || sammlungen.length ? `<p class="hint">${gedeutet ? tr('Kein Titel passt genau — gesucht wurde {deutung}.', { deutung: esc(deutung) }) : tr('Kein Titel passt genau — aber die Personen und Genres oben.')}</p>`
            : leer({ symbol: I.search, titel: tr('Keine Treffer für „{q}“', { q }),
                text: tr('Prüf die Schreibweise oder versuch es mit einem anderen Wort.'),
                aktion: `<button class="btn btn-pill btn-pill--fill" data-wish="${esc(q)}">${tr('„{q}“ wünschen', { q: esc(q) })}</button>
-                 <p class="hint" style="margin:10px 0 0">${tr('Der Besitzer sieht den Wunsch und sonst nichts.')}</p>` })}`;
+                 ${S.me?.account?.isOwner ? '' : `<p class="hint" style="margin:10px 0 0">${tr('Der Besitzer sieht den Wunsch und sonst nichts.')}</p>`}` })}`;
 }
 
 /* Suchen beim Tippen: entprellt, ältere Anfragen werden abgebrochen, und
@@ -2060,10 +2071,11 @@ function viewNews() {
       <span class="neu-chev${klapp ? ' neu-chev--klapp' : ''}">${svg(I.chev, 14, 2.4)}</span></button>${liste}</div>`;
   };
   const liste = d.eintraege || [];
-  return shell(`<div class="wrap wrap--flat" style="max-width:760px">
+  return shell(`<div class="wrap wrap--flat wrap--spalte">
     <h1 class="t-large">${tr('Neuigkeiten')}</h1>
     <div class="t-sub c-2" style="margin:4px 0 20px">${tr('Neue Folgen deiner Serien, neue Filme deiner Reihen, neu Dazugekommenes — nur für dich.')}</div>
-    <div class="group group--inset">${liste.map(zeile).join('') || `<p class="hint" style="padding:18px 16px;margin:0">${tr('Nichts Neues — Bobcine meldet sich, sobald eine Serie, die du schaust, neue Folgen bekommt.')}</p>`}</div>
+    ${liste.length ? `<div class="group group--inset">${liste.map(zeile).join('')}</div>`
+      : leer({ symbol: I.glocke, titel: tr('Nichts Neues'), text: tr('Bobcine meldet sich, sobald eine Serie, die du schaust, neue Folgen bekommt.') })}
     <div style="height:40px"></div></div>`);
 }
 
@@ -2120,8 +2132,8 @@ function personTitel() {
 function personMediathekHtml() {
   const items = personTitel();
   const weitere = S.data?.filmografie?.fehlend?.length > 0;
-  return `${weitere ? `<div class="section-h" style="padding-left:0;margin-top:22px">${tr('In der Mediathek')}</div>` : ''}
-    <div class="t-sub c-2" style="margin:${weitere ? '4px' : '22px'} 0 20px">${tr('{n} Titel in deiner Mediathek', { n: items.length })}</div>
+  return `${weitere ? `<h2 class="t-title3 person-kopf">${tr('In der Mediathek')}</h2>` : ''}
+    <div class="t-sub c-2 person-unter${weitere ? '' : ' person-unter--allein'}">${tr('{n} Titel in deiner Mediathek', { n: items.length })}</div>
     ${items.length ? `<div class="grid">${neuGedaempft({ items }).map(posterCard).join('')}</div>`
       : leer({ symbol: I.film, titel: tr('Keine Titel'), text: esc(tr('Zu dieser Person gibt es hier keine Titel.')) })}`;
 }
@@ -2130,8 +2142,8 @@ function personWeitereHtml() {
   if (!liste.length) return '';
   const alle = S.personAlleFuer === S.id;
   const gezeigt = alle ? liste : liste.slice(0, PERSON_WEITERE);
-  return `<div class="section-h" style="padding-left:0;margin-top:34px">${tr('Weitere Filme und Serien')}</div>
-    <div class="t-sub c-2" style="margin:4px 0 20px">${tr('Laut TMDb — nicht in deiner Mediathek')}</div>
+  return `<h2 class="t-title3 person-kopf person-kopf--weitere">${tr('Weitere Filme und Serien')}</h2>
+    <div class="t-sub c-2 person-unter">${tr('Laut TMDb — nicht in deiner Mediathek')}</div>
     <div class="grid">${gezeigt.map(personFehlendKarte).join('')}</div>
     ${gezeigt.length < liste.length ? `<button type="button" class="btn btn-pill" style="margin-top:20px" data-person-alle>${tr('Alle {n} anzeigen', { n: liste.length })}</button>` : ''}`;
 }
@@ -2148,7 +2160,7 @@ const personFehlendVon = k => (S.data?.filmografie?.fehlend || []).find(f => per
 function personFehlendKarte(f) {
   const k = personSchluessel(f);
   const stand = fehlendStand(f);
-  const unter = [f.jahr || '', stand].filter(Boolean).join(' · ');
+  const unter = fehlendUnter(f, stand);
   const rolle = [f.rolle ? tr('als {rolle}', { rolle: f.rolle }) : '',
     f.art === 'series' && f.folgen ? tr('{n} Folgen', { n: f.folgen }) : ''].filter(Boolean).join(' · ');
   return `<div class="card poster poster--fehlend">
@@ -2158,7 +2170,7 @@ function personFehlendKarte(f) {
         <div class="abzeichen" aria-hidden="true"><span class="abz abz--fehlend">${esc(f.erschienen ? tr('Nicht vorhanden') : tr('Bald'))}</span></div>
       </div>
       <div class="t-body clamp-2 karte-titel">${esc(f.titel)}</div>
-      <div class="t-sub c-2 clamp-1">${esc(unter)}</div>
+      <div class="t-sub c-2 clamp-1">${unter}</div>
       ${rolle ? `<div class="t-caption c-3 clamp-1">${esc(rolle)}</div>` : ''}
     </button>
     <div class="fehlend-aktion" data-person-aktion="${esc(k)}" aria-live="polite">${fehlendAktion(f, 'data-person-wunsch', k)}</div>
@@ -2560,7 +2572,7 @@ function viewDetail() {
             const gb = groesse(datei.groesse);
             return `<a class="aktion" href="${esc(api.downloadURL(datei.fileId))}" download data-fk-download="${esc(datei.fileId)}"
               title="${esc(gb ? tr('Originaldatei herunterladen ({gb})', { gb }) : tr('Originaldatei herunterladen'))}">
-              <span class="aktion-rund">${svg(I.laden, 18, 2)}</span><span class="aktion-text">${tr('Herunterladen')}</span></a>`;
+              <span class="aktion-rund">${svg(I.laden, 18, 2)}</span><span class="aktion-text">${tr('Download')}</span></a>`;
           })()}
           </div>
           ${detailUntertitel(it, files)}
@@ -2570,7 +2582,7 @@ function viewDetail() {
 
     <div id="listenpanel"></div>
     ${verwaltungHier() && (it.kind === 'movie' || it.kind === 'series') ? `
-      <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:18px;align-items:center">
+      <div class="titel-verwaltung">
         <div class="mehr-huelle">
           <button class="btn btn-pill btn-pill--fill" data-mehrmenue aria-haspopup="menu" aria-expanded="false"
             aria-controls="titel-mehr" aria-label="${tr('Verwaltung: weitere Aktionen')}" title="${tr('Verwaltung')}">${svg('<circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/>', 18, 2)} ${tr('Verwaltung')}</button>
@@ -2587,18 +2599,18 @@ function viewDetail() {
           : it.matchState === 'unmatched' ? `<span class="t-caption" style="color:var(--text-orange)">${tr('nicht erkannt — Bobcine war sich nicht sicher')}</span>` : ''}
       </div>
       <div id="zuweisen"></div>` : ''}
-    <div class="detail-spalten${it.overview || (d.cast || []).length || seasons ? '' : ' detail-spalten--schmal'}" style="margin-top:34px">
+    <div class="detail-spalten${it.overview || (d.cast || []).length || seasons ? '' : ' detail-spalten--schmal'}">
       <div class="detail-text">
         ${it.overview ? `<p class="t-body" style="max-width:640px;line-height:1.6">${esc(it.overview)}</p>` : ''}
         ${it.overview && (d.beschreibungMaschinell || d.overviewMaschinell) ? `<p class="t-caption c-2 maschinell-hinweis">${tr('maschinell übersetzt')}</p>` : ''}
         ${nfoAngaben(d.nfo)}
-        ${(d.cast || []).length ? `<section style="margin-top:26px"><div class="section-h" style="padding-left:0">${tr('Besetzung')}</div>
-          <div class="rail" style="gap:14px">${d.cast.map(p => `
+        ${(d.cast || []).length ? `<section class="sec sec--besetzung"><h2 class="t-title3">${tr('Besetzung')}</h2>
+          <div class="rail rail--personen rail--rand">${d.cast.map(p => `
             <button class="person card" data-go="person" data-id="${esc(p.name)}" title="${tr('Alles mit {name}', { name: esc(p.name) })}">
               <div class="person-bild" aria-hidden="true">${p.bild
                 ? `<img src="${esc(p.bild)}${tokenSuffix(p.bild)}" alt="" loading="lazy" data-weg>` : ''}
                 <span>${esc((p.name || '?')[0])}</span></div>
-              <div class="t-caption clamp-1" style="margin-top:6px">${esc(p.name)}</div>
+              <div class="t-caption person-name">${esc(p.name)}</div>
               ${p.rolle ? `<div class="t-caption c-2 clamp-1">${esc(p.rolle)}</div>` : ''}
             </button>`).join('')}</div></section>` : ''}
         ${extrasAbschnitt(it, d.extras)}
@@ -2621,7 +2633,7 @@ function viewDetail() {
               ${meine ? `<button class="btn btn-pill btn-pill--fill" style="height:28px;font-size:.75rem" data-rate="0">${tr('Löschen')}</button>` : ''}
             </div>
           </div>
-          <p class="t-caption c-2" style="margin:8px 16px 0">${(S.me?.prefs || {}).shareRatings === '1'
+          <p class="t-caption c-2 bewertung-hinweis">${(S.me?.prefs || {}).shareRatings === '1'
             ? tr('Im Haushalt sichtbar, mit deinem Namen – abschalten unter „Ich“ › Privatsphäre.')
             : tr('Nur für dich sichtbar.')}</p></section>
         ${(d.sharedRatings || []).length ? `<section style="margin-top:22px"><div class="section-h">${tr('Im Haushalt')}</div>
@@ -2634,9 +2646,9 @@ function viewDetail() {
             <summary class="section-h">${tr('Technische Angaben')}</summary>
             <div class="group group--inset">${fileRows}</div></details>` : ''}
         ${(d.links || []).length ? `<section style="margin-top:22px"><div class="section-h">${tr('Links')}</div>
-            <div class="t-body" style="padding:0 16px;display:flex;flex-wrap:wrap;gap:6px 14px">${d.links
+            <div class="t-body titel-links">${d.links
               .filter(l => /^https:\/\//.test(l.url))
-              .map(l => `<a href="${esc(l.url)}" target="_blank" rel="noopener noreferrer">${esc(l.name)}</a>`).join('')}</div></section>` : ''}
+              .map(l => `<a href="${esc(l.url)}" target="_blank" rel="noopener noreferrer">${esc(l.name === 'TheMovieDb' ? 'TMDB' : l.name)}</a>`).join('')}</div></section>` : ''}
       </div>
     </div>
     ${d.collection ? `
@@ -2645,7 +2657,7 @@ function viewDetail() {
           ${esc(d.collection.name)} ${svg(I.chev, 16, 2.4)}</a>
         <span class="t-sub c-2" style="font-weight:400;margin-left:6px">${tr('{n} Filme', { n: d.collection.anzahl })}</span></h2>
         <div class="rail">${neuGedaempft({ items: d.collection.items }).map(x => posterCard(x, x.id === it.id)).join('')}</div></section>` : ''}
-    ${(d.similar || []).length ? `<section class="sec" style="margin-top:34px">
+    ${(d.similar || []).length ? `<section class="sec">
         <h2 class="t-title3">${tr('Ähnliche Titel')}</h2>
         <div class="rail">${neuGedaempft({ items: d.similar }).map(x => posterCard(x)).join('')}</div></section>` : ''}
     <div style="height:40px"></div></div>`);
@@ -2844,12 +2856,7 @@ function staffelFehltStand(f) {
 // „Wünschen" oder der Stand des eigenen Wunschs — wie bei fehlenden Filmen.
 function staffelAktion(f) {
   const w = f.wunsch;
-  if (w) {
-    const [text, farbe] = w.state === 'declined' ? [tr('Abgelehnt'), 'rot']
-      : w.state === 'done' ? [tr('Erfüllt'), 'gruen']
-      : w.state === 'working' ? [tr('In Arbeit'), 'blau'] : [tr('Gewünscht'), 'grau'];
-    return `<span class="fehlend-pille fehlend-pille--${farbe}" tabindex="-1">${w.state === 'declined' ? '' : svg(I.check, 14, 2.6)}${esc(text)}</span>`;
-  }
+  if (w) return wunschPille(w);
   if (!f.erschienen) return '';
   return `<button type="button" class="btn btn-pill btn-pill--fill" data-staffel-wunsch="${f.staffel}"
     aria-label="${esc(tr('Staffel {n} wünschen', { n: f.staffel }))}">${svg(I.plus, 14, 2.4)}${tr('Wünschen')}</button>`;
@@ -3002,7 +3009,7 @@ const EXTRA_ART = () => ({ trailer: tr('Trailer'), featurette: tr('Featurette'),
 function extrasAbschnitt(it, extras) {
   if (!(extras || []).length) return '';
   const art = EXTRA_ART();
-  return `<section style="margin-top:26px"><div class="section-h" style="padding-left:0">${tr('Extras · {n}', { n: extras.length })}</div>
+  return `<section class="sec sec--extras"><h2 class="t-title3">${tr('Extras')} <span class="t-sub c-2 sec-zahl">${extras.length}</span></h2>
     <div class="group group--inset">${extras.map(x => `
       <button class="row orow-link" style="width:100%;min-height:52px;text-align:left;gap:12px" data-extra="${esc(x.url)}" data-extra-titel="${esc(x.titel || art[x.art] || art.other)}">
         <span style="display:flex;color:var(--label-2)">${PLAY(16)}</span>
@@ -5281,8 +5288,9 @@ function viewCollections() {
       ${rs.length ? tr('{n} Reihen · Bobcine stellt sie selbst zusammen', { n: rs.length }) : ''}</div>
     ${reihenWerkzeug('collections', rs)}
     ${rs.length ? `<div id="reihen-gitter">${reihenGitter(rs, 'collections', reiheKarte)}</div>`
-      : `<div class="group group--inset" style="max-width:620px"><p class="hint" style="padding:18px 16px;margin:0">
-          ${tr('Noch keine Reihen. Bobcine erkennt sie von selbst, sobald zwei Filme einer Reihe da sind — am Titel („Teil 2“, „II“, „Der Herr der Ringe: …“) oder, mit TMDb-Schlüssel, sicher über TMDb.')}</p></div>`}
+      : leer({ symbol: I.reihe, titel: tr('Noch keine Filmreihen'),
+          text: tr('Bobcine stellt sie von selbst zusammen, sobald zwei Filme einer Reihe da sind.')
+            + (verwaltungHier() ? ' ' + tr('Am sichersten mit einem TMDb-Schlüssel unter Verwaltung › Metadaten.') : '') })}
     <div style="height:40px"></div></div>`);
 }
 
@@ -5317,20 +5325,18 @@ function viewCollection() {
 
   // Mit eigenem Hintergrund der Reihe wird aus der Seite ein Kopf wie
   // bei einem Film; ohne bleibt es die schlichte Überschrift.
-  const kopfbild = r.backdrop ? `<div class="hero" style="height:min(44vh,420px);min-height:280px">
+  const kopfbild = r.backdrop ? `<div class="hero hero--detail hero--reihe">
       ${artOf({ backdrop: r.backdrop, title: r.name }, 'wide', '100vw')}<div class="hero-scrim"></div>
-      <div class="hero-text" style="bottom:28px">
-        ${zurueckKnopf('data-back', tr('Zurück'), 'zurueck--abstand')}
-        <h1 class="t-hero">${titel}</h1>
-        <div class="t-sub c-2" style="margin-top:6px">${esc(unter)}</div>
+      ${zurueckKnopf('data-back data-heldzurueck', tr('Zurück'), 'zurueck--held')}
+      <div class="hero-text">
+        <h1 class="t-hero${S.bearbeiten === 'reihe' && besitzer ? ' t-hero--form' : ''}">${titel}</h1>
+        <div class="t-sub c-2 eckdaten">${esc(unter)}</div>
         ${aktionen ? `<div class="kopf-aktionen">${aktionen}</div>` : ''}
       </div></div>` : '';
   return shell(`<div class="wrap${r.backdrop ? '' : ' wrap--flat'}">
     ${kopfbild || kopf(titel, esc(unter), aktionen)}
     ${r.overview ? `<p class="t-body c-2" style="max-width:640px;line-height:1.6;margin-top:${r.backdrop ? 26 : 18}px">${esc(r.overview)}</p>` : ''}
     <div class="grid" style="margin-top:30px">${reiheKarten(r)}</div>
-    ${besitzer ? `<p class="t-caption c-2" style="margin-top:26px;max-width:640px">
-      ${tr('Auflösen nimmt nur die Reihe weg, keinen Film. Bobcine bildet sie danach nicht wieder — unter „Aufräumen“ kannst du sie zurückholen.')}</p>` : ''}
     <div style="height:40px"></div></div>`);
 }
 
@@ -5373,23 +5379,36 @@ function fehlendStand(f) {
   return f.erscheint ? tr('Erscheint am {datum}', { datum: langesDatum(f.erscheint) }) : tr('Noch nicht erschienen');
 }
 
+// Die Zeile unter dem Titel eines fehlenden Films (fertiges HTML). Ist er
+// erschienen, steht «Nicht vorhanden» schon als Marke auf dem Bild: dann
+// nur das Jahr — für Vorleseprogramme bleibt der Stand im Text (die Marke
+// ist für sie versteckt).
+function fehlendUnter(f, stand) {
+  if (!f.erschienen) return esc([f.jahr || '', stand].filter(Boolean).join(' · '));
+  return `${esc(String(f.jahr || ''))}<span class="sr-only">${f.jahr ? ' · ' : ''}${esc(stand)}</span>`;
+}
+
+// Der Stand eines Wunschs als Pille: klein geschrieben wie auf der
+// Wunschseite. «erfüllt» bleibt neutral — die Karte selbst sagt daneben
+// noch «Nicht vorhanden», ein grüner Haken widerspräche dem.
+function wunschPille(w) {
+  const [text, farbe] = w.state === 'declined' ? [tr('abgelehnt'), 'rot']
+    : w.state === 'done' ? [tr('erfüllt'), 'grau']
+    : w.state === 'working' ? [tr('in Arbeit'), 'blau'] : [tr('Gewünscht'), 'grau'];
+  return `<span class="fehlend-pille fehlend-pille--${farbe}" tabindex="-1">${(w.state || 'open') === 'open' ? svg(I.check, 14, 2.6) : ''}${esc(text)}</span>`;
+}
+
 // Der Knopf „Wünschen" oder — gibt es den Wunsch schon — sein Stand.
 // Knopf und Pille sind gleich hoch: Nach dem Wünschen springt nichts.
 function fehlendAktion(f, attr = 'data-fehlend-wunsch', wert = f.tmdbId) {
   const w = f.wunsch;
-  if (w) {
-    const [text, farbe] = w.state === 'declined' ? [tr('Abgelehnt'), 'rot']
-      : w.state === 'done' ? [tr('Erfüllt'), 'gruen']
-      : w.state === 'working' ? [tr('In Arbeit'), 'blau'] : [tr('Gewünscht'), 'grau'];
-    return `<span class="fehlend-pille fehlend-pille--${farbe}" tabindex="-1">${w.state === 'declined' ? '' : svg(I.check, 14, 2.6)}${esc(text)}</span>`;
-  }
+  if (w) return wunschPille(w);
   return `<button type="button" class="btn btn-pill btn-pill--fill" ${attr}="${esc(String(wert))}"
     aria-label="${esc(tr('{titel} wünschen', { titel: f.titel }))}">${svg(I.plus, 14, 2.4)}${tr('Wünschen')}</button>`;
 }
 
 function fehlendKarte(f) {
-  const stand = fehlendStand(f);
-  const unter = [f.jahr || '', stand].filter(Boolean).join(' · ');
+  const unter = fehlendUnter(f, fehlendStand(f));
   return `<div class="card poster poster--fehlend">
     <button type="button" class="fehlend-info" data-fehlend-info="${f.tmdbId}" aria-haspopup="dialog">
       <div class="thumb thumb--poster" style="position:relative;width:168px;height:252px;border-radius:12px;overflow:hidden">
@@ -5397,7 +5416,7 @@ function fehlendKarte(f) {
         <div class="abzeichen" aria-hidden="true"><span class="abz abz--fehlend">${esc(f.erschienen ? tr('Nicht vorhanden') : tr('Bald'))}</span></div>
       </div>
       <div class="t-body clamp-2 karte-titel">${esc(f.titel)}</div>
-      <div class="t-sub c-2 clamp-1">${esc(unter)}</div>
+      <div class="t-sub c-2 clamp-1">${unter}</div>
     </button>
     <div class="fehlend-aktion" data-fehlend-aktion="${f.tmdbId}" aria-live="polite">${fehlendAktion(f)}</div>
   </div>`;
@@ -5539,7 +5558,7 @@ function viewPlaylist() {
       </div>` : ''}
     </div>`).join('');
 
-  return shell(`<div class="wrap wrap--flat" style="max-width:900px">
+  return shell(`<div class="wrap wrap--flat wrap--spalte">
     ${kopf(titel, `${tr('{n} Titel', { n: items.length })} · ${listenStatus(l)}`, aktionen)}
     ${l.meine ? `<section style="margin-top:28px">${grp(tr('Teilen'),
         lswRow(tr('Im Haushalt zeigen'), l.geteilt, 'geteilt') +
@@ -5690,17 +5709,26 @@ function viewWishes() {
       <h2 class="section-h">${titel}${gruppen.length ? ` · ${titelZahl(gruppen.length)}` : ''}</h2>
       <div class="group group--inset">${gruppen.map(g => wunschGruppeZeile(g, name)).join('')
         || `<p class="hint" style="padding:16px;margin:0">${leerText}</p>`}</div></section>` : '';
-  return shell(`<div class="wrap wrap--flat" style="max-width:900px">
+  // Breit stehen die eigenen Wünsche links neben dem Feld und „Von allen"
+  // rechts (wie „Zuletzt gesucht" und „Empfohlen" auf der Suchseite) —
+  // vorher war alles eine 580 Punkt breite Spalte, daneben der halbe
+  // Bildschirm leer. Mit wenigen eigenen Wünschen bleibt die linke Spalte
+  // beim Rollen stehen.
+  const zwei = alle.length > 0;
+  return shell(`<div class="wrap wrap--flat wunsch-seite${zwei ? ' wunsch-seite--zwei' : ''}">
+    <div class="wunsch-links${meine.length <= 4 ? ' wunsch-links--fest' : ''}">
     <h1 class="t-large">${tr('Wünsche')}</h1>
     <div class="t-sub c-2" style="margin:4px 0 18px">${S.me.account.isAdmin ? tr('Was sich der Haushalt wünscht') : tr('Fehlt dir ein Film oder eine Serie? Wünsch sie dir.')}</div>
     ${wunschFeld({ id: 'wishform', symbol: svg(I.plus, 18, 2) })}
     <p class="t-caption c-2" style="margin:8px 2px 0">
       ${tr('Tipp einen Namen und wähl einen Treffer — oder wünsch nur den Namen.')}
-      ${tr('Der Besitzer sieht den Titel und wer ihn gewünscht hat — sonst nichts.')}</p>
+      ${S.me.account.isOwner ? '' : tr('Der Besitzer sieht den Titel und wer ihn gewünscht hat — sonst nichts.')}</p>
     ${meine.length || alle.length
-      ? teil(tr('Meine Wünsche'), meine, 'meine', tr('Du hast dir noch nichts gewünscht.')) + teil(tr('Von allen'), alle, 'alle')
-      : `<section style="margin-top:24px">${leer({ symbol: I.wish, titel: tr('Noch keine Wünsche'), text: tr('Fehlt dir ein Film oder eine Serie? Wünsch sie dir oben.') })}</section>`}
-    <div style="height:40px"></div></div>`);
+      ? teil(tr('Meine Wünsche'), meine, 'meine', tr('Du hast dir noch nichts gewünscht.'))
+      : `<section style="margin-top:24px">${leer({ symbol: I.wish, titel: tr('Noch keine Wünsche'), text: tr('Such oben nach einem Titel und wünsch ihn dir.') })}</section>`}
+    </div>
+    ${zwei ? `<div class="wunsch-rechts">${teil(tr('Von allen'), alle, 'alle')}</div>` : ''}
+    <div class="wunsch-ende" style="height:40px"></div></div>`);
 }
 
 /* ---------------------------------------------------------------- Einstellungen */
@@ -5808,7 +5836,7 @@ function mpvHardwareFuss() {
 function kontoLoeschenGesperrt(a) { return !!(a.isOwner || a.isKid); }
 function kontoLoeschenZeile(a) {
   const aus = kontoLoeschenGesperrt(a);
-  return `<button class="btn row" style="width:100%;justify-content:flex-start;min-height:48px;color:var(--rot)${aus ? ';opacity:.45;cursor:default' : ''}"
+  return `<button class="btn row" style="width:100%;justify-content:flex-start;min-height:48px;color:${aus ? 'var(--label-3);cursor:default' : 'var(--rot)'}"
       data-kontoloeschen${aus ? ' disabled aria-disabled="true"' : ''}>
      <span class="t-body">${tr('Konto löschen')}</span></button>`;
 }
@@ -5824,6 +5852,10 @@ function kontoLoeschenFuss(a) {
    etwas hineinkommt. Am Computer steht das alles in der Seitenleiste. */
 const HANDY = '(max-width: 600px), (max-height: 500px) and (pointer: coarse)';
 const handyLayout = () => { try { return matchMedia(HANDY).matches; } catch { return false; } };
+const HANDY_QUER = '(max-height: 500px) and (pointer: coarse) and (min-width: 601px)';
+function handyQuer() { try { return matchMedia(HANDY_QUER).matches; } catch { return false; } }
+// Gedreht: Die Karten von „Weiterschauen" wechseln das Bildformat.
+try { matchMedia(HANDY_QUER).addEventListener('change', () => { if ((S.view === 'home' || S.view === 'settings') && S.data && !document.querySelector('dialog[open]')) render(); }); } catch {}
 async function ichSchienenLaden() {
   const liste = art => api.seite({ liste: art, sort: '', limit: 12 }).then(d => d.items || []).catch(() => []);
   const [heim, merkliste, favoriten, gesehen, wuensche] = await Promise.all([api.home().catch(() => null),
@@ -5840,14 +5872,17 @@ function ichHandy() {
   const d = S.data?.schienen;
   const n = S.me?.neuigkeiten || 0;
   const offen = wuenscheTeilen(Array.isArray(d?.wuensche) ? d.wuensche : []).meine.filter(g => g.stand === 'open' || g.stand === 'working').length;
+  // Reihenfolge wie in den Apps: Neuigkeiten, Downloads (nur Bobcine für
+  // Windows) und Wünsche als ein Block gleich unter dem Namen — was man oft
+  // braucht, steht oben. Dann die Reihen, dann Filmreihen und Listen.
   return grp('', linkRow(tr('Neuigkeiten'), n ? tr('{n} ungelesen', { n }) : tr('was dazugekommen ist'), 'news')
-      + (dlDa() ? linkRow(tr('Downloads'), dlKurz(), 'downloads') : ''))
+      + (dlDa() ? linkRow(tr('Downloads'), dlKurz(), 'downloads') : '')
+      + linkRow(tr('Wünsche'), offen ? tr('{n} offen', { n: offen }) : tr('ansehen und wünschen'), 'wishes'))
     + (d ? ichSchiene(tr('Weiterschauen'), d.weiter, '', x => weiterKarte(x))
         + ichSchiene(tr('Merkliste'), d.merkliste, 'watchlist', x => posterCard(x), tr('Auf einer Titelseite legst du mit „Merken“ etwas hierher.'))
         + ichSchiene(tr('Favoriten'), d.favoriten, 'favorites', x => posterCard(x))
         + ichSchiene(tr('Zuletzt gesehen'), d.gesehen, 'gesehen', x => posterCard(x)) : '')
-    + grp('', linkRow(tr('Wünsche'), offen ? tr('{n} offen', { n: offen }) : tr('ansehen und wünschen'), 'wishes')
-        + linkRow(tr('Filmreihen'), tr('von Bobcine zusammengestellt'), 'collections')
+    + grp('', linkRow(tr('Filmreihen'), tr('von Bobcine zusammengestellt'), 'collections')
         + linkRow(tr('Listen'), tr('eigene und geteilte'), 'playlists'))
     + (verwaltungHier() ? grp('', linkRow(tr('Verwaltung'), tr('Bibliotheken, Konten, Server'), 'admin')) : '');
 }
@@ -5909,7 +5944,7 @@ function viewSettings() {
     <header class="profil-kopf">
       ${avatar(a, 64)}
       <div class="profil-kopf-name"><h1 class="t-large" style="margin:0" title="${esc(a.name)}">${esc(a.name)}</h1>
-        <div class="t-sub c-2" style="margin-top:2px">${a.isOwner ? tr('Besitzer dieses Servers') : a.vollzugriff ? tr('Vollzugriff') : a.isAdmin ? tr('Mitverwalter') + (a.groupName ? ' · ' + esc(a.groupName) : '') : a.isKid ? tr('Kinderprofil') : a.groupName ? esc(a.groupName) : tr('Haushalt')}</div></div>
+        <div class="t-sub c-2" style="margin-top:2px">${a.isOwner ? `<span class="rolle-lang">${tr('Besitzer dieses Servers')}</span><span class="rolle-kurz">${tr('Besitzer')}</span>` : a.vollzugriff ? tr('Vollzugriff') : a.isAdmin ? tr('Mitverwalter') + (a.groupName ? ' · ' + esc(a.groupName) : '') : a.isKid ? tr('Kinderprofil') : a.groupName ? esc(a.groupName) : tr('Haushalt')}</div></div>
       ${serverWechselKnopf()}
       <button class="btn btn-pill btn-pill--fill" style="flex:none" data-signout>${tr('Abmelden')}</button>
     </header>
@@ -5929,7 +5964,7 @@ function viewSettings() {
           swRow(tr('Folgen automatisch weiter'), prefs.autoplay !== '0', null, 'autoplay') +
           swRow(tr('Vorspann überspringen'), prefs.skipIntro === '1', null, 'skipIntro') +
           swRow(tr('Nach drei Folgen fragen, ob du noch schaust'), prefs.nochDaFrage !== '0', null, 'nochDaFrage') +
-          `<div class="row" style="min-height:54px;flex-wrap:wrap"><span class="t-body" style="flex:1">${tr('Tonsprache')}</span>
+          `<div class="row segment-zeile" style="min-height:54px"><span class="t-body" style="flex:1">${tr('Tonsprache')}</span>
             ${segment(tr('Tonsprache'), [['profil', tr('Profilsprache')], ['original', tr('Originalton')]].map(([v, n]) =>
               ({ name: n, an: (prefs.tonWahl === 'original' ? 'original' : 'profil') === v, attr: `data-prefwert="tonWahl:${v}"` })))}
             </div>` +
@@ -6023,7 +6058,7 @@ function viewSettings() {
 const ohead = (title, sub, back = 'admin') => `
   <header>
     ${back ? zurueckKnopf(`data-go="${back}"`, back === 'admin' ? tr('Verwaltung') : tr('Startseite'), 'zurueck--abstand') : ''}
-    <h1 class="t-large" style="margin:0">${esc(title)}</h1>
+    <h1 class="t-large"${back ? ' style="margin:0"' : ' style="margin-bottom:0"'}>${esc(title)}</h1>
     <div class="t-sub c-2" style="margin-top:4px">${esc(sub)}</div>
   </header>`;
 
@@ -6052,12 +6087,27 @@ const aussenAnleitung = () => sprache().startsWith('en')
   ? 'https://github.com/ada462790-beep/Bobcine/blob/main/README.en.md#your-own-address-from-outside'
   : 'https://github.com/ada462790-beep/Bobcine#eigene-adresse-von-aussen';
 
+/* Warum der Vermittler nicht antwortet, in einem Satz statt als roher
+   Netzwerkfehler („dial tcp …: i/o timeout"). Was hier nicht vorkommt, ist
+   schon ein deutscher Satz des Servers oder steht genauer im Protokoll. */
+function vermittlerFehler(roh) {
+  const t = String(roh || '');
+  if (/timeout|deadline exceeded/i.test(t)) return tr('Der Vermittler antwortet nicht (Zeitüberschreitung).');
+  if (/connection refused/i.test(t)) return tr('Der Vermittler nimmt keine Verbindung an.');
+  if (/no such host|server misbehaving/i.test(t)) return tr('Die Adresse des Vermittlers ist nicht zu finden.');
+  if (/x509|certificate|tls:/i.test(t)) return tr('Das Zertifikat des Vermittlers stimmt nicht.');
+  if (/unreachable|no route/i.test(t)) return tr('Dieser Server hat gerade keine Verbindung ins Internet.');
+  if (/^(dial|read|write) |\bEOF\b|reset by peer|broken pipe/i.test(t)) return tr('Die Verbindung zum Vermittler ist abgerissen.');
+  return t;
+}
+
 /* Ein Weg als Zeile: Symbol, Art und Adresse, Stand, Hinweis. */
 function fernWegZeile(w, f) {
   const gut = !w.warnung && (w.stand === 'verbunden' || w.stand === 'gesehen');
   const farbe = w.warnung ? 'var(--text-orange)' : gut ? 'var(--text-gruen)' : 'var(--label-2)';
   const symbol = w.warnung ? WARN_PFAD : gut ? I.check : UHR_PFAD;
-  const zeit = t => datumZeit(t, { dateStyle: 'short', timeStyle: 'short' });
+  const zeit = t => datumZeit(t, { dateStyle: 'medium', timeStyle: 'short' });
+  const hinweis = w.art === 'vermittler' && w.warnung ? vermittlerFehler(w.hinweis) : w.hinweis;
   let titel, stand;
   if (w.art === 'vermittler') {
     titel = tr('Vermittler');
@@ -6088,7 +6138,7 @@ function fernWegZeile(w, f) {
         ${w.adresse ? `<div class="t-sub c-2 mono" style="word-break:break-all">${esc(w.adresse)}</div>` : ''}
         <div class="t-sub c-2">${esc(stand)}${w.verschluesselt ? '' : ` · ${esc(tr('unverschlüsselt'))}`}</div>
       </div>${pruefen}
-      ${w.hinweis ? `<div class="t-sub" style="grid-column:2 / -1;margin-top:6px;line-height:1.45;color:${w.warnung ? 'var(--text-orange)' : 'var(--label-2)'}">${esc(w.hinweis)}${esc(versuche)}</div>` : ''}
+      ${hinweis ? `<div class="t-sub" style="grid-column:2 / -1;margin-top:6px;line-height:1.45;color:${w.warnung ? 'var(--text-orange)' : 'var(--label-2)'}">${esc(versuche ? hinweis.replace(/\.$/, '') : hinweis)}${esc(versuche)}</div>` : ''}
       ${pruefen ? `<div class="t-sub c-2" role="status" aria-live="polite" data-aussen-ergebnis="${esc(w.adresse)}" style="grid-column:2 / -1;margin-top:4px"></div>` : ''}
     </div>`;
 }
@@ -6278,8 +6328,8 @@ function viewAdmin() {
   return shell(`<div class="wrap wrap--flat wrap--verwaltung">
     ${ohead(tr('Verwaltung'), `Bobcine ${esc(d.version)} · ${laufzeitText(d.uptimeMs)} · ${tr('nur für dich sichtbar')}`, null)}
     <div class="kacheln" style="margin-top:28px">
-      ${stat(tr('Gerade aktiv'), load.total ? tr('mindestens {n} Wiedergaben', { n: load.total }) : tr('keine Wiedergabe'),
-        load.transcodes ? tr('mindestens {n} davon umgewandelt', { n: load.transcodes }) : tr('alle direkt'))}
+      ${stat(tr('Gerade aktiv'), load.total ? tr('mindestens {n} Wiedergaben', { n: load.total }) : tr('niemand'),
+        load.transcodes ? tr('mindestens {n} davon umgewandelt', { n: load.transcodes }) : load.total ? tr('alle direkt') : tr('keine Wiedergabe'))}
       ${stat(tr('Bibliotheken'), String((d.libraries || []).length),
         tr('{n} Titel', { n: (d.libraries || []).reduce((n, l) => n + l.count, 0) }))}
       ${stat(tr('Konten'), String(d.accounts || 0), tr('im Haushalt'))}
@@ -6370,7 +6420,7 @@ const hinweisZeile = text => `
 function bibZeile(l) {
   const st = l.stand || {};
   const geprueft = l.scannedAt
-    ? tr('zuletzt geprüft {wann}', { wann: datumZeit(l.scannedAt) })
+    ? tr('zuletzt geprüft {wann}', { wann: datumZeit(l.scannedAt, { dateStyle: 'medium', timeStyle: 'short' }) })
     : tr('noch nie geprüft');
   const e = l.lastResult;
   const ergebnis = e ? `${e.auto ? tr('von selbst') : tr('auf Knopfdruck')}: ${
@@ -6657,6 +6707,7 @@ function updateKurz(u, version) {
   if (!u) return version || '';
   if (u.neuer) return tr('{version} verfügbar', { version: u.neueste.version });
   if (u.fehler) return tr('Prüfen klappte nicht');
+  if (!u.geprueft) return tr('noch nicht geprüft');
   return `${u.installiert} · ${tr('aktuell')}`;
 }
 
@@ -6787,7 +6838,7 @@ function viewAdminUpdate() {
     </div>`;
   } else {
     stand = `<div class="row" style="min-height:52px">
-      <span style="color:${u.fehler ? 'var(--text-rot)' : 'var(--text-gruen)'};display:flex;flex:none">${u.fehler ? warn : haken}</span>
+      <span style="color:${u.fehler ? 'var(--text-rot)' : u.geprueft ? 'var(--text-gruen)' : 'var(--label-2)'};display:flex;flex:none">${u.fehler ? warn : u.geprueft ? haken : svg(UHR_PFAD, 18)}</span>
       <div style="flex:1;min-width:0">
         <div class="t-body">Bobcine ${esc(u.installiert)}${u.fehler || !u.neueste ? ''
           : u.installiert === 'dev' ? ` ${tr('— aus dem Quelltext gebaut, neueste Veröffentlichung ist {version}', { version: esc(u.neueste.version) })}` : ` ${tr('— auf dem neuesten Stand')}`}</div>
@@ -6836,7 +6887,7 @@ function viewAdminUpdate() {
           <span class="t-body" style="flex:1">${tr('Von selbst aktualisieren')}</span>
           <select name="auto" class="takt"${(u.container && !akt) || paket ? ' disabled' : ''}><option value="aus"${e.auto !== 'fenster' ? ' selected' : ''}>${tr('aus')}</option>
             <option value="fenster"${e.auto === 'fenster' ? ' selected' : ''}>${tr('nur im Zeitfenster')}</option></select>
-          <span class="t-sub c-2">${tr('von')}</span>${uhr('fensterVon', e.fensterVon)}<span class="t-sub c-2">${tr('bis')}</span>${uhr('fensterBis', e.fensterBis)}</label>
+          <span class="zeit-fenster"><span class="t-sub c-2">${tr('von')}</span>${uhr('fensterVon', e.fensterVon)}<span class="t-sub c-2">${tr('bis')}</span>${uhr('fensterBis', e.fensterBis)}</span></label>
         <div class="row" style="min-height:40px"><span class="t-caption c-2">${tr('Läuft im Fenster eine Wiedergabe, wartet Bobcine und versucht es später nochmal.')}
           ${u.container ? ` ${akt ? tr('Im Container bittet Bobcine dafür den Aktualisierer.')
             : tr('Im Container geht das nur mit dem Aktualisierer — siehe oben.')}` : ''}
@@ -6980,7 +7031,7 @@ function viewAdminGroups() {
           <div class="field"><label>${tr('Bibliotheken')}</label>
             ${libs.length ? libs.map(l => `<label class="schalter-zeile"><span class="t-body">${esc(l.name)}</span><input type="checkbox" name="lib" value="${esc(l.id)}"${(g ? (g.libraries || []).includes(l.id) : true) ? ' checked' : ''}></label>`).join('')
               : `<span class="hint">${tr('Noch keine Bibliotheken.')}</span>`}</div>
-          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px">
+          <div class="gruppen-werte">
             <div class="field"><label for="gstreams">${tr('Gleichzeitig')}</label>${zahlFeld(`<input id="gstreams" name="maxStreams" type="number" min="1" max="20" value="${lim.maxStreams}">`)}</div>
             <div class="field"><label for="gage">${tr('Bis Altersfreigabe')}</label><select id="gage" name="maxAge">${altersOptionen(lim.maxAge)}</select></div>
             <div class="field"><label for="gdl">${tr('Downloads')}</label>${zahlFeld(`<input id="gdl" name="maxDownloads" type="number" min="0" max="500" value="${lim.maxDownloads}">`)}</div>
@@ -7083,9 +7134,10 @@ function viewAdminBackups() {
     ${ohead(tr('Sicherung'), tr('Einmal am Tag, nach 4:30 Uhr'))}
     ${d.fehler ? `<p class="t-body" style="color:var(--text-rot);margin-top:18px">${tr('Die letzte Sicherung ist gescheitert: {fehler}', { fehler: esc(d.fehler) })}</p>` : ''}
     <section style="margin-top:24px"><div class="group group--inset">
-      ${rows || leer({ symbol: I.sicherung, titel: tr('Noch keine Sicherung'), text: esc(tr('Die erste legt Bobcine in der Nacht an — oder jetzt gleich mit „Jetzt sichern“.')) })}
-      <button class="btn row" style="width:100%;justify-content:flex-start;min-height:48px" data-sichern>
-        <span class="t-body" style="color:var(--text-blau)">${tr('Jetzt sichern')}</span></button>
+      ${rows || leer({ symbol: I.sicherung, titel: tr('Noch keine Sicherung'), text: esc(tr('Die erste legt Bobcine in der Nacht an — oder jetzt gleich mit „Jetzt sichern“.')),
+        aktion: `<button class="btn btn-primary" data-sichern>${tr('Jetzt sichern')}</button>` })}
+      ${rows ? `<button class="btn row" style="width:100%;justify-content:flex-start;min-height:48px" data-sichern>
+        <span class="t-body" style="color:var(--text-blau)">${tr('Jetzt sichern')}</span></button>` : ''}
     </div></section>
     <p class="t-sub c-2" style="margin:16px 2px 0;max-width:760px">${esc(d.hinweis || '')}
       ${tr('Wiederherstellen startet Bobcine neu; laufende Wiedergaben brechen dabei ab.')}</p>
@@ -7119,15 +7171,15 @@ function viewAdminUmwandlung() {
         <div class="row" style="min-height:56px;gap:12px">
           <label for="hwwahl" class="t-body" style="flex:1;min-width:0">${tr('Hardware-Beschleunigung')}</label>
           <select id="hwwahl" name="hardware"${d.hardwareAusUmgebung ? ' disabled' : ''}
-            style="height:34px;border:0;border-radius:10px;background:var(--fill);color:var(--label);font:inherit;padding:0 10px;max-width:58%;min-width:0">${optionen}</select>
+            style="max-width:58%;min-width:0">${optionen}</select>
         </div>
         <div class="row" style="min-height:52px;gap:12px">
           <span class="t-sub c-2" style="flex:1">${esc(jetzt)} ${esc(gefunden)}${hw.ruht?.length ? ' ' + esc(`${tr('Ruht nach Fehlern:')} ` + hw.ruht.map(v => HW_NAMEN[v] || v).join(', ') + '.') : ''}</span>
           <button class="btn btn-pill btn-pill--fill" type="button" style="height:32px;font-size:.8125rem" data-hwpruefen>${tr('Neu prüfen')}</button>
         </div>
         ${!verfuegbar.length && hw.gruende && Object.keys(hw.gruende).some(v => v !== 'nvenc' || !/^FFmpeg kennt/.test(hw.gruende[v])) ? `<div class="t-caption c-2" style="padding:4px 16px 12px;line-height:1.5">
-          ${tr('Warum nicht:')}<br>${Object.entries(hw.gruende).filter(([, g]) => !/^FFmpeg kennt/.test(g)).map(([v, g]) => `<b>${esc(HW_NAMEN[v] || v)}</b>: <span class="mono">${esc(g)}</span>`).join('<br>')}
-          <br>${tr('Meist fehlt das Gerät im Container (devices: /dev/dri) oder der Treiber passt nicht zum Prozessor.')}</div>` : ''}
+          ${tr('Meist fehlt das Gerät im Container (devices: /dev/dri) oder der Treiber passt nicht zum Prozessor.')}
+          <details class="roh-details"><summary>${tr('Details anzeigen')}</summary>${Object.entries(hw.gruende).filter(([, g]) => !/^FFmpeg kennt/.test(g)).map(([v, g]) => `<b>${esc(HW_NAMEN[v] || v)}</b>: <span class="mono">${esc(g)}</span>`).join('<br>')}</details></div>` : ''}
         ${d.hardwareAusUmgebung ? `<p class="hint" style="padding:12px 16px">${esc(tr('Das Verfahren ist in der docker-compose.yml festgelegt (BOBCINE_HARDWARE) und lässt sich nur dort ändern.'))}</p>` : ''}
       </div></section>
       <section style="margin-top:20px"><div class="group group--inset">
@@ -7252,7 +7304,7 @@ function viewLogs() {
   return shell(`<div class="wrap wrap--flat wrap--verwaltung">
     ${ohead(tr('Protokoll'), tr('Was der Server tut — und wo es hakt'))}
     <div class="log-kopf">
-      ${segment(tr('Protokoll filtern'), [['all', tr('Alles')], ['error', tr('Fehler')], ['warn', tr('Warnung')], ['info', tr('Info')]].map(([v, n]) =>
+      ${segment(tr('Protokoll filtern'), [['all', tr('Alle')], ['error', tr('Fehler')], ['warn', tr('Warnungen')], ['info', tr('Infos')]].map(([v, n]) =>
         ({ name: n, an: S.logFilter === v, attr: `data-logf="${v}"` })), 'log-filter')}
       <button type="button" class="btn btn-pill btn-pill--fill log-laden" data-log-laden
         title="${esc(tr('Das Protokoll als Textdatei speichern'))}">${svg(I.laden, 15, 2.2)}${tr('Herunterladen')}</button></div>
@@ -8461,7 +8513,7 @@ app.addEventListener('click', async e => {
     // Treffern von TMDb darunter (wuensche.js).
     const ort = n.closest('.leer-aktion') || n.parentElement;
     ort.innerHTML = `<div class="wunsch-aus-suche">${wunschFeld({ id: 'wunsch-suche', wert: n.dataset.wish, symbol: svg(I.plus, 18, 2) })}
-      <p class="hint" style="margin:10px 0 0">${tr('Wähl einen Treffer oder wünsch nur den Namen. Der Besitzer sieht den Wunsch und sonst nichts.')}</p></div>`;
+      <p class="hint" style="margin:10px 0 0">${S.me?.account?.isOwner ? tr('Wähl einen Treffer oder wünsch nur den Namen.') : tr('Wähl einen Treffer oder wünsch nur den Namen. Der Besitzer sieht den Wunsch und sonst nichts.')}</p></div>`;
     wunschVerhalten.nachZeichnen();
     return;
   }
@@ -9070,7 +9122,7 @@ const wunschVerhalten = wunschFeldEinrichten(app, {
     // auf der Liste.
     toast(dabei ? tr('Schon gewünscht – du bist jetzt mit dabei')
       : w?.vorhanden ? tr('Das hast du dir schon gewünscht')
-      : S.me?.account?.isOwner ? tr('Auf die Wunschliste gesetzt') : tr('Wunsch an den Besitzer geschickt'));
+      : S.me?.account?.isOwner ? tr('Zu den Wünschen hinzugefügt') : tr('Wunsch an den Besitzer geschickt'));
     if (S.view === 'wishes') await load();
   },
   // Mehrere fehlende Staffeln auf einmal gewünscht (wuensche.js).
@@ -10010,7 +10062,7 @@ app.addEventListener('keydown', e => {
 function viewAmComputer() {
   return shell(`<div class="wrap wrap--flat">${leer({ symbol: I.zahnrad, h1: true,
     titel: tr('Die Verwaltung gibt es am Computer'),
-    text: tr('Bibliotheken, Konten und Server richtest du im Browser am Computer oder in der App für Windows oder Mac ein. Auf Handy und Tablet bleibt Bobcine zum Schauen.'),
+    text: tr('Bibliotheken, Konten und Server richtest du im Browser am Computer oder in der App für Windows oder Mac ein. Das Nötigste geht auch in der Bobcine-App auf dem Handy, unter „Ich“.'),
     aktion: `<button class="btn btn-primary" data-go="home">${tr('Zur Startseite')}</button>` })}</div>`);
 }
 

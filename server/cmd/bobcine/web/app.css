@@ -906,7 +906,6 @@ a.aktion, a.aktion:hover, a.aktion:visited { color:var(--label) }
   .aktion { flex:1 1 auto; min-width:44px; max-width:84px; padding:0 }
 }
 @media (max-width:389px) and (orientation:portrait) { .aktion-text { font-size:.6875rem } }
-@media (max-width:359px) and (orientation:portrait) { .aktionen:has(> .aktion:nth-child(6)) .aktion { flex-basis:30%; max-width:33% } }
 
 /* Verwaltung: eine Spaltenbreite für alle Seiten (das Protokoll nutzt die
    ganze Breite). Unabhängig davon, ob die Leiste offen ist — vorher sprang
@@ -1007,6 +1006,7 @@ a.aktion, a.aktion:hover, a.aktion:visited { color:var(--label) }
   .wunsch-gruppe:has(> .wunsch-gruppe-knoepfe) { flex-wrap:wrap; padding-bottom:12px }
   .wunsch-gruppe:has(> .wunsch-gruppe-knoepfe) .wunsch-gruppe-auf { flex-basis:100%; padding-bottom:4px }
   .wunsch-gruppe-knoepfe { padding-left:68px; flex-wrap:wrap }
+  .wunsch-gruppe-knoepfe + .wunsch-chev-aus { margin-left:auto }
 }
 @media (max-width: 600px) {
   .wunschfeld-knopf { padding:0 12px }
@@ -1401,6 +1401,10 @@ dialog.fenster.blatt { width:min(520px, calc(100vw - 32px)) }
 .konto-knoepfe { flex-wrap:nowrap; gap:10px }
 .konto-rolle { min-width:150px; text-align:left }
 span.konto-rolle { display:inline-block; padding-left:12px }
+/* Der Besitzer hat keine Auswahl und kein Menü: sein Text steht rechts
+   an der Kante der Menüs. */
+.konto-knoepfe:not(:has(select)) > span.konto-rolle { text-align:right; margin-right:-46px }
+@media (pointer: coarse) { .konto-knoepfe:not(:has(select)) > span.konto-rolle { margin-right:-54px } }
 .konto-mehr-platz { width:36px; flex:none }
 @media (pointer: coarse) { .konto-mehr-platz { width:44px } }
 .mehr-menue--rechts { left:auto; right:0 }
@@ -1716,6 +1720,7 @@ img.bild-kaputt { opacity:0 }
 .such-teil { min-width:0 }
 .such-kopf { display:flex; align-items:center; justify-content:space-between; gap:12px; min-height:32px; margin-bottom:8px }
 .such-kopf .t-title3 { margin:0 }
+@media (pointer: coarse) { .such-leer--zwei .such-kopf { min-height:44px } }
 .such-alleweg { min-height:32px; font-size:.875rem }
 .such-liste, .empf-liste { list-style:none; margin:0; padding:0 }
 .such-zeile { display:flex; align-items:center; gap:4px; border-radius:12px }
@@ -1766,7 +1771,7 @@ img.bild-kaputt { opacity:0 }
      Rand der Seite; etwas dichter, der Titel in einer Zeile. */
   .rail { gap:10px; margin-left:calc(-1 * var(--rand-l)); margin-right:calc(-1 * var(--rand-r));
     padding-left:var(--rand-l); padding-right:var(--rand-r); scroll-padding-left:var(--rand-l) }
-  .rail .karte-titel.clamp-2 { -webkit-line-clamp:1; margin-top:7px; font-size:.875rem }
+  .rail .karte-titel.clamp-2 { margin-top:7px; font-size:.875rem }
   .rail .t-sub { font-size:.8125rem }
   .rail .poster { width:124px }
   .rail .thumb--poster { width:124px !important; height:186px !important; border-radius:10px !important }
@@ -1883,3 +1888,301 @@ img.bild-kaputt { opacity:0 }
 @media (pointer: coarse) { .dl-tun.btn-round { width:44px; height:44px } }
 @media (max-width: 600px) { .dl-folgen { padding-left:0 } }
 @media (prefers-reduced-motion:reduce) { .dl-balken i { transition:none } }
+
+/* ======================================================================
+   Schlussdurchgang Design (v0.1.71): eine Hand über alle Seiten
+   ====================================================================== */
+
+/* Kartentitel in Reihen: eine Zeile über die ganze Kartenbreite, am
+   Zeichen gekürzt („Das ausserorde…") — nie ein einzelnes erstes Wort.
+   Die Unterzeile steht dadurch in jeder Karte auf derselben Höhe. Raster
+   (Filme, Serien) behalten zwei Zeilen. */
+.rail .karte-titel.clamp-2 { display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; overflow-wrap:normal }
+
+/* Reihen laufen am Computer bis an den Fensterrand: Die letzte Karte wurde
+   vorher 40 Punkt davor hart abgeschnitten. */
+.lumen { --rand-r:40px }
+@media (min-width: 601px) {
+  .wrap > .sec > :is(.rail, .rail-huelle), .wrap > section > .sec > :is(.rail, .rail-huelle), #suchtreffer > .sec > :is(.rail, .rail-huelle) {
+    margin-right:calc(-1 * var(--rand-r)) }
+}
+/* Reihen in einer Spalte (Besetzung): Verlauf am Rand, wo es weitergeht.
+   Am Handy läuft auch diese Reihe bis an den Bildschirmrand. */
+@media (min-width: 601px) {
+  .rail--rand[data-rand="rechts"] { -webkit-mask-image:linear-gradient(to right, #000 calc(100% - 44px), transparent); mask-image:linear-gradient(to right, #000 calc(100% - 44px), transparent) }
+  .rail--rand[data-rand="links"] { -webkit-mask-image:linear-gradient(to left, #000 calc(100% - 44px), transparent); mask-image:linear-gradient(to left, #000 calc(100% - 44px), transparent) }
+  .rail--rand[data-rand="beide"] { -webkit-mask-image:linear-gradient(to right, transparent, #000 44px, #000 calc(100% - 44px), transparent);
+    mask-image:linear-gradient(to right, transparent, #000 44px, #000 calc(100% - 44px), transparent) }
+}
+
+/* Überschriften: Was eine Reihe oder ein Raster von Karten betitelt, sieht
+   überall gleich aus (h2.t-title3). Die kleinen grauen Zeilen (.section-h)
+   bleiben für Felder und Gruppen von Einstellungen. */
+.sec-zahl { margin-left:6px; font-weight:400; letter-spacing:0 }
+.sec > h2.t-title3 { margin:0 0 12px }
+.detail-text > .sec { margin-top:28px }
+.detail-text > .sec:first-child { margin-top:14px }
+.such-gruppe { margin:0 0 30px }
+.such-gruppe + .such-gruppe { margin-top:0 }
+.such-genres { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:26px }
+.person-kopf { margin:26px 0 0 }
+.person-kopf--weitere { margin-top:38px }
+.person-unter { margin:2px 0 16px }
+.person-unter--allein { margin-top:22px }
+
+/* Besetzung und Personen: Die Zelle ist so breit wie der Kreis — der erste
+   Kreis steht damit am Seitenrand wie der Text darüber. Der Name darf auf
+   zwei Zeilen umbrechen, die Rolle steht einzeilig darunter. */
+.rail--personen { gap:16px }
+.rail--personen .person { width:88px }
+.rail--personen .person-bild { width:88px; height:88px }
+.person-name { margin-top:7px; line-height:1.25; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; overflow-wrap:anywhere }
+
+/* Titelseite: Aktionen, Verwaltung und Beschreibung als ein Block — vorher
+   lagen gut 150 Punkt zwischen Knopfzeile und Text. */
+.detail-spalten { margin-top:8px }
+.detail-text > p.t-body:first-child { margin-top:14px }
+.titel-verwaltung { position:relative; z-index:2; display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin-top:-22px; margin-bottom:10px }
+.lumen.light .titel-verwaltung { margin-top:2px }
+.hero--ohnebild + #listenpanel + .titel-verwaltung { margin-top:2px }
+/* Rechte Spalte: Zeile, Karte, Hinweis und Links an einer Kante. */
+.detail-seite .section-h { padding-left:0 }
+.bewertung-hinweis { margin:8px 0 0 }
+.titel-links { display:flex; flex-wrap:wrap; gap:6px 14px }
+.detail-seite .technik-klapp > summary { color:var(--label-2) }
+/* Warum der Download-Knopf grau ist, steht sichtbar unter der Knopfzeile. */
+.dl-grund { flex:1 0 100%; contain:inline-size; grid-column:1 / -1; margin-top:2px; font-size:.75rem; line-height:1.3; color:var(--label-2) }
+
+/* Runde Knöpfe am Handy hochkant: gleich breite Spalten (die Wörter stehen
+   dadurch in gleichem Abstand), mit sechs Knöpfen die Schrift eine Stufe
+   kleiner; unter 360 Punkt zwei Zeilen zu drei. */
+@media (max-width:480px) and (orientation:portrait) {
+  .aktionen { display:grid; grid-auto-flow:column; grid-auto-columns:minmax(0, 1fr); gap:8px 0 }
+  .aktion { min-width:0; max-width:none; width:100%; padding:0 }
+  .aktion-text { max-width:100%; overflow:hidden; text-overflow:ellipsis }
+  .aktionen:has(> :nth-child(6)) .aktion-text { font-size:.6875rem }
+  .hero--detail > .hero-text { padding-bottom:20px }
+}
+@media (max-width:359px) and (orientation:portrait) {
+  .aktionen:has(> :nth-child(6)) { grid-auto-flow:row; grid-template-columns:repeat(3, minmax(0, 1fr)) }
+}
+
+/* Stapel-Karte der Filmreihen: der Name gleich nah am Bild wie bei jeder
+   anderen Karte (vorher 29 statt 10 Punkt). */
+.reihe-stapel { aspect-ratio:210/227 }
+.reihe-fortschritt { margin-top:6px }
+.reihe-karte-name.karte-titel { margin-top:5px }
+.rail--personen .person .clamp-1 { white-space:normal; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow-wrap:anywhere; line-height:1.25 }
+
+/* Filmreihe mit Bild: Kopf wie die Titelseite, nur flacher. */
+.hero--reihe { height:min(44vh, 420px); min-height:300px }
+.lumen.light .hero--reihe:not(.hero--ohnebild) { height:calc(min(44vh, 420px) + var(--auslauf) - 40px) }
+.hero--detail h1.t-hero--form { display:block; overflow:visible }
+.hero--reihe .kopf-aktionen { margin-top:20px }
+/* Der Kopf ist immer dunkel: Rot wie im Dunkeln, sonst unlesbar auf Grau. */
+.hero .btn-pill--gefahr, .lumen.light .hero .btn-pill--gefahr { color:#ff8a84 !important }
+@media (max-width: 600px) {
+  .hero--detail.hero--reihe { min-height:46vh }
+  .lumen.light .hero--detail.hero--reihe:not(.hero--ohnebild) { min-height:calc(46vh + var(--auslauf) - 40px) }
+}
+
+/* „Zurück" sitzt auf jeder Seite auf derselben Höhe wie auf der Titelseite. */
+.wrap--flat > .zurueck:first-child, .wrap--flat > header:first-child > .zurueck:first-child { display:flex; width:max-content; margin-top:-20px }
+@media (max-width: 600px) {
+  .wrap--flat > .zurueck:first-child, .wrap--flat > header:first-child > .zurueck:first-child { margin-top:-8px }
+}
+
+/* Meldungen unten in der Mitte: oben lagen sie über Seitentitel und
+   „Zurück". Am Handy über der schwebenden Leiste; im Player bleiben sie
+   oben, dort liegen unten die Bedienelemente. */
+.toast { top:auto; bottom:calc(28px + env(safe-area-inset-bottom)); animation-name:toast-unten }
+@keyframes toast-unten { from { opacity:0; transform:translate(-50%, 12px) } to { opacity:1; transform:translate(-50%, 0) } }
+@media (max-width: 600px) { .toast { bottom:calc(86px + env(safe-area-inset-bottom)) } }
+@media (max-height: 500px) and (pointer: coarse) and (min-width: 601px) { .toast { bottom:calc(66px + env(safe-area-inset-bottom)) } }
+body:has(.player) .toast { top:calc(84px + env(safe-area-inset-top)); bottom:auto; animation-name:toast }
+
+/* „Ich" am Handy: Jede Zeile nennt oben, was sie ist, und darunter in Grau,
+   was dahinter steckt — vorher stand der Hinweis rechts und war bei jeder
+   zweiten Zeile abgeschnitten („von Bobcine zusammengest…"). */
+.rolle-kurz { display:none }
+@media (max-width: 600px) {
+  .ich-handy .link-zeile { display:grid; grid-template-columns:minmax(0, 1fr) auto; align-items:center; column-gap:10px; row-gap:1px; min-height:60px; padding-block:9px }
+  .ich-handy .link-zeile-name { grid-column:1; grid-row:1; align-self:end }
+  .ich-handy .link-zeile-wert { grid-column:1; grid-row:2; align-self:start; text-align:left; white-space:normal; font-size:.8125rem; line-height:1.3 }
+  .ich-handy .link-zeile > svg { grid-column:2; grid-row:1 / span 2 }
+  .einst-teil-kopf { margin-top:-8px }
+}
+@media (max-width: 360px) {
+  .rolle-lang { display:none }
+  .rolle-kurz { display:inline }
+  .profil-kopf .btn-pill { padding-inline:14px }
+}
+/* Kleine Handys: Der Umschalter mit drei Feldern passt ganz in die Karte
+   („Wie das Gerät" lief rechts hinaus). */
+@media (max-width: 360px) { .segment-knopf { padding-inline:10px } }
+
+/* Startseite am Handy: links oben das schlichte Zeichen ohne Kachel, in
+   der Farbe der Symbole rechts. */
+svg.start-zeichen { display:block; border-radius:0; filter:drop-shadow(0 1px 3px rgba(0,0,0,.45)) }
+.start-kopf--voll svg.start-zeichen { filter:none }
+
+/* Handy quer: Kopf und Leiste nahmen ein Viertel der 390 Punkt. Das Bild
+   höchstens die halbe Höhe, „Weiterschauen" mit breiten Bildern — die
+   erste Reihe steht ganz über der Leiste. Die Leiste ist flacher, und der
+   Kopf rollt mit der Seite weg, statt stehen zu bleiben. */
+@media (max-height: 500px) and (pointer: coarse) and (min-width: 601px) {
+  .wrap--start .hero:not(.hero--ohnebild), .lumen.light .wrap--start .hero:not(.hero--ohnebild) { min-height:168px;
+    height:calc(44vh + var(--held-mehr, 0px)); height:calc(44svh + var(--held-mehr, 0px)) }
+  .wrap--start .hero-text { bottom:calc(14px + var(--held-mehr, 0px)) }
+  /* Hell: der Übergang ins Weisse kürzer, sonst verdeckt die Leiste die Titel. */
+  .lumen.light .wrap--start { --held-mehr:8px }
+  .lumen.light .wrap--start .hero { --auslauf:30px }
+  .lumen.light .wrap--start .hero:not(.hero--ohnebild) > .hero-text { bottom:calc(14px + var(--held-mehr)) }
+  .lumen.light .wrap--start .hero + .sec, .lumen.light .wrap--start .hero ~ .sec:first-of-type { margin-top:8px }
+  .wrap--start .hero-text h2.t-hero { font-size:1.5rem }
+  .wrap--start .hero-text h2.t-hero:not(.hero-logo) { display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+  .wrap--start .hero-text > div:last-of-type { margin-top:8px !important }
+  .wrap--start .hero-text .btn { height:44px }
+  .wrap--start .sec { margin-top:14px }
+  .wrap--start .sec > h2 { margin-bottom:6px }
+  .start-kopf.nur-handy { position:absolute; height:calc(48px + env(safe-area-inset-top)) }
+  .start-kopf--voll { background:none; -webkit-backdrop-filter:none; backdrop-filter:none }
+  .lumen.light .start-kopf--voll { background:none; color:#fff }
+  .start-kopf--voll svg.start-zeichen, .start-kopf--voll .start-knopf svg { filter:drop-shadow(0 1px 3px rgba(0,0,0,.45)) }
+  .rail .weiterkarte--quer { width:160px }
+  .rail .weiterkarte--quer .thumb--poster { width:160px !important; height:90px !important }
+  .rail--klein .weiterkarte--quer { width:142px }
+  .rail--klein .weiterkarte--quer .thumb--poster { width:142px !important; height:80px !important }
+  .tabbar { height:40px; border-radius:16px; bottom:max(6px, calc(env(safe-area-inset-bottom) - 10px)) }
+  .wrap { padding-bottom:calc(64px + env(safe-area-inset-bottom)) }
+  /* Leere Seiten: Zeichen, Titel und Knopf passen in die niedrige Höhe. */
+  .leer { max-width:600px; padding-block:4px 8px; gap:4px }
+  .leer-symbol { margin-bottom:0 }
+  .leer-symbol svg { width:30px; height:30px }
+  .leer-aktion { margin-top:8px }
+  .hero--detail > .hero-text, .lumen.light .hero--detail:not(.hero--ohnebild) > .hero-text { padding-top:calc(84px + env(safe-area-inset-top)) }
+}
+
+/* Eine Spalte von 720 Punkt für Listen-Seiten (Neuigkeiten, Downloads,
+   eigene Listen): unabhängig davon, ob die Seitenleiste offen ist — mit
+   max-width:760px blieben daneben nur 444 Punkt. */
+.wrap--spalte { max-width:calc(720px + 160px + var(--verschub, 0px)) }
+@media (max-width: 860px) { .wrap--spalte { max-width:calc(720px + 132px + var(--verschub, 0px)) } }
+
+/* Wünsche: Feld und Liste gleich breit; ab 1240 Punkt zwei Spalten. */
+.wunsch-seite { max-width:calc(720px + 160px + var(--verschub, 0px)) }
+.wunsch-seite .wunschfeld { max-width:none }
+@media (max-width: 860px) { .wunsch-seite { max-width:calc(720px + 132px + var(--verschub, 0px)) } }
+@media (min-width: 1240px) {
+  .wunsch-seite--zwei { max-width:calc(1120px + 160px + var(--verschub, 0px)); display:grid; grid-template-columns:minmax(0, 5fr) minmax(0, 7fr); column-gap:48px; align-items:start }
+  .wunsch-seite--zwei > .wunsch-ende { grid-column:1 / -1 }
+  .wunsch-seite--zwei > .wunsch-links--fest { position:sticky; top:24px }
+  /* Die rechte Liste beginnt auf der Höhe des Feldes. */
+  .wunsch-seite--zwei > .wunsch-rechts > section:first-child { margin-top:83px !important }
+}
+
+/* Leere Seiten: Der Satz bricht ausgewogen um — kein einzelnes Wort in der
+   letzten Zeile („… steht der Titel / hier."). Gilt auch für Hinweise. */
+.leer-text, .leer-titel, .hint, .t-caption, .fenster-meldung, .t-sub { text-wrap:pretty }
+.leer-text, .leer-titel { text-wrap:balance }
+/* Am Computer steht der leere Zustand nicht am oberen Rand geklebt. */
+@media (min-width: 601px) and (min-height: 600px) { .wrap--flat > .leer:first-child, .wrap--flat > .leer:only-child { padding-top:max(56px, 20vh) } }
+/* Zwei Knöpfe im leeren Zustand oder nach einem Fehler: gleich hoch, auf
+   einer Linie. */
+.leer-knoepfe { align-items:center }
+.leer-knoepfe .zurueck { height:44px; padding:0 18px 0 12px; font-size:.9375rem }
+@media (max-width: 600px), (max-height: 500px) and (pointer: coarse) { .wunsch-links > h1.t-large { margin:0 0 6px } }
+
+/* Suche: Bilder von „Empfohlen" und die Uhr von „Zuletzt gesucht" stehen
+   an derselben Kante wie Überschrift und Suchfeld (vorher 6 bzw. 10 Punkt
+   eingerückt); der Platzhalter kürzt mit „…" statt hart am Rand. Das
+   Suchfeld ist so breit wie die Liste darunter. */
+.empf-liste { margin:0 -4px 0 -6px }
+.such-liste { margin:0 -14px 0 -10px }
+.sfield input { text-overflow:ellipsis }
+#searchform.sfield { max-width:760px }
+@media (min-width: 1100px) { #searchform.sfield { max-width:560px } }
+
+/* Kleine Handys (320 Punkt): nichts rutscht mehr in eine zweite Zeile.
+   Player: alle Knöpfe in einer Reihe (der Vollbild-Knopf stand allein
+   darunter). Fehlende Folge: Bild schmaler, „Gewünscht" bleibt daneben. */
+@media (max-width: 340px) {
+  .pl-knoepfe { gap:4px }
+  .folge .thumb, .folge-fehlt-bild { width:112px !important; height:63px !important }
+  .folge-fehlt-bild { padding:4px }
+  .folge-fehlt-bild .abz { font-size:.6875rem; padding-inline:5px }
+  .avatar-wahl { display:grid; grid-template-columns:repeat(5, 1fr); justify-items:center; gap:10px 4px }
+}
+
+/* Player-Menüs: Gruppenzeilen in normaler Schreibweise wie überall sonst
+   (vorher VERSALIEN nur hier). Das Menü lässt die Kopfzeile mit „Zurück"
+   und Titel frei. */
+.spuren-titel { letter-spacing:0; text-transform:none }
+@media (max-width: 600px) { .spuren:not(.spuren--folgen) { max-height:calc(100% - 236px - env(safe-area-inset-top)) } }
+
+/* Downloads (Bobcine für Windows): unter dem kleinen Bild liegt ein
+   Filmzeichen — kein leeres graues Feld, solange das Poster lädt oder
+   fehlt. */
+.dl-bild-leer { position:absolute; inset:0; display:grid; place-items:center; color:var(--label-3) }
+.dl-bild .art-img { z-index:1 }
+
+/* Reihen am Computer: Der Fokusrahmen der ersten Karte hat links Platz
+   (er war dort abgeschnitten — drei Seiten statt vier). */
+@media (min-width: 601px) { .rail { padding-left:6px; margin-left:-6px; scroll-padding-left:6px } }
+
+/* Eingeklappte Seitenleiste: Die Zahl der ungelesenen Neuigkeiten rutschte
+   aus dem Bild — dort ein roter Punkt an der Glocke. */
+.sidebar--zu .nav { position:relative }
+.sidebar--zu .nav .punkt { position:absolute; left:28px; top:6px; min-width:9px; width:9px; height:9px; padding:0; margin:0; font-size:0; color:transparent;
+  box-shadow:0 0 0 2px rgba(22,22,26,.9) }
+.lumen.light .sidebar--zu .nav .punkt { box-shadow:0 0 0 2px rgba(248,248,250,.95) }
+
+/* Folgenliste zwischen 601 und 999 Punkt (schmales Fenster, Tablet): Der
+   Titel darf auf zwei Zeilen stehen, statt nach 20 Zeichen abzubrechen;
+   die Beschreibung nimmt dafür eine. */
+@media (min-width: 601px) and (max-width: 999px) {
+  .folge-text .clamp-1 { white-space:normal; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical }
+  .folge-text > p.clamp-2 { -webkit-line-clamp:1 }
+}
+
+/* Hell: Die schwebende Leiste hebt sich von weissen Karten ab (feine
+   Kante, kräftigerer Schatten) — vorher weiss auf weiss. */
+.lumen.light .tabbar.glass--regular { box-shadow:inset 0 0 0 .5px rgba(0,0,0,.14), 0 6px 22px rgba(0,0,0,.16), 0 1px 3px rgba(0,0,0,.10) }
+
+/* Kleinigkeiten */
+/* Buchstabenzeile: Buchstaben ohne Titel bleiben als Alphabet lesbar
+   (vorher 1.5:1). Am Computer eine Zeile, die sich wischen lässt, statt
+   eines Umbruchs mit eingerückter zweiter Zeile. */
+.az-leiste .tab-pill:disabled { color:var(--label-3); opacity:.55 }
+@media (min-width: 601px) { .az-leiste { flex-wrap:nowrap; overflow-x:auto; scrollbar-width:none } .az-leiste::-webkit-scrollbar { display:none } .az-leiste .tab-pill { flex:none } }
+/* „Wird umgewandelt" im Player: auch auf hellem Bild lesbar. */
+.pl-umw { color:rgba(255,255,255,.86); text-shadow:0 1px 4px rgba(0,0,0,.9), 0 0 2px rgba(0,0,0,.6) }
+/* Grün auf hellem Grund: 4.5:1 auch auf der getönten Kapsel. */
+.lumen.light { --text-gruen:#176c2c }
+
+/* Verwaltung › Wünsche: Der Pfeil steht ganz rechts wie auf der Seite
+   „Wünsche", nicht zwischen Stand und Knöpfen. */
+.wunsch-chev-aus { flex:none; display:flex; align-items:center; align-self:stretch; padding:0 2px; cursor:pointer }
+/* Kacheln der Übersicht: sieben gehen in vier und drei auf. */
+.kacheln:has(> :nth-child(7)) > * { flex-basis:180px }
+/* Rohe Meldungen eines Werkzeugs stehen eingeklappt unter dem Klartext. */
+.roh-details { margin-top:6px }
+.roh-details > summary { cursor:pointer; color:var(--text-blau); font-weight:600; width:max-content; margin-bottom:4px }
+.roh-details .mono { overflow-wrap:anywhere }
+/* Updates: „von … bis …" bleibt beim Umbrechen beisammen. */
+.zeit-fenster { display:inline-flex; align-items:center; gap:10px; white-space:nowrap; margin-left:auto }
+.gruppen-werte { display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); gap:12px }
+@media (max-width: 960px) { .gruppen-werte { grid-template-columns:repeat(2, minmax(0, 1fr)) } }
+/* Eine Rückfrage über einem Fenster: das untere tritt deutlich zurück. */
+body:has(dialog.fenster[open]) dialog.rueckfrage::backdrop { background:rgba(0,0,0,.72) }
+/* „Zuletzt gesucht": mehr Breite, lange Einträge auf zwei Zeilen. */
+@media (min-width: 1100px) { .such-leer--zwei { grid-template-columns:minmax(300px, 1fr) minmax(0, 1.4fr) } }
+.such-nochmal { padding-block:8px }
+.such-nochmal span { white-space:normal; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow-wrap:anywhere; line-height:1.3 }
+/* Hell: Die eingeklappte Leiste ist so deckend wie die ausgeklappte —
+   über dunklen Kopfbildern wurde sie schmutzig grau. */
+.lumen.light .sidebar.sidebar--zu { background:rgba(250,250,252,.92) }
+/* Gerippe von Filme und Serien: Platz für Sortierung, Genres, Buchstaben. */
+.sk-filter { display:grid; grid-template-rows:74px 32px 32px; row-gap:16px; margin-top:23px }
+.sk-filter > :first-child { height:36px }
+@media (max-width: 600px) { .sk-filter { grid-template-rows:82px 44px 44px; margin-top:4px } .sk-filter > :first-child { height:44px } }
