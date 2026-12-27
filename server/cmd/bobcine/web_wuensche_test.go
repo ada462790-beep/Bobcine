@@ -53,7 +53,7 @@ const zeile = g => g.titel + '|' + g.wuensche.length + '|' + g.stand + '|' + M.w
 const folgen = [];
 for (let f = 24; f >= 4; f--) folgen.push(w('f' + f, 'Hafen', 2011, { art: 'series', tmdbId: '601', staffel: 1, folge: f }));
 folgen.push(w('f27', 'Hafen', 2011, { art: 'series', tmdbId: '601', staffel: 1, folge: 27 }));
-console.log(M.wunschGruppen(folgen).map(zeile).join('\n'));
+console.log(M.wunschGruppen(folgen).map(zeile).join('\n').replace(/\u00a0/g, ' '));
 console.log(M.wunschGruppen([...folgen, w('s2', 'Hafen', 2011, { art: 'series', tmdbId: '601', staffel: 2, state: 'done' })]).map(zeile).join('\n').replace(/\u00a0/g, ' '));
 // Derselbe Titel als Film und als Serie, und ohne Kennung.
 console.log(M.wunschGruppen([w('a', 'Fargo', 1996, { art: 'movie', tmdbId: '275' }), w('b', 'Fargo', 2014, { art: 'series', tmdbId: '275' }),
@@ -62,15 +62,16 @@ console.log(M.wunschGruppen([w('a', 'Fargo', 1996, { art: 'movie', tmdbId: '275'
 console.log(M.wunschGruppen([w('a', 'Alien', 1979, { art: 'movie', tmdbId: '348', gruppe: 'a' }), w('b', 'alien', 0, { gruppe: 'a' })]).map(zeile).join('\n'));
 const t = M.wuenscheTeilen([w('a', 'X', 1, { mine: true, by: 'Alex' }), w('b', 'X', 1), w('c', 'Y', 1, { dabei: true })]);
 console.log(t.meine.map(g => g.titel).join(',') + ' / ' + t.alle.map(g => g.titel).join(','));
-console.log(M.wunschGruppen(null).length + ' ' + [M.bereiche([3, 1, 2, 2, 5, 6, 9]), M.wunschUmfang([w('a', 'X', 1, { staffel: 2 }), w('b', 'X', 1, { staffel: 3 })]), M.wunschUmfang([w('a', 'X', 1, { staffel: 1, folge: 4 })])].join(' | '));
+console.log(M.wunschGruppen(null).length + ' ' + [M.bereiche([3, 1, 2, 2, 5, 6, 9]), M.wunschUmfang([w('a', 'X', 1, { staffel: 2 }), w('b', 'X', 1, { staffel: 3 })]), M.wunschUmfang([w('a', 'X', 1, { staffel: 1, folge: 4 })]),
+  [w('a', 'X', 1, { staffel: 1, folge: 4 }), w('a', 'X', 1, { staffel: 2 }), w('a', 'X', 1)].map(M.wunschLang).join(' / ')].join(' | '));
 `)
 	want := strings.Join([]string{
-		"Hafen|22|open|Staffel 1, Folgen 4–24, 27|22 Folgen",
-		"Hafen|23|open|S1: 4–24, 27 · S2 ganz|",
+		"Hafen|22|open|S1: 4–24, 27|22 Folgen",
+		"Hafen|23|open|S1: 4–24, 27 · S2|",
 		"Fargo|1|open||", "Fargo|1|open||", "fargo|2|open||", "Fargo|1|open||",
 		"Alien|2|open||",
 		"X,Y / X",
-		"0 1–3, 5, 6, 9 | Staffeln 2, 3 | Staffel 1, Folge 4",
+		"0 1–3, 5–6, 9 | S2 · S3 | S1 F4 | Staffel 1, Folge 4 / Staffel 2 /",
 	}, "\n")
 	if got != want {
 		t.Fatalf("\n%s\n--- soll ---\n%s", got, want)

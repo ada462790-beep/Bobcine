@@ -294,18 +294,17 @@ button.row:hover, .orow-link:focus-visible { background:rgba(255,255,255,.05) }
 @media (prefers-reduced-motion:reduce) { .nav-zu svg { transition:none } }
 
 /* ---- Detailseite: Text links, Bewertung und Dateien rechts ------------- */
-/* Drei Teile: Text, Folgen, Seite (Bewertung, Technik, Links). Breit
-   steht die Seite rechts neben beiden; schmaler als 1000 px eine Spalte —
-   die Bewertung dann bei Film und Serie gleich unter dem Text, vor den
-   Folgen. In der schmalen rechten Spalte verschwanden auf dem Tablet die
-   Folgentitel neben Bild und Knöpfen. */
+/* Vier Teile in der Reihenfolge der Apps: Text, Folgen, Mehr (Besetzung,
+   Extras), Seite (Bewertung, Technik, Links). Breit steht die Seite rechts
+   daneben; schmaler als 1000 px ist es eine Spalte in dieser Reihenfolge. */
 .detail-spalten { display:grid; grid-template-columns:minmax(0,2fr) minmax(280px,1fr); grid-template-rows:auto 1fr;
-                  grid-template-areas:"text seite" "folgen seite"; gap:0 44px }
+                  grid-template-areas:"text seite" "mehr seite"; gap:0 44px }
 .detail-text { grid-area:text; min-width:0 }
 .detail-folgen { grid-area:folgen; min-width:0 }
+.detail-mehr { grid-area:mehr; min-width:0 }
 .detail-seite { grid-area:seite; min-width:0 }
 @media (max-width: 999px) {
-  .detail-spalten { grid-template-columns:minmax(0,1fr); grid-template-rows:auto; grid-template-areas:"text" "seite" "folgen" }
+  .detail-spalten { grid-template-columns:minmax(0,1fr); grid-template-rows:auto; grid-template-areas:"text" "folgen" "mehr" "seite" }
   .detail-seite { margin-top:26px }
 }
 .nur-handy, .tabbar { display:none }
@@ -685,7 +684,7 @@ a.nav:hover:not([aria-current=page]) { background:var(--fill) }
 /* Ohne linke Spalte (keine Beschreibung, keine Besetzung) rückt die
    rechte nach links — bei 1920 px stand sie sonst allein am Rand. */
 .detail-spalten { max-width:1400px }
-.detail-spalten--schmal { grid-template-columns:minmax(0, 560px); grid-template-rows:auto; grid-template-areas:"text" "seite" "folgen" }
+.detail-spalten--schmal { grid-template-columns:minmax(0, 560px); grid-template-rows:auto; grid-template-areas:"text" "folgen" "mehr" "seite" }
 .detail-spalten--schmal > :first-child:empty { display:none }
 .technik-klapp > summary { cursor:pointer; list-style:none; display:flex; align-items:center; gap:6px; padding-bottom:6px }
 .technik-klapp > summary::-webkit-details-marker { display:none }
@@ -1602,10 +1601,13 @@ img.bild-kaputt { opacity:0 }
   body:has(.player) .toast { top:calc(84px + env(safe-area-inset-top)) }
 }
 
-/* Titelseite einer Serie, breit: die Folgen über die volle Breite unter
-   Beschreibung und Bewertung — in der linken Spalte waren sie gedrängt. */
+/* Titelseite einer Serie, breit: die Folgen über die volle Breite gleich
+   unter der Beschreibung, darunter Besetzung und Bewertung nebeneinander. */
 @media (min-width: 1000px) {
-  .detail-spalten:has(> .detail-folgen) { grid-template-rows:auto auto; grid-template-areas:"text seite" "folgen folgen" }
+  .detail-spalten:has(> .detail-folgen) { grid-template-rows:auto; grid-template-areas:"text text" "folgen folgen" "mehr seite" }
+  .detail-spalten:has(> .detail-folgen):not(:has(> .detail-mehr)) { grid-template-areas:"text text" "folgen folgen" "seite seite" }
+  .detail-folgen ~ .detail-seite { margin-top:32px }
+  .detail-spalten:not(:has(> .detail-mehr)) > .detail-folgen ~ .detail-seite { max-width:560px }
 }
 
 /* Raster: Die Karten füllen ihre Spalte (auch auf dem Tablet), statt mit
@@ -1920,8 +1922,7 @@ img.bild-kaputt { opacity:0 }
    bleiben für Felder und Gruppen von Einstellungen. */
 .sec-zahl { margin-left:6px; font-weight:400; letter-spacing:0 }
 .sec > h2.t-title3 { margin:0 0 12px }
-.detail-text > .sec { margin-top:28px }
-.detail-text > .sec:first-child { margin-top:14px }
+.detail-mehr > .sec { margin-top:28px }
 .such-gruppe { margin:0 0 30px }
 .such-gruppe + .such-gruppe { margin-top:0 }
 .such-genres { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:26px }
@@ -1954,17 +1955,13 @@ img.bild-kaputt { opacity:0 }
 .dl-grund { flex:1 0 100%; contain:inline-size; grid-column:1 / -1; margin-top:2px; font-size:.75rem; line-height:1.3; color:var(--label-2) }
 
 /* Runde Knöpfe am Handy hochkant: gleich breite Spalten (die Wörter stehen
-   dadurch in gleichem Abstand), mit sechs Knöpfen die Schrift eine Stufe
-   kleiner; unter 360 Punkt zwei Zeilen zu drei. */
+   dadurch in gleichem Abstand). Höchstens fünf: „Von vorn" steht als Kapsel
+   neben „Weiter bei …". */
 @media (max-width:480px) and (orientation:portrait) {
   .aktionen { display:grid; grid-auto-flow:column; grid-auto-columns:minmax(0, 1fr); gap:8px 0 }
   .aktion { min-width:0; max-width:none; width:100%; padding:0 }
   .aktion-text { max-width:100%; overflow:hidden; text-overflow:ellipsis }
-  .aktionen:has(> :nth-child(6)) .aktion-text { font-size:.6875rem }
   .hero--detail > .hero-text { padding-bottom:20px }
-}
-@media (max-width:359px) and (orientation:portrait) {
-  .aktionen:has(> :nth-child(6)) { grid-auto-flow:row; grid-template-columns:repeat(3, minmax(0, 1fr)) }
 }
 
 /* Stapel-Karte der Filmreihen: der Name gleich nah am Bild wie bei jeder
@@ -2083,7 +2080,8 @@ svg.start-zeichen { display:block; border-radius:0; filter:drop-shadow(0 1px 3px
 
 /* Leere Seiten: Der Satz bricht ausgewogen um — kein einzelnes Wort in der
    letzten Zeile („… steht der Titel / hier."). Gilt auch für Hinweise. */
-.leer-text, .leer-titel, .hint, .t-caption, .fenster-meldung, .t-sub { text-wrap:pretty }
+/* Nicht bei einzeiligen Texten: text-wrap hebt deren nowrap auf. */
+:where(.leer-text, .leer-titel, .hint, .t-caption, .fenster-meldung, .t-sub):where(:not(.clamp-1)) { text-wrap:pretty }
 .leer-text, .leer-titel { text-wrap:balance }
 /* Am Computer steht der leere Zustand nicht am oberen Rand geklebt. */
 @media (min-width: 601px) and (min-height: 600px) { .wrap--flat > .leer:first-child, .wrap--flat > .leer:only-child { padding-top:max(56px, 20vh) } }
@@ -2109,8 +2107,6 @@ svg.start-zeichen { display:block; border-radius:0; filter:drop-shadow(0 1px 3px
 @media (max-width: 340px) {
   .pl-knoepfe { gap:4px }
   .folge .thumb, .folge-fehlt-bild { width:112px !important; height:63px !important }
-  .folge-fehlt-bild { padding:4px }
-  .folge-fehlt-bild .abz { font-size:.6875rem; padding-inline:5px }
   .avatar-wahl { display:grid; grid-template-columns:repeat(5, 1fr); justify-items:center; gap:10px 4px }
 }
 
@@ -2186,3 +2182,95 @@ body:has(dialog.fenster[open]) dialog.rueckfrage::backdrop { background:rgba(0,0
 .sk-filter { display:grid; grid-template-rows:74px 32px 32px; row-gap:16px; margin-top:23px }
 .sk-filter > :first-child { height:36px }
 @media (max-width: 600px) { .sk-filter { grid-template-rows:82px 44px 44px; margin-top:4px } .sk-filter > :first-child { height:44px } }
+
+/* ======================================================================
+   Angleichung an die Apps (v0.1.71)
+   ====================================================================== */
+
+/* Titelseite: „Von vorn" so hoch wie der Hauptknopf daneben. */
+.von-vorn.btn-pill { height:44px; padding:0 18px; font-size:.9375rem }
+@media (max-width: 360px) { .hero--detail .btn-primary { padding-inline:18px } .von-vorn.btn-pill { padding-inline:14px } }
+
+/* Mit der Kapsel ist die Knopfzeile länger: auch am Tablet quer eine Zeile. */
+@media (min-width: 1000px) { .hero--detail > .hero-text { max-width:860px } }
+
+/* Eine Spalte: „Deine Bewertung", „Technische Angaben" und „Links" tragen
+   dieselbe Überschrift wie „Besetzung" und „Ähnliche Titel". */
+@media (max-width: 999px), (max-height: 500px) and (pointer: coarse) {
+  .detail-seite .section-h, .detail-seite .technik-klapp > summary { font-size:1.1875rem; line-height:1.5rem; font-weight:600; letter-spacing:-.015em; color:var(--label); padding-bottom:10px }
+  .detail-seite > * + * { margin-top:28px !important }
+}
+
+/* Weiterschauen: das Zeichen zum Abspielen steht immer im Kreis mitten auf
+   der Karte, wie in den Apps — nicht erst unter der Maus. */
+.weiterkarte .folge-play { opacity:1; background:none }
+.weiterkarte .folge-play svg { box-sizing:content-box; width:20px; height:20px; padding:12px; border-radius:50%; background:rgba(12,12,16,.62); transition:background-color .2s var(--ease) }
+.weiterkarte:hover .folge-play svg { background:rgba(12,12,16,.85) }
+.rail--klein .weiterkarte .folge-play svg, .weiterkarte--quer .folge-play svg { width:16px; height:16px; padding:9px }
+@media (prefers-reduced-motion:reduce) { .weiterkarte .folge-play svg { transition:none } }
+/* Mit dem Finger gibt es kein Darüberfahren: Das Bild einer Folge zeigt
+   das Zeichen immer. */
+@media (hover: none) {
+  .folge-bild .folge-play { opacity:1; background:none }
+  .folge-bild .folge-play svg { filter:drop-shadow(0 1px 4px rgba(0,0,0,.7)) }
+}
+
+/* Handy hochkant: Karten so breit wie in den Apps, gut zweieinhalb je
+   Bildschirm auf jedem Gerät (390 Punkt: 133, 402: 137, 320: 109). */
+@media (max-width: 600px) {
+  .rail:not(.rail--klein, .rail--personen) > :is(.poster, .weiter-huelle), .rail:not(.rail--klein) > .weiter-huelle > .poster { width:min(34vw, 140px) }
+  .rail:not(.rail--klein) .thumb--poster { width:100% !important; height:auto !important; aspect-ratio:2/3 }
+
+  /* „S1 F2 · Weiter bei 11:40" passt in eine Zeile. */
+  .rail .weiterkarte .t-sub { font-size:.75rem; letter-spacing:-.02em }
+
+  /* Folgen als Zeilen, das Bild links: vier bis fünf je Bildschirm. Ohne
+     Karte dahinter, damit der Titel die Breite bekommt. */
+  .lumen .detail-folgen .group--inset { background:none; border-radius:0; margin-top:8px !important }
+  .orow.folge, .orow.folge + .orow.folge { display:grid; grid-template-columns:112px minmax(0, 1fr) auto; align-items:start; gap:0 12px; padding:11px 0; min-height:0 }
+  .folge .thumb, .folge-fehlt-bild { width:112px !important; height:63px !important }
+  .folge-text { order:0; flex:none }
+  .folge-text > .t-body { align-items:baseline !important; gap:6px !important; line-height:1.25 }
+  .folge-text > .t-caption { margin-top:2px }
+  .folge-text > p.clamp-2 { margin-top:2px !important; font-size:.75rem; line-height:1.35 }
+  .folge-aktionen { margin-left:0; align-self:start; flex-direction:column; gap:4px; margin-block:-2px }
+  /* Der Haken im kleinen Ring, gesehen gefüllt; die Greiffläche bleibt 44 Punkt. */
+  .folge-aktionen .folge-knopf.btn-round, .lumen.light .folge-aktionen .folge-knopf.btn-round { background:transparent; color:var(--label-2) }
+  .folge-aktionen .folge-knopf.dl--da.btn-round { color:var(--text-gruen) }
+  .folge-haken svg { box-sizing:border-box; width:26px; height:26px; padding:5px; border-radius:50%; box-shadow:inset 0 0 0 1.5px var(--label-3) }
+  .folge-haken--an svg { background:#fff; color:#000; box-shadow:none }
+  .lumen.light .folge-haken--an svg { background:#1d1d1f; color:#fff }
+  /* Fehlende Folge: der Knopf unter dem Text, sonst bliebe dem Titel zu wenig. */
+  .folge--fehlend .folge-fehlt-bild { grid-row:1 / span 2 }
+  .folge--fehlend .folge-text { grid-column:2 / -1 }
+  .folge--fehlend .folge-aktionen.fehlend-aktion { grid-column:2 / -1; margin:8px 0 0; align-items:flex-start; min-height:0 }
+  /* „Nicht vorhanden" steht schon in der Zeile daneben. */
+  .folge-fehlt-bild .abz { display:none }
+}
+@media (max-width: 374px) { .rail:not(.rail--klein) .weiterkarte .t-sub { font-size:.6875rem } }
+@media (max-width: 340px) {
+  .orow.folge, .orow.folge + .orow.folge { grid-template-columns:100px minmax(0, 1fr) auto; column-gap:10px }
+  .folge .thumb, .folge-fehlt-bild { width:100px !important; height:56px !important }
+}
+
+/* Suche: Was man eingeben kann, steht gleich unter dem Feld. */
+.such-hinweis { margin:-16px 0 26px; max-width:760px }
+.such-fuss:empty { display:none }
+
+/* Downloads und Verwaltung › Wünsche nutzen die Breite (vorher 720 Punkt,
+   daneben war am Computer fast die Hälfte leer). */
+.wrap--breit { max-width:calc(920px + 160px + var(--verschub, 0px)) }
+@media (max-width: 860px) { .wrap--breit { max-width:calc(920px + 132px + var(--verschub, 0px)) } }
+.dl-seite .dl-balken:not(.dl-balken--stand) { max-width:none }
+
+/* Geladen: heller Pfeil im gefüllten Kreis. */
+.dl-innen { stroke:#04210c }
+.lumen.light .dl-innen { stroke:#fff }
+
+/* „Abmelden" unter den Einstellungen am Handy: eine Zeile ohne Hinweis. */
+.ich-handy .link-zeile--allein { min-height:52px }
+.ich-handy .link-zeile--allein .link-zeile-name { grid-row:1; align-self:center }
+
+/* Player: die Spul-Knöpfe auf dunklem Kreis wie im Player ohne Server —
+   weisse Zeichen auf hellem Bild waren kaum zu sehen. */
+.player .pl-mid .btn-round.glass { background:rgba(20,20,24,.46) }

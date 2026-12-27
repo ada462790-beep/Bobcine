@@ -98,7 +98,7 @@ export function dlText(e) {
     case 'vorbereitung': return e.prozent > 0 ? tr('Der Server bereitet die Datei vor · {n} %', { n: e.prozent }) : tr('Der Server bereitet die Datei vor');
     case 'pause': return [tr('Angehalten'), menge].filter(Boolean).join(' · ');
     case 'fertig': return e.gesperrt ? tr('Dein Profil sieht diesen Titel nicht mehr.')
-      : [gb(e.groesse), e.stufe !== 'original' ? e.stufe : ''].filter(Boolean).join(' · ');
+      : [e.stufe !== 'original' ? e.stufe : '', gb(e.groesse)].filter(Boolean).join(' · ');
     case 'fehler': return grundText(e);
     default: return [grundText(e).replace(/\.$/, e.geladen > 0 ? '' : '.'), e.geladen > 0 ? menge : ''].filter(Boolean).join(' · ');
   }
@@ -111,7 +111,8 @@ const kurz = e => (e.zustand === 'fertig' ? tr('Geladen') : e.zustand === 'fehle
 
 const PFAD = {
   laden: '<path d="M12 4v11M7 10.5l5 5 5-5M5 19.5h14"/>',
-  fertig: '<path d="M5 19.5h14"/><path d="M6.5 10.2l3.9 4 7.1-8"/>',
+  // Geladen: der Pfeil im gefüllten Kreis, wie in den Apps — kein Haken, der heisst „Gesehen".
+  fertig: '<circle cx="12" cy="12" r="9.4" fill="currentColor"/><path class="dl-innen" d="M12 7.3v8.6M8.5 12.6l3.5 3.5 3.5-3.5"/>',
   fehler: '<circle cx="12" cy="12" r="8.6"/><path d="M12 7.8v5M12 16.2v.01"/>',
   pause: '<path d="M9 6v12M15 6v12"/>', weiter: '<path d="M8.5 5.8v12.4l9.6-6.2z"/>',
   weg: '<path d="M4 7h16M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2M6 7l1 12a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1l1-12"/>',
@@ -163,7 +164,7 @@ export function dlStaffelKnopf(folgen) {
   const offen = folgen.filter(f => !dlVon(f.id)).length;
   const alleDa = !offen && folgen.every(f => dlVon(f.id)?.zustand === 'fertig');
   return `<button type="button" class="btn btn-pill btn-pill--fill" style="height:32px;font-size:.8125rem;gap:6px" data-dl-staffel${offen ? '' : ' disabled'}>
-    ${U.svg(offen ? PFAD.laden : PFAD.fertig, 14, 2.2)}${offen ? tr('Staffel herunterladen') : alleDa ? tr('Staffel heruntergeladen') : tr('Staffel wird geladen')}</button>`;
+    ${U.svg(offen ? PFAD.laden : PFAD.fertig, 14, 2.2)}${offen ? tr('Staffel herunterladen') : alleDa ? tr('Staffel geladen') : tr('Staffel wird geladen')}</button>`;
 }
 
 /* ---------------------------------------------------------------- Bestellen */
@@ -191,20 +192,22 @@ function wahlFenster({ titel, ids, datei }) {
   const stufen = datei?.stufen?.length ? datei.stufen : [{ id: 'original', groesse: datei?.groesse || 0 }];
   const original = stufen.find(s => s.id === 'original')?.groesse || datei?.groesse || 0;
   const mal = s => (original > 0 && s.id !== 'original' ? Math.min(s.groesse || 0, original) : s.groesse || 0) * ids.length;
+  // Zuoberst wie in den Apps: „3 Folgen · etwa 10.8 GB" (folgt der Wahl), darunter der freie Platz.
+  const umfang = s => [viele ? tr('{n} Folgen', { n: ids.length }) : '', s && mal(s) ? tr('etwa {gb}', { gb: gb(mal(s)) }) : ''].filter(Boolean).join(' · ');
   const d = fenster({ titel });
   const zeile = (name, wert, an, t, text) => `<label class="wahl-zeile">
       <input type="radio" name="${name}" value="${escH(wert)}" ${an ? 'checked' : ''}>
       <span style="flex:1;min-width:0"><b style="font-weight:600">${escH(t)}</b>
         ${text ? `<span style="display:block;font-size:.8125rem;color:var(--label-2)">${escH(text)}</span>` : ''}</span></label>`;
   d.inhalt.innerHTML = `
-    ${viele ? `<p class="t-sub c-2" style="margin:0 0 12px">${tr('{n} Folgen', { n: ids.length })}</p>` : ''}
+    <p class="t-sub c-2" style="margin:0 0 14px"><span data-umfang>${escH(umfang(stufen.find(s => s.id === 'original') || stufen[0]))}</span>${
+      dlStand.frei ? `<br>${tr('Frei auf diesem Gerät: {gb}', { gb: gb(dlStand.frei) })}` : ''}</p>
     <h3 style="margin:4px 0 8px;font-size:.9375rem">${tr('Qualität')}${stufen.length > 1 ? plusAbzeichen('download_qualitaet') : ''}</h3>
     <div class="wahl">${stufen.map(s => zeile('stufe', s.id, s.id === 'original', s.id === 'original' ? tr('Original') : s.id,
       [s.id === 'original' ? '' : tr('der Server bereitet sie vor'), mal(s) ? tr('etwa {gb}', { gb: gb(mal(s)) }) : ''].filter(Boolean).join(' · '))).join('')}</div>
     <div data-wann hidden><h3 style="margin:16px 0 8px;font-size:.9375rem">${tr('Wann?')}</h3>
       <div class="wahl">${zeile('wann', 'dringend', true, tr('Dringend'), tr('Sofort vorbereiten'))}
         ${zeile('wann', 'zeit', false, tr('Hat Zeit'), tr('Nachts vorbereiten, wenn der Server sonst nichts zu tun hat'))}</div></div>
-    ${dlStand.frei ? `<p class="t-sub c-2" style="margin:14px 0 0">${tr('Auf dem Laufwerk sind {gb} frei.', { gb: gb(dlStand.frei) })}</p>` : ''}
     <p class="fenster-meldung" data-meldung hidden></p>
     <div class="fenster-fuss"><button type="button" class="btn btn-pill btn-pill--fill" style="height:40px" data-fenster-zu>${tr('Abbrechen')}</button>
       <button type="button" class="btn btn-primary" style="height:40px" data-los>${tr('Herunterladen')}</button></div>`;
@@ -212,6 +215,7 @@ function wahlFenster({ titel, ids, datei }) {
   d.addEventListener('change', () => {
     d.inhalt.querySelector('[data-wann]').hidden = wert('stufe') === 'original';
     const s = stufen.find(x => x.id === wert('stufe'));
+    d.inhalt.querySelector('[data-umfang]').textContent = umfang(s);
     const eng = s && dlStand.frei && mal(s) > dlStand.frei;
     meldung(d.inhalt, eng ? tr('Dafür reicht der Platz auf dem Laufwerk nicht.') : '');
   });
@@ -321,7 +325,7 @@ export function dlSeite() {
       <ul class="dl-folgen">${l.map(e => fertigZeile(e, true)).join('')}</ul></li>`;
   };
   const pausierbar = offen.filter(e => ['laedt', 'wartet', 'vorbereitung'].includes(e.zustand)), pausiert = offen.filter(e => e.zustand === 'pause');
-  return `<div class="wrap wrap--flat wrap--spalte dl-seite">
+  return `<div class="wrap wrap--flat wrap--spalte wrap--breit dl-seite">
     <h1 class="t-large">${tr('Downloads')}</h1>
     <div class="t-sub c-2 dl-kopf"><span data-dl-summe>${escH(summe())}</span>
       <button type="button" class="link-knopf" data-dl-ordner>${tr('Ordner ändern')}</button></div>
@@ -332,16 +336,16 @@ export function dlSeite() {
     ${fertig.length ? `<section style="margin-top:24px"><h2 class="section-h">${tr('Auf diesem Computer')} · ${U.titelZahl(fertig.length)}</h2>
       <ul class="group group--inset dl-liste">${filme.map(e => fertigZeile(e)).join('')}${[...serien.values()].map(gruppe).join('')}</ul></section>` : ''}
     ${dlStand.liste.length ? `<p class="t-caption c-2" style="margin:14px 2px 0">${tr('Geladen wird, solange Bobcine offen ist. Ist der Server nicht erreichbar, findest du deine Downloads auf der Startseite der App.')}</p>`
-      : `<section style="margin-top:24px">${dlStand.geladen ? U.leer({ symbol: PFAD.laden, titel: tr('Noch nichts heruntergeladen'),
-          text: tr('Drück auf einer Titelseite auf „Download“, dann kannst du Filme und Folgen auch ohne Verbindung zum Server ansehen.'),
+      : `<section style="margin-top:24px">${dlStand.geladen ? U.leer({ symbol: PFAD.laden, titel: tr('Noch nichts geladen'),
+          text: tr('Auf der Seite eines Films oder einer Folge steht „Download“.'),
           aktion: `<button class="btn btn-primary" data-go="movies">${tr('Filme ansehen')}</button>` })
         : U.leer({ symbol: PFAD.fehler, titel: tr('Die Downloads lassen sich gerade nicht zeigen'), text: tr('Versuch es in einem Moment noch einmal.') })}</section>`}
     <div style="height:40px"></div></div>`;
 }
-const summe = () => [dlStand.liste.length ? `${U.titelZahl(dlStand.liste.length)}, ${gb(dlStand.belegt)}` : '',
+const summe = () => [dlStand.liste.length ? `${U.titelZahl(dlStand.liste.length)} · ${gb(dlStand.belegt)}` : '',
   dlStand.frei ? tr('{gb} frei', { gb: gb(dlStand.frei) }) : ''].filter(Boolean).join(' · ');
-/* Für die Zeile unter „Ich": „3 Titel, 4,2 GB". */
-export const dlKurz = () => (dlStand.liste.length ? `${U.titelZahl(dlStand.liste.length)}, ${gb(dlStand.belegt)}` : tr('noch nichts'));
+/* Für die Zeile unter „Ich": „3 Titel · 4.2 GB". */
+export const dlKurz = () => (dlStand.liste.length ? `${U.titelZahl(dlStand.liste.length)} · ${gb(dlStand.belegt)}` : tr('noch nichts geladen'));
 
 /* Sichtbares nachbessern, ohne die Seite neu zu bauen. */
 export function dlPatch(wurzel) {

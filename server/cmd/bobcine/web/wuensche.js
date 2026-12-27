@@ -24,7 +24,7 @@
 import { api } from './api.js';
 import { tr, datum } from './sprache.js';
 import { escH, fenster, meldung, fehlerText } from './fenster.js';
-import { bereiche as staffelListe, wunschUmfang, wunschAnzahl } from './wunschgruppen.js';
+import { bereiche as staffelListe, wunschUmfang, wunschAnzahl, wunschLang } from './wunschgruppen.js';
 
 const WARTEN_MS = 300;
 
@@ -33,12 +33,9 @@ const mitSchluessel = url => url && api.mediaKey
 
 const artName = art => art === 'series' ? tr('Serie') : tr('Film');
 
-const kurzesDatum = iso => {
-  try { return new Date(`${iso}T12:00:00`).toLocaleDateString(document.documentElement.lang || undefined, { day: 'numeric', month: 'short', year: 'numeric' }); }
-  catch { return iso; }
-};
+const kurzesDatum = iso => datum(`${iso}T12:00:00`);
 
-/* „Staffel 1 da · Staffel 2 fehlt · Staffel 3 ab 1. Jan. 2099" — bei
+/* „Staffel 1 da · Staffel 2 fehlt · Staffel 3 ab 1.1.2099" — bei
    einer Serie, die schon da ist (staffeln vom Server). */
 export function staffelStand(st) {
   if (!st) return '';
@@ -76,9 +73,10 @@ function wunschBild(w) {
     : `<span class="wunsch-bild wunsch-bild--leer" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3.5" width="16" height="17" rx="2.5"/><path d="M8 3.5v17M16 3.5v17M4 12h16"/></svg></span>`;
 }
 
-/* Ein einzelner Wunsch im Fenster: „Staffel 1, Folge 4", „Staffel 2" oder
-   „Ganzer Titel". */
-const einzelName = w => wunschUmfang([w]) || (w.art === 'movie' ? tr('Film') : tr('Ganzer Titel'));
+/* Ein einzelner Wunsch im Fenster: „S1 F4", „S2" oder „Ganzer Titel". */
+const einzelName = w => wunschUmfang([w]) || tr('Ganzer Titel');
+/* In Sätzen ausgeschrieben: „Bergwacht – Staffel 1, Folge 4". */
+const einzelLang = (titel, w) => [titel, wunschLang(w)].filter(Boolean).join(' – ');
 
 /* „2021 · Film" */
 function wunschZusatz(g) {
@@ -124,12 +122,12 @@ function vonWem(wuensche) {
 /* Welche Knöpfe zum Stand der Gruppe passen: [neuer Stand, Text, Gefahr]. */
 function gruppenKnoepfe(g) {
   const s = g.staende, k = [];
-  if (s.open) k.push(['working', tr('Annehmen')]);
+  if (s.open) k.push(['working', tr('In Arbeit')]);
   if (s.open || s.working) k.push(['done', tr('Erfüllt')], ['declined', tr('Ablehnen'), true]);
   if (!s.open && !s.working) k.push(['open', tr('Wieder offen')]);
   return k;
 }
-/* Für wen ein Knopf gilt: „Annehmen" nur für offene, „Erfüllt" und
+/* Für wen ein Knopf gilt: „In Arbeit" nur für offene, „Erfüllt" und
    „Ablehnen" für alles Unerledigte, „Wieder offen" für das Erledigte. */
 export function wuenscheFuerStand(wuensche, neu) {
   const von = { working: ['open'], done: ['open', 'working'], declined: ['open', 'working'], open: ['done', 'declined'] }[neu] || [];
@@ -150,7 +148,7 @@ export function wunschGruppeZeile(g, teil, { knoepfe = false } = {}) {
       <span class="wunsch-gruppe-text">
         <span class="wunsch-titel">${escH(g.titel)}</span>
         <span class="wunsch-unter">${escH(wunschZusatz(g))}</span>
-        ${umfang ? `<span class="wunsch-unter wunsch-umfang">${escH(umfang)}${anzahl ? ` <span class="wunsch-anzahl">(${escH(anzahl)})</span>` : ''}</span>` : ''}
+        ${umfang ? `<span class="wunsch-unter wunsch-umfang">${escH(umfang)}${anzahl ? `<span class="wunsch-anzahl">\u00a0·</span> <span class="wunsch-anzahl">${escH(anzahl)}</span>` : ''}</span>` : ''}
         ${wer ? `<span class="wunsch-unter">${escH(wer)}</span>` : ''}
       </span>
       <span class="wunsch-gruppe-rechts">${gruppenStand(g)}${knoepfe ? '' : CHEV}</span>
@@ -195,19 +193,19 @@ export function wunschFenster({ gruppe, neuLaden, verwaltung, rueckfrage, toast,
 
   const zeile = w => {
     const art = wegArt(w, verwaltung), n = standName();
-    const wer = w.dabei && !verwaltung ? tr('Du hast dich angeschlossen')
-      : vonWem([w]) + (w.mine ? ' ' + tr('(du)') : '');
-    const einzeln = einzelName(w);
+    const wer = (vonWem([w]) + (w.mine ? ' ' + tr('(du)') : '')).trim();
+    const dabei = w.dabei && !verwaltung ? tr('Du hast dich angeschlossen') : '';
+    const einzeln = einzelName(w), lang = einzelLang(g.titel, w);
     const stand = w.state || 'open';
     return `<li class="wunsch-einzel">
       <span class="wunsch-einzel-text"><span class="wunsch-einzel-name">${escH(einzeln)}</span>
-        <span class="wunsch-unter">${escH([wer, w.createdAt ? datum(w.createdAt) : ''].filter(Boolean).join(' · '))}</span>
+        <span class="wunsch-unter">${escH([wer, w.createdAt ? datum(w.createdAt) : '', dabei].filter(Boolean).join(' · '))}</span>
         ${w.note ? `<span class="wunsch-unter">${escH(tr('Notiz: {note}', { note: w.note }))}</span>` : ''}</span>
-      ${verwaltung ? `<select class="takt wunsch-wahl" data-wunsch-wahl="${escH(w.id)}" aria-label="${escH(tr('Stand von „{titel}“', { titel: `${g.titel} – ${einzeln}` }))}">${
+      ${verwaltung ? `<select class="takt wunsch-wahl" data-wunsch-wahl="${escH(w.id)}" aria-label="${escH(tr('Stand von „{titel}“', { titel: lang }))}">${
           Object.keys(n).map(k => `<option value="${k}"${k === stand ? ' selected' : ''}>${escH(n[k])}</option>`).join('')}</select>`
         : standMarke(stand, n[stand])}
       ${art ? `<button type="button" class="btn btn-round sm wunsch-weg" data-wunsch-weg="${escH(w.id)}"
-          aria-label="${escH(art === 'dabei' ? tr('„{titel}“ nicht mehr wünschen', { titel: `${g.titel} – ${einzeln}` }) : tr('„{titel}“ löschen', { titel: `${g.titel} – ${einzeln}` }))}"
+          aria-label="${escH(art === 'dabei' ? tr('„{titel}“ nicht mehr wünschen', { titel: lang }) : tr('„{titel}“ löschen', { titel: lang }))}"
           title="${escH(art === 'dabei' ? tr('Nicht mehr wünschen') : tr('Löschen'))}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2M6 7l1 12a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1l1-12"/></svg></button>` : ''}
     </li>`;
   };
@@ -274,15 +272,13 @@ export function wunschFenster({ gruppe, neuLaden, verwaltung, rueckfrage, toast,
 
   async function loeschen(liste) {
     const eins = liste.length === 1 ? liste[0] : null;
-    const name = eins && wunschUmfang([eins]) ? `${g.titel} – ${einzelName(eins)}` : g.titel;
+    const name = eins ? einzelLang(g.titel, eins) : g.titel;
     const nurDabei = liste.every(w => wegArt(w, verwaltung) === 'dabei');
-    const mehrere = verwaltung && liste.some(w => !w.dabei && (!w.mine || w.auch?.length));
     const ok = await rueckfrage(nurDabei
       ? { titel: tr('Nicht mehr wünschen?'), ja: tr('Nicht mehr wünschen'),
           text: tr('Du bist dann bei „{titel}“ nicht mehr dabei. Der Wunsch der anderen bleibt.', { titel: name }) }
       : { titel: eins ? tr('Wunsch löschen?') : tr('{n} Wünsche löschen?', { n: liste.length }), ja: tr('Löschen'), gefaehrlich: true,
-          text: mehrere ? tr('„{titel}“ verschwindet für alle, die ihn sich gewünscht haben.', { titel: name })
-            : tr('„{titel}“ verschwindet aus der Liste.', { titel: name }) });
+          text: tr('„{titel}“ verschwindet aus der Liste.', { titel: name }) });
     if (!ok) return;
     await arbeiten(async stand => {
       for (const [i, w] of liste.entries()) {

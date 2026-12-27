@@ -153,7 +153,7 @@ function verwaltungLaden() {
   }, () => { verwaltung = null; });
 }
 
-const tag = iso => iso ? datum(iso, { day: 'numeric', month: 'long', year: 'numeric' }) : '';
+const tag = iso => iso ? datum(iso) : '';
 
 function stufeText(v) {
   if (!v.paywall) return tr('Alles frei (Paywall aus)');

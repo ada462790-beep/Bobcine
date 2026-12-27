@@ -229,7 +229,7 @@ function zuletztText(t) {
   const ms = t * 1000, vor = Date.now() - ms;
   if (vor < 120000) return tr('gerade eben');
   if (vor < 3600000) return tr('vor {n} Min.', { n: Math.round(vor / 60000) });
-  return tr('zuletzt {wann}', { wann: datumZeit(ms, { dateStyle: 'medium', timeStyle: 'short' }) });
+  return tr('zuletzt {wann}', { wann: datumZeit(ms) });
 }
 
 function helferZeile(h, auftraege) {

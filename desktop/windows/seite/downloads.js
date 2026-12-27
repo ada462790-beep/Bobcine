@@ -57,8 +57,8 @@ const BILD = {
   weg: '<path d="M4 7h16M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2M6 7l1 12a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1l1-12"/>',
   zurueck: '<path d="M15 5l-7 7 7 7"/>', film: '<rect x="4" y="4" width="16" height="16" rx="2.5"/><path d="M8 4v16M16 4v16M4 12h16"/>',
   // Dieselben Zeichen wie im Player der Web-App (app.js: back10, fwd10, untertitel, ton).
-  minus10: '<path d="M11 6l-6 6 6 6M19 6l-6 6 6 6"/>',
-  plus10: '<path d="M13 6l6 6-6 6M5 6l6 6-6 6"/>',
+  minus10: '<path d="M10.6 4.2A8.4 8.4 0 1 1 4 9.8"/><path d="M13 1.4 10.1 4.2l2.9 2.8"/><g stroke-width="1.5"><path d="M8.3 10.9l1.5-1.1v5.6"/><rect x="12" y="9.8" width="3.6" height="5.6" rx="1.8"/></g>',
+  plus10: '<path d="M13.4 4.2A8.4 8.4 0 1 0 20 9.8"/><path d="M11 1.4l2.9 2.8L11 7"/><g stroke-width="1.5"><path d="M8.3 10.9l1.5-1.1v5.6"/><rect x="12" y="9.8" width="3.6" height="5.6" rx="1.8"/></g>',
   laut: '<path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/>',
   stumm: '<path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path d="M16 9.5l5 5M21 9.5l-5 5"/>',
   untertitel: '<path d="M4 5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1h-7l-4 3v-3H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z"/><path d="M7 10h6M15 10h2M7 13.5h3M12 13.5h5"/>',
@@ -151,7 +151,7 @@ function dlZeile(e, inSerie, gesperrt) {
   const weg = e.zustand === 'fehler', zu = weg || e.gesperrt || gesperrt;
   const p = !e.gesehen && e.dauerMs > 0 && e.stelleMs > 0 ? Math.min(100, e.stelleMs / e.dauerMs * 100) : 0;
   const unter = weg ? TD.weg : e.gesperrt ? TD.gesperrt
-    : [inSerie ? '' : TD.film, !inSerie && e.jahr ? String(e.jahr) : '', dlGb(e.groesse), e.stufe !== 'original' ? e.stufe : '',
+    : [inSerie ? '' : TD.film, !inSerie && e.jahr ? String(e.jahr) : '', e.stufe !== 'original' ? e.stufe : '', dlGb(e.groesse),
       e.gesehen ? TD.gesehen : p > 1 ? fuellen(TD.weiterBei, { zeit: dlZeit(e.stelleMs / 1000) }) : ''].filter(Boolean).join(' · ');
   if (D.fragt === e.id) {
     const text = el('span', 'zeile-text');
@@ -276,8 +276,8 @@ function naechsteFolge() {
 function plZeichnen() {
   const setz = (id, html, text) => { const k = $(id); if (k.dataset.bild !== text) { k.innerHTML = html; k.dataset.bild = text; k.setAttribute('aria-label', text); k.title = text; } };
   setz('pl-zu', svgIcon(BILD.zurueck, 20, 2.2), TD.p.zu);
-  setz('pl-zurueck10', svgIcon(BILD.minus10, 24, 2), TD.p.zurueck);
-  setz('pl-vor10', svgIcon(BILD.plus10, 24, 2), TD.p.vor);
+  setz('pl-zurueck10', svgIcon(BILD.minus10, 28, 1.8), TD.p.zurueck);
+  setz('pl-vor10', svgIcon(BILD.plus10, 28, 1.8), TD.p.vor);
   setz('pl-toggle', P.pausiert ? BILD.play(30) : BILD.pause(30), P.pausiert ? TD.p.abspielen : TD.p.pause);
   setz('pl-stumm', svgIcon(P.stumm ? BILD.stumm : BILD.laut, 22, 1.8), P.stumm ? TD.p.ton : TD.p.stumm);
   $('pl-stumm').setAttribute('aria-pressed', String(P.stumm));

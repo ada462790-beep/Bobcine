@@ -145,7 +145,7 @@ function dienstOeffnen(dienst) {
     d.inhalt.innerHTML = `<div class="abgleich-dienst">
         <span class="abgleich-text"><span class="t-body">${escH(a.konto ? tr('Verbunden als {name}', { name: a.konto }) : tr('Verbunden'))}</span>
           <span class="t-caption c-2" style="display:block">${a.laeuft ? escH(tr('Gleicht gerade ab …'))
-            : a.geholtAm ? escH(tr('Zuletzt abgeglichen: {wann}', { wann: datum(a.geholtAm + 'T12:00:00Z', { day: 'numeric', month: 'long' }) }))
+            : a.geholtAm ? escH(tr('Zuletzt abgeglichen: {wann}', { wann: datum(a.geholtAm + 'T12:00:00Z') }))
             : escH(tr('Noch nicht abgeglichen'))}${a.ausstehend ? ' · ' + escH(tr('{n} warten aufs Senden', { n: zahl(a.ausstehend) })) : ''}</span></span>
       </div>
       ${fehlerZeile(a.fehler)}

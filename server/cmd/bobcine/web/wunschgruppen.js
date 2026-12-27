@@ -7,7 +7,7 @@
 /* Wünsche nach Titel zusammenfassen.
  *
  * Wer eine Serie Folge um Folge wünscht, hat schnell dreissig Wünsche —
- * in der Liste ist das ein Titel mit „Staffel 1, Folgen 4–24". Dieselbe
+ * in der Liste ist das ein Titel mit „S1: 4–24". Dieselbe
  * Regel wie in den Apps: gleich ist, was dieselbe Art und TMDb-Kennung
  * hat, sonst derselbe Titel (ohne Gross und Klein) mit demselben Jahr.
  * Nur Rechnen, kein Zeichnen — geprüft in web_wuensche_test.go. */
@@ -61,35 +61,36 @@ export function bereiche(zahlen) {
   for (let i = 0; i < n.length; i++) {
     let j = i;
     while (j + 1 < n.length && n[j + 1] === n[j] + 1) j++;
-    teile.push(j > i + 1 ? `${n[i]}–${n[j]}` : j === i + 1 ? `${n[i]}, ${n[j]}` : String(n[i]));
+    teile.push(j > i ? `${n[i]}–${n[j]}` : String(n[i]));
     i = j;
   }
   return teile.join(', ');
 }
 
-/* Was von der Serie gewünscht ist: „Staffel 1, Folgen 4–24" · „Staffeln
-   2, 3" · bei mehreren Staffeln mit Folgen kurz „S1: 4–24 · S2: 1–9".
-   Leer beim ganzen Titel. */
+/* Was von der Serie gewünscht ist, kurz wie in den Apps: „S1 F4" bei einer
+   Folge, „S1: 4–24 · S2" bei mehreren (eine ganze Staffel ohne Folgen; ihre
+   einzelnen Folgen sind darin). Leer beim ganzen Titel. */
 export function wunschUmfang(wuensche) {
   const staffeln = new Map();
   for (const w of wuensche) {
     if (!(w.staffel > 0)) continue;
-    if (!staffeln.has(w.staffel)) staffeln.set(w.staffel, { ganz: false, folgen: [] });
+    if (!staffeln.has(w.staffel)) staffeln.set(w.staffel, { ganz: false, folgen: new Set() });
     const s = staffeln.get(w.staffel);
-    if (w.folge > 0) s.folgen.push(w.folge); else s.ganz = true;
+    if (w.folge > 0) s.folgen.add(w.folge); else s.ganz = true;
   }
-  if (!staffeln.size) return '';
   const nr = [...staffeln.keys()].sort((a, b) => a - b);
-  // Die ganze Staffel gewünscht: Ihre einzelnen Folgen sind darin.
-  if (nr.every(n => staffeln.get(n).ganz)) {
-    return nr.length === 1 ? tr('Staffel {n}', { n: nr[0] }) : tr('Staffeln {liste}', { liste: bereiche(nr) });
-  }
-  if (nr.length === 1) {
-    const f = [...new Set(staffeln.get(nr[0]).folgen)];
-    return f.length === 1 ? tr('Staffel {n}, Folge {folge}', { n: nr[0], folge: f[0] })
-      : tr('Staffel {n}, Folgen {liste}', { n: nr[0], liste: bereiche(f) });
-  }
-  return nr.map(n => staffeln.get(n).ganz ? tr('S{n} ganz', { n }) : tr('S{n}: {liste}', { n, liste: bereiche(staffeln.get(n).folgen) }).replace(': ', ':\u00a0')).join(' · ');
+  return nr.map(n => {
+    const s = staffeln.get(n);
+    if (s.ganz) return tr('S{n}', { n });
+    if (s.folgen.size === 1 && nr.length === 1) return tr('S{s} F{f}', { s: n, f: [...s.folgen][0] });
+    return tr('S{n}: {liste}', { n, liste: bereiche([...s.folgen]) }).replace(': ', ':\u00a0');
+  }).join(' · ');
+}
+
+/* Ein Wunsch ausgeschrieben, für ganze Sätze: „Staffel 1, Folge 4". */
+export function wunschLang(w) {
+  if (!(w.staffel > 0)) return '';
+  return w.folge > 0 ? tr('Staffel {n}, Folge {folge}', { n: w.staffel, folge: w.folge }) : tr('Staffel {n}', { n: w.staffel });
 }
 
 /* „19 Folgen", „2 Staffeln", „3-mal gewünscht" — '' bei einem einzelnen. */

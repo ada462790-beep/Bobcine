@@ -168,7 +168,9 @@ export const texte = quelle => new Proxy(quelle, {
 
 export const zahl = (n, opt) => Number(n || 0).toLocaleString(aktiv, opt);
 export const datum = (d, opt) => new Date(d).toLocaleDateString(aktiv, opt);
-export const datumZeit = (d, opt) => new Date(d).toLocaleString(aktiv, opt);
+// Ohne Angabe überall gleich: „27.12.2026" und „27.12.2026, 13:29".
+export const datumZeit = (d, opt) => new Date(d).toLocaleString(aktiv, opt || { day: 'numeric', month: 'numeric', year: 'numeric',
+  hour: aktiv === 'en-US' ? 'numeric' : '2-digit', minute: '2-digit' });
 export const uhrzeit = (d, opt) => new Date(d).toLocaleTimeString(aktiv, opt);
 export const liste = (teile, art = 'conjunction') => {
   try { return new Intl.ListFormat(aktiv, { style: 'long', type: art }).format(teile); } catch { return teile.join(', '); }

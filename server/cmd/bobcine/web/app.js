@@ -191,8 +191,9 @@ const I = {
   back: '<path d="M15 5l-7 7 7 7"/>',
   chev: '<path d="M9 5l7 7-7 7"/>',
   x: '<path d="M6 6l12 12M18 6L6 18"/>',
-  back10: '<path d="M11 6l-6 6 6 6M19 6l-6 6 6 6"/>',
-  fwd10: '<path d="M13 6l6 6-6 6M5 6l6 6-6 6"/>',
+  // Zehn Sekunden zurück und vor: ein Kreis mit Pfeil, die Zahl darin — wie in den Apps.
+  back10: '<path d="M10.6 4.2A8.4 8.4 0 1 1 4 9.8"/><path d="M13 1.4 10.1 4.2l2.9 2.8"/><g stroke-width="1.5"><path d="M8.3 10.9l1.5-1.1v5.6"/><rect x="12" y="9.8" width="3.6" height="5.6" rx="1.8"/></g>',
+  fwd10: '<path d="M13.4 4.2A8.4 8.4 0 1 0 20 9.8"/><path d="M11 1.4l2.9 2.8L11 7"/><g stroke-width="1.5"><path d="M8.3 10.9l1.5-1.1v5.6"/><rect x="12" y="9.8" width="3.6" height="5.6" rx="1.8"/></g>',
   lock: '<path d="M8 10V7a4 4 0 0 1 8 0v3"/><rect x="6" y="10" width="12" height="10" rx="2.5"/>',
   naechste: '<path d="M5 5l9 7-9 7z"/><path d="M18 5v14"/>',
   glocke: '<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20a2 2 0 0 0 4 0"/>',
@@ -457,7 +458,7 @@ function abzeichen(it) {
   // Eine ganz neue Serie ist „Neu", nicht „12 neue Folgen".
   // „Neu" nur, solange man es noch nicht angefangen hat — sonst stünde es
   // eine Woche lang auf allem, was man längst kennt.
-  const links = it.neu && !it.finished && !(it.progress > 1) ? tr('Neu')
+  const links = it.neu && !it.finished && !(it.progress > 1) && !(it.gesehen > 0) ? tr('Neu')
     : it.neueFolgen ? tr('{n} neue Folgen', { n: it.neueFolgen }) : '';
   const rechts = [it.qualitaet === '4K' ? '4K' : '', it.hdr ? (it.hdr === 'DV' ? 'Dolby Vision' : it.hdr) : ''].filter(Boolean);
   if (!links && !rechts.length) return '';
@@ -466,6 +467,10 @@ function abzeichen(it) {
     ${rechts.length ? `<span class="abz-rechts">${rechts.map(x => `<span class="abz">${esc(x)}</span>`).join('')}</span>` : ''}
   </div>`;
 }
+
+/* Was einem selbst gehört (Merkliste, Favoriten, Gesehen), trägt nie „Neu" —
+   wie in den Apps. */
+const ohneNeu = items => items.map(x => (x.neu ? { ...x, neu: false } : x));
 
 function posterCard(it, hier = false) {
   const pct = it.progress || 0;
@@ -528,15 +533,18 @@ function wideCard(it) {
 
 /* Weiterschauen als Poster: das Poster des Films bzw. der Serie — bei einer
    Folge das der Serie, nicht ihr Standbild —, darunter oben der Titel bzw.
-   die Serie, unten „S1 F6 · Folgentitel". Ein Tipp spielt ab, an der
+   die Serie, unten „S1 F6 · Weiter bei 0:12". Ein Tipp spielt ab, an der
    gemerkten Stelle; zur Titelseite geht es über das Info-Symbol. Ohne
    Poster der Serie bleibt das Bild der Folge. */
 function weiterKarte(it) {
   const pct = it.progress || 0;
   const oben = it.kind === 'episode' && it.seriesTitle ? it.seriesTitle : it.title;
+  // Eine Zeile: „S1 F2 · Weiter bei 0:12". Der Name der Folge passt auf der
+  // Karte nicht daneben; er steht im Namen des Knopfs.
   const unten = it.kind === 'episode'
-    ? [it.seriesTitle ? folgenName(it) : sfVon(it), weiterText(it)].filter(Boolean).join(' · ')
+    ? [sfVon(it), weiterText(it) || (it.seriesTitle && !istSpecial(it) ? it.title : '')].filter(Boolean).join(' · ')
     : [weiterText(it) || jahre(it)].filter(Boolean).join(' · ');
+  const ganz = [oben, unten, it.kind === 'episode' && weiterText(it) && it.title !== 'Special' ? it.title : ''].filter(Boolean).join(', ');
   const zurSeite = it.kind === 'episode' && it.seriesId ? it.seriesId : it.id;
   // Handy quer: Der Bildschirm ist kaum höher als ein Poster — dort das
   // breite Bild, damit die Reihe ganz über der Leiste Platz hat.
@@ -546,14 +554,14 @@ function weiterKarte(it) {
       ? artOf({ id: it.seriesId, kind: 'series', title: oben, poster: it.seriesPoster })
       : artOf(it);
   return `<div class="weiter-huelle" style="position:relative">
-    <button class="card poster weiterkarte${quer ? ' weiterkarte--quer' : ''}" data-play="${esc(it.id)}" aria-label="${esc(tr('{titel} ansehen', { titel: [oben, unten].filter(Boolean).join(', ') }))}">
+    <button class="card poster weiterkarte${quer ? ' weiterkarte--quer' : ''}" data-play="${esc(it.id)}" aria-label="${esc(tr('{titel} ansehen', { titel: ganz }))}">
       <div class="thumb thumb--poster" style="position:relative;width:168px;height:252px;border-radius:12px;overflow:hidden">
         ${bild}
         <span class="folge-play" aria-hidden="true">${PLAY(26)}</span>
         ${pct > 1 && !it.finished ? `<div class="progress progress--onart"><i style="width:${pct}%"></i></div>` : ''}
       </div>
       <div class="t-body clamp-2 karte-titel">${esc(oben)}</div>
-      <div class="t-sub c-2 clamp-2">${esc(unten)}</div>
+      <div class="t-sub c-2 clamp-1">${esc(unten)}</div>
     </button>
     <button class="btn btn-round sm glass glass--clear widecard-info" data-go="detail" data-id="${esc(zurSeite)}"
       aria-label="${tr('Mehr zu {oben}', { oben: esc(oben) })}">${svg('<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/>', 18, 2)}</button>
@@ -771,13 +779,14 @@ const NAV = () => [
   ['home', I.home, tr('Startseite')],
   ['movies', I.film, tr('Filme')],
   ['series', I.tv, tr('Serien')],
-  // Merkliste, Gesehen und eigene Listen sind ein Bereich mit Reitern —
-  // zwei Einträge dafür wirkten wie dasselbe zweimal.
+  // Dieselbe Reihenfolge wie auf Mac und iPad. Merkliste und Gesehen sind
+  // ein Bereich mit Reitern, die eigenen Listen stehen für sich.
   ['watchlist', I.mark, tr('Merkliste')],
   ['favorites', I.herz, tr('Favoriten')],
   ['collections', I.reihe, tr('Filmreihen')],
-  ['wishes', I.wish, tr('Wünsche')],
+  ['playlists', I.liste, tr('Listen')],
   ['news', I.glocke, tr('Neuigkeiten')],
+  ['wishes', I.wish, tr('Wünsche')],
   ...(dlDa() ? [['downloads', I.laden, tr('Downloads')]] : []),
 ];
 
@@ -786,7 +795,7 @@ function sidebar() {
   if (!p) return '';
   const items = NAV().map(([v, d, label]) =>
     `<a href="${adresseFuer(v) || '#'}" class="nav" data-go="${v}"${S.navZu ? ` title="${esc(label)}"` : ''}${
-      S.view === v || (v === 'watchlist' && ['gesehen', 'playlists', 'playlist'].includes(S.view))
+      S.view === v || (v === 'watchlist' && S.view === 'gesehen') || (v === 'playlists' && S.view === 'playlist')
         || (v === 'collections' && ['collection', 'sammlungen', 'sammlung'].includes(S.view)) ? ' aria-current="page"' : ''}>${svg(d, 20)}${label}${
       v === 'news' && S.me.neuigkeiten ? `<span class="punkt" aria-hidden="true">${S.me.neuigkeiten > 9 ? '9+' : S.me.neuigkeiten}</span><span class="sr-only">${tr(', {n} ungelesen', { n: S.me.neuigkeiten })}</span>` : ''}</a>`).join('');
   return `<aside class="sidebar glass glass--regular ${S.navZu ? 'sidebar--zu' : 'is-open'}"
@@ -830,7 +839,7 @@ function tabbar() {
     'watchlist', 'gesehen', 'playlists', 'playlist', ...ADMIN_VIEWS].includes(S.view);
   return `<nav class="tabbar glass glass--regular" aria-label="${tr('Navigation')}">
     ${TABS().map(([v, d, label]) => `<a href="${adresseFuer(v) || '#'}" class="tab" data-go="${v}"${
-      S.view === v || (v === 'watchlist' && ['gesehen', 'playlists', 'playlist'].includes(S.view)) ? ' aria-current="page"' : ''}>${svg(d, 22)}<span>${label}</span></a>`).join('')}
+      S.view === v ? ' aria-current="page"' : ''}>${svg(d, 22)}<span>${label}</span></a>`).join('')}
     <a href="${adresseFuer('settings') || '#'}" class="tab" data-go="settings"${ich ? ' aria-current="page"' : ''} style="position:relative">
       ${avatar(p, 24)}${S.me.neuigkeiten ? '<span class="punkt punkt--tab" aria-hidden="true"></span>' : ''}
       <span>${tr('Ich')}</span></a>
@@ -1819,18 +1828,18 @@ function viewFavorites() {
     <h1 class="t-large">${tr('Favoriten')}</h1>
     ${tabs}
     <div class="t-sub c-2" style="margin:4px 0 24px">${offenesProfil() ? tr('Was dir besonders gefallen hat · für alle in diesem Profil') : tr('Was dir besonders gefallen hat · nur du siehst das')}</div>
-    ${items.length ? `<div class="grid">${neuGedaempft({ items }).map(posterCard).join('')}</div>`
+    ${items.length ? `<div class="grid">${ohneNeu(items).map(posterCard).join('')}</div>`
       : leer({ symbol: I.herz, titel: tr('Noch keine Favoriten'),
           text: tr('Tippe auf einer Titelseite auf das Herz, dann steht der Titel hier.'),
           aktion: `<button class="btn btn-primary" data-go="${art === 'movie' ? 'movies' : 'series'}">${art === 'movie' ? tr('Filme ansehen') : tr('Serien ansehen')}</button>` })}
     <div style="height:40px"></div></div>`);
 }
 
-// Reiter über Merkliste, Gesehen und Listen.
+// Reiter über Merkliste und Gesehen. Die Listen haben ihren eigenen Eintrag.
 function merkReiter(aktiv) {
   // Die Reiter wechseln die Seite — darum aria-current, nicht „gedrückt".
-  return `<nav class="segment" aria-label="${tr('Merkliste und Listen')}">${
-    [['watchlist', tr('Merkliste')], ['gesehen', tr('Gesehen')], ['playlists', tr('Listen')]].map(([v, n]) =>
+  return `<nav class="segment" aria-label="${tr('Merkliste und Gesehenes')}">${
+    [['watchlist', tr('Merkliste')], ['gesehen', tr('Gesehen')]].map(([v, n]) =>
       `<button type="button" class="segment-knopf" data-go="${v}"${aktiv === v ? ' aria-current="page"' : ''}>${n}</button>`).join('')}</nav>`;
 }
 
@@ -1840,7 +1849,7 @@ function viewGesehen() {
     <h1 class="t-large">${tr('Gesehen')}</h1>
     ${merkReiter('gesehen')}
     <div class="t-sub c-2" style="margin:4px 0 24px">${tr('Was du fertig geschaut hast, zuletzt Beendetes zuerst — Serien, sobald alle Folgen gesehen sind.')} ${offenesProfil() ? tr('Alle in diesem Profil sehen das.') : tr('Nur du siehst das.')}</div>
-    ${items.length ? `<div class="grid">${neuGedaempft({ items }).map(posterCard).join('')}</div>`
+    ${items.length ? `<div class="grid">${ohneNeu(items).map(posterCard).join('')}</div>`
       : leer({ symbol: I.check, titel: tr('Noch nichts zu Ende geschaut'), text: tr('Was du fertig schaust, steht hier — nur für dich.') })}
     <div style="height:40px"></div></div>`);
 }
@@ -1851,7 +1860,7 @@ function viewWatchlist() {
     <h1 class="t-large">${tr('Merkliste')}</h1>
     ${merkReiter('watchlist')}
     <div class="t-sub c-2" style="margin:4px 0 24px">${offenesProfil() ? tr('Alle in diesem Profil sehen diese Liste') : tr('Nur du siehst diese Liste')}</div>
-    ${items.length ? `<div class="grid">${neuGedaempft({ items }).map(posterCard).join('')}</div>`
+    ${items.length ? `<div class="grid">${ohneNeu(items).map(posterCard).join('')}</div>`
       : leer({ symbol: I.mark, titel: tr('Noch nichts gemerkt'), text: tr('Auf einer Titelseite legst du mit „Merken“ etwas hierher.'),
           aktion: `<button class="btn btn-primary" data-go="movies">${tr('Filme ansehen')}</button>` })}
     <div style="height:40px"></div></div>`);
@@ -1900,13 +1909,15 @@ function sucheLeer() {
   const empfohlenHtml = empfohlen?.length ? `<section class="such-teil" aria-labelledby="such-empfohlen">
       <div class="such-kopf"><h2 class="t-title3" id="such-empfohlen">${tr('Empfohlen')}</h2></div>
       <ul class="empf-liste">${empfohlen.map(empfohlenZeile).join('')}</ul></section>` : '';
+  // Der Hinweis steht gleich unter dem Feld, wie in den Apps.
+  const hinweis = `<p class="hint such-hinweis">${tr('Auch „Komödie 2019“, „Filme mit Tom Hanks“ oder „Thriller 80er“.')}</p>`;
   if (!zuletztHtml && empfohlen && !empfohlenHtml) {
-    return leer({ symbol: I.search, titel: tr('Wonach suchst du?'), text: tr('Titel, Schauspieler, Genre oder Jahr — auch „Komödie 2019“, „Filme mit Tom Hanks“ oder „Thriller 80er“.'),
+    return hinweis + leer({ symbol: I.search, titel: tr('Wonach suchst du?'),
       // „Sitzung beitreten" unter der leeren Ansicht, nicht über dem Feld.
       aktion: zusammenBeitretenKnopf() });
   }
-  return `<div class="such-leer${zuletztHtml && empfohlenHtml ? ' such-leer--zwei' : ''}">${zuletztHtml}${empfohlenHtml}</div>
-    <div class="such-fuss"><p class="hint">${tr('Du kannst auch „Komödie 2019“, „Filme mit Tom Hanks“ oder „Thriller 80er“ eingeben.')}</p>${zusammenBeitretenKnopf()}</div>`;
+  return `${hinweis}<div class="such-leer${zuletztHtml && empfohlenHtml ? ' such-leer--zwei' : ''}">${zuletztHtml}${empfohlenHtml}</div>
+    <div class="such-fuss">${zusammenBeitretenKnopf()}</div>`;
 }
 /* „Empfohlen": „Für dich", sonst „Gut bewertet", sonst „Neu dazugekommen"
    — aufgefüllt aus der nächsten Reihe, bis acht Titel dastehen. Kein
@@ -1973,7 +1984,7 @@ function suchTreffer() {
   return !q ? sucheLeer()
         : `${reihenHtml}${personenHtml}${genresHtml}${meintest}
            ${items.length ? `<section class="sec such-gruppe"><h2 class="t-title3">${tr('Filme und Serien')}
-              <span class="t-sub c-2 sec-zahl">${tr('{n} Treffer', { n: items.length })}${gedeutet ? ' · ' + esc(deutung) : ''}</span></h2>
+              <span class="t-sub c-2 sec-zahl">· ${tr('{n} Treffer', { n: items.length })}${gedeutet ? ' · ' + esc(deutung) : ''}</span></h2>
             <div class="grid">${neuGedaempft({ items }).map(posterCard).join('')}</div></section>${folgenHtml}`
            : folgen.length ? folgenHtml
            : personen.length || genres.length || reihen.length || sammlungen.length ? `<p class="hint">${gedeutet ? tr('Kein Titel passt genau — gesucht wurde {deutung}.', { deutung: esc(deutung) }) : tr('Kein Titel passt genau — aber die Personen und Genres oben.')}</p>`
@@ -2057,7 +2068,7 @@ function viewNews() {
       <span style="width:38px;height:38px;border-radius:12px;background:${neu ? 'var(--tint-blau)' : 'var(--fill)'};color:${neu ? 'var(--text-blau)' : 'var(--label-2)'};display:inline-flex;align-items:center;justify-content:center;flex:none">${svg(symbol, 18)}</span>
       <span style="flex:1;min-width:0">
         <span class="t-body clamp-1" style="display:block${neu ? ';font-weight:600' : ''}">${esc(n.titel)}</span>
-        <span class="t-caption c-2 clamp-1" style="display:block">${esc(n.text)} · ${new Date(n.at).toLocaleDateString(sprache(), { day: 'numeric', month: 'short' })}</span></span>
+        <span class="t-caption c-2 clamp-2">${esc(n.text)} · <span style="white-space:nowrap">${datum(n.at)}</span></span></span>
       ${neu ? `<span class="sr-only">${tr(', neu')}</span>` : ''}`;
     if (!ziel) return `<div class="row" style="width:100%;min-height:62px;gap:14px">${kopf}</div>`;
     const liste = klapp ? `<div class="neu-titel-liste" id="neu-titel-${i}"${auf ? '' : ' hidden'}>${titel.map(t => `
@@ -2092,7 +2103,7 @@ function viewPerson() {
   const p = S.data?.info || {};
   // Lebensdaten in der Schreibweise der Sprache; nur ein Jahr bleibt ein Jahr.
   // Escapt: kommt von TMDb bzw. aus der Datenbank; ohne „-" stand der Wert sonst roh im HTML.
-  const tag = d => { if (!d) return ''; const [j, , t] = String(d).split('-'); return esc(t ? datum(d + 'T12:00:00', { day: 'numeric', month: 'long', year: 'numeric' }) : j); };
+  const tag = d => { if (!d) return ''; const [j, , t] = String(d).split('-'); return esc(t ? datum(d + 'T12:00:00') : j); };
   const leben = [p.geboren ? (p.geburtsort ? tr('geboren {tag} in {ort}', { tag: tag(p.geboren), ort: esc(p.geburtsort) }) : tr('geboren {tag}', { tag: tag(p.geboren) })) : '',
     p.gestorben ? tr('gestorben {tag}', { tag: tag(p.gestorben) }) : ''].filter(Boolean).join(' · ');
   const quellen = (p.quellen || []).map(q => `<a href="${esc(nurHttp(q.url))}" target="_blank" rel="noopener noreferrer">${esc(q.name)}</a>`).join(', ');
@@ -2401,9 +2412,8 @@ function viewDetail() {
         <div class="t-body" style="display:flex;align-items:center;gap:8px">
           <span class="c-2 tnum" style="flex:none">${folgenNr(e)}</span>
           <span class="clamp-1">${esc(e.title === 'Special' && istSpecial(e) ? tr('Special') : e.title)}</span>
-          ${e.finished ? `<span class="c-2" style="flex:none;display:inline-flex" title="${tr('gesehen')}">${svg(I.check, 14, 2.6)}</span>` : ''}
         </div>
-        <div class="t-caption c-2">${[mins(e.runtimeMs), e.premiered ? new Date(e.premiered).toLocaleDateString(sprache()) : ''].filter(Boolean).join(' · ')}</div>
+        <div class="t-caption c-2">${[mins(e.runtimeMs), e.premiered ? datum(e.premiered) : ''].filter(Boolean).join(' · ')}</div>
         ${e.overview ? `<p class="t-sub c-2 clamp-2" style="margin-top:4px">${esc(e.overview)}</p>` : ''}
       </div>
       <div class="folge-aktionen">
@@ -2512,6 +2522,18 @@ function viewDetail() {
     </div>`;
   }).join('');
 
+  // Reihenfolge wie in den Apps: Beschreibung, Folgen, Besetzung, eigene
+  // Bewertung, technische Angaben, Links.
+  const mehr = `${(d.cast || []).length ? `<section class="sec sec--besetzung"><h2 class="t-title3">${tr('Besetzung')}</h2>
+      <div class="rail rail--personen rail--rand">${d.cast.map(p => `
+        <button class="person card" data-go="person" data-id="${esc(p.name)}" title="${tr('Alles mit {name}', { name: esc(p.name) })}">
+          <div class="person-bild" aria-hidden="true">${p.bild
+            ? `<img src="${esc(p.bild)}${tokenSuffix(p.bild)}" alt="" loading="lazy" data-weg>` : ''}
+            <span>${esc((p.name || '?')[0])}</span></div>
+          <div class="t-caption person-name">${esc(p.name)}</div>
+          ${p.rolle ? `<div class="t-caption c-2 clamp-1">${esc(p.rolle)}</div>` : ''}
+        </button>`).join('')}</div></section>` : ''}${extrasAbschnitt(it, d.extras)}`;
+
   // Lange Titel etwas kleiner (app.css, .t-hero--lang), höchstens drei Zeilen.
   const titelLaenge = (it.title || '').length;
   const titelKlasse = titelLaenge > 60 ? ' t-hero--sehrlang' : titelLaenge > 32 ? ' t-hero--lang' : '';
@@ -2548,11 +2570,10 @@ function viewDetail() {
           ${'' /* Eine Hauptaktion (Ansehen), daneben runde Symbole mit kurzer
                  Beschriftung — wie in der TV-App von Apple. Vorher standen
                  sechs gleich grosse Kapseln da, am Handy auf drei Zeilen. */}
+          ${resumeSec > 60 && playable ? `<button class="btn btn-pill btn-pill--fill von-vorn" data-play="${it.id}" data-file="${esc(playable.id)}" data-from="0">${tr('Aktion|Von vorn')}</button>` : ''}
           <div class="aktionen">
-          ${resumeSec > 60 && playable ? `<button class="aktion" data-play="${it.id}" data-file="${esc(playable?.id || '')}" data-from="0">
-              <span class="aktion-rund">${svg(I.vonVorn, 18, 2)}</span><span class="aktion-text">${tr('Aktion|Von vorn')}</span></button>` : ''}
           <button class="aktion" data-list="${it.onList ? 'off' : 'on'}" aria-pressed="${!!it.onList}">
-            <span class="aktion-rund">${it.onList ? svg(I.mark, 18, 2).replace('fill="none"', 'fill="currentColor"') : svg(I.mark, 18, 2)}</span><span class="aktion-text">${it.onList ? tr('Gemerkt') : tr('Merken')}</span></button>
+            <span class="aktion-rund">${it.onList ? svg(I.mark, 18, 2).replace('fill="none"', 'fill="currentColor"') : svg(I.mark, 18, 2)}</span><span class="aktion-text">${it.onList ? tr('Gemerkt') : tr('Aktion|Merken')}</span></button>
           ${it.kind === 'movie' || it.kind === 'series' ? `<button class="aktion herz-knopf" data-fav="${it.favorite ? 'off' : 'on'}"
               aria-pressed="${!!it.favorite}"><span class="aktion-rund">${it.favorite
                 ? svg(I.herz, 18, 2).replace('fill="none"', 'fill="currentColor"') : svg(I.herz, 18, 2)}</span><span class="aktion-text">${tr('Favorit')}</span></button>` : ''}
@@ -2604,16 +2625,6 @@ function viewDetail() {
         ${it.overview ? `<p class="t-body" style="max-width:640px;line-height:1.6">${esc(it.overview)}</p>` : ''}
         ${it.overview && (d.beschreibungMaschinell || d.overviewMaschinell) ? `<p class="t-caption c-2 maschinell-hinweis">${tr('maschinell übersetzt')}</p>` : ''}
         ${nfoAngaben(d.nfo)}
-        ${(d.cast || []).length ? `<section class="sec sec--besetzung"><h2 class="t-title3">${tr('Besetzung')}</h2>
-          <div class="rail rail--personen rail--rand">${d.cast.map(p => `
-            <button class="person card" data-go="person" data-id="${esc(p.name)}" title="${tr('Alles mit {name}', { name: esc(p.name) })}">
-              <div class="person-bild" aria-hidden="true">${p.bild
-                ? `<img src="${esc(p.bild)}${tokenSuffix(p.bild)}" alt="" loading="lazy" data-weg>` : ''}
-                <span>${esc((p.name || '?')[0])}</span></div>
-              <div class="t-caption person-name">${esc(p.name)}</div>
-              ${p.rolle ? `<div class="t-caption c-2 clamp-1">${esc(p.rolle)}</div>` : ''}
-            </button>`).join('')}</div></section>` : ''}
-        ${extrasAbschnitt(it, d.extras)}
       </div>
       ${seasons ? `<div class="detail-folgen">
         <section class="staffeln" style="margin-top:28px">
@@ -2624,6 +2635,7 @@ function viewDetail() {
               : `<div class="group group--inset" style="margin-top:14px">${episodes
               || `<p class="hint" style="padding:18px 16px;margin:0">${tr('In dieser Staffel liegt noch keine Folge.')}</p>`}</div>`}</section>
       </div>` : ''}
+      ${mehr ? `<div class="detail-mehr">${mehr}</div>` : ''}
       <div class="detail-seite">
         <section><div class="section-h">${tr('Deine Bewertung')}</div>
           <div class="surface bewertung-feld">
@@ -2848,9 +2860,9 @@ function staffelFehlt(d, id) {
 }
 
 function staffelFehltStand(f) {
-  if (!f.erschienen) return f.datum ? tr('Kommt am {datum}', { datum: langesDatum(f.datum) }) : tr('Noch nicht ausgestrahlt');
+  if (!f.erschienen) return f.datum ? tr('Kommt am {datum}', { datum: tagesDatum(f.datum) }) : tr('Noch nicht ausgestrahlt');
   return [tr('Nicht vorhanden'), f.folgen ? tr('{n} Folgen', { n: f.folgen }) : '',
-    f.datum ? tr('seit {datum}', { datum: langesDatum(f.datum) }) : ''].filter(Boolean).join(' · ');
+    f.datum ? tr('seit {datum}', { datum: tagesDatum(f.datum) }) : ''].filter(Boolean).join(' · ');
 }
 
 // „Wünschen" oder der Stand des eigenen Wunschs — wie bei fehlenden Filmen.
@@ -2902,8 +2914,8 @@ function fehlendeWuenschenKnopf(d) {
 
 // Eine fehlende Folge: ausgegraut, ohne Abspielen — rechts „Wünschen".
 function fehlendeFolgeZeile(f, staffel) {
-  const stand = f.erschienen ? [tr('Nicht vorhanden'), f.datum ? new Date(`${f.datum}T12:00:00`).toLocaleDateString(sprache()) : ''].filter(Boolean).join(' · ')
-    : f.datum ? tr('Kommt am {datum}', { datum: langesDatum(f.datum) }) : tr('Noch nicht ausgestrahlt');
+  const stand = f.erschienen ? [tr('Nicht vorhanden'), f.datum ? tagesDatum(f.datum) : ''].filter(Boolean).join(' · ')
+    : f.datum ? tr('Kommt am {datum}', { datum: tagesDatum(f.datum) }) : tr('Noch nicht ausgestrahlt');
   const titel = f.titel || tr('Folge {n}', { n: f.nr });
   return `<div class="orow folge folge--fehlend">
       <div class="thumb folge-fehlt-bild" aria-hidden="true"><span class="abz abz--fehlend">${esc(f.erschienen ? tr('Nicht vorhanden') : tr('Bald'))}</span></div>
@@ -3850,10 +3862,10 @@ function viewPlayer() {
     ${p.spurenOffen ? spurenPanel(p) : ''}
 
     <div class="pl-mid${hid}"${inert}>
-      <button class="btn btn-round glass glass--clear" style="width:56px;height:56px" data-seek="-10" aria-label="${tr('10 Sekunden zurück')}">${svg(I.back10, 24, 2)}</button>
+      <button class="btn btn-round glass glass--clear" style="width:56px;height:56px" data-seek="-10" aria-label="${tr('10 Sekunden zurück')}">${svg(I.back10, 28, 1.8)}</button>
       <button class="btn btn-round glass glass--regular" style="width:76px;height:76px" data-toggle
         aria-label="${p.paused ? tr('Abspielen') : tr('Pause')}">${p.paused ? PLAY(28) : PAUSE(28)}</button>
-      <button class="btn btn-round glass glass--clear" style="width:56px;height:56px" data-seek="10" aria-label="${tr('10 Sekunden vor')}">${svg(I.fwd10, 24, 2)}</button>
+      <button class="btn btn-round glass glass--clear" style="width:56px;height:56px" data-seek="10" aria-label="${tr('10 Sekunden vor')}">${svg(I.fwd10, 28, 1.8)}</button>
     </div>
 
     <div class="pl-bot${hid}"${inert}>
@@ -5371,12 +5383,12 @@ function fehlendBild(f, sizes = '') {
   return titel + artOf({ poster: f.poster, title: f.titel }, 'poster', sizes).replace('<img ', '<img data-weg ');
 }
 
-const langesDatum = iso => datum(`${iso}T12:00:00`, { day: 'numeric', month: 'long', year: 'numeric' });
+const tagesDatum = iso => datum(`${iso}T12:00:00`);
 
 // Wie es um einen fehlenden Film steht: „Nicht vorhanden" oder „Erscheint am …".
 function fehlendStand(f) {
   if (f.erschienen) return tr('Nicht vorhanden');
-  return f.erscheint ? tr('Erscheint am {datum}', { datum: langesDatum(f.erscheint) }) : tr('Noch nicht erschienen');
+  return f.erscheint ? tr('Erscheint am {datum}', { datum: tagesDatum(f.erscheint) }) : tr('Noch nicht erschienen');
 }
 
 // Die Zeile unter dem Titel eines fehlenden Films (fertiges HTML). Ist er
@@ -5499,7 +5511,6 @@ function viewPlaylists() {
   const meine = alle.filter(l => l.meine), andere = alle.filter(l => !l.meine);
   return shell(`<div class="wrap wrap--flat">
     <h1 class="t-large">${tr('Listen')}</h1>
-    ${merkReiter('playlists')}
     <div class="t-sub c-2" style="margin:4px 0 22px">${tr('Eigene Zusammenstellungen — für dich oder mit anderen im Haushalt')}</div>
     <form id="listeform" class="sfield" style="max-width:520px" autocomplete="off">
       ${svg(I.plus, 18, 2)}<input name="name" placeholder="${tr('Neue Liste …')}" maxlength="80"
@@ -5722,7 +5733,7 @@ function viewWishes() {
     ${wunschFeld({ id: 'wishform', symbol: svg(I.plus, 18, 2) })}
     <p class="t-caption c-2" style="margin:8px 2px 0">
       ${tr('Tipp einen Namen und wähl einen Treffer — oder wünsch nur den Namen.')}
-      ${S.me.account.isOwner ? '' : tr('Der Besitzer sieht den Titel und wer ihn gewünscht hat — sonst nichts.')}</p>
+      ${tr('Der Besitzer sieht den Titel und wer ihn gewünscht hat — sonst nichts.')}</p>
     ${meine.length || alle.length
       ? teil(tr('Meine Wünsche'), meine, 'meine', tr('Du hast dir noch nichts gewünscht.'))
       : `<section style="margin-top:24px">${leer({ symbol: I.wish, titel: tr('Noch keine Wünsche'), text: tr('Such oben nach einem Titel und wünsch ihn dir.') })}</section>`}
@@ -5875,7 +5886,7 @@ function ichHandy() {
   // Reihenfolge wie in den Apps: Neuigkeiten, Downloads (nur Bobcine für
   // Windows) und Wünsche als ein Block gleich unter dem Namen — was man oft
   // braucht, steht oben. Dann die Reihen, dann Filmreihen und Listen.
-  return grp('', linkRow(tr('Neuigkeiten'), n ? tr('{n} ungelesen', { n }) : tr('was dazugekommen ist'), 'news')
+  return grp('', linkRow(tr('Neuigkeiten'), n ? tr('{n} ungelesen', { n }) : tr('alles gelesen'), 'news')
       + (dlDa() ? linkRow(tr('Downloads'), dlKurz(), 'downloads') : '')
       + linkRow(tr('Wünsche'), offen ? tr('{n} offen', { n: offen }) : tr('ansehen und wünschen'), 'wishes'))
     + (d ? ichSchiene(tr('Weiterschauen'), d.weiter, '', x => weiterKarte(x))
@@ -5946,7 +5957,7 @@ function viewSettings() {
       <div class="profil-kopf-name"><h1 class="t-large" style="margin:0" title="${esc(a.name)}">${esc(a.name)}</h1>
         <div class="t-sub c-2" style="margin-top:2px">${a.isOwner ? `<span class="rolle-lang">${tr('Besitzer dieses Servers')}</span><span class="rolle-kurz">${tr('Besitzer')}</span>` : a.vollzugriff ? tr('Vollzugriff') : a.isAdmin ? tr('Mitverwalter') + (a.groupName ? ' · ' + esc(a.groupName) : '') : a.isKid ? tr('Kinderprofil') : a.groupName ? esc(a.groupName) : tr('Haushalt')}</div></div>
       ${serverWechselKnopf()}
-      <button class="btn btn-pill btn-pill--fill" style="flex:none" data-signout>${tr('Abmelden')}</button>
+      <button class="btn btn-pill btn-pill--fill" style="flex:none" data-signout="wechsel">${tr('Profil wechseln')}</button>
     </header>
     ${S.schutzNoetig ? `<div class="surface" role="alert" style="margin-top:22px;padding:16px 18px;border-radius:16px;display:flex;gap:14px;align-items:center;flex-wrap:wrap">
       ${svg(I.lock, 18, 2.2)}<span class="t-body" style="flex:1;min-width:220px">${esc(T.verwaltungBrauchtSchutz)}</span>
@@ -5955,7 +5966,8 @@ function viewSettings() {
       ${ichHandy()}
       <div class="ich-einst">${grp(tr('Einstellungen'), TEILE.map(([k, name, wert]) => `<button class="row orow-link link-zeile" data-einstteil="${k}">
            <span class="t-body link-zeile-name">${esc(name)}</span>
-           <span class="link-zeile-wert" title="${esc(wert)}">${esc(wert)}</span>${svg(I.chev, 14, 2.4)}</button>`).join(''))}</div>
+           <span class="link-zeile-wert" title="${esc(wert)}">${esc(wert)}</span>${svg(I.chev, 14, 2.4)}</button>`).join('')
+        + `<button class="row orow-link link-zeile link-zeile--allein" data-signout><span class="t-body link-zeile-name" style="color:var(--text-rot)">${tr('Abmelden')}</span></button>`)}</div>
     </div>
     <div class="einst-koerper">${leiste}
     <div class="einst-spalten">
@@ -6106,7 +6118,7 @@ function fernWegZeile(w, f) {
   const gut = !w.warnung && (w.stand === 'verbunden' || w.stand === 'gesehen');
   const farbe = w.warnung ? 'var(--text-orange)' : gut ? 'var(--text-gruen)' : 'var(--label-2)';
   const symbol = w.warnung ? WARN_PFAD : gut ? I.check : UHR_PFAD;
-  const zeit = t => datumZeit(t, { dateStyle: 'medium', timeStyle: 'short' });
+  const zeit = t => datumZeit(t);
   const hinweis = w.art === 'vermittler' && w.warnung ? vermittlerFehler(w.hinweis) : w.hinweis;
   let titel, stand;
   if (w.art === 'vermittler') {
@@ -6420,7 +6432,7 @@ const hinweisZeile = text => `
 function bibZeile(l) {
   const st = l.stand || {};
   const geprueft = l.scannedAt
-    ? tr('zuletzt geprüft {wann}', { wann: datumZeit(l.scannedAt, { dateStyle: 'medium', timeStyle: 'short' }) })
+    ? tr('zuletzt geprüft {wann}', { wann: datumZeit(l.scannedAt) })
     : tr('noch nie geprüft');
   const e = l.lastResult;
   const ergebnis = e ? `${e.auto ? tr('von selbst') : tr('auf Knopfdruck')}: ${
@@ -6687,7 +6699,7 @@ function viewAdminWishes() {
       <div class="group group--inset">${teil.map(g => wunschGruppeZeile(g, 'verwaltung', { knoepfe: true })).join('')}</div></section>`;
   };
 
-  return shell(`<div class="wrap wrap--flat wrap--verwaltung">
+  return shell(`<div class="wrap wrap--flat wrap--verwaltung wrap--breit">
     ${ohead(tr('Wünsche'), tr('Was sich der Haushalt wünscht'))}
     ${alle.length ? '' : `<section style="margin-top:28px"><div class="group group--inset">
       <p class="hint" style="padding:18px 16px;margin:0">${tr('Noch hat sich niemand etwas gewünscht.')}</p></div></section>`}
@@ -6711,7 +6723,7 @@ function updateKurz(u, version) {
   return `${u.installiert} · ${tr('aktuell')}`;
 }
 
-const zeit = t => t ? datumZeit(t, { dateStyle: 'medium', timeStyle: 'short' }) : '–';
+const zeit = t => t ? datumZeit(t) : '–';
 
 /* Im Container übernimmt der Aktualisierer (Watchtower neben Bobcine, siehe
    README „Updates per Knopfdruck"). Bobcine sagt ihm nur „jetzt"; danach
@@ -7072,7 +7084,7 @@ function tagText(tag) {
   const heute = heuteTag();
   if (tag === heute) return tr('heute');
   // Mittag statt Mitternacht: so kippt das Datum in keiner Zeitzone.
-  return datum(tag + 'T12:00:00', { day: 'numeric', month: 'numeric', year: 'numeric' });
+  return datum(tag + 'T12:00:00');
 }
 
 /* Wann eine Sicherung entstand: „heute, 22:07" oder „3.11.2026, 04:31".
@@ -7915,7 +7927,7 @@ function offeneEinladungen(liste) {
       <div class="row" style="min-height:56px;gap:12px;flex-wrap:wrap">
         <span style="flex:1;min-width:200px"><span class="t-body">${e.kinderprofil ? esc(e.altersgrenze != null ? tr(T.kinderprofilBis, { n: e.altersgrenze }) : T.kinderprofil) : tr('Erwachsenes Profil')}
           <span class="mono c-2" style="font-size:.8125rem">…${esc(e.ende)}</span></span>
-          <span class="t-caption c-2" style="display:block">${tr('gilt bis {wann}', { wann: esc(datumZeit(e.expiresAt, { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })) })}
+          <span class="t-caption c-2" style="display:block">${tr('gilt bis {wann}', { wann: esc(datumZeit(e.expiresAt)) })}
             · ${tr('{n} Bibliotheken', { n: e.bibliotheken })}${e.von ? ` · ${tr('von {name}', { name: esc(e.von) })}` : ''}</span></span>
         <button class="btn btn-pill btn-pill--fill" style="height:32px;font-size:.8125rem;flex:none" data-einladung-weg="${esc(e.kennung)}"
           aria-label="${tr('Einladung …{ende} zurückziehen', { ende: esc(e.ende) })}">${tr('Zurückziehen')}</button>
@@ -8620,8 +8632,10 @@ app.addEventListener('click', async e => {
     return render();
   }
   if (hit('data-desktop-server')) { window.lumenDesktop?.serverWechseln(); return; }
-  if (hit('data-signout')) {
-    if (!(await rueckfrage(abmeldeFrage(false)))) return;
+  if ((n = hit('data-signout'))) {
+    // „Profil wechseln" ist dasselbe wie Abmelden: Danach steht die Auswahl
+    // der Profile da (von unterwegs die Anmeldung) — nur die Frage heisst so.
+    if (!(await rueckfrage(abmeldeFrage(false, n.dataset.signout === 'wechsel')))) return;
     // Auch beim Server abmelden — sonst bliebe das Gerät dort eingetragen.
     await api.call('/me/device', { method: 'DELETE' }).catch(() => {});
     api.signOut(); profilVergessen(); abgemeldet(); return go('profiles');
@@ -9118,11 +9132,9 @@ function seekTo(sec) {
 // Ereignisse — vor denen hier, damit Enter in der Liste wählt statt abschickt.
 const wunschVerhalten = wunschFeldEinrichten(app, {
   async gewuenscht(w, dabei) {
-    // Der Besitzer schickt sich selbst nichts: Sein Wunsch steht einfach
-    // auf der Liste.
     toast(dabei ? tr('Schon gewünscht – du bist jetzt mit dabei')
       : w?.vorhanden ? tr('Das hast du dir schon gewünscht')
-      : S.me?.account?.isOwner ? tr('Zu den Wünschen hinzugefügt') : tr('Wunsch an den Besitzer geschickt'));
+      : tr('Wunsch an den Besitzer geschickt'));
     if (S.view === 'wishes') await load();
   },
   // Mehrere fehlende Staffeln auf einmal gewünscht (wuensche.js).
@@ -9945,8 +9957,7 @@ function zuletztAktiv(t) {
   const diff = Math.round((heute - tag) / 864e5);
   if (diff <= 0) return tr('heute aktiv');
   if (diff === 1) return tr('gestern aktiv');
-  return tr('zuletzt aktiv am {tag}', { tag: datum(d, { day: 'numeric', month: 'long',
-    ...(d.getFullYear() !== heute.getFullYear() ? { year: 'numeric' } : {}) }) });
+  return tr('zuletzt aktiv am {tag}', { tag: datum(d) });
 }
 
 function geraetName(d) {
@@ -10000,14 +10011,14 @@ function rueckfrage({ titel, text = '', ja = 'OK', gefaehrlich = false }) {
   });
 }
 
-function abmeldeFrage(alle) {
+function abmeldeFrage(alle, wechsel = false) {
   const ohneCode = S.me?.account?.lockKind === 'none';
   if (alle) {
     return { titel: tr('Überall abmelden?'), ja: tr('Überall abmelden'), gefaehrlich: true,
       text: ohneCode ? tr('Alle Geräte – auch dieses – zeigen danach wieder die Profilauswahl.')
         : tr('Alle Geräte – auch dieses – brauchen danach wieder deine PIN oder dein Passwort.') };
   }
-  return { titel: tr('Abmelden?'), ja: tr('Abmelden'),
+  return { titel: wechsel ? tr('Profil wechseln?') : tr('Abmelden?'), ja: wechsel ? tr('Profil wechseln') : tr('Abmelden'),
     text: (ohneCode ? tr('Danach zeigt dieses Gerät wieder die Profilauswahl.')
       : tr('Danach brauchst du auf diesem Gerät wieder deine PIN oder dein Passwort.'))
       + (dlDa() && dlStand.liste.length ? ' ' + tr('Deine Downloads bleiben auf diesem Computer; du siehst sie wieder, sobald du dich anmeldest.') : '') };
