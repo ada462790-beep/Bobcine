@@ -28,6 +28,71 @@ final class VorbereitenTests: XCTestCase {
         XCTAssertNil(alt.dateien.first?.stufen)
     }
 
+    private let original = DownloadStufe(id: "original", hoehe: 800, groesse: 4_000, spielbar: false)
+    private let umgepackt = DownloadStufe(id: "original-mp4", hoehe: 800, groesse: 4_100)
+    private let gross = DownloadStufe(id: "1080p", hoehe: 1080, groesse: 3_000)
+    private let klein = DownloadStufe(id: "480p", hoehe: 480, groesse: 1_000)
+
+    /// Eine MKV: Statt des Originals gibt es das umgepackte — und das geht
+    /// der höchsten kleineren Stufe vor, auch bei einem Breitbildfilm (800
+    /// Zeilen), der in der Klasse 1080p steckt.
+    func testUmgepacktesOriginalGehtVor() throws {
+        let mkv = DownloadDatei(fileId: "f", dateiname: "Film.mkv", groesse: 4_000, hoehe: 800,
+                                stufen: [original, umgepackt, gross, klein])
+        XCTAssertEqual(mkv.waehlbar(vorbereiten: true), [umgepackt, gross, klein])
+        XCTAssertEqual(mkv.stufe(vorbereiten: true), umgepackt)
+        XCTAssertNil(mkv.stufe(vorbereiten: false))
+        // Noch einmal versuchen: dieselbe Stufe, sonst die beste.
+        XCTAssertEqual(mkv.stufe(wunsch: "480p", vorbereiten: true), klein)
+        XCTAssertEqual(mkv.stufe(wunsch: "original", vorbereiten: true), umgepackt)
+    }
+
+    /// Eine MP4, deren Ton das Gerät nicht kann: Der Server sagt es, und dann
+    /// kommt die umgepackte. Ohne Alternative bleibt das Original.
+    func testMP4MitFremdemTon() {
+        let mp4 = DownloadDatei(fileId: "f", dateiname: "Film.mp4", groesse: 4_000, hoehe: 800, stufen: [original, umgepackt])
+        XCTAssertEqual(mp4.waehlbar(vorbereiten: true), [umgepackt])
+        XCTAssertEqual(mp4.waehlbar(vorbereiten: false), [original])
+        let spielt = DownloadStufe(id: "original", hoehe: 800, groesse: 4_000, spielbar: true)
+        let gut = DownloadDatei(fileId: "f", dateiname: "Film.mp4", groesse: 4_000, hoehe: 800, stufen: [spielt, klein])
+        XCTAssertEqual(gut.waehlbar(vorbereiten: true), [spielt, klein])
+        XCTAssertEqual(gut.stufe(vorbereiten: true), spielt)
+    }
+
+    func testSpielbarAusDownloadInfo() throws {
+        let s = try JSONDecoder.bobcine.decode([DownloadStufe].self, from: Data(
+            #"[{"id":"original","hoehe":800,"groesse":1,"spielbar":false},{"id":"original-mp4","hoehe":800,"groesse":1}]"#.utf8))
+        XCTAssertEqual(s.map(\.spielbar), [false, nil])
+        XCTAssertEqual(s.map(\.istUmgepackt), [false, true])
+    }
+
+    /// Beim Fragen und beim Bestellen nennt die App, was das Gerät ohne
+    /// Server spielt — HLS gehört nicht dazu.
+    func testAppNenntWasDasGeraetSpielt() async throws {
+        AntwortServer.antworte { r in
+            r.httpMethod == "POST"
+                ? .init(status: 202, rumpf: """
+                {"id":"d1","fileId":"f_1","itemId":"it_1","titel":"Film","stufe":"original-mp4","hoehe":800,"dringend":true,
+                 "codec":"hevc","container":"mp4","zustand":"wartet","prozent":0,"groesse":4100,"dateiname":"Film.mp4"}
+                """)
+                : .init(status: 200, rumpf: #"{"erlaubt":true,"dateien":[]}"#)
+        }
+        func abfrage() throws -> [String: String] {
+            let url = try XCTUnwrap(AntwortServer.letzte?.url)
+            let teile = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
+            return Dictionary(uniqueKeysWithValues: teile.map { ($0.name, $0.value ?? "") })
+        }
+        let client = AntwortServer.client()
+        _ = try await client.downloadInfo(itemId: "it_1")
+        let gefragt = try abfrage()
+        XCTAssertEqual(gefragt["containers"], "mp4,mov")
+        XCTAssertTrue(gefragt["codecs"]?.contains("h264") == true)
+        XCTAssertTrue(gefragt["audio"]?.contains("aac") == true)
+        let auftrag = try await client.downloadBestellen(fileId: "f_1", stufe: "original-mp4", dringend: true)
+        XCTAssertEqual(auftrag.dateiname, "Film.mp4")
+        XCTAssertEqual(try abfrage(), gefragt, "beim Bestellen gilt dasselbe wie beim Fragen")
+    }
+
     func testAuftragLesenUndWeg() async throws {
         AntwortServer.antworte { r in
             if r.url?.path == "/api/v1/downloads/d1" {

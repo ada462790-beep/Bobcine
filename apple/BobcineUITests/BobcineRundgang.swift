@@ -639,6 +639,106 @@ final class BobcineRundgang: Rundgang {
         berichtAnhaengen()
     }
 
+    /// MKV-Dateien mitnehmen: iPhone und iPad spielen sie nicht selbst, der
+    /// Server packt sie vorher um. Zwei Durchgänge wie `testOhneServer`:
+    /// „laden" holt einen Film, eine Folge und den Rest der Staffel (darin
+    /// eine Folge in HEVC mit Dolby Digital), „ohne" spielt alle drei, nachdem
+    /// der Server angehalten ist.
+    func testMKVOhneServer() throws {
+        let teil = ProcessInfo.processInfo.environment["OHNE_SERVER"] ?? ""
+        try XCTSkipIf(teil.isEmpty, "nur im eigenen Schritt von simulator.yml")
+        geraet = "iphone-klein-mkv-" + teil
+        XCUIDevice.shared.orientation = .portrait
+        starten(wieSonst: teil == "ohne")
+        if teil == "laden" { mkvLaden() } else { mkvSpielen() }
+        berichtAnhaengen()
+    }
+
+    private func mkvLaden() {
+        anfang()
+        guard suchen("Interstellar"), seite("film", "^Interstellar.*", ziel: "^Interstellar$"),
+              let knopf = warte("^(Herunterladen|Download)$", 6) else { XCTFail("kein Download-Knopf"); return }
+        druecken(knopf)
+        originalNehmen("film-qualitaet")
+        erwarte("film-geladen", "^(Heruntergeladen|Downloaded).*", 60)
+
+        // Die Serie öffnet bei Staffel 2 (S2 F1 ist angefangen).
+        guard suchen("Breaking Bad"), seite("serie", "^Breaking Bad(,.*)?$", ziel: "^Breaking Bad$") else { return }
+        let folge = "^(Sieben Dreissig Sieben herunterladen|Download Sieben Dreissig Sieben)$"
+        for _ in 0..<4 where warte(folge, 2).map({ !sichtbar($0) }) ?? true { nachUnten() }
+        guard let eine = warte(folge, 4) else {
+            foto("folge", "kein Download-Knopf an der Folge", ok: false)
+            XCTFail("kein Download-Knopf an der Folge")
+            return
+        }
+        druecken(eine)
+        originalNehmen("folge-qualitaet")
+        erwarte("folge-geladen", "^(Heruntergeladen|Downloaded).*", 60)
+
+        guard let staffel = warte("^(Staffel herunterladen|Download Season)$", 4) else {
+            foto("staffel", "kein Knopf für die Staffel", ok: false)
+            XCTFail("kein Knopf „Staffel herunterladen“")
+            return
+        }
+        druecken(staffel)
+        // Die eine Folge ist schon da: Es fehlt noch eine.
+        erwarte("staffel-frage", ".*1 (Folgen?|episodes?), .*", 15)
+        guard let ja = warte("^(Herunterladen|Download)$", 4) else { XCTFail("keine Rückfrage zur Staffel"); return }
+        druecken(ja)
+        Thread.sleep(forTimeInterval: 3)
+        foto("staffel-laedt")
+        _ = bereich("ich", ichMuster)
+        guard seite("downloads", "^Downloads(,.*)?$", ziel: "^Downloads$") else { return }
+        for titel in ["Interstellar", "Sieben Dreissig Sieben", "Grilled"] {
+            // Erst fertig heisst der Knopf rechts „löschen", vorher „abbrechen".
+            erwarte("fertig-" + titel.lowercased().replacingOccurrences(of: " ", with: "-"),
+                    "^(.*\(titel) löschen|Delete .*\(titel))$", 90)
+        }
+        // Die App fragt alle fünf Sekunden nach und räumt Geladenes beim
+        // Server weg — das prüft danach der Schritt in simulator.yml.
+        Thread.sleep(forTimeInterval: 12)
+        XCTAssertNil(element("^(Hat nicht geklappt|Did.*Work)$"), "ein Download ist gescheitert")
+    }
+
+    /// Die Wahl der Qualität: Es muss ein „Original" geben, obwohl die Datei
+    /// eine MKV ist — und es ist schon gewählt.
+    private func originalNehmen(_ name: String) {
+        erwarte(name, "^Original.*", 10)
+        let los = app.navigationBars.buttons.matching(NSPredicate(format: "label MATCHES[c] %@", "^(Herunterladen|Download)$")).firstMatch
+        XCTAssertTrue(los.exists, "\(name): kein Knopf zum Herunterladen")
+        if los.exists { los.tap() }
+        Thread.sleep(forTimeInterval: 1)
+    }
+
+    private func mkvSpielen() {
+        guard erwarte("start", "^(Downloads ansehen|View Downloads)$", 90),
+              seite("downloads", "^(Downloads ansehen|View Downloads)$", ziel: "^Downloads$") else { return }
+        for titel in ["Interstellar", "Sieben Dreissig Sieben", "Grilled"] {
+            let name = titel.lowercased().replacingOccurrences(of: " ", with: "-")
+            guard let zeile = warte("^(?!.*(löschen|Delete)).*\(titel).*", 6) else {
+                foto(name, "nicht in der Liste", ok: false)
+                XCTFail("\(titel) fehlt in der Liste")
+                continue
+            }
+            druecken(zeile)
+            Thread.sleep(forTimeInterval: 6)
+            steuerungZeigen()
+            let da = steuerungDa
+            foto(name + "-spielt", da ? "" : "kein Player offen", ok: da)
+            XCTAssertTrue(da, "\(titel): kein Player offen")
+            // Läuft er wirklich? Die Zeitleiste muss weiterrücken.
+            let vorher = kennung("zeitleiste").exists ? kennung("zeitleiste").value as? String : nil
+            Thread.sleep(forTimeInterval: 4)
+            steuerungZeigen()
+            let nachher = kennung("zeitleiste").exists ? kennung("zeitleiste").value as? String : nil
+            let laeuft = vorher != nil && nachher != nil && vorher != nachher
+            foto(name + "-spielt-weiter", "\(vorher ?? "–") → \(nachher ?? "–")", ok: laeuft)
+            XCTAssertTrue(laeuft, "\(titel): steht bei \(vorher ?? "–")")
+            if da { playerSchliessen() }
+        }
+        foto("danach")
+    }
+
     /// Hell statt dunkel — dieselben Seiten, nur angesehen.
     func testHell() {
         geraet = telefon ? "iphone-hell" : "ipad-hell"

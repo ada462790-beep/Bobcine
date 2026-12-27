@@ -79,7 +79,7 @@ extension APIClient {
     /// Ob dieses Profil den Titel herunterladen darf, und welche Dateien
     /// es dafür gibt.
     public func downloadInfo(itemId: String) async throws -> DownloadInfo {
-        try await get("/items/\(itemId)/download/info")
+        try await get("/items/\(itemId)/download/info", DeviceProfile.current.downloadAbfrage())
     }
 
     /// Die Anfrage für den Download einer Datei — mit dem Token im Kopf,

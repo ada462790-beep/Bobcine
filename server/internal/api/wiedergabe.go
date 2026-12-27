@@ -211,8 +211,7 @@ func (s *Server) hlsAuftrag(r *http.Request, f *store.MediaFile, sid string) (j 
 	if plan.VideoCodec == "copy" {
 		// H.264 mit 10 Bit oder 4:2:2 heisst zwar „h264", spielt aber
 		// kaum ein Gerät. Dann lieber neu rechnen.
-		if details != nil && strings.EqualFold(details.Codec, "h264") &&
-			details.PixFmt != "" && details.PixFmt != "yuv420p" && details.PixFmt != "yuvj420p" {
+		if details.H264Selten() {
 			plan.VideoCodec, plan.Reason = "h264", "Bildformat kann das Gerät nicht"
 		} else {
 			start := 0.0

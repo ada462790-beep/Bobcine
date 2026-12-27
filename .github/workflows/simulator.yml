@@ -392,6 +392,31 @@ jobs:
           bash "$SIM/server-start.sh"
           for _ in $(seq 60); do curl -fsS http://127.0.0.1:8097/api/v1/hello && break; sleep 1; done
 
+      # Dasselbe mit MKV-Dateien: Der Server packt sie um, dann müssen sie
+      # ohne ihn spielen — ein Film, eine Folge, der Rest der Staffel.
+      - name: Kleines iPhone — MKV herunterladen und ohne Server spielen
+        if: ${{ inputs.test == '' || inputs.test == 'testMKVOhneServer' }}
+        working-directory: apple
+        timeout-minutes: 30
+        continue-on-error: true
+        run: |
+          [ -n "$IPHONE_KLEIN" ] || { echo "kein kleines iPhone da"; exit 0; }
+          which ffmpeg || echo "(ohne ffmpeg kann der Server nichts umpacken — dieser Rundgang scheitert dann)"
+          mkdir -p "$GITHUB_WORKSPACE/fotos/iphone-klein"
+          for teil in laden ohne; do
+            [ "$teil" = ohne ] && kill "$(cat "$SIM/server.pid")" && sleep 2
+            TEST_RUNNER_OHNE_SERVER=$teil TEST_RUNNER_SIM_FOTOS="$GITHUB_WORKSPACE/fotos/iphone-klein" \
+            xcodebuild test-without-building -project Bobcine.xcodeproj -scheme Bobcine \
+              -destination "id=$IPHONE_KLEIN" -derivedDataPath "$RUNNER_TEMP/dd-ios" \
+              -only-testing:BobcineUITests/BobcineRundgang/testMKVOhneServer \
+              -resultBundlePath "$RUNNER_TEMP/iphone-klein-mkv-$teil.xcresult" 2>&1 | tail -30
+          done
+          # Was der Server vorbereitet hat, muss nach dem Laden weg sein.
+          mkdir -p "$GITHUB_WORKSPACE/fotos/iphone-klein"
+          find "$SIM/daten/downloads-vorbereitet" -type f | tee "$GITHUB_WORKSPACE/fotos/iphone-klein/server-vorbereitet.txt"
+          bash "$SIM/server-start.sh"
+          for _ in $(seq 60); do curl -fsS http://127.0.0.1:8097/api/v1/hello && break; sleep 1; done
+
       - name: iPad — Rundgang
         working-directory: apple
         timeout-minutes: 45
@@ -466,7 +491,7 @@ jobs:
       - name: Fotos aus den Testergebnissen
         if: always()
         run: |
-          for g in iphone iphone-klein iphone-klein-laden iphone-klein-ohne ipad appletv mac; do
+          for g in iphone iphone-klein iphone-klein-laden iphone-klein-ohne iphone-klein-mkv-laden iphone-klein-mkv-ohne ipad appletv mac; do
             r="$RUNNER_TEMP/$g.xcresult"
             [ -d "$r" ] || continue
             mkdir -p "fotos/$g/xcresult"

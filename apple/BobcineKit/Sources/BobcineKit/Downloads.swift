@@ -476,13 +476,11 @@ public final class Downloads {
             let info = try await client.downloadInfo(itemId: folge.id)
             guard info.erlaubt else { return StaffelDownload(erlaubt: false, folgen: []) }
             // Mehrere Fassungen: die beste, die hier ohne Server läuft. Das
-            // Original geht vor; sonst die höchste Stufe, die der Server
-            // vorbereitet. Ob alles Platz hat, zeigt die Rückfrage.
+            // Original geht vor (notfalls umgepackt); sonst die höchste Stufe,
+            // die der Server vorbereitet. Ob alles Platz hat, zeigt die Rückfrage.
             let brauchbar = info.dateien.filter { !$0.waehlbar(vorbereiten: info.vorbereiten).isEmpty }
             if let datei = DownloadKatalog.vorschlag(brauchbar, frei: nil),
-               let stufe = datei.waehlbar(vorbereiten: info.vorbereiten).max(by: {
-                   ($0.istOriginal ? Int.max : $0.hoehe ?? 0) < ($1.istOriginal ? Int.max : $1.hoehe ?? 0)
-               }) {
+               let stufe = datei.stufe(vorbereiten: info.vorbereiten) {
                 offen.append(StaffelDownload.Folge(item: folge, datei: datei, stufe: stufe))
             }
         }
@@ -536,18 +534,17 @@ public final class Downloads {
     public func erneut(_ e: DownloadEintrag, client: APIClient) async -> Bool {
         do {
             let info = try await client.downloadInfo(itemId: e.item.id)
-            guard info.erlaubt, let datei = info.dateien.first(where: { $0.fileId == e.fileId }) ?? info.dateien.first else {
+            guard info.erlaubt, let datei = info.dateien.first(where: { $0.fileId == e.fileId }) ?? info.dateien.first,
+                  // Dieselbe Stufe; gibt es sie nicht mehr, die beste, die hier läuft.
+                  let stufe = datei.stufe(wunsch: e.stufe, vorbereiten: info.vorbereiten) else {
                 meldung = String(localized: "Diesen Titel gibt der Server gerade nicht zum Laden frei.", bundle: .bobcineKit, locale: .bobcine)
                 return false
             }
             // Liegt der Titel jetzt in einer anderen Datei, gilt der alte
             // Eintrag nicht mehr.
             if datei.fileId != e.fileId { loeschen(e.fileId) }
-            if let stufe = datei.stufen?.first(where: { $0.id == e.stufe }), !stufe.istOriginal {
-                return await bestellen(item: e.item, datei: datei, stufe: stufe, dringend: e.dringend ?? true,
-                                       client: client, serverId: e.serverId, accountId: e.accountId)
-            }
-            return await laden(item: e.item, datei: datei, client: client, serverId: e.serverId, accountId: e.accountId)
+            return await bestellen(item: e.item, datei: datei, stufe: stufe, dringend: e.dringend ?? true,
+                                   client: client, serverId: e.serverId, accountId: e.accountId)
         } catch {
             meldung = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
             return false

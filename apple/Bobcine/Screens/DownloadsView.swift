@@ -61,7 +61,7 @@ struct DownloadKnopf: View {
     }
 
     static func spieltNicht(_ format: String) -> String {
-        String(localized: "Diese Datei (\(format)) kann dieses Gerät nur mit dem Server abspielen, und eine passende Fassung kann er gerade nicht vorbereiten.", bundle: .bobcine, locale: .bobcine)
+        String(localized: "Ohne Server kann dieses Gerät diese Datei (\(format)) nicht abspielen, und der Server kann davon keine passende Fassung vorbereiten.", bundle: .bobcine, locale: .bobcine)
     }
 
     static var nichtErlaubt: String {
@@ -596,7 +596,7 @@ struct QualitaetsWahl: View {
                     Picker("Qualität", selection: $stufeId) {
                         ForEach(stufen) { s in
                             VStack(alignment: .leading) {
-                                if s.istOriginal { Text("Original") } else { Text(verbatim: s.id) }
+                                if s.istOriginal || s.istUmgepackt { Text("Original") } else { Text(verbatim: s.id) }
                                 Text(zusatz(s)).font(.caption).foregroundStyle(.secondary)
                             }
                             .tag(s.id)
@@ -607,7 +607,9 @@ struct QualitaetsWahl: View {
                 } header: {
                     Text("Qualität")
                 } footer: {
-                    if !datei.originalSpielbar {
+                    if gewaehlt?.istUmgepackt == true {
+                        Text("Der Server bereitet die Datei zuerst für dieses Gerät vor. Die Auflösung bleibt, wie sie ist.")
+                    } else if !datei.originalSpielbar {
                         Text("Die Originaldatei (\(datei.format)) spielt dieses Gerät nicht ohne Server. Darum wandelt der Server sie vorher um.")
                     }
                 }

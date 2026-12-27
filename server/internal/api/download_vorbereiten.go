@@ -10,6 +10,9 @@ package api
 // (1080p, 720p, 480p), die der Server vorher umwandelt und die das Gerät
 // danach als fertige Datei holt.
 //
+// Dazu die Originaldatei als MP4 für Geräte, die sonst nichts mit ihr
+// anfangen können (download_umgepackt.go).
+//
 // Zwei Arten:
 //
 //   - „Dringend": sofort, mit Hardware-Beschleunigung, wenn eingerichtet
@@ -57,6 +60,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -123,7 +127,11 @@ type dlAuftrag struct {
 	Dringend  bool
 	HEVC      bool
 	Container string // mp4 oder mkv
-	nr        int64  // Reihenfolge der Anlage
+	// Kopie: nur umpacken, das Bild bleibt (download_umgepackt.go); Ton
+	// sagt, was dabei mit den Tonspuren geschieht.
+	Kopie bool
+	Ton   []dlTon
+	nr    int64 // Reihenfolge der Anlage
 
 	zustand    string
 	prozent    int
@@ -224,6 +232,9 @@ type dlStufeInfo struct {
 	Bitrate     int    `json:"bitrate"`
 	Groesse     int64  `json:"groesse"`
 	GroesseHEVC int64  `json:"groesseHevc,omitempty"`
+	// Spielbar steht nur beim Original und nur, wenn das Gerät seine
+	// Fähigkeiten meldet: Spielt es die Datei ohne Server?
+	Spielbar *bool `json:"spielbar,omitempty"`
 }
 
 // dlDauerMS: die Laufzeit der Datei. Fehlt sie (manche Container nennen
@@ -583,6 +594,12 @@ func (s *Server) dlBeendet(a *dlAuftrag, abgebrochen bool, err error) {
 // dlFFmpeg wandelt mit FFmpeg um. Erst mit Hardware (wenn eingerichtet),
 // scheitert die, noch einmal in Software — wie beim Streamen.
 func (s *Server) dlFFmpeg(ctx context.Context, a *dlAuftrag, f *store.MediaFile, ziel string, fortschritt func(float64)) error {
+	if a.Kopie {
+		if err := s.dlLauf(ctx, s.dlKopieArgs(a, f, ziel), !a.Dringend, dlDauerMS(f), fortschritt); err != nil {
+			return err
+		}
+		return dlGroessePruefen(a, ziel)
+	}
 	details, _ := s.ff.Feinmessung(ctx, f.Path)
 	stufe := stream.StufeVoll
 	for {
@@ -773,6 +790,9 @@ func (s *Server) dlAnsehen(v *dlVorbereitung, a *dlAuftrag, it *store.Item, f *s
 	if a.HEVC {
 		codec = "hevc"
 	}
+	if a.Kopie && f != nil {
+		codec = strings.ToLower(f.VideoCodec)
+	}
 	an := dlAnsicht{ID: a.ID, FileID: a.FileID, ItemID: a.ItemID, Titel: it.Title, Stufe: a.Stufe.ID,
 		Hoehe: a.Stufe.Hoehe, Dringend: a.Dringend, Codec: codec, Container: a.Container,
 		Zustand: a.zustand, Prozent: a.prozent, Groesse: a.geschaetzt, Fehler: a.fehler}
@@ -781,6 +801,9 @@ func (s *Server) dlAnsehen(v *dlVorbereitung, a *dlAuftrag, it *store.Item, f *s
 		stamm = strings.TrimSuffix(filepath.Base(f.Path), filepath.Ext(f.Path))
 	}
 	an.Dateiname = stamm + " (" + a.Stufe.ID + ")." + a.Container
+	if a.Stufe.ID == dlUmgepackt {
+		an.Dateiname = stamm + "." + a.Container
+	}
 	switch a.zustand {
 	case dlFertig:
 		an.Groesse = a.groesse
@@ -909,13 +932,32 @@ func (s *Server) dlAnlegen(w http.ResponseWriter, r *http.Request) {
 		streamFehler(w, http.StatusServiceUnavailable, "kein_ffmpeg", "ohne FFmpeg kann der server nicht umwandeln — nur die originaldatei lässt sich laden")
 		return
 	}
-	stufe := dlStufeWaehlen(f, in.Stufe)
+	dev := dlGeraet(r)
+	var spuren []store.Track
+	if dev != nil {
+		spuren, _ = s.st.Spuren(ctx, f.ID)
+	}
+	stufe, kopie := dlStufeWaehlenFuer(f, spuren, dev, s.dlv().dlGrenze(), in.Stufe)
+	if kopie {
+		// Erst die Datei selbst verrät H.264 in 10 Bit: Das spielt kaum ein
+		// Gerät, also neu rechnen — wie beim Streamen.
+		if d, _ := s.ff.Feinmessung(ctx, f.Path); d.H264Selten() {
+			kopie = false
+			if stufe = dlErsatz(f); stufe != nil {
+				if dlSchaetzung(stufe.H264, f) <= 0 {
+					stufe = nil
+				} else {
+					stufe.ID = dlUmgepackt
+				}
+			}
+		}
+	}
 	if stufe == nil {
 		streamFehler(w, http.StatusBadRequest, "stufe_unbekannt", "diese qualität gibt es für die datei nicht")
 		return
 	}
 	container := "mp4"
-	if strings.EqualFold(in.Container, "mkv") {
+	if strings.EqualFold(in.Container, "mkv") && stufe.ID != dlUmgepackt {
 		container = "mkv"
 	}
 	hevc := false
@@ -927,6 +969,12 @@ func (s *Server) dlAnlegen(w http.ResponseWriter, r *http.Request) {
 	geschaetzt := dlSchaetzung(stufe.H264, f)
 	if hevc {
 		geschaetzt = dlSchaetzung(stufe.HEVC, f)
+	}
+	var ton []dlTon
+	if kopie {
+		hevc = strings.EqualFold(f.VideoCodec, "hevc")
+		ton = dlTonspuren(spuren, *dev)
+		geschaetzt = dlKopieGroesse(f, ton)
 	}
 
 	// Prüfen und Eintragen in einem Sperrabschnitt: Sonst kämen viele
@@ -941,7 +989,8 @@ func (s *Server) dlAnlegen(w http.ResponseWriter, r *http.Request) {
 			continue
 		}
 		// Derselbe Wunsch noch einmal: der vorhandene Auftrag.
-		if a.FileID == f.ID && a.Stufe.ID == stufe.ID && a.Container == container && a.HEVC == hevc && a.zustand != dlFehler {
+		if a.FileID == f.ID && a.Stufe.ID == stufe.ID && a.Container == container && a.HEVC == hevc &&
+			a.Kopie == kopie && slices.Equal(a.Ton, ton) && a.zustand != dlFehler {
 			if in.Dringend && !a.Dringend && a.zustand == dlWartet {
 				a.Dringend = true
 			}
@@ -977,7 +1026,7 @@ func (s *Server) dlAnlegen(w http.ResponseWriter, r *http.Request) {
 	}
 	v.zaehler++
 	a := &dlAuftrag{ID: "d" + dlKennung(), Konto: acc.ID, FileID: f.ID, ItemID: f.ItemID, Stufe: *stufe,
-		Dringend: in.Dringend, HEVC: hevc, Container: container, nr: v.zaehler,
+		Dringend: in.Dringend, HEVC: hevc, Container: container, Kopie: kopie, Ton: ton, nr: v.zaehler,
 		zustand: dlWartet, geschaetzt: geschaetzt}
 	v.nach[a.ID] = a
 	v.mu.Unlock()

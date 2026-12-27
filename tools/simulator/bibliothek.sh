@@ -90,6 +90,22 @@ video_spuren() {
     -metadata:s:s:0 language=ger -metadata:s:s:1 language=eng "$out"
 }
 
+# video_hevc <ausgabe> [dauer] — wie eine sparsam kodierte Folge aus einer
+# echten Sammlung: MKV, HEVC mit 10 Bit, Dolby Digital 5.1 deutsch, AAC
+# englisch. iPhone und iPad spielen das nur, wenn der Server es umpackt.
+video_hevc() {
+  local out="$1" d="${2:-$DAUER}"
+  mkdir -p "$(dirname "$out")"
+  ffmpeg -nostdin -y -loglevel error \
+    -f lavfi -i "testsrc2=size=1280x720:rate=24:duration=$d" \
+    -f lavfi -i "sine=frequency=440:duration=$d" \
+    -f lavfi -i "sine=frequency=660:duration=$d" \
+    -map 0:v -map 1:a -map 2:a \
+    -c:v libx265 -preset veryfast -crf 34 -pix_fmt yuv420p10le -x265-params log-level=error \
+    -c:a:0 ac3 -ac:a:0 6 -b:a:0 384k -c:a:1 aac -b:a:1 64k \
+    -metadata:s:a:0 language=ger -metadata:s:a:1 language=eng "$out"
+}
+
 # bild <ausgabe> <breite> <höhe> <farbe> <text>
 # Breite Bilder (Hintergründe) bleiben ohne Schrift: Der Titel stand sonst
 # mitten im Bild — in den Apps genau unter den Knöpfen, und er sah aus wie
@@ -250,9 +266,9 @@ cat > "$bb/tvshow.nfo" <<'X'
 X
 bild "$bb/poster.jpg" 400 600 0x2f4f1f "Breaking Bad"
 bild "$bb/fanart.jpg" 1280 720 0x2f4f1f "Breaking Bad"
-folge() { # <ordner> <serie> <s> <e> <titel> [spuren]
+folge() { # <ordner> <serie> <s> <e> <titel> [spuren|mp4|hevc]
   local f="$1/$2 - S$(printf %02d "$3")E$(printf %02d "$4") - $5"
-  case "${6:-}" in spuren) video_spuren "$f.mkv";; mp4) video "$f.mp4";; *) video "$f.mkv";; esac
+  case "${6:-}" in spuren) video_spuren "$f.mkv";; mp4) video "$f.mp4";; hevc) video_hevc "$f.mkv";; *) video "$f.mkv";; esac
   cat > "$f.nfo" <<X
 <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <episodedetails>
@@ -270,7 +286,7 @@ folge "$bb/Staffel 01" "Breaking Bad" 1 1 "Der Einstieg" spuren
 folge "$bb/Staffel 01" "Breaking Bad" 1 2 "Die Katze ist im Sack" spuren
 folge "$bb/Staffel 01" "Breaking Bad" 1 3 "Und der Sack ist im Fluss" spuren
 folge "$bb/Staffel 02" "Breaking Bad" 2 1 "Sieben Dreissig Sieben" spuren
-folge "$bb/Staffel 02" "Breaking Bad" 2 2 "Grilled" spuren
+folge "$bb/Staffel 02" "Breaking Bad" 2 2 "Grilled" hevc
 
 dk="$S/Dark (2017)"
 mkdir -p "$dk"

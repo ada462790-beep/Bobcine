@@ -70,6 +70,13 @@ func (d *BildDetails) HLG() bool {
 	return d != nil && strings.EqualFold(d.Transfer, "arib-std-b67")
 }
 
+// H264Selten: H.264 mit 10 Bit oder 4:2:2 heisst zwar „h264", spielt aber
+// kaum ein Gerät — dann lieber neu rechnen als kopieren.
+func (d *BildDetails) H264Selten() bool {
+	return d != nil && strings.EqualFold(d.Codec, "h264") &&
+		d.PixFmt != "" && d.PixFmt != "yuv420p" && d.PixFmt != "yuvj420p"
+}
+
 type feinEintrag struct {
 	d       *BildDetails
 	groesse int64

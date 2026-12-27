@@ -12,6 +12,11 @@ import Foundation
 // Datei fertig, lädt `Downloads` sie wie jede andere über die
 // Hintergrund-Sitzung und räumt sie danach beim Server weg.
 //
+// Spielt das Gerät die Originaldatei nicht selbst (MKV), packt der Server
+// sie um: dieselbe Qualität, als MP4 (`DownloadStufe.umgepackt`). Damit er
+// das weiss, nennt die App beim Fragen und beim Bestellen, was das Gerät
+// ohne Server kann (`DeviceProfile.downloadAbfrage`).
+//
 // Jedes Profil sieht beim Server nur seine eigenen Aufträge.
 
 /// Eine Qualität aus `download/info`.
@@ -21,17 +26,28 @@ public struct DownloadStufe: Codable, Sendable, Hashable, Identifiable {
     /// Geschätzt, in Bytes.
     public let groesse: Int64?
     public let groesseHevc: Int64?
+    /// Nur beim Original: ob dieses Gerät die Datei ohne Server spielt. nil,
+    /// wenn der Server es nicht sagt (älter, oder noch nicht ausgemessen).
+    public let spielbar: Bool?
 
     public static let original = "original" // sprache: fest
+    /// Das Original, vom Server als MP4 verpackt.
+    public static let umgepackt = "original-mp4" // sprache: fest
 
-    public init(id: String, hoehe: Int?, groesse: Int64?, groesseHevc: Int64? = nil) {
+    public init(id: String, hoehe: Int?, groesse: Int64?, groesseHevc: Int64? = nil, spielbar: Bool? = nil) {
         self.id = id
         self.hoehe = hoehe
         self.groesse = groesse
         self.groesseHevc = groesseHevc
+        self.spielbar = spielbar
     }
 
     public var istOriginal: Bool { id == Self.original }
+    public var istUmgepackt: Bool { id == Self.umgepackt }
+
+    /// Je höher, desto lieber: das Original, das umgepackte Original, dann
+    /// nach Auflösung.
+    var rang: Int { istOriginal ? .max : istUmgepackt ? .max - 1 : hoehe ?? 0 }
 
     /// Die Grösse, mit der ein Apple-Gerät rechnen kann: Es spielt HEVC,
     /// darum die kleinere Schätzung, wenn es eine gibt.
@@ -52,11 +68,22 @@ extension DownloadDatei {
     /// Was sich von dieser Datei zum Mitnehmen wählen lässt: das Original,
     /// wenn es hier ohne Server läuft, und was der Server vorbereiten kann
     /// (immer MP4). Leer: Damit wäre nichts anzufangen.
+    ///
+    /// Eine MP4 kann Bild oder Ton enthalten, die das Gerät nicht kennt; das
+    /// weiss nur der Server (`spielbar`). Hat er Besseres, fällt das Original weg.
     public func waehlbar(vorbereiten: Bool) -> [DownloadStufe] {
         let original = stufen?.first(where: \.istOriginal)
             ?? DownloadStufe(id: DownloadStufe.original, hoehe: hoehe, groesse: groesse)
-        return (originalSpielbar ? [original] : [])
-            + (vorbereiten ? (stufen ?? []).filter { !$0.istOriginal } : [])
+        let vomServer = vorbereiten ? (stufen ?? []).filter { !$0.istOriginal } : []
+        let mitOriginal = originalSpielbar && (original.spielbar != false || vomServer.isEmpty)
+        return (mitOriginal ? [original] : []) + vomServer
+    }
+
+    /// Die Stufe, wenn niemand wählt: `wunsch` (von einem früheren Versuch),
+    /// wenn es sie noch gibt, sonst die beste.
+    public func stufe(wunsch: String? = nil, vorbereiten: Bool) -> DownloadStufe? {
+        let moeglich = waehlbar(vorbereiten: vorbereiten)
+        return moeglich.first { $0.id == wunsch } ?? moeglich.max { $0.rang < $1.rang }
     }
 }
 
@@ -91,10 +118,10 @@ struct DownloadBestellung: Encodable {
 
 extension APIClient {
     /// Eine kleinere Fassung beim Server bestellen. Apple-Geräte spielen
-    /// HEVC und MP4 — so wird die Datei am kleinsten.
+    /// HEVC (wenn sie es melden) und MP4 — so wird die Datei am kleinsten.
     public func downloadBestellen(fileId: String, stufe: String, dringend: Bool) async throws -> DownloadAuftrag {
-        try await send("POST", "/downloads", body: DownloadBestellung(
-            fileId: fileId, stufe: stufe, dringend: dringend, codecs: ["h264", "hevc"], container: "mp4"))
+        try await send("POST", "/downloads", query: DeviceProfile.current.downloadAbfrage(), body: DownloadBestellung(
+            fileId: fileId, stufe: stufe, dringend: dringend, codecs: DeviceProfile.current.codecs, container: "mp4"))
     }
 
     /// Der Stand eines Auftrags; nil, wenn es ihn beim Server nicht mehr gibt.

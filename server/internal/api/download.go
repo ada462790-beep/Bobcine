@@ -129,7 +129,9 @@ func (z *downloadZaehler) vermerken(accountID, fileID string) {
 }
 
 // downloadInfo: GET /items/{id}/download/info — darf ich, und welche
-// Dateien gibt es (Fassungen, Teile)?
+// Dateien gibt es (Fassungen, Teile)? Meldet das Gerät, was es spielt
+// (codecs, containers, audio, hdr — wie beim Strom), stehen auch die Stufen
+// dabei, die es dafür braucht (download_umgepackt.go).
 func (s *Server) downloadInfo(w http.ResponseWriter, r *http.Request) {
 	it, err := s.visibleItem(r, r.PathValue("id"))
 	if err != nil {
@@ -150,13 +152,18 @@ func (s *Server) downloadInfo(w http.ResponseWriter, r *http.Request) {
 	}
 	dateien := []datei{}
 	if lim.AllowDownload {
+		dev, grenze := dlGeraet(r), s.dlv().dlGrenze()
 		files, _ := s.st.FilesFor(r.Context(), it.ID)
 		for _, f := range files {
 			if f.Missing {
 				continue
 			}
+			var spuren []store.Track
+			if dev != nil {
+				spuren, _ = s.st.Spuren(r.Context(), f.ID)
+			}
 			dateien = append(dateien, datei{FileID: f.ID, Dateiname: filepath.Base(f.Path),
-				Groesse: f.SizeBytes, Hoehe: f.Height, Stufen: downloadStufen(&f)})
+				Groesse: f.SizeBytes, Hoehe: f.Height, Stufen: downloadStufenFuer(&f, spuren, dev, grenze)})
 		}
 	}
 	ok(w, map[string]any{"erlaubt": lim.AllowDownload, "dateien": dateien,

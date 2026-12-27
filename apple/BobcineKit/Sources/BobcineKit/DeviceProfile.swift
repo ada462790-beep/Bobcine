@@ -45,6 +45,22 @@ public struct DeviceProfile: Sendable {
         return q
     }
 
+    /// Was das Gerät ohne Server spielt — für Downloads: kein HLS, und jeder
+    /// Ton, den AVPlayer aus einer Datei liest. Beim Streamen ist die Liste
+    /// kürzer; dort wandelt der Server im Zweifel, hier käme sonst ein
+    /// Original unnötig neu verpackt.
+    public func downloadAbfrage() -> [String: String] {
+        var ton = audio + ["mp3", "alac", "flac", "pcm"]
+        for (name, kennung) in [("ac3", "ac-3"), ("eac3", "ec-3")] // sprache: fest
+        where !ton.contains(name) && Self.spielt(kennung) { ton.append(name) }
+        return [
+            "codecs": codecs.joined(separator: ","),
+            "containers": containers.filter { $0 != "hls" }.joined(separator: ","),
+            "audio": ton.joined(separator: ","),
+            "hdr": hdr ? "1" : "0",
+        ]
+    }
+
     /// Dasselbe Gerät mit anderen Grenzen für Höhe und Bitrate — für die
     /// Stufen unter „Qualität".
     public func mitGrenzen(maxHeight: Int, maxBitrate: Int) -> DeviceProfile {
@@ -97,9 +113,12 @@ public struct DeviceProfile: Sendable {
 
     /// HEVC kann jedes Apple-Gerät seit 2017; gefragt wird trotzdem, weil
     /// ein altes iPad sonst nur Ton bekäme.
-    private static var hevc: Bool {
+    private static var hevc: Bool { spielt("hvc1") } // sprache: fest
+
+    /// Liest AVPlayer diesen Codec aus einer MP4?
+    private static func spielt(_ codec: String) -> Bool {
         #if canImport(AVFoundation)
-        return AVURLAsset.isPlayableExtendedMIMEType("video/mp4; codecs=\"hvc1\"")
+        return AVURLAsset.isPlayableExtendedMIMEType("video/mp4; codecs=\"\(codec)\"")
         #else
         return false
         #endif

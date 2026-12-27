@@ -37667,30 +37667,58 @@
         }
       }
     },
-    "Diese Datei (%@) kann dieses Gerät nur mit dem Server abspielen, und eine passende Fassung kann er gerade nicht vorbereiten." : {
+    "Ohne Server kann dieses Gerät diese Datei (%@) nicht abspielen, und der Server kann davon keine passende Fassung vorbereiten." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Diese Datei (%@) kann dieses Gerät nur mit dem Server abspielen, und eine passende Fassung kann er gerade nicht vorbereiten."
+            "value" : "Ohne Server kann dieses Gerät diese Datei (%@) nicht abspielen, und der Server kann davon keine passende Fassung vorbereiten."
           }
         },
         "de-AT" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Diese Datei (%@) kann dieses Gerät nur mit dem Server abspielen, und eine passende Fassung kann er gerade nicht vorbereiten."
+            "value" : "Ohne Server kann dieses Gerät diese Datei (%@) nicht abspielen, und der Server kann davon keine passende Fassung vorbereiten."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This device can only play this file (%@) with the server, and the server cannot prepare a suitable version right now."
+            "value" : "Without the server this device cannot play this file (%@), and the server cannot prepare a suitable version of it."
           }
         },
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This device can only play this file (%@) with the server, and the server cannot prepare a suitable version right now."
+            "value" : "Without the server this device cannot play this file (%@), and the server cannot prepare a suitable version of it."
+          }
+        }
+      }
+    },
+    "Der Server bereitet die Datei zuerst für dieses Gerät vor. Die Auflösung bleibt, wie sie ist." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Server bereitet die Datei zuerst für dieses Gerät vor. Die Auflösung bleibt, wie sie ist."
+          }
+        },
+        "de-AT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Server bereitet die Datei zuerst für dieses Gerät vor. Die Auflösung bleibt, wie sie ist."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The server first prepares the file for this device. The resolution stays as it is."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The server first prepares the file for this device. The resolution stays as it is."
           }
         }
       }
