@@ -748,7 +748,7 @@ struct QualitaetsWahl: View {
                 if gewaehlt?.istOriginal == false { WannWahl(dringend: $dringend) }
             }
             .formStyle(.grouped)
-            .navigationTitle(Text("Herunterladen"))
+            .navigationTitle(Text("Download"))
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
