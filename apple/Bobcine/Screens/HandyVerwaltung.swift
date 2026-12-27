@@ -597,7 +597,7 @@ private struct HandyWuenscheView: View {
             }
         } label: {
             HStack(spacing: 8) {
-                WunschGruppenZeile(gruppe: g, von: Self.von(g))
+                WunschGruppenZeile(gruppe: g, von: g.von)
                 if arbeitet == g.id {
                     ProgressView()
                 } else {
@@ -618,16 +618,6 @@ private struct HandyWuenscheView: View {
         if g.wuensche.contains(where: { $0.state != zu }) {
             Button { Task { await aendern(g, zu: zu) } } label: { Label(text, systemImage: symbol) }
         }
-    }
-
-    /// „von Mia, Tom" — jeder Name einmal.
-    private static func von(_ g: WunschGruppe) -> String {
-        var namen: [String] = []
-        for name in g.wuensche.flatMap({ [$0.by] + ($0.auch ?? []) }) where !name.isEmpty && !namen.contains(name) {
-            namen.append(name)
-        }
-        guard !namen.isEmpty else { return "" }
-        return String(localized: "von \(namen.joined(separator: ", "))", bundle: .bobcine, locale: .bobcine)
     }
 
     /// Ein Wunsch nach dem anderen, nur die, deren Stand sich ändert. Beim

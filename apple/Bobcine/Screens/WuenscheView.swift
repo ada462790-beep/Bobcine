@@ -69,7 +69,7 @@ struct WishesView: View {
     private var eingabe: some View {
         Section {
             HStack(spacing: 12) {
-                TextField("Film oder Serie", text: $newTitle)
+                TextField("Titel wünschen …", text: $newTitle)
                     .textFieldStyle(.plain)
                     .submitLabel(.done)
                     .autocorrectionDisabled()
@@ -374,8 +374,10 @@ private struct WunschZeichen: View {
     }
 }
 
-/// Eine Zeile je Titel: Poster, Titel, „S1: 4–24 · 21 Folgen", Stand.
+/// Eine Zeile je Titel: Poster, Titel, „S1: 4–24 · 21 Folgen", rechts der
+/// Stand als Pille.
 struct WunschGruppenZeile: View {
+    @Environment(\.dynamicTypeSize) private var schrift
     let gruppe: WunschGruppe
     /// In der Verwaltung: wer es sich wünscht.
     var von: String? = nil
@@ -384,21 +386,55 @@ struct WunschGruppenZeile: View {
         HStack(spacing: 14) {
             WunschPoster(pfad: gruppe.poster, serie: gruppe.art == "series" || !gruppe.umfang.isEmpty)
             VStack(alignment: .leading, spacing: 2) {
-                Text(verbatim: gruppe.titel).font(.callout.weight(.medium)).lineLimit(2)
+                Text(verbatim: gruppe.titel).font(.callout.weight(.medium)).lineLimit(3)
                 if !gruppe.zeile.isEmpty {
                     Text(verbatim: gruppe.zeile).font(.caption).foregroundStyle(Theme.label2).lineLimit(2)
                 }
                 if let von, !von.isEmpty {
                     Text(verbatim: von).font(.caption).foregroundStyle(Theme.label2).lineLimit(1)
                 }
-                Text(verbatim: gruppe.zustandText)
-                    .font(.caption.weight(.medium))
-                    .foregroundStyle(WunschFarbe.farbe(gruppe.zustand))
+                // Sehr grosse Schrift: darunter, sonst bleibt dem Titel kein Platz.
+                if schrift.isAccessibilitySize { pille }
             }
             Spacer(minLength: 0)
+            if !schrift.isAccessibilitySize { pille }
         }
         .padding(.vertical, 2)
         .accessibilityElement(children: .combine)
+    }
+
+    private var pille: some View {
+        WunschStandPille(stand: gruppe.zustand, text: gruppe.zustandKurz)
+            .accessibilityLabel(Text(verbatim: gruppe.zustandText))
+    }
+}
+
+/// „offen", „in Arbeit", „erfüllt", „abgelehnt" — wie im Browser, auf
+/// Android und am Apple TV.
+struct WunschStandPille: View {
+    let stand: String
+    let text: String
+
+    var body: some View {
+        Text(verbatim: text)
+            .font(.caption.weight(.semibold))
+            .foregroundStyle(WunschFarbe.farbe(stand))
+            .lineLimit(1)
+            .fixedSize()
+            .padding(.horizontal, 10).padding(.vertical, 4)
+            .background(Capsule().fill(WunschFarbe.farbe(stand).opacity(0.16)))
+    }
+}
+
+extension WunschGruppe {
+    /// „von Mia, Tom" — jeder Name einmal, auch wer sich angeschlossen hat.
+    var von: String {
+        var namen: [String] = []
+        for name in wuensche.flatMap({ [$0.by] + ($0.auch ?? []) }) where !name.isEmpty && !namen.contains(name) {
+            namen.append(name)
+        }
+        guard !namen.isEmpty else { return "" }
+        return String(localized: "von \(namen.joined(separator: ", "))", bundle: .bobcine, locale: .bobcine)
     }
 }
 
@@ -516,8 +552,7 @@ struct WunschDetailView: View {
                 }
             }
             Spacer(minLength: 8)
-            Text(verbatim: w.stateLabel).font(.caption.weight(.medium))
-                .foregroundStyle(WunschFarbe.farbe(w.state))
+            WunschStandPille(stand: w.state, text: w.stateLabel)
             if let art = w.wegArt {
                 Button { weg = [w]; fragt = true } label: {
                     Image(systemName: art == .austreten ? "person.badge.minus" : "trash")

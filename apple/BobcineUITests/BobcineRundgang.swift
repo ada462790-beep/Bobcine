@@ -404,9 +404,41 @@ final class BobcineRundgang: Rundgang {
             druecken(zeile)
             Thread.sleep(forTimeInterval: 3)
             foto("verwaltung-" + name)
+            if name == "wuensche" { wuenscheAufklappen() }
             nachUnten()
             foto("verwaltung-" + name + "-unten")
             zurueck()
+        }
+    }
+
+    /// Eine Serie mit mehreren Folgen: aufklappen, die Rückfrage vor dem
+    /// Löschen (und abbrechen), eine einzelne Folge erfüllen, den Rest annehmen.
+    private func wuenscheAufklappen() {
+        guard let serie = warte("^.*, S1: \\d+–.*", 6) else {
+            foto("verwaltung-wuensche-einzeln", "keine gebündelte Serie", ok: false)
+            return
+        }
+        let titel = serie.label.components(separatedBy: ", S1:")[0]
+        druecken(serie)
+        Thread.sleep(forTimeInterval: 1.5)
+        foto("verwaltung-wuensche-einzeln", titel)
+        let name = NSRegularExpression.escapedPattern(for: titel)
+        if let weg = warte("^(\(name) löschen|Delete \(name))$", 4) {
+            druecken(weg)
+            Thread.sleep(forTimeInterval: 1.5)
+            foto("verwaltung-wuensche-loeschen-frage")
+            app.typeKey(.escape, modifierFlags: [])
+            Thread.sleep(forTimeInterval: 1)
+        }
+        if let eine = warte("^\(name) – .*: (Erfüllt|Fulfilled)$", 4) {
+            druecken(eine)
+            Thread.sleep(forTimeInterval: 4)
+            foto("verwaltung-wuensche-eine-erfuellt", titel)
+        }
+        if let ja = warte("^\(name): (Annehmen|Accept)$", 4) {
+            druecken(ja)
+            Thread.sleep(forTimeInterval: 5)
+            foto("verwaltung-wuensche-angenommen", titel)
         }
     }
 

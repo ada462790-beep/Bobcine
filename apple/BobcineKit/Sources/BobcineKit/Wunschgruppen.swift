@@ -89,6 +89,14 @@ public struct WunschGruppe: Identifiable, Hashable, Sendable {
         }.joined(separator: " · ")
     }
 
+    /// Für die Pille: der gemeinsame Stand, sonst nur der, nach dem sich die
+    /// Farbe richtet, mit seiner Zahl („21 offen") — wie im Browser.
+    public var zustandKurz: String {
+        guard Set(wuensche.map(\.state)).count > 1 else { return zustandText }
+        let teil = wuensche.filter { $0.state == zustand }
+        return teil.first.map { "\(teil.count) \($0.stateLabel)" } ?? zustandText
+    }
+
     /// Was sich löschen oder verlassen lässt.
     public var weg: [Wish] { wuensche.filter { $0.wegArt != nil } }
 
