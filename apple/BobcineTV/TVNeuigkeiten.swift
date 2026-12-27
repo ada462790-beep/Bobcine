@@ -103,7 +103,7 @@ struct TVNeuigkeitenView: View {
             .buttonStyle(.card)
             if auf == n.id {
                 VStack(alignment: .leading, spacing: 14) {
-                    ScrollView(.horizontal, showsIndicators: false) {
+                    TVQuerReihe {
                         LazyHStack(alignment: .top, spacing: 40) {
                             ForEach(n.titelListe ?? []) { t in
                                 TVCard(item: t, menu: { EmptyView() })

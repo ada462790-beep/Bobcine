@@ -134,15 +134,15 @@ internal fun TvSuche(
             if (e.hatReihenOderSammlungen) {
                 item(key = "bobcine:reihen") {
                     Column(Modifier.padding(bottom = 28.dp)) {
-                        Text(tx(R.string.filmreihen_und_sammlungen), fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
-                        Spacer(Modifier.height(12.dp))
-                        LazyRow(horizontalArrangement = Arrangement.spacedBy(30.dp),
-                                contentPadding = PaddingValues(vertical = 14.dp, horizontal = 4.dp)) {
+                        Text(tx(R.string.filmreihen_und_sammlungen), fontSize = 24.sp, fontWeight = FontWeight.SemiBold)
+                        Spacer(Modifier.height(4.dp))
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(Tv.KARTEN_ABSTAND),
+                                contentPadding = kartenPolster(), modifier = Modifier.kartenReihe(Tv.RAND)) {
                             items(e.reihen, key = { "reihe:" + it.id }) { r ->
-                                TvKachel(client.reiheBildUrl(r), r.name, r.anzahlText, breite = 160.dp) { onReihe(r) }
+                                TvKachel(client.reiheBildUrl(r), r.name, r.anzahlText) { onReihe(r) }
                             }
                             items(e.sammlungen, key = { "sammlung:" + it.id }) { x ->
-                                TvKachel(client.sammlungBildUrl(x), x.name, x.anzahlText, breite = 160.dp) { onSammlung(x) }
+                                TvKachel(client.sammlungBildUrl(x), x.name, x.anzahlText) { onSammlung(x) }
                             }
                         }
                     }
@@ -151,10 +151,11 @@ internal fun TvSuche(
             if (e.personen.isNotEmpty()) {
                 item(key = "bobcine:personen") {
                     Column(Modifier.padding(bottom = 28.dp)) {
-                        Text(tx(R.string.personen), fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
+                        Text(tx(R.string.personen), fontSize = 24.sp, fontWeight = FontWeight.SemiBold)
                         Spacer(Modifier.height(12.dp))
                         LazyRow(horizontalArrangement = Arrangement.spacedBy(20.dp),
-                                contentPadding = PaddingValues(vertical = 6.dp, horizontal = 2.dp)) {
+                                contentPadding = PaddingValues(start = 8.dp, end = Tv.RAND, top = 8.dp, bottom = 6.dp),
+                                modifier = Modifier.ueberRand(8.dp, Tv.RAND)) {
                             items(e.personen, key = { it.name }) { p ->
                                 TvPersonKachel(client, p.name, p.bild, p.anzahlText) { onPerson(p.name) }
                             }
@@ -165,8 +166,8 @@ internal fun TvSuche(
             if (e.genres.isNotEmpty()) {
                 item(key = "bobcine:genres") {
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            contentPadding = PaddingValues(vertical = 6.dp, horizontal = 2.dp),
-                            modifier = Modifier.padding(bottom = 24.dp)) {
+                            contentPadding = PaddingValues(start = 6.dp, end = Tv.RAND, top = 6.dp, bottom = 6.dp),
+                            modifier = Modifier.padding(bottom = 24.dp).ueberRand(6.dp, Tv.RAND)) {
                         items(e.genres, key = { it }) { g -> TvWahlPille(g, false) { onGenre(g) } }
                     }
                 }
@@ -176,15 +177,20 @@ internal fun TvSuche(
                     Text(e.trefferZeile, color = Tv.label2, fontSize = 18.sp,
                          modifier = Modifier.padding(bottom = 12.dp))
                 }
-                // Je fünf nebeneinander — ein Raster in einer Liste geht in
-                // Compose nicht, Zeilen aus Karten schon.
-                val zeilen = e.items.chunked(5)
+                // Je sechs nebeneinander, wie in den Rastern — ein Raster in
+                // einer Liste geht in Compose nicht, Zeilen aus Karten schon.
+                val zeilen = e.items.chunked(RASTER_SPALTEN)
                 items(zeilen.size, key = { "zeile:" + zeilen[it].first().id }) { i ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(30.dp),
-                        modifier = Modifier.padding(vertical = 14.dp, horizontal = 4.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(RASTER_ABSTAND),
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 13.dp)) {
                         zeilen[i].forEach { t ->
-                            TvCard(client, t, onFocus = {}, onClick = { onOpen(t) }, breite = 160.dp)
+                            Box(Modifier.weight(1f)) {
+                                TvCard(client, t, onFocus = {}, onClick = { onOpen(t) }, breite = null)
+                            }
                         }
+                        // Eine angefangene Zeile: leere Plätze, damit die
+                        // Karten ihre Breite behalten.
+                        repeat(RASTER_SPALTEN - zeilen[i].size) { Spacer(Modifier.weight(1f)) }
                     }
                 }
             } else if (!e.leer) {
@@ -251,7 +257,24 @@ internal fun TvWuensche(client: ApiClient, onOpen: (Item) -> Unit = {}) {
     var fehler by remember { mutableStateOf<String?>(null) }
     var stand by remember { mutableStateOf(0) }
     // Löschen oder austreten: erst nach einer Rückfrage (Fokus auf „Abbrechen").
-    var weg by remember { mutableStateOf<Wish?>(null) }
+    var weg by remember { mutableStateOf<WunschGruppe?>(null) }
+    // Nach Titeln gebündelt, die eigenen zuerst — wie im Browser und am
+    // Telefon. Als lose Zeilen (je Folge eine) fand in gut dreihundert
+    // Wünschen niemand etwas, schon gar nicht mit der Fernbedienung.
+    val gruppen = remember(wuensche) { wuensche?.let { WunschGruppen.teilen(it) } }
+    // Beim Öffnen steht der Fokus auf dem ersten Wunsch — nicht auf dem
+    // Eingabefeld, sonst schöbe sich gleich die Tastatur über die Liste.
+    // Gibt es noch keinen Wunsch, dann doch dort: Tippen ist das Einzige.
+    val ersteZeile = remember { FocusRequester() }
+    val feldFokus = remember { FocusRequester() }
+    var fokusGeholt by remember { mutableStateOf(false) }
+    LaunchedEffect(gruppen) {
+        val g = gruppen ?: return@LaunchedEffect
+        if (fokusGeholt) return@LaunchedEffect
+        fokusGeholt = true
+        delay(150)
+        runCatching { if (g.first.isEmpty() && g.second.isEmpty()) feldFokus.requestFocus() else ersteZeile.requestFocus() }
+    }
     var vorschlaege by remember { mutableStateOf<List<WunschVorschlag>>(emptyList()) }
     var ohneTmdb by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
@@ -350,7 +373,7 @@ internal fun TvWuensche(client: ApiClient, onOpen: (Item) -> Unit = {}) {
                         singleLine = true,
                         placeholder = { Text(tx(R.string.titel_wuenschen)) },
                         textStyle = TextStyle(fontSize = 20.sp),
-                        modifier = Modifier.width(560.dp))
+                        modifier = Modifier.width(560.dp).focusRequester(feldFokus))
                     Spacer(Modifier.width(18.dp))
                     TvButton(tx(R.string.wuenschen)) { wuenschen() }
                 }
@@ -384,20 +407,49 @@ internal fun TvWuensche(client: ApiClient, onOpen: (Item) -> Unit = {}) {
                 fehler?.let { Text(it, color = Tv.bad, fontSize = 17.sp) }
             }
         }
-        val liste = wuensche
+        val g = gruppen
         when {
-            liste == null -> item { TvLadeZeile() }
-            liste.isEmpty() -> item { Text(tx(R.string.noch_keine_wuensche), color = Tv.label2, fontSize = 20.sp) }
-            else -> items(liste, key = { it.id }) { w -> TvWunschZeile(w) { weg = w } }
+            g == null -> item { TvLadeZeile() }
+            g.first.isEmpty() && g.second.isEmpty() ->
+                item { Text(tx(R.string.noch_keine_wuensche), color = Tv.label2, fontSize = 20.sp) }
+            else -> {
+                val (meine, andere) = g
+                if (meine.isNotEmpty()) {
+                    item(key = "bobcine:meine") { TvWunschTitel(tx(R.string.meine_wuensche), meine.size) }
+                    items(meine, key = { "m:" + it.schluessel }) { x ->
+                        TvWunschGruppenZeile(client, x, mitNamen = false, onOpen = onOpen, onFehler = { fehler = it },
+                            modifier = if (x === meine.first()) Modifier.focusRequester(ersteZeile) else Modifier) { weg = x }
+                    }
+                }
+                if (andere.isNotEmpty()) {
+                    item(key = "bobcine:alle") {
+                        if (meine.isNotEmpty()) Spacer(Modifier.height(18.dp))
+                        TvWunschTitel(tx(R.string.von_allen), andere.size)
+                    }
+                    items(andere, key = { "a:" + it.schluessel }) { x ->
+                        TvWunschGruppenZeile(client, x, mitNamen = true, onOpen = onOpen, onFehler = { fehler = it },
+                            modifier = if (meine.isEmpty() && x === andere.first()) Modifier.focusRequester(ersteZeile)
+                                       else Modifier) { weg = x }
+                    }
+                }
+            }
         }
     }
 
-    weg?.let { w ->
-        val art = w.wegArt ?: WunschWeg.LOESCHEN
-        val austreten = art == WunschWeg.AUSTRETEN
+    weg?.let { x ->
+        val liste = x.loeschbar
+        val erster = liste.firstOrNull()
+        if (erster == null) { weg = null; return@let }
+        val mehrere = liste.size > 1
+        val austreten = !mehrere && erster.wegArt == WunschWeg.AUSTRETEN
         TvFrage(
-            titel = tx(if (austreten) R.string.nicht_mehr_wuenschen_frage else R.string.wunsch_loeschen_frage),
-            text = if (austreten) tx(R.string.wunsch_austreten_text, w.name) else tx(R.string.wunsch_loeschen_text, w.name),
+            titel = if (mehrere) txn(R.plurals.n_wuensche_loeschen_frage, liste.size)
+                    else tx(if (austreten) R.string.nicht_mehr_wuenschen_frage else R.string.wunsch_loeschen_frage),
+            text = when {
+                mehrere -> listOf(x.titelZeile, WunschGruppen.umfang(liste)).filter { it.isNotEmpty() }.joinToString(" · ")
+                austreten -> tx(R.string.wunsch_austreten_text, erster.name)
+                else -> tx(R.string.wunsch_loeschen_text, erster.name)
+            },
             ja = tx(if (austreten) R.string.nicht_mehr_wuenschen else R.string.loeschen),
             onNein = { weg = null },
         ) {
@@ -405,7 +457,7 @@ internal fun TvWuensche(client: ApiClient, onOpen: (Item) -> Unit = {}) {
             hinweis = null
             scope.launch {
                 try {
-                    withContext(Dispatchers.IO) { client.wunschLoeschen(w.id) }
+                    withContext(Dispatchers.IO) { liste.forEach { client.wunschLoeschen(it.id) } }
                     fehler = null
                 } catch (e: BobcineException) {
                     // 409 nicht_offen: Der Satz des Servers sagt, warum.
@@ -414,6 +466,94 @@ internal fun TvWuensche(client: ApiClient, onOpen: (Item) -> Unit = {}) {
                 stand++
             }
         }
+    }
+}
+
+/** „Meine Wünsche  3" — die Überschrift eines Teils der Wünsche. */
+@Composable
+private fun TvWunschTitel(titel: String, anzahl: Int) {
+    Row(Modifier.padding(start = 4.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(titel, fontSize = 24.sp, fontWeight = FontWeight.SemiBold)
+        Spacer(Modifier.width(14.dp))
+        Text(anzahl.toString(), color = Tv.label2, fontSize = 18.sp)
+    }
+}
+
+/**
+ * Ein gewünschter Titel: Poster, Name, was davon gewünscht ist („S1: 4–24 ·
+ * 21 Folgen") und von wem, rechts der Stand. Mit OK: ist der Titel da, zu
+ * ihm; sonst die eigenen offenen Wünsche dazu löschen oder verlassen. Ohne
+ * beides nur fokussierbar, damit sich die Liste blättern lässt.
+ */
+@Composable
+private fun TvWunschGruppenZeile(client: ApiClient, g: WunschGruppe, mitNamen: Boolean,
+                                 onOpen: (Item) -> Unit, onFehler: (String?) -> Unit,
+                                 modifier: Modifier = Modifier, onWeg: () -> Unit) {
+    var fokussiert by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    val da = g.itemId?.takeIf { it.isNotBlank() }
+    val loeschbar = g.loeschbar
+    val ok: (() -> Unit)? = when {
+        da != null -> ({
+            scope.launch {
+                try {
+                    onOpen(withContext(Dispatchers.IO) { client.item(da) }.item)
+                } catch (e: BobcineException) {
+                    onFehler(e.message)
+                }
+            }
+        })
+        loeschbar.isNotEmpty() -> onWeg
+        else -> null
+    }
+    Row(
+        modifier
+            .widthIn(max = 980.dp)
+            .fillMaxWidth()
+            .onFocusChanged { fokussiert = it.isFocused }
+            .then(if (ok != null) Modifier.clickable(role = Role.Button, onClick = ok) else Modifier.focusable())
+            .zeilenFokus(fokussiert)
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.width(44.dp).height(66.dp).clip(RoundedCornerShape(6.dp)).background(Color(0x1FFFFFFF))) {
+            client.bildUrl(g.poster)?.let { url ->
+                AsyncImage(model = url, contentDescription = null, contentScale = ContentScale.Crop,
+                           modifier = Modifier.fillMaxSize())
+            }
+        }
+        Spacer(Modifier.width(16.dp))
+        Column(Modifier.weight(1f)) {
+            Text(g.titelZeile, fontSize = 20.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            // „S1: 4–24 · 21 Folgen" bzw. „Serie"/„Film", dahinter von wem.
+            val umfang = listOf(
+                g.umfang.ifEmpty { if (g.art == null) "" else tx(if (g.istSerie) R.string.wv_serie else R.string.wv_film) },
+                if (g.folgen > 1) Texte.n(TxN.FOLGEN_ANZAHL, g.folgen) else "",
+                if (mitNamen && g.namen.isNotEmpty()) Texte.t(Tx.VON_X, g.namen.joinToString(", ")) else "",
+            ).filter { it.isNotEmpty() }.joinToString(" · ")
+            if (umfang.isNotEmpty()) {
+                Text(umfang, color = Tv.label2, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+        // Was OK tut — nur an der Zeile im Fokus.
+        if (fokussiert && ok != null) {
+            val tut = when {
+                da != null -> Texte.t(Tx.ANSEHEN)
+                loeschbar.size == 1 && loeschbar.first().wegArt == WunschWeg.AUSTRETEN -> tx(R.string.nicht_mehr_wuenschen)
+                else -> tx(R.string.loeschen)
+            }
+            Text(tut, color = Tv.label2, fontSize = 15.sp, modifier = Modifier.padding(horizontal = 14.dp))
+        }
+        val (grund, schrift) = when (g.stand) {
+            "working" -> Color(0x290A84FF) to Color(0xFF4AA3FF)
+            "done" -> Color(0x2930D158) to Color(0xFF30D158)
+            "declined" -> Color(0x24FF453A) to Color(0xFFFF6961)
+            else -> Color(0x3D787880) to Tv.label2
+        }
+        Text(if (g.stand != null) g.standText else tx(R.string.gemischt), color = schrift, fontSize = 15.sp,
+             fontWeight = FontWeight.SemiBold, maxLines = 1,
+             modifier = Modifier.clip(CircleShape).background(grund)
+                 .padding(horizontal = 14.dp, vertical = 5.dp))
     }
 }
 
@@ -427,8 +567,7 @@ private fun TvVorschlagZeile(client: ApiClient, v: WunschVorschlag, onWahl: () -
             .fillMaxWidth()
             .onFocusChanged { fokussiert = it.isFocused }
             .clickable(role = Role.Button, onClick = onWahl)
-            .clip(RoundedCornerShape(14.dp))
-            .background(if (fokussiert) Color(0x33FFFFFF) else Color.Transparent)
+            .zeilenFokus(fokussiert)
             .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -460,44 +599,6 @@ private fun TvVorschlagZeile(client: ApiClient, v: WunschVorschlag, onWahl: () -
                  modifier = Modifier.clip(CircleShape).background(Color(0x3D787880))
                      .padding(horizontal = 14.dp, vertical = 5.dp))
         }
-    }
-}
-
-/** Ein Wunsch: Titel, von wem, rechts der Stand. Fokussierbar, damit sich die Liste blättern lässt. */
-@Composable
-private fun TvWunschZeile(w: Wish, onWeg: () -> Unit) {
-    var fokussiert by remember { mutableStateOf(false) }
-    val art = w.wegArt
-    Row(
-        Modifier
-            .widthIn(max = 980.dp)
-            .fillMaxWidth()
-            .onFocusChanged { fokussiert = it.isFocused }
-            // Mit OK: den eigenen offenen Wunsch löschen oder einen
-            // angeschlossenen verlassen. Sonst nur fokussierbar zum Blättern.
-            .then(if (art != null) Modifier.clickable(role = Role.Button, onClick = onWeg) else Modifier.focusable())
-            .clip(RoundedCornerShape(14.dp))
-            .background(if (fokussiert) Color(0x33FFFFFF) else Color.Transparent)
-            .padding(horizontal = 20.dp, vertical = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(Modifier.weight(1f)) {
-            Text(w.titelZeile, fontSize = 22.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(w.vonText, color = Tv.label2, fontSize = 16.sp)
-        }
-        val (grund, schrift) = when (w.state) {
-            "working" -> Color(0x290A84FF) to Color(0xFF4AA3FF)
-            "done" -> Color(0x2930D158) to Color(0xFF30D158)
-            "declined" -> Color(0x24FF453A) to Color(0xFFFF6961)
-            else -> Color(0x3D787880) to Tv.label2
-        }
-        if (fokussiert && art != null) {
-            Text(tx(if (art == WunschWeg.AUSTRETEN) R.string.nicht_mehr_wuenschen else R.string.loeschen),
-                 color = Tv.label2, fontSize = 15.sp, modifier = Modifier.padding(end = 14.dp))
-        }
-        Text(w.stateLabel, color = schrift, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
-             modifier = Modifier.clip(CircleShape).background(grund)
-                 .padding(horizontal = 14.dp, vertical = 5.dp))
     }
 }
 

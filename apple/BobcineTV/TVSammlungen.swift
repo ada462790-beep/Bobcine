@@ -27,7 +27,7 @@ struct TVListenRail: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
             Text("Listen").font(.title2.weight(.semibold))
-            ScrollView(.horizontal, showsIndicators: false) {
+            TVQuerReihe {
                 LazyHStack(spacing: 40) {
                     ForEach(listen) { liste in
                         NavigationLink {
@@ -69,7 +69,7 @@ struct TVReihenRail: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
             Text("Filmreihen").font(.title2.weight(.semibold))
-            ScrollView(.horizontal, showsIndicators: false) {
+            TVQuerReihe {
                 LazyHStack(spacing: 40) {
                     ForEach(reihen) { reihe in
                         NavigationLink {
@@ -110,10 +110,11 @@ struct TVAlleLabel: View {
                         .font(.system(size: 64, weight: .light))
                         .foregroundStyle(Theme.label2))
             Text(titel).font(.body).lineLimit(1)
-                .frame(width: 260, alignment: .leading)
+                .tvKartenText(260)
             Text(" ").font(.caption)
-                .frame(width: 260, alignment: .leading)
+                .tvKartenText(260)
         }
+        .padding(.bottom, 14)
     }
 }
 
@@ -136,10 +137,11 @@ struct TVStapelLabel: View {
             Artwork(url: url, title: titel, corner: 10)
                 .frame(width: 260, height: 390)
             Text(titel).font(.body).lineLimit(1)
-                .frame(width: 260, alignment: .leading)
+                .tvKartenText(260)
             Text(zeile).font(.caption).foregroundStyle(Theme.label2).lineLimit(1)
-                .frame(width: 260, alignment: .leading)
+                .tvKartenText(260)
         }
+        .padding(.bottom, 14)
         .task(id: reihe?.id ?? sammlung?.id ?? bild?.id) {
             if let reihe {
                 url = await session.client.reiheBildURL(reihe, breite: Bildbreite.karte)
@@ -170,10 +172,11 @@ struct TVNeuLabel: View {
                         .font(.system(size: 64, weight: .light))
                         .foregroundStyle(Theme.label2))
             Text(titel).font(.body).lineLimit(1)
-                .frame(width: 260, alignment: .leading)
+                .tvKartenText(260)
             Text(" ").font(.caption)
-                .frame(width: 260, alignment: .leading)
+                .tvKartenText(260)
         }
+        .padding(.bottom, 14)
     }
 }
 
@@ -351,7 +354,7 @@ struct TVReiheFilme<Menu: View>: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
             Text("Filme").font(.title2.weight(.semibold))
-            ScrollView(.horizontal, showsIndicators: false) {
+            TVQuerReihe {
                 LazyHStack(alignment: .top, spacing: 40) {
                     ForEach(eintraege) { eintrag in
                         karte(eintrag)
@@ -414,7 +417,7 @@ struct TVFehlendLabel: View {
         VStack(alignment: .leading, spacing: 10) {
             FehlendPoster(film: film, breite: 260, hoehe: 390, corner: 10)
             Text(film.titel).font(.body).foregroundStyle(Theme.label2).lineLimit(1)
-                .frame(width: 260, alignment: .leading)
+                .tvKartenText(260)
             Group {
                 if let wunsch = film.wunsch {
                     Label(wunsch.text, systemImage: wunsch.abgelehnt ? "xmark.circle" : "checkmark.circle.fill")
@@ -428,8 +431,9 @@ struct TVFehlendLabel: View {
             }
             .font(.caption.weight(.medium))
             .lineLimit(1)
-            .frame(width: 260, alignment: .leading)
+            .tvKartenText(260)
         }
+        .padding(.bottom, 14)
     }
 }
 

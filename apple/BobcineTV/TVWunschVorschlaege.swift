@@ -46,7 +46,7 @@ struct TVWunschVorschlagReihe: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text("Vorschläge").font(.title3.weight(.semibold))
-            ScrollView(.horizontal, showsIndicators: false) {
+            TVQuerReihe {
                 LazyHStack(alignment: .top, spacing: 40) {
                     ForEach(vorschlaege) { v in
                         TVWunschVorschlagKarte(vorschlag: v, waehlen: waehlen)
@@ -78,7 +78,7 @@ struct TVStaffelVorschlaege: View {
         VStack(alignment: .leading, spacing: 12) {
             Text(verbatim: vorschlag.titel + " · " + (st?.stand ?? ""))
                 .font(.callout.weight(.medium))
-            ScrollView(.horizontal, showsIndicators: false) {
+            TVQuerReihe {
                 HStack(spacing: 24) {
                     ForEach(st?.fehlend ?? []) { f in
                         Button {
@@ -141,11 +141,11 @@ struct TVWunschVorschlagKarte: View {
                 .frame(width: 200, height: 300)
                 .overlay(alignment: .topTrailing) { abzeichen.padding(10) }
             Text(vorschlag.titel).font(.callout.weight(.medium)).lineLimit(2)
-                .frame(width: 200, alignment: .leading)
+                .tvKartenText(200)
             Text(vorschlag.zeile).font(.caption).foregroundStyle(Theme.label2).lineLimit(1)
-                .frame(width: 200, alignment: .leading)
+                .tvKartenText(200)
         }
-        .padding(.bottom, 8)
+        .padding(.bottom, 14)
     }
 
     @ViewBuilder

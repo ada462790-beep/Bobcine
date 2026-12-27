@@ -197,7 +197,8 @@ struct TVProfilView: View {
 
             TMDbHinweis()
         }
-        .navigationTitle(String(localized: "Profil", bundle: .bobcine, locale: .bobcine))
+        // Kein Titel darüber: Der Reiter heisst „Ich", die Seite beginnt mit
+        // Bild und Name — „Profil" stand dunkelgrau und kaum lesbar dazwischen.
         .labelStyle(TVZeilenLabel())
         .task {
             await wiedergabenLaden()

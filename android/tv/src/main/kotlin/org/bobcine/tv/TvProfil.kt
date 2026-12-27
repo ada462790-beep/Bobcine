@@ -156,15 +156,31 @@ internal fun TvProfil(
 
         // Was nicht oben in der Navigation steht, liegt hier.
         item { TvGruppe(tx(R.string.mehr)) }
+        // Dieselbe Reihenfolge wie auf dem Apple TV und am Handy: zuerst, was
+        // sich ändert (Neuigkeiten, Wünsche), dann die Sammlungen. Wer aus
+        // einem Bereich zurückkommt, steht wieder auf seiner Zeile.
         item {
-            TvEinstellung(tx(R.string.neuigkeiten), wert = if (ungelesen > 0) tx(R.string.x_ungelesen, ungelesen) else tx(R.string.alles_gelesen)) {
+            TvEinstellung(tx(R.string.neuigkeiten), wert = if (ungelesen > 0) tx(R.string.x_ungelesen, ungelesen) else tx(R.string.alles_gelesen),
+                          modifier = Modifier.rueckkehrFokus(TvRueckkehr.bereich(TvBereich.NEUIGKEITEN))) {
                 onBereich(TvBereich.NEUIGKEITEN)
             }
         }
-        item { TvEinstellung(tx(R.string.favoriten), wert = tx(R.string.was_du_mit_dem_herz)) { onBereich(TvBereich.FAVORITEN) } }
-        item { TvEinstellung(tx(R.string.filmreihen), wert = tx(R.string.von_bobcine_zusammengestellt)) { onBereich(TvBereich.REIHEN) } }
-        item { TvEinstellung(tx(R.string.listen), wert = tx(R.string.eigene_und_geteilte)) { onBereich(TvBereich.LISTEN) } }
-        item { TvEinstellung(tx(R.string.wuensche), wert = tx(R.string.ansehen_und_wuenschen)) { onBereich(TvBereich.WUENSCHE) } }
+        item {
+            TvEinstellung(tx(R.string.wuensche), wert = tx(R.string.ansehen_und_wuenschen),
+                          modifier = Modifier.rueckkehrFokus(TvRueckkehr.bereich(TvBereich.WUENSCHE))) { onBereich(TvBereich.WUENSCHE) }
+        }
+        item {
+            TvEinstellung(tx(R.string.favoriten), wert = tx(R.string.was_du_mit_dem_herz),
+                          modifier = Modifier.rueckkehrFokus(TvRueckkehr.bereich(TvBereich.FAVORITEN))) { onBereich(TvBereich.FAVORITEN) }
+        }
+        item {
+            TvEinstellung(tx(R.string.filmreihen), wert = tx(R.string.von_bobcine_zusammengestellt),
+                          modifier = Modifier.rueckkehrFokus(TvRueckkehr.bereich(TvBereich.REIHEN))) { onBereich(TvBereich.REIHEN) }
+        }
+        item {
+            TvEinstellung(tx(R.string.listen), wert = tx(R.string.eigene_und_geteilte),
+                          modifier = Modifier.rueckkehrFokus(TvRueckkehr.bereich(TvBereich.LISTEN))) { onBereich(TvBereich.LISTEN) }
+        }
 
         if (!sperreUnbekannt) {
             item { TvGruppe(tx(R.string.profil_schuetzen)) }
@@ -433,11 +449,12 @@ internal fun TvEinstellung(
     wert: String? = null,
     schalter: Boolean? = null,
     farbe: Color = Color.White,
+    modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null,
 ) {
     var fokussiert by remember { mutableStateOf(false) }
     Row(
-        Modifier
+        modifier
             .widthIn(max = 980.dp)
             .fillMaxWidth()
             .onFocusChanged { fokussiert = it.isFocused }

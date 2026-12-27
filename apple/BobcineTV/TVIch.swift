@@ -19,15 +19,8 @@ struct TVIchBereiche: View {
 
     var body: some View {
         Section {
-            NavigationLink { TVFavoritenView() } label: {
-                Label("Favoriten", systemImage: "heart")
-            }
-            NavigationLink { TVFilmreihenView() } label: {
-                Label("Filmreihen", systemImage: "square.stack")
-            }
-            NavigationLink { TVListenView() } label: {
-                Label("Listen", systemImage: "list.bullet.rectangle")
-            }
+            // Dieselbe Reihenfolge wie auf Android TV und am Handy: zuerst,
+            // was sich ändert (Neuigkeiten, Wünsche), dann die Sammlungen.
             NavigationLink { TVNeuigkeitenView() } label: {
                 LabeledContent {
                     if let n = session.me?.ungelesen, n > 0 { Text(verbatim: n > 99 ? "99+" : String(n)) }
@@ -37,6 +30,15 @@ struct TVIchBereiche: View {
             }
             NavigationLink { TVWuenscheView() } label: {
                 Label("Wünsche", systemImage: "plus.circle")
+            }
+            NavigationLink { TVFavoritenView() } label: {
+                Label("Favoriten", systemImage: "heart")
+            }
+            NavigationLink { TVFilmreihenView() } label: {
+                Label("Filmreihen", systemImage: "square.stack")
+            }
+            NavigationLink { TVListenView() } label: {
+                Label("Listen", systemImage: "list.bullet.rectangle")
             }
         } header: {
             Text("Mehr")

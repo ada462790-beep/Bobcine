@@ -179,7 +179,7 @@ struct TVDetailView: View {
                 .padding(.top, 4)
             if let overview = item.overview, !overview.isEmpty {
                 Text(overview).font(.body).foregroundStyle(Theme.label2)
-                    .lineLimit(6).frame(maxWidth: 1000, alignment: .leading)
+                    .lineLimit(6).frame(maxWidth: 1200, alignment: .leading)
                 if detail?.beschreibungMaschinell == true {
                     Text("maschinell übersetzt").font(.caption).foregroundStyle(Theme.label3)
                 }
@@ -248,6 +248,9 @@ struct TVDetailView: View {
                     } label: {
                         symbolBild("text.badge.plus")
                     }
+                    // Rund wie die Symbolknöpfe daneben — ohne das war es
+                    // als einziger eine breite Kapsel.
+                    .buttonBorderShape(.circle)
                     .focused($knopfFokus, equals: .liste)
                     .accessibilityLabel(Text("Zur Liste"))
                 }
@@ -350,7 +353,7 @@ struct TVDetailView: View {
     private func besetzung(_ item: Item, _ leute: [Mitwirkender]) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             Text("Besetzung").font(.title2.weight(.semibold))
-            ScrollView(.horizontal, showsIndicators: false) {
+            TVQuerReihe {
                 LazyHStack(alignment: .top, spacing: 30) {
                     ForEach(leute) { p in
                         TVPersonKarte(name: p.name, zeile: p.rolle, itemId: item.id, art: p.bildArt)
@@ -375,7 +378,7 @@ struct TVDetailView: View {
                 // Fehlende Staffeln stehen ausgegraut dazwischen.
                 let art = StaffelLuecken.art(eintraege)
                 ScrollViewReader { leiste in
-                        ScrollView(.horizontal, showsIndicators: false) {
+                        TVQuerReihe {
                             HStack(spacing: 20) {
                                 ForEach(eintraege) { st in
                                     Button {
@@ -430,7 +433,7 @@ struct TVDetailView: View {
                     .font(.callout.weight(.semibold))
                 }
                 ScrollViewReader { leiste in
-                    ScrollView(.horizontal, showsIndicators: false) {
+                    TVQuerReihe {
                         LazyHStack(alignment: .top, spacing: 40) {
                             ForEach(StaffelLuecken.folgenMitLuecken(folgen, staffel: staffeln.first(where: { $0.id == staffel })?.seasonNo,
                                                                     fehlend: detail?.fehlendeFolgen)) { zeile in
@@ -647,17 +650,18 @@ struct TVFolgenKarte: View {
             VStack(alignment: .leading, spacing: 10) {
                 Artwork(url: bild, title: folge.title, corner: 10)
                     .frame(width: 400, height: 225)
-                    .overlay(alignment: .bottomTrailing) { if folge.isSeen { SeenBadge() } }
+                    .overlay(alignment: .bottomTrailing) { if folge.isSeen { TVGesehenMarke() } }
                     .overlay(alignment: .bottom) {
-                        if folge.percent > 1 && !folge.isSeen { ProgressStripe(percent: folge.percent) }
+                        if folge.percent > 1 && !folge.isSeen { TVBalken(prozent: folge.percent) }
                     }
                 Text(folge.folgenListenName)
                     .font(.body).lineLimit(1)
-                    .frame(width: 400, alignment: .leading)
+                    .tvKartenText(400)
                 Text(unterzeile)
                     .font(.caption).foregroundStyle(Theme.label2).lineLimit(1)
-                    .frame(width: 400, alignment: .leading)
+                    .tvKartenText(400)
             }
+            .padding(.bottom, 14)
         }
         .buttonStyle(.card)
         .accessibilityLabel(folge.isSeen

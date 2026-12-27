@@ -49,6 +49,9 @@ struct TVSucheView: View {
                     ProgressView().frame(maxWidth: .infinity).padding(.top, 60)
                 }
             }
+            // Über die ganze Breite: Sonst stand der Hinweis als 1200 breiter
+            // Block mittig, 220 Punkte rechts von allem anderen.
+            .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 60)
             .padding(.vertical, 40)
         }
@@ -79,7 +82,7 @@ struct TVSucheView: View {
         if e.hatReihenOderSammlungen {
             VStack(alignment: .leading, spacing: 14) {
                 Text("Filmreihen und Sammlungen").font(.title2.weight(.semibold))
-                ScrollView(.horizontal, showsIndicators: false) {
+                TVQuerReihe {
                     LazyHStack(spacing: 40) {
                         ForEach(e.reihen ?? []) { reihe in
                             NavigationLink {
@@ -107,7 +110,7 @@ struct TVSucheView: View {
         if let personen = e.personen, !personen.isEmpty {
             VStack(alignment: .leading, spacing: 14) {
                 Text("Personen").font(.title2.weight(.semibold))
-                ScrollView(.horizontal, showsIndicators: false) {
+                TVQuerReihe {
                     HStack(alignment: .top, spacing: 30) {
                         ForEach(personen) { p in
                             TVPersonKarte(name: p.name, zeile: p.anzahlText,
@@ -119,7 +122,7 @@ struct TVSucheView: View {
             }
         }
         if let genres = e.genres, !genres.isEmpty {
-            ScrollView(.horizontal, showsIndicators: false) {
+            TVQuerReihe {
                 HStack(spacing: 20) {
                     ForEach(genres, id: \.self) { g in
                         // Wie im Browser: das Raster „Filme" mit diesem Genre.

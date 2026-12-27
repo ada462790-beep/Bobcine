@@ -35,57 +35,61 @@ struct TVRasterView: View {
                     .padding(.top, 40)
 
                 if let raster {
-                    if !raster.genres.isEmpty {
-                        ScrollView(.horizontal, showsIndicators: false) {
-                            HStack(spacing: 20) {
-                                wahlKnopf(String(localized: "Alle", bundle: .bobcine, locale: .bobcine), gewaehlt: raster.genre == nil) {
-                                    Task { await raster.laden(genre: nil) }
-                                }
-                                ForEach(raster.genres, id: \.self) { g in
-                                    wahlKnopf(g, gewaehlt: raster.genre == g) {
-                                        Task { await raster.laden(genre: g) }
+                    // Die Knopfzeilen als ein Block mit engem Abstand: Mit je
+                    // 74 Punkten dazwischen begann das Raster erst bei drei
+                    // Vierteln der Höhe, und von der ersten Posterreihe war
+                    // nur das obere Drittel zu sehen.
+                    VStack(alignment: .leading, spacing: 22) {
+                        if !raster.genres.isEmpty {
+                            TVQuerReihe {
+                                HStack(spacing: 20) {
+                                    wahlKnopf(String(localized: "Alle", bundle: .bobcine, locale: .bobcine), gewaehlt: raster.genre == nil) {
+                                        Task { await raster.laden(genre: nil) }
+                                    }
+                                    ForEach(raster.genres, id: \.self) { g in
+                                        wahlKnopf(g, gewaehlt: raster.genre == g) {
+                                            Task { await raster.laden(genre: g) }
+                                        }
                                     }
                                 }
                             }
-                            .padding(.vertical, 20)
                         }
-                    }
 
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 20) {
-                            ForEach(Sortierung.faelle(kind: kind)) { art in
-                                wahlKnopf(art.name(kind: kind), gewaehlt: raster.sortierung == art) {
-                                    Task { await raster.sortieren(art) }
+                        TVQuerReihe {
+                            HStack(spacing: 20) {
+                                ForEach(Sortierung.faelle(kind: kind)) { art in
+                                    wahlKnopf(art.name(kind: kind), gewaehlt: raster.sortierung == art) {
+                                        Task { await raster.sortieren(art) }
+                                    }
+                                }
+                                // Die Richtung als eigener Knopf; bei „Zufällig" neu mischen.
+                                Button {
+                                    Task { await raster.richtungUmkehren() }
+                                } label: {
+                                    Image(systemName: raster.sortierung == .zufall ? "shuffle"
+                                          : (raster.absteigend ? "arrow.down" : "arrow.up"))
+                                        .font(.callout.weight(.semibold))
+                                }
+                                .accessibilityLabel(raster.sortierung == .zufall
+                                                    ? String(localized: "Neu mischen", bundle: .bobcine, locale: .bobcine)
+                                                    : richtungName(absteigend: raster.absteigend))
+                            }
+                        }
+
+                        // Eine Reihe zum Durchwischen statt eines Index am Rand:
+                        // die Fernbedienung kennt nur links, rechts, hoch, runter.
+                        if raster.zeigtBuchstaben {
+                            TVQuerReihe {
+                                HStack(spacing: 12) {
+                                    buchstabenKnopf(nil, raster)
+                                    ForEach(raster.buchstabenReihe, id: \.self) { b in
+                                        buchstabenKnopf(b, raster)
+                                    }
                                 }
                             }
-                            // Die Richtung als eigener Knopf; bei „Zufällig" neu mischen.
-                            Button {
-                                Task { await raster.richtungUmkehren() }
-                            } label: {
-                                Image(systemName: raster.sortierung == .zufall ? "shuffle"
-                                      : (raster.absteigend ? "arrow.down" : "arrow.up"))
-                                    .font(.callout.weight(.semibold))
-                            }
-                            .accessibilityLabel(raster.sortierung == .zufall
-                                                ? String(localized: "Neu mischen", bundle: .bobcine, locale: .bobcine)
-                                                : richtungName(absteigend: raster.absteigend))
-                        }
-                        .padding(.vertical, 20)
-                    }
-
-                    // Eine Reihe zum Durchwischen statt eines Index am Rand:
-                    // die Fernbedienung kennt nur links, rechts, hoch, runter.
-                    if raster.zeigtBuchstaben {
-                        ScrollView(.horizontal, showsIndicators: false) {
-                            HStack(spacing: 12) {
-                                buchstabenKnopf(nil, raster)
-                                ForEach(raster.buchstabenReihe, id: \.self) { b in
-                                    buchstabenKnopf(b, raster)
-                                }
-                            }
-                            .padding(.vertical, 20)
                         }
                     }
+                    .padding(.vertical, 6)
 
                     if let fehler = raster.error, raster.items.isEmpty {
                         TVFehler(text: fehler) { await raster.neu() }
@@ -426,7 +430,7 @@ struct TVFilmreihenView: View {
     @State private var geladen = false
     @State private var error: String?
 
-    private let spalten = [GridItem(.adaptive(minimum: 260, maximum: 280), spacing: 40, alignment: .top)]
+    private let spalten = TVRaster.spalten
 
     var body: some View {
         ScrollView {
@@ -496,7 +500,7 @@ struct TVListenView: View {
     @State private var geladen = false
     @State private var error: String?
 
-    private let spalten = [GridItem(.adaptive(minimum: 260, maximum: 280), spacing: 40, alignment: .top)]
+    private let spalten = TVRaster.spalten
 
     private var meine: [Liste] { listen.filter(\.meine) }
     private var andere: [Liste] { listen.filter { !$0.meine } }

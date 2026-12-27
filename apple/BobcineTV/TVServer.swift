@@ -207,7 +207,7 @@ struct TVServerListeView: View {
             }
             .padding(.horizontal, 80)
 
-            ScrollView(.horizontal, showsIndicators: false) {
+            TVQuerReihe {
                 LazyHStack(spacing: 50) {
                     ForEach(session.server) { eintrag in
                         Button {
@@ -237,9 +237,13 @@ struct TVServerListeView: View {
                         VStack(spacing: 18) {
                             Image(systemName: "plus")
                                 .font(.system(size: 54, weight: .medium))
-                            Text("Server hinzufügen").font(.title3)
+                            // Eine Stufe kleiner: In der grossen Schrift
+                            // stiess der Text an beide Ränder der Karte.
+                            Text("Server hinzufügen").font(.headline)
+                                .multilineTextAlignment(.center)
                         }
                         .foregroundStyle(Theme.label2)
+                        .padding(.horizontal, 24)
                         .frame(width: 400, height: 260)
                     }
                     .buttonStyle(.card)
@@ -247,6 +251,10 @@ struct TVServerListeView: View {
                 .padding(.horizontal, 80)
                 .padding(.vertical, 40)
             }
+            // So hoch wie die Karten: Die Reihe nahm sonst die ganze
+            // restliche Höhe und stellte die Karten in deren Mitte — mit
+            // einem Loch von 230 Punkten unter dem Kopf.
+            .frame(height: 340)
 
             if let error = session.lastError {
                 Text(error).foregroundStyle(Theme.bad).padding(.horizontal, 80)

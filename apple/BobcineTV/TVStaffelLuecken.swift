@@ -45,31 +45,32 @@ struct TVFehlendeFolgeKarte: View {
                     Text(folge.hinweis)
                         .font(.caption).foregroundStyle(Theme.label2).lineLimit(1)
                 }
-                .frame(width: 400, alignment: .leading)
+                .tvKartenText(400)
                 .opacity(0.62)
                 if let w = wunsch {
                     Label(w.text, systemImage: w.abgelehnt ? "xmark.circle" : "checkmark.circle.fill")
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(w.abgelehnt ? Theme.bad : Theme.good)
                         .lineLimit(1)
-                        .frame(width: 400, alignment: .leading)
+                        .tvKartenText(400)
                 } else if wuensche?.folgeLaeuft.contains(StaffelWuensche.schluessel(staffel, folge)) == true {
                     HStack(spacing: 10) {
                         ProgressView()
                         Text("Wird gewünscht …")
                     }
                     .font(.caption.weight(.semibold)).foregroundStyle(Theme.label2)
-                    .frame(width: 400, alignment: .leading)
+                    .tvKartenText(400)
                 } else if wuenschbar {
                     Label("Wünschen", systemImage: "plus")
                         .font(.caption.weight(.semibold)).foregroundStyle(Theme.label2)
-                        .frame(width: 400, alignment: .leading)
+                        .tvKartenText(400)
                 }
                 if let wuensche, let m = wuensche.folgeMeldung[StaffelWuensche.schluessel(staffel, folge)] {
-                    Text(m).font(.caption2).foregroundStyle(Theme.label2).lineLimit(2)
-                        .frame(width: 400, alignment: .leading)
+                    Text(m).font(.caption).foregroundStyle(Theme.label2).lineLimit(2)
+                        .tvKartenText(400)
                 }
             }
+            .padding(.bottom, 14)
         }
         .buttonStyle(.card)
         .accessibilityLabel(Text(verbatim: "\(folge.nr) \(folge.name), \(folge.hinweis)"))

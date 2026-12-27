@@ -153,8 +153,7 @@ internal fun TvStaffelVorschlagZeile(titel: String, zusatz: String?, marke: Stri
         Modifier.widthIn(max = 980.dp).fillMaxWidth()
             .onFocusChanged { fokussiert = it.isFocused }
             .clickable(role = Role.Button, onClick = onWahl)
-            .clip(RoundedCornerShape(14.dp))
-            .background(if (fokussiert) Color(0x33FFFFFF) else Color.Transparent)
+            .zeilenFokus(fokussiert)
             .padding(start = 76.dp, end = 16.dp, top = 6.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

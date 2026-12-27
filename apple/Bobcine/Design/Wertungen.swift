@@ -47,7 +47,7 @@ struct WertungsReihe: View {
     }
 
     private var schrift: Font { gross ? .system(size: 24, weight: .bold) : .bobcine(.subheadline, tv: 15, weight: .bold) }
-    private var klein: Font { gross ? .system(size: 18) : .bobcine(.caption, tv: 12) }
+    private var klein: Font { gross ? .system(size: 22) : .bobcine(.caption, tv: 12) }
     private var symbol: CGFloat { gross ? 26 : 16 }
 
     private func inhalt(_ w: Wertung) -> some View {
@@ -55,7 +55,7 @@ struct WertungsReihe: View {
             switch w.quelle {
             case .imdb:
                 Text(verbatim: "IMDb")
-                    .font(gross ? .system(size: 18, weight: .heavy) : .bobcine(.caption, tv: 12, weight: .heavy))
+                    .font(gross ? .system(size: 22, weight: .heavy) : .bobcine(.caption, tv: 12, weight: .heavy))
                     .foregroundStyle(.black)
                     .padding(.horizontal, gross ? 8 : 5)
                     .padding(.vertical, gross ? 3 : 2)
@@ -76,7 +76,7 @@ struct WertungsReihe: View {
                 if let z = w.zusatz { Text(z).font(klein).foregroundStyle(.white.opacity(0.7)) }
             case .tmdb:
                 Text(verbatim: "TMDb")
-                    .font(gross ? .system(size: 18, weight: .heavy) : .bobcine(.caption, tv: 12, weight: .heavy))
+                    .font(gross ? .system(size: 22, weight: .heavy) : .bobcine(.caption, tv: 12, weight: .heavy))
                     .foregroundStyle(LinearGradient(colors: [Self.tmdbGruen, Self.tmdbBlau],
                                                     startPoint: .leading, endPoint: .trailing))
                 Text(w.wert).font(schrift).monospacedDigit()
@@ -86,7 +86,7 @@ struct WertungsReihe: View {
         .lineLimit(1)
         .padding(.leading, gross ? 10 : 6)
         .padding(.trailing, gross ? 16 : 12)
-        .frame(minHeight: gross ? 48 : 32)
+        .frame(minHeight: gross ? 52 : 32)
         .background(Capsule().fill(Color.black.opacity(0.38)))
         .overlay(Capsule().strokeBorder(Color.white.opacity(0.14), lineWidth: 0.5))
         .accessibilityElement(children: .ignore)
@@ -95,7 +95,7 @@ struct WertungsReihe: View {
 
     private var stern: some View {
         Image(systemName: "star.fill")
-            .font(.system(size: gross ? 18 : 11, weight: .bold))
+            .font(.system(size: gross ? 22 : 11, weight: .bold))
             .foregroundStyle(Self.imdbGelb)
     }
 

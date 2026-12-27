@@ -29,7 +29,6 @@
     <string name="aus_x_x_von_x">from “%1$s” · %2$s of %3$s</string>
     <string name="bearbeiten">Edit</string>
     <string name="beenden">Stop</string>
-    <string name="bei_x">on %1$s</string>
     <string name="besetzung">Cast</string>
     <string name="bewerten">Rate</string>
     <string name="bewertung_loeschen">Delete Rating</string>
@@ -83,6 +82,7 @@
     <string name="filme">Movies</string>
     <string name="filme_ansehen">Browse Movies</string>
     <string name="filmreihen">Franchises</string>
+    <string name="oder_hier_am_fernseher">Or Here on the TV</string>
     <string name="sammlungen">Collections</string>
     <string name="filmreihen_und_sammlungen">Franchises and Collections</string>
     <string name="bildschirmzeit">Screen Time</string>
@@ -175,6 +175,7 @@
     <string name="profilbild">Profile Picture</string>
     <string name="profilname">Profile Name</string>
     <string name="qualitaet_unterwegs">Remote quality</string>
+    <string name="verbunden_mit_x">Connected to %1$s</string>
     <string name="webseite">Website</string>
     <string name="richte_ihn_im_browser_ein">Set it up in the browser — nobody wants to type a name and password on a TV.</string>
     <string name="serie">Show</string>
@@ -298,4 +299,11 @@
     <string name="unterwegs_x">Away: %1$s</string>
     <string name="verbunden">connected</string>
     <string name="angemeldet">signed in</string>
+    <string name="meine_wuensche">My Requests</string>
+    <string name="von_allen">From Everyone</string>
+    <string name="gemischt">mixed</string>
+    <plurals name="n_wuensche_loeschen_frage">
+        <item quantity="one">Delete %1$d Request?</item>
+        <item quantity="other">Delete %1$d Requests?</item>
+    </plurals>
 </resources>

@@ -25,7 +25,8 @@ import AppKit
 /// Browser (app.js: abzeichen).
 struct KartenAbzeichen: View {
     let item: Item
-    /// Auf dem Fernseher grösser, man sitzt drei Meter weg.
+    /// Auf dem Fernseher grösser, man sitzt drei Meter weg — dort keine
+    /// Schrift unter 22 Punkten (bei 1080p sind das 22 Pixel).
     var gross = false
     /// In „Weiterschauen" kein „Neu": Was man angefangen hat, kennt man.
     var ohneNeu = false
@@ -53,12 +54,12 @@ struct KartenAbzeichen: View {
 
     private func marke(_ text: String, hintergrund: Color) -> some View {
         Text(text)
-            .font(gross ? .bobcine(.headline, tv: 17, weight: .bold) : .bobcine(.caption2, tv: 11, weight: .bold))
+            .font(gross ? .bobcine(.headline, tv: 22, weight: .bold) : .bobcine(.caption2, tv: 11, weight: .bold))
             .tracking(0.3)
             .lineLimit(1)
             .foregroundStyle(.white)
-            .padding(.horizontal, gross ? 10 : 7)
-            .frame(height: gross ? 30 : 20)
+            .padding(.horizontal, gross ? 12 : 7)
+            .frame(height: gross ? 36 : 20)
             .background(RoundedRectangle(cornerRadius: gross ? 8 : 6, style: .continuous).fill(hintergrund))
     }
 }
@@ -86,16 +87,16 @@ struct TechnikZeile: View {
         let form = RoundedRectangle(cornerRadius: gross ? 8 : 6, style: .continuous)
         HStack(spacing: 5) {
             if a.art == .untertitel {
-                Image(systemName: "captions.bubble").font(gross ? .bobcine(.title3, tv: 18, weight: .semibold) : .bobcine(.caption2, tv: 11, weight: .semibold))
+                Image(systemName: "captions.bubble").font(gross ? .bobcine(.title3, tv: 22, weight: .semibold) : .bobcine(.caption2, tv: 11, weight: .semibold))
             }
             Text(a.text)
-                .font(gross ? .bobcine(.title3, tv: 20, weight: .semibold) : .bobcine(.caption, tv: 12, weight: .semibold))
+                .font(gross ? .bobcine(.title3, tv: 24, weight: .semibold) : .bobcine(.caption, tv: 12, weight: .semibold))
                 .tracking(0.3)
                 .lineLimit(1)
         }
         .foregroundStyle(vorne(a.art))
-        .padding(.horizontal, gross ? 12 : 9)
-        .frame(height: gross ? 36 : 24)
+        .padding(.horizontal, gross ? 14 : 9)
+        .frame(height: gross ? 42 : 24)
         .background(form.fill(hinten(a.art)))
         .overlay(form.strokeBorder(a.art == .normal || a.art == .untertitel ? Color.white.opacity(0.35) : .clear,
                                    lineWidth: 1))

@@ -29,7 +29,6 @@
     <string name="aus_x_x_von_x">aus „%1$s“ · %2$s von %3$s</string>
     <string name="bearbeiten">Bearbeiten</string>
     <string name="beenden">Beenden</string>
-    <string name="bei_x">bei %1$s</string>
     <string name="besetzung">Besetzung</string>
     <string name="bewerten">Bewerten</string>
     <string name="bewertung_loeschen">Bewertung löschen</string>
@@ -83,6 +82,7 @@
     <string name="filme">Filme</string>
     <string name="filme_ansehen">Filme ansehen</string>
     <string name="filmreihen">Filmreihen</string>
+    <string name="oder_hier_am_fernseher">Oder hier am Fernseher</string>
     <string name="sammlungen">Sammlungen</string>
     <string name="filmreihen_und_sammlungen">Filmreihen und Sammlungen</string>
     <string name="bildschirmzeit">Bildschirmzeit</string>
@@ -175,6 +175,7 @@
     <string name="profilbild">Profilbild</string>
     <string name="profilname">Profilname</string>
     <string name="qualitaet_unterwegs">Qualität unterwegs</string>
+    <string name="verbunden_mit_x">Verbunden mit %1$s</string>
     <string name="webseite">Webseite</string>
     <string name="richte_ihn_im_browser_ein">Richte ihn im Browser ein — am Fernseher einen Namen und ein Passwort einzutippen, möchte niemand.</string>
     <string name="serie">Serie</string>
@@ -189,7 +190,7 @@
     <string name="staffel_nicht_mehr_als_gesehen">Staffel nicht mehr als gesehen</string>
     <string name="standard">Standard</string>
     <string name="startseite">Startseite</string>
-    <string name="suche">Suche</string>
+    <string name="suche">Suchen</string>
     <string name="sucht">Sucht …</string>
     <string name="tippe_los_auch_komoedie_2019">Tippe los — auch „Komödie 2019“, „Filme mit Tom Hanks“ oder „Thriller 80er“.</string>
     <string name="titel_schauspieler_genre_jahr">Titel, Schauspieler, Genre, Jahr …</string>
@@ -298,4 +299,11 @@
     <string name="unterwegs_x">Unterwegs: %1$s</string>
     <string name="verbunden">verbunden</string>
     <string name="angemeldet">angemeldet</string>
+    <string name="meine_wuensche">Meine Wünsche</string>
+    <string name="von_allen">Von allen</string>
+    <string name="gemischt">gemischt</string>
+    <plurals name="n_wuensche_loeschen_frage">
+        <item quantity="one">%1$d Wunsch löschen?</item>
+        <item quantity="other">%1$d Wünsche löschen?</item>
+    </plurals>
 </resources>

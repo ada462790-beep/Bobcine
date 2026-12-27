@@ -50,7 +50,7 @@ struct TVShell: View {
                 .tabItem { Text("Merkliste") }
                 .tag(Reiter.merkliste)
             NavigationStack { TVSucheView() }
-                .tabItem { Label("Suche", systemImage: "magnifyingglass") }
+                .tabItem { Label("Suchen", systemImage: "magnifyingglass") }
                 .tag(Reiter.suche)
             NavigationStack { TVProfilView() }
                 // „Ich" wie im Browser und auf Android, mit einem Punkt für
@@ -93,6 +93,67 @@ struct TVSeitenkopf: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+// MARK: - Reihen und Karten
+
+/// Eine Reihe zum Durchblättern mit links und rechts. Sie schneidet nichts
+/// ab: Die Karte im Fokus wird grösser als ihr Platz — an einer
+/// beschnittenen Reihe verlor die erste links ihre Kante und der Titel
+/// seinen ersten Buchstaben („he Dark Knight"). Und die Reihe läuft bis an
+/// den Bildrand, statt am Seitenrand mitten in einer Karte zu enden.
+struct TVQuerReihe<Inhalt: View>: View {
+    @ViewBuilder var inhalt: () -> Inhalt
+
+    var body: some View {
+        ScrollView(.horizontal, showsIndicators: false) { inhalt() }
+            .scrollClipDisabled()
+    }
+}
+
+/// Die Spalten der Raster. Die Karten stehen links in ihrer Zelle: mittig
+/// begann die erste Spalte 10 Punkte rechts vom Seitenrand.
+enum TVRaster {
+    static let spalten = [GridItem(.adaptive(minimum: 260, maximum: 280), spacing: 40, alignment: .topLeading)]
+}
+
+extension View {
+    /// Eine Textzeile unter dem Bild einer Karte: so breit wie das Bild,
+    /// mit Abstand zum Rand der Kartenfläche — bündig stiess die Schrift in
+    /// deren runde Ecke.
+    func tvKartenText(_ breite: CGFloat) -> some View {
+        padding(.horizontal, 14).frame(width: breite, alignment: .leading)
+    }
+}
+
+/// Der Haken auf einem gesehenen Titel, gross genug für drei Meter Abstand.
+struct TVGesehenMarke: View {
+    var body: some View {
+        Image(systemName: "checkmark")
+            .font(.system(size: 20, weight: .bold))
+            .foregroundStyle(.black)
+            .frame(width: 40, height: 40)
+            .background(Circle().fill(.white))
+            .padding(12)
+            .accessibilityHidden(true)
+    }
+}
+
+/// Der Balken unten im Bild: wie weit ein Titel geschaut ist.
+struct TVBalken: View {
+    let prozent: Double
+
+    var body: some View {
+        GeometryReader { geo in
+            ZStack(alignment: .leading) {
+                Rectangle().fill(Color.black.opacity(0.45))
+                Rectangle().fill(Color.white)
+                    .frame(width: geo.size.width * min(1, max(0, prozent / 100)))
+            }
+        }
+        .frame(height: 6)
+        .accessibilityHidden(true)
     }
 }
 
@@ -145,7 +206,7 @@ struct TVPosterGrid: View {
     let abspielen: (Abspielstart) -> Void
     @State private var fokusId: String?
 
-    private let spalten = [GridItem(.adaptive(minimum: 260, maximum: 280), spacing: 40, alignment: .top)]
+    private let spalten = TVRaster.spalten
 
     var body: some View {
         LazyVGrid(columns: spalten, alignment: .leading, spacing: 50) {
@@ -207,7 +268,10 @@ struct TVPersonKarte: View {
         } label: {
             VStack(spacing: 12) {
                 TVRundBild(name: name, itemId: itemId, art: art, size: 150)
-                Text(name).font(.callout.weight(.medium)).lineLimit(1)
+                // Zwei Zeilen: „Darsteller Z…" nach zwölf Zeichen sagte
+                // niemandem, wer gemeint ist.
+                Text(name).font(.callout.weight(.medium)).lineLimit(2)
+                    .multilineTextAlignment(.center)
                 if let zeile, !zeile.isEmpty {
                     Text(zeile).font(.caption).foregroundStyle(Theme.label2).lineLimit(1)
                 }
