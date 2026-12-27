@@ -69,12 +69,14 @@ struct TVProfilView: View {
                 Section { Text(fehler).foregroundStyle(Theme.bad) }
             }
 
-            Section("Wiedergabe") {
-                Toggle("Folgen automatisch weiter", isOn: schalter("autoplay", standard: true))
-                Toggle("Vorspann überspringen", isOn: schalter("skipIntro", standard: false))
+            Section {
+                TVSchalterZeile(Text("Folgen automatisch weiter"), isOn: schalter("autoplay", standard: true))
+                TVSchalterZeile(Text("Vorspann überspringen"), isOn: schalter("skipIntro", standard: false))
                 if let limits = session.me?.limits {
-                    LabeledContent("Qualität unterwegs", value: limits.remoteQuality)
+                    LabeledContent("Qualität unterwegs", value: limits.remoteQuality.prefix(1).uppercased() + limits.remoteQuality.dropFirst())
                 }
+            } header: {
+                Text("Wiedergabe").abschnittKopf()
             }
 
             Section {
@@ -95,9 +97,9 @@ struct TVProfilView: View {
                     LabeledContent("Untertitel", value: Sprachwahl.untertitelName(prefs[Sprachwahl.prefUntertitel]))
                 }
             } header: {
-                Text("Sprachen")
+                Text("Sprachen").abschnittKopf()
             } footer: {
-                Text("Was beim Start vorgewählt ist. Wählst du im Player etwas anderes, merkt sich Bobcine das.")
+                Text("Was beim Start vorgewählt ist. Wählst du im Player etwas anderes, merkt sich Bobcine das.").abschnittFuss()
             }
 
             Section {
@@ -111,9 +113,9 @@ struct TVProfilView: View {
                     LabeledContent("Sprache", value: AppSprache.anzeige(session))
                 }
             } header: {
-                Text("Sprache")
+                Text("Sprache").abschnittKopf()
             } footer: {
-                Text("Gilt für dein Profil — in allen Apps und im Browser.")
+                Text("Gilt für dein Profil — in allen Apps und im Browser.").abschnittFuss()
             }
 
             Section {
@@ -128,20 +130,20 @@ struct TVProfilView: View {
                 } label: {
                     LabeledContent("Grösse", value: UntertitelStil(prefs: prefs).groesse.name)
                 }
-                Toggle("Dunkler Hintergrund hinter dem Text",
-                       isOn: schalter(UntertitelStil.prefHintergrund, standard: true))
+                TVSchalterZeile(Text("Dunkler Hintergrund hinter dem Text"),
+                                isOn: schalter(UntertitelStil.prefHintergrund, standard: true))
             } header: {
-                Text("Untertitel")
+                Text("Untertitel").abschnittKopf()
             } footer: {
-                Text("Gilt, wenn Bobcine die Untertitel selbst zeigt. Bei umgewandelten Filmen zeigt sie das Apple TV — dort gelten die Einstellungen des Geräts unter Bedienungshilfen.")
+                Text("Gilt, wenn Bobcine die Untertitel selbst zeigt. Bei umgewandelten Filmen zeigt sie das Apple TV — dort gelten die Einstellungen des Geräts unter Bedienungshilfen.").abschnittFuss()
             }
 
             Section {
-                Toggle("Bewertungen im Haushalt zeigen", isOn: schalter("shareRatings", standard: false))
+                TVSchalterZeile(Text("Bewertungen im Haushalt zeigen"), isOn: schalter("shareRatings", standard: false))
             } header: {
-                Text("Privatsphäre")
+                Text("Privatsphäre").abschnittKopf()
             } footer: {
-                Text("Dein Verlauf und deine Bewertungen gehören dir. Auch der Besitzer des Servers kann nicht sehen, wann oder wie lange du etwas schaust.")
+                Text("Dein Verlauf und deine Bewertungen gehören dir. Auch der Besitzer des Servers kann nicht sehen, wann oder wie lange du etwas schaust.").abschnittFuss()
             }
 
             // Ein Gerät, das noch läuft, obwohl niemand mehr davor sitzt:
@@ -163,7 +165,7 @@ struct TVProfilView: View {
                         }
                     }
                 } header: {
-                    Text("Läuft gerade in deinem Profil")
+                    Text("Läuft gerade in deinem Profil").abschnittKopf()
                 }
             }
 
@@ -174,9 +176,9 @@ struct TVProfilView: View {
                     Text("Verlauf löschen")
                 }
             } header: {
-                Text("Verlauf")
+                Text("Verlauf").abschnittKopf()
             } footer: {
-                Text("Entfernt alle Fortschritte und Haken. Die Dateien bleiben.")
+                Text("Entfernt alle Fortschritte und Haken. Die Dateien bleiben.").abschnittFuss()
             }
 
             Section {
@@ -190,14 +192,15 @@ struct TVProfilView: View {
                 // Nur angezeigt: Die App fragt bei der Webseite nie von selbst an.
                 LabeledContent("Webseite", value: "bobcine.com")
             } header: {
-                Text("Über Bobcine")
+                Text("Über Bobcine").abschnittKopf()
             } footer: {
-                Text("Bobcine ist proprietäre Software: Du darfst die Programme für dich und deinen Haushalt benutzen, aber nicht kopieren, verändern oder weitergeben. Die genauen Bedingungen stehen in der Lizenz.")
+                Text("Bobcine ist proprietäre Software: Du darfst die Programme für dich und deinen Haushalt benutzen, aber nicht kopieren, verändern oder weitergeben. Die genauen Bedingungen stehen in der Lizenz.").abschnittFuss()
             }
 
             TMDbHinweis()
         }
-        .navigationTitle(String(localized: "Profil", bundle: .bobcine, locale: .bobcine))
+        // Kein Titel darüber: Der Reiter heisst „Ich", die Seite beginnt mit
+        // Bild und Name — „Profil" stand dunkelgrau und kaum lesbar dazwischen.
         .labelStyle(TVZeilenLabel())
         .task {
             await wiedergabenLaden()
@@ -266,7 +269,7 @@ struct TVAuswahlView: View {
 
     var body: some View {
         List {
-            Section(titel) {
+            Section {
                 ForEach(optionen) { o in
                     Button {
                         Task {
@@ -285,7 +288,8 @@ struct TVAuswahlView: View {
                 }
             }
         }
-        .navigationTitle(titel)
+        // Der Name steht einmal: Vorher als Seitentitel und als Abschnitt.
+        .seitenTitel(titel)
     }
 }
 
@@ -344,6 +348,30 @@ struct TVProfilbildView: View {
         .buttonStyle(.borderless)
         .accessibilityLabel(name)
         .accessibilityAddTraits(gewaehlt ? .isSelected : [])
+    }
+}
+
+/// Eine Zeile zum Ein- und Ausschalten. Der Schalter des Systems schrieb am
+/// Apple TV „On" und „Off" — auch bei deutscher Oberfläche.
+struct TVSchalterZeile: View {
+    private let titel: Text
+    @Binding private var an: Bool
+
+    init(_ titel: Text, isOn: Binding<Bool>) {
+        self.titel = titel
+        _an = isOn
+    }
+
+    var body: some View {
+        Button { an.toggle() } label: {
+            HStack {
+                titel
+                Spacer()
+                Text(an ? "Ein" : "Aus").opacity(0.7)
+            }
+        }
+        .accessibilityLabel(titel)
+        .accessibilityValue(an ? Text("Ein") : Text("Aus"))
     }
 }
 

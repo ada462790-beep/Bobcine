@@ -80,7 +80,7 @@ struct ProfilSchutzView: View {
                     Text("Jetzt")
                 }
             } footer: {
-                Text("Mit PIN oder Passwort kann niemand sonst im Haushalt dein Profil öffnen. Von unterwegs geht die Anmeldung nur mit Schutz.")
+                Text("Mit PIN oder Passwort kann niemand sonst im Haushalt dein Profil öffnen. Von unterwegs geht die Anmeldung nur mit Schutz.").abschnittFuss()
             }
 
             if nichtVerfuegbar {
@@ -95,7 +95,7 @@ struct ProfilSchutzView: View {
                         SecureField(bisher == .pin ? "Bisheriger PIN" : "Bisheriges Passwort", text: $alt)
                             .kennwortFeld(neu: false)
                     } header: {
-                        Text("Zur Sicherheit")
+                        Text("Zur Sicherheit").abschnittKopf()
                     }
                 }
 
@@ -110,10 +110,10 @@ struct ProfilSchutzView: View {
                             .kennwortFeld(neu: true)
                     }
                 } header: {
-                    Text("Neu")
+                    Text("Neu").abschnittKopf()
                 } footer: {
                     if art == .none, session.me?.account.darfVerwalten == true {
-                        Text("Wer verwalten darf, braucht einen PIN oder ein Passwort.")
+                        Text("Wer verwalten darf, braucht einen PIN oder ein Passwort.").abschnittFuss()
                     }
                 }
 
@@ -130,7 +130,7 @@ struct ProfilSchutzView: View {
                 }
             }
         }
-        .navigationTitle(String(localized: "Profil schützen", bundle: .bobcine, locale: .bobcine))
+        .seitenTitel(String(localized: "Profil schützen", bundle: .bobcine, locale: .bobcine))
         .onAppear { art = bisher == .none ? .pin : bisher }
     }
 

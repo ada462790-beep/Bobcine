@@ -52,14 +52,14 @@ struct KontoLoeschenAbschnitt: View {
                     Text(fehler).font(.caption).foregroundStyle(Theme.bad)
                 }
             } header: {
-                Text("Konto")
+                Text("Konto").abschnittKopf()
             } footer: {
                 if account.isOwner {
-                    Text("Das Konto des Besitzers gehört zum Server und lässt sich nicht löschen. Wer Bobcine nicht mehr betreiben will, entfernt den Server samt Datenordner.")
+                    Text("Das Konto des Besitzers gehört zum Server und lässt sich nicht löschen. Wer Bobcine nicht mehr betreiben will, entfernt den Server samt Datenordner.").abschnittFuss()
                 } else if account.isKid {
-                    Text("Ein Kinderprofil entfernt die Verwaltung.")
+                    Text("Ein Kinderprofil entfernt die Verwaltung.").abschnittFuss()
                 } else {
-                    Text("Löscht dein Profil auf diesem Server – mit Verlauf, Merkliste, Bewertungen und eigenen Listen.")
+                    Text("Löscht dein Profil auf diesem Server – mit Verlauf, Merkliste, Bewertungen und eigenen Listen.").abschnittFuss()
                 }
             }
         }

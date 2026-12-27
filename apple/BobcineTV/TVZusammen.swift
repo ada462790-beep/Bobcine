@@ -160,6 +160,7 @@ private struct TVZusammenTafel: View {
                     HStack(spacing: 10) {
                         Text(verbatim: t.name)
                         if t.gastgeber { Text("hat gestartet").foregroundStyle(Theme.label2) }
+                        if t.gastgeber && t.ich { Text(verbatim: "·").foregroundStyle(Theme.label2) }
                         if t.ich { Text("du").foregroundStyle(Theme.label2) }
                     }
                 }
@@ -176,6 +177,8 @@ private struct TVZusammenTafel: View {
             } else {
                 Text("Schaut zusammen, jeder an seinem Gerät: Abspielen, Pause und Spulen gelten für alle.")
                     .foregroundStyle(Theme.label2).frame(maxWidth: 900, alignment: .leading)
+                    // Über einem Film knapst tvOS sonst an der Höhe: „… Spul…“.
+                    .fixedSize(horizontal: false, vertical: true)
                 if let fehler { Text(verbatim: fehler).foregroundStyle(Theme.bad) }
                 HStack(spacing: 30) {
                     Button("Code erzeugen") { Task { await anlegen() } }.disabled(laeuft)
@@ -201,7 +204,7 @@ private struct TVZusammenTafel: View {
             hier.sitzung?.anbinden(playback)
             fehler = nil
         } catch {
-            fehler = error.localizedDescription
+            fehler = Session.text(error)
         }
     }
 }
@@ -280,6 +283,7 @@ private struct TVZusammenBeitreten: View {
             .disabled(laeuft)
         }
         .padding(60)
+        .tvEigeneSeite()
         .onExitCommand { dismiss() }
     }
 
@@ -300,7 +304,7 @@ private struct TVZusammenBeitreten: View {
             beigetreten(titel)
             dismiss()
         } catch {
-            fehler = error.localizedDescription
+            fehler = Session.text(error)
             ziffern = ""
         }
     }

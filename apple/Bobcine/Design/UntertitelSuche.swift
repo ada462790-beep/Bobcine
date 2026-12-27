@@ -101,10 +101,10 @@ struct UntertitelSucheView: View {
                         }
                         ForEach(suche.treffer) { t in zeile(t) }
                     } header: {
-                        Text("Treffer")
+                        Text("Treffer").abschnittKopf()
                     } footer: {
                         if suche.hash == false, !suche.treffer.isEmpty {
-                            Text("Die Datei ist zu klein für einen genauen Abgleich — die Treffer gelten für den Titel, nicht für genau diese Fassung.")
+                            Text("Die Datei ist zu klein für einen genauen Abgleich — die Treffer gelten für den Titel, nicht für genau diese Fassung.").abschnittFuss()
                         }
                     }
                 }

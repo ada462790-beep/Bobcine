@@ -19,15 +19,8 @@ struct TVIchBereiche: View {
 
     var body: some View {
         Section {
-            NavigationLink { TVFavoritenView() } label: {
-                Label("Favoriten", systemImage: "heart")
-            }
-            NavigationLink { TVFilmreihenView() } label: {
-                Label("Filmreihen", systemImage: "square.stack")
-            }
-            NavigationLink { TVListenView() } label: {
-                Label("Listen", systemImage: "list.bullet.rectangle")
-            }
+            // Dieselbe Reihenfolge wie auf Android TV und am Handy: zuerst,
+            // was sich ändert (Neuigkeiten, Wünsche), dann die Sammlungen.
             NavigationLink { TVNeuigkeitenView() } label: {
                 LabeledContent {
                     if let n = session.me?.ungelesen, n > 0 { Text(verbatim: n > 99 ? "99+" : String(n)) }
@@ -38,8 +31,17 @@ struct TVIchBereiche: View {
             NavigationLink { TVWuenscheView() } label: {
                 Label("Wünsche", systemImage: "plus.circle")
             }
+            NavigationLink { TVFavoritenView() } label: {
+                Label("Favoriten", systemImage: "heart")
+            }
+            NavigationLink { TVFilmreihenView() } label: {
+                Label("Filmreihen", systemImage: "square.stack")
+            }
+            NavigationLink { TVListenView() } label: {
+                Label("Listen", systemImage: "list.bullet.rectangle")
+            }
         } header: {
-            Text("Mehr")
+            Text("Mehr").abschnittKopf()
         }
         Section {
             NavigationLink { ProfilSchutzView() } label: {
@@ -53,7 +55,7 @@ struct TVIchBereiche: View {
                 Label("Meine Geräte", systemImage: "tv.and.mediabox")
             }
         } header: {
-            Text("Sicherheit")
+            Text("Sicherheit").abschnittKopf()
         }
         // Das eigene Konto löschen (KontoLoeschen.swift, mit dem iPhone geteilt).
         KontoLoeschenAbschnitt()
@@ -99,7 +101,7 @@ struct TVGeraeteView: View {
                     }
                 }
             } header: {
-                Text("Angemeldet mit deinem Profil")
+                Text("Angemeldet mit deinem Profil").abschnittKopf()
             }
             Section {
                 Button(role: .destructive) {
@@ -108,10 +110,10 @@ struct TVGeraeteView: View {
                     Text("Überall abmelden")
                 }
             } footer: {
-                Text("Alle Geräte müssen sich danach neu anmelden — dieses auch.")
+                Text("Alle Geräte müssen sich danach neu anmelden — dieses auch.").abschnittFuss()
             }
         }
-        .navigationTitle(String(localized: "Meine Geräte", bundle: .bobcine, locale: .bobcine))
+        .seitenTitel(String(localized: "Meine Geräte", bundle: .bobcine, locale: .bobcine))
         .task { await laden() }
         .confirmationDialog("Überall abmelden?", isPresented: $fragen) {
             Button("Abmelden", role: .destructive) {
@@ -180,6 +182,7 @@ struct TVEinladungView: View {
             }
         }
         .padding(80)
+        .tvEigeneSeite()
         .onAppear { if let offen = session.pendingInvite { code = offen; session.pendingInvite = nil } }
     }
 

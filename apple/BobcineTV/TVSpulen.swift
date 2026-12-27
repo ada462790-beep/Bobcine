@@ -70,7 +70,12 @@ struct TVSpulLeiste: View {
 
     private var inhalt: some View {
         ZStack(alignment: .bottom) {
-            LinearGradient(colors: [.black.opacity(0.15), .black.opacity(0.85)],
+            // Unten fast deckend: Titel, Knöpfe und Zeitleiste des Players
+            // schienen sonst durch die eigene Leiste hindurch.
+            LinearGradient(stops: [.init(color: .black.opacity(0.15), location: 0),
+                                   .init(color: .black.opacity(0.5), location: 0.45),
+                                   .init(color: .black.opacity(0.95), location: 0.68),
+                                   .init(color: .black.opacity(0.97), location: 1)],
                            startPoint: .top, endPoint: .bottom)
                 .ignoresSafeArea()
             VStack(spacing: 28) {

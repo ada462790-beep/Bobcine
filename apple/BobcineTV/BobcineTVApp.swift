@@ -319,7 +319,7 @@ struct TVHomeView: View {
                                 .font(.title3).foregroundStyle(Theme.label2)
                             if let overview = item.overview, !overview.isEmpty {
                                 Text(overview).font(.body).foregroundStyle(Theme.label2)
-                                    .lineLimit(3).frame(maxWidth: 900, alignment: .leading)
+                                    .lineLimit(3).frame(maxWidth: 1200, alignment: .leading)
                             }
                         }
                         .padding(.top, 60)
@@ -471,6 +471,12 @@ struct TVVorschlag: View {
     /// Ein Knopf hier hat den Fokus bekommen.
     let fokusOben: () -> Void
     @State private var logo: URL?
+    /// Welcher der beiden Knöpfe den Fokus hat. „Runter" aus der Leiste
+    /// landet auf „Ansehen" — sonst nähme tvOS den Knopf, der gerade
+    /// darunter steht, und das war „Mehr Infos".
+    @FocusState private var fokus: Knopf?
+
+    private enum Knopf: Hashable { case ansehen, infos }
 
     private var item: Item { vorschlag.item }
 
@@ -487,7 +493,7 @@ struct TVVorschlag: View {
                 .font(.title3).foregroundStyle(Theme.label2)
             if let overview = item.overview, !overview.isEmpty {
                 Text(overview).font(.body).foregroundStyle(Theme.label2)
-                    .lineLimit(3).frame(maxWidth: 900, alignment: .leading)
+                    .lineLimit(3).frame(maxWidth: 1200, alignment: .leading)
             }
             HStack(spacing: 30) {
                 Button {
@@ -495,19 +501,21 @@ struct TVVorschlag: View {
                 } label: {
                     Label("Ansehen", systemImage: "play.fill")
                 }
-                .onFocusChangeCompat { if $0 { fokusOben() } }
+                .focused($fokus, equals: .ansehen)
                 NavigationLink {
                     TVDetailView(itemId: item.id, vorschau: item)
                 } label: {
                     Text("Mehr Infos")
                 }
-                .onFocusChangeCompat { if $0 { fokusOben() } }
+                .focused($fokus, equals: .infos)
             }
             .padding(.top, 16)
         }
         // Die Knöpfe sind ein eigener Fokus-Bereich: von der ersten Reihe
         // nach oben landet man hier, auch wenn darüber nichts genau steht.
         .focusSection()
+        .defaultFocus($fokus, .ansehen, priority: .userInitiated)
+        .onChange(of: fokus) { _, neu in if neu != nil { fokusOben() } }
         .task(id: item.id) {
             logo = await session.client.logoURL(for: item)
         }
@@ -562,8 +570,8 @@ struct TVRail<Menu: View>: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
             Text(title).font(.title2.weight(.semibold))
-            ScrollView(.horizontal, showsIndicators: false) {
-                LazyHStack(spacing: 40) {
+            TVQuerReihe {
+                LazyHStack(alignment: .top, spacing: 40) {
                     ForEach(items) { item in
                         // Kein `.focusable()` darum: die Karte ist schon ein
                         // Knopf mit `.card`-Stil, und ein zweiter Fokus-
@@ -601,6 +609,7 @@ struct TVCard<Menu: View>: View {
     /// Ohne das rote „Neu" links oben.
     var ohneNeu = false
     @ViewBuilder var menu: () -> Menu
+    @Environment(\.tvKartenBreite) private var breite
     @State private var url: URL?
     @State private var vorschau: URL?
 
@@ -630,7 +639,7 @@ struct TVCard<Menu: View>: View {
     private var karte: some View {
         VStack(alignment: .leading, spacing: 10) {
             Artwork(url: url, title: item.title, corner: 10)
-                .frame(width: 260, height: 390)
+                .frame(width: breite, height: breite * 1.5)
                 .overlay {
                     if let vorschau {
                         StummeVorschau(url: vorschau)
@@ -638,20 +647,33 @@ struct TVCard<Menu: View>: View {
                     }
                 }
                 .overlay(alignment: .top) { KartenAbzeichen(item: item, gross: true, ohneNeu: ohneNeu) }
-                .overlay(alignment: .bottomTrailing) { if item.isSeen { SeenBadge() } }
+                .overlay(alignment: .bottomTrailing) { if item.isSeen { TVGesehenMarke() } }
                 .overlay(alignment: .bottom) {
                     // Bei Serien zählt der Balken die gesehenen Folgen.
                     if balken > 1 && !item.isSeen {
-                        ProgressStripe(percent: balken)
+                        TVBalken(prozent: balken)
                     }
                 }
-            Text(item.title).font(.body).lineLimit(1).frame(width: 260, alignment: .leading)
-            // „4 von 10 Folgen" — nur bei Serien mit Stand, nur für dieses Profil.
-            if let stand = item.folgenStand {
-                Text(stand).font(.caption).foregroundStyle(Theme.label2)
-                    .lineLimit(1).frame(width: 260, alignment: .leading)
-            }
+            // Bei einer Folge oben die Serie, darunter „S2 F1 · Titel" — wie
+            // im Browser und auf Android TV. „Lügen" allein sagte nicht, wozu
+            // die Folge gehört.
+            Text(Weiterschauen.oben(item)).font(.body).lineLimit(1).tvKartenText(breite)
+            // Die zweite Zeile steht immer da, notfalls leer: Sonst sind die
+            // Karten einer Reihe verschieden hoch.
+            Text(unterzeile.isEmpty ? " " : unterzeile).font(.caption).foregroundStyle(Theme.label2)
+                .lineLimit(1).tvKartenText(breite)
         }
+        .padding(.bottom, 14)
+    }
+
+    /// „4 von 10 Folgen" bei einer Serie mit Stand (nur für dieses Profil),
+    /// „S2 F1 · Titel" bei einer Folge, sonst Jahr und Wertung.
+    private var unterzeile: String {
+        if let stand = item.folgenStand { return stand }
+        if item.kind == "episode" {
+            return (item.seriesTitle ?? "").isEmpty ? (item.folgenKurz ?? "") : Weiterschauen.folgenName(item)
+        }
+        return [item.jahresText, Wertungen.kurz(item)].compactMap { $0 }.joined(separator: " · ")
     }
 
     private var balken: Double {

@@ -10,6 +10,16 @@ import BobcineKit
 // Was auf dem Fernseher an vielen Stellen gleich aussehen soll: ein
 // Fehler mit „Nochmal versuchen", und das Merken aus dem Menü einer Karte.
 
+extension View {
+    /// Für das, was als `fullScreenCover` über der Seite liegt: ein deckender
+    /// Grund. Am Apple TV ist so eine Seite sonst durchsichtig — das
+    /// Ziffernfeld stand mitten in Suchfeld, Tastatur und Hinweistext.
+    func tvEigeneSeite() -> some View {
+        frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(Theme.background.ignoresSafeArea())
+    }
+}
+
 /// Ein Fehler, und darunter ein Knopf zum Wiederholen. Der Knopf ist das
 /// Wichtige: ein Text allein bekommt auf dem Fernseher keinen Fokus, und
 /// wer nur die Fernbedienung hat, käme sonst nicht weiter.

@@ -207,7 +207,7 @@ struct TVServerListeView: View {
             }
             .padding(.horizontal, 80)
 
-            ScrollView(.horizontal, showsIndicators: false) {
+            TVQuerReihe {
                 LazyHStack(spacing: 50) {
                     ForEach(session.server) { eintrag in
                         Button {
@@ -237,16 +237,24 @@ struct TVServerListeView: View {
                         VStack(spacing: 18) {
                             Image(systemName: "plus")
                                 .font(.system(size: 54, weight: .medium))
-                            Text("Server hinzufügen").font(.title3)
+                            // Eine Stufe kleiner: In der grossen Schrift
+                            // stiess der Text an beide Ränder der Karte.
+                            Text("Server hinzufügen").font(.headline)
+                                .multilineTextAlignment(.center)
                         }
                         .foregroundStyle(Theme.label2)
-                        .frame(width: 400, height: 260)
+                        .padding(.horizontal, 24)
+                        .frame(width: 420, height: 300)
                     }
                     .buttonStyle(.card)
                 }
                 .padding(.horizontal, 80)
                 .padding(.vertical, 40)
             }
+            // So hoch wie die Karten: Die Reihe nahm sonst die ganze
+            // restliche Höhe und stellte die Karten in deren Mitte — mit
+            // einem Loch von 230 Punkten unter dem Kopf.
+            .frame(height: 380)
 
             if let error = session.lastError {
                 Text(error).foregroundStyle(Theme.bad).padding(.horizontal, 80)
@@ -320,6 +328,8 @@ struct TVServerListeView: View {
                 .foregroundStyle(angemeldet ? Theme.good : Theme.label3)
         }
         .padding(28)
-        .frame(width: 400, height: 260, alignment: .leading)
+        // Hoch genug für zwei Adressen und den Stand: Bei 260 stiessen
+        // Symbol und unterste Zeile an die Ränder der Karte.
+        .frame(width: 420, height: 300, alignment: .leading)
     }
 }

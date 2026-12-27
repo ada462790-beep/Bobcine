@@ -12,6 +12,50 @@ import UIKit
 import AppKit
 #endif
 
+extension View {
+    /// Überschrift eines Abschnitts in einer Liste. Das Apple TV zeichnet sie
+    /// von sich aus dunkelgrau auf Schwarz (unter 3:1) — dort heller. Auf
+    /// iPhone, iPad und Mac ändert das nichts.
+    @ViewBuilder func abschnittKopf() -> some View {
+        #if os(tvOS)
+        // Mit etwas Luft: Die Zeile im Fokus ist grösser als ihr Platz und
+        // stiess an die Unterlängen des Titels darüber.
+        textCase(nil).foregroundStyle(Theme.label2).padding(.bottom, 10)
+        #else
+        self
+        #endif
+    }
+
+    /// Erklärung unter einem Abschnitt. Das Apple TV zeichnet sie weiss und
+    /// so gross wie die Zeilen darüber — dort leiser und kleiner.
+    @ViewBuilder func abschnittFuss() -> some View {
+        #if os(tvOS)
+        font(.caption).foregroundStyle(Theme.label2)
+        #else
+        self
+        #endif
+    }
+}
+
+extension View {
+    /// Der Titel einer Seite mit Zeilen. Am Apple TV steht er selbst über
+    /// der Liste: Den der Navigationsleiste zeichnet tvOS dunkelgrau auf
+    /// Schwarz, kaum zu lesen. Überall sonst der übliche Titel.
+    @ViewBuilder func seitenTitel(_ titel: String) -> some View {
+        #if os(tvOS)
+        VStack(alignment: .leading, spacing: 24) {
+            Text(verbatim: titel).font(.system(size: 54, weight: .bold)).lineLimit(1)
+                // So weit eingerückt wie die Schrift der Zeilen darunter.
+                .padding(.leading, 20)
+            self
+        }
+        .padding(.top, 40)
+        #else
+        navigationTitle(titel)
+        #endif
+    }
+}
+
 /// Das Aussehen. Dieselben Werte wie in der Web-App, damit sich Bobcine auf
 /// jedem Gerät gleich anfühlt.
 ///

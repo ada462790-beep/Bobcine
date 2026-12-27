@@ -423,8 +423,6 @@ enum TVAngaben {
         if item.kind == "episode" {
             if let kurz = item.folgenKurz { titel = kurz + " · " + item.title }
             unter = item.seriesTitle
-        } else if let jahr = item.year {
-            unter = String(jahr)
         }
         if let teil { unter = [unter, teil].compactMap { $0 }.joined(separator: " · ") }
         var liste = [eintrag(.commonIdentifierTitle, titel as NSString)]
@@ -434,7 +432,13 @@ enum TVAngaben {
         if let inhalt = item.overview, !inhalt.isEmpty {
             liste.append(eintrag(.commonIdentifierDescription, inhalt as NSString))
         }
-        if let genre = item.genres?.first {
+        // Das Jahr eines Films steht beim Genre, nicht als Unterzeile: Das
+        // Info-Feld nimmt die Unterzeile als Überschrift — dort stand gross
+        // „2014" statt des Titels. (Als Datum las tvOS aus „2014" das
+        // laufende Jahr.)
+        let jahr = item.kind == "episode" ? nil : item.year.map { String($0) }
+        let genre = [item.genres?.first, jahr].compactMap { $0 }.joined(separator: " • ")
+        if !genre.isEmpty {
             liste.append(eintrag(.quickTimeMetadataGenre, genre as NSString))
         }
         // Die Altersfreigabe („FSK 12") steht in der Info neben dem Genre.

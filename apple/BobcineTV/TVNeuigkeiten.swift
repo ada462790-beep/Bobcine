@@ -103,7 +103,7 @@ struct TVNeuigkeitenView: View {
             .buttonStyle(.card)
             if auf == n.id {
                 VStack(alignment: .leading, spacing: 14) {
-                    ScrollView(.horizontal, showsIndicators: false) {
+                    TVQuerReihe {
                         LazyHStack(alignment: .top, spacing: 40) {
                             ForEach(n.titelListe ?? []) { t in
                                 TVCard(item: t, menu: { EmptyView() })
@@ -143,13 +143,17 @@ struct TVNeuigkeitenView: View {
 /// Angenommen und abgelehnt wird im Browser oder auf dem Mac.
 struct TVWuenscheView: View {
     @Environment(Session.self) private var session
-    @State private var wuensche: [Wish] = []
+    /// Nach Titeln gebündelt, die eigenen zuerst — wie im Browser und am
+    /// iPhone (BobcineKit/Wunschgruppen.swift). Als lose Zeilen, je Folge
+    /// eine, fand in gut dreihundert Wünschen niemand etwas.
+    @State private var meine: [WunschGruppe] = []
+    @State private var andere: [WunschGruppe] = []
     @State private var titel = ""
     @State private var geladen = false
     @State private var meldung: String?
     @State private var fehler: String?
     /// Löschen oder austreten: erst nach einer Rückfrage.
-    @State private var weg: Wish?
+    @State private var weg: WunschGruppe?
     /// Vorschläge von TMDb zur Eingabe. nil: gibt es auf diesem Server nicht.
     @State private var vorschlaege: [WunschVorschlag]? = []
     /// Nach „Fertig" auf der Tastatur: Fokus auf den ersten Vorschlag.
@@ -206,24 +210,19 @@ struct TVWuenscheView: View {
                     }
                 }
 
-                if geladen && wuensche.isEmpty {
+                if geladen && meine.isEmpty && andere.isEmpty {
                     Text("Noch keine Wünsche.").font(.title3).foregroundStyle(Theme.label2)
                 } else {
-                    VStack(alignment: .leading, spacing: 16) {
-                        ForEach(wuensche) { w in
-                            // Mit OK: den eigenen offenen Wunsch löschen oder
-                            // einen angeschlossenen verlassen. Sonst ein Knopf
-                            // ohne Wirkung, damit sich die Liste mit der
-                            // Fernbedienung durchblättern lässt.
-                            Button {
-                                if w.wegArt != nil { weg = w }
-                            } label: { zeile(w) }
-                                .buttonStyle(.card)
-                        }
+                    if !meine.isEmpty {
+                        gruppenTeil(String(localized: "Meine Wünsche", bundle: .bobcine, locale: .bobcine), meine, mitNamen: false)
                     }
-                    .frame(maxWidth: 1300, alignment: .leading)
+                    if !andere.isEmpty {
+                        gruppenTeil(String(localized: "Von allen", bundle: .bobcine, locale: .bobcine), andere, mitNamen: true)
+                    }
                 }
             }
+            // Über die ganze Breite, damit alles am linken Seitenrand steht.
+            .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 60)
             .padding(.bottom, 60)
         }
@@ -243,49 +242,113 @@ struct TVWuenscheView: View {
         }
         .confirmationDialog(wegTitel, isPresented: Binding(
             get: { weg != nil },
-            set: { if !$0 { weg = nil } }), titleVisibility: .visible, presenting: weg) { w in
-            if w.wegArt == .austreten {
-                Button("Nicht mehr wünschen") { Task { await loeschen(w) } }
+            set: { if !$0 { weg = nil } }), titleVisibility: .visible, presenting: weg) { g in
+            if nurAustreten(g) {
+                Button("Nicht mehr wünschen") { Task { await loeschen(g) } }
             } else {
-                Button("Löschen", role: .destructive) { Task { await loeschen(w) } }
+                Button("Löschen", role: .destructive) { Task { await loeschen(g) } }
             }
             Button("Abbrechen", role: .cancel) {}
-        } message: { w in
-            if w.wegArt == .austreten {
-                Text("Du bist dann bei „\(w.name)“ nicht mehr dabei. Der Wunsch der anderen bleibt.")
+        } message: { g in
+            if g.weg.count > 1 {
+                // „Hafenwache · S1: 1–24" — was alles verschwindet.
+                Text(verbatim: [g.titel, Wunschgruppen.umfang(g.weg)].filter { !$0.isEmpty }.joined(separator: " · "))
+            } else if nurAustreten(g) {
+                Text("Du bist dann bei „\(g.weg.first?.name ?? g.titel)“ nicht mehr dabei. Der Wunsch der anderen bleibt.")
             } else {
-                Text("„\(w.name)“ verschwindet aus der Liste.")
+                Text("„\(g.weg.first?.name ?? g.titel)“ verschwindet aus der Liste.")
             }
         }
     }
 
+    /// Nur ein angeschlossener Wunsch: verlassen statt löschen.
+    private func nurAustreten(_ g: WunschGruppe) -> Bool {
+        g.weg.count == 1 && g.weg.first?.wegArt == .austreten
+    }
+
     private var wegTitel: String {
-        weg?.wegArt == .austreten
+        guard let g = weg else { return "" }
+        let liste = g.weg
+        if liste.count > 1 {
+            return String(localized: "\(liste.count) Wünsche entfernen?", bundle: .bobcine, locale: .bobcine)
+        }
+        return nurAustreten(g)
             ? String(localized: "Nicht mehr wünschen?", bundle: .bobcine, locale: .bobcine)
             : String(localized: "Wunsch löschen?", bundle: .bobcine, locale: .bobcine)
     }
 
-    private func zeile(_ w: Wish) -> some View {
+    /// Ein Teil der Liste: Überschrift mit Anzahl, darunter je Titel eine Zeile.
+    private func gruppenTeil(_ titel: String, _ gruppen: [WunschGruppe], mitNamen: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 16) {
+            HStack(alignment: .firstTextBaseline, spacing: 16) {
+                Text(verbatim: titel).font(.title2.weight(.semibold))
+                Text(verbatim: String(gruppen.count)).font(.title3).foregroundStyle(Theme.label2)
+            }
+            ForEach(gruppen) { g in
+                // Mit OK: Ist der Titel inzwischen da, zu ihm. Sonst die
+                // eigenen offenen Wünsche dazu löschen oder einen
+                // angeschlossenen verlassen. Ohne beides ein Knopf ohne
+                // Wirkung, damit sich die Liste mit der Fernbedienung
+                // durchblättern lässt.
+                Group {
+                    if let itemId = g.itemId, !itemId.isEmpty {
+                        NavigationLink { TVDetailView(itemId: itemId) } label: { zeile(g, mitNamen: mitNamen) }
+                    } else {
+                        Button {
+                            if !g.weg.isEmpty { weg = g }
+                        } label: { zeile(g, mitNamen: mitNamen) }
+                    }
+                }
+                .buttonStyle(.card)
+            }
+        }
+        .frame(maxWidth: 1300, alignment: .leading)
+    }
+
+    /// Ein gewünschter Titel: Poster, Name, „S1: 4–24 · 21 Folgen" und von
+    /// wem, rechts was OK tut und der Stand.
+    private func zeile(_ g: WunschGruppe, mitNamen: Bool) -> some View {
         HStack(spacing: 24) {
+            TVWunschPoster(pfad: g.poster)
             VStack(alignment: .leading, spacing: 4) {
-                Text(w.name + (w.year.map { " (\($0))" } ?? "")).font(.body)
-                Text("von \(w.by)" + (w.mine ? " (du)" : "")).font(.callout).foregroundStyle(Theme.label2)
+                Text(verbatim: g.titel).font(.body).lineLimit(1)
+                let unten = [g.zeile, mitNamen ? von(g) : ""].filter { !$0.isEmpty }.joined(separator: " · ")
+                if !unten.isEmpty {
+                    Text(verbatim: unten).font(.callout).foregroundStyle(Theme.label2).lineLimit(1)
+                }
             }
             Spacer(minLength: 12)
-            if let art = w.wegArt {
-                Text(art == .austreten ? String(localized: "Nicht mehr wünschen", bundle: .bobcine, locale: .bobcine)
-                                       : String(localized: "Löschen", bundle: .bobcine, locale: .bobcine))
-                    .font(.callout).foregroundStyle(Theme.label2)
+            if let tut = tut(g) {
+                Text(verbatim: tut).font(.callout).foregroundStyle(Theme.label2).lineLimit(1)
             }
-            Text(w.stateLabel)
+            Text(verbatim: g.zustandText)
                 .font(.callout.weight(.semibold))
-                .foregroundStyle(farbe(w.state))
+                .foregroundStyle(farbe(g.zustand))
+                .lineLimit(1)
                 .padding(.horizontal, 16).padding(.vertical, 6)
-                .background(Capsule().fill(farbe(w.state).opacity(0.16)))
+                .background(Capsule().fill(farbe(g.zustand).opacity(0.16)))
         }
         .padding(.horizontal, 24)
         .padding(.vertical, 14)
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// Was OK auf der Zeile tut — nil, wenn nichts.
+    private func tut(_ g: WunschGruppe) -> String? {
+        if let itemId = g.itemId, !itemId.isEmpty { return String(localized: "Ansehen", bundle: .bobcine, locale: .bobcine) }
+        if g.weg.isEmpty { return nil }
+        return nurAustreten(g) ? String(localized: "Nicht mehr wünschen", bundle: .bobcine, locale: .bobcine)
+                               : String(localized: "Löschen", bundle: .bobcine, locale: .bobcine)
+    }
+
+    /// „von Mia, Tom" — jeder Name einmal.
+    private func von(_ g: WunschGruppe) -> String {
+        var namen: [String] = []
+        for name in g.wuensche.flatMap({ [$0.by] + ($0.auch ?? []) }) where !name.isEmpty && !namen.contains(name) {
+            namen.append(name)
+        }
+        guard !namen.isEmpty else { return "" }
+        return String(localized: "von \(namen.joined(separator: ", "))", bundle: .bobcine, locale: .bobcine)
     }
 
     private func farbe(_ state: String) -> Color {
@@ -299,20 +362,23 @@ struct TVWuenscheView: View {
 
     private func load() async {
         do {
-            wuensche = try await session.client.wishes()
+            let teile = Wunschgruppen.teilen(try await session.client.wishes())
+            meine = teile.meine
+            andere = teile.andere
         } catch {
             fehler = Session.text(error)
         }
         geladen = true
     }
 
-    /// `DELETE /wishes/{id}` — bei 409 `nicht_offen` sagt der Satz des
+    /// `DELETE /wishes/{id}`, für jeden Wunsch der Gruppe, der sich löschen
+    /// oder verlassen lässt — bei 409 `nicht_offen` sagt der Satz des
     /// Servers, warum es nicht geht.
-    private func loeschen(_ w: Wish) async {
+    private func loeschen(_ g: WunschGruppe) async {
         fehler = nil
         meldung = nil
         do {
-            try await session.client.wunschLoeschen(w.id)
+            for w in g.weg { try await session.client.wunschLoeschen(w.id) }
         } catch {
             fehler = Session.text(error)
         }
@@ -347,5 +413,24 @@ struct TVWuenscheView: View {
             fehler = Session.text(error)
         }
         await load()
+    }
+}
+
+/// Das kleine Poster eines gewünschten Titels. Ohne Bild ein Film-Symbol
+/// statt einer leeren Fläche.
+struct TVWunschPoster: View {
+    @Environment(Session.self) private var session
+    let pfad: String?
+    var breite: CGFloat = 64
+    @State private var url: URL?
+
+    var body: some View {
+        RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Theme.fill)
+            .overlay { Image(systemName: "film").font(.callout).foregroundStyle(Theme.label3) }
+            .overlay { if let url { MedienBild(url: url) } }
+            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+            .frame(width: breite, height: breite * 1.5)
+            .accessibilityHidden(true)
+            .task(id: pfad) { url = await session.client.wunschPosterURL(pfad: pfad) }
     }
 }
