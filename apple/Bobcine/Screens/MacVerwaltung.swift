@@ -26,19 +26,29 @@ import AppKit
 
 // MARK: - Wünsche
 
+/// Je Titel eine Zeile, wie im Browser (app.js: viewAdminWishes) und am
+/// iPhone (HandyWuenscheView). Die Knöpfe daran gelten für alle Wünsche zu
+/// diesem Titel; aufgeklappt stehen die einzelnen mit ihren eigenen.
 struct AdminWuenscheView: View {
     @Environment(Session.self) private var session
-    @State private var wuensche: [Wish] = []
+    @State private var gruppen: [WunschGruppe] = []
     @State private var loading = true
     @State private var error: String?
-    /// Entfernen nur nach einer Rückfrage — wie im Browser.
-    @State private var weg: Wish?
+    /// Fehler beim Ändern — als Meldung, die Liste bleibt stehen.
+    @State private var problem: String?
+    @State private var offen: Set<String> = []
+    /// Welcher Titel gerade geändert wird.
+    @State private var arbeitet: String?
+    /// Löschen nur nach einer Rückfrage — wie im Browser. Getrennt davon, ob
+    /// gerade gefragt wird: Beim Schliessen muss noch feststehen, worum es ging.
+    @State private var weg: [Wish] = []
+    @State private var fragt = false
 
     var body: some View {
         List {
-            gruppe(String(localized: "Offen", bundle: .bobcine, locale: .bobcine), ["open"])
-            gruppe(String(localized: "In Arbeit", bundle: .bobcine, locale: .bobcine), ["working"])
-            gruppe(String(localized: "Erledigt", bundle: .bobcine, locale: .bobcine), ["done", "declined"])
+            teil(String(localized: "Offen", bundle: .bobcine, locale: .bobcine), ["open"])
+            teil(String(localized: "In Arbeit", bundle: .bobcine, locale: .bobcine), ["working"])
+            teil(String(localized: "Erledigt", bundle: .bobcine, locale: .bobcine), ["done", "declined"])
             Section {
                 EmptyView()
             } footer: {
@@ -46,8 +56,10 @@ struct AdminWuenscheView: View {
                     .font(.caption)
             }
         }
+        // Neu, sobald die Daten da sind — siehe AufraeumenView.
+        .id(loading)
         .overlay {
-            if !loading && error == nil && wuensche.isEmpty {
+            if !loading && error == nil && gruppen.isEmpty {
                 ContentUnavailableView("Noch hat sich niemand etwas gewünscht", systemImage: "plus.circle")
             } else {
                 Loading(loading: loading, error: error, retry: load)
@@ -55,40 +67,81 @@ struct AdminWuenscheView: View {
         }
         .seitenGrund()
         .navigationTitle(String(localized: "Wünsche", bundle: .bobcine, locale: .bobcine))
+        .problemAlert($problem)
         .task { await load() }
-        .confirmationDialog("Wunsch entfernen?", isPresented: Binding(
-            get: { weg != nil }, set: { if !$0 { weg = nil } }), titleVisibility: .visible, presenting: weg) { w in
-            Button("Entfernen", role: .destructive) { Task { await entfernen(w) } }
+        .confirmationDialog(frage, isPresented: $fragt, titleVisibility: .visible) {
+            Button("Löschen", role: .destructive) { Task { await loeschen(weg) } }
             Button("Abbrechen", role: .cancel) {}
-        } message: { w in
-            Text("„\(w.name)“ verschwindet für alle, die ihn sich gewünscht haben.")
+        } message: {
+            Text("„\(wegName)“ verschwindet für alle, die ihn sich gewünscht haben.")
         }
     }
 
-    private func entfernen(_ w: Wish) async {
-        do {
-            try await session.verwaltet { try await session.client.adminWunschLoeschen(w.id) }
-        } catch {
-            self.error = Session.text(error)
-        }
-        await load()
+    private var frage: String {
+        weg.count > 1 ? String(localized: "\(weg.count) Wünsche löschen?", bundle: .bobcine, locale: .bobcine)
+                      : String(localized: "Wunsch löschen?", bundle: .bobcine, locale: .bobcine)
+    }
+
+    /// „Hafenwache · S1: 1–24" — was alles verschwindet.
+    private var wegName: String {
+        guard let erster = weg.first else { return "" }
+        guard weg.count > 1 else { return erster.name }
+        return [Wunschgruppen.titel(erster), Wunschgruppen.umfang(weg)].filter { !$0.isEmpty }.joined(separator: " · ")
     }
 
     @ViewBuilder
-    private func gruppe(_ titel: String, _ zustaende: [String]) -> some View {
-        let teil = wuensche.filter { zustaende.contains($0.state) }
+    private func teil(_ titel: String, _ zustaende: [String]) -> some View {
+        let teil = gruppen.filter { zustaende.contains($0.zustand) }
         if !teil.isEmpty {
-            Section("\(titel) · \(teil.count)") {
-                ForEach(teil) { w in zeile(w) }
+            Section {
+                ForEach(teil) { g in gruppe(g) }
+            } header: {
+                Text(verbatim: titel + " · " + anzahl(teil))
             }
         }
     }
 
-    private func zeile(_ w: Wish) -> some View {
-        HStack(spacing: 12) {
-            ProfilAvatar(name: w.by, avatar: w.avatar, size: 30)
+    /// „104 Titel, 320 Wünsche"
+    private func anzahl(_ teil: [WunschGruppe]) -> String {
+        let titel = String(localized: "\(teil.count) Titel", bundle: .bobcine, locale: .bobcine)
+        let summe: Int = teil.reduce(0) { $0 + $1.wuensche.count }
+        guard summe > teil.count else { return titel }
+        return titel + ", " + String(localized: "\(summe) Wünsche", bundle: .bobcine, locale: .bobcine)
+    }
+
+    /// Von Hand statt mit `DisclosureGroup`: Die fasst am Mac ihre ganze
+    /// Zeile für Bildschirmleser zu einem Text zusammen — die Knöpfe darin
+    /// gab es dort nicht. Und hier klappt die ganze Zeile auf.
+    @ViewBuilder
+    private func gruppe(_ g: WunschGruppe) -> some View {
+        let auf = offen.contains(g.id)
+        HStack(spacing: 8) {
+            Button {
+                withAnimation { if auf { offen.remove(g.id) } else { offen.insert(g.id) } }
+            } label: {
+                HStack(spacing: 10) {
+                    Image(systemName: "chevron.right")
+                        .font(.caption.weight(.semibold)).foregroundStyle(Theme.label2)
+                        .rotationEffect(.degrees(auf ? 90 : 0))
+                        .frame(width: 10)
+                        .accessibilityHidden(true)
+                    WunschGruppenZeile(gruppe: g, von: g.von)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint("Einzelne Wünsche")
+            knoepfe(g.wuensche, in: g, name: g.titel)
+        }
+        if auf {
+            ForEach(g.wuensche) { w in einzeln(w, in: g) }
+        }
+    }
+
+    private func einzeln(_ w: Wish, in g: WunschGruppe) -> some View {
+        HStack(spacing: 8) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(w.name + (w.year.map { " (\($0))" } ?? ""))
+                Text(verbatim: w.kurzname)
                 Text(w.mine
                      ? "von \(w.by) (du) · \(w.createdAt.formatted(.dateTime.day().month().year().locale(.bobcine)))"
                      : "von \(w.by) · \(w.createdAt.formatted(.dateTime.day().month().year().locale(.bobcine)))")
@@ -97,52 +150,97 @@ struct AdminWuenscheView: View {
                     Text("Notiz: \(note)").font(.caption).foregroundStyle(Theme.label2)
                 }
             }
-            Spacer()
-            Text(w.stateLabel).font(.caption.weight(.medium)).foregroundStyle(farbe(w.state))
-            if w.state == "open" { knopf(w, "working", String(localized: "Annehmen", bundle: .bobcine, locale: .bobcine)) }
-            if w.state != "done" { knopf(w, "done", String(localized: "Erfüllt", bundle: .bobcine, locale: .bobcine)) }
-            if w.state != "declined" && w.state != "done" { knopf(w, "declined", String(localized: "Ablehnen", bundle: .bobcine, locale: .bobcine)) }
-            if w.state == "done" || w.state == "declined" { knopf(w, "open", String(localized: "Wieder offen", bundle: .bobcine, locale: .bobcine)) }
-            Button {
-                weg = w
-            } label: {
-                Image(systemName: "trash")
-            }
-            .buttonStyle(.borderless)
-            .foregroundStyle(Theme.bad)
-            .help("Wunsch entfernen")
+            Spacer(minLength: 8)
+            WunschStandPille(stand: w.state, text: w.stateLabel)
+            knoepfe([w], in: g, name: w.name)
         }
-        .padding(.vertical, 4)
+        .padding(.vertical, 2)
+        // Unter dem Titel: Pfeil (10 + 10) und Poster (44 + 14) daneben.
+        .padding(.leading, 78)
     }
 
-    private func knopf(_ w: Wish, _ zu: String, _ text: String) -> some View {
-        Button(text) {
-            Task {
-                do {
-                    try await session.verwaltet { try await session.client.adminSetWishState(w.id, state: zu) }
-                    await load()
-                } catch {
-                    self.error = Session.text(error)
-                }
+    /// Welche Knöpfe passen — dieselben wie im Browser (wuensche.js:
+    /// gruppenKnoepfe).
+    @ViewBuilder
+    private func knoepfe(_ liste: [Wish], in g: WunschGruppe, name: String) -> some View {
+        let neu = liste.contains { $0.state == "open" }
+        let unerledigt = neu || liste.contains { $0.state == "working" }
+        Group {
+            if neu { knopf(liste, g, "working", String(localized: "Annehmen", bundle: .bobcine, locale: .bobcine), name) }
+            if unerledigt {
+                knopf(liste, g, "done", String(localized: "Erfüllt", bundle: .bobcine, locale: .bobcine), name)
+                knopf(liste, g, "declined", String(localized: "Ablehnen", bundle: .bobcine, locale: .bobcine), name)
+            } else {
+                knopf(liste, g, "open", String(localized: "Wieder offen", bundle: .bobcine, locale: .bobcine), name)
             }
+            Button { weg = liste; fragt = true } label: { Image(systemName: "trash") }
+                .buttonStyle(.borderless)
+                .foregroundStyle(Theme.bad)
+                .help("Löschen")
+                .accessibilityLabel("\(name) löschen")
         }
-        .controlSize(.small)
+        .disabled(arbeitet != nil)
+        .opacity(arbeitet == g.id ? 0.4 : 1)
     }
 
-    private func farbe(_ state: String) -> Color {
-        switch state {
-        case "working": Theme.accent
-        case "done": Theme.good
-        case "declined": Theme.bad
-        default: Theme.label2
+    private func knopf(_ liste: [Wish], _ g: WunschGruppe, _ zu: String, _ text: String, _ name: String) -> some View {
+        Button(text) { Task { await aendern(liste, in: g, zu: zu) } }
+            .controlSize(.small)
+            .accessibilityLabel(Text(verbatim: name + ": " + text))
+    }
+
+    /// Für wen ein Knopf gilt (wuensche.js: wuenscheFuerStand): „Annehmen" nur
+    /// für offene, „Erfüllt" und „Ablehnen" für alles Unerledigte, „Wieder
+    /// offen" für das Erledigte.
+    private static func betroffen(_ liste: [Wish], _ zu: String) -> [Wish] {
+        let von: [String]
+        switch zu {
+        case "working": von = ["open"]
+        case "open": von = ["done", "declined"]
+        default: von = ["open", "working"]
         }
+        return liste.filter { von.contains($0.state) }
+    }
+
+    /// Ein Wunsch nach dem anderen. Beim ersten Fehler aufhören und den
+    /// wahren Stand zeigen.
+    private func aendern(_ liste: [Wish], in g: WunschGruppe, zu: String) async {
+        arbeitet = g.id
+        defer { arbeitet = nil }
+        do {
+            for w in Self.betroffen(liste, zu) {
+                try await session.verwaltet { try await session.client.adminSetWishState(w.id, state: zu) }
+            }
+        } catch {
+            if !APIClient.istAbbruch(error) { problem = Session.text(error) }
+        }
+        await load()
+    }
+
+    private func loeschen(_ liste: [Wish]) async {
+        guard let erster = liste.first else { return }
+        arbeitet = Wunschgruppen.schluessel(erster)
+        defer { arbeitet = nil }
+        do {
+            for w in liste {
+                try await session.verwaltet { try await session.client.adminWunschLoeschen(w.id) }
+            }
+        } catch {
+            if !APIClient.istAbbruch(error) { problem = Session.text(error) }
+        }
+        await load()
     }
 
     private func load() async {
-        error = nil
-        // Wer verwalten darf, bekommt hier alle Wünsche des Haushalts.
-        do { wuensche = try await session.client.wishes() }
-        catch { self.error = Session.text(error) }
+        do {
+            gruppen = Wunschgruppen.gruppieren(
+                try await session.verwaltet { try await session.client.adminWuensche() })
+            error = nil
+        } catch {
+            if APIClient.istAbbruch(error) { return }
+            // Steht die Liste schon da, bleibt sie; der Fehler kommt als Meldung.
+            if gruppen.isEmpty { self.error = Session.text(error) } else { problem = Session.text(error) }
+        }
         loading = false
     }
 }

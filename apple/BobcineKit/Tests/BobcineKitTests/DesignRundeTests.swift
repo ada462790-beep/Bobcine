@@ -71,6 +71,8 @@ final class DesignRundeTests: XCTestCase {
         XCTAssertEqual(andere.map(\.umfang), ["S1: 3"])
         XCTAssertEqual(meine[0].zustandText, "1 offen · 1 erfüllt")
         XCTAssertEqual(meine[0].zustand, "open")
+        XCTAssertEqual(meine[0].zustandKurz, "1 offen")
+        XCTAssertEqual(andere[0].zustandKurz, "offen")
         XCTAssertEqual(Wunschgruppen.eigeneOffen([mein, dabei, fremd]), 1)
         XCTAssertEqual(andere[0].weg, [])
     }
