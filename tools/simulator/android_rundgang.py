@@ -1930,6 +1930,8 @@ def rundgang_tv_mehr():
         if waehle(r"^Filmabend$"):
             time.sleep(2.5)
             foto("liste-offen", f"Fokus: {fokus_name()}")
+            da = fokussiere(r"^Inception$")
+            foto("liste-karte-fokus", f"Fokus: {fokus_name()}", bool(da))
             if waehle(r"^Inception$"):
                 time.sleep(3)
                 foto("liste-film", f"Fokus: {fokus_name()}", finde(r"^(Aus der Liste nehmen|Remove from Playlist|Remove from List)$") is not None)

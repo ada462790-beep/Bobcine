@@ -46,7 +46,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -1878,12 +1880,23 @@ private fun TvListe(
         runCatching { abspielenFokus.requestFocus() }
     }
 
+    val rollen = rememberScrollState()
+    // 5 % der Höhe: So viel schneiden alte Fernseher unten ab.
+    val randUnten = 27.dp
+    val randPx = with(androidx.compose.ui.platform.LocalDensity.current) { randUnten.toPx() }
+    val regel = remember(randPx) { ImSeitenrand(randPx) }
     Box(Modifier.fillMaxSize()) {
         TvHintergrund(client, fokus ?: l.items.firstOrNull())
-        Column(Modifier.fillMaxSize().padding(start = 56.dp, top = 48.dp, end = 56.dp)) {
-            Text(l.name, fontSize = 46.sp, fontWeight = FontWeight.Bold,
+        // Kopf und Karten passen zusammen auf den Bildschirm (540 dp hoch),
+        // mit Abstand zum unteren Rand. Braucht der Kopf mehr — ein langer
+        // Name, ein Hinweis —, rückt die Seite nach, sobald eine Karte den
+        // Fokus hat, und auf den Knöpfen wieder ganz nach oben.
+        CompositionLocalProvider(androidx.compose.foundation.gestures.LocalBringIntoViewSpec provides regel) {
+        Column(Modifier.fillMaxSize().verticalScroll(rollen)
+                   .padding(start = Tv.RAND, top = 48.dp, end = Tv.RAND, bottom = randUnten)) {
+            Text(l.name, fontSize = 36.sp, fontWeight = FontWeight.Bold,
                  maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(4.dp))
             Text(
                 buildList {
                     add(l.anzahlText)
@@ -1893,11 +1906,14 @@ private fun TvListe(
                     else add(tx(R.string.nur_fuer_dich))
                 }.joinToString(" · "),
                 color = Tv.label2, fontSize = 18.sp)
-            Spacer(Modifier.height(28.dp))
-            TvQuerReihe(abstand = 18.dp, vertikal = 6.dp, randRechts = Tv.RAND, ausrichtung = Alignment.CenterVertically) {
+            Spacer(Modifier.height(14.dp))
+            // Kurze Wörter und schmale Pillen, damit alle fünf nebeneinander
+            // ins Bild passen; die Bedienungshilfen lesen den ganzen Satz.
+            TvQuerReihe(Modifier.onFocusChanged { if (it.hasFocus) scope.launch { rollen.animateScrollTo(0) } },
+                        abstand = 10.dp, vertikal = 6.dp, randRechts = Tv.RAND, ausrichtung = Alignment.CenterVertically) {
                 if (l.items.isNotEmpty()) {
                     item {
-                        TvButton(tx(R.string.abspielen), gross = true, spielen = true,
+                        TvButton(tx(R.string.abspielen), spielen = true,
                                  modifier = Modifier.focusRequester(abspielenFokus)) { abspielenAb(0) }
                     }
                 }
@@ -1905,25 +1921,29 @@ private fun TvListe(
                 // Liste angelegt hat — der Server lässt sonst nichts zu.
                 if (l.meine) {
                     item {
-                        TvButton(tx(R.string.umbenennen),
+                        TvButton(tx(R.string.umbenennen), knapp = true,
                                  modifier = if (l.items.isEmpty()) Modifier.focusRequester(abspielenFokus)
                                             else Modifier) { umbenennen = true }
                     }
                     item {
-                        TvButton(if (l.geteilt) tx(R.string.im_haushalt_zeigen_an) else tx(R.string.im_haushalt_zeigen_aus)) {
+                        val satz = if (l.geteilt) tx(R.string.im_haushalt_zeigen_an) else tx(R.string.im_haushalt_zeigen_aus)
+                        TvButton(if (l.geteilt) tx(R.string.im_haushalt_an) else tx(R.string.im_haushalt_aus), knapp = true,
+                                 modifier = Modifier.semantics { contentDescription = satz }) {
                             freigabe(geteilt = !l.geteilt)
                         }
                     }
                     item {
-                        TvButton(if (l.gemeinsam) tx(R.string.alle_duerfen_mitschreiben_an) else tx(R.string.alle_duerfen_mitschreiben_aus)) {
+                        val satz = if (l.gemeinsam) tx(R.string.alle_duerfen_mitschreiben_an) else tx(R.string.alle_duerfen_mitschreiben_aus)
+                        TvButton(if (l.gemeinsam) tx(R.string.mitschreiben_an) else tx(R.string.mitschreiben_aus), knapp = true,
+                                 modifier = Modifier.semantics { contentDescription = satz }) {
                             freigabe(gemeinsam = !l.gemeinsam)
                         }
                     }
-                    item { TvButton(tx(R.string.loeschen)) { loeschen = true } }
+                    item { TvButton(tx(R.string.loeschen), knapp = true) { loeschen = true } }
                 }
             }
             if (l.meine) {
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(4.dp))
                 Text(if (l.geteilt) tx(R.string.wer_sie_sieht_sieht_nur)
                      else tx(R.string.nur_du_siehst_diese_liste),
                      color = Tv.label3, fontSize = 15.sp)
@@ -1939,7 +1959,7 @@ private fun TvListe(
                 Spacer(Modifier.height(12.dp))
                 Text(it, color = Tv.label2, fontSize = 17.sp)
             }
-            Spacer(Modifier.height(24.dp))
+            Spacer(Modifier.height(4.dp))
             TvQuerReihe(vertikal = 16.dp, randRechts = Tv.RAND) {
                 items(l.items.size, key = { l.items[it].id }) { i ->
                     val titel = l.items[i]
@@ -1951,6 +1971,7 @@ private fun TvListe(
                         unterzeile = if (l.gemeinsam || !l.meine) titel.hinzugefuegtVon?.let { tx(R.string.von_x, it) } else null)
                 }
             }
+        }
         }
     }
 
@@ -2299,6 +2320,8 @@ internal fun TvButton(
     gefahr: Boolean = false,
     // Startet die Wiedergabe: das Dreieck davor, wie in allen Apps.
     spielen: Boolean = false,
+    // Weniger Luft links und rechts: für eine Reihe mit vielen Knöpfen.
+    knapp: Boolean = false,
     onClick: () -> Unit,
 ) {
     var fokussiert by remember { mutableStateOf(false) }
@@ -2317,8 +2340,8 @@ internal fun TvButton(
                 else -> Color(0x22FFFFFF)
             })
             // Mit dem Dreieck davor etwas knapper: Es bringt selbst Luft mit.
-            .padding(start = if (gross) (if (spielen) 26.dp else 40.dp) else (if (spielen) 20.dp else 28.dp),
-                     end = if (gross) (if (spielen) 32.dp else 40.dp) else (if (spielen) 26.dp else 28.dp),
+            .padding(start = if (gross) (if (spielen) 26.dp else 40.dp) else (if (spielen) 20.dp else if (knapp) 20.dp else 28.dp),
+                     end = if (gross) (if (spielen) 32.dp else 40.dp) else (if (spielen) 26.dp else if (knapp) 20.dp else 28.dp),
                      top = if (gross) 16.dp else 12.dp, bottom = if (gross) 16.dp else 12.dp),
         // Mit fester Breite (Ziffernfeld) steht die Schrift in der Mitte.
         contentAlignment = Alignment.Center,

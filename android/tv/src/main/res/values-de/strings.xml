@@ -42,7 +42,7 @@
     <string name="das_sind_nicht_64_zeichen">Das sind nicht 64 Zeichen aus 0–9 und a–f.</string>
     <string name="http_ausserhalb_heimnetz">Diese Adresse liegt nicht im Heimnetz, und über http ist die Verbindung unverschlüsselt — PIN, Passwort und Anmeldung ließen sich unterwegs mitlesen. Von außen besser über https verbinden.</string>
     <string name="das_war_die_letzte_folge">Das war die letzte Folge.</string>
-    <string name="dateien">Dateien</string>
+    <string name="technische_angaben">Technische Angaben</string>
     <string name="dein_name">Dein Name</string>
     <string name="dein_profil_wird_auf_allen">Dein Profil wird auf allen Geräten abgemeldet — auch auf diesem Fernseher.</string>
     <string name="dein_verlauf_und_deine_bewertungen">Dein Verlauf und deine Bewertungen gehören dir. Auch der Besitzer des Servers kann nicht sehen, wann oder wie lange du etwas schaust.</string>
@@ -109,6 +109,10 @@
     <string name="im_haushalt_geteilt">im Haushalt geteilt</string>
     <string name="im_haushalt_zeigen_an">Im Haushalt zeigen: an</string>
     <string name="im_haushalt_zeigen_aus">Im Haushalt zeigen: aus</string>
+    <string name="im_haushalt_an">Im Haushalt: an</string>
+    <string name="im_haushalt_aus">Im Haushalt: aus</string>
+    <string name="mitschreiben_an">Mitschreiben: an</string>
+    <string name="mitschreiben_aus">Mitschreiben: aus</string>
     <string name="in_dieser_staffel_liegt_noch">In dieser Staffel liegt noch keine Folge.</string>
     <string name="jetzt">Jetzt</string>
     <string name="kein_titel_passt_genau_aber">Kein Titel passt genau — aber die Personen und Genres oben.</string>

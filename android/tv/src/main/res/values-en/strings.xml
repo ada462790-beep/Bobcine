@@ -42,7 +42,7 @@
     <string name="das_sind_nicht_64_zeichen">That’s not 64 characters from 0–9 and a–f.</string>
     <string name="http_ausserhalb_heimnetz">This address isn’t on your home network, and http is unencrypted — your PIN, password and sign-in could be read on the way. From outside, connect over https instead.</string>
     <string name="das_war_die_letzte_folge">That was the last episode.</string>
-    <string name="dateien">Files</string>
+    <string name="technische_angaben">Technical Details</string>
     <string name="dein_name">Your Name</string>
     <string name="dein_profil_wird_auf_allen">Your profile will be signed out on all devices — including this TV.</string>
     <string name="dein_verlauf_und_deine_bewertungen">Your history and ratings belong to you. Not even the server’s owner can see when or how long you watch something.</string>
@@ -109,6 +109,10 @@
     <string name="im_haushalt_geteilt">shared with household</string>
     <string name="im_haushalt_zeigen_an">Show to household: on</string>
     <string name="im_haushalt_zeigen_aus">Show to household: off</string>
+    <string name="im_haushalt_an">Household: on</string>
+    <string name="im_haushalt_aus">Household: off</string>
+    <string name="mitschreiben_an">Editing: on</string>
+    <string name="mitschreiben_aus">Editing: off</string>
     <string name="in_dieser_staffel_liegt_noch">This season has no episodes yet.</string>
     <string name="jetzt">Play Now</string>
     <string name="kein_titel_passt_genau_aber">No title matches exactly — but the people and genres above do.</string>

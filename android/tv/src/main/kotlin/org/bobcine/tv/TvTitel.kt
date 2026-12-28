@@ -61,7 +61,7 @@ import org.bobcine.core.*
  * Browser: die Technik-Zeile, „Von vorn", Merken, Favorit, Gesehen, Zur
  * Liste, Bewerten; bei einer Serie die Staffeln mit ihren Folgen; die Besetzung
  * (ein Druck führt zu allem mit der Person), die Filmreihe, ähnliche
- * Titel, die geteilten Bewertungen im Haushalt und die Dateien.
+ * Titel, die geteilten Bewertungen im Haushalt und die technischen Angaben.
  *
  * Wer aus einer Liste kommt, kann den Titel dort herausnehmen oder nach
  * vorn und hinten schieben.
@@ -686,11 +686,11 @@ internal fun TvTitel(
                 }
             }
 
-            // Die Dateien: Name, Auflösung, Codec, HDR, Grösse — wie im Browser.
+            // Technische Angaben: Name, Auflösung, Codec, HDR, Grösse — wie im Browser.
             if (d != null && d.files.isNotEmpty()) {
                 item(key = "bobcine:dateien") {
                     Column(Modifier.padding(bottom = 30.dp)) {
-                        Text(tx(R.string.dateien), fontSize = 24.sp, fontWeight = FontWeight.SemiBold)
+                        Text(tx(R.string.technische_angaben), fontSize = 24.sp, fontWeight = FontWeight.SemiBold)
                         Spacer(Modifier.height(8.dp))
                         d.files.forEach { f -> TvEinstellung(f.fileName, wert = Titelseite.dateiZeile(f)) }
                     }
