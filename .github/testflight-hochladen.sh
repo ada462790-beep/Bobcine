@@ -26,16 +26,17 @@ ANMELDUNG=(
   -authenticationKeyIssuerID "$ASC_ISSUER_ID"
 )
 
-# Apple TV: Signiert Xcode das Archiv automatisch, dann für die
-# Entwicklung — und verlangt dafür ein angemeldetes Apple-TV-Gerät („Your
-# team has no devices"); „Apple Distribution" von Hand verträgt sich nicht
-# mit automatischer Signierung. Darum wird das Archiv unsigniert gebaut
-# (die TV-App hat keine Berechtigungen, die dabei verloren gingen), und
-# signiert wird erst beim Export, mit dem Verteilungszertifikat.
-SIGNIERUNG=()
-case "$ZIEL" in
-  *tvOS*) SIGNIERUNG=(CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO) ;;
-esac
+# Das Archiv wird unsigniert gebaut, signiert wird erst beim Export mit dem
+# Verteilungszertifikat. Sonst signierte Xcode das Archiv für die
+# Entwicklung, und das scheitert im Bau-Rechner auf zwei Arten:
+#   - Apple TV: verlangt ein angemeldetes Gerät („Your team has no devices").
+#   - iPhone: Xcode legt je Rechner ein Entwicklungszertifikat an; trifft es
+#     einen Rechnernamen wieder, will es das alte widerrufen. Zertifikate im
+#     Konto fasst dieser Ablauf nicht an.
+# Weder die iPhone- noch die TV-App hat Berechtigungen (Entitlements), die
+# dabei verloren gingen; nur die Mac-App hat welche, und sie geht nicht
+# diesen Weg. Kommen welche dazu, muss das hier neu überlegt werden.
+SIGNIERUNG=(CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO)
 
 # Die Fassung, die TestFlight und der App Store zeigen: die der neusten
 # Veröffentlichung (Tag vX.Y.Z) statt der festen 0.1.0 aus project.yml —
@@ -61,7 +62,7 @@ xcodebuild archive \
   CODE_SIGN_STYLE=Automatic \
   CURRENT_PROJECT_VERSION="$BUILDNUMMER" \
   ${FASSUNG_EINSTELLUNG[@]+"${FASSUNG_EINSTELLUNG[@]}"} \
-  ${SIGNIERUNG[@]+"${SIGNIERUNG[@]}"} \
+  "${SIGNIERUNG[@]}" \
   "${ANMELDUNG[@]}" \
   -quiet
 echo "::endgroup::"
