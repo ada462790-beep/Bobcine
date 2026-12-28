@@ -107,7 +107,10 @@ jobs:
 
       - name: App in App Store Connect vorhanden?
         run: |
-          python3 -m pip install --quiet --break-system-packages pyjwt==2.15.1 cryptography==51.0.1
+          # Eigene Umgebung: Auf den Intel-Rechnern liegt cryptography schon
+          # aus Homebrew da, und pip kann es dort nicht ersetzen.
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --quiet pyjwt==2.15.1 cryptography==51.0.1
           if [ -n "$BUNDLE_ID" ]; then
             ziele="$BUNDLE_ID"
           else
@@ -118,7 +121,7 @@ jobs:
           # Absichtlich ohne Anführungszeichen: eine oder zwei Kennungen,
           # oben geprüft (nur Buchstaben, Ziffern, Punkt, Bindestrich).
           # shellcheck disable=SC2086
-          python3 .github/testflight-app-pruefen.py $ziele
+          "$RUNNER_TEMP/venv/bin/python" .github/testflight-app-pruefen.py $ziele
 
       - name: XcodeGen
         run: brew install xcodegen
