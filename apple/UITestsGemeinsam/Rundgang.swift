@@ -53,7 +53,9 @@ class Rundgang: XCTestCase {
         if app.launchEnvironment["BOBCINE_TEST_SERVER"] == nil {
             app.launchEnvironment["BOBCINE_TEST_SERVER"] = "http://127.0.0.1:8097"
         }
-        if wieSonst { app.launchEnvironment = [:] }
+        // Nur die Steuerung des Players bleibt länger stehen: Mit den 3,5 s
+        // von sonst war „Schliessen" schon weg, wenn der Tipp ankam.
+        if wieSonst { app.launchEnvironment = ["BOBCINE_TEST_STEUERUNG": "1"] }
         // Das Gerät spricht Schweizer Hochdeutsch, wie bei den meisten, die
         // Bobcine nutzen — sonst stünden die Teile, die das System selbst
         // beschriftet (Suchfeld: „Cancel", „Clear text"), auf Englisch da.

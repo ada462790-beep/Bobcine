@@ -73,7 +73,7 @@ struct AdminWuenscheView: View {
             Button("Löschen", role: .destructive) { Task { await loeschen(weg) } }
             Button("Abbrechen", role: .cancel) {}
         } message: {
-            Text("„\(wegName)“ verschwindet für alle, die ihn sich gewünscht haben.")
+            Text(verbatim: wegSatz)
         }
     }
 
@@ -87,6 +87,15 @@ struct AdminWuenscheView: View {
         guard let erster = weg.first else { return "" }
         guard weg.count > 1 else { return erster.name }
         return [Wunschgruppen.titel(erster), Wunschgruppen.umfang(weg)].filter { !$0.isEmpty }.joined(separator: " · ")
+    }
+
+    /// Haben mehrere den Titel gewünscht, steht das dabei: Dann ist er für
+    /// alle weg — wie im Browser (wuensche.js: loeschen).
+    private var wegSatz: String {
+        let satz = String(localized: "„\(wegName)“ verschwindet aus der Liste.", bundle: .bobcine, locale: .bobcine)
+        let leute = Set(weg.flatMap { [$0.by] + ($0.auch ?? []) }.filter { !$0.isEmpty })
+        guard leute.count > 1 else { return satz }
+        return satz + " " + String(localized: "Das gilt für alle, die sich den Titel gewünscht haben (\(leute.count) Personen).", bundle: .bobcine, locale: .bobcine)
     }
 
     @ViewBuilder

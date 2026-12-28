@@ -27,6 +27,11 @@ import UIKit
 ///     BOBCINE_TEST_ERSTSTART=1                    — nicht anmelden, abgemeldet bei der Profilwahl
 ///     BOBCINE_TEST_AUSSEN=https://kino.example.ch — eine Adresse von aussen für die Serverliste
 ///
+/// Ohne Anmeldung, nur damit die Steuerung des Players länger stehen
+/// bleibt (PlayerSteuerung.swift):
+///
+///     BOBCINE_TEST_STEUERUNG=1
+///
 /// Ohne diese Umgebung (also immer, ausser im Test) tut es nichts. In
 /// einem Release-Bau gibt es den Code gar nicht.
 enum TestAnmeldung {

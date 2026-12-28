@@ -1915,6 +1915,7 @@
  "„{titel}“ löschen": "Delete “{titel}”",
  "„{titel}“ nicht mehr wünschen": "Withdraw request for “{titel}”",
  "„{titel}“ verschwindet aus der Liste.": "“{titel}” will be removed from the list.",
+ "Das gilt für alle, die sich den Titel gewünscht haben ({n} Personen).": "This applies to everyone who requested the title ({n} people).",
  "„{titel}“ verschwindet von diesem Computer ({gb}). Auf dem Server bleibt alles, wie es ist.": "“{titel}” will be removed from this computer ({gb}). Nothing changes on the server.",
  "•••••••• — hinterlegt": "•••••••• — configured",
  "… und endet hier": "… and ends here",

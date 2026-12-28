@@ -21655,30 +21655,30 @@
         }
       }
     },
-    "„%@“ verschwindet für alle, die ihn sich gewünscht haben." : {
+    "Das gilt für alle, die sich den Titel gewünscht haben (%lld Personen)." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "„%@“ verschwindet für alle, die ihn sich gewünscht haben."
+            "value" : "Das gilt für alle, die sich den Titel gewünscht haben (%lld Personen)."
           }
         },
         "de-AT" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "„%@“ verschwindet für alle, die ihn sich gewünscht haben."
+            "value" : "Das gilt für alle, die sich den Titel gewünscht haben (%lld Personen)."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "“%@” disappears for everyone who requested it."
+            "value" : "This applies to everyone who requested the title (%lld people)."
           }
         },
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "“%@” disappears for everyone who requested it."
+            "value" : "This applies to everyone who requested the title (%lld people)."
           }
         }
       }

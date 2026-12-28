@@ -112,9 +112,12 @@ function gruppenStand(g, lang = false) {
   return `<span class="wunsch-staende">${da.map(k => standMarke(k, `${g.staende[k]} ${n[k]}`)).join('')}</span>`;
 }
 
-/* Wer: „von Mia, Jonas" — jede Person einmal, samt den Angeschlossenen. */
+/* Alle, die sich etwas davon gewünscht haben — jede Person einmal, samt den Angeschlossenen. */
+const werAlles = wuensche => [...new Set(wuensche.flatMap(w => [w.by, ...(w.auch || [])]).filter(Boolean))];
+
+/* Wer: „von Mia, Jonas". */
 function vonWem(wuensche) {
-  const namen = [...new Set(wuensche.flatMap(w => [w.by, ...(w.auch || [])]).filter(Boolean))];
+  const namen = werAlles(wuensche);
   if (!namen.length) return '';
   return tr('von {name}', { name: namen.length > 3 ? `${namen.slice(0, 2).join(', ')} +${namen.length - 2}` : namen.join(', ') });
 }
@@ -274,11 +277,14 @@ export function wunschFenster({ gruppe, neuLaden, verwaltung, rueckfrage, toast,
     const eins = liste.length === 1 ? liste[0] : null;
     const name = eins ? einzelLang(g.titel, eins) : g.titel;
     const nurDabei = liste.every(w => wegArt(w, verwaltung) === 'dabei');
+    // Löscht die Verwaltung, was mehrere wünschten, ist es für alle weg.
+    const leute = verwaltung ? werAlles(liste.filter(w => wegArt(w, verwaltung) === 'verwaltung')).length : 0;
     const ok = await rueckfrage(nurDabei
       ? { titel: tr('Nicht mehr wünschen?'), ja: tr('Nicht mehr wünschen'),
           text: tr('Du bist dann bei „{titel}“ nicht mehr dabei. Der Wunsch der anderen bleibt.', { titel: name }) }
       : { titel: eins ? tr('Wunsch löschen?') : tr('{n} Wünsche löschen?', { n: liste.length }), ja: tr('Löschen'), gefaehrlich: true,
-          text: tr('„{titel}“ verschwindet aus der Liste.', { titel: name }) });
+          text: tr('„{titel}“ verschwindet aus der Liste.', { titel: name })
+            + (leute > 1 ? ' ' + tr('Das gilt für alle, die sich den Titel gewünscht haben ({n} Personen).', { n: leute }) : '') });
     if (!ok) return;
     await arbeiten(async stand => {
       for (const [i, w] of liste.entries()) {
