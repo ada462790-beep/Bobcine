@@ -45,6 +45,12 @@ func medienOeffnen(pfad string) (*os.File, error) {
 			return nil, os.ErrPermission
 		}
 	}
+	// Eine Leitung (FIFO) statt einer Datei hielte das Öffnen für immer auf.
+	if info, err := os.Stat(pfad); err != nil {
+		return nil, err
+	} else if !info.Mode().IsRegular() {
+		return nil, os.ErrInvalid
+	}
 	// Ohne Zugriffszeit-Spur (leise): Sie verriete, was wann geschaut wurde.
 	return leise.Oeffnen(pfad)
 }

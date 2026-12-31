@@ -8,6 +8,7 @@ package scan
 
 import (
 	"io/fs"
+	"os"
 	"path/filepath"
 	"strings"
 	"sync/atomic"
@@ -43,6 +44,21 @@ func VerweisInDatenordner(pfad string, d fs.DirEntry) bool {
 		return false
 	}
 	return InDatenordner(pfad)
+}
+
+// keineDatei: eine Leitung (FIFO), ein Gerät oder ein Verweis darauf. Wer so
+// etwas öffnet, wartet auf jemanden, der hineinschreibt — jeder Durchlauf
+// stand dort eine halbe Minute, und ein Abspielen für immer.
+func keineDatei(pfad string, d fs.DirEntry) bool {
+	art := d.Type()
+	if art&fs.ModeSymlink != 0 {
+		info, err := os.Stat(pfad)
+		if err != nil {
+			return false
+		}
+		art = info.Mode()
+	}
+	return art&(fs.ModeNamedPipe|fs.ModeSocket|fs.ModeDevice) != 0
 }
 
 // InDatenordner prüft, ob pfad nach dem Auflösen aller Verweise im

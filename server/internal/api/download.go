@@ -157,7 +157,7 @@ func (s *Server) downloadInfo(w http.ResponseWriter, r *http.Request) {
 		dev, grenze := dlGeraet(r), s.dlv().dlGrenze()
 		files, _ := s.st.FilesFor(r.Context(), it.ID)
 		for _, f := range files {
-			if f.Missing {
+			if f.Missing || f.Defekt != "" {
 				continue
 			}
 			var spuren []store.Track
@@ -214,6 +214,11 @@ func (s *Server) download(w http.ResponseWriter, r *http.Request) {
 	}
 	if f.Missing {
 		fail(w, http.StatusGone, "die datei ist nicht mehr da")
+		return
+	}
+	// Was sich nicht als Film lesen lässt, geht auch nicht hinaus: Hinter
+	// „Film (2001).mkv" kann ein Verweis auf irgendeine Datei stecken.
+	if defektAbweisen(w, f) {
 		return
 	}
 	if s.bzOhneDownload(r, acc) {

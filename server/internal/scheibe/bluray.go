@@ -107,7 +107,8 @@ func mplsLesen(b []byte) (*playlist, error) {
 // stnLesen: die Spuren einer STN-Tabelle — Hauptbild, Ton, Bild-Untertitel (PGS).
 func stnLesen(b []byte) []Spur {
 	laenge := u16(b, 0)
-	if laenge+2 > len(b) || len(b) < 16 {
+	// Unter 14 gäbe es nicht einmal die Anzahlen und die Reserve davor.
+	if laenge+2 > len(b) || laenge < 14 {
 		return nil
 	}
 	b = b[:laenge+2]
@@ -121,7 +122,7 @@ func stnLesen(b []byte) []Spur {
 		}
 		el := int(b[p])
 		e := p + 1
-		if e+el > len(b) {
+		if el == 0 || e+el > len(b) {
 			return false
 		}
 		pid := 0

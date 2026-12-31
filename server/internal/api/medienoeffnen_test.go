@@ -7,8 +7,10 @@
 package api
 
 import (
+	"net/http"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -42,4 +44,36 @@ func TestMedienOeffnenNieAusDemDatenordner(t *testing.T) {
 		t.Fatalf("normale Mediendatei: %v", err)
 	}
 	f.Close()
+}
+
+// Hinter „Film (2001).mkv" kann ein Verweis auf irgendeine Datei des NAS
+// stecken. Lässt sie sich nicht als Film lesen, geht sie nicht hinaus —
+// auch nicht als Download. Und eine seit dem Durchlauf gelöschte Datei heisst
+// „nicht mehr da", nicht „nicht lesbar".
+func TestDefekteUndGeloeschteDateien(t *testing.T) {
+	h := newHarness(t)
+	item, datei := h.film("Passwd", 1)
+	f, _ := h.st.File(t.Context(), datei)
+	f.Defekt = "kaputt"
+	if err := h.st.UpsertFile(t.Context(), f); err != nil {
+		t.Fatal(err)
+	}
+	if resp, raw := h.do("GET", "/api/v1/stream/"+datei+"/download", "", h.tok); resp.StatusCode != http.StatusUnprocessableEntity {
+		t.Errorf("defekte Datei heruntergeladen: %d %.80s", resp.StatusCode, raw)
+	}
+	if _, raw := h.do("GET", "/api/v1/items/"+item+"/download/info", "", h.tok); strings.Contains(string(raw), datei) {
+		t.Errorf("defekte Datei wird angeboten: %s", raw)
+	}
+	f.Defekt = ""
+	if err := h.st.UpsertFile(t.Context(), f); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(f.Path); err != nil {
+		t.Fatal(err)
+	}
+	for _, weg := range []string{"?codecs=h264&containers=mkv", "/download"} {
+		if resp, raw := h.do("GET", "/api/v1/stream/"+datei+weg, "", h.tok); resp.StatusCode != http.StatusGone {
+			t.Errorf("gelöschte Datei, %s: %d %s", weg, resp.StatusCode, raw)
+		}
+	}
 }

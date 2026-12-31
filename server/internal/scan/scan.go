@@ -313,6 +313,9 @@ func (s *Scanner) Scan(ctx context.Context, lib store.Library) (*Result, error) 
 			aus.datei(path)
 			return nil
 		}
+		if keineDatei(path, d) {
+			return nil
+		}
 		rel, _ := filepath.Rel(lib.Path, path)
 		dirs := splitDirs(rel)
 		if w, ok := scheibenWurzel(path, dirs); ok {

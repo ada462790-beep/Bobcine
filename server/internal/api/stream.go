@@ -9,8 +9,10 @@ package api
 import (
 	"context"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"net/http"
+	"os"
 	"path/filepath"
 	"strings"
 	"time"
@@ -130,6 +132,11 @@ func (s *Server) streamFile(w http.ResponseWriter, r *http.Request) {
 	_ = item
 
 	fh, err := medienOeffnen(f.Path)
+	if errors.Is(err, os.ErrNotExist) {
+		// Seit dem letzten Durchlauf gelöscht oder umbenannt.
+		fail(w, http.StatusGone, "die datei ist nicht mehr da")
+		return
+	}
 	if err != nil {
 		s.st.Log(r.Context(), "error", "stream", "Eine Datei liess sich zum Abspielen nicht öffnen")
 		s.log.Debug("datei öffnen", "err", stream.Bereinigt(err.Error()))

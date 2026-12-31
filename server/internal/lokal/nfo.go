@@ -20,6 +20,7 @@ import (
 	"encoding/xml"
 	"fmt"
 	"io"
+	"math"
 	"os"
 	"regexp"
 	"sort"
@@ -517,7 +518,12 @@ func nurZahl(s string) string {
 }
 
 func zahl(s string) float64 {
-	f, _ := strconv.ParseFloat(strings.ReplaceAll(strings.TrimSpace(s), ",", "."), 64)
+	f, err := strconv.ParseFloat(strings.ReplaceAll(strings.TrimSpace(s), ",", "."), 64)
+	if err != nil || math.IsNaN(f) || math.IsInf(f, 0) {
+		// „NaN" und „inf" sind für Go Zahlen, für JSON nicht: Die ganze NFO
+		// liesse sich nicht speichern.
+		return 0
+	}
 	return f
 }
 
