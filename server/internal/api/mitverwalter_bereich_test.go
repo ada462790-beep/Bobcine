@@ -122,13 +122,18 @@ func TestMitverwalterinSiehtNurIhrenBereich(t *testing.T) {
 	h.do("POST", "/api/v1/wishes", `{"title":"Kinderwunsch"}`, kira)
 	h.st.Log(ctx, "info", "scan", "Bibliothek „Filme“ durchgesehen")
 	h.st.Log(ctx, "info", "scan", "Bibliothek „Kinder“ durchgesehen")
+	h.st.Log(ctx, "info", "scan", "Kinder geprüft · 1 neu")
+	h.st.Log(ctx, "info", "scan", "Kinder ab 16 geprüft · 2 neu")
+	h.st.Log(ctx, "warn", "scan", "Filme (nicht für Kinder): 3 Dateien liessen sich nicht ausmessen")
 
 	_, raw := h.do("GET", "/api/v1/admin/overview", "", ctok)
 	if strings.Contains(string(raw), h.root) || strings.Contains(string(raw), `"name":"Filme"`) {
 		t.Fatalf("Übersicht zeigt fremde Bibliothek: %s", raw)
 	}
 	_, raw = h.do("GET", "/api/v1/admin/log", "", ctok)
-	if strings.Contains(string(raw), "„Filme“") || !strings.Contains(string(raw), "„Kinder“") {
+	if strings.Contains(string(raw), "„Filme“") || !strings.Contains(string(raw), "„Kinder“") ||
+		!strings.Contains(string(raw), "Kinder geprüft") || strings.Contains(string(raw), "ab 16") ||
+		strings.Contains(string(raw), "nicht für Kinder") {
 		t.Fatalf("Protokoll: %s", raw)
 	}
 	_, raw = h.do("GET", "/api/v1/admin/wishes", "", ctok)

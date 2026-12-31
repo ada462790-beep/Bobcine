@@ -30,7 +30,7 @@ func TestProtokollOhneTitelUndKonto(t *testing.T) {
 	kontoVariablen := map[string]bool{"a": true, "acc": true, "ich": true, "ziel": true, "konto": true, "account": true}
 
 	var dateien []string
-	for _, muster := range []string{"*.go", "../../cmd/bobcine/*.go"} {
+	for _, muster := range []string{"*.go", "../../cmd/bobcine/*.go", "../meta/*.go", "../scan/*.go", "../store/*.go"} {
 		d, _ := filepath.Glob(muster)
 		dateien = append(dateien, d...)
 	}

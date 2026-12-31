@@ -2078,6 +2078,15 @@ func (s *Server) meineWiedergabeBeenden(w http.ResponseWriter, r *http.Request) 
 	w.WriteHeader(http.StatusNoContent)
 }
 
+// zeileNennt: Gehört eine Zeile des Protokolls zur Bibliothek name? Zeilen
+// eines Durchlaufs beginnen mit ihrem Namen, sonst steht er in
+// Anführungszeichen. Nur nach dem Namen zu suchen genügte nicht: Wer „Filme"
+// verwaltet, bekam sonst auch die Zeilen von „Filme ab 18".
+func zeileNennt(zeile, name string) bool {
+	return strings.HasPrefix(zeile, name+": ") || strings.HasPrefix(zeile, name+" geprüft") ||
+		strings.Contains(zeile, strconv.Quote(name)) || strings.Contains(zeile, "„"+name+"“")
+}
+
 func (s *Server) adminLog(w http.ResponseWriter, r *http.Request) {
 	lines, err := s.st.RecentLog(r.Context(), r.URL.Query().Get("level"), qInt(r, "limit", 200))
 	if err != nil {
@@ -2098,7 +2107,7 @@ func (s *Server) adminLog(w http.ResponseWriter, r *http.Request) {
 		gefiltert := lines[:0:0]
 		for _, z := range lines {
 			for _, n := range namen {
-				if strings.Contains(z.Message, n) {
+				if zeileNennt(z.Message, n) {
 					gefiltert = append(gefiltert, z)
 					break
 				}

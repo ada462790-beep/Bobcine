@@ -188,8 +188,10 @@ func (r *Resolver) ResolvePending(ctx context.Context, libraryID string, limit i
 		case err != nil:
 			res.Failed++
 			if fehler.erstesMal(err) {
+				// Ohne den Titel: Das Protokoll liest auch ein Mitverwalter,
+				// der nur einen Teil der Bibliotheken verwaltet.
 				r.st.Log(ctx, "warn", "metadaten",
-					fmt.Sprintf("%s: %v", pending[i].Title, err))
+					fmt.Sprintf("Metadaten zu einem Titel nicht geholt: %v", err))
 			}
 		default:
 			res.Matched++
