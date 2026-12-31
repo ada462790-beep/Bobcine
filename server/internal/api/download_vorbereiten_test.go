@@ -456,15 +456,9 @@ func TestDownloadVerwaltungAnonym(t *testing.T) {
 
 func TestDownloadAufraeumen(t *testing.T) {
 	h := newHarness(t)
-	// Reste eines früheren Laufs verschwinden beim Start.
-	alt := filepath.Join(h.daten, "downloads-vorbereitet")
-	_ = os.MkdirAll(alt, 0o700)
-	_ = os.WriteFile(filepath.Join(alt, "rest.mp4"), []byte("x"), 0o600)
+	// Reste eines früheren Laufs: TestVorbereiteteDownloadsBeimStartWeg.
 	at := dlMitAttrappe(t, h)
 	uhr := dlUhr(h, time.Now())
-	if _, err := os.Stat(filepath.Join(h.api.dlv().ordner, "rest.mp4")); !os.IsNotExist(err) {
-		t.Fatal("Reste eines früheren Laufs liegen noch da")
-	}
 	_, fileID := dlFilm(h, "Nordlicht", 1)
 	_, an, _ := dlAnlegenTest(t, h, h.tok, fileID, "720p", true)
 	at.startErwarten(t)

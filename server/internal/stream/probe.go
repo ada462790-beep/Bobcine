@@ -353,7 +353,7 @@ func Decide(file fileInfo, dev Device, limitBitrate int) Plan {
 		AudioCodec: "copy", Height: file.Height, Bitrate: file.Bitrate}
 	bildPasst := true
 
-	if !contains(dev.Codecs, file.VideoCodec) {
+	if !contains(dev.Codecs, file.VideoCodec) || (file.BildSelten && !SeltenesH264(dev)) {
 		p.Direct, p.Reason = false, "Bildformat kann das Gerät nicht"
 		p.VideoCodec = "h264"
 		bildPasst = false
@@ -450,7 +450,21 @@ type fileInfo struct {
 	// Einbrennen: ein Bild-Untertitel soll ins Bild — das geht nur beim
 	// Neurechnen.
 	Einbrennen bool
+	// BildSelten: H.264 mit 10 Bit, 4:2:2 oder 4:4:4 (BildDetails.H264Selten).
+	BildSelten bool
 }
+
+// MitSeltenemBild merkt vor, dass das Bild zwar „h264" heisst, aber in einer
+// Art, die kaum ein Gerät spielt.
+func (f fileInfo) MitSeltenemBild() fileInfo {
+	f.BildSelten = true
+	return f
+}
+
+// SeltenesH264 sagt, ob ein Gerät auch H.264 in 10 Bit spielt. Gemeldet wird
+// das nicht; nur ein Player mit eigenen Dekodern (mpv unter Windows) kann
+// es, und der nennt auch MPEG-4 Teil 2, das kein anderes Gerät meldet.
+func SeltenesH264(dev Device) bool { return contains(dev.Codecs, "mpeg4") }
 
 // MitEinbrennen merkt vor, dass ein Bild-Untertitel eingebrannt wird.
 func (f fileInfo) MitEinbrennen() fileInfo {

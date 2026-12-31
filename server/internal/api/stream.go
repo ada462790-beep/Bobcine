@@ -44,9 +44,24 @@ func (s *Server) streamPlan(w http.ResponseWriter, r *http.Request) {
 	// automatisch eingebrannter Untertitel nicht — er kommt nur dazu, wenn
 	// ohnehin über HLS gespielt wird.
 	wahl := s.spurWahlFuer(r.Context(), f, r, false)
-	plan := stream.Decide(s.dateiInfoFuer(f, wahl), deviceFromQuery(r), bitrateLimit(r, s))
+	plan := s.planFuer(r, f, wahl)
 	f.Path = pfadFuer(accountOf(r), f.Path)
 	ok(w, map[string]any{"plan": plan, "file": f})
+}
+
+// planFuer entscheidet, ob die Datei so läuft, wie sie ist. Für H.264 sieht
+// es sich dafür die Bildspur an: 10 Bit (viele Anime) heisst in der Mediathek
+// auch „h264", und die App bekam „direkt" gesagt — auf Android ein Fehler
+// statt eines Bilds. Über HLS wurde es schon immer neu gerechnet (hlsAuftrag).
+func (s *Server) planFuer(r *http.Request, f *store.MediaFile, wahl spurWahl) stream.Plan {
+	info, dev, grenze := s.dateiInfoFuer(f, wahl), deviceFromQuery(r), bitrateLimit(r, s)
+	plan := stream.Decide(info, dev, grenze)
+	if plan.Direct && strings.EqualFold(f.VideoCodec, "h264") && !stream.SeltenesH264(dev) && s.ff.Available() {
+		if d, _ := s.ff.Feinmessung(r.Context(), f.Path); d.H264Selten() {
+			plan = stream.Decide(info.MitSeltenemBild(), dev, grenze)
+		}
+	}
+	return plan
 }
 
 // streamFile liefert die Datei aus. Für den Anfang direkt, mit Range-
@@ -77,7 +92,7 @@ func (s *Server) streamFile(w http.ResponseWriter, r *http.Request) {
 
 	lim, _ := s.st.Limits(r.Context(), acc.ID)
 	wahl := s.spurWahlFuer(r.Context(), f, r, false)
-	plan := stream.Decide(s.dateiInfoFuer(f, wahl), deviceFromQuery(r), bitrateLimit(r, s))
+	plan := s.planFuer(r, f, wahl)
 
 	if !plan.Direct && !lim.AllowTranscode && plan.VideoCodec != "copy" {
 		fail(w, http.StatusUnsupportedMediaType,

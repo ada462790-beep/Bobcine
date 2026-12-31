@@ -22,6 +22,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 
 	"bobcine/internal/scan"
@@ -148,6 +149,11 @@ func (s *Server) pfadStrom(w http.ResponseWriter, r *http.Request, itemID, kennu
 		failW(w, http.StatusForbidden, "dieses gerät bräuchte eine umwandlung, die für dein profil aus ist")
 		return
 	}
+	// Prüfen und Anmelden in einem Zug, wie bei HLS (hls.go): Sonst kämen
+	// viele gleichzeitige Anfragen alle an den Grenzen vorbei.
+	hlsStartMu.Lock()
+	startFrei := sync.OnceFunc(hlsStartMu.Unlock)
+	defer startFrei()
 	s.live.ReplaceFor(acc.ID, geraetKennung(dev))
 	if n := s.live.CountFor(acc.ID); n >= lim.MaxStreams {
 		failW(w, http.StatusTooManyRequests,
@@ -169,6 +175,7 @@ func (s *Server) pfadStrom(w http.ResponseWriter, r *http.Request, itemID, kennu
 		FromHeight: f.Height, ToHeight: zielHoehe(bp.plan, f),
 		Drossel: s.drosselFuer(r, lim, f, &bp.plan),
 	})
+	startFrei()
 	endGrund := stream.GrundAbgelaufen
 	defer func() { s.live.EndMit(sess.ID, endGrund) }()
 	schliessen, _ := s.live.Oeffnen(sess.ID)

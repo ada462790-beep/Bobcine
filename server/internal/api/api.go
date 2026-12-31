@@ -196,6 +196,12 @@ func New(st *store.Store, sc *scan.Scanner, ff *stream.FFmpeg, tr *stream.Transc
 	}
 	// Von OpenSubtitles geholte Untertitel liegen im Datenverzeichnis,
 	// nicht neben dem Film (untertitel_suche.go).
+	if dataDir != "" {
+		// Vorbereitete Downloads eines früheren Laufs: Ihre Aufträge gibt es
+		// nicht mehr. Nach einem Absturz lagen sonst bis zu 50 GB da, bis
+		// das nächste Mal jemand etwas herunterlädt oder umwandelt.
+		srv.dlv()
+	}
 	if dataDir != "" && st != nil {
 		st.SetGeholteUntertitel(filepath.Join(dataDir, "untertitel-geholt"))
 	}

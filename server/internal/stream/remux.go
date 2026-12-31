@@ -54,7 +54,15 @@ type RemuxJob struct {
 	MitEinbrennen bool
 	Einbrennen    int
 	Stufe         int
+	// OhneVerzeichnis: MPEG-TS. Dort gibt es kein Verzeichnis der
+	// Schlüsselbilder; ein Sprung landet irgendwo an der verlangten Stelle,
+	// und kopiert wird erst ab dem nächsten Schlüsselbild.
+	OhneVerzeichnis bool
 }
+
+// tsVorlauf: So weit vor dem Schlüsselbild setzt ein Sprung ohne
+// Verzeichnis an — genug für den Abstand zwischen Decodier- und Anzeigezeit.
+const tsVorlauf = 0.3
 
 // ContentType nennt den Medientyp des Stroms.
 func (j RemuxJob) ContentType() string {
@@ -133,7 +141,11 @@ func (f *FFmpeg) Remux(ctx context.Context, j RemuxJob) (io.ReadCloser, func(), 
 		// Vor -i springt FFmpeg ohne Decodieren an die Stelle.
 		ss := j.StartSec
 		if (!neuRechnen && !j.WebM) || webmKopie {
-			ss += seekEpsilon
+			if j.OhneVerzeichnis {
+				ss = max(0, ss-tsVorlauf)
+			} else {
+				ss += seekEpsilon
+			}
 		}
 		args = append(args, "-ss", strconv.FormatFloat(ss, 'f', 3, 64))
 	}
@@ -292,6 +304,10 @@ func (r *remuxStream) Error() string { return lastLine(r.errOut.String()) }
 //
 // Darum wird die Stelle vorher bestimmt und dem Gerät mitgeteilt. Gesucht
 // wird nur in einem kurzen Fenster davor, nicht im ganzen Film.
+//
+// sec und die Antwort zählen ab dem Anfang des Films. Die Zeitstempel in der
+// Datei tun das nicht immer: Aufnahmen vom Fernseher und Blu-ray-Ströme
+// (.ts, .m2ts) beginnen irgendwo, oft bei Stunden.
 func (f *FFmpeg) KeyframeBefore(ctx context.Context, path string, sec float64) float64 {
 	if sec <= 0 {
 		return 0
@@ -301,13 +317,17 @@ func (f *FFmpeg) KeyframeBefore(ctx context.Context, path string, sec float64) f
 	if from < 0 {
 		from = 0
 	}
+	anfang := 0.0
+	if d, _ := f.Feinmessung(ctx, path); d != nil {
+		anfang = d.Start
+	}
 
 	cmd := exec.CommandContext(ctx, f.FFprobePath,
 		"-v", "error", "-format_whitelist", formate.Medien,
 		"-select_streams", "v:0",
 		"-skip_frame", "nokey",
 		"-show_entries", "frame=pts_time",
-		"-read_intervals", fmt.Sprintf("%.0f%%%.0f", from, sec+1),
+		"-read_intervals", fmt.Sprintf("%.3f%%%.3f", anfang+from, anfang+sec+1),
 		"-of", "csv=p=0",
 		path)
 	out, err := cmd.Output()
@@ -323,7 +343,7 @@ func (f *FFmpeg) KeyframeBefore(ctx context.Context, path string, sec float64) f
 			continue
 		}
 		v, err := strconv.ParseFloat(line, 64)
-		if err != nil || v > sec+0.001 {
+		if v = max(0, v-anfang); err != nil || v > sec+0.001 {
 			continue
 		}
 		if !found || v > best {

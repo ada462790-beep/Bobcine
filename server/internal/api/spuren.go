@@ -21,6 +21,7 @@ package api
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"fmt"
 	"net/http"
@@ -32,6 +33,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode"
 
 	"bobcine/internal/formate"
 	"bobcine/internal/scan"
@@ -135,7 +137,23 @@ func (s *Server) untertitel(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Content-Type", "text/vtt; charset=utf-8")
 	w.Header().Set("Cache-Control", "private, max-age=86400")
-	_, _ = w.Write(inhalt)
+	_, _ = w.Write(mitZeitkarte(inhalt, qInt(r, parZeitkarte, 0)))
+}
+
+// parZeitkarte: nur in der Liste für HLS (hlsUntertitel) — wo die Segmente
+// auf ihrer eigenen Zeitachse beginnen (stream.Job.AnfangPTS).
+const parZeitkarte = "pts"
+
+// mitZeitkarte sagt dem Player von Apple, welcher Zeitstempel der Segmente
+// zur Sekunde null der Untertitel gehört. Ohne die Zeile gilt laut HLS
+// (RFC 8216, 3.5) null zu null; die Segmente beginnen aber bei gut zehn
+// Sekunden, und die Untertitel kämen auf dem Apple TV um so viel zu früh.
+func mitZeitkarte(vtt []byte, pts int) []byte {
+	rest, ok := bytes.CutPrefix(bytes.TrimPrefix(vtt, []byte("\xef\xbb\xbf")), []byte("WEBVTT"))
+	if pts <= 0 || !ok {
+		return vtt
+	}
+	return append(fmt.Appendf(nil, "WEBVTT\nX-TIMESTAMP-MAP=MPEGTS:%d,LOCAL:00:00:00.000", pts), rest...)
 }
 
 // vttZwischen hält gewandelte Untertitel im Arbeitsspeicher, höchstens
@@ -306,8 +324,8 @@ func (s *Server) hlsUntertitel(w http.ResponseWriter, r *http.Request) {
 		sek = 3600 * 4
 	}
 	body := fmt.Sprintf("#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-TARGETDURATION:%d\n#EXT-X-MEDIA-SEQUENCE:0\n"+
-		"#EXT-X-PLAYLIST-TYPE:VOD\n#EXTINF:%.3f,\n/api/v1/stream/%s/subtitles/%s.vtt?warten=55&%s\n#EXT-X-ENDLIST\n",
-		int(sek)+1, sek, f.ID, idx, r.URL.RawQuery)
+		"#EXT-X-PLAYLIST-TYPE:VOD\n#EXTINF:%.3f,\n/api/v1/stream/%s/subtitles/%s.vtt?warten=55&%s=%d&%s\n#EXT-X-ENDLIST\n",
+		int(sek)+1, sek, f.ID, idx, parZeitkarte, s.hlsAuftrag(r, f, "").AnfangPTS(), r.URL.RawQuery)
 	w.Header().Set("Content-Type", "application/vnd.apple.mpegurl")
 	w.Header().Set("Cache-Control", "no-store")
 	_, _ = w.Write([]byte(body))
@@ -332,9 +350,24 @@ func (s *Server) hlsSpurenZeilen(ctx context.Context, f *store.MediaFile, query 
 			lang = "und"
 		}
 		fmt.Fprintf(&b, "#EXT-X-MEDIA:TYPE=SUBTITLES,GROUP-ID=\"subs\",NAME=\"%s\",LANGUAGE=\"%s\",DEFAULT=NO,AUTOSELECT=YES,FORCED=%s,URI=\"/api/v1/stream/%s/untertitel/%d.m3u8?%s\"\n",
-			strings.ReplaceAll(name, `"`, "'"), lang, jaNein(t.Forced), f.ID, t.Index, query)
+			fuerListe(name), fuerListe(lang), jaNein(t.Forced), f.ID, t.Index, query)
 	}
 	return b.String()
+}
+
+// fuerListe: ein Text aus der Datei (Titel, Sprache einer Spur) in
+// Anführungszeichen einer Abspielliste. Ein Zeilenumbruch darin finge sonst
+// eine neue Zeile der Liste an.
+func fuerListe(t string) string {
+	return strings.Map(func(r rune) rune {
+		switch {
+		case r == '"':
+			return '\''
+		case unicode.IsControl(r), r == '\u2028', r == '\u2029':
+			return ' '
+		}
+		return r
+	}, t)
 }
 
 func jaNein(b bool) string {

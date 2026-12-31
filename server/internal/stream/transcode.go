@@ -72,6 +72,9 @@ const neustartAbstand = 3
 // schaut, bekommt nahtlos einen neuen Lauf.
 const laufLaenge = 1500
 
+// tsVersatz: So viele Sekunden liegen alle Zeitstempel später (args).
+const tsVersatz = 10
+
 // zurueckBehalten: so viele Segmente hinter der Abspielstelle bleiben
 // liegen (für einen kurzen Sprung zurück). Ältere werden gelöscht, damit
 // ein langer Film nicht Gigabytes an Zwischendateien hinterlässt.
@@ -199,6 +202,18 @@ func (j Job) start() float64 {
 		return j.Details.Start
 	}
 	return 0
+}
+
+// AnfangPTS: der Zeitstempel (90 kHz), den die Sekunde null der Datei in den
+// Segmenten trägt: der feste Versatz (-output_ts_offset), bei MPEG-TS der
+// Vorlauf, den FFmpeg dazugibt (2 × muxdelay = 1,4 s), und der Beginn der
+// Zeitachse der Datei.
+func (j Job) AnfangPTS() int {
+	sek := tsVersatz + j.start()
+	if !j.FMP4() {
+		sek += 1.4
+	}
+	return int(math.Round(sek * 90_000))
 }
 
 type job struct {
@@ -738,6 +753,13 @@ func (t *Transcoder) args(j Job, grenzen []float64, von, bis int, dir string, st
 
 	if j.TonKopieren {
 		a = append(a, "-c:a", "copy")
+		if !j.Kopie() {
+			// Nach einem Sprung liest FFmpeg ab dem Schlüsselbild davor. Das
+			// Bild wird neu gerechnet und beginnt genau; kopierter Ton käme
+			// ohne diese Angabe samt den Sekunden davor ins erste Segment —
+			// bei Schlüsselbildern alle zehn Sekunden bis zu zehn zu früh.
+			a = append(a, "-copypriorss:a", "0")
+		}
 	} else {
 		// Sonst AAC: das kann jedes Gerät. Stereo, ausser ein Gerät mit
 		// Mehrkanalton bekommt fMP4 (dort lässt sich AC3 nicht kopieren,
@@ -753,7 +775,7 @@ func (t *Transcoder) args(j Job, grenzen []float64, von, bis int, dir string, st
 	// schöbe dann genau diesen Lauf ein Stück — nach einem Sprung passten
 	// die Segmente nicht mehr aneinander. Mit festem Versatz liegt jeder
 	// Lauf gleich; dem Player ist der Versatz gleich.
-	a = append(a, "-max_muxing_queue_size", "4096", "-output_ts_offset", "10")
+	a = append(a, "-max_muxing_queue_size", "4096", "-output_ts_offset", strconv.Itoa(tsVersatz))
 
 	a = append(a, "-f", "segment")
 	if j.FMP4() {
@@ -770,12 +792,12 @@ func (t *Transcoder) args(j Job, grenzen []float64, von, bis int, dir string, st
 		for i := von + 1; i < bis; i++ {
 			zeiten = append(zeiten, strconv.FormatFloat(grenzen[i]-start, 'f', 3, 64))
 		}
-		a = append(a, "-segment_times", strings.Join(zeiten, ","))
-		if j.Kopie() {
-			// Die Zählung beginnt beim ersten Paket, nicht genau an der
-			// Grenze; ein Hauch Spielraum fängt Rundung und Tonvorlauf ab.
-			a = append(a, "-segment_time_delta", "0.05")
-		}
+		// Die Zählung beginnt beim ersten Paket, nicht genau an der Grenze;
+		// ein Hauch Spielraum fängt Rundung und Tonvorlauf ab. Auch beim
+		// Neurechnen: Beginnt die Datei nicht bei null (MPG, WMV, TS), lag
+		// das Schlüsselbild rechnerisch knapp vor der Grenze, der Schnitt
+		// kam ein Segment später, und alles danach lag 4 s daneben.
+		a = append(a, "-segment_times", strings.Join(zeiten, ","), "-segment_time_delta", "0.05")
 	} else {
 		a = append(a, "-segment_time", "100000")
 	}

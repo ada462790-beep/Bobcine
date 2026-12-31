@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"slices"
 	"strconv"
+	"sync"
 	"time"
 
 	"bobcine/internal/store"
@@ -90,6 +91,11 @@ func (s *Server) browserStream(w http.ResponseWriter, r *http.Request) {
 
 	// Dasselbe Gerät spielt immer nur eine Sache: ein Sprung im Film startet
 	// den Strom neu, ist aber keine zweite Wiedergabe.
+	// Prüfen und Anmelden in einem Zug, wie bei HLS (hls.go): Sonst kämen
+	// viele gleichzeitige Anfragen alle an den Grenzen vorbei.
+	hlsStartMu.Lock()
+	startFrei := sync.OnceFunc(hlsStartMu.Unlock)
+	defer startFrei()
 	s.live.ReplaceFor(acc.ID, geraetKennung(dev))
 	// Erst nach dem Ersetzen zählen: Ein Sprung im eigenen Film ist keine
 	// weitere Wiedergabe und keine weitere Umwandlung.
@@ -114,6 +120,7 @@ func (s *Server) browserStream(w http.ResponseWriter, r *http.Request) {
 		FromHeight: f.Height, ToHeight: zielHoehe(bp.plan, f),
 		Drossel: s.drosselFuer(r, lim, f, &bp.plan),
 	})
+	startFrei()
 	s.laeufe.setzen(acc.ID, lauf, laufEintrag{sid: sess.ID})
 	// Endet der Strom, ohne dass jemand ihn beendet hat (FFmpeg bricht ab,
 	// eine Minute nichts), darf der Player neu ansetzen: „abgelaufen".
@@ -133,6 +140,7 @@ func (s *Server) browserStream(w http.ResponseWriter, r *http.Request) {
 		SourcePath: f.Path, StartSec: start, Plan: bp.plan,
 		AudioIndex: bp.wahl.tonIndex, WebM: bp.webm, TonKopieren: bp.tonKopieren,
 		Details: bp.details, Tonemap: bp.tonemap, Einbrennen: -1,
+		OhneVerzeichnis: f.Container == "ts",
 	}
 	if bp.wahl.einbrennen != nil {
 		job.MitEinbrennen, job.Einbrennen = true, bp.wahl.einbrennen.Index
