@@ -664,11 +664,9 @@ func (f *fenster) navigationBeginnt(_, args com) {
 	}
 	switch f.app.Wohin(adresse) {
 	case WegErlauben:
-		// Die Seite geht weg (Server wechseln, neu laden, F5): Der Film, den
-		// sie gerade zeigt, hätte keine Bedienelemente mehr und liefe unter
-		// der neuen Seite weiter. (Ansichten der Web-App wechseln nur den
-		// Anker — dafür kommt dieses Ereignis nicht.)
-		f.spieler.stoppen()
+		if w := f.spieler.laufend(); w != nil && w.auftrag.ohneServer {
+			f.spieler.stoppen()
+		}
 		return
 	case WegExtern:
 		comBoolSetzen(args, navStartPutCancel, true)
