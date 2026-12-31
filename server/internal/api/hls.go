@@ -328,7 +328,7 @@ func (s *Server) segmentFehler(w http.ResponseWriter, r *http.Request, sid strin
 		w.Header().Set("Retry-After", "1")
 		streamFehler(w, http.StatusServiceUnavailable, "segment_ueberholt", "das gerät ist inzwischen woanders im film")
 	case errors.Is(err, stream.ErrKeinPlatz):
-		streamFehler(w, http.StatusInsufficientStorage, "kein_platz", err.Error())
+		streamFehler(w, http.StatusInsufficientStorage, "kein_platz", "auf dem server ist zu wenig platz für eine umwandlung frei")
 	case r.Context().Err() != nil:
 		// Das Gerät hat aufgegeben; niemand liest die Antwort.
 	default:

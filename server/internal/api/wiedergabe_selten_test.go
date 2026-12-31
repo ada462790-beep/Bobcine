@@ -11,6 +11,8 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
+	"strings"
 	"testing"
 
 	"bobcine/internal/stream"
@@ -42,6 +44,11 @@ func TestPlanH264ZehnBit(t *testing.T) {
 			}
 			if resp, raw := h.do("GET", "/api/v1/stream/"+datei+q, "", h.tok); (resp.Header.Get("Content-Type") == "video/x-matroska") != direkt {
 				t.Errorf("%s für %s: Strom %d %.200s", name, codecs, resp.StatusCode, raw)
+			}
+			// Dasselbe beim Herunterladen: Ohne Server gibt es kein Umwandeln.
+			_, raw = h.do("GET", "/api/v1/items/"+f.ItemID+"/download/info?containers=mkv&codecs="+codecs, "", h.tok)
+			if !strings.Contains(string(raw), `"spielbar":`+strconv.FormatBool(direkt)) {
+				t.Errorf("%s für %s: Download %s", name, codecs, raw)
 			}
 		}
 	}

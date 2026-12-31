@@ -120,9 +120,9 @@ func (s *Server) streamFile(w http.ResponseWriter, r *http.Request) {
 		Drossel: s.drosselFuer(r, lim, f, &plan),
 	}, lim.MaxStreams)
 	if sess == nil {
-		fail(w, http.StatusTooManyRequests,
-			fmt.Sprintf("du schaust schon auf %d Geräten — in spätestens 2 Minuten ist wieder ein Platz frei, "+
-				"oder beende eine Wiedergabe unter Ich → Geräte", n))
+		failW(w, http.StatusTooManyRequests,
+			"du schaust schon auf {n} Geräten — in spätestens 2 Minuten ist wieder ein Platz frei, "+
+				"oder beende eine Wiedergabe unter Ich → Geräte", "n", n)
 		return
 	}
 	schliessen, _ := s.live.Oeffnen(sess.ID)

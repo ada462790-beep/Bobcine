@@ -564,7 +564,9 @@ func (s *Server) dlBeendet(a *dlAuftrag, abgebrochen bool, err error) {
 		_ = os.Remove(a.pfad)
 		a.zustand, a.pfad, a.ablauf = dlFehler, "", jetzt.Add(dlFrist)
 		switch {
-		case errors.Is(err, stream.ErrKeinPlatz):
+		case errors.Is(err, stream.ErrKeinPlatz), strings.Contains(err.Error(), "No space left"):
+			// Vorher zu wenig, oder die Platte wurde mitten im Lauf voll
+			// (so sagt es FFmpeg).
 			a.fehler = "kein_platz"
 		case errors.Is(err, errDlFehlt):
 			a.fehler = "datei_fehlt"
@@ -1021,7 +1023,7 @@ func (s *Server) dlAnlegen(w http.ResponseWriter, r *http.Request) {
 	if !downloads.reichtNoch(acc.ID, f.ID, lim.MaxDownloads, offeneDateien) {
 		v.mu.Unlock()
 		streamFehler(w, http.StatusTooManyRequests, "zu_viele_downloads",
-			fmt.Sprintf("du hast in den letzten 24 Stunden schon %d Dateien heruntergeladen — mehr erlaubt dein profil nicht", lim.MaxDownloads))
+			downloadGrenzeText, "n", lim.MaxDownloads)
 		return
 	}
 	v.zaehler++
@@ -1132,7 +1134,7 @@ func (s *Server) dlDatei(w http.ResponseWriter, r *http.Request) {
 	// zurück, zählt das Abholen neu — wie beim gewöhnlichen Download.
 	if r.Method != http.MethodHead && !downloads.zaehlen(acc.ID, a.FileID, lim.MaxDownloads) {
 		streamFehler(w, http.StatusTooManyRequests, "zu_viele_downloads",
-			fmt.Sprintf("du hast in den letzten 24 Stunden schon %d Dateien heruntergeladen — mehr erlaubt dein profil nicht", lim.MaxDownloads))
+			downloadGrenzeText, "n", lim.MaxDownloads)
 		return
 	}
 	fh, err := os.Open(pfad)

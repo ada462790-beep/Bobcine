@@ -25,8 +25,8 @@ import (
 // streamFehler antwortet mit einem Fehler, der neben dem Text einen festen
 // Code trägt. Der Text ist für Menschen und darf sich ändern; nach dem
 // Code richten sich die Apps.
-func streamFehler(w http.ResponseWriter, status int, code, text string) {
-	writeJSON(w, status, map[string]string{"error": tr(w, text), "code": code})
+func streamFehler(w http.ResponseWriter, status int, code, text string, werte ...any) {
+	writeJSON(w, status, map[string]string{"error": satzAnfang(tr(w, text, werte...)), "code": code})
 }
 
 // wiedergabeVorbei: 410 mit dem Grund, aus dem die Wiedergabe endete.

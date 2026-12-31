@@ -89,6 +89,12 @@ func meldungsTexte(t *testing.T, ordner ...string) map[string]string {
 					}
 					if i, ok := stelle[name]; ok && len(x.Args) > i {
 						merke(x.Args[i])
+						// Fertig zusammengesetzt findet kein Katalog den Text.
+						if c, ok := x.Args[i].(*ast.CallExpr); ok {
+							if f, ok := c.Fun.(*ast.SelectorExpr); ok && f.Sel.Name == "Sprintf" {
+								t.Errorf("%s: fmt.Sprintf lässt sich nicht übersetzen — Platzhalter {name} nehmen", fset.Position(c.Pos()))
+							}
+						}
 					}
 				case *ast.CompositeLit:
 					if id, ok := x.Type.(*ast.Ident); ok && id.Name == "apiFehler" {

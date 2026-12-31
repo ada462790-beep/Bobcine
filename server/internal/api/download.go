@@ -36,6 +36,8 @@ import (
 // downloadFenster: über diesen Zeitraum gilt maxDownloads.
 const downloadFenster = 24 * time.Hour
 
+const downloadGrenzeText = "mehr downloads erlaubt dein profil in 24 stunden nicht (grenze: {n})"
+
 type downloadZaehler struct {
 	mu    sync.Mutex
 	salz  []byte
@@ -162,8 +164,17 @@ func (s *Server) downloadInfo(w http.ResponseWriter, r *http.Request) {
 			if dev != nil {
 				spuren, _ = s.st.Spuren(r.Context(), f.ID)
 			}
+			stufen := downloadStufenFuer(&f, spuren, dev, grenze)
+			// H.264 in 10 Bit steht als „h264" in der Mediathek, spielt aber
+			// kaum ein Gerät — wie beim Strom (planFuer).
+			if sp := stufen[0].Spielbar; sp != nil && *sp && strings.EqualFold(f.VideoCodec, "h264") &&
+				!stream.SeltenesH264(*dev) && s.ff.Available() {
+				if d, _ := s.ff.Feinmessung(r.Context(), f.Path); d.H264Selten() {
+					*sp = false
+				}
+			}
 			dateien = append(dateien, datei{FileID: f.ID, Dateiname: filepath.Base(f.Path),
-				Groesse: f.SizeBytes, Hoehe: f.Height, Stufen: downloadStufenFuer(&f, spuren, dev, grenze)})
+				Groesse: f.SizeBytes, Hoehe: f.Height, Stufen: stufen})
 		}
 	}
 	ok(w, map[string]any{"erlaubt": lim.AllowDownload, "dateien": dateien,
@@ -229,7 +240,7 @@ func (s *Server) download(w http.ResponseWriter, r *http.Request) {
 	// Ein HEAD (wie gross ist es?) ist noch kein Download.
 	if r.Method != http.MethodHead && !downloads.zaehlen(acc.ID, f.ID, lim.MaxDownloads) {
 		streamFehler(w, http.StatusTooManyRequests, "zu_viele_downloads",
-			fmt.Sprintf("du hast in den letzten 24 Stunden schon %d Dateien heruntergeladen — mehr erlaubt dein profil nicht", lim.MaxDownloads))
+			downloadGrenzeText, "n", lim.MaxDownloads)
 		return
 	}
 	w.Header().Set("Content-Type", downloadTyp(f))

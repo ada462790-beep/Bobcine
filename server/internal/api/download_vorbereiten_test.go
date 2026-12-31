@@ -562,3 +562,17 @@ func dlFilm(h *harness, name string, sizeMB int) (string, string) {
 	}
 	return itemID, fileID
 }
+
+// Wird die Platte mitten im Lauf voll, steht das als Grund da — nicht
+// „umwandlung_gescheitert", als wäre der Film kaputt.
+func TestDownloadPlatteVoll(t *testing.T) {
+	h := newHarness(t)
+	h.api.vorbereitet.umwandeln = func(context.Context, *dlAuftrag, *store.MediaFile, string, func(float64)) error {
+		return fmt.Errorf("exit status 228: av_interleaved_write_frame(): No space left on device")
+	}
+	_, fileID := dlFilm(h, "Nordlicht", 1)
+	_, an, _ := dlAnlegenTest(t, h, h.tok, fileID, "720p", true)
+	if an = dlZustand(t, h, h.tok, an.ID, dlFehler); an.Fehler != "kein_platz" {
+		t.Fatalf("Grund: %q", an.Fehler)
+	}
+}

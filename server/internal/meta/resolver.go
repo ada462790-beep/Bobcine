@@ -1307,7 +1307,9 @@ func (f fehlerSammler) erstesMal(err error) bool {
 
 func (f fehlerSammler) zusammenfassen(ctx context.Context, st *store.Store) {
 	for k, n := range f {
-		if n > 1 {
+		if n == 2 {
+			st.Log(ctx, "warn", "metadaten", "1 weiterer Titel: "+k)
+		} else if n > 2 {
 			st.Log(ctx, "warn", "metadaten", fmt.Sprintf("%d weitere Titel: %s", n-1, k))
 		}
 	}
