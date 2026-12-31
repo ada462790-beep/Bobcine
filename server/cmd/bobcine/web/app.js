@@ -42,7 +42,7 @@ import { kodierenLaden, kodierenSeite, kodierenTitelEintrag } from './helfer.js'
 import { zeitWahl, zahlFeld, fenster, nurBeruehrung } from './fenster.js';
 import { wunschFeld, wunschFeldEinrichten, wunschGruppeZeile, wunschFenster, wuenscheStandSetzen } from './wuensche.js';
 import { wunschGruppen, wuenscheTeilen } from './wunschgruppen.js';
-import { suchenLesen, sucheMerken, sucheVergessen, suchenLoeschen } from './suchverlauf.js';
+import { suchenLesen, sucheMerken, sucheVergessen, suchenLoeschen, suchenAlleLoeschen } from './suchverlauf.js';
 // Lautsprecher wählen — nur in Bobcine für Windows.
 import { tonausgabeAngeboten, tonausgabeStand, tonausgabeGewaehlt, tonausgabeLaden, tonausgabeWaehlen,
   tonausgabeAnwenden, tonGeraete } from './tonausgabe.js';
@@ -904,7 +904,9 @@ async function go(view, opts = {}) {
   if (view === 'home' && S.me && S.nachAnmeldung) {
     const z = S.nachAnmeldung;
     S.nachAnmeldung = null;
-    if (z.view !== 'home') return go(z.view, { id: z.id, query: z.query, ersetzen: true });
+    // Nur für dasselbe Profil: Wer sich danach anmeldet, landet sonst auf
+    // der Seite (oder in der Suche) des anderen.
+    if (z.view !== 'home' && (!z.konto || z.konto === S.me.account?.id)) return go(z.view, { id: z.id, query: z.query, ersetzen: true });
   }
   if (S.me) S.hinweis = '';
   // Eine Suche zählt, sobald man einen Treffer öffnet (suchverlauf.js).
@@ -945,7 +947,7 @@ async function go(view, opts = {}) {
   S.wiederherstellen = stand;
   if (!opts.ausVerlauf || !opts.schluessel) {
     aktSchluessel = neuerSchluessel();
-    const eintrag = { view, id: S.id, tiefe: verlaufTiefe, query: S.query, schluessel: aktSchluessel };
+    const eintrag = { view, id: S.id, tiefe: verlaufTiefe, query: S.query, schluessel: aktSchluessel, konto: S.me?.account?.id };
     const adresse = OHNE_VERLAUF.includes(view) ? undefined : adresseFuer(view, S.id, S.query) ?? undefined;
     try {
       if (OHNE_VERLAUF.includes(view) || opts.ersetzen || opts.ausVerlauf) {
@@ -970,7 +972,9 @@ addEventListener('popstate', e => {
   verlaufTiefe = st && typeof st.tiefe === 'number' ? st.tiefe : 0;
   // Angemeldet zurück auf Profilauswahl oder PIN-Eingabe: die gelten nicht
   // mehr — sonst stand „Wer schaut?" da, obwohl man angemeldet ist.
-  if (st && S.me && ['start', 'setup', 'profiles', 'unlock', 'redeem'].includes(st.view)) {
+  // Einträge eines anderen Profils in diesem Tab (samt Suchtext) auch nicht.
+  if (st && S.me && (['start', 'setup', 'profiles', 'unlock', 'redeem'].includes(st.view)
+      || (st.konto && st.konto !== S.me.account?.id))) {
     go('home', { ersetzen: true });
     return;
   }
@@ -1512,6 +1516,13 @@ function viewProfiles() {
         <div class="err" style="text-align:center">${esc(S.error)}</div>
         <button class="btn btn-primary" style="height:46px">${tr('Anmelden')}</button>
       </form>${serverWechselKnopf()}</div>`;
+  }
+  // Gar nicht erst so weit gekommen (Server weg oder startet gerade): nicht
+  // „Noch keine Profile", sondern sagen, was ist, mit einem Weg weiter.
+  if (S.startFehler) {
+    return `<div class="pwrap">${leer({ symbol: I.wolkeAus, h1: true, titel: tr('Das hat nicht geklappt'), text: esc(S.error),
+      aktion: `<div class="leer-knoepfe">${serverWechselKnopf()}
+        <button class="btn btn-primary" data-retry>${tr('Nochmal versuchen')}</button></div>` })}</div>`;
   }
   const list = S.data?.profiles || [];
   const cards = list.map(p => `
@@ -3376,7 +3387,7 @@ async function qualitaetWaehlen(id) {
   app.querySelector('[data-spuren="qualitaet"]')?.focus({ preventScroll: true });
   if (JSON.stringify(qualitaetParameter(p.quellHoehe)) === vorher) return;
   const v = $('#v');
-  const pos = p.offset + (v ? v.currentTime : p.current);
+  const pos = p.offset + (v ? stromZeit(p, v) : p.current);
   // Ob jetzt umgewandelt wird, sagt der Plan (für den Hinweis oben).
   // (Mit mpv fragt mpvOeffnen selbst.)
   if (!p.mpv) api.plan(p.fileId, qualitaetParameter(p.quellHoehe))
@@ -3397,7 +3408,7 @@ async function fassungWechseln(fileId) {
     return;
   }
   const v = $('#v');
-  const pos = filmVor(p) + p.offset + (v ? v.currentTime : p.current);
+  const pos = filmVor(p) + p.offset + (v ? stromZeit(p, v) : p.current);
   const ton = tonspuren(p).find(t => t.index === p.spur) || (p.spur < 0 ? tonspuren(p)[0] : null);
   const ut = p.untertitel == null ? null : alleUntertitel(p).find(t => t.index === p.untertitel);
   const wahl = {
@@ -4091,27 +4102,35 @@ async function openStream(atSec, { abspielen = false, anhalten = false } = {}) {
 
   const v = $('#v');
   if (!v) return;
-  // Wer pausiert und springt, will an der neuen Stelle stehen, nicht
-  // losspielen. (Der Wechsel der Quelle meldet selbst eine Pause — darum
-  // vorher merken.)
-  const warPausiert = anhalten || (!abspielen && p.paused && p.mounted && !!v.src);
+  // Springt jemand mehrmals schnell hintereinander, gilt der letzte Sprung
+  // — nicht der, dessen Antwort zuletzt kommt.
+  const nr = p.oeffnung = (p.oeffnung || 0) + 1;
 
   p.offset = atSec || 0;
   // Die alte Stelle im alten Strom gilt nicht mehr — sonst sicherte die
-  // Pause beim Umschalten „neuer Anfang + alte Spielzeit".
+  // Pause beim Umschalten „neuer Anfang + alte Spielzeit". wechselt: Bis der
+  // neue Strom im <video> liegt, zählt dessen Zeit nicht (stromZeit).
   p.current = 0;
+  p.wechselt = true;
   if (atSec > 0) {
     try {
       const sp = await api.seekPoint(p.fileId, atSec, einbrennenVon(p), qualitaetParameter(p.quellHoehe));
       p.offset = sp.start ?? atSec;
       p.mode = sp.mode || p.mode;
     } catch { /* dann eben die gewünschte Stelle */ }
+    if (S.playing !== p || p.oeffnung !== nr || !v.isConnected) return;
   }
+  // Wer pausiert und springt, will an der neuen Stelle stehen, nicht
+  // losspielen. Gefragt wird das <video>, und erst jetzt: Wer während der
+  // Frage oben auf „Abspielen" drückt, soll nicht vor einem Standbild
+  // sitzen. (Der Wechsel der Quelle meldet selbst eine Pause.)
+  const warPausiert = anhalten || (!abspielen && p.mounted && !!v.src && v.paused);
 
   // Eingebrannt wird immer neu gerechnet — auch ohne Sprung.
   if (einbrennenVon(p) >= 0) p.mode = 'transcode';
   v.autoplay = !warPausiert;
   p.strom = (p.strom || 0) + 1;
+  p.wechselt = false;
   v.src = api.streamURL(p.fileId, p.offset, p.spur, { untertitel: einbrennenVon(p), lauf: p.lauf, qualitaet: qualitaetParameter(p.quellHoehe) });
   untertitelAnwenden();
   v.load();
@@ -4298,7 +4317,7 @@ async function stromAbgerissen(p, lief) {
   if (S.playing !== p || p.abriss) return;
   const v = $('#v');
   const strom = p.strom;
-  const pos = p.offset + (v ? v.currentTime : p.current);
+  const pos = p.offset + (v ? stromZeit(p, v) : p.current);
   p.abriss = true;
   p.loading = false;
   patchChrome();
@@ -4338,6 +4357,9 @@ async function stromAbgerissen(p, lief) {
   await openStream(pos, { abspielen: lief });
 }
 
+/* Die Zeit im laufenden Strom — während eines Sprungs in einen neuen: 0. */
+const stromZeit = (p, v) => (p.wechselt ? 0 : v.currentTime);
+
 function mountPlayer() {
   const v = $('#v');
   const p = S.playing;
@@ -4368,7 +4390,7 @@ function mountPlayer() {
     }, 10000);
   };
   v.oncanplay = () => { p.loading = false; wartenAus(); patchChrome(); };
-  v.ontimeupdate = () => { p.current = v.currentTime; patchPlayer(); saveSoon(); };
+  v.ontimeupdate = () => { if (p.wechselt) return; p.current = v.currentTime; patchPlayer(); saveSoon(); };
   // Ein Strom ohne Länge endet auch, wenn der Server ihn beendet: nach
   // einer langen Pause (abgelaufen), auf Wunsch (Ich → Geräte) oder weil
   // dasselbe Gerät inzwischen anderes spielt. Für den Browser ist das ein
@@ -4415,7 +4437,7 @@ function mediensitzung(p) {
     });
   } catch {}
   const hier = fn => d => { if (S.playing === p) fn(d || {}); };
-  const pos = () => { const v = $('#v'); return p.offset + (v ? v.currentTime : p.current); };
+  const pos = () => { const v = $('#v'); return p.offset + (v ? stromZeit(p, v) : p.current); };
   setzen('play', hier(() => $('#v')?.play().catch(() => {})));
   setzen('pause', hier(() => $('#v')?.pause()));
   setzen('stop', hier(() => stopPlayer()));
@@ -5604,7 +5626,10 @@ function blattOeffnen(box, titel, inhalt, zurueckAuf) {
     if (d.isConnected) box.innerHTML = '';
     const k = typeof zurueckAuf === 'function' ? zurueckAuf() : zurueckAuf;
     k?.setAttribute?.('aria-expanded', 'false');
-    if (k?.isConnected) k.focus({ preventScroll: true });
+    // Nur, wenn der Fokus noch beim Blatt war: Wer schnell weitertippt, steht
+    // schon auf dem nächsten Knopf.
+    const jetzt = document.activeElement;
+    if (k?.isConnected && (!jetzt || jetzt === document.body || d.contains(jetzt))) k.focus({ preventScroll: true });
   });
   d.showModal();
   return d;
@@ -8326,7 +8351,7 @@ app.addEventListener('click', async e => {
       return toast(n.dataset.kopiert || tr('In die Zwischenablage kopiert'));
     } catch { return toast(tr('Kopieren ging nicht — von Hand markieren')); }
   }
-  if (hit('data-retry')) return load();
+  if (hit('data-retry')) return S.startFehler ? boot() : load();
   if (hit('data-back')) return zurueck();
 
   /* Weiterschauen: Titel ausblenden (Stand und Haken bleiben) */
@@ -8560,7 +8585,7 @@ app.addEventListener('click', async e => {
   if ((n = hit('data-seek'))) {
     const v = $('#v'), p = S.playing;
     if (!v || !p) return;
-    const target = Math.max(0, p.offset + v.currentTime + Number(n.dataset.seek));
+    const target = Math.max(0, p.offset + stromZeit(p, v) + Number(n.dataset.seek));
     return seekTo(target);
   }
   // Die Zeitleiste bedient pointerdown/-up (Ziehen mit Vorschau); ein
@@ -9113,7 +9138,7 @@ function seekTo(sec) {
   // keine Länge, und der Browser meldet für beide gern Unendlich. Danach zu
   // gehen hiesse, jeden Sprung nach vorn für erreichbar zu halten — und
   // der Film bliebe stehen, wo er war.
-  const inStream = imStrom(v, sec - p.offset);
+  const inStream = !p.wechselt && imStrom(v, sec - p.offset);
 
   if (inStream) {
     v.currentTime = sec - p.offset;
@@ -9606,7 +9631,7 @@ function playerTaste(e) {
     return;
   }
   const taste = e.key.length === 1 ? e.key.toLowerCase() : e.key;
-  const jetzt = () => p.offset + (v ? v.currentTime : p.current);
+  const jetzt = () => p.offset + (v ? stromZeit(p, v) : p.current);
   switch (taste) {
     case ' ': case 'k':
       e.preventDefault();
@@ -9880,9 +9905,9 @@ async function formularGesperrt(f, arbeit) {
 function sitzungAbgelaufen() {
   if (!S.me) return;
   if (!OHNE_VERLAUF.includes(S.view) && !['amComputer', 'schonDabei'].includes(S.view)) {
-    S.nachAnmeldung = { view: S.view, id: S.id, query: S.query };
+    S.nachAnmeldung = { view: S.view, id: S.id, query: S.query, konto: S.me.account?.id };
   }
-  S.me = null;
+  profilVergessen();
   S.hinweis = tr('Deine Anmeldung ist abgelaufen. Bitte melde dich wieder an.');
   aufraeumen();
   go('profiles');
@@ -10135,6 +10160,7 @@ document.addEventListener('click', e => {
 /* ---------------------------------------------------------------- Start */
 
 async function boot() {
+  S.startFehler = false;
   // Angemeldet: /me, Medienschlüssel und – wenn es auf die Startseite
   // geht – deren Daten gleich mit /hello losschicken, nicht nacheinander.
   // Unterwegs kostet jede Runde eine halbe Sekunde; vorher waren es vier
@@ -10199,15 +10225,22 @@ async function boot() {
         // Nur eine abgelaufene Anmeldung meldet ab — ohne Netz (unterwegs,
         // im Funkloch) bleibt man angemeldet und es geht weiter, sobald
         // die Verbindung zurück ist.
-        if (!(e instanceof ApiError) || e.status !== 0) api.signOut();
-        else throw e;
+        // Dasselbe gilt, wenn der Server gerade neu startet (502/503 vom
+        // Reverse-Proxy) oder bremst (429): Bei 401 hat api.js das Token
+        // schon vergessen, sonst bleibt es.
+        if (api.signedIn) throw e;
       }
     }
-    if (ziel && ziel.view !== 'home') S.nachAnmeldung = ziel;
+    // Niemand (mehr) angemeldet: Auch die letzten Suchen bleiben nicht
+    // liegen — wem sie gehörten, sagt eine abgelaufene Anmeldung nicht mehr.
+    suchenAlleLoeschen();
+    if (ziel && ziel.view !== 'home') S.nachAnmeldung = { ...ziel, konto: history.state?.konto };
     return go('profiles');
   } catch (e) {
     S.error = e.message;
     S.view = 'profiles';
+    S.data = null;
+    S.startFehler = true;
     render();
   }
 }

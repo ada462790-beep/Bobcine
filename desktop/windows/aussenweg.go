@@ -428,6 +428,7 @@ func (a *App) NetzGewechselt() {
 	if id == "" || !ok || !heimPflicht(s) {
 		return
 	}
+	a.host.Auftrag(func() { a.host.PlayerNetz(false) })
 	go func() {
 		// Das neue Netz braucht einen Moment, bis es trägt; mehrere
 		// Meldungen kurz hintereinander zählen einmal.
@@ -453,8 +454,10 @@ func (a *App) NetzGewechselt() {
 				a.host.Navigieren(ziel + "/")
 			case fehler != "":
 				a.host.Navigieren(seitenAdresse + "?" + url.Values{"fehler": {fehler}, "id": {s.ID}}.Encode())
+			default:
+				// Bewiesen: Die Web-App zu Hause läuft weiter, der Film auch.
+				a.host.PlayerNetz(true)
 			}
-			// Sonst: bewiesen — die Web-App zu Hause läuft weiter.
 		})
 	}()
 }

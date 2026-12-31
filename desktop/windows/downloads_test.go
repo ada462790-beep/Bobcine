@@ -744,6 +744,104 @@ func TestDownloadInTeilen(t *testing.T) {
 	}
 }
 
+// Ein Film in Teilen in kleiner Stufe: Der Server rechnet je Datei — die App
+// nimmt dann alle Teile im Original, statt still nur den ersten.
+func TestDownloadInTeilenKleineStufe(t *testing.T) {
+	u := neueDlUmgebung(t)
+	u.srv.film("a", 1000, "Film.avi")
+	u.srv.dateien["klein"] = []byte("klein")
+	u.srv.dateien["datei-a2"] = bytes.Repeat([]byte("z"), 2000)
+	u.srv.titel["a"]["files"] = append(u.srv.titel["a"]["files"].([]map[string]any), map[string]any{"id": "datei-a2", "sizeBytes": 2000, "partNo": 2, "durationMs": 100000})
+	u.web("token-alex", "dlLaden", map[string]any{"itemIds": []string{"a"}, "stufe": "720p"})
+	if e := u.wartenAuf("token-alex", dlFertig, ""); e.Groesse != 3000 || len(e.FileIDs) != 2 || e.Stufe != "original" {
+		t.Fatalf("Eintrag: %+v", e)
+	}
+}
+
+// Angehalten genau in dem Moment, in dem der Server „noch nicht so weit"
+// sagt: „Pause", nicht „fertig" ohne Datei.
+func TestDownloadPauseBeimVorbereiten(t *testing.T) {
+	u := neueDlUmgebung(t)
+	u.srv.film("a", 100_000, "Film.avi")
+	u.srv.auftrag = -1 << 30 // nie fertig
+	u.web("token-alex", "dlLaden", map[string]any{"itemIds": []string{"a"}, "stufe": "720p"})
+	e := u.wartenAuf("token-alex", dlVorbereitung, "")
+	d := u.app.dl
+	d.mu.Lock()
+	s := d.sitz[u.id]
+	d.mu.Unlock()
+	// geaendert läuft gleich nach dem Eintragen des Zustands: dort anhalten,
+	// wie ein Klick, der genau dazwischenkommt.
+	for range 200 {
+		fertig := make(chan struct{})
+		go func() { d.bearbeiten(e.ID, s); close(fertig) }()
+		d.Anhalten(u.id, "alex", []string{e.ID})
+		<-fertig
+		l := listeAus(t, u.web("token-alex", "dlListe", nil))
+		if z := l.Eintraege[0].Zustand; z == dlFertig || z == dlFehler {
+			t.Fatalf("Zustand %s, ohne dass etwas geladen ist", z)
+		}
+		d.Weiter(u.id, "alex", []string{e.ID})
+	}
+}
+
+// Eine Störung beim Bestellen heisst nicht „ausgeschaltet".
+func TestDownloadBestellenGestoert(t *testing.T) {
+	u := neueDlUmgebung(t)
+	u.srv.film("a", 1000, "Film.mkv")
+	proxy := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasPrefix(r.URL.Path, "/api/v1/items/") {
+			http.Error(w, "Bad Gateway", http.StatusBadGateway)
+			return
+		}
+		u.srv.Config.Handler.ServeHTTP(w, r)
+	}))
+	t.Cleanup(proxy.Close)
+	s, _ := u.app.liste.Merken(Server{Adresse: proxy.URL, Name: "hinter Proxy"})
+	_ = s
+	a := u.frage(proxy.URL+"/#/titel/a", "dlLaden", map[string]any{"token": "token-alex", "itemIds": []string{"a"}})
+	if !a.OK || a.Daten.(map[string]any)["code"] != dlGrundServer {
+		t.Errorf("Antwort: %+v", a)
+	}
+}
+
+// Nach dem Schauen gleicht die App sofort ab: „Verlauf löschen" danach
+// bleibt gelöscht, der Stand kommt nicht von diesem Computer zurück.
+func TestDownloadStandNachVerlaufLoeschen(t *testing.T) {
+	alt, altOffen := dlAbgleichGeladen, dlAbgleichOffen
+	dlAbgleichGeladen, dlAbgleichOffen = 5*time.Millisecond, 0
+	u := neueDlUmgebung(t)
+	t.Cleanup(func() { u.app.dl.Schluss(); dlAbgleichGeladen, dlAbgleichOffen = alt, altOffen })
+	u.srv.film("a", 1000, "Film.mkv")
+	u.web("token-alex", "dlLaden", map[string]any{"itemIds": []string{"a"}})
+	e := u.wartenAuf("token-alex", dlFertig, "")
+	setzen := func(ms int) {
+		u.srv.mu.Lock()
+		u.srv.titel["a"]["item"].(map[string]any)["resumeMs"] = ms
+		u.srv.mu.Unlock()
+	}
+	offen := func() bool {
+		u.app.dl.mu.Lock()
+		defer u.app.dl.mu.Unlock()
+		return u.app.dl.finde(e.ID).StandOffen
+	}
+	time.Sleep(20 * time.Millisecond)
+	u.app.dl.Stand(e.ID, 40_000, 100_000)
+	setzen(40_000) // die Web-App hat ihn schon gemeldet
+	u.app.dl.WiedergabeVorbei(e.ID)
+	dlWarte(t, "Abgleich nach dem Schauen", func() bool { return !offen() })
+	setzen(0) // „Verlauf löschen"
+	for range 20 {
+		u.web("token-alex", "dlListe", nil)
+		time.Sleep(5 * time.Millisecond)
+	}
+	u.srv.mu.Lock()
+	defer u.srv.mu.Unlock()
+	if len(u.srv.staende) != 0 {
+		t.Errorf("gelöschter Stand kam zurück: %v", u.srv.staende)
+	}
+}
+
 func TestSichererName(t *testing.T) {
 	for in, want := range map[string]string{
 		"Der Film (2020).mkv":            "Der Film (2020) [x1].mkv",

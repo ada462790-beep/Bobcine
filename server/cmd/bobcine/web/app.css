@@ -42,6 +42,9 @@ html.hell, html.hell body { background:#f2f2f7 }
 .rail-huelle:hover .rail-pfeil, .rail-pfeil:focus-visible { opacity:1 }
 .rail-huelle.am-anfang .rail-pfeil--l, .rail-huelle.am-ende .rail-pfeil--r, .rail-huelle.passt .rail-pfeil { opacity:0; pointer-events:none }
 .rail > * { scroll-snap-align:start; flex:none }
+/* Hält den unsichtbaren Text („, gesehen“) in der Karte — sonst zählte er zur
+   Breite der Seite, und sie liess sich seitlich schieben. */
+.rail .card { position:relative }
 .sec { margin-top:34px }
 .sec > h2 { margin:0 0 14px }
 
@@ -393,7 +396,7 @@ button.row:hover, .orow-link:focus-visible { background:rgba(255,255,255,.05) }
             height:62px; padding:0 6px; border-radius:24px; align-items:stretch }
   .tab { flex:1; min-width:0; display:flex; flex-direction:column; align-items:center;
          justify-content:center; gap:3px; color:var(--label-2); text-decoration:none;
-         font-size:.75rem; font-weight:600; letter-spacing:0; border-radius:18px;
+         font-size:min(.75rem, 15px); font-weight:600; letter-spacing:0; border-radius:18px;
          -webkit-tap-highlight-color:transparent }
   .tab span:last-child { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:100% }
   .tab[aria-current=page] { color:var(--accent) }
@@ -515,7 +518,7 @@ video::cue { background:rgba(0,0,0,.55); color:#fff; font-family:inherit; font-s
 .hoverkarte-titel { display:block; width:100%; border:0; background:none; color:var(--label); font:inherit; font-size:.9375rem; font-weight:600; text-align:left; cursor:pointer; padding:0 0 2px }
 /* ---- Technik-Zeile -------------------------------------------------------- */
 .technik { display:flex; flex-wrap:wrap; gap:8px; margin-top:12px }
-.tech { display:inline-flex; align-items:center; gap:5px; height:24px; padding:0 9px; border-radius:6px; border:1px solid var(--hair); font-size:.75rem; font-weight:600; letter-spacing:.03em; color:var(--label) }
+.tech { display:inline-flex; align-items:center; gap:5px; min-height:24px; box-sizing:border-box; padding:1px 9px; border-radius:6px; border:1px solid var(--hair); font-size:.75rem; font-weight:600; letter-spacing:.03em; color:var(--label) }
 .tech--gut { border-color:transparent; background:rgba(48,209,88,.16); color:#30d158 }
 .tech--blau { border-color:transparent; background:rgba(10,132,255,.18); color:#4aa3ff }
 
@@ -1363,8 +1366,10 @@ dialog.fenster.blatt { width:min(520px, calc(100vw - 32px)) }
 
 /* Profilseite: der Name bricht nicht in grosser Schrift neben
    „Abmelden" um — er wird gekürzt (ganz im Tooltip) und am Handy kleiner. */
-.profil-kopf { display:flex; align-items:center; gap:18px }
-.profil-kopf-name { flex:1; min-width:0 }
+/* Mit sehr grosser Schrift im Browser rutscht der Knopf unter den Namen,
+   statt ihn zu überdecken. */
+.profil-kopf { display:flex; flex-wrap:wrap; align-items:center; gap:18px }
+.profil-kopf-name { flex:1 1 5rem; min-width:0 }
 .profil-kopf-name h1 { overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
 @media (max-width: 600px) {
   .profil-kopf { gap:12px }
@@ -1960,7 +1965,7 @@ img.bild-kaputt { opacity:0 }
 @media (max-width:480px) and (orientation:portrait) {
   .aktionen { display:grid; grid-auto-flow:column; grid-auto-columns:minmax(0, 1fr); gap:8px 0 }
   .aktion { min-width:0; max-width:none; width:100%; padding:0 }
-  .aktion-text { max-width:100%; overflow:hidden; text-overflow:ellipsis }
+  .aktion-text { max-width:100%; overflow:hidden; text-overflow:ellipsis; font-size:min(1em, 15px) }
   .hero--detail > .hero-text { padding-bottom:20px }
 }
 

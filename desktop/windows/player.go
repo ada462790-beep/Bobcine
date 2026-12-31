@@ -190,6 +190,13 @@ func (a *PlayerAuftrag) BildAdresse(ursprung string) string {
 
 var standMuster = regexp.MustCompile(`^[A-Za-z0-9_-]{1,64}$`)
 
+// nurDieseDatei: mpv spielt genau diese eine Datei und folgt nichts, worauf
+// ihr Inhalt verweist (--access-references=no). Eine Abspielliste, die sich
+// „film.mkv" nennt, schickte mpv sonst zu fremden Adressen — und das Token
+// ginge im Kopf jeder Anfrage mit. HLS braucht Verweise (die Liste kommt vom
+// Server selbst), ein Film in Teilen ist eine Liste, die die App baut.
+func (a *PlayerAuftrag) nurDieseDatei() bool { return !a.HLS && len(a.lokal) <= 1 }
+
 // HardwareAn: ob mpv über die Grafikkarte dekodieren soll.
 func (a *PlayerAuftrag) HardwareAn() bool { return a.Hardware != "aus" }
 

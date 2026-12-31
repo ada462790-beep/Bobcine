@@ -18,6 +18,7 @@ import (
 	"runtime"
 	"strings"
 	"sync"
+	"time"
 	"unsafe"
 
 	"github.com/wailsapp/go-webview2/pkg/edge"
@@ -68,9 +69,10 @@ type fenster struct {
 	mu        sync.Mutex
 	auftraege []func()
 
-	vollbild        bool // das Fenster füllt den Bildschirm
-	durchF11        bool // … weil F11 gedrückt wurde (nicht der Player)
-	domVollbild     bool // die Seite hat ein Element im Vollbild
+	vollbild        bool      // das Fenster füllt den Bildschirm
+	nochmalUm       time.Time // wann eine Seite zuletzt von selbst neu geladen wurde
+	durchF11        bool      // … weil F11 gedrückt wurde (nicht der Player)
+	domVollbild     bool      // die Seite hat ein Element im Vollbild
 	vorVollbild     fensterLage
 	stilVorVollbild uintptr
 
@@ -662,11 +664,11 @@ func (f *fenster) navigationBeginnt(_, args com) {
 	}
 	switch f.app.Wohin(adresse) {
 	case WegErlauben:
-		// Die eingebaute Seite geht weg: Ein Download, den sie gerade ohne
-		// Server spielt, hätte keine Bedienelemente mehr.
-		if w := f.spieler.laufend(); w != nil && w.auftrag.ohneServer {
-			f.spieler.stoppen()
-		}
+		// Die Seite geht weg (Server wechseln, neu laden, F5): Der Film, den
+		// sie gerade zeigt, hätte keine Bedienelemente mehr und liefe unter
+		// der neuen Seite weiter. (Ansichten der Web-App wechseln nur den
+		// Anker — dafür kommt dieses Ereignis nicht.)
+		f.spieler.stoppen()
 		return
 	case WegExtern:
 		comBoolSetzen(args, navStartPutCancel, true)
@@ -691,6 +693,19 @@ func (f *fenster) navigationFertig(sender, args com) {
 	status := comZahl(args, navEndeErrorStatus)
 	log.Printf("Laden fehlgeschlagen (%d): %s", status, adresse)
 	switch status {
+	case webFehlerUnbekannt:
+		// Alles, wofür WebView2 keine eigene Nummer hat — vor allem „das Netz
+		// hat gerade gewechselt" und ein Reverse-Proxy, hinter dem Bobcine neu
+		// startet (502, 503). Sonst stünde da eine Seite, die nicht von
+		// Bobcine ist: einmal gleich noch einmal, dann die Auswahl.
+		if time.Since(f.nochmalUm) > 15*time.Second {
+			f.nochmalUm = time.Now()
+			if _, ok := f.app.liste.Gehoert(mussURL(adresse)); ok {
+				f.Navigieren(adresse)
+			}
+			return
+		}
+		f.app.LadenFehlgeschlagen(adresse, fehlerErreichbar)
 	case webFehlerUnerreichbar, webFehlerZeit, webFehlerAbgebrochen, webFehlerZurueckgesetzt,
 		webFehlerGetrennt, webFehlerKeineVerbindung, webFehlerNameUnbekannt:
 		f.app.LadenFehlgeschlagen(adresse, fehlerErreichbar)
@@ -789,6 +804,15 @@ func (f *fenster) PlayerAbspielen(ursprung string, a PlayerAuftrag) error {
 
 func (f *fenster) PlayerBefehl(ursprung string, b PlayerBefehl) error {
 	return f.spieler.befehl(ursprung, b)
+}
+
+// PlayerNetz: siehe Host.
+func (f *fenster) PlayerNetz(frei bool) {
+	if frei {
+		f.spieler.netzWeiter()
+	} else {
+		f.spieler.netzAnhalten()
+	}
 }
 
 // OrdnerWaehlen: die Ordnerauswahl von Windows in einem eigenen Faden —

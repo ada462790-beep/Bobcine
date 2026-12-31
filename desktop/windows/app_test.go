@@ -227,6 +227,13 @@ type attrappe struct {
 	befehle   []string
 	auftrag   PlayerAuftrag
 	ordner    string // OrdnerWaehlen
+	netz      []bool // PlayerNetz
+}
+
+func (a *attrappe) PlayerNetz(frei bool) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.netz = append(a.netz, frei)
 }
 
 func (a *attrappe) OrdnerWaehlen(_ string, fertig func(string)) { fertig(a.ordner) }

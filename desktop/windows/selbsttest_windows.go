@@ -148,6 +148,10 @@ func (t *selbsttest) serverStarten() error {
 			json(w, 401, `{"error":"nicht angemeldet"}`)
 			return
 		}
+		if t.srv.istKind() {
+			json(w, 200, `{"account":{"id":"a","name":"Anna","avatar":"av-b","lockKind":"pin","isKid":true},"prefs":{"untertitel":"de"},"limits":{"allowDownload":true}}`)
+			return
+		}
 		// Untertitel „de": Der eigene Player soll mit deutschen Untertiteln
 		// starten (Regeln der Web-App, spurenVorbelegen).
 		json(w, 200, `{"account":{"id":"a","name":"Anna","avatar":"av-b","lockKind":"pin"},"prefs":{"untertitel":"de"},"limits":{"allowDownload":true}}`)
@@ -157,7 +161,16 @@ func (t *selbsttest) serverStarten() error {
 	})
 	mux.HandleFunc("/api/v1/me/devices", func(w http.ResponseWriter, r *http.Request) { json(w, 200, `[]`) })
 	mux.HandleFunc("/api/v1/me/playbacks", func(w http.ResponseWriter, r *http.Request) { json(w, 200, `[]`) })
+	mux.HandleFunc("/api/v1/me/bildschirmzeit", func(w http.ResponseWriter, r *http.Request) {
+		if t.srv.istKind() {
+			// Restzeit knapp angeben: So fragt die Web-App alle paar Sekunden.
+			json(w, 200, `{"aktiv":true,"erlaubt":true,"budgetMinuten":0,"restMinuten":45,"restSekunden":3,"von":"06:00","bis":"23:00"}`)
+			return
+		}
+		json(w, 200, `{"aktiv":false}`)
+	})
 	t.playerRouten(mux, angemeldet)
+	t.haerteRouten(mux, angemeldet)
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, r *http.Request) {
 		if angemeldet(r) {
 			json(w, 404, `{"error":"gibt es im Selbsttest nicht"}`)
@@ -214,7 +227,7 @@ func (t *selbsttest) serverStarten127(mux *http.ServeMux) error {
 func (t *selbsttest) beginnen() {
 	t.notiz(true, "Fenster und WebView2 bereit, Schein-Server auf %s (Netzadresse: %v)", t.adresse, t.imNetz)
 	go func() {
-		ende := time.AfterFunc(480*time.Second, func() {
+		ende := time.AfterFunc(540*time.Second, func() {
 			t.notiz(false, "Zeit abgelaufen")
 			t.ui(t.abschliessen)
 		})
@@ -404,7 +417,12 @@ func (t *selbsttest) ablauf() {
 		t.downloads(server)
 	}
 
-	// 8. Strg+Umschalt+S: die Auswahl mit dem gemerkten Server.
+	// 8. Was selten vorkommt: Neustart mitten im Laden, Kind ohne Server …
+	if t.web != "" {
+		t.haerte(server)
+	}
+
+	// 9. Strg+Umschalt+S: die Auswahl mit dem gemerkten Server.
 	t.ui(t.f.app.ServerWechseln)
 	if t.notiz(t.warteGeladen(seitenAdresse+"?wechseln=1"), "Serverauswahl über das Tastenkürzel") {
 		time.Sleep(1200 * time.Millisecond)
