@@ -866,7 +866,19 @@ struct BrowseView: View {
                     .padding(.horizontal, Theme.seitenRand)
                     .padding(.top, 6)
                     if raster.weiter {
-                        ProgressView().frame(maxWidth: .infinity).padding(.vertical, 24)
+                        if let fehler = raster.mehrFehler {
+                            VStack(spacing: 12) {
+                                Text(fehler).font(.footnote).foregroundStyle(Theme.label2)
+                                    .multilineTextAlignment(.center)
+                                Button("Nochmal versuchen") { Task { await raster.mehr() } }
+                                    .buttonStyle(QuietButtonStyle())
+                            }
+                            .frame(maxWidth: .infinity)
+                            .padding(.horizontal, Theme.seitenRand).padding(.vertical, 24)
+                            .wennWiederDa { await raster.mehr() }
+                        } else {
+                            ProgressView().frame(maxWidth: .infinity).padding(.vertical, 24)
+                        }
                     }
                 }
                 .padding(.bottom, 40)
@@ -889,7 +901,11 @@ struct BrowseView: View {
             }
         }
         .task {
-            guard raster == nil else { return }
+            if let raster {
+                // Zu gegangen, bevor etwas kam: jetzt laden.
+                if !raster.geladen { await raster.neu() }
+                return
+            }
             let neu = Raster(client: session.client, kind: kind, genre: startGenre,
                              gemerkt: session.me?.prefs[Sortierung.prefSchluessel(kind: kind)],
                              speicher: .standard,
