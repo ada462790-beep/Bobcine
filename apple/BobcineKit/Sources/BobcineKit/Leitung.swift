@@ -163,6 +163,13 @@ public enum Leitung {
         }
     }
 
+    /// Siehe `APIClient.neueVerbindungen`. Laufendes geht noch zu Ende.
+    static func neueVerbindungen() {
+        sitzungen.schloss.withLock {
+            for art in [Art.anfragen, .probe] { sitzungen.alle.removeValue(forKey: art)?.sitzung.finishTasksAndInvalidate() }
+        }
+    }
+
     /// Bilder und Ähnliches: mit dem Zertifikat, das für diese Gegenstelle gilt.
     public static func daten(von url: URL) async throws -> (Data, URLResponse) {
         try await laden(URLRequest(url: url), ueber: Vertrauen.sitzung, .bilder)
@@ -247,7 +254,7 @@ final class Vermittler: @unchecked Sendable {
     private func bereit() async -> Bool {
         let (p, frisch) = schloss.withLock { (port, Date().timeIntervalSince(zuletzt) < 20) }
         if let p, frisch { return true }
-        if let p, await anklopfen(p) {
+        if let p, await Self.anklopfen(p, auf: warteschlange) {
             schloss.withLock { zuletzt = Date() }
             return true
         }
@@ -256,7 +263,8 @@ final class Vermittler: @unchecked Sendable {
         }
     }
 
-    private func anklopfen(_ p: UInt16) async -> Bool {
+    /// Nimmt auf diesem Port des Geräts noch jemand ab?
+    static func anklopfen(_ p: UInt16, auf warteschlange: DispatchQueue) async -> Bool {
         guard let port = NWEndpoint.Port(rawValue: p) else { return false }
         let v = NWConnection(host: .ipv4(.loopback), port: port, using: .tcp)
         return await withCheckedContinuation { fertig in
@@ -276,8 +284,8 @@ final class Vermittler: @unchecked Sendable {
                     default: break
                     }
                 }
-                v.start(queue: self.warteschlange)
-                self.warteschlange.asyncAfter(deadline: .now() + 1) { sagen(false) }
+                v.start(queue: warteschlange)
+                warteschlange.asyncAfter(deadline: .now() + 1) { sagen(false) }
             }
         }
     }
@@ -471,6 +479,10 @@ final class Vermittler: @unchecked Sendable {
             if fehler != nil { return paar.ende() }
             func schluss() {
                 nach.send(content: nil, contentContext: .finalMessage, isComplete: true, completion: .contentProcessed { _ in paar.halb() })
+                // Hat die App aufgelegt, liest niemand mehr. Ist der Server
+                // verschwunden, hielte die andere Hälfte sonst minutenlang
+                // einen Platz besetzt.
+                if paar.istApp(von) { von.queue?.asyncAfter(deadline: .now() + 10) { paar.ende() } }
             }
             guard let daten, !daten.isEmpty else { return ende ? schluss() : pumpen(von, nach, paar) }
             nach.send(content: daten, completion: .contentProcessed { fehler in
@@ -492,6 +504,8 @@ final class Vermittler: @unchecked Sendable {
             self.hier = hier
             self.weg = weg
         }
+
+        func istApp(_ v: NWConnection) -> Bool { v === hier }
 
         func senden(_ b: [UInt8]) { hier.send(content: Data(b), completion: .contentProcessed { _ in }) }
 

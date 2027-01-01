@@ -118,8 +118,10 @@ extension APIClient {
     /// Ein neues Ticket für den WebSocket, nach einem Abriss.
     public func zusammenTicket(sitzung: String) async throws -> String {
         struct Body: Encodable { let sitzung: String }
-        let a: ZusammenTicketAntwort = try await send("POST", "/zusammen/ticket", body: Body(sitzung: sitzung))
-        return a.ticket
+        // Nach einem Netzwechsel kann die Anfrage an einer toten Leitung
+        // hängen — dann soll der nächste Versuch bald kommen.
+        let daten = try await request("POST", "/zusammen/ticket", body: Body(sitzung: sitzung), frist: 10)
+        return try decode(ZusammenTicketAntwort.self, from: daten, path: "/zusammen/ticket").ticket
     }
 
     /// Der Schalter in der Verwaltung (Mac).
@@ -128,6 +130,21 @@ extension APIClient {
     public func adminZusammenSetzen(an: Bool) async throws -> ZusammenVerwaltung {
         struct Body: Encodable { let an: Bool }
         return try await send("PUT", "/admin/zusammen", body: Body(an: an))
+    }
+}
+
+/// Der Unterschied der Uhren, geschätzt aus der Zeit in den Nachrichten des
+/// Servers. Jede kommt mit der Verzögerung der Leitung an, und die schwankt:
+/// Lädt der Film auf einer langsamen Leitung, sind es schnell ein, zwei
+/// Sekunden. Verspätung macht den Wert nur kleiner — also gilt der grösste
+/// der letzten paar. Sonst spränge der Film dort dauernd vor und zurück.
+struct Uhrversatz {
+    private var letzte: [Int64] = []
+
+    mutating func neu(_ ms: Int64) -> Int64 {
+        letzte.append(ms)
+        if letzte.count > 12 { letzte.removeFirst() }
+        return letzte.max() ?? ms
     }
 }
 
@@ -206,6 +223,13 @@ public final class ZusammenSitzung {
     @ObservationIgnored private let client: APIClient
     /// Uhr des Servers minus eigene Uhr, in Millisekunden.
     @ObservationIgnored private var versatzMs: Int64
+    @ObservationIgnored private var uhr = Uhrversatz()
+    /// Eine Antwort des Servers steht aus.
+    @ObservationIgnored private var wartet = false
+    /// Der eigene Wechsel zum nächsten Titel, solange der Server ihn nicht bestätigt hat.
+    @ObservationIgnored private var titelNachricht: String?
+    /// Auf dieser Verbindung kam noch kein Stand.
+    @ObservationIgnored private var frisch = true
     /// Bis dahin gilt nach einem Sprung eine grössere Toleranz — sonst
     /// spränge ein Gerät, das zum Laden etwas braucht, im Kreis.
     @ObservationIgnored private var ruhigBis = Date.distantPast
@@ -247,17 +271,51 @@ public final class ZusammenSitzung {
         self.stand = antwort.stand
         self.code = antwort.code
         self.bisMs = antwort.bisMs ?? 0
-        self.versatzMs = ZusammenSitzung.begrenzt(antwort.jetztMs) - ZusammenSitzung.jetztMs()
+        self.versatzMs = uhr.neu(ZusammenSitzung.begrenzt(antwort.jetztMs) - ZusammenSitzung.jetztMs())
         let ticket = antwort.ticket
         lauf = Task { [weak self] in await self?.laufen(ticket: ticket) }
         // Alle 25 Sekunden ein Lebenszeichen — der Server legt nach 75
-        // Sekunden Stille auf.
+        // Sekunden Stille auf. Bleibt die Antwort aus (auch auf eine Pause
+        // oder einen Sprung), ist die Verbindung tot: Nach einem
+        // Netzwechsel merkt es das Gerät sonst lange nicht.
         puls = Task { [weak self] in
+            // In Takten gezählt, nicht an der Uhr: War das Gerät selbst
+            // beschäftigt, liegt die Antwort vielleicht schon bereit und
+            // kam nur noch nicht dran.
+            var takte = 0, still = 0
             while !Task.isCancelled {
-                try? await Task.sleep(for: .seconds(25))
-                await self?.senden(ZusammenSitzung.text(["art": "ping"]))  // sprache: fest (Kennung des Servers)
+                try? await Task.sleep(for: .seconds(1))
+                guard let self else { return }
+                takte += 1
+                still = self.wartet ? still + 1 : 0
+                if still > Self.antwortTakte {
+                    still = 0
+                    self.wartet = false
+                    await self.client.neueVerbindungen()
+                    self.task?.cancel()
+                }
+                if takte % 25 == 0 { self.verbindungPruefen() }
             }
         }
+    }
+
+    /// So lange darf der Server auf Ping, Pause oder Sprung schweigen. Auf
+    /// einer vollen Leitung kommt eine Antwort auch zehn Sekunden zu spät.
+    nonisolated static let antwortTakte = 15
+    /// So lange versucht ein Gerät, nach einem Abriss zurückzukommen.
+    nonisolated static let zurueckFrist = Duration.seconds(300)
+
+    /// Nachsehen, ob die Verbindung noch trägt — auch gleich nach einem
+    /// Netzwechsel (`Session.netzGewechselt`).
+    public func verbindungPruefen() {
+        antwortErwarten(ZusammenSitzung.text(["art": "ping"]))  // sprache: fest (Kennung des Servers)
+    }
+
+    /// Senden, worauf der Server immer antwortet.
+    private func antwortErwarten(_ text: String?) {
+        guard task != nil else { return }
+        wartet = true
+        Task { await senden(text) }
     }
 
     // MARK: Melden
@@ -289,8 +347,7 @@ public final class ZusammenSitzung {
         // hier — sonst holte der nächste Abgleich den alten Stand zurück.
         let pausiert = art == "pause" ? true : art == "play" ? false : (stand?.pausiert ?? false)  // sprache: fest (Kennung des Servers)
         stand = ZusammenStand(positionMs: pos, pausiert: pausiert, zeitMs: ZusammenSitzung.jetztMs() + versatzMs)
-        let text = ZusammenSitzung.text(["art": art, "positionMs": pos])  // sprache: fest (Kennung des Servers)
-        Task { await senden(text) }
+        antwortErwarten(ZusammenSitzung.text(["art": art, "positionMs": pos]))  // sprache: fest (Kennung des Servers)
     }
 
     /// Hier startet ein anderer Titel (die nächste Folge): Die Sitzung geht
@@ -302,6 +359,7 @@ public final class ZusammenSitzung {
         angeglichen = false
         stand = ZusammenStand(positionMs: pos, pausiert: pausiert, zeitMs: ZusammenSitzung.jetztMs() + versatzMs)
         let text = ZusammenSitzung.text(["art": "titel", "itemId": neu, "positionMs": pos, "pausiert": pausiert])  // sprache: fest (Kennung des Servers)
+        titelNachricht = text
         Task { await senden(text) }
     }
 
@@ -355,11 +413,13 @@ public final class ZusammenSitzung {
     private func laufen(ticket erstes: String) async {
         var ticket: String? = erstes
         var versuche = 0
+        var wegSeit: ContinuousClock.Instant?
         while !aus, endeGrund == nil, !Task.isCancelled {
             if ticket == nil {
                 do {
                     ticket = try await client.zusammenTicket(sitzung: sitzung)
-                } catch BobcineError.server(_, let status) where status == 404 {
+                } catch BobcineError.server(_, let status) where status == 404 || status == 401 {
+                    // Nur der Server weiss, ob es die Sitzung noch gibt.
                     beenden("vorbei")  // sprache: fest (Kennung des Servers)
                     return
                 } catch {
@@ -369,12 +429,16 @@ public final class ZusammenSitzung {
             if let t = ticket {
                 ticket = nil
                 let ws = await client.webSocket("/zusammen/verbindung", ["ticket": t])
+                wartet = true  // auch der Handschlag darf nicht ewig dauern
+                frisch = true
                 task = ws
                 ws.resume()
                 do {
                     while !aus {
                         let m = try await ws.receive()
                         versuche = 0
+                        wegSeit = nil
+                        wartet = false
                         if case .string(let text) = m, verarbeiten(text) {
                             ws.cancel(with: .normalClosure, reason: nil)
                             task = nil
@@ -387,33 +451,38 @@ public final class ZusammenSitzung {
                 task = nil
             }
             if aus || endeGrund != nil { return }
-            // Kurz weg (Netzwechsel): Der Server wartet eine Minute.
+            // Kurz weg (Netzwechsel): Auf den Gastgeber wartet der Server eine
+            // Minute; ein Gast findet die Sitzung auch später noch.
             versuche += 1
-            if versuche > 6 { beenden("verbindung"); return }  // sprache: fest (Kennung des Servers)
-            try? await Task.sleep(for: .milliseconds(1500 * versuche))
+            let seit = wegSeit ?? .now
+            wegSeit = seit
+            if ContinuousClock.now - seit > Self.zurueckFrist { beenden("verbindung"); return }  // sprache: fest (Kennung des Servers)
+            try? await Task.sleep(for: .seconds(min(versuche, 5)))
         }
     }
 
     /// Eine Nachricht des Servers. true: die Sitzung ist zu Ende.
     private func verarbeiten(_ text: String) -> Bool {
         guard let n = try? JSONDecoder().decode(ZusammenNachricht.self, from: Data(text.utf8)) else { return false }
-        if let j = n.jetztMs { versatzMs = ZusammenSitzung.begrenzt(j) - ZusammenSitzung.jetztMs() }
+        if let j = n.jetztMs { versatzMs = uhr.neu(ZusammenSitzung.begrenzt(j) - ZusammenSitzung.jetztMs()) }
         switch n.art {
         case "stand":
-            // Ein Stand des vorigen Titels gilt nicht mehr.
-            if let id = n.itemId, id != itemId { break }
+            let erster = frisch
+            frisch = false
+            if let id = n.itemId, id != itemId {
+                // Nach einem Abriss: Unser Wechsel kam nicht an — oder die
+                // Sitzung schaut inzwischen einen anderen Titel. Sonst ist es
+                // ein Stand des vorigen Titels und gilt nicht mehr.
+                if erster, let meiner = titelNachricht { Task { await senden(meiner) } }
+                else if erster, !id.isEmpty { titelGekommen(id, n) }
+                break
+            }
+            titelNachricht = nil
             if let st = n.stand { stand = st }
             abgleichen()
         case "titel":  // sprache: fest (Kennung des Servers)
             guard let id = n.itemId, !id.isEmpty else { break }
-            stand = n.stand ?? ZusammenStand(positionMs: 0, pausiert: false, zeitMs: n.jetztMs ?? ZusammenSitzung.jetztMs())
-            if id != itemId {
-                itemId = id
-                wechselZiel = id
-                angeglichen = false
-            } else {
-                abgleichen()
-            }
+            titelGekommen(id, n)
         case "teilnehmer":
             teilnehmer = n.teilnehmer ?? []
         case "code":  // sprache: fest (Kennung des Servers)
@@ -426,6 +495,20 @@ public final class ZusammenSitzung {
             break
         }
         return false
+    }
+
+    /// Die Sitzung schaut `id` — ein anderes Gerät hat gewechselt, oder der
+    /// Server bestätigt den eigenen Wechsel.
+    private func titelGekommen(_ id: String, _ n: ZusammenNachricht) {
+        titelNachricht = nil
+        stand = n.stand ?? ZusammenStand(positionMs: 0, pausiert: false, zeitMs: n.jetztMs ?? ZusammenSitzung.jetztMs())
+        if id != itemId {
+            itemId = id
+            wechselZiel = id
+            angeglichen = false
+        } else {
+            abgleichen()
+        }
     }
 
     private func beenden(_ grund: String) {
@@ -461,10 +544,13 @@ public final class ZusammenSitzung {
         rateBeobachter = neu.observe(\.rate, options: [.new]) { [weak self] p, _ in
             let spielt = p.rate > 0
             let pos = ZusammenSitzung.ms(p.currentTime().seconds)
-            Task { @MainActor in
+            let melden: @MainActor @Sendable () -> Void = {
                 guard let self else { return }
                 self.lokalGespielt(spielt, positionMs: pos + self.vorherMs)
             }
+            // Gleich, nicht erst im nächsten Durchgang: Lief dazwischen der
+            // Abgleich, spielte er weiter, was jemand eben angehalten hat.
+            if Thread.isMainThread { MainActor.assumeIsolated(melden) } else { Task(operation: melden) }
         }
         sprungBeobachter = NotificationCenter.default.addObserver(
             forName: AVPlayerItem.timeJumpedNotification, object: nil, queue: .main

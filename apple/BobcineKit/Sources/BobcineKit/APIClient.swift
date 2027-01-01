@@ -82,6 +82,22 @@ public actor APIClient {
         beiErreichbarkeit?(da)
     }
 
+    /// Die nächsten Anfragen gehen über neue Verbindungen. Nach einem
+    /// Netzwechsel hingen sie sonst nacheinander an jeder der offenen, die
+    /// inzwischen tot sind, bis zu ihrer Frist.
+    /// Eine neue Sitzung, nicht `flush`: Über HTTP/2 teilen sich alle
+    /// Anfragen eine Verbindung, und solange daran noch etwas wartet, hält
+    /// die alte Sitzung an ihr fest.
+    func neueVerbindungen() {
+        let alt = session
+        session = URLSession(configuration: alt.configuration, delegate: alt.delegate, delegateQueue: nil)
+        if eigeneSitzung { alt.finishTasksAndInvalidate() }
+        eigeneSitzung = true
+        Leitung.neueVerbindungen()
+    }
+    /// `session` stammt von `neueVerbindungen` und gehört nur diesem Client.
+    private var eigeneSitzung = false
+
     /// Eine eigene Sitzung für `istDa`, mit derselben Prüfung des
     /// Zertifikats wie die gewöhnliche.
     func probenSitzung() -> URLSession {
@@ -201,10 +217,12 @@ public actor APIClient {
         probenLeitung = nil
         guard let sauber = Pinnen.saubern(fingerabdruck) else {
             session = grundSession
+            eigeneSitzung = false
             return
         }
         let aufbau = URLSessionConfiguration.ephemeral
         aufbau.waitsForConnectivity = false
+        eigeneSitzung = false
         session = URLSession(configuration: aufbau,
                              delegate: Zertifikatspruefer(erwartet: sauber),
                              delegateQueue: nil)

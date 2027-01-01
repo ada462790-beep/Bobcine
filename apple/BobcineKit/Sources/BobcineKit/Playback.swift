@@ -172,6 +172,9 @@ public final class Playback {
     /// Die Datei selbst ging nicht auf (etwa HEVC mit einer Kennung, die
     /// AVPlayer nicht nimmt): Dann kommt sie über HLS, vom Server neu gepackt.
     @ObservationIgnored private var ohneDirekt = false
+    /// Mitten im Film antwortet der Server nicht mehr; die App sucht ihn und
+    /// spielt von selbst weiter, wenn er wieder da ist.
+    public private(set) var suchtServer = false
     /// Fragt nach, wenn der Player lange auf Daten wartet.
     @ObservationIgnored private var stauWacht: Task<Void, Never>?
 
@@ -343,12 +346,29 @@ public final class Playback {
             // „hev1" auf „hvc1": sonst Ton ohne Bild (HevcKennung).
             await Task.detached { HevcKennung.richten(datei) }.value
             guard gilt(meiner) else { return await verwerfen(meiner) }
+            // Wie lang der Film wirklich ist, steht in der Datei. Die Laufzeit
+            // aus den Metadaten kann Minuten daneben liegen: Dann stimmt die
+            // Restzeit nicht, und „gesehen" kommt zu früh oder nie.
+            if let echt = await dauerDerDatei(datei) {
+                duration = echt
+                start = ab > echt - 5 ? 0 : ab
+            }
+            guard gilt(meiner) else { return await verwerfen(meiner) }
             try await play(url: datei, from: start, lauf: meiner)
         } catch {
             guard gilt(meiner) else { return await verwerfen(meiner) }
             self.error = Session.text(error)
         }
         isPreparing = false
+    }
+
+    private func dauerDerDatei(_ datei: URL) async -> Double? {
+        #if canImport(AVFoundation)
+        guard let d = try? await AVURLAsset(url: datei).load(.duration).seconds, d.isFinite, d > 1 else { return nil }
+        return d
+        #else
+        return nil
+        #endif
     }
 
     /// Die Vorschaubilder fürs Spulen nebenbei holen. Fehlen sie, oder
@@ -663,6 +683,7 @@ public final class Playback {
 
     /// Player, Beobachter und HLS-Sitzung weg — ohne zu warten.
     private func wiedergabeAbbauen() {
+        suchtServer = false
         beobachterEntfernen()
         player?.pause()
         player?.replaceCurrentItem(with: nil)
@@ -711,15 +732,36 @@ public final class Playback {
                 wartet = steht ? wartet + 1 : 0
                 // Nach drei Sekunden, danach alle drei. Ist er da und rechnet
                 // noch (Umwandeln braucht einen Moment), wird weiter gewartet.
-                guard wartet > 0, wartet % 2 == 0, await !self.client.istDa() else { continue }
+                guard wartet > 0, wartet % 2 == 0, !self.suchtServer, await !self.client.istDa() else { continue }
                 // Der Server kam gerade zurück oder das Bild läuft wieder?
                 guard !Task.isCancelled, self.player === player,
                       player.timeControlStatus != .playing else { continue }
-                // Losgelöst: `aufgeben` räumt auch diese Aufgabe ab.
-                Task { await self.aufgeben(serverWeg: true) }
-                return
+                // Losgelöst: Neu öffnen und Aufgeben räumen auch diese Aufgabe ab.
+                Task { await self.serverSuchen(player, pauseBehalten: true) }
             }
         }
+    }
+
+    /// So lange sucht der Player einen Server, der mitten im Film
+    /// verschwindet — für einen Neustart oder ein WLAN, das kurz hustet.
+    static let suchzeit: Duration = .seconds(15)
+
+    /// Der Server fehlt mitten im Film: sagen, was los ist, und an derselben
+    /// Stelle weiterspielen, sobald er wieder antwortet. Erst nach
+    /// `suchzeit` ist Schluss.
+    private func serverSuchen(_ player: AVPlayer, pauseBehalten: Bool) async {
+        guard !suchtServer, self.player === player else { return }
+        suchtServer = true
+        let bis = ContinuousClock.now + Self.suchzeit
+        while ContinuousClock.now < bis {
+            try? await Task.sleep(for: .seconds(1.5))
+            guard self.player === player else { return }
+            if player.timeControlStatus == .playing { return suchtServer = false }
+            let da = await client.istDa()
+            guard self.player === player else { return }
+            if da { return await neuOeffnen(pauseBehalten: pauseBehalten) }
+        }
+        await aufgeben(serverWeg: true)
     }
 
     private func nachWegwechsel() async {
@@ -734,6 +776,11 @@ public final class Playback {
         guard let eintrag, let player, player.currentItem === eintrag else { return }
         if neuVersucht { return await aufgeben() }
         neuVersucht = true
+        if offline == nil, await !client.istDa() {
+            guard self.player === player else { return }
+            return await serverSuchen(player, pauseBehalten: false)
+        }
+        guard self.player === player else { return }
         if eintrag.status == .failed, !laeuftUeberHLS { ohneDirekt = true }
         await neuOeffnen()
     }

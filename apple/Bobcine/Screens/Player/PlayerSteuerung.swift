@@ -175,7 +175,7 @@ extension PlayerView {
             titelBlock(playback)
             #endif
             Spacer(minLength: 4)
-            ZusammenKnopf(playback: playback)
+            ZusammenKnopf(playback: playback, tafel: $zusammenTafel)
             #if canImport(GoogleCast)
             castSymbol(playback)
             #endif
@@ -710,7 +710,7 @@ extension PlayerView {
     }
 
     var ausblendeStand: AusblendeStand {
-        AusblendeStand(an: showInfo, spielt: takt.spielt, feldOffen: feld != nil || untertitelSuche,
+        AusblendeStand(an: showInfo, spielt: takt.spielt, feldOffen: feld != nil || untertitelSuche || zusammenTafel,
                        zieht: ziel != nil, beruehrt: beruehrt, voiceOver: voiceOver)
     }
 

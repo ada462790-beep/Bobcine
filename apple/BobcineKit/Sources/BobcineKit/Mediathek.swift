@@ -160,6 +160,9 @@ public final class Raster {
     /// Mindestens einmal fertig geladen — erst dann heisst „leer" wirklich leer.
     public private(set) var geladen = false
     public private(set) var error: String?
+    /// Warum die nächste Seite nicht kam. Dann steht unten diese Meldung mit
+    /// „Nochmal versuchen" statt eines Rads, das nie fertig wird.
+    public private(set) var mehrFehler: String?
 
     /// Wie viele Titel eine Seite hat — dieselbe Zahl wie im Browser.
     public static let seitengroesse = 60
@@ -260,6 +263,7 @@ public final class Raster {
         let meiner = stand
         laedt = true
         error = nil
+        mehrFehler = nil
         do {
             let seite = try await client.seite(kind: kind, genre: genre, sort: sortierung.rawValue,
                                                dir: absteigend ? "desc" : "asc",
@@ -273,6 +277,9 @@ public final class Raster {
             weiter = seite.weiter
         } catch {
             guard meiner == stand else { return }
+            // Die Seite ging zu, bevor etwas kam: kein Fehler — wer sie
+            // wieder öffnet, lädt neu.
+            if Task.isCancelled { laedt = false; return }
             self.error = Session.text(error)
         }
         // Die Zahlen an den Buchstaben: ein Fehlschlag kostet nur die
@@ -295,6 +302,7 @@ public final class Raster {
         guard weiter, !laedt else { return }
         let meiner = stand
         laedt = true
+        mehrFehler = nil
         do {
             let seite = try await client.seite(kind: kind, genre: genre, sort: sortierung.rawValue,
                                                dir: absteigend ? "desc" : "asc", seed: samen,
@@ -309,7 +317,8 @@ public final class Raster {
             weiter = seite.weiter && !seite.items.isEmpty
         } catch {
             guard meiner == stand else { return }
-            self.error = Session.text(error)
+            // Abgebrochen heisst: Niemand wartet mehr darauf.
+            if !APIClient.istAbbruch(error) { mehrFehler = Session.text(error) }
         }
         laedt = false
     }

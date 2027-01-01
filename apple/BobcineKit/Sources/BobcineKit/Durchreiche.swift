@@ -93,6 +93,7 @@ public final class Durchreiche: @unchecked Sendable {
     /// nur, wenn die Durchreiche nicht starten konnte.
     public func adresse(fuer url: URL) async -> URL? {
         guard Vertrauen.festgenagelt(url), let ursprung = Self.ursprung(url) else { return url }
+        await pruefen(ursprung)
         let port: UInt16? = await withCheckedContinuation { fertig in
             warteschlange.async { self.port(fuer: ursprung) { fertig.resume(returning: $0) } }
         }
@@ -104,6 +105,35 @@ public final class Durchreiche: @unchecked Sendable {
         teile.port = Int(port)
         return teile.url
     }
+
+    /// Nimmt dort noch jemand ab? iOS nimmt einer App, die es schlafen legt,
+    /// den Port weg, ohne es immer zu sagen — der nächste Film fände sonst
+    /// niemanden. Dann geht gleich eine neue Tür auf.
+    private func pruefen(_ ursprung: String) async {
+        let alt: UInt16? = await withCheckedContinuation { fertig in
+            warteschlange.async { fertig.resume(returning: self.ports[ursprung]) }
+        }
+        guard let alt, await !Vermittler.anklopfen(alt, auf: warteschlange) else { return }
+        await withCheckedContinuation { (fertig: CheckedContinuation<Void, Never>) in
+            warteschlange.async {
+                if self.ports[ursprung] == alt {
+                    let weg = self.lauscher.removeValue(forKey: ursprung)
+                    self.ports[ursprung] = nil
+                    weg?.cancel()
+                }
+                fertig.resume()
+            }
+        }
+    }
+
+    #if DEBUG
+    /// Die Tür zuschlagen, wie es iOS tut, ohne dass die Durchreiche es merkt.
+    func zuschlagen() {
+        warteschlange.sync {
+            for l in lauscher.values { l.stateUpdateHandler = nil; l.cancel() }
+        }
+    }
+    #endif
 
     /// „https://host:port" — ohne Pfad, Port immer ausgeschrieben.
     static func ursprung(_ url: URL) -> String? {
@@ -124,7 +154,6 @@ public final class Durchreiche: @unchecked Sendable {
         let aufbau = NWParameters.tcp
         // Nur auf dem Gerät selbst — aus dem Netz ist die Durchreiche nicht zu erreichen.
         aufbau.requiredLocalEndpoint = .hostPort(host: .ipv4(.loopback), port: .any)
-        aufbau.allowLocalEndpointReuse = true
         guard let neu = try? NWListener(using: aufbau) else {
             return melden(ursprung, nil)
         }
@@ -140,10 +169,11 @@ public final class Durchreiche: @unchecked Sendable {
             case .failed, .cancelled:
                 // Etwa nachdem iOS die App schlafen gelegt hat: beim
                 // nächsten Film neu starten.
-                if self.lauscher[ursprung] === neu {
-                    self.lauscher[ursprung] = nil
-                    self.ports[ursprung] = nil
-                }
+                // Ein schon abgelöster geht niemanden mehr etwas an — auch
+                // nicht die, die gerade auf seinen Nachfolger warten.
+                guard self.lauscher[ursprung] === neu else { return }
+                self.lauscher[ursprung] = nil
+                self.ports[ursprung] = nil
                 neu?.cancel()
                 self.melden(ursprung, nil)
             default:

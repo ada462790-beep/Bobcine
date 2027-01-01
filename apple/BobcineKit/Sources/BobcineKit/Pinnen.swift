@@ -220,9 +220,11 @@ public enum Vertrauen {
         return alle.first { $0.zertifikat != nil && $0.zuletztAussen.flatMap(schluessel) == k }?.zertifikat
     }
 
-    /// Ob für die Gegenstelle dieser Adresse ein Fingerabdruck gilt.
+    /// Ob für die Gegenstelle dieser Adresse ein Fingerabdruck gilt. Auch für
+    /// den WebSocket von „Gemeinsam schauen": Ohne den Weg durch die `Leitung`
+    /// lehnt das System ihn von unterwegs ab.
     public static func festgenagelt(_ url: URL) -> Bool {
-        guard url.scheme?.lowercased() == "https", let host = url.host else { return false }
+        guard let schema = url.scheme?.lowercased(), schema == "https" || schema == "wss", let host = url.host else { return false }
         return erwartet(host: host, port: url.port ?? 443) != nil
     }
 

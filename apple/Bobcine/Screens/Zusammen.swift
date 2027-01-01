@@ -118,7 +118,10 @@ func zusammenEndeText(_ grund: String?) -> LocalizedStringKey {
 struct ZusammenKnopf: View {
     @Environment(Session.self) private var session
     let playback: Playback
-    @State private var tafel = false
+    /// Gehört dem Player: Solange die Tafel offen ist, bleibt die Steuerung
+    /// stehen. Sonst ginge sie nach ein paar Sekunden mit ihr wieder zu, und
+    /// niemand könnte den Code ablesen.
+    @Binding var tafel: Bool
 
     var body: some View {
         // Nicht `Group`: An einem leeren Group hängt SwiftUI kein `.task` —

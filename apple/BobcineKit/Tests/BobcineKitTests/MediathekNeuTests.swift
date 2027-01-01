@@ -69,6 +69,15 @@ final class Aufzeichner: URLProtocol {
     private static func antwort(_ r: URLRequest) -> (Int, String) {
         let pfad = r.url?.path ?? ""
         if pfad == "/api/v1/items/letters" { return (200, "{\"A\":12,\"#\":3,\"B\":0}") }
+        if pfad == "/api/v1/items", r.url?.query?.contains("genre=Seiten") == true {
+            // Zwei Seiten; die zweite scheitert beim ersten Mal.
+            guard r.url?.query?.contains("offset=0") != true else {
+                return (200, #"{"items":[\#(beispiel)],"gesamt":2,"offset":0,"weiter":true,"genres":["Seiten"]}"#)
+            }
+            let male = mitschnitt.alle.filter { $0.url?.query?.contains("offset=1") == true }.count
+            if male == 1 { return (500, #"{"error":"kaputt"}"#) }
+            return (200, #"{"items":[\#(beispiel.replacingOccurrences(of: "it_1", with: "it_2"))],"gesamt":2,"offset":1,"weiter":false}"#)
+        }
         if pfad == "/api/v1/items" {
             return (200, #"{"items":[\#(beispiel)],"gesamt":1,"offset":0,"weiter":false,"genres":["Drama"]}"#)
         }
@@ -328,6 +337,26 @@ final class RasterAnfragenTests: XCTestCase {
         XCTAssertEqual(q["dir"], "desc")
         XCTAssertNil(q["buchstabe"])
         XCTAssertEqual(Aufzeichner.mitschnitt.alle.count, 1, "ohne A–Z keine Zahlen")
+    }
+
+    /// Scheitert die nächste Seite, steht dort die Meldung statt eines Rads
+    /// ohne Ende, und ein zweiter Versuch hängt sie an.
+    @MainActor
+    func testNaechsteSeiteScheitertUndKommtDoch() async throws {
+        Aufzeichner.mitschnitt.leeren()
+        let raster = Raster(client: Aufzeichner.client(), kind: "movie")
+        await raster.laden(genre: "Seiten")
+        XCTAssertTrue(raster.weiter)
+        XCTAssertNil(raster.mehrFehler)
+        await raster.mehr()
+        XCTAssertNotNil(raster.mehrFehler)
+        XCTAssertNil(raster.error, "das Raster selbst steht ja da")
+        XCTAssertFalse(raster.laedt)
+        XCTAssertEqual(raster.items.count, 1)
+        await raster.mehr()
+        XCTAssertNil(raster.mehrFehler)
+        XCTAssertEqual(raster.items.map(\.id), ["it_1", "it_2"])
+        XCTAssertFalse(raster.weiter)
     }
 
     @MainActor
