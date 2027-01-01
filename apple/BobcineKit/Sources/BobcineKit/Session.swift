@@ -1601,7 +1601,10 @@ public final class Session {
     /// ältere, kleingeschriebene vom Server („nicht gefunden"), wie im
     /// Browser (toast).
     public nonisolated static func text(_ error: any Error) -> String {
-        grossAnfang((error as? BobcineError)?.errorDescription ?? error.localizedDescription)
+        // „Swift.CancellationError-Fehler 1" hilft niemandem: Wer das zu
+        // sehen bekommt, wartete auf eine Antwort, die nicht kam.
+        let echt: any Error = APIClient.istAbbruch(error) ? BobcineError.unreachable(URLError(.timedOut)) : error
+        return grossAnfang((echt as? BobcineError)?.errorDescription ?? echt.localizedDescription)
     }
 
     public nonisolated static func grossAnfang(_ text: String) -> String {

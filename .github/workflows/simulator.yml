@@ -568,7 +568,8 @@ jobs:
         continue-on-error: true
         run: |
           mkdir -p "$GITHUB_WORKSPACE/fotos/iphone-regie"
-          alle=$(sed -n 's/.*func \(testRegie[A-Za-z]*\).*/\1/p' BobcineUITests/RegieRundgang.swift)
+          # Ohne die, die es nur am Mac gibt.
+          alle=$(sed -n 's/.*func \(testRegie[A-Za-z]*\).*/\1/p' BobcineUITests/RegieRundgang.swift | grep -v 'Mac$')
           # „testRegie" allein heisst: alle. Mehrere gehen mit Leerzeichen.
           [ "$NUR_TEST" = testRegie ] && NUR_TEST=
           for t in ${NUR_TEST:-$alle}; do
@@ -588,7 +589,8 @@ jobs:
         continue-on-error: true
         run: |
           mkdir -p "$GITHUB_WORKSPACE/fotos/ipad-regie"
-          alle=$(sed -n 's/.*func \(testRegie[A-Za-z]*\).*/\1/p' BobcineUITests/RegieRundgang.swift)
+          # Ohne die, die es nur am Mac gibt.
+          alle=$(sed -n 's/.*func \(testRegie[A-Za-z]*\).*/\1/p' BobcineUITests/RegieRundgang.swift | grep -v 'Mac$')
           # „testRegie" allein heisst: alle. Mehrere gehen mit Leerzeichen.
           [ "$NUR_TEST" = testRegie ] && NUR_TEST=
           for t in ${NUR_TEST:-$alle}; do
@@ -780,7 +782,8 @@ jobs:
                   d = json.load(open(f))
               except ValueError:
                   d = {}
-              if d.get("result") != "Passed":
+              # „Skipped": ein Gang, den es auf diesem Gerät nicht gibt.
+              if d.get("result") not in ("Passed", "Skipped"):
                   gruende = [t.get("testName", "") + ": " + t.get("failureText", "")[:200] for t in d.get("testFailures") or []]
                   schlecht.append(f.split("/")[1] + " — " + ("; ".join(gruende) or "kein Ergebnis (nicht gebaut oder abgebrochen)"))
           print("\n".join(schlecht) or "alle bestanden")

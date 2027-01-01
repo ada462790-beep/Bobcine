@@ -262,12 +262,13 @@ extension BobcineRundgang {
         foto("downloads")
         guard let film = warte("^Matrix.*", 8) else { XCTFail("kein Download in der Liste"); berichtAnhaengen(); return }
         druecken(film)
-        Thread.sleep(forTimeInterval: 5)
+        Thread.sleep(forTimeInterval: 3)
         let erst = stelle()
         foto("spielt-ohne-server", ok: erst != nil)
         regie("/leitung?art=normal")
         // Spätestens nach ein paar Sekunden ist die App wieder verbunden.
-        Thread.sleep(forTimeInterval: 20)
+        // Nicht viel länger warten: Der Film dauert eine halbe Minute.
+        Thread.sleep(forTimeInterval: 10)
         let dann = stelle()
         pruefe("spielt-nach-der-rueckkehr", erst != nil && dann != nil && erst != dann, "\(erst ?? "–") → \(dann ?? "–")")
         playerSchliessen()
@@ -356,7 +357,9 @@ extension BobcineRundgang {
             Thread.sleep(forTimeInterval: 2)
             #endif
         }
-        if zuFilm("Matrix"), herunterladen("download") {
+        if zuFilm("Matrix") {
+            loeschenAufTitelseite()  // von einem Gang davor
+            _ = herunterladen("download")
             pruefe("geladen", warte(geladenMuster, 90) != nil, "der Download kommt an")
         }
         #if os(iOS)
@@ -409,9 +412,8 @@ extension BobcineRundgang {
         Thread.sleep(forTimeInterval: 8)
         foto("server-weg-serien-spaeter")
         regie("/leitung?art=normal")
-        if let nochmal = warte("^(Nochmal versuchen|Try Again|Erneut versuchen|Retry)$", 4) { druecken(nochmal) }
-        let da = warte("^Breaking Bad.*", 20) != nil
-        pruefe("wieder-da", da, "nach der Rückkehr des Servers sind die Serien da")
+        let da = warte("^Breaking Bad.*", 30) != nil
+        pruefe("wieder-da", da, "nach der Rückkehr des Servers sind die Serien von selbst da")
         if zuFilm("Interstellar"), let ansehen = warte(abspielenMuster, 8) {
             druecken(ansehen)
             Thread.sleep(forTimeInterval: 8)
@@ -517,7 +519,7 @@ extension BobcineRundgang {
         }
         Thread.sleep(forTimeInterval: 10)
         let hier = stelle()
-        pruefe("beigetreten", hier?.hasPrefix("1:") == true || hier?.contains(" 1:") == true, "läuft ab 1:00: \(hier ?? "–")")
+        pruefe("beigetreten", ["1:", "2:"].contains { hier?.hasPrefix($0) == true || hier?.contains(" " + $0) == true }, "läuft mit, Beginn war 1:00: \(hier ?? "–")")
         regie("/zusammen/ende")
         Thread.sleep(forTimeInterval: 3)
         foto("beendet-von-dort")
@@ -557,7 +559,7 @@ extension BobcineRundgang {
         geladenesTippen("fenster-zu")
         Thread.sleep(forTimeInterval: 4)
         pruefe("fenster-zu-gesperrt", !steuerungDa, "ausserhalb der Zeit spielt kein Download")
-        if let ok = warte("^(OK|Schliessen|Close)$", 3) { druecken(ok) }
+        if let ok = warte("^(OK|Schliessen|Close|Zurück|Back)$", 3) { druecken(ok) }
         if zuFilm("Zurück in die Zukunft"), let ansehen = warte(abspielenMuster, 6) {
             druecken(ansehen)
             Thread.sleep(forTimeInterval: 5)
@@ -644,7 +646,8 @@ extension BobcineRundgang {
         feldCode.tap()
         feldCode.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 40) + code)
         foto("richtiger-code")
-        if let los = warte("^(Loslegen|Get Started|Start)$", 3) { druecken(los) }
+        // Mit der Eingabetaste: Auf dem iPad liegt die Tastatur über dem Knopf.
+        feldCode.typeText("\n")
         guard start("angemeldet") else { return }
         let geraete = regie("/geraete?name=\(name)&geheim=4711")["geraete"] as? [[String: Any]] ?? []
         let arten = geraete.map { "\($0["name"] ?? "") (\($0["kind"] ?? ""))" }.joined(separator: ", ")

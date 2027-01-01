@@ -277,6 +277,9 @@ public final class Raster {
             weiter = seite.weiter
         } catch {
             guard meiner == stand else { return }
+            // Die Seite ging zu, bevor etwas kam: kein Fehler — wer sie
+            // wieder öffnet, lädt neu.
+            if Task.isCancelled { laedt = false; return }
             self.error = Session.text(error)
         }
         // Die Zahlen an den Buchstaben: ein Fehlschlag kostet nur die

@@ -234,6 +234,23 @@ final class FernzugriffTests: XCTestCase {
         XCTAssertNil(e.zertifikat)
     }
 
+    /// Wer eine Seite verlässt, bevor etwas kam, hat keinen Fehler gesehen —
+    /// früher stand dort „Swift.CancellationError-Fehler 1".
+    @MainActor func testAbgebrochenesRasterZeigtKeinenFehler() async throws {
+        let stumm = try MiniServer(.stumm)
+        defer { stumm.aufhoeren() }
+        let raster = Raster(client: APIClient(baseURL: URL(string: "http://127.0.0.1:\(stumm.port)")!, token: "t"), kind: "series")
+        let laden = Task { await raster.neu() }
+        try await Task.sleep(for: .milliseconds(300))
+        laden.cancel()
+        await laden.value
+        XCTAssertNil(raster.error)
+        XCTAssertFalse(raster.laedt)
+        XCTAssertFalse(raster.geladen, "beim nächsten Mal lädt es von vorn")
+        XCTAssertFalse(Session.text(CancellationError()).contains("Cancellation"))
+        XCTAssertEqual(Session.text(URLError(.cancelled)), Session.text(BobcineError.unreachable(URLError(.timedOut))))
+    }
+
     /// Der Server hat zu Hause eine neue Adresse bekommen, und jemand tippt
     /// sie ein: Die App geht dorthin — und nicht zum Eintrag mit der alten,
     /// unter der niemand mehr antwortet. Das Token bekommt die neue erst

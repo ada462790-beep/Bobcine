@@ -338,6 +338,9 @@ struct InviteView: View {
                 }
             }
             .frame(maxWidth: 420)
+            // Auf dem iPad quer liegt die Tastatur über dem Knopf.
+            .submitLabel(.go)
+            .onSubmit { if bereit && !arbeitet { Task { await einloesen() } } }
             HStack(spacing: 12) {
                 Button("Abbrechen") { dismiss() }.buttonStyle(QuietButtonStyle())
                 Button { Task { await einloesen() } } label: {

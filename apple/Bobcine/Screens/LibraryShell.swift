@@ -901,7 +901,11 @@ struct BrowseView: View {
             }
         }
         .task {
-            guard raster == nil else { return }
+            if let raster {
+                // Zu gegangen, bevor etwas kam: jetzt laden.
+                if !raster.geladen { await raster.neu() }
+                return
+            }
             let neu = Raster(client: session.client, kind: kind, genre: startGenre,
                              gemerkt: session.me?.prefs[Sortierung.prefSchluessel(kind: kind)],
                              speicher: .standard,
