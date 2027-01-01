@@ -45,6 +45,8 @@ type haerteStand struct {
 	auftrag  int
 	drossel  bool // film2 tropft nur
 	bereiche []string
+	gestoert int // so viele Seiten beantwortet der „Reverse-Proxy" noch mit 503
+	seiten   int // Anfragen nach der Seite seither
 }
 
 var haerteS haerteStand
@@ -55,6 +57,30 @@ const (
 	datei2 = "datei2"
 	datei3 = "datei3"
 )
+
+// hinterProxy steht vor der Web-App und spielt den Reverse-Proxy, hinter dem
+// Bobcine gerade neu startet.
+func (t *selbsttest) hinterProxy(echt http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/" {
+			h := &haerteS
+			h.mu.Lock()
+			h.seiten++
+			weg := h.gestoert > 0
+			if weg {
+				h.gestoert--
+			}
+			h.mu.Unlock()
+			if weg {
+				w.Header().Set("Content-Type", "text/html")
+				w.WriteHeader(http.StatusServiceUnavailable)
+				fmt.Fprint(w, "<h1>503 Service Unavailable</h1>")
+				return
+			}
+		}
+		echt.ServeHTTP(w, r)
+	})
+}
 
 func (t *selbsttest) haerteRouten(mux *http.ServeMux, angemeldet func(*http.Request) bool) {
 	h := &haerteS
@@ -189,6 +215,36 @@ func (t *selbsttest) haerte(server string) {
 	t.neustartBeimLaden(server)
 	t.kleineFassung(server)
 	t.kindOhneServer(server)
+	t.serverStartetNeu(server)
+}
+
+// serverStartetNeu: Statt Bobcine antwortet der Reverse-Proxy. Einmal: Die App
+// lädt von selbst neu. Länger: die Serverauswahl, nie die fremde Seite.
+func (t *selbsttest) serverStartetNeu(server string) {
+	for _, f := range []struct {
+		gestoert int
+		ziel     string
+		was      string
+	}{{1, server, "die App lädt von selbst neu"}, {99, seitenAdresse + "?fehler=", "danach die Serverauswahl"}} {
+		haerteS.mu.Lock()
+		haerteS.gestoert, haerteS.seiten = f.gestoert, 0
+		haerteS.mu.Unlock()
+		t.ui(func() {
+			t.f.nochmalUm = time.Time{}
+			t.f.Navigieren(fmt.Sprintf("%s/?stoerung%d", server, f.gestoert)) // je eigene Adresse: nichts aus dem Zwischenspeicher
+		})
+		da := `!!document.getElementById('app')&&!/Service Unavailable/.test(document.body.innerText)`
+		if f.ziel != server {
+			da = `!!document.getElementById('erneut')`
+		}
+		ok := t.warte(20*time.Second, func() bool { return t.frage(`location.href.startsWith('`+f.ziel+`')&&`+da) == "true" })
+		haerteS.mu.Lock()
+		seiten := haerteS.seiten
+		haerteS.gestoert = 0
+		haerteS.mu.Unlock()
+		t.notiz(ok && seiten == 2, "503 vom Proxy: %s (%d Anfragen)", f.was, seiten)
+	}
+	t.laedt(server, "wieder#/ich")
 }
 
 func (t *selbsttest) laedt(server, abfrage string) bool {

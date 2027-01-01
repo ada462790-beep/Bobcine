@@ -183,7 +183,7 @@ func (t *selbsttest) serverStarten() error {
 		fmt.Fprint(w, testSeite)
 	})
 	if t.web != "" {
-		mux.Handle("/", http.FileServer(http.Dir(t.web)))
+		mux.Handle("/", t.hinterProxy(http.FileServer(http.Dir(t.web))))
 	} else {
 		mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 			http.Redirect(w, r, "/selbsttest", http.StatusFound)
