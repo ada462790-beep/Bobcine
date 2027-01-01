@@ -163,6 +163,14 @@ class ApiClient(
      */
     @Volatile var beiAbmeldung: (() -> Unit)? = null
 
+    /** Nach jeder Anfrage an den eingestellten Server: hat er geantwortet
+     *  (auch mit einem Nein)? Läuft im Faden der Anfrage. */
+    @Volatile var beiVerbindung: ((Boolean) -> Unit)? = null
+
+    /** Wie lange Anfragen auf die Verbindung warten. Kürzer, solange der
+     *  Server eben noch fehlte — dann steht jede Seite schnell da. */
+    @Volatile var verbindungsfrist: Int = VERBINDUNGSFRIST
+
     /**
      * Das Zertifikat des Servers festnageln.
      *
@@ -424,11 +432,14 @@ class ApiClient(
         const val STARTSEITE_REIHEN = 12
 
         /** Wie lange auf das Zustandekommen der Verbindung gewartet wird. */
-        const val VERBINDUNGSFRIST = 8_000
+        const val VERBINDUNGSFRIST = 4_000
 
         /** Wie lange auf die Antwort. Grosszügiger: der Server muss beim
          *  Einlesen einer Bibliothek schon mal nachdenken. */
         const val ANTWORTFRIST = 30_000
+
+        /** Auf /hello antwortet der Server ohne Platte und Datenbank. */
+        const val HALLO_ANTWORTFRIST = 10_000
 
         /** So lang darf eine Antwort höchstens sein (Zeichen). */
         const val ANTWORT_HOECHSTENS = 32_000_000
@@ -513,14 +524,22 @@ class ApiClient(
         typ: String = "application/octet-stream",
         // Wie lange auf die Verbindung gewartet wird. Kürzer nur für /hello
         // ins Heimnetz, wenn es noch einen Weg von aussen gibt.
-        frist: Int = VERBINDUNGSFRIST,
+        frist: Int = verbindungsfrist,
         mitToken: Boolean = true,
         // Ein anderes Ziel als das eingestellte — nur für /hello beim
         // Prüfen eines Wegs ([helloUnter]), und dann nie mit Token.
         an: Ziel? = null,
         // Weitere Kopfzeilen — für die Verwaltung.
         kopf: Map<String, String> = emptyMap(),
-    ): Paar {
+    ): Paar = try {
+        sendenRoh(method, path, query, body, roh, typ, frist, mitToken, an, kopf).also { if (mitToken && an == null) beiVerbindung?.invoke(true) }
+    } catch (e: BobcineException) {
+        if (mitToken && an == null) beiVerbindung?.invoke(e !is BobcineException.Unreachable)
+        throw e
+    }
+
+    private fun sendenRoh(method: String, path: String, query: Map<String, String>, body: String?, roh: ByteArray?, typ: String,
+                          frist: Int, mitToken: Boolean, an: Ziel?, kopf: Map<String, String>): Paar {
         // Das Token, mit dem diese Anfrage losgeht. Kommt die 401 erst
         // später — nach einem Profilwechsel —, darf sie nicht das Token des
         // neuen Profils löschen. Swift macht dasselbe mit `gesendet`.
@@ -546,7 +565,7 @@ class ApiClient(
         val antwort: Paar = try {
             c.requestMethod = methode
             c.connectTimeout = frist
-            c.readTimeout = if (frist < VERBINDUNGSFRIST) frist else ANTWORTFRIST
+            c.readTimeout = if (path.startsWith("/hello")) HALLO_ANTWORTFRIST else ANTWORTFRIST
             c.instanceFollowRedirects = true
             c.setRequestProperty("Accept", "application/json")
             // Damit Meldungen des Servers schon vor der Anmeldung in der
@@ -576,7 +595,11 @@ class ApiClient(
             val text = strom?.bufferedReader(Charsets.UTF_8)?.use { begrenztLesen(it) } ?: ""
             Paar(code, text)
         } catch (e: javax.net.ssl.SSLException) {
-            // Muss vor IOException stehen — SSLException ist eine.
+            // Muss vor IOException stehen — SSLException ist eine. Nicht
+            // jede hat mit dem Zertifikat zu tun: Reisst die Leitung beim
+            // Handschlag ab (der Vermittler steht, der Server zu Hause
+            // nicht), hilft kein Fingerabdruck.
+            if (!amZertifikat(e)) throw BobcineException.Unreachable(e)
             throw BobcineException.Zertifikat(zertifikatsHinweis(e), e)
         } catch (e: IOException) {
             throw BobcineException.Unreachable(e)
@@ -608,6 +631,8 @@ class ApiClient(
             // Von unterwegs: keine Profilauswahl, sondern Name und PIN.
             403 -> if (codeOf(antwort.text) == "unterwegs") {
                 throw BobcineException.Unterwegs(messageOf(antwort.text))
+            } else if (codeOf(antwort.text) == "nur_verschluesselt") {
+                throw BobcineException.NurVerschluesselt(messageOf(antwort.text), feldOf(antwort.text, "adresse"))
             } else {
                 throw BobcineException.Server(messageOf(antwort.text), code, codeOf(antwort.text))
             }
@@ -666,8 +691,12 @@ class ApiClient(
 
     /** Aus einer TLS-Meldung etwas machen, mit dem jemand etwas anfangen
      *  kann. „PKIX path building failed" hilft niemandem weiter. */
+    private fun amZertifikat(e: Throwable): Boolean = generateSequence(e) { it.cause }.any {
+        it is AnderesZertifikat || it is java.security.cert.CertificateException ||
+            it is java.security.cert.CertPathValidatorException || it is javax.net.ssl.SSLPeerUnverifiedException
+    }
+
     private fun zertifikatsHinweis(e: Throwable): String {
-        val text = generateSequence(e) { it.cause }.mapNotNull { it.message }.joinToString(" ")
         return when {
             generateSequence(e) { it.cause }.any { it is AnderesZertifikat } -> Texte.t(Tx.ZERTIFIKAT_ANDERS)
             else -> Texte.t(Tx.ZERTIFIKAT_UNBEKANNT)
@@ -716,6 +745,25 @@ class ApiClient(
         Hello.from(parseOrThrow(senden("GET", "/hello", frist = frist, mitToken = false).text, "/hello"))
 
     /**
+     * Nimmt der Server dort, wo der Client steht, überhaupt noch ab? Nur ein
+     * neuer Anschluss, keine Anfrage: Eine laufende Anfrage kann auf einer
+     * alten, längst toten Leitung eine halbe Minute warten, ohne dass
+     * jemand merkt, dass niemand mehr da ist. Blockiert höchstens [frist].
+     */
+    fun nimmtAb(frist: Int = 2_500): Boolean {
+        val u = try { URI(baseUrl) } catch (e: Exception) { return true }
+        val host = u.host?.trim('[', ']') ?: return true
+        val port = if (u.port > 0) u.port else if (u.scheme == "https") 443 else 80
+        val f = Frist.starten {
+            try {
+                java.net.Socket().use { it.connect(java.net.InetSocketAddress(host, port), frist) }
+                true
+            } catch (e: IOException) { false }
+        }
+        return Frist.fertigBis(f, System.nanoTime() + (frist + 300) * 1_000_000L) && Frist.ergebnis(f)
+    }
+
+    /**
      * GET /hello unter einer anderen [adresse] mit eigener Prüfung
      * ([fingerabdruck], null: die gewöhnliche) — ohne Token, und ohne den
      * Client dorthin umzustellen. So prüft [Aussenweg] einen Weg, während
@@ -733,12 +781,40 @@ class ApiClient(
      * ohne den Client umzustellen ([Aussenweg.beweisen]). Gibt den Beweis
      * des Servers zurück, wie er kam.
      */
-    fun beweisUnter(adresse: String, nonce: String, geraet: String): String {
-        val z = Ziel(adresse.trimEnd('/'), null)
-        val body = JsonWriter.obj("nonce" to nonce, "geraet" to geraet, "adresse" to adresse.trimEnd('/'))
-        val j = parseOrThrow(senden("POST", "/hello/beweis", body = body, mitToken = false, an = z).text, "/hello/beweis")
+    fun beweisUnter(adresse: String, nonce: String, geraet: String, gesehen: String? = null): String {
+        val z = Ziel(adresse.trimEnd('/'), Pinnen.pruefer(gesehen))
+        val felder = mutableListOf<Pair<String, Any?>>("nonce" to nonce, "geraet" to geraet, "adresse" to adresse.trimEnd('/'))
+        if (gesehen != null) felder += "v" to 2
+        val body = JsonWriter.obj(*felder.toTypedArray())
+        val j = parseOrThrow(senden("POST", "/hello/beweis", body = body, frist = Aussenweg.HALLO_FRIST,
+                                    mitToken = false, an = z).text, "/hello/beweis")
         return j.requiredText("beweis")
     }
+
+    /**
+     * GET /hello unter [adresse] und dabei das Zertifikat ansehen, statt es
+     * abzulehnen ([Pinnen.ansehen]) — ohne Token, ohne Geheimnis. Wem das
+     * Zertifikat gehört, sagt erst der Beweis.
+     */
+    internal fun helloAnsehen(adresse: String, frist: Int = VERBINDUNGSFRIST): Pair<Hello, Pinnen.Gesehen> {
+        val gesehen = Pinnen.Gesehen()
+        val https = adresse.startsWith("https://", ignoreCase = true)
+        val z = Ziel(adresse.trimEnd('/'), if (https) Pinnen.ansehen(gesehen) else null)
+        val h = Hello.from(parseOrThrow(senden("GET", "/hello", frist = frist, mitToken = false, an = z).text, "/hello"))
+        return h to gesehen
+    }
+
+    /**
+     * GET /me/verbindung: die Adressen von aussen, wie sie jetzt gelten — so
+     * kommt eine neue auch an, solange man unterwegs ist. Null: der Server
+     * kennt das noch nicht.
+     */
+    fun verbindung(): Verbindungsangaben? =
+        try {
+            Verbindungsangaben.aus(getJson("/me/verbindung"))
+        } catch (e: BobcineException.Server) {
+            if (e.status == 404) null else throw e
+        }
 
     /**
      * Die Adresse von aussen, wie sie die letzte Anmeldung nannte (Profil
@@ -748,8 +824,13 @@ class ApiClient(
     @Volatile var adresseAussenGemeldet: String? = null
         private set
 
+    /** Dasselbe als Liste (ab 0.1.72) samt dem Zertifikat des Servers. */
+    @Volatile internal var verbindungGemeldet: Verbindungsangaben? = null
+        private set
+
     private fun aussenAus(j: JsonValue) {
         adresseAussenGemeldet = j["adresseAussen"].text?.trim()?.takeIf { it.isNotEmpty() }
+        verbindungGemeldet = Verbindungsangaben.aus(j)
     }
 
     /**
@@ -2039,6 +2120,11 @@ sealed class BobcineException(message: String, cause: Throwable? = null) :
      * weiter greifen.
      */
     class Unterwegs(message: String) : Server(message, 403)
+
+    /** 403 „nur_verschluesselt": Der Server nimmt von einer öffentlichen
+     *  Adresse nur https an. [adresse] ist dieselbe Stelle mit https, falls
+     *  er den Namen kennt. Das Token geht nie noch einmal über http hin. */
+    class NurVerschluesselt(message: String, val adresse: String?) : Server(message, 403, "nur_verschluesselt")
 
     /** Das Zertifikat des Servers passt nicht zum gespeicherten — oder es
      *  ist eines, dem dieses Gerät nicht von sich aus traut. Beides braucht

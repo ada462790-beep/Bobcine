@@ -8,6 +8,8 @@ package org.bobcine.app
 
 import android.view.View
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.filled.ArrowBack
@@ -156,7 +158,7 @@ fun PlayerScreen(model: BobcineViewModel, start: Abspielen, onClose: () -> Unit)
     // Seitlich auf beiden Seiten gleich viel: Quer liegt die Aussparung nur
     // auf einer Seite, und mit dem Abstand allein dort stand das Bild
     // aus der Mitte gerückt und die Zeitleiste lief rechts bis an den Rand.
-    val aussparung = WindowInsets.displayCutout
+    val aussparung = WindowInsets.displayCutout.fest()
     val dichte = androidx.compose.ui.platform.LocalDensity.current
     val richtung = androidx.compose.ui.platform.LocalLayoutDirection.current
     val seitlich = with(dichte) {
@@ -184,6 +186,7 @@ fun PlayerScreen(model: BobcineViewModel, start: Abspielen, onClose: () -> Unit)
                 else null,
                 naechstes = naechstes,
                 onAbspann = { suchen(it) },
+                onWiederImFilm = { naechstes = null; gesuchtFuer = null },
                 onEnded = { beendet ->
                     // Steht „Als Nächstes" schon da, zählt die Karte selbst
                     // zu Ende — sonst jetzt nachsehen.
@@ -226,6 +229,7 @@ private fun Wiedergabe(
     unterzeile: String?,
     naechstes: AmStueck.Naechstes?,
     onAbspann: (Item) -> Unit,
+    onWiederImFilm: () -> Unit,
     onEnded: (Item) -> Unit,
     onNaechsterTeil: (Double) -> Unit,
     onFassung: (String, Double, List<Track>, Spuren.Wahl, String) -> Unit,
@@ -238,6 +242,9 @@ private fun Wiedergabe(
     val scope = rememberCoroutineScope()
     var player by remember { mutableStateOf<ExoPlayer?>(null) }
     var fehler by remember { mutableStateOf<String?>(null) }
+    // Der Strom ist abgerissen, und die App sucht bis zu 15 Sekunden lang
+    // einen anderen Weg — das soll da stehen, nicht bloss ein stilles Bild.
+    var suchtServer by remember { mutableStateOf(false) }
     var detail by remember { mutableStateOf<ItemDetail?>(null) }
     var datei by remember { mutableStateOf<MediaFile?>(null) }
     var plan by remember { mutableStateOf<PlaybackPlan?>(null) }
@@ -313,6 +320,7 @@ private fun Wiedergabe(
     var fertigGemeldet by remember { mutableStateOf(false) }
     val amEnde by rememberUpdatedState(onEnded)
     val imAbspann by rememberUpdatedState(onAbspann)
+    val wiederImFilm by rememberUpdatedState(onWiederImFilm)
     val teilZuEnde by rememberUpdatedState(onNaechsterTeil)
 
     /** Die Gesamtstelle über alle Teile — bei einer Datei einfach die Stelle. */
@@ -739,6 +747,7 @@ private fun Wiedergabe(
                                 // Oder derselbe Server ist wieder da, etwa
                                 // nach einem Update.
                                 var neu = false
+                                suchtServer = true
                                 for (i in 0 until 30) {
                                     if (!quelle.startsWith(model.client.baseUrl + "/")) { neu = true; break }
                                     delay(500)
@@ -746,6 +755,7 @@ private fun Wiedergabe(
                                             try { model.client.hello(2000); true } catch (e: BobcineException) { false }
                                         }) { neu = true; break }
                                 }
+                                suchtServer = false
                                 if (neu) laden(p, stelle)
                                 else fehler = Texte.t(Tx.SERVER_NICHT_ERREICHBAR)
                             }
@@ -854,6 +864,9 @@ private fun Wiedergabe(
             if (!abspannGemeldet && letzterTeil() && Marken.imAbspann(abspannMs, dauerMs, pos)) {
                 abspannGemeldet = true
                 imAbspann(item)
+            } else if (abspannGemeldet && !beendet && Marken.vorAbspann(abspannMs, dauerMs, pos)) {
+                abspannGemeldet = false
+                wiederImFilm()
             }
 
             if (tick % 10 == 0 && pos > 0 && laenge > 0) {
@@ -1045,6 +1058,16 @@ private fun Wiedergabe(
                 CircularProgressIndicator(color = Bobcine.label2)
                 Spacer(Modifier.height(12.dp))
                 Text(item.title, color = Bobcine.label2)
+            }
+        }
+
+        if (suchtServer && fehler == null) {
+            Column(Modifier.align(Alignment.Center).clip(RoundedCornerShape(16.dp)).background(Color(0xE612121A)).padding(horizontal = 24.dp, vertical = 18.dp),
+                   horizontalAlignment = Alignment.CenterHorizontally) {
+                CircularProgressIndicator(color = Bobcine.label2)
+                Spacer(Modifier.height(12.dp))
+                Text(tx(R.string.server_unerreichbar), fontSize = 16.sp)
+                Text(tx(R.string.server_wird_gesucht), color = Bobcine.label2, fontSize = 14.sp)
             }
         }
 

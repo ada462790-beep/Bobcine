@@ -158,7 +158,6 @@
     <string name="noch_nichts_da_sobald_filme">Noch nichts da. Sobald Filme in einer Bibliothek liegen, erscheinen sie hier.</string>
     <string name="noch_nichts_gemerkt_auf_einer">Noch nichts gemerkt. Auf einer Titelseite legst du etwas hierher.</string>
     <string name="noch_nichts_zu_ende_geschaut">Noch nichts zu Ende geschaut.</string>
-    <string name="nochmal_versuchen">Nochmal versuchen</string>
     <string name="normal">Normal</string>
     <string name="nur_du_siehst_deine_favoriten">Nur du siehst deine Favoriten</string>
     <string name="nur_du_siehst_diese_liste">Nur du siehst diese Liste. Auch der Besitzer des Servers sieht sie nicht.</string>
@@ -314,4 +313,9 @@
         <item quantity="one">%1$d Wunsch löschen?</item>
         <item quantity="other">%1$d Wünsche löschen?</item>
     </plurals>
+    <string name="server_unerreichbar">Dein Server ist nicht erreichbar</string>
+    <string name="server_unerreichbar_text">Läuft er, und hat dieses Gerät Netz? Bobcine versucht es von selbst weiter.</string>
+    <string name="erneut_versuchen">Erneut versuchen</string>
+    <string name="dauert_laenger">Dein Server antwortet gerade sehr langsam.</string>
+    <string name="server_wird_gesucht">Die Verbindung wird gesucht …</string>
 </resources>

@@ -75,7 +75,7 @@ fun ServerListeScreen(model: BobcineViewModel, stand: Stage.ChoosingServer, onDo
     val ueberAussen by model.ueberAussen.collectAsStateWithLifecycle()
 
     LazyColumn(
-        Modifier.fillMaxSize().systemBarsPadding(),
+        Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.systemBars.fest()),
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 24.dp),
     ) {
         item {
@@ -298,7 +298,7 @@ fun CodeAnmeldenScreen(model: BobcineViewModel, onBack: () -> Unit) {
     }
 
     Column(
-        Modifier.fillMaxSize().systemBarsPadding().padding(start = 28.dp, top = SEITE_OBEN, end = 28.dp, bottom = 28.dp)
+        Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.systemBars.fest()).padding(start = 28.dp, top = SEITE_OBEN, end = 28.dp, bottom = 28.dp)
             .verticalScrollable(),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {

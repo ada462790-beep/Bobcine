@@ -260,8 +260,9 @@ internal fun TvNeuigkeiten(
     var auf by remember { mutableStateOf<Int?>(null) }
     val scope = rememberCoroutineScope()
     val anfang = remember { FocusRequester() }
+    var versuch by remember { mutableStateOf(0) }
 
-    LaunchedEffect(Unit) {
+    LaunchedEffect(versuch) {
         try {
             val d = withContext(Dispatchers.IO) { client.news() }
             daten = d
@@ -276,7 +277,7 @@ internal fun TvNeuigkeiten(
 
     val d = daten
     if (d == null) {
-        TvLaden(fehler)
+        TvLaden(fehler) { fehler = null; versuch++ }
         return
     }
 

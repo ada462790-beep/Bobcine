@@ -288,6 +288,10 @@ object Marken {
         return positionMs >= ab && positionMs <= dauerMs - 2000
     }
 
+    /** Wieder vor dem Abspann — jemand hat zurückgespult? „Als Nächstes" geht dann weg. */
+    fun vorAbspann(creditsMs: Long?, dauerMs: Long, positionMs: Long): Boolean =
+        dauerMs > 0 && positionMs < abspannAb(creditsMs, dauerMs) - 1000
+
     /** Der Countdown im Abspann: die Zeit bis zum Ende, mindestens zehn Sekunden. */
     fun countdown(dauerMs: Long, positionMs: Long): Int {
         val rest = Math.round((dauerMs - positionMs) / 1000.0).toInt()

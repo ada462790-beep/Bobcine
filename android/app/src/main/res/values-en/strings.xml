@@ -469,4 +469,13 @@
     <string name="darstellung">Appearance</string>
     <string name="profil">Profile</string>
     <string name="sortieren">Sort</string>
+    <string name="server_unerreichbar">Your server can’t be reached</string>
+    <string name="server_unerreichbar_text">Is it running, and is this device online? Bobcine keeps trying by itself.</string>
+    <string name="erneut_versuchen">Try Again</string>
+    <string name="zu_den_downloads">Go to Downloads</string>
+    <string name="dauert_laenger">Your server is answering very slowly right now.</string>
+    <string name="server_wird_gesucht">Looking for a connection …</string>
+    <string name="mit_server_verbinden">Connect to this server?</string>
+    <string name="link_nur_von_besitzer">%1$s\n\nOnly connect if you got this link from the person who owns this server.</string>
+    <string name="server_schon_bekannt">%1$s\n\nThis device already knows the server. Bobcine will remember the new address.</string>
 </resources>

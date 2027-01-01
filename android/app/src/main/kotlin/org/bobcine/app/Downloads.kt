@@ -1141,7 +1141,7 @@ fun OfflineSpieler(model: BobcineViewModel, start: Heruntergeladen, onClose: () 
     BackHandler { onClose() }
 
     // Wie im Player: die Steuerung bleibt aus der Kamera-Aussparung heraus.
-    Box(Modifier.fillMaxSize().background(Color.Black).windowInsetsPadding(WindowInsets.displayCutout)) {
+    Box(Modifier.fillMaxSize().background(Color.Black).windowInsetsPadding(WindowInsets.displayCutout.fest())) {
         halt?.let {
             Column(Modifier.align(Alignment.Center).padding(28.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(it, color = Bobcine.label2, textAlign = androidx.compose.ui.text.style.TextAlign.Center)

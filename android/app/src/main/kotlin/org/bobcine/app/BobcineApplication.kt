@@ -54,6 +54,10 @@ class BobcineApplication : Application(), ImageLoaderFactory {
 
     override fun onCreate() {
         super.onCreate()
+        // „Kein Netz" statt eines Rätsels über die Adresse (Seite ohne Server).
+        org.bobcine.core.Versuch.netzDa = {
+            try { getSystemService(android.net.ConnectivityManager::class.java)?.activeNetwork != null } catch (e: RuntimeException) { true }
+        }
         Strenge.einschalten(this)
         // Zuerst die Sprache: alles danach, das Text braucht, soll ihn
         // schon in der richtigen bekommen.

@@ -6,6 +6,11 @@
 
 package org.bobcine.core
 
+import javax.net.ssl.X509ExtendedTrustManager
+import javax.net.ssl.TrustManagerFactory
+import javax.net.ssl.SSLEngine
+import javax.net.ssl.HttpsURLConnection
+import java.net.Socket
 import java.security.MessageDigest
 import java.security.cert.CertificateException
 import java.security.cert.X509Certificate
@@ -108,6 +113,66 @@ object Pinnen {
         // mit der Prüfung oben ausgeliefert wird. Wer sie je von dort
         // löst, nimmt der Verbindung ihre Sicherheit.
         return Pruefer(ctx.socketFactory, HostnameVerifier { _, _ -> true }, vertrauen)
+    }
+
+    /**
+     * Was eine Verbindung an Zertifikat zeigte — für die eine Frage, ob unter
+     * einer Adresse von aussen der eigene Server steht ([Aussenweg]).
+     */
+    class Gesehen internal constructor() {
+        /** SHA-256 des Zertifikats dieser Verbindung; null ohne TLS. */
+        @Volatile var fingerabdruck: String? = null
+            internal set
+        /** Das Gerät traut ihm von sich aus, und der Name passt: ein
+         *  richtiges Zertifikat, auch hinter einem Reverse-Proxy. */
+        @Volatile var vertraut: Boolean = false
+            internal set
+    }
+
+    /**
+     * Eine Prüfung, die nichts ablehnt, sondern festhält, was sie sah. NUR
+     * für /hello von aussen, ohne Token und ohne irgendein Geheimnis: Ein
+     * selbst ausgestelltes Zertifikat kennt das Gerät nicht, und erst der
+     * Beweis ([Aussenweg.beweisen], an genau dieses Zertifikat gebunden)
+     * sagt, ob es das des eigenen Servers ist. Danach gilt nur noch dieses
+     * eine ([pruefer]). Nie für etwas anderes verwenden.
+     */
+    internal fun ansehen(gesehen: Gesehen): Pruefer {
+        val system = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm())
+            .apply { init(null as java.security.KeyStore?) }.trustManagers
+            .filterIsInstance<X509TrustManager>().first()
+        fun merken(kette: Array<X509Certificate>?, pruefen: () -> Unit) {
+            val erstes = kette?.firstOrNull() ?: throw CertificateException(Texte.t(Tx.ZERTIFIKAT_FEHLT))
+            gesehen.fingerabdruck = fingerabdruck(erstes)
+            gesehen.vertraut = try { pruefen(); true } catch (e: CertificateException) { false }
+        }
+        val vertrauen = object : X509ExtendedTrustManager() {
+            override fun checkServerTrusted(kette: Array<X509Certificate>?, typ: String?) =
+                merken(kette) { system.checkServerTrusted(kette, typ) }
+            // Mit dem Anschluss: Android prüft damit auch Regeln je Name.
+            override fun checkServerTrusted(kette: Array<X509Certificate>?, typ: String?, s: Socket?) =
+                merken(kette) {
+                    if (system is X509ExtendedTrustManager) system.checkServerTrusted(kette, typ, s)
+                    else system.checkServerTrusted(kette, typ)
+                }
+            override fun checkServerTrusted(kette: Array<X509Certificate>?, typ: String?, e: SSLEngine?) =
+                merken(kette) {
+                    if (system is X509ExtendedTrustManager) system.checkServerTrusted(kette, typ, e)
+                    else system.checkServerTrusted(kette, typ)
+                }
+            private fun nie(): Nothing = throw CertificateException("hier nicht vorgesehen") // sprache: fest — nie zu sehen
+            override fun checkClientTrusted(kette: Array<X509Certificate>?, typ: String?) = nie()
+            override fun checkClientTrusted(kette: Array<X509Certificate>?, typ: String?, s: Socket?) = nie()
+            override fun checkClientTrusted(kette: Array<X509Certificate>?, typ: String?, e: SSLEngine?) = nie()
+            override fun getAcceptedIssuers(): Array<X509Certificate> = emptyArray()
+        }
+        val ctx = SSLContext.getInstance("TLS")
+        ctx.init(null, arrayOf(vertrauen), java.security.SecureRandom())
+        val namen = HttpsURLConnection.getDefaultHostnameVerifier()
+        return Pruefer(ctx.socketFactory, HostnameVerifier { name, sitzung ->
+            if (!namen.verify(name, sitzung)) gesehen.vertraut = false
+            true
+        }, vertrauen)
     }
 
     /**

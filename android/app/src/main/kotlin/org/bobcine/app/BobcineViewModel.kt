@@ -12,6 +12,8 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -55,6 +57,10 @@ class BobcineViewModel(private val store: Serverliste) : ViewModel() {
      */
     var pendingInvite: String? by mutableStateOf(null)
 
+    /** Ein Link „Neues Gerät" aus der Verwaltung, bis jemand zugestimmt hat. */
+    var verbindungslink: org.bobcine.core.Verbindungslink? by mutableStateOf(null)
+    fun linkOeffnen(l: org.bobcine.core.Verbindungslink) = run { controller.linkOeffnen(l) }
+
     // ---------------------------------------------------------- Was offen ist
 
     /**
@@ -96,7 +102,7 @@ class BobcineViewModel(private val store: Serverliste) : ViewModel() {
     suspend fun castBasisErmitteln() {
         val url = client.baseUrl
         if (castAdresseFuer == url && castAdresse != null) return
-        castAdresse = CastHilfe.basisErmitteln(url, aktiverServer?.vonUnterwegs == true)
+        castAdresse = CastHilfe.basisErmitteln(url, client.festgenagelt)
         castAdresseFuer = url
     }
 
@@ -124,6 +130,7 @@ class BobcineViewModel(private val store: Serverliste) : ViewModel() {
 
     override fun onCleared() {
         client.beiAbmeldung = null
+        client.beiVerbindung = null
         super.onCleared()
     }
 
@@ -141,6 +148,7 @@ class BobcineViewModel(private val store: Serverliste) : ViewModel() {
             _suchverlauf.value = emptyList()
             Startvorschlag.vergessen()
         }
+        if (neu is Stage.SignedIn) antwortete(true)
         _stage.value = neu
     }
 
@@ -225,8 +233,78 @@ class BobcineViewModel(private val store: Serverliste) : ViewModel() {
             // dessen Profilwahl.
             val s = controller.stage
             if (s !is Stage.SignedIn && _stage.value is Stage.SignedIn) stufe(s)
+            else if (_serverWeg.value && controller.weg != null) antwortete(true)
+            else if (_stage.value is Stage.ChoosingServer) stillVerbinden(warten = true)
         }
     }
+
+    /** Der Server antwortet gerade nicht, obwohl jemand angemeldet ist. */
+    private val _serverWeg = MutableStateFlow(false)
+    val serverWeg: StateFlow<Boolean> = _serverWeg.asStateFlow()
+
+    /** Wie oft er in dieser Sitzung wiederkam — daran laden Seiten neu. */
+    private val _wiederDa = MutableStateFlow(0)
+    val wiederDa: StateFlow<Int> = _wiederDa.asStateFlow()
+
+    /** Was die letzte Anfrage über den Server sagt. Ist er weg, warten die
+     *  nächsten kürzer: Dann steht jede Seite schnell da, statt zu laden. */
+    private fun antwortete(ja: Boolean) {
+        if (ja) {
+            client.verbindungsfrist = org.bobcine.core.ApiClient.VERBINDUNGSFRIST
+            if (_serverWeg.compareAndSet(expect = true, update = false)) _wiederDa.update { it + 1 }
+        } else {
+            client.verbindungsfrist = KURZE_FRIST
+            _serverWeg.value = true
+        }
+    }
+
+    /** Immer nur ein Versuch auf einmal; ein laufender ist auch einer. */
+    private val suche = Mutex()
+
+    /** Noch einmal einen Weg zum Server suchen, während die Seite stehen bleibt. */
+    suspend fun wiederVerbinden(warten: Boolean = false) {
+        if (warten) suche.lock() else if (!suche.tryLock()) return
+        try {
+            val da = withContext(Dispatchers.IO) { controller.wiederDa() }
+            _ueberAussen.value = controller.weg
+            if (da) antwortete(true)
+        } finally {
+            suche.unlock()
+        }
+    }
+
+    /** Dasselbe, solange niemand drin ist: Klappt es, geht es gleich weiter. */
+    suspend fun stillVerbinden(warten: Boolean = false) {
+        if (_busy.value) return
+        if (warten) suche.lock() else if (!suche.tryLock()) return
+        try {
+            val vorher = _stage.value as? Stage.ChoosingServer ?: return
+            val id = vorher.unerreichbar?.id ?: return
+            withContext(Dispatchers.IO) { controller.verbinden(id, geduldig = true) }
+            // Wer inzwischen die Serverliste geöffnet oder etwas anderes
+            // begonnen hat, wird nicht weggerissen.
+            if (_stage.value !== vorher || _busy.value) return
+            _ueberAussen.value = controller.weg
+            stufe(controller.stage)
+        } finally {
+            suche.unlock()
+        }
+    }
+
+    /** Eine Seite lädt schon auffällig lange: Ist der Server noch da? */
+    suspend fun nachsehen() {
+        if (_serverWeg.value || _stage.value !is Stage.SignedIn) return
+        if (!withContext(Dispatchers.IO) { client.nimmtAb() } && _stage.value is Stage.SignedIn) antwortete(false)
+    }
+
+    /** Wieder ein Netz (WLAN an, Flugmodus aus) — ohne dass es gewechselt hätte. */
+    fun netzDa() {
+        viewModelScope.launch {
+            delay(1_000)
+            if (_serverWeg.value) wiederVerbinden(warten = true) else stillVerbinden(warten = true)
+        }
+    }
+
     fun angemeldetBei(id: String): Boolean = controller.serverliste?.angemeldet(id) == true
 
     /** „Server wechseln": zur Liste, ohne abzumelden. */
@@ -389,9 +467,13 @@ class BobcineViewModel(private val store: Serverliste) : ViewModel() {
         // Eine 401 irgendwo — auch aus dem Player oder einem Bildlader, die
         // nicht über [fetch] gehen — meldet ab und führt zur Profilwahl.
         client.beiAbmeldung = { vomServerAbgemeldet() }
+        client.beiVerbindung = { ja -> if (_stage.value is Stage.SignedIn) antwortete(ja) }
         run { controller.start() }
     }
 }
+
+/** So lange wartet eine Anfrage auf die Verbindung, wenn der Server eben noch fehlte. */
+private const val KURZE_FRIST = 2_500
 
 /** Ein Ergebnis oder die Meldung, warum keines kam. */
 data class Antwort<T>(val wert: T?, val fehler: String?)

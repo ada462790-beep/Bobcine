@@ -54,6 +54,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.bobcine.core.*
@@ -80,7 +81,10 @@ class MainActivity : ComponentActivity() {
             navigationBarStyle = androidx.activity.SystemBarStyle.dark(android.graphics.Color.TRANSPARENT))
         // Nur beim ersten Start: nach einer Wiederherstellung ist der Link
         // schon verarbeitet worden.
-        if (savedInstanceState == null) inviteCode(intent)?.let { model.pendingInvite = it }
+        if (savedInstanceState == null) {
+            inviteCode(intent)?.let { model.pendingInvite = it }
+            verbindungslink(intent)?.let { model.verbindungslink = it }
+        }
 
         setContent {
             BobcineTheme {
@@ -146,7 +150,7 @@ class MainActivity : ComponentActivity() {
             override fun onAvailable(network: android.net.Network) {
                 val vorher = letztesNetz
                 letztesNetz = network
-                if (vorher != null && vorher != network) model.netzGewechselt()
+                if (vorher != null && vorher != network) model.netzGewechselt() else model.netzDa()
             }
         }
         try {
@@ -211,6 +215,16 @@ class MainActivity : ComponentActivity() {
         setIntent(intent)
         // Ein Einladungslink, während Bobcine schon läuft: früher kam der nie an.
         inviteCode(intent)?.let { model.pendingInvite = it }
+        verbindungslink(intent)?.let { model.verbindungslink = it }
+    }
+
+    /** `bobcine://verbinden?adresse=…&zertifikat=…&kennung=…` — nur, was streng passt. */
+    private fun verbindungslink(intent: Intent?): Verbindungslink? {
+        val d = intent?.data ?: return null
+        if (d.scheme != "bobcine" || d.host != "verbinden") return null
+        return runCatching {
+            Verbindungslink.aus(d.getQueryParameter("adresse"), d.getQueryParameter("zertifikat"), d.getQueryParameter("kennung"))
+        }.getOrNull()
     }
 
     /**
@@ -269,11 +283,26 @@ private fun Root(model: BobcineViewModel) {
             },
         )
     }
+    // „Neues Gerät": Ein Link kann von überall kommen — gefragt wird immer.
+    model.verbindungslink?.takeIf { stage !is Stage.StartingUp }?.let { link ->
+        val bekannt = model.server.any { it.kennung == link.kennung }
+        AlertDialog(
+            onDismissRequest = { model.verbindungslink = null },
+            title = { Text(tx(R.string.mit_server_verbinden)) },
+            text = { Text(tx(if (bekannt) R.string.server_schon_bekannt else R.string.link_nur_von_besitzer, link.name)) },
+            confirmButton = {
+                TextButton(onClick = { model.verbindungslink = null; model.linkOeffnen(link) }) { Text(tx(R.string.verbinden)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { model.verbindungslink = null }) { Text(tx(R.string.abbrechen)) }
+            },
+        )
+    }
     // Vor der Anmeldung: weg von Statusleiste, Navigation und Tastatur —
     // sonst verdeckte die Tastatur beim ersten Start „Verbinden". Nach der
     // Anmeldung kümmern sich Gerüst und Seiten selbst darum.
     val rand = if (stage is Stage.SignedIn) Modifier
-               else Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)
+               else Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.fest())
     // Ohne Server: die Downloads des zuletzt angemeldeten Profils — dafür
     // hat man sie. Die Liste der Server bietet sie an, sobald keiner antwortet.
     var ohneNetz by rememberSaveable { mutableStateOf(false) }
@@ -283,7 +312,17 @@ private fun Root(model: BobcineViewModel) {
         key(offlineTitel.itemId) { OfflineSpieler(model, offlineTitel) { model.offline = null } }
         return
     }
-    val offlineKonto = if (ohneNetz && stage !is Stage.StartingUp) model.offlineKonto else null
+    // Dauert der Start zu lang, steht statt des Ladekreises die Seite ohne
+    // Server da — gesucht wird dahinter weiter.
+    var lange by remember { mutableStateOf(false) }
+    LaunchedEffect(stage is Stage.StartingUp) {
+        lange = false
+        if (stage is Stage.StartingUp) { delay(GEDULD_MS); lange = true }
+    }
+    // „Anderer Server": die Liste statt der Seite des einen, der fehlt.
+    var liste by remember { mutableStateOf(false) }
+    LaunchedEffect(stage is Stage.ChoosingServer) { if (stage !is Stage.ChoosingServer) liste = false }
+    val offlineKonto = if (ohneNetz && (stage !is Stage.StartingUp || lange)) model.offlineKonto else null
     if (offlineKonto != null) {
         BackHandler { ohneNetz = false }
         Rand {
@@ -303,11 +342,17 @@ private fun Root(model: BobcineViewModel) {
         return
     }
     when (val s = stage) {
-        is Stage.StartingUp -> Box(Modifier.fillMaxSize(), Alignment.Center) {
+        is Stage.StartingUp -> if (lange && model.aktiverServer != null) {
+            UnerreichbarSeite(model, emptyList(), null, onDownloads = { ohneNetz = true }, onServer = null)
+        } else Box(Modifier.fillMaxSize(), Alignment.Center) {
             CircularProgressIndicator(color = Bobcine.label2)
         }
         is Stage.NeedsServer -> ServerScreen(model, s.message)
-        is Stage.ChoosingServer -> ServerListeScreen(model, s) { ohneNetz = true }
+        is Stage.ChoosingServer -> if (s.unerreichbar != null && !liste) {
+            // Der Satz des Servers oder des Beweises nur, wenn er mehr sagt als der Titel.
+            UnerreichbarSeite(model, s.versucht, s.message?.takeIf { it != Texte.t(Tx.SERVER_NICHT_ERREICHBAR) },
+                              onDownloads = { ohneNetz = true }, onServer = { liste = true })
+        } else ServerListeScreen(model, s) { ohneNetz = true }
         is Stage.NeedsSetup -> FirstRunScreen(model)
         // Von unterwegs gibt der Server keine Profilauswahl heraus — dann
         // Name und PIN, mit dem Code als zweitem Weg.
@@ -319,7 +364,10 @@ private fun Root(model: BobcineViewModel) {
         is Stage.Unlocking -> UnlockScreen(model, s.profile)
         // Je Profil für sich: Was nach dem Beenden im Hintergrund wiederkommt
         // (offene Seite, Suche), gehört dem Profil, das es offen hatte.
-        is Stage.SignedIn -> key(s.me.account.id) { LibraryScaffold(model) }
+        is Stage.SignedIn -> key(s.me.account.id) {
+            VerbindungHalten(model)
+            LibraryScaffold(model)
+        }
     }
     }
 }
@@ -1079,7 +1127,7 @@ private fun LibraryScaffold(model: BobcineViewModel) {
     // Bildschirmen die Ausrichtung nicht mehr vorschreiben — quer liegt die
     // Aussparung dann seitlich und gehört mit zum Rand. Die Tastatur nicht:
     // sie schöbe sonst die Leiste mit hoch.
-    val sicher = WindowInsets.systemBars.union(WindowInsets.displayCutout)
+    val sicher = WindowInsets.systemBars.union(WindowInsets.displayCutout).fest()
     val offen = stapel.lastOrNull()
     // Am Tablet steht die Seite quer neben der Leiste, hochkant darüber. Beim
     // Drehen wandert sie mit allem, was sie sich merkt (Stelle, Getipptes),
@@ -1088,6 +1136,11 @@ private fun LibraryScaffold(model: BobcineViewModel) {
     val seite = remember { movableContentOf<Ziel> { z -> key(z) { seiteJetzt(z) } } }
     val inhaltJetzt by rememberUpdatedState(inhalt)
     val reiterInhalt = remember { movableContentOf<WindowInsets> { r -> inhaltJetzt(r) } }
+    val serverWeg by model.serverWeg.collectAsStateWithLifecycle()
+    val wiederDa by model.wiederDa.collectAsStateWithLifecycle()
+    val verbindung = Verbindung(serverWeg, wiederDa, erneut = { model.nebenbei { model.wiederVerbinden() } },
+                                onDownloads = { stapel = listOf(Ziel.Downloads) }, nachsehen = { model.nachsehen() })
+    CompositionLocalProvider(LocalVerbindung provides verbindung) {
     BoxWithConstraints(Modifier.fillMaxSize().background(Bobcine.background)) {
         val flach = maxHeight < FLACH_UNTER
         if (maxWidth >= 840.dp && !flach) {
@@ -1147,6 +1200,7 @@ private fun LibraryScaffold(model: BobcineViewModel) {
                 }
             }
         }
+    }
     }
 }
 
@@ -1257,7 +1311,7 @@ private fun FlacheLeiste(tab: Tab, ungelesen: Int, rand: WindowInsets, onWahl: (
  */
 @Composable
 private fun Rand(inhalt: @Composable () -> Unit) {
-    Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) { inhalt() }
+    Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.fest())) { inhalt() }
 }
 
 /** Das Symbol eines Reiters — am Profil mit Punkt, wenn Neuigkeiten ungelesen sind. */

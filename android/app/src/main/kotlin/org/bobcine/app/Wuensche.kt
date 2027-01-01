@@ -200,6 +200,13 @@ fun WuenscheScreen(model: BobcineViewModel, onBack: () -> Unit, onOpen: (String)
         (if (k.startsWith(MEINE)) meine else andere).firstOrNull { it.schluessel == k.substring(1) }
     }
 
+    // Der Server ist wieder da: von selbst neu laden.
+    val verbindung = LocalVerbindung.current
+    val anfangs = remember { verbindung?.wiederDa }
+    LaunchedEffect(verbindung?.wiederDa) {
+        if (verbindung?.wiederDa != anfangs && ladefehler != null) { ladefehler = null; reload++ }
+    }
+
     SchmaleSeite {
     LazyColumn(contentPadding = SeitenRand) {
         item(key = "kopf") {
@@ -269,6 +276,11 @@ fun WuenscheScreen(model: BobcineViewModel, onBack: () -> Unit, onOpen: (String)
                  color = Bobcine.label3, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp, bottom = 10.dp))
         }
         when {
+            ladefehler != null && verbindung?.weg == true -> item(key = "weg") {
+                Column(Modifier.fillMaxWidth().padding(vertical = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Unerreichbar(emptyList(), onErneut = { verbindung.erneut(); ladefehler = null; reload++ }, onDownloads = verbindung.onDownloads)
+                }
+            }
             ladefehler != null -> item(key = "fehler") {
                 Column(Modifier.padding(vertical = 16.dp)) {
                     Text(ladefehler!!, color = Bobcine.bad)
@@ -277,9 +289,7 @@ fun WuenscheScreen(model: BobcineViewModel, onBack: () -> Unit, onOpen: (String)
                 }
             }
             wuensche == null -> item(key = "laedt") {
-                Box(Modifier.fillMaxWidth().height(80.dp), Alignment.Center) {
-                    CircularProgressIndicator(color = Bobcine.label2)
-                }
+                Laden(Modifier.padding(vertical = 24.dp)) { reload++ }
             }
             else -> {
                 item(key = "meine") { WunschTitel(tx(R.string.meine_wuensche), meine.size) }

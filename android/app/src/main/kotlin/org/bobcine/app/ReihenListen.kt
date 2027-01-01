@@ -452,7 +452,9 @@ fun ListenScreen(model: BobcineViewModel, onOpen: (String) -> Unit) {
     val error by model.error.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
 
-    LaunchedEffect(Unit) {
+    var reload by remember { mutableStateOf(0) }
+
+    LaunchedEffect(reload) {
         listen = model.fetch { it.playlists() } ?: emptyList()
         loading = false
     }
@@ -486,7 +488,7 @@ fun ListenScreen(model: BobcineViewModel, onOpen: (String) -> Unit) {
                  color = Bobcine.label3, fontSize = 12.sp, modifier = Modifier.padding(top = 18.dp))
         }
     }
-    StateOverlay(loading && listen.isEmpty(), error, false)
+    StateOverlay(loading && listen.isEmpty(), error.takeIf { listen.isEmpty() }, false, onRetry = { loading = true; reload++ })
 
     if (neu) {
         NameDialog(tx(R.string.neue_liste_2), "", tx(R.string.anlegen), onDismiss = { neu = false }) { name ->

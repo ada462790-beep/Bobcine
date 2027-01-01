@@ -59,6 +59,16 @@ internal object KernUebersetzer : Uebersetzer {
         Tx.TAUSENDERZEICHEN -> R.string.kern_tausenderzeichen
         Tx.ZITAT -> R.string.kern_zitat
         Tx.FEHLER_ALLGEMEIN -> R.string.kern_fehler_allgemein
+        Tx.VERSUCH_KEINE_ANTWORT -> R.string.kern_versuch_keine_antwort
+        Tx.VERSUCH_ABGELEHNT -> R.string.kern_versuch_abgelehnt
+        Tx.VERSUCH_NAME_UNBEKANNT -> R.string.kern_versuch_name_unbekannt
+        Tx.VERSUCH_KEIN_NETZ -> R.string.kern_versuch_kein_netz
+        Tx.VERSUCH_ANDERES_GERAET -> R.string.kern_versuch_anderes_geraet
+        Tx.VERSUCH_ZERTIFIKAT -> R.string.kern_versuch_zertifikat
+        Tx.VERSUCH_AUS -> R.string.kern_versuch_aus
+        Tx.VERSUCH_FEHLER -> R.string.kern_versuch_fehler
+        Tx.SERVER_NOCH_UNBEKANNT -> R.string.kern_server_noch_unbekannt
+        Tx.NUR_VERSCHLUESSELT -> R.string.kern_nur_verschluesselt
         Tx.SERVER_NICHT_ERREICHBAR -> R.string.kern_server_nicht_erreichbar
         Tx.ANMELDUNG_UNGUELTIG -> R.string.kern_anmeldung_ungueltig
         Tx.ANTWORT_UNLESBAR -> R.string.kern_antwort_unlesbar

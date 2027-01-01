@@ -46,6 +46,9 @@ data class GespeicherterServer(
      * Kennung (nach neuer Anmeldung) oder durch Entfernen und neu Hinzufügen.
      */
     val heimBeweis: Boolean = false,
+    /** Alle Adressen von aussen, die beste zuerst (Server ab 0.1.72). Leer
+     *  bei einem älteren — dann gilt [adresseAussen] allein. */
+    val adressenAussen: List<String> = emptyList(),
 ) {
     /** Die Adresse ohne http:// — so liest sie ein Mensch. */
     val adresseKurz: String get() = adresse.substringAfter("://")
@@ -235,7 +238,15 @@ class Serverliste(
     @Synchronized
     fun aussenVomServer(id: String, adresse: String?) {
         val neu = Aussenweg.saubern(adresse)
-        aendern(id) { if (it.adresseAussen == neu) it else it.copy(adresseAussen = neu) }
+        aendern(id) { if (it.adresseAussen == neu && it.adressenAussen.isEmpty()) it
+                      else it.copy(adresseAussen = neu, adressenAussen = emptyList()) }
+    }
+
+    /** Die Adressen von aussen, wie sie der Server jetzt nennt; eine leere
+     *  Liste heisst: Der Fernzugriff ist aus. */
+    @Synchronized
+    fun verbindungVomServer(id: String, v: Verbindungsangaben) {
+        aendern(id) { it.copy(adressenAussen = v.aussen, adresseAussen = v.aussen.firstOrNull()) }
     }
 
     /** Die Kennung aus /hello merken — nur von der Adresse zu Hause. Eine
@@ -363,6 +374,7 @@ class Serverliste(
                     adresseAussen = Aussenweg.saubern(j["adresseAussen"].text),
                     kennung = j["kennung"].text,
                     heimBeweis = j["heimBeweis"].bool ?: false,
+                    adressenAussen = j["adressenAussen"].list.mapNotNull { Aussenweg.saubern(it.text) },
                 )
             }
         } catch (e: JsonException) {
@@ -378,6 +390,7 @@ class Serverliste(
                 "fingerabdruck" to it.fingerabdruck, "umbenannt" to it.umbenannt,
                 "zuletzt" to it.zuletzt, "adresseAussen" to it.adresseAussen,
                 "kennung" to it.kennung, "heimBeweis" to it.heimBeweis,
+                "adressenAussen" to it.adressenAussen,
             )
         }))
     }

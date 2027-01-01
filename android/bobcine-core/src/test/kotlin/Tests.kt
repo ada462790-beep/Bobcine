@@ -107,6 +107,8 @@ fun main(args: Array<String>) {
     aussenwegTests()
     aussenwegGleichzeitigTests()
     heimBeweisTests()
+    ohneServerTests()
+    direktVonAussenTests()
     spracheTests()
     zusammenTests().let { (n, f) -> geprueft += n; fehler += f }
     stufenTests().let { (n, f) -> geprueft += n; fehler += f }
@@ -619,6 +621,7 @@ private fun markenTests() {
     gleich("Abspann ohne Kapitel: 40 s vor dem Ende", 2_660_000L, Marken.abspannAb(null, 2_700_000))
     gleich("Abspann ohne Dauer: unbekannt", 0L, Marken.abspannAb(null, 0))
     pruefe("vor dem Abspann nichts", !Marken.imAbspann(null, 2_700_000, 2_000_000))
+    pruefe("zurückgespult: vor dem Abspann", Marken.vorAbspann(null, 1_800_000, 10_000) && !Marken.vorAbspann(null, 1_800_000, 1_795_000) && !Marken.vorAbspann(null, 0, 0))
     pruefe("im Abspann", Marken.imAbspann(null, 2_700_000, 2_670_000))
     pruefe("in den letzten zwei Sekunden nicht mehr — das Ende regelt das",
         !Marken.imAbspann(null, 2_700_000, 2_699_000))
@@ -4008,6 +4011,351 @@ private fun aussenwegGleichzeitigTests() {
         draussen.stop(0)
         (draussen.executor as? java.util.concurrent.ExecutorService)?.shutdownNow()
     }
+}
+
+/**
+ * Direkt von aussen, mit dem Zertifikat, das der Server sich selbst
+ * ausstellt: Der Beweis ist an das Zertifikat der Leitung gebunden. Wer
+ * dazwischen sitzt und die Antworten des echten Servers weiterreicht,
+ * bekommt kein Token.
+ */
+private fun direktVonAussenTests() {
+    /** Ein Schlüssel samt selbst ausgestelltem Zertifikat, frisch aus keytool. */
+    class Ausweis(name: String) {
+        val speicher: java.security.KeyStore
+        init {
+            val datei = java.io.File.createTempFile("bobcine-test", ".p12").also { it.delete() }
+            ProcessBuilder(System.getProperty("java.home") + "/bin/keytool", "-genkeypair", "-alias", "s", "-keyalg", "EC",
+                "-groupname", "secp256r1", "-dname", "CN=$name", "-validity", "30", "-storetype", "PKCS12",
+                "-storepass", "geheim", "-keystore", datei.path).redirectErrorStream(true).start().let { it.inputStream.readBytes(); it.waitFor() }
+            speicher = java.security.KeyStore.getInstance("PKCS12").apply { datei.inputStream().use { load(it, "geheim".toCharArray()) } }
+            datei.delete()
+        }
+        val abdruck = Pinnen.fingerabdruck(speicher.getCertificate("s") as java.security.cert.X509Certificate)
+        fun kontext(): javax.net.ssl.SSLContext {
+            val k = javax.net.ssl.KeyManagerFactory.getInstance(javax.net.ssl.KeyManagerFactory.getDefaultAlgorithm())
+            k.init(speicher, "geheim".toCharArray())
+            return javax.net.ssl.SSLContext.getInstance("TLS").apply { init(k.keyManagers, null, null) }
+        }
+    }
+    /** Ein Server unter https. [beweisMit]: an welches Zertifikat er den Beweis bindet. */
+    class Fern(ausweis: Ausweis, val kennung: String = "k-echt", val beweisMit: String? = ausweis.abdruck,
+               val alt: Boolean = false, port: Int = 0, val neueAdressen: String? = null) {
+        val gesehen: MutableList<String> = java.util.Collections.synchronizedList(mutableListOf<String>())
+        val server: com.sun.net.httpserver.HttpsServer =
+            com.sun.net.httpserver.HttpsServer.create(java.net.InetSocketAddress("127.0.0.1", port), 0).apply {
+                httpsConfigurator = com.sun.net.httpserver.HttpsConfigurator(ausweis.kontext())
+                executor = java.util.concurrent.Executors.newCachedThreadPool { r -> Thread(r).apply { isDaemon = true } }
+            }
+        val adresse get() = "https://127.0.0.1:${server.address.port}"
+        init {
+            server.createContext("/api/v1/") { ex ->
+                val auth = ex.requestHeaders.getFirst("Authorization")
+                val rumpf = ex.requestBody.readBytes().toString(Charsets.UTF_8)
+                gesehen.add("${ex.requestURI.path} ${auth ?: "-"}")
+                when (ex.requestURI.path) {
+                    "/api/v1/hello" -> fakeAntwort(ex, 200,
+                        """{"server":"Lumen","produkt":"Bobcine","version":"1","setUp":true,"ffmpeg":true,"unterwegs":true,"kennung":"$kennung"}""")
+                    "/api/v1/hello/beweis" -> {
+                        val j = Json.parse(rumpf)
+                        if (alt && j["v"].long == 2L) fakeAntwort(ex, 400, """{"error":"unbekanntes feld"}""")
+                        else {
+                            val v2 = if (j["v"].long == 2L) beweisMit.orEmpty() else null
+                            fakeAntwort(ex, 200, """{"beweis":"${Aussenweg.beweisRechnen(Aussenweg.beweisSchluessel("TOK"),
+                                j["nonce"].text!!, kennung, j["adresse"].text!!, v2)}"}""")
+                        }
+                    }
+                    "/api/v1/me" -> fakeAntwort(ex, if (auth == "Bearer TOK") 200 else 401, if (auth == "Bearer TOK") ME_JSON else """{"error":"nein"}""")
+                    "/api/v1/me/media-key" -> fakeAntwort(ex, 200, """{"key":"MK","gueltigSek":21600}""")
+                    "/api/v1/me/verbindung" -> if (neueAdressen == null) fakeAntwort(ex, 404, "{}")
+                        else fakeAntwort(ex, 200, """{"kennung":"$kennung","adressenAussen":$neueAdressen}""")
+                    else -> fakeAntwort(ex, 404, """{"error":"nicht gefunden"}""")
+                }
+            }
+            server.start()
+        }
+        fun tokenGesehen() = gesehen.any { !it.endsWith(" -") }
+        fun stop() = server.stop(0)
+    }
+    fun frei(): String = java.net.ServerSocket(0, 1, java.net.InetAddress.getByName("127.0.0.1")).use { "http://127.0.0.1:${it.localPort}" }
+    fun liste(vararg aussen: String): Serverliste {
+        val l = Serverliste(MemorySchluesselablage())
+        val e = l.merken(frei())
+        l.kennungVomServer(e.id, "k-echt")
+        l.verbindungVomServer(e.id, Verbindungsangaben("k-echt", aussen.toList()))
+        l.token = "TOK"
+        return l
+    }
+
+    gleich("Beweis v2: Prüfwert aus dem Vertrag", "Rr6SNPqH1ysTzKvi1zwI6ozCSPd4xZgghukF9rbhE0c",
+        Aussenweg.beweisRechnen(Aussenweg.beweisSchluessel("bob_test"), "A".repeat(43), "0123456789abcdef01234567",
+                                "https://name.example:8097", "a".repeat(64)))
+    gleich("Beweis v2: Gerät", "bdb24f4f3b12f6d5", Aussenweg.beweisGeraet(Aussenweg.beweisSchluessel("bob_test")))
+
+    val a = Ausweis("nas"); val b = Ausweis("dazwischen")
+    val echt = Fern(a)
+    try {
+        val c = SessionController(liste(echt.adresse)).also { it.start() }
+        pruefe("direkt: angemeldet von aussen", c.stage is Stage.SignedIn && c.ueberAussen)
+        pruefe("direkt: ab da nur dieses Zertifikat", c.client.festgenagelt)
+        val beweis = echt.gesehen.indexOfFirst { it.startsWith("/api/v1/hello/beweis") }
+        val token = echt.gesehen.indexOfFirst { !it.endsWith(" -") }
+        pruefe("direkt: Token erst nach dem Beweis", beweis in 0 until token)
+        gleich("direkt: Adresse in der Anzeige", echt.adresse.removePrefix("https://"), c.aktiveAdresseKurz)
+    } finally { echt.stop() }
+
+    // Jemand dazwischen zeigt sein eigenes Zertifikat und reicht die Antworten
+    // des echten Servers weiter: Dessen Beweis nennt das echte Zertifikat.
+    val dazwischen = Fern(b, beweisMit = a.abdruck)
+    try {
+        val c = SessionController(liste(dazwischen.adresse)).also { it.start() }
+        pruefe("dazwischen: nicht angemeldet", c.stage !is Stage.SignedIn)
+        pruefe("dazwischen: kein Token: ${dazwischen.gesehen}", !dazwischen.tokenGesehen())
+        gleich("dazwischen: Token bleibt auf dem Gerät", true, c.aktiverServer?.let { c.serverliste?.angemeldet(it.id) })
+    } finally { dazwischen.stop() }
+
+    // Ein älterer Server kennt den gebundenen Beweis nicht: kein Token.
+    val alt = Fern(a, alt = true)
+    try {
+        val c = SessionController(liste(alt.adresse)).also { it.start() }
+        pruefe("älterer Server direkt: kein Token", c.stage !is Stage.SignedIn && !alt.tokenGesehen())
+    } finally { alt.stop() }
+
+    // Der Besitzer setzte den Server neu auf, mit derselben Datenbank und
+    // einem neuen Zertifikat: geht ohne Zutun weiter.
+    val neu = Fern(b)
+    try {
+        val l = liste(neu.adresse)
+        val c = SessionController(l).also { it.start() }
+        pruefe("neues Zertifikat: geht weiter", c.stage is Stage.SignedIn)
+    } finally { neu.stop() }
+
+    // Die erste Adresse schluckt nur: die zweite gewinnt, ohne deren Frist.
+    java.net.ServerSocket(0, 50, java.net.InetAddress.getByName("127.0.0.1")).use { stumm ->
+        val zweite = Fern(a, neueAdressen = """["https://neu.example:8097","http://offen.example","http://100.64.1.2:8097"]""")
+        try {
+            val l = liste("https://127.0.0.1:${stumm.localPort}", zweite.adresse)
+            val t0 = System.nanoTime()
+            val c = SessionController(l).also { it.start() }
+            val ms = (System.nanoTime() - t0) / 1_000_000
+            pruefe("zwei Adressen: die zweite, rasch ($ms ms)", c.stage is Stage.SignedIn && ms < 2_500)
+            gleich("unterwegs erfahren: neue Adressen, http nur privat",
+                   listOf("https://neu.example:8097", "http://100.64.1.2:8097"), l.aktiv?.adressenAussen)
+        } finally { zweite.stop() }
+    }
+
+    // Gespeichert ist http im Internet; der Server nennt dieselbe Stelle mit https.
+    val fern = Fern(a)
+    val offen = com.sun.net.httpserver.HttpServer.create(java.net.InetSocketAddress("127.0.0.1", 0), 0)
+    val anOffen = java.util.Collections.synchronizedList(mutableListOf<String>())
+    offen.createContext("/") { ex ->
+        anOffen.add("${ex.requestURI.path} ${ex.requestHeaders.getFirst("Authorization") ?: "-"}")
+        fakeAntwort(ex, 403, """{"error":"Von unterwegs nur verschlüsselt","code":"nur_verschluesselt","adresse":"${fern.adresse}"}""")
+    }
+    offen.start()
+    try {
+        val l = Serverliste(MemorySchluesselablage())
+        l.merken("http://127.0.0.1:${offen.address.port}"); l.token = "TOK"
+        val c = SessionController(l).also { it.start() }
+        pruefe("nur verschlüsselt: über https drin", c.stage is Stage.SignedIn && c.client.festgenagelt)
+        pruefe("nur verschlüsselt: nie ein Token über http", anOffen.isNotEmpty() && anOffen.all { it.endsWith(" -") })
+    } finally { offen.stop(0); fern.stop() }
+
+    // Liste: leer heisst aus, fehlend heisst älterer Server; überlebt das Speichern.
+    run {
+        val ablage = MemorySchluesselablage()
+        val l = Serverliste(ablage); val e = l.merken("http://nas:8097"); l.kennungVomServer(e.id, "k")
+        l.verbindungVomServer(e.id, Verbindungsangaben.aus(Json.parse("""{"adressenAussen":["https://A.example:8097/","https://a.example"]}"""))!!)
+        gleich("Liste gespeichert", listOf("https://A.example:8097", "https://a.example"), Serverliste(ablage).finde(e.id)?.adressenAussen)
+        gleich("Liste: alte Angabe = die beste", "https://A.example:8097", Serverliste(ablage).finde(e.id)?.adresseAussen)
+        l.verbindungVomServer(e.id, Verbindungsangaben.aus(Json.parse("""{"adressenAussen":[]}"""))!!)
+        gleich("Fernzugriff aus: keine Wege", emptyList(), Aussenweg.alle(l.finde(e.id)!!))
+        gleich("älterer Server: keine Angabe", null, Verbindungsangaben.aus(Json.parse("""{"adresseAussen":"https://a"}""")))
+    }
+
+    // Eine getippte Adresse mit unbekanntem Zertifikat: keine PIN dorthin.
+    val unbekannt = Fern(a)
+    try {
+        val c = SessionController(Serverliste(MemorySchluesselablage()))
+        c.useServer(unbekannt.adresse)
+        gleich("unbekanntes Zertifikat: erst zu Hause anmelden", Texte.t(Tx.SERVER_NOCH_UNBEKANNT), (c.stage as? Stage.NeedsServer)?.message)
+        gleich("unbekanntes Zertifikat: nichts gemerkt", 0, c.server.size)
+        c.useServer(unbekannt.adresse, b.abdruck)
+        gleich("falscher Fingerabdruck", Texte.t(Tx.ZERTIFIKAT_ANDERS), (c.stage as? Stage.NeedsServer)?.message)
+        c.useServer(unbekannt.adresse, a.abdruck)
+        pruefe("mit Fingerabdruck: gemerkt und festgenagelt", c.aktiverServer?.fingerabdruck == a.abdruck && c.client.festgenagelt)
+        pruefe("ohne Schema: https gefunden", Serversuche.finden(unbekannt.adresse.removePrefix("https://"), a.abdruck) ==
+            Serversuche.Fund(unbekannt.adresse, a.abdruck))
+        // Zu Hause schon angemeldet: Der Server beweist sich, ohne Fingerabdruck.
+        val l = liste("https://127.0.0.1:1")
+        val c2 = SessionController(l)
+        c2.useServer(unbekannt.adresse)
+        pruefe("bekannter Server unter neuer Adresse: angemeldet", c2.stage is Stage.SignedIn && c2.ueberAussen && c2.server.size == 1)
+    } finally { unbekannt.stop() }
+
+    val k24 = "0123456789abcdef01234567"
+    gleich("Link: gut", Verbindungslink("https://a.example:8097", "a".repeat(64), k24), Verbindungslink.aus("https://a.example:8097/", "A".repeat(64), k24))
+    gleich("Link: ohne Zertifikat", null, Verbindungslink.aus("https://a.example", null, k24)?.zertifikat)
+    gleich("Link: http nicht", null, Verbindungslink.aus("http://a.example", null, k24))
+    gleich("Link: mit Benutzer nicht", null, Verbindungslink.aus("https://x@a.example", null, k24))
+    gleich("Link: kaputtes Zertifikat nicht", null, Verbindungslink.aus("https://a.example", "zz", k24))
+    gleich("Link: ohne Kennung nicht", null, Verbindungslink.aus("https://a.example", null, null))
+
+    // Was jemand tippt, und was gemeint sein kann.
+    gleich("getippt: Name im Internet", listOf("https://kino.example:8097", "https://kino.example", "http://kino.example:8097"), Adresse.kandidaten("kino.example"))
+    gleich("getippt: mit Port", listOf("https://kino.example:9000", "http://kino.example:9000"), Adresse.kandidaten(" kino.example:9000/web "))
+    gleich("getippt: zu Hause", listOf("http://192.168.1.20:8097", "https://192.168.1.20:8097"), Adresse.kandidaten("192.168.1.20"))
+    gleich("getippt: Rechnername", listOf("http://nas:8097", "https://nas:8097"), Adresse.kandidaten("nas"))
+    gleich("getippt: mit Schema", listOf("https://kino.example", "http://kino.example:8097"), Adresse.kandidaten("https://kino.example"))
+    gleich("getippt: Unsinn", emptyList(), Adresse.kandidaten("ftp://x"))
+    for ((h, soll) in listOf("10.1.2.3" to true, "172.16.0.1" to true, "172.32.0.1" to false, "192.168.0.9" to true, "100.64.0.1" to true,
+                             "100.128.0.1" to false, "8.8.8.8" to false, "box.ts.net" to true, "kino.example" to false, "fd12::1" to true,
+                             "fdwerbung.example" to false, "10.example.com" to false, "192.168.1.1.example" to false))
+        gleich("privat: $h", soll, Adresse.privat(h))
+}
+
+/**
+ * Ohne erreichbaren Server: Nach wenigen Sekunden steht fest, dass es nicht
+ * geht, und warum. Ein Anschluss mit voller Warteschlange nimmt keine
+ * Verbindung an und weist auch keine zurück — wie ein Router, der Pakete
+ * verwirft (so stand ein Besitzer vor einem Ladekreis ohne Ende).
+ */
+private fun ohneServerTests() {
+    class Loch : AutoCloseable {
+        private val schlange = java.net.ServerSocket(0, 1, java.net.InetAddress.getByName("127.0.0.1"))
+        private val voll = (1..4).map {
+            java.nio.channels.SocketChannel.open().apply {
+                configureBlocking(false)
+                connect(java.net.InetSocketAddress("127.0.0.1", schlange.localPort))
+            }
+        }
+        val adresse = "http://127.0.0.1:${schlange.localPort}"
+        override fun close() { voll.forEach { it.close() }; schlange.close() }
+    }
+    /** Nimmt an und schweigt ([bytes] null) oder legt gleich auf. */
+    class Stumm(private val auflegen: Boolean) : AutoCloseable {
+        private val s = java.net.ServerSocket(0, 50, java.net.InetAddress.getByName("127.0.0.1"))
+        private val offen = java.util.Collections.synchronizedList(mutableListOf<java.net.Socket>())
+        val port = s.localPort
+        init {
+            Thread { try { while (true) s.accept().let { if (auflegen) it.close() else offen.add(it) } } catch (e: java.io.IOException) { } }
+                .apply { isDaemon = true }.start()
+        }
+        override fun close() { s.close(); offen.forEach { it.close() } }
+    }
+    fun frei(): String = java.net.ServerSocket(0, 1, java.net.InetAddress.getByName("127.0.0.1"))
+        .use { "http://127.0.0.1:${it.localPort}" }
+    fun liste(heim: String, aussen: String?): Serverliste {
+        val l = Serverliste(MemorySchluesselablage())
+        val e = l.merken(heim)
+        l.kennungVomServer(e.id, "k-echt")
+        if (aussen != null) l.aussenVomServer(e.id, aussen)
+        l.token = "TOK"
+        return l
+    }
+    fun start(l: Serverliste): Pair<SessionController, Long> {
+        val c = SessionController(l)
+        val t0 = System.nanoTime()
+        c.start()
+        return c to (System.nanoTime() - t0) / 1_000_000
+    }
+    fun gruende(c: SessionController) = (c.stage as? Stage.ChoosingServer)?.versucht?.map { it.grund }
+    val K = Versuch.Grund.KEINE_ANTWORT
+
+    Loch().use { a -> Loch().use { b ->
+        val (c, ms) = start(liste(a.adresse, b.adresse))
+        pruefe("ohne Server: beide Wege verworfen in höchstens 4,5 s ($ms ms)", ms < 4_500)
+        gleich("ohne Server: beide Gründe", listOf(K, K), gruende(c))
+        pruefe("ohne Server: die Seite nennt den Server", (c.stage as? Stage.ChoosingServer)?.unerreichbar != null)
+    } }
+    Loch().use { a ->
+        val (c, ms) = start(liste(a.adresse, null))
+        pruefe("ohne Server: nur zu Hause, verworfen ($ms ms)", ms < 4_500)
+        gleich("ohne Server: ein Grund", listOf(K), gruende(c))
+        pruefe("ohne Server: Token bleibt", c.aktiverServer?.let { s -> c.serverliste?.angemeldet(s.id) } == true)
+    }
+    run {
+        val (c, ms) = start(liste(frei(), frei()))
+        pruefe("ohne Server: abgelehnt, sofort ($ms ms)", ms < 1_500)
+        gleich("ohne Server: abgelehnt", listOf(Versuch.Grund.ABGELEHNT, Versuch.Grund.ABGELEHNT), gruende(c))
+    }
+    run {
+        val (c, ms) = start(liste("http://gibt-es-nicht.invalid:8097", null))
+        pruefe("ohne Server: Name unbekannt ($ms ms)", ms < 12_500)
+        gleich("ohne Server: Name", listOf(Versuch.Grund.NAME_UNBEKANNT), gruende(c))
+    }
+    // Der Vermittler steht, der Server zu Hause nicht: Die Leitung geht auf
+    // und gleich wieder zu, mitten im Handschlag. Kein Zertifikatsfehler.
+    Stumm(auflegen = true).use { v ->
+        val (c, ms) = start(liste("https://127.0.0.1:${v.port}", null))
+        pruefe("ohne Server: Vermittler legt auf ($ms ms)", ms < 4_500)
+        gleich("ohne Server: Vermittler, kein Zertifikat", listOf(K), gruende(c))
+    }
+    Stumm(auflegen = false).use { v ->
+        val (c, ms) = start(liste("http://127.0.0.1:${v.port}", null))
+        pruefe("ohne Server: schweigt, endet trotzdem ($ms ms)", ms < 13_000)
+        gleich("ohne Server: schweigt", listOf(K), gruende(c))
+    }
+    // Antwortet erst nach sieben Sekunden: Beim Start steht vorher die Seite
+    // ohne Server da, im Hintergrund klappt es dann doch.
+    val lahm = com.sun.net.httpserver.HttpServer.create(java.net.InetSocketAddress("127.0.0.1", 0), 0)
+    lahm.createContext("/api/v1/") { ex ->
+        when (ex.requestURI.path) {
+            "/api/v1/hello" -> { Thread.sleep(7_000); fakeAntwort(ex, 200, """{"server":"Lumen","version":"1","setUp":true,"ffmpeg":true}""") }
+            "/api/v1/me" -> fakeAntwort(ex, 200, ME_JSON)
+            else -> fakeAntwort(ex, 404, "{}")
+        }
+    }
+    lahm.executor = java.util.concurrent.Executors.newCachedThreadPool { r -> Thread(r).apply { isDaemon = true } }
+    lahm.start()
+    try {
+        val l = Serverliste(MemorySchluesselablage())
+        val e = l.merken("http://127.0.0.1:${lahm.address.port}"); l.token = "TOK"
+        val (c, ms) = start(l)
+        pruefe("langsam: nach sechs Sekunden die Seite ($ms ms)", ms < 6_500 && gruende(c) == listOf(K))
+        c.verbinden(e.id, geduldig = true)
+        pruefe("langsam: mit Geduld drin", c.stage is Stage.SignedIn)
+    } finally { lahm.stop(0) }
+
+    // Zu Hause verworfen, von aussen da: in gut zwei Sekunden drin.
+    val fern = HeimFake("k-echt")
+    try {
+        Loch().use { a ->
+            val (c, ms) = start(liste(a.adresse, fern.adresse))
+            pruefe("unterwegs: schnell drin ($ms ms)", ms < 3_000)
+            pruefe("unterwegs: angemeldet, von aussen", c.stage is Stage.SignedIn && c.ueberAussen)
+        }
+        // Zu Hause schweigt etwas (ein fremdes Gerät): ebenso.
+        Stumm(auflegen = false).use { v ->
+            val (c, ms) = start(liste("http://127.0.0.1:${v.port}", fern.adresse))
+            pruefe("unterwegs: zu Hause schweigt ($ms ms)", ms < 4_000 && c.ueberAussen)
+        }
+        // Zu Hause antwortet sofort: Von aussen fragt niemand.
+        val nah = HeimFake("k-echt")
+        try {
+            fern.gesehen.clear()
+            val (c, ms) = start(liste(nah.adresse, fern.adresse))
+            pruefe("zu Hause: sofort ($ms ms)", ms < 1_500 && c.stage is Stage.SignedIn && !c.ueberAussen)
+            gleich("zu Hause: von aussen keine Anfrage", 0, fern.gesehen.size)
+        } finally { nah.stop() }
+    } finally { fern.stop() }
+
+    // Der Server verschwindet und kommt wieder: still wieder verbunden.
+    val s1 = HeimFake("k-echt")
+    val port = s1.port
+    val (c, _) = start(liste(s1.adresse, null))
+    pruefe("wieder da: erst angemeldet", c.stage is Stage.SignedIn)
+    pruefe("wieder da: solange er da ist, wahr", c.wiederDa())
+    pruefe("nimmt ab: da", c.client.nimmtAb())
+    Loch().use { l -> val t = System.nanoTime(); pruefe("nimmt ab: verworfen, rasch", !ApiClient(l.adresse).nimmtAb() && (System.nanoTime() - t) / 1_000_000 < 3_200) }
+    s1.stop()
+    pruefe("wieder da: weg", !c.wiederDa())
+    pruefe("wieder da: die Ansicht bleibt", c.stage is Stage.SignedIn)
+    val s2 = HeimFake("k-echt", port = port)
+    try {
+        pruefe("wieder da: zurück", c.wiederDa())
+        pruefe("wieder da: mit Token", c.client.isSignedIn)
+    } finally { s2.stop() }
 }
 
 /**
