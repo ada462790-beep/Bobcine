@@ -35,6 +35,16 @@ final class LeitungTests: XCTestCase {
         XCTAssertNil(b)
     }
 
+    /// „Gemeinsam schauen" geht über wss — unter demselben Zertifikat.
+    func testWebSocketIstFestgenagelt() {
+        let server = URL(string: "https://socke.example:8097")!
+        XCTAssertFalse(Vertrauen.festgenagelt(URL(string: "wss://socke.example:8097/x")!))
+        Vertrauen.setzen(String(repeating: "d", count: 64), fuer: server)
+        XCTAssertTrue(Vertrauen.festgenagelt(URL(string: "wss://socke.example:8097/x")!))
+        XCTAssertFalse(Vertrauen.festgenagelt(URL(string: "ws://socke.example:8097/x")!))
+        XCTAssertFalse(Vertrauen.festgenagelt(URL(string: "http://socke.example:8097/x")!))
+    }
+
     #if canImport(Darwin)
     private func weg(_ text: String) async throws -> Leitung.Weg {
         let url = URL(string: text)!
@@ -55,6 +65,19 @@ final class LeitungTests: XCTestCase {
         XCTAssertEqual(Leitung.echt(a.url).absoluteString, "https://eins.example:8097/api/v1/hello?x=1")
         let andere = try await weg("https://zwei.example:8097/")
         XCTAssertNotEqual(andere.url.host, name)
+    }
+
+    /// Der WebSocket muss durch die Leitung: Am echten Namen lehnt das System
+    /// das eigene Zertifikat ab, und niemand schaut von unterwegs gemeinsam.
+    func testWebSocketGehtDurchDieLeitung() async throws {
+        let server = URL(string: "https://drei.example:8097")!
+        Vertrauen.setzen(String(repeating: "b", count: 64), fuer: server)
+        let ws = await APIClient(baseURL: server).webSocket("/zusammen/verbindung", ["ticket": "t"])
+        defer { ws.cancel() }
+        let url = try XCTUnwrap(ws.originalRequest?.url)
+        XCTAssertEqual(url.scheme, "wss")
+        XCTAssertTrue(url.host?.hasPrefix("bobcine-") == true, url.absoluteString)
+        XCTAssertEqual(url.query, "ticket=t")
     }
 
     /// Den Namen gibt es nicht: Das soll auch dastehen, nicht „keine
