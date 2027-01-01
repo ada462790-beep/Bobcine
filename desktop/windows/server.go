@@ -18,6 +18,7 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -37,6 +38,12 @@ type Server struct {
 	// gelesen. Beide leer bei älteren Servern — dann wie bisher.
 	AdresseAussen string `json:"adresseAussen,omitempty"`
 	Kennung       string `json:"kennung,omitempty"`
+	// WegeAussen: alle Adressen von unterwegs, die beste zuerst, mit
+	// Leerzeichen getrennt (Server ab 0.1.72). Zertifikat: der Fingerabdruck
+	// dessen, das dort zuletzt den Beweis erbrachte — leer bei einem
+	// gewöhnlichen, das Windows kennt (vertrauen.go).
+	WegeAussen string `json:"wegeAussen,omitempty"`
+	Zertifikat string `json:"zertifikat,omitempty"`
 	// HeimBeweis: Der Server hat unter Adresse schon einmal bewiesen, dass
 	// er das Token der Web-App kennt (aussenweg.go, heimPruefbar). Ab dann
 	// lädt das Fenster die Web-App dort in jedem neuen Netz erst nach dem
@@ -120,7 +127,7 @@ func (l *Serverliste) Merken(s Server) (Server, error) {
 			if s.Kennung == "" {
 				s.Kennung = alt.Kennung
 			}
-			if s.AdresseAussen != alt.AdresseAussen || s.Kennung != alt.Kennung {
+			if s.AdresseAussen != alt.AdresseAussen || s.WegeAussen != alt.WegeAussen || s.Kennung != alt.Kennung {
 				delete(l.geprueft, s.ID)
 			}
 			// Neu hinzugefügt: Was der Server bisher bewiesen hat, lernt
@@ -209,7 +216,7 @@ func (l *Serverliste) Gehoert(u *url.URL) (Server, bool) {
 	// wer die Antwort zu Hause fälscht) kann so keinen fremden Ursprung
 	// unterschieben, den die App ungeprüft für ihn hält.
 	for _, s := range l.Server {
-		if w := aussenWeg(s); w != "" && l.geprueft[s.ID] == w && gleicherUrsprung(w, u) {
+		if w := l.geprueft[s.ID]; w != "" && slices.Contains(aussenWege(s), w) && gleicherUrsprung(w, u) {
 			return s, true
 		}
 	}
@@ -287,6 +294,7 @@ func fehlerCode(err error) string {
 //	192.168.1.10           → http://192.168.1.10:8097, https://192.168.1.10
 //	192.168.1.10:8097      → http://192.168.1.10:8097
 //	https://bobcine.example   → https://bobcine.example, (kein zweiter Versuch)
+//	bobcine.example           → https://bobcine.example:8097, https://bobcine.example
 //	http://nas              → http://nas, http://nas:8097
 //
 // Pfad, Suche und Anker fallen weg: Die Web-App liegt immer unter „/".
@@ -313,6 +321,9 @@ func Kandidaten(eingabe string) ([]string, error) {
 		return nil, codeFehler{fehlerAdresse}
 	}
 	if p := u.Port(); p != "" {
+		if !mitSchema && !ImHeimnetz(host) {
+			schema = "https" // ein Name im Internet: nie im Klartext
+		}
 		return []string{schema + "://" + net.JoinHostPort(host, p)}, nil
 	}
 	ohnePort := schema + "://" + bracket(host)
@@ -322,7 +333,8 @@ func Kandidaten(eingabe string) ([]string, error) {
 		// Ein Name im Internet ohne „http://": nur verschlüsselt. Sonst
 		// gingen PIN und Gerätetoken im fremden WLAN im Klartext über das
 		// Netz. Wer es wirklich will, schreibt „http://" davor.
-		return []string{"https://" + bracket(host)}, nil
+		// Zuerst der Port, den Bobcine selbst verschlüsselt (ab 0.1.72).
+		return []string{"https://" + net.JoinHostPort(host, standardPort), "https://" + bracket(host)}, nil
 	case !mitSchema:
 		return []string{mitPort, "https://" + bracket(host)}, nil
 	case schema == "http":
@@ -376,6 +388,10 @@ type Gefunden struct {
 	AdresseAussen string `json:"adresseAussen,omitempty"`
 	Kennung       string `json:"kennung,omitempty"`
 	Unterwegs     bool   `json:"-"`
+	// WegeAussen wie in Server; WegeDa: Der Server hat die Liste genannt
+	// (leer heisst dann: kein Weg mehr, einen gemerkten vergessen).
+	WegeAussen string `json:"-"`
+	WegeDa     bool   `json:"-"`
 }
 
 // Pruefen fragt jede Kandidaten-Adresse nach /api/v1/hello — der Weg, den
@@ -386,19 +402,31 @@ func Pruefen(ctx context.Context, client *http.Client, eingabe string) (Gefunden
 	if err != nil {
 		return Gefunden{}, err
 	}
+	// Alle zugleich: Ein Anschluss, der Pakete still verwirft, hielte sonst
+	// den nächsten auf. Die Reihenfolge entscheidet, wenn mehrere antworten.
+	type ergebnis struct {
+		g   Gefunden
+		err error
+	}
+	kanal := make([]chan ergebnis, len(kandidaten))
+	for i, k := range kandidaten {
+		kanal[i] = make(chan ergebnis, 1)
+		go func() {
+			g, err := hallo(ctx, client, k)
+			kanal[i] <- ergebnis{g, err}
+		}()
+	}
 	var letzter error = codeFehler{fehlerErreichbar}
-	for _, k := range kandidaten {
-		g, err := hallo(ctx, client, k)
-		if err == nil {
-			return g, nil
+	for _, c := range kanal {
+		e := <-c
+		if e.err == nil {
+			return e.g, nil
 		}
-		// „Kein Bobcine" und „Zertifikat" sagen mehr als „nicht erreichbar" —
-		// sie sollen nicht vom nächsten Versuch überschrieben werden.
-		if c := fehlerCode(err); c == fehlerKeinBobcine || c == fehlerZertifikat || fehlerCode(letzter) == fehlerErreichbar {
-			letzter = err
-		}
-		if ctx.Err() != nil {
-			break
+		// „Kein Bobcine" und „Zertifikat" sagen mehr als „nicht erreichbar",
+		// und „Zertifikat" mehr als „kein Bobcine": Auf 443 antwortet oft das
+		// NAS selbst.
+		if c := fehlerCode(e.err); c == fehlerZertifikat || fehlerCode(letzter) == fehlerErreichbar {
+			letzter = e.err
 		}
 	}
 	return Gefunden{}, letzter
@@ -430,6 +458,14 @@ func halloMitFrist(ctx context.Context, client *http.Client, basis string, frist
 		return Gefunden{}, codeFehler{fehlerErreichbar}
 	}
 	defer resp.Body.Close()
+	if resp.StatusCode == http.StatusForbidden && strings.HasPrefix(basis, "http://") {
+		// Aus dem Internet nur verschlüsselt: Der Server nennt die Adresse.
+		var a struct{ Code, Adresse string }
+		_ = json.NewDecoder(io.LimitReader(resp.Body, 16<<10)).Decode(&a)
+		if neu := aussenSaubern(a.Adresse); a.Code == "nur_verschluesselt" && neu == "https"+strings.TrimPrefix(basis, "http") {
+			return halloMitFrist(ctx, client, neu, frist)
+		}
+	}
 	if resp.StatusCode != http.StatusOK {
 		return Gefunden{}, codeFehler{fehlerKeinBobcine}
 	}
@@ -440,9 +476,10 @@ func halloMitFrist(ctx context.Context, client *http.Client, basis string, frist
 		Version string `json:"version"`
 		SetUp   bool   `json:"setUp"`
 
-		AdresseAussen string `json:"adresseAussen"`
-		Kennung       string `json:"kennung"`
-		Unterwegs     bool   `json:"unterwegs"`
+		AdresseAussen  string    `json:"adresseAussen"`
+		AdressenAussen *[]string `json:"adressenAussen"`
+		Kennung        string    `json:"kennung"`
+		Unterwegs      bool      `json:"unterwegs"`
 	}
 	if err := json.NewDecoder(io.LimitReader(resp.Body, 64<<10)).Decode(&h); err != nil || !istBobcine(h.Server, h.Produkt) {
 		return Gefunden{}, codeFehler{fehlerKeinBobcine}
@@ -459,7 +496,11 @@ func halloMitFrist(ctx context.Context, client *http.Client, basis string, frist
 	if len(kennung) > 64 {
 		kennung = ""
 	}
-	return Gefunden{Adresse: basis, Name: kuerzen(name, 80), Version: kuerzen(h.Version, 40), Eingerichtet: h.SetUp,
+	wege := ""
+	if h.AdressenAussen != nil {
+		wege = wegeSaubern(*h.AdressenAussen)
+	}
+	return Gefunden{Adresse: basis, WegeAussen: wege, WegeDa: h.AdressenAussen != nil, Name: kuerzen(name, 80), Version: kuerzen(h.Version, 40), Eingerichtet: h.SetUp,
 		AdresseAussen: aussenSaubern(h.AdresseAussen), Kennung: kennung, Unterwegs: h.Unterwegs}, nil
 }
 

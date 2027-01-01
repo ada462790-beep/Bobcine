@@ -45,8 +45,21 @@ const (
 	berechtigungAbgelehnt     = 2 // COREWEBVIEW2_PERMISSION_STATE_DENY
 )
 
+// ICoreWebView2_14::add_ServerCertificateErrorDetected, seine Argumente und
+// ICoreWebView2Certificate::ToPemEncoding.
+const (
+	wv14AddZertifikatFehler = 106
+	zertFehlerGetUri        = 4
+	zertFehlerGetZertifikat = 5
+	zertFehlerPutAktion     = 7
+	zertifikatPem           = 9
+	zertAktionErlauben      = 0 // …_ERROR_ACTION_ALWAYS_ALLOW
+	zertAktionAbbrechen     = 1 // …_ERROR_ACTION_CANCEL
+)
+
 // Schnittstellen-Kennungen aus WebView2.h.
 var (
+	iidWebView2_14  = windows.GUID{Data1: 0x6daa4f10, Data2: 0x4a90, Data3: 0x4753, Data4: [8]byte{0x88, 0x98, 0x77, 0xc5, 0xdf, 0x53, 0x41, 0x65}}
 	iidWebView2_13  = windows.GUID{Data1: 0xf75f09a8, Data2: 0x667e, Data3: 0x4983, Data4: [8]byte{0x88, 0xd6, 0xc8, 0x77, 0x3f, 0x31, 0x5e, 0x84}}
 	iidProfil4      = windows.GUID{Data1: 0x8f4ae680, Data2: 0x192e, Data3: 0x4ec8, Data4: [8]byte{0x83, 0x3a, 0x21, 0xcf, 0xad, 0xae, 0xf6, 0x28}}
 	iidBerechtArgs3 = windows.GUID{Data1: 0xe61670bc, Data2: 0x3dce, Data3: 0x4177, Data4: [8]byte{0x86, 0xd2, 0xc6, 0x29, 0xae, 0x3c, 0xb6, 0xac}}

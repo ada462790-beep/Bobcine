@@ -520,13 +520,18 @@ func (s *spieler) abspielen(ursprung string, a PlayerAuftrag) error {
 	// noch Token, nur die Datei auf der Platte.
 	adresse, kopf, utAdr := "", "", ""
 	if !a.ohneServer {
-		if adresse, err = a.Adresse(ursprung); err != nil {
+		// Bei einem eigenen Zertifikat über die Durchreiche (vertrauen.go).
+		von, err := playerUrsprung(ursprung)
+		if err != nil {
+			return err
+		}
+		if adresse, err = a.Adresse(von); err != nil {
 			return err
 		}
 		if kopf, err = a.Kopf(); err != nil {
 			return err
 		}
-		if utAdr, err = a.UntertitelAdresse(ursprung); err != nil {
+		if utAdr, err = a.UntertitelAdresse(von); err != nil {
 			return err
 		}
 	} else if len(a.lokal) == 0 {
@@ -575,7 +580,7 @@ func (w *lauf) posterLaden(adresse string) {
 	req.Header.Set("Authorization", "Bearer "+w.auftrag.Token)
 	req.Header.Set("Accept", "image/jpeg,image/png;q=0.9,image/*;q=0.5")
 	req.Header.Set("User-Agent", "Bobcine/"+version+" (Windows)")
-	c := http.Client{Timeout: 15 * time.Second}
+	c := netzClient(15 * time.Second)
 	res, err := c.Do(req)
 	if err != nil {
 		log.Printf("Mediensteuerung: Poster nicht geladen: %v", err)
@@ -683,7 +688,11 @@ func (s *spieler) befehl(ursprung string, b PlayerBefehl) error {
 	case "untertitel":
 		adr := ""
 		if b.Pfad != "" {
-			a, err := streamAdresse(w.ursprung, b.Pfad)
+			von, err := playerUrsprung(w.ursprung)
+			if err != nil {
+				return err
+			}
+			a, err := streamAdresse(von, b.Pfad)
 			if err != nil {
 				return err
 			}
@@ -802,7 +811,7 @@ func (w *lauf) vorpruefen() (string, bool) {
 	}
 	req.Header.Set("Authorization", "Bearer "+w.auftrag.Token)
 	req.Header.Set("Range", "bytes=0-0")
-	c := http.Client{Timeout: 15 * time.Second}
+	c := netzClient(15 * time.Second)
 	res, err := c.Do(req)
 	if err != nil {
 		if len(w.auftrag.lokal) > 0 && !w.s.f.app.dl.OhneServerErlaubt(w.auftrag.downloadID) {

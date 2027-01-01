@@ -422,7 +422,10 @@ func (t *selbsttest) ablauf() {
 		t.haerte(server)
 	}
 
-	// 9. Strg+Umschalt+S: die Auswahl mit dem gemerkten Server.
+	// 9. Ein Server mit selbst ausgestelltem Zertifikat (vertrauen.go).
+	t.eigenesZertifikat()
+
+	// 10. Strg+Umschalt+S: die Auswahl mit dem gemerkten Server.
 	t.ui(t.f.app.ServerWechseln)
 	if t.notiz(t.warteGeladen(seitenAdresse+"?wechseln=1"), "Serverauswahl über das Tastenkürzel") {
 		time.Sleep(1200 * time.Millisecond)

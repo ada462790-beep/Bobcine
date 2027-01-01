@@ -12,8 +12,8 @@ package main
 // nennt sie zu Hause in /hello als „adresseAussen", dazu seine feste
 // „kennung". Wie Aussenweg in den Apps für Android und Apple.
 //
-// Die Reihenfolge: zuerst die Adresse zu Hause, mit kurzer Frist. Antwortet
-// sie nicht, die von aussen — aber nur, wenn /hello dort dieselbe Kennung
+// Die Reihenfolge: zuerst die Adresse zu Hause, kurz darauf alle von aussen
+// zugleich; zu Hause gewinnt, wenn es antwortet. Die von aussen gilt nur, wenn /hello dort dieselbe Kennung
 // nennt UND der Server dort beweist, dass er das Token dieses Geräts kennt
 // (beweisen, POST /hello/beweis). Die Kennung allein ist öffentlich: Wer zu
 // Hause ein falsches /hello unterschiebt, könnte sonst eine eigene Adresse
@@ -23,6 +23,10 @@ package main
 // Den Schlüssel für den Beweis (SHA-256 über das Token, wie der Server ihn
 // speichert) meldet bruecke.js aus der Web-App des Servers (BeweisMerken).
 // Fehlt er (nie angemeldet, abgemeldet), geht es nicht nach aussen.
+//
+// Ab Server 0.1.72 sind es mehrere Adressen („adressenAussen"), und der
+// Server kann sich dort mit einem selbst ausgestellten Zertifikat
+// ausweisen: dann mit dem daran gebundenen Beweis v2 (vertrauen.go).
 //
 // Die Web-App hält ihr Token je Ursprung selbst; unter der Adresse von
 // aussen meldet man sich darum einmal neu an. Ohne Adresse von aussen
@@ -51,6 +55,7 @@ import (
 	"log"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"time"
 )
@@ -194,17 +199,50 @@ func aussenSaubern(roh string) string {
 	return schema + "://" + strings.ToLower(u.Host)
 }
 
-// aussenWeg: die Adresse von aussen dieses Servers, wenn die App sie
+// wegeSaubern: „adressenAussen" in Normalform, mit Leerzeichen getrennt.
+// http:// nur in ein privates oder ein VPN-Netz — durchs Internet geht
+// nichts im Klartext.
+func wegeSaubern(roh []string) string {
+	var out []string
+	for _, r := range roh {
+		w := aussenSaubern(r)
+		u, err := url.Parse(w)
+		if w == "" || err != nil || len(out) >= 6 || slices.Contains(out, w) {
+			continue
+		}
+		if u.Scheme == "http" && !ImHeimnetz(u.Hostname()) && !strings.HasSuffix(u.Hostname(), ".ts.net") {
+			continue
+		}
+		out = append(out, w)
+	}
+	return strings.Join(out, " ")
+}
+
+// aussenWege: die Adressen von aussen dieses Servers, wenn die App sie
 // benutzen darf — bekannt, mit Kennung, nicht dieselbe wie zu Hause.
+func aussenWege(s Server) []string {
+	if s.Kennung == "" {
+		return nil
+	}
+	alle := strings.Fields(s.WegeAussen)
+	if len(alle) == 0 && s.AdresseAussen != "" {
+		alle = []string{s.AdresseAussen}
+	}
+	var out []string
+	for _, w := range alle {
+		if u, err := url.Parse(w); err == nil && !gleicherUrsprung(s.Adresse, u) {
+			out = append(out, w)
+		}
+	}
+	return out
+}
+
+// aussenWeg: die erste davon; leer, wenn es nur den Weg zu Hause gibt.
 func aussenWeg(s Server) string {
-	if s.AdresseAussen == "" || s.Kennung == "" {
-		return ""
+	if w := aussenWege(s); len(w) > 0 {
+		return w[0]
 	}
-	u, err := url.Parse(s.AdresseAussen)
-	if err != nil || gleicherUrsprung(s.Adresse, u) {
-		return ""
-	}
-	return s.AdresseAussen
+	return ""
 }
 
 // VomServer übernimmt, was /hello unter der Adresse zu Hause über den
@@ -230,10 +268,18 @@ func (l *Serverliste) VomServer(id string, g Gefunden) error {
 		if !g.Unterwegs || g.AdresseAussen != "" {
 			neu.AdresseAussen = g.AdresseAussen
 		}
+		if g.WegeDa {
+			neu.WegeAussen = g.WegeAussen
+			if g.WegeAussen == "" {
+				neu.AdresseAussen = "" // der Besitzer hat den Weg abgeschaltet
+			}
+		} else if !g.Unterwegs {
+			neu.WegeAussen = "" // ein älterer Server
+		}
 		if neu == s {
 			return nil
 		}
-		if neu.AdresseAussen != s.AdresseAussen || neu.Kennung != s.Kennung {
+		if w := l.geprueft[id]; neu.Kennung != s.Kennung || w != "" && !slices.Contains(aussenWege(neu), w) {
 			delete(l.geprueft, id)
 		}
 		l.Server[i] = neu
@@ -259,6 +305,12 @@ func (a *App) wegWaehlen(ctx context.Context, s Server) (adresse string, aussen 
 
 func (a *App) wegWaehlenRoh(ctx context.Context, s Server) (string, bool, string) {
 	weg := aussenWeg(s)
+	if weg != "" {
+		// Nach höchstens so langer Zeit steht ein Ergebnis da.
+		var ab context.CancelFunc
+		ctx, ab = context.WithTimeout(ctx, wegFrist)
+		defer ab()
+	}
 	schluessel := a.liste.beweisSchluessel(s.ID)
 	heim := heimPruefbar(s) && len(schluessel) > 0
 	// Jede Wahl prüft neu: Ein Beweis gilt nur bis zur nächsten (etwa
@@ -283,7 +335,34 @@ func (a *App) wegWaehlenRoh(ctx context.Context, s Server) (string, bool, string
 		frist = 6 * time.Second
 	}
 	heimFehler := ""
-	if g, err := halloMitFrist(ctx, a.http, s.Adresse, frist); err == nil {
+	// Die Adressen von aussen laufen mit, mit etwas Vorsprung für zu Hause.
+	// Antwortet eine davon zuerst, bekommt zu Hause noch einen Moment.
+	heimCtx, heimAb := context.WithCancel(ctx)
+	defer heimAb()
+	var aussen chan aussenErgebnis
+	if weg != "" {
+		aussen = make(chan aussenErgebnis, 1)
+		sucheCtx, sucheAb := context.WithCancel(ctx)
+		defer sucheAb()
+		go func() {
+			select {
+			case <-sucheCtx.Done():
+				aussen <- aussenErgebnis{}
+				return
+			case <-time.After(heimVorsprung):
+			}
+			e := a.aussenSuchen(sucheCtx, s, schluessel)
+			aussen <- e
+			if e.fehler == "" && e.weg != "" {
+				select {
+				case <-sucheCtx.Done():
+				case <-time.After(heimNachfrist):
+					heimAb()
+				}
+			}
+		}()
+	}
+	if g, err := halloMitFrist(heimCtx, a.http, s.Adresse, frist); err == nil {
 		fremd := g.Kennung != "" && s.Kennung != "" && g.Kennung != s.Kennung
 		switch {
 		case fremd && heimPflicht(s):
@@ -294,7 +373,7 @@ func (a *App) wegWaehlenRoh(ctx context.Context, s Server) (string, bool, string
 			}
 			return s.Adresse, false, ""
 		default:
-			err := a.heimBeweisen(ctx, s, g, schluessel)
+			err := a.heimBeweisen(heimCtx, s, g, schluessel)
 			switch {
 			case err == nil:
 				a.liste.heimBewiesen(s)
@@ -319,36 +398,94 @@ func (a *App) wegWaehlenRoh(ctx context.Context, s Server) (string, bool, string
 	if weg == "" {
 		return s.Adresse, false, heimFehler
 	}
-	g, err := hallo(ctx, a.http, weg)
+	e := <-aussen
+	if e.weg == "" {
+		// Überall gefragt, nirgends eine Antwort: gleich sagen, statt das
+		// Fenster noch eine halbe Minute auf die Adresse zu Hause warten zu
+		// lassen.
+		return s.Adresse, false, oder(heimFehler, oder(e.fehler, fehlerErreichbar))
+	}
+	a.liste.aussenGeprueft(s, e.weg, e.abdruck)
+	return e.weg, true, ""
+}
+
+const (
+	// wegFrist: Nach dieser Zeit sagt die App, woran es liegt, statt
+	// weiter zu warten.
+	wegFrist = 6 * time.Second
+	// heimVorsprung: so lange hat die Adresse zu Hause den Vortritt;
+	// heimNachfrist: so lange noch, wenn eine von aussen schon bereitsteht.
+	heimVorsprung = 300 * time.Millisecond
+	heimNachfrist = 600 * time.Millisecond
+)
+
+// aussenErgebnis: die erste bewiesene Adresse von aussen, oder warum keine.
+type aussenErgebnis struct {
+	weg     string
+	abdruck string // das festzunagelnde Zertifikat; leer: ein gewöhnliches
+	fehler  string
+}
+
+// aussenSuchen prüft alle Adressen von aussen zugleich und nimmt die erste,
+// die den Beweis erbringt.
+func (a *App) aussenSuchen(ctx context.Context, s Server, schluessel [][]byte) aussenErgebnis {
+	wege := aussenWege(s)
+	kanal := make(chan aussenErgebnis, len(wege))
+	for _, w := range wege {
+		go func() { kanal <- aussenPruefen(ctx, s, w, schluessel) }()
+	}
+	fehler := ""
+	for range wege {
+		e := <-kanal
+		if e.weg != "" {
+			return e
+		}
+		// „Ein anderer Server" ist ernster als „zu alt" oder „nie angemeldet".
+		if fehler == "" || e.fehler == fehlerAndererServer {
+			fehler = oder(e.fehler, fehler)
+		}
+	}
+	return aussenErgebnis{fehler: fehler}
+}
+
+// aussenPruefen: Antwortet unter w dieser Server? Kennung und Beweis, und
+// bei einem Zertifikat, das Windows nicht kennt, der daran gebundene Beweis
+// v2. Ausser der öffentlichen Kennung geht dabei nichts hin und her.
+func aussenPruefen(ctx context.Context, s Server, w string, schluessel [][]byte) aussenErgebnis {
+	p := neueProbe()
+	defer p.CloseIdleConnections()
+	g, err := halloMitFrist(ctx, p.Client, w, 5*time.Second)
 	if err != nil {
-		return s.Adresse, false, heimFehler
+		return aussenErgebnis{}
 	}
 	if g.Kennung == "" || g.Kennung != s.Kennung {
-		return s.Adresse, false, oder(heimFehler, fehlerAndererServer)
+		return aussenErgebnis{fehler: fehlerAndererServer}
 	}
 	if len(schluessel) == 0 {
-		return s.Adresse, false, oder(heimFehler, fehlerBeweisFehlt)
+		return aussenErgebnis{fehler: fehlerBeweisFehlt}
+	}
+	abdruck, gueltig := p.zertifikat()
+	if gueltig {
+		abdruck = ""
 	}
 	// Erst der Schlüssel von aussen, dann der von zu Hause: Passt einer,
 	// ist es der echte Server (der andere kann zu einem abgemeldeten Token
 	// gehören).
 	for _, k := range schluessel {
-		if err = beweisen(ctx, a.http, weg, k, s.Kennung); !errors.Is(err, errBeweisFalsch) {
+		if err = beweisenMit(ctx, p.Client, w, k, s.Kennung, abdruck); !errors.Is(err, errBeweisFalsch) {
 			break
 		}
 	}
 	switch {
 	case err == nil:
+		return aussenErgebnis{weg: w, abdruck: abdruck}
 	case errors.Is(err, errBeweisZuAlt):
-		return s.Adresse, false, oder(heimFehler, fehlerServerZuAlt)
+		return aussenErgebnis{fehler: fehlerServerZuAlt}
 	case errors.Is(err, errBeweisFalsch):
-		return s.Adresse, false, oder(heimFehler, fehlerAndererServer)
-	default:
-		// Keine Antwort: wie ein Server, der nicht erreichbar ist.
-		return s.Adresse, false, heimFehler
+		return aussenErgebnis{fehler: fehlerAndererServer}
 	}
-	a.liste.aussenGeprueft(s, weg)
-	return weg, true, ""
+	// Keine Antwort: wie ein Server, der nicht erreichbar ist.
+	return aussenErgebnis{}
 }
 
 // oder: a, wenn gesetzt, sonst b.
@@ -425,7 +562,7 @@ func (a *App) NetzGewechselt() {
 	id := a.heimAktiv
 	a.mu.Unlock()
 	s, ok := a.liste.finde(id)
-	if id == "" || !ok || !heimPflicht(s) {
+	if id == "" || !ok || (!heimPflicht(s) && aussenWeg(s) == "") {
 		return
 	}
 	a.host.Auftrag(func() { a.host.PlayerNetz(false) })
@@ -504,6 +641,20 @@ func beweisRechnen(schluessel []byte, nonce, kennung, adresse string) string {
 // verglichen in konstanter Zeit. Ohne Token — das kennt die App hier gar
 // nicht. errBeweisZuAlt bei 404, errBeweisFalsch, wenn er nicht passt.
 func beweisen(ctx context.Context, client *http.Client, adresse string, schluessel []byte, kennung string) error {
+	return beweisenMit(ctx, client, adresse, schluessel, kennung, "")
+}
+
+// beweisRechnen2: der Beweis v2, an das gesehene Zertifikat gebunden. Sitzt
+// jemand dazwischen und reicht die Frage durch, hat der Server sein eigenes
+// Zertifikat eingerechnet und die App das des anderen — er passt nicht.
+func beweisRechnen2(schluessel []byte, nonce, kennung, adresse, zertifikat string) string {
+	m := hmac.New(sha256.New, schluessel)
+	m.Write([]byte("bobcine-beweis-v2|" + nonce + "|" + kennung + "|" + adresse + "|" + zertifikat))
+	return base64.RawURLEncoding.EncodeToString(m.Sum(nil))
+}
+
+// beweisenMit: beweisen, mit zertifikat als Beweis v2.
+func beweisenMit(ctx context.Context, client *http.Client, adresse string, schluessel []byte, kennung, zertifikat string) error {
 	ctx, cancel := context.WithTimeout(ctx, 6*time.Second)
 	defer cancel()
 	zufall := make([]byte, 32)
@@ -512,7 +663,13 @@ func beweisen(ctx context.Context, client *http.Client, adresse string, schluess
 	}
 	nonce := base64.RawURLEncoding.EncodeToString(zufall)
 	adresse = strings.TrimRight(adresse, "/")
-	rumpf, _ := json.Marshal(map[string]string{"nonce": nonce, "geraet": beweisGeraet(schluessel), "adresse": adresse})
+	frage := map[string]any{"nonce": nonce, "geraet": beweisGeraet(schluessel), "adresse": adresse}
+	soll := beweisRechnen(schluessel, nonce, kennung, adresse)
+	if zertifikat != "" {
+		frage["v"] = 2
+		soll = beweisRechnen2(schluessel, nonce, kennung, adresse, zertifikat)
+	}
+	rumpf, _ := json.Marshal(frage)
 	req, err := http.NewRequestWithContext(ctx, "POST", adresse+"/api/v1/hello/beweis", bytes.NewReader(rumpf))
 	if err != nil {
 		return errBeweisFalsch
@@ -525,7 +682,7 @@ func beweisen(ctx context.Context, client *http.Client, adresse string, schluess
 		return err
 	}
 	defer resp.Body.Close()
-	if resp.StatusCode == http.StatusNotFound {
+	if resp.StatusCode == http.StatusNotFound || resp.StatusCode == http.StatusBadRequest && zertifikat != "" {
 		return errBeweisZuAlt
 	}
 	if resp.StatusCode == http.StatusTooManyRequests || resp.StatusCode >= 500 {
@@ -540,7 +697,7 @@ func beweisen(ctx context.Context, client *http.Client, adresse string, schluess
 	if err := json.NewDecoder(io.LimitReader(resp.Body, 4<<10)).Decode(&a); err != nil {
 		return errBeweisFalsch
 	}
-	if !hmac.Equal([]byte(a.Beweis), []byte(beweisRechnen(schluessel, nonce, kennung, adresse))) {
+	if !hmac.Equal([]byte(a.Beweis), []byte(soll)) {
 		return errBeweisFalsch
 	}
 	return nil
@@ -574,6 +731,61 @@ func (a *App) BeweisMerken(quelle, token string) {
 	if !aussen {
 		a.heimLernen(s, schluessel)
 	}
+	a.verbindungLernen(s, strings.TrimRight(u.Scheme+"://"+u.Host, "/"), token, schluessel)
+}
+
+// verbindungLernen fragt einmal je Anmeldung und Sitzung nach den Wegen von
+// unterwegs (GET /me/verbindung) — dort, wo die Web-App mit diesem Token
+// ohnehin angemeldet ist. /hello nennt sie nur zu Hause; hinter einer
+// Docker-Bridge oder in den Ferien erführe die App sonst nie, dass sich die
+// Adresse geändert hat.
+func (a *App) verbindungLernen(s Server, ursprung, token, schluessel string) {
+	a.mu.Lock()
+	if a.wegeGefragt == nil {
+		a.wegeGefragt = map[string]string{}
+	}
+	schon := a.wegeGefragt[s.ID] == ursprung+schluessel
+	a.wegeGefragt[s.ID] = ursprung + schluessel
+	a.mu.Unlock()
+	if schon {
+		return
+	}
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		req, err := http.NewRequestWithContext(ctx, "GET", ursprung+"/api/v1/me/verbindung", nil)
+		if err != nil {
+			return
+		}
+		req.Header.Set("Authorization", "Bearer "+token)
+		req.Header.Set("User-Agent", "BobcineDesktop/"+version)
+		resp, err := a.ohneWeiterleitung().Do(req)
+		if err != nil {
+			return
+		}
+		defer resp.Body.Close()
+		var v struct {
+			Kennung        string    `json:"kennung"`
+			AdresseAussen  string    `json:"adresseAussen"`
+			AdressenAussen *[]string `json:"adressenAussen"`
+		}
+		if resp.StatusCode != http.StatusOK || json.NewDecoder(io.LimitReader(resp.Body, 16<<10)).Decode(&v) != nil ||
+			v.AdressenAussen == nil || s.Kennung != "" && v.Kennung != s.Kennung {
+			return
+		}
+		if err := a.liste.VomServer(s.ID, Gefunden{Kennung: v.Kennung, AdresseAussen: aussenSaubern(v.AdresseAussen),
+			WegeAussen: wegeSaubern(*v.AdressenAussen), WegeDa: true}); err != nil {
+			log.Printf("Serverliste nicht gespeichert: %v", err)
+		}
+	}()
+}
+
+// ohneWeiterleitung: der Client der App, der keiner Weiterleitung folgt — das
+// Token ginge sonst mit.
+func (a *App) ohneWeiterleitung() *http.Client {
+	c := *a.http
+	c.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	return &c
 }
 
 // beweisSetzen speichert den Schlüssel (hex) eines Servers für die Web-App
@@ -620,15 +832,24 @@ func (l *Serverliste) beweisSchluessel(id string) [][]byte {
 // aussenGeprueft merkt für diese Sitzung, dass unter weg derselbe Server
 // antwortet (gleiche Kennung, Beweis erbracht) — ab jetzt gehört der Ursprung zu ihm
 // (Serverliste.Gehoert). Nur, wenn die Liste ihn noch genau so kennt.
-func (l *Serverliste) aussenGeprueft(s Server, weg string) {
+// abdruck ist sein Zertifikat, wenn Windows es nicht kennt: Ab jetzt gilt
+// unter weg nur noch dieses.
+func (l *Serverliste) aussenGeprueft(s Server, weg, abdruck string) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	for _, x := range l.Server {
-		if x.ID == s.ID && x.Kennung == s.Kennung && aussenWeg(x) == weg {
+	for i, x := range l.Server {
+		if x.ID == s.ID && x.Kennung == s.Kennung && slices.Contains(aussenWege(x), weg) {
 			if l.geprueft == nil {
 				l.geprueft = map[string]string{}
 			}
 			l.geprueft[s.ID] = weg
+			vertrauen(weg, abdruck)
+			if x.Zertifikat != abdruck {
+				l.Server[i].Zertifikat = abdruck
+				if err := l.speichern(); err != nil {
+					log.Printf("Serverliste nicht gespeichert: %v", err)
+				}
+			}
 			return
 		}
 	}

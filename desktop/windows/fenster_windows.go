@@ -59,10 +59,13 @@ type fenster struct {
 	hwnd     uintptr
 	chromium *edge.Chromium
 	wv       com // ICoreWebView2, für das, was edge nicht anbietet
-	app      *App
-	bereit   bool
-	debug    bool
-	ordner   string
+	// zertAbgelehnt: die Adresse, deren Zertifikat gerade abgelehnt wurde
+	// (zertifikatUnbekannt), bis das Laden darum scheitert. Fenster-Thread.
+	zertAbgelehnt string
+	app           *App
+	bereit        bool
+	debug         bool
+	ordner        string
 	// hintergrund: beim Anmelden an Windows gestartet — minimiert.
 	hintergrund bool
 
@@ -574,6 +577,17 @@ func (f *fenster) webviewEinrichten(lokal string) error {
 		return errors.New("WebView2-Ereignisse liessen sich nicht anmelden")
 	}
 
+	// Ein Zertifikat, das Windows nicht kennt (WebView2 ab 104): Nur das
+	// eine, das den Beweis erbracht hat, gilt (vertrauen.go).
+	if wv14, ok := comFrage(f.wv, &iidWebView2_14); ok {
+		if !anmelden(wv14, wv14AddZertifikatFehler, ereignis(f.zertifikatUnbekannt)) {
+			log.Printf("WebView2: eigene Zertifikate lassen sich nicht prüfen")
+		}
+		comLos(wv14)
+	} else {
+		log.Printf("WebView2 ist zu alt für eigene Zertifikate (ab 104)")
+	}
+
 	// Jede Anfrage über http kommt hier vorbei (anfrage): die eingebaute
 	// Seite beantwortet die App selbst, und an die Adresse zu Hause eines
 	// Servers, der dort den Beweis noch schuldet, geht nichts hinaus.
@@ -592,6 +606,29 @@ func (f *fenster) webviewEinrichten(lokal string) error {
 	c.Navigate(f.app.StartAdresse())
 	c.Focus()
 	return nil
+}
+
+// zertifikatUnbekannt: WebView2 lehnt ein Zertifikat ab und fragt. Ist es
+// genau das festgenagelte dieser Adresse, geht es weiter, sonst nie — auch
+// nicht über die Warnseite von Chromium („trotzdem fortfahren").
+func (f *fenster) zertifikatUnbekannt(_, args com) {
+	aktion := uintptr(zertAktionAbbrechen)
+	adresse, ok := comText(args, zertFehlerGetUri)
+	if ok {
+		var p unsafe.Pointer
+		if comAufruf(args, zertFehlerGetZertifikat, uintptr(unsafe.Pointer(&p))) == 0 && p != nil {
+			z := com(p)
+			if text, ok := comText(z, zertifikatPem); ok && zertifikatPasst(adresse, text) {
+				aktion = zertAktionErlauben
+			}
+			comLos(z)
+		}
+	}
+	if aktion != zertAktionErlauben {
+		log.Printf("Fremdes Zertifikat abgelehnt")
+		f.zertAbgelehnt = adresse
+	}
+	comAufruf(args, zertFehlerPutAktion, aktion)
 }
 
 // anfrage: jede Anfrage des Fensters über http. Die eingebaute Seite
@@ -684,6 +721,7 @@ func (f *fenster) navigationBeginnt(_, args com) {
 func (f *fenster) navigationFertig(sender, args com) {
 	adresse, _ := comText(sender, wvGetSource)
 	if comBool(args, navEndeIsSuccess) {
+		f.zertAbgelehnt = ""
 		f.app.Geladen(adresse)
 		if f.test != nil {
 			f.test.geladen(adresse)
@@ -692,6 +730,14 @@ func (f *fenster) navigationFertig(sender, args com) {
 	}
 	status := comZahl(args, navEndeErrorStatus)
 	log.Printf("Laden fehlgeschlagen (%d): %s", status, adresse)
+	if f.zertAbgelehnt != "" {
+		// Ein fremdes Zertifikat (zertifikatUnbekannt): WebView2 meldet das
+		// je nach Fassung als „abgebrochen" oder mit einer anderen Nummer.
+		ziel := f.zertAbgelehnt
+		f.zertAbgelehnt = ""
+		f.app.LadenFehlgeschlagen(ziel, fehlerZertifikat)
+		return
+	}
 	switch status {
 	case webFehlerUnbekannt:
 		// Alles, wofür WebView2 keine eigene Nummer hat — vor allem „das Netz

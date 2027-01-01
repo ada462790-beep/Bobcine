@@ -229,8 +229,8 @@ func neuerDownloadDienst(lokal string) *DownloadDienst {
 		http: &http.Client{
 			// Nie einer Weiterleitung folgen: Das Token geht nur an den Server.
 			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
-			Transport: &http.Transport{Proxy: http.ProxyFromEnvironment, DisableCompression: true,
-				ResponseHeaderTimeout: 30 * time.Second, TLSHandshakeTimeout: 15 * time.Second, IdleConnTimeout: 30 * time.Second},
+			Transport: mitVertrauen(&http.Transport{Proxy: http.ProxyFromEnvironment, DisableCompression: true,
+				ResponseHeaderTimeout: 30 * time.Second, TLSHandshakeTimeout: 15 * time.Second, IdleConnTimeout: 30 * time.Second}),
 		},
 		gehoert: func(string, string) bool { return false },
 		frei:    freierPlatz,

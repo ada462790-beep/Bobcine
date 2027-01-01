@@ -40,10 +40,11 @@ func TestKandidaten(t *testing.T) {
 		"[fe80::1]:8097":   {"http://[fe80::1]:8097"},
 		"http://[fe80::1]": {"http://[fe80::1]", "http://[fe80::1]:8097"},
 		// Im Internet ohne Schema: nur verschlüsselt.
-		"bobcine.example.org": {"https://bobcine.example.org"},
-		"203.0.113.7":         {"https://203.0.113.7"},
-		"nas.local":           {"http://nas.local:8097", "https://nas.local"},
-		"100.101.102.103":     {"http://100.101.102.103:8097", "https://100.101.102.103"},
+		"bobcine.example.org":  {"https://bobcine.example.org:8097", "https://bobcine.example.org"},
+		"203.0.113.7":          {"https://203.0.113.7:8097", "https://203.0.113.7"},
+		"bobcine.example:9000": {"https://bobcine.example:9000"},
+		"nas.local":            {"http://nas.local:8097", "https://nas.local"},
+		"100.101.102.103":      {"http://100.101.102.103:8097", "https://100.101.102.103"},
 		// Ausdrücklich http: bleibt, wie gewünscht.
 		"http://bobcine.example.org": {"http://bobcine.example.org", "http://bobcine.example.org:8097"},
 	}

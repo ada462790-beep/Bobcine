@@ -1,0 +1,141 @@
+// Bobcine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobcine-Autoren. Alle Rechte vorbehalten.
+//
+// Proprietär – siehe LICENSE.
+// SPDX-License-Identifier: LicenseRef-Bobcine-Proprietary
+
+package main
+
+// Selbsttest: ein Server mit selbst ausgestelltem Zertifikat (vertrauen.go),
+// im echten WebView2 und mit dem echten libmpv. Der bewiesene lädt ohne
+// Warnung und spielt über die Durchreiche; einer mit einem anderen Zertifikat
+// lädt nie, und statt der Warnseite von Chromium („trotzdem fortfahren")
+// erscheint die Auswahl.
+
+import (
+	"context"
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/rand"
+	"crypto/tls"
+	"crypto/x509"
+	"encoding/json"
+	"fmt"
+	"io"
+	"log"
+	"math/big"
+	"net"
+	"net/http"
+	"strings"
+	"sync/atomic"
+	"time"
+)
+
+const zertToken = "selbsttest-zertifikat"
+
+// zertServer: Bobcine mit eigenem Zertifikat auf 127.0.0.1.
+func (t *selbsttest) zertServer(kennung string, filme, seiten *atomic.Int64) (ursprung, abdruck string, zu func(), err error) {
+	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		return "", "", nil, err
+	}
+	v := &x509.Certificate{SerialNumber: big.NewInt(time.Now().UnixNano()), NotBefore: time.Now().Add(-time.Hour),
+		NotAfter: time.Now().Add(time.Hour), DNSNames: []string{"localhost"}}
+	der, err := x509.CreateCertificate(rand.Reader, v, v, &key.PublicKey, key)
+	if err != nil {
+		return "", "", nil, err
+	}
+	abdruck = abdruckVon(der)
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		return "", "", nil, err
+	}
+	srv := &http.Server{ErrorLog: log.New(io.Discard, "", 0),
+		TLSConfig: &tls.Config{Certificates: []tls.Certificate{{Certificate: [][]byte{der}, PrivateKey: key}}},
+		Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			switch {
+			case r.URL.Path == "/api/v1/hello":
+				fmt.Fprint(w, `{"server":"Lumen","produkt":"Bobcine","version":"0.0.0","setUp":true,"unterwegs":true,"kennung":"`+kennung+`"}`)
+			case r.URL.Path == "/api/v1/hello/beweis":
+				var f struct {
+					Nonce, Geraet, Adresse string
+					V                      int
+				}
+				_ = json.NewDecoder(r.Body).Decode(&f)
+				fmt.Fprintf(w, `{"beweis":%q}`, beweisRechnen2(beweisSchluesselAus(zertToken), f.Nonce, kennung, f.Adresse, abdruck))
+			case strings.HasPrefix(r.URL.Path, "/api/v1/stream/") && r.Header.Get("Authorization") == "Bearer "+zertToken:
+				if strings.Contains(r.UserAgent(), "mpv") {
+					filme.Add(1)
+				}
+				http.ServeFile(w, r, t.film)
+			case r.URL.Path == "/":
+				seiten.Add(1)
+				w.Header().Set("Content-Type", "text/html; charset=utf-8")
+				fmt.Fprint(w, `<!doctype html><title>ZERT</title><body style="background:#050507;color:#fff;font:20px system-ui"><p>Eigenes Zertifikat</p>
+<script>fetch('/nach').then(r => r.text()).then(x => { document.title = 'ZERT_' + x; });</script>`)
+			case r.URL.Path == "/nach":
+				fmt.Fprint(w, "OK")
+			default:
+				http.NotFound(w, r)
+			}
+		})}
+	go func() { _ = srv.ServeTLS(ln, "", "") }()
+	return "https://" + ln.Addr().String(), abdruck, func() { _ = srv.Close() }, nil
+}
+
+func (t *selbsttest) eigenesZertifikat() {
+	var filme, seiten, fremdeSeiten atomic.Int64
+	gut, _, zu, err := t.zertServer("k-zert-gut", &filme, &seiten)
+	if err != nil {
+		t.notiz(false, "Server mit eigenem Zertifikat: %v", err)
+		return
+	}
+	defer zu()
+	fremd, _, zu2, err := t.zertServer("k-zert-fremd", &filme, &fremdeSeiten)
+	if err != nil {
+		t.notiz(false, "Server mit fremdem Zertifikat: %v", err)
+		return
+	}
+	defer zu2()
+	_, vorher := t.f.app.liste.Kopie()
+
+	s, _ := t.f.app.liste.Merken(Server{Adresse: "http://127.0.0.1:9", Name: "Eigenes Zertifikat", Kennung: "k-zert-gut", WegeAussen: gut})
+	t.f.app.BeweisMerken("http://127.0.0.1:9/", zertToken)
+	ctx, ab := context.WithTimeout(context.Background(), 15*time.Second)
+	defer ab()
+	ziel := t.f.app.zielFuer(ctx, s)
+	if t.notiz(ziel == gut+"/", "Beweis mit eigenem Zertifikat (Ziel %s)", ziel) {
+		t.ui(func() { t.f.Navigieren(ziel) })
+		t.notiz(t.warteGeladen(gut), "WebView2 lädt den Server mit dem bewiesenen Zertifikat")
+		time.Sleep(700 * time.Millisecond)
+		titel := t.titel()
+		t.notiz(titel == "ZERT_OK", "auch die Anfragen der Seite gehen durch (Titel %q)", titel)
+		t.bildWarte("9-eigenes-zertifikat.png")
+		if t.film != "" && mpvDa() {
+			var err error
+			t.ui(func() {
+				err = t.f.PlayerAbspielen(gut, PlayerAuftrag{Pfad: "/api/v1/stream/zertfilm", Token: zertToken, FileID: "zertfilm",
+					Ton: -1, Untertitel: -1, Lautstaerke: 0.2, Tempo: 1, Titel: "Eigenes Zertifikat"})
+			})
+			for i := 0; i < 40 && filme.Load() == 0; i++ {
+				time.Sleep(250 * time.Millisecond)
+			}
+			t.notiz(err == nil && filme.Load() > 0, "libmpv spielt über die Durchreiche (%d Anfragen, %v)", filme.Load(), err)
+			time.Sleep(time.Second)
+			t.ui(func() { _ = t.f.PlayerBefehl(gut, PlayerBefehl{Art: "stopp"}) })
+			time.Sleep(500 * time.Millisecond)
+		}
+	}
+
+	// Ein anderer zeigt unter seiner Adresse nicht das erwartete Zertifikat.
+	s2, _ := t.f.app.liste.Merken(Server{Adresse: "http://127.0.0.1:19", Name: "Fremdes Zertifikat", Kennung: "k-zert-fremd", WegeAussen: fremd})
+	t.f.app.liste.aussenGeprueft(s2, fremd, strings.Repeat("0", 64))
+	t.ui(func() { t.f.Navigieren(fremd + "/") })
+	t.notiz(t.warteGeladen(seitenAdresse+"?fehler="+fehlerZertifikat), "fremdes Zertifikat: die Auswahl statt der Seite")
+	t.notiz(fremdeSeiten.Load() == 0, "der fremde Server bekam keine Anfrage (%d)", fremdeSeiten.Load())
+
+	for _, id := range []string{s.ID, s2.ID} {
+		_, _ = t.f.app.liste.Entfernen(id)
+	}
+	_, _, _ = t.f.app.liste.Waehlen(vorher)
+}

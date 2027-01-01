@@ -88,6 +88,7 @@ type App struct {
 	// wie viele Netzwechsel es gab (aussenweg.go). Unter mu.
 	heimAktiv    string
 	heimVersucht map[string]string
+	wegeGefragt  map[string]string // Server-ID → womit zuletzt nach den Wegen gefragt wurde
 	netzStand    int
 }
 
@@ -104,7 +105,7 @@ func NeueApp(host Host, ordner, lokal string) (*App, error) {
 		liste:  liste,
 		ordner: ordner,
 		lokal:  lokal,
-		http:   &http.Client{Timeout: 10 * time.Second},
+		http:   netzClient(10 * time.Second),
 		upd:    neuerAktualisierer(),
 		helfer: neuerHelferDienst(helferSystemNeu(), ordner, lokal, helferProgramm()),
 		dl:     neuerDownloadDienst(lokal),
@@ -411,7 +412,7 @@ func (a *App) intern(art, adresse, id string, an bool, antworte func(any, error)
 				return
 			}
 			s, err := a.liste.Merken(Server{Adresse: g.Adresse, Name: g.Name, Version: g.Version,
-				AdresseAussen: g.AdresseAussen, Kennung: g.Kennung})
+				AdresseAussen: g.AdresseAussen, WegeAussen: g.WegeAussen, Kennung: g.Kennung})
 			if err != nil {
 				log.Printf("Serverliste nicht gespeichert: %v", err)
 			}
@@ -441,6 +442,18 @@ func (a *App) intern(art, adresse, id string, an bool, antworte func(any, error)
 			ziel := a.zielFuer(ctx, s)
 			a.host.Auftrag(func() { a.host.Navigieren(ziel) })
 		}()
+	case "erreichbar":
+		// Die Seite sieht nach „nicht erreichbar" von selbst wieder nach.
+		s, ok := a.liste.finde(id)
+		if !ok {
+			antworte(nil, codeFehler{fehlerUnbekannt})
+			return
+		}
+		go func() {
+			ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+			defer cancel()
+			antworte(nil, a.erreichbar(ctx, s))
+		}()
 	case "entfernen":
 		weg, err := a.liste.Entfernen(id)
 		if weg {
@@ -454,6 +467,18 @@ func (a *App) intern(art, adresse, id string, an bool, antworte func(any, error)
 	default:
 		antworte(nil, codeFehler{fehlerUnbekannt})
 	}
+}
+
+// erreichbar: Liesse sich die Web-App dieses Servers jetzt laden?
+func (a *App) erreichbar(ctx context.Context, s Server) error {
+	if aussenWeg(s) == "" && !a.heimPruefen(s) {
+		_, err := hallo(ctx, a.http, s.Adresse)
+		return err
+	}
+	if _, _, fehler := a.wegWaehlen(ctx, s); fehler != "" {
+		return codeFehler{fehler}
+	}
+	return nil
 }
 
 // ---------------------------------------------------------------- Update

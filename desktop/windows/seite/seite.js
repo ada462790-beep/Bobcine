@@ -104,7 +104,7 @@ const T = DE ? {
     adresse_ungueltig: 'Das sieht nicht nach einer Adresse aus. Beispiel: 192.168.1.10:8097',
     nicht_erreichbar: 'Unter dieser Adresse antwortet nichts. Läuft der Server, und ist dieser Rechner im selben Netz?',
     kein_bobcine: 'Dort antwortet etwas, aber kein Bobcine-Server.',
-    zertifikat: 'Das Zertifikat des Servers ist nicht gültig. Versuche es mit http:// statt https:// oder richte ein gültiges Zertifikat ein.',
+    zertifikat: 'Dieser PC kennt deinen Server noch nicht. Verbinde ihn einmal zu Hause und melde dich dort an – danach geht es auch unterwegs.',
     unbekannt: 'Das hat nicht geklappt. Versuche es noch einmal.',
   },
   ladenFehler: {
@@ -201,7 +201,7 @@ const T = DE ? {
     adresse_ungueltig: 'That doesn’t look like an address. Example: 192.168.1.10:8097',
     nicht_erreichbar: 'Nothing answers at this address. Is the server running, and is this computer on the same network?',
     kein_bobcine: 'Something answers there, but it isn’t a Bobcine server.',
-    zertifikat: 'The server’s certificate isn’t valid. Try http:// instead of https:// or set up a valid certificate.',
+    zertifikat: 'This PC doesn’t know your server yet. Connect it once at home and sign in there – after that it works away from home too.',
     unbekannt: 'That didn’t work. Please try again.',
   },
   ladenFehler: {
@@ -448,12 +448,33 @@ function start() {
       const satz = T.ladenFehler[art] || T.ladenFehler.nicht_erreichbar;
       meldung(fuellen(satz, { name: s.name }), true);
       fokus('#erneut');
+      if (!T.ladenFehler[art] || art === 'nicht_erreichbar') vonSelbst(s.id);
     } else if (S.modus === 'form') {
       fokus('#adresse');
     }
   });
 }
 
+
+/* Nicht erreichbar: von selbst wieder nachsehen, mit wachsendem Abstand —
+ * im Hintergrund, die Seite bleibt dabei stehen. Erst wenn der Server
+ * antwortet, lädt seine Web-App. Wer hier schon etwas anderes tut (ein
+ * Download läuft, eine Adresse wird eingetippt), wird nicht unterbrochen. */
+function vonSelbst(id) {
+  const PAUSEN = [2, 5, 15, 30];
+  let n = 0, beruehrt = false;
+  for (const e of ['pointerdown', 'keydown', 'click']) addEventListener(e, () => { beruehrt = true; }, { once: true, capture: true });
+  const weiter = () => setTimeout(versuch, PAUSEN[Math.min(n++, PAUSEN.length - 1)] * 1000);
+  const versuch = async () => {
+    if (beruehrt) return;
+    if (document.hidden) return document.addEventListener('visibilitychange', versuch, { once: true });
+    try {
+      await frage('erreichbar', { id });
+      if (!beruehrt) waehlen(id);
+    } catch { weiter(); }
+  };
+  weiter();
+}
 
 // ---------------------------------------------------------- Umwandlungs-Helfer
 //

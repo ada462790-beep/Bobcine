@@ -245,7 +245,7 @@ func TestBeweisMerken(t *testing.T) {
 		t.Errorf("von der ungeprüften Adresse von aussen: %d Schlüssel", len(k))
 	}
 	// Geprüft: Die Web-App dort meldet ihr eigenes Token, zuerst versucht.
-	app.liste.aussenGeprueft(s, "https://kino.example.ch")
+	app.liste.aussenGeprueft(s, "https://kino.example.ch", "")
 	app.BeweisMerken("https://kino.example.ch/", "anderes-token-1234")
 	if k := app.liste.beweisSchluessel(s.ID); len(k) != 2 || hex.EncodeToString(k[0]) != hex.EncodeToString(beweisSchluesselAus("anderes-token-1234")) {
 		t.Fatalf("Schlüssel von aussen: %x", k)
