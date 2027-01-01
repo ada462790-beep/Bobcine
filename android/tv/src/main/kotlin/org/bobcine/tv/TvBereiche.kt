@@ -443,11 +443,8 @@ internal fun TvRaster(
                 }
                 fehler?.let {
                     Spacer(Modifier.height(10.dp))
-                    Text(it, color = Tv.bad, fontSize = 17.sp)
-                    if (seite == null) {
-                        Spacer(Modifier.height(14.dp))
-                        TvButton(tx(R.string.nochmal_versuchen)) { fehler = null; versuch++ }
-                    }
+                    if (seite == null) TvFehler(it) { fehler = null; versuch++ }
+                    else Text(it, color = Tv.bad, fontSize = 17.sp)
                 }
             }
         }
@@ -533,9 +530,7 @@ internal fun TvGitter(
 
 @Composable
 internal fun TvLadeZeile() {
-    Box(Modifier.fillMaxWidth().padding(24.dp), Alignment.Center) {
-        CircularProgressIndicator(color = Tv.label2)
-    }
+    Box(Modifier.fillMaxWidth().padding(24.dp), Alignment.Center) { TvKreis() }
 }
 
 // ---------------------------------------------------------------- Merkliste
@@ -575,11 +570,8 @@ internal fun TvMerkliste(client: ApiClient, gesehen: Boolean, onGesehen: (Boolea
                     TvWahlPille(tx(R.string.gesehen), gesehen) { onGesehen(true) }
                 }
                 fehler?.let {
-                    Text(it, color = Tv.bad, fontSize = 17.sp)
-                    if (titel == null) {
-                        Spacer(Modifier.height(14.dp))
-                        TvButton(tx(R.string.nochmal_versuchen)) { fehler = null; versuch++ }
-                    }
+                    if (titel == null) TvFehler(it) { fehler = null; versuch++ }
+                    else Text(it, color = Tv.bad, fontSize = 17.sp)
                 }
             }
         }

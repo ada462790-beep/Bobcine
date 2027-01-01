@@ -157,7 +157,6 @@
     <string name="noch_nichts_da_sobald_filme">Nothing here yet. As soon as there are movies in a library, they’ll appear here.</string>
     <string name="noch_nichts_gemerkt_auf_einer">Nothing on your watchlist yet. Add titles from their title page.</string>
     <string name="noch_nichts_zu_ende_geschaut">Nothing finished yet.</string>
-    <string name="nochmal_versuchen">Try Again</string>
     <string name="normal">Medium</string>
     <string name="nur_du_siehst_deine_favoriten">Only you can see your favorites</string>
     <string name="nur_du_siehst_diese_liste">Only you can see this playlist. Not even the server’s owner can see it.</string>
@@ -313,4 +312,9 @@
         <item quantity="one">Delete %1$d Request?</item>
         <item quantity="other">Delete %1$d Requests?</item>
     </plurals>
+    <string name="server_unerreichbar">Your server can’t be reached</string>
+    <string name="server_unerreichbar_text">Is it running, and is this device online? Bobcine keeps trying by itself.</string>
+    <string name="erneut_versuchen">Try Again</string>
+    <string name="dauert_laenger">Your server is answering very slowly right now.</string>
+    <string name="server_wird_gesucht">Looking for a connection …</string>
 </resources>

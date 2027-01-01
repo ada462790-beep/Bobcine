@@ -45,11 +45,11 @@ func imSpeicher(f *os.File) (vec []byte, seite int64, ok bool) {
 
 // imSpeicherAnteil: welcher Anteil der Datei im Datei-Speicher liegt.
 func imSpeicherAnteil(pfad string) (float64, bool) {
-	f, err := os.Open(pfad)
+	f, zu, err := nebenherOeffnen(pfad)
 	if err != nil {
 		return 0, false
 	}
-	defer f.Close()
+	defer zu()
 	vec, _, ok := imSpeicher(f)
 	if !ok || len(vec) == 0 {
 		return 0, false
@@ -68,11 +68,11 @@ func imSpeicherAnteil(pfad string) (float64, bool) {
 // nicht im Speicher liegen, bleiben unberührt — die Platte schläft weiter.
 // POSIX_FADV_RANDOM: kein Vorauslesen auf Vorrat.
 func seitenBeruehren(pfad string) (beruehrt int) {
-	f, err := os.Open(pfad)
+	f, zu, err := nebenherOeffnen(pfad)
 	if err != nil {
 		return 0
 	}
-	defer f.Close()
+	defer zu()
 	zufaelligLesen(f)
 	vec, seite, ok := imSpeicher(f)
 	if !ok {

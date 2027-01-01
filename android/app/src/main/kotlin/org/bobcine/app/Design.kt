@@ -21,8 +21,11 @@ import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
@@ -747,7 +750,19 @@ fun StateOverlay(
     emptyText: String = tx(R.string.hier_ist_noch_nichts),
     onRetry: (() -> Unit)? = null,
 ) {
+    val v = LocalVerbindung.current
+    // Der Server ist wieder da: Was vorher scheiterte, lädt von selbst.
+    val gesehen = remember { v?.wiederDa ?: 0 }
+    var zuletzt by remember { mutableStateOf(gesehen) }
+    LaunchedEffect(v?.wiederDa) {
+        val n = v?.wiederDa ?: return@LaunchedEffect
+        // Auch was noch lädt: Es wartet womöglich auf einer toten Leitung.
+        if (n != zuletzt) { zuletzt = n; if (error != null || loading) onRetry?.invoke() }
+    }
     when {
+        error != null && v?.weg == true -> MittigeSeite {
+            Unerreichbar(emptyList(), onErneut = { v.erneut(); onRetry?.invoke() }, onDownloads = v.onDownloads)
+        }
         error != null -> Column(
             Modifier.fillMaxSize().padding(32.dp),
             verticalArrangement = Arrangement.Center,
@@ -761,9 +776,10 @@ fun StateOverlay(
                 QuietButton(tx(R.string.nochmal_versuchen), onClick = onRetry)
             }
         }
-        loading -> Box(Modifier.fillMaxSize(), Alignment.Center) {
-            CircularProgressIndicator(color = Bobcine.label2)
+        loading && v?.weg == true -> MittigeSeite {
+            Unerreichbar(emptyList(), onErneut = { v.erneut(); onRetry?.invoke() }, onDownloads = v.onDownloads)
         }
+        loading -> Laden(Modifier.fillMaxSize(), onRetry)
         // Mit Rand und mittig gesetzt: Ein langer Satz lief sonst von
         // Kante zu Kante und stand linksbündig in der Luft.
         empty -> Box(Modifier.fillMaxSize().padding(32.dp), Alignment.Center) {
@@ -774,6 +790,20 @@ fun StateOverlay(
 
 
 // ---------------------------------------------------------------- Kürzel
+
+/**
+ * Dieselben Ränder, beim Zusammensetzen gelesen statt erst beim Ausmessen.
+ * Compose misst nach dem Drehen manchmal noch mit den Rändern der vorigen
+ * Lage und danach nicht noch einmal: Der Inhalt lag unter der Statusleiste,
+ * die Leiste unten schief (gemessen: die Werte stimmten, die Lage nicht).
+ * Hier gelesen, setzt sich die Seite mit den neuen Werten neu zusammen.
+ */
+@Composable
+fun WindowInsets.fest(): WindowInsets {
+    val d = androidx.compose.ui.platform.LocalDensity.current
+    val richtung = androidx.compose.ui.platform.LocalLayoutDirection.current
+    return WindowInsets(getLeft(d, richtung), getTop(d), getRight(d, richtung), getBottom(d))
+}
 
 /** Scrollbar machen, ohne an jeder Stelle einen Zustand zu merken. */
 @Composable

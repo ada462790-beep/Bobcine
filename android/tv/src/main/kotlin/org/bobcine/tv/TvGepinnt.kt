@@ -6,6 +6,8 @@
 
 package org.bobcine.tv
 
+import java.util.concurrent.TimeUnit
+import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy
 import android.content.Context
 import androidx.annotation.OptIn
 import androidx.media3.common.util.UnstableApi
@@ -54,14 +56,20 @@ internal class GepinnteAufrufe(
 }
 
 /**
- * Woher der Abspieler seine Daten holt. Ohne festgenageltes Zertifikat
- * alles wie gewohnt (ExoPlayers eigener HTTP-Zugang); mit einem über
- * [GepinnteAufrufe]. Dateien auf dem Gerät (Downloads) gehen in beiden
- * Fällen.
+ * Woher der Abspieler seine Daten holt: immer über [GepinnteAufrufe]. Welches
+ * Zertifikat gilt, entscheidet sich so bei jeder Anfrage — ein Film, der zu
+ * Hause über http begann, läuft unterwegs über https mit dem eigenen
+ * Zertifikat des Servers weiter. Dateien auf dem Gerät (Downloads) gehen
+ * auch. Ein toter Server soll sich nach Sekunden zeigen, nicht nach einer
+ * halben Minute: kurze Frist fürs Verbinden, ein zweiter Versuch.
  */
 @OptIn(UnstableApi::class)
 internal fun abspielQuelle(context: Context, client: ApiClient): MediaSource.Factory {
-    if (client.pruefungFuer(client.baseUrl) == null) return DefaultMediaSourceFactory(context)
-    val http = OkHttpDataSource.Factory(GepinnteAufrufe(OkHttpClient()) { client })
+    val netz = OkHttpClient.Builder()
+        .connectTimeout(ApiClient.VERBINDUNGSFRIST.toLong(), TimeUnit.MILLISECONDS)
+        .readTimeout(15, TimeUnit.SECONDS)
+        .build()
+    val http = OkHttpDataSource.Factory(GepinnteAufrufe(netz) { client })
     return DefaultMediaSourceFactory(DefaultDataSource.Factory(context, http))
+        .setLoadErrorHandlingPolicy(DefaultLoadErrorHandlingPolicy(1))
 }

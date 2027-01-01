@@ -87,9 +87,7 @@ internal fun VerwaltungScreen(model: BobcineViewModel, onBack: () -> Unit, onSpe
                         Spacer(Modifier.height(18.dp))
                         if (z.schutzFehlt) PrimaryButton(tx(R.string.profil_schuetzen), onClick = onSperre)
                         else QuietButton(tx(R.string.nochmal_versuchen)) { scope.launch { v.nachsehen() } }
-                    } else Box(Modifier.fillMaxWidth().height(200.dp), Alignment.Center) {
-                        CircularProgressIndicator(color = Bobcine.label2)
-                    }
+                    } else Laden(Modifier.padding(vertical = 80.dp))
                 }
             }
             is Zugang.Gesperrt -> Aufschliessen(z.art, onBack) { v.aufschliessen(it) }
@@ -575,7 +573,7 @@ private fun ProtokollSeite(v: VerwaltungsZentrale, onBack: () -> Unit) {
         }
         val l = zeilen
         if (l == null && v.fehler == null) item(key = "laedt") {
-            Box(Modifier.fillMaxWidth().height(120.dp), Alignment.Center) { CircularProgressIndicator(color = Bobcine.label2) }
+            Laden(Modifier.padding(vertical = 40.dp))
         }
         if (l != null && l.isEmpty()) item(key = "leer") {
             Text(tx(R.string.protokoll_leer), color = Bobcine.label2, modifier = Modifier.padding(vertical = 24.dp))
@@ -634,7 +632,7 @@ private fun FamilienWuensche(model: BobcineViewModel, v: VerwaltungsZentrale, on
         }
         when {
             v.wuensche == null && v.fehler == null -> item(key = "laedt") {
-                Box(Modifier.fillMaxWidth().height(120.dp), Alignment.Center) { CircularProgressIndicator(color = Bobcine.label2) }
+                Laden(Modifier.padding(vertical = 40.dp))
             }
             gezeigt.isEmpty() && v.wuensche != null -> item(key = "leer") {
                 Text(tx(if (filter == WunschFilter.OFFEN) R.string.keine_offenen_wuensche else R.string.keine_wuensche_hier), color = Bobcine.label2,

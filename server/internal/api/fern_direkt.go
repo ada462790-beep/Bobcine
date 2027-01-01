@@ -242,9 +242,13 @@ func (s *Server) fernWegBekannt() bool {
 // true, wenn sie steht.
 func (s *Server) routerFreigeben(ctx context.Context) bool {
 	_, _, _, sicht := netze.aktuell()
-	if sicht.bruecke {
+	s.fern.mu.Lock()
+	nurHier := s.fern.nurHier
+	s.fern.mu.Unlock()
+	if sicht.bruecke || nurHier {
 		// Im eigenen Container-Netz ist das „Gateway" Docker, nicht der
-		// Router, und die eigene Adresse kennt draussen niemand.
+		// Router, und die eigene Adresse kennt draussen niemand. Hört Bobcine
+		// nur auf 127.0.0.1, käme über den Router ohnehin niemand an.
 		s.routerMerken(func(r *fernRouter) { *r = fernRouter{} })
 		return false
 	}

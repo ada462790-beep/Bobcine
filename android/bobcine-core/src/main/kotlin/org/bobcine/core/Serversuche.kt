@@ -1,0 +1,116 @@
+// Bobcine — eigener Streaming-Server fürs Heimnetz.
+// Copyright (C) 2026 Die Bobcine-Autoren. Alle Rechte vorbehalten.
+//
+// Proprietär – siehe LICENSE.
+// SPDX-License-Identifier: LicenseRef-Bobcine-Proprietary
+
+package org.bobcine.core
+
+/**
+ * Jemand tippt eine Adresse, oft nur einen Namen: herausfinden, unter
+ * welchem Schema und Anschluss dort Bobcine steht ([Adresse.kandidaten]) —
+ * und ob das Gerät ihm trauen kann, bevor PIN oder Passwort dorthin gehen.
+ */
+object Serversuche {
+    data class Fund(val adresse: String, val fingerabdruck: String?)
+
+    /**
+     * Dort steht Bobcine, aber mit einem Zertifikat, das dieses Gerät nicht
+     * kennt. Ohne Anmeldung gibt es keinen Beweis, und ein „trotzdem
+     * verbinden" gibt es nicht: Wer dazwischen sitzt, läse die PIN mit.
+     */
+    class NurMitAnmeldung(val adresse: String, val kennung: String?) :
+        RuntimeException(Texte.t(Tx.SERVER_NOCH_UNBEKANNT))
+
+    private class Antwort(val hello: Hello, val gesehen: Pinnen.Gesehen)
+
+    /** [gemerkt]: der Fingerabdruck, den die App zu einer Adresse schon kennt. Blockiert, höchstens ein paar Sekunden. */
+    fun finden(eingabe: String, fingerabdruck: String? = null, gemerkt: (String) -> String? = { null }): Fund {
+        val getippt = Pinnen.saubern(fingerabdruck)
+        var stellen = Adresse.kandidaten(eingabe)
+        if (stellen.isEmpty()) throw BobcineException.Server(Texte.t(Tx.ADRESSE_UNGUELTIG), 0)
+        val host = Adresse.host(stellen.first())
+        var eigenesNetz = Adresse.zuHause(host)
+        if (!eigenesNetz) {
+            // Ein Name, der ins eigene Netz zeigt (ein eigener Namensdienst
+            // zu Hause), ist zu Hause — auch wenn er nach Internet aussieht.
+            val f = Frist.starten { Adresse.loestPrivatAuf(host) }
+            Frist.fertigBis(f, System.nanoTime() + NAME_MS * 1_000_000L)
+            if (f.isDone && Frist.ergebnis(f)) {
+                eigenesNetz = true
+                if (!eingabe.contains("://")) stellen = stellen.sortedBy { if (it.startsWith("http://")) 0 else 1 }
+            }
+        }
+        val client = ApiClient("")
+        val beginn = System.nanoTime()
+        fun um(ms: Int) = beginn + ms * 1_000_000L
+        val laeufe = LinkedHashMap<String, java.util.concurrent.Future<Antwort>>()
+        fun starten(a: String) { laeufe.getOrPut(a) { Frist.starten { client.helloAnsehen(a, Aussenweg.HALLO_FRIST).let { (h, g) -> Antwort(h, g) } } } }
+        fun antwort(a: String): Antwort? = laeufe[a]?.takeIf { it.isDone }?.let { try { Frist.ergebnis(it) } catch (e: BobcineException) { null } }
+        // Im Internet geht über http keine Anmeldung: Diese Stelle fragt die
+        // App nur, um zu erfahren, was der Server dazu sagt.
+        fun gilt(a: String) = a.startsWith("https://") || eigenesNetz || Adresse.privat(host)
+
+        starten(stellen.first())
+        Frist.fertigBis(laeufe.getValue(stellen.first()), um(VORSPRUNG_MS))
+        var beste: String? = stellen.first().takeIf { gilt(it) && antwort(it) != null }
+        if (beste == null) {
+            stellen.forEach { starten(it) }
+            var da = 0L
+            while (System.nanoTime() < um(GESAMT_MS)) {
+                val jetzt = stellen.firstOrNull { gilt(it) && antwort(it) != null }
+                if (jetzt != null && da == 0L) da = System.nanoTime()
+                beste = jetzt
+                // Eine bessere Stelle bekommt noch einen Augenblick.
+                val besserOffen = jetzt != null && stellen.takeWhile { it != jetzt }.any { laeufe.getValue(it).isDone.not() }
+                if (jetzt != null && (!besserOffen || System.nanoTime() - da > GEDULD_MS * 1_000_000L)) break
+                val offen = laeufe.values.firstOrNull { !it.isDone } ?: break
+                Frist.fertigBis(offen, minOf(um(GESAMT_MS), System.nanoTime() + 25_000_000L))
+            }
+        }
+        if (beste == null) {
+            val fehler = stellen.associateWith { a ->
+                try { Frist.ergebnis(laeufe.getValue(a)); null } catch (e: BobcineException) { e }
+            }
+            // Was der Server selbst sagt, hilft mehr als „nicht erreichbar".
+            throw fehler.values.firstOrNull { it is BobcineException.Server }
+                ?: (if (fehler.any { it.value == null }) BobcineException.NurVerschluesselt(Texte.t(Tx.NUR_VERSCHLUESSELT), null) else null)
+                ?: fehler[stellen.first()] ?: BobcineException.Unreachable(java.net.SocketTimeoutException())
+        }
+        val g = antwort(beste)!!.gesehen
+        if (!beste.startsWith("https://") || (g.vertraut && getippt == null)) return Fund(beste, null)
+        val soll = getippt ?: gemerkt(beste)?.let { Pinnen.saubern(it) }
+        val ist = g.fingerabdruck
+        return when {
+            soll == null -> throw NurMitAnmeldung(beste, antwort(beste)!!.hello.kennung)
+            ist != null && Pinnen.gleichLang(soll, ist) -> Fund(beste, soll)
+            else -> throw BobcineException.Zertifikat(Texte.t(Tx.ZERTIFIKAT_ANDERS))
+        }
+    }
+
+    private const val NAME_MS = 2_000
+    private const val VORSPRUNG_MS = 300
+    private const val GEDULD_MS = 600
+    private const val GESAMT_MS = 4_500
+}
+
+/**
+ * Der Link „Neues Gerät" aus der Verwaltung:
+ * `bobcine://verbinden?adresse=https…&zertifikat=…&kennung=…`. Ein Link kann
+ * von jeder App kommen — angenommen wird nur, was streng passt, und gefragt
+ * wird immer.
+ */
+data class Verbindungslink(val adresse: String, val zertifikat: String?, val kennung: String) {
+    val name: String get() = adresse.substringAfter("://")
+
+    companion object {
+        fun aus(adresse: String?, zertifikat: String?, kennung: String?): Verbindungslink? {
+            if ((adresse?.length ?: 0) > 300 || (zertifikat?.length ?: 0) > 128) return null
+            val a = Aussenweg.saubern(adresse)?.takeIf { it.startsWith("https://") } ?: return null
+            val k = kennung?.trim()?.lowercase()?.takeIf { it.length in 8..64 && it.all { c -> c in "0123456789abcdef" } } ?: return null
+            // Ein unbrauchbarer Fingerabdruck ist kein fehlender.
+            val z = if (zertifikat.isNullOrBlank()) null else Pinnen.saubern(zertifikat) ?: return null
+            return Verbindungslink(a, z, k)
+        }
+    }
+}

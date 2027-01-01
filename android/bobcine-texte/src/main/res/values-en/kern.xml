@@ -28,6 +28,16 @@
     <string name="kern_tausenderzeichen">,</string>
     <string name="kern_zitat">“%1$s”</string>
     <string name="kern_fehler_allgemein">That didn’t work.</string>
+    <string name="kern_versuch_keine_antwort">no answer</string>
+    <string name="kern_versuch_abgelehnt">no server can be reached there</string>
+    <string name="kern_versuch_name_unbekannt">this name can’t be found</string>
+    <string name="kern_versuch_kein_netz">no network</string>
+    <string name="kern_versuch_anderes_geraet">something other than your server answers there</string>
+    <string name="kern_versuch_zertifikat">the certificate doesn’t match</string>
+    <string name="kern_versuch_aus">remote access is switched off</string>
+    <string name="kern_versuch_fehler">an unexpected answer</string>
+    <string name="kern_server_noch_unbekannt">This device doesn’t know your server yet. Sign in once at home on your Wi-Fi – after that it works away from home too. Or open the “New Device” link from the administration.</string>
+    <string name="kern_nur_verschluesselt">Away from home the connection has to be encrypted, and this server doesn’t offer that here.</string>
     <string name="kern_server_nicht_erreichbar">Can’t reach the server. Is it running, and is this device on the same network?</string>
     <string name="kern_anmeldung_ungueltig">Your sign-in is no longer valid.</string>
     <string name="kern_antwort_unlesbar">Couldn’t read the response from %1$s. The app and server probably don’t match.</string>

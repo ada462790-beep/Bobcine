@@ -58,6 +58,16 @@ enum class Tx(val vorgabe: String) {
 
     // Verbindung und Fehler
     FEHLER_ALLGEMEIN("Das hat nicht geklappt."),
+    VERSUCH_KEINE_ANTWORT("keine Antwort"),
+    VERSUCH_ABGELEHNT("dort ist kein Server zu erreichen"),
+    VERSUCH_NAME_UNBEKANNT("dieser Name ist nicht zu finden"),
+    VERSUCH_KEIN_NETZ("kein Netz"),
+    VERSUCH_ANDERES_GERAET("dort antwortet etwas anderes als dein Server"),
+    VERSUCH_ZERTIFIKAT("das Zertifikat passt nicht"),
+    VERSUCH_AUS("der Fernzugriff ist ausgeschaltet"),
+    VERSUCH_FEHLER("eine unerwartete Antwort"),
+    SERVER_NOCH_UNBEKANNT("Dieses Gerät kennt deinen Server noch nicht. Melde dich einmal zu Hause im WLAN an – danach geht es auch unterwegs. Oder öffne den Link „Neues Gerät“ aus der Verwaltung."),
+    NUR_VERSCHLUESSELT("Von unterwegs geht es nur verschlüsselt, und dieser Server bietet das hier nicht an."),
     SERVER_NICHT_ERREICHBAR("Der Server ist nicht erreichbar. Läuft er, und ist dieses Gerät im gleichen Netz?"),
     ANMELDUNG_UNGUELTIG("Die Anmeldung gilt nicht mehr."),
     ANTWORT_UNLESBAR("Die Antwort von %1\$s war nicht lesbar. Vermutlich passen App und Server nicht zusammen."),

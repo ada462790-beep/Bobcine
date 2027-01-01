@@ -54,15 +54,19 @@ class Leitung:
     """Eine Weiterleitung auf 127.0.0.1:[port] — mit Schalter und Bremse."""
 
     def __init__(self, port: int, quelle: str = "127.0.0.1"):
-        self.quelle, self.ziel = quelle, 8097
-        self.an, self.rate = True, 0
+        self.quelle, self.ziel, self.port, self.fueller = quelle, 8097, port, []
+        self.an, self.rate, self.verzug, self.stumm = True, 0, 0, False
         self.offen: set[socket.socket] = set()
         self.horcher = socket.create_server(("127.0.0.1", port), reuse_port=False)
         threading.Thread(target=self._annehmen, daemon=True).start()
 
     def _annehmen(self):
+        horcher = self.horcher
         while True:
-            s, _ = self.horcher.accept()
+            try:
+                s, _ = horcher.accept()
+            except OSError:
+                return
             if not self.an:
                 s.close()
                 continue
@@ -85,6 +89,10 @@ class Leitung:
                 b = von.recv(16384)
                 if not b:
                     break
+                if self.stumm:
+                    continue
+                if bremsen and self.verzug:
+                    time.sleep(self.verzug)
                 nach.sendall(b)
                 if bremsen and self.rate:
                     time.sleep(len(b) / self.rate)
@@ -97,6 +105,32 @@ class Leitung:
             except OSError:
                 pass
             x.close()
+
+    def loch(self, an: bool):
+        """Niemand nimmt ab, niemand weist ab: ein Anschluss mit voller
+        Warteschlange. Für den Fernseher, dessen Emulator keine Firewall hat."""
+        port = self.port
+        self.schalten(False)
+        try:
+            # Weckt den Faden, der noch auf jemanden wartet.
+            self.horcher.shutdown(socket.SHUT_RDWR)
+        except OSError:
+            pass
+        self.horcher.close()
+        for x in self.fueller:
+            x.close()
+        self.fueller = []
+        time.sleep(0.5)
+        if an:
+            self.horcher = socket.socket()
+            self.horcher.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+            self.horcher.bind(("127.0.0.1", port)); self.horcher.listen(0)
+            for _ in range(4):
+                x = socket.socket(); x.setblocking(False); x.connect_ex(("127.0.0.1", port)); self.fueller.append(x)
+        else:
+            self.horcher = socket.create_server(("127.0.0.1", port), reuse_port=False)
+            threading.Thread(target=self._annehmen, daemon=True).start()
+            self.an = True
 
     def schalten(self, an: bool):
         self.an = an
@@ -309,7 +343,10 @@ def netz_wechselt():
 def bild_flaeche() -> tuple[int, int, int, int]:
     for n, da, *lage in r.ansichten():
         if n.startswith("PlayerView") and da:
-            return tuple(lage)
+            # Nur links und rechts von dort: In der Höhe zählt die Ausgabe den
+            # Rand mit der Aussparung doppelt (128 px zu tief, und jeder Tipp
+            # ging unter den Knöpfen vorbei).
+            return (lage[0], 0, lage[2], min(r.BREITE, r.HOEHE))
     return (0, 0, r.HOEHE, r.BREITE) if not r.TV else (0, 0, r.BREITE, r.HOEHE)
 
 
@@ -328,6 +365,9 @@ def knopf_im_player(rechts_dp: float, unten_dp: float = 0, oben_dp: float = 0) -
     da = r.steuerung_da()
     tippen_bei(int(x2 - rechts_dp * d), int(y2 - unten_dp * d) if unten_dp else int(y1 + oben_dp * d))
     time.sleep(1.5)
+    # Solange die Steuerung steht, sieht uiautomator nichts. Über die
+    # MediaSession weiter — ein Dialog im Vordergrund schluckt die Taste.
+    sh("cmd media_session dispatch play"); time.sleep(4)
     return da
 
 
@@ -469,8 +509,7 @@ def heim_weg():
     neu_starten()
     pruefe("beides-weg", bool(warte(r"nicht erreichbar|reach", 60)), "kein Weg: die Liste der Server mit einer Meldung")
     heim.schalten(True); aussen.schalten(True)
-    waehle(r"10\.0\.2\.2|Zu Hause|At home")
-    pruefe("wieder-zu-hause", zuhause(40), "ein Tipp auf den Server, und es geht weiter")
+    pruefe("wieder-zu-hause", zuhause(40), "von selbst, sobald der Server wieder da ist")
     # Mitten in der Sitzung: WLAN weg und wieder da, zu Hause antwortet nicht mehr.
     heim.schalten(False)
     netz_wechselt()
@@ -618,9 +657,10 @@ def felder_im_player():
     waehle(r"Der Einstieg"); time.sleep(5)
     if not spielstand()[0]:
         waehle(r"^(▶ ?)?(Ansehen|Weiter.*|Von vorn|Play|Resume.*)$"); time.sleep(5)
-    # An den Anfang und anhalten: Die Folge dauert nur 29 Sekunden.
+    # Die Folge dauert nur 29 Sekunden und gilt damit ganz als Abspann: Die
+    # Karte „Als Nächstes" läge über den Knöpfen.
+    waehle(r"^(Abbrechen|Cancel)$", warten=10)
     taste(*(["KEYCODE_MEDIA_REWIND"] * 4), pause=0.3)
-    taste("KEYCODE_MEDIA_PAUSE", pause=1)
     k = warte(r"^(Vorspann überspringen|Skip Intro)$", 8)
     foto("vorspann", "", bool(k))
     if k:
@@ -849,8 +889,8 @@ def kinderprofil():
     neu_starten(); zuhause(40)
     heim.schalten(False); aussen.schalten(False)
     neu_starten()
-    if warte(r"Downloads? ansehen|View \d+ Download", 60):
-        waehle(r"Downloads? ansehen|View \d+ Download"); time.sleep(3)
+    if warte(r"Downloads? ansehen|View \d+ Download|^Zu den Downloads$|^Go to Downloads$", 60):
+        waehle(r"Downloads? ansehen|View \d+ Download|^Zu den Downloads$|^Go to Downloads$"); time.sleep(3)
         waehle(r"^Inception$")
         k = warte(r"Ohne Verbindung zum Server|without a connection", 20)
         foto("mia-ohne-server", k.text if k else "spielt ohne Server", bool(k))
@@ -1134,10 +1174,143 @@ def tv_wiedergabe(name: str) -> bool:
 
 # ---------------------------------------------------------------- Ablauf
 
+# ------------------------------------------------------------ Ohne Server
+
+UNERREICHBAR = r"^Dein Server ist nicht erreichbar$|^Your server can.t be reached$"
+# So hiess es vorher — damit sich die Zeiten alter Fassungen vergleichen lassen.
+AUCH_ALT = UNERREICHBAR + r"|nicht erreichbar|Can.t reach|can.t be reached|antwortet gerade sehr langsam|very slowly"
+ERNEUT = r"^(Erneut versuchen|Try Again)$"
+ZEITEN: list[str] = []
+
+
+def sperre(an: bool, wie: str = "DROP"):
+    """Pakete zum Server verwerfen (DROP) oder gleich abweisen (REJECT) — in
+    der Firewall des Emulators, also wirklich so, wie es unterwegs geschieht."""
+    sh("iptables -F OUTPUT")
+    if an:
+        for port in (HEIM, AUSSEN):
+            sh(f"iptables -A OUTPUT -p tcp -d 10.0.2.2 --dport {port} -j {wie}" + (" --reject-with tcp-reset" if wie == "REJECT" else ""))
+
+
+def dauer(muster: str, sek: float) -> float | None:
+    """Sekunden, bis etwas dasteht. Ein Blick auf den Aufbau braucht im
+    Emulator selbst ein bis drei Sekunden; die Zeit ist also eher zu lang."""
+    t0 = time.time()
+    while time.time() - t0 < sek:
+        vor = time.time()
+        if finde(muster):
+            return vor - t0
+        time.sleep(0.3)
+    return None
+
+
+def ohne_server():
+    """Jede Art, wie ein Server fehlen kann: nach wenigen Sekunden eine klare
+    Seite, und von selbst weiter, sobald er wieder da ist."""
+    def alles_gut():
+        sperre(False)
+        for l in (heim, aussen):
+            if l.fueller:
+                l.loch(False)
+            l.verzug, l.stumm, l.ziel = 0, False, 8097
+            l.schalten(True)
+        sh("cmd connectivity airplane-mode disable")
+
+    def einrichten(art: str):
+        if art == "aus":
+            sperre(True, "REJECT")
+        elif art == "verworfen" and r.TV:
+            heim.loch(True); aussen.loch(True)
+        elif art == "verworfen":
+            sperre(True)
+        elif art == "vermittler-legt-auf":
+            heim.schalten(False); aussen.schalten(False)
+        elif art == "schweigt":
+            heim.stumm = aussen.stumm = True
+        elif art == "langsam":
+            heim.verzug = aussen.verzug = 8
+        elif art == "fremdes-wlan":
+            heim.schalten(False); heim.ziel = FREMD; heim.schalten(True); aussen.schalten(False)
+        elif art == "flugmodus":
+            sh("cmd connectivity airplane-mode enable")
+
+    # Am Fernseher wirken Firewall und Flugmodus des Emulators nicht.
+    arten = (["verworfen"] if r.TV else ["aus", "verworfen"]) + ["vermittler-legt-auf", "schweigt", "langsam", "fremdes-wlan"]
+    if r.API >= 30 and not r.TV:
+        arten.append("flugmodus")
+    for art in arten:
+        alles_gut(); time.sleep(1)
+        sh(f"am force-stop {r.PAKET}")
+        einrichten(art); time.sleep(2)
+        sh(f"monkey -p {r.PAKET} -c android.intent.category.{'LEANBACK_LAUNCHER' if r.TV else 'LAUNCHER'} 1")
+        t = dauer(AUCH_ALT, 60)
+        da = bool(finde(UNERREICHBAR, r.LETZTER_AUFBAU)) and bool(finde(ERNEUT, r.LETZTER_AUFBAU))
+        ZEITEN.append(f"Start, {art}: {'nie' if t is None else f'{t:.1f} s'}")
+        foto(f"start-{art}", ZEITEN[-1], t is not None and t < 9 and da)
+        if art == "verworfen" and not r.TV:
+            if waehle(r"^(Zu den Downloads|Go to Downloads)$"):
+                time.sleep(2)
+                pruefe("start-downloads", bool(finde(r"^Downloads$")) , "von der Seite direkt zu den Downloads")
+                zurueck()
+            else:
+                foto("start-downloads", "kein Knopf", False)
+        if art == "langsam":
+            # Nichts ändern: Der Server antwortet ja, nur spät.
+            t = dauer(r.START if not r.TV else r"^(Startseite|Home)$", 120)
+            ZEITEN.append(f"doch verbunden, {art}: {'nie' if t is None else f'{t:.1f} s'}")
+            foto(f"da-{art}", ZEITEN[-1], t is not None)
+            continue
+        alles_gut()
+        t = dauer(r.START if not r.TV else r"^(Startseite|Home)$", 90)
+        ZEITEN.append(f"von selbst wieder da, {art}: {'nie' if t is None else f'{t:.1f} s'}")
+        foto(f"da-{art}", ZEITEN[-1] + " (nichts angetippt)", t is not None and t < 45)
+        if t is None:
+            neu_starten(); zuhause(40)
+
+    # Angemeldet, eine Seite nach der anderen — und der Server ist weg.
+    if not r.TV:
+        reiter(r.FILME); warte(r"^Avatar", 20)
+        sperre(True)
+        waehle(r"^Avatar")
+        t = dauer(AUCH_ALT, 60)
+        # Erst heisst es vielleicht noch „langsam" — dann muss gleich klar sein, was ist.
+        t2 = dauer(UNERREICHBAR, 20)
+        t = None if t is None or t2 is None else t + t2
+        ZEITEN.append(f"Seite öffnen, verworfen: {'nie' if t is None else f'{t:.1f} s'}")
+        foto("seite-ohne-server", ZEITEN[-1], t is not None and t < 9 and bool(finde(UNERREICHBAR, r.LETZTER_AUFBAU)))
+        zurueck()
+        reiter(r"^(Serien|Shows)$")
+        t = dauer(AUCH_ALT, 60)
+        ZEITEN.append(f"nächste Seite, verworfen: {'nie' if t is None else f'{t:.1f} s'}")
+        foto("reiter-ohne-server", ZEITEN[-1], t is not None and t < 9)
+        alles_gut()
+        t = dauer(r"^Breaking Bad$", 60)
+        ZEITEN.append(f"Seite lädt von selbst neu: {'nie' if t is None else f'{t:.1f} s'}")
+        foto("reiter-wieder-da", ZEITEN[-1] + " (nichts angetippt)", t is not None and t < 45)
+        # Mitten im Film.
+        film_starten("Interstellar")
+        sperre(True)
+        for _ in range(8):
+            taste("KEYCODE_MEDIA_FAST_FORWARD", pause=0.3)
+        t = dauer(AUCH_ALT, 90)
+        ZEITEN.append(f"im Film, verworfen: {'nie' if t is None else f'{t:.1f} s'}")
+        foto("film-ohne-server", ZEITEN[-1], t is not None and t < 25)
+        alles_gut()
+        r.player_verlassen(); r.drehen(False); zurueck()
+    alles_gut()
+    print("\n".join(["", "ZEITEN"] + ZEITEN), flush=True)
+    with open(os.path.join(r.AUS, "zeiten.txt"), "w", encoding="utf-8") as f:
+        f.write("\n".join(ZEITEN) + "\n")
+
+
 def rundgang():
     r.SERVER = f"10.0.2.2:{HEIM}"
     sh("settings put system accelerometer_rotation 0"); sh("settings put system user_rotation 0")
     vorbereiten()
+    if r.RUNDGANG == "ohneserver":
+        r.anmelden()
+        teil("ohneserver", ohne_server)
+        return
     if r.TV:
         r.anmelden()
         teil("tv", tv_faelle)
@@ -1166,7 +1339,8 @@ def rundgang():
         teil("verwaltung", verwaltung_sperrt)
         teil("einrichten", erste_einrichtung)
         neu_starten()
-        waehle(r"10\.0\.2\.2:8094|Zu Hause|At home", warten=20)
+        waehle(r"^(Anderer Server|Other Server|Another Server)$", warten=20)
+        waehle(r"10\.0\.2\.2:8094", warten=20)
         zuhause(30)
         teil("pin", pin_profil)
         teil("einladung", einladung_einloesen)

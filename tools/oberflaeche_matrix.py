@@ -789,6 +789,7 @@ def _(pg, srv):
     pg.meldungen.erlaubt = ("status of 4", "kino.example", "ERR_NAME")
     rein(pg, srv); zu(pg, "verwaltung", "Verwaltung")
     pg.fill("#servernameform input[name=name]", "Heim & <b>Kino</b>"); pg.press("#servernameform input[name=name]", "Enter"); meldung(pg, "Heim & <b>Kino</b>")
+    pg.locator("[data-uw-andere] > summary").click()  # „Andere Wege" ist zusammengeklappt
     pg.fill("#aussenform input[name=adresse]", "ftp://quatsch"); pg.press("#aussenform input[name=adresse]", "Enter"); frei(pg); expect(pg.locator(".toast").first).to_be_visible()
     pg.fill("#aussenform input[name=adresse]", "https://kino.example.org"); pg.press("#aussenform input[name=adresse]", "Enter"); frei(pg); expect(pg.locator("[data-aussen-entfernen]")).to_be_visible()
     pg.locator("[data-aussen-entfernen]").click(); pg.locator("dialog[open] button[value=ok]").click(); frei(pg); expect(pg.locator("[data-aussen-entfernen]")).to_have_count(0)
@@ -801,6 +802,64 @@ def _(pg, srv):
     pg.click("#umwandlungform button.btn-primary"); meldung(pg, "Gespeichert")
     for s in pg.locator("#umwandlungform [data-sw]").all(): s.click()
     pg.click("#umwandlungform button.btn-primary"); meldung(pg, "Gespeichert"); pg.click("[data-hwpruefen]"); meldung(pg, "Hardware wird geprüft")
+
+def uw(pg, ampel, titel=None, an=True):
+    """Der Abschnitt „Von unterwegs schauen": Ampel, Titel und Schalter."""
+    expect(pg.locator(f"#uw-gruppe [data-ampel={ampel}]")).to_be_visible(timeout=40000)
+    expect(pg.locator("[data-uw-schalter]")).to_have_attribute("aria-checked", "true" if an else "false")
+    if titel: expect(pg.locator("#uw-gruppe .uw-titel")).to_have_text(titel)
+
+@fall("Verwaltung: Von unterwegs schauen — Schalter, Name, Testcode, Andere Wege")
+def _(pg, srv):
+    # Der echte Server. Er hört hier nur auf 127.0.0.1 und fragt darum keinen
+    # Router; 203.0.113.7 gibt es nicht (RFC 5737).
+    pg.meldungen.erlaubt = ("status of 4",)
+    rein(pg, srv); zu(pg, "verwaltung", "Verwaltung"); uw(pg, "aus", an=False)
+    expect(pg.locator("#uwform")).to_have_count(0)
+    pg.click("[data-uw-schalter]"); frei(pg); uw(pg, "rot", "Es fehlt noch ein Name")
+    expect(pg.locator("#uw-gruppe .uw-schritt")).to_contain_text("DDNS"); expect(pg.locator("[data-uw-pruefen]")).to_have_count(0)
+    pg.fill("#uwname", "kein name/pfad"); pg.press("#uwname", "Enter"); frei(pg); meldung(pg, "Diesen Namen versteht Bobcine nicht"); uw(pg, "rot")
+    pg.fill("#uwname", "203.0.113.7"); pg.press("#uwname", "Enter"); frei(pg); uw(pg, "gelb", "Noch nicht von aussen gesehen")
+    assert srv.anfrage("GET", "/admin/remote/adresse")["adresse"] == "https://203.0.113.7:" + srv.url.rstrip("/").rsplit(":", 1)[1]
+    expect(pg.locator("#uwname")).to_have_value("203.0.113.7:" + srv.url.rstrip("/").rsplit(":", 1)[1])
+    assert pg.locator("#uw-gruppe .uw-code img").evaluate("b => b.complete && b.naturalWidth") > 100, "kein lesbarer Testcode"
+    expect(pg.locator("#uw-gruppe .uw-code")).to_contain_text("weiterleiten")
+    # Die Testseite selbst: von hier aus ist man noch zu Hause, die Ampel sagt es.
+    link = srv.anfrage("GET", "/admin/remote")["direkt"]["test"]["link"]
+    with urllib.request.urlopen(srv.url.rstrip("/") + link[link.index("/von-unterwegs/"):]) as r: assert "noch zu Hause" in r.read().decode()
+    expect(pg.locator("#uw-gruppe")).to_contain_text("noch im WLAN", timeout=10000)
+    pg.click("[data-uw-pruefen]"); expect(pg.locator("[data-ampel=laeuft]")).to_be_visible(); expect(pg.locator("[data-uw-schalter]")).to_be_disabled(); uw(pg, "gelb")
+    # „Andere Wege" bleibt offen, auch wenn sich der Abschnitt neu zeichnet.
+    expect(pg.locator("#aussenform")).to_be_hidden(); pg.locator("[data-uw-andere] > summary").click(); expect(pg.locator("#aussenform")).to_be_visible()
+    pg.click("[data-uw-schalter]"); pg.locator("dialog[open] button[value=ok]").click(); frei(pg); uw(pg, "aus", an=False)
+    expect(pg.locator("#aussenform")).to_be_visible(); assert srv.anfrage("GET", "/hello")["adressenAussen"] == [], "ausgeschaltet, aber /hello nennt noch Adressen"
+    pg.locator("[data-aussen-entfernen]").click(); pg.locator("dialog[open] button[value=ok]").click(); frei(pg); expect(pg.locator("[data-aussen-entfernen]")).to_have_count(0)
+
+@fall("Verwaltung: Von unterwegs schauen — alle Farben der Ampel, grün von selbst")
+def _(pg, srv):
+    # Was nur im echten Internet entsteht, kommt hier vom Testskript.
+    stand = {}
+    def antwort(r):
+        o = r.fetch(); d = o.json(); d["direkt"] = dict({"an": True, "name": "kino.example:8097"}, **stand); r.fulfill(response=o, body=json.dumps(d))
+    pg.route("**/api/v1/admin/remote", antwort)
+    bild = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
+    def setzen(**k): stand.clear(); stand.update(k)
+    setzen(ampel="rot", titel="Der Router lässt noch niemanden herein", schritt="Im Router Port 8097 (TCP) an 192.0.2.20:8097 weiterleiten.", adresse="https://kino.example:8097")
+    rein(pg, srv); zu(pg, "verwaltung", "Verwaltung"); uw(pg, "rot", stand["titel"])
+    expect(pg.locator("#uw-gruppe .uw-schritt")).to_have_text(stand["schritt"]); expect(pg.locator("#uw-gruppe .uw-code")).to_have_count(0); expect(pg.locator("[data-uw-pruefen]")).to_be_visible()
+    setzen(ampel="rot", titel="Dein Internetanbieter gibt dir keine eigene Adresse", schritt="<b>roh</b>", nameFest="kino.example")
+    zu(pg, "startseite"); zu(pg, "verwaltung", "Verwaltung"); uw(pg, "rot", stand["titel"]); expect(pg.locator("#uwform")).to_have_count(0)
+    expect(pg.locator("#uw-gruppe .uw-schritt")).to_have_text("<b>roh</b>")
+    setzen(ampel="gelb", titel="Fast fertig", text="Scanne diesen Code.", adresse="https://kino.example:8097", test={"link": "http://kino.example:8097/von-unterwegs/x", "qr": bild})
+    zu(pg, "startseite"); zu(pg, "verwaltung", "Verwaltung"); uw(pg, "gelb", "Fast fertig"); expect(pg.locator("#uw-gruppe .uw-code")).not_to_contain_text("Lädt die Seite")
+    # Wer gerade tippt, behält sein Feld; danach wird es von selbst grün.
+    pg.fill("#uwname", "halb getippt")
+    setzen(ampel="gruen", titel="Funktioniert", text="Deine Apps finden den Server.", zuletzt=time.strftime("%Y-%m-%d", time.gmtime()), adresse="https://kino.example:8097",
+           geraet={"link": "bobcine://verbinden?adresse=x", "qr": bild})
+    pg.wait_for_timeout(5500); expect(pg.locator("#uwname")).to_have_value("halb getippt"); pg.locator("#uwname").blur(); uw(pg, "gruen", "Funktioniert")
+    expect(pg.locator("#uwform")).to_have_count(0); expect(pg.locator("#uw-gruppe")).to_contain_text("heute"); expect(pg.locator("#uw-gruppe .uw-adresse")).to_contain_text("https://kino.example:8097")
+    expect(pg.locator("[data-uw-geraet] img")).to_be_hidden(); pg.locator("[data-uw-geraet] > summary").click(); expect(pg.locator("[data-uw-geraet] img")).to_be_visible()
+    expect(pg.locator("[data-uw-geraet] [data-kopieren]")).to_have_attribute("data-kopieren", "bobcine://verbinden?adresse=x")
 
 @fall("Verwaltung: Updates — prüfen, Einstellungen, „Update läuft“, abgelehnt")
 def _(pg, srv):

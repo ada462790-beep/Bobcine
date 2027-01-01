@@ -348,7 +348,7 @@ fun CastWiedergabe(model: BobcineViewModel, start: Abspielen, onHier: () -> Unit
     androidx.activity.compose.BackHandler { onClose() }
 
     Column(Modifier.fillMaxSize().background(Bobcine.background)
-               .windowInsetsPadding(WindowInsets.safeDrawing).padding(28.dp),
+               .windowInsetsPadding(WindowInsets.safeDrawing.fest()).padding(28.dp),
            verticalArrangement = Arrangement.Center,
            horizontalAlignment = Alignment.CenterHorizontally) {
         Icon(Icons.Filled.Cast, null, tint = Bobcine.label2, modifier = Modifier.size(48.dp))
@@ -364,7 +364,7 @@ fun CastWiedergabe(model: BobcineViewModel, start: Abspielen, onHier: () -> Unit
                 Spacer(Modifier.height(10.dp))
                 QuietButton(tx(R.string.zurueck), onClick = onClose)
             }
-            !geladen -> CircularProgressIndicator(color = Bobcine.label2)
+            !geladen -> Laden()
             else -> {
                 Text(tx(R.string.laeuft_auf_x, geraet), color = Bobcine.label2)
                 Spacer(Modifier.height(24.dp))

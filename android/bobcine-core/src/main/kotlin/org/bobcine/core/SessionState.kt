@@ -20,7 +20,15 @@ sealed interface Stage {
         val server: List<GespeicherterServer>,
         val aktivId: String? = null,
         val message: String? = null,
-    ) : Stage
+        /** Der gewählte Server antwortet nicht: welche Wege es gab und woran
+         *  jeder scheiterte. Leer bei allem anderen, auch beim blossen Wählen. */
+        val versucht: List<Versuch> = emptyList(),
+    ) : Stage {
+        /** Der Server, der gerade nicht antwortet — dann steht dessen Seite da
+         *  („Dein Server ist nicht erreichbar") statt der Liste. */
+        val unerreichbar: GespeicherterServer?
+            get() = if (versucht.isEmpty()) null else server.firstOrNull { it.id == aktivId }
+    }
     data object NeedsSetup : Stage
     /**
      * Die Profilwahl. Mit [unterwegs] gibt es keine Auswahl: Der Server
@@ -133,10 +141,13 @@ class SessionController(
     @Volatile var ueberAussen: Boolean = false
         private set
 
-    /** Bei welchem Server es in dieser Sitzung zuletzt von aussen ging —
-     *  dort kommt beim nächsten Verbinden zuerst dieser Weg dran, bis das
-     *  Netz wechselt ([netzGewechselt]). */
-    @Volatile private var zuletztAussen: String? = null
+    /** Über welche Adresse es in dieser Sitzung zuletzt von aussen ging, je
+     *  Server — sie muss beim nächsten Verbinden nicht auf die zu Hause
+     *  warten, bis das Netz wechselt ([netzGewechselt]). */
+    @Volatile private var zuletztAussen: Pair<String, String>? = null
+
+    /** Die Wege der letzten Wegwahl, die nicht gingen. Unter [wegSperre]. */
+    private val wege = mutableListOf<Versuch>()
 
     /** Immer nur eine Wegwahl auf einmal: Netzwechsel kommen gern
      *  mehrfach kurz hintereinander, und zwei Wahlen dürfen den Client
@@ -157,7 +168,7 @@ class SessionController(
     val aktiveAdresseKurz: String?
         get() {
             val s = aktiverServer ?: return null
-            return if (ueberAussen) s.adresseAussenKurz ?: s.adresseKurz else s.adresseKurz
+            return if (ueberAussen) client.baseUrl.substringAfter("://") else s.adresseKurz
         }
 
     /** Beim Start: Server erreichbar? Eingerichtet? Token noch gültig? */
@@ -175,9 +186,13 @@ class SessionController(
         // zeigen, mit der Meldung — von dort geht es zu jedem anderen.
         val s = stage
         if (s is Stage.NeedsServer && serverliste != null) {
-            stage = Stage.ChoosingServer(server, aktiverServer?.id, s.message)
+            stage = Stage.ChoosingServer(server, aktiverServer?.id, s.message, versucht)
         }
     }
+
+    /** Was beim letzten Verbinden nicht ging — leer, wenn der Server
+     *  antwortete (auch mit einem Nein). */
+    @Volatile private var versucht: List<Versuch> = emptyList()
 
     /** Den Client auf den gewählten Server einstellen — mit dessen Token. */
     private fun anDenAktiven() = synchronized(wegSperre) {
@@ -205,7 +220,7 @@ class SessionController(
      * Server dabei über sich sagt (Adresse von aussen, Kennung), kommt in
      * die Liste.
      */
-    private fun hallo(): Hello {
+    private fun hallo(geduldig: Boolean = false): Hello {
         synchronized(wegSperre) {
             val liste = serverliste
             val eintrag = aktiverServer
@@ -215,7 +230,9 @@ class SessionController(
                 return client.hello().also { erreicht = true }
             }
             val weg = try {
-                Aussenweg.waehlen(client, eintrag, aussenZuerst = zuletztAussen == eintrag.id)
+                Aussenweg.waehlen(client, eintrag, versucht = wege,
+                                  zuletzt = zuletztAussen?.takeIf { it.first == eintrag.id }?.second,
+                                  frist = if (geduldig) Aussenweg.LANGE_FRIST else Aussenweg.GESAMTFRIST)
             } catch (e: BobcineException) {
                 ueberAussen = false
                 erreicht = false
@@ -223,7 +240,7 @@ class SessionController(
             }
             ueberAussen = weg.aussen
             erreicht = true
-            zuletztAussen = if (weg.aussen) eintrag.id else null
+            zuletztAussen = weg.adresse?.let { eintrag.id to it }
             if (!weg.aussen) {
                 if (Aussenweg.fremd(eintrag, weg.hello)) {
                     // Unter der Adresse zu Hause antwortet ein anderer
@@ -258,6 +275,7 @@ class SessionController(
     private fun vonZuHause(id: String, hello: Hello) {
         val liste = serverliste ?: return
         liste.kennungVomServer(id, hello.kennung)
+        hello.verbindung?.let { if (!hello.unterwegs || it.aussen.isNotEmpty()) liste.verbindungVomServer(id, it); return }
         if (!hello.unterwegs || hello.adresseAussen != null) liste.aussenVomServer(id, hello.adresseAussen)
     }
 
@@ -273,8 +291,23 @@ class SessionController(
         }
         // Das neue Token stammt von dem, der hier eben geantwortet hat.
         if (!ueberAussen) client.zurueckhaltenFuer = null
-        serverliste?.aussenVomServer(id, client.adresseAussenGemeldet)
+        val v = client.verbindungGemeldet
+        // Eine leere Liste zählt nur von zu Hause: Dort heisst sie „aus".
+        if (v == null) serverliste?.aussenVomServer(id, client.adresseAussenGemeldet)
+        else if (v.aussen.isNotEmpty() || !ueberAussen) serverliste?.verbindungVomServer(id, v)
         heimBeweisLernen()
+    }
+
+    /** Von unterwegs verbunden: Hat der Server inzwischen andere Adressen
+     *  von aussen, erfährt die App es so, bevor die bisherige ausfällt. */
+    private fun verbindungAuffrischen() {
+        if (!ueberAussen) return
+        val id = aktiverServer?.id ?: return
+        try {
+            client.verbindung()?.takeIf { it.aussen.isNotEmpty() }?.let { serverliste?.verbindungVomServer(id, it) }
+        } catch (e: BobcineException) {
+            // Beim nächsten Mal.
+        }
     }
 
     /**
@@ -327,7 +360,7 @@ class SessionController(
                     // Unter der Adresse zu Hause antwortet etwas, das sich
                     // nicht als dieser Server ausweist: Liste mit Meldung,
                     // das Token bleibt gespeichert und geht nicht hin.
-                    stage = if (serverliste != null) Stage.ChoosingServer(server, eintrag.id, e.message)
+                    stage = if (serverliste != null) Stage.ChoosingServer(server, eintrag.id, e.message, wege.toList())
                             else Stage.NeedsServer(e.message)
                     return false
                 } catch (e: BobcineException) {
@@ -387,8 +420,10 @@ class SessionController(
      * Mit einem gespeicherten Server verbinden. Ist das Gerät dort noch
      * angemeldet, geht es gleich in die Mediathek, sonst zur Profilwahl.
      * Antwortet er nicht, bleibt die Liste stehen — mit der Meldung.
+     * [geduldig]: im Hintergrund, während die Seite schon dasteht — dann
+     * kommt auch ein Server dran, der nur sehr langsam antwortet.
      */
-    fun verbinden(id: String) {
+    fun verbinden(id: String, geduldig: Boolean = false) {
         val liste = serverliste ?: return
         lastError = null
         // Wählen und umstellen in einem Zug unter der Sperre der Wegwahl:
@@ -398,9 +433,30 @@ class SessionController(
             if (liste.waehlen(id) == null) { serverWahl(); return }
             anDenAktiven()
         }
-        connect()
+        connect(geduldig)
         val s = stage
-        if (s is Stage.NeedsServer) stage = Stage.ChoosingServer(server, id, s.message)
+        if (s is Stage.NeedsServer) stage = Stage.ChoosingServer(server, id, s.message, versucht)
+    }
+
+    /**
+     * Der Server antwortete zuletzt nicht, und jemand ist angemeldet: noch
+     * einmal einen Weg suchen — still, die Ansicht bleibt. Wahr, sobald er
+     * wieder da ist. Blockiert; nur im Hintergrund rufen.
+     */
+    fun wiederDa(): Boolean {
+        synchronized(wegSperre) {
+            if (stage !is Stage.SignedIn) return false
+            val vorher = client.baseUrl
+            val gehalten = client.zurueckhaltenFuer != null
+            try {
+                hallo(geduldig = true)
+            } catch (e: BobcineException) {
+                return false
+            }
+            if (client.token == null) return false
+            if (client.baseUrl != vorher || gehalten) client.medienSchluesselSichern()
+            return true
+        }
     }
 
     /** Einen Server umbenennen; leer heisst: wieder der Name vom Server. */
@@ -448,17 +504,33 @@ class SessionController(
      */
     @JvmOverloads
     fun useServer(address: String, fingerabdruck: String? = null) {
-        val url = ApiClient.normalizeAddress(address)
-        if (url == null) {
+        if (ApiClient.normalizeAddress(address) == null) {
             stage = Stage.NeedsServer(Texte.t(Tx.ADRESSE_UNGUELTIG))
             return
         }
         val liste = serverliste
+        // Das Token eines anderen Servers hat bei diesem nichts verloren —
+        // auch nicht in einer Anfrage, die gerade noch losgeht.
+        synchronized(wegSperre) { client.token = null; client.wege = emptyList() }
+        val fund = try {
+            Serversuche.finden(address, fingerabdruck) { url -> (liste?.findeAdresse(url)?.fingerabdruck ?: store.fingerabdruck.takeIf { liste == null }) }
+        } catch (e: Serversuche.NurMitAnmeldung) {
+            // Steht dort ein Server, bei dem dieses Gerät schon angemeldet
+            // ist, beweist er sich wie jeder Weg von aussen.
+            val schon = server.firstOrNull { it.kennung == e.kennung && liste?.angemeldet(it.id) == true }
+            if (schon != null && liste != null) {
+                liste.verbindungVomServer(schon.id, Verbindungsangaben(e.kennung, (Aussenweg.alle(schon) + e.adresse).distinct()))
+                verbinden(schon.id)
+            } else stage = Stage.NeedsServer(e.message)
+            return
+        } catch (e: BobcineException) {
+            stage = Stage.NeedsServer(e.message)
+            return
+        }
         // Mit einer Serverliste gehört der Fingerabdruck zu *diesem* Server:
         // der des bisher gewählten darf nicht auf einen neuen übergehen.
-        val bekannt = liste?.findeAdresse(url)
-        val pin = if (liste != null) fingerabdruck ?: bekannt?.fingerabdruck
-                  else fingerabdruck ?: store.fingerabdruck
+        val url = fund.adresse
+        val pin = fund.fingerabdruck
         try {
             // Unter der Sperre der Wegwahl: ein Netzwechsel, der gerade noch
             // den Weg zum bisherigen Server wählt, stellt den Client nicht
@@ -518,6 +590,27 @@ class SessionController(
     }
 
     /**
+     * Der Link „Neues Gerät" — nachdem jemand zugestimmt hat. Kennt die App
+     * den Server schon und ist dort angemeldet, kommt nur die Adresse dazu,
+     * und der Server beweist sich wie jeder Weg von aussen. Sonst wie eine
+     * getippte Adresse mit Fingerabdruck; ein alter Eintrag ohne Anmeldung
+     * für denselben Server geht dabei weg.
+     */
+    fun linkOeffnen(l: Verbindungslink) {
+        lastError = null
+        val liste = serverliste
+        val schon = server.filter { it.kennung == l.kennung }
+        val drin = schon.firstOrNull { liste?.angemeldet(it.id) == true }
+        if (drin != null && liste != null) {
+            liste.verbindungVomServer(drin.id, Verbindungsangaben(l.kennung, (listOf(l.adresse) + Aussenweg.alle(drin)).distinct()))
+            verbinden(drin.id)
+            return
+        }
+        useServer(l.adresse, l.zertifikat)
+        if (stage !is Stage.NeedsServer) schon.filter { it.id != aktiverServer?.id }.forEach { liste?.entfernen(it.id) }
+    }
+
+    /**
      * Mit dem gespeicherten Token hinein. Wahr heisst: fertig — angemeldet
      * oder, bei einem Fehler, der nichts über die Anmeldung sagt, zurück
      * zur Adresse mit der Meldung. Falsch heisst: weiter zur Profilwahl.
@@ -543,13 +636,28 @@ class SessionController(
             client.signOut()
             false
         } catch (e: BobcineException) {
+            if (e is BobcineException.Unreachable) versucht = listOf(Versuch.aus(ueberAussen, client.baseUrl, e))
             stage = Stage.NeedsServer(e.message)
             true
         }
 
-    private fun connect() {
+    private fun connect(geduldig: Boolean = false) {
+        versucht = emptyList()
         try {
-            val hello = hallo()
+            val hello = try {
+                hallo(geduldig)
+            } catch (e: BobcineException) {
+                // Keine Antwort, oder in einem fremden Netz die eines
+                // anderen Geräts: Beides löst sich von selbst, sobald das
+                // richtige Netz wieder da ist. Ein falsches Zertifikat nicht.
+                // Ebenso ein Nein von aussen (Fernzugriff aus, Server zu alt):
+                // Zu Hause geht es wieder.
+                if (e is BobcineException.Unreachable || e is BobcineException.HeimNichtBewiesen ||
+                    e is BobcineException.AussenAbgelehnt || e is BobcineException.Mismatch || e is JsonException ||
+                    (e as? BobcineException.Server)?.code in setOf("fernzugriff_aus", "nur_verschluesselt"))
+                    versucht = wege.toList().ifEmpty { listOf(Versuch.aus(false, client.baseUrl, e)) }
+                throw e
+            }
             serverVersion = hello.version
             hasFfmpeg = hello.ffmpeg
             noteLicense(hello)
@@ -571,6 +679,7 @@ class SessionController(
      */
     private fun angemeldet(me: Me) {
         client.medienSchluesselSichern()
+        verbindungAuffrischen()
         aktiverServer?.let { s ->
             val anderes = serverliste?.offlineKonto(s.id) != me.account.id
             serverliste?.offlineKontoMerken(s.id, me.account.id)

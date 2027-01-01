@@ -590,17 +590,22 @@ func TestAmpelRot(t *testing.T) {
 			t.Errorf("%+v", st)
 		}
 	})
-	t.Run("Docker-Brücke fragt den Router nicht", func(t *testing.T) {
-		h := fernHarness(t, "kino.example")
-		mitSicht(t, netzSicht{bruecke: true})
-		routerOeffnen = func(context.Context, portfreigabe.Router, uint16, uint16, *portfreigabe.Freigabe) (*portfreigabe.Freigabe, error) {
-			t.Error("Router gefragt")
-			return nil, errors.New("x")
-		}
-		if st := einschalten(t, h, `{"an":true}`); st.Ampel != "gelb" {
-			t.Errorf("%+v", st)
-		}
-	})
+	for name, vorbereiten := range map[string]func(*testing.T, *harness){
+		"Docker-Brücke":     func(t *testing.T, _ *harness) { mitSicht(t, netzSicht{bruecke: true}) },
+		"nur auf 127.0.0.1": func(_ *testing.T, h *harness) { h.api.SetzeEingang("127.0.0.1:8097", h.api.fern.zertifikat) },
+	} {
+		t.Run(name+" fragt den Router nicht", func(t *testing.T) {
+			h := fernHarness(t, "kino.example")
+			vorbereiten(t, h)
+			routerOeffnen = func(context.Context, portfreigabe.Router, uint16, uint16, *portfreigabe.Freigabe) (*portfreigabe.Freigabe, error) {
+				t.Error("Router gefragt")
+				return nil, errors.New("x")
+			}
+			if st := einschalten(t, h, `{"an":true}`); st.Ampel != "gelb" {
+				t.Errorf("%+v", st)
+			}
+		})
+	}
 }
 
 // Ein Gast erfindet einen Port im Host-Kopf: Die Liste bleibt, wie sie ist.

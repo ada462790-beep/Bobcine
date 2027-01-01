@@ -44,6 +44,8 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="bobcine" android:host="einladung" />
+                <!-- „Neues Gerät" aus der Verwaltung: Adresse und Zertifikat. -->
+                <data android:scheme="bobcine" android:host="verbinden" />
                 <!-- Alte Schemata aus der Zeit vor den Umbenennungen (Bobine, Lumen). -->
                 <data android:scheme="bobine" android:host="einladung" />
                 <data android:scheme="lumen" android:host="einladung" />

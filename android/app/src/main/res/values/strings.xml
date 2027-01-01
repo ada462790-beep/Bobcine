@@ -471,4 +471,13 @@
     <string name="darstellung">Darstellung</string>
     <string name="profil">Profil</string>
     <string name="sortieren">Sortieren</string>
+    <string name="server_unerreichbar">Dein Server ist nicht erreichbar</string>
+    <string name="server_unerreichbar_text">Läuft er, und hat dieses Gerät Netz? Bobcine versucht es von selbst weiter.</string>
+    <string name="erneut_versuchen">Erneut versuchen</string>
+    <string name="zu_den_downloads">Zu den Downloads</string>
+    <string name="dauert_laenger">Dein Server antwortet gerade sehr langsam.</string>
+    <string name="server_wird_gesucht">Die Verbindung wird gesucht …</string>
+    <string name="mit_server_verbinden">Mit diesem Server verbinden?</string>
+    <string name="link_nur_von_besitzer">%1$s\n\nVerbinde dich nur, wenn du den Link von der Person hast, der dieser Server gehört.</string>
+    <string name="server_schon_bekannt">%1$s\n\nDieses Gerät kennt den Server schon. Bobcine merkt sich die neue Adresse.</string>
 </resources>

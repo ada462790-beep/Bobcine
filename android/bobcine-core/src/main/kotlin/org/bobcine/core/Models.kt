@@ -165,6 +165,8 @@ data class Hello(
     val kennung: String? = null,
     // Der Server hält die Anfrage für eine von unterwegs.
     val unterwegs: Boolean = false,
+    // Ab 0.1.72, nur zu Hause: alle Adressen von aussen, die beste zuerst.
+    val verbindung: Verbindungsangaben? = null,
 ) {
     /**
      * Meldet sich hier einer unserer Server? Akzeptiert die alten Kennungen
@@ -194,7 +196,30 @@ data class Hello(
             adresseAussen = j["adresseAussen"].text?.trim()?.takeIf { it.isNotEmpty() },
             kennung = j["kennung"].text?.trim()?.takeIf { it.isNotEmpty() },
             unterwegs = j["unterwegs"].bool ?: false,
+            verbindung = Verbindungsangaben.aus(j),
         )
+    }
+}
+
+/**
+ * Was der Server über seine Wege von aussen sagt (ab 0.1.72): die Adressen,
+ * die beste zuerst. Leer heisst: Der Besitzer hat den Fernzugriff aus.
+ */
+data class Verbindungsangaben(val kennung: String?, val aussen: List<String>) {
+    companion object {
+        private const val HOECHSTENS = 6
+
+        /** Null, wenn die Antwort die Liste gar nicht kennt (älterer Server, oder von unterwegs gefragt). */
+        fun aus(j: JsonValue?): Verbindungsangaben? {
+            val liste = j["adressenAussen"] as? JsonValue.Arr ?: return null
+            return Verbindungsangaben(
+                kennung = j["kennung"].text?.trim()?.takeIf { it.isNotEmpty() },
+                // http nur ins eigene Netz oder VPN: Über das Internet ginge
+                // das Token sonst offen.
+                aussen = liste.list.mapNotNull { Aussenweg.saubern(it.text) }
+                    .filter { it.startsWith("https://") || Adresse.privat(Adresse.host(it)) }
+                    .distinct().take(HOECHSTENS))
+        }
     }
 }
 

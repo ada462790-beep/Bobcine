@@ -104,6 +104,10 @@ class BobcineTvApplication : Application(), coil.ImageLoaderFactory {
 
     override fun onCreate() {
         super.onCreate()
+        // „Kein Netz" statt eines Rätsels über die Adresse (Seite ohne Server).
+        org.bobcine.core.Versuch.netzDa = {
+            try { getSystemService(android.net.ConnectivityManager::class.java)?.activeNetwork != null } catch (e: RuntimeException) { true }
+        }
         org.bobcine.texte.Strenge.einschalten(this)
         // Zuerst die Sprache: alles danach, das Text braucht, soll ihn
         // schon in der richtigen bekommen.
@@ -417,6 +421,43 @@ private fun TvRoot(store: Serverliste) {
         stage = controller.stage
     }
 
+    // Ohne Server: nach ein paar Sekunden steht da, was los ist, und die App
+    // versucht es von selbst weiter — angemeldet wie beim Start.
+    var serverWeg by remember { mutableStateOf(false) }
+    var wiederDa by remember { mutableStateOf(0) }
+    val suche = remember { kotlinx.coroutines.sync.Mutex() }
+    fun antwortete(ja: Boolean) {
+        controller.client.verbindungsfrist = if (ja) ApiClient.VERBINDUNGSFRIST else 2_500
+        if (ja && serverWeg) wiederDa++
+        serverWeg = !ja
+    }
+    DisposableEffect(controller) {
+        controller.client.beiVerbindung = { ja -> if (ja == serverWeg) scope.launch { if (stage is Stage.SignedIn) antwortete(ja) } }
+        onDispose { controller.client.beiVerbindung = null }
+    }
+    suspend fun wiederVerbinden(warten: Boolean = false) {
+        if (warten) suche.lock() else if (!suche.tryLock()) return
+        try { if (hintergrund { controller.wiederDa() }) antwortete(true) } finally { suche.unlock() }
+    }
+    suspend fun stillVerbinden(warten: Boolean = false) {
+        if (warten) suche.lock() else if (!suche.tryLock()) return
+        try {
+            val vorher = stage as? Stage.ChoosingServer ?: return
+            val id = vorher.unerreichbar?.id ?: return
+            hintergrund { controller.verbinden(id, geduldig = true) }
+            if (stage === vorher) { stage = controller.stage; serverWeg = false }
+        } finally { suche.unlock() }
+    }
+    if (serverWeg && stage is Stage.SignedIn) TvVonSelbstVersuchen { wiederVerbinden() }
+    var lange by remember { mutableStateOf(false) }
+    LaunchedEffect(stage is Stage.StartingUp) {
+        lange = false
+        if (stage is Stage.StartingUp) { kotlinx.coroutines.delay(GEDULD_MS); lange = true }
+    }
+    // „Anderer Server": die Liste statt der Seite des einen, der fehlt.
+    var liste by remember { mutableStateOf(false) }
+    LaunchedEffect(stage is Stage.ChoosingServer) { if (stage !is Stage.ChoosingServer) liste = false }
+
     // Wechselt das Netz (ein Fernseher selten: WLAN ↔ Kabel), zuerst wieder
     // das Heimnetz, sonst die Adresse von aussen — wie in der Handy-App.
     DisposableEffect(controller) {
@@ -427,7 +468,11 @@ private fun TvRoot(store: Serverliste) {
             override fun onAvailable(network: android.net.Network) {
                 val vorher = letztes
                 letztes = network
-                if (vorher == null || vorher == network) return
+                if (vorher == null || vorher == network) {
+                    // Wieder ein Netz, ohne dass es gewechselt hätte.
+                    scope.launch { kotlinx.coroutines.delay(1_000); if (serverWeg) wiederVerbinden(warten = true) else stillVerbinden(warten = true) }
+                    return
+                }
                 // Sofort: bis zum Beweis kein Token an die Adresse zu Hause
                 // (SessionController.netzWechselBeginnt).
                 controller.netzWechselBeginnt()
@@ -437,6 +482,8 @@ private fun TvRoot(store: Serverliste) {
                     hintergrund { controller.netzGewechselt() }
                     val s = controller.stage
                     if (s !is Stage.SignedIn && stage is Stage.SignedIn) stage = s
+                    else if (serverWeg && controller.weg != null) antwortete(true)
+                    else stillVerbinden(warten = true)
                 }
             }
         }
@@ -482,7 +529,8 @@ private fun TvRoot(store: Serverliste) {
     }
 
     when (val s = stage) {
-        is Stage.StartingUp -> Mitte { CircularProgressIndicator(color = Tv.label2) }
+        is Stage.StartingUp -> if (lange && controller.aktiverServer != null) TvUnerreichbar(emptyList(), onErneut = {})
+                               else Mitte { CircularProgressIndicator(color = Tv.label2) }
 
         is Stage.NeedsServer -> TvServerScreen(s.message,
             onZurueck = if (controller.server.isNotEmpty()) ({ schritt { controller.serverWahl() } }) else null,
@@ -499,7 +547,11 @@ private fun TvRoot(store: Serverliste) {
             }
         }
 
-        is Stage.ChoosingServer -> TvServerListe(
+        is Stage.ChoosingServer -> if (s.unerreichbar != null && !liste) {
+            TvVonSelbstVersuchen { stillVerbinden() }
+            TvUnerreichbar(s.versucht, s.message?.takeIf { it != Texte.t(Tx.SERVER_NICHT_ERREICHBAR) },
+                           onErneut = { scope.launch { stillVerbinden() } }, onServer = { liste = true })
+        } else TvServerListe(
             s, angemeldet = { store.angemeldet(it) }, ueberAussen = controller.weg,
             onVerbinden = { id -> schritt { controller.verbinden(id) } },
             onHinzufuegen = { schritt { controller.serverHinzufuegen() } },
@@ -564,7 +616,10 @@ private fun TvRoot(store: Serverliste) {
         // und Untertitel. Was der Player davon ändert, kommt hierher zurück.
         // Dazu Name und Profilbild für die Navigation und der Zähler der
         // eigenen Neuigkeiten.
-        is Stage.SignedIn -> key(s.me.account.id) {
+        is Stage.SignedIn -> key(s.me.account.id) { androidx.compose.runtime.CompositionLocalProvider(
+            LocalTvVerbindung provides TvVerbindung(serverWeg, wiederDa, erneut = { scope.launch { wiederVerbinden() } }, nachsehen = {
+                if (!serverWeg && !hintergrund { controller.client.nimmtAb() } && stage is Stage.SignedIn) antwortete(false)
+            })) {
             TvHome(
                 controller.client, s.me,
                 TvServerInfo(controller.serverVersion, controller.license,
@@ -583,7 +638,7 @@ private fun TvRoot(store: Serverliste) {
                     }
                 },
                 onServerWechseln = { schritt { controller.serverWahl() } })
-        }
+        } }
     }
 }
 
@@ -1556,19 +1611,11 @@ private fun TvStartseite(
         }
 
         fehler?.let {
-            Mitte {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(tx(R.string.das_hat_nicht_geklappt), fontSize = 28.sp, fontWeight = FontWeight.Bold)
-                    Spacer(Modifier.height(10.dp))
-                    Text(it, color = Tv.label2, fontSize = 20.sp, textAlign = TextAlign.Center,
-                         modifier = Modifier.widthIn(max = 760.dp))
-                    Spacer(Modifier.height(24.dp))
-                    TvButton(tx(R.string.nochmal_versuchen)) { fehler = null; geladen = false; versuch++ }
-                }
-            }
+            Mitte { TvFehler(it) { fehler = null; geladen = false; versuch++ } }
         }
         if (!geladen && fehler == null && gefuellt.isEmpty()) {
-            Mitte { CircularProgressIndicator(color = Tv.label2) }
+            TvNeuWennWiederDa(true) { versuch++ }
+            Mitte { TvKreis() }
         }
         if (geladen && fehler == null && gefuellt.isEmpty()) {
             Mitte {
@@ -2026,15 +2073,11 @@ private fun TvListe(
 internal fun TvLaden(fehler: String?, onNochmal: (() -> Unit)? = null) {
     Mitte {
         if (fehler != null) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(fehler, color = Tv.bad, fontSize = 20.sp)
-                if (onNochmal != null) {
-                    Spacer(Modifier.height(20.dp))
-                    TvButton(tx(R.string.nochmal_versuchen)) { onNochmal() }
-                }
-            }
+            TvFehler(fehler, onNochmal)
         } else {
-            CircularProgressIndicator(color = Tv.label2)
+            // Kommt der Server wieder, während noch etwas lädt: neu laden.
+            TvNeuWennWiederDa(true, onNochmal)
+            TvKreis()
         }
     }
 }

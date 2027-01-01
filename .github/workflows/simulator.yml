@@ -65,9 +65,9 @@ on:
         type: string
         default: '34'
       rundgang:
-        description: 'Android: der ganze Rundgang oder die Sonderfälle (Netz weg, Drehen, Kinderprofil …)'
+        description: 'Android: der ganze Rundgang, die Sonderfälle (Drehen, Kinderprofil …) oder alles ohne erreichbaren Server'
         type: choice
-        options: [voll, faelle]
+        options: [voll, faelle, ohneserver]
         default: voll
   # Beim Hochschieben auf den Arbeitszweig; „[nur android]" oder
   # „[nur apple]" in der Commit-Nachricht lässt den anderen Teil aus.

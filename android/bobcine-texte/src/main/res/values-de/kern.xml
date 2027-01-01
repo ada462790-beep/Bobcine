@@ -28,6 +28,16 @@
     <string name="kern_tausenderzeichen">.</string>
     <string name="kern_zitat">„%1$s“</string>
     <string name="kern_fehler_allgemein">Das hat nicht geklappt.</string>
+    <string name="kern_versuch_keine_antwort">keine Antwort</string>
+    <string name="kern_versuch_abgelehnt">dort ist kein Server zu erreichen</string>
+    <string name="kern_versuch_name_unbekannt">dieser Name ist nicht zu finden</string>
+    <string name="kern_versuch_kein_netz">kein Netz</string>
+    <string name="kern_versuch_anderes_geraet">dort antwortet etwas anderes als dein Server</string>
+    <string name="kern_versuch_zertifikat">das Zertifikat passt nicht</string>
+    <string name="kern_versuch_aus">der Fernzugriff ist ausgeschaltet</string>
+    <string name="kern_versuch_fehler">eine unerwartete Antwort</string>
+    <string name="kern_server_noch_unbekannt">Dieses Gerät kennt deinen Server noch nicht. Melde dich einmal zu Hause im WLAN an – danach geht es auch unterwegs. Oder öffne den Link „Neues Gerät“ aus der Verwaltung.</string>
+    <string name="kern_nur_verschluesselt">Von unterwegs geht es nur verschlüsselt, und dieser Server bietet das hier nicht an.</string>
     <string name="kern_server_nicht_erreichbar">Der Server ist nicht erreichbar. Läuft er, und ist dieses Gerät im gleichen Netz?</string>
     <string name="kern_anmeldung_ungueltig">Die Anmeldung gilt nicht mehr.</string>
     <string name="kern_antwort_unlesbar">Die Antwort von %1$s war nicht lesbar. Vermutlich passen App und Server nicht zusammen.</string>

@@ -191,6 +191,7 @@ internal fun TvPlayer(
                 naechstes = naechstes,
                 onPref = onPref,
                 onAbspann = { suchen(it) },
+                onWiederImFilm = { naechstes = null; gesuchtFuer = null },
                 onEnded = { beendet -> if (naechstes == null) suchen(beendet) },
                 // Noch ein Teil übrig: gleich weiter, ohne Countdown.
                 onNaechsterTeil = { ab -> teilAb = ab; uebernahme = null; startHinweis = null; teilLauf++ },
@@ -361,6 +362,7 @@ private fun TvWiedergabe(
     naechstes: AmStueck.Naechstes?,
     onPref: (String, String) -> Unit,
     onAbspann: (Item) -> Unit,
+    onWiederImFilm: () -> Unit,
     onEnded: (Item) -> Unit,
     onNaechsterTeil: (Double) -> Unit,
     onFassung: (String, Double, List<Track>, Spuren.Wahl, String) -> Unit,
@@ -391,6 +393,8 @@ private fun TvWiedergabe(
     var fassungen by remember { mutableStateOf<List<MediaFile>>(emptyList()) }
     var fassungId by remember { mutableStateOf<String?>(null) }
     var fehler by remember { mutableStateOf<String?>(null) }
+    // Der Strom ist abgerissen, die App sucht gerade einen anderen Weg.
+    var suchtServer by remember { mutableStateOf(false) }
     var detail by remember { mutableStateOf<ItemDetail?>(null) }
     var datei by remember { mutableStateOf<MediaFile?>(null) }
     var plan by remember { mutableStateOf<PlaybackPlan?>(null) }
@@ -445,6 +449,7 @@ private fun TvWiedergabe(
     var fertigGemeldet by remember { mutableStateOf(false) }
     val amEnde by rememberUpdatedState(onEnded)
     val imAbspann by rememberUpdatedState(onAbspann)
+    val wiederImFilm by rememberUpdatedState(onWiederImFilm)
     val teilZuEnde by rememberUpdatedState(onNaechsterTeil)
 
     /** Die Gesamtstelle über alle Teile — bei einer Datei einfach die Stelle. */
@@ -815,6 +820,7 @@ private fun TvWiedergabe(
                                 // Oder derselbe Server ist wieder da, etwa
                                 // nach einem Update.
                                 var neu = false
+                                suchtServer = true
                                 for (i in 0 until 30) {
                                     if (!quelle.startsWith(client.baseUrl + "/")) { neu = true; break }
                                     delay(500)
@@ -822,6 +828,7 @@ private fun TvWiedergabe(
                                             try { client.hello(2000); true } catch (e: BobcineException) { false }
                                         }) { neu = true; break }
                                 }
+                                suchtServer = false
                                 if (neu) laden(p, stelle)
                                 else fehler = Texte.t(Tx.SERVER_NICHT_ERREICHBAR)
                             }
@@ -890,6 +897,9 @@ private fun TvWiedergabe(
             if (!abspannGemeldet && letzterTeil() && Marken.imAbspann(abspannMs, dauerMs, pos)) {
                 abspannGemeldet = true
                 imAbspann(item)
+            } else if (abspannGemeldet && !beendet && Marken.vorAbspann(abspannMs, dauerMs, pos)) {
+                abspannGemeldet = false
+                wiederImFilm()
             }
             if (tick % 10 == 0 && pos > 0 && laenge > 0) {
                 val position = gesamtStelle(pos / 1000.0)
@@ -1199,6 +1209,16 @@ private fun TvWiedergabe(
                 modifier = Modifier.fillMaxSize())
         } else if (fehler == null) {
             Mitte { CircularProgressIndicator(color = Tv.label2) }
+        }
+
+        if (suchtServer && fehler == null) {
+            Column(Modifier.align(Alignment.Center).clip(RoundedCornerShape(16.dp)).background(Color(0xE612121A)).padding(horizontal = 24.dp, vertical = 18.dp),
+                   horizontalAlignment = Alignment.CenterHorizontally) {
+                CircularProgressIndicator(color = Tv.label2)
+                Spacer(Modifier.height(12.dp))
+                Text(tx(R.string.server_unerreichbar), fontSize = 22.sp)
+                Text(tx(R.string.server_wird_gesucht), color = Tv.label2, fontSize = 18.sp)
+            }
         }
 
         fehler?.let {

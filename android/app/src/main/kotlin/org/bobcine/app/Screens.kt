@@ -151,7 +151,7 @@ fun DetailScreen(
 
     val d = detail
     if (d == null) {
-        Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)
+        Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.fest())
                    .padding(horizontal = 2.dp, vertical = SEITE_OBEN)) {
             IconButton(onClick = onBack) { Icon(Icons.Filled.ArrowBack, tx(R.string.zurueck), tint = Color.White) }
             StateOverlay(loading, error, onRetry = { reload++ })
@@ -280,7 +280,7 @@ fun DetailScreen(
     // Das Kopfbild reicht bis unter die Statusleiste; seitlich (quer: Navigation
     // und Kamera-Aussparung) und unten hält die Liste Abstand, damit die
     // letzte Folge nicht hinter der Gestenleiste liegt.
-    val seitlich = WindowInsets.systemBars.union(WindowInsets.displayCutout).let {
+    val seitlich = WindowInsets.systemBars.union(WindowInsets.displayCutout).fest().let {
         if (LocalNebenLeiste.current) it.only(WindowInsetsSides.Vertical + WindowInsetsSides.End) else it
     }
     val raender = seitlich.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom).asPaddingValues()

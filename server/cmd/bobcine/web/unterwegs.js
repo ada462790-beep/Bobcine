@@ -96,10 +96,12 @@ export function unterwegsGruppe(f, besitzer, andere) {
 let bauen = null; // aus app.js: zeichnet nur diesen Abschnitt neu
 export function unterwegsEinrichten(f) { bauen = f; }
 
+// Wer gerade tippt, soll sein Feld behalten.
+const tippt = () => !!document.activeElement?.closest?.('#uw-gruppe') && document.activeElement.tagName === 'INPUT';
+
 function neuZeichnen() {
   const alt = document.getElementById('uw-gruppe');
-  // Wer gerade tippt, soll sein Feld behalten.
-  if (!alt || alt.contains(document.activeElement) && /^(INPUT|SELECT)$/.test(document.activeElement.tagName)) return;
+  if (!alt || tippt()) return;
   const fokus = alt.contains(document.activeElement) ? [...document.activeElement.attributes].find(a => a.name.startsWith('data-uw-'))?.name : '';
   alt.outerHTML = bauen();
   if (fokus) document.querySelector(`#uw-gruppe [${fokus}]`)?.focus();
@@ -110,9 +112,11 @@ function wachen() {
   wecker = setInterval(async () => {
     const S = U.S;
     if (S?.view !== 'admin') { clearInterval(wecker); wecker = 0; return; }
-    if (document.hidden || laeuft || S.data?.fern?.direkt?.ampel !== 'gelb') return;
+    if (document.hidden || laeuft || tippt() || S.data?.fern?.direkt?.ampel !== 'gelb') return;
     const neu = await api.adminRemote().catch(() => null);
-    if (!neu || laeuft || U.S.view !== 'admin' || !U.S.data) return;
+    // Erst merken, wenn es auch zu sehen ist: Sonst gälte der neue Stand als
+    // schon gezeichnet, und die Ampel bliebe stehen.
+    if (!neu || laeuft || tippt() || U.S.view !== 'admin' || !U.S.data) return;
     if (JSON.stringify(neu) === JSON.stringify(U.S.data.fern)) return;
     U.S.data.fern = neu;
     neuZeichnen();
