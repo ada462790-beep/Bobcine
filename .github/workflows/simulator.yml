@@ -361,7 +361,6 @@ jobs:
         id: kit
         if: false
         continue-on-error: true
-        if: ${{ inputs.geraete != 'tv' }}
         working-directory: apple/BobcineKit
         timeout-minutes: 20
         run: |
@@ -374,7 +373,6 @@ jobs:
         id: unterwegs
         if: false
         continue-on-error: true
-        if: ${{ !cancelled() && inputs.geraete != 'tv' }}
         working-directory: apple/BobcineKit
         timeout-minutes: 10
         run: |
