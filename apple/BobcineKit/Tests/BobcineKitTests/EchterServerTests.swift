@@ -172,9 +172,23 @@ final class EchterServerTests: XCTestCase {
         let sitzung = ZusammenSitzung(client: s.client, antwort: antwort, gastgeber: true)
         for _ in 0..<80 where sitzung.teilnehmer.isEmpty { try await Task.sleep(for: .milliseconds(100)) }
         XCTAssertEqual(sitzung.teilnehmer.count, 1, "die Liste kommt nur über den WebSocket")
-        sitzung.lokalGespielt(true, positionMs: 1000)
-        for _ in 0..<80 where sitzung.stand?.pausiert != false { try await Task.sleep(for: .milliseconds(100)) }
-        XCTAssertEqual(sitzung.stand?.pausiert, false, "was hier gedrückt wird, kommt an und zurück")
+
+        // Jemand zu Hause kommt dazu; der nächste Film geht von hier dorthin.
+        let daheim = Session(store: speicher())
+        await daheim.useServer(address: heim)
+        guard case .choosingProfile(let karten) = daheim.stage, let chef = karten.first(where: { $0.name == "Admin" }) else {
+            return XCTFail("\(daheim.stage)")
+        }
+        await daheim.unlock(chef, secret: "lumen-sim-2026")
+        let dort = try await daheim.client.zusammenBeitreten(code: try XCTUnwrap(antwort.code))
+        let zweite = ZusammenSitzung(client: daheim.client, antwort: dort, gastgeber: false)
+        for _ in 0..<80 where sitzung.teilnehmer.count < 2 { try await Task.sleep(for: .milliseconds(100)) }
+        XCTAssertEqual(sitzung.teilnehmer.count, 2)
+        let naechster = try XCTUnwrap(alle.last)
+        sitzung.titelWechseln(itemId: naechster.id, positionMs: 0, pausiert: true)
+        for _ in 0..<80 where zweite.itemId != naechster.id { try await Task.sleep(for: .milliseconds(100)) }
+        XCTAssertEqual(zweite.itemId, naechster.id)
+        zweite.verlassen()
         sitzung.verlassen()
     }
 
