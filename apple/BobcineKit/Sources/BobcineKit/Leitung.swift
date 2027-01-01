@@ -163,14 +163,12 @@ public enum Leitung {
         }
     }
 
-    #if canImport(Darwin)
-    /// Siehe `APIClient.neueVerbindungen`. Laufendes bleibt, wie es ist.
-    static func neueVerbindungen() async {
-        for s in sitzungen.schloss.withLock({ sitzungen.alle.values.map(\.sitzung) }) {
-            await withCheckedContinuation { fertig in s.flush { fertig.resume() } }
+    /// Siehe `APIClient.neueVerbindungen`. Laufendes geht noch zu Ende.
+    static func neueVerbindungen() {
+        sitzungen.schloss.withLock {
+            for art in [Art.anfragen, .probe] { sitzungen.alle.removeValue(forKey: art)?.sitzung.finishTasksAndInvalidate() }
         }
     }
-    #endif
 
     /// Bilder und Ähnliches: mit dem Zertifikat, das für diese Gegenstelle gilt.
     public static func daten(von url: URL) async throws -> (Data, URLResponse) {
