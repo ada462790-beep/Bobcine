@@ -192,6 +192,45 @@ extension BobcineRundgang {
         berichtAnhaengen()
     }
 
+    /// Im Zug: Ohne Server einen Download schauen, und mitten im Film kommt
+    /// das Netz zurück. Die App verbindet sich — der Film läuft weiter.
+    func testRegieOfflineFilm() throws {
+        try regieNoetig()
+        geraet = geraetName + "-offline-film"
+        ueberLeitung()
+        starten()
+        guard start() else { return }
+        guard zuFilm("Matrix") else { berichtAnhaengen(); return }
+        if element(geladenMuster) == nil { _ = herunterladen("laden") }
+        pruefe("geladen", warte(geladenMuster, 60) != nil, "der Film liegt auf dem Gerät")
+        app.terminate()
+        regie("/leitung?art=weg")
+        app.launchEnvironment = ["BOBCINE_TEST_STEUERUNG": "1"]
+        app.launch()
+        guard let downloads = warte("^(Zu den Downloads|Go to Downloads)$", 20) else {
+            XCTFail("keine Seite ohne Server")
+            berichtAnhaengen()
+            return
+        }
+        druecken(downloads)
+        foto("downloads")
+        guard let film = warte("^Matrix.*", 8) else { XCTFail("kein Download in der Liste"); berichtAnhaengen(); return }
+        druecken(film)
+        Thread.sleep(forTimeInterval: 5)
+        let erst = stelle()
+        foto("spielt-ohne-server", ok: erst != nil)
+        regie("/leitung?art=normal")
+        // Spätestens nach ein paar Sekunden ist die App wieder verbunden.
+        Thread.sleep(forTimeInterval: 20)
+        let dann = stelle()
+        pruefe("spielt-nach-der-rueckkehr", erst != nil && dann != nil && erst != dann, "\(erst ?? "–") → \(dann ?? "–")")
+        playerSchliessen()
+        foto("danach")
+        if let zu = warte("^(Schliessen|Close)$", 4) { druecken(zu) }
+        pruefe("drin", warte("^(Startseite|Home|Weiterschauen|Continue Watching)$", 10) != nil, "dahinter steht die Startseite")
+        berichtAnhaengen()
+    }
+
     private func loeschenAufTitelseite() {
         guard let e = warte(geladenMuster, 3) else { return }
         druecken(e)
@@ -289,12 +328,28 @@ extension BobcineRundgang {
         druecken(ansehen)
         Thread.sleep(forTimeInterval: 8)
         foto("laeuft", ok: steuerungAbwarten())
+        // Kurz weg (ein Neustart): Der Film sagt es und läuft danach von
+        // selbst weiter. Weit nach vorn: Dort ist nichts gepuffert.
         regie("/leitung?art=weg")
-        // Weit nach vorn: Dort ist nichts gepuffert.
+        springeAuf(0.5)
+        let zeile = bis(20, alle: 1) { kennung("ohne-server").exists }
+        foto("kurz-weg", "Hinweis im Player", ok: zeile)
+        regie("/leitung?art=normal")
+        Thread.sleep(forTimeInterval: 8)
+        let vor = stelle()
+        Thread.sleep(forTimeInterval: 4)
+        let nach = stelle()
+        pruefe("kurz-weg-spielt-weiter", zeile && vor != nil && nach != nil && vor != nach && !kennung("ohne-server").exists,
+               "\(vor ?? "–") → \(nach ?? "–"), ohne einen Tipp")
+        foto("kurz-weg-weiter")
+        regie("/leitung?art=weg")
         springeAuf(0.9)
         let meldung = "(?s).*(Wiedergabe ist abgebrochen|nicht erreichbar|Playback stopped|isn.t reachable|can.t be reached|not reachable|unterbrochen|interrupted).*"
         let gesagt = bis(90, alle: 2) { element(meldung) != nil }
         pruefe("server-weg", gesagt, gesagt ? (element(meldung)?.label ?? "") : "kein Wort dazu, dass der Server weg ist")
+        // Erst sucht der Player eine Viertelminute, dann gibt er auf.
+        let aufgegeben = bis(40, alle: 2) { element("^(Zurück|Back)$") != nil }
+        foto("server-weg-aufgegeben", ok: aufgegeben)
         playerZu()
         foto("server-weg-titelseite")
         _ = bereich("server-weg-serien", "^(Serien|Shows|TV Shows)$")
