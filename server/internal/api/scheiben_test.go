@@ -276,7 +276,7 @@ func TestScheibeIsoFehler(t *testing.T) {
 		t.Fatalf("Start: %d %s", resp.StatusCode, raw)
 	}
 	st := scheibenAuftragWarten(t, h)
-	if st.Ergebnis != "fehler" || !strings.HasPrefix(st.Fehler, "Die iso-datei lässt sich nicht lesen") {
+	if st.Ergebnis != "fehler" || !strings.HasPrefix(st.Fehler, "Die ISO-Datei lässt sich nicht lesen") {
 		t.Fatalf("Stand %+v", st)
 	}
 	log, _ := h.st.RecentLog(t.Context(), "", 50)
