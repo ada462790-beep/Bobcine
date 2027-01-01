@@ -33,6 +33,7 @@ import struct
 import sys
 import zlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from socketserver import TCPServer
 from urllib.parse import parse_qs, urlparse
 
 PORT = int(sys.argv[1]) if len(sys.argv) > 1 else 8099
@@ -105,4 +106,10 @@ class Antwort(BaseHTTPRequestHandler):
 
 
 if __name__ == "__main__":
-    ThreadingHTTPServer(("127.0.0.1", PORT), Antwort).serve_forever()
+    class Ohr(ThreadingHTTPServer):
+        def server_bind(self):
+            # Ohne den Namen des Rechners nachzuschlagen (siehe regie.py).
+            TCPServer.server_bind(self)
+            self.server_name, self.server_port = "127.0.0.1", self.server_address[1]
+
+    Ohr(("127.0.0.1", PORT), Antwort).serve_forever()

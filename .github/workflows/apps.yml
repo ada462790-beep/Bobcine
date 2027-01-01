@@ -59,9 +59,9 @@ on:
         required: false
         default: ''
       mac:
-        description: 'Mac-Rechner (macos-latest oder macos-15-intel, wenn die arm64-Macs bei GitHub ausgelastet sind)'
+        description: 'Mac-Rechner (macos-latest oder macos-26-intel, wenn die arm64-Macs bei GitHub ausgelastet sind)'
         type: choice
-        options: [macos-latest, macos-15-intel, macos-26, macos-15]
+        options: [macos-latest, macos-26-intel, macos-15-intel, macos-26, macos-15]
         default: macos-latest
 
 jobs:
@@ -390,7 +390,7 @@ jobs:
     name: Apple — iPhone, iPad, Mac und Apple TV
     # Bei GitHub sind die arm64-Macs manchmal so ausgelastet, dass der Job
     # nach einer Viertelstunde ohne Rechner abbricht. Dann von Hand mit
-    # mac=macos-15-intel starten.
+    # mac=macos-26-intel starten.
     runs-on: ${{ inputs.mac || 'macos-latest' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -446,6 +446,24 @@ jobs:
             -destination 'generic/platform=tvOS Simulator' \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO -quiet \
             2>&1 | tee -a "$GITHUB_WORKSPACE/bau.log"
+
+      # Ausgeliefert wird Release, übersetzt wurde oben Debug: So fällt hier
+      # auf, was nur dort nicht baut — und ob ein Testschalter mitkäme.
+      - name: Release-Bauten ohne Testschalter
+        working-directory: apple
+        run: |
+          set -o pipefail
+          bauen() { # <Ordner> <Schema> <Ziel>
+            xcodebuild build -project Bobcine.xcodeproj -scheme "$2" -configuration Release \
+              -destination "$3" -derivedDataPath "$RUNNER_TEMP/release/$1" \
+              CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO -quiet \
+              2>&1 | tee -a "$GITHUB_WORKSPACE/bau.log"
+          }
+          bauen iphone Bobcine 'generic/platform=iOS'
+          bauen tv BobcineTV 'generic/platform=tvOS'
+          bauen mac Bobcine 'platform=macOS'
+          debug=$(find ~/Library/Developer/Xcode/DerivedData -type d -path '*Debug-iphonesimulator/Bobcine.app' | head -1)
+          ../tools/apple_release_pruefen.sh "$RUNNER_TEMP/release" "$debug" | tee -a "$GITHUB_WORKSPACE/bau.log"
 
       - name: "Bei Fehlschlag — das Protokoll in die Zusammenfassung"
         if: failure()

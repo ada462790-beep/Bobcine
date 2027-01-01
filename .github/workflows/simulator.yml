@@ -32,9 +32,9 @@ on:
   workflow_dispatch:
     inputs:
       mac:
-        description: 'Mac-Rechner (macos-latest oder macos-15-intel, wenn die arm64-Macs ausgelastet sind)'
+        description: 'Mac-Rechner (macos-latest oder macos-26-intel, wenn die arm64-Macs ausgelastet sind)'
         type: choice
-        options: [macos-latest, macos-15-intel, macos-26, macos-15]
+        options: [macos-latest, macos-26-intel, macos-15-intel, macos-26, macos-15]
         default: macos-latest
       nur:
         description: 'Nur einen Teil laufen lassen'
@@ -47,7 +47,7 @@ on:
         options: [alle, ios, iphone, ipad, mac, tv]
         default: alle
       test:
-        description: 'Apple: nur dieser Rundgang, etwa testDesign (leer: alle)'
+        description: 'Apple: nur dieser Rundgang, etwa testDesign (leer: alle; testRegie: die mit Regie, auch mehrere)'
         type: string
         default: ''
       android:
@@ -316,10 +316,21 @@ jobs:
           # Wiedergabe am Apple TV ins Leere.
           # Nur ein fertiges Paket: Auf dem Intel-Mac hat Homebrew für FFmpeg
           # keines mehr und übersetzte alles selbst — der Schritt lief über
-          # eine Stunde. Dann eben ohne; die Oberfläche zeigen die Fotos auch so.
-          which ffmpeg || HOMEBREW_NO_AUTO_UPDATE=1 brew install --force-bottle ffmpeg >/dev/null 2>&1 \
-            || echo "(ffmpeg nicht als fertiges Paket zu haben — der Server läuft ohne)"
-          which ffmpeg || true
+          # eine Stunde. Dort kommt es von conda-forge, mit festem Werkzeug
+          # (Prüfsumme) in einen eigenen Ordner.
+          which ffmpeg || HOMEBREW_NO_AUTO_UPDATE=1 brew install --force-bottle ffmpeg >/dev/null 2>&1 || true
+          if ! which ffmpeg && [ "$(uname -m)" = x86_64 ]; then
+            mm=micromamba-2.10.0-1.tar.bz2
+            mkdir -p "$RUNNER_TEMP/mm"
+            curl -fsSL "https://conda.anaconda.org/conda-forge/osx-64/$mm" -o "$RUNNER_TEMP/mm/$mm"
+            echo "535116f6c9ef426f43ca9500615954951fc6f0664f98d43f0d20bc02d6ee8acf  $RUNNER_TEMP/mm/$mm" | shasum -a 256 -c -
+            tar -C "$RUNNER_TEMP/mm" -xjf "$RUNNER_TEMP/mm/$mm" bin/micromamba
+            "$RUNNER_TEMP/mm/bin/micromamba" create -y -q -r "$RUNNER_TEMP/mm" -p "$RUNNER_TEMP/ffmpeg" \
+              -c conda-forge 'ffmpeg=*=gpl*' > "$RUNNER_TEMP/mm/protokoll.txt" 2>&1 || tail -20 "$RUNNER_TEMP/mm/protokoll.txt"
+            echo "$RUNNER_TEMP/ffmpeg/bin" >> "$GITHUB_PATH"
+            export PATH="$RUNNER_TEMP/ffmpeg/bin:$PATH"
+          fi
+          ffmpeg -version | head -1 || echo "(kein ffmpeg — der Server läuft ohne)"
           # Vorschläge beim Wünschen: die Attrappe von TMDb, wie bei Android.
           sqlite3 "$SIM/daten/bobcine.db" "INSERT INTO setting (key, value) VALUES ('meta.tmdb_key', 'attrappe') \
             ON CONFLICT (key) DO UPDATE SET value = excluded.value;"
@@ -334,6 +345,9 @@ jobs:
           EOF
           bash "$SIM/server-start.sh"
           for _ in $(seq 60); do curl -fsS http://127.0.0.1:8097/api/v1/hello && break; sleep 1; done
+          # Die Regie: eine Leitung, die sich stören lässt, und der zweite
+          # Mensch im Haushalt (nur für die Rundgänge „testRegie…").
+          nohup python3 tools/simulator/regie.py http://127.0.0.1:8097 > "$SIM/regie.log" 2>&1 &
 
       # Die Tests von BobcineKit (Modelle, Schnittstelle, Logik ohne
       # Oberfläche) — schnell, und rot, wenn etwas nicht stimmt.
@@ -344,6 +358,17 @@ jobs:
         run: |
           set -o pipefail
           swift test 2>&1 | tee "$RUNNER_TEMP/kit-test.log" | grep -E "error:|failed|Executed" | tail -60
+
+      # Von unterwegs schauen: ein echter Server mit selbst ausgestelltem
+      # Zertifikat, eine tote Adresse und ein Lauscher dazwischen.
+      - name: BobcineKit von unterwegs
+        if: ${{ !cancelled() && inputs.geraete != 'tv' }}
+        working-directory: apple/BobcineKit
+        timeout-minutes: 10
+        run: |
+          set -o pipefail
+          python3 "$GITHUB_WORKSPACE/tools/simulator/fern_labor.py" "$RUNNER_TEMP/bobcine-mac" "$SIM/daten" -- \
+            swift test --skip-build --filter EchterServerTests 2>&1 | grep -E "error:|failed|passed|skipped|Executed|labor" | tail -60
 
       - name: Projekt erzeugen
         working-directory: apple
@@ -394,7 +419,7 @@ jobs:
             CODE_SIGNING_ALLOWED=NO -quiet 2>&1 | tail -50
 
       - name: iPhone — Rundgang
-        if: ${{ contains(fromJSON('["alle","ios","iphone"]'), inputs.geraete || 'alle') }}
+        if: ${{ contains(fromJSON('["alle","ios","iphone"]'), inputs.geraete || 'alle') && !startsWith(inputs.test, 'testRegie') }}
         working-directory: apple
         timeout-minutes: 45
         continue-on-error: true
@@ -421,7 +446,7 @@ jobs:
 
       # Ein kleines iPhone: nur der Gang durch die Seiten, bei denen es eng wird.
       - name: Kleines iPhone — Startseite, Suche, Ich, Wünsche, Downloads
-        if: ${{ contains(fromJSON('["alle","ios","iphone"]'), inputs.geraete || 'alle') }}
+        if: ${{ contains(fromJSON('["alle","ios","iphone"]'), inputs.geraete || 'alle') && !startsWith(inputs.test, 'testRegie') }}
         working-directory: apple
         timeout-minutes: 35
         continue-on-error: true
@@ -492,7 +517,7 @@ jobs:
           for _ in $(seq 60); do curl -fsS http://127.0.0.1:8097/api/v1/hello && break; sleep 1; done
 
       - name: iPad — Rundgang
-        if: ${{ contains(fromJSON('["alle","ios","ipad"]'), inputs.geraete || 'alle') }}
+        if: ${{ contains(fromJSON('["alle","ios","ipad"]'), inputs.geraete || 'alle') && !startsWith(inputs.test, 'testRegie') }}
         working-directory: apple
         timeout-minutes: 45
         continue-on-error: true
@@ -517,8 +542,51 @@ jobs:
             -resultBundlePath "$RUNNER_TEMP/ipad.xcresult" 2>&1 | tail -60
           kill $waechter 2>/dev/null || true
 
+      # Was mehr als eine App und einen gesunden Server braucht: Abbrüche,
+      # Mitschauer, Kinderprofil, Einladung (tools/simulator/regie.py). Jeder
+      # Gang für sich: Stürzt einer ab, laufen die anderen trotzdem.
+      - name: iPhone — mit Regie
+        if: ${{ contains(fromJSON('["alle","ios","iphone"]'), inputs.geraete || 'alle') && (inputs.test == '' || startsWith(inputs.test, 'testRegie')) }}
+        working-directory: apple
+        timeout-minutes: 75
+        continue-on-error: true
+        run: |
+          mkdir -p "$GITHUB_WORKSPACE/fotos/iphone-regie"
+          alle=$(sed -n 's/.*func \(testRegie[A-Za-z]*\).*/\1/p' BobcineUITests/RegieRundgang.swift)
+          # „testRegie" allein heisst: alle. Mehrere gehen mit Leerzeichen.
+          [ "$NUR_TEST" = testRegie ] && NUR_TEST=
+          for t in ${NUR_TEST:-$alle}; do
+            curl -fsS "http://127.0.0.1:8098/leitung?art=normal" > /dev/null || true
+            TEST_RUNNER_REGIE=1 TEST_RUNNER_SIM_FOTOS="$GITHUB_WORKSPACE/fotos/iphone-regie" \
+            xcodebuild test-without-building -project Bobcine.xcodeproj -scheme Bobcine \
+              -destination "id=$IPHONE" -derivedDataPath "$RUNNER_TEMP/dd-ios" \
+              "-only-testing:BobcineUITests/BobcineRundgang/$t" \
+              -resultBundlePath "$RUNNER_TEMP/iphone-regie-$t.xcresult" \
+              CODE_SIGNING_ALLOWED=NO 2>&1 | grep -v '^\s*$' | tail -25
+          done
+
+      - name: iPad — mit Regie
+        if: ${{ contains(fromJSON('["alle","ios","ipad"]'), inputs.geraete || 'alle') && (inputs.test == '' || startsWith(inputs.test, 'testRegie')) }}
+        working-directory: apple
+        timeout-minutes: 75
+        continue-on-error: true
+        run: |
+          mkdir -p "$GITHUB_WORKSPACE/fotos/ipad-regie"
+          alle=$(sed -n 's/.*func \(testRegie[A-Za-z]*\).*/\1/p' BobcineUITests/RegieRundgang.swift)
+          # „testRegie" allein heisst: alle. Mehrere gehen mit Leerzeichen.
+          [ "$NUR_TEST" = testRegie ] && NUR_TEST=
+          for t in ${NUR_TEST:-$alle}; do
+            curl -fsS "http://127.0.0.1:8098/leitung?art=normal" > /dev/null || true
+            TEST_RUNNER_REGIE=1 TEST_RUNNER_SIM_FOTOS="$GITHUB_WORKSPACE/fotos/ipad-regie" \
+            xcodebuild test-without-building -project Bobcine.xcodeproj -scheme Bobcine \
+              -destination "id=$IPAD" -derivedDataPath "$RUNNER_TEMP/dd-ios" \
+              "-only-testing:BobcineUITests/BobcineRundgang/$t" \
+              -resultBundlePath "$RUNNER_TEMP/ipad-regie-$t.xcresult" \
+              CODE_SIGNING_ALLOWED=NO 2>&1 | grep -v '^\s*$' | tail -25
+          done
+
       - name: Apple TV — Rundgang
-        if: ${{ contains(fromJSON('["alle","tv"]'), inputs.geraete || 'alle') }}
+        if: ${{ contains(fromJSON('["alle","tv"]'), inputs.geraete || 'alle') && !startsWith(inputs.test, 'testRegie') }}
         working-directory: apple
         timeout-minutes: 40
         continue-on-error: true
@@ -532,10 +600,30 @@ jobs:
             -resultBundlePath "$RUNNER_TEMP/appletv.xcresult" \
             CODE_SIGNING_ALLOWED=NO 2>&1 | grep -v '^\s*$' | tail -80
 
+      - name: Apple TV — mit Regie
+        if: ${{ contains(fromJSON('["alle","tv"]'), inputs.geraete || 'alle') && (inputs.test == '' || startsWith(inputs.test, 'testRegie')) }}
+        working-directory: apple
+        timeout-minutes: 60
+        continue-on-error: true
+        run: |
+          mkdir -p "$GITHUB_WORKSPACE/fotos/appletv-regie"
+          alle=$(sed -n 's/.*func \(testRegie[A-Za-z]*\).*/\1/p' BobcineTVUITests/RegieTVRundgang.swift)
+          # „testRegie" allein heisst: alle. Mehrere gehen mit Leerzeichen.
+          [ "$NUR_TEST" = testRegie ] && NUR_TEST=
+          for t in ${NUR_TEST:-$alle}; do
+            curl -fsS "http://127.0.0.1:8098/leitung?art=normal" > /dev/null || true
+            TEST_RUNNER_REGIE=1 TEST_RUNNER_SIM_FOTOS="$GITHUB_WORKSPACE/fotos/appletv-regie" \
+            xcodebuild test -project Bobcine.xcodeproj -scheme BobcineTV \
+              -destination "id=$APPLETV" -derivedDataPath "$RUNNER_TEMP/dd-tv" \
+              "-only-testing:BobcineTVUITests/BobcineTVRundgang/$t" \
+              -resultBundlePath "$RUNNER_TEMP/appletv-regie-$t.xcresult" \
+              CODE_SIGNING_ALLOWED=NO 2>&1 | grep -v '^\s*$' | tail -25
+          done
+
       # UI-Tests am Mac brauchen den Automatisierungsmodus ohne Rückfrage
       # und eine Signatur — „zum lokalen Ausführen" genügt.
       - name: Mac — Rundgang
-        if: ${{ contains(fromJSON('["alle","mac"]'), inputs.geraete || 'alle') }}
+        if: ${{ contains(fromJSON('["alle","mac"]'), inputs.geraete || 'alle') && !startsWith(inputs.test, 'testRegie') }}
         working-directory: apple
         timeout-minutes: 45
         continue-on-error: true
@@ -548,6 +636,28 @@ jobs:
             ${NUR_MAC_TEST:+"-only-testing:BobcineUITests/BobcineRundgang/$NUR_MAC_TEST"} \
             -resultBundlePath "$RUNNER_TEMP/mac.xcresult" \
             CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= 2>&1 | grep -v '^\s*$' | tail -80
+
+      - name: Mac — mit Regie
+        if: ${{ contains(fromJSON('["alle","mac"]'), inputs.geraete || 'alle') && (inputs.test == '' || startsWith(inputs.test, 'testRegie')) }}
+        working-directory: apple
+        timeout-minutes: 60
+        continue-on-error: true
+        run: |
+          mkdir -p "$GITHUB_WORKSPACE/fotos/mac-regie"
+          sudo automationmodetool enable-automationmode-without-authentication || true
+          # Die übrigen gibt es nur am iPhone und iPad.
+          alle="testRegieDownload testRegieEinstellungenMac testRegieEnglisch testRegieMkvMac testRegieOhneServer"
+          # „testRegie" allein heisst: alle. Mehrere gehen mit Leerzeichen.
+          [ "$NUR_TEST" = testRegie ] && NUR_TEST=
+          for t in ${NUR_TEST:-$alle}; do
+            curl -fsS "http://127.0.0.1:8098/leitung?art=normal" > /dev/null || true
+            TEST_RUNNER_REGIE=1 TEST_RUNNER_SIM_FOTOS="$GITHUB_WORKSPACE/fotos/mac-regie" \
+            xcodebuild test -project Bobcine.xcodeproj -scheme Bobcine \
+              -destination "platform=macOS" -derivedDataPath "$RUNNER_TEMP/dd-mac" \
+              "-only-testing:BobcineUITests/BobcineRundgang/$t" \
+              -resultBundlePath "$RUNNER_TEMP/mac-regie-$t.xcresult" \
+              CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= 2>&1 | grep -v '^\s*$' | tail -25
+          done
 
       # Hat der UI-Test am Mac nicht geklappt: die App wenigstens starten
       # und den Bildschirm fotografieren.
@@ -568,12 +678,17 @@ jobs:
       - name: Fotos aus den Testergebnissen
         if: always()
         run: |
-          for g in iphone iphone-klein iphone-klein-laden iphone-klein-ohne iphone-klein-mkv-laden iphone-klein-mkv-ohne ipad appletv mac; do
+          for g in iphone iphone-klein iphone-klein-laden iphone-klein-ohne iphone-klein-mkv-laden iphone-klein-mkv-ohne ipad appletv mac \
+                   $(find "$RUNNER_TEMP" -maxdepth 1 -name '*-regie-*.xcresult' -exec basename {} .xcresult \;); do
             r="$RUNNER_TEMP/$g.xcresult"
             [ -d "$r" ] || continue
             mkdir -p "fotos/$g/xcresult"
-            xcrun xcresulttool export attachments --path "$r" --output-path "fotos/$g/xcresult" \
-              > /dev/null 2>&1 || echo "Anhänge aus $g nicht lesbar"
+            # Bei der Regie nur am Mac: iPhone, iPad und Fernseher legen ihre
+            # Bilder selbst ab.
+            case $g in iphone-regie-*|ipad-regie-*|appletv-regie-*) ;; *)
+              xcrun xcresulttool export attachments --path "$r" --output-path "fotos/$g/xcresult" \
+                > /dev/null 2>&1 || echo "Anhänge aus $g nicht lesbar";;
+            esac
             # Die Anhänge heissen nach Kennungen; manifest.json kennt die
             # Namen. Was die UI-Tests nicht selbst ablegen konnten (am Mac
             # läuft der Test in einer Sandbox), kommt so lesbar daneben.
@@ -608,6 +723,7 @@ jobs:
             xcrun xcresulttool get test-results summary --path "$r" > "fotos/$g/ergebnis.json" 2>/dev/null || true
           done
           cp "$SIM/server.log" fotos/server-mac.log 2>/dev/null || true
+          cp "$SIM/regie.log" fotos/regie.log 2>/dev/null || true
           # Absturzberichte — von der Mac-App und aus den Simulatoren.
           mkdir -p fotos/abstuerze
           find ~/Library/Logs/DiagnosticReports -iname '*Bobcine*' -newer bibliothek.tgz \
@@ -618,9 +734,10 @@ jobs:
       - name: Übersicht
         if: always()
         run: |
-          for g in iphone iphone-klein ipad appletv mac; do
+          for g in iphone iphone-klein ipad appletv mac iphone-regie ipad-regie appletv-regie mac-regie; do
             case $g in iphone) t="iPhone — $IPHONE_NAME";; iphone-klein) t="Kleines iPhone — $IPHONE_KLEIN_NAME";; ipad) t="iPad — $IPAD_NAME";;
-                       appletv) t="Apple TV — $APPLETV_NAME";; mac) t="Mac";; esac
+                       appletv) t="Apple TV — $APPLETV_NAME";; mac) t="Mac";;
+                       *-regie) [ -d "fotos/$g" ] || continue; t="$g";; esac
             python3 tools/simulator/uebersicht.py "$t" "fotos/$g" >> "$GITHUB_STEP_SUMMARY"
           done
 
