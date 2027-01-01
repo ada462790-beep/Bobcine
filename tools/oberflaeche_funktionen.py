@@ -345,6 +345,14 @@ with sync_playwright() as p:
           return parseFloat(new URL(v.src).searchParams.get('t') || '0') + v.currentTime }"""
         LAEUFT="() => { const v = document.querySelector('#v'); return !!v && !v.paused }"
         g_ctx=b.new_context(viewport={"width":1400,"height":900})
+        # Der Gast hängt an einer Leitung, die sterben kann, ohne dass es
+        # jemand sagt: offen, aber es kommt nichts mehr an.
+        leitung={"nr": 0, "tot": 0}
+        def strecke(ws):
+            leitung["nr"]+=1; nr=leitung["nr"]; dort=ws.connect_to_server()
+            ws.on_message(lambda m: dort.send(m) if nr > leitung["tot"] else None)
+            dort.on_message(lambda m: ws.send(m) if nr > leitung["tot"] else None)
+        g_ctx.route_web_socket(lambda u: "/zusammen/verbindung" in u, strecke)
         g=g_ctx.new_page()
         g.on("pageerror", lambda e: fehler.append(str(e)))
         def warte(bed, sek, was):
@@ -399,6 +407,17 @@ with sync_playwright() as p:
         time.sleep(2)
         warte(lambda: beieinander(True), 5, "Gemeinsam schauen: laufen nach dem Spulen auseinander")
         pg.screenshot(path=SP+"/12-zusammen-gastgeber.png"); g.screenshot(path=SP+"/13-zusammen-gast.png")
+
+        # Der Gast wechselt vom WLAN ins Mobilnetz: Seine Verbindung ist tot.
+        # Er merkt es, kommt mit einem neuen Ticket zurück, und die Pause
+        # gilt auch bei ihm.
+        leitung["tot"]=leitung["nr"]
+        g.evaluate("dispatchEvent(new Event('online'))")
+        pg.mouse.move(700,450); pg.keyboard.press("k")
+        warte(lambda: beieinander(False), 40, "nach dem Netzwechsel kommt der Gast nicht zurück")
+        assert leitung["nr"] > leitung["tot"], "keine neue Verbindung"
+        pg.keyboard.press("k")
+        warte(lambda: beieinander(True), 12, "nach dem Netzwechsel laufen sie nicht weiter")
 
         # Folgenwechsel: Die Sitzung bleibt bestehen, wenn der Gastgeber zur
         # nächsten Folge geht — der Gast wechselt mit, beide laufen weiter.
