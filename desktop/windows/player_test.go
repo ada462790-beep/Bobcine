@@ -218,3 +218,22 @@ func TestMpvBildOptionen(t *testing.T) {
 		t.Error("aus bleibt nicht aus")
 	}
 }
+
+// Eine Datei vom Server oder von der Platte spielt nur sich selbst: Eine
+// Abspielliste, die sich „film.mkv" nennt, führte mpv sonst samt Token zu
+// fremden Adressen. HLS und der Film in Teilen brauchen Verweise.
+func TestNurDieseDatei(t *testing.T) {
+	for _, f := range []struct {
+		a    PlayerAuftrag
+		soll bool
+	}{
+		{PlayerAuftrag{}, true},
+		{PlayerAuftrag{lokal: []string{"a.mkv"}}, true},
+		{PlayerAuftrag{HLS: true}, false},
+		{PlayerAuftrag{lokal: []string{"a.mkv", "b.mkv"}}, false},
+	} {
+		if f.a.nurDieseDatei() != f.soll {
+			t.Errorf("%+v: soll %v", f.a, f.soll)
+		}
+	}
+}

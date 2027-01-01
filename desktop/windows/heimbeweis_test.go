@@ -182,10 +182,19 @@ func TestHeimBeweisGelerntUndNetzwechsel(t *testing.T) {
 	if heim.beweise() != vorher+1 {
 		t.Errorf("Beweise: %d, soll %d", heim.beweise(), vorher+1)
 	}
+	// Der Film hält so lange an wie das Fenster — und läuft dann weiter.
+	warte(t, func() bool {
+		h.mu.Lock()
+		defer h.mu.Unlock()
+		return len(h.netz) == 2
+	})
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	if len(h.navigiert) != 0 {
 		t.Errorf("bewiesen: navigiert %v", h.navigiert)
+	}
+	if h.netz[0] || !h.netz[1] {
+		t.Errorf("Player beim Netzwechsel: %v, soll [false true]", h.netz)
 	}
 }
 
@@ -219,6 +228,11 @@ func TestHeimFaelscherNachNetzwechsel(t *testing.T) {
 	if k := app.liste.beweisSchluessel(s.ID); len(k) != 1 || hex.EncodeToString(k[0]) != hex.EncodeToString(beweisSchluesselAus(testToken)) {
 		t.Error("Fälscher: Schlüssel ersetzt")
 	}
+	h.mu.Lock()
+	if len(h.netz) != 1 || h.netz[0] {
+		t.Errorf("Fälscher: Player %v, soll angehalten bleiben", h.netz)
+	}
+	h.mu.Unlock()
 	warte(t, func() bool {
 		h.mu.Lock()
 		defer h.mu.Unlock()

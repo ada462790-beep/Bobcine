@@ -52,6 +52,10 @@ type Host interface {
 	PlayerDa() bool
 	PlayerAbspielen(ursprung string, a PlayerAuftrag) error
 	PlayerBefehl(ursprung string, b PlayerBefehl) error
+	// PlayerNetz hält einen Film an, der vom Server kommt (frei = false:
+	// anderes Netz, der Server hat sich dort noch nicht ausgewiesen), oder
+	// lässt ihn an derselben Stelle weiterlaufen.
+	PlayerNetz(frei bool)
 	// OrdnerWaehlen zeigt die Ordnerauswahl von Windows; fertig bekommt den
 	// Pfad oder "" (abgebrochen).
 	OrdnerWaehlen(start string, fertig func(pfad string))

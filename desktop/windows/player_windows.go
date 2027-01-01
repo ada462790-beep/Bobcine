@@ -117,6 +117,11 @@ type lauf struct {
 	voNochmal bool      // Bildausgabe schon einmal neu versucht
 	gemerkt   time.Time // zuletzt gemerkter Stand eines Downloads
 	vorbei    bool      // bis zum Ende gespielt
+	laeuft    bool      // mpv hat nach dem Laden wirklich begonnen
+	ab        float64   // Stelle, ab der zuletzt geladen wurde
+	gestupst  int       // wie oft startWache nachhalf
+	netzWeg   bool      // angehalten, bis der Server sich im neuen Netz ausweist
+	netzPos   float64
 
 	// Für den Selbsttest lesbar (aus einem anderen Faden).
 	zMu sync.Mutex
@@ -869,6 +874,9 @@ func (w *lauf) schleife(l *libmpv, eltern uintptr) {
 			if !w.vorbei {
 				w.downloadStand(false)
 			}
+			if w.auftrag.downloadID != "" && !w.auftrag.ohneServer {
+				w.s.f.app.dl.WiedergabeVorbei(w.auftrag.downloadID)
+			}
 			w.mu.Lock()
 			w.zu = true
 			w.m = nil
@@ -898,6 +906,7 @@ func (w *lauf) schleife(l *libmpv, eltern uintptr) {
 		case mpvEreignisDateiGeladen:
 			w.dateiGeladen(m)
 		case mpvEreignisNeustart:
+			w.laeuft = true
 			w.melden(map[string]any{"art": "bereit"})
 			w.sitzungBenennen()
 		case mpvEreignisDateiEnde:
@@ -987,9 +996,7 @@ func (w *lauf) mpvAnlegen(l *libmpv) (*mpv, error) {
 		// Netz: das Token im Kopf, nie in der Adresse.
 		pflicht = append(pflicht, [2]string{"http-header-fields", w.kopf})
 	}
-	if len(a.lokal) == 1 {
-		// Eine geladene Datei spielt nur sich selbst — keine anderen
-		// Dateien, auf die sie verweist (Matroska-Kapitel in Teilen, Listen).
+	if a.nurDieseDatei() {
 		pflicht = append(pflicht, [2]string{"access-references", "no"})
 	}
 	// Bild: Direct3D 11, Dekodieren über die Grafikkarte, HDR durchreichen
@@ -1044,7 +1051,7 @@ func (w *lauf) mpvAnlegen(l *libmpv) (*mpv, error) {
 // Untertitel werden gewählt, sobald mpv die Spuren kennt (dateiGeladen),
 // dann geht es los.
 func (w *lauf) laden(m *mpv, ab float64, pausiert bool) {
-	w.geladen = false
+	w.geladen, w.laeuft, w.ab = false, false, ab
 	w.pausiert = pausiert
 	start := "none"
 	if ab > 0 {
@@ -1082,6 +1089,72 @@ func (w *lauf) dateiGeladen(m *mpv) {
 	w.melden(map[string]any{"art": "geladen", "dauer": d, "pausiert": w.pausiert,
 		"ton": gewaehlteSpur(w.spuren, "audio"), "untertitel": gewaehlteSpur(w.spuren, "sub")})
 	log.Printf("Player: Datei geladen (%.0f s, %d Spuren)", d, len(w.spuren))
+	w.startWache()
+}
+
+// startWache: Selten bleibt mpv nach dem Laden auf dem ersten Bild stehen —
+// Bild und Tongerät sind da, nur läuft nichts los (im CI einmal so gesehen,
+// Lauf 153). Wer zuschaut, müsste dann selbst spulen. Darum schaut die App
+// nach und tut genau das: erst ein Sprung an dieselbe Stelle, dann neu laden.
+const startFrist = 6 * time.Second
+
+func (w *lauf) startWache() {
+	time.AfterFunc(startFrist, func() { w.schicke(w.startPruefen) })
+}
+
+func (w *lauf) startPruefen(m *mpv) {
+	if w.laeuft || !w.geladen || w.netzWeg || w.gestupst >= 2 || !w.aktuell() {
+		return
+	}
+	lies := func(n string) string { t, _ := m.lesen(n); return t }
+	if w.pausiert || lies("paused-for-cache") == "yes" {
+		w.startWache() // angehalten, oder das Netz liefert noch nichts
+		return
+	}
+	w.gestupst++
+	log.Printf("Player: Wiedergabe %d kommt nicht in Gang (Versuch %d): core-idle=%s seeking=%s audio-pts=%s time-pos=%s ao=%s puffer=%s",
+		w.nr, w.gestupst, lies("core-idle"), lies("seeking"), lies("audio-pts"), lies("time-pos"), lies("current-ao"), lies("demuxer-cache-duration"))
+	if w.gestupst == 1 {
+		_ = m.befehl("seek", strconv.FormatFloat(w.ab, 'f', 3, 64), "absolute+exact")
+		w.startWache()
+		return
+	}
+	w.laden(m, w.ab, false)
+}
+
+// netzAnhalten: Der Rechner ist in einem anderen Netz, und der Server hat
+// sich dort noch nicht ausgewiesen (aussenweg.go, NetzGewechselt). Bis dahin
+// geht wie vom Fenster auch von mpv keine Anfrage hin — es verbände sich
+// sonst von selbst neu, mit dem Token im Kopf.
+func (s *spieler) netzAnhalten() {
+	w := s.laufend()
+	if w == nil || w.auftrag.ohneServer || len(w.auftrag.lokal) > 0 {
+		return
+	}
+	w.schicke(func(m *mpv) {
+		if w.netzWeg {
+			return
+		}
+		w.netzWeg, w.netzPos = true, w.pos
+		if !w.geladen {
+			w.netzPos = w.ab
+		}
+		_ = m.befehl("stop")
+		log.Printf("Player: Wiedergabe %d wartet auf den Beweis im neuen Netz (bei %.1f s)", w.nr, w.netzPos)
+		w.melden(map[string]any{"art": "laedt", "wert": true})
+	})
+}
+
+// netzWeiter: Der Server hat sich ausgewiesen — an derselben Stelle weiter.
+func (s *spieler) netzWeiter() {
+	if w := s.laufend(); w != nil {
+		w.schicke(func(m *mpv) {
+			if w.netzWeg {
+				w.netzWeg = false
+				w.laden(m, w.netzPos, w.pausiert)
+			}
+		})
+	}
 }
 
 func (w *lauf) tonWaehlen(m *mpv, idx int) {

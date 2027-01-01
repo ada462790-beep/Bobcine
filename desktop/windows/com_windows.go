@@ -75,6 +75,7 @@ const (
 
 // WebView2-Fehlerarten (COREWEBVIEW2_WEB_ERROR_STATUS).
 const (
+	webFehlerUnbekannt       = 0
 	webFehlerZertNameFalsch  = 1
 	webFehlerZertAbgelaufen  = 2
 	webFehlerZertWiderrufen  = 4

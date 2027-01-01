@@ -181,10 +181,23 @@ jobs:
           f=$(gofmt -l . || true)
           if [ -n "$f" ]; then echo "Nicht formatiert:"; echo "$f"; exit 1; fi
 
+      # Ein Laufwerk von 24 MB: Darauf läuft der Download-Test wirklich voll
+      # (downloads_platte_windows_test.go). Geht es nicht, entfällt nur er.
+      - name: Kleines Laufwerk
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $vhd = "$env:RUNNER_TEMP\klein.vhd"
+          "create vdisk file=`"$vhd`" maximum=60 type=fixed`r`nselect vdisk file=`"$vhd`"`r`nattach vdisk`r`ncreate partition primary`r`nformat fs=ntfs quick label=klein`r`nassign letter=V" | Set-Content -Encoding ascii "$env:RUNNER_TEMP\klein.txt"
+          diskpart /s "$env:RUNNER_TEMP\klein.txt"
+          if (Test-Path V:\) { "BOBCINE_TEST_KLEINES_LAUFWERK=V:\" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8 }
+          Get-PSDrive V -ErrorAction SilentlyContinue | Format-Table Name, Used, Free
+
       - name: Prüfen und testen
         run: |
           go vet ./...
           go test ./...
+          go test -count=1 -run 'WirklichVoll' -v .
 
       # Symbol, Manifest und Versionsangaben für die .exe, das Symbol für
       # den Installer — beides aus seite/symbol.png.

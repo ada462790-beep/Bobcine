@@ -727,6 +727,8 @@ func (d *DownloadDienst) Bestellen(ctx context.Context, serverID, token string, 
 			case errors.As(err, &a) && a.status == http.StatusNotFound, errors.Is(err, fehlerDlOhneDatei):
 				erg.Fehlt++
 				continue
+			case errors.As(err, &a) && (a.status >= 500 || a.status == http.StatusTooManyRequests):
+				erg.Code, erg.Meldung = dlGrundServer, a.text // gerade gestört, nicht verboten
 			case errors.As(err, &a):
 				erg.Code, erg.Meldung = dlGrundVerboten, a.text
 			case errors.Is(err, fehlerDlVerboten):
@@ -822,7 +824,7 @@ func (d *DownloadDienst) eintragBauen(ctx context.Context, s *dlSitzung, p DlPro
 		e.Teile = append(e.Teile, DlTeil{FileID: f.ID, Groesse: f.SizeBytes, DauerMs: f.DurationMs})
 	}
 	dazu(erste)
-	if t.Files[erste].PartNo <= 1 && b.Stufe == "original" {
+	if t.Files[erste].PartNo <= 1 {
 		for nr := 2; ; nr++ {
 			i := slices.IndexFunc(t.Files, func(f dlServerDatei) bool {
 				return !f.Missing && f.PartNo == nr && namen[f.ID] != "" && kennungMuster.MatchString(f.ID)
@@ -832,6 +834,11 @@ func (d *DownloadDienst) eintragBauen(ctx context.Context, s *dlSitzung, p DlPro
 			}
 			dazu(i)
 		}
+	}
+	// Eine kleinere Fassung rechnet der Server je Datei. Von einem Film in
+	// Teilen käme so nur der erste — dann lieber alle Teile, wie sie sind.
+	if len(e.Teile) > 1 {
+		b.Stufe, e.Stufe = "original", "original"
 	}
 	if b.Stufe != "original" && !info.Vorbereiten {
 		return nil, fehlerDlVerboten
@@ -1106,6 +1113,9 @@ func (d *DownloadDienst) bearbeiten(id string, s *dlSitzung) {
 	switch {
 	case err == nil && e.Zustand == dlVorbereitung:
 		d.faellig[id] = time.Now().Add(dlNachfrage)
+	case err == nil && slices.ContainsFunc(e.Teile, func(t DlTeil) bool { return !t.Fertig }):
+		// Genau dazwischen angehalten: „Pause" steht schon da, geladen ist
+		// noch nichts.
 	case err == nil:
 		e.Zustand, e.Grund, e.GrundText = dlFertig, "", ""
 		delete(d.versuche, id)
@@ -1896,6 +1906,23 @@ func (d *DownloadDienst) Stand(id string, posMs, dauerMs int64) {
 	}
 	e.StandOffen = true
 	d.speichern()
+}
+
+// WiedergabeVorbei: Ein Download ist fertig geschaut oder geschlossen. Gleich
+// abgleichen, solange der Server da ist: Die Web-App hat den Stand schon
+// gemeldet. Bliebe er hier bis zum nächsten Mal offen, käme er nach „Verlauf
+// löschen" von diesem Computer wieder zurück.
+func (d *DownloadDienst) WiedergabeVorbei(id string) {
+	d.mu.Lock()
+	e := d.finde(id)
+	server := ""
+	if e != nil {
+		server = e.ServerID
+	}
+	d.mu.Unlock()
+	if server != "" {
+		time.AfterFunc(dlAbgleichGeladen, func() { d.auffrischen(server, true) })
+	}
 }
 
 // pruefen gleicht nach dem Anmelden jeden Download des Profils mit dem

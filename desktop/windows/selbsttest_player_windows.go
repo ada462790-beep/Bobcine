@@ -52,6 +52,7 @@ type scheinPlayer struct {
 	aus           bool     // der Server „antwortet nicht" (selbsttest_downloads_windows.go)
 	downloads     []string // Range jeder Download-Anfrage
 	dlOhneKopf    int
+	kind          bool // Anna ist ein Kinderprofil mit Bildschirmzeit (selbsttest_haerte_windows.go)
 }
 
 const (
