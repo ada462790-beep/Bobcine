@@ -122,10 +122,19 @@ func (h *Heimseite) Laufen(ctx context.Context) {
 	if h.Log == nil {
 		h.Log = slog.Default()
 	}
-	warte := time.Second
+	warte := wahlAnfang
 
 	for ctx.Err() == nil {
-		err := h.einmalVerbinden(ctx)
+		stand, err := h.einmalVerbinden(ctx)
+		// Stand die Leitung eine Weile, war es ein neuer Abriss und kein
+		// weiterer Fehlschlag: wieder gleich wählen. Früher zählten alle
+		// Abrisse seit dem Start zusammen — nach ein paar Wochen war das
+		// Zuhause nach jedem kurzen Aussetzer zwei Minuten lang nicht
+		// erreichbar.
+		if stand >= leitungStabil {
+			warte = wahlAnfang
+		}
+		pause := warte
 
 		switch {
 		case ctx.Err() != nil:
@@ -139,10 +148,10 @@ func (h *Heimseite) Laufen(ctx context.Context) {
 			// Ein falsches Geheimnis wird durch Wiederholen nicht richtig.
 			if errors.Is(err, ErrAbgelehnt) {
 				h.Log.Error("Vermittler lehnt ab — stimmt das Geheimnis?", "grund", err)
-				warte = 5 * time.Minute
+				pause = wahlAbgelehnt
 			} else {
 				h.Log.Warn("Fernzugriff unterbrochen", "grund", kurz(err),
-					"nächster Versuch in", warte)
+					"nächster Versuch in", pause)
 			}
 		default:
 			h.merken(func(z *Zustand) { z.Verbunden = false })
@@ -152,7 +161,7 @@ func (h *Heimseite) Laufen(ctx context.Context) {
 		select {
 		case <-ctx.Done():
 			return
-		case <-time.After(warte):
+		case <-time.After(pause):
 		}
 		if warte < 2*time.Minute {
 			warte *= 2
@@ -160,10 +169,19 @@ func (h *Heimseite) Laufen(ctx context.Context) {
 	}
 }
 
-func (h *Heimseite) einmalVerbinden(ctx context.Context) error {
+// Abstände beim Wählen (Variablen nur, damit Tests sie kürzen können).
+var (
+	wahlAnfang    = time.Second     // erster Abstand, verdoppelt sich bis gut zwei Minuten
+	wahlAbgelehnt = 5 * time.Minute // falsches Geheimnis
+	leitungStabil = time.Minute     // stand die Leitung so lange, beginnt der Abstand von vorn
+)
+
+// einmalVerbinden wählt und hält die Leitung bis zu ihrem Ende. stand sagt,
+// wie lange sie stand (0 = kam nicht zustande).
+func (h *Heimseite) einmalVerbinden(ctx context.Context) (stand time.Duration, err error) {
 	c, err := h.waehlen(ctx)
 	if err != nil {
-		return err
+		return 0, err
 	}
 	defer func() { _ = c.Close() }()
 
@@ -171,8 +189,9 @@ func (h *Heimseite) einmalVerbinden(ctx context.Context) error {
 	if err := AnmeldungSenden(c, r, Anmeldung{
 		Rolle: Kontrolle, Geheimnis: h.Geheimnis,
 	}); err != nil {
-		return err
+		return 0, err
 	}
+	beginn := time.Now()
 
 	h.merken(func(z *Zustand) {
 		z.Verbunden = true
@@ -198,13 +217,13 @@ func (h *Heimseite) einmalVerbinden(ctx context.Context) error {
 		_ = c.SetReadDeadline(time.Now().Add(Pulsfrist))
 		zeile, err := zeileLesen(r)
 		if err != nil {
-			return err
+			return time.Since(beginn), err
 		}
 		switch {
 		case zeile == "PULS":
 			_ = c.SetWriteDeadline(time.Now().Add(Begruessungsfrist))
 			if err := zeileSchreiben(c, "PULS"); err != nil {
-				return err
+				return time.Since(beginn), err
 			}
 		case strings.HasPrefix(zeile, "OEFFNE "):
 			kennung := strings.TrimPrefix(zeile, "OEFFNE ")

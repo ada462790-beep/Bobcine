@@ -45,6 +45,20 @@ type Vermittler struct {
 
 	besucher    platzwart
 	anmeldungen platzwart
+	// heimAnmeldungen: Händedrücke von heimAdresse, getrennt gezählt.
+	heimAnmeldungen platzwart
+
+	// heimAdresse ist, von wo sich zuletzt jemand mit dem richtigen
+	// Geheimnis gemeldet hat. Für sie sind Händedrücke am Tunnelport immer
+	// frei (siehe anmelden) — sonst sperrten Fremde, die alle Plätze
+	// belegen, den Heimserver aus.
+	heimAdresse string
+
+	// falsch zählt Versuche mit falschem Geheimnis seit der letzten Zeile
+	// im Protokoll: höchstens eine Zeile je falschAbstand, sonst füllte
+	// jeder Fremde die Platte des Vermittlers.
+	falsch     int
+	falschWann time.Time
 
 	// zaehler sind die einzigen Zahlen, die der Vermittler führt: wie oft
 	// jemand da war und wie viele Bytes durchliefen. Nicht wer, nicht was.
@@ -179,9 +193,12 @@ func (v *Vermittler) TunnelAnnehmen(c net.Conn) {
 	if !GeheimnisStimmt(v.Geheimnis, a.Geheimnis) {
 		_ = Ablehnen(c, "Geheimnis stimmt nicht")
 		_ = c.Close()
-		v.Log.Warn("Tunnel abgewiesen — falsches Geheimnis")
+		v.falschMelden(time.Now())
 		return
 	}
+	v.mu.Lock()
+	v.heimAdresse = adresseVon(c)
+	v.mu.Unlock()
 
 	switch a.Rolle {
 	case Kontrolle:
@@ -193,17 +210,47 @@ func (v *Vermittler) TunnelAnnehmen(c net.Conn) {
 	}
 }
 
+// falschAbstand: so oft höchstens eine Zeile über falsche Geheimnisse.
+const falschAbstand = time.Minute
+
+// falschMelden protokolliert ein falsches Geheimnis — gesammelt, wenn es
+// viele in kurzer Zeit sind.
+func (v *Vermittler) falschMelden(jetzt time.Time) {
+	v.mu.Lock()
+	v.falsch++
+	n := v.falsch
+	faellig := v.falschWann.IsZero() || jetzt.Sub(v.falschWann) >= falschAbstand
+	if faellig {
+		v.falsch, v.falschWann = 0, jetzt
+	}
+	v.mu.Unlock()
+	if faellig {
+		v.Log.Warn("Tunnel abgewiesen — falsches Geheimnis", "versuche", n)
+	}
+}
+
 // anmelden liest den Händedruck, aber nur, wenn ein Platz frei ist. Bis das
 // Geheimnis geprüft ist, kann am Tunnelport jeder anklopfen; jeder solche
 // Versuch hält bis zu Begruessungsfrist lang eine Verbindung samt
 // TLS-Zustand. Die Grenze gilt nur für diese Zeit — wer sich ausgewiesen
 // hat, gibt seinen Platz sofort wieder frei.
+//
+// Die Adresse, von der sich der Heimserver zuletzt ausgewiesen hat, zählt
+// getrennt und mit eigener Grenze (so viele, wie es Besucher geben darf:
+// Jeder Besucher ist ein Datenweg, also ein Händedruck). Vier fremde
+// Adressen genügten sonst, um alle Plätze zu belegen — dann kam kein
+// Datenweg mehr durch, und niemand kam mehr von aussen nach Hause.
 func (v *Vermittler) anmelden(c net.Conn, r *bufio.Reader) (Anmeldung, error) {
 	adr := adresseVon(c)
 	v.mu.Lock()
-	ok := v.anmeldungen.belegen(adr,
-		oder(v.MaxAnmeldungen, VorgabeMaxAnmeldungen),
-		oder(v.MaxJeAdresse, VorgabeMaxJeAdresse))
+	plaetze := &v.anmeldungen
+	gesamt, jeAdresse := oder(v.MaxAnmeldungen, VorgabeMaxAnmeldungen), oder(v.MaxJeAdresse, VorgabeMaxJeAdresse)
+	if v.heimAdresse != "" && adr == v.heimAdresse {
+		plaetze = &v.heimAnmeldungen
+		gesamt = oder(v.MaxBesucher, VorgabeMaxBesucher) + 1 // Datenwege und die Leitung selbst
+		jeAdresse = gesamt
+	}
+	ok := plaetze.belegen(adr, gesamt, jeAdresse)
 	if !ok {
 		v.zaehler.Abgewiesen++
 	}
@@ -213,7 +260,7 @@ func (v *Vermittler) anmelden(c net.Conn, r *bufio.Reader) (Anmeldung, error) {
 	}
 	defer func() {
 		v.mu.Lock()
-		v.anmeldungen.freigeben(adr)
+		plaetze.freigeben(adr)
 		v.mu.Unlock()
 	}()
 	return AnmeldungLesen(c, r)
@@ -223,6 +270,16 @@ var errVoll = errors.New("alle plätze belegt")
 
 func (v *Vermittler) leitungFuehren(c net.Conn, r *bufio.Reader) {
 	l := &Leitung{conn: c, r: r, puls: make(chan struct{}, 1), zu: make(chan struct{})}
+
+	// Erst BEREIT, dann eintragen: Ab dem Eintragen darf jeder Besucher
+	// OEFFNE auf diese Leitung schreiben. Umgekehrt konnte OEFFNE vor
+	// BEREIT ankommen — der Heimserver hielt das für ein fremdes Protokoll
+	// und legte auf —, und eine Leitung, auf der schon BEREIT scheiterte,
+	// blieb als „verbunden" stehen.
+	if err := l.senden("BEREIT"); err != nil {
+		l.schliessen()
+		return
+	}
 
 	v.mu.Lock()
 	alt := v.leitung
@@ -235,10 +292,6 @@ func (v *Vermittler) leitungFuehren(c net.Conn, r *bufio.Reader) {
 		// Leitung bemerkt haben — typisch nach einem Anschlusswechsel.
 		alt.schliessen()
 		v.Log.Info("Leitung ersetzt — der Heimserver hat neu gewählt")
-	}
-	if err := Bereit(c); err != nil {
-		l.schliessen()
-		return
 	}
 	v.Log.Info("Heimserver verbunden")
 
@@ -431,7 +484,7 @@ func (v *Vermittler) BesucherAnnehmen(besucher net.Conn) {
 		return
 	}
 
-	hin, zurueck := durchreichen(besucher, weg, v.ruhefrist())
+	hin, zurueck := durchreichen(besucher, weg, v.ruhefrist(), Nachlauffrist)
 	zurueck += int64(len(erste))
 
 	v.mu.Lock()

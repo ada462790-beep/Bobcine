@@ -107,6 +107,14 @@ const (
 	// belegen. Solange Daten fliessen — auch nur in eine Richtung, wie bei
 	// einem laufenden Film —, greift sie nie.
 	Ruhefrist = 10 * time.Minute
+
+	// Nachlauffrist: hat Bobcine seine Seite geschlossen, ist alles gesagt.
+	// So lange bekommt der Besucher noch, um auch seine zu schliessen.
+	// Früher galt dafür die Ruhefrist: Wer nach dem Ende einfach nicht
+	// auflegte, hielt seinen Platz zehn Minuten lang — acht Adressen
+	// genügten, um alle Plätze zu belegen und jedes Gerät von unterwegs
+	// auszusperren.
+	Nachlauffrist = 15 * time.Second
 )
 
 // Fehler, die beide Seiten unterscheiden müssen.
@@ -268,11 +276,14 @@ func GeheimnisStimmt(erwartet, bekommen string) bool {
 // interessiert diese Funktion nicht. Sie gibt zurück, wie viele Bytes in
 // welche Richtung gingen; mehr lässt sich über eine Wiedergabe hier nicht
 // sagen, und mehr soll sich auch nicht sagen lassen.
+//
+// a ist die Seite des Besuchers, b die von Bobcine: Schliesst b, bekommt a
+// nur noch die Nachlauffrist. Schliesst a zuerst, darf b zu Ende senden.
 func Durchreichen(a, b net.Conn) (hin, zurueck int64) {
-	return durchreichen(a, b, Ruhefrist)
+	return durchreichen(a, b, Ruhefrist, Nachlauffrist)
 }
 
-func durchreichen(a, b net.Conn, ruhe time.Duration) (hin, zurueck int64) {
+func durchreichen(a, b net.Conn, ruhe, nachlauf time.Duration) (hin, zurueck int64) {
 	// zuletzt ist der Zeitpunkt des letzten Bytes, gleich in welche
 	// Richtung. Beide Richtungen teilen ihn: bei einem Film fliesst stundenlang
 	// nur etwas vom Heimserver zum Besucher, der Rückweg schweigt. Hätte jede
@@ -293,6 +304,7 @@ func durchreichen(a, b net.Conn, ruhe time.Duration) (hin, zurueck int64) {
 	}
 
 	fertig := make(chan struct{}, 2)
+	zurueckFertig := make(chan struct{})
 	go func() {
 		var err error
 		hin, err = kopieren(a, b, ruhe, &zuletzt)
@@ -300,10 +312,16 @@ func durchreichen(a, b net.Conn, ruhe time.Duration) (hin, zurueck int64) {
 			kappen()
 		} else {
 			halbSchliessen(a)
+			// Was schon unterwegs ist, stellt das System auch nach dem
+			// Schliessen noch zu.
+			uhr := time.AfterFunc(nachlauf, kappen)
+			defer uhr.Stop()
+			<-zurueckFertig
 		}
 		fertig <- struct{}{}
 	}()
 	go func() {
+		defer close(zurueckFertig)
 		var err error
 		zurueck, err = kopieren(b, a, ruhe, &zuletzt)
 		if err != nil {

@@ -321,7 +321,7 @@ func TestRuhefristSchliesstStillePaare(t *testing.T) {
 	const ruhe = 200 * time.Millisecond
 	fertig := make(chan struct{})
 	go func() {
-		durchreichen(besucherInnen, heimInnen, ruhe)
+		durchreichen(besucherInnen, heimInnen, ruhe, Nachlauffrist)
 		close(fertig)
 	}()
 	select {
@@ -368,7 +368,7 @@ func filmDurchgang(t *testing.T, ruhe time.Duration) (abgerissen bool, groessteL
 	var ende atomic.Bool
 	fertig := make(chan struct{})
 	go func() {
-		durchreichen(besucherInnen, heimInnen, ruhe)
+		durchreichen(besucherInnen, heimInnen, ruhe, Nachlauffrist)
 		ende.Store(true)
 		close(fertig)
 	}()
