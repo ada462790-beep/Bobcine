@@ -355,7 +355,11 @@ jobs:
 
       # Die Tests von BobcineKit (Modelle, Schnittstelle, Logik ohne
       # Oberfläche) — schnell, und rot, wenn etwas nicht stimmt.
+      # Die Rundgänge laufen trotzdem; „Alle Rundgänge bestanden?" am Ende
+      # macht den Lauf rot.
       - name: BobcineKit prüfen
+        id: kit
+        continue-on-error: true
         if: ${{ inputs.geraete != 'tv' }}
         working-directory: apple/BobcineKit
         timeout-minutes: 20
@@ -366,6 +370,8 @@ jobs:
       # Von unterwegs schauen: ein echter Server mit selbst ausgestelltem
       # Zertifikat, eine tote Adresse und ein Lauscher dazwischen.
       - name: BobcineKit von unterwegs
+        id: unterwegs
+        continue-on-error: true
         if: ${{ !cancelled() && inputs.geraete != 'tv' }}
         working-directory: apple/BobcineKit
         timeout-minutes: 10
@@ -762,10 +768,13 @@ jobs:
       # gibt. Grün wird der Lauf trotzdem nur, wenn alle bestanden haben.
       - name: Alle Rundgänge bestanden?
         if: always()
+        env:
+          KIT: ${{ steps.kit.outcome }}
+          UNTERWEGS: ${{ steps.unterwegs.outcome }}
         run: |
           python3 - <<'PY'
-          import glob, json, sys
-          schlecht = []
+          import glob, json, os, sys
+          schlecht = [n + " — durchgefallen" for n in ("KIT", "UNTERWEGS") if os.environ[n] == "failure"]
           for f in sorted(glob.glob("fotos/*/ergebnis.json")):
               try:
                   d = json.load(open(f))
