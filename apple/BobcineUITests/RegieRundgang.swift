@@ -192,6 +192,93 @@ extension BobcineRundgang {
         berichtAnhaengen()
     }
 
+    #if os(iOS)
+    /// Mitten im Film aus dem Haus: Zu Hause antwortet niemand mehr, unter
+    /// dem Namen von aussen schon. Der Film geht dort weiter, an derselben
+    /// Stelle, ohne einen Tipp. Dann war die App im Hintergrund, und zu
+    /// Hause antwortet wieder jemand: Er läuft immer noch.
+    func testRegieWegwechsel() throws {
+        try regieNoetig()
+        geraet = geraetName + "-wegwechsel"
+        regie("/aussen?name=bobcine.example.org:8097")
+        addTeardownBlock { [weak self] in
+            self?.regie("/leitung?art=normal")
+            self?.regie("/aussen?name=")
+        }
+        ueberLeitung()
+        starten()
+        guard start() else { return }
+        guard zuFilm("Interstellar"), let ansehen = warte(abspielenMuster, 8) else { berichtAnhaengen(); return }
+        druecken(ansehen)
+        Thread.sleep(forTimeInterval: 8)
+        foto("zu-hause", ok: steuerungAbwarten())
+        func laeuft(_ name: String, _ notiz: String) {
+            var vor: String?, nach: String?
+            let ok = bis(30, alle: 1) {
+                vor = stelle()
+                Thread.sleep(forTimeInterval: 3)
+                nach = stelle()
+                return vor != nil && nach != nil && vor != nach && !kennung("ohne-server").exists
+            }
+            pruefe(name, ok, "\(vor ?? "–") → \(nach ?? "–"), \(notiz)")
+        }
+        regie("/leitung?art=verworfen")
+        springeAuf(0.4)  // dort ist nichts gepuffert
+        laeuft("unterwegs", "ohne einen Tipp weiter, über den Namen von aussen")
+        XCUIDevice.shared.press(.home)
+        Thread.sleep(forTimeInterval: 15)
+        regie("/leitung?art=normal")
+        app.activate()
+        Thread.sleep(forTimeInterval: 3)
+        _ = steuerungAbwarten()
+        abspielen(true)
+        springeAuf(0.7)
+        laeuft("wieder-vorn", "nach dem Hintergrund, zu Hause wieder erreichbar")
+        playerSchliessen()
+        berichtAnhaengen()
+    }
+
+    /// Im Zug: Ohne Server einen Download schauen, und mitten im Film kommt
+    /// das Netz zurück. Die App verbindet sich — der Film läuft weiter.
+    func testRegieOfflineFilm() throws {
+        try regieNoetig()
+        geraet = geraetName + "-offline-film"
+        ueberLeitung()
+        starten()
+        guard start() else { return }
+        guard zuFilm("Interstellar") else { berichtAnhaengen(); return }
+        if element(geladenMuster) == nil { _ = herunterladen("laden") }
+        pruefe("geladen", warte(geladenMuster, 120) != nil, "der Film liegt auf dem Gerät")
+        app.terminate()
+        regie("/leitung?art=weg")
+        app.launchEnvironment = ["BOBCINE_TEST_STEUERUNG": "1"]
+        app.launch()
+        guard let downloads = warte("^(Zu den Downloads|Go to Downloads)$", 20) else {
+            XCTFail("keine Seite ohne Server")
+            berichtAnhaengen()
+            return
+        }
+        druecken(downloads)
+        foto("downloads")
+        guard let film = warte("^(?!.*(löschen|Delete)).*Interstellar.*", 8) else { XCTFail("kein Download in der Liste"); berichtAnhaengen(); return }
+        druecken(film)
+        Thread.sleep(forTimeInterval: 3)
+        let erst = stelle()
+        foto("spielt-ohne-server", ok: erst != nil)
+        regie("/leitung?art=normal")
+        // Spätestens nach ein paar Sekunden ist die App wieder verbunden.
+        // (Nicht „Matrix": Die dauert hier nur zehn Sekunden.)
+        Thread.sleep(forTimeInterval: 20)
+        let dann = stelle()
+        pruefe("spielt-nach-der-rueckkehr", erst != nil && dann != nil && erst != dann, "\(erst ?? "–") → \(dann ?? "–")")
+        playerSchliessen()
+        foto("danach")
+        if let zu = warte("^(Schliessen|Close)$", 4) { druecken(zu) }
+        pruefe("drin", warte("^(Startseite|Home|Weiterschauen|Continue Watching)$", 10) != nil, "dahinter steht die Startseite")
+        berichtAnhaengen()
+    }
+    #endif
+
     private func loeschenAufTitelseite() {
         guard let e = warte(geladenMuster, 3) else { return }
         druecken(e)
@@ -254,7 +341,16 @@ extension BobcineRundgang {
             Thread.sleep(forTimeInterval: 4)
             let b = stelle()
             pruefe("spielt-weiter", a != nil && b != nil && a != b, "\(a ?? "–") → \(b ?? "–")")
+            // Von unterwegs gemeinsam mit jemandem zu Hause: Der WebSocket
+            // geht durch dieselbe festgenagelte Leitung wie alles andere.
+            // Von einem Gang davor steht der Film oft kurz vor dem Ende.
+            springeAuf(0.05)
+            _ = steuerungAbwarten()
+            _ = gemeinsamMitNina()
             playerSchliessen()
+            Thread.sleep(forTimeInterval: 4)
+            let ende = regie("/zusammen/stand")["ende"] as? String
+            pruefe("gemeinsam-zu", ende != nil, "wer gestartet hat, geht: Nina erfährt es (\(ende ?? "–"))")
             #else
             foto("spielt")
             Thread.sleep(forTimeInterval: 4)
@@ -263,7 +359,9 @@ extension BobcineRundgang {
             Thread.sleep(forTimeInterval: 2)
             #endif
         }
-        if zuFilm("Matrix"), herunterladen("download") {
+        if zuFilm("Matrix") {
+            loeschenAufTitelseite()  // von einem Gang davor
+            _ = herunterladen("download")
             pruefe("geladen", warte(geladenMuster, 90) != nil, "der Download kommt an")
         }
         #if os(iOS)
@@ -289,21 +387,45 @@ extension BobcineRundgang {
         druecken(ansehen)
         Thread.sleep(forTimeInterval: 8)
         foto("laeuft", ok: steuerungAbwarten())
+        // Kurz weg (ein Neustart): Der Film sagt es und läuft danach von
+        // selbst weiter. Weit nach vorn: Dort ist nichts gepuffert.
+        regie("/leitung?art=weg&sek=10")
+        springeAuf(0.5)
+        let zeile = bis(9, alle: 0.5) { kennung("ohne-server").exists }
+        foto("kurz-weg", zeile ? "Hinweis im Player" : "kein Hinweis gesehen")
+        Thread.sleep(forTimeInterval: 15)
+        let vor = stelle()
+        Thread.sleep(forTimeInterval: 4)
+        let nach = stelle()
+        pruefe("kurz-weg-spielt-weiter", vor != nil && nach != nil && vor != nach && !kennung("ohne-server").exists,
+               "\(vor ?? "–") → \(nach ?? "–"), ohne einen Tipp")
+        foto("kurz-weg-weiter")
+        playerSchliessen()
+        // Ganz weg. Auf einer schnellen Leitung läge der kurze Film schon
+        // ganz im Gerät und liefe einfach zu Ende: darum langsam, von vorn.
+        regie("/leitung?art=langsam&kb=70")
+        guard let nochmal = warte("^(Von vorn|From the Beginning|Start Over|Play from Beginning)$", 4) ?? warte(abspielenMuster, 8) else {
+            pruefe("nochmal", false, "kein Knopf zum Abspielen"); berichtAnhaengen(); return
+        }
+        druecken(nochmal)
+        Thread.sleep(forTimeInterval: 12)
+        foto("langsam", ok: steuerungAbwarten())
         regie("/leitung?art=weg")
-        // Weit nach vorn: Dort ist nichts gepuffert.
-        springeAuf(0.9)
-        let meldung = "(?s).*(Wiedergabe ist abgebrochen|nicht erreichbar|Playback stopped|isn.t reachable|can.t be reached|not reachable|unterbrochen|interrupted).*"
-        let gesagt = bis(90, alle: 2) { element(meldung) != nil }
-        pruefe("server-weg", gesagt, gesagt ? (element(meldung)?.label ?? "") : "kein Wort dazu, dass der Server weg ist")
+        let gesagt = bis(120, alle: 1) { kennung("ohne-server").exists }
+        pruefe("server-weg", gesagt, "der Player sagt, dass der Server weg ist")
+        // Erst sucht der Player eine Viertelminute, dann gibt er auf.
+        let aufgegeben = bis(40, alle: 2) { element("^(Das lässt sich nicht abspielen|Can.t Play This|This can.t be played.*)$") != nil }
+        foto("server-weg-aufgegeben", ok: aufgegeben)
+        XCTAssertTrue(aufgegeben, "der Player gibt nicht auf")
         playerZu()
         foto("server-weg-titelseite")
+        zurueck()
         _ = bereich("server-weg-serien", "^(Serien|Shows|TV Shows)$")
         Thread.sleep(forTimeInterval: 8)
         foto("server-weg-serien-spaeter")
         regie("/leitung?art=normal")
-        if let nochmal = warte("^(Nochmal versuchen|Try Again|Erneut versuchen|Retry)$", 4) { druecken(nochmal) }
-        let da = warte("^Breaking Bad.*", 20) != nil
-        pruefe("wieder-da", da, "nach der Rückkehr des Servers sind die Serien da")
+        let da = warte("^Breaking Bad.*", 30) != nil
+        pruefe("wieder-da", da, "nach der Rückkehr des Servers sind die Serien von selbst da")
         if zuFilm("Interstellar"), let ansehen = warte(abspielenMuster, 8) {
             druecken(ansehen)
             Thread.sleep(forTimeInterval: 8)
@@ -323,6 +445,12 @@ extension BobcineRundgang {
         berichtAnhaengen()
     }
 
+    /// „1:12 von 2:30" → 72.
+    private static func sekunden(_ text: String) -> Double? {
+        guard let r = text.range(of: "^\\d+:\\d\\d(:\\d\\d)?", options: .regularExpression) else { return nil }
+        return text[r].split(separator: ":").compactMap { Double($0) }.reduce(0) { $0 * 60 + $1 }
+    }
+
     /// Den Player schliessen — auch, wenn nur noch die Meldung dasteht.
     private func playerZu() {
         if let zu = warte("^(Schliessen|Close|OK|Player schliessen|Close Player|Zurück|Back)$", 3) { druecken(zu) }
@@ -332,29 +460,24 @@ extension BobcineRundgang {
 
     // MARK: - Zu zweit
 
-    /// Gemeinsam schauen, beide Richtungen: hier gestartet und jemand kommt
-    /// dazu, dann dort gestartet und hier beigetreten.
-    func testRegieZuZweit() throws {
-        try regieNoetig()
-        geraet = geraetName + "-zu-zweit"
-        starten()
-        guard start() else { return }
-        guard zuFilm("Interstellar"), let ansehen = warte(abspielenMuster, 8) else { berichtAnhaengen(); return }
-        druecken(ansehen)
-        Thread.sleep(forTimeInterval: 6)
-        _ = steuerungAbwarten()
+    /// Im offenen Player einen Code erzeugen; Nina tritt (zu Hause) bei, hält
+    /// an, springt, spielt weiter — und die Pause von hier kommt bei ihr an.
+    private func gemeinsamMitNina() -> Bool {
         let gemeinsam = "^(Gemeinsam schauen|Watch Together)$"
         guard let knopf = warte(gemeinsam, 6) else {
             pruefe("knopf", false, "kein Knopf „Gemeinsam schauen“")
-            berichtAnhaengen()
-            return
+            return false
         }
         knopf.tap()
         if let erzeugen = warte("^(Code erzeugen|Create Code|Generate Code)$", 6) { druecken(erzeugen) }
         let zahl = warte("^\\d \\d \\d \\d \\d \\d$", 12)
         let code = zahl?.label.filter(\.isNumber) ?? ""
         pruefe("code", code.count == 6, "Code „\(code)“")
-        guard code.count == 6 else { berichtAnhaengen(); return }
+        guard code.count == 6 else { return false }
+        // Länger, als die Steuerung ohne Berührung stehen bleibt: Den Code
+        // muss man in Ruhe ablesen können.
+        Thread.sleep(forTimeInterval: 6)
+        pruefe("code-bleibt", zahl?.exists == true, "die Tafel steht noch")
         regie("/zusammen/dazu?code=\(code)")
         pruefe("nina-dabei", warte("^Nina.*", 10) != nil, "der zweite Mensch steht in der Liste")
         if let zu = warte("^(Zurück|Back)$", 3) { druecken(zu) }
@@ -376,11 +499,29 @@ extension BobcineRundgang {
         Thread.sleep(forTimeInterval: 2)
         let stand = regie("/zusammen/stand")["stand"] as? [String: Any]
         pruefe("pause-von-hier", stand?["pausiert"] as? Bool == true, "die Pause von hier kommt an: \(stand ?? [:])")
+        return true
+    }
+
+    /// Gemeinsam schauen, beide Richtungen: hier gestartet und jemand kommt
+    /// dazu, dann dort gestartet und hier beigetreten.
+    func testRegieZuZweit() throws {
+        try regieNoetig()
+        geraet = geraetName + "-zu-zweit"
+        starten()
+        guard start() else { return }
+        guard zuFilm("Interstellar"), let ansehen = warte(abspielenMuster, 8) else { berichtAnhaengen(); return }
+        druecken(ansehen)
+        Thread.sleep(forTimeInterval: 6)
+        _ = steuerungAbwarten()
+        guard gemeinsamMitNina() else { berichtAnhaengen(); return }
         playerSchliessen()
         foto("zu")
 
         // Andersherum.
-        let dort = regie("/zusammen/start?titel=Interstellar&ms=60000")["code"] as? String ?? ""
+        // Von vorn: Auf einem langsamen Rechner dauert das Tippen Minuten, und
+        // der Film nur zweieinhalb.
+        let dort = regie("/zusammen/start?titel=Interstellar&ms=3000")["code"] as? String ?? ""
+        let beginn = Date()
         _ = bereich("beitreten-suche", "^(Suchen|Suche|Search)$")
         suchfeldLeeren()
         if telefon, let ab = warte("^(Abbrechen|Cancel|Schliessen|Close)$", 2) { druecken(ab) }
@@ -403,7 +544,10 @@ extension BobcineRundgang {
         }
         Thread.sleep(forTimeInterval: 10)
         let hier = stelle()
-        pruefe("beigetreten", hier?.hasPrefix("1:") == true || hier?.contains(" 1:") == true, "läuft ab 1:00: \(hier ?? "–")")
+        // Wo die anderen jetzt sind — gelesen wird vor dem Ausrechnen.
+        let soll = 3 + Date().timeIntervalSince(beginn)
+        let ist = hier.flatMap { Self.sekunden($0) }
+        pruefe("beigetreten", ist.map { abs($0 - soll) < 8 } ?? false, "läuft mit: \(hier ?? "–"), die anderen bei \(Int(soll)) s")
         regie("/zusammen/ende")
         Thread.sleep(forTimeInterval: 3)
         foto("beendet-von-dort")
@@ -443,7 +587,7 @@ extension BobcineRundgang {
         geladenesTippen("fenster-zu")
         Thread.sleep(forTimeInterval: 4)
         pruefe("fenster-zu-gesperrt", !steuerungDa, "ausserhalb der Zeit spielt kein Download")
-        if let ok = warte("^(OK|Schliessen|Close)$", 3) { druecken(ok) }
+        if let ok = warte("^(OK|Schliessen|Close|Zurück|Back)$", 3) { druecken(ok) }
         if zuFilm("Zurück in die Zukunft"), let ansehen = warte(abspielenMuster, 6) {
             druecken(ansehen)
             Thread.sleep(forTimeInterval: 5)
@@ -530,7 +674,8 @@ extension BobcineRundgang {
         feldCode.tap()
         feldCode.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 40) + code)
         foto("richtiger-code")
-        if let los = warte("^(Loslegen|Get Started|Start)$", 3) { druecken(los) }
+        // Mit der Eingabetaste: Auf dem iPad liegt die Tastatur über dem Knopf.
+        feldCode.typeText("\n")
         guard start("angemeldet") else { return }
         let geraete = regie("/geraete?name=\(name)&geheim=4711")["geraete"] as? [[String: Any]] ?? []
         let arten = geraete.map { "\($0["name"] ?? "") (\($0["kind"] ?? ""))" }.joined(separator: ", ")
@@ -781,15 +926,18 @@ extension BobcineRundgang {
             druecken(zeile)
             Thread.sleep(forTimeInterval: 10)
             foto("mkv-spielt-ohne-server", "\(app.children(matching: .window).count) Fenster")
+            // In den Metadaten stehen zwei Stunden, der Film dauert 2:30.
+            pruefe("mkv-restzeit", element("^−\\d+:\\d\\d:\\d\\d$") == nil, "die Restzeit kommt aus der Datei")
             Thread.sleep(forTimeInterval: 3)
             foto("mkv-spielt-weiter")
             app.typeKey("w", modifierFlags: .command)
             Thread.sleep(forTimeInterval: 2)
         }
         regie("/leitung?art=normal")
-        if bereich("startseite", "^(Startseite|Home)$"), schritt("player", weiterKarte, warten: 10) {
+        if bereich("startseite", "^(Startseite|Home)$"), schritt("player", weiterInterstellar, warten: 10) {
+            pruefe("player-offen", app.children(matching: .window).count > 1, "das Fenster des Players ist offen")
             regie("/leitung?art=weg")
-            for _ in 0..<9 { app.typeKey(.rightArrow, modifierFlags: []) }
+            for _ in 0..<3 { app.typeKey(.rightArrow, modifierFlags: []) }
             Thread.sleep(forTimeInterval: 45)
             foto("server-weg")
             regie("/leitung?art=normal")

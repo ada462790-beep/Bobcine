@@ -1071,8 +1071,9 @@ final class BobcineRundgang: Rundgang {
     func testOhneServer() throws {
         let teil = ProcessInfo.processInfo.environment["OHNE_SERVER"] ?? ""
         try XCTSkipIf(teil.isEmpty, "nur im eigenen Schritt von simulator.yml")
-        geraet = "iphone-klein-ohne-server-" + teil
-        XCUIDevice.shared.orientation = .portrait
+        geraet = (telefon ? "iphone-klein" : "ipad") + "-ohne-server-" + teil
+        // Hochkant klappt das iPad seine Seitenleiste ein.
+        XCUIDevice.shared.orientation = telefon ? .portrait : .landscapeLeft
         starten(wieSonst: teil == "ohne")
         if teil == "laden" {
             anfang()
@@ -1103,8 +1104,9 @@ final class BobcineRundgang: Rundgang {
     func testMKVOhneServer() throws {
         let teil = ProcessInfo.processInfo.environment["OHNE_SERVER"] ?? ""
         try XCTSkipIf(teil.isEmpty, "nur im eigenen Schritt von simulator.yml")
-        geraet = "iphone-klein-mkv-" + teil
-        XCUIDevice.shared.orientation = .portrait
+        geraet = (telefon ? "iphone-klein" : "ipad") + "-mkv-" + teil
+        // Hochkant klappt das iPad seine Seitenleiste ein.
+        XCUIDevice.shared.orientation = telefon ? .portrait : .landscapeLeft
         starten(wieSonst: teil == "ohne")
         if teil == "laden" { mkvLaden() } else { mkvSpielen() }
         berichtAnhaengen()
@@ -1142,7 +1144,7 @@ final class BobcineRundgang: Rundgang {
         guard blattLos() else { XCTFail("keine Rückfrage zur Staffel"); return }
         Thread.sleep(forTimeInterval: 3)
         foto("staffel-laedt")
-        _ = bereich("ich", ichMuster)
+        if telefon { _ = bereich("ich", ichMuster) }
         guard seite("downloads", "^Downloads(,.*)?$", ziel: "^Downloads$") else { return }
         for titel in ["Interstellar", "Sieben Dreissig Sieben", "Grilled"] {
             // Erst fertig heisst der Knopf rechts „löschen", vorher „abbrechen".
@@ -1185,6 +1187,9 @@ final class BobcineRundgang: Rundgang {
             let vorher = da ? stelle() : nil
             foto(name + "-spielt", da ? "" : "kein Player mit \(titel) offen", ok: da)
             XCTAssertTrue(da, "\(titel): kein Player offen")
+            // Die Filme dauern höchstens 2:30, in den Metadaten stehen zwei
+            // Stunden: Die Restzeit muss aus der Datei kommen.
+            XCTAssertNil(element("^−\\d+:\\d\\d:\\d\\d$"), "\(titel): Restzeit aus den Metadaten")
             // Läuft er wirklich? Die Zeitleiste muss weiterrücken.
             let nachher = steuerungAbwarten() ? stelle() : nil
             let laeuft = vorher != nil && nachher != nil && vorher != nachher
@@ -1381,10 +1386,16 @@ final class BobcineRundgang: Rundgang {
             foto(name, "verschwunden: \(k)", ok: false)
             return false
         }
-        e.tap()
+        mittig(e)
         Thread.sleep(forTimeInterval: 1.5)
         foto(name)
         return true
+    }
+
+    /// In die Mitte tippen. `tap()` will auf dem iPad erst hinscrollen, und
+    /// über dem Film scheitert das („kAXErrorCannotComplete").
+    private func mittig(_ e: XCUIElement) {
+        e.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
     }
 
     /// Ob der Knopf in der Mitte gerade „Abspielen" heisst, also angehalten ist.
@@ -1403,7 +1414,7 @@ final class BobcineRundgang: Rundgang {
         steuerungZeigen()
         let k = kennung("player-abspielen")
         guard k.waitForExistence(timeout: 3) else { return false }
-        if angehalten == soll, k.exists { k.tap() }
+        if angehalten == soll, k.exists { mittig(k) }
         Thread.sleep(forTimeInterval: 1.2)
         steuerungZeigen()
         return angehalten != soll
@@ -1421,7 +1432,7 @@ final class BobcineRundgang: Rundgang {
     func playerSchliessen() {
         steuerungZeigen()
         let zu = kennung("player-schliessen")
-        if zu.waitForExistence(timeout: 3), zu.exists { zu.tap() }
+        if zu.waitForExistence(timeout: 3), zu.exists { mittig(zu) }
         Thread.sleep(forTimeInterval: 3)
     }
 

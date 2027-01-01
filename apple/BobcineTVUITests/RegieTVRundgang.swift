@@ -72,7 +72,13 @@ extension BobcineTVRundgang {
             foto("spielt")
             Thread.sleep(forTimeInterval: 5)
             foto("spielt-weiter")
+            fernbedienung.press(.menu)
+            Thread.sleep(forTimeInterval: 2)
+            fernbedienung.press(.menu)
+            Thread.sleep(forTimeInterval: 2)
         }
+        // Von unterwegs gemeinsam mit jemandem zu Hause.
+        beitretenUndSteuern()
         berichtAnhaengen()
     }
 
@@ -87,17 +93,13 @@ extension BobcineTVRundgang {
         berichtAnhaengen()
     }
 
-    /// Jemand hat gestartet, am Fernseher tritt man bei.
-    func testRegieZuZweit() throws {
-        try regieNoetig()
-        geraet = "appletv-zu-zweit"
-        starten()
-        guard start() else { return }
+    /// Nina hat (zu Hause) gestartet; hier mit dem Code dazu, und Pause und
+    /// Abspielen gelten in beide Richtungen.
+    private func beitretenUndSteuern() {
         let code = regie("/zusammen/start?titel=Interstellar&ms=60000")["code"] as? String ?? ""
         guard reiter("suche", "^(Suche|Suchen|Search)$"),
               schritt("beitreten", "^(Sitzung beitreten|Join Session)$") else {
             XCTFail("kein Beitreten")
-            berichtAnhaengen()
             return
         }
         for z in code.filter(\.isNumber) {
@@ -119,6 +121,15 @@ extension BobcineTVRundgang {
         regie("/zusammen/ende")
         Thread.sleep(forTimeInterval: 3)
         foto("beendet-von-dort", "Fokus: \(fokusName())")
+    }
+
+    /// Jemand hat gestartet, am Fernseher tritt man bei.
+    func testRegieZuZweit() throws {
+        try regieNoetig()
+        geraet = "appletv-zu-zweit"
+        starten()
+        guard start() else { return }
+        beitretenUndSteuern()
         berichtAnhaengen()
     }
 
@@ -136,7 +147,7 @@ extension BobcineTVRundgang {
         guard start() else { return }
         foto("bildschirmzeit")
         if filmAnsehen("Inception", "kind") {
-            let gesperrt = warte("(?s).*(Pause|Bildschirmzeit|Screen time|break).*", 6) != nil
+            let gesperrt = warte("(?s).*(Pause|Bildschirmzeit|Für heute ist Schluss|Screen time|break|for today).*", 6) != nil
             pruefe("gesperrt", gesperrt, "der Grund steht da")
         }
         regie("/kind?alter=12")

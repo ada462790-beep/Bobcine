@@ -207,6 +207,10 @@ def leitung(q: dict) -> dict:
             zu(*list(Stand.offen))
         Stand.art = neu
         Leitung.auf()
+    if q.get("sek"):
+        # Von selbst wieder normal: Auf einem langsamen Mac dauerte ein kurzer
+        # Ausfall sonst, bis der Rundgang wieder dran kam — Minuten.
+        threading.Timer(float(q["sek"]), leitung, ({"art": "normal"},)).start()
     return {"art": Stand.art, "kb": Stand.kb}
 
 
