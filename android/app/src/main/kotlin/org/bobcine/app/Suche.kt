@@ -199,6 +199,7 @@ private fun SuchStart(
     LaunchedEffect(Unit) {
         if (empfohlen.isEmpty()) model.abfragen { it.home() }.wert?.let { empfohlen = Suchempfehlung.aus(it) }
     }
+    var beitreten by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     fun abspielen(item: Item) {
         if (item.kind != "series") { onPlay(Abspielen(item)); return }
@@ -266,10 +267,12 @@ private fun SuchStart(
         item(key = "bobcine:zusammen", span = { GridItemSpan(maxLineSpan) }) {
             Box(Modifier.fillMaxWidth(), Alignment.Center) {
                 // Gemeinsam schauen: mit dem Code eines anderen Geräts (Zusammen.kt).
-                ZusammenBeitretenKnopf(model, Modifier.padding(top = 20.dp))
+                ZusammenBeitretenKnopf(model, Modifier.padding(top = 20.dp)) { beitreten = true }
             }
         }
     }
+    // Ausserhalb des Rasters: Die Tastatur nimmt ihm den Platz, und der Knopf fällt weg.
+    if (beitreten) ZusammenBeitreten(model) { beitreten = false }
 }
 
 @Composable

@@ -373,8 +373,10 @@ def knopf_im_player(rechts_dp: float, unten_dp: float = 0, oben_dp: float = 0) -
 
 def spielstand() -> tuple[int, int]:
     """Zustand (3 spielt, 2 angehalten) und Stelle in ms aus der MediaSession; (0, 0) ohne."""
+    # Nur die eigene Sitzung: Ohne Player stünde sonst da, was eine andere App
+    # meldet (die des Bluetooth-Dienstes steht immer auf 7, „Fehler").
     aus = sh("dumpsys media_session")
-    for block in re.split(r"\n\s*(?=bobcine-)", aus)[1:] or [aus if r.PAKET in aus else ""]:
+    for block in re.split(r"\n\s*(?=bobcine-)", aus)[1:]:
         m = re.search(r"state=PlaybackState \{state=\w*\(?(\d+)\)?, position=(-?\d+)", block)
         if m:
             return int(m.group(1)), int(m.group(2))
@@ -602,20 +604,24 @@ def gemeinsam():
     n = Mitschauer(a)
     reiter(r.SUCHE)
     if waehle(r"^(Sitzung beitreten|Join.*)$"):
-        time.sleep(1.5)
-        felder = textfelder()
-        if felder:
-            tippen_bei(*felder[-1].mitte); time.sleep(1)
+        beitreten = r"^(Beitreten|Join)$"
+        tafel = warte(beitreten, 15)
+        foto("zusammen-beitreten", "", bool(tafel))
+        if tafel:
+            # Mit offener Tastatur muss die Tafel stehen bleiben (sie hing
+            # einmal am Knopf im Raster und verschwand mit ihm). Ohne Escape:
+            # Das könnte die Tafel selbst schliessen.
+            tippen_bei(*textfelder()[-1].mitte); time.sleep(4)
+            tafel = warte(beitreten, 10)
+            foto("zusammen-tafel-mit-tastatur", "", bool(tafel))
+        if tafel:
             r.eingeben("000000")
-            tastatur_zu()
-            waehle(r"^(Beitreten|Join)$"); time.sleep(3)
-            foto("zusammen-falscher-code", "", bool(textfelder()))
-            felder = textfelder()
-            tippen_bei(*felder[-1].mitte); time.sleep(0.5)
-            taste(*(["KEYCODE_DEL"] * 7), pause=0.1)
+            waehle(beitreten); time.sleep(3)
+            foto("zusammen-falscher-code", "", bool(finde(beitreten)))
+            tippen_bei(*textfelder()[-1].mitte); time.sleep(1)
+            taste("KEYCODE_MOVE_END", *(["KEYCODE_DEL"] * 7), pause=0.1)
             r.eingeben(a["code"])
-            tastatur_zu()
-            waehle(r"^(Beitreten|Join)$"); time.sleep(10)
+            waehle(beitreten); time.sleep(10)
             z, ms = spielstand()
             pruefe("zusammen-beigetreten", z == 3 and ms > 30_000, f"Zustand {z}, {ms} ms (soll: spielt hinter 30 000)")
             r.player_verlassen(); r.drehen(False)
@@ -725,6 +731,7 @@ def aufgeraeumt(name: str):
 def server_startet_neu():
     """Mitten im Film: Der Server startet neu (der Medienschlüssel gilt nicht
     mehr) — und ist dann ganz weg."""
+    neu_starten(); zuhause(40)
     film_starten("Interstellar")
     vorher = spielstand()[1]
     server_aus(); server_an()
