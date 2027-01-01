@@ -15,7 +15,7 @@ prüft hier jeder Schritt etwas: „ok" im Bericht heisst, die Bedingung
 stimmte.
 
 Die App spricht nicht direkt mit dem Server, sondern über zwei Leitungen
-([Leitung]), die dieses Skript stellt: 8096 ist „zu Hause", 8098 kommt beim
+([Leitung]), die dieses Skript stellt: 8094 ist „zu Hause", 8098 kommt beim
 Server von einer Adresse an, die nicht zum Heimnetz gehört, also „von
 aussen". Beide lassen sich kappen, bremsen und umlenken.
 """
@@ -44,7 +44,7 @@ from android_rundgang import (aufbau, finde, foto, pruefe, reiter, sh, tastatur_
 SIM = os.environ.get("SIM", "/tmp/bobcine-sim")
 TEIL = os.environ.get("TEIL", "0")
 DIREKT = "http://127.0.0.1:8097"
-HEIM, AUSSEN, FREMD, LEER = 8096, 8098, 8095, 8100
+HEIM, AUSSEN, FREMD, LEER = 8094, 8098, 8095, 8100
 DATEN = f"/sdcard/Android/data/{r.PAKET}/files/downloads"
 
 
@@ -55,7 +55,7 @@ class Leitung:
 
     def __init__(self, port: int, quelle: str = "127.0.0.1"):
         self.quelle, self.ziel = quelle, 8097
-        self.an, self.rate = True, 0
+        self.an, self.rate, self.verzug, self.stumm = True, 0, 0, False
         self.offen: set[socket.socket] = set()
         self.horcher = socket.create_server(("127.0.0.1", port), reuse_port=False)
         threading.Thread(target=self._annehmen, daemon=True).start()
@@ -85,6 +85,10 @@ class Leitung:
                 b = von.recv(16384)
                 if not b:
                     break
+                if self.stumm:
+                    continue
+                if bremsen and self.verzug:
+                    time.sleep(self.verzug)
                 nach.sendall(b)
                 if bremsen and self.rate:
                     time.sleep(len(b) / self.rate)
@@ -309,7 +313,10 @@ def netz_wechselt():
 def bild_flaeche() -> tuple[int, int, int, int]:
     for n, da, *lage in r.ansichten():
         if n.startswith("PlayerView") and da:
-            return tuple(lage)
+            # Nur links und rechts von dort: In der Höhe zählt die Ausgabe den
+            # Rand mit der Aussparung doppelt (128 px zu tief, und jeder Tipp
+            # ging unter den Knöpfen vorbei).
+            return (lage[0], 0, lage[2], min(r.BREITE, r.HOEHE))
     return (0, 0, r.HOEHE, r.BREITE) if not r.TV else (0, 0, r.BREITE, r.HOEHE)
 
 
@@ -1134,10 +1141,135 @@ def tv_wiedergabe(name: str) -> bool:
 
 # ---------------------------------------------------------------- Ablauf
 
+# ------------------------------------------------------------ Ohne Server
+
+UNERREICHBAR = r"^Dein Server ist nicht erreichbar$|^Your server can.t be reached$"
+# So hiess es vorher — damit sich die Zeiten alter Fassungen vergleichen lassen.
+AUCH_ALT = UNERREICHBAR + r"|nicht erreichbar|Can.t reach|can.t be reached|antwortet gerade sehr langsam|very slowly"
+ERNEUT = r"^(Erneut versuchen|Try Again)$"
+ZEITEN: list[str] = []
+
+
+def sperre(an: bool, wie: str = "DROP"):
+    """Pakete zum Server verwerfen (DROP) oder gleich abweisen (REJECT) — in
+    der Firewall des Emulators, also wirklich so, wie es unterwegs geschieht."""
+    sh("iptables -F OUTPUT")
+    if an:
+        for port in (HEIM, AUSSEN):
+            sh(f"iptables -A OUTPUT -p tcp -d 10.0.2.2 --dport {port} -j {wie}" + (" --reject-with tcp-reset" if wie == "REJECT" else ""))
+
+
+def dauer(muster: str, sek: float) -> float | None:
+    """Sekunden, bis etwas dasteht. Ein Blick auf den Aufbau braucht im
+    Emulator selbst ein bis drei Sekunden; die Zeit ist also eher zu lang."""
+    t0 = time.time()
+    while time.time() - t0 < sek:
+        vor = time.time()
+        if finde(muster):
+            return vor - t0
+        time.sleep(0.3)
+    return None
+
+
+def ohne_server():
+    """Jede Art, wie ein Server fehlen kann: nach wenigen Sekunden eine klare
+    Seite, und von selbst weiter, sobald er wieder da ist."""
+    def alles_gut():
+        sperre(False)
+        for l in (heim, aussen):
+            l.verzug, l.stumm, l.ziel = 0, False, 8097
+            l.schalten(True)
+        sh("cmd connectivity airplane-mode disable")
+
+    def einrichten(art: str):
+        if art == "aus":
+            sperre(True, "REJECT")
+        elif art == "verworfen":
+            sperre(True)
+        elif art == "vermittler-legt-auf":
+            heim.schalten(False); aussen.schalten(False)
+        elif art == "schweigt":
+            heim.stumm = aussen.stumm = True
+        elif art == "langsam":
+            heim.verzug = aussen.verzug = 8
+        elif art == "fremdes-wlan":
+            heim.schalten(False); heim.ziel = FREMD; heim.schalten(True); aussen.schalten(False)
+        elif art == "flugmodus":
+            sh("cmd connectivity airplane-mode enable")
+
+    arten = ["aus", "verworfen", "vermittler-legt-auf", "schweigt", "langsam", "fremdes-wlan"]
+    if r.API >= 30:
+        arten.append("flugmodus")
+    for art in arten:
+        alles_gut(); time.sleep(1)
+        sh(f"am force-stop {r.PAKET}")
+        einrichten(art); time.sleep(2)
+        sh(f"monkey -p {r.PAKET} -c android.intent.category.{'LEANBACK_LAUNCHER' if r.TV else 'LAUNCHER'} 1")
+        t = dauer(AUCH_ALT, 60)
+        da = bool(finde(UNERREICHBAR, r.LETZTER_AUFBAU)) and bool(finde(ERNEUT, r.LETZTER_AUFBAU))
+        ZEITEN.append(f"Start, {art}: {'nie' if t is None else f'{t:.1f} s'}")
+        foto(f"start-{art}", ZEITEN[-1], t is not None and t < 9 and da)
+        if art == "verworfen" and not r.TV:
+            if waehle(r"^(Zu den Downloads|Go to Downloads)$"):
+                time.sleep(2)
+                pruefe("start-downloads", bool(finde(r"^Downloads$")) , "von der Seite direkt zu den Downloads")
+                zurueck()
+            else:
+                foto("start-downloads", "kein Knopf", False)
+        if art == "langsam":
+            # Nichts ändern: Der Server antwortet ja, nur spät.
+            t = dauer(r.START if not r.TV else r"^(Startseite|Home)$", 120)
+            ZEITEN.append(f"doch verbunden, {art}: {'nie' if t is None else f'{t:.1f} s'}")
+            foto(f"da-{art}", ZEITEN[-1], t is not None)
+            continue
+        alles_gut()
+        t = dauer(r.START if not r.TV else r"^(Startseite|Home)$", 90)
+        ZEITEN.append(f"von selbst wieder da, {art}: {'nie' if t is None else f'{t:.1f} s'}")
+        foto(f"da-{art}", ZEITEN[-1] + " (nichts angetippt)", t is not None and t < 45)
+        if t is None:
+            neu_starten(); zuhause(40)
+
+    # Angemeldet, eine Seite nach der anderen — und der Server ist weg.
+    if not r.TV:
+        reiter(r.FILME); warte(r"^Avatar", 20)
+        sperre(True)
+        waehle(r"^Avatar")
+        t = dauer(AUCH_ALT, 60)
+        ZEITEN.append(f"Seite öffnen, verworfen: {'nie' if t is None else f'{t:.1f} s'}")
+        foto("seite-ohne-server", ZEITEN[-1], t is not None and t < 9 and bool(finde(UNERREICHBAR, r.LETZTER_AUFBAU)))
+        zurueck()
+        reiter(r"^(Serien|Shows)$")
+        t = dauer(AUCH_ALT, 60)
+        ZEITEN.append(f"nächste Seite, verworfen: {'nie' if t is None else f'{t:.1f} s'}")
+        foto("reiter-ohne-server", ZEITEN[-1], t is not None and t < 9)
+        alles_gut()
+        t = dauer(r"^Breaking Bad$", 60)
+        ZEITEN.append(f"Seite lädt von selbst neu: {'nie' if t is None else f'{t:.1f} s'}")
+        foto("reiter-wieder-da", ZEITEN[-1] + " (nichts angetippt)", t is not None and t < 45)
+        # Mitten im Film.
+        film_starten("Interstellar")
+        sperre(True)
+        for _ in range(8):
+            taste("KEYCODE_MEDIA_FAST_FORWARD", pause=0.3)
+        t = dauer(AUCH_ALT, 90)
+        ZEITEN.append(f"im Film, verworfen: {'nie' if t is None else f'{t:.1f} s'}")
+        foto("film-ohne-server", ZEITEN[-1], t is not None and t < 25)
+        alles_gut()
+        r.player_verlassen(); r.drehen(False); zurueck()
+    alles_gut()
+    print("\n".join(["", "ZEITEN"] + ZEITEN), flush=True)
+    with open(os.path.join(r.AUS, "zeiten.txt"), "w", encoding="utf-8") as f:
+        f.write("\n".join(ZEITEN) + "\n")
+
+
 def rundgang():
     r.SERVER = f"10.0.2.2:{HEIM}"
     sh("settings put system accelerometer_rotation 0"); sh("settings put system user_rotation 0")
     vorbereiten()
+    if r.RUNDGANG == "ohneserver":
+        r.anmelden()
+        teil("ohneserver", ohne_server)
+        return
     if r.TV:
         r.anmelden()
         teil("tv", tv_faelle)
@@ -1166,7 +1298,7 @@ def rundgang():
         teil("verwaltung", verwaltung_sperrt)
         teil("einrichten", erste_einrichtung)
         neu_starten()
-        waehle(r"10\.0\.2\.2:8096|Zu Hause|At home", warten=20)
+        waehle(r"10\.0\.2\.2:8094|Zu Hause|At home", warten=20)
         zuhause(30)
         teil("pin", pin_profil)
         teil("einladung", einladung_einloesen)

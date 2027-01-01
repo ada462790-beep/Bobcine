@@ -48,6 +48,7 @@ ART = sys.argv[1] if len(sys.argv) > 1 else "handy"
 AUS = sys.argv[2] if len(sys.argv) > 2 else f"fotos/android-{ART}"
 TV = ART == "tv"
 RUNDGANG = os.environ.get("RUNDGANG", "voll")
+API = 34  # steht fest, sobald der Emulator da ist
 # Dieselbe App wie am Telefon, auf einem Bildschirm von 800 × 1280 dp: jede
 # Seite hochkant und quer.
 TABLET = ART == "tablet"
@@ -109,8 +110,7 @@ def tastatur_zu():
         # Escape-Taste schliesst nur die Tastatur.
         # Nur: Auf Android 16 schliesst Escape auch ein Fenster, und bis
         # Android 9 heisst es „Zurück" — dort warten, bis die Meldung stimmt.
-        api = int(sh("getprop ro.build.version.sdk").strip() or 34)
-        if not TV and (api <= 28 or api >= 36):
+        if not TV and (API <= 28 or API >= 36):
             time.sleep(1.5)
             if not tastatur_offen():
                 return
@@ -2157,7 +2157,8 @@ def strictmode(zeilen: list[str]) -> list[tuple[int, str, list[str]]]:
 
 
 def main():
-    global BREITE, HOEHE
+    global BREITE, HOEHE, API
+    API = int(sh("getprop ro.build.version.sdk").strip() or 34)
     BREITE, HOEHE = (1600, 2560) if TABLET else bildschirm()
     print(f"Bildschirm {BREITE}x{HOEHE}, Paket {PAKET}, Server {SERVER}", flush=True)
     # „Pixel Launcher isn't responding": Der Startbildschirm des Emulators
@@ -2169,7 +2170,7 @@ def main():
         sh(f"settings put global {k} 0")
     # Den Hinweis „Viewing full screen" im Player gleich als gelesen markieren.
     sh("settings put secure immersive_mode_confirmations confirmed")
-    if RUNDGANG == "faelle":
+    if RUNDGANG in ("faelle", "ohneserver"):
         # Startet adbd neu — darum vor dem Mitschreiben, sonst reisst es ab.
         print("   root:", adb("root").strip(), flush=True)
         time.sleep(3)
@@ -2190,7 +2191,7 @@ def main():
         app_starten()
     dialoge_weg()
     try:
-        if RUNDGANG == "faelle":
+        if RUNDGANG in ("faelle", "ohneserver"):
             # Dieses Skript läuft als __main__; die Fälle sollen dasselbe
             # Modul benutzen, nicht eine zweite Kopie mit eigenem Bericht.
             sys.modules["android_rundgang"] = sys.modules["__main__"]
