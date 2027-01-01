@@ -89,6 +89,7 @@ public actor APIClient {
     /// Anfragen eine Verbindung, und solange daran noch etwas wartet, hält
     /// die alte Sitzung an ihr fest.
     func neueVerbindungen() {
+        NSLog("PROBE neueVerbindungen")
         let alt = session
         session = URLSession(configuration: alt.configuration, delegate: alt.delegate, delegateQueue: nil)
         if eigeneSitzung { alt.finishTasksAndInvalidate() }

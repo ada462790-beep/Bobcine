@@ -433,9 +433,11 @@ public final class ZusammenSitzung {
                 frisch = true
                 task = ws
                 ws.resume()
+                NSLog("PROBE ws-los: %@ host=%@", ws.originalRequest?.url?.host ?? "-", ws.originalRequest?.value(forHTTPHeaderField: "Host") ?? "-")
                 do {
                     while !aus {
                         let m = try await ws.receive()
+                        NSLog("PROBE ws-nachricht")
                         versuche = 0
                         wegSeit = nil
                         wartet = false
@@ -446,7 +448,7 @@ public final class ZusammenSitzung {
                         }
                     }
                 } catch {
-                    // weiter unten: neu versuchen
+                    NSLog("PROBE ws-ende: %@ antwort=%@ zu=%d", String(describing: error as NSError), String(describing: ws.response), ws.closeCode.rawValue)
                 }
                 task = nil
             }

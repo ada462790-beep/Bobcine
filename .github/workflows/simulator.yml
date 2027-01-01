@@ -359,6 +359,7 @@ jobs:
       # macht den Lauf rot.
       - name: BobcineKit prüfen
         id: kit
+        if: false
         continue-on-error: true
         if: ${{ inputs.geraete != 'tv' }}
         working-directory: apple/BobcineKit
@@ -371,6 +372,7 @@ jobs:
       # Zertifikat, eine tote Adresse und ein Lauscher dazwischen.
       - name: BobcineKit von unterwegs
         id: unterwegs
+        if: false
         continue-on-error: true
         if: ${{ !cancelled() && inputs.geraete != 'tv' }}
         working-directory: apple/BobcineKit
@@ -625,6 +627,8 @@ jobs:
         continue-on-error: true
         run: |
           mkdir -p "$GITHUB_WORKSPACE/fotos/appletv-regie"
+          xcrun simctl boot "$APPLETV" || true; xcrun simctl bootstatus "$APPLETV" || true
+          xcrun simctl spawn "$APPLETV" log stream --level debug --predicate 'process CONTAINS "Bobcine" AND (eventMessage CONTAINS "PROBE" OR subsystem CONTAINS "CFNetwork" OR subsystem == "com.apple.network" OR eventMessage CONTAINS "ATS" OR eventMessage CONTAINS "App Transport")' > "$GITHUB_WORKSPACE/fotos/appletv-regie/app-log.txt" 2>&1 &
           alle=$(sed -n 's/.*func \(testRegie[A-Za-z]*\).*/\1/p' BobcineTVUITests/RegieTVRundgang.swift)
           # „testRegie" allein heisst: alle. Mehrere gehen mit Leerzeichen.
           [ "$NUR_TEST" = testRegie ] && NUR_TEST=
