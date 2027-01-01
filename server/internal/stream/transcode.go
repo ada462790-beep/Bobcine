@@ -136,6 +136,8 @@ type Job struct {
 	// (AC3 auf dem Apple TV etwa). Dann bleibt er, wie er ist — samt 5.1.
 	TonKopieren bool
 	TonCodec    string
+	// OhneTon: Die Datei hat keine Tonspur (ein Stummfilm, eine Aufnahme).
+	OhneTon bool
 	// TonKanaele: so viele Kanäle bekommt gewandelter Ton (0 = 2).
 	TonKanaele int
 	// Einbrennen: ein Bild-Untertitel (PGS, DVD), der ins Bild gerechnet
@@ -341,9 +343,14 @@ func (t *Transcoder) Master(j Job, mediaURL, spuren string) string {
 		ton = TonKennung(j.TonCodec)
 		tonRate = 640_000
 	}
-	if codecs != "" {
+	switch {
+	case j.OhneTon && codecs != "":
+		// Kein Ton angekündigt, den es nicht gibt: AVPlayer wartete sonst
+		// auf ihn, und der Film begann nie.
+		tonRate = 0
+	case codecs != "":
 		codecs += "," + ton
-	} else {
+	default:
 		codecs = ton
 	}
 	bw += tonRate

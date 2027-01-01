@@ -191,6 +191,10 @@ func (s *Server) hlsAuftrag(r *http.Request, f *store.MediaFile, sid string) (j 
 	if wahl.ton != nil {
 		j.TonCodec = wahl.ton.Codec
 		j.TonKopieren = stream.TonKopierbar(wahl.ton.Codec, dev)
+	} else {
+		// Nur, wenn es feststeht: Liess sich die Datei nicht messen, gilt
+		// wie bisher, dass sie Ton hat.
+		j.OhneTon = s.st.SpurenGelesen(ctx, f.ID)
 	}
 	defer func() {
 		// fMP4 (kopiertes HEVC): AC3 und E-AC3 lassen sich dort nicht

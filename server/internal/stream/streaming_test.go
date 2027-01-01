@@ -87,6 +87,20 @@ func TestMasterAusEchtenWerten(t *testing.T) {
 	}
 }
 
+// Ein Film ohne Tonspur darf keinen Ton ankündigen: AVPlayer (iPhone, Mac,
+// Apple TV) wartete auf ihn und zeigte kein Bild.
+func TestMasterOhneTon(t *testing.T) {
+	tr := newTr(t)
+	for _, v := range []string{"copy", "h264"} {
+		j := Job{Plan: Plan{VideoCodec: v, Height: 720, Bitrate: 2_000_000}, QuellCodec: "h264", OhneTon: true,
+			Details: &BildDetails{Codec: "h264", Profil: "High", Level: 41, Breite: 1280, Hoehe: 720, FPS: 25}}
+		m := tr.Master(j, "media.m3u8", "")
+		if strings.Contains(m, "mp4a") || !strings.Contains(m, `CODECS="avc1.`) {
+			t.Errorf("%s:\n%s", v, m)
+		}
+	}
+}
+
 func TestSegmentGrenzen(t *testing.T) {
 	var k []float64
 	for i := 0; i <= 60; i++ {
