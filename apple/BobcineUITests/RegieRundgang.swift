@@ -71,6 +71,12 @@ extension BobcineRundgang {
     }
 
     private func zuFilm(_ titel: String) -> Bool {
+        let da = zuFilmGehen(titel)
+        if !da { XCTFail("kein Weg zu „\(titel)“") }
+        return da
+    }
+
+    private func zuFilmGehen(_ titel: String) -> Bool {
         #if os(macOS)
         guard bereich("filme", "^(Filme|Movies|Films)$") else { return false }
         let karte = "^\(titel)(, .*)?$"

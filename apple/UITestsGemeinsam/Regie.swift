@@ -18,6 +18,10 @@ extension Rundgang {
     /// Ob dieser Lauf die Regie hat. Ohne sie überspringt sich der Test.
     func regieNoetig() throws {
         try XCTSkipIf(ProcessInfo.processInfo.environment["REGIE"] == nil, "nur im Regie-Schritt von simulator.yml")
+        #if os(iOS)
+        // Hochkant versteckt das iPad mit iOS 18 die Seitenleiste.
+        if UIDevice.current.userInterfaceIdiom == .pad { XCUIDevice.shared.orientation = .landscapeLeft }
+        #endif
     }
 
     /// Die App spricht über die Leitung (8095), nicht direkt mit dem Server.
