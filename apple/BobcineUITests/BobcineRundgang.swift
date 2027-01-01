@@ -1432,7 +1432,7 @@ final class BobcineRundgang: Rundgang {
     func playerSchliessen() {
         steuerungZeigen()
         let zu = kennung("player-schliessen")
-        if zu.waitForExistence(timeout: 3), zu.exists { zu.tap() }
+        if zu.waitForExistence(timeout: 3), zu.exists { mittig(zu) }
         Thread.sleep(forTimeInterval: 3)
     }
 

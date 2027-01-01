@@ -34,14 +34,10 @@ struct BobcineApp: App {
                 // Die Sprache des Profils: Text("…") folgt der Locale, und
                 // was ausserhalb der Ansichten zu Text wurde („3 neue
                 // Folgen"), entsteht beim Neuaufbau in der neuen Sprache.
-                // Die `.task` darunter hängt nicht an dieser Kennung und
-                // läuft darum nicht noch einmal. Am Mac baut sich nur der
-                // Inhalt neu auf (RootView, LibraryShell): Mit dem ganzen
-                // Fenster verlor die Titelleiste ihre Einteilung, und der
-                // Seitentitel stand danach über der Seitenleiste.
-                #if !os(macOS)
-                .id(session.sprache)
-                #endif
+                // Neu baut sich nur der Inhalt auf (RootView, LibraryShell):
+                // Am Mac verlor die Titelleiste mit dem ganzen Fenster ihre
+                // Einteilung, und auf iPhone und iPad ginge ein Film aus den
+                // Downloads zu, der darüber läuft.
                 .environment(\.locale, session.locale)
                 .environment(session)
                 .preferredColorScheme((Darstellung(rawValue: darstellung) ?? .dunkel).schema)
@@ -193,17 +189,28 @@ struct RootView: View {
     /// Die Downloads, geöffnet ohne Server. Sie bleiben offen — und ein Film
     /// daraus läuft weiter —, wenn der Server unterdessen zurückkommt.
     @State private var downloads = false
+    /// Was dahinter steht, solange die Downloads offen sind. Tauschte sich
+    /// dort „Server nicht erreichbar" gegen die Mediathek, schlösse iOS den
+    /// Film mitten im Schauen; der Wechsel kommt beim Schliessen.
+    @State private var dahinter: (stufe: Session.Stage, sprache: String)?
+
+    private var stufe: Session.Stage { downloads ? dahinter?.stufe ?? session.stage : session.stage }
 
     var body: some View {
         ZStack {
             Theme.background.ignoresSafeArea()
 
-            switch session.stage {
+            switch stufe {
             case .startingUp:
                 ProgressView().controlSize(.large)
 
             case .unerreichbar(let stand):
-                UnerreichbarView(stand: stand, downloads: $downloads)
+                UnerreichbarView(stand: stand, downloads: Binding(
+                    get: { downloads },
+                    set: { auf in
+                        if auf { dahinter = (session.stage, session.sprache) }
+                        downloads = auf
+                    }))
 
             case .needsServer(let message):
                 ServerAddressView(message: message).id(session.sprache)
@@ -227,7 +234,10 @@ struct RootView: View {
                 LibraryShell()
             }
         }
-        .animation(.easeInOut(duration: 0.25), value: session.stage)
+        #if !os(macOS)
+        .id(downloads ? dahinter?.sprache ?? session.sprache : session.sprache)
+        #endif
+        .animation(.easeInOut(duration: 0.25), value: stufe)
         .sheet(isPresented: $downloads) { OfflineDownloads(offen: $downloads).environment(session) }
         .einladungen()
         // Der Link „Neues Gerät" aus der Verwaltung. Immer mit Rückfrage: Wer

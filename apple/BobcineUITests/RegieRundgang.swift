@@ -343,6 +343,8 @@ extension BobcineRundgang {
             pruefe("spielt-weiter", a != nil && b != nil && a != b, "\(a ?? "–") → \(b ?? "–")")
             // Von unterwegs gemeinsam mit jemandem zu Hause: Der WebSocket
             // geht durch dieselbe festgenagelte Leitung wie alles andere.
+            // Von einem Gang davor steht der Film oft kurz vor dem Ende.
+            springeAuf(0.05)
             _ = steuerungAbwarten()
             _ = gemeinsamMitNina()
             playerSchliessen()
@@ -398,16 +400,26 @@ extension BobcineRundgang {
         pruefe("kurz-weg-spielt-weiter", vor != nil && nach != nil && vor != nach && !kennung("ohne-server").exists,
                "\(vor ?? "–") → \(nach ?? "–"), ohne einen Tipp")
         foto("kurz-weg-weiter")
+        playerSchliessen()
+        // Ganz weg. Auf einer schnellen Leitung läge der kurze Film schon
+        // ganz im Gerät und liefe einfach zu Ende: darum langsam, von vorn.
+        regie("/leitung?art=langsam&kb=70")
+        guard let nochmal = warte("^(Von vorn|From the Beginning|Start Over|Play from Beginning)$", 4) ?? warte(abspielenMuster, 8) else {
+            pruefe("nochmal", false, "kein Knopf zum Abspielen"); berichtAnhaengen(); return
+        }
+        druecken(nochmal)
+        Thread.sleep(forTimeInterval: 12)
+        foto("langsam", ok: steuerungAbwarten())
         regie("/leitung?art=weg")
-        springeAuf(0.9)
-        let meldung = "(?s).*(Wiedergabe ist abgebrochen|nicht erreichbar|Playback stopped|isn.t reachable|can.t be reached|not reachable|unterbrochen|interrupted).*"
-        let gesagt = bis(90, alle: 2) { element(meldung) != nil }
-        pruefe("server-weg", gesagt, gesagt ? (element(meldung)?.label ?? "") : "kein Wort dazu, dass der Server weg ist")
+        let gesagt = bis(120, alle: 1) { kennung("ohne-server").exists }
+        pruefe("server-weg", gesagt, "der Player sagt, dass der Server weg ist")
         // Erst sucht der Player eine Viertelminute, dann gibt er auf.
-        let aufgegeben = bis(40, alle: 2) { element("^(Zurück|Back)$") != nil }
+        let aufgegeben = bis(40, alle: 2) { element("^(Zurück|Back)$") != nil && !kennung("ohne-server").exists }
         foto("server-weg-aufgegeben", ok: aufgegeben)
+        XCTAssertTrue(aufgegeben, "der Player gibt nicht auf")
         playerZu()
         foto("server-weg-titelseite")
+        zurueck()
         _ = bereich("server-weg-serien", "^(Serien|Shows|TV Shows)$")
         Thread.sleep(forTimeInterval: 8)
         foto("server-weg-serien-spaeter")
