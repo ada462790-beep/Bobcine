@@ -26,7 +26,11 @@ lässt sich ein Schritt verbessern, ohne das Bild zu öffnen.
 
 Umgebung: SERVER (10.0.2.2:8097), BOBCINE_TEST_NAME, BOBCINE_TEST_PASSWORT
 (die alten BOBINE_TEST_* und LUMEN_TEST_* gelten weiter),
-ANDROID_SERIAL (optional, wie bei adb).
+ANDROID_SERIAL (optional, wie bei adb), RUNDGANG (voll oder faelle: die
+Sonderfälle in android_faelle.py — Netz weg, App abgeschossen, Kinderprofil …).
+
+Die Debug-Fassung meldet, was den Hauptfaden aufhält oder offen liegen
+bleibt (StrictMode); „strictmode.txt" fasst das je Stelle zusammen.
 """
 
 from __future__ import annotations
@@ -43,6 +47,7 @@ from dataclasses import dataclass
 ART = sys.argv[1] if len(sys.argv) > 1 else "handy"
 AUS = sys.argv[2] if len(sys.argv) > 2 else f"fotos/android-{ART}"
 TV = ART == "tv"
+RUNDGANG = os.environ.get("RUNDGANG", "voll")
 # Dieselbe App wie am Telefon, auf einem Bildschirm von 800 × 1280 dp: jede
 # Seite hochkant und quer.
 TABLET = ART == "tablet"
@@ -102,7 +107,16 @@ def tastatur_zu():
         # Nach dem Absenden meldet das System die Tastatur noch einen Moment
         # als offen. „Zurück" ginge dann aus der Seite hinaus — die
         # Escape-Taste schliesst nur die Tastatur.
-        sh("input keyevent KEYCODE_BACK" if TV else "input keyevent KEYCODE_ESCAPE")
+        # Nur: Auf Android 16 schliesst Escape auch ein Fenster, und bis
+        # Android 9 heisst es „Zurück" — dort warten, bis die Meldung stimmt.
+        api = int(sh("getprop ro.build.version.sdk").strip() or 34)
+        if not TV and (api <= 28 or api >= 36):
+            time.sleep(1.5)
+            if not tastatur_offen():
+                return
+            sh("input keyevent KEYCODE_BACK")
+        else:
+            sh("input keyevent KEYCODE_BACK" if TV else "input keyevent KEYCODE_ESCAPE")
         time.sleep(1)
 
 
@@ -305,6 +319,42 @@ def fokussiere(muster: str, max_schritte: int = 30, bereich: str = "") -> bool:
 
 # ---------------------------------------------------------------- Schritte
 
+def ansichten() -> list[tuple[str, bool, int, int, int, int]]:
+    """Die Ansichten der App mit ihrer Lage — aus dem Dienst der Activity, nicht
+    von uiautomator: Der wartet auf Ruhe, und die gibt es im Player nie."""
+    aus, stapel = [], []
+    for z in sh(f"dumpsys activity {PAKET}", timeout=30).splitlines():
+        m = re.match(r"^(\s+)([\w.$]+)\{\w+ (\S{9}) \S+ (-?\d+),(-?\d+)-(-?\d+),(-?\d+)(.*)\}", z)
+        if not m:
+            continue
+        tiefe = len(m.group(1))
+        while stapel and stapel[-1][0] >= tiefe:
+            stapel.pop()
+        ox, oy, sichtbar = (stapel[-1][1:] if stapel else (0, 0, True))
+        x1, y1, x2, y2 = (int(m.group(i)) for i in range(4, 8))
+        da = sichtbar and m.group(3)[0] == "V"
+        aus.append((m.group(2).split(".")[-1] + m.group(8), da, ox + x1, oy + y1, ox + x2, oy + y2))
+        stapel.append((tiefe, ox + x1, oy + y1, da))
+    return aus
+
+
+def steuerung_da() -> bool:
+    return any("exo_progress" in n and da and x2 > x1 for n, da, x1, _, x2, _ in ansichten())
+
+
+LEER = [0]
+
+
+def schirm() -> bytes:
+    """Das Bild des Emulators. Antwortet er nicht mehr (auf Android 16 einmal
+    ganz stehen geblieben), endet der Lauf — sonst stünde „ok" an leeren Bildern."""
+    png = adb("exec-out", "screencap", "-p", binaer=True, timeout=30)
+    LEER[0] = LEER[0] + 1 if len(png) < 1000 else 0
+    if LEER[0] >= 3:
+        raise RuntimeError("Der Emulator antwortet nicht mehr — kein Befund über die App")
+    return png
+
+
 def foto(name: str, notiz: str = "", ok: bool = True, fremd: bool = False, sofort: bool = False):
     """[fremd]: Vorne steht mit Absicht etwas vom System (Teilen-Blatt).
     [sofort]: ohne die Pause davor — für etwas, das von selbst wieder
@@ -313,9 +363,11 @@ def foto(name: str, notiz: str = "", ok: bool = True, fremd: bool = False, sofor
     datei = f"{NR[0]:02d}-{name}"
     if not sofort:
         time.sleep(0.8)
-    png = adb("exec-out", "screencap", "-p", binaer=True, timeout=30)
+    png = schirm()
     with open(os.path.join(AUS, datei + ".png"), "wb") as f:
         f.write(png)
+    if len(png) < 1000:
+        ok, notiz = False, (notiz + " " if notiz else "") + "kein Bild vom Emulator"
     knoten = aufbau()
     vorne = {k.paket for k in knoten if k.paket}
     if not fremd and knoten and PAKET not in vorne and not im_vordergrund():
@@ -338,7 +390,7 @@ def foto_blind(name: str):
     """Nur das Bild, ohne den Bildschirmaufbau — der Bericht sagt das dazu."""
     NR[0] += 1
     datei = f"{NR[0]:02d}-{name}"
-    png = adb("exec-out", "screencap", "-p", binaer=True, timeout=30)
+    png = schirm()
     with open(os.path.join(AUS, datei + ".png"), "wb") as f:
         f.write(png)
     BERICHT.append({"foto": datei + ".png", "schritt": name, "ok": True, "notiz": "nur Bild, nicht geprüft"})
@@ -496,6 +548,16 @@ def anmelden():
             tippen_bei(*f.mitte)
         time.sleep(0.8)
         eingeben(SERVER)
+        # Geht die Tastatur gerade erst auf, verliert Android die Zeichen —
+        # ein ganzer Lauf (254, handy 1) blieb so vor der Anmeldung stehen.
+        for _ in range(3):
+            felder = textfelder()
+            if not felder or SERVER in felder[0].text:
+                break
+            if felder[0].text:
+                taste("KEYCODE_MOVE_END", *(["KEYCODE_DEL"] * (len(felder[0].text) + 2)), pause=0.05)
+            time.sleep(1.5)
+            eingeben(SERVER)
         if not TV and tastatur_offen():
             # Mit offener Tastatur: muss „Verbinden" darüber zu sehen sein.
             foto("adresse-tastatur")
@@ -1725,8 +1787,11 @@ def rundgang_tv():
             # Sekunden aus — mit den Pausen von vorher stand sie auf keinem
             # Bild, und im Bericht stand trotzdem „ok".
             taste("KEYCODE_DPAD_CENTER", pause=0.3)
+            # Nicht aus dem Aufbau von uiautomator: Der wartet auf Ruhe, bis
+            # dahin ist die Steuerung wieder weg — im Bericht stand „nicht im
+            # Bild", obwohl das Bild sie zeigt.
+            da = steuerung_da()
             foto("wiedergabe-steuerung", sofort=True)
-            da = finde(r"Player-Steuerelemente ausblenden|Hide player controls|^\d+:\d\d", LETZTER_AUFBAU) is not None
             BERICHT[-1]["ok"] = BERICHT[-1]["ok"] and da
             if not da:
                 BERICHT[-1]["notiz"] = "Steuerung nicht im Bild"
@@ -2063,6 +2128,34 @@ def rundgang_tv_mehr():
     foto("fehler-beim-start", f"Fokus: {fokus_name()}")
 
 
+def strictmode(zeilen: list[str]) -> list[tuple[int, str, list[str]]]:
+    """Die Meldungen von StrictMode, je Stelle in Bobcine einmal: wie oft,
+    welche Art, und die ersten Zeilen aus dem eigenen Code."""
+    funde: dict[tuple[str, str], list] = {}
+    # Nur die eigene App: Auch das System und Googles Dienste melden sich so.
+    eigen = {m.group(1) for z in zeilen if (m := re.search(r"Start proc (\d+):" + re.escape(PAKET) + "/", z))}
+    zeilen = [z for z in zeilen if (m := re.search(r"StrictMode\(\s*(\d+)\)", z)) and m.group(1) in eigen]
+    i = 0
+    while i < len(zeilen):
+        m = re.search(r"StrictMode.*?(\w+(?:Violation|Exception))", zeilen[i])
+        if not m or "\tat " in zeilen[i]:
+            i += 1
+            continue
+        art, eigene, alle = m.group(1), [], []
+        dauer = re.search(r"duration=(\d+)", zeilen[i])
+        i += 1
+        while i < len(zeilen) and "StrictMode" in zeilen[i] and re.search(r"\tat |Caused by", zeilen[i]):
+            alle.append(zeilen[i].split("at ", 1)[-1].strip())
+            if "org.bobcine" in zeilen[i]:
+                eigene.append(alle[-1])
+            i += 1
+        k = (art, eigene[0] if eigene else "(aus einer Bibliothek) " + next((x for x in alle if not re.match(r"android\.os|libcore|java\.", x)), "?"))
+        f = funde.setdefault(k, [0, 0, eigene[:6] or alle[:14]])
+        f[0] += 1
+        f[1] = max(f[1], int(dauer.group(1)) if dauer else 0)
+    return sorted(((n, f"{a} · {wo} · längstens {ms} ms", e) for (a, wo), (n, ms, e) in funde.items()), key=lambda x: -x[0])
+
+
 def main():
     global BREITE, HOEHE
     BREITE, HOEHE = (1600, 2560) if TABLET else bildschirm()
@@ -2076,7 +2169,15 @@ def main():
         sh(f"settings put global {k} 0")
     # Den Hinweis „Viewing full screen" im Player gleich als gelesen markieren.
     sh("settings put secure immersive_mode_confirmations confirmed")
+    if RUNDGANG == "faelle":
+        # Startet adbd neu — darum vor dem Mitschreiben, sonst reisst es ab.
+        print("   root:", adb("root").strip(), flush=True)
+        time.sleep(3)
+        adb("wait-for-device")
+    # Mitschreiben statt am Ende auslesen: Der Ringpuffer fasst keine Stunde.
     adb("logcat", "-c")
+    mitschrift = open(os.path.join(AUS, "logcat-voll.txt"), "wb")
+    schreiber = subprocess.Popen(["adb", "logcat", "-v", "time"], stdout=mitschrift, stderr=subprocess.DEVNULL)
     sh(f"am force-stop {PAKET}")
     sh(f"monkey -p {PAKET} -c android.intent.category.{'LEANBACK_LAUNCHER' if TV else 'LAUNCHER'} 1")
     time.sleep(6)
@@ -2089,15 +2190,23 @@ def main():
         app_starten()
     dialoge_weg()
     try:
-        if anmelden():
+        if RUNDGANG == "faelle":
+            # Dieses Skript läuft als __main__; die Fälle sollen dasselbe
+            # Modul benutzen, nicht eine zweite Kopie mit eigenem Bericht.
+            sys.modules["android_rundgang"] = sys.modules["__main__"]
+            import android_faelle
+            android_faelle.rundgang()
+        elif anmelden():
             rundgang_tv() if TV else rundgang_tablet() if TABLET else rundgang_handy()
     except Exception as e:  # noqa: BLE001 — der Bericht soll trotzdem entstehen
         print("Abbruch:", repr(e), flush=True)
         foto("abbruch", repr(e), False)
     finally:
-        log = adb("logcat", "-d", "-v", "time", timeout=60)
-        with open(os.path.join(AUS, "logcat-voll.txt"), "w", encoding="utf-8") as f:
-            f.write(log)
+        time.sleep(2)
+        schreiber.terminate()
+        mitschrift.close()
+        with open(os.path.join(AUS, "logcat-voll.txt"), encoding="utf-8", errors="replace") as f:
+            log = f.read()
         rx = re.compile(r"FATAL|AndroidRuntime|ANR in|bobcine|bobine|lumen|" + re.escape(PAKET), re.I)
         with open(os.path.join(AUS, "logcat.txt"), "w", encoding="utf-8") as f:
             f.writelines(z + "\n" for z in log.splitlines() if rx.search(z))
@@ -2108,8 +2217,13 @@ def main():
             if ("ANR in" in z and PAKET in z) or ("FATAL EXCEPTION" in z
                                                  and any(PAKET in n for n in zeilen[i:i + 4])):
                 absturz.extend(zeilen[i:i + 12])
+        streng = strictmode(zeilen)
+        with open(os.path.join(AUS, "strictmode.txt"), "w", encoding="utf-8") as f:
+            for n, was, wo in streng:
+                f.write(f"{n:5d}x {was}\n" + "".join(f"         {z}\n" for z in wo))
         with open(os.path.join(AUS, "bericht.json"), "w", encoding="utf-8") as f:
-            json.dump({"art": ART, "schritte": BERICHT, "abstuerze": absturz}, f,
+            json.dump({"art": ART, "schritte": BERICHT, "abstuerze": absturz,
+                       "strictmode": [[n, was] for n, was, _ in streng]}, f,
                       ensure_ascii=False, indent=1)
         print(f"{len(BERICHT)} Fotos, {sum(1 for b in BERICHT if not b['ok'])} Schritte ohne Ziel, "
               f"{len(absturz)} Abstürze, {sum(b.get('ohneNamen', 0) for b in BERICHT)}-mal Antippbares ohne Namen",

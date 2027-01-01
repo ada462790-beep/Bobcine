@@ -50,6 +50,25 @@ on:
         description: 'Apple: nur dieser Rundgang, etwa testDesign (leer: alle)'
         type: string
         default: ''
+      android:
+        description: 'Android: alle Geräte oder nur eins'
+        type: choice
+        options: [alle, handy, tablet, tv]
+        default: alle
+      fassung:
+        description: 'Android: debug (mit StrictMode) oder release (geschrumpft, wie ausgeliefert)'
+        type: choice
+        options: [debug, release]
+        default: debug
+      api:
+        description: 'Android: Fassung des Emulators (26 ist die älteste, die die App nimmt)'
+        type: string
+        default: '34'
+      rundgang:
+        description: 'Android: der ganze Rundgang oder die Sonderfälle (Netz weg, Drehen, Kinderprofil …)'
+        type: choice
+        options: [voll, faelle]
+        default: voll
   # Beim Hochschieben auf den Arbeitszweig; „[nur android]" oder
   # „[nur apple]" in der Commit-Nachricht lässt den anderen Teil aus.
   push:
@@ -111,32 +130,30 @@ jobs:
   # ---------------------------------------------------------------- Android
 
   android:
-    name: Android — ${{ matrix.art }}
+    name: Android — ${{ matrix.art }}${{ matrix.teil > 0 && format(' {0}', matrix.teil) || '' }}
     needs: bibliothek
     if: ${{ inputs.nur != 'apple' && !contains(github.event.head_commit.message, '[nur apple]') }}
     runs-on: ubuntu-latest
-    timeout-minutes: 75
+    timeout-minutes: 100
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - art: handy
-            modul: app
-            target: google_apis
-            arch: x86_64
-            profil: pixel_6
-          # Dieselbe App als Tablet (800 × 1280 dp, vom Rundgang so
-          # eingestellt): jede Seite hochkant und quer.
-          - art: tablet
-            modul: app
-            target: google_apis
-            arch: x86_64
-            profil: pixel_6
-          - art: tv
-            modul: tv
-            target: android-tv
-            arch: x86
-            profil: tv_1080p
+        # „tablet" ist dieselbe App auf 800 × 1280 dp (vom Rundgang so
+        # eingestellt): jede Seite hochkant und quer.
+        art: ${{ fromJSON((inputs.android || 'alle') == 'alle' && '["handy","tablet","tv"]' || format('["{0}"]', inputs.android)) }}
+        # Die Sonderfälle am Telefon in drei Teilen nebeneinander.
+        teil: ${{ fromJSON(inputs.rundgang == 'faelle' && '[1,2,3]' || '[0]') }}
+        exclude:
+          - { art: tablet, teil: 2 }
+          - { art: tablet, teil: 3 }
+          - { art: tv, teil: 2 }
+          - { art: tv, teil: 3 }
+    env:
+      MODUL: ${{ matrix.art == 'tv' && 'tv' || 'app' }}
+      FASSUNG: ${{ inputs.fassung || 'debug' }}
+      RUNDGANG: ${{ inputs.rundgang || 'voll' }}
+      TEIL: ${{ matrix.teil }}
+      NAME_AUS: android-${{ matrix.art }}${{ matrix.teil > 0 && format('-{0}', matrix.teil) || '' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -151,15 +168,44 @@ jobs:
         with:
           gradle-version: '9.6.1'
 
-      - name: App bauen (Debug)
+      - name: App bauen
         working-directory: android
         run: |
           echo "sdk.dir=$ANDROID_HOME" > local.properties
           # compileSdk 37.2: die Plattform nachziehen, falls das Abbild sie nicht hat.
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2" "build-tools;36.0.0" \
             >/dev/null 2>&1 || true
-          gradle :${{ matrix.modul }}:assembleDebug --no-daemon -q
-          cp ${{ matrix.modul }}/build/outputs/apk/debug/*.apk ../bobcine.apk
+          if [ "$FASSUNG" = release ]; then
+            # Mit einem Wegwerf-Schlüssel: sonst genau der Bau, der ausgeliefert
+            # wird — geschrumpft und ohne Debug-Kennzeichen.
+            keytool -genkeypair -keystore "$RUNNER_TEMP/wegwerf.jks" -storepass wegwerf-2026 -keypass wegwerf-2026 \
+              -alias sim -keyalg RSA -keysize 2048 -validity 30 -dname "CN=Simulator" 2>/dev/null
+            export BOBCINE_KEYSTORE="$RUNNER_TEMP/wegwerf.jks" BOBCINE_KEYSTORE_PASSWORT=wegwerf-2026
+            export BOBCINE_KEY_ALIAS=sim BOBCINE_KEY_PASSWORT=wegwerf-2026
+            gradle ":$MODUL:assembleRelease" --no-daemon -q
+          else
+            gradle ":$MODUL:assembleDebug" --no-daemon -q
+          fi
+          cp "$MODUL/build/outputs/apk/$FASSUNG/"*.apk ../bobcine.apk
+
+      # Für den Aufstieg: dieselbe App, wie sie vor zwei Fassungen war — mit
+      # demselben Schlüssel signiert, sonst nähme das Gerät die neue nicht.
+      - name: Frühere Fassung bauen
+        if: ${{ inputs.rundgang == 'faelle' && matrix.art == 'handy' && matrix.teil == 1 }}
+        continue-on-error: true
+        run: |
+          git fetch -q --depth 1 origin tag v0.1.70
+          git worktree add -q ../alt v0.1.70
+          cp android/local.properties ../alt/android/
+          cd ../alt/android
+          if [ "$FASSUNG" = release ]; then
+            export BOBCINE_KEYSTORE="$RUNNER_TEMP/wegwerf.jks" BOBCINE_KEYSTORE_PASSWORT=wegwerf-2026
+            export BOBCINE_KEY_ALIAS=sim BOBCINE_KEY_PASSWORT=wegwerf-2026
+            gradle :app:assembleRelease --no-daemon -q
+          else
+            gradle :app:assembleDebug --no-daemon -q
+          fi
+          cp app/build/outputs/apk/"$FASSUNG"/*.apk "$GITHUB_WORKSPACE/bobcine-alt.apk"
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with: { name: sim-bibliothek }
@@ -191,11 +237,12 @@ jobs:
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         env:
           SERVER: 10.0.2.2:8097
+          VORGAENGER: ${{ github.workspace }}/bobcine-alt.apk
         with:
-          api-level: 34
-          target: ${{ matrix.target }}
-          arch: ${{ matrix.arch }}
-          profile: ${{ matrix.profil }}
+          api-level: ${{ inputs.api || '34' }}
+          target: ${{ matrix.art == 'tv' && 'android-tv' || 'google_apis' }}
+          arch: ${{ matrix.art == 'tv' && 'x86' || 'x86_64' }}
+          profile: ${{ matrix.art == 'tv' && 'tv_1080p' || 'pixel_6' }}
           ram-size: 4096M
           disk-size: 4G
           emulator-boot-timeout: 900
@@ -203,20 +250,20 @@ jobs:
           disable-animations: true
           script: |
             adb install -r -t bobcine.apk
-            python3 tools/simulator/android_rundgang.py ${{ matrix.art }} fotos/android-${{ matrix.art }} || true
+            python3 tools/simulator/android_rundgang.py ${{ matrix.art }} "fotos/$NAME_AUS" || true
 
       - name: Übersicht
         if: always()
         run: |
-          mkdir -p fotos/android-${{ matrix.art }}
-          cp "$SIM/server.log" fotos/android-${{ matrix.art }}/server.log 2>/dev/null || true
-          python3 tools/simulator/uebersicht.py "Android — ${{ matrix.art }}" fotos/android-${{ matrix.art }} \
+          mkdir -p "fotos/$NAME_AUS"
+          cp "$SIM/server.log" "fotos/$NAME_AUS/server.log" 2>/dev/null || true
+          python3 tools/simulator/uebersicht.py "Android — ${{ matrix.art }}" "fotos/$NAME_AUS" \
             >> "$GITHUB_STEP_SUMMARY"
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: sim-fotos-android-${{ matrix.art }}
+          name: sim-fotos-${{ env.NAME_AUS }}
           path: fotos
           retention-days: 7
 
