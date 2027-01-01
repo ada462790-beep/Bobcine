@@ -55,7 +55,6 @@ import (
 	"encoding/json"
 	"math/big"
 	"net/http"
-	"net/url"
 	"strings"
 	"sync"
 	"time"
@@ -804,12 +803,9 @@ func (s *Server) adminZusammenSetzen(w http.ResponseWriter, r *http.Request) {
 func (s *Server) zusammenVerbindung(w http.ResponseWriter, r *http.Request) {
 	// Eine fremde Webseite darf sich nicht mit dem Ticket eines Besuchers
 	// verbinden. Apps schicken keinen Origin; der Browser immer.
-	if o := r.Header.Get("Origin"); o != "" {
-		u, err := url.Parse(o)
-		if err != nil || !strings.EqualFold(u.Host, r.Host) {
-			fail(w, http.StatusForbidden, "verbindung von einer fremden seite abgelehnt")
-			return
-		}
+	if fremderUrsprung(r) {
+		fail(w, http.StatusForbidden, "verbindung von einer fremden seite abgelehnt")
+		return
 	}
 	z := &s.zusammen
 	z.bereit()

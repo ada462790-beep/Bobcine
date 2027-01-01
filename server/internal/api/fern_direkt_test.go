@@ -300,9 +300,14 @@ func TestAdressenFormen(t *testing.T) {
 			if (a.Zertifikat == abdruckTest) != (len(f.soll) > 0) {
 				t.Errorf("Zertifikat %q", a.Zertifikat)
 			}
-			// Jede genannte Adresse muss sich auch beweisen lassen.
+			// Jede genannte Adresse muss sich auch beweisen lassen — eine mit
+			// http (VPN) einem Gerät im VPN.
 			for _, x := range append(f.soll, f.alt) {
-				if x != "" && !h.api.eigeneBeweisAdresse(httptest.NewRequest("GET", "/", nil), x) {
+				r := httptest.NewRequest("GET", "/", nil)
+				if strings.HasPrefix(x, "http://") {
+					r.RemoteAddr = "100.64.0.9:1"
+				}
+				if x != "" && !h.api.eigeneBeweisAdresse(r, x) {
 					t.Errorf("kein Beweis für %s", x)
 				}
 			}

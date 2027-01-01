@@ -39,8 +39,13 @@ import { plusAbzeichen } from './plus.js';
 const SPRUNG_SEK = 1;
 const SPRUNG_SEK_DANACH = 2.5;
 const SPRUNG_RUHE_MS = 3000;
-// Ein Sprung, der einen neuen Strom braucht, höchstens so oft.
+// Ein Sprung, der einen neuen Strom braucht, höchstens so oft — und immer
+// seltener, wenn es danach wieder nicht passte.
 const LADEN_RUHE_MS = 8000;
+// So viele Sekunden voraus zielt ein Gerät höchstens, dessen Strom lange
+// lädt. Zielte es kürzer, käme es auf einer langsamen Leitung jedes Mal zu
+// spät an und lüde ohne Ende neu.
+const LADEN_HOECHSTENS = 30;
 // Kleine Abweichungen holt das Tempo auf (höchstens ±5 %): ab TEMPO_AB,
 // bis sie unter TEMPO_BIS liegt.
 const TEMPO_AB = 0.3;
@@ -48,6 +53,14 @@ const TEMPO_BIS = 0.1;
 const TEMPO_MAX = 0.05;
 const BLICK_MS = 1000;
 const PING_MS = 25000;
+// So lange darf der Server auf ein „ping", eine Pause oder einen Sprung
+// schweigen. Danach gilt die Verbindung als tot: Nach einem Netzwechsel
+// (WLAN → mobil) merkt der Browser das sonst viele Minuten lang nicht.
+// Auf einer vollen Leitung kommt eine Antwort auch einmal zehn Sekunden zu spät.
+const ANTWORT_MS = 15000;
+// So lange versucht ein Gerät, nach einem Abriss zurückzukommen. Ob es die
+// Sitzung noch gibt, sagt der Server (404: vorbei).
+const ZURUECK_MS = 5 * 60000;
 const ZEICHEN = '<circle cx="9" cy="8" r="3.2"/><circle cx="16.5" cy="9.5" r="2.6"/><path d="M3.5 19c.6-3.2 2.9-5 5.5-5s4.9 1.8 5.5 5"/><path d="M14.5 14.3c.6-.2 1.3-.3 2-.3 2.2 0 4 1.5 4.5 4.3"/>';
 
 // Ob es die Funktion auf diesem Server gibt (GET /zusammen); null = noch nicht gefragt.
@@ -137,17 +150,70 @@ function knopfAuffrischen() {
 
 function senden(nachricht) {
   const s = z;
-  if (s?.ws?.readyState !== WebSocket.OPEN) return false;
-  s.ws.send(JSON.stringify(nachricht));
+  if (!s) return false;
   // Eigene Aktion: Bis die Antwort des Servers da ist, gilt sie schon hier
-  // — sonst holte der nächste Abgleich den alten Stand zurück.
+  // — sonst holte der nächste Abgleich den alten Stand zurück. Auch ohne
+  // Verbindung: Anhalten muss immer gehen. Danach gilt wieder der Server.
   if (nachricht.positionMs !== undefined) {
     s.stand = { positionMs: nachricht.positionMs,
       pausiert: nachricht.art === 'pause' ? true : nachricht.art === 'play' ? false : !!s.stand?.pausiert,
       zeitMs: Date.now() + (s.versatz || 0) };
   }
+  if (s.ws?.readyState !== WebSocket.OPEN) return false;
+  s.ws.send(JSON.stringify(nachricht));
+  if (['ping', 'play', 'pause', 'seek'].includes(nachricht.art)) antwortErwarten(s);
   return true;
 }
+
+/* Der Unterschied der Uhren. Jede Nachricht kommt mit der Verzögerung der
+   Leitung an, und die schwankt: Lädt der Film auf einer langsamen Leitung,
+   sind es schnell ein paar Sekunden. Verspätung macht den Wert nur kleiner
+   — also gilt der grösste der letzten paar. Sonst liefe der Film hier um
+   so viel hinterher, oder er spränge vor und zurück. */
+function uhrStellen(s, ms) {
+  s.uhren.push(ms);
+  if (s.uhren.length > 12) s.uhren.shift();
+  s.versatz = Math.max(...s.uhren);
+}
+
+/* Antwortet der Server nicht, ist die Verbindung tot: gleich eine neue. */
+function antwortErwarten(s) {
+  const ws = s.ws;
+  // Zweimal gefragt: War die Seite selbst beschäftigt, liegt die Antwort
+  // vielleicht schon bereit und kommt gleich nach diesem Zeitgeber dran.
+  s.antwort ||= setTimeout(() => {
+    s.antwort = setTimeout(() => { s.antwort = null; if (z === s && s.ws === ws) abgerissen(s, ws); }, 1000);
+  }, ANTWORT_MS);
+}
+
+/* Die Verbindung ist weg (Netzwechsel, Server neu gestartet): mit einem
+   neuen Ticket zurück. Der Server wartet auf den Gastgeber eine Minute. */
+function abgerissen(s, ws) {
+  if (z !== s || s.ws !== ws) return;
+  s.ws = null;
+  clearTimeout(s.antwort);
+  s.antwort = null;
+  try { ws?.close(); } catch {}
+  s.wegSeit ||= Date.now();
+  if (Date.now() - s.wegSeit > ZURUECK_MS) return beendet('verbindung');
+  s.neuZeit = setTimeout(async () => {
+    try {
+      const d = await api.call('/zusammen/ticket', { method: 'POST', body: { sitzung: s.sitzung },
+        signal: AbortSignal.timeout?.(10000) ?? null });
+      if (z === s) verbinden(d.ticket);
+    } catch (err) {
+      if (z !== s) return;
+      // Nur der Server weiss, ob die Sitzung vorbei ist. Ohne Netz: weiter.
+      if (err?.status === 404 || err?.status === 401 || err?.status === 403) beendet('vorbei');
+      else abgerissen(s, null);
+    }
+  }, Math.min(1000 * ++s.versuche, 5000));
+}
+
+// Wieder ein Netz oder ein anderes: nachsehen, ob die Verbindung noch trägt.
+const netzPruefen = () => senden({ art: 'ping' });
+addEventListener('online', netzPruefen);
+navigator.connection?.addEventListener?.('change', netzPruefen);
 
 function verbinden(ticket) {
   const s = z;
@@ -155,22 +221,34 @@ function verbinden(ticket) {
   const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
   const ws = new WebSocket(`${proto}//${location.host}/api/v1/zusammen/verbindung?ticket=${encodeURIComponent(ticket)}`);
   s.ws = ws;
-  ws.onopen = () => { s.versuche = 0; };
+  s.frisch = true;
   ws.onmessage = e => {
-    if (z !== s) return;
+    if (z !== s || s.ws !== ws) return;
+    clearTimeout(s.antwort);
+    s.antwort = null;
+    s.versuche = s.wegSeit = 0;
     let m;
     try { m = JSON.parse(e.data); } catch { return; }
-    if (m.jetztMs) s.versatz = m.jetztMs - Date.now();
+    if (m.jetztMs) uhrStellen(s, m.jetztMs - Date.now());
     switch (m.art) {
       case 'stand': {
-        // Ein Stand des vorigen Titels (kam an, während hier schon der
-        // nächste startet): gilt nicht mehr.
-        if (m.itemId && m.itemId !== s.itemId) break;
+        const frisch = s.frisch;
+        s.frisch = false;
+        if (m.itemId && m.itemId !== s.itemId) {
+          // Der erste Stand nach einem Abriss: Die Sitzung schaut inzwischen
+          // einen anderen Titel — oder unser Wechsel kam nicht an. Sonst ist
+          // es ein Stand des vorigen Titels, während hier schon der nächste
+          // startet, und gilt nicht mehr.
+          if (frisch && s.titelNachricht) senden(s.titelNachricht);
+          else if (frisch && !s.titelOffen) titelGekommen(s, m);
+          break;
+        }
+        s.titelNachricht = null;
         // Ein echter Wechsel (Sprung, Pause) darf sofort einen neuen Strom laden.
         const alt = s.stand;
         if (!alt || !m.stand || alt.pausiert !== m.stand.pausiert || Math.abs(sollPosition(alt) - sollPosition(m.stand)) > 0.5) s.letztesLaden = 0;
         s.stand = m.stand;
-        anwenden();
+        anwenden(!alt || alt.pausiert !== m.stand?.pausiert);
         break;
       }
       case 'titel': titelGekommen(s, m); break;
@@ -179,29 +257,20 @@ function verbinden(ticket) {
       case 'ende': beendet(m.grund); break;
     }
   };
-  ws.onclose = () => {
-    if (z !== s || s.ws !== ws) return;
-    // Kurz weg (Netzwechsel): mit einem neuen Ticket zurück. Der Server
-    // wartet eine Minute.
-    if (++s.versuche > 6) return beendet('verbindung');
-    setTimeout(async () => {
-      if (z !== s) return;
-      try {
-        const d = await api.call('/zusammen/ticket', { method: 'POST', body: { sitzung: s.sitzung } });
-        if (z === s) verbinden(d.ticket);
-      } catch { if (z === s) beendet('vorbei'); }
-    }, 1500 * s.versuche);
-  };
+  ws.onclose = () => abgerissen(s, ws);
+  // Kommt der Handschlag nicht zustande, soll auch das nicht ewig dauern.
+  antwortErwarten(s);
 }
 
 function starten(d, gastgeber) {
   verlassen(false);
   z = { sitzung: d.sitzung, itemId: d.itemId, gastgeber, code: d.code || '', bisMs: d.bisMs || 0,
-    stand: d.stand || null, teilnehmer: [], versatz: (d.jetztMs || Date.now()) - Date.now(),
-    lokalBis: 0, ruhigBis: 0, letztesLaden: 0, ladeStart: 0, ladeDauer: 1.5, tempoAn: false,
+    stand: d.stand || null, teilnehmer: [], uhren: [], versatz: 0,
+    lokalBis: 0, andersSeit: 0, ruhigBis: 0, letztesLaden: 0, ladeStart: 0, ladeDauer: 1.5, vergebens: 0, tempoAn: false,
     sucht: false, warten: null, wartenZeit: null, versucht: null, sprung: null, titelOffen: false,
-    versuche: 0, ws: null, ping: null, drift: null };
+    versuche: 0, wegSeit: 0, antwort: null, neuZeit: null, frisch: true, titelNachricht: null, ws: null, ping: null, drift: null };
   const s = z;
+  uhrStellen(s, (d.jetztMs || Date.now()) - Date.now());
   verbinden(d.ticket);
   s.ping = setInterval(() => senden({ art: 'ping' }), PING_MS);
   s.drift = setInterval(() => { if (z === s) anwenden(); }, BLICK_MS);
@@ -217,6 +286,8 @@ function verlassen(melden = true) {
   clearInterval(s.drift);
   clearTimeout(s.wartenZeit);
   clearTimeout(s.sprung?.zeit);
+  clearTimeout(s.antwort);
+  clearTimeout(s.neuZeit);
   // Das angeglichene Tempo zurück auf das gewählte.
   if (s.tempoAn) tempoSetzen(s, 0);
   try { s.ws?.close(1000); } catch {}
@@ -241,6 +312,7 @@ function beendet(grund) {
 function titelGekommen(s, m) {
   if (!m.itemId) return;
   s.titelOffen = false;
+  s.titelNachricht = null;
   s.itemId = m.itemId;
   s.stand = m.stand || { positionMs: 0, pausiert: false, zeitMs: Date.now() + (s.versatz || 0) };
   s.warten = null;
@@ -276,8 +348,9 @@ function tempoSetzen(s, faktor) {
 }
 
 /* Den Stand des Servers auf den eigenen Player übertragen. Läuft bei jedem
-   neuen Stand, nach dem Laden eines Stroms und jede Sekunde. */
-function anwenden() {
+   neuen Stand, nach dem Laden eines Stroms und jede Sekunde. sofort: Jemand
+   anders hat eben angehalten oder abgespielt. */
+function anwenden(sofort) {
   const s = z, p = A?.S?.playing, v = document.getElementById('v');
   if (!s?.stand || !p || !v || !spielt(s)) return;
   const st = s.stand, jetzt = Date.now();
@@ -296,8 +369,17 @@ function anwenden() {
   // Pause und Abspielen: immer angleichen — ausser eine eigene Änderung ist
   // eben unterwegs (zusammenVideo).
   if (jetzt >= s.lokalBis) {
-    if (st.pausiert && !v.paused) v.pause();
-    else if (!st.pausiert && v.paused && !v.ended) v.play().catch(() => {});
+    if (st.pausiert ? v.paused : !v.paused || v.ended) s.andersSeit = 0;
+    else if (sofort || (s.andersSeit && jetzt - s.andersSeit >= 250)) {
+      s.andersSeit = 0;
+      if (st.pausiert) v.pause();
+      else v.play().catch(() => {});
+    } else {
+      // Vielleicht drückte eben jemand hier, und das Ereignis dazu kommt
+      // gleich (zusammenVideo): Sonst wäre die Pause sofort wieder weg.
+      s.andersSeit ||= jetzt;
+      setTimeout(anwenden, 300);
+    }
   }
   // Die Stelle erst, wenn der Strom steht; canplay/playing rufen wieder.
   if (!geladen) return;
@@ -309,11 +391,12 @@ function anwenden() {
       // Im schon geladenen Teil: ein stiller, genauer Sprung.
       s.ruhigBis = jetzt + SPRUNG_RUHE_MS;
       springen(s, soll);
-    } else if (st.pausiert ? s.versucht !== st.positionMs : jetzt - s.letztesLaden > LADEN_RUHE_MS) {
+    } else if (st.pausiert ? s.versucht !== st.positionMs : jetzt - s.letztesLaden > Math.max(s.ladeDauer * 1000, LADEN_RUHE_MS * 2 ** Math.min(3, Math.max(0, s.vergebens - 1)))) {
       neuLaden(s, p, st);
     }
     return;
   }
+  s.vergebens = 0;
   // Kleine Abweichung: ein wenig schneller oder langsamer.
   if (st.pausiert || v.paused || Math.abs(d) < TEMPO_BIS) { if (s.tempoAn) tempoSetzen(s, 0); return; }
   if (s.tempoAn || Math.abs(d) >= TEMPO_AB) tempoSetzen(s, Math.max(-TEMPO_MAX, Math.min(TEMPO_MAX, d * 0.1)));
@@ -326,31 +409,34 @@ function anwenden() {
    Zeit da ist (anwenden) — so stehen alle auf die Zehntelsekunde gleich.
    Pausiert: das nächstgelegene Schlüsselbild. */
 async function neuLaden(s, p, st) {
-  s.letztesLaden = Date.now();
+  // Die Suche nach dem Schlüsselbild zählt zur Ladezeit: Auf einer langsamen
+  // Leitung dauert auch sie Sekunden, und der Film liefe ihr davon.
+  s.letztesLaden = s.ladeStart = Date.now();
   if (st.pausiert) s.versucht = st.positionMs;
   s.sucht = true;
+  s.vergebens++;
+  // Traf es schon einmal nicht, lieber etwas warten als wieder knapp zu spät.
+  const vorlauf = s.vergebens > 1 ? s.ladeDauer * 1.3 + 0.5 : s.ladeDauer;
   let ziel;
   try {
-    const wunsch = sollPosition(st) + (st.pausiert ? 0 : s.ladeDauer + 0.3);
-    const davor = await A.einstieg(wunsch);
-    let danach = davor >= wunsch - 0.05 ? davor : null;
-    for (const g of [2, 4, 8, 12]) {
-      if (danach !== null) break;
-      const k = await A.einstieg(wunsch + g);
-      if (k >= wunsch - 0.05) danach = k;
-    }
+    const wunsch = sollPosition(st) + (st.pausiert ? 0 : vorlauf + 0.3);
+    // Zusammen gefragt: Auf einer vollen Leitung dauert jede Antwort Sekunden.
+    const treffer = l => l.find(k => k >= wunsch - 0.05) ?? null;
+    const erste = await Promise.all([0, 2, 4].map(g => A.einstieg(wunsch + g)));
+    const davor = erste[0];
+    const danach = treffer(erste) ?? treffer(await Promise.all([8, 12].map(g => A.einstieg(wunsch + g))));
     if (st.pausiert) ziel = danach !== null && danach - wunsch < wunsch - davor ? danach : davor;
     // Läuft der Film: knapp davor holt das Tempo auf, sonst am Ziel warten.
     else ziel = danach !== null && danach - wunsch <= 12 && wunsch - davor > 0.7 ? danach : davor;
   } finally { s.sucht = false; }
   if (z !== s || A?.S?.playing !== p) return;
   // Inzwischen ein neuer Stand: der gilt.
-  if (s.stand !== st) { s.letztesLaden = 0; setTimeout(anwenden, 0); return; }
+  if (s.stand !== st) { s.letztesLaden = s.ladeStart = 0; setTimeout(anwenden, 0); return; }
   // Angehalten laden (openStream richtet sich nach p.paused).
   p.paused = true;
   s.warten = st.pausiert ? null : st;
-  if (!st.pausiert && ziel < sollPosition(st) + s.ladeDauer) { p.paused = false; s.warten = null; }
-  s.ladeStart = Date.now();
+  const nochLaden = s.ladeDauer - (Date.now() - s.ladeStart) / 1000;
+  if (!st.pausiert && ziel < sollPosition(st) + nochLaden) { p.paused = false; s.warten = null; }
   springen(s, ziel);
 }
 
@@ -410,14 +496,16 @@ export function zusammenVideo(v, p) {
       if (laedtNeu(p, v) || p.loading) return;
       s.titelOffen = false;
       const pos = Math.round(A.filmPos() * 1000);
-      if (!senden({ art: 'titel', itemId: p.itemId, positionMs: pos, pausiert: v.paused })) { verlassen(true); return; }
+      // Gerade keine Verbindung: Der Wechsel geht hinaus, sobald sie wieder steht.
+      s.titelNachricht = { art: 'titel', itemId: p.itemId, positionMs: pos, pausiert: v.paused };
+      senden(s.titelNachricht);
       s.stand = { positionMs: pos, pausiert: v.paused, zeitMs: Date.now() + (s.versatz || 0) };
       return;
     }
     // Eigener Sprung mit neuem Strom: Der steht jetzt — die Stelle melden.
     if (s.sprung && (p.strom || 0) > s.sprung.strom && !laedtNeu(p, v) && !p.loading) sprungMelden(s, A.filmPos());
-    if (s.ladeStart) {
-      s.ladeDauer = Math.max(0.5, Math.min(6, (Date.now() - s.ladeStart) / 1000 + 0.3));
+    if (s.ladeStart && !s.sucht) {
+      s.ladeDauer = Math.max(0.5, Math.min(LADEN_HOECHSTENS, (Date.now() - s.ladeStart) / 1000 + 0.3));
       s.ladeStart = 0;
     }
     setTimeout(anwenden, 0);

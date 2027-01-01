@@ -1807,11 +1807,11 @@ function mehrLadenEinrichten() {
   const ziel = document.getElementById('mehr');
   if (!ziel || !('IntersectionObserver' in window)) return;
   let laeuft = false;
-  mehrBeobachter = new IntersectionObserver(async eintraege => {
-    if (!eintraege.some(e => e.isIntersecting) || laeuft) return;
+  const laden = async () => {
     const d = S.data;
-    if (!d?.weiter) return;
+    if (laeuft || !d?.weiter) return;
     laeuft = true;
+    ziel.innerHTML = '<span class="spin"></span>';
     try {
       const kind = S.view === 'movies' ? 'movie' : 'series';
       const { key, dir } = sortierungFuer(S.view);
@@ -1823,9 +1823,20 @@ function mehrLadenEinrichten() {
       d.items.push(...naechste.items);
       d.weiter = naechste.weiter;
       document.getElementById('raster')?.insertAdjacentHTML('beforeend', neuGedaempft({ items: naechste.items }).map(posterCard).join(''));
-      if (!d.weiter) { ziel.remove(); mehrBeobachter?.disconnect(); }
-    } catch (err) { toast(err.message); }
-    finally { laeuft = false; }
+      if (!d.weiter) { ziel.remove(); mehrBeobachter?.disconnect(); return; }
+      // Auf einem grossen Bildschirm ist das Ende auch nach einer Seite mehr
+      // noch zu sehen; gemeldet wird nur ein Wechsel — darum neu hinsehen.
+      mehrBeobachter?.unobserve(ziel);
+      mehrBeobachter?.observe(ziel);
+    } catch (err) {
+      if (S.data !== d) return;
+      // Ein Rad, das nie fertig wird, sagt niemandem etwas.
+      ziel.innerHTML = `<div class="c-2" style="margin-bottom:12px">${esc(err.message)}</div><button class="btn" type="button">${tr('Nochmal versuchen')}</button>`;
+      ziel.querySelector('button').onclick = laden;
+    } finally { laeuft = false; }
+  };
+  mehrBeobachter = new IntersectionObserver(eintraege => {
+    if (eintraege.some(e => e.isIntersecting)) laden();
   }, { root: document.querySelector('.page'), rootMargin: '600px' });
   mehrBeobachter.observe(ziel);
 }

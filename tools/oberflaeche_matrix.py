@@ -557,6 +557,32 @@ def _(pg, srv):
     pg.locator(".grid .poster").first.click(); pg.wait_for_selector("h1.t-hero"); pg.go_back(); pg.wait_for_selector(".grid .poster"); expect(pg.locator("[data-filter=Thriller]")).to_have_attribute("aria-pressed", "true")
     pg.locator("[data-filter=Alle]").click(); ruhig(pg, 200); pg.locator("[data-buchstabe=N]").click(); ruhig(pg, 200); assert all(x.startswith("N") for x in t()) and t(), "Buchstabe: %s" % t()
 
+@fall("Filme: Nachladen scheitert, „Nochmal versuchen“, und lädt auch auf einem hohen Bildschirm bis zum Ende")
+def _(pg, srv):
+    rein(pg, srv)
+    # Der Server liefert hier seine Filme in Seiten zu drei; die zweite scheitert einmal.
+    pg.meldungen.erlaubt = ("status of 500",)
+    kaputt = [1]
+    def seiten(r):
+        q = dict(urllib.parse.parse_qsl(urllib.parse.urlsplit(r.request.url).query))
+        ab = int(q.get("offset") or 0)
+        if ab == 3 and kaputt:
+            kaputt.pop()
+            return r.fulfill(status=500, json={"error": "Die Platte schläft."})
+        a = r.fetch(url=re.sub(r"([?&]offset=)\d+", r"\g<1>0", r.request.url)).json()
+        alle = a["items"]
+        r.fulfill(json={**a, "items": alle[ab:ab + 3], "offset": ab, "weiter": ab + 3 < len(alle)})
+    pg.route(re.compile(r"/api/v1/items\?.*kind=movie"), seiten)
+    zu(pg, "filme")
+    unten = pg.locator("#mehr")
+    expect(unten).to_contain_text("Die Platte schläft.")
+    expect(unten.locator(".spin")).to_have_count(0)
+    unten.get_by_role("button", name="Nochmal versuchen").click()
+    expect(unten).to_have_count(0)
+    gesamt = len(srv.liste("/items?kind=movie&limit=500"))
+    expect(pg.locator("#raster > *")).to_have_count(gesamt)
+    pg.unroute_all(behavior="ignoreErrors")
+
 @fall("Wünsche: Vorschlag, freier Text, Fenster, löschen; Verwaltung setzt den Stand")
 def _(pg, srv):
     kid, tok = srv.profil("Matrix Wun")

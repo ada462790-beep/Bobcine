@@ -141,6 +141,52 @@ func TestHalloBeweis(t *testing.T) {
 	}
 }
 
+// Eine http-Adresse im VPN: Der Beweis gilt nur für Anfragen aus dem VPN oder
+// von zu Hause. Wer ihn über das Internet, einen Proxy oder den Vermittler
+// holt, sitzt im fremden WLAN unter derselben Adresse und reicht ihn weiter.
+func TestBeweisImVPNNichtAusDemInternet(t *testing.T) {
+	beweisTaktLeeren()
+	t.Cleanup(beweisTaktLeeren)
+	h := fernHarness(t, "kino.example")
+	const vpn = "http://10.8.0.1:8097"
+	h.do("PUT", "/api/v1/admin/remote/adresse", `{"adresse":"`+vpn+`"}`, h.tok)
+	kennung := h.api.serverKennung(t.Context())
+	hd := h.api.Handler()
+	frage := func(hd http.Handler, von string, kopf map[string]string) bool {
+		t.Helper()
+		n := beweisNonce(t)
+		geraet, soll := beweisDerApp(h.tok, n, kennung, vpn)
+		r := httptest.NewRequest("POST", "/api/v1/hello/beweis", strings.NewReader(beweisBody(n, geraet, vpn)))
+		r.Host, r.RemoteAddr = "kino.example:8097", von+":1"
+		for k, v := range kopf {
+			r.Header.Set(k, v)
+		}
+		w := httptest.NewRecorder()
+		hd.ServeHTTP(w, r)
+		if w.Code != 200 {
+			t.Fatalf("von %s: %d %s", von, w.Code, w.Body)
+		}
+		return strings.Contains(w.Body.String(), soll)
+	}
+	for _, von := range []string{"10.8.0.7", "100.64.3.4", daheim} {
+		if !frage(hd, von, nil) {
+			t.Errorf("von %s: kein Beweis", von)
+		}
+	}
+	if frage(hd, draussen, nil) {
+		t.Error("aus dem Internet: Beweis für die Adresse im VPN")
+	}
+	if frage(hd, "192.168.1.9", map[string]string{"X-Forwarded-For": draussen, "X-Forwarded-Proto": "https"}) {
+		t.Error("über einen Reverse-Proxy: Beweis für die Adresse im VPN")
+	}
+	if !frage(hd, "127.0.0.1", map[string]string{"X-Forwarded-For": "100.64.3.4", "X-Forwarded-Proto": "http"}) {
+		t.Error("über den Proxy des VPN: kein Beweis")
+	}
+	if frage(VonAussen(hd), "127.0.0.1", nil) {
+		t.Error("über den Vermittler: Beweis für die Adresse im VPN")
+	}
+}
+
 // Kaputte Anfragen: 400, nichts gerechnet.
 func TestHalloBeweisPrueftAnfrage(t *testing.T) {
 	beweisTaktLeeren()

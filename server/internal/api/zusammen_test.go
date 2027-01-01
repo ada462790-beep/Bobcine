@@ -169,6 +169,37 @@ func (h *harness) zusammenLeer() bool {
 
 // ------------------------------------------------- Tests
 
+// Ein Reverse-Proxy schreibt den Host um und nennt den alten in
+// X-Forwarded-Host: Der Browser von unterwegs kam sonst überall hinein, nur
+// nicht in die gemeinsame Sitzung. Eine fremde Seite bleibt draussen.
+func TestZusammenHinterProxy(t *testing.T) {
+	h := newHarness(t)
+	film, _ := h.film("Ein Film", 1)
+	for _, f := range []struct {
+		origin, davor string
+		soll          int
+	}{
+		{"https://kino.example", "kino.example", http.StatusSwitchingProtocols},
+		{"https://kino.example:8097", "kino.example:8097", http.StatusSwitchingProtocols},
+		{"https://boese.example", "kino.example", http.StatusForbidden},
+		{"https://kino.example", "", http.StatusForbidden},
+		{"null", "kino.example", http.StatusForbidden},
+	} {
+		kopf := map[string]string{"Origin": f.origin}
+		if f.davor != "" {
+			kopf["X-Forwarded-Host"] = f.davor
+		}
+		c, st := h.wsWaehlen(h.zusammenAnlegen(h.tok, film).Ticket, kopf)
+		if c != nil {
+			st = http.StatusSwitchingProtocols
+			c.conn.Close()
+		}
+		if st != f.soll {
+			t.Errorf("Origin %q hinter %q: %d, soll %d", f.origin, f.davor, st, f.soll)
+		}
+	}
+}
+
 func TestZusammenCode(t *testing.T) {
 	gesehen := map[string]bool{}
 	for i := 0; i < 2000; i++ {

@@ -212,13 +212,17 @@ func (s *Server) halloBeweis(w http.ResponseWriter, r *http.Request) {
 //
 //   - Die eigene Adresse von aussen (Verwaltung oder BOBCINE_HOSTS), genau
 //     so, wie /hello sie nennt — von überall.
+//     Mit http:// (ein VPN) nur für Anfragen, die selbst aus einem
+//     privaten Netz kommen: In einem fremden WLAN kann jemand dieselbe
+//     Adresse haben und die Frage über das Internet hierher weiterreichen.
+//     Den Beweis bekäme sonst er, und danach das Token im Klartext.
 //   - Eine Adresse im Heimnetz (private IP, Name ohne Punkt, .local …),
 //     aber nur für Anfragen, die nachweislich von zu Hause kommen.
 //
 // Nicht r.Host: Den bestimmt, wer die Anfrage weiterreicht.
 func (s *Server) eigeneBeweisAdresse(r *http.Request, adresse string) bool {
 	if a, err := aussenAdresseLesen(adresse); err == nil && strings.Contains(adresse, "://") {
-		if slices.Contains(strings.Fields(s.AussenUrsprung()), a.Text()) {
+		if slices.Contains(strings.Fields(s.AussenUrsprung()), a.Text()) && (a.Verschluesselt() || ausPrivatemNetz(r)) {
 			return true
 		}
 	}
@@ -231,6 +235,27 @@ func (s *Server) eigeneBeweisAdresse(r *http.Request, adresse string) bool {
 		return false
 	}
 	return heimischerHost(u.Hostname())
+}
+
+// ausPrivatemNetz: direkt von einem Gerät zu Hause oder im VPN — nicht aus
+// dem Internet, auch nicht über Vermittler oder Reverse-Proxy. Hinter einer
+// Docker-Bridge steht statt des Absenders das Gateway da; das gilt hier
+// weiter als privat, sonst kämen Geräte über ein VPN nicht mehr herein.
+func ausPrivatemNetz(r *http.Request) bool {
+	if v, _ := r.Context().Value(ctxVonAussen).(bool); v {
+		return false
+	}
+	privat := func(ip net.IP) bool { return ip != nil && (!oeffentlicheIP(ip) || imHeimnetz(ip)) }
+	if !privat(absenderIP(r)) {
+		return false
+	}
+	for _, k := range weitergereichtKoepfe {
+		if r.Header.Get(k) != "" {
+			// „tailscale serve" etwa nennt so das Gerät im VPN.
+			return privat(letzterWeitergereicht(r))
+		}
+	}
+	return true
 }
 
 // heimischerHost: ein Name oder eine Adresse, die es nur im Heimnetz gibt —
