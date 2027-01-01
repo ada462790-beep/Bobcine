@@ -353,9 +353,19 @@ class Rundgang: XCTestCase {
             return false
         }
         druecken(e)
-        let offen = seiteOffen(ziel)
+        var offen = seiteOffen(ziel)
+        var zweiter = false
+        #if os(iOS)
+        // Ein Tipp mitten im Seitenwechsel geht auf einem ausgelasteten
+        // Simulator verloren. Einmal nachfassen — es steht im Bericht.
+        if !offen, let nochmal = warte(muster, 1, in: wurzel), sichtbar(nochmal) {
+            druecken(nochmal)
+            offen = seiteOffen(ziel)
+            zweiter = true
+        }
+        #endif
         Thread.sleep(forTimeInterval: warten)
-        foto(name, offen ? "" : "falsche Seite: „\(seitenTitel())“ statt \(ziel)", ok: offen)
+        foto(name, offen ? (zweiter ? "erst der zweite Tipp kam an" : "") : "falsche Seite: „\(seitenTitel())“ statt \(ziel)", ok: offen)
         XCTAssertTrue(offen, "\(name): „\(seitenTitel())“ statt \(ziel)")
         return offen
     }

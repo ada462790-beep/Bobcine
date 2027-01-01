@@ -468,7 +468,7 @@ extension BobcineRundgang {
             pruefe("knopf", false, "kein Knopf „Gemeinsam schauen“")
             return false
         }
-        knopf.tap()
+        mittig(knopf)
         if let erzeugen = warte("^(Code erzeugen|Create Code|Generate Code)$", 6) { druecken(erzeugen) }
         let zahl = warte("^\\d \\d \\d \\d \\d \\d$", 12)
         let code = zahl?.label.filter(\.isNumber) ?? ""

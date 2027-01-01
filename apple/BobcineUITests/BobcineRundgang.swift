@@ -132,7 +132,7 @@ final class BobcineRundgang: Rundgang {
             nachUnten(2)
             foto("ich-unten")
             if seite("einstellungen", einstellungenMuster, ziel: "^(Einstellungen|Settings)$") {
-                if schritt("einstellungen-profil", "^(Profil|Profile), .*") {
+                if seite("einstellungen-profil", "^(Profil|Profile), .*", ziel: "^(Profil|Profile)$") {
                     nachUnten(3)
                     foto("einstellungen-profil-unten")
                     zurueck()
@@ -265,10 +265,10 @@ final class BobcineRundgang: Rundgang {
             // an iPad und Mac stehen sie gleich auf der Seite „Profil". In
             // Bereichen, wie im Browser.
             if telefon { seite("einstellungen", einstellungenMuster, ziel: "^(Einstellungen|Settings)$") }
-            if schritt("einstellungen-wiedergabe", "^(Wiedergabe|Playback), .*") { zurueck() }
+            if seite("einstellungen-wiedergabe", "^(Wiedergabe|Playback), .*", ziel: "^(Wiedergabe|Playback)$") { zurueck() }
             // Profil: ganz unten „Konto löschen" — für den Besitzer
             // ausgegraut, mit dem Grund darunter.
-            if schritt("einstellungen-profil", "^(Profil|Profile), .*") {
+            if seite("einstellungen-profil", "^(Profil|Profile), .*", ziel: "^(Profil|Profile)$") {
                 for _ in 0..<4 where warte("^(Konto löschen|Delete Account)$", 1).map({ !sichtbar($0) }) ?? true {
                     nachUnten()
                 }
@@ -276,7 +276,7 @@ final class BobcineRundgang: Rundgang {
                 foto("konto-loeschen", knopf == nil ? "kein „Konto löschen“" : "", ok: knopf != nil)
                 zurueck()
             }
-            if schritt("einstellungen-privat", "^(Privatsphäre|Privacy), .*") {
+            if seite("einstellungen-privat", "^(Privatsphäre|Privacy), .*", ziel: "^(Privatsphäre|Privacy)$") {
                 nachUnten()
                 foto("einstellungen-privat-unten")
                 if schritt("bewertungen-tmdb", "^(Mit TMDb abgleichen|Sync with TMDb).*", warten: 4) { zurueck() }
@@ -1264,8 +1264,8 @@ final class BobcineRundgang: Rundgang {
             nachUnten(2)
             foto("ich-ganz-unten")
             if seite("einstellungen", einstellungenMuster, ziel: "^(Einstellungen|Settings)$") {
-                if schritt("einstellungen-wiedergabe", "^(Wiedergabe|Playback), .*") { zurueck() }
-                if schritt("einstellungen-profil", "^(Profil|Profile), .*") { zurueck() }
+                if seite("einstellungen-wiedergabe", "^(Wiedergabe|Playback), .*", ziel: "^(Wiedergabe|Playback)$") { zurueck() }
+                if seite("einstellungen-profil", "^(Profil|Profile), .*", ziel: "^(Profil|Profile)$") { zurueck() }
                 zurueck()
             }
             verwaltungsgang(kurz: true)
@@ -1394,7 +1394,7 @@ final class BobcineRundgang: Rundgang {
 
     /// In die Mitte tippen. `tap()` will auf dem iPad erst hinscrollen, und
     /// über dem Film scheitert das („kAXErrorCannotComplete").
-    private func mittig(_ e: XCUIElement) {
+    func mittig(_ e: XCUIElement) {
         e.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
     }
 
@@ -1440,6 +1440,12 @@ final class BobcineRundgang: Rundgang {
     func suchen(_ name: String) -> Bool {
         guard bereich("suche-" + name.lowercased().replacingOccurrences(of: " ", with: "-"),
                       "^(Suchen|Suche|Search)$") else { return false }
+        #if os(iOS)
+        // „Suchen" merkt sich die Filmseite, die dort zuletzt offen war.
+        for _ in 0..<2 where !flaeche.searchFields.firstMatch.waitForExistence(timeout: 2) { zurueck() }
+        // Ein Tipp setzt die Schreibmarke mitten in den alten Text.
+        suchfeldLeeren()
+        #endif
         let feld = flaeche.searchFields.firstMatch.exists ? flaeche.searchFields.firstMatch : flaeche.textFields.firstMatch
         guard feld.waitForExistence(timeout: 5) else { return false }
         druecken(feld)
@@ -1454,6 +1460,9 @@ final class BobcineRundgang: Rundgang {
         // nach dem Lauf am iPhone lag er kurz vor dem Ende — am iPad lief der
         // Film dann mitten im Rundgang aus, und der Player ging regulär zu
         // (Ende des Titels, kein Tipp).
+        // Solange er noch lädt, steht dort ein Rad statt des Knopfs.
+        for _ in 0..<20 where !kennung("player-abspielen").exists { Thread.sleep(forTimeInterval: 1) }
+        Thread.sleep(forTimeInterval: 2)
         let pause = abspielen(false)
         springeAuf(0.06)
         foto("wiedergabe-steuerung", pause ? "" : "Pause wirkt nicht", ok: pause && steuerungDa)

@@ -38,7 +38,9 @@ extension Rundgang {
         let s = socket(AF_INET, SOCK_STREAM, 0)
         guard s >= 0 else { XCTFail("Regie: kein Socket"); return [:] }
         defer { close(s) }
-        var frist = timeval(tv_sec: 40, tv_usec: 0)
+        // Die erste Anmeldung der Regie beim Server dauerte auf einem
+        // ausgelasteten Mac schon länger als 40 Sekunden.
+        var frist = timeval(tv_sec: 120, tv_usec: 0)
         setsockopt(s, SOL_SOCKET, SO_RCVTIMEO, &frist, socklen_t(MemoryLayout<timeval>.size))
         var ziel = sockaddr_in()
         ziel.sin_len = UInt8(MemoryLayout<sockaddr_in>.size)
@@ -105,15 +107,22 @@ extension Rundgang {
         starten()
         guard warte(erwartet, 90) != nil else { return pruefe("zu-hause", false, "keine Startseite") }
         foto("zu-hause")
-        app.terminate()
+        /// Ein Kaltstart, schon angemeldet, und wie lange er dauert.
+        func kaltstart() -> Double? {
+            app.terminate()
+            app.launchEnvironment = ["BOBCINE_TEST_STEUERUNG": "1"]
+            app.launch()
+            let beginn = Date()
+            return bis(25, alle: 0.3) { element(erwartet) != nil } ? Date().timeIntervalSince(beginn) : nil
+        }
+        // Zum Vergleich erst zu Hause: Auf einem ausgelasteten Rechner braucht
+        // der Simulator allein schon Sekunden.
+        guard let daheim = kaltstart() else { return pruefe("zu-hause-wieder", false, "keine Startseite") }
         regie("/leitung?art=verworfen")
-        app.launchEnvironment = ["BOBCINE_TEST_STEUERUNG": "1"]
-        app.launch()
-        let beginn = Date()
-        let drin = bis(25, alle: 0.3) { element(erwartet) != nil }
-        let dauer = Date().timeIntervalSince(beginn)
+        let draussen = kaltstart()
         Thread.sleep(forTimeInterval: 4)
-        return pruefe("unterwegs", drin && dauer < 10, String(format: "%.1f s bis zur Startseite, ohne Tipp", dauer))
+        return pruefe("unterwegs", draussen.map { $0 - daheim < 7 } ?? false,
+                      String(format: "%.1f s bis zur Startseite, ohne Tipp (zu Hause %.1f s)", draussen ?? -1, daheim))
     }
 
     /// „Ohne erreichbaren Server lädt es die ganze Zeit": Kaltstart bei jeder
