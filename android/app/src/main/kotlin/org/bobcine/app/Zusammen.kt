@@ -201,11 +201,13 @@ fun ZusammenWechsel(model: BobcineViewModel, aktuellId: String, onWechsel: (Item
     }
 }
 
-/** Der Knopf im Player, und die Tafel dazu. */
+/**
+ * Der Knopf im Player. Die Tafel dazu ([ZusammenTafel]) zeigt der Player
+ * selbst: Hier drin ginge sie mit der Steuerung nach drei Sekunden wieder
+ * zu, samt dem Code, den jemand gerade vorliest.
+ */
 @Composable
-fun ZusammenKnopf(model: BobcineViewModel, item: Item, player: ExoPlayer?, vorherMs: () -> Long,
-                  modifier: Modifier = Modifier) {
-    var tafel by remember { mutableStateOf(false) }
+fun ZusammenKnopf(model: BobcineViewModel, item: Item, modifier: Modifier = Modifier, onTafel: () -> Unit) {
     LaunchedEffect(Unit) {
         ZusammenHier.anFragen(model)
     }
@@ -214,16 +216,15 @@ fun ZusammenKnopf(model: BobcineViewModel, item: Item, player: ExoPlayer?, vorhe
     if (ZusammenHier.an != true && s == null) return
     if (item.kind != "movie" && item.kind != "episode") return
     val aktiv = s != null && s.itemId == item.id
-    IconButton(onClick = { tafel = true }, modifier = modifier) {
+    IconButton(onClick = onTafel, modifier = modifier) {
         Icon(Icons.Filled.Groups,
             if (aktiv) tx(TR.string.zusammen_n_dabei, s!!.teilnehmer.size) else tx(TR.string.zusammen_titel),
             tint = if (aktiv) Bobcine.accent else Bobcine.label)
     }
-    if (tafel) ZusammenTafel(model, item, player, vorherMs) { tafel = false }
 }
 
 @Composable
-private fun ZusammenTafel(model: BobcineViewModel, item: Item, player: ExoPlayer?, vorherMs: () -> Long,
+fun ZusammenTafel(model: BobcineViewModel, item: Item, player: ExoPlayer?, vorherMs: () -> Long,
                           onClose: () -> Unit) {
     val s = ZusammenHier.sitzung?.takeIf { it.itemId == item.id }
     @Suppress("UNUSED_VARIABLE") val stand = ZusammenHier.stand

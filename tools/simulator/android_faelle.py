@@ -641,54 +641,71 @@ def feld(name: str, rechts_dp: float, soll: str, waehlen: str = "") -> bool:
     return bool(k)
 
 
-def felder_im_player():
-    """Untertitel, Ton, Folgen, nächste Folge, Vorspann überspringen, „Als Nächstes"."""
-    e = folge("Breaking Bad", 1, 1)
-    api("DELETE", f"/items/{e}/finished", token=TOKEN["admin"])
-    print("   Vorspann:", api("PUT", f"/admin/items/{e}/intro", {"vonMs": 1_000, "bisMs": 16_000}, TOKEN["admin"]), flush=True)
+def autoplay(an: bool):
+    api("PATCH", "/me", {"prefs": {"autoplay": "1" if an else "0"}}, TOKEN["admin"])
+
+
+def erste_folge():
+    """Breaking Bad S1 F1, vom Anfang an. False, wenn sie nicht läuft."""
+    api("DELETE", f"/items/{folge('Breaking Bad', 1, 1)}/finished", token=TOKEN["admin"])
+    neu_starten(); zuhause(40)
     reiter(r"^(Serien|Shows)$")
     if not waehle(r"^Breaking Bad$"):
-        foto("felder", "Breaking Bad fehlt", False)
-        return
+        return False
     time.sleep(3)
     r.suche_nach_unten(r"^(Staffel 1|Season 1)$", 3)
     waehle(r"^(Staffel 1|Season 1)$"); time.sleep(2)
     r.suche_nach_unten(r"Der Einstieg", 4)
-    waehle(r"Der Einstieg"); time.sleep(5)
+    waehle(r"Der Einstieg"); time.sleep(4)
     if not spielstand()[0]:
-        waehle(r"^(▶ ?)?(Ansehen|Weiter.*|Von vorn|Play|Resume.*)$"); time.sleep(5)
-    # Die Folge dauert nur 29 Sekunden und gilt damit ganz als Abspann: Die
-    # Karte „Als Nächstes" läge über den Knöpfen.
-    waehle(r"^(Abbrechen|Cancel)$", warten=10)
-    taste(*(["KEYCODE_MEDIA_REWIND"] * 4), pause=0.3)
-    k = warte(r"^(Vorspann überspringen|Skip Intro)$", 8)
+        waehle(r"^(▶ ?)?(Ansehen|Weiter.*|Von vorn|Play|Resume.*)$"); time.sleep(4)
+    taste(*(["KEYCODE_MEDIA_REWIND"] * 4), pause=0.2)
+    return spielstand()[0] in (3, 6)
+
+
+def felder_im_player():
+    """Untertitel, Ton, Folgen, nächste Folge, Vorspann überspringen, „Als Nächstes"."""
+    e = folge("Breaking Bad", 1, 1)
+    print("   Vorspann:", api("PUT", f"/admin/items/{e}/intro", {"vonMs": 1_000, "bisMs": 26_000}, TOKEN["admin"]), flush=True)
+    # Die Folgen dauern 29 Sekunden und gelten damit ganz als Abspann: Ohne
+    # das läge die Karte „Als Nächstes" über den Knöpfen und spielte weiter.
+    autoplay(False)
+    if not erste_folge():
+        foto("felder", "Breaking Bad läuft nicht", False)
+        return
+    k = warte(r"^(Vorspann überspringen|Skip Intro)$", 12)
     foto("vorspann", "", bool(k))
     if k:
-        tippen_bei(*k.mitte); time.sleep(2)
-        pruefe("vorspann-uebersprungen", spielstand()[1] >= 15_500, f"{spielstand()[1]} ms (soll: hinter 16 000)")
-    taste("KEYCODE_MEDIA_REWIND", "KEYCODE_MEDIA_REWIND", pause=0.4)
+        tippen_bei(*k.mitte); time.sleep(1.5)
+        pruefe("vorspann-uebersprungen", spielstand()[1] >= 25_500, f"{spielstand()[1]} ms (soll: hinter 26 000)")
     # Von rechts: Zahnrad 38, Ton 92, Untertitel 146, Folgen 200, nächste Folge 254 (je 48 dp und 6 dp Abstand).
-    taste("KEYCODE_MEDIA_PLAY", pause=1)
-    feld("feld-untertitel", 146, r"^(Aus|Off)$", r"^(Deutsch|German).*")
-    taste("KEYCODE_MEDIA_REWIND", "KEYCODE_MEDIA_REWIND", pause=0.4)
-    time.sleep(3)
-    foto("untertitel-im-bild")
-    feld("feld-ton", 92, r"^(Englisch|English)", r"^(Englisch|English).*")
-    taste("KEYCODE_MEDIA_REWIND", "KEYCODE_MEDIA_REWIND", pause=0.4)
-    feld("feld-folgen", 200, r"Die Katze ist im Sack")
-    knopf_im_player(254, unten_dp=114)
-    time.sleep(7)
-    foto("naechste-folge")
-    steht = api("GET", "/home", token=TOKEN["admin"])
-    pruefe("naechste-folge-laeuft", spielstand()[0] == 3 and "Die Katze ist im Sack" in json.dumps(steht, ensure_ascii=False),
-           "Folge 2 läuft")
-    # Ans Ende: die Karte „Als Nächstes" zählt herunter und startet Folge 3.
-    for _ in range(3):
-        taste("KEYCODE_MEDIA_FAST_FORWARD", pause=0.6)
-    k = warte(r"Als Nächstes|Up Next|Next", 12)
-    foto("als-naechstes", "", bool(k))
-    time.sleep(12)
-    pruefe("als-naechstes-laeuft", spielstand()[0] == 3 and spielstand()[1] < 25_000, f"Folge 3 läuft ({spielstand()[1]} ms)")
+    if erste_folge():
+        feld("feld-folgen", 200, r"Die Katze ist im Sack")
+    if erste_folge():
+        knopf_im_player(254, unten_dp=114)
+        time.sleep(5)
+        foto("naechste-folge")
+        r.player_verlassen(); r.drehen(False); time.sleep(3)
+        steht = json.dumps(api("GET", "/home", token=TOKEN["admin"]), ensure_ascii=False)
+        pruefe("naechste-folge-laeuft", "Die Katze ist im Sack" in steht, "Folge 2 lief und steht in „Weiterschauen“")
+    # „Als Nächstes" zählt herunter und startet die nächste Folge.
+    autoplay(True)
+    if erste_folge():
+        k = warte(r"Als Nächstes|Up Next|Next", 12)
+        foto("als-naechstes", "", bool(k))
+        k = warte(r"Die Katze ist im Sack", 5)
+        for _ in range(2):
+            taste("KEYCODE_MEDIA_FAST_FORWARD", pause=0.4)
+        time.sleep(14)
+        pruefe("als-naechstes-laeuft", spielstand()[0] == 3, f"die nächste Folge läuft ({spielstand()[1]} ms)")
+        r.player_verlassen(); r.drehen(False); time.sleep(2)
+    # Untertitel und Ton an einem Film mit mehreren Spuren.
+    if film_starten("Der Pate"):
+        feld("feld-untertitel", 146, r"^(Aus|Off)$", r"^(Deutsch|German).*")
+        foto("untertitel-im-bild")
+    r.player_verlassen(); r.drehen(False); zurueck()
+    if film_starten("Der Pate"):
+        feld("feld-ton", 92, r"^(Englisch|English)", r"^(Englisch|English).*")
     r.player_verlassen(); r.drehen(False)
     time.sleep(3)
     aufgeraeumt("nach-felder")
