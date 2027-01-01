@@ -436,7 +436,7 @@ public final class Downloads {
     @ObservationIgnored private var bereit = false
     /// Der Ersatz, wenn der Übertragungsdienst des Systems nicht mitspielt —
     /// siehe `nochmalImVordergrund`.
-    @ObservationIgnored private var vordergrund: URLSession?
+    @ObservationIgnored private var vordergrund: [Int: URLSession] = [:]
     /// Die Anfragen der laufenden Downloads, für den zweiten Versuch. Nur im
     /// Speicher: Sie tragen das Token.
     @ObservationIgnored private var anfragen: [String: URLRequest] = [:]
@@ -674,19 +674,27 @@ public final class Downloads {
     /// der Server ganz normal antwortet. Läuft auch das nicht, gilt der Fehler.
     fileprivate func nochmalImVordergrund(_ fileId: String) async -> Bool {
         guard katalog[fileId] != nil, let roh = anfragen.removeValue(forKey: fileId) else { return false }
-        let anfrage = await Leitung.anfrage(roh)
+        let weg = await Leitung.weg(roh.url)
         // Unterdessen gelöscht?
         guard katalog[fileId] != nil else { return true }
-        let auftrag = vordergrundHolen().downloadTask(with: anfrage)
+        let auftrag = vordergrundHolen(weg).downloadTask(with: weg?.anfrage(roh) ?? roh)
         auftrag.taskDescription = fileId
         auftrag.resume()
         return true
     }
 
-    private func vordergrundHolen() -> URLSession {
-        if let vordergrund { return vordergrund }
-        let neu = URLSession(configuration: .default, delegate: empfaenger, delegateQueue: nil)
-        vordergrund = neu
+    private func vordergrundHolen(_ weg: Leitung.Weg? = nil) -> URLSession {
+        let generation = weg?.generation ?? 0
+        if let da = vordergrund[generation] { return da }
+        let aufbau = URLSessionConfiguration.default
+        weg?.einstellen(aufbau)
+        let neu = URLSession(configuration: aufbau, delegate: empfaenger, delegateQueue: nil)
+        // Eine durch die Leitung von vorhin findet den Vermittler nicht mehr.
+        for (g, alt) in vordergrund where g != 0 && generation != 0 {
+            alt.finishTasksAndInvalidate()
+            vordergrund[g] = nil
+        }
+        vordergrund[generation] = neu
         return neu
     }
 
@@ -698,7 +706,7 @@ public final class Downloads {
     /// Im Vordergrund mittendrin abgerissen (die App schlief, das Netz
     /// wechselte): dort weitermachen, wo es aufhörte — solange es dabei
     /// vorangeht. false: der Fehler gilt.
-    fileprivate func fortsetzen(_ fileId: String, _ rest: Data) -> Bool {
+    fileprivate func fortsetzen(_ fileId: String, _ rest: Data, von ursprung: URL?) -> Bool {
         guard let e = katalog[fileId] else { return true }
         let alt = abrisse[fileId]
         let vergeblich = (alt.map { e.geladen > $0.geladen } ?? true) ? 0 : (alt?.vergeblich ?? 0) + 1
@@ -706,8 +714,9 @@ public final class Downloads {
         abrisse[fileId] = (e.geladen, vergeblich)
         Task {
             try? await Task.sleep(for: .seconds(1 + 3 * vergeblich))
+            let weg = await Leitung.weg(ursprung)
             guard katalog[fileId] != nil else { return }
-            let auftrag = vordergrundHolen().downloadTask(withResumeData: rest)
+            let auftrag = vordergrundHolen(weg).downloadTask(withResumeData: rest)
             auftrag.taskDescription = fileId
             auftrag.resume()
         }
@@ -850,7 +859,7 @@ public final class Downloads {
         try? FileManager.default.removeItem(at: Self.posterDatei(fileId))
         anfragen[fileId] = nil
         abrisse[fileId] = nil
-        for s in [sitzung, vordergrund] {
+        for s in [sitzung] + vordergrund.values.map(Optional.some) {
             s?.getAllTasks { auftraege in
                 for a in auftraege where a.taskDescription == fileId { a.cancel() }
             }
@@ -1023,9 +1032,10 @@ final class DownloadEmpfaenger: NSObject, URLSessionDownloadDelegate, @unchecked
         if let nr = (error as? URLError)?.errorCode { text += " (\(nr))" }
         let warHintergrund = session.configuration.identifier != nil
         let rest = warHintergrund ? nil : Self.rest(error)
+        let von = task.originalRequest?.url.map(Leitung.echt)
         Task { @MainActor [ziel = downloads, text] in
             if warHintergrund, await ziel?.nochmalImVordergrund(fileId) == true { return }
-            if let rest, ziel?.fortsetzen(fileId, rest) == true { return }
+            if let rest, ziel?.fortsetzen(fileId, rest, von: von) == true { return }
             ziel?.gescheitert(fileId, fehler: text)
         }
     }

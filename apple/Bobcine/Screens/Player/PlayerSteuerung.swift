@@ -75,6 +75,9 @@ extension PlayerView {
                         leisten(playback, breit: breit)
                             .transition(.opacity)
                             .simultaneousGesture(TapGesture().onEnded { beruehrt += 1 })
+                        if playback.durchgereicht, takt.tonUeberAirPlay {
+                            nurTonHinweis
+                        }
                     }
                     sprungAnzeige
                     if feld == nil {
@@ -544,6 +547,20 @@ extension PlayerView {
         .foregroundStyle(.white.opacity(0.8))
         .offset(y: -90)
         .allowsHitTesting(false)
+    }
+
+    /// Über die Durchreiche (`Playback.durchgereicht`) findet ein Fernseher
+    /// den Film nicht; das Bild bleibt auf diesem Gerät.
+    private var nurTonHinweis: some View {
+        Text("Von unterwegs kommt über AirPlay nur der Ton. Fürs Bild den Bildschirm synchronisieren (Kontrollzentrum).")
+            .font(.footnote.weight(.medium))
+            .multilineTextAlignment(.center)
+            .foregroundStyle(.white)
+            .padding(.horizontal, 14).padding(.vertical, 9)
+            .background(RoundedRectangle(cornerRadius: 10).fill(.black.opacity(0.6)))
+            .frame(maxWidth: 420)
+            .offset(y: 92)
+            .allowsHitTesting(false)
     }
 
     /// Nach einem Doppeltipp: „−20 s" links bzw. „+20 s" rechts.

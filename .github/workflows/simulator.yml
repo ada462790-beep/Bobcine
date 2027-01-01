@@ -370,8 +370,11 @@ jobs:
         timeout-minutes: 10
         run: |
           set -o pipefail
-          python3 "$GITHUB_WORKSPACE/tools/simulator/fern_labor.py" "$RUNNER_TEMP/bobcine-mac" "$SIM/daten" -- \
-            swift test --skip-build --filter EchterServerTests 2>&1 | grep -E "error:|failed|passed|skipped|Executed|labor" | tail -60
+          labor="$GITHUB_WORKSPACE/tools/simulator/fern_labor.py"
+          export LABOR_NAME=bobcine-labor.example.org
+          echo "$(python3 "$labor" --ip) $LABOR_NAME" | sudo tee -a /etc/hosts
+          python3 "$labor" "$RUNNER_TEMP/bobcine-mac" "$SIM/daten" -- \
+            swift test --skip-build --filter 'EchterServerTests|LeitungTests' 2>&1 | grep -E "error:|failed|passed|skipped|Executed|labor" | tail -60
 
       - name: Projekt erzeugen
         working-directory: apple

@@ -139,14 +139,14 @@ extension APIClient {
     /// Mit Frist auch im Ganzen: Die des Systems zählt nur die Pausen
     /// zwischen zwei Päckchen.
     nonisolated static func begrenzt(_ anfrage: URLRequest, ueber sitzung: URLSession,
-                                     frist: TimeInterval?, direkt: Bool = false) async throws -> (Data, URLResponse) {
+                                     frist: TimeInterval?, direkt: Bool = false, art: Leitung.Art = .anfragen) async throws -> (Data, URLResponse) {
         // `direkt`: eine Probe unter genau dieser Adresse, ohne `Leitung`.
         guard let frist else {
-            return direkt ? try await sitzung.data(for: anfrage) : try await Leitung.laden(anfrage, ueber: sitzung)
+            return direkt ? try await sitzung.data(for: anfrage) : try await Leitung.laden(anfrage, ueber: sitzung, art)
         }
         return try await withThrowingTaskGroup(of: (Data, URLResponse).self) { gruppe in
             gruppe.addTask {
-                direkt ? try await sitzung.data(for: anfrage) : try await Leitung.laden(anfrage, ueber: sitzung)
+                direkt ? try await sitzung.data(for: anfrage) : try await Leitung.laden(anfrage, ueber: sitzung, art)
             }
             gruppe.addTask {
                 try await Task.sleep(for: .seconds(frist + 1))
@@ -171,7 +171,7 @@ extension APIClient {
         }()
         let sitzung = probenSitzung()
         let neu = Task<Bool, Never> {
-            guard let (daten, antwort) = try? await Self.begrenzt(anfrage, ueber: sitzung, frist: Wacht.halloFrist - 1),
+            guard let (daten, antwort) = try? await Self.begrenzt(anfrage, ueber: sitzung, frist: Wacht.halloFrist - 1, art: .probe),
                   let status = (antwort as? HTTPURLResponse)?.statusCode else { return false }
             return !Self.nurDavor(status, daten)
         }

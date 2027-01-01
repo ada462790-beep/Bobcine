@@ -7,25 +7,33 @@
 import Foundation
 #if canImport(Darwin)
 import Network
+import Security
 #endif
 
-/// Der Weg zu einem Server mit selbst ausgestelltem Zertifikat unter einem
-/// öffentlichen Namen („https://name.synology.me:8097").
+/// Der Weg zu einem Server mit selbst ausgestelltem Zertifikat unter einer
+/// öffentlichen Adresse („https://name.synology.me:8097").
 ///
 /// iOS, tvOS und macOS (App Transport Security) lehnen dort jedes Zertifikat
 /// ab, das keine öffentliche Stelle ausgestellt hat — auch wenn die App es
-/// genau kennt und dem System sagt, dass es gilt (-1200, „-9802"). Nur unter
-/// einer IP-Adresse zählt das Wort der App. Eine Ausnahme im Info.plist gäbe
-/// es nur für alle Adressen der Welt zugleich; damit ginge auch http wieder
-/// überallhin.
+/// genau kennt und dem System sagt, dass es gilt (-1200, „-9802"; gemessen
+/// auf macOS 26, iOS 26 und tvOS 26). Nur unter lokalen Namen zählt das Wort
+/// der App. Eine Ausnahme im Info.plist gäbe es nur für alle Adressen der
+/// Welt zugleich; damit ginge auch http wieder überallhin.
 ///
-/// Darum verbindet sich die App in diesem Fall mit sich selbst: Hinter
-/// `https://127.0.0.1:PORT` reicht die Leitung die Bytes unverändert an den
-/// Server weiter. Verschlüsselt wird von der URLSession bis zum Server, mit
-/// genau dem festgenagelten Zertifikat (`Vertrauen`, `Zertifikatspruefer`);
-/// die Leitung sieht nur Verschlüsseltes und kennt keinen Schlüssel. Wer auf
-/// dem Gerät sonst an diesen Port kommt, erreicht, was er unter dem Namen im
-/// Internet ohnehin erreicht.
+/// Darum ruft die URLSession in genau diesem Fall einen lokalen Namen
+/// („https://bobcine-1f2e…:8097") über einen Vermittler in der App selbst
+/// (SOCKS 5, RFC 1928/1929), und der verbindet mit dem Server:
+///
+///  - Verschlüsselt wird von der URLSession bis zum Server, mit genau dem
+///    festgenagelten Zertifikat (`Vertrauen`, `ZertifikatAuge`). Der
+///    Vermittler sieht nur Verschlüsseltes und kennt keinen Schlüssel; ein
+///    Token geht wie überall erst nach dem Beweis (`Aussenweg`).
+///  - Er lauscht nur auf 127.0.0.1, auf einem zufälligen Port, und verlangt
+///    ein Geheimnis, das bei jedem Start der App neu gewürfelt wird. Andere
+///    Programme auf dem Gerät und Seiten im Browser bekommen kein Byte.
+///  - Er verbindet nur mit Servern, die die App ihm genannt hat.
+///  - Geht er nicht auf, geht die Anfrage den gewöhnlichen Weg und scheitert
+///    dort am System — nie ungeprüft, nie ohne Verschlüsselung.
 public enum Leitung {
 
     /// Braucht ein festgenageltes Zertifikat unter dieser Adresse die Leitung?
@@ -47,43 +55,60 @@ public enum Leitung {
         return host + ":" + String(url.port ?? 443)
     }
 
-    /// Dieselbe Adresse durch die Leitung, oder nil, wenn sie nicht aufgeht.
-    static func durch(_ url: URL) async -> URL? {
+    /// Wie eine Anfrage durch die Leitung geht.
+    struct Weg: Sendable {
+        /// Dieselbe Adresse unter dem lokalen Namen.
+        let url: URL
+        /// Der echte Name mit Port, für den Kopf „Host": Daraus lernt der
+        /// Server, welche seiner Adressen von unterwegs funktioniert.
+        let host: String
+        /// Steigt, wenn der Vermittler neu aufgehen musste: Sitzungen von
+        /// vorher finden ihn nicht mehr.
+        let generation: Int
         #if canImport(Darwin)
-        guard let u = ursprung(url), let port = await Tunnel.shared.port(fuer: u),
+        let vermittler: ProxyConfiguration
+        #endif
+
+        func einstellen(_ aufbau: URLSessionConfiguration) {
+            #if canImport(Darwin)
+            aufbau.proxyConfigurations = [vermittler]
+            #endif
+        }
+
+        func anfrage(_ roh: URLRequest) -> URLRequest {
+            var a = roh
+            a.url = url
+            a.setValue(host, forHTTPHeaderField: "Host")
+            return a
+        }
+    }
+
+    /// Der Weg durch die Leitung, ohne zu fragen, ob er nötig ist. nil: Sie
+    /// geht nicht auf.
+    static func durch(_ url: URL) async -> Weg? {
+        #if canImport(Darwin)
+        guard let host = url.host, let u = ursprung(url), let offen = await Vermittler.shared.offen(fuer: u),
               var teile = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return nil }
-        teile.host = "127.0.0.1"
-        teile.port = Int(port)
-        return teile.url
+        teile.host = offen.name
+        teile.port = url.port ?? 443
+        guard let neu = teile.url else { return nil }
+        let echt = host.contains(":") ? "[\(host)]" : host
+        return Weg(url: neu, host: url.port.map { "\(echt):\($0)" } ?? echt, generation: offen.generation, vermittler: offen.proxy)
         #else
         return nil
         #endif
     }
 
-    /// Die Adresse, über die das festgenagelte Zertifikat gilt: meist sie
-    /// selbst.
-    public static func adresse(_ url: URL) async -> URL {
-        guard noetig(url), Vertrauen.festgenagelt(url) else { return url }
-        return await durch(url) ?? url
+    /// Der Weg durch die Leitung, wenn diese Adresse ihn braucht.
+    static func weg(_ url: URL?) async -> Weg? {
+        guard let url, noetig(url), Vertrauen.festgenagelt(url) else { return nil }
+        return await durch(url)
     }
 
-    /// Dasselbe für eine ganze Anfrage. Der Server erfährt weiter, unter
-    /// welchem Namen er gerufen wurde: Daraus lernt er, welche seiner
-    /// Adressen von unterwegs funktioniert.
-    static func anfrage(_ roh: URLRequest) async -> URLRequest {
-        guard let url = roh.url else { return roh }
-        let neu = await adresse(url)
-        guard neu != url, let host = url.host else { return roh }
-        var anfrage = roh
-        anfrage.url = neu
-        anfrage.setValue(url.port.map { "\(host):\($0)" } ?? host, forHTTPHeaderField: "Host")
-        return anfrage
-    }
-
-    /// Zu welchem Server dieser Port auf dem Gerät führt.
-    static func ziel(port: Int) -> (host: String, port: Int)? {
+    /// Zu welchem Server ein lokaler Name führt.
+    static func ziel(name: String) -> (host: String, port: Int)? {
         #if canImport(Darwin)
-        guard let u = Tunnel.shared.ursprung(port: port), let i = u.lastIndex(of: ":"), let p = Int(u[u.index(after: i)...])
+        guard let u = Vermittler.shared.ursprung(name: name), let i = u.lastIndex(of: ":"), let p = Int(u[u.index(after: i)...])
         else { return nil }
         return (String(u[..<i]), p)
         #else
@@ -91,189 +116,344 @@ public enum Leitung {
         #endif
     }
 
+    /// Die echte Adresse zu einer unter dem lokalen Namen; jede andere bleibt.
+    static func echt(_ url: URL) -> URL {
+        guard let name = url.host, let z = ziel(name: name), var t = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return url }
+        t.host = z.host.contains(":") ? "[\(z.host)]" : z.host
+        return t.url ?? url
+    }
+
     /// Was wirklich los war, wenn eine Anfrage durch die Leitung scheitert:
-    /// Die URLSession sieht nur, dass 127.0.0.1 auflegt.
+    /// Die URLSession sieht nur, dass der Vermittler ablehnt.
     static func fehler(_ error: any Error, _ url: URL?) -> any Error {
         #if canImport(Darwin)
-        guard let url, url.host == "127.0.0.1", let port = url.port, let u = error as? URLError,
-              [.secureConnectionFailed, .networkConnectionLost, .cannotConnectToHost, .timedOut].contains(u.code),
-              let grund = Tunnel.shared.grund(port: port) else { return error }
+        guard let name = url?.host, !APIClient.istAbbruch(error), let grund = Vermittler.shared.grund(name: name) else { return error }
         return URLError(grund)
         #else
         return error
         #endif
     }
 
-    /// Nahm der Port auf dem Gerät nichts mehr an (iOS hatte die App
-    /// schlafen gelegt), ihn neu öffnen. true: noch einmal versuchen lohnt.
-    static func auffrischen(_ error: any Error, _ url: URL?) -> Bool {
-        #if canImport(Darwin)
-        guard let url, url.host == "127.0.0.1", let port = url.port,
-              (error as? URLError)?.code == .cannotConnectToHost, Tunnel.shared.grund(port: port) == nil else { return false }
-        return Tunnel.shared.schliessen(port: port)
-        #else
-        return false
-        #endif
+    // MARK: - Sitzungen
+
+    /// Wofür eine Sitzung durch die Leitung da ist. Die Probe („ist der
+    /// Server noch da?") hat eine eigene: Hinter hängenden Anfragen stünde
+    /// sie sonst selbst an.
+    enum Art: Hashable { case anfragen, bilder, probe }
+
+    private final class Sitzungen: @unchecked Sendable {
+        let schloss = NSLock()
+        var alle: [Art: (generation: Int, sitzung: URLSession)] = [:]
+    }
+    private static let sitzungen = Sitzungen()
+
+    static func sitzung(_ art: Art, _ weg: Weg) -> URLSession {
+        sitzungen.schloss.withLock {
+            if let da = sitzungen.alle[art] {
+                if da.generation == weg.generation { return da.sitzung }
+                da.sitzung.finishTasksAndInvalidate()
+            }
+            let aufbau = art == .bilder ? URLSessionConfiguration.default : .ephemeral
+            if art == .bilder { aufbau.urlCache = URLCache.shared }
+            aufbau.waitsForConnectivity = false
+            weg.einstellen(aufbau)
+            let neu = Vertrauen.neueSitzung(aufbau)
+            sitzungen.alle[art] = (weg.generation, neu)
+            return neu
+        }
     }
 
-    /// Eine Anfrage von Bildern und Ähnlichem über `Vertrauen.sitzung`.
+    /// Bilder und Ähnliches: mit dem Zertifikat, das für diese Gegenstelle gilt.
     public static func daten(von url: URL) async throws -> (Data, URLResponse) {
-        try await laden(URLRequest(url: url), ueber: Vertrauen.sitzung)
+        try await laden(URLRequest(url: url), ueber: Vertrauen.sitzung, .bilder)
     }
 
-    /// Eine Anfrage schicken, wenn nötig durch die Leitung.
-    static func laden(_ roh: URLRequest, ueber sitzung: URLSession) async throws -> (Data, URLResponse) {
-        let gefuehrt = await anfrage(roh)
+    /// Eine Anfrage schicken: über `sitzung`, oder wenn nötig durch die Leitung.
+    static func laden(_ roh: URLRequest, ueber sitzung: URLSession, _ art: Art = .anfragen) async throws -> (Data, URLResponse) {
+        guard let weg = await weg(roh.url) else { return try await sitzung.data(for: roh) }
         do {
-            return try await sitzung.data(for: gefuehrt)
+            return try await self.sitzung(art, weg).data(for: weg.anfrage(roh))
         } catch {
-            guard auffrischen(error, gefuehrt.url) else { throw fehler(error, gefuehrt.url) }
-            return try await sitzung.data(for: await anfrage(roh))
+            throw fehler(error, weg.url)
         }
     }
 }
 
 #if canImport(Darwin)
-/// Die offenen Türen auf dem Gerät: je Server eine.
-final class Tunnel: @unchecked Sendable {
-    static let shared = Tunnel()
+/// Der Vermittler in der App (SOCKS 5): eine Tür auf 127.0.0.1, nur für die
+/// App selbst.
+final class Vermittler: @unchecked Sendable {
+    static let shared = Vermittler()
+
+    /// Name und Geheimnis gelten, bis die App endet.
+    private static let benutzer = "bobcine"
+    private let geheim: [UInt8]
 
     /// Lauscher und Verbindungen laufen auf dieser einen Warteschlange;
-    /// `schloss` schützt nur, was auch von aussen gelesen wird.
+    /// `schloss` schützt, was auch von aussen gelesen wird.
     private let warteschlange = DispatchQueue(label: "org.bobcine.leitung")
-    private var lauscher: [String: NWListener] = [:]
-    private var wartende: [String: [(UInt16?) -> Void]] = [:]
+    private var lauscher: NWListener?
+    private var wartende: [(Bool) -> Void] = []
+    private var verbindungen = 0
+    /// So viele zugleich; eine URLSession öffnet je Gegenstelle höchstens sechs.
+    private static let hoechstens = 64
+
     private let schloss = NSLock()
-    private var ports: [String: UInt16] = [:]
+    private var port: UInt16?
+    private var generation = 0
+    private var zuletzt = Date.distantPast
+    private var namen: [String: String] = [:]   // lokaler Name → „host:port"
     private var gruende: [String: URLError.Code] = [:]
 
-    func port(fuer ursprung: String) async -> UInt16? {
-        if let p = schloss.withLock({ ports[ursprung] }) { return p }
+    struct Offen: Sendable {
+        let name: String
+        let generation: Int
+        let proxy: ProxyConfiguration
+    }
+
+    init() {
+        var bytes = [UInt8](repeating: 0, count: 32)
+        precondition(SecRandomCopyBytes(kSecRandomDefault, bytes.count, &bytes) == errSecSuccess, "kein Zufall")
+        geheim = Array(bytes.map { String(format: "%02x", $0) }.joined().utf8)
+    }
+
+    /// Ein Name ohne Punkt ist für App Transport Security lokal. Er hängt nur
+    /// an der Adresse, damit Bilder im Zwischenspeicher gültig bleiben.
+    static func lokalerName(_ ursprung: String) -> String {
+        "bobcine-" + Pinnen.fingerabdruck(Data(ursprung.utf8)).prefix(20)
+    }
+
+    func ursprung(name: String) -> String? { schloss.withLock { namen[name.lowercased()] } }
+
+    /// Warum die letzte Verbindung zu diesem Server scheiterte; nil: Sie stand.
+    func grund(name: String) -> URLError.Code? { schloss.withLock { gruende[name.lowercased()] } }
+
+    func offen(fuer ursprung: String) async -> Offen? {
+        let name = Self.lokalerName(ursprung)
+        schloss.withLock { namen[name] = ursprung }
+        guard await bereit() else { return nil }
+        let (p, g) = schloss.withLock { (port, generation) }
+        guard let p, let port = NWEndpoint.Port(rawValue: p) else { return nil }
+        var proxy = ProxyConfiguration(socksv5Proxy: .hostPort(host: .ipv4(.loopback), port: port))
+        proxy.applyCredential(username: Self.benutzer, password: String(decoding: geheim, as: UTF8.self))
+        // Kommt der Vermittler nicht, dann nicht ohne ihn: Der lokale Name
+        // führte sonst ins Netz hinaus.
+        proxy.allowFailover = false
+        return Offen(name: name, generation: g, proxy: proxy)
+    }
+
+    /// Geht die Tür? iOS nimmt einer App, die es schlafen legt, den Port weg,
+    /// ohne es immer zu sagen — nach einer Pause darum kurz selbst anklopfen.
+    private func bereit() async -> Bool {
+        let (p, frisch) = schloss.withLock { (port, Date().timeIntervalSince(zuletzt) < 20) }
+        if let p, frisch { return true }
+        if let p, await anklopfen(p) {
+            schloss.withLock { zuletzt = Date() }
+            return true
+        }
         return await withCheckedContinuation { fertig in
-            warteschlange.async { self.oeffnen(ursprung) { fertig.resume(returning: $0) } }
+            warteschlange.async { self.oeffnen(statt: p) { fertig.resume(returning: $0) } }
         }
     }
 
-    func ursprung(port: Int) -> String? {
-        schloss.withLock { ports.first { Int($0.value) == port }?.key }
+    private func anklopfen(_ p: UInt16) async -> Bool {
+        guard let port = NWEndpoint.Port(rawValue: p) else { return false }
+        let v = NWConnection(host: .ipv4(.loopback), port: port, using: .tcp)
+        return await withCheckedContinuation { fertig in
+            warteschlange.async {
+                var gesagt = false
+                func sagen(_ da: Bool) {
+                    guard !gesagt else { return }
+                    gesagt = true
+                    v.stateUpdateHandler = nil
+                    v.cancel()
+                    fertig.resume(returning: da)
+                }
+                v.stateUpdateHandler = { zustand in
+                    switch zustand {
+                    case .ready: sagen(true)
+                    case .failed, .waiting, .cancelled: sagen(false)
+                    default: break
+                    }
+                }
+                v.start(queue: self.warteschlange)
+                self.warteschlange.asyncAfter(deadline: .now() + 1) { sagen(false) }
+            }
+        }
     }
 
-    /// Warum die letzte Verbindung zum Server scheiterte; nil: Sie steht.
-    func grund(port: Int) -> URLError.Code? {
-        guard let u = ursprung(port: port) else { return nil }
-        return schloss.withLock { gruende[u] }
-    }
+    #if DEBUG
+    var portFuerTests: UInt16? { schloss.withLock { port } }
+    var geheimFuerTests: [UInt8] { geheim }
 
-    @discardableResult
-    func schliessen(port: Int) -> Bool {
-        guard let u = ursprung(port: port) else { return false }
-        schloss.withLock { ports[u] = nil }
-        warteschlange.async { self.lauscher.removeValue(forKey: u)?.cancel() }
-        return true
+    /// Die Tür zuschlagen, wie es iOS tut, ohne dass der Vermittler es merkt.
+    func zuschlagen() {
+        warteschlange.sync {
+            let alt = lauscher
+            lauscher = nil
+            alt?.cancel()
+        }
+        schloss.withLock { zuletzt = .distantPast }
     }
+    #endif
 
     // MARK: - Lauschen (auf der Warteschlange)
 
-    /// Derselbe Port wie beim letzten Mal, wenn er noch frei ist: Bilder im
-    /// Zwischenspeicher und angefangene Downloads stehen unter dieser Adresse.
-    private static func merkname(_ ursprung: String) -> String {
-        "bobcine.leitung." + Pinnen.fingerabdruck(Data(ursprung.utf8)).prefix(16)
-    }
-
-    private func oeffnen(_ ursprung: String, _ fertig: @escaping (UInt16?) -> Void) {
-        if let p = schloss.withLock({ ports[ursprung] }) { return fertig(p) }
-        if wartende[ursprung] != nil {
-            wartende[ursprung]?.append(fertig)
-            return
-        }
-        wartende[ursprung] = [fertig]
-        let alt = UserDefaults.standard.integer(forKey: Self.merkname(ursprung))
-        lauschen(ursprung, wunsch: (1024...65535).contains(alt) ? UInt16(alt) : nil)
-    }
-
-    private func lauschen(_ ursprung: String, wunsch: UInt16?) {
+    private func oeffnen(statt alt: UInt16?, _ fertig: @escaping (Bool) -> Void) {
+        // Unterdessen hat jemand anders sie schon neu geöffnet.
+        if let p = schloss.withLock({ port }), p != alt { return fertig(true) }
+        wartende.append(fertig)
+        guard wartende.count == 1 else { return }
+        lauscher?.cancel()
+        lauscher = nil
         let aufbau = NWParameters.tcp
-        // Nur auf dem Gerät selbst.
-        aufbau.requiredLocalEndpoint = .hostPort(host: .ipv4(.loopback), port: wunsch.flatMap { NWEndpoint.Port(rawValue: $0) } ?? .any)
-        aufbau.allowLocalEndpointReuse = true
-        guard let neu = try? NWListener(using: aufbau) else {
-            return wunsch == nil ? melden(ursprung, nil) : lauschen(ursprung, wunsch: nil)
-        }
-        neu.newConnectionHandler = { [weak self] v in self?.annehmen(v, ursprung) }
+        // Nur auf dem Gerät selbst, irgendein freier Port.
+        aufbau.requiredLocalEndpoint = .hostPort(host: .ipv4(.loopback), port: .any)
+        guard let neu = try? NWListener(using: aufbau) else { return melden(false) }
+        neu.newConnectionHandler = { [weak self] v in self?.annehmen(v) }
         neu.stateUpdateHandler = { [weak self, weak neu] zustand in
-            guard let self, let neu else { return }
+            guard let self, let neu, self.lauscher === neu else { return }
             switch zustand {
             case .ready:
                 guard let p = neu.port?.rawValue else { return }
-                self.schloss.withLock { self.ports[ursprung] = p }
-                UserDefaults.standard.set(Int(p), forKey: Self.merkname(ursprung))
-                self.melden(ursprung, p)
-            case .failed, .cancelled:
-                let warAktuell = self.lauscher[ursprung] === neu
-                if warAktuell {
-                    self.lauscher[ursprung] = nil
-                    self.schloss.withLock { self.ports[ursprung] = nil }
+                self.schloss.withLock {
+                    self.port = p
+                    self.generation += 1
+                    self.zuletzt = Date()
                 }
+                self.melden(true)
+            case .failed, .cancelled:
+                self.lauscher = nil
+                self.schloss.withLock { self.port = nil }
                 neu.cancel()
-                guard warAktuell, self.wartende[ursprung] != nil else { return }
-                // Der Port vom letzten Mal ist belegt: irgendeinen nehmen.
-                if wunsch != nil { self.lauschen(ursprung, wunsch: nil) } else { self.melden(ursprung, nil) }
+                self.melden(false)
             default:
                 break
             }
         }
-        lauscher[ursprung] = neu
+        lauscher = neu
         neu.start(queue: warteschlange)
     }
 
-    private func melden(_ ursprung: String, _ port: UInt16?) {
-        for f in wartende.removeValue(forKey: ursprung) ?? [] { f(port) }
+    private func melden(_ da: Bool) {
+        let alle = wartende
+        wartende = []
+        for f in alle { f(da) }
     }
 
-    // MARK: - Eine Verbindung
+    // MARK: - Eine Verbindung (SOCKS 5)
 
-    private func annehmen(_ hier: NWConnection, _ ursprung: String) {
-        guard let i = ursprung.lastIndex(of: ":"), let zahl = UInt16(ursprung[ursprung.index(after: i)...]),
-              let port = NWEndpoint.Port(rawValue: zahl) else { return hier.cancel() }
-        let tcp = NWProtocolTCP.Options()
-        tcp.noDelay = true
-        tcp.connectionTimeout = 8
-        let dort = NWConnection(host: NWEndpoint.Host(String(ursprung[..<i])), port: port, using: NWParameters(tls: nil, tcp: tcp))
-        let paar = Paar(hier, dort)
-        hier.stateUpdateHandler = { zustand in
+    private func annehmen(_ v: NWConnection) {
+        guard case .hostPort(.ipv4(let wer), _) = v.endpoint, wer.isLoopback, verbindungen < Self.hoechstens else { return v.cancel() }
+        verbindungen += 1
+        let paar = Paar(v) { [weak self] in self?.verbindungen -= 1 }
+        v.stateUpdateHandler = { zustand in
             switch zustand {
             case .failed, .cancelled: paar.ende()
             default: break
             }
         }
-        dort.stateUpdateHandler = { [weak self] zustand in
-            guard let self else { return paar.ende() }
+        v.start(queue: warteschlange)
+        // Wer sich nicht ausweist, hält keinen Platz besetzt.
+        warteschlange.asyncAfter(deadline: .now() + 5) { if !paar.ausgewiesen { paar.ende() } }
+        gruss(v, paar)
+    }
+
+    private func lesen(_ v: NWConnection, _ n: Int, _ paar: Paar, _ weiter: @escaping ([UInt8]) -> Void) {
+        v.receive(minimumIncompleteLength: n, maximumLength: n) { daten, _, _, _ in
+            guard let daten, daten.count == n else { return paar.ende() }
+            weiter([UInt8](daten))
+        }
+    }
+
+    private func gruss(_ v: NWConnection, _ paar: Paar) {
+        lesen(v, 2, paar) { a in
+            guard a[0] == 5, a[1] > 0 else { return paar.ende() }
+            self.lesen(v, Int(a[1]), paar) { arten in
+                // Nur mit Name und Geheimnis (2).
+                guard arten.contains(2) else { return paar.absagen([5, 0xFF]) }
+                paar.senden([5, 2])
+                self.ausweis(v, paar)
+            }
+        }
+    }
+
+    private func ausweis(_ v: NWConnection, _ paar: Paar) {
+        lesen(v, 2, paar) { a in
+            guard a[0] == 1, a[1] > 0 else { return paar.ende() }
+            self.lesen(v, Int(a[1]) + 1, paar) { b in
+                guard let n = b.last, n > 0 else { return paar.absagen([1, 1]) }
+                self.lesen(v, Int(n), paar) { kennwort in
+                    guard Self.gleich(Array(b.dropLast()), Array(Self.benutzer.utf8)), Self.gleich(kennwort, self.geheim) else {
+                        return paar.absagen([1, 1])
+                    }
+                    paar.ausgewiesen = true
+                    paar.senden([1, 0])
+                    self.auftrag(v, paar)
+                }
+            }
+        }
+    }
+
+    /// In gleichbleibender Zeit.
+    private static func gleich(_ a: [UInt8], _ b: [UInt8]) -> Bool {
+        guard a.count == b.count else { return false }
+        return zip(a, b).reduce(UInt8(0)) { $0 | ($1.0 ^ $1.1) } == 0
+    }
+
+    private func auftrag(_ v: NWConnection, _ paar: Paar) {
+        lesen(v, 5, paar) { a in
+            // Nur „verbinden", nur mit einem Namen.
+            guard a[0] == 5, a[1] == 1, a[3] == 3, a[4] > 0 else { return paar.absagen(Self.antwort(8)) }
+            self.lesen(v, Int(a[4]) + 2, paar) { b in
+                let name = String(decoding: b.dropLast(2), as: UTF8.self).lowercased()
+                let port = Int(b[b.count - 2]) << 8 | Int(b[b.count - 1])
+                // Nur zu Servern, die die App genannt hat.
+                guard let ziel = self.ursprung(name: name), ziel.hasSuffix(":\(port)"),
+                      let p = NWEndpoint.Port(rawValue: UInt16(port)) else { return paar.absagen(Self.antwort(2)) }
+                self.verbinden(v, paar, name, NWEndpoint.Host(String(ziel.dropLast(String(port).count + 1))), p)
+            }
+        }
+    }
+
+    private static func antwort(_ code: UInt8) -> [UInt8] { [5, code, 0, 1, 0, 0, 0, 0, 0, 0] }
+
+    private func verbinden(_ hier: NWConnection, _ paar: Paar, _ name: String, _ host: NWEndpoint.Host, _ port: NWEndpoint.Port) {
+        let tcp = NWProtocolTCP.Options()
+        tcp.noDelay = true
+        tcp.connectionTimeout = 10
+        let dort = NWConnection(host: host, port: port, using: NWParameters(tls: nil, tcp: tcp))
+        paar.dort = dort
+        func scheitern(_ e: NWError) {
+            merken(name, Self.code(e))
+            paar.absagen(Self.antwort(4))
+        }
+        var steht = false
+        dort.stateUpdateHandler = { zustand in
             switch zustand {
             case .ready:
-                self.merken(ursprung, nil)
+                guard !steht else { return }
+                steht = true
+                self.merken(name, nil)
+                paar.senden(Self.antwort(0))
                 Self.pumpen(hier, dort, paar)
                 Self.pumpen(dort, hier, paar)
             case .waiting(let e):
                 // „Wartet" heisst hier: kein Weg dorthin. Nicht ausharren —
                 // die App versucht es selbst wieder.
-                self.merken(ursprung, Self.code(e))
-                paar.ende()
+                steht ? paar.ende() : scheitern(e)
             case .failed(let e):
-                self.merken(ursprung, Self.code(e))
-                paar.ende()
+                steht ? paar.ende() : scheitern(e)
             case .cancelled:
                 paar.ende()
             default:
                 break
             }
         }
-        hier.start(queue: warteschlange)
         dort.start(queue: warteschlange)
     }
 
-    private func merken(_ ursprung: String, _ grund: URLError.Code?) {
-        schloss.withLock { gruende[ursprung] = grund }
-    }
+    private func merken(_ name: String, _ grund: URLError.Code?) { schloss.withLock { gruende[name] = grund } }
 
     static func code(_ e: NWError) -> URLError.Code {
         switch e {
@@ -287,37 +467,37 @@ final class Tunnel: @unchecked Sendable {
     /// Von einer Seite zur anderen, ein Stück nach dem anderen: Nimmt die
     /// eine nichts ab, liest die andere nichts nach.
     private static func pumpen(_ von: NWConnection, _ nach: NWConnection, _ paar: Paar) {
-        von.receive(minimumIncompleteLength: 1, maximumLength: 256 * 1024) { daten, _, ende, fehler in
+        von.receive(minimumIncompleteLength: 1, maximumLength: 512 * 1024) { daten, _, ende, fehler in
             if fehler != nil { return paar.ende() }
-            guard let daten, !daten.isEmpty else {
-                if ende {
-                    nach.send(content: nil, contentContext: .finalMessage, isComplete: true,
-                              completion: .contentProcessed { _ in paar.halb() })
-                } else {
-                    pumpen(von, nach, paar)
-                }
-                return
+            func schluss() {
+                nach.send(content: nil, contentContext: .finalMessage, isComplete: true, completion: .contentProcessed { _ in paar.halb() })
             }
+            guard let daten, !daten.isEmpty else { return ende ? schluss() : pumpen(von, nach, paar) }
             nach.send(content: daten, completion: .contentProcessed { fehler in
                 if fehler != nil { return paar.ende() }
-                if ende {
-                    nach.send(content: nil, contentContext: .finalMessage, isComplete: true,
-                              completion: .contentProcessed { _ in paar.halb() })
-                } else {
-                    pumpen(von, nach, paar)
-                }
+                if ende { schluss() } else { pumpen(von, nach, paar) }
             })
         }
     }
 
     /// Die beiden Enden einer Verbindung; alles auf der Warteschlange.
     private final class Paar: @unchecked Sendable {
-        private let hier: NWConnection, dort: NWConnection
+        private let hier: NWConnection
+        var dort: NWConnection?
+        var ausgewiesen = false
+        private let weg: () -> Void
         private var fertigeSeiten = 0, zu = false
 
-        init(_ hier: NWConnection, _ dort: NWConnection) {
+        init(_ hier: NWConnection, _ weg: @escaping () -> Void) {
             self.hier = hier
-            self.dort = dort
+            self.weg = weg
+        }
+
+        func senden(_ b: [UInt8]) { hier.send(content: Data(b), completion: .contentProcessed { _ in }) }
+
+        /// Sagen, dass es nicht geht, und auflegen.
+        func absagen(_ b: [UInt8]) {
+            hier.send(content: Data(b), contentContext: .finalMessage, isComplete: true, completion: .contentProcessed { _ in self.ende() })
         }
 
         /// Eine Richtung ist fertig; die andere darf noch reden.
@@ -330,7 +510,8 @@ final class Tunnel: @unchecked Sendable {
             guard !zu else { return }
             zu = true
             hier.cancel()
-            dort.cancel()
+            dort?.cancel()
+            weg()
         }
     }
 }

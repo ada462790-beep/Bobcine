@@ -25,7 +25,7 @@ final class EchterServerTests: XCTestCase {
         (heim, ip, befehle) = (h, i, b)
     }
 
-    private struct Bericht: Decodable { let anfragen: Int; let geheim: Int }
+    private struct Bericht: Decodable { let anfragen: Int; let geheim: Int; let lauscher: String }
 
     @discardableResult
     private func labor(_ weg: String = "/bericht") async throws -> Bericht {
@@ -133,6 +133,42 @@ final class EchterServerTests: XCTestCase {
             gespielt += 1
         }
         XCTAssertGreaterThan(gespielt, 0)
+    }
+
+    /// Wie schnell ist der Weg durch die Leitung, verglichen mit dem
+    /// direkten zur selben Gegenstelle?
+    func testGeschwindigkeit() async throws {
+        let direkt = try XCTUnwrap(ProcessInfo.processInfo.environment["BOBCINE_LABOR_DIREKT"])
+        try XCTSkipIf(direkt == ip, "ohne Namen kein Unterschied")
+        let zert = try await labor().lauscher, mb = 400
+        func messen(_ host: String) async throws -> Double {
+            let url = URL(string: "https://\(host):8195/\(mb)")!
+            Vertrauen.setzen(zert, fuer: url)
+            let beginn = Date(), (daten, _) = try await Leitung.daten(von: url)
+            XCTAssertEqual(daten.count, mb << 20)
+            return Double(mb) / Date().timeIntervalSince(beginn)
+        }
+        let a = try await messen(direkt), b = try await messen(ip)
+        print("[labor] Durchsatz: direkt \(Int(a)) MB/s, durch die Leitung \(Int(b)) MB/s")
+        XCTAssertGreaterThan(b, 40, "reicht für mehrere 4K-Filme zugleich")
+    }
+
+    /// iOS nimmt einer schlafenden App den Port: Danach geht es weiter, auch
+    /// mit vielen Anfragen auf einmal.
+    func testLeitungNachDemAufwachen() async throws {
+        let store = speicher()
+        unterwegs(store, try await zuHauseAnmelden(store))
+        let (s, _) = await start(store)
+        drin(s)
+        for _ in 0..<2 {
+            Vermittler.shared.zuschlagen()
+            let client = s.client
+            let zahl = try await withThrowingTaskGroup(of: Int.self) { g in
+                for _ in 0..<12 { g.addTask { try await client.items(kind: "movie", limit: 5).count } }
+                return try await g.reduce(0, +)
+            }
+            XCTAssertEqual(zahl, 60)
+        }
     }
 
     /// Nur noch der Lauscher antwortet: dann lieber gar nicht hinein.

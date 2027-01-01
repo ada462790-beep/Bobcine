@@ -106,6 +106,10 @@ public final class Playback {
     /// Läuft der Strom über HLS? Dann hat AVPlayer die Untertitel des
     /// Servers als Spurgruppe und kann sie selbst anbieten.
     public private(set) var laeuftUeberHLS = false
+    /// Der Film kommt über die `Durchreiche`, von einer Adresse auf diesem
+    /// Gerät. Ein Fernseher, der ihn per AirPlay selbst holen sollte, fände
+    /// dort nichts: Das Bild bleibt darum hier, über AirPlay geht der Ton.
+    public private(set) var durchgereicht = false
     /// Der Fernseher lässt bei HLS AVPlayer die Untertitel zeigen — sein
     /// Menü ist dort das, was alle kennen. Dann zeichnet Bobcine keinen Text
     /// darüber, merkt sich aber, was gewählt wurde.
@@ -414,6 +418,10 @@ public final class Playback {
         let playerItem = AVPlayerItem(asset: asset)
         let player = AVPlayer(playerItem: playerItem)
         player.automaticallyWaitsToMinimizeStalling = true
+        durchgereicht = quelle != url
+        #if !os(tvOS)
+        player.allowsExternalPlayback = !durchgereicht
+        #endif
 
         if nativeUntertitel, laeuftUeberHLS {
             // AVPlayer wählt die Untertitel: in der gemerkten Sprache, sonst

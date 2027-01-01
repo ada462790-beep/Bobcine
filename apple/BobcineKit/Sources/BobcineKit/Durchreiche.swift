@@ -26,11 +26,11 @@ import Network
 ///
 /// Verschlüsselt ist nur der Weg zum Server; der kurze Weg von AVPlayer zur
 /// Durchreiche bleibt im Gerät. Etwas Neues öffnet sie nicht: Sie reicht
-/// nur Strom und Bilder durch (`weiterreichbar`) — Wege, die der Server
-/// ausschliesslich mit dem Medienschlüssel in der Adresse öffnet, den nur
-/// Bobcine kennt. Eine andere App auf dem Gerät oder eine Webseite, die
-/// sich per DNS-Rebinding als 127.0.0.1 ausgibt, kommt so an nichts, was
-/// ohne Anmeldung zu haben wäre (Profilliste, /hello …). Umleitungen folgt
+/// nur Strom und Bilder durch (`weiterreichbar`), und nur, was den
+/// Medienschlüssel trägt, mit dem die App selbst abspielt — ohne ihn geht
+/// keine Anfrage hinaus. Eine andere App auf dem Gerät oder eine Webseite
+/// (sie nennt ihre Herkunft, oder gibt sich per DNS-Rebinding als 127.0.0.1
+/// aus) bekommt so nichts. Umleitungen folgt
 /// sie nicht, sonst führte `/api/v1/stream/../profiles` doch dorthin.
 public final class Durchreiche: @unchecked Sendable {
 
@@ -41,10 +41,13 @@ public final class Durchreiche: @unchecked Sendable {
     private let warteschlange = DispatchQueue(label: "org.bobcine.durchreiche")
     private var lauscher: [String: NWListener] = [:]
     private var ports: [String: UInt16] = [:]
-    /// Wohin die Anfragen wirklich gehen (`Leitung`), je Server.
-    private var ziele: [String: String] = [:]
+    /// Unter einer öffentlichen Adresse geht es durch die `Leitung`, je
+    /// Server mit einer eigenen Sitzung.
+    private var wege: [String: (weg: Leitung.Weg, sitzung: URLSession)] = [:]
+    /// Die Medienschlüssel, mit denen die App hier abspielt.
+    private var schluessel: [String: [String]] = [:]
     private var wartende: [String: [(UInt16?) -> Void]] = [:]
-    private var auftraege: [Int: Auftrag] = [:]
+    private var auftraege: [ObjectIdentifier: Auftrag] = [:]
     private lazy var sitzung: URLSession = {
         let aufbau = URLSessionConfiguration.ephemeral
         aufbau.urlCache = nil
@@ -55,6 +58,29 @@ public final class Durchreiche: @unchecked Sendable {
         reihe.underlyingQueue = warteschlange
         return URLSession(configuration: aufbau, delegate: Empfaenger(self), delegateQueue: reihe)
     }()
+
+    /// Wie `sitzung`, aber durch die Leitung.
+    private func sitzung(durch weg: Leitung.Weg) -> URLSession {
+        let aufbau = sitzung.configuration
+        weg.einstellen(aufbau)
+        return URLSession(configuration: aufbau, delegate: Empfaenger(self), delegateQueue: sitzung.delegateQueue)
+    }
+
+    private func merken(_ ursprung: String, _ weg: Leitung.Weg?, _ key: String?) {
+        if let key, schluessel[ursprung]?.contains(key) != true {
+            // Ein Film hält einen Schlüssel; mehr als ein paar gelten nie zugleich.
+            schluessel[ursprung] = Array((schluessel[ursprung] ?? []).suffix(7)) + [key]
+        }
+        guard let weg else { wege.removeValue(forKey: ursprung)?.sitzung.finishTasksAndInvalidate(); return }
+        if let da = wege[ursprung], da.weg.generation == weg.generation { return }
+        wege[ursprung]?.sitzung.finishTasksAndInvalidate()
+        wege[ursprung] = (weg, sitzung(durch: weg))
+    }
+
+    /// Der Medienschlüssel einer Adresse („?key=…").
+    static func key(_ ziel: String) -> String? {
+        URLComponents(string: ziel)?.queryItems?.first { $0.name == "key" }?.value.flatMap { $0.isEmpty ? nil : $0 }
+    }
 
     /// Ab so vielen noch nicht abgegebenen Bytes hält die Durchreiche den
     /// Abruf an, bis AVPlayer nachgelesen hat — sonst läge bei einem
@@ -70,10 +96,8 @@ public final class Durchreiche: @unchecked Sendable {
         let port: UInt16? = await withCheckedContinuation { fertig in
             warteschlange.async { self.port(fuer: ursprung) { fertig.resume(returning: $0) } }
         }
-        // Unter einem öffentlichen Namen geht es durch die Leitung; sie muss
-        // stehen, bevor die erste Anfrage kommt.
-        let ziel = await Leitung.adresse(url)
-        warteschlange.async { self.ziele[ursprung] = Self.ursprung(ziel) }
+        let weg = await Leitung.weg(url), key = Self.key(url.absoluteString)
+        warteschlange.async { self.merken(ursprung, weg, key) }
         guard let port, var teile = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return nil }
         teile.scheme = "http"
         teile.host = "127.0.0.1"
@@ -192,7 +216,10 @@ public final class Durchreiche: @unchecked Sendable {
             .map { $0.dropFirst(5).trimmingCharacters(in: .whitespaces) }
         guard teile.count >= 2, ["GET", "HEAD"].contains(String(teile[0])),
               Self.weiterreichbar(ziel: String(teile[1]), host: host, port: ports[ursprung]),
-              let ziel = URL(string: (ziele[ursprung] ?? ursprung) + teile[1])
+              // Eine Seite im Browser sagt, woher sie kommt; AVPlayer nie.
+              !zeilen.dropFirst().contains(where: { let z = $0.lowercased(); return z.hasPrefix("origin:") || z.hasPrefix("sec-fetch-") }),
+              let key = Self.key(String(teile[1])), (schluessel[ursprung] ?? []).contains(where: { Pinnen.gleichLang($0, key) }),
+              let ziel = URL(string: ursprung + teile[1])
         else {
             return antwortOhneInhalt(verbindung, "400 Bad Request")  // sprache: fest (HTTP)
         }
@@ -209,16 +236,21 @@ public final class Durchreiche: @unchecked Sendable {
                 anfrage.setValue(wert, forHTTPHeaderField: name)
             }
         }
-        let task = sitzung.dataTask(with: anfrage)
+        let weg = wege[ursprung]
+        if let weg, let durch = URL(string: (Self.ursprung(weg.weg.url) ?? "") + teile[1]) {
+            anfrage.url = durch
+            anfrage.setValue(weg.weg.host, forHTTPHeaderField: "Host")
+        }
+        let task = (weg?.sitzung ?? sitzung).dataTask(with: anfrage)
         let auftrag = Auftrag(verbindung: verbindung, task: task)
-        auftraege[task.taskIdentifier] = auftrag
+        auftraege[ObjectIdentifier(task)] = auftrag
         // AVPlayer bricht Bereiche oft ab, sobald er genug hat: dann auch
         // den Abruf beim Server.
         verbindung.stateUpdateHandler = { [weak self, weak task] zustand in
             switch zustand {
             case .failed, .cancelled:
                 task?.cancel()
-                if let id = task?.taskIdentifier { self?.auftraege[id] = nil }
+                if let task { self?.auftraege[ObjectIdentifier(task)] = nil }
             default:
                 break
             }
@@ -235,7 +267,7 @@ public final class Durchreiche: @unchecked Sendable {
     // MARK: - Antworten des Servers (auf der Warteschlange)
 
     fileprivate func kopf(_ task: URLSessionTask, _ antwort: URLResponse) {
-        guard let auftrag = auftraege[task.taskIdentifier], let http = antwort as? HTTPURLResponse else { return }
+        guard let auftrag = auftraege[ObjectIdentifier(task)], let http = antwort as? HTTPURLResponse else { return }
         // Der Grund hinter der Zahl ist nur Beiwerk; AVPlayer liest die Zahl.
         let grund = [200: "OK", 206: "Partial Content", 304: "Not Modified", 401: "Unauthorized",  // sprache: fest (HTTP)
                      403: "Forbidden", 404: "Not Found", 416: "Range Not Satisfiable"][http.statusCode] ?? "Status"  // sprache: fest (HTTP)
@@ -252,7 +284,7 @@ public final class Durchreiche: @unchecked Sendable {
     }
 
     fileprivate func daten(_ task: URLSessionTask, _ daten: Data) {
-        guard let auftrag = auftraege[task.taskIdentifier] else { return }
+        guard let auftrag = auftraege[ObjectIdentifier(task)] else { return }
         senden(auftrag, daten)
         if auftrag.ausstehend > Durchreiche.anhaltenAb, !auftrag.angehalten {
             auftrag.angehalten = true
@@ -261,7 +293,7 @@ public final class Durchreiche: @unchecked Sendable {
     }
 
     fileprivate func ende(_ task: URLSessionTask, _ fehler: (any Error)?) {
-        guard let auftrag = auftraege.removeValue(forKey: task.taskIdentifier) else { return }
+        guard let auftrag = auftraege.removeValue(forKey: ObjectIdentifier(task)) else { return }
         if !auftrag.kopfGesendet {
             return antwortOhneInhalt(auftrag.verbindung, "502 Bad Gateway")  // sprache: fest (HTTP)
         }

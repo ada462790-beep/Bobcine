@@ -177,6 +177,8 @@ final class PlayerTakt {
     private(set) var stelle: Double = 0
     /// Das Bild läuft über AirPlay auf einem anderen Gerät.
     private(set) var extern = false
+    /// Der Ton geht an ein AirPlay-Gerät.
+    private(set) var tonUeberAirPlay = false
     @ObservationIgnored private var player: AVPlayer?
     @ObservationIgnored private var beobachter: [NSKeyValueObservation] = []
     @ObservationIgnored private var zeitBeobachter: Any?
@@ -197,6 +199,12 @@ final class PlayerTakt {
             let wert = p.isExternalPlaybackActive
             Task { @MainActor in self?.extern = wert }
         })
+        #if os(iOS)
+        tonwegLesen()
+        tonweg = NotificationCenter.default.addObserver(forName: AVAudioSession.routeChangeNotification, object: nil, queue: .main) { [weak self] _ in
+            Task { @MainActor in self?.tonwegLesen() }
+        }
+        #endif
         zeitBeobachter = neu.addPeriodicTimeObserver(
             forInterval: CMTime(seconds: 0.5, preferredTimescale: 600), queue: .main
         ) { [weak self] zeit in
@@ -207,7 +215,19 @@ final class PlayerTakt {
         }
     }
 
+    #if os(iOS)
+    @ObservationIgnored private var tonweg: (any NSObjectProtocol)?
+
+    private func tonwegLesen() {
+        tonUeberAirPlay = AVAudioSession.sharedInstance().currentRoute.outputs.contains { $0.portType == .airPlay }
+    }
+    #endif
+
     func loesen() {
+        #if os(iOS)
+        if let tonweg { NotificationCenter.default.removeObserver(tonweg) }
+        tonweg = nil
+        #endif
         beobachter.forEach { $0.invalidate() }
         beobachter = []
         if let zeitBeobachter, let player { player.removeTimeObserver(zeitBeobachter) }

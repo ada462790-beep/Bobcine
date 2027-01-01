@@ -414,7 +414,9 @@ public actor APIClient {
     func webSocket(_ path: String, _ query: [String: String] = [:]) async -> URLSessionWebSocketTask {
         var comps = URLComponents(url: url(path, query), resolvingAgainstBaseURL: false)!
         comps.scheme = comps.scheme == "https" ? "wss" : "ws"  // sprache: fest (Schema)
-        return session.webSocketTask(with: await Leitung.anfrage(URLRequest(url: comps.url!)))
+        let anfrage = URLRequest(url: comps.url!)
+        guard let weg = await Leitung.weg(anfrage.url) else { return session.webSocketTask(with: anfrage) }
+        return Leitung.sitzung(.anfragen, weg).webSocketTask(with: weg.anfrage(anfrage))
     }
 
     /// `roh` schickt Bytes so, wie sie sind, mit ihrer Art — für das
@@ -653,10 +655,10 @@ public actor APIClient {
     /// Anfrage, die gleichzeitig läuft (Bilder, Listen), mit dem Token bei
     /// einer Adresse, deren Kennung noch niemand geprüft hat.
     public func hello(unter basis: URL, abdruck: String?, frist: TimeInterval? = nil) async throws -> Hello {
-        let ueber = eigeneLeitung(abdruck)
+        let weg = Pinnen.saubern(abdruck) != nil && Leitung.noetig(basis) ? await Leitung.durch(basis) : nil
+        let ueber = eigeneLeitung(abdruck, weg)
         defer { ueber.finishTasksAndInvalidate() }
-        var basis = basis
-        if Pinnen.saubern(abdruck) != nil, Leitung.noetig(basis) { basis = await Leitung.durch(basis) ?? basis }
+        let basis = weg?.url ?? basis
         let data = try await request("GET", "/hello", frist: frist, ohneToken: true,
                                      probe: (basis: basis, ueber: ueber))
         return try decode(Hello.self, from: data, path: "/hello")
@@ -726,9 +728,9 @@ public actor APIClient {
             ueber.finishTasksAndInvalidate()
             guard let gesehen = auge.gesehen, Leitung.noetig(url), !(error is CancellationError),
                   let durch = await Leitung.durch(url) else { throw error }
-            let auge = ZertifikatAuge(muss: gesehen), ueber = schauLeitung(auge)
+            let auge = ZertifikatAuge(muss: gesehen), ueber = schauLeitung(auge, durch)
             do {
-                return Blick(hello: try await hello(unter: durch, ueber: ueber, frist: frist), basis: durch, ueber: ueber, auge: auge)
+                return Blick(hello: try await hello(unter: durch.url, ueber: ueber, frist: frist), basis: durch.url, ueber: ueber, auge: auge)
             } catch {
                 ueber.finishTasksAndInvalidate()
                 throw error
@@ -739,22 +741,24 @@ public actor APIClient {
     /// Eine eigene Leitung, nur für eine Frage: Hinter Bildern und Listen,
     /// die an einem verschwundenen Server hängen, stünde sie sonst selbst an —
     /// das System lässt je Gegenstelle nur wenige Verbindungen zu.
-    private func eigeneLeitung(_ abdruck: String?) -> URLSession {
+    private func eigeneLeitung(_ abdruck: String?, _ weg: Leitung.Weg? = nil) -> URLSession {
         let aufbau = grundSession.configuration
         aufbau.waitsForConnectivity = false
         aufbau.urlCache = nil
         aufbau.requestCachePolicy = .reloadIgnoringLocalCacheData
+        weg?.einstellen(aufbau)
         return URLSession(configuration: aufbau, delegate: Zertifikatspruefer(erwartet: abdruck), delegateQueue: nil)
     }
 
     /// Eine eigene Leitung für die Prüfung einer Adresse von aussen.
-    func schauLeitung(_ auge: ZertifikatAuge) -> URLSession {
+    func schauLeitung(_ auge: ZertifikatAuge, _ weg: Leitung.Weg? = nil) -> URLSession {
         let aufbau = grundSession.configuration
         aufbau.waitsForConnectivity = false
         aufbau.urlCache = nil
         aufbau.httpCookieStorage = nil
         aufbau.urlCredentialStorage = nil
         aufbau.requestCachePolicy = .reloadIgnoringLocalCacheData
+        weg?.einstellen(aufbau)
         return URLSession(configuration: aufbau, delegate: auge, delegateQueue: nil)
     }
 
