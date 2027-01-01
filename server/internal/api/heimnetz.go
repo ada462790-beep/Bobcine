@@ -72,6 +72,7 @@ func heimnetzAus(roh string) []*net.IPNet {
 type netzStand struct {
 	mu         sync.Mutex
 	bis        time.Time
+	gelesen    time.Time
 	gateways   map[string]bool
 	heimnetz   []*net.IPNet
 	festgelegt bool
@@ -105,6 +106,16 @@ type netzSicht struct {
 	heimPraefixe []*net.IPNet
 }
 
+// daheimIPv6: Liegt ip in einem Präfix einer eigenen Schnittstelle?
+func (s netzSicht) daheimIPv6(ip net.IP) bool {
+	for _, n := range s.heimPraefixe {
+		if n.Contains(ip) {
+			return true
+		}
+	}
+	return false
+}
+
 var netze netzStand
 
 // gatewaysFinden und sichtFinden sind austauschbar, damit Tests eigene
@@ -126,9 +137,29 @@ func (n *netzStand) aktuell() (map[string]bool, []*net.IPNet, bool, netzSicht) {
 		n.festgelegt = strings.TrimSpace(roh) != ""
 		n.heimnetz = heimnetzAus(roh)
 		n.sicht = sichtFinden()
-		n.bis = time.Now().Add(5 * time.Minute)
+		n.gelesen = time.Now()
+		n.bis = n.gelesen.Add(5 * time.Minute)
 	}
 	return n.gateways, n.heimnetz, n.festgelegt, n.sicht
+}
+
+// netzFrisch: so alt darf der Stand sein, wenn eine unbekannte IPv6-Adresse
+// anfragt.
+const netzFrisch = 10 * time.Second
+
+// nachsehen liest die Schnittstellen sofort neu, wenn der Stand älter ist als
+// netzFrisch. Viele Anbieter wechseln das IPv6-Präfix jede Nacht, und nach
+// einem Stromausfall kennt der Rechner seines erst, wenn der Router wieder da
+// ist. Bis zum nächsten gewöhnlichen Nachsehen hielte Bobcine das ganze
+// Wohnzimmer sonst für das Internet.
+func (n *netzStand) nachsehen() bool {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	if time.Since(n.gelesen) < netzFrisch {
+		return false
+	}
+	n.bis = time.Time{}
+	return true
 }
 
 // netzeNeuLesen vergisst den Stand (für Tests und nach Änderungen).
@@ -205,8 +236,11 @@ func heimnetzPruefen(ip net.IP) (bool, string) {
 		// Globale IPv6 aus einem Präfix, das direkt an einer eigenen
 		// Schnittstelle hängt: ein Gerät im selben Netz.
 		if ip.To4() == nil {
-			for _, n := range sicht.heimPraefixe {
-				if n.Contains(ip) {
+			if sicht.daheimIPv6(ip) {
+				return true, grundPrivat
+			}
+			if !sicht.bruecke && netze.nachsehen() {
+				if _, _, _, sicht = netze.aktuell(); sicht.daheimIPv6(ip) {
 					return true, grundPrivat
 				}
 			}

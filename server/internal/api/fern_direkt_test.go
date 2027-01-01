@@ -115,7 +115,7 @@ func TestNurVerschluesselt(t *testing.T) {
 		"Proxy im Haus, Gerät daheim mit http": {fernFrage{von: "192.168.1.5", host: "kino.example", kopf: xff(daheim, "http")}, false},
 		"Proxy im Internet mit https":          {fernFrage{von: draussen, host: "kino.example", kopf: xff("198.51.100.9", "https")}, false},
 		"Proxy im Internet ohne Angabe":        {fernFrage{von: draussen, host: "kino.example", kopf: xff("198.51.100.9", "")}, true},
-		"Gateway verdeckt, eigener Port":       {fernFrage{von: "192.168.1.1", host: "kino.example:8097"}, true},
+		"Hairpin-NAT, Gerät daheim":            {fernFrage{von: "192.168.1.1", host: "kino.example:8097"}, false},
 		"Gateway, Proxy ohne Kopfzeilen":       {fernFrage{von: "192.168.1.1", host: "kino.example"}, false},
 		"Gateway, Gerät daheim":                {fernFrage{von: "192.168.1.1", host: "192.168.1.20:8097"}, false},
 	} {

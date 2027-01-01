@@ -21,16 +21,20 @@ package api
 //     Proxy, der HTTPS angenommen hat (X-Forwarded-Proto: https). Der Kopf
 //     lässt sich fälschen, aber nur vom Absender selbst: Das Verbot schützt
 //     ihn, nicht Bobcine, und eine Tür öffnet er damit nicht.
-//   - über das Gateway eines eigenen Netzes, unter einem öffentlichen Namen
-//     und mit dem eigenen Port. Docker (oder der Router) verdeckt dort den
+//   - in Docker mit eigenem Netz über dessen Gateway, unter einem
+//     öffentlichen Namen und mit dem eigenen Port. Docker verdeckt dort den
 //     Absender; ein Reverse-Proxy schickte den Port 443 oder gar keinen.
 //   - über einen Proxy zu Hause, der selbst sagt, dass ein Gerät aus dem
 //     Internet ohne Verschlüsselung bei ihm anklopfte.
 //
-// Nicht betroffen: das Heimnetz, VPN (Tailscale, WireGuard — private
-// Adressen und 100.64.0.0/10, dort verschlüsselt schon das Netz), der
-// Vermittler und Proxys, die zur Verschlüsselung nichts sagen; für die warnt
-// wie bisher die Verwaltung (aussenadresse.go).
+// Nicht betroffen: das Heimnetz — auch ein Gerät zu Hause, das Bobcine unter
+// dem Namen von aussen öffnet: Der Router schickt es zurück ins Haus
+// (Hairpin-NAT) und steht dann selbst als Absender da. Wer wirklich aus dem
+// Internet kommt, behält an einer Portfreigabe seine Adresse. Dazu VPN
+// (Tailscale, WireGuard — private Adressen und 100.64.0.0/10, dort
+// verschlüsselt schon das Netz), der Vermittler und Proxys, die zur
+// Verschlüsselung nichts sagen; für die warnt wie bisher die Verwaltung
+// (aussenadresse.go).
 
 import (
 	"net"
@@ -59,6 +63,9 @@ type internetWeg struct {
 	direkt bool
 	// klartext: ein Stück des Wegs durchs Internet war unverschlüsselt.
 	klartext bool
+	// verdeckt: Als Absender steht der Router da. Fast immer ein Gerät zu
+	// Hause (Hairpin-NAT) — kein Beweis, dass es von unterwegs geht.
+	verdeckt bool
 	// proxy: klartext, aber beim Reverse-Proxy — umleiten hilft dort nicht.
 	proxy bool
 }
@@ -72,7 +79,18 @@ func (s *Server) internetWegVon(r *http.Request) internetWeg {
 	ip := absenderIP(r)
 	proto := weitergereichtProto(r)
 	if oeffentlicheIP(ip) && !imHeimnetz(ip) {
-		return internetWeg{direkt: true, klartext: r.TLS == nil && proto != "https"}
+		klartext := r.TLS == nil && proto != "https"
+		if klartext && ip.To4() == nil {
+			// In Docker mit eigenem IPv6-Netz sieht Bobcine das Präfix des
+			// Heimnetzes nicht, und die Geräte im Wohnzimmer haben eine
+			// globale Adresse. Den Namen eines Heimnetzes („nas.local") löst
+			// aber niemand im Internet auf: Wer so fragt, ist zu Hause — oder
+			// gibt sich so aus und verrät dann nur sich selbst.
+			_, _, _, sicht := netze.aktuell()
+			name, _ := hostUndPort(r.Host)
+			klartext = !(sicht.bruecke && heimischerHost(name))
+		}
+		return internetWeg{direkt: true, klartext: klartext}
 	}
 	for _, k := range weitergereichtKoepfe {
 		if r.Header.Get(k) != "" {
@@ -87,7 +105,8 @@ func (s *Server) internetWegVon(r *http.Request) internetWeg {
 	if ueberGateway(ip) {
 		name, port := hostUndPort(r.Host)
 		if s.istFreigabePort(port) && oeffentlicherName(name) {
-			return internetWeg{direkt: true, klartext: r.TLS == nil}
+			_, _, _, sicht := netze.aktuell()
+			return internetWeg{direkt: true, verdeckt: !sicht.bruecke, klartext: sicht.bruecke && r.TLS == nil}
 		}
 	}
 	return internetWeg{}

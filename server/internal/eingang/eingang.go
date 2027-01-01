@@ -20,9 +20,13 @@
 //     schweigt. Ein richtiges Gerät schickt sein erstes Byte sofort und ist
 //     nie der Älteste.
 //   - Von öffentlichen Adressen gelten Obergrenzen für offene Verbindungen,
-//     je Adresse (bei IPv6 je /64) und zusammen. Geräte zu Hause, im VPN und
-//     hinter dem Gateway von Docker zählen nicht mit: Dort teilen sich viele
-//     eine Adresse, und ein Fremder soll ihnen nie den Platz wegnehmen.
+//     je Adresse (bei IPv6 je /56, so viel bekommt ein Anschluss) und
+//     zusammen. Sind alle Plätze belegt, macht die Adresse mit den meisten
+//     einen frei: Sonst sperrten sechzehn Rechner, die nichts tun als offen
+//     zu bleiben, die ganze Familie von unterwegs aus. Geräte zu Hause, im
+//     VPN und hinter dem Gateway von Docker zählen nicht mit: Dort teilen
+//     sich viele eine Adresse, und ein Fremder soll ihnen nie den Platz
+//     wegnehmen.
 //
 // Die Verbindung selbst bleibt eine *net.TCPConn: net/http schickt Filme
 // so weiter direkt aus der Datei (sendfile), ohne Umweg durch Bobcine.
@@ -91,8 +95,8 @@ type Teiler struct {
 	einmal sync.Once
 
 	mu      sync.Mutex
-	wartend *list.List // *leitung, die älteste vorn
-	je      map[netip.Addr]int
+	wartend *list.List                // *leitung, die älteste vorn
+	je      map[netip.Addr]*list.List // *leitung je Adresse, die älteste vorn
 	fremde  int
 }
 
@@ -100,7 +104,7 @@ type Teiler struct {
 // Teiler oder auf beiden Zweigen.
 func Neu(l net.Listener, g Grenzen) *Teiler {
 	t := &Teiler{l: l, g: g.mitVorgaben(), zu: make(chan struct{}),
-		wartend: list.New(), je: map[netip.Addr]int{}}
+		wartend: list.New(), je: map[netip.Addr]*list.List{}}
 	t.http = &zweig{t: t, c: make(chan net.Conn), zu: make(chan struct{})}
 	t.tls = &zweig{t: t, c: make(chan net.Conn), zu: make(chan struct{})}
 	go t.annehmen()
@@ -131,6 +135,21 @@ func (t *Teiler) Close() error {
 		}
 	})
 	return err
+}
+
+// FremdeTrennen schliesst alle Verbindungen von öffentlichen Adressen.
+func (t *Teiler) FremdeTrennen() {
+	t.mu.Lock()
+	offen := make([]*leitung, 0, t.fremde)
+	for _, l := range t.je {
+		for e := l.Front(); e != nil; e = e.Next() {
+			offen = append(offen, e.Value.(*leitung))
+		}
+	}
+	t.mu.Unlock()
+	for _, c := range offen {
+		_ = c.Close()
+	}
 }
 
 func (t *Teiler) annehmen() {
@@ -176,28 +195,72 @@ func (t *Teiler) annehmen() {
 // dieser öffentlichen Adresse oder von öffentlichen Adressen überhaupt.
 func (t *Teiler) aufnehmen(c *leitung) bool {
 	adr, fremd := t.g.einordnen(c.RemoteAddr())
-	var aeltester *leitung
+	var weg []*leitung
 	t.mu.Lock()
 	if fremd {
-		if t.je[adr] >= t.g.JeAdresse || t.fremde >= t.g.Fremde {
+		seine := t.je[adr]
+		if seine == nil {
+			seine = list.New()
+		}
+		if seine.Len() >= t.g.JeAdresse {
 			t.mu.Unlock()
 			return false
 		}
-		t.je[adr]++
+		if t.fremde >= t.g.Fremde {
+			x := t.vonDerGroessten(seine.Len())
+			if x == nil {
+				t.mu.Unlock()
+				return false
+			}
+			t.austragen(x)
+			weg = append(weg, x)
+		}
+		c.adr, c.stelle = adr, seine.PushBack(c)
+		t.je[adr] = seine
 		t.fremde++
-		c.adr, c.fremd = adr, true
 	}
 	if t.wartend.Len() >= t.g.MaxWartend {
-		aeltester = t.wartend.Front().Value.(*leitung)
-		t.wartend.Remove(aeltester.platz)
-		aeltester.platz = nil
+		x := t.wartend.Front().Value.(*leitung)
+		t.wartend.Remove(x.platz)
+		x.platz = nil
+		weg = append(weg, x)
 	}
 	c.platz = t.wartend.PushBack(c)
 	t.mu.Unlock()
-	if aeltester != nil {
-		_ = aeltester.Close()
+	for _, x := range weg {
+		_ = x.Close()
 	}
 	return true
+}
+
+// vonDerGroessten (mit mu): die älteste Verbindung der Adresse mit den
+// meisten. nil, wenn keine deutlich mehr hat als die neue — dann bringt
+// Verdrängen nichts, und wer da ist, bleibt.
+func (t *Teiler) vonDerGroessten(eigene int) *leitung {
+	var meiste *list.List
+	for _, l := range t.je {
+		if l.Len() > eigene+1 && (meiste == nil || l.Len() > meiste.Len()) {
+			meiste = l
+		}
+	}
+	if meiste == nil {
+		return nil
+	}
+	return meiste.Front().Value.(*leitung)
+}
+
+// austragen (mit mu): c zählt nicht mehr zu seiner Adresse.
+func (t *Teiler) austragen(c *leitung) {
+	if c.stelle == nil {
+		return
+	}
+	l := t.je[c.adr]
+	l.Remove(c.stelle)
+	c.stelle = nil
+	t.fremde--
+	if l.Len() == 0 {
+		delete(t.je, c.adr)
+	}
 }
 
 // angekommen: c wartet nicht mehr.
@@ -217,12 +280,7 @@ func (t *Teiler) abgemeldet(c *leitung) {
 		t.wartend.Remove(c.platz)
 		c.platz = nil
 	}
-	if c.fremd {
-		t.fremde--
-		if t.je[c.adr]--; t.je[c.adr] <= 0 {
-			delete(t.je, c.adr)
-		}
-	}
+	t.austragen(c)
 	t.mu.Unlock()
 }
 
@@ -251,7 +309,7 @@ func (t *Teiler) horchen(c *leitung) {
 }
 
 // fremdeAdresse: die Adresse eines Absenders aus dem Internet, bei IPv6 das
-// /64 (so viel bekommt ein einzelner Anschluss). false für das Heimnetz, VPN
+// /56 (so viel bekommt ein einzelner Anschluss üblicherweise). false für das Heimnetz, VPN
 // und den Rechner selbst.
 func fremdeAdresse(a net.Addr) (netip.Addr, bool) {
 	tcp, ok := a.(*net.TCPAddr)
@@ -263,7 +321,7 @@ func fremdeAdresse(a net.Addr) (netip.Addr, bool) {
 		return netip.Addr{}, false
 	}
 	if ip.Is6() {
-		if p, err := ip.Prefix(64); err == nil {
+		if p, err := ip.Prefix(56); err == nil {
 			ip = p.Addr()
 		}
 	}
@@ -328,10 +386,10 @@ type leitung struct {
 	*net.TCPConn
 	t      *Teiler
 	erstes [1]byte
-	da     bool // erstes steht noch aus
-	platz  *list.Element
+	da     bool          // erstes steht noch aus
+	platz  *list.Element // in Teiler.wartend
 	adr    netip.Addr
-	fremd  bool
+	stelle *list.Element // in Teiler.je[adr]; nil: zählt nicht
 	einmal sync.Once
 }
 

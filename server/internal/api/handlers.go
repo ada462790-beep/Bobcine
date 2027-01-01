@@ -99,7 +99,7 @@ const HelloServerKennung = "Lumen"
 func (s *Server) hello(w http.ResponseWriter, r *http.Request) {
 	h := herkunftVon(r)
 	name := s.st.Setting(r.Context(), "server.name", "")
-	if !h.ZuHause && (h.Grund == grundWeitergereicht || h.Grund == grundVermittler || oeffentlicheIP(absenderIP(r))) {
+	if s.vielleichtFremd(r) {
 		// Wer den offenen Port im Internet findet, muss nicht wissen, wie
 		// der Haushalt seinen Server nennt („Familie …").
 		name = ""

@@ -10,6 +10,7 @@ import (
 	"bufio"
 	"bytes"
 	"crypto/tls"
+	"errors"
 	"fmt"
 	"io"
 	"log"
@@ -201,7 +202,17 @@ func TestGrenzenFuerFremde(t *testing.T) {
 	if waehlen("203.0.113.2") == nil {
 		t.Error("andere Adresse abgewiesen")
 	}
-	if waehlen("203.0.113.3") != nil {
+	// Voll: Wer am meisten hat, macht Platz — seine älteste geht. Mehr als
+	// Fremde werden es nie, und haben alle gleich viel, bleibt es dabei.
+	if waehlen("203.0.113.3") == nil {
+		t.Error("eine Adresse mit vielen Verbindungen sperrt eine neue aus")
+	}
+	_ = a1.SetReadDeadline(time.Now().Add(time.Second))
+	_, _ = io.ReadFull(a1, make([]byte, 1)) // das „G"
+	if _, err := a1.Read(make([]byte, 1)); !errors.Is(err, net.ErrClosed) {
+		t.Errorf("die älteste der grössten Adresse ist noch offen: %v", err)
+	}
+	if waehlen("203.0.113.4") != nil {
 		t.Error("Obergrenze für alle Fremden gilt nicht")
 	}
 	for range 5 {
@@ -209,10 +220,29 @@ func TestGrenzenFuerFremde(t *testing.T) {
 			t.Error("Gerät zu Hause abgewiesen, weil Fremde alles belegen")
 		}
 	}
-	a1.Close()
-	a1.Close() // doppelt schliessen zählt einmal
-	if waehlen("203.0.113.3") == nil {
+	a1.Close() // schon verdrängt: zählt nicht noch einmal
+	if waehlen("203.0.113.4") != nil {
+		t.Error("eine verdrängte Verbindung gab beim Schliessen einen zweiten Platz frei")
+	}
+	a2.Close()
+	a2.Close() // doppelt schliessen zählt einmal
+	if waehlen("203.0.113.4") == nil {
 		t.Error("nach dem Schliessen kein Platz frei")
+	}
+	// Ausschalten trennt alle Fremden und niemanden zu Hause.
+	daheim, fremd := waehlen("192.168.1.21"), waehlen("203.0.113.4")
+	if daheim == nil || fremd != nil {
+		t.Fatal("Aufbau")
+	}
+	tl.FremdeTrennen()
+	tl.mu.Lock()
+	rest := tl.fremde
+	tl.mu.Unlock()
+	if rest != 0 {
+		t.Errorf("%d Fremde sind noch verbunden", rest)
+	}
+	if _, err := daheim.Write([]byte("x")); err != nil {
+		t.Errorf("das Gerät zu Hause wurde mit getrennt: %v", err)
 	}
 }
 
@@ -220,7 +250,7 @@ func TestFremdeAdresse(t *testing.T) {
 	for adr, soll := range map[string]string{
 		"203.0.113.7":          "203.0.113.7",
 		"::ffff:203.0.113.7":   "203.0.113.7",
-		"2001:db8:1:2:3:4:5:6": "2001:db8:1:2::",
+		"2001:db8:1:2:3:4:5:6": "2001:db8:1::",
 		"192.168.1.20":         "",
 		"::ffff:192.168.1.20":  "",
 		"10.1.2.3":             "",

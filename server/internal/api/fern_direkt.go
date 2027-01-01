@@ -81,6 +81,7 @@ type fernRouter struct {
 
 // Austauschbar für Tests.
 var (
+	trennenNach      = 2 * time.Second
 	routerFinden     = portfreigabe.Finden
 	routerOeffnen    = portfreigabe.Oeffnen
 	routerSchliessen = portfreigabe.Schliessen
@@ -645,6 +646,18 @@ func (s *Server) adminFernDirekt(w http.ResponseWriter, r *http.Request) {
 		s.fernPruefen(arbeit)
 	} else {
 		s.routerZurueck(arbeit)
+		// Ein Film ist eine einzige, lange Antwort: Er liefe sonst bis zum
+		// Ende weiter. Etwas später, damit auch diese Antwort noch ankommt.
+		s.fern.mu.Lock()
+		trennen := s.fern.trennen
+		s.fern.mu.Unlock()
+		if trennen != nil {
+			time.AfterFunc(trennenNach, func() {
+				if s.fernAusgeschaltet() {
+					trennen()
+				}
+			})
+		}
 	}
 	ok(w, s.fernStandBauen(w, r))
 }

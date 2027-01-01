@@ -292,7 +292,7 @@ func run(o Optionen, log *slog.Logger, bereit func()) error {
 
 	mux := http.NewServeMux()
 	mux.Handle("/api/", srv.Handler())
-	webVerbindenAuch = srv.AussenUrsprung
+	webVerbindenAuch = srv.AussenUrsprungFuer
 	mux.Handle("GET /von-unterwegs/", koerperMitFrist(srv.TestSeite()))
 	mux.Handle("/", koerperMitFrist(webApp(webDir))) // /api/ hat seine eigene Frist (api/rumpf_frist.go)
 	if webDir != "" {
@@ -332,6 +332,7 @@ func run(o Optionen, log *slog.Logger, bereit func()) error {
 		return err // ausdrücklich verlangt
 	}
 	eingaenge := eingang.Neu(roh, eingang.Grenzen{})
+	srv.SetzeFremdeTrennen(eingaenge.FremdeTrennen)
 	zweisprachig := &http.Server{Addr: addr + " (https)", Handler: oben, MaxHeaderBytes: maxKopf,
 		ReadHeaderTimeout: httpSrv.ReadHeaderTimeout, IdleTimeout: httpSrv.IdleTimeout, ErrorLog: ohneHandschlag(log)}
 	if err != nil {

@@ -97,7 +97,7 @@ func (s *Server) TestSeite() http.Handler {
 		name, port := hostUndPort(r.Host)
 		weg := s.internetWegVon(r)
 		proxy := !weg.direkt && weitergereichtProto(r) == "https" && !herkunftVon(r).ZuHause
-		if !weg.direkt && !proxy {
+		if weg.verdeckt || !weg.direkt && !proxy {
 			s.fern.mu.Lock()
 			s.fern.test.zuHause = time.Now()
 			s.fern.mu.Unlock()

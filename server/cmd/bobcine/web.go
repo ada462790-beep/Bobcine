@@ -221,8 +221,8 @@ func bestandBauen(fsys fs.FS, fassung string) (*webBestand, error) {
 }
 
 // webVerbindenAuch: weitere Ursprünge für connect-src (die Adressen von
-// aussen, api.Server.AussenUrsprung). nil in Tests.
-var webVerbindenAuch func() string
+// aussen, api.Server.AussenUrsprungFuer). nil in Tests.
+var webVerbindenAuch func(*http.Request) string
 
 // webApp liefert die eingebaute Oberfläche aus. Mit --web <ordner> lässt
 // sie sich überschreiben — praktisch beim Entwickeln.
@@ -290,10 +290,11 @@ func webApp(override string) http.Handler {
 		// connect-src kennt zusätzlich die eigene Adresse von aussen (und die
 		// Namen aus BOBCINE_HOSTS): „Prüfen" in der Verwaltung fragt dort
 		// /api/v1/health ab. Es ist Bobcine selbst unter seinem anderen
-		// Namen; die Adressen sind geprüft (api/aussenadresse.go).
+		// Namen; die Adressen sind geprüft (api/aussenadresse.go). Fremde
+		// erfahren sie nicht.
 		verbinden := "'self'"
 		if webVerbindenAuch != nil {
-			if extra := webVerbindenAuch(); extra != "" {
+			if extra := webVerbindenAuch(r); extra != "" {
 				verbinden += " " + extra
 			}
 		}

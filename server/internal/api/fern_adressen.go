@@ -67,6 +67,7 @@ type fernStelle struct {
 	port       string
 	nurHier    bool // hört nur auf 127.0.0.1, etwa hinter einem Reverse-Proxy
 	zertifikat func() (abdruck string, eigenes bool)
+	trennen    func() // SetzeFremdeTrennen
 
 	// Testseite, Selbsttest und Router (fern_direkt.go, fern_test_seite.go).
 	test     fernTest
@@ -95,6 +96,14 @@ func (s *Server) SetzeEingang(addr string, zertifikat func() (abdruck string, ei
 	s.fern.mu.Lock()
 	s.fern.nurHier = host == "localhost" || ip != nil && ip.IsLoopback()
 	s.fern.port, s.fern.zertifikat = port, zertifikat
+	s.fern.mu.Unlock()
+}
+
+// SetzeFremdeTrennen nennt die Funktion, die alle Verbindungen aus dem
+// Internet trennt (eingang.Teiler) — fürs Ausschalten.
+func (s *Server) SetzeFremdeTrennen(f func()) {
+	s.fern.mu.Lock()
+	s.fern.trennen = f
 	s.fern.mu.Unlock()
 }
 
@@ -405,7 +414,7 @@ func (s *Server) fernAnmeldungGesehen(r *http.Request, acc *store.Account) {
 	}
 	proxy := false
 	if weg := s.internetWegVon(r); weg.direkt {
-		if r.TLS == nil {
+		if r.TLS == nil || weg.verdeckt {
 			return
 		}
 	} else if weitergereichtProto(r) == "https" && !herkunftVon(r).ZuHause {

@@ -585,10 +585,14 @@ func (s *Server) aussenAnfrage(r *http.Request) {
 	if !weitergereicht && herkunftVon(r).ZuHause {
 		return
 	}
+	weg := s.internetWegVon(r)
+	if weg.verdeckt {
+		return
+	}
 	proto := weitergereichtProto(r)
 	fwd := strings.ToLower(r.Header.Get("Forwarded"))
 	_, port := hostUndPort(r.Host)
-	eigen := s.istFreigabePort(port) && s.internetWegVon(r).direkt
+	eigen := s.istFreigabePort(port) && weg.direkt
 	jetzt := time.Now()
 
 	s.aussen.mu.Lock()
@@ -799,6 +803,24 @@ func (s *Server) AussenUrsprung() string {
 		}
 	}
 	return strings.Join(out, " ")
+}
+
+// AussenUrsprungFuer: AussenUrsprung, aber nicht für Fremde. Die Seite
+// liefert Bobcine jedem aus, der den Port findet; der DDNS-Name verriete oft
+// den Familiennamen, und die Adressen im VPN gehen auch niemanden etwas an.
+func (s *Server) AussenUrsprungFuer(r *http.Request) string {
+	if s.vielleichtFremd(r) {
+		return ""
+	}
+	return s.AussenUrsprung()
+}
+
+// vielleichtFremd: Die Anfrage kommt von unterwegs — oder es lässt sich
+// nicht ausschliessen.
+func (s *Server) vielleichtFremd(r *http.Request) bool {
+	h := herkunftVon(r)
+	weg := s.internetWegVon(r) // in Docker verdeckt das Gateway, wer fragt
+	return !h.ZuHause && (h.Grund == grundWeitergereicht || h.Grund == grundVermittler || weg.direkt && !weg.verdeckt)
 }
 
 // ---------------------------------------------------------------- Verwaltung

@@ -7,6 +7,7 @@
 package main
 
 import (
+	"net/http"
 	"strings"
 	"testing"
 )
@@ -17,7 +18,7 @@ import (
 func TestCSPMitAdresseVonAussen(t *testing.T) {
 	alt := webVerbindenAuch
 	t.Cleanup(func() { webVerbindenAuch = alt })
-	webVerbindenAuch = func() string { return "https://kino.example.ch http://nas.example:8097" }
+	webVerbindenAuch = func(*http.Request) string { return "https://kino.example.ch http://nas.example:8097" }
 	csp := holen(t, webApp(""), "/", nil).Header().Get("Content-Security-Policy")
 	if !strings.Contains(csp, "connect-src 'self' https://kino.example.ch http://nas.example:8097;") {
 		t.Fatalf("connect-src: %s", csp)
@@ -28,7 +29,7 @@ func TestCSPMitAdresseVonAussen(t *testing.T) {
 			t.Errorf("Adresse ausserhalb von connect-src: %s", teil)
 		}
 	}
-	webVerbindenAuch = func() string { return "" }
+	webVerbindenAuch = func(*http.Request) string { return "" }
 	csp = holen(t, webApp(""), "/", nil).Header().Get("Content-Security-Policy")
 	if !strings.Contains(csp, "connect-src 'self';") {
 		t.Fatalf("ohne Adresse: %s", csp)
