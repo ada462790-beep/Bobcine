@@ -331,6 +331,22 @@ def titel(name: str, art: str = "movie") -> str:
     return IDS.get(name, "")
 
 
+def gemerkt(name: str) -> tuple[int, bool]:
+    """Stelle in ms und „gesehen", wie der Server sie für Admin kennt."""
+    i = api("GET", "/items/" + titel(name), token=TOKEN["admin"]) or {}
+    i = i.get("item") or i
+    return int(i.get("resumeMs") or 0), bool(i.get("finished"))
+
+
+def warte_auf(ob, sek: float) -> bool:
+    bis = time.time() + sek
+    while time.time() < bis:
+        if ob():
+            return True
+        time.sleep(1)
+    return False
+
+
 def folge(serie: str, staffel: int, nr: int) -> str:
     def kinder(i):
         k = api("GET", f"/items/{i}/children", token=TOKEN["admin"])
@@ -376,6 +392,9 @@ def vorbereiten():
 def neu_starten():
     sh(f"am force-stop {r.PAKET}")
     r.app_starten()
+    # Googles Starter legt am Fernseher manchmal einen Dialog darüber.
+    if r.TV and not r.im_vordergrund():
+        r.sicherstellen()
 
 
 def zuhause(sek: float = 40) -> bool:
@@ -1325,10 +1344,16 @@ def tv_beitreten(vorn: str):
         pruefe(f"{vorn}-dabei", any(len(m.get("teilnehmer") or []) >= 2 for m in n.nachrichten), "Nina sieht den Fernseher in der Sitzung")
         # Das Tippen dauert im Emulator länger als der Film: Erst jetzt los.
         # Bis ans Ende, dann springt Nina zurück — der Fernseher geht mit.
-        n.sagen(art="play", positionMs=145_000); time.sleep(12)
-        n.sagen(art="pause", positionMs=40_000); time.sleep(5)
-        taste("KEYCODE_DPAD_DOWN", pause=1)
-        pruefe(f"{vorn}-zurueck-vom-ende", bool(finde(r"^0:(39|40|41)$")), "nach dem Ende zurück auf 0:40")
+        # In der Sitzung zeichnet der Player jede Sekunde, und uiautomator
+        # liest nichts. Was er dem Server meldet, sagt es genauer: erst
+        # „gesehen", danach die Stelle, an die Nina gesprungen ist.
+        api("POST", f"/items/{titel('Interstellar')}/progress", {"positionMs": 20_000, "durationMs": 150_000}, TOKEN["admin"])
+        n.sagen(art="play", positionMs=145_000)
+        am_ende = warte_auf(lambda: gemerkt("Interstellar")[1], 25)
+        foto(f"{vorn}-am-ende", "der Film ist zu Ende", am_ende)
+        n.sagen(art="pause", positionMs=40_000)
+        zurueck = warte_auf(lambda: 38_000 <= gemerkt("Interstellar")[0] <= 42_000, 20)
+        pruefe(f"{vorn}-zurueck-vom-ende", am_ende and zurueck, f"nach dem Ende zurück auf 0:40, gemerkt: {gemerkt('Interstellar')}")
         foto(f"{vorn}-pause-von-nina")
         taste("KEYCODE_MEDIA_PLAY", pause=3)
         st = [m["stand"] for m in n.nachrichten if m.get("art") == "stand"]
