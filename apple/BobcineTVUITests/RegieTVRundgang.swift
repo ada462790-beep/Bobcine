@@ -71,7 +71,7 @@ extension BobcineTVRundgang {
         ueberLeitung()
         starten()
         guard start() else { return }
-        ohneServerDurchgehen(erwartet: "^(Startseite|Home|Mit Code anmelden|Sign In with Code|Wer schaut.|Who.s Watching.)$")
+        ohneServerDurchgehen(erwartet: "^(Startseite|Home)$")
         berichtAnhaengen()
     }
 

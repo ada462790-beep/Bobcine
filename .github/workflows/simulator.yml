@@ -416,7 +416,7 @@ jobs:
           set -o pipefail
           xcodebuild build-for-testing -project Bobcine.xcodeproj -scheme Bobcine \
             -destination "id=$IPHONE" -derivedDataPath "$RUNNER_TEMP/dd-ios" \
-            CODE_SIGNING_ALLOWED=NO -quiet 2>&1 | tail -50
+            CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= -quiet 2>&1 | tail -50
 
       - name: iPhone — Rundgang
         if: ${{ contains(fromJSON('["alle","ios","iphone"]'), inputs.geraete || 'alle') && !startsWith(inputs.test, 'testRegie') }}
@@ -562,7 +562,7 @@ jobs:
               -destination "id=$IPHONE" -derivedDataPath "$RUNNER_TEMP/dd-ios" \
               "-only-testing:BobcineUITests/BobcineRundgang/$t" \
               -resultBundlePath "$RUNNER_TEMP/iphone-regie-$t.xcresult" \
-              CODE_SIGNING_ALLOWED=NO 2>&1 | grep -v '^\s*$' | tail -25
+              CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= 2>&1 | grep -v '^\s*$' | tail -25
           done
 
       - name: iPad — mit Regie
@@ -582,7 +582,7 @@ jobs:
               -destination "id=$IPAD" -derivedDataPath "$RUNNER_TEMP/dd-ios" \
               "-only-testing:BobcineUITests/BobcineRundgang/$t" \
               -resultBundlePath "$RUNNER_TEMP/ipad-regie-$t.xcresult" \
-              CODE_SIGNING_ALLOWED=NO 2>&1 | grep -v '^\s*$' | tail -25
+              CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= 2>&1 | grep -v '^\s*$' | tail -25
           done
 
       - name: Apple TV — Rundgang
@@ -598,7 +598,7 @@ jobs:
             -destination "id=$APPLETV" -derivedDataPath "$RUNNER_TEMP/dd-tv" \
             ${NUR_TV_TEST:+"-only-testing:BobcineTVUITests/BobcineTVRundgang/$NUR_TV_TEST"} \
             -resultBundlePath "$RUNNER_TEMP/appletv.xcresult" \
-            CODE_SIGNING_ALLOWED=NO 2>&1 | grep -v '^\s*$' | tail -80
+            CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= 2>&1 | grep -v '^\s*$' | tail -80
 
       - name: Apple TV — mit Regie
         if: ${{ contains(fromJSON('["alle","tv"]'), inputs.geraete || 'alle') && (inputs.test == '' || startsWith(inputs.test, 'testRegie')) }}
@@ -617,7 +617,7 @@ jobs:
               -destination "id=$APPLETV" -derivedDataPath "$RUNNER_TEMP/dd-tv" \
               "-only-testing:BobcineTVUITests/BobcineTVRundgang/$t" \
               -resultBundlePath "$RUNNER_TEMP/appletv-regie-$t.xcresult" \
-              CODE_SIGNING_ALLOWED=NO 2>&1 | grep -v '^\s*$' | tail -25
+              CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= 2>&1 | grep -v '^\s*$' | tail -25
           done
 
       # UI-Tests am Mac brauchen den Automatisierungsmodus ohne Rückfrage

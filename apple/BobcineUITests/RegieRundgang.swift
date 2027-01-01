@@ -409,7 +409,7 @@ extension BobcineRundgang {
         Thread.sleep(forTimeInterval: 2)
         app.launchEnvironment = ["BOBCINE_TEST_STEUERUNG": "1"]
         app.launch()
-        if let ansehen = warte("^(Downloads ansehen|View Downloads)$", 90) {
+        if let ansehen = warte("^(Zu den Downloads|Go to Downloads)$", 90) {
             druecken(ansehen)
             Thread.sleep(forTimeInterval: 3)
             geladenesTippen("ohne-server")
@@ -504,9 +504,9 @@ extension BobcineRundgang {
         feld.typeText("1111")
         foto("pin-tastatur")
         weiterMitPin()
-        pruefe("pin-falsch", app.secureTextFields.firstMatch.waitForExistence(timeout: 5), "falsche PIN: weiter bei der Abfrage")
+        pruefe("pin-falsch", feld.waitForExistence(timeout: 5) && feld.value as? String != "••••", "falsche PIN: weiter bei der Abfrage, mit leerem Feld")
         feld.tap()
-        feld.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 6) + "2580")
+        feld.typeText("2580")
         weiterMitPin()
         _ = start("angemeldet")
         berichtAnhaengen()

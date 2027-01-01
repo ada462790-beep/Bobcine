@@ -575,8 +575,9 @@ struct UnlockView: View {
         Task {
             await session.unlock(profile, secret: secret)
             working = false
-            // Jeder Schritt beim Festlegen beginnt mit einem leeren Feld.
-            if session.neuerSchutz != nil { secret = "" }
+            // Nach einem Fehlversuch neu tippen, und jeder Schritt beim
+            // Festlegen beginnt mit einem leeren Feld.
+            if session.me == nil { secret = "" }
         }
     }
 }
