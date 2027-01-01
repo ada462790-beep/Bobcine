@@ -1,6 +1,9 @@
 # Gebautes
 server/bobcine
 server/bobcine-relay
+server/bobcine-helfer
+server/bobcine-signieren
+tools/lizenz/bobcine-lizenz
 server/dist/
 server/bobcine-data/
 # von früher, als Bobcine Bobine bzw. Lumen hiess

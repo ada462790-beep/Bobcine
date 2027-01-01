@@ -39,17 +39,11 @@ ANMELDUNG=(
 SIGNIERUNG=(CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO)
 
 # Die Fassung, die TestFlight und der App Store zeigen: die der neusten
-# Veröffentlichung (Tag vX.Y.Z) statt der festen 0.1.0 aus project.yml —
-# so steht in TestFlight dieselbe Nummer wie beim Server. Der Checkout ist
-# flach und kennt keine Tags; darum fragt git den Server. Klappt das nicht
-# oder sieht die Nummer nicht nach X.Y.Z aus, bleibt es bei project.yml.
-FASSUNG=$(git ls-remote --tags --refs origin 'v*' 2>/dev/null \
-  | sed -n 's#.*refs/tags/v\([0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*\)$#\1#p' | sort -t. -k1,1n -k2,2n -k3,3n | tail -n 1 || true)
-FASSUNG_EINSTELLUNG=()
-if [ -n "$FASSUNG" ]; then
-  FASSUNG_EINSTELLUNG=(MARKETING_VERSION="$FASSUNG")
-  echo "Fassung $FASSUNG (neuster Tag)"
-fi
+# Veröffentlichung (Tag vX.Y.Z) — so steht in TestFlight dieselbe Nummer
+# wie beim Server. Fehlt der Tag oder ist die App seither geändert worden,
+# endet der Lauf hier mit einer Erklärung (testflight-fassung.sh).
+FASSUNG=$("$(dirname "$0")/testflight-fassung.sh")
+echo "Fassung $FASSUNG (neuster Tag, App unverändert seither)"
 
 echo "::group::$SCHEMA archivieren (Build $BUILDNUMMER)"
 xcodebuild archive \
@@ -61,7 +55,7 @@ xcodebuild archive \
   DEVELOPMENT_TEAM="$APPLE_TEAM_ID" \
   CODE_SIGN_STYLE=Automatic \
   CURRENT_PROJECT_VERSION="$BUILDNUMMER" \
-  ${FASSUNG_EINSTELLUNG[@]+"${FASSUNG_EINSTELLUNG[@]}"} \
+  MARKETING_VERSION="$FASSUNG" \
   "${SIGNIERUNG[@]}" \
   "${ANMELDUNG[@]}" \
   -quiet
