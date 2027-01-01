@@ -65,6 +65,7 @@ type fernStelle struct {
 
 	// Von cmd/bobcine: eigener Port und Zertifikat (SetzeEingang).
 	port       string
+	nurHier    bool // hört nur auf 127.0.0.1, etwa hinter einem Reverse-Proxy
 	zertifikat func() (abdruck string, eigenes bool)
 
 	// Testseite, Selbsttest und Router (fern_direkt.go, fern_test_seite.go).
@@ -86,11 +87,13 @@ type fernBeweis struct {
 // am gemeinsamen Eingang: Fingerabdruck in Hex und ob es selbst ausgestellt
 // ist. nil: Dieser Port spricht gerade kein HTTPS.
 func (s *Server) SetzeEingang(addr string, zertifikat func() (abdruck string, eigenes bool)) {
-	_, port, err := net.SplitHostPort(addr)
+	host, port, err := net.SplitHostPort(addr)
 	if err != nil {
 		port = ""
 	}
+	ip := net.ParseIP(host)
 	s.fern.mu.Lock()
+	s.fern.nurHier = host == "localhost" || ip != nil && ip.IsLoopback()
 	s.fern.port, s.fern.zertifikat = port, zertifikat
 	s.fern.mu.Unlock()
 }
