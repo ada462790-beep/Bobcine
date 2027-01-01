@@ -188,15 +188,24 @@ jobs:
         with: { go-version: '1.27', check-latest: true }
       - name: FFmpeg
         run: sudo apt-get update && sudo apt-get install -y ffmpeg
-      - name: Playwright mit Chromium
+      - name: Playwright mit Chromium, Firefox und WebKit
         run: |
           python3 -m venv /tmp/pw
           /tmp/pw/bin/pip install --quiet playwright==1.63.0
-          /tmp/pw/bin/python -m playwright install --with-deps chromium
+          /tmp/pw/bin/python -m playwright install --with-deps chromium firefox webkit
       - name: Abläufe
         env:
           BOBCINE_TEST_ARBEIT: ${{ runner.temp }}/oberflaeche
         run: /tmp/pw/bin/python tools/oberflaeche_funktionen.py
+      # Jede Seite und jede Aktion einmal bedient; Seiten, Anmeldung und
+      # Wiedergabe auch in Firefox und WebKit.
+      - name: Funktionsmatrix
+        if: ${{ !cancelled() }}
+        run: /tmp/pw/bin/python tools/oberflaeche_matrix.py --ziel "$RUNNER_TEMP/matrix" --motoren chromium,firefox,webkit
+      # Titel, Namen und Dateien voller HTML: Nirgends wird etwas davon lebendig.
+      - name: Feindliche Namen
+        if: ${{ !cancelled() }}
+        run: /tmp/pw/bin/python tools/oberflaeche_feindlich.py --ziel "$RUNNER_TEMP/feindlich"
       - name: Bildschirmfotos und Protokoll
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -205,6 +214,9 @@ jobs:
           path: |
             ${{ runner.temp }}/oberflaeche/*.png
             ${{ runner.temp }}/oberflaeche/bobcine.log
+            ${{ runner.temp }}/matrix/*.png
+            ${{ runner.temp }}/matrix/matrix.md
+            ${{ runner.temp }}/feindlich/*.png
           if-no-files-found: ignore
           retention-days: 7
 
