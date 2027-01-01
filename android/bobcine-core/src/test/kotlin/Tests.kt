@@ -99,6 +99,9 @@ fun main(args: Array<String>) {
     trickplayTests()
     herunterladenTests()
     profilschutzTests()
+    downloadStolpersteineTests()
+    downloadRegelnTests()
+    verdrehteAntwortenTests()
     neueSchnittstellenTests()
     castTests()
     aussenwegTests()
@@ -735,6 +738,10 @@ private fun sucheTests() {
 // ---------------------------------------------------------------- Adressen
 
 private fun adressTests() {
+    gleich("ftp ist keine Adresse für Bobcine", null, ApiClient.normalizeAddress("ftp://nas"))
+    gleich("file ist keine Adresse für Bobcine", null, ApiClient.normalizeAddress("file://nas/film"))
+    gleich("HTTP gross geschrieben", "http://nas:8097", ApiClient.normalizeAddress("HTTP://nas"))
+    gleich("HTTPS gross geschrieben", "https://nas", ApiClient.normalizeAddress("HTTPS://nas"))
     val faelle = listOf(
         "192.168.1.20" to "http://192.168.1.20:8097",
         "192.168.1.20:8097" to "http://192.168.1.20:8097",
@@ -2972,6 +2979,273 @@ private fun profilschutzTests() {
  * Gesehen mit Staffel, Trickplay mit 200/202/404 und ein Download, der
  * nach einem Abbruch fortgesetzt wird.
  */
+/**
+ * Herunterladen, wenn etwas dazwischenkommt: die App starb nach dem letzten
+ * Byte, die Datei beim Server ist inzwischen eine andere, das Gerät ist voll,
+ * die Leitung reisst mitten im Film ab.
+ */
+private fun downloadStolpersteineTests() {
+    val inhalt = ByteArray(200_000) { (it % 241).toByte() }
+    var antworten = 0
+    val server = com.sun.net.httpserver.HttpServer.create(java.net.InetSocketAddress("127.0.0.1", 0), 0)
+    server.createContext("/api/v1/") { ex ->
+        val pfad = ex.requestURI.path
+        if (pfad == "/api/v1/me/media-key") { fakeAntwort(ex, 200, """{"key":"MK","gueltigSek":21600}"""); return@createContext }
+        antworten++
+        val ab = ex.requestHeaders.getFirst("Range")?.removePrefix("bytes=")?.removeSuffix("-")?.toLong() ?: 0L
+        if (ab >= inhalt.size) {
+            // Genau wie http.ServeContent von Go.
+            ex.responseHeaders.add("Content-Range", "bytes */${inhalt.size}")
+            fakeAntwort(ex, 416, "invalid range: failed to overlap")
+            return@createContext
+        }
+        if (ab > 0) ex.responseHeaders.add("Content-Range", "bytes $ab-${inhalt.size - 1}/${inhalt.size}")
+        ex.sendResponseHeaders(if (ab > 0) 206 else 200, inhalt.size - ab)
+        ex.responseBody.use { it.write(inhalt, ab.toInt(), inhalt.size - ab.toInt()) }
+    }
+    server.start()
+    val ordner = java.nio.file.Files.createTempDirectory("bobcine-dl").toFile()
+    try {
+        val client = ApiClient("http://127.0.0.1:${server.address.port}", "TOKEN")
+        fun laden(ziel: java.io.File, erwartet: Long = 0): BobcineException? = try {
+            client.herunterladen("f1", ziel, erwartet = erwartet); null
+        } catch (e: BobcineException) { e }
+
+        val ganz = java.io.File(ordner, "ganz.mp4").also { it.writeBytes(inhalt) }
+        gleich("Download: schon alles da ist kein Fehler", null, laden(ganz))
+        pruefe("Download: schon alles da bleibt unverändert", ganz.readBytes().contentEquals(inhalt))
+
+        val zuLang = java.io.File(ordner, "zulang.mp4").also { it.writeBytes(ByteArray(inhalt.size + 5)) }
+        gleich("Download: eine längere Datei beginnt von vorn", null, laden(zuLang))
+        pruefe("Download: danach stimmt der Inhalt", zuLang.readBytes().contentEquals(inhalt))
+
+        // Der Anfang stammt von einer anderen Fassung (damals 999 000 Bytes gross).
+        val gemischt = java.io.File(ordner, "gemischt.mp4").also { it.writeBytes(ByteArray(50_000)) }
+        gleich("Download: andere Datei beim Server", null, laden(gemischt, erwartet = 999_000))
+        pruefe("Download: nicht aus zwei Dateien zusammengesetzt", gemischt.readBytes().contentEquals(inhalt))
+
+        // /dev/full nimmt nichts an: „No space left on device".
+        val voll = java.io.File("/dev/full")
+        if (voll.exists()) pruefe("Download: Gerät voll ist nicht „Server nicht erreichbar“",
+            laden(voll) is BobcineException.KeinPlatz)
+    } finally {
+        server.stop(0)
+        ordner.deleteRecursively()
+    }
+
+    // Ein Server, der mitten im Film auflegt.
+    val roh = java.net.ServerSocket(0, 5, java.net.InetAddress.getByName("127.0.0.1"))
+    val t = Thread {
+        try {
+            while (true) roh.accept().use { s ->
+                val zeilen = s.getInputStream().bufferedReader()
+                val erste = zeilen.readLine() ?: return@use
+                while (!zeilen.readLine().isNullOrEmpty()) { /* Kopf */ }
+                val aus = s.getOutputStream()
+                if ("media-key" in erste) {
+                    val k = """{"key":"MK","gueltigSek":21600}"""
+                    aus.write("HTTP/1.1 200 OK\r\nContent-Length: ${k.length}\r\nConnection: close\r\n\r\n$k".toByteArray())
+                } else {
+                    aus.write("HTTP/1.1 200 OK\r\nContent-Length: 200000\r\nConnection: close\r\n\r\n".toByteArray())
+                    aus.write(ByteArray(70_000))
+                }
+                aus.flush()
+            }
+        } catch (e: java.io.IOException) { /* zu */ }
+    }
+    t.isDaemon = true
+    t.start()
+    try {
+        val ziel = java.io.File.createTempFile("bobcine-halb", ".mp4").also { it.delete() }
+        val f = try {
+            ApiClient("http://127.0.0.1:${roh.localPort}", "TOKEN").herunterladen("f1", ziel); null
+        } catch (e: BobcineException) { e }
+        pruefe("Download: abgerissen heisst nicht fertig", f is BobcineException.Unreachable)
+        ziel.delete()
+    } finally {
+        roh.close()
+    }
+}
+
+/**
+ * Verdrehte Antworten: jede Stelle einmal weggelassen und einmal durch etwas
+ * Unsinniges ersetzt. Heraus kommt ein Wert, mit dem sich rechnen lässt, oder
+ * eine [JsonException], die die App als Meldung zeigt — nie ein Absturz.
+ */
+private fun verdrehteAntwortenTests() {
+    val titel = """{"id":"it","kind":"episode","parentId":"p","title":"T","originalTitle":"O","year":2020,"endYear":2022,"laeuftNoch":false,
+        "seasonNo":1,"episodeNo":2,"special":false,"overview":"x","ageRating":"FSK 12","ageYears":12,"runtimeMs":60000,"premiered":"2020-01-02",
+        "imdbId":"tt1","imdbRating":7.5,"imdbVotes":12,"rottenTomatoes":80,"tmdbRating":70,"addedAt":"2026-01-01T10:00:00Z","genres":["Drama"],
+        "progress":12.5,"finished":false,"myRating10":7,"onList":true,"favorite":false,"resumeMs":5000,"poster":"/api/v1/art/it/poster?v=1",
+        "seriesId":"s","seriesTitle":"S","neu":true,"neueFolgen":3,"gesehen":2,"folgen":10,"qualitaet":"4K","hdr":"HDR10","kanaele":6}"""
+    val datei = """{"id":"f","path":"/x/f.mp4","sizeBytes":1000000,"partNo":1,"container":"mp4","durationMs":60000,"width":1920,"height":1080,
+        "videoCodec":"hevc","hdr":"","preferred":true,"tracks":[{"index":1,"kind":"audio","codec":"aac","language":"de","title":"","channels":6,"forced":false}]}"""
+    fun rechne(i: Item) {
+        listOf(i.jahresText, i.kartenTitel, i.resumeSeconds, i.runtimeSeconds, Titelseite.eckdaten(i, mitAlter = false),
+            Titelseite.abspielText(i), Titelseite.folgenKennung(i), Titelseite.folgenKennungKurz(i), Titelseite.hatStand(i),
+            clock(i.resumeSeconds), Item.duration((i.runtimeSeconds * 1000).toLong()))
+    }
+    val faelle: List<Pair<String, (JsonValue) -> Unit>> = listOf(
+        titel to { j -> rechne(Item.from(j)) },
+        """{"rows":[{"key":"resume","title":"W","wide":true,"items":[$titel]}]}""" to { j ->
+            val r = j["rows"].list.map { HomeRow.from(it) }
+            HomeRow.vorDenFilmreihen(r); Suchempfehlung.aus(r); Startvorschlag.waehlen(r); r.flatMap { it.items }.forEach { rechne(it) } },
+        """{"item":$titel,"files":[$datei],"seasons":[$titel],"intro":{"vonMs":1000,"bisMs":5000},"creditsMs":50000,"cast":[{"name":"N","rolle":"R"}],
+            "similar":[$titel],"sharedRatings":[{"name":"N","rating":8}],"jeDatei":{"f":{"creditsMs":3}},"reiheTeil":{"nummer":1,"gesamt":3}}""" to { j ->
+            val d = ItemDetail.from(j); rechne(d.item); d.marken("f"); d.wertungen; d.reiheTeil?.text; Titelseite.nichtAbspielbar(d)
+            Fassungen.namen(Fassungen.liste(d.files)); d.files.forEach { Titelseite.dateiZeile(it); it.durationSeconds }
+            Fassungen.datei(d.files, null)?.let { Fassungen.teile(d.files, it).stelle(1e12) } },
+        """{"account":{"id":"a","name":"N","isOwner":true,"isAdmin":true,"isKid":false,"lockKind":"pin"},"limits":{"maxAge":12,"maxStreams":2},"prefs":{"a":"b"},
+            "libraries":["l"],"neuigkeiten":3}""" to { j -> Me.from(j).account.initial },
+        """{"server":"Lumen","version":"0.1.71","setUp":true,"ffmpeg":true,"name":"NAS","sprachen":[{"id":"de-CH","name":"D"}],"adresseAussen":"https://x.example","kennung":"k"}""" to { j ->
+            val h = Hello.from(j); Serverliste.standardName("http://nas:1", h); Aussenweg.saubern(h.adresseAussen) },
+        """{"eintraege":[{"art":"neu","itemId":"","titel":"T","text":"x","at":"2026-01-01T10:00:00Z","anzahl":5}],"ungelesen":2}""" to { j -> Neuigkeiten.from(j) },
+        """{"items":[$titel],"personen":[{"name":"N","anzahl":3}],"genres":["D"],"folgen":[$titel],"meintest":"M"}""" to { j -> Suchergebnis.from(j) },
+        """{"id":"r","name":"R","anzahl":2,"items":[$titel],"fehlend":[{"tmdbId":5,"titel":"F","jahr":2020}],"teileGesamt":3}""" to { j -> Reihe.from(j).anzahlText },
+        """{"intervall":10,"breite":320,"hoehe":180,"spalten":5,"zeilen":4,"bilder":300,"blaetter":["a"]}""" to { j ->
+            val t = Trickplay.from(j); if (t.brauchbar) listOf(0.0, 12.5, 1e12, -3.0).forEach { t.kachel(it) } },
+        """{"aktiv":true,"erlaubt":true,"genutztMinuten":5,"budgetMinuten":60,"restMinuten":55,"von":"07:00","bis":"20:00"}""" to { j -> Bildschirmzeit.from(j).let { it.hauptzeile + it.nebenzeile } },
+        """{"erlaubt":true,"dateien":[{"fileId":"f","dateiname":"a.mkv","groesse":1000,"hoehe":1080,"stufen":[{"id":"original","hoehe":1080,"groesse":1000}]}]}""" to { j ->
+            DownloadInfo.from(j).dateien.forEach { it.beschriftung; it.stufen.forEach { s -> s.groesseFuer(true) } } },
+        """{"sitzung":"s","itemId":"it","ticket":"t","code":"123456","bisMs":1700000000000,"stand":{"positionMs":1000,"pausiert":false,"zeitMs":1700000000000},"jetztMs":1700000000000}""" to { j ->
+            val z = ZusammenAntwort.from(j); z.stand?.let { ZusammenSitzung.sollMs(it, z.jetztMs - 5, 5) }; z.code?.let { ZusammenSitzung.codeAnzeige(it) } },
+        """{"id":"l","name":"L","kind":"movie","count":5,"scanning":true,"scannedAt":"2026-01-01T10:00:00Z","stand":{"fertig":4,"gesamt":10}}""" to { j ->
+            val b = VerwaltungsBibliothek.from(j); b.anteil; KleineVerwaltung.letztePruefung(listOf(b)) },
+        """[{"id":"w","by":"N","title":"T","year":2020,"state":"open","createdAt":"2026-01-01T10:00:00Z","mine":true,"staffel":1,"folge":2,"art":"series","tmdbId":5,"auch":["M"]}]""" to { j ->
+            WunschGruppen.buendeln(j.list.map { Wish.from(it) }).forEach { it.schluessel; it.offen } },
+        """{"installiert":"0.1.71","neuer":true,"neueste":{"version":"9"},"laeuft":false,"container":true,"protokoll":[{"at":"2026-01-01T10:00:00Z","ergebnis":"fehler","notiz":"n"}]}""" to { j ->
+            val u = UpdateStand.from(j); u.weg; u.gescheitertSeit(null) },
+    )
+    val seltsam = listOf("null", "\"\"", "\"x\"", "-1", "0", "9223372036854775807", "-9223372036854775808", "1e300", "-1e300", "true", "[]", "{}", "[null]",
+        "{\"x\":1}", "\"0001-01-01T00:00:00Z\"", "\"9999-99-99\"", "\"" + "ü".repeat(3000) + "\"").map { Json.parse(it) }
+    fun abarten(w: JsonValue): List<JsonValue> = when (w) {
+        is JsonValue.Obj -> w.fields.flatMap { (k, v) ->
+            listOf<JsonValue>(JsonValue.Obj(w.fields - k)) + (seltsam + abarten(v)).map { JsonValue.Obj(w.fields + (k to it)) } }
+        is JsonValue.Arr -> if (w.items.isEmpty()) emptyList() else
+            listOf<JsonValue>(JsonValue.Arr(w.items + w.items)) + (seltsam + abarten(w.items[0])).map { JsonValue.Arr(listOf(it) + w.items.drop(1)) }
+        else -> emptyList()
+    }
+    var gelesen = 0
+    val kaputt = linkedSetOf<String>()
+    for ((muster, lesen) in faelle) {
+        val j = Json.parse(muster)
+        lesen(j)
+        for (a in abarten(j)) {
+            try { lesen(a); gelesen++ } catch (e: JsonException) { gelesen++ } catch (e: Throwable) {
+                kaputt.add("${e.javaClass.simpleName} ${e.stackTrace.firstOrNull { "core" in it.className }}: ${muster.take(40)}")
+            }
+        }
+    }
+    pruefe("Verdrehte Antworten: genug probiert", gelesen > 2000)
+
+    // Unter der Adresse antwortet etwas anderes als Bobcine — ein Drucker, ein
+    // Router —, aber in lesbarem JSON: eine Meldung, kein Absturz.
+    var antwort = "{}"
+    val server = com.sun.net.httpserver.HttpServer.create(java.net.InetSocketAddress("127.0.0.1", 0), 0)
+    server.createContext("/") { ex -> ex.requestBody.readBytes(); fakeAntwort(ex, 200, antwort) }
+    server.start()
+    try {
+        val adresse = "http://127.0.0.1:${server.address.port}"
+        for (a in listOf("{}", "[]", "5", "null", "[{}]", "[".repeat(200_000), "1e", "{\"account\":".repeat(50_000))) {
+            antwort = a
+            val was = try {
+                val c = ApiClient(adresse, "T")
+                SessionController(Serverliste(MemorySchluesselablage())).useServer(adresse)
+                listOf<(ApiClient) -> Any?>({ it.hello() }, { it.profiles() }, { it.me() }, { it.item("x") }, { it.home() },
+                    { it.beweisUnter(adresse, "n", "g") }, { it.medienSchluesselSichern() }, { it.collections() }, { it.playlists() }).forEach { f ->
+                    try { f(c) } catch (e: BobcineException) { /* eine Meldung */ }
+                }
+                null
+            } catch (e: Throwable) { e.toString() }
+            gleich("Fremdes Gerät antwortet ${a.take(20)}", null, was)
+        }
+    } finally {
+        server.stop(0)
+    }
+    gleich("Verdrehte Antworten: keine bringt die App aus dem Tritt", emptySet<String>(), kaputt)
+}
+
+/** Offline Geschautes nachreichen, ohne einen weiteren Stand zu überschreiben; und was für Kinder gilt. */
+private fun downloadRegelnTests() {
+    fun d(stelle: Double, basis: Double = 0.0, offen: Boolean = true) = Heruntergeladen("it1", "f1", "Film", "2020", "Film.mkv",
+        1000, Heruntergeladen.FERTIG, stelle = stelle, dauer = 1000.0, stelleOffen = offen, basis = basis, kontoId = "a", serverId = "s")
+    gleich("Download: angefangen geht weiter", 400.0, d(400.0).startStelle)
+    gleich("Download: fertig geschaut beginnt von vorn", 0.0, d(1000.0).startStelle)
+    gleich("Download: im Abspann aufgehört beginnt von vorn", 0.0, d(930.0).startStelle)
+    gleich("Download: Basis und Sperre überstehen das Speichern", d(1.0, basis = 7.0).copy(gesperrt = true),
+        Heruntergeladen.aus(d(1.0, basis = 7.0).copy(gesperrt = true).alsJson()))
+
+    var dort = 0L
+    var status = 200
+    var bz = """{"aktiv":true,"erlaubt":true,"restMinuten":20}"""
+    var bzStatus = 200
+    val gesehen = mutableListOf<String>()
+    val server = com.sun.net.httpserver.HttpServer.create(java.net.InetSocketAddress("127.0.0.1", 0), 0)
+    server.createContext("/api/v1/") { ex ->
+        val pfad = ex.requestURI.path.removePrefix("/api/v1")
+        val body = ex.requestBody.readBytes().toString(Charsets.UTF_8)
+        if (ex.requestMethod == "POST") gesehen.add("$pfad $body".trim())
+        when (pfad) {
+            "/items/it1" -> if (status != 200) fakeAntwort(ex, status, """{"error":"nicht gefunden"}""")
+                else fakeAntwort(ex, 200, """{"item":{"id":"it1","title":"Film","kind":"movie","resumeMs":$dort,"runtimeMs":1000000},"files":[]}""")
+            "/me/bildschirmzeit" -> fakeAntwort(ex, bzStatus, bz)
+            "/hello" -> fakeAntwort(ex, 200, """{"server":"x","version":"0.1.72","setUp":true}""")
+            "/profiles" -> fakeAntwort(ex, 200, """[{"id":"k","name":"Kind","needsCode":false,"lockKind":"none"}]""")
+            "/unlock" -> fakeAntwort(ex, 200, """{"token":"T","account":{"id":"k","name":"Kind","isKid":true}}""")
+            "/me" -> fakeAntwort(ex, 200, """{"account":{"id":"k","name":"Kind","isKid":true}}""")
+            "/me/media-key" -> fakeAntwort(ex, 200, """{"key":"MK","gueltigSek":21600}""")
+            else -> fakeAntwort(ex, 204, "")
+        }
+    }
+    server.start()
+    try {
+        val adresse = "http://127.0.0.1:${server.address.port}"
+        val c = ApiClient(adresse, "TOKEN")
+        var neu = Herunterladen.abgleichen(c, d(400.0), kind = false)
+        pruefe("Abgleich: der Stand geht zum Server", gesehen.any { it.startsWith("/items/it1/progress") } && !neu.stelleOffen)
+        gleich("Abgleich: der Server weiss es jetzt", 400.0, neu.basis)
+
+        gesehen.clear(); dort = 700_000
+        neu = Herunterladen.abgleichen(c, d(400.0), kind = false)
+        pruefe("Abgleich: ein weiterer Stand am Fernseher bleibt", gesehen.isEmpty())
+        gleich("Abgleich: und gilt danach auch hier", 700.0, neu.stelle)
+
+        gesehen.clear()
+        neu = Herunterladen.abgleichen(c, d(100.0, basis = 700.0), kind = false)
+        pruefe("Abgleich: zurückgespult gilt, wenn dort nichts geschah", gesehen.isNotEmpty() && neu.stelle == 100.0)
+
+        gesehen.clear()
+        neu = Herunterladen.abgleichen(c, d(950.0, basis = 700.0), kind = false)
+        pruefe("Abgleich: zu Ende geschaut gilt als gesehen", gesehen.any { it.startsWith("/items/it1/finished") })
+
+        status = 404
+        pruefe("Abgleich: ein Kinderprofil sieht den Titel nicht mehr", Herunterladen.abgleichen(c, d(1.0), kind = true).gesperrt)
+        pruefe("Abgleich: ein gelöschter Film bleibt den Erwachsenen", !Herunterladen.abgleichen(c, d(1.0), kind = false).gesperrt)
+
+        // Bildschirmzeit: gemerkt bei der Anmeldung, gilt auch ohne Server.
+        val ablage = MemorySchluesselablage()
+        val liste = Serverliste(ablage)
+        val sitzung = SessionController(liste)
+        sitzung.useServer(adresse)
+        sitzung.unlock((sitzung.stage as Stage.ChoosingProfile).profiles.first(), "")
+        pruefe("Kind angemeldet", sitzung.stage is Stage.SignedIn)
+        gleich("Schauzeit: erlaubt, mit Rest", Schauzeit.Frei(20, gilt = true), sitzung.schauzeit("k"))
+        bz = """{"aktiv":true,"erlaubt":false,"meldung":"Für heute ist Schluss."}"""
+        gleich("Schauzeit: um", Schauzeit.Schluss("Für heute ist Schluss."), sitzung.schauzeit("k"))
+        bzStatus = 502
+        pruefe("Schauzeit: Server weg", sitzung.schauzeit("k") is Schauzeit.OhneServer)
+        val neuGestartet = SessionController(Serverliste(ablage))
+        pruefe("Schauzeit: nach einem Neustart ohne Server gesperrt", neuGestartet.schauzeit("k") is Schauzeit.OhneServer)
+        bzStatus = 200; bz = """{"aktiv":false}"""
+        gleich("Schauzeit: keine Regel mehr", Schauzeit.Frei(), sitzung.schauzeit("k"))
+        gleich("Schauzeit: gilt dann auch ohne Server", Schauzeit.Frei(), neuGestartet.schauzeit("k"))
+        liste.entfernen(liste.server.first().id)
+        pruefe("Schauzeit: mit dem Server vergessen", ablage.schluessel().none { it.startsWith("bildschirmzeit.") })
+    } finally {
+        server.stop(0)
+    }
+}
+
 private fun neueSchnittstellenTests() {
     val server = com.sun.net.httpserver.HttpServer.create(java.net.InetSocketAddress("127.0.0.1", 0), 0)
     val gesehen = mutableListOf<String>()
@@ -2989,6 +3263,12 @@ private fun neueSchnittstellenTests() {
                     j["art"].text == "none" -> fakeAntwort(ex, 409, """{"error":"nein","code":"verwaltung_braucht_sperre"}""")
                     else -> fakeAntwort(ex, 204, "")
                 }
+            }
+            pfad == "/api/v1/invite/redeem" -> {
+                val j = Json.parse(ex.requestBody.readBytes().toString(Charsets.UTF_8))
+                gleich("Einladung nennt die Geräteart", DeviceProfile.current.kind, j["deviceKind"].text)
+                gleich("Einladung nennt das Gerät", DeviceProfile.current.name, j["deviceName"].text)
+                fakeAntwort(ex, 200, """{"token":"NEU","account":{"id":"a","name":"Mara"}}""")
             }
             pfad.endsWith("/finished") -> fakeAntwort(ex, 204, "")
             pfad.endsWith("/weiter-aus") -> fakeAntwort(ex, 204, "")
@@ -3030,6 +3310,7 @@ private fun neueSchnittstellenTests() {
             gleich("Code verwaltung_braucht_sperre", "verwaltung_braucht_sperre", e.code)
         }
 
+        ApiClient(client.baseUrl).redeemInvite("ABC", "Mara", "none", "")
         client.markFinished("serie1", staffel = 2)
         gleich("Staffel in der Abfrage", "POST /api/v1/items/serie1/finished?staffel=2", gesehen.last())
         client.clearFinished("folge1")
@@ -3520,6 +3801,8 @@ private fun aussenwegTests() {
             when (ex.requestURI.path) {
                 "/api/v1/hello" -> fakeAntwort(ex, 200,
                     """{"server":"Lumen","version":"1","setUp":true,"ffmpeg":true,"kennung":"k-echt","adresseAussen":"${draussen.adresse}"}""")
+                // Derselbe Server wie bei der Anmeldung: Er beweist es wieder.
+                "/api/v1/hello/beweis" -> fakeBeweis(ex, "TOK", "k-echt")
                 "/api/v1/me/media-key" -> fakeAntwort(ex, 200, """{"key":"MK2","gueltigSek":21600}""")
                 else -> fakeAntwort(ex, 404, """{"error":"x"}""")
             }
@@ -3735,6 +4018,8 @@ private fun aussenwegGleichzeitigTests() {
  */
 private class HeimFake(val kennung: String, val kenntToken: Boolean = true, val beweis: Boolean = true,
                        port: Int = 0) {
+    /** Das Token, das der Server kennt — nach einer Anmeldung das neue. */
+    @Volatile private var token = "TOK"
     val gesehen: MutableList<String> = java.util.Collections.synchronizedList(mutableListOf<String>())
     val server: com.sun.net.httpserver.HttpServer =
         com.sun.net.httpserver.HttpServer.create(java.net.InetSocketAddress("127.0.0.1", port), 0)
@@ -3746,14 +4031,14 @@ private class HeimFake(val kennung: String, val kenntToken: Boolean = true, val 
             when (pfad) {
                 "/api/v1/hello" -> fakeAntwort(ex, 200,
                     """{"server":"Lumen","produkt":"Bobcine","version":"1","setUp":true,"ffmpeg":true,"kennung":"$kennung"}""")
-                "/api/v1/hello/beweis" -> if (beweis) fakeBeweis(ex, if (kenntToken) "TOK" else null, kennung)
+                "/api/v1/hello/beweis" -> if (beweis) fakeBeweis(ex, if (kenntToken) token else null, kennung)
                                           else fakeAntwort(ex, 404, "404 page not found")
                 "/api/v1/me" -> if (auth != null) fakeAntwort(ex, 200, ME_JSON)
                                 else fakeAntwort(ex, 401, """{"error":"nein"}""")
                 "/api/v1/me/media-key" -> fakeAntwort(ex, 200, """{"key":"MK","gueltigSek":21600}""")
                 "/api/v1/me/device" -> fakeAntwort(ex, 200, "{}")
                 "/api/v1/profiles" -> fakeAntwort(ex, 200, """[{"id":"acc_1","name":"Alex","lockKind":"pin"}]""")
-                "/api/v1/unlock" -> fakeAntwort(ex, 200, """{"token":"TOK-NEU","account":{"id":"acc_1","name":"Alex"}}""")
+                "/api/v1/unlock" -> { token = "TOK-NEU"; fakeAntwort(ex, 200, """{"token":"$token","account":{"id":"acc_1","name":"Alex"}}""") }
                 else -> fakeAntwort(ex, 404, """{"error":"nicht gefunden"}""")
             }
         }
@@ -3824,6 +4109,29 @@ private fun heimBeweisTests() {
         pruefe("Netzwechsel: freigegeben", c.client.zurueckhaltenFuer == null)
     } finally {
         echt.stop()
+    }
+
+    // Frisch angemeldet, noch nie neu gestartet, und dann ins fremde WLAN.
+    run {
+        val daheim = HeimFake("k-echt")
+        val p = daheim.port
+        val l = Serverliste(MemorySchluesselablage())
+        val s = SessionController(l)
+        try {
+            s.useServer(daheim.adresse)
+            s.unlock(ProfileCard.from(Json.parse("""{"id":"acc_1","name":"Alex","lockKind":"pin"}""")), "1234", "Test")
+            pruefe("frisch angemeldet: ${s.stage}", s.stage is Stage.SignedIn)
+            pruefe("frisch angemeldet: der Beweis gilt sofort", l.aktiv?.heimBeweis == true)
+        } finally {
+            daheim.stop()
+        }
+        val fremd = HeimFake("k-echt", kenntToken = false, port = p)
+        try {
+            SessionController(l).start()
+            pruefe("frisch angemeldet, fremdes WLAN: kein Token: ${fremd.gesehen}", fremd.gesehen.isNotEmpty() && !fremd.tokenGesehen())
+        } finally {
+            fremd.stop()
+        }
     }
 
     // (a) Ein fremdes WLAN: dieselbe Adresse, die kopierte Kennung, aber
@@ -3897,8 +4205,9 @@ private fun heimBeweisTests() {
 
     // Ein anderer Bobcine-Server zu Hause (andere Kennung, neu aufgesetzt):
     // kein Token, Profilwahl; nach dem Anmelden gilt seine Kennung, und
-    // die Markierung des früheren nicht mehr.
-    val neu = HeimFake("k-neu")
+    // die Markierung des früheren nicht mehr. (Dieser hier kann den Beweis
+    // nicht — sonst verdiente er sie sich mit dem Anmelden gleich selbst.)
+    val neu = HeimFake("k-neu", beweis = false)
     try {
         val l = liste(neu.adresse)
         l.heimBewiesen(l.aktiv!!.id)

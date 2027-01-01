@@ -588,12 +588,12 @@ internal fun TvEinladung(
             OutlinedTextField(value = code, onValueChange = { code = it }, singleLine = true,
                               placeholder = { Text(tx(R.string.einladungscode)) },
                               textStyle = TextStyle(fontSize = 22.sp),
-                              modifier = Modifier.width(480.dp).focusRequester(anfang))
+                              modifier = Modifier.width(480.dp).focusRequester(anfang).feldName(tx(R.string.einladungscode)))
             Spacer(Modifier.height(12.dp))
             OutlinedTextField(value = name, onValueChange = { name = it }, singleLine = true,
                               placeholder = { Text(tx(R.string.dein_name)) },
                               textStyle = TextStyle(fontSize = 22.sp),
-                              modifier = Modifier.width(480.dp))
+                              modifier = Modifier.width(480.dp).feldName(tx(R.string.dein_name)))
             Spacer(Modifier.height(18.dp))
             Text(tx(R.string.anmelden_mit), color = Tv.label2, fontSize = 16.sp)
             Spacer(Modifier.height(8.dp))
@@ -610,7 +610,7 @@ internal fun TvEinladung(
                                                          else PasswordVisualTransformation(),
                                   keyboardOptions = TvTastatur.GEHEIM,
                                   textStyle = TextStyle(fontSize = 22.sp),
-                                  modifier = Modifier.width(480.dp))
+                                  modifier = Modifier.width(480.dp).feldName(if (art == "pin") tx(R.string.pin) else tx(R.string.passwort)))
                 Spacer(Modifier.height(6.dp))
             }
             Text(Einladung.hinweis(art), color = Tv.label3, fontSize = 15.sp,
@@ -661,7 +661,8 @@ private fun TvSperreDialog(client: ApiClient, bisher: String, onFehlt: () -> Uni
                 visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
                 keyboardOptions = TvTastatur.GEHEIM,
                 placeholder = { Text(if (bisher == "pin") tx(R.string.bisheriger_pin) else tx(R.string.bisheriges_passwort)) },
-                modifier = Modifier.width(420.dp).focusRequester(anfang))
+                modifier = Modifier.width(420.dp).focusRequester(anfang)
+                    .feldName(if (bisher == "pin") tx(R.string.bisheriger_pin) else tx(R.string.bisheriges_passwort)))
             Spacer(Modifier.height(12.dp))
         }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -677,14 +678,14 @@ private fun TvSperreDialog(client: ApiClient, bisher: String, onFehlt: () -> Uni
                 visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
                 keyboardOptions = TvTastatur.GEHEIM,
                 placeholder = { Text(if (art == "pin") tx(R.string.neuer_pin) else tx(R.string.neues_passwort)) },
-                modifier = Modifier.width(420.dp))
+                modifier = Modifier.width(420.dp).feldName(if (art == "pin") tx(R.string.neuer_pin) else tx(R.string.neues_passwort)))
             Spacer(Modifier.height(12.dp))
             androidx.compose.material3.OutlinedTextField(
                 value = wiederholt, onValueChange = { wiederholt = it; fehler = null }, singleLine = true,
                 visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
                 keyboardOptions = TvTastatur.GEHEIM,
                 placeholder = { Text(tx(R.string.noch_einmal)) },
-                modifier = Modifier.width(420.dp))
+                modifier = Modifier.width(420.dp).feldName(tx(R.string.noch_einmal)))
         } else {
             Text(Einladung.hinweis("none"), color = Tv.label2, fontSize = 16.sp)
         }
@@ -737,6 +738,11 @@ private fun TvKontoLoeschenDialog(client: ApiClient, art: String, onFertig: () -
         Spacer(Modifier.height(8.dp))
         Text(tx(R.string.konto_loeschen_unumkehrbar), color = Tv.bad, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
         Spacer(Modifier.height(16.dp))
+        val verlangt = when (art) {
+            "pin" -> tx(R.string.zur_bestaetigung_pin)
+            "password" -> tx(R.string.zur_bestaetigung_passwort)
+            else -> tx(R.string.zur_bestaetigung_wort, wort)
+        }
         androidx.compose.material3.OutlinedTextField(
             value = eingabe, onValueChange = { eingabe = it; fehler = null }, singleLine = true,
             visualTransformation = if (art == "none") androidx.compose.ui.text.input.VisualTransformation.None
@@ -745,14 +751,8 @@ private fun TvKontoLoeschenDialog(client: ApiClient, art: String, onFertig: () -
                     capitalization = androidx.compose.ui.text.input.KeyboardCapitalization.Characters,
                     autoCorrectEnabled = false)
                 else if (art == "pin") TvTastatur.PIN else TvTastatur.GEHEIM,
-            placeholder = {
-                Text(when (art) {
-                    "pin" -> tx(R.string.zur_bestaetigung_pin)
-                    "password" -> tx(R.string.zur_bestaetigung_passwort)
-                    else -> tx(R.string.zur_bestaetigung_wort, wort)
-                })
-            },
-            modifier = Modifier.width(420.dp).focusRequester(anfang))
+            placeholder = { Text(verlangt) },
+            modifier = Modifier.width(420.dp).focusRequester(anfang).feldName(verlangt))
         fehler?.let {
             Spacer(Modifier.height(12.dp))
             Text(it, color = Tv.bad, fontSize = 16.sp)

@@ -382,7 +382,7 @@
     <string name="verwaltung_zeile">Status, Update, Protokoll</string>
     <string name="dl_server_kennt_es_nicht">Dieser Server bietet keine Downloads an.</string>
     <string name="dl_keine_datei">Zu diesem Titel gibt es auf dem Server gerade keine Datei.</string>
-    <string name="dl_kein_platz">Dafür braucht es %1$s, auf dem Gerät sind nur noch %2$s frei.</string>
+    <string name="dl_kein_platz">Dafür braucht es %1$s, auf dem Gerät sind nur noch %2$s frei. %3$s lässt Bobcine immer frei.</string>
     <string name="staffel_herunterladen">Staffel herunterladen</string>
     <string name="x_frei">%1$s frei</string>
     <string name="meine_wuensche">Meine Wünsche</string>
@@ -453,6 +453,7 @@
     <string name="staffel_geladen">Staffel geladen</string>
     <string name="dl_frei_auf_dem_geraet">Frei auf diesem Gerät: %1$s</string>
     <string name="dl_noch_nichts_geladen">Noch nichts geladen</string>
+    <string name="dl_nicht_mehr_freigegeben">Dieser Titel ist für dein Profil nicht mehr freigegeben.</string>
     <string name="dl_wo_steht_download">Auf der Seite eines Films oder einer Folge steht „Download“.</string>
     <string name="ganzer_titel">Ganzer Titel</string>
     <string name="entsperren">Entsperren</string>

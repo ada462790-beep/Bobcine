@@ -77,6 +77,7 @@ internal object KernUebersetzer : Uebersetzer {
         Tx.DOWNLOAD_NICHT_FREIGEGEBEN -> R.string.kern_download_nicht_freigegeben
         Tx.DOWNLOAD_ZU_VIELE -> R.string.kern_download_zu_viele
         Tx.DOWNLOAD_FEHLER -> R.string.kern_download_fehler
+        Tx.DOWNLOAD_KEIN_PLATZ -> R.string.kern_download_kein_platz
         Tx.PLUS_NOETIG -> R.string.kern_plus_noetig
         Tx.PRO_NOETIG -> R.string.kern_pro_noetig
         Tx.SEIT_JAHR -> R.string.kern_seit_jahr
@@ -164,6 +165,7 @@ internal object KernUebersetzer : Uebersetzer {
         Tx.BZ_OHNE_GRENZE -> R.string.kern_bz_ohne_grenze
         Tx.BZ_GEBRAUCHT -> R.string.kern_bz_gebraucht
         Tx.BZ_FENSTER -> R.string.kern_bz_fenster
+        Tx.BZ_OHNE_SERVER -> R.string.kern_bz_ohne_server
         Tx.WUNSCH_SCHON_DABEI -> R.string.kern_wunsch_schon_dabei
         Tx.WUNSCH_SCHON_EIGEN -> R.string.kern_wunsch_schon_eigen
         Tx.WUNSCH_GESCHICKT -> R.string.kern_wunsch_geschickt

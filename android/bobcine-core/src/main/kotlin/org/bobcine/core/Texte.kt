@@ -80,6 +80,7 @@ enum class Tx(val vorgabe: String) {
     DOWNLOAD_NICHT_FREIGEGEBEN("Für dieses Profil sind Downloads nicht freigegeben."),
     DOWNLOAD_ZU_VIELE("Es laufen gerade zu viele Downloads. Versuch es später noch einmal."),
     DOWNLOAD_FEHLER("Der Download hat nicht geklappt."),
+    DOWNLOAD_KEIN_PLATZ("Auf diesem Gerät ist kein Platz mehr frei."),
 
     // Bobcine Plus und Pro (HTTP 402, Bezahlstufe.kt)
     PLUS_NOETIG("Diese Funktion gehört zu Bobcine Plus – der Besitzer kann sie freischalten."),
@@ -185,6 +186,7 @@ enum class Tx(val vorgabe: String) {
     BZ_OHNE_GRENZE("Heute ohne Grenze"),
     BZ_GEBRAUCHT("%1\$d von %2\$d Min. gebraucht"),
     BZ_FENSTER("heute %1\$s bis %2\$s"),
+    BZ_OHNE_SERVER("Für dieses Profil gilt eine Bildschirmzeit. Ohne Verbindung zum Server lässt sich darum nichts abspielen."),
     WUNSCH_SCHON_DABEI("Schon gewünscht – du bist jetzt mit dabei"),
     WUNSCH_SCHON_EIGEN("Das hast du dir schon gewünscht"),
     WUNSCH_GESCHICKT("Wunsch an den Besitzer geschickt"),

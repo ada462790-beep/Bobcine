@@ -24,6 +24,26 @@ import kotlinx.coroutines.withContext
 import org.bobcine.core.*
 
 /**
+ * Solange diese Seite offen ist, zeigt die Übersicht der letzten Apps kein
+ * Bild von ihr: Das Telefon bewahrt es auf, auch wenn die Verwaltung längst
+ * wieder zu ist. Bis Android 12 geht das nur mit einer Sperre für alle
+ * Bildschirmfotos; ab 13 bleiben eigene Bildschirmfotos möglich.
+ */
+@Composable
+internal fun OhneVorschaubild() {
+    val activity = androidx.compose.ui.platform.LocalContext.current.activity() ?: return
+    DisposableEffect(activity) {
+        val neu = android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU
+        if (neu) activity.setRecentsScreenshotEnabled(false)
+        else activity.window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+        onDispose {
+            if (neu) activity.setRecentsScreenshotEnabled(true)
+            else activity.window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+        }
+    }
+}
+
+/**
  * Das eigene Profil schützen: PIN, Passwort oder keines.
  *
  * Wer am Familien-Tablet sitzt, soll nicht ins Profil der anderen kommen —

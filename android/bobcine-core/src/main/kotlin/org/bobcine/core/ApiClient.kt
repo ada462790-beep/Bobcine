@@ -394,7 +394,8 @@ class ApiClient(
         val api = "$baseUrl/api/v1/"
         if (!adresse.startsWith(api)) return false
         val rest = adresse.substring(api.length)
-        return rest.startsWith("art/") || rest.startsWith("avatar/") || rest.startsWith("stream/")
+        return rest.startsWith("art/") || rest.startsWith("avatar/") || rest.startsWith("stream/") ||
+            rest.startsWith("wishes/poster/")
     }
 
     /** Der Schlüssel, der in einer Adresse steht — oder null. */
@@ -402,7 +403,7 @@ class ApiClient(
         adresse.substringAfter('?', "").split('&')
             .firstOrNull { it.startsWith("key=") }
             ?.removePrefix("key=")
-            ?.let { java.net.URLDecoder.decode(it, Charsets.UTF_8) }
+            ?.let { java.net.URLDecoder.decode(it, "UTF-8") }
 
     /** Die Adresse mit [schluessel] statt des alten (oder überhaupt mit einem). */
     private fun mitSchluessel(adresse: String, schluessel: String): String {
@@ -429,6 +430,9 @@ class ApiClient(
          *  Einlesen einer Bibliothek schon mal nachdenken. */
         const val ANTWORTFRIST = 30_000
 
+        /** So lang darf eine Antwort höchstens sein (Zeichen). */
+        const val ANTWORT_HOECHSTENS = 32_000_000
+
         /** Weniger als eine Stunde übrig: dann einen neuen Medienschlüssel holen. */
         const val MEDIEN_ERNEUERN = 60 * 60 * 1000L
 
@@ -447,7 +451,10 @@ class ApiClient(
                 val uri = URI(text)
                 val host = uri.host ?: return null
                 if (host.isEmpty()) return null
-                val scheme = uri.scheme ?: "http"
+                // Nur http und https: Eine ftp-Adresse öffnete eine Verbindung
+                // ganz anderer Art, und die App stürzte ab.
+                val scheme = (uri.scheme ?: "http").lowercase()
+                if (scheme != "http" && scheme != "https") return null
                 val port = if (uri.port > 0) uri.port else if (scheme == "http") 8097 else -1
                 if (port > 0) "$scheme://$host:$port" else "$scheme://$host"
             } catch (e: Exception) {
@@ -470,7 +477,9 @@ class ApiClient(
         return "$base?$q"
     }
 
-    private fun enc(s: String) = URLEncoder.encode(s, Charsets.UTF_8)
+    // Mit dem Namen, nicht mit Charsets.UTF_8: Diese Fassung gibt es erst seit
+    // Android 13, davor stürzte die App ab (tools/android_api_pruefen.py).
+    private fun enc(s: String) = URLEncoder.encode(s, "UTF-8")
 
     /**
      * Ein Stück eines Pfads, etwa ein Name mit Leerzeichen. URLEncoder
@@ -564,7 +573,7 @@ class ApiClient(
             // und genau dort stehen die Meldungen des Servers, die wir
             // der Person zeigen wollen.
             val strom = if (code >= 400) c.errorStream else c.inputStream
-            val text = strom?.bufferedReader(Charsets.UTF_8)?.use { it.readText() } ?: ""
+            val text = strom?.bufferedReader(Charsets.UTF_8)?.use { begrenztLesen(it) } ?: ""
             Paar(code, text)
         } catch (e: javax.net.ssl.SSLException) {
             // Muss vor IOException stehen — SSLException ist eine.
@@ -662,6 +671,18 @@ class ApiClient(
         return when {
             generateSequence(e) { it.cause }.any { it is AnderesZertifikat } -> Texte.t(Tx.ZERTIFIKAT_ANDERS)
             else -> Texte.t(Tx.ZERTIFIKAT_UNBEKANNT)
+        }
+    }
+
+    /** Mehr als [ANTWORT_HOECHSTENS] Zeichen schickt kein Bobcine — ein endloser Strom füllte sonst den Speicher. */
+    private fun begrenztLesen(leser: java.io.Reader): String {
+        val aus = StringBuilder()
+        val puffer = CharArray(16 * 1024)
+        while (true) {
+            val n = leser.read(puffer)
+            if (n < 0) return aus.toString()
+            aus.append(puffer, 0, n)
+            if (aus.length > ANTWORT_HOECHSTENS) throw IOException("Antwort zu lang")  // sprache: fest
         }
     }
 
@@ -790,7 +811,9 @@ class ApiClient(
 
     fun redeemInvite(code: String, name: String, lockKind: String, secret: String): Account {
         val body = JsonWriter.obj(
-            "code" to code, "name" to name, "lockKind" to lockKind, "secret" to secret)
+            "code" to code, "name" to name, "lockKind" to lockKind, "secret" to secret,
+            // Ohne das hielt der Server das Gerät für einen Browser.
+            "deviceName" to DeviceProfile.current.name, "deviceKind" to DeviceProfile.current.kind)
         val j = parseOrThrow(send("POST", "/invite/redeem", body = body), "/invite/redeem")
         token = j.requiredText("token")
         aussenAus(j)
@@ -1700,7 +1723,12 @@ class ApiClient(
      * zurück, wird abgebrochen. Blockiert.
      *
      * 403 „kein_download" und 429 „zu_viele_downloads" kommen als
-     * [BobcineException.Server] mit diesem Code.
+     * [BobcineException.Server] mit diesem Code. Lässt sich auf dem Gerät
+     * nicht schreiben, ist es [BobcineException.KeinPlatz].
+     *
+     * [erwartet]: wie gross die Datei beim Beginn war (0: unbekannt). Liegt
+     * beim Server inzwischen eine andere, beginnt der Download von vorn —
+     * sonst wäre der Anfang aus der alten und das Ende aus der neuen.
      */
     fun herunterladen(
         fileId: String,
@@ -1710,6 +1738,7 @@ class ApiClient(
         // Ein vorbereiteter Download: der Pfad der fertigen Datei (ohne
         // /api/v1), siehe [downloadAuftrag]. Sonst die Originaldatei.
         pfad: String = "/stream/$fileId/download",
+        erwartet: Long = 0L,
     ) {
         wiedergabeSchluesselErneuern()
         val q = buildMap { stromSchluessel()?.let { put("key", it) } }
@@ -1725,6 +1754,14 @@ class ApiClient(
             c.readTimeout = ANTWORTFRIST
             if (schon > 0) c.setRequestProperty("Range", "bytes=$schon-")
             val code = c.responseCode
+            if (code == 416 && schon > 0) {
+                // Hinter dem Ende gefragt: Es lag schon alles da (die App
+                // starb, bevor sie das vermerkte) — oder zu viel, von einer
+                // anderen Datei. Dann von vorn.
+                val gross = Herunterladen.gesamtGroesse(c.getHeaderField("Content-Range"), 0, 0)
+                if (gross == schon) { fortschritt(schon, gross); return }
+                return vonVorn(fileId, ziel, fortschritt, weiter, pfad)
+            }
             if (code >= 400) {
                 val text = c.errorStream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() } ?: ""
                 throw BobcineException.Server(Bezahlstufe.meldung(code, codeOf(text)) ?: messageOf(text), code, codeOf(text))
@@ -1733,16 +1770,18 @@ class ApiClient(
             val anhaengen = code == 206 && schon > 0
             val gesamt = Herunterladen.gesamtGroesse(
                 c.getHeaderField("Content-Range"), c.contentLengthLong, if (anhaengen) schon else 0L)
+            if (anhaengen && erwartet > 0 && gesamt > 0 && gesamt != erwartet)
+                return vonVorn(fileId, ziel, fortschritt, weiter, pfad)
             var geladen = if (anhaengen) schon else 0L
             c.inputStream.use { ein ->
-                java.io.FileOutputStream(ziel, anhaengen).use { aus ->
+                aufsGeraet { java.io.FileOutputStream(ziel, anhaengen) }.use { aus ->
                     val puffer = ByteArray(64 * 1024)
                     var zuletzt = 0L
                     while (true) {
                         if (!weiter()) return
                         val n = ein.read(puffer)
                         if (n < 0) break
-                        aus.write(puffer, 0, n)
+                        aufsGeraet { aus.write(puffer, 0, n) }
                         geladen += n
                         // Nicht bei jedem Puffer melden — die Benachrichtigung
                         // käme sonst nicht hinterher.
@@ -1750,6 +1789,8 @@ class ApiClient(
                     }
                 }
             }
+            // Abgerissen, ohne dass die Verbindung es meldete: nicht fertig.
+            if (gesamt > 0 && geladen < gesamt) throw IOException("$geladen < $gesamt")  // sprache: fest
             fortschritt(geladen, gesamt)
         } catch (e: javax.net.ssl.SSLException) {
             throw BobcineException.Zertifikat(zertifikatsHinweis(e), e)
@@ -1759,6 +1800,17 @@ class ApiClient(
             c.disconnect()
         }
     }
+
+    private fun vonVorn(fileId: String, ziel: java.io.File, fortschritt: (Long, Long) -> Unit,
+                        weiter: () -> Boolean, pfad: String) {
+        ziel.delete()
+        if (ziel.exists()) throw BobcineException.KeinPlatz(IOException(ziel.name))
+        herunterladen(fileId, ziel, fortschritt, weiter, pfad)
+    }
+
+    /** Ein Fehler beim Schreiben ist keiner der Leitung: Warten hilft da nicht. */
+    private inline fun <T> aufsGeraet(schreiben: () -> T): T =
+        try { schreiben() } catch (e: IOException) { throw BobcineException.KeinPlatz(e) }
 
     // ---------------------------------------------------------- Vorbereitete Downloads
 
@@ -1779,14 +1831,14 @@ class ApiClient(
     /** Der Stand eines Auftrags. Null, wenn es ihn nicht mehr gibt (404). */
     fun downloadAuftrag(id: String): DownloadAuftrag? =
         try {
-            DownloadAuftrag.from(getJson("/downloads/$id"))
+            DownloadAuftrag.from(getJson("/downloads/${pfadTeil(id)}"))
         } catch (e: BobcineException.Server) {
             if (e.status == 404) null else throw e
         }
 
     /** Abbrechen oder die fertige Datei beim Server wegräumen. */
     fun downloadAuftragLoeschen(id: String) {
-        send("DELETE", "/downloads/$id")
+        send("DELETE", "/downloads/${pfadTeil(id)}")
     }
 
     /** Den Pfad einer fertigen Datei für [herunterladen] (ohne /api/v1). */
@@ -2013,6 +2065,9 @@ sealed class BobcineException(message: String, cause: Throwable? = null) :
      *  ([GespeicherterServer.heimBeweis]). Ein fremdes Netz mit derselben
      *  Adresse: Das Token geht nicht hin. */
     class HeimNichtBewiesen : BobcineException(Texte.t(Tx.HEIM_NICHT_BEWIESEN))
+
+    /** Auf dem Gerät liess sich nicht schreiben — meist ist es voll. */
+    class KeinPlatz(cause: Throwable) : BobcineException(Texte.t(Tx.DOWNLOAD_KEIN_PLATZ), cause)
 
     class Mismatch(path: String, cause: Throwable) : BobcineException(
         Texte.t(Tx.ANTWORT_UNLESBAR, path), cause)

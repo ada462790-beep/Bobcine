@@ -113,9 +113,15 @@ internal object TvZusammenHier {
         }, 2000)
     }
 
+    /** Für welche Anmeldung [an] gilt — ein anderer Server kann es anders halten. */
+    private var gefragtMit: String? = null
+
+    /** Einmal je Anmeldung. Ohne Antwort (gerade kein Netz) fragt der nächste Player wieder. */
     suspend fun anFragen(client: ApiClient) {
-        if (an != null) return
-        an = try { withContext(Dispatchers.IO) { client.zusammenAn() } } catch (e: BobcineException) { false }
+        val t = client.token
+        if (an != null && gefragtMit == t) return
+        an = try { withContext(Dispatchers.IO) { client.zusammenAn() } } catch (e: BobcineException) { null }
+        gefragtMit = t
     }
 }
 

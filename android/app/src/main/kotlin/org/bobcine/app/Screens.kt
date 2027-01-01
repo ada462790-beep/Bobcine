@@ -818,7 +818,7 @@ internal fun weiterBei(t: Item): String = listOf(Texte.t(Tx.WEITER_BEI, clock(t.
 @Composable
 private fun BesetzungKarte(model: BobcineViewModel, p: Besetzung, onClick: () -> Unit) {
     Column(
-        Modifier.width(84.dp).clickableRow(onClick),
+        Modifier.width(mitSchrift(84.dp)).clickableRow(onClick),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(

@@ -736,17 +736,23 @@ private fun Wiedergabe(
                             scope.launch {
                                 // Der neue Weg braucht einen Moment (das Netz,
                                 // dann /hello) — bis zu 15 Sekunden warten.
+                                // Oder derselbe Server ist wieder da, etwa
+                                // nach einem Update.
                                 var neu = false
                                 for (i in 0 until 30) {
                                     if (!quelle.startsWith(model.client.baseUrl + "/")) { neu = true; break }
                                     delay(500)
+                                    if (i % 5 == 4 && withContext(Dispatchers.IO) {
+                                            try { model.client.hello(2000); true } catch (e: BobcineException) { false }
+                                        }) { neu = true; break }
                                 }
                                 if (neu) laden(p, stelle)
-                                else fehler = tx(R.string.der_strom_ist_abgerissen_x, error.errorCodeName)
+                                else fehler = Texte.t(Tx.SERVER_NICHT_ERREICHBAR)
                             }
                             return
                         }
-                        fehler = tx(R.string.der_strom_ist_abgerissen_x, error.errorCodeName)
+                        fehler = if (netzAbgerissen(error)) Texte.t(Tx.SERVER_NICHT_ERREICHBAR)
+                                 else tx(R.string.der_strom_ist_abgerissen_x, error.errorCodeName)
                     }
 
                     override fun onPlaybackStateChanged(playbackState: Int) {
@@ -1026,7 +1032,8 @@ private fun Wiedergabe(
                 update = { view ->
                     view.player = p
                     // Im kleinen Fenster keine Steuerung — die bringt das System.
-                    view.useController = !imFenster
+                    // Steht eine Meldung da, auch nicht: Sie lag quer darüber.
+                    view.useController = !imFenster && fehler == null
                 },
                 modifier = Modifier.fillMaxSize(),
             )
@@ -1042,6 +1049,8 @@ private fun Wiedergabe(
         }
 
         fehler?.let {
+            // Dunkel darunter: Mitten im Film steht noch das letzte Bild.
+            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.8f)))
             Column(
                 Modifier.align(Alignment.Center).padding(28.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,

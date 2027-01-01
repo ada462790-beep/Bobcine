@@ -29,6 +29,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.hintText
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
@@ -103,6 +104,7 @@ class BobcineTvApplication : Application(), coil.ImageLoaderFactory {
 
     override fun onCreate() {
         super.onCreate()
+        org.bobcine.texte.Strenge.einschalten(this)
         // Zuerst die Sprache: alles danach, das Text braucht, soll ihn
         // schon in der richtigen bekommen.
         Sprachwahl.einrichten(this)
@@ -280,6 +282,13 @@ private object OhneFokusFlaeche : androidx.compose.foundation.IndicationNodeFact
     override fun equals(other: Any?): Boolean = other === this
     override fun hashCode(): Int = 0
 }
+
+/**
+ * Wie ein Eingabefeld für Bildschirmleser heisst — auch, wenn schon etwas
+ * drinsteht und der Platzhalter weg ist. Als Hinweis, nicht als
+ * Beschreibung: Die träte an die Stelle des Eingetippten.
+ */
+internal fun Modifier.feldName(name: String): Modifier = this.semantics { hintText = name }
 
 /**
  * Tastaturen für Eingabefelder. Geheimes als Passwortfeld, sonst merkt sich
@@ -605,7 +614,7 @@ private fun TvServerScreen(message: String?, onZurueck: (() -> Unit)?,
                 singleLine = true,
                 keyboardOptions = TvTastatur.ADRESSE,
                 placeholder = { Text("192.168.1.20:8097") },
-                modifier = Modifier.width(560.dp))
+                modifier = Modifier.width(560.dp).feldName(tx(R.string.gib_die_adresse_deines_servers)))
             // http nach draussen: nur ein Hinweis, verbinden geht trotzdem.
             if (Adresswarnung.unverschluesseltAusserhalb(adresse)) {
                 Spacer(Modifier.height(10.dp))
@@ -623,7 +632,7 @@ private fun TvServerScreen(message: String?, onZurueck: (() -> Unit)?,
                     singleLine = true,
                     keyboardOptions = TvTastatur.ADRESSE,
                     placeholder = { Text(tx(R.string.fingerabdruck_64_zeichen_aus_09)) },
-                    modifier = Modifier.width(560.dp))
+                    modifier = Modifier.width(560.dp).feldName(tx(R.string.fingerabdruck_64_zeichen_aus_09)))
                 if (fingerabdruck.isNotBlank() && Pinnen.saubern(fingerabdruck) == null) {
                     Spacer(Modifier.height(8.dp))
                     Text(tx(R.string.das_sind_nicht_64_zeichen), color = Tv.bad, fontSize = 16.sp)
@@ -748,7 +757,7 @@ private fun TvUnlock(client: ApiClient, profile: ProfileCard, fehlerVorher: Stri
                     androidx.compose.ui.text.input.PasswordVisualTransformation(),
                 keyboardOptions = if (art == "pin") TvTastatur.PIN else TvTastatur.GEHEIM,
                 placeholder = { Text(if (art == "pin") tx(R.string.pin) else tx(R.string.passwort)) },
-                modifier = Modifier.width(420.dp))
+                modifier = Modifier.width(420.dp).feldName(if (art == "pin") tx(R.string.pin) else tx(R.string.passwort)))
             fehler?.let { f ->
                 Spacer(Modifier.height(12.dp))
                 Text(f, color = Tv.bad, fontSize = 16.sp, textAlign = TextAlign.Center,
@@ -801,7 +810,7 @@ private fun TvUnterwegs(onMitCode: () -> Unit, onServerWechseln: () -> Unit,
                 onValueChange = { name = it },
                 singleLine = true,
                 placeholder = { Text(tx(R.string.profilname)) },
-                modifier = Modifier.width(420.dp))
+                modifier = Modifier.width(420.dp).feldName(tx(R.string.profilname)))
             Spacer(Modifier.height(14.dp))
             schutz?.let {
                 Text(it.titel, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
@@ -819,7 +828,7 @@ private fun TvUnterwegs(onMitCode: () -> Unit, onServerWechseln: () -> Unit,
                     "password" -> tx(R.string.passwort)
                     else -> tx(R.string.pin)
                 }) },
-                modifier = Modifier.width(420.dp))
+                modifier = Modifier.width(420.dp).feldName(tx(R.string.pin_oder_passwort)))
             fehler?.let { f ->
                 Spacer(Modifier.height(12.dp))
                 Text(f, color = Tv.bad, fontSize = 16.sp, textAlign = TextAlign.Center,

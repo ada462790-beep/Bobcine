@@ -274,6 +274,26 @@ class SessionController(
         // Das neue Token stammt von dem, der hier eben geantwortet hat.
         if (!ueberAussen) client.zurueckhaltenFuer = null
         serverliste?.aussenVomServer(id, client.adresseAussenGemeldet)
+        heimBeweisLernen()
+    }
+
+    /**
+     * Gleich nach dem Anmelden zu Hause: Erbringt der Server den Beweis
+     * ([Aussenweg.heimPruefbar]), ist er ab jetzt dort Pflicht. Ohne das
+     * lernte die App es erst beim nächsten Start zu Hause — wer sich
+     * anmeldete und dann in ein fremdes WLAN mit derselben Adresse kam,
+     * schickte das Token dem, der dort antwortete.
+     */
+    private fun heimBeweisLernen() {
+        val s = aktiverServer ?: return
+        val t = client.token
+        if (ueberAussen || t.isNullOrEmpty() || s.heimBeweis || !Aussenweg.heimPruefbar(s)) return
+        try {
+            Aussenweg.beweisen(client, s.adresse, t, s.kennung ?: return)
+            serverliste?.heimBewiesen(s.id)
+        } catch (e: BobcineException) {
+            // Kann der Server nicht (Docker-Bridge, älter): bleibt wie bisher.
+        }
     }
 
     /**
@@ -414,9 +434,7 @@ class SessionController(
             abmeldenBeimServer(dort)
         }
         liste.entfernen(id)
-        if (warAktiv) {
-            client.signOut()
-            }
+        if (warAktiv) client.signOut()
         val s = stage
         if (warAktiv || s is Stage.ChoosingServer) serverWahl()
     }
@@ -553,8 +571,40 @@ class SessionController(
      */
     private fun angemeldet(me: Me) {
         client.medienSchluesselSichern()
-        aktiverServer?.let { serverliste?.offlineKontoMerken(it.id, me.account.id) }
+        aktiverServer?.let { s ->
+            val anderes = serverliste?.offlineKonto(s.id) != me.account.id
+            serverliste?.offlineKontoMerken(s.id, me.account.id)
+            if (!me.account.isKid) serverliste?.bildschirmzeitMerken(s.id, false)
+            else try {
+                serverliste?.bildschirmzeitMerken(s.id, client.bildschirmzeit()?.aktiv == true)
+            } catch (e: BobcineException) {
+                // Keine Auskunft: Bei einem anderen Kind gilt nicht, was
+                // für das vorige galt — dann lieber gesperrt.
+                if (anderes) serverliste?.bildschirmzeitMerken(s.id, true)
+            }
+        }
         stage = Stage.SignedIn(me)
+    }
+
+    /**
+     * Darf dieses Profil ([konto]) jetzt einen Download schauen? Nur bei
+     * Kinderprofilen fragt das den Server — was vom Gerät läuft, sieht er
+     * sonst nicht. Blockiert.
+     */
+    fun schauzeit(konto: String): Schauzeit {
+        val s = aktiverServer ?: return Schauzeit.Frei()
+        val ich = me?.account?.takeIf { it.id == konto }
+        if (ich != null && !ich.isKid) return Schauzeit.Frei()
+        if (ich != null) try {
+            val bz = client.bildschirmzeit()
+            serverliste?.bildschirmzeitMerken(s.id, bz?.aktiv == true)
+            return if (bz != null && bz.aktiv && !bz.erlaubt) Schauzeit.Schluss(bz.hauptzeile)
+                   else Schauzeit.Frei(bz?.restMinuten, bz?.aktiv == true)
+        } catch (e: BobcineException) {
+            // Unten: ohne Server.
+        }
+        return if (serverliste?.bildschirmzeitGilt(s.id) == true) Schauzeit.OhneServer(Texte.t(Tx.BZ_OHNE_SERVER))
+               else Schauzeit.Frei()
     }
 
     /**
@@ -670,6 +720,7 @@ class SessionController(
             client.setUpOwner(name, password, deviceName)
             store.token = client.token
             if (!ueberAussen) client.zurueckhaltenFuer = null
+            heimBeweisLernen()
             angemeldet(client.me())
         } catch (e: BobcineException) {
             lastError = e.message

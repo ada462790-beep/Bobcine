@@ -60,6 +60,7 @@ import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingWorkPolicy
 import androidx.work.ForegroundInfo
+import androidx.work.WorkInfo
 import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
@@ -95,8 +96,16 @@ data class DownloadKonto(val konto: String, val server: String)
  * sah dann gar keinen Knopf. Solche Einträge gelten weiter ([stamm]).
  */
 internal class DownloadAblage(private val context: Context) {
+    // Bis Android 10 liest im äusseren Ordner jede App mit, die den Speicher
+    // lesen darf. Dort liegt Neues darum im inneren; wer aussen schon
+    // Downloads hat, behält sie da, bis der letzte gelöscht ist.
     private val ordner: File
-        get() = File(context.getExternalFilesDir(null) ?: context.filesDir, "downloads").also { it.mkdirs() }
+        get() {
+            val aussen = context.getExternalFilesDir(null)?.let { File(it, "downloads") }
+            val nimmAussen = aussen != null &&
+                (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R || !aussen.list().isNullOrEmpty())
+            return (if (nimmAussen) aussen!! else File(context.filesDir, "downloads")).also { it.mkdirs() }
+        }
 
     /** Der gemeinsame Anfang aller Dateien eines Downloads. */
     fun stamm(itemId: String, k: DownloadKonto): String {
@@ -136,7 +145,7 @@ internal class DownloadAblage(private val context: Context) {
     fun frei(): Long = ordner.usableSpace
 
     /** Schreiben — über eine Zwischendatei, damit nie eine halbe übrig bleibt. */
-    @Synchronized fun schreiben(d: Heruntergeladen) {
+    fun schreiben(d: Heruntergeladen): Unit = synchronized(sperre) {
         val ziel = metaDatei(stamm(d))
         val tmp = File(ordner, ziel.name + ".tmp")
         tmp.writeText(d.alsJson())
@@ -144,11 +153,16 @@ internal class DownloadAblage(private val context: Context) {
     }
 
     /** Nur, wenn es den Eintrag noch gibt — ein gelöschter Download kommt so nicht zurück. */
-    @Synchronized fun aktualisieren(d: Heruntergeladen) {
+    fun aktualisieren(d: Heruntergeladen): Unit = synchronized(sperre) {
         if (metaDatei(stamm(d)).exists()) schreiben(d)
     }
 
-    @Synchronized fun loeschen(d: Heruntergeladen) {
+    /** Den Eintrag, wie er jetzt gerade ist, ändern — falls es ihn noch gibt. */
+    fun aendern(d: Heruntergeladen, wie: (Heruntergeladen) -> Heruntergeladen): Unit = synchronized(sperre) {
+        lesenStamm(stamm(d))?.let { schreiben(wie(it)) }
+    }
+
+    fun loeschen(d: Heruntergeladen): Unit = synchronized(sperre) {
         // Den Stamm vorher: Ohne den Eintrag wäre es bei einem alten ein anderer.
         val stamm = stamm(d)
         datei(d).delete()
@@ -157,28 +171,52 @@ internal class DownloadAblage(private val context: Context) {
     }
 
     /**
-     * Den Stand vom Offline-Schauen zum Server bringen — sobald es wieder
-     * Netz gibt. Was nicht ankommt, bleibt markiert und versucht es beim
-     * nächsten Mal wieder. Blockiert.
+     * Mit dem Server abgleichen, sobald es wieder Netz gibt: Der Stand vom
+     * Offline-Schauen geht hin, ein weiterer von dort kommt her
+     * ([Herunterladen.abgleichen]). Was nicht ankommt, bleibt markiert und
+     * versucht es beim nächsten Mal wieder. [kind]: ein Kinderprofil. Blockiert.
      */
-    fun abgleichen(client: ApiClient, k: DownloadKonto) {
-        for (d in alle(k).filter { it.stelleOffen && it.dauer > 0 }) {
-            try {
-                client.saveProgress(d.itemId, d.stelle, d.dauer)
-                if (d.stelle / d.dauer >= SessionController.FINISHED_AT) client.markFinished(d.itemId)
-                aktualisieren(d.copy(stelleOffen = false))
+    fun abgleichen(client: ApiClient, k: DownloadKonto, kind: Boolean) {
+        for (d in alle(k).filter { it.fertig }) {
+            val neu = try {
+                Herunterladen.abgleichen(client, d, kind)
+            } catch (e: BobcineException.Server) {
+                continue
             } catch (e: BobcineException) {
                 return // kein Netz oder kein Server — später noch einmal
             }
+            // Wurde inzwischen weitergeschaut, zählt das Neuere.
+            if (neu != d) aendern(d) { if (it.stelle == d.stelle) neu else it.copy(gesperrt = neu.gesperrt) }
         }
     }
 
     companion object {
+        /** Eine für alle: Liste, Player und Arbeiter haben je ihre eigene Ablage auf denselben Dateien. */
+        private val sperre = Any()
+
         /** Einen Download anstossen — er läuft weiter, auch wenn die App zu ist. */
         fun starten(context: Context, d: Heruntergeladen) {
             val ablage = DownloadAblage(context)
             ablage.schreiben(d)
-            val stamm = ablage.stamm(d)
+            einreihen(context, ablage.stamm(d), ExistingWorkPolicy.KEEP)
+        }
+
+        /**
+         * Nach dem Anmelden: Was dieses Profil noch unterwegs hat, gleich
+         * weiterladen, statt die Wartezeit nach dem letzten Versuch
+         * abzusitzen — und auch, was gar niemand mehr lädt. Blockiert.
+         */
+        fun anstossen(context: Context, k: DownloadKonto) {
+            val ablage = DownloadAblage(context)
+            for (d in ablage.alle(k).filter { it.zustand in DownloadStatus.LAUFEND }) {
+                val stamm = ablage.stamm(d)
+                val laeuft = WorkManager.getInstance(context).getWorkInfosForUniqueWork(DownloadArbeiter.name(stamm)).get()
+                    .any { it.state == WorkInfo.State.RUNNING }
+                if (!laeuft) einreihen(context, stamm, ExistingWorkPolicy.REPLACE)
+            }
+        }
+
+        private fun einreihen(context: Context, stamm: String, wenn: ExistingWorkPolicy) {
             val auftrag = OneTimeWorkRequestBuilder<DownloadArbeiter>()
                 .setInputData(workDataOf(DownloadArbeiter.ITEM to stamm))
                 .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
@@ -188,7 +226,7 @@ internal class DownloadAblage(private val context: Context) {
                 .addTag(DownloadArbeiter.TAG)
                 .build()
             WorkManager.getInstance(context)
-                .enqueueUniqueWork(DownloadArbeiter.name(stamm), ExistingWorkPolicy.KEEP, auftrag)
+                .enqueueUniqueWork(DownloadArbeiter.name(stamm), wenn, auftrag)
         }
 
         /** Wie [entfernen], und den Auftrag beim Server abbrechen (best effort). Blockiert. */
@@ -255,6 +293,14 @@ class DownloadArbeiter(context: Context, params: WorkerParameters) : CoroutineWo
     }
 
     private suspend fun laden(ablage: DownloadAblage, d: Heruntergeladen): Result {
+        // Geladen wird mit dem Token, das gerade gilt. Ist ein anderes Profil
+        // angemeldet (oder keines), wartet der Download: Er liefe sonst mit
+        // dessen Rechten, und der Titel stünde in dessen Mitteilungen.
+        val store = (applicationContext as BobcineApplication).store
+        if (store.aktiv?.id == d.serverId && store.offlineKonto(d.serverId) != d.kontoId) {
+            ablage.aktualisieren(d.copy(zustand = Heruntergeladen.WARTET, fehler = null))
+            return Result.retry()
+        }
         val client = try {
             clientFuer(d.serverId)
         } catch (e: BobcineException) {
@@ -312,6 +358,7 @@ class DownloadArbeiter(context: Context, params: WorkerParameters) : CoroutineWo
         return try {
             withContext(Dispatchers.IO) {
                 client.herunterladen(d.fileId, ziel, pfad = pfad ?: "/stream/${d.fileId}/download",
+                    erwartet = d.groesse,
                     fortschritt = { geladen, gesamt ->
                         val jetzt = System.currentTimeMillis()
                         if (zuletzt == 0L || jetzt - zuletzt > 1000) {
@@ -343,9 +390,10 @@ class DownloadArbeiter(context: Context, params: WorkerParameters) : CoroutineWo
                                         fehler = tx(R.string.wartet_auf_den_server)))
             Result.retry()
         } catch (e: BobcineException) {
-            // Zu viele auf einmal (auch von anderen Geräten): einreihen statt aufgeben.
+            // Die Zahl der Dateien pro Tag ist erreicht: warten statt aufgeben —
+            // mit dem Satz des Servers, sonst wüsste niemand, worauf.
             if ((e as? BobcineException.Server)?.code == "zu_viele_downloads") {
-                ablage.aktualisieren(d.copy(zustand = Heruntergeladen.WARTET, geladen = ziel.length(), fehler = null))
+                ablage.aktualisieren(d.copy(zustand = Heruntergeladen.WARTET, geladen = ziel.length(), fehler = e.message))
                 return Result.retry()
             }
             ablage.aktualisieren(d.copy(zustand = Heruntergeladen.FEHLER, geladen = ziel.length(),
@@ -527,7 +575,8 @@ internal class DownloadSteuerung(private val model: BobcineViewModel, private va
             val braucht = titel.sumOf { it.second.groesse }
             val frei = withContext(Dispatchers.IO) { ablage.frei() }
             if (braucht + PLATZ_RESERVE > frei) {
-                meldung = tx(R.string.dl_kein_platz, Herunterladen.groesse(braucht), Herunterladen.groesse(frei))
+                meldung = tx(R.string.dl_kein_platz, Herunterladen.groesse(braucht), Herunterladen.groesse(frei),
+                             Herunterladen.groesse(PLATZ_RESERVE))
                 return
             }
         }
@@ -602,7 +651,8 @@ internal class DownloadSteuerung(private val model: BobcineViewModel, private va
             )
             return
         }
-        QualitaetDialog(w.titel.map { it.second }, w.vorbereiten, remember(w) { ablage.frei() }, onAbbrechen = { wahl = null }) { stufe, dringend ->
+        val frei by produceState(0L, w) { value = withContext(Dispatchers.IO) { ablage.frei() } }
+        QualitaetDialog(w.titel.map { it.second }, w.vorbereiten, frei, onAbbrechen = { wahl = null }) { stufe, dringend ->
             wahl = null
             model.nebenbei { laden(w.titel, stufe, dringend) }
         }
@@ -844,7 +894,7 @@ fun DownloadsScreen(model: BobcineViewModel, onBack: () -> Unit, onPlay: (Herunt
         if (konto == null) { liste = emptyList(); return@LaunchedEffect }
         liste = withContext(Dispatchers.IO) { ablage.alle(konto) }
         frei = withContext(Dispatchers.IO) { ablage.frei() }
-        if (model.me != null) withContext(Dispatchers.IO) { ablage.abgleichen(model.client, konto) }
+        if (model.me != null) withContext(Dispatchers.IO) { ablage.abgleichen(model.client, konto, model.me?.account?.isKid == true) }
         // Laufende Downloads: alle zwei Sekunden auffrischen.
         while (true) {
             liste = withContext(Dispatchers.IO) { ablage.alle(konto) }
@@ -945,7 +995,7 @@ private fun DownloadBild(bild: File) {
 @Composable
 private fun DownloadZeile(d: Heruntergeladen, bild: File?, onPlay: () -> Unit, onLoeschen: () -> Unit, onErneut: (() -> Unit)?) {
     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
-            .then(if (d.fertig) Modifier.clickableRow(onPlay) else Modifier).padding(vertical = 8.dp),
+            .then(if (d.fertig && !d.gesperrt) Modifier.clickableRow(onPlay) else Modifier).padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically) {
         if (bild != null) DownloadBild(bild) else Spacer(Modifier.width(56.dp))
         Spacer(Modifier.width(14.dp))
@@ -960,7 +1010,7 @@ private fun DownloadZeile(d: Heruntergeladen, bild: File?, onPlay: () -> Unit, o
                 }
             }
             val stufe = d.qualitaet
-            Text(when (d.zustand) {
+            Text(if (d.gesperrt) tx(R.string.dl_nicht_mehr_freigegeben) else when (d.zustand) {
                 Heruntergeladen.FERTIG -> listOfNotNull(stufe, Herunterladen.groesse(d.groesse)).joinToString(" · ")
                 in DownloadStatus.LAUFEND -> d.fehler ?: listOfNotNull(stufe, DownloadStatus.text(d)).joinToString(" · ")
                 else -> d.fehler ?: tx(R.string.der_download_hat_nicht_geklappt)
@@ -976,7 +1026,7 @@ private fun DownloadZeile(d: Heruntergeladen, bild: File?, onPlay: () -> Unit, o
                 TextButton(onClick = it, contentPadding = PaddingValues(0.dp)) { Text(tx(R.string.erneut_herunterladen), color = Bobcine.accent) }
             }
         }
-        if (d.fertig) {
+        if (d.fertig && !d.gesperrt) {
             IconButton(onClick = onPlay) {
                 Icon(Icons.Filled.PlayArrow, tx(R.string.abspielen), tint = Color.White, modifier = Modifier.size(28.dp))
             }
@@ -1006,22 +1056,67 @@ private fun folgenName(f: Heruntergeladen.Folge): String {
 fun OfflineSpieler(model: BobcineViewModel, start: Heruntergeladen, onClose: () -> Unit) {
     val context = LocalContext.current
     val ablage = remember { DownloadAblage(context) }
-    val datei = remember { ablage.datei(start) }
     val player = remember {
-        ExoPlayer.Builder(context).setSeekBackIncrementMs(SPRUNG_MS).setSeekForwardIncrementMs(SPRUNG_MS).build().apply {
-            setMediaItem(MediaItem.fromUri(Uri.fromFile(datei)), (start.stelle * 1000).toLong())
-            prepare()
-            playWhenReady = true
-        }
+        ExoPlayer.Builder(context).setSeekBackIncrementMs(SPRUNG_MS).setSeekForwardIncrementMs(SPRUNG_MS)
+            // Wie im Player mit Netz: Ein Anruf hält den Film an, und ohne
+            // Kopfhörer geht es nicht laut weiter.
+            .setAudioAttributes(androidx.media3.common.AudioAttributes.Builder()
+                .setUsage(androidx.media3.common.C.USAGE_MEDIA)
+                .setContentType(androidx.media3.common.C.AUDIO_CONTENT_TYPE_MOVIE).build(), true)
+            .setHandleAudioBecomingNoisy(true).build()
     }
     val konto = DownloadKonto(start.kontoId, start.serverId)
+    // Warum nichts läuft: die Datei fehlt oder ist kaputt, oder für heute ist Schluss.
+    var halt by remember { mutableStateOf<String?>(null) }
 
-    fun merken() {
+    /** Den Stand festhalten — geschrieben im Hintergrund, auch wenn die Seite schon zu ist. */
+    fun merken(danach: suspend () -> Unit = {}) {
         val dauer = (player.duration.takeIf { it > 0 } ?: 0L) / 1000.0
         val stelle = player.currentPosition / 1000.0
-        if (stelle <= 0) return
-        val alt = ablage.lesen(start.itemId, konto) ?: return
-        ablage.aktualisieren(alt.copy(stelle = stelle, dauer = if (dauer > 0) dauer else alt.dauer, stelleOffen = true))
+        // Vor dem ersten Bild steht der Player noch auf 0: Das ist kein Stand.
+        val gilt = stelle > 0 && dauer > 0
+        model.nebenbei {
+            if (gilt) withContext(Dispatchers.IO + kotlinx.coroutines.NonCancellable) {
+                ablage.aendern(start) { it.copy(stelle = stelle, dauer = dauer, stelleOffen = true) }
+            }
+            danach()
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        val datei = withContext(Dispatchers.IO) { ablage.datei(start).takeIf { it.exists() } }
+        if (datei == null) { halt = tx(R.string.die_datei_ist_nicht_mehr); return@LaunchedEffect }
+        // Für ein Kinderprofil mit Bildschirmzeit fragt die App den Server
+        // vor dem Start und dann laufend: Was vom Gerät läuft, sieht er nicht.
+        var stumm = 0
+        while (true) {
+            val zeit = withContext(Dispatchers.IO) { model.schauzeit(konto.konto) }
+            when (zeit) {
+                is Schauzeit.Frei -> {
+                    stumm = 0
+                    if (player.mediaItemCount == 0) {
+                        player.setMediaItem(MediaItem.fromUri(Uri.fromFile(datei)), (start.startStelle * 1000).toLong())
+                        player.prepare()
+                        player.playWhenReady = true
+                    }
+                    if (!zeit.gilt) return@LaunchedEffect
+                }
+                is Schauzeit.Schluss -> halt = zeit.text
+                // Mitten im Film einmal überhören: Das WLAN hustet auch mal.
+                is Schauzeit.OhneServer -> if (player.mediaItemCount == 0 || ++stumm >= 2) halt = zeit.text
+            }
+            if (halt != null) { merken(); player.stop(); return@LaunchedEffect }
+            delay(if (stumm > 0) 15_000 else 30_000)
+        }
+    }
+    DisposableEffect(player) {
+        val hoerer = object : androidx.media3.common.Player.Listener {
+            override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
+                halt = tx(R.string.das_laesst_sich_nicht_abspielen)
+            }
+        }
+        player.addListener(hoerer)
+        onDispose { player.removeListener(hoerer) }
     }
 
     Vollbild()
@@ -1029,24 +1124,32 @@ fun OfflineSpieler(model: BobcineViewModel, start: Heruntergeladen, onClose: () 
     val imFenster = imBildImBild(aktiv = true)
     var steuerung by remember { mutableStateOf(false) }
     var spult by remember { mutableStateOf<Long?>(null) }
-    Tasten(player)
+    Tasten(player.takeIf { halt == null })
     LaunchedEffect(Unit) {
-        while (true) { delay(5000); merken() }
+        while (true) { delay(5000); if (player.isPlaying) merken() }
     }
     DisposableEffect(Unit) {
         onDispose {
-            merken()
-            player.release()
-            // Gibt es Netz, gleich zum Server damit; sonst später.
-            if (model.me?.account?.id == konto.konto) model.nebenbei {
-                withContext(Dispatchers.IO) { ablage.abgleichen(model.client, konto) }
+            merken {
+                // Gibt es Netz, gleich zum Server damit; sonst später.
+                val ich = model.me?.account
+                if (ich?.id == konto.konto) withContext(Dispatchers.IO) { ablage.abgleichen(model.client, konto, ich.isKid) }
             }
+            player.release()
         }
     }
     BackHandler { onClose() }
 
     // Wie im Player: die Steuerung bleibt aus der Kamera-Aussparung heraus.
     Box(Modifier.fillMaxSize().background(Color.Black).windowInsetsPadding(WindowInsets.displayCutout)) {
+        halt?.let {
+            Column(Modifier.align(Alignment.Center).padding(28.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(it, color = Bobcine.label2, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                Spacer(Modifier.height(18.dp))
+                QuietButton(tx(R.string.zurueck)) { onClose() }
+            }
+            return@Box
+        }
         AndroidView(
             factory = { ctx ->
                 PlayerView(ctx).apply {
@@ -1068,9 +1171,6 @@ fun OfflineSpieler(model: BobcineViewModel, start: Heruntergeladen, onClose: () 
             modifier = Modifier.fillMaxSize())
         // Rechts unten stehen hier Untertitel und Zahnrad von Media3, je 48 dp.
         if (steuerung && !imFenster) SpielzeitZeile(player, spult, Modifier.align(Alignment.BottomCenter), rechts = 96.dp)
-        if (!datei.exists()) {
-            Text(tx(R.string.die_datei_ist_nicht_mehr), modifier = Modifier.align(Alignment.Center))
-        }
     }
 }
 

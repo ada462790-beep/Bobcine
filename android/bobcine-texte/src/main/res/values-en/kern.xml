@@ -46,6 +46,7 @@
     <string name="kern_download_nicht_freigegeben">Downloads aren’t enabled for this profile.</string>
     <string name="kern_download_zu_viele">Too many downloads are running right now. Try again later.</string>
     <string name="kern_download_fehler">The download didn’t work.</string>
+    <string name="kern_download_kein_platz">There’s no space left on this device.</string>
     <string name="kern_plus_noetig">This feature is part of Bobcine Plus – the owner can unlock it.</string>
     <string name="kern_pro_noetig">This feature is part of Bobcine Pro – the owner can unlock it.</string>
     <string name="kern_seit_jahr">since %1$s</string>
@@ -130,6 +131,7 @@
     <string name="kern_bz_ohne_grenze">No limit today</string>
     <string name="kern_bz_gebraucht">%1$d of %2$d min used</string>
     <string name="kern_bz_fenster">today %1$s to %2$s</string>
+    <string name="kern_bz_ohne_server">This profile has a screen time limit, so nothing can be played without a connection to the server.</string>
     <plurals name="kern_neue_folgen">
         <item quantity="one">New Episode</item>
         <item quantity="other">%1$d New Episodes</item>

@@ -107,6 +107,7 @@ class Serverliste(
         private const val TOKEN = "serverliste.token."
         private const val SUCHE = "suchverlauf."
         private const val KONTO = "serverliste.konto."
+        private const val SCHAUZEIT = "bildschirmzeit."
 
         // Die Schlüssel aus der Zeit, als es nur einen Server gab.
         const val ALT_SERVER = "server"
@@ -269,6 +270,7 @@ class Serverliste(
         ablage.schreiben(tokenSchluessel(id), null)
         ablage.schreiben(SUCHE + id, null)
         ablage.schreiben(KONTO + id, null)
+        ablage.schreiben(SCHAUZEIT + id, null)
         if (ablage.lesen(AKTIV) == id) ablage.schreiben(AKTIV, null)
     }
 
@@ -308,6 +310,17 @@ class Serverliste(
 
     fun offlineKontoMerken(id: String, konto: String?) {
         if (ablage.lesen(KONTO + id) != konto) ablage.schreiben(KONTO + id, konto)
+    }
+
+    /**
+     * Ob für das zuletzt angemeldete Profil eine Bildschirmzeit gilt. Die
+     * Grenze zieht der Server; ohne ihn weiss die App nur noch das — und
+     * spielt dann auch Heruntergeladenes nicht ab ([SessionController.schauzeit]).
+     */
+    fun bildschirmzeitGilt(id: String): Boolean = ablage.lesen(SCHAUZEIT + id) != null
+
+    fun bildschirmzeitMerken(id: String, gilt: Boolean) {
+        if (bildschirmzeitGilt(id) != gilt) ablage.schreiben(SCHAUZEIT + id, if (gilt) "1" else null)
     }
 
     // ---------------------------------------------------------- TokenStore

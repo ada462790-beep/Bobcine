@@ -7,7 +7,6 @@
 package org.bobcine.app
 
 import android.content.Context
-import android.net.Uri
 import android.view.ContextThemeWrapper
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -44,7 +43,6 @@ import com.google.android.gms.cast.framework.OptionsProvider
 import com.google.android.gms.cast.framework.SessionManagerListener
 import com.google.android.gms.cast.framework.SessionProvider
 import com.google.android.gms.cast.framework.media.RemoteMediaClient
-import com.google.android.gms.common.images.WebImage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -143,8 +141,11 @@ internal object CastHilfe {
         val titel = v.detail.item
         val meta = MediaMetadata(if (titel.kind == "episode") MediaMetadata.MEDIA_TYPE_TV_SHOW
                                  else MediaMetadata.MEDIA_TYPE_MOVIE).apply {
+            // Nur der Titel, kein Bild: Dessen Adresse trägt den
+            // Medienschlüssel, und der öffnet die ganze Mediathek des Profils.
+            // Was hier steht, liest jede App im Netz, die sich mit dem
+            // Chromecast verbindet.
             putString(MediaMetadata.KEY_TITLE, titel.title)
-            client.wideUrl(titel)?.let { addImage(WebImage(Uri.parse(CastAdresse.umschreiben(it, client.baseUrl, ziel)))) }
         }
         // Untertitel als WebVTT — der Chromecast lädt sie selbst.
         val texte = Spuren.text(v.datei.tracks)

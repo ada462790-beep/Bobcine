@@ -47,6 +47,7 @@
     <string name="kern_download_nicht_freigegeben">Für dieses Profil sind Downloads nicht freigegeben.</string>
     <string name="kern_download_zu_viele">Es laufen gerade zu viele Downloads. Versuch es später noch einmal.</string>
     <string name="kern_download_fehler">Der Download hat nicht geklappt.</string>
+    <string name="kern_download_kein_platz">Auf diesem Gerät ist kein Platz mehr frei.</string>
     <string name="kern_plus_noetig">Diese Funktion gehört zu Bobcine Plus – der Besitzer kann sie freischalten.</string>
     <string name="kern_pro_noetig">Diese Funktion gehört zu Bobcine Pro – der Besitzer kann sie freischalten.</string>
     <string name="kern_seit_jahr">seit %1$s</string>
@@ -131,6 +132,7 @@
     <string name="kern_bz_ohne_grenze">Heute ohne Grenze</string>
     <string name="kern_bz_gebraucht">%1$d von %2$d Min. gebraucht</string>
     <string name="kern_bz_fenster">heute %1$s bis %2$s</string>
+    <string name="kern_bz_ohne_server">Für dieses Profil gilt eine Bildschirmzeit. Ohne Verbindung zum Server lässt sich darum nichts abspielen.</string>
     <plurals name="kern_neue_folgen">
         <item quantity="one">Neue Folge</item>
         <item quantity="other">%1$d neue Folgen</item>

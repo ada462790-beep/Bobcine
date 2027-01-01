@@ -115,7 +115,7 @@ internal fun TvSuche(
                     singleLine = true,
                     placeholder = { Text(tx(R.string.titel_schauspieler_genre_jahr)) },
                     textStyle = TextStyle(fontSize = 22.sp),
-                    modifier = Modifier.width(720.dp).focusRequester(feld))
+                    modifier = Modifier.width(720.dp).focusRequester(feld).feldName(tx(R.string.titel_schauspieler_genre_jahr)))
                 Spacer(Modifier.height(10.dp))
                 when {
                     q.isEmpty() -> Column {
@@ -375,7 +375,7 @@ internal fun TvWuensche(client: ApiClient, verwalter: Boolean, onOpen: (Item) ->
                         singleLine = true,
                         placeholder = { Text(tx(R.string.titel_wuenschen)) },
                         textStyle = TextStyle(fontSize = 20.sp),
-                        modifier = Modifier.width(560.dp).focusRequester(feldFokus))
+                        modifier = Modifier.width(560.dp).focusRequester(feldFokus).feldName(tx(R.string.titel_wuenschen)))
                     Spacer(Modifier.width(18.dp))
                     TvButton(tx(R.string.wuenschen), modifier = Modifier.focusRequester(knopfFokus)) { wuenschen() }
                 }

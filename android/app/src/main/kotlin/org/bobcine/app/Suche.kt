@@ -164,7 +164,8 @@ fun SuchScreen(
                 focusedBorderColor = Bobcine.accent,
                 unfocusedBorderColor = Color.Transparent,
             ),
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).focusRequester(feld),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).focusRequester(feld)
+                .feldName(SUCH_PLATZHALTER),
         )
 
         val q = eingabe.trim()

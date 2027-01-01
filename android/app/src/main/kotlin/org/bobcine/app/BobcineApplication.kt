@@ -7,6 +7,7 @@
 package org.bobcine.app
 
 import org.bobcine.texte.Sprachwahl
+import org.bobcine.texte.Strenge
 import android.app.Application
 import android.content.Context
 import android.content.SharedPreferences
@@ -53,6 +54,7 @@ class BobcineApplication : Application(), ImageLoaderFactory {
 
     override fun onCreate() {
         super.onCreate()
+        Strenge.einschalten(this)
         // Zuerst die Sprache: alles danach, das Text braucht, soll ihn
         // schon in der richtigen bekommen.
         Sprachwahl.einrichten(this)

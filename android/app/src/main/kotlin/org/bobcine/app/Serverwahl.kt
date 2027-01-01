@@ -39,8 +39,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.bobcine.core.*
 
 // ---------------------------------------------------------------- Server
@@ -60,9 +62,10 @@ fun ServerListeScreen(model: BobcineViewModel, stand: Stage.ChoosingServer, onDo
     val context = androidx.compose.ui.platform.LocalContext.current
     var entfernen by remember { mutableStateOf<GespeicherterServer?>(null) }
     // Kein Server antwortet: Was heruntergeladen ist, läuft trotzdem.
-    val downloads = remember(stand) {
-        if (stand.message == null) 0
-        else model.offlineKonto?.let { k -> DownloadAblage(context).alle(k).count { it.fertig } } ?: 0
+    val downloads by produceState(0, stand) {
+        value = if (stand.message == null) 0 else withContext(Dispatchers.IO) {
+            model.offlineKonto?.let { k -> DownloadAblage(context).alle(k).count { it.fertig } } ?: 0
+        }
     }
 
     // Zurück: zum Server, von dem man kam — solange er antwortet.
@@ -156,8 +159,7 @@ fun ServerListeScreen(model: BobcineViewModel, stand: Stage.ChoosingServer, onDo
                 TextButton(onClick = {
                     entfernen = null
                     // Seine Downloads zeigt danach keine Liste mehr — mit weg.
-                    DownloadAblage.alleEntfernen(context, s.id)
-                    model.serverEntfernen(s.id)
+                    model.serverEntfernen(s.id) { DownloadAblage.alleEntfernen(context, s.id) }
                 }) {
                     Text(tx(R.string.entfernen), color = Bobcine.bad)
                 }
@@ -438,7 +440,8 @@ private fun FernseherCodeEingabe(
                 focusedBorderColor = Bobcine.accent,
                 unfocusedBorderColor = Color.Transparent,
             ),
-            modifier = Modifier.widthIn(max = 300.dp).fillMaxWidth().focusRequester(feld),
+            modifier = Modifier.widthIn(max = 300.dp).fillMaxWidth().focusRequester(feld)
+                .feldName(tx(org.bobcine.texte.R.string.zusammen_code)),
         )
         fehler?.let {
             Spacer(Modifier.height(12.dp))

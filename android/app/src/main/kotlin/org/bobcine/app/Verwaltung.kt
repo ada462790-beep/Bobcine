@@ -61,6 +61,7 @@ internal fun VerwaltungScreen(model: BobcineViewModel, onBack: () -> Unit, onSpe
     val scope = rememberCoroutineScope()
     val v = remember { VerwaltungsZentrale(model) }
     var seite by rememberSaveable { mutableStateOf(Seite.HAUPT) }
+    OhneVorschaubild()
     LaunchedEffect(Unit) { v.nachsehen() }
     // Hier geladen, nicht im Formular: Das verschwindet mit dem Aufschliessen,
     // und mit ihm bräche alles ab, was es angestossen hat.
@@ -182,7 +183,16 @@ private class VerwaltungsZentrale(private val model: BobcineViewModel) {
     suspend fun nachsehen() {
         zugang = Zugang.Laedt
         fehler = null
-        val s = frage { it.verwaltungsSperre() }
+        var s = frage { it.verwaltungsSperre() }
+        // Eben aus dem Hintergrund zurück: Das Netz trägt erst nach einem
+        // Moment wieder, und nach einem Netzwechsel steht der Beweis des
+        // Servers noch aus (ApiClient.zurueckhaltenFuer).
+        for (i in 1..3) {
+            if (s != null || zugang != Zugang.Laedt) break
+            delay(1500)
+            fehler = null
+            s = frage { it.verwaltungsSperre() }
+        }
         if (s == null) {
             if (zugang == Zugang.Laedt) zugang = Zugang.Zu(fehler ?: tx(R.string.das_hat_nicht_geklappt))
             return

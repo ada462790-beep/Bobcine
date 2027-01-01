@@ -62,7 +62,7 @@ object Bildgroesse {
         val q = pfad?.substringAfter('?', "") ?: return null
         if (q.isEmpty()) return null
         return q.split('&').firstOrNull { it.startsWith("v=") }?.removePrefix("v=")?.takeIf { it.isNotBlank() }
-            ?.let { java.net.URLDecoder.decode(it, Charsets.UTF_8) }
+            ?.let { java.net.URLDecoder.decode(it, "UTF-8") }
     }
 }
 

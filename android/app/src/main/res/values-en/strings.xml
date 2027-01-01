@@ -382,7 +382,7 @@
     <string name="verwaltung_zeile">Status, update, log</string>
     <string name="dl_server_kennt_es_nicht">This server doesn’t offer downloads.</string>
     <string name="dl_keine_datei">There’s no file for this title on the server right now.</string>
-    <string name="dl_kein_platz">This needs %1$s, but only %2$s is free on this device.</string>
+    <string name="dl_kein_platz">This needs %1$s, but only %2$s is free on this device. Bobcine always leaves %3$s free.</string>
     <string name="staffel_herunterladen">Download Season</string>
     <string name="x_frei">%1$s free</string>
     <string name="meine_wuensche">My Requests</string>
@@ -453,6 +453,7 @@
     <string name="staffel_geladen">Season Downloaded</string>
     <string name="dl_frei_auf_dem_geraet">Free on this device: %1$s</string>
     <string name="dl_noch_nichts_geladen">No Downloads Yet</string>
+    <string name="dl_nicht_mehr_freigegeben">This title is no longer available for your profile.</string>
     <string name="dl_wo_steht_download">Look for “Download” on the page of a movie or an episode.</string>
     <string name="ganzer_titel">Whole title</string>
     <string name="entsperren">Unlock</string>

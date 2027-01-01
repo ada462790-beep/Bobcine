@@ -135,11 +135,12 @@ class MainActivity : ComponentActivity() {
     // Wechsel ist es erst, wenn es ein anderes ist als zuletzt (auch eines,
     // das kam, während die App im Hintergrund war).
     override fun onStart() {
-        super.onStart()
-        // Lange weg gewesen: Die Verwaltung ist wieder zu.
+        // Lange weg gewesen: Die Verwaltung ist wieder zu. Vor super: Bis
+        // Android 9 erfährt die Seite schon darin, dass sie wieder vorn ist.
         if (weggelegt > 0 && android.os.SystemClock.elapsedRealtime() - weggelegt > VERWALTUNG_WEG_MS)
             model.client.verwaltungVergessen()
         weggelegt = 0
+        super.onStart()
         val cm = getSystemService(android.net.ConnectivityManager::class.java) ?: return
         val r = object : android.net.ConnectivityManager.NetworkCallback() {
             override fun onAvailable(network: android.net.Network) {
@@ -316,7 +317,9 @@ private fun Root(model: BobcineViewModel) {
             ProfilesScreen(model, s.profiles, onMitCode = { mitCode = true }) { einladung = "" }
         }
         is Stage.Unlocking -> UnlockScreen(model, s.profile)
-        is Stage.SignedIn -> LibraryScaffold(model)
+        // Je Profil für sich: Was nach dem Beenden im Hintergrund wiederkommt
+        // (offene Seite, Suche), gehört dem Profil, das es offen hatte.
+        is Stage.SignedIn -> key(s.me.account.id) { LibraryScaffold(model) }
     }
     }
 }
@@ -817,6 +820,12 @@ private fun LibraryScaffold(model: BobcineViewModel) {
     // damit der Punkt verschwindet, sobald die Liste offen war.
     val stage by model.stage.collectAsStateWithLifecycle()
     val ungelesen = (stage as? Stage.SignedIn)?.me?.neuigkeiten ?: 0
+
+    // Was dieses Profil noch am Herunterladen hat, geht jetzt weiter.
+    val anwendung = androidx.compose.ui.platform.LocalContext.current.applicationContext
+    LaunchedEffect(model.downloadKonto) {
+        model.downloadKonto?.let { k -> withContext(Dispatchers.IO) { DownloadAblage.anstossen(anwendung, k) } }
+    }
 
     val scope = rememberCoroutineScope()
     fun oeffnen(ziel: Ziel) { stapel = stapel + ziel }

@@ -48,8 +48,19 @@ object ZusammenHier {
     /** Zählt bei jeder Nachricht hoch, damit Compose neu zeichnet. */
     var stand by mutableStateOf(0)
         private set
-    /** Ob der Server die Funktion anbietet; null: noch nicht gefragt. */
+    /** Ob der Server die Funktion anbietet; null: noch keine Antwort. */
     var an: Boolean? by mutableStateOf(null)
+        private set
+    /** Für welche Anmeldung [an] gilt — ein anderer Server kann es anders halten. */
+    private var gefragtMit: String? = null
+
+    /** Einmal je Anmeldung. Ohne Antwort (gerade kein Netz) fragt der nächste Player wieder. */
+    suspend fun anFragen(model: BobcineViewModel) {
+        val t = model.client.token
+        if (an != null && gefragtMit == t) return
+        an = model.abfragen { it.zusammenAn() }.wert
+        gefragtMit = t
+    }
     /** Eine Meldung, wenn die Sitzung von aussen endet. */
     var meldung: String? by mutableStateOf(null)
 
@@ -196,7 +207,7 @@ fun ZusammenKnopf(model: BobcineViewModel, item: Item, player: ExoPlayer?, vorhe
                   modifier: Modifier = Modifier) {
     var tafel by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
-        if (ZusammenHier.an == null) ZusammenHier.an = model.abfragen { it.zusammenAn() }.wert ?: false
+        ZusammenHier.anFragen(model)
     }
     val s = ZusammenHier.sitzung
     @Suppress("UNUSED_VARIABLE") val stand = ZusammenHier.stand
@@ -281,7 +292,7 @@ private fun ZusammenTafel(model: BobcineViewModel, item: Item, player: ExoPlayer
 fun ZusammenBeitretenKnopf(model: BobcineViewModel, modifier: Modifier = Modifier) {
     var offen by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
-        if (ZusammenHier.an == null) ZusammenHier.an = model.abfragen { it.zusammenAn() }.wert ?: false
+        ZusammenHier.anFragen(model)
     }
     if (ZusammenHier.an != true) return
     Box(modifier) { QuietButton(tx(TR.string.zusammen_beitreten)) { offen = true } }

@@ -224,7 +224,7 @@ fun WuenscheScreen(model: BobcineViewModel, onBack: () -> Unit, onOpen: (String)
                     focusedBorderColor = Bobcine.accent,
                     unfocusedBorderColor = Color.Transparent,
                 ),
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f).feldName(tx(R.string.titel_wuenschen)),
             )
             // Wie im Browser und auf dem iPhone: ein Knopf, der sagt, was das Feld tut.
             Spacer(Modifier.width(10.dp))

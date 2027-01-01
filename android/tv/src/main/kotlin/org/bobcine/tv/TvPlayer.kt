@@ -812,17 +812,23 @@ private fun TvWiedergabe(
                             scope.launch {
                                 // Der neue Weg braucht einen Moment (das Netz,
                                 // dann /hello) — bis zu 15 Sekunden warten.
+                                // Oder derselbe Server ist wieder da, etwa
+                                // nach einem Update.
                                 var neu = false
                                 for (i in 0 until 30) {
                                     if (!quelle.startsWith(client.baseUrl + "/")) { neu = true; break }
                                     delay(500)
+                                    if (i % 5 == 4 && withContext(Dispatchers.IO) {
+                                            try { client.hello(2000); true } catch (e: BobcineException) { false }
+                                        }) { neu = true; break }
                                 }
                                 if (neu) laden(p, stelle)
-                                else fehler = tx(R.string.der_strom_ist_abgerissen_x, error.errorCodeName)
+                                else fehler = Texte.t(Tx.SERVER_NICHT_ERREICHBAR)
                             }
                             return
                         }
-                        fehler = tx(R.string.der_strom_ist_abgerissen_x, error.errorCodeName)
+                        fehler = if (netzAbgerissen(error)) Texte.t(Tx.SERVER_NICHT_ERREICHBAR)
+                                 else tx(R.string.der_strom_ist_abgerissen_x, error.errorCodeName)
                     }
 
                     override fun onPlaybackStateChanged(playbackState: Int) {
@@ -1030,7 +1036,9 @@ private fun TvWiedergabe(
         when {
             offen != null -> zumBild()
             leisteFokussiert -> zumBild()
-            steuerungSichtbar && ansicht?.isControllerFullyVisible == true -> ansicht?.hideController()
+            // Auch während sie erst aufblendet: Auf einem langsamen Gerät
+            // schloss ein zweites Zurück sonst gleich den Player.
+            steuerungSichtbar -> ansicht?.hideController()
             else -> beenden()
         }
     }
@@ -1184,7 +1192,9 @@ private fun TvWiedergabe(
                     view.player = p
                     // Solange „Als Nächstes" steht, nimmt die Steuerung keine
                     // Tasten — sonst wäre „Abbrechen" nicht zu erreichen.
-                    view.useController = naechstes == null
+                    // Dasselbe bei einer Meldung: Die Steuerung lag quer
+                    // darüber und hielt den Fokus von „Zurück" fern.
+                    view.useController = naechstes == null && fehler == null
                 },
                 modifier = Modifier.fillMaxSize())
         } else if (fehler == null) {
@@ -1192,13 +1202,20 @@ private fun TvWiedergabe(
         }
 
         fehler?.let {
+            val anfang = remember { FocusRequester() }
+            LaunchedEffect(Unit) {
+                delay(100)
+                runCatching { anfang.requestFocus() }
+            }
+            // Dunkel darunter: Mitten im Film steht noch das letzte Bild.
+            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.8f)))
             Mitte {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(tx(R.string.das_laesst_sich_nicht_abspielen), fontSize = 26.sp)
                     Spacer(Modifier.height(10.dp))
                     Text(it, color = Tv.label2, fontSize = 17.sp)
                     Spacer(Modifier.height(22.dp))
-                    TvButton(tx(R.string.zurueck)) { beenden() }
+                    TvButton(tx(R.string.zurueck), Modifier.focusRequester(anfang)) { beenden() }
                 }
             }
         }

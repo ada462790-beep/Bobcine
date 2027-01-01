@@ -149,7 +149,7 @@ fun ReihenScreen(
                             colors = OutlinedTextFieldDefaults.colors(
                                 focusedContainerColor = Bobcine.fill, unfocusedContainerColor = Bobcine.fill,
                                 focusedBorderColor = Bobcine.accent, unfocusedBorderColor = Color.Transparent),
-                            modifier = Modifier.fillMaxWidth())
+                            modifier = Modifier.fillMaxWidth().feldName(Texte.t(Tx.REIHEN_DURCHSUCHEN)))
                         Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             ReihenSortierung.entries.forEach { art ->
                                 FilterChip(selected = sortierung == art, onClick = { sortierung = art },

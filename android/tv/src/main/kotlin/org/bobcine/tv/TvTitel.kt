@@ -647,6 +647,28 @@ internal fun TvTitel(
                 }
             }
 
+            // Ab hier wie am Telefon: Haushalt, technische Angaben, Filmreihe, Ähnliche.
+            if (d != null && d.sharedRatings.isNotEmpty()) {
+                item(key = "bobcine:haushalt") {
+                    Column(Modifier.padding(bottom = 30.dp)) {
+                        Text(tx(R.string.im_haushalt), fontSize = 24.sp, fontWeight = FontWeight.SemiBold)
+                        Spacer(Modifier.height(8.dp))
+                        d.sharedRatings.forEach { r -> TvEinstellung(r.name, wert = "★ " + tx(R.string.x_zehntel, r.rating)) }
+                    }
+                }
+            }
+
+            // Technische Angaben: Name, Auflösung, Codec, HDR, Grösse — wie im Browser.
+            if (d != null && d.files.isNotEmpty()) {
+                item(key = "bobcine:dateien") {
+                    Column(Modifier.padding(bottom = 30.dp)) {
+                        Text(tx(R.string.technische_angaben), fontSize = 24.sp, fontWeight = FontWeight.SemiBold)
+                        Spacer(Modifier.height(8.dp))
+                        d.files.forEach { f -> TvEinstellung(f.fileName, wert = Titelseite.dateiZeile(f)) }
+                    }
+                }
+            }
+
             // Die Filmreihe: vorn „Ganze Reihe", dann ihre Filme; dieser hervorgehoben.
             d?.collection?.let { reihe ->
                 item(key = "bobcine:reihe") {
@@ -673,27 +695,6 @@ internal fun TvTitel(
                 item(key = "bobcine:aehnlich") {
                     TvKartenReihe(client, tx(R.string.aehnliche_titel), d.similar,
                                   onOpen = { if (it.id != item.id) onOpen(it) }, randRechts = Tv.RAND)
-                }
-            }
-
-            if (d != null && d.sharedRatings.isNotEmpty()) {
-                item(key = "bobcine:haushalt") {
-                    Column(Modifier.padding(bottom = 30.dp)) {
-                        Text(tx(R.string.im_haushalt), fontSize = 24.sp, fontWeight = FontWeight.SemiBold)
-                        Spacer(Modifier.height(8.dp))
-                        d.sharedRatings.forEach { r -> TvEinstellung(r.name, wert = "★ " + tx(R.string.x_zehntel, r.rating)) }
-                    }
-                }
-            }
-
-            // Technische Angaben: Name, Auflösung, Codec, HDR, Grösse — wie im Browser.
-            if (d != null && d.files.isNotEmpty()) {
-                item(key = "bobcine:dateien") {
-                    Column(Modifier.padding(bottom = 30.dp)) {
-                        Text(tx(R.string.technische_angaben), fontSize = 24.sp, fontWeight = FontWeight.SemiBold)
-                        Spacer(Modifier.height(8.dp))
-                        d.files.forEach { f -> TvEinstellung(f.fileName, wert = Titelseite.dateiZeile(f)) }
-                    }
                 }
             }
         }
@@ -1002,7 +1003,7 @@ internal fun TvNameDialog(
             singleLine = true,
             placeholder = { Text(tx(R.string.name)) },
             textStyle = androidx.compose.ui.text.TextStyle(fontSize = 22.sp),
-            modifier = Modifier.fillMaxWidth().focusRequester(feld))
+            modifier = Modifier.fillMaxWidth().focusRequester(feld).feldName(tx(R.string.name)))
         Spacer(Modifier.height(24.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
             if (name.isNotBlank()) TvButton(knopf) { onConfirm(name.trim()) }

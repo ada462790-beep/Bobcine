@@ -234,7 +234,8 @@ class BobcineViewModel(private val store: Serverliste) : ViewModel() {
     fun serverHinzufuegen() = run { controller.serverHinzufuegen() }
     fun verbinden(id: String) = run { controller.verbinden(id) }
     fun serverUmbenennen(id: String, name: String) = run { controller.serverUmbenennen(id, name) }
-    fun serverEntfernen(id: String) = run { controller.serverEntfernen(id) }
+    /** [vorher]: was im Hintergrund noch dazugehört — die Downloads dieses Servers. */
+    fun serverEntfernen(id: String, vorher: () -> Unit = {}) = run { vorher(); controller.serverEntfernen(id) }
 
     // ---------------------------------------------------------- Suchverlauf
 
@@ -276,6 +277,9 @@ class BobcineViewModel(private val store: Serverliste) : ViewModel() {
             val s = aktiverServer?.id ?: return null
             return me?.account?.id?.let { DownloadKonto(it, s) }
         }
+
+    /** Darf [konto] jetzt einen Download schauen (Bildschirmzeit)? Blockiert. */
+    fun schauzeit(konto: String): Schauzeit = controller.schauzeit(konto)
 
     /** Was „Ich" zuletzt gezeigt hat — steht beim Zurückkommen gleich da. */
     var ich: IchDaten? = null

@@ -39,6 +39,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.hintText
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -675,6 +676,12 @@ fun QuietButton(text: String, enabled: Boolean = true, modifier: Modifier = Modi
     ) { Text(text, fontSize = 15.sp) }
 }
 
+/**
+ * Wie ein Eingabefeld für Bildschirmleser heisst. Als Hinweis, nicht als
+ * Beschreibung: Eine Beschreibung träte an die Stelle des Eingetippten.
+ */
+internal fun Modifier.feldName(name: String): Modifier = semantics { hintText = name }
+
 @Composable
 fun Field(
     label: String,
@@ -723,7 +730,7 @@ fun Field(
                 focusedBorderColor = Bobcine.accent,
                 unfocusedBorderColor = Color.Transparent,
             ),
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().feldName(label),
         )
         if (hint != null) {
             Text(hint, color = Bobcine.label3, fontSize = 12.sp)

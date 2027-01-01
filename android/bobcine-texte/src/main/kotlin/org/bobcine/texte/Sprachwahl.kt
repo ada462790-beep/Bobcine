@@ -68,9 +68,12 @@ object Sprachwahl {
     fun kontext(basis: Context): Context {
         systemWahlUebernehmen(basis)
         val tag = gespeichert(basis) ?: return basis
-        val locale = Locale.forLanguageTag(tag)
-        val konf = Configuration(basis.resources.configuration)
-        konf.setLocales(LocaleList(locale))
+        // Nur die Sprache überschreiben. Mit einer Kopie der ganzen Einstellung
+        // blieben auch Lage und Fenstermasse vom Start stehen: Nach dem Drehen
+        // galten die Ränder der vorigen Lage (Inhalt unter der Statusleiste).
+        val konf = Configuration()
+        konf.fontScale = 0f // 0 = nicht überschreiben; die Vorgabe wäre 1
+        konf.setLocales(LocaleList(Locale.forLanguageTag(tag)))
         return basis.createConfigurationContext(konf)
     }
 

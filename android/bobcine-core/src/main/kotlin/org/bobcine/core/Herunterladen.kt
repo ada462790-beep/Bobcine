@@ -95,7 +95,15 @@ data class Heruntergeladen(
     val folgenTitel: String = "",
     /** Bildhöhe der Originaldatei in Pixeln; 0, wenn unbekannt. */
     val hoehe: Int = 0,
+    /** Welche Stelle der Server beim letzten Abgleich kannte, in Sekunden. */
+    val basis: Double = 0.0,
+    /** Der Server zeigt diesem Kinderprofil den Titel nicht mehr. */
+    val gesperrt: Boolean = false,
 ) {
+    /** Wo es weitergeht; fertig Geschautes beginnt von vorn, statt gleich am Ende zu stehen. */
+    val startStelle: Double get() =
+        if (dauer > 0 && stelle / dauer >= SessionController.FINISHED_AT) 0.0 else stelle
+
     /** Eine Folge: [titel] ist dann die Serie. Ältere Einträge nennen sie nur als Satz („Staffel 1, Folge 3 · Titel"). */
     val alsFolge: Folge? get() {
         if (staffel != null && folge != null) return Folge(staffel, folge, folgenTitel)
@@ -120,7 +128,8 @@ data class Heruntergeladen(
         "fehler" to fehler, "stelle" to stelle, "dauer" to dauer, "stelleOffen" to stelleOffen,
         "kontoId" to kontoId, "serverId" to serverId, "auftragId" to auftragId, "stufe" to stufe,
         "dringend" to dringend, "vorbereitet" to vorbereitet,
-        "staffel" to staffel, "folge" to folge, "folgenTitel" to folgenTitel, "hoehe" to hoehe)
+        "staffel" to staffel, "folge" to folge, "folgenTitel" to folgenTitel, "hoehe" to hoehe,
+        "basis" to basis, "gesperrt" to gesperrt)
 
     companion object {
         private val ALTE_FOLGE = Regex("""^\p{L}+ (\d+), \p{L}+ (\d+)(?: · (.*))?$""")
@@ -158,6 +167,8 @@ data class Heruntergeladen(
                 folge = j["folge"].int,
                 folgenTitel = j["folgenTitel"].text ?: "",
                 hoehe = j["hoehe"].int ?: 0,
+                basis = j["basis"].double ?: 0.0,
+                gesperrt = j["gesperrt"].bool ?: false,
             )
         } catch (e: JsonException) {
             null
@@ -167,6 +178,16 @@ data class Heruntergeladen(
 
 /** Was auf der Seite „Downloads" untereinander steht: ein Titel für sich, oder eine Serie mit ihren Folgen. */
 data class DownloadGruppe(val titel: String, val eintraege: List<Heruntergeladen>, val serie: Boolean)
+
+/** Ob ein Profil einen Download jetzt schauen darf ([SessionController.schauzeit]). */
+sealed interface Schauzeit {
+    /** [restMinuten]: wie viel heute noch bleibt; null ohne Grenze. [gilt]: Es
+     *  gibt eine Regel — dann beim Schauen immer wieder fragen. */
+    data class Frei(val restMinuten: Int? = null, val gilt: Boolean = false) : Schauzeit
+    data class Schluss(val text: String) : Schauzeit
+    /** Es gilt eine Bildschirmzeit, und der Server, der sie kennt, antwortet nicht. */
+    data class OhneServer(val text: String) : Schauzeit
+}
 
 /** Kleine Rechnungen rund ums Herunterladen — ohne Android prüfbar. */
 object Herunterladen {
@@ -207,6 +228,31 @@ object Herunterladen {
         val endung = sauber.substringAfterLast('.', "").take(5)
         val stamm = sauber.substringBeforeLast('.').take(80).ifEmpty { "film" }
         return if (endung.isEmpty()) stamm else "$stamm.$endung"
+    }
+
+    /**
+     * Einen fertigen Download mit dem Server abgleichen; zurück kommt der
+     * Eintrag, wie er danach gilt. Ohne Netz Geschautes geht hin — ausser
+     * anderswo (am Fernseher) wurde inzwischen weitergeschaut: Dann gilt der
+     * Stand von dort. [kind]: ein Kinderprofil; sieht es den Titel nicht
+     * mehr (404), ist der Download gesperrt. Blockiert.
+     */
+    fun abgleichen(client: ApiClient, d: Heruntergeladen, kind: Boolean): Heruntergeladen {
+        val dort = try {
+            client.item(d.itemId).item
+        } catch (e: BobcineException.Server) {
+            if (e.status != 404) throw e
+            // Beim Server gelöscht: Der Film auf dem Gerät bleibt.
+            return if (kind) d.copy(gesperrt = true) else d.copy(stelleOffen = false)
+        }
+        val unveraendert = kotlin.math.abs(dort.resumeSeconds - d.basis) < 1.0
+        if (d.stelleOffen && d.dauer > 0 && (unveraendert || (!dort.finished && d.stelle > dort.resumeSeconds))) {
+            client.saveProgress(d.itemId, d.stelle, d.dauer)
+            val gesehen = d.stelle / d.dauer >= SessionController.FINISHED_AT
+            if (gesehen) client.markFinished(d.itemId)
+            return d.copy(stelleOffen = false, gesperrt = false, basis = if (gesehen) 0.0 else d.stelle)
+        }
+        return d.copy(stelleOffen = false, gesperrt = false, stelle = dort.resumeSeconds, basis = dort.resumeSeconds)
     }
 
     /** Die Meldung zu einem abgelehnten Download — vom Code des Servers. */

@@ -31,7 +31,13 @@ sealed interface JsonValue {
     data class Obj(val fields: Map<String, JsonValue>) : JsonValue
 }
 
-class JsonException(message: String) : RuntimeException(message)
+/**
+ * Die Antwort ist kein JSON, oder ein Pflichtfeld fehlt. Auch das ist ein
+ * Fehler der Verbindung ([BobcineException]) und gehört als Meldung auf den
+ * Bildschirm: Unter der Adresse kann etwas anderes antworten als Bobcine —
+ * ein Router, ein fremdes WLAN. [genau] sagt, was fehlte, für die Entwicklung.
+ */
+class JsonException(val genau: String) : BobcineException(Texte.t(Tx.ANTWORT_UNLESBAR, "Bobcine"), null)  // sprache: fest
 
 /**
  * Ein Teil der Antwort, der fehlen darf: passt er nicht (Pflichtfeld weg),
@@ -54,6 +60,7 @@ object Json {
 
     private class Reader(private val src: String) {
         private var pos = 0
+        private var tiefe = 0
         val atEnd get() = pos >= src.length
 
         fun fail(what: String): Nothing =
@@ -66,8 +73,8 @@ object Json {
         fun readValue(): JsonValue {
             if (atEnd) fail("Wert erwartet")
             return when (val c = src[pos]) {
-                '{' -> readObject()
-                '[' -> readArray()
+                '{' -> tiefer { readObject() }
+                '[' -> tiefer { readArray() }
                 '"' -> JsonValue.Text(readString())
                 't' -> { expect("true"); JsonValue.Bool(true) }
                 'f' -> { expect("false"); JsonValue.Bool(false) }
@@ -76,6 +83,12 @@ object Json {
                     if (c == '-' || c in '0'..'9') readNumber()
                     else fail("unerwartetes Zeichen '$c'")
             }
+        }
+
+        /** Keine Antwort von Bobcine ist so verschachtelt; ohne Grenze liefe der Stapel über. */
+        private inline fun tiefer(lesen: () -> JsonValue): JsonValue {
+            if (++tiefe > 200) fail("zu tief verschachtelt")
+            return lesen().also { tiefe-- }
         }
 
         private fun expect(word: String) {

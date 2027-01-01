@@ -145,6 +145,12 @@ jobs:
         working-directory: android
         run: set -o pipefail; gradle :bobcine-core:pruefen --no-daemon 2>&1 | tee -a ../bau.log
 
+      # Lint sieht bobcine-core nicht (reines Kotlin für die JVM). Ein Aufruf,
+      # den es erst seit Android 13 gibt, liess die Apps auf Android 8 bis 12
+      # gleich nach der Anmeldung abstürzen.
+      - name: Ruft der Kern nur auf, was es auf alten Androiden gibt?
+        run: set -o pipefail; python3 tools/android_api_pruefen.py 2>&1 | tee -a bau.log
+
       - name: Handy und Tablet
         working-directory: android
         run: set -o pipefail; gradle :app:assembleDebug --no-daemon 2>&1 | tee -a ../bau.log

@@ -483,6 +483,8 @@ class ZusammenVerbindung private constructor(
             val port = if (u.port > 0) u.port else if (tls) 443 else 80
             val roh = Socket()
             roh.connect(InetSocketAddress(host, port), ApiClient.VERBINDUNGSFRIST)
+            // Gilt schon für den TLS-Handschlag: Der wartete sonst ohne Ende.
+            roh.soTimeout = ApiClient.ANTWORTFRIST
             val socket: Socket = if (tls) {
                 val fabrik = pruefer?.fabrik ?: SSLSocketFactory.getDefault() as SSLSocketFactory
                 val s = fabrik.createSocket(roh, host, port, true) as SSLSocket
