@@ -63,8 +63,7 @@ extension BobcineTVRundgang {
         berichtAnhaengen()
     }
 
-    /// Kaltstart ohne Server. Ohne Signatur hält der Schlüsselbund am
-    /// Simulator kein Token: Nach der Rückkehr steht die Anmeldung da.
+    /// Kaltstart ohne Server; nach der Rückkehr ist man noch angemeldet.
     func testRegieOhneServer() throws {
         try regieNoetig()
         geraet = "appletv-ohne-server"

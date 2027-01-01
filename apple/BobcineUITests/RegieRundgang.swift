@@ -501,10 +501,10 @@ extension BobcineRundgang {
         let feld = app.secureTextFields.firstMatch
         guard feld.waitForExistence(timeout: 8) else { pruefe("pin", false, "keine PIN-Abfrage"); return }
         feld.tap()
-        feld.typeText("1111")
+        feld.typeText("11111")
         foto("pin-tastatur")
         weiterMitPin()
-        pruefe("pin-falsch", feld.waitForExistence(timeout: 5) && feld.value as? String != "••••", "falsche PIN: weiter bei der Abfrage, mit leerem Feld")
+        pruefe("pin-falsch", feld.waitForExistence(timeout: 5) && feld.value as? String != "•••••", "falsche PIN: weiter bei der Abfrage, mit leerem Feld")
         feld.tap()
         feld.typeText("2580")
         weiterMitPin()
