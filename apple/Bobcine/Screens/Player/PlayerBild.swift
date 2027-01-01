@@ -113,8 +113,21 @@ final class BildImBild {
     @ObservationIgnored private var vermittler = BildImBildVermittler()
     @ObservationIgnored private var beobachter: [NSKeyValueObservation] = []
 
+    /// Nach einer anderen Tonspur oder der nächsten Folge steht eine neue
+    /// Fläche da; die Steuerung der alten meldete für immer „nicht möglich",
+    /// und der Knopf fehlte. Erst nach dem Aufbau der Ansicht: Der setzt
+    /// keinen Zustand.
     func einrichten(_ schicht: AVPlayerLayer) {
-        guard steuerung == nil, AVPictureInPictureController.isPictureInPictureSupported(),
+        Task { @MainActor in verbinden(schicht) }
+    }
+
+    private func verbinden(_ schicht: AVPlayerLayer) {
+        if let steuerung {
+            if steuerung.playerLayer === schicht { return }
+            abbauen()
+        }
+        // Schon wieder zu (der Player ging weg, bevor wir dran waren)?
+        guard schicht.player != nil, AVPictureInPictureController.isPictureInPictureSupported(),
               let neu = AVPictureInPictureController(playerLayer: schicht) else { return }
         // Wer die App verlässt, während der Film läuft, sieht ihn im
         // kleinen Fenster weiter — wie vorher mit AVPlayerViewController.

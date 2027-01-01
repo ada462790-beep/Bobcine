@@ -41,11 +41,10 @@ extension BobcineRundgang {
         #if os(macOS)
         let blatt = fenster.sheets.firstMatch
         guard blatt.waitForExistence(timeout: 6) else { return }
-        let p = NSPredicate(format: "label BEGINSWITH 'Original' OR title BEGINSWITH 'Original'")
-        for art in [blatt.radioButtons, blatt.staticTexts] {
-            let original = art.matching(p).firstMatch
-            if original.exists { original.click(); break }
-        }
+        // „Qualität, Original, Originaldatei, sofort · etwa 15 MB"
+        let original = blatt.radioButtons.matching(NSPredicate(format: "label CONTAINS ', Original,'")).firstMatch
+        if original.exists { original.click() }
+        pruefe("original", original.exists && "\(original.value ?? "")" == "1", "das Original ist gewählt")
         foto("blatt")
         blattLosdruecken()
         #else
@@ -110,6 +109,12 @@ extension BobcineRundgang {
 
         // Gedrosselt: 15 MB mit 350 KB/s sind eine gute halbe Minute.
         regie("/leitung?art=langsam&kb=350")
+        if let da = warte(geladenMuster, 2) {
+            // Von einem früheren Rundgang: erst weg damit.
+            druecken(da)
+            if let weg = warte("^(Download löschen|Delete Download)$", 4) { druecken(weg) }
+            Thread.sleep(forTimeInterval: 2)
+        }
         guard herunterladen("prozent") else { berichtAnhaengen(); return }
         _ = bis(40) { (prozent() ?? 0) > 2 }
         let erst = prozent()
@@ -659,13 +664,15 @@ extension BobcineRundgang {
                 Thread.sleep(forTimeInterval: 1)
             }
             _ = steuerungAbwarten()
-            if let bild = warte("^(Bild im Bild|Picture in Picture)$", 4) {
+            if let bild = warte("^(Bild im Bild|Picture in Picture)$", 8) {
                 abspielen(true)
                 druecken(bild)
                 Thread.sleep(forTimeInterval: 4)
                 foto("bild-im-bild")
-            } else {
+            } else if telefon {
                 foto("bild-im-bild", "kein Knopf (der Simulator des iPhones kann es nicht)")
+            } else {
+                pruefe("bild-im-bild", false, "kein Knopf nach dem Wechsel der Tonspur")
             }
             if steuerungAbwarten() { playerSchliessen() }
             foto("pate-zu")

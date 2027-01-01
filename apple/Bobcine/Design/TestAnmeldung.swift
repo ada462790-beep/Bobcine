@@ -60,6 +60,8 @@ enum TestAnmeldung {
             if session.me != nil { await session.signOut() }
             return true
         }
+        // Vom vorigen Rundgang noch mit einem anderen Profil angemeldet.
+        if let ich = session.me?.account.name, ich != name { await session.signOut() }
         switch session.stage {
         case .choosingProfile(let karten):
             if let karte = karten.first(where: { $0.name == name }) {
