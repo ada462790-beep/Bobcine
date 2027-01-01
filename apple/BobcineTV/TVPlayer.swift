@@ -135,7 +135,7 @@ struct TVPlayerView: View {
                   let laufend = playback.item, let eintrag = player.currentItem else { return }
             eintrag.externalMetadata = TVAngaben.metadaten(laufend, teil: playback.teilBeschriftung)
             let adresse = await session.client.artworkURL(for: laufend, wide: true, breite: Bildbreite.stufe(800))
-            guard let adresse, let bild = try? await Vertrauen.sitzung.data(from: adresse).0,
+            guard let adresse, let bild = try? await Leitung.daten(von: adresse).0,
                   !Task.isCancelled, player.currentItem === eintrag else { return }
             eintrag.externalMetadata = TVAngaben.metadaten(laufend, teil: playback.teilBeschriftung, bild: bild)
         }

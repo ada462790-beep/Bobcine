@@ -98,6 +98,10 @@ final class ZertifikatAuge: NSObject, URLSessionDelegate, @unchecked Sendable {
     private let schloss = NSLock()
     private var wert: String?
 
+    /// `muss`: schon bekannt von einer Verbindung eben — ein anderes gilt
+    /// dann nicht.
+    init(muss: String? = nil) { wert = muss }
+
     /// Der Fingerabdruck — nil: Das System hat das Zertifikat anerkannt
     /// (oder es gab keines).
     var gesehen: String? { schloss.withLock { wert } }
@@ -203,6 +207,8 @@ public enum Vertrauen {
     /// Neustart der App — ein Download, den das System im Hintergrund
     /// fortsetzt, bevor die Sitzung steht — kommt er aus der Serverliste.
     static func erwartet(host: String, port: Int) -> String? {
+        // Ein lokaler Name der Leitung: Es gilt das Zertifikat des Servers dahinter.
+        if host.hasPrefix("bobcine-"), let ziel = Leitung.ziel(name: host) { return erwartet(host: ziel.host, port: ziel.port) }
         let k = schluessel(host: host, port: port)
         liste.lock.lock()
         let bekannt = liste.abdruecke[k]
@@ -237,8 +243,13 @@ public enum Vertrauen {
     public static let sitzung: URLSession = {
         let aufbau = URLSessionConfiguration.default
         aufbau.urlCache = URLCache.shared
-        return URLSession(configuration: aufbau, delegate: Pruefer(), delegateQueue: nil)
+        return neueSitzung(aufbau)
     }()
+
+    /// Eine Sitzung, die je Gegenstelle das erwartete Zertifikat prüft.
+    static func neueSitzung(_ aufbau: URLSessionConfiguration) -> URLSession {
+        URLSession(configuration: aufbau, delegate: Pruefer(), delegateQueue: nil)
+    }
 
     private final class Pruefer: NSObject, URLSessionDelegate, Sendable {
         func urlSession(

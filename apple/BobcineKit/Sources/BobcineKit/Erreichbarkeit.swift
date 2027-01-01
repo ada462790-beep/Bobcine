@@ -35,7 +35,7 @@ enum Wacht {
     /// einen Server, der gerade nicht antwortet, und hört auf, sobald er es
     /// tut — weckt also keine Platten.
     static func pause(_ versuch: Int) -> TimeInterval {
-        let stufen: [TimeInterval] = [2, 3, 5, 8, 10, 15]
+        let stufen: [TimeInterval] = [2, 3, 5, 5, 5, 5, 8, 8, 10, 10, 15]
         return versuch < stufen.count ? stufen[max(0, versuch)] : 20
     }
 }
@@ -121,7 +121,7 @@ extension APIClient {
     /// warten, zeigt /hello, ob der Server überhaupt da ist.
     func bewacht(_ anfrage: URLRequest, ueber sitzung: URLSession) async throws -> (Data, URLResponse) {
         try await withThrowingTaskGroup(of: (Data, URLResponse).self) { gruppe in
-            gruppe.addTask { try await sitzung.data(for: anfrage) }
+            gruppe.addTask { try await Leitung.laden(anfrage, ueber: sitzung) }
             gruppe.addTask {
                 var pause = Wacht.ersteFrage
                 while true {
@@ -139,10 +139,15 @@ extension APIClient {
     /// Mit Frist auch im Ganzen: Die des Systems zählt nur die Pausen
     /// zwischen zwei Päckchen.
     nonisolated static func begrenzt(_ anfrage: URLRequest, ueber sitzung: URLSession,
-                                     frist: TimeInterval?) async throws -> (Data, URLResponse) {
-        guard let frist else { return try await sitzung.data(for: anfrage) }
+                                     frist: TimeInterval?, direkt: Bool = false, art: Leitung.Art = .anfragen) async throws -> (Data, URLResponse) {
+        // `direkt`: eine Probe unter genau dieser Adresse, ohne `Leitung`.
+        guard let frist else {
+            return direkt ? try await sitzung.data(for: anfrage) : try await Leitung.laden(anfrage, ueber: sitzung, art)
+        }
         return try await withThrowingTaskGroup(of: (Data, URLResponse).self) { gruppe in
-            gruppe.addTask { try await sitzung.data(for: anfrage) }
+            gruppe.addTask {
+                direkt ? try await sitzung.data(for: anfrage) : try await Leitung.laden(anfrage, ueber: sitzung, art)
+            }
             gruppe.addTask {
                 try await Task.sleep(for: .seconds(frist + 1))
                 throw URLError(.timedOut)
@@ -166,7 +171,7 @@ extension APIClient {
         }()
         let sitzung = probenSitzung()
         let neu = Task<Bool, Never> {
-            guard let (daten, antwort) = try? await Self.begrenzt(anfrage, ueber: sitzung, frist: Wacht.halloFrist - 1),
+            guard let (daten, antwort) = try? await Self.begrenzt(anfrage, ueber: sitzung, frist: Wacht.halloFrist - 1, art: .probe),
                   let status = (antwort as? HTTPURLResponse)?.statusCode else { return false }
             return !Self.nurDavor(status, daten)
         }

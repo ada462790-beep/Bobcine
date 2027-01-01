@@ -38202,6 +38202,34 @@
           }
         }
       }
+    },
+    "Von unterwegs kommt über AirPlay nur der Ton. Fürs Bild den Bildschirm synchronisieren (Kontrollzentrum)." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Von unterwegs kommt über AirPlay nur der Ton. Fürs Bild den Bildschirm synchronisieren (Kontrollzentrum)."
+          }
+        },
+        "de-AT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Von unterwegs kommt über AirPlay nur der Ton. Fürs Bild den Bildschirm synchronisieren (Kontrollzentrum)."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "While you’re away, AirPlay only carries the sound. For the picture, use Screen Mirroring in Control Center."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "While you’re away, AirPlay only carries the sound. For the picture, use Screen Mirroring in Control Centre."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

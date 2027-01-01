@@ -298,7 +298,7 @@ public struct MedienBild: View {
 /// festgenageltem Zertifikat erreicht wird: `AsyncImage` lädt über
 /// `URLSession.shared`, und die lehnt dessen selbst ausgestelltes
 /// Zertifikat ab — die Poster blieben leer. Für eine solche Gegenstelle
-/// lädt das Bild über `Vertrauen.sitzung`, die genau dieses Zertifikat
+/// lädt das Bild über `Leitung.daten`, die genau dieses Zertifikat
 /// zulässt; sonst bleibt es bei `AsyncImage`.
 struct ServerBild<Inhalt: View>: View {
     let url: URL
@@ -319,15 +319,21 @@ private struct GepinntesBild<Inhalt: View>: View {
     @State private var phase: AsyncImagePhase = .empty
 
     var body: some View {
-        inhalt(phase)
-            .task(id: url) { await laden() }
+        ZStack {
+            // `.task` braucht eine Ansicht, die da ist: Solange noch nichts
+            // geladen ist, liefert `inhalt` oft eine leere, und dort begänne
+            // sie nie.
+            Color.clear.frame(width: 0, height: 0)
+                .task(id: url) { await laden() }
+            inhalt(phase)
+        }
     }
 
     @MainActor
     private func laden() async {
         phase = .empty
         do {
-            let (daten, antwort) = try await Vertrauen.sitzung.data(from: url)
+            let (daten, antwort) = try await Leitung.daten(von: url)
             if let http = antwort as? HTTPURLResponse, !(200...299).contains(http.statusCode) {
                 throw URLError(.badServerResponse)
             }

@@ -25,7 +25,7 @@ final class EchterServerTests: XCTestCase {
         (heim, ip, befehle) = (h, i, b)
     }
 
-    private struct Bericht: Decodable { let anfragen: Int; let geheim: Int }
+    private struct Bericht: Decodable { let anfragen: Int; let geheim: Int; let lauscher: String }
 
     @discardableResult
     private func labor(_ weg: String = "/bericht") async throws -> Bericht {
@@ -129,10 +129,85 @@ final class EchterServerTests: XCTestCase {
             }
             XCTAssertEqual(posten.status, .readyToPlay, "\(f.title): \(String(describing: posten.error))")
             XCTAssertGreaterThan(posten.currentTime().seconds, 0.3, f.title)
+            // Springen: weit vor und wieder zurück, und jedes Mal läuft es weiter.
+            let dauer = try await posten.asset.load(.duration).seconds
+            for ziel in [dauer * 0.7, dauer * 0.2] where dauer.isFinite && dauer > 10 {
+                await player.seek(to: CMTime(seconds: ziel, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero)
+                player.play()
+                for _ in 0..<150 where posten.currentTime().seconds < ziel + 0.5 { try await Task.sleep(for: .milliseconds(100)) }
+                XCTAssertGreaterThan(posten.currentTime().seconds, ziel + 0.3, "\(f.title): nach dem Sprung auf \(Int(ziel)) s")
+            }
             player.pause()
             gespielt += 1
         }
         XCTAssertGreaterThan(gespielt, 0)
+    }
+
+    /// Wie schnell ist der Weg durch die Leitung, verglichen mit dem
+    /// direkten zur selben Gegenstelle?
+    func testGeschwindigkeit() async throws {
+        let direkt = try XCTUnwrap(ProcessInfo.processInfo.environment["BOBCINE_LABOR_DIREKT"])
+        try XCTSkipIf(direkt == ip, "ohne Namen kein Unterschied")
+        let zert = try await labor().lauscher, mb = 400
+        func messen(_ host: String) async throws -> Double {
+            let url = URL(string: "https://\(host):8195/\(mb)")!
+            Vertrauen.setzen(zert, fuer: url)
+            let beginn = Date(), (daten, _) = try await Leitung.daten(von: url)
+            XCTAssertEqual(daten.count, mb << 20)
+            return Double(mb) / Date().timeIntervalSince(beginn)
+        }
+        let a = try await messen(direkt), b = try await messen(ip)
+        print("[labor] Durchsatz: direkt \(Int(a)) MB/s, durch die Leitung \(Int(b)) MB/s")
+        XCTAssertGreaterThan(b, 40, "reicht für mehrere 4K-Filme zugleich")
+    }
+
+    /// Gemeinsam schauen: der WebSocket durch die Leitung, in beide Richtungen.
+    func testGemeinsamSchauen() async throws {
+        let store = speicher()
+        unterwegs(store, try await zuHauseAnmelden(store))
+        let (s, _) = await start(store)
+        drin(s)
+        let alle = try await s.client.items(kind: "movie", limit: 5), film = try XCTUnwrap(alle.first)
+        let antwort = try await s.client.zusammenAnlegen(itemId: film.id, positionMs: 1000, pausiert: true)
+        let sitzung = ZusammenSitzung(client: s.client, antwort: antwort, gastgeber: true)
+        for _ in 0..<80 where sitzung.teilnehmer.isEmpty { try await Task.sleep(for: .milliseconds(100)) }
+        XCTAssertEqual(sitzung.teilnehmer.count, 1, "die Liste kommt nur über den WebSocket")
+
+        // Jemand zu Hause kommt dazu; der nächste Film geht von hier dorthin.
+        let daheim = Session(store: speicher())
+        await daheim.useServer(address: heim)
+        guard case .choosingProfile(let karten) = daheim.stage, let chef = karten.first(where: { $0.name == "Admin" }) else {
+            return XCTFail("\(daheim.stage)")
+        }
+        await daheim.unlock(chef, secret: "lumen-sim-2026")
+        let dort = try await daheim.client.zusammenBeitreten(code: try XCTUnwrap(antwort.code))
+        let zweite = ZusammenSitzung(client: daheim.client, antwort: dort, gastgeber: false)
+        for _ in 0..<80 where sitzung.teilnehmer.count < 2 { try await Task.sleep(for: .milliseconds(100)) }
+        XCTAssertEqual(sitzung.teilnehmer.count, 2)
+        let naechster = try XCTUnwrap(alle.last)
+        sitzung.titelWechseln(itemId: naechster.id, positionMs: 0, pausiert: true)
+        for _ in 0..<80 where zweite.itemId != naechster.id { try await Task.sleep(for: .milliseconds(100)) }
+        XCTAssertEqual(zweite.itemId, naechster.id)
+        zweite.verlassen()
+        sitzung.verlassen()
+    }
+
+    /// iOS nimmt einer schlafenden App den Port: Danach geht es weiter, auch
+    /// mit vielen Anfragen auf einmal.
+    func testLeitungNachDemAufwachen() async throws {
+        let store = speicher()
+        unterwegs(store, try await zuHauseAnmelden(store))
+        let (s, _) = await start(store)
+        drin(s)
+        for _ in 0..<2 {
+            Vermittler.shared.zuschlagen()
+            let client = s.client
+            let zahl = try await withThrowingTaskGroup(of: Int.self) { g in
+                for _ in 0..<12 { g.addTask { try await client.items(kind: "movie", limit: 5).count } }
+                return try await g.reduce(0, +)
+            }
+            XCTAssertEqual(zahl, 60)
+        }
     }
 
     /// Nur noch der Lauscher antwortet: dann lieber gar nicht hinein.
