@@ -17,8 +17,10 @@ import (
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
+	"crypto/sha1" // nur für den Handschlag des WebSockets (RFC 6455)
 	"crypto/tls"
 	"crypto/x509"
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -72,7 +74,14 @@ func (t *selbsttest) zertServer(kennung string, filme, seiten *atomic.Int64) (ur
 				seiten.Add(1)
 				w.Header().Set("Content-Type", "text/html; charset=utf-8")
 				fmt.Fprint(w, `<!doctype html><title>ZERT</title><body style="background:#050507;color:#fff;font:20px system-ui"><p>Eigenes Zertifikat</p>
-<script>fetch('/nach').then(r => r.text()).then(x => { document.title = 'ZERT_' + x; });</script>`)
+<script>fetch('/nach').then(r => r.text()).then(x => { document.title = 'ZERT_' + x;
+  // „Gemeinsam schauen" läuft über einen WebSocket zum selben Server.
+  const ws = new WebSocket('wss://' + location.host + '/ws');
+  ws.onmessage = e => { document.title = 'ZERT_' + x + '_' + e.data; };
+  ws.onerror = () => { document.title = 'ZERT_' + x + '_WSFEHLER'; };
+});</script>`)
+			case r.URL.Path == "/ws":
+				zertWebSocket(w, r)
 			case r.URL.Path == "/nach":
 				fmt.Fprint(w, "OK")
 			default:
@@ -81,6 +90,21 @@ func (t *selbsttest) zertServer(kennung string, filme, seiten *atomic.Int64) (ur
 		})}
 	go func() { _ = srv.ServeTLS(ln, "", "") }()
 	return "https://" + ln.Addr().String(), abdruck, func() { _ = srv.Close() }, nil
+}
+
+// zertWebSocket nimmt einen WebSocket an und schickt „WS".
+func zertWebSocket(w http.ResponseWriter, r *http.Request) {
+	conn, rw, err := http.NewResponseController(w).Hijack()
+	if err != nil {
+		return
+	}
+	defer conn.Close()
+	h := sha1.Sum([]byte(r.Header.Get("Sec-WebSocket-Key") + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"))
+	fmt.Fprintf(rw, "HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: %s\r\n\r\n\x81\x02WS",
+		base64.StdEncoding.EncodeToString(h[:]))
+	_ = rw.Flush()
+	_ = conn.SetReadDeadline(time.Now().Add(20 * time.Second))
+	_, _ = rw.ReadByte() // offen lassen, bis die Seite geht
 }
 
 func (t *selbsttest) eigenesZertifikat() {
@@ -109,7 +133,12 @@ func (t *selbsttest) eigenesZertifikat() {
 		t.notiz(t.warteGeladen(gut), "WebView2 lädt den Server mit dem bewiesenen Zertifikat")
 		time.Sleep(700 * time.Millisecond)
 		titel := t.titel()
-		t.notiz(titel == "ZERT_OK", "auch die Anfragen der Seite gehen durch (Titel %q)", titel)
+		for i := 0; i < 20 && !strings.HasPrefix(titel, "ZERT_OK_"); i++ {
+			time.Sleep(250 * time.Millisecond)
+			titel = t.titel()
+		}
+		t.notiz(strings.HasPrefix(titel, "ZERT_OK"), "auch die Anfragen der Seite gehen durch (Titel %q)", titel)
+		t.notiz(titel == "ZERT_OK_WS", "und der WebSocket für „Gemeinsam schauen“ (Titel %q)", titel)
 		t.bildWarte("9-eigenes-zertifikat.png")
 		if t.film != "" && mpvDa() {
 			var err error
