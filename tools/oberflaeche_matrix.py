@@ -41,6 +41,21 @@ os.makedirs(ZIEL, exist_ok=True)
 
 # ------------------------------------------------------------- Server
 
+GROSS = "Ein Sommer am See"
+
+def mit_grossem_film(anlegen):
+    """Einer der Filme mit 20 Mbit/s: Die kleinen passen ganz in die Puffer
+    zwischen Server und Browser, dann ist die Wiedergabe schon vorbei, bevor
+    die Liste in der Verwaltung sie zeigen kann."""
+    def neu():
+        filme, serien = anlegen()
+        datei = next(filme + "/" + n for n in os.listdir(filme) if n.startswith(GROSS))
+        os.remove(datei)
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", OB.ARBEIT + "/roh/muster.mkv", "-map", "0", "-vf", "noise=alls=80:allf=t", "-c:a", "copy", "-c:s", "copy",
+                        "-c:v", "libx264", "-preset", "ultrafast", "-g", "50", "-pix_fmt", "yuv420p", "-b:v", "20M", datei], check=True)
+        return filme, serien
+    return neu
+
 class Server:
     """Bobcine samt Testdaten; lässt sich anhalten und wieder starten."""
     def __init__(self):
@@ -50,6 +65,7 @@ class Server:
             d = json.load(open(datei))
             self.url, self.token, self.pid = d["url"], d["token"], d["pid"]
         else:
+            OB.medien_anlegen = mit_grossem_film(OB.medien_anlegen)
             b = OB.Bobcine().starten()
             self.url, self.token, self.pr = b.url, b.token, OB.prozesse[0]
             self.pid = self.pr.pid
@@ -905,11 +921,10 @@ def _(pg, srv):
     rein(pg, srv); zu(pg, "verwaltung/protokoll", "Protokoll"); pg.click("[data-logf=error]"); ruhig(pg); pg.click("[data-logf=all]"); ruhig(pg)
     with pg.expect_download() as dl: pg.click("[data-log-laden]")
     text = open(dl.value.path(), encoding="utf-8").read(); assert len(text) > 50 and srv.token not in text, "Protokoll leer oder mit Token"
-    h = seite_neu(pg.context.browser); rein(h, srv); zu(h, "titel/" + film(srv, "Föhnsturm"))
-    # Langsame Leitung: Sonst hat der Browser den kurzen Film ganz, bevor die Liste ihn zeigt.
-    h.context.new_cdp_session(h).send("Network.emulateNetworkConditions", {"offline": False, "latency": 0, "downloadThroughput": 150_000, "uploadThroughput": -1})
+    h = seite_neu(pg.context.browser); rein(h, srv); zu(h, "titel/" + film(srv, GROSS))
+    h.context.new_cdp_session(h).send("Network.emulateNetworkConditions", {"offline": False, "latency": 0, "downloadThroughput": 3_000_000, "uploadThroughput": -1})
     h.locator("main [data-play]").first.click(); h.wait_for_selector(".player"); spielt(h, 1)
-    zu(pg, "verwaltung/wiedergaben", "Aktive Wiedergaben"); expect(pg.locator("[data-kill]")).to_have_count(1); expect(pg.locator("main")).not_to_contain_text("Föhnsturm"); pg.locator("[data-kill]").click()
+    zu(pg, "verwaltung/wiedergaben", "Aktive Wiedergaben"); expect(pg.locator("[data-kill]")).to_have_count(1); expect(pg.locator("main")).not_to_contain_text(GROSS); pg.locator("[data-kill]").click()
     meldung(pg, "Wiedergabe beendet"); expect(pg.locator("[data-kill]")).to_have_count(0); h.context.close()
 
 @fall("Verwaltung: Sichern und Wiederherstellen samt Neustart")
