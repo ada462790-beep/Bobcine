@@ -563,6 +563,12 @@ func (s *Server) requireAuth(h http.HandlerFunc) http.Handler {
 			fail(w, http.StatusUnauthorized, "nicht angemeldet")
 			return
 		}
+		if err != nil && !store.AnmeldungUngueltig(err) {
+			// Die Datenbank hakt: kein 401 — sonst meldeten sich alle Geräte
+			// ab, obwohl ihre Anmeldung gilt.
+			fail(w, http.StatusServiceUnavailable, "datenbank antwortet nicht")
+			return
+		}
 		if err != nil {
 			fail(w, http.StatusUnauthorized, "anmeldung abgelaufen")
 			return

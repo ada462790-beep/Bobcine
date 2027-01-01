@@ -649,6 +649,19 @@ func (s *Store) LookupToken(ctx context.Context, token string) (*Account, *Devic
 	return s.LookupTokenHash(ctx, sum)
 }
 
+var (
+	errKontoGesperrt    = errors.New("konto gesperrt")
+	errZugangAbgelaufen = errors.New("zugang abgelaufen")
+)
+
+// AnmeldungUngueltig: Sagt dieser Fehler von LookupToken, dass die Anmeldung
+// wirklich nicht mehr gilt? Alles andere ist eine Störung der Datenbank. Der
+// Unterschied zählt: Auf „ungültig" wirft ein Gerät sein Token weg, und von
+// unterwegs kommt es danach nicht ohne Weiteres wieder herein.
+func AnmeldungUngueltig(err error) bool {
+	return errors.Is(err, ErrNotFound) || errors.Is(err, errKontoGesperrt) || errors.Is(err, errZugangAbgelaufen)
+}
+
 // LookupTokenHash ist LookupToken für den, der nur den Prüfwert kennt —
 // der Medienschlüssel merkt sich den, nicht das Token selbst.
 func (s *Store) LookupTokenHash(ctx context.Context, sum [32]byte) (*Account, *Device, error) {
@@ -697,10 +710,10 @@ func (s *Store) lookupTokenHash(ctx context.Context, sum [32]byte, gesehen bool)
 // wenn jemand das Konto in der Anfrage verändert.
 func (s *Store) tokenGilt(sum [32]byte, e tokenMerk, gesehen bool) (*Account, *Device, error) {
 	if e.acc.Disabled {
-		return nil, nil, errors.New("konto gesperrt")
+		return nil, nil, errKontoGesperrt
 	}
 	if e.acc.ExpiresAt != nil && e.acc.ExpiresAt.Before(time.Now()) {
-		return nil, nil, errors.New("zugang abgelaufen")
+		return nil, nil, errZugangAbgelaufen
 	}
 	// Nur der Tag, und nur einmal am Tag geschrieben: „Leas iPad zuletzt
 	// 01:47" soll nirgends stehen. Geschrieben wird nebenbei (merken.go):

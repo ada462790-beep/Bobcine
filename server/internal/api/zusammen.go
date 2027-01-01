@@ -47,6 +47,7 @@ package api
 
 import (
 	"bobcine/internal/lizenz"
+	"bobcine/internal/store"
 	"context"
 	"crypto/rand"
 	"crypto/sha256"
@@ -892,7 +893,7 @@ func (s *Server) zusammenVerbindung(w http.ResponseWriter, r *http.Request) {
 				case <-fertig:
 					return
 				case <-takt.C:
-					if _, _, err := s.st.TokenStill(context.WithoutCancel(r.Context()), t.token); err != nil {
+					if _, _, err := s.st.TokenStill(context.WithoutCancel(r.Context()), t.token); err != nil && store.AnmeldungUngueltig(err) {
 						ws.schliessenMit(1008)
 						return
 					}
