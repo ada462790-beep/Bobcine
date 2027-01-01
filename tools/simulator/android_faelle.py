@@ -15,7 +15,7 @@ prüft hier jeder Schritt etwas: „ok" im Bericht heisst, die Bedingung
 stimmte.
 
 Die App spricht nicht direkt mit dem Server, sondern über zwei Leitungen
-([Leitung]), die dieses Skript stellt: 8096 ist „zu Hause", 8098 kommt beim
+([Leitung]), die dieses Skript stellt: 8099 ist „zu Hause", 8098 kommt beim
 Server von einer Adresse an, die nicht zum Heimnetz gehört, also „von
 aussen". Beide lassen sich kappen, bremsen und umlenken.
 """
@@ -44,7 +44,7 @@ from android_rundgang import (aufbau, finde, foto, pruefe, reiter, sh, tastatur_
 SIM = os.environ.get("SIM", "/tmp/bobcine-sim")
 TEIL = os.environ.get("TEIL", "0")
 DIREKT = "http://127.0.0.1:8097"
-HEIM, AUSSEN, FREMD, LEER = 8096, 8098, 8095, 8100
+HEIM, AUSSEN, FREMD, LEER = 8099, 8098, 8095, 8100
 DATEN = f"/sdcard/Android/data/{r.PAKET}/files/downloads"
 
 
@@ -1166,7 +1166,7 @@ def rundgang():
         teil("verwaltung", verwaltung_sperrt)
         teil("einrichten", erste_einrichtung)
         neu_starten()
-        waehle(r"10\.0\.2\.2:8096|Zu Hause|At home", warten=20)
+        waehle(r"10\.0\.2\.2:8099|Zu Hause|At home", warten=20)
         zuhause(30)
         teil("pin", pin_profil)
         teil("einladung", einladung_einloesen)
