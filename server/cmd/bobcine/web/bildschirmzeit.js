@@ -207,7 +207,11 @@ export function bzBeimSchauen(laeuft, amEnde, ohneServer) {
   clearTimeout(zeitgeber);
   gewarnt = 0;
   let stumm = 0;
-  if (!stand?.aktiv) return;
+  // Kein Stand heisst nicht „keine Grenze": Ging die erste Anfrage
+  // verloren, fragt pruefen gleich noch einmal, statt für den ganzen Film
+  // still zu bleiben.
+  if (stand && !stand.aktiv) return;
+  let bekannt = !!stand;
   /* Gefragt wird jede Minute — gegen Ende öfter: Der Server sagt die
      Restzeit auf die Sekunde (restSekunden), und die App fragt gleich
      danach wieder. Vorher fragte sie nur jede Minute, und ein weit
@@ -228,6 +232,10 @@ export function bzBeimSchauen(laeuft, amEnde, ohneServer) {
       return;
     }
     stumm = 0;
+    if (s && !bekannt) {
+      bekannt = true;
+      if (!s.aktiv) { clearTimeout(zeitgeber); return; }
+    }
     // Zeit um: Der Server hat die Wiedergabe schon beendet. Hat der
     // Browser aber weit vorgeladen, liefe der Film aus dem Puffer weiter —
     // darum hier anhalten und die Meldung zeigen.

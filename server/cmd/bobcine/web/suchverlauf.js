@@ -55,3 +55,5 @@ export function sucheVergessen(profil, text) {
 export function suchenLoeschen(profil) {
   if (profil) setzen(profil, []);
 }
+/* Niemand angemeldet: alles weg. */
+export function suchenAlleLoeschen() { schreiben({}); }

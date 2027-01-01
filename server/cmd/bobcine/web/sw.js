@@ -76,17 +76,21 @@ self.addEventListener('fetch', e => {
   }
 });
 
+const huelle = async () => (await caches.open(VORRAT)).match('/');
+
 // Eine Seite: zuerst das Netz (neue Fassungen kommen sofort an), sonst die
 // aufbewahrte Hülle. Die App merkt dann selbst, dass sie offline ist.
 async function seite(req) {
   const ctrl = new AbortController();
   const t = setTimeout(() => ctrl.abort(), SEITE_FRIST);
   try {
-    return await fetch(req, { signal: ctrl.signal });
+    const res = await fetch(req, { signal: ctrl.signal });
+    // Der Reverse-Proxy meldet, dass Bobcine dahinter gerade nicht antwortet
+    // (Neustart, Update): die Hülle statt seiner nackten Fehlerseite.
+    return res.status >= 502 && res.status <= 504 ? await huelle() || res : res;
   } catch (err) {
-    const c = await caches.open(VORRAT);
-    const huelle = await c.match('/');
-    if (huelle) return huelle;
+    const h = await huelle();
+    if (h) return h;
     throw err;
   } finally {
     clearTimeout(t);

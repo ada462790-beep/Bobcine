@@ -63,10 +63,14 @@ export const api = {
     // Eine offene Verwaltung gehört zur bisherigen Anmeldung: Nach dem
     // Abmelden (oder unter einem anderen Profil) fragt sie neu.
     if (this.token !== (t || null)) { try { sessionStorage.removeItem('lumen.verwaltung'); } catch {} }
+    // Hat sich in einem anderen Tab inzwischen jemand anders angemeldet,
+    // gehört das gespeicherte Token dem — ein Tab, dessen Anmeldung nicht
+    // mehr gilt, nimmt es ihm nicht weg.
+    const fremd = !t && ![null, this.token].includes(read(TOKEN_KEY));
     this.token = t || null;
-    if (t) write(TOKEN_KEY, t); else remove(TOKEN_KEY);
+    if (t) write(TOKEN_KEY, t); else if (!fremd) remove(TOKEN_KEY);
     this.mediaKey = null; this.mediaKeyBis = 0;
-    this.bildKey = null; remove(BILD_KEY);
+    this.bildKey = null; if (!fremd) remove(BILD_KEY);
   },
 
   /* Der Medienschlüssel steht in den Adressen von Bildern, Videos und
@@ -188,7 +192,9 @@ export const api = {
     }
 
     if (!res.ok) {
-      let msg = tr('Das hat nicht geklappt.'), body = {};
+      // 502–504 ohne eigene Worte: der Reverse-Proxy, dahinter antwortet
+      // Bobcine gerade nicht (Neustart, Update).
+      let msg = res.status >= 502 && res.status <= 504 ? tr('Der Server ist nicht erreichbar.') : tr('Das hat nicht geklappt.'), body = {};
       try { body = await res.json(); msg = body.error || msg; } catch {}
       const err = new ApiError(msg, res.status);
       // Manche Antworten tragen mehr als den Text — etwa, wie viele
