@@ -1236,6 +1236,22 @@ def dauer(muster: str, sek: float) -> float | None:
     return None
 
 
+def film_steht():
+    """Mitten im Film ist der Server weg. Was schon geladen ist, läuft noch zu
+    Ende; gezählt wird, wie lange danach das Bild ohne ein Wort steht."""
+    beginn, steht, t = time.time(), None, None
+    while t is None and time.time() - beginn < 120:
+        vor = time.time()
+        if finde(AUCH_ALT):
+            t = vor
+        elif steht is None and spielstand()[0] != 3:
+            steht = vor
+    nach = None if t is None else t - (steht or t)
+    ZEITEN.append(f"im Film, verworfen: {'nie' if nach is None else f'{nach:.1f} s'} nach dem Stillstand"
+                  + (f", {(steht or t) - beginn:.1f} s lief er noch aus dem Speicher" if t else ""))
+    foto("film-ohne-server", ZEITEN[-1], nach is not None and nach < 12)
+
+
 def ohne_server():
     """Jede Art, wie ein Server fehlen kann: nach wenigen Sekunden eine klare
     Seite, und von selbst weiter, sobald er wieder da ist."""
@@ -1324,11 +1340,14 @@ def ohne_server():
         sperre(True)
         for _ in range(8):
             taste("KEYCODE_MEDIA_FAST_FORWARD", pause=0.3)
-        t = dauer(AUCH_ALT, 90)
-        ZEITEN.append(f"im Film, verworfen: {'nie' if t is None else f'{t:.1f} s'}")
-        foto("film-ohne-server", ZEITEN[-1], t is not None and t < 25)
+        film_steht()
         alles_gut()
         r.player_verlassen(); r.drehen(False); zurueck()
+    elif tv_wiedergabe("Interstellar"):
+        heim.loch(True); aussen.loch(True)
+        for _ in range(8):
+            taste("KEYCODE_MEDIA_FAST_FORWARD", pause=0.3)
+        film_steht()
     alles_gut()
     print("\n".join(["", "ZEITEN"] + ZEITEN), flush=True)
     with open(os.path.join(r.AUS, "zeiten.txt"), "w", encoding="utf-8") as f:
