@@ -330,3 +330,52 @@ func TestSicherungenGesperrt(t *testing.T) {
 		t.Fatal("wartet nach dem Freigeben noch immer")
 	}
 }
+
+// Eine leere Datei ist für SQLite eine heile Datenbank. Als Sicherung
+// genommen, wären alle Profile weg, und der Server stünde zum Einrichten offen.
+func TestLeereSicherungWirdNichtGenommen(t *testing.T) {
+	dir := t.TempDir()
+	pfad, ordner := filepath.Join(dir, "bobcine.db"), filepath.Join(dir, "sicherungen")
+	st, err := Open(pfad)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.CreateAccount(t.Context(), NewAccount{Name: "Lea"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.Sichern(t.Context(), ordner); err != nil {
+		t.Fatal(err)
+	}
+	leer, err := Open(filepath.Join(dir, "ohne-profil.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := leer.Sichern(t.Context(), filepath.Join(dir, "leer")); err != nil {
+		t.Fatalf("ein Server ohne Profile muss sichern können: %v", err)
+	}
+	_ = leer.Close()
+	ohneProfil, _ := os.ReadFile(filepath.Join(dir, "leer", "bobcine-1.db"))
+	for name, inhalt := range map[string][]byte{"null Bytes": nil, "Müll": []byte("kein sqlite, aber lang genug für einen Kopf"), "ohne Profil": ohneProfil} {
+		if err := os.WriteFile(sicherungsPfad(ordner, 1), inhalt, 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if err := Wiederherstellen(ordner, 1, pfad); err == nil {
+			t.Errorf("%s: als Sicherung angenommen", name)
+		}
+		// Auch eine schon bereitgelegte Datei ersetzt die Datenbank nicht.
+		if err := os.WriteFile(pfad+".wiederherstellen", inhalt, 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := wiederherstellenWennBereit(pfad); err == nil {
+			t.Errorf("%s: ersetzt die Datenbank", name)
+		}
+	}
+	_ = st.Close()
+	if st, err = Open(pfad); err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	if a, _ := st.Accounts(t.Context()); len(a) != 1 {
+		t.Fatalf("%d Profile", len(a))
+	}
+}

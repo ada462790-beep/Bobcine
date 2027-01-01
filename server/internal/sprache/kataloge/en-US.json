@@ -159,6 +159,7 @@
   "diese Nummer ist schon vergeben": "This number is already taken.",
   "diese bibliothek gibt es nicht": "This library doesn’t exist.",
   "diese datei gehört nicht zu diesem titel": "This file doesn’t belong to this title.",
+  "in dieser sicherung steht kein einziges profil — sie ist leer oder gehört nicht zu Bobcine": "This backup contains no profiles — it is empty or doesn’t belong to Bobcine.",
   "diese sicherung gibt es nicht": "This backup doesn’t exist.",
   "diese sperre prüft man mit einem code": "This lock is checked with a code.",
   "diese untertitel lassen sich nicht lesen": "These subtitles can’t be read.",

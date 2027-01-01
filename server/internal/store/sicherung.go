@@ -85,6 +85,12 @@ func (s *Store) Sichern(ctx context.Context, ordner string) error {
 		_ = os.Remove(neu)
 		return err
 	}
+	// Erst ganz auf die Platte, dann den alten Namen: Sonst bliebe nach
+	// einem Stromausfall eine leere Datei an der Stelle der Sicherung.
+	if err := aufDiePlatte(neu); err != nil {
+		_ = os.Remove(neu)
+		return err
+	}
 	for i := SicherungsGenerationen; i > 1; i-- {
 		if _, err := os.Stat(sicherungsPfad(ordner, i-1)); err == nil {
 			if err := os.Rename(sicherungsPfad(ordner, i-1), sicherungsPfad(ordner, i)); err != nil {
@@ -128,7 +134,7 @@ func Wiederherstellen(ordner string, nr int, dbPfad string) error {
 	}
 	defer frei()
 	quelle := sicherungsPfad(ordner, nr)
-	if err := pruefeDatei(quelle); err != nil {
+	if err := pruefeSicherung(quelle); err != nil {
 		return err
 	}
 	// Kopieren statt ganz in den Speicher lesen: Auf einem NAS mit 1 GB
@@ -179,6 +185,37 @@ func pruefeDatei(pfad string) error {
 	return nil
 }
 
+// pruefeSicherung prüft eine Datei, die die Datenbank ersetzen soll. Dass
+// SQLite sie lesen kann, genügt nicht: Eine Datei mit null Bytes (nach einem
+// Stromausfall, auf voller Platte) ist für SQLite eine heile, leere
+// Datenbank. Bobcine nahm sie, warf die alte weg und stand da wie frisch
+// eingerichtet — für den Ersten, der vorbeikommt.
+func pruefeSicherung(pfad string) error {
+	if err := pruefeDatei(pfad); err != nil {
+		return err
+	}
+	db, err := sql.Open("sqlite3", "file:"+pfad+"?mode=ro")
+	if err != nil {
+		return err
+	}
+	defer db.Close()
+	var n int
+	if err := db.QueryRow(`SELECT count(*) FROM account`).Scan(&n); err != nil || n == 0 {
+		return errors.New("in dieser sicherung steht kein einziges profil — sie ist leer oder gehört nicht zu Bobcine")
+	}
+	return nil
+}
+
+// aufDiePlatte schreibt fest, was das Betriebssystem noch im Speicher hält.
+func aufDiePlatte(pfad string) error {
+	f, err := os.OpenFile(pfad, os.O_RDWR, 0)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	return f.Sync()
+}
+
 // wiederherstellenWennBereit tauscht vor dem Öffnen die Datenbank gegen
 // eine bereitgelegte Sicherung. Die alte bleibt als .vor-wiederherstellen
 // liegen, bis das Öffnen geklappt hat.
@@ -187,7 +224,7 @@ func wiederherstellenWennBereit(pfad string) (string, error) {
 	if _, err := os.Stat(bereit); err != nil {
 		return "", nil
 	}
-	if err := pruefeDatei(bereit); err != nil {
+	if err := pruefeSicherung(bereit); err != nil {
 		_ = os.Remove(bereit)
 		return "", fmt.Errorf("wiederherstellen abgebrochen: %w", err)
 	}
