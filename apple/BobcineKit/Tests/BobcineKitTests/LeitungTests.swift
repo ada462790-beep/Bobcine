@@ -15,7 +15,8 @@ final class LeitungTests: XCTestCase {
     func testWannNoetig() {
         for (adresse, noetig) in [
             ("https://name.example:8097", true), ("https://NAME.synology.me", true), ("wss://name.example:8097/x", true),
-            ("https://192.0.2.5:8097", false), ("https://[2001:db8::5]:8097", false), ("https://nas:8097", false),
+            ("https://192.0.2.5:8097", true), ("https://[2001:db8::5]:8097", true),
+            ("https://192.168.1.5:8097", false), ("https://127.0.0.1:8920", false), ("https://[fd00::5]:8097", false), ("https://nas.tail1.ts.net", true), ("https://nas:8097", false),
             ("https://nas.local:8097", false), ("http://name.example:8097", false), ("https://1.2.3.example", true),
         ] {
             XCTAssertEqual(Leitung.noetig(URL(string: adresse)!), noetig, adresse)
@@ -23,12 +24,12 @@ final class LeitungTests: XCTestCase {
     }
 
     /// Ohne Fingerabdruck geht alles den gewöhnlichen Weg, und über eine
-    /// IP-Adresse auch mit einem.
+    /// Adresse im Heimnetz auch mit einem.
     func testNurWennFestgenagelt() async {
         let name = URL(string: "https://ohne-abdruck.example:8097/api/v1/hello")!
         let a = await Leitung.adresse(name)
         XCTAssertEqual(a, name)
-        let ip = URL(string: "https://192.0.2.9:8097/api/v1/hello")!
+        let ip = URL(string: "https://192.168.1.9:8097/api/v1/hello")!
         Vertrauen.setzen(String(repeating: "a", count: 64), fuer: ip)
         let b = await Leitung.adresse(ip)
         XCTAssertEqual(b, ip)

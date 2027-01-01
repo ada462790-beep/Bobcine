@@ -29,15 +29,16 @@ import Network
 public enum Leitung {
 
     /// Braucht ein festgenageltes Zertifikat unter dieser Adresse die Leitung?
-    /// Nur unter einem Namen mit Punkt; IP-Adressen, `.local` und blosse
-    /// Gerätenamen nimmt App Transport Security aus.
+    /// Nur, wenn sie ins Internet führt: Private Adressen, `.local` und blosse
+    /// Gerätenamen nimmt App Transport Security aus (NSAllowsLocalNetworking).
     static func noetig(_ url: URL) -> Bool {
         guard let schema = url.scheme?.lowercased(), schema == "https" || schema == "wss",
               let host = url.host?.lowercased().trimmingCharacters(in: CharacterSet(charactersIn: "[].")) else { return false }
-        if host.contains(":") || !host.contains(".") || host.hasSuffix(".local") { return false }
-        // Eine IPv4-Adresse: vier Zahlen.
-        let teile = host.split(separator: ".", omittingEmptySubsequences: false)
-        return !(teile.count == 4 && teile.allSatisfy { UInt8($0) != nil })
+        if host.contains(":") {
+            return !["fc", "fd", "fe8", "fe9", "fea", "feb"].contains { host.hasPrefix($0) } && host != "::1"
+        }
+        if !host.contains(".") || host.hasSuffix(".local") || host.hasPrefix("127.") || host.hasPrefix("169.254.") { return false }
+        return host.hasSuffix(".ts.net") || !Aussenweg.privat(host)
     }
 
     /// „host:port", klein geschrieben — wie `Vertrauen.schluessel`.
