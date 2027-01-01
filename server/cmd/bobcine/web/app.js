@@ -36,6 +36,8 @@ import { tastaturEinrichten } from './tastatur.js';
 import { zusammenAnbinden, zusammenKnopf, zusammenVideo, zusammenSprung, zusammenPlayerZu, zusammenBeitretenKnopf, zusammenVerwaltung } from './zusammen.js';
 // Bobcine Plus und Pro: Abzeichen, Blatt, Abschnitt in der Verwaltung.
 import { plusVerwaltung, plusAbzeichen, plusProfilAbzeichen } from './plus.js';
+// „Von unterwegs schauen": Schalter, Ampel, Code fürs Handy.
+import { unterwegsGruppe, unterwegsEinrichten, unterwegsKlick, unterwegsFormular } from './unterwegs.js';
 // Neu kodieren und Umwandlungs-Helfer (eigene Seite der Verwaltung).
 import { kodierenLaden, kodierenSeite, kodierenTitelEintrag } from './helfer.js';
 // Eigene Bedienelemente (Uhrzeit, Zahl) statt der Systemoptik.
@@ -6202,6 +6204,13 @@ function aussenFormular(f) {
 
 function fernzugriffGruppe(f) {
   if (!f) return '';
+  return f.direkt ? unterwegsGruppe(f, voll(), andereWege) : andereWege(f);
+}
+unterwegsEinrichten(() => fernzugriffGruppe(S.data?.fern));
+
+/* Vermittler, eigene Adresse hinter einem Reverse-Proxy und alles, was
+   dazugehört. */
+function andereWege(f) {
   // Ein älterer Server kennt nur den Vermittler.
   const wege = Array.isArray(f.wege) ? f.wege
     : f.an ? [{ art: 'vermittler', adresse: f.vermittler, stand: f.verbunden ? 'verbunden' : 'eingetragen',
@@ -6211,7 +6220,7 @@ function fernzugriffGruppe(f) {
   let zeilen = eingerichtet.map(w => fernWegZeile(w, f)).join('');
   if (!eingerichtet.length) {
     zeilen = `<div class="row" style="min-height:52px">
-         <span class="t-body" style="flex:1">${tr('Fernzugriff')}</span>
+         <span class="t-body" style="flex:1">${f.direkt ? tr('Vermittler') : tr('Fernzugriff')}</span>
          <span style="color:var(--label-2);font-size:.9375rem">${tr('nicht eingerichtet')}</span></div>`;
   }
   if (f.eigenerFingerabdruck) {
@@ -6231,7 +6240,7 @@ function fernzugriffGruppe(f) {
       ? tr('Anfragen über die eigene Adresse gelten immer als unterwegs: keine Profilauswahl, Anmelden nur mit PIN oder Passwort. Der Reverse-Proxy muss X-Forwarded-For setzen.')
       : (f.hinweis || '');
   // Pro gehört zum Vermittler; die eigene Adresse braucht keine Lizenz.
-  return grp(tr('Von aussen erreichbar'), zeilen, fuss, eingerichtet.length && !mitVermittler ? '' : plusAbzeichen('unterwegs'));
+  return grp(f.direkt ? '' : tr('Von aussen erreichbar'), zeilen, fuss, eingerichtet.length && !mitVermittler ? '' : plusAbzeichen('unterwegs'));
 }
 
 /* „Prüfen": fragt <adresse>/api/v1/health vom Browser aus ab. Im Heimnetz
@@ -8315,6 +8324,7 @@ app.addEventListener('click', async e => {
     e.preventDefault();
     return go(n.dataset.go, { id: n.dataset.id });
   }
+  if (unterwegsKlick(e, frage)) return;
   if ((n = hit('data-aussen-pruefen'))) {
     e.preventDefault();
     return aussenPruefen(n);
@@ -9192,6 +9202,7 @@ async function formularAbschicken(e) {
     try { S.data = await api.adminUmwandlungSetzen(e); toast(tr('Gespeichert')); return render(); }
     catch (err) { return toast(err.message); }
   }
+  if (unterwegsFormular(f)) return;
   if (f.id === 'aussenform') {
     try {
       const r = await api.adminAussenAdresse(f.adresse.value.trim());

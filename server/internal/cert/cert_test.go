@@ -206,3 +206,32 @@ func TestNachladerLiestErneuertesZertifikat(t *testing.T) {
 		t.Fatal("das erneuerte Zertifikat wurde nicht gelesen")
 	}
 }
+
+// Das Zertifikat des Ports, der im Internet stehen darf, verrät nichts über
+// das Heimnetz, bleibt über Neustarts gleich und lässt das andere in Ruhe —
+// dessen Fingerabdruck haben Apps festgenagelt.
+func TestFuerDenPortVerraetNichts(t *testing.T) {
+	dir := t.TempDir()
+	alt, _, err := Laden("", "", dir, []string{"192.168.1.20", "mein-nas", "localhost"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, h, err := FuerDenPort(dir)
+	if err != nil || !h.SelbstAusgestellt || !h.NeuAngelegt {
+		t.Fatalf("%+v %v", h, err)
+	}
+	x, err := x509.ParseCertificate(p.Certificate[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(x.IPAddresses) != 0 || len(x.DNSNames) != 1 || x.DNSNames[0] != "localhost" {
+		t.Errorf("Namen: %v %v", x.DNSNames, x.IPAddresses)
+	}
+	p2, h2, _ := FuerDenPort(dir)
+	if Fingerabdruck(p2) != Fingerabdruck(p) || h2.NeuAngelegt {
+		t.Error("nach dem Neustart ein anderes")
+	}
+	if alt2, _, _ := Laden("", "", dir, nil); Fingerabdruck(alt2) != Fingerabdruck(alt) || Fingerabdruck(alt) == Fingerabdruck(p) {
+		t.Error("das festgenagelte Zertifikat hat sich geändert")
+	}
+}

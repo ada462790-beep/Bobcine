@@ -29,8 +29,9 @@ Musik- und Fotobibliotheken gibt es nicht.
   Tonspuren, Vorspann überspringen, Weiterschauen, Downloads.
 - **Für jede Person:** eigene Profile, Merkliste, Bewertungen, geteilte
   Listen, Kinderprofile mit Altersgrenze.
-- **Von unterwegs ohne Portfreigabe:** über einen kleinen Vermittler, der
-  selbst nicht hineinsehen kann.
+- **Von unterwegs mit einem Schalter:** verschlüsselt und direkt zu deinem
+  Server. Geht das an deinem Anschluss nicht, hilft ein kleiner Vermittler,
+  der selbst nicht hineinsehen kann.
 - **Umzug aus Emby oder Jellyfin:** Gesehen-Haken, Fortschritte und
   Favoriten kommen mit.
 
@@ -98,7 +99,8 @@ Manager lädt das Abbild und startet Bobcine.
 **3. Firewall.** Ist die Firewall des NAS an (*Systemsteuerung › Sicherheit
 › Firewall*), unter *Regeln bearbeiten* eine Regel anlegen: Port
 **8097/TCP**, Quelle **nur dein Heimnetz** (etwa `192.168.1.0/24`),
-*Zulassen*. Wer HTTPS auf 8920 nutzt, gibt diesen Port genauso frei — auch
+*Zulassen* — oder Quelle *Alle*, wenn du auch
+[von unterwegs](#von-unterwegs-schauen) schauen willst. Wer HTTPS auf 8920 nutzt, gibt diesen Port genauso frei — auch
 nur fürs Heimnetz. Mit `network_mode: host` gilt die Firewall des NAS für
 Bobcine wie für jeden anderen Dienst; ohne diese Regel kommt dann niemand
 an Bobcine heran.
@@ -1231,11 +1233,11 @@ in Bobcine hiessen sie `BOBINE_…`, davor `LUMEN_…` (etwa `BOBINE_ADDR`,
 | `BOBCINE_VAAPI_GERAET` | — | `/dev/dri/renderD128` | Welches Grafikgerät VAAPI nutzt, falls es mehrere gibt |
 | `BOBCINE_FFMPEG`, `BOBCINE_FFPROBE` | `--ffmpeg`, `--ffprobe` | `ffmpeg`, `ffprobe` | Pfad zu FFmpeg (im Abbild schon dabei) |
 | `BOBCINE_WEB` | `--web` | eingebaut | Web-App aus einem Ordner statt der eingebauten (zum Entwickeln) |
-| `BOBCINE_TLS` | `--tls` | aus | `1` (oder `ja`, `true`) schaltet den verschlüsselten Eingang (HTTPS) ein, `0`/`nein` lässt ihn aus. Mit `BOBCINE_RELAY` geht er von selbst an |
+| `BOBCINE_TLS` | `--tls` | aus | `1` (oder `ja`, `true`) schaltet einen zweiten, nur verschlüsselten Eingang (HTTPS) ein, `0`/`nein` lässt ihn aus. Nötig ist er nicht mehr: `8097` spricht selbst auch HTTPS. Mit `BOBCINE_RELAY` geht er von selbst an |
 | `BOBCINE_TLS_ADDR` | `--tls-addr` | `:8920` | Adresse des verschlüsselten Eingangs. Mit `network_mode: host` liegt er direkt auf dem NAS — läuft dort Emby oder Jellyfin mit HTTPS, ist 8920 belegt, dann etwa `:8921`. Im Bridge-Betrieb den Port veröffentlichen, wenn Geräte im Heimnetz ihn direkt nutzen sollen |
 | `BOBCINE_TLS_NAME` | `--tls-name` | — | Name oder Adresse des NAS fürs eigene Zertifikat (im Container sieht Bobcine nur seine Container-Adresse). Gilt auch als bekannter Name |
 | `BOBCINE_TLS_CERT`, `BOBCINE_TLS_KEY` | `--tls-cert`, `--tls-key` | eigenes Zertifikat | Ein mitgebrachtes Zertifikat, etwa von Let's Encrypt; wird nach Erneuerung von selbst neu gelesen |
-| `BOBCINE_HOSTS` | — | — | Weitere Namen, unter denen Bobcine erreichbar ist (Reverse-Proxy, DDNS wie `name.synology.me`), mit Komma getrennt. Sonst lehnt Bobcine Anmeldung und Einrichtung unter diesem Namen ab (Schutz vor DNS-Rebinding) |
+| `BOBCINE_HOSTS` | — | — | Weitere Namen, unter denen Bobcine erreichbar ist (Reverse-Proxy, DDNS wie `name.synology.me`), mit Komma getrennt, wahlweise mit Port. Sonst lehnt Bobcine Anmeldung und Einrichtung unter diesem Namen ab (Schutz vor DNS-Rebinding) |
 | `BOBCINE_HEIMNETZ` | — | — | Welche Netze als „zu Hause“ gelten, etwa `192.168.1.0/24,fd00::/8`. Ohne Angabe gelten private Adressen — ausser den Gateways der eigenen Netze, dem NAS selbst und anderen Containern, damit Anfragen von aussen über Docker oder einen Proxy nicht als „zu Hause“ durchgehen. Gelten Geräte im Heimnetz als „unterwegs“, zuerst in der Verwaltung unter „Dieses Gerät“ nachsehen (meist hilft `network_mode: host`, siehe [hier](#zu-hause-oder-unterwegs-docker-und-die-adressen)) |
 | `BOBCINE_OPENSUBTITLES_URL` | — | OpenSubtitles | Eigener Spiegel für den Untertitel-Download (selten nötig) |
 | `BOBCINE_TRAKT_CLIENT_ID`, `BOBCINE_TRAKT_CLIENT_SECRET` | — | — | Die eigene App bei Trakt (auf trakt.tv unter „Your API Apps“ anlegen, Redirect URI `urn:ietf:wg:oauth:2.0:oob`). Nur damit können die Profile ihre Bewertungen mit Trakt abgleichen. Geht auch in der Verwaltung (Metadaten); die Umgebung hat Vorrang |
@@ -1418,16 +1420,72 @@ legt die Person danach ein eigenes Passwort statt einer PIN fest.
 
 ## Von unterwegs schauen
 
-Zu Hause genügt die Adresse im Heimnetz. Von unterwegs steht der Router im
-Weg, und der übliche Rat lautet: einen Port freigeben. Das heisst, den
-eigenen Server ins offene Netz zu stellen, wo ihn jeder Scanner findet.
+*Verwaltung › Von unterwegs schauen* einschalten. Bobcine sieht dann selbst
+nach, ob es von aussen antwortet, bittet sonst deinen Router um die nötige
+Weiterleitung und sagt in einem Satz, wie es steht:
 
-> **Port 8097 (und 8920) nie im Router freigeben.** Bobcine unterscheidet
-> „zu Hause" und „unterwegs" an der Absender-Adresse (siehe unten), und
-> hinter Docker stimmt die nicht immer. Für unterwegs gibt es den
-> Vermittler — oder Tailscale/WireGuard.
+- **Grün, «Funktioniert»:** So war schon jemand von unterwegs da. Fertig.
+- **Gelb, «Noch nicht von aussen gesehen»:** Am Handy das WLAN ausschalten
+  und den Code auf dem Bildschirm scannen. Erscheint auf dem Handy «Es
+  funktioniert!», wird die Ampel von selbst grün.
+- **Rot:** Darunter steht das eine, was noch fehlt.
 
-Bobcine macht es umgekehrt. Auf einer Maschine mit öffentlicher Adresse — der
+Danach gibt es nichts mehr einzurichten: **Jedes Gerät, das einmal zu Hause
+angemeldet war, findet den Server unterwegs von selbst.** Dafür braucht es
+Server und Apps ab 0.1.72.
+
+Für ein Handy, das nie bei dir zu Hause war, zeigt die Verwaltung bei Grün
+unter *Neues Handy von unterwegs anmelden* einen eigenen Code.
+
+### Wenn es nicht grün wird
+
+| Was dasteht | Was zu tun ist |
+|---|---|
+| *Es fehlt noch ein Name* | Dein Anschluss bekommt vom Anbieter oft eine neue Nummer; ein Name zeigt immer auf die aktuelle. Auf einem Synology-NAS gratis: *Systemsteuerung › Externer Zugriff › DDNS › Hinzufügen*, Anbieter *Synology*. Den Namen (`name.synology.me`) in Bobcine eintragen. |
+| *Im Router Port 8097 (TCP) an 192.168.… weiterleiten* | In der Oberfläche des Routers heisst das *Portfreigabe*, *Portweiterleitung* oder *NAT*. Genau die Zahlen eintragen, die Bobcine nennt. Wer den Router nicht selbst verwaltet, schickt diesen Satz der Person, die es tut. |
+| Gelb, und die Seite auf dem Handy lädt nicht | Ist im NAS die Firewall an (*Systemsteuerung › Sicherheit › Firewall*), die Regel für Port 8097 von «nur Heimnetz» auf *Alle* stellen. Sonst stimmt die Weiterleitung im Router noch nicht. |
+| *Dein Internetanbieter gibt dir keine eigene Adresse* | Mehrere Kunden teilen sich eine Adresse (CGNAT, oft bei Mobilfunk und günstigen Anschlüssen). Beim Anbieter nach einer öffentlichen IPv4-Adresse fragen oder einen der [anderen Wege](#andere-wege) nehmen. |
+
+**Port 8097 genügt**, und nur der. Den Port 8920 (`BOBCINE_TLS`) brauchst du
+dafür nicht im Router. Läuft Bobcine noch im alten Bridge-Betrieb von Docker,
+fragt es den Router nicht selbst — dann die Weiterleitung von Hand
+eintragen, besser aber auf `network_mode: host` umstellen (siehe
+[Docker und die Adressen](#zu-hause-oder-unterwegs-docker-und-die-adressen)).
+
+### Wie sicher ist das?
+
+- **Aus dem Internet nur verschlüsselt.** Port 8097 spricht zu Hause HTTP wie
+  immer und daneben HTTPS. Unverschlüsselte Anfragen aus dem Internet
+  lehnt Bobcine ab, bevor eine PIN oder ein Film über die Leitung geht.
+- **Die Apps prüfen, mit wem sie reden.** Bobcine stellt sich sein Zertifikat
+  selbst aus. Die Apps vertrauen ihm nicht blind: Der Server muss beweisen,
+  dass er die Anmeldung dieses Geräts kennt, und der Beweis gilt nur für
+  genau dieses Zertifikat. Wer sich dazwischensetzt, bekommt nichts.
+- **Fremde erfahren wenig.** Wer den Port findet, sieht, dass dort ein
+  Bobcine läuft, und die Fassung — keine Namen, keine Profile, keine Titel.
+  Es gelten die [Regeln für unterwegs](#was-von-unterwegs-anders-ist).
+- **Aus heisst aus.** Der Schalter nimmt die eigene Weiterleitung im Router
+  zurück und weist Anfragen aus dem Internet ab, auch wenn im Router noch
+  eine steht. Heimnetz, VPN, Reverse-Proxy und Vermittler sind davon nicht
+  betroffen.
+
+Im **Browser** erscheint unterwegs eine Warnung vor dem selbst ausgestellten
+Zertifikat. In den Apps nicht. Wer den Browser unterwegs oft braucht, nimmt
+einen Reverse-Proxy oder ein [richtiges Zertifikat](#das-zertifikat).
+
+Trotzdem gilt: Ein Port im Internet ist eine Tür. Halte Bobcine aktuell (die
+Verwaltung macht das auf Knopfdruck) und gib Profilen mit Zugang zur
+Verwaltung ein Passwort statt einer vierstelligen PIN.
+
+### Andere Wege
+
+In der Verwaltung stehen sie zusammengeklappt unter *Andere Wege*: ein
+Vermittler (ganz ohne offenen Port, auch hinter CGNAT), ein eigener
+Reverse-Proxy mit Zertifikat, oder ein VPN wie Tailscale.
+
+#### Der Vermittler
+
+Hier bleibt der Router zu. Auf einer Maschine mit öffentlicher Adresse — der
 billigste Mietserver genügt — läuft ein kleines Programm, der **Vermittler**.
 Der Heimserver wählt sich bei ihm ein und hält die Leitung offen. Kommt ein
 Besucher beim Vermittler an, sagt der über diese Leitung Bescheid, und der
@@ -1451,9 +1509,7 @@ Titel durch die ganze Kette und sieht nach, was beim Vermittler ankommt.
 Dieselbe Regel wie überall sonst in Bobcine: der Besitzer sieht nicht, wer was
 schaut; wer den Vermittler betreibt, erst recht nicht.
 
-### Einrichten
-
-Auf dem Mietserver:
+**Einrichten.** Auf dem Mietserver:
 
 ```bash
 head -c 32 /dev/urandom | base64 > geheimnis.txt && cat geheimnis.txt
@@ -1543,9 +1599,8 @@ wenig zählen der NAS selbst (seine Adressen und, mit `network_mode: host`,
 nur das Gateway, gilt auch das Sofa als unterwegs — die Lösung ist
 `network_mode: host` (siehe [Docker und die Adressen](#zu-hause-oder-unterwegs-docker-und-die-adressen)).
 Eine öffentliche IPv6-Adresse gilt ebenfalls nie als zu Hause; im
-Heimnetz Bobcine darum über die IPv4-Adresse des NAS öffnen. Und: Bobcines
-Ports nie im Router freigeben, einen Reverse-Proxy nur mit
-`X-Forwarded-For` betreiben.
+Heimnetz Bobcine darum über die IPv4-Adresse des NAS öffnen. Und: einen
+Reverse-Proxy nur mit `X-Forwarded-For` betreiben.
 Zugangsschlüssel stehen bei Bobcine nie in Adressen, also auch nicht im
 Protokoll des Proxys; Bilder und Videos tragen nur einen kurzlebigen
 Medienschlüssel, der zu niemandem zurückführt.
@@ -1561,8 +1616,8 @@ Mietserver des Vermittlers (rein und raus). Ein Film in 1080p sind etwa
 
 Wer Bobcine schon über einen eigenen Namen erreicht — einen DDNS-Namen wie
 `name.synology.me`, eine eigene Domain hinter einem Reverse-Proxy, einen
-Tailscale-Namen —, trägt ihn in der Verwaltung ein: *Verwaltung › Von aussen
-erreichbar › Eigene Adresse von aussen*, etwa `https://name.synology.me`.
+Tailscale-Namen —, trägt ihn in der Verwaltung ein: *Verwaltung › Von unterwegs
+schauen › Andere Wege › Eigene Adresse von aussen*, etwa `https://name.synology.me`.
 Erlaubt sind ein Name oder eine IP-Adresse, wahlweise mit Port und
 `https://` bzw. `http://` davor; ohne Angabe nimmt Bobcine `https://` an
 (ausser bei Port 80 und 8097). Pfad, Abfrage und Benutzername lehnt Bobcine
@@ -1574,14 +1629,14 @@ Was die Adresse bewirkt:
 - **Der Name ist erlaubt** — wie mit `BOBCINE_HOSTS`, nur ohne die
   `docker-compose.yml` anzufassen. `BOBCINE_HOSTS` gilt weiter; die Namen
   daraus stehen in der Verwaltung zum Lesen da.
-- **Die Verwaltung sieht den Weg.** Unter *Von aussen erreichbar* steht
+- **Die Verwaltung sieht den Weg.** Unter *Andere Wege* steht
   jeder Weg mit seinem Stand: der Vermittler (verbunden oder nicht) und die
   eigene Adresse — *eingetragen*, oder wann zuletzt eine Anfrage von aussen
   darüber ankam. Bobcine merkt sich dafür nur Zeit und Ja/Nein (kam
   `X-Forwarded-For` mit, war es verschlüsselt), keine Adressen, im
   Arbeitsspeicher. Kommen Anfragen **ohne** `X-Forwarded-For` von aussen
-  an, ist das eine Portfreigabe statt eines Proxys — die Verwaltung warnt
-  deutlich, ebenso bei einer `http://`-Adresse.
+  an, ist das eine Portfreigabe statt eines Proxys; unverschlüsselte lehnt
+  Bobcine ab.
 - **„Testen"** fragt `<adresse>/api/v1/health` direkt aus dem Browser ab.
   Im Heimnetz scheitert das oft, weil der Router Anfragen an die eigene
   öffentliche Adresse nicht zurückleitet (kein Hairpin-NAT) — dann vom
@@ -1594,7 +1649,9 @@ Was die Adresse bewirkt:
   nicht (2–3 Sekunden), versuchen die Apps fürs Handy, Tablet, den Mac,
   Fernseher und Windows die Adresse von aussen — mit dem gewöhnlichen
   Zertifikat (Let's Encrypt), nie mit dem festgenagelten des Vermittlers.
-  Ihr Token schicken sie dort erst, wenn `kennung` in `/hello` dieselbe ist
+  (Bei einer direkten Adresse weist sich Bobcine mit einem eigenen
+  Zertifikat aus; dann gilt der an dieses Zertifikat gebundene Beweis v2,
+  siehe unten.) Ihr Token schicken sie dort erst, wenn `kennung` in `/hello` dieselbe ist
   wie zu Hause. Nach einem Netzwechsel (WLAN ↔ mobil) kommt zuerst wieder
   das Heimnetz dran.
 - **Doppelt geschützt.** Die Kennung allein ist öffentlich — wer zu Hause
@@ -1611,6 +1668,11 @@ Was die Adresse bewirkt:
   passenden. Für unbekannte Geräte antwortet er gleich aussehend mit einem
   Zufallsschlüssel. Ohne Token (nicht angemeldet) wechseln die Apps nicht
   nach aussen; ein Server ohne den Beweis (älter) bekommt dort kein Token.
+  Kennt das Gerät das Zertifikat nicht, verlangt die App die Fassung 2
+  (`"v": 2`): Dort steckt zusätzlich SHA-256 des Zertifikats im HMAC, mit
+  dem sich Bobcine auf dieser Verbindung ausgewiesen hat. Die App rechnet
+  mit dem, das sie selbst gesehen hat — sitzt jemand dazwischen, sind es
+  zwei verschiedene. Danach gilt für diese Adresse nur noch dieses eine.
   Windows merkt sich dafür nur SHA-256 des Tokens der Web-App. Dasselbe
   gilt zu Hause unter http: In einem fremden WLAN mit derselben Adresse
   (etwa 192.168.1.10) kann jemand die kopierte Kennung zeigen. Hat der
@@ -1623,19 +1685,15 @@ Was die Adresse bewirkt:
   erbringt den Beweis nie — solche Server merkt sich die App nicht, für sie
   bleibt es wie bisher. Wer den Server neu einrichtet und danach
   ausgesperrt ist, entfernt ihn in der App und fügt ihn neu hinzu. Was bleibt:
-  Wer den Namen der eigenen Adresse übernimmt (DNS) und Anfragen laufend
-  an den echten Server durchreicht, ist davon nicht aufzuhalten — dagegen
-  hilft nur ein Name, den niemand sonst kontrolliert.
+  Wer den Namen der eigenen Adresse übernimmt (DNS), sich dafür ein
+  gültiges Zertifikat ausstellen lässt und Anfragen laufend an den echten
+  Server durchreicht, ist davon nicht aufzuhalten — dagegen hilft nur ein
+  Name, den niemand sonst kontrolliert.
 
 An der Einordnung ändert die Adresse **nichts**: Eine Anfrage über den
 eigenen Namen ist nicht „zu Hause", nur weil der Name bekannt ist. Es gilt
 weiter, was oben steht — über einen Proxy (mit `X-Forwarded-For`) oder von
 einer Adresse ausserhalb des Heimnetzes ist sie unterwegs.
-
-**Keine Portfreigabe auf 8097.** Wer `name.example:8097` im Router
-freigibt, schickt PIN und Passwort unverschlüsselt durchs Internet. Davor
-gehört ein Reverse-Proxy mit HTTPS (Schritte oben unter *Synology mit
-DDNS*); im Router dann nur 443 auf den Proxy.
 
 ### Das Zertifikat
 
@@ -1643,7 +1701,7 @@ Sobald der Fernzugriff an ist, schaltet Bobcine die Verschlüsselung von selbst
 ein. Ein Heimserver hat aber selten einen Namen, für den eine öffentliche
 Stelle ein Zertifikat ausstellt — also stellt Bobcine sich selbst eines aus.
 
-Die Apps nageln es fest: in der Verwaltung unter **Von aussen erreichbar**
+Die Apps nageln es fest: in der Verwaltung unter **Von unterwegs schauen › Andere Wege**
 steht ein Fingerabdruck, den trägt man beim Verbinden einmal ein, und danach
 gilt genau dieses eine Zertifikat. Das ist strenger als das Übliche, nicht
 lockerer — ein öffentliches Zertifikat akzeptiert jedes, das irgendeine der

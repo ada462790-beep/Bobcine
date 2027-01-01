@@ -330,10 +330,10 @@ grep -qs BOBCINE_AKTUALISIERER_TOKEN /volume1/docker/bobcine/.env || \\
             "<b>nur dein Heimnetz</b> (zum Beispiel <font face='%s'>192.168.1.0/24</font>), "
             "<i>Zulassen</i>. Weil Bobcine im Netz des NAS läuft (<font face='%s'>network_mode: "
             "host</font>), gilt die Firewall für Bobcine wie für jeden anderen Dienst – ohne diese "
-            "Regel kommt bei eingeschalteter Firewall niemand an Bobcine heran. Bobcine nie "
-            "ungeschützt ins Internet stellen und Port 8097 nicht im Router freigeben – für "
-            "unterwegs gibt es einen eigenen, sicheren Weg (siehe README, „Von unterwegs "
-            "schauen“)." % (MONO, MONO))]
+            "Regel kommt bei eingeschalteter Firewall niemand an Bobcine heran. Wer auch von "
+            "unterwegs schauen will, wählt als Quelle <i>Alle</i> und legt danach in der "
+            "Verwaltung von Bobcine den Schalter <i>Von unterwegs schauen</i> um; dort steht "
+            "auch, ob im Router noch etwas fehlt." % (MONO, MONO))]
 
     # ---------------------------------------------------------- 6 Erster Start
     s += [P("6. Erster Start", "h1"),

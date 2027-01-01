@@ -438,6 +438,9 @@ type aussenSpur struct {
 	// Heimnetzes: eine Portfreigabe direkt auf Bobcine.
 	direkt        time.Time
 	direktVerschl bool
+	// direktEigen: zuletzt direkt am eigenen Port (istFreigabePort) — der
+	// Router leitet ihn weiter.
+	direktEigen time.Time
 }
 
 // aussenSpurenMax: mehr Namen merkt sich Bobcine nicht (BOBCINE_HOSTS und
@@ -504,14 +507,9 @@ func (s *Server) aussenSetzen(a *aussenAdresse) {
 // umgebungsHosts: die Namen aus BOBCINE_HOSTS, klein und ohne Port.
 func umgebungsHosts() []string {
 	var out []string
-	for _, n := range strings.Split(umgebung.Wert("BOBCINE_HOSTS"), ",") {
-		n = strings.ToLower(strings.TrimSpace(n))
-		if h, _, err := net.SplitHostPort(n); err == nil {
-			n = h
-		}
-		n = strings.TrimSuffix(strings.Trim(n, "[]"), ".")
-		if n != "" {
-			out = append(out, n)
+	for _, u := range umgebungsAdressen() {
+		if !slices.Contains(out, u.Host) {
+			out = append(out, u.Host)
 		}
 	}
 	return out
@@ -562,6 +560,9 @@ func (s *Server) aussenAnfrage(r *http.Request) {
 	if v, _ := r.Context().Value(ctxVonAussen).(bool); v {
 		return
 	}
+	if r.Header.Get(kopfSelbsttest) == selbstKennzeichen() {
+		return // Bobcine selbst (fern_direkt.go)
+	}
 	name := hostOhnePort(r.Host)
 	if !s.istAussenName(name) {
 		// Ein Proxy, der den Host umschreibt, nennt den alten in
@@ -584,13 +585,10 @@ func (s *Server) aussenAnfrage(r *http.Request) {
 	if !weitergereicht && herkunftVon(r).ZuHause {
 		return
 	}
-	proto := strings.ToLower(strings.TrimSpace(strings.Split(r.Header.Get("X-Forwarded-Proto"), ",")[0]))
+	proto := weitergereichtProto(r)
 	fwd := strings.ToLower(r.Header.Get("Forwarded"))
-	if proto == "" && strings.Contains(fwd, "proto=https") {
-		proto = "https"
-	} else if proto == "" && strings.Contains(fwd, "proto=http") {
-		proto = "http"
-	}
+	_, port := hostUndPort(r.Host)
+	eigen := s.istFreigabePort(port) && s.internetWegVon(r).direkt
 	jetzt := time.Now()
 
 	s.aussen.mu.Lock()
@@ -615,6 +613,9 @@ func (s *Server) aussenAnfrage(r *http.Request) {
 	}
 	sp.direkt = jetzt
 	sp.direktVerschl = r.TLS != nil
+	if eigen {
+		sp.direktEigen = jetzt
+	}
 }
 
 func (s *Server) aussenSpurVon(name string) aussenSpur {
@@ -649,8 +650,12 @@ func (s *Server) adresseWeg(w http.ResponseWriter, a aussenAdresse, quelle strin
 	var hinweise []string
 	if !sp.direkt.IsZero() && !sp.direktVerschl && sp.direkt.After(sp.proxy) {
 		weg.Warnung = true
-		hinweise = append(hinweise, tr(w, "Anfragen kommen ohne X-Forwarded-For an — Portfreigabe statt Proxy? "+
-			"Unverschlüsselt und unsicher: Bitte einen Reverse-Proxy mit HTTPS davor stellen und die Portfreigabe im Router entfernen."))
+		if sp.direktEigen.Equal(sp.direkt) {
+			hinweise = append(hinweise, tr(w, "Zuletzt kam hier eine unverschlüsselte Anfrage an (http://). Bobcine hat sie abgelehnt — die Adresse in der App muss mit https:// beginnen."))
+		} else {
+			hinweise = append(hinweise, tr(w, "Anfragen kommen ohne X-Forwarded-For an — Portfreigabe statt Proxy? "+
+				"Unverschlüsselt und unsicher: Bitte einen Reverse-Proxy mit HTTPS davor stellen und die Portfreigabe im Router entfernen."))
+		}
 	}
 	if !sp.proxy.IsZero() && !sp.mitXFF && sp.proxy.After(sp.direkt) {
 		weg.Warnung = true
@@ -708,17 +713,19 @@ func (s *Server) fernWege(w http.ResponseWriter, vermittler map[string]any) []fe
 		}
 		wege = append(wege, s.adresseWeg(w, *eigene, quelle))
 	}
+	// BOBCINE_HOSTS nennt meist nur Namen. Was davon funktioniert, weiss
+	// fernMoeglich: die erste Adresse unter diesem Namen.
+	moeglich := s.fernMoeglich()
 	for _, n := range umg {
 		if eigene != nil && n == eigene.Host {
 			continue
 		}
-		// BOBCINE_HOSTS kennt nur Namen. Der übliche Aufbau ist ein
-		// Reverse-Proxy mit HTTPS (README) — so steht er hier.
-		a, err := aussenAdresseLesen("https://" + n)
-		if err != nil {
-			continue
+		for _, t := range append(moeglich[:len(moeglich):len(moeglich)], "https://"+n) {
+			if a, err := aussenAdresseLesen(t); err == nil && a.Host == n {
+				wege = append(wege, s.adresseWeg(w, a, "umgebung"))
+				break
+			}
 		}
-		wege = append(wege, s.adresseWeg(w, a, "umgebung"))
 	}
 	if eigene == nil && len(umg) == 0 {
 		wege = append(wege, fernWeg{Art: "adresse", Stand: "fehlt",
@@ -727,20 +734,21 @@ func (s *Server) fernWege(w http.ResponseWriter, vermittler map[string]any) []fe
 	return wege
 }
 
-// adresseAussenFuer: die Adresse von aussen, die Apps sich zu diesem Server
-// merken können — die eingetragene, sonst der erste Name aus BOBCINE_HOSTS.
-// Nur für Anfragen von zu Hause oder angemeldete: Wer von unterwegs ohne
-// Anmeldung fragt (etwa über den Vermittler), erfährt sie nicht.
+// adresseAussenFuer: die eine Adresse von aussen für Apps bis 0.1.71 und für
+// Einladungen — die beste aus fernAdressen; nur eine http://-Adresse in
+// einem VPN bleibt, wie sie eingetragen ist (das eigene Zertifikat kennen
+// diese Apps nicht). Nur für Anfragen von zu Hause oder angemeldete: Wer von
+// unterwegs ohne Anmeldung fragt (etwa über den Vermittler), erfährt sie
+// nicht.
 func (s *Server) adresseAussenFuer() string {
-	if a := s.aussenWert(); a != nil {
+	liste := s.fernAdressen()
+	if len(liste) == 0 {
+		return ""
+	}
+	if a := s.aussenWert(); a != nil && a.Schema == "http" && vpnHost(a.Host) {
 		return a.Text()
 	}
-	for _, n := range umgebungsHosts() {
-		if a, err := aussenAdresseLesen("https://" + n); err == nil {
-			return a.Text()
-		}
-	}
-	return ""
+	return liste[0]
 }
 
 // adresseAussenZuHause: adresseAussenFuer, aber nur für Anfragen von zu
@@ -753,12 +761,21 @@ func (s *Server) adresseAussenZuHause(r *http.Request) string {
 }
 
 // mitAdresseAussen ergänzt eine Antwort, die ein Token ausgibt (Anmelden,
-// Einladung, Code vom Fernseher), um die Adresse von aussen — als
-// „adresseAussen", nur wenn eine eingetragen ist. Das Gerät ist ab jetzt
-// angemeldet und darf den Weg von unterwegs kennen.
+// Einladung, Code vom Fernseher), um die Wege von aussen: „adressenAussen"
+// (alle, die beste zuerst), „zertifikat" (der Fingerabdruck des eigenen
+// Zertifikats) und für ältere Apps „adresseAussen". Das Gerät ist ab jetzt
+// angemeldet und darf die Wege von unterwegs kennen.
 func (s *Server) mitAdresseAussen(m map[string]any) map[string]any {
+	liste := s.fernAdressen()
+	if liste == nil {
+		liste = []string{}
+	}
+	m["adressenAussen"] = liste
 	if a := s.adresseAussenFuer(); a != "" {
 		m["adresseAussen"] = a
+	}
+	if z := s.eigenesZertifikat(); z != "" && len(liste) > 0 {
+		m["zertifikat"] = z
 	}
 	return m
 }
@@ -770,8 +787,10 @@ func (s *Server) mitAdresseAussen(m map[string]any) map[string]any {
 // erreichbar sein soll. Jede Adresse ist geprüft (aussenAdresseLesen):
 // kein Leerzeichen, kein Semikolon, nichts, was die Regel aufbrechen könnte.
 func (s *Server) AussenUrsprung() string {
-	var out []string
-	if a := s.aussenWert(); a != nil {
+	out := s.fernMoeglich()
+	// Dazu, was Apps von früher noch gemerkt haben: die Adresse genau so,
+	// wie sie eingetragen ist, und „https://name".
+	if a := s.aussenWert(); a != nil && !slices.Contains(out, a.Text()) {
 		out = append(out, a.Text())
 	}
 	for _, n := range umgebungsHosts() {

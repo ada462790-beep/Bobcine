@@ -15,5 +15,7 @@
   "Das Stück ist zu gross.": "Das Stück ist zu groß.",
   "Von aussen ist Bobcine gerade nicht erreichbar. Dafür braucht es eine eigene Adresse hinter einem Reverse-Proxy oder einen Vermittler — siehe README.md, Abschnitt „Von unterwegs schauen“.": "Von außen ist Bobcine gerade nicht erreichbar. Dafür braucht es eine eigene Adresse hinter einem Reverse-Proxy oder einen Vermittler — siehe README.md, Abschnitt „Von unterwegs schauen“.",
   "Noch keine Anfrage von aussen gesehen — vom Handy ohne WLAN einmal öffnen.": "Noch keine Anfrage von außen gesehen — vom Handy ohne WLAN einmal öffnen.",
-  "Anfragen von aussen kommen an.": "Anfragen von außen kommen an."
+  "Anfragen von aussen kommen an.": "Anfragen von außen kommen an.",
+  "Darum kommt von aussen niemand direkt zu dir durch. Frag deinen Anbieter nach einer eigenen öffentlichen IPv4-Adresse, oder nimm einen der anderen Wege weiter unten.": "Darum kommt von außen niemand direkt zu dir durch. Frag deinen Anbieter nach einer eigenen öffentlichen IPv4-Adresse, oder nimm einen der anderen Wege weiter unten.",
+  "Noch nicht von aussen gesehen": "Noch nicht von außen gesehen"
 }

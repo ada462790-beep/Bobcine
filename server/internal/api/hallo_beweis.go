@@ -33,6 +33,15 @@ package api
 //   - Unbekanntes Gerät oder fremde Adresse: eine Antwort derselben Form
 //     mit einem Zufallsschlüssel. Von aussen lässt sich so nicht erfragen,
 //     welche Geräte es gibt.
+//   - Mit "v": 2 steckt zusätzlich das Zertifikat im Beweis, mit dem sich
+//     Bobcine auf dieser Verbindung ausgewiesen hat:
+//     HMAC(…, "bobcine-beweis-v2|" + nonce + "|" + kennung + "|" + adresse + "|" + sha256(zertifikat)).
+//     Die App rechnet mit dem Zertifikat, das sie selbst gesehen hat. Sitzt
+//     jemand dazwischen und reicht die Frage durch, sind es zwei
+//     verschiedene, und der Beweis passt nicht. So lässt sich auch einem
+//     selbst ausgestellten Zertifikat trauen, das keine Stelle bürgt. Ohne
+//     TLS bis zu Bobcine (http, Reverse-Proxy) bleibt das Feld leer, und
+//     der Beweis passt nie zu einem gesehenen Zertifikat.
 //   - Gebremst je Absender wie die übrigen Wege ohne Anmeldung; ins
 //     Protokoll kommt nichts.
 
@@ -52,7 +61,10 @@ import (
 )
 
 // beweisPraefix: Version des Verfahrens, steht vorn in jeder Nachricht.
-const beweisPraefix = "bobcine-beweis-v1|"
+const (
+	beweisPraefix  = "bobcine-beweis-v1|"
+	beweisPraefix2 = "bobcine-beweis-v2|"
+)
 
 // beweisAnfrageText: was eine kaputte Anfrage zurückbekommt.
 const beweisAnfrageText = "die anfrage für den beweis ist ungültig"
@@ -123,6 +135,14 @@ func BeweisRechnen(schluessel []byte, nonce, kennung, adresse string) string {
 	return base64.RawURLEncoding.EncodeToString(m.Sum(nil))
 }
 
+// BeweisRechnen2: der an das Zertifikat gebundene Beweis. zertifikat ist
+// SHA-256 über das Zertifikat (DER), 64 kleine Hexziffern.
+func BeweisRechnen2(schluessel []byte, nonce, kennung, adresse, zertifikat string) string {
+	m := hmac.New(sha256.New, schluessel)
+	m.Write([]byte(beweisPraefix2 + nonce + "|" + kennung + "|" + adresse + "|" + zertifikat))
+	return base64.RawURLEncoding.EncodeToString(m.Sum(nil))
+}
+
 // halloBeweis: POST /api/v1/hello/beweis (ohne Anmeldung).
 func (s *Server) halloBeweis(w http.ResponseWriter, r *http.Request) {
 	q := quelle(r)
@@ -134,8 +154,13 @@ func (s *Server) halloBeweis(w http.ResponseWriter, r *http.Request) {
 		Nonce   string `json:"nonce"`
 		Geraet  string `json:"geraet"`
 		Adresse string `json:"adresse"`
+		V       int    `json:"v"`
 	}
 	if !readJSON(w, r, &in) {
+		return
+	}
+	if in.V != 0 && in.V != 1 && in.V != 2 {
+		fail(w, http.StatusBadRequest, beweisAnfrageText)
 		return
 	}
 	roh, err := base64.RawURLEncoding.DecodeString(in.Nonce)
@@ -174,6 +199,10 @@ func (s *Server) halloBeweis(w http.ResponseWriter, r *http.Request) {
 	}
 	if gefunden && s.eigeneBeweisAdresse(r, in.Adresse) {
 		schluessel = pruefwert[:]
+	}
+	if in.V == 2 {
+		ok(w, map[string]string{"beweis": BeweisRechnen2(schluessel, in.Nonce, s.serverKennung(r.Context()), in.Adresse, zertifikatDerVerbindung(r))})
+		return
 	}
 	ok(w, map[string]string{"beweis": BeweisRechnen(schluessel, in.Nonce, s.serverKennung(r.Context()), in.Adresse)})
 }

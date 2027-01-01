@@ -83,10 +83,10 @@ services:
     # sieht, zeigt die Verwaltung unter „Dieses Gerät".
     #
     # Darum hier kein „ports:": Bobcine hört direkt auf Port 8097 des NAS
-    # (BOBCINE_ADDR unten), HTTPS auf 8920, wenn BOBCINE_TLS gesetzt ist oder
-    # der Fernzugriff läuft. Diese Ports NICHT im Router freigeben — für
-    # unterwegs gibt es den Vermittler (siehe unten und README.md). Ist
-    # die Firewall des NAS an, Port 8097 dort fürs Heimnetz erlauben.
+    # (BOBCINE_ADDR unten), dort auch verschlüsselt. Von unterwegs schauen:
+    # in der Verwaltung den Schalter umlegen, sie sagt, was im Router nötig
+    # ist (README.md). Nur 8097 weiterleiten, nicht 8920. Ist die Firewall
+    # des NAS an, Port 8097 dort erlauben.
     network_mode: host
     volumes:
       # Datenbank, Poster, Zwischenspeicher und die tägliche Sicherung
@@ -185,8 +185,8 @@ services:
 
       # Wer Bobcine unter einem eigenen Namen erreicht (Reverse-Proxy des
       # Synology, eigene Domain, DDNS wie name.synology.me), trägt ihn
-      # hier ein — sonst lehnt Bobcine die Anmeldung ab (Schutz vor
-      # DNS-Rebinding). Mehrere mit Komma.
+      # hier ein oder in der Verwaltung — sonst lehnt Bobcine die Anmeldung ab
+      # (Schutz vor DNS-Rebinding). Mehrere mit Komma, wahlweise mit Port.
       # - BOBCINE_HOSTS=kino.example.com
 
       # Von unterwegs schauen, ohne im Router einen Port zu öffnen.

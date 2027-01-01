@@ -47,7 +47,7 @@ export const BESTAETIGEN = [
   ['DELETE', /^\/admin\/accounts\/[^/]+$/],
   ['POST', /^\/admin\/backups\/[^/]+\/restore$/],
   ['PUT', /^\/admin\/lock$/],
-  ['PUT', /^\/admin\/remote\/adresse$/],
+  ['PUT', /^\/admin\/remote\/(adresse|direkt)$/],
 ];
 const brauchtBestaetigung = (method, path) => BESTAETIGEN.some(([m, re]) => m === method && re.test(path.split('?')[0]));
 
@@ -569,6 +569,10 @@ export const api = {
   adminOverview()  { return this.call('/admin/overview'); },
   adminRemote()    { return this.call('/admin/remote'); },
   // Die eigene Adresse von aussen setzen oder mit '' entfernen (fragt nach dem Code).
+  // „Von unterwegs schauen": schalten (fragt nach dem Code) und prüfen. Der
+  // Server fragt dabei den Router und braucht bis zu einer halben Minute.
+  adminFernDirekt(body) { return this.call('/admin/remote/direkt', { method: 'PUT', body }); },
+  adminFernPruefen() { return this.call('/admin/remote/direkt/pruefen', { method: 'POST' }); },
   adminAussenAdresse(adresse) { return this.call('/admin/remote/adresse', { method: 'PUT', body: { adresse } }); },
   adminNetz()      { return this.call('/admin/netz'); },
   adminLibraries() { return this.call('/admin/libraries'); },

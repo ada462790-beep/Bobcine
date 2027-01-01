@@ -65,6 +65,8 @@ type Server struct {
 	erlaubteHosts []string
 	// Die eigene Adresse von aussen und was unter ihr ankam (aussenadresse.go).
 	aussen aussenStelle
+	// Der direkte Weg von unterwegs: Schalter, Adressen, Router (fern_adressen.go).
+	fern fernStelle
 	// Gegen Durchprobieren von PIN, Passwort, Codes (siehe bremse.go).
 	bremse *bremse
 	// Wo die Zwischendateien beim Umwandeln liegen (für die Übersicht).
@@ -255,6 +257,8 @@ func (s *Server) Handler() http.Handler {
 	// s.gemerkt: Startseite, Listen und /me kommen aus dem Speicher,
 	// solange sich in der Datenbank nichts geändert hat (antwortspeicher.go).
 	mux.Handle("GET /api/v1/me", auth(s.gemerkt(s.me)))
+	// Die Wege von unterwegs, auch von dort gefragt (fern_adressen.go).
+	mux.Handle("GET /api/v1/me/verbindung", auth(s.meineVerbindung))
 	mux.Handle("POST /api/v1/code/approve", auth(s.codeFreigeben))
 	mux.Handle("PATCH /api/v1/me", auth(s.updateMe))
 	mux.Handle("POST /api/v1/me/avatar", auth(s.meAvatarSetzen))
@@ -354,6 +358,9 @@ func (s *Server) Handler() http.Handler {
 	// den erlaubten Namen (aussenadresse.go).
 	mux.Handle("GET /api/v1/admin/remote/adresse", admin(s.adminAussenAdresse))
 	mux.Handle("PUT /api/v1/admin/remote/adresse", owner(s.bestaetigt(s.adminAussenAdresseSetzen)))
+	// „Von unterwegs schauen": der Schalter und eine neue Prüfung (fern_direkt.go).
+	mux.Handle("PUT /api/v1/admin/remote/direkt", owner(s.bestaetigt(s.adminFernDirekt)))
+	mux.Handle("POST /api/v1/admin/remote/direkt/pruefen", owner(s.adminFernPruefen))
 	// So sieht Bobcine dieses Gerät: zu Hause oder unterwegs (netzwerk.go).
 	mux.Handle("GET /api/v1/admin/netz", admin(s.adminNetz))
 	mux.Handle("GET /api/v1/admin/libraries", admin(s.adminLibraries))
@@ -559,6 +566,9 @@ func (s *Server) requireAuth(h http.HandlerFunc) http.Handler {
 		if err != nil {
 			fail(w, http.StatusUnauthorized, "anmeldung abgelaufen")
 			return
+		}
+		if vorwaermenVon(r.Context()) == nil {
+			s.fernAnmeldungGesehen(r, acc)
 		}
 		ctx := context.WithValue(r.Context(), ctxAccount, acc)
 		ctx = context.WithValue(ctx, ctxDevice, dev)

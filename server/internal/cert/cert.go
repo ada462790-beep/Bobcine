@@ -75,9 +75,21 @@ func Laden(certPfad, keyPfad, ordner string, namen []string) (tls.Certificate, H
 		return c, Herkunft{}, err
 	}
 
-	certPfad = filepath.Join(ordner, "eigenes-zertifikat.pem")
-	keyPfad = filepath.Join(ordner, "eigener-schluessel.pem")
+	return eigenes(filepath.Join(ordner, "eigenes-zertifikat.pem"), filepath.Join(ordner, "eigener-schluessel.pem"), namen)
+}
 
+// FuerDenPort holt das Zertifikat des gemeinsamen Ports (internal/eingang)
+// und legt es beim ersten Mal an. Dieser Port darf im Internet stehen, und
+// ein Zertifikat zeigt jeder Server jedem, der anklopft. Darum ist es nicht
+// dasselbe wie das aus Laden: Das nennt die Adressen im Heimnetz und den
+// Namen des NAS, und Apps, die über den Vermittler verbunden sind, haben
+// seinen Fingerabdruck festgenagelt — ändern lässt es sich nicht mehr. Hier
+// steht nur „localhost"; die Apps prüfen den Fingerabdruck, nicht den Namen.
+func FuerDenPort(ordner string) (tls.Certificate, Herkunft, error) {
+	return eigenes(filepath.Join(ordner, "port-zertifikat.pem"), filepath.Join(ordner, "port-schluessel.pem"), []string{"localhost"})
+}
+
+func eigenes(certPfad, keyPfad string, namen []string) (tls.Certificate, Herkunft, error) {
 	if c, err := tls.LoadX509KeyPair(certPfad, keyPfad); err == nil && nochGueltig(c) {
 		return c, Herkunft{SelbstAusgestellt: true}, nil
 	}

@@ -159,8 +159,8 @@ arm64). No registry login, no token.
 Updating: `sudo docker compose pull && sudo docker compose up -d`, or with
 one click in the admin pages — see [One-click updates](#one-click-updates).
 Bobcine always
-listens on port **8097** — never forward it in your router; use the relay
-or Tailscale/WireGuard for remote access.
+listens on port **8097**. To watch away from home, see
+[below](#watch-away-from-home); don't forward port 8920.
 
 ### Home or away: Docker and addresses
 
@@ -185,12 +185,52 @@ containers, via the router, with `X-Forwarded-For` or via the relay still
 count as away. A public IPv6 address never counts as home either — open
 Bobcine via the NAS's IPv4 address at home.
 
+### Watch away from home
+
+Turn on *Admin › Watch away from home*. Bobcine checks whether it answers
+from outside, otherwise asks your router for the port forward it needs, and
+tells you in one sentence where things stand:
+
+- **Green, “Works”:** someone has already come in this way. Done.
+- **Yellow, “Not seen from outside yet”:** turn off Wi-Fi on your phone and
+  scan the code on the screen. Once the phone says “It works!”, the light
+  turns green by itself.
+- **Red:** the one thing that is still missing is written below it.
+
+After that there is nothing to set up: **every device that was signed in at
+home once finds the server by itself when you're away.** Server and apps
+must be 0.1.72 or later. For a phone that was never at your home, Admin
+shows a separate code under *Sign in a new phone away from home*.
+
+| What it says | What to do |
+|---|---|
+| *A name is still missing* | Your provider changes your number from time to time; a name always points to the current one. Free on a Synology NAS: *Control Panel › External Access › DDNS › Add*, provider *Synology*. Enter the name in Bobcine. |
+| *In the router, forward port 8097 (TCP) to 192.168.…* | Routers call this *port forwarding* or *NAT*. Enter exactly the numbers Bobcine shows. If someone else manages the router, send them this sentence. |
+| Yellow, and the page doesn't load on the phone | If the NAS firewall is on, its rule for port 8097 must allow *All* sources, not just the home network. Otherwise the port forward isn't right yet. |
+| *Your internet provider doesn't give you your own address* | Several customers share one address (CGNAT). Ask the provider for a public IPv4 address, or use the relay. |
+
+Port 8097 is enough. It speaks plain HTTP at home as before and HTTPS as
+well; unencrypted requests from the internet are refused before a PIN or a
+movie crosses the line. Bobcine issues its own certificate, and the apps
+don't trust it blindly: the server must prove that it knows this device's
+sign-in, and the proof only holds for exactly this certificate. Strangers
+who find the port see that a Bobcine runs there and its version — no names,
+no profiles, no titles. Turning the switch off removes Bobcine's own port
+forward and refuses requests from the internet even if the router still
+forwards them; home network, VPN, reverse proxy and relay aren't affected.
+A browser away from home warns about the self-issued certificate; the apps
+don't. In Docker's old bridge mode Bobcine can't ask the router; forward
+the port by hand or switch to `network_mode: host`.
+
+Other ways — the relay (no open port at all), your own reverse proxy, or a
+VPN such as Tailscale — are folded away under *Other ways*.
+
 ### Your own address from outside
 
 If you already reach Bobcine under a name of your own — a DDNS name like
 `name.synology.me`, your own domain behind a reverse proxy (Synology,
 Nginx Proxy Manager, Caddy, Traefik) or a Tailscale name — enter it under
-*Admin › Remote Access › Own address from outside*, e.g.
+*Admin › Watch away from home › Other ways*, e.g.
 `https://name.synology.me`. A host name or IP address is allowed,
 optionally with a port and `https://` or `http://`; without a scheme
 Bobcine assumes `https://` (except for ports 80 and 8097). Paths, queries
@@ -206,8 +246,7 @@ What it does:
   arrived through it. Bobcine keeps only times and yes/no flags (did
   `X-Forwarded-For` arrive, was it encrypted), in memory, never addresses.
   Requests from outside **without** `X-Forwarded-For` mean a port forward
-  instead of a proxy, and Admin warns clearly; so it does for an `http://`
-  address.
+  instead of a proxy; unencrypted ones are refused.
 - **"Test"** fetches `<address>/api/v1/health` from your browser. On the
   home network this often fails because the router doesn't loop requests
   to its own public address back (no hairpin NAT) — check from your phone
@@ -235,7 +274,10 @@ What it does:
   real server gets no matching answer. Unknown devices get an answer of
   the same shape with a random key. Apps that aren't signed in don't
   switch to the outside address; a server without the proof (older) gets
-  no token there. Windows keeps only SHA-256 of the web app's token for
+  no token there. If the device doesn't know the certificate, the app asks
+  for version 2 of the proof (`"v": 2`), which also covers the SHA-256 of
+  the certificate used on this very connection; someone in the middle would
+  show a different one. Windows keeps only SHA-256 of the web app's token for
   this. The same applies at home over http: on a foreign Wi-Fi with the
   same address (say 192.168.1.10), someone can show the copied
   identifier. Once the server has given the proof at the home address,
@@ -254,10 +296,6 @@ What it does:
 It changes **nothing** about home vs. away: a request through your own
 name doesn't count as home because the name is known. Requests via a proxy
 (with `X-Forwarded-For`) or from outside the home network are away.
-
-**Don't forward port 8097.** Forwarding `name.example:8097` in your router
-sends PIN and password unencrypted across the internet. Put a reverse proxy
-with HTTPS in front and forward only 443 to the proxy.
 
 ### Bobine is now Bobcine
 

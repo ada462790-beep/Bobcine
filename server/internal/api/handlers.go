@@ -68,6 +68,12 @@ type helloBody struct {
 	// zu Hause eingerichtet wird, kennt so gleich auch den Weg von
 	// unterwegs. Leer ohne Adresse und für Anfragen von aussen.
 	AdresseAussen string `json:"adresseAussen,omitempty"`
+	// AdressenAussen: alle Wege von unterwegs, der beste zuerst
+	// (fern_adressen.go), und der Fingerabdruck des eigenen Zertifikats, mit
+	// dem sich der Server dort ausweist. Nur zu Hause; eine leere Liste
+	// heisst: kein Weg, die App soll einen gemerkten vergessen.
+	AdressenAussen *[]string `json:"adressenAussen,omitempty"`
+	Zertifikat     string    `json:"zertifikat,omitempty"`
 
 	// Kennung: eine feste Zufallskennung dieses Servers (aussenadresse.go).
 	// Apps prüfen damit unter der Adresse von aussen, dass dort derselbe
@@ -91,9 +97,28 @@ const Produktname = "Bobcine"
 const HelloServerKennung = "Lumen"
 
 func (s *Server) hello(w http.ResponseWriter, r *http.Request) {
+	h := herkunftVon(r)
+	name := s.st.Setting(r.Context(), "server.name", "")
+	if !h.ZuHause && (h.Grund == grundWeitergereicht || h.Grund == grundVermittler || oeffentlicheIP(absenderIP(r))) {
+		// Wer den offenen Port im Internet findet, muss nicht wissen, wie
+		// der Haushalt seinen Server nennt („Familie …").
+		name = ""
+	}
+	var wege *[]string
+	zertifikat := ""
+	if h.ZuHause {
+		liste := s.fernAdressen()
+		if liste == nil {
+			liste = []string{}
+		}
+		wege = &liste
+		if len(liste) > 0 {
+			zertifikat = s.eigenesZertifikat()
+		}
+	}
 	ok(w, helloBody{
 		Server: HelloServerKennung, Produkt: Produktname, Version: s.version,
-		Name:     s.st.Setting(r.Context(), "server.name", ""),
+		Name:     name,
 		SetUp:    s.st.HasOwner(r.Context()),
 		FFmpeg:   s.ff != nil && s.ff.Available(),
 		UptimeMS: time.Since(s.started).Milliseconds(),
@@ -103,10 +128,12 @@ func (s *Server) hello(w http.ResponseWriter, r *http.Request) {
 		Sprache:  s.serverSprache(r.Context()),
 		Sprachen: sprachAuswahl(),
 
-		Unterwegs: vonAussen(r),
+		Unterwegs: !h.ZuHause,
 
-		AdresseAussen: s.adresseAussenZuHause(r),
-		Kennung:       s.serverKennung(r.Context()),
+		AdresseAussen:  s.adresseAussenZuHause(r),
+		AdressenAussen: wege,
+		Zertifikat:     zertifikat,
+		Kennung:        s.serverKennung(r.Context()),
 	})
 }
 
@@ -165,7 +192,7 @@ func (s *Server) setup(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set(kopfSprache, in.Sprache)
 	}
 	s.st.Log(r.Context(), "info", "setup", "Server eingerichtet")
-	ok(w, map[string]any{"token": tok, "account": acc})
+	ok(w, s.mitAdresseAussen(map[string]any{"token": tok, "account": acc}))
 }
 
 func (s *Server) profiles(w http.ResponseWriter, r *http.Request) {
@@ -1895,6 +1922,8 @@ func (s *Server) adminRemote(w http.ResponseWriter, r *http.Request) {
 		umg = []string{}
 	}
 	out["umgebung"] = umg
+	// Der direkte Weg: Schalter und Ampel (fern_direkt.go).
+	out["direkt"] = s.fernStandBauen(w, r)
 	if !an {
 		out["hinweis"] = tr(w, "Von aussen ist Bobcine gerade nicht erreichbar. "+
 			"Dafür braucht es eine eigene Adresse hinter einem Reverse-Proxy oder einen Vermittler — siehe README.md, Abschnitt „Von unterwegs schauen“.")

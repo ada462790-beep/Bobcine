@@ -34,6 +34,7 @@ import (
 	_ "time/tzdata"
 
 	"bobcine/internal/api"
+	"bobcine/internal/eingang"
 	"bobcine/internal/meta"
 	"bobcine/internal/scan"
 	"bobcine/internal/store"
@@ -64,6 +65,7 @@ type Optionen struct {
 	TLSKey  string
 	TLSName string
 	TLSAn   bool
+	TLSHeim bool // ausdrücklich eingeschaltet, nicht erst durch den Vermittler
 
 	// Fernzugriff über einen Vermittler.
 	Vermittler  string
@@ -123,7 +125,7 @@ func main() {
 	o := Optionen{
 		Addr: *addr, DataDir: *dataDir, WebDir: *webDir,
 		FFmpeg: *ffmpeg, FFprobe: *ffprobe,
-		TLSAn: *tlsAn, TLSAddr: *tlsAddr, TLSCert: *tlsCert,
+		TLSAn: *tlsAn, TLSHeim: *tlsAn, TLSAddr: *tlsAddr, TLSCert: *tlsCert,
 		TLSKey: *tlsKey, TLSName: *tlsName,
 		Vermittler: *vermittler, RelayGeheim: *relayGeheim, RelayFinger: *relayFinger,
 	}
@@ -291,6 +293,7 @@ func run(o Optionen, log *slog.Logger, bereit func()) error {
 	mux := http.NewServeMux()
 	mux.Handle("/api/", srv.Handler())
 	webVerbindenAuch = srv.AussenUrsprung
+	mux.Handle("GET /von-unterwegs/", koerperMitFrist(srv.TestSeite()))
 	mux.Handle("/", koerperMitFrist(webApp(webDir))) // /api/ hat seine eigene Frist (api/rumpf_frist.go)
 	if webDir != "" {
 		log.Info("Web-App aus einem Ordner", "ordner", webDir)
@@ -298,7 +301,9 @@ func run(o Optionen, log *slog.Logger, bereit func()) error {
 
 	http.DefaultServeMux = nil // niemand soll versehentlich daran hängen
 
-	oben := logging(log, mux)
+	// Aus dem Internet nur verschlüsselt (api/fern_klartext.go) — vor allem
+	// anderen, an jedem Eingang.
+	oben := logging(log, srv.NurVerschluesselt(mux))
 	httpSrv := &http.Server{
 		Addr:    addr,
 		Handler: oben,
@@ -315,27 +320,59 @@ func run(o Optionen, log *slog.Logger, bereit func()) error {
 	go housekeeping(st, stop)
 	go verwaisteAufraeumen(live, tr, st, stop)
 
-	errCh := make(chan error, 2)
-	eingang, err := hoeren(addr)
+	errCh := make(chan error, 3)
+	roh, err := hoeren(addr)
 	if err != nil {
 		return err
+	}
+	// Ein Port für beides: HTTP fürs Heimnetz, HTTPS für unterwegs.
+	zert, err := portZertifikat(o, log)
+	if err != nil && o.TLSAn && o.TLSCert != "" {
+		_ = roh.Close()
+		return err // ausdrücklich verlangt
+	}
+	eingaenge := eingang.Neu(roh, eingang.Grenzen{})
+	zweisprachig := &http.Server{Addr: addr + " (https)", Handler: oben, MaxHeaderBytes: maxKopf,
+		ReadHeaderTimeout: httpSrv.ReadHeaderTimeout, IdleTimeout: httpSrv.IdleTimeout, ErrorLog: ohneHandschlag(log)}
+	if err != nil {
+		log.Warn("Kein Zertifikat — dieser Port spricht nur http, von unterwegs geht nichts", "fehler", err)
+		srv.SetzeEingang(addr, nil)
+		_ = eingaenge.TLS().Close()
+	} else {
+		srv.SetzeEingang(addr, func() (string, bool) { return zert.abdruck(), zert.eigenes })
+		zweisprachig.Handler = api.MitZertifikat(zert.abdruck, oben)
+		zweisprachig.TLSConfig = zert.conf.Clone()
+		go func() {
+			if err := zweisprachig.ServeTLS(eingaenge.TLS(), "", ""); err != nil && !errors.Is(err, http.ErrServerClosed) {
+				errCh <- err
+			}
+		}()
 	}
 	go func() {
 		log.Info("Bobcine läuft", "version", version, "adresse", addr,
 			"daten", dataDir, "erreichbar", guessURL(addr))
-		if err := httpSrv.Serve(eingang); err != nil && !errors.Is(err, http.ErrServerClosed) {
+		if err := httpSrv.Serve(eingaenge.HTTP()); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			errCh <- err
 		}
 	}()
+	go srv.FernWaechter(grund)
 
-	// Der verschlüsselte Eingang — und, wenn eingerichtet, der Fernzugriff.
+	// Der zweite, nur verschlüsselte Eingang — und, wenn eingerichtet, der
+	// Fernzugriff über den Vermittler.
 	if o.TLSName != "" {
 		srv.SetzeErlaubteHosts(o.TLSName)
 	}
-	tlsSrv, eigenerFingerabdruck, tlsConf, err := verschluesseltHoeren(o, oben, log, errCh)
+	var zweites *tlsStand
+	if o.TLSAn {
+		if zweites, err = zertifikatLaden(o); err != nil {
+			return err
+		}
+	}
+	tlsSrv, err := verschluesseltHoeren(o, oben, zweites, log, errCh)
 	if err != nil {
 		return err
 	}
+	defer func() { _ = zweisprachig.Close() }()
 	if tlsSrv != nil {
 		defer func() { _ = tlsSrv.Close() }()
 	}
@@ -343,7 +380,7 @@ func run(o Optionen, log *slog.Logger, bereit func()) error {
 	fernCtx, fernAus := context.WithCancel(context.Background())
 	defer fernAus()
 	if o.Vermittler != "" {
-		h, err := fernzugriffStarten(fernCtx, o, srv, eigenerFingerabdruck, tlsConf, oben, log)
+		h, err := fernzugriffStarten(fernCtx, o, srv, zweites, oben, log)
 		if err != nil {
 			return err
 		}
@@ -372,7 +409,7 @@ func run(o Optionen, log *slog.Logger, bereit func()) error {
 	allesBeenden()
 	abgewartet := make(chan bool, 1)
 	go func() { abgewartet <- srv.ArbeitAbwarten(15 * time.Second) }()
-	auslaufen(20*time.Second, log, httpSrv, tlsSrv)
+	auslaufen(20*time.Second, log, httpSrv, zweisprachig, tlsSrv)
 	if !<-abgewartet {
 		log.Warn("Arbeit im Hintergrund hörte nicht rechtzeitig auf — die Datenbank wird trotzdem geschlossen")
 	}

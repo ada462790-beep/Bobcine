@@ -199,12 +199,20 @@ func TestAussenAdresseVerwaltung(t *testing.T) {
 		t.Fatalf("Absender in der Antwort: %s", raw)
 	}
 
-	// Direkt von aussen, ohne Proxy, unverschlüsselt: Portfreigabe.
-	aussenAnfrage(h, "kino.example.ch:8097", "198.51.100.9:4444", nil, false)
+	// Direkt von aussen, ohne Proxy, unverschlüsselt, auf einem fremden Port:
+	// Bobcine weiss nicht sicher, was davor sitzt, und warnt.
+	aussenAnfrage(h, "kino.example.ch", "198.51.100.9:4444", nil, false)
 	f = fernLesen(t, h)
 	w = wegAdresse(f, "https://kino.example.ch")
 	if w == nil || !w.Warnung || !strings.Contains(w.Hinweis, "X-Forwarded-For") {
 		t.Fatalf("Portfreigabe: %+v", w)
+	}
+	// Am eigenen Port lehnt es ab (fern_klartext.go) und sagt das.
+	aussenAnfrage(h, "kino.example.ch:8097", "198.51.100.9:4444", nil, false)
+	f = fernLesen(t, h)
+	w = wegAdresse(f, "https://kino.example.ch")
+	if w == nil || !w.Warnung || !strings.Contains(w.Hinweis, "abgelehnt") {
+		t.Fatalf("Portfreigabe am eigenen Port: %+v", w)
 	}
 
 	// Zu Hause unter demselben Namen (Hairpin-NAT) zählt nicht als Weg.

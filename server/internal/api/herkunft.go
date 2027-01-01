@@ -24,11 +24,11 @@ package api
 // Hause angemeldet hat, funktioniert unterwegs genauso.
 
 import (
-	"bobcine/internal/umgebung"
 	"context"
 	"net"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -207,10 +207,8 @@ func (s *Server) hostNameErlaubt(name string) bool {
 			return true
 		}
 	}
-	for _, n := range strings.Split(umgebung.Wert("BOBCINE_HOSTS"), ",") {
-		if n = strings.ToLower(strings.TrimSpace(n)); n != "" && host == n {
-			return true
-		}
+	if slices.Contains(umgebungsHosts(), host) {
+		return true
 	}
 	// Die eigene Adresse von aussen aus der Verwaltung (aussenadresse.go).
 	// Sie erlaubt nur den Namen; zu Hause ist die Anfrage deshalb nicht.
@@ -236,12 +234,7 @@ func (s *Server) eigenerUrsprungsHost(host string) bool {
 				return true
 			}
 		}
-		for _, n := range strings.Split(umgebung.Wert("BOBCINE_HOSTS"), ",") {
-			if strings.ToLower(strings.TrimSpace(n)) == h {
-				return true
-			}
-		}
-		return false
+		return slices.Contains(umgebungsHosts(), h)
 	}
 	return s.hostNameErlaubt(host)
 }
@@ -252,7 +245,7 @@ func (s *Server) nurBekannterHost(h http.HandlerFunc) http.HandlerFunc {
 		if !s.hostErlaubt(r) {
 			fail(w, http.StatusMisdirectedRequest,
 				"Bobcine kennt den Namen „"+r.Host+"“ nicht. Wer Bobcine unter einem eigenen Namen "+
-					"erreicht, trägt ihn in der Verwaltung unter „Von aussen erreichbar“ oder in BOBCINE_HOSTS ein.")
+					"erreicht, trägt ihn in der Verwaltung unter „Von unterwegs schauen“ oder in BOBCINE_HOSTS ein.")
 			return
 		}
 		if r.Method != http.MethodGet && r.Method != http.MethodHead && fremderUrsprung(r) {

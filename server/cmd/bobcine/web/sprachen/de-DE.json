@@ -37,5 +37,6 @@
  "ausserhalb des Zeitfensters": "außerhalb des Zeitfensters",
  "Eigene Adresse von aussen": "Eigene Adresse von außen",
  "Eingetragen, noch keine Anfrage von aussen": "Eingetragen, noch keine Anfrage von außen",
- "Zuletzt eine Anfrage von aussen {zeit}": "Zuletzt eine Anfrage von außen {zeit}"
+ "Zuletzt eine Anfrage von aussen {zeit}": "Zuletzt eine Anfrage von außen {zeit}",
+ "Bobcine sieht nach, ob es von aussen antwortet, und fragt sonst deinen Router. Das dauert bis zu einer halben Minute.": "Bobcine sieht nach, ob es von außen antwortet, und fragt sonst deinen Router. Das dauert bis zu einer halben Minute."
 }

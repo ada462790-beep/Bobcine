@@ -846,6 +846,17 @@ def suche_und_wuensche(pg, b, schuss, aktuell, erwartet_seite):
             schuss(name, unten=False)
             pg.keyboard.press("Escape"); pg.wait_for_timeout(300)
 
+def qr_bild(text):
+    """Ein echter QR-Code als data:-Adresse, gerechnet mit dem Paket des Servers."""
+    import base64
+    with tempfile.NamedTemporaryFile("w", suffix="_qr.go", dir=os.path.join(WURZEL, "server"), delete=False) as f:
+        f.write('package main\nimport ("os"; "bobcine/internal/totp")\nfunc main() { b, err := totp.QR(os.Args[1]); if err != nil { panic(err) }; os.Stdout.Write(b) }\n')
+    try:
+        roh = subprocess.run(["go", "run", "-mod=vendor", f.name, text], cwd=os.path.join(WURZEL, "server"), check=True, capture_output=True).stdout
+    finally:
+        os.unlink(f.name)
+    return "data:image/png;base64," + base64.b64encode(roh).decode()
+
 # Die Wege von aussen in der Verwaltung, in allen Zuständen: nichts
 # eingerichtet, Vermittler verbunden und getrennt, eigene Adresse gesehen,
 # http, Portfreigabe, aus BOBCINE_HOSTS — die Antwort von /admin/remote
@@ -885,6 +896,32 @@ def aussenwege(pg, schuss):
             {"art": "adresse", "adresse": "https://bobcine.example.net", "quelle": "umgebung", "stand": "eingetragen", "verschluesselt": True,
              "hinweis": "Noch keine Anfrage von aussen gesehen — vom Handy ohne WLAN einmal öffnen."}])),
     )
+    # „Von unterwegs schauen": Schalter und Ampel (unterwegs.js). Die Codes
+    # sind echte QR-Codes, damit die Bilder zeigen, was man scannt.
+    def direkt(**k):
+        return {"an": False, "wege": [fehlt_v, fehlt_a], "direkt": dict({"an": True, "name": ""}, **k)}
+    def code(link):
+        return {"link": link, "qr": qr_bild(link)}
+    weiterleiten = "Im Router Port 8097 (TCP) an 192.0.2.20:8097 weiterleiten."
+    kennung, abdruck = "0123456789abcdef01234567", "a7" * 32
+    faelle += (
+        ("v-unterwegs-aus", direkt(an=False, ampel="aus", titel="Ausgeschaltet",
+            text="Bobcine ist nur zu Hause erreichbar. Die Apps kennen keine Adresse für unterwegs.")),
+        ("v-unterwegs-gelb", direkt(ampel="gelb", titel="Noch nicht von aussen gesehen", nameFest="kino.example.org", adresse="https://kino.example.org:8097",
+            text="Schalte am Handy das WLAN aus und scanne diesen Code. Oder öffne dort einfach die Bobcine-App.", notfalls=weiterleiten,
+            test=code("http://kino.example.org:8097/von-unterwegs/abcdefghijklmnopqrstuvwx"))),
+        ("v-unterwegs-gruen", direkt(ampel="gruen", titel="Funktioniert", name="kino.example.org:8097", adresse="https://kino.example.org:8097",
+            text="Deine Apps finden den Server auch unterwegs, von selbst und verschlüsselt.", zuletzt=jetzt[:10],
+            geraet=code(f"bobcine://verbinden?adresse=https%3A%2F%2Fkino.example.org%3A8097&kennung={kennung}&zertifikat={abdruck}"))),
+        ("v-unterwegs-rot-name", direkt(ampel="rot", titel="Es fehlt noch ein Name",
+            schritt="Trag oben den Namen ein, unter dem dein Anschluss erreichbar ist, zum Beispiel name.synology.me. "
+                    "Auf einem Synology-NAS bekommst du ihn gratis unter Systemsteuerung › Externer Zugriff › DDNS.")),
+        ("v-unterwegs-rot-router", direkt(ampel="rot", titel="Der Router lässt noch niemanden herein", name="kino.example.org:8097",
+            adresse="https://kino.example.org:8097", schritt=weiterleiten)),
+        ("v-unterwegs-rot-anbieter", direkt(ampel="rot", titel="Dein Internetanbieter gibt dir keine eigene Adresse", nameFest="kino.example.org",
+            schritt="Darum kommt von aussen niemand direkt zu dir durch. Frag deinen Anbieter nach einer eigenen öffentlichen "
+                    "IPv4-Adresse, oder nimm einen der anderen Wege weiter unten.")),
+    )
     antwort = {"json": None}
     def remote(route):
         if route.request.method != "GET":
@@ -900,8 +937,22 @@ def aussenwege(pg, schuss):
         antwort["json"] = daten
         seite(pg, None, "#/startseite"); ruhig(pg, 100)
         seite(pg, None, "#/verwaltung"); ruhig(pg, 300)
-        pg.evaluate("() => (document.querySelector('#aussenform') || document.body).scrollIntoView({ block: 'center' })")
+        pg.evaluate("() => (document.querySelector('#uw-gruppe, #aussenform') || document.body).scrollIntoView({ block: 'center' })")
         schuss(name, unten=False)
+        if name in ("v-unterwegs-gruen", "v-unterwegs-gelb"):
+            auf = pg.locator("#uw-gruppe summary").first
+            auf.click(); pg.wait_for_timeout(300)
+            auf.scroll_into_view_if_needed()
+            schuss(name + "-offen", unten=False)
+        if name == "v-unterwegs-rot-router":
+            # Schalten: Der Server braucht eine Weile, die Seite sagt es.
+            offen = []
+            pg.route("**/api/v1/admin/remote/direkt/pruefen", lambda r: offen.append(r))
+            pg.evaluate("() => document.querySelector('[data-uw-pruefen]').click()"); pg.wait_for_timeout(200)
+            schuss(name + "-prueft", unten=False)
+            for r in offen:
+                r.fulfill(status=200, content_type="application/json", body="{}")
+            pg.wait_for_timeout(300); pg.unroute("**/api/v1/admin/remote/direkt/pruefen")
         if name == "v-aussen-gesehen":
             k = pg.locator("[data-aussen-pruefen]").first
             if k.count():
