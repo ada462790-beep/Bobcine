@@ -35,7 +35,7 @@ enum Wacht {
     /// einen Server, der gerade nicht antwortet, und hört auf, sobald er es
     /// tut — weckt also keine Platten.
     static func pause(_ versuch: Int) -> TimeInterval {
-        let stufen: [TimeInterval] = [2, 3, 5, 8, 10, 15]
+        let stufen: [TimeInterval] = [2, 3, 5, 5, 5, 5, 8, 8, 10, 10, 15]
         return versuch < stufen.count ? stufen[max(0, versuch)] : 20
     }
 }

@@ -319,8 +319,14 @@ private struct GepinntesBild<Inhalt: View>: View {
     @State private var phase: AsyncImagePhase = .empty
 
     var body: some View {
-        inhalt(phase)
-            .task(id: url) { await laden() }
+        ZStack {
+            // `.task` braucht eine Ansicht, die da ist: Solange noch nichts
+            // geladen ist, liefert `inhalt` oft eine leere, und dort begänne
+            // sie nie.
+            Color.clear.frame(width: 0, height: 0)
+                .task(id: url) { await laden() }
+            inhalt(phase)
+        }
     }
 
     @MainActor
