@@ -700,10 +700,12 @@ def felder_im_player():
         pruefe("als-naechstes-laeuft", spielstand()[0] == 3, f"die nächste Folge läuft ({spielstand()[1]} ms)")
         r.player_verlassen(); r.drehen(False); time.sleep(2)
     # Untertitel und Ton an einem Film mit mehreren Spuren.
+    neu_starten(); zuhause(40)
     if film_starten("Der Pate"):
         feld("feld-untertitel", 146, r"^(Aus|Off)$", r"^(Deutsch|German).*")
         foto("untertitel-im-bild")
     r.player_verlassen(); r.drehen(False); zurueck()
+    neu_starten(); zuhause(40)
     if film_starten("Der Pate"):
         feld("feld-ton", 92, r"^(Englisch|English)", r"^(Englisch|English).*")
     r.player_verlassen(); r.drehen(False)

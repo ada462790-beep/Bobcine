@@ -212,7 +212,11 @@ def finde(muster: str, knoten: list[Knoten] | None = None, bereich: str = "",
     knoten = [k for k in knoten if k.paket in (PAKET, "")]
     treffer = [k for k in knoten if (k.text and rx.search(k.text)) or (k.desc and rx.search(k.desc))]
     if nur_sichtbar:
-        treffer = [k for k in treffer if k.flaeche > 0 and k.y1 < HOEHE and k.x1 < BREITE and k.y2 > 0]
+        # Der Player dreht das Telefon von selbst quer, ohne drehen(): Dann gilt
+        # die Grösse aus dem Aufbau, sonst fiele alles rechts der Mitte weg.
+        breit = max([BREITE] + [k.x2 for k in knoten])
+        hoch = max([HOEHE] + [k.y2 for k in knoten])
+        treffer = [k for k in treffer if k.flaeche > 0 and k.y1 < hoch and k.x1 < breit and k.y2 > 0]
     if bereich == "unten":
         treffer = [k for k in treffer if k.mitte[1] > HOEHE * 0.80] or treffer
         treffer.sort(key=lambda k: -k.mitte[1])
@@ -626,8 +630,11 @@ def fokussiere_feld(feld: Knoten):
 
 def player_verlassen():
     """Zurück aus dem Player, und das Telefon wieder hochkant."""
-    for _ in range(3):
-        if finde(r"^(Startseite|Home|Merken|Zurück)$"):
+    for _ in range(4):
+        # „Zurück" steht auch in einer Tafel über dem Film: Steht der Player
+        # noch, geht es weiter zurück.
+        im_player = any("exo_" in n for n, *_ in ansichten())
+        if not im_player and finde(r"^(Startseite|Home|Merken|Zurück)$"):
             break
         taste("KEYCODE_BACK", pause=1.5)
     sicherstellen()
