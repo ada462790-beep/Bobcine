@@ -15,8 +15,12 @@ import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.OffsetMapping
+import androidx.compose.ui.text.input.TransformedText
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.media3.common.Player
@@ -201,11 +205,13 @@ fun ZusammenWechsel(model: BobcineViewModel, aktuellId: String, onWechsel: (Item
     }
 }
 
-/** Der Knopf im Player, und die Tafel dazu. */
+/**
+ * Der Knopf im Player. Die Tafel dazu ([ZusammenTafel]) zeigt der Player
+ * selbst: Hier drin ginge sie mit der Steuerung nach drei Sekunden wieder
+ * zu, samt dem Code, den jemand gerade vorliest.
+ */
 @Composable
-fun ZusammenKnopf(model: BobcineViewModel, item: Item, player: ExoPlayer?, vorherMs: () -> Long,
-                  modifier: Modifier = Modifier) {
-    var tafel by remember { mutableStateOf(false) }
+fun ZusammenKnopf(model: BobcineViewModel, item: Item, modifier: Modifier = Modifier, onTafel: () -> Unit) {
     LaunchedEffect(Unit) {
         ZusammenHier.anFragen(model)
     }
@@ -214,16 +220,15 @@ fun ZusammenKnopf(model: BobcineViewModel, item: Item, player: ExoPlayer?, vorhe
     if (ZusammenHier.an != true && s == null) return
     if (item.kind != "movie" && item.kind != "episode") return
     val aktiv = s != null && s.itemId == item.id
-    IconButton(onClick = { tafel = true }, modifier = modifier) {
+    IconButton(onClick = onTafel, modifier = modifier) {
         Icon(Icons.Filled.Groups,
             if (aktiv) tx(TR.string.zusammen_n_dabei, s!!.teilnehmer.size) else tx(TR.string.zusammen_titel),
             tint = if (aktiv) Bobcine.accent else Bobcine.label)
     }
-    if (tafel) ZusammenTafel(model, item, player, vorherMs) { tafel = false }
 }
 
 @Composable
-private fun ZusammenTafel(model: BobcineViewModel, item: Item, player: ExoPlayer?, vorherMs: () -> Long,
+fun ZusammenTafel(model: BobcineViewModel, item: Item, player: ExoPlayer?, vorherMs: () -> Long,
                           onClose: () -> Unit) {
     val s = ZusammenHier.sitzung?.takeIf { it.itemId == item.id }
     @Suppress("UNUSED_VARIABLE") val stand = ZusammenHier.stand
@@ -299,6 +304,23 @@ fun ZusammenBeitretenKnopf(model: BobcineViewModel, modifier: Modifier = Modifie
     if (offen) ZusammenBeitreten(model) { offen = false }
 }
 
+/**
+ * „123 456" — der Abstand ist nur gezeichnet. Stünde er im Text selbst,
+ * bliebe die Schreibmarke nach der vierten Ziffer davor stehen, und die
+ * fünfte landete an der falschen Stelle.
+ */
+private object CodeMitLuecke : VisualTransformation {
+    override fun filter(text: AnnotatedString): TransformedText {
+        if (text.length <= 3) return TransformedText(text, OffsetMapping.Identity)
+        return TransformedText(
+            AnnotatedString(text.text.substring(0, 3) + " " + text.text.substring(3)),
+            object : OffsetMapping {
+                override fun originalToTransformed(offset: Int) = if (offset <= 3) offset else offset + 1
+                override fun transformedToOriginal(offset: Int) = if (offset <= 3) offset else offset - 1
+            })
+    }
+}
+
 @Composable
 private fun ZusammenBeitreten(model: BobcineViewModel, onClose: () -> Unit) {
     var code by remember { mutableStateOf("") }
@@ -331,10 +353,8 @@ private fun ZusammenBeitreten(model: BobcineViewModel, onClose: () -> Unit) {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedTextField(
                     value = code,
-                    onValueChange = { neu ->
-                        val z = neu.filter { it.isDigit() }.take(6)
-                        code = if (z.length > 3) z.substring(0, 3) + " " + z.substring(3) else z
-                    },
+                    onValueChange = { neu -> code = neu.filter { it.isDigit() }.take(6) },
+                    visualTransformation = CodeMitLuecke,
                     label = { Text(tx(TR.string.zusammen_code)) },
                     singleLine = true,
                     textStyle = LocalTextStyle.current.copy(fontSize = 26.sp, letterSpacing = 3.sp),

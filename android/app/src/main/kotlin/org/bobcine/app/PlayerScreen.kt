@@ -245,6 +245,7 @@ private fun Wiedergabe(
     // Der Strom ist abgerissen, und die App sucht bis zu 15 Sekunden lang
     // einen anderen Weg — das soll da stehen, nicht bloss ein stilles Bild.
     var suchtServer by remember { mutableStateOf(false) }
+    var zusammenTafel by remember { mutableStateOf(false) }
     var detail by remember { mutableStateOf<ItemDetail?>(null) }
     var datei by remember { mutableStateOf<MediaFile?>(null) }
     var plan by remember { mutableStateOf<PlaybackPlan?>(null) }
@@ -1121,6 +1122,8 @@ private fun Wiedergabe(
             }
         }
 
+        if (zusammenTafel) ZusammenTafel(model, item, p, { (vorher * 1000).toLong() }) { zusammenTafel = false }
+
         // Oben rechts, auf der Höhe des Titels und bündig mit dem Zahnrad
         // unten: „Wird umgewandelt", zusammen schauen und der Chromecast
         // (das Gerüst übernimmt, sobald er verbunden ist). In einer Reihe —
@@ -1133,7 +1136,7 @@ private fun Wiedergabe(
                     Text(tx(R.string.wird_umgewandelt), color = Bobcine.accent, fontSize = 12.sp,
                          modifier = Modifier.padding(end = 6.dp))
                 }
-                ZusammenKnopf(model, item, p, { (vorher * 1000).toLong() })
+                ZusammenKnopf(model, item) { zusammenTafel = true }
                 CastKnopf(model)
             }
         } else if (hinweisUmgewandelt) {
