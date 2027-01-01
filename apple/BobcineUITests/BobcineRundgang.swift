@@ -1203,7 +1203,7 @@ final class BobcineRundgang: Rundgang {
         for _ in 0..<3 {
             guard steuerungAbwarten() else { return nil }
             let leiste = kennung("zeitleiste")
-            if leiste.waitForExistence(timeout: 3), leiste.exists, let wo = leiste.value as? String, !wo.isEmpty { return wo }
+            if leiste.waitForExistence(timeout: 3), let wo = (try? leiste.snapshot())?.value as? String, !wo.isEmpty { return wo }
         }
         return nil
     }
