@@ -450,10 +450,13 @@ jobs:
               [ -n "$p" ] && sample "$p" 1 -file "$GITHUB_WORKSPACE/fotos/iphone/stichprobe-$i-$(date +%H%M%S).txt" >/dev/null 2>&1 &
             done ) &
           waechter=$!
+          auswahl=()
+          for t in $NUR_TEST; do auswahl+=("-only-testing:BobcineUITests/BobcineRundgang/$t"); done
+          [ -n "$NUR_TEST" ] || auswahl=("-only-testing:BobcineUITests/BobcineRundgang")
           TEST_RUNNER_SIM_FOTOS="$GITHUB_WORKSPACE/fotos/iphone" \
           xcodebuild test-without-building -project Bobcine.xcodeproj -scheme Bobcine \
             -destination "id=$IPHONE" -derivedDataPath "$RUNNER_TEMP/dd-ios" \
-            $(printf -- '-only-testing:BobcineUITests/BobcineRundgang/%s ' $NUR_TEST | sed 's/Rundgang\/ $/Rundgang/') \
+            "${auswahl[@]}" \
             -resultBundlePath "$RUNNER_TEMP/iphone.xcresult" 2>&1 | tail -60
           kill $waechter 2>/dev/null || true
 
@@ -551,10 +554,13 @@ jobs:
               [ -n "$p" ] && sample "$p" 1 -file "$GITHUB_WORKSPACE/fotos/ipad/stichprobe-$i-$(date +%H%M%S).txt" >/dev/null 2>&1 &
             done ) &
           waechter=$!
+          auswahl=()
+          for t in $NUR_TEST; do auswahl+=("-only-testing:BobcineUITests/BobcineRundgang/$t"); done
+          [ -n "$NUR_TEST" ] || auswahl=("-only-testing:BobcineUITests/BobcineRundgang")
           TEST_RUNNER_SIM_FOTOS="$GITHUB_WORKSPACE/fotos/ipad" \
           xcodebuild test-without-building -project Bobcine.xcodeproj -scheme Bobcine \
             -destination "id=$IPAD" -derivedDataPath "$RUNNER_TEMP/dd-ios" \
-            $(printf -- '-only-testing:BobcineUITests/BobcineRundgang/%s ' $NUR_TEST | sed 's/Rundgang\/ $/Rundgang/') \
+            "${auswahl[@]}" \
             -resultBundlePath "$RUNNER_TEMP/ipad.xcresult" 2>&1 | tail -60
           kill $waechter 2>/dev/null || true
 
