@@ -292,18 +292,16 @@ fun ZusammenTafel(model: BobcineViewModel, item: Item, player: ExoPlayer?, vorhe
     )
 }
 
-/**
- * „Sitzung beitreten" — in der Suche. Die Tafel dazu ([ZusammenBeitreten])
- * hält die Seite: Der Knopf steht zuunterst in einem Raster, und sobald die
- * Tastatur aufgeht, ist er nicht mehr im Bild — die Tafel ginge mit ihm zu.
- */
+/** „Sitzung beitreten" — in der Suche. */
 @Composable
-fun ZusammenBeitretenKnopf(model: BobcineViewModel, modifier: Modifier = Modifier, onTafel: () -> Unit) {
+fun ZusammenBeitretenKnopf(model: BobcineViewModel, modifier: Modifier = Modifier) {
+    var offen by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
         ZusammenHier.anFragen(model)
     }
     if (ZusammenHier.an != true) return
-    Box(modifier) { QuietButton(tx(TR.string.zusammen_beitreten)) { onTafel() } }
+    Box(modifier) { QuietButton(tx(TR.string.zusammen_beitreten)) { offen = true } }
+    if (offen) ZusammenBeitreten(model) { offen = false }
 }
 
 /**
@@ -323,9 +321,8 @@ private object CodeMitLuecke : VisualTransformation {
     }
 }
 
-/** Den Code eines anderen Geräts eingeben. */
 @Composable
-fun ZusammenBeitreten(model: BobcineViewModel, onClose: () -> Unit) {
+private fun ZusammenBeitreten(model: BobcineViewModel, onClose: () -> Unit) {
     var code by remember { mutableStateOf("") }
     var fehler by remember { mutableStateOf<String?>(null) }
     var laeuft by remember { mutableStateOf(false) }

@@ -376,7 +376,9 @@ def spielstand() -> tuple[int, int]:
     # Nur die eigene Sitzung: Ohne Player stünde sonst da, was eine andere App
     # meldet (die des Bluetooth-Dienstes steht immer auf 7, „Fehler").
     aus = sh("dumpsys media_session")
-    for block in re.split(r"\n\s*(?=bobcine-)", aus)[1:]:
+    for block in re.split(r"(?=\bpackage=)", aus):
+        if not re.match(rf"package={re.escape(r.PAKET)}\b", block):
+            continue
         m = re.search(r"state=PlaybackState \{state=\w*\(?(\d+)\)?, position=(-?\d+)", block)
         if m:
             return int(m.group(1)), int(m.group(2))
@@ -608,9 +610,7 @@ def gemeinsam():
         tafel = warte(beitreten, 15)
         foto("zusammen-beitreten", "", bool(tafel))
         if tafel:
-            # Mit offener Tastatur muss die Tafel stehen bleiben (sie hing
-            # einmal am Knopf im Raster und verschwand mit ihm). Ohne Escape:
-            # Das könnte die Tafel selbst schliessen.
+            # Ohne Escape (tastatur_zu): Das schliesst hier die Tafel selbst.
             tippen_bei(*textfelder()[-1].mitte); time.sleep(4)
             tafel = warte(beitreten, 10)
             foto("zusammen-tafel-mit-tastatur", "", bool(tafel))
@@ -620,7 +620,13 @@ def gemeinsam():
             foto("zusammen-falscher-code", "", bool(finde(beitreten)))
             tippen_bei(*textfelder()[-1].mitte); time.sleep(1)
             taste("KEYCODE_MOVE_END", *(["KEYCODE_DEL"] * 7), pause=0.1)
-            r.eingeben(a["code"])
+            # Ziffer um Ziffer wie von Hand: Nur so zeigt sich, wo die
+            # Schreibmarke nach dem Abstand steht.
+            for z in a["code"]:
+                taste(f"KEYCODE_{z}", pause=0.7)
+            f = [k.text for k in textfelder()]
+            soll = a["code"][:3] + " " + a["code"][3:]
+            pruefe("zusammen-code-getippt", bool(f) and f[-1] in (soll, a["code"]), f"im Feld {f}, soll {soll}")
             waehle(beitreten); time.sleep(10)
             z, ms = spielstand()
             pruefe("zusammen-beigetreten", z == 3 and ms > 30_000, f"Zustand {z}, {ms} ms (soll: spielt hinter 30 000)")
