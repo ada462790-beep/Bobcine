@@ -228,6 +228,43 @@ extension BobcineRundgang {
         berichtAnhaengen()
     }
 
+    /// Von unterwegs über den öffentlichen Namen und das eigene Zertifikat:
+    /// Startseite, Listen, Bilder, ein Film und ein Download.
+    func testRegieUnterwegs() throws {
+        try regieNoetig()
+        geraet = geraetName + "-unterwegs"
+        guard unterwegsStarten(erwartet: "^(Weiterschauen|Continue Watching)$") else { berichtAnhaengen(); return }
+        if zuFilm("Interstellar"), let ansehen = warte(abspielenMuster, 8) {
+            druecken(ansehen)
+            Thread.sleep(forTimeInterval: 10)
+            #if os(iOS)
+            foto("spielt", ok: steuerungAbwarten())
+            let a = stelle()
+            Thread.sleep(forTimeInterval: 4)
+            let b = stelle()
+            pruefe("spielt-weiter", a != nil && b != nil && a != b, "\(a ?? "–") → \(b ?? "–")")
+            playerSchliessen()
+            #else
+            foto("spielt")
+            Thread.sleep(forTimeInterval: 4)
+            foto("spielt-weiter")
+            app.typeKey("w", modifierFlags: .command)
+            Thread.sleep(forTimeInterval: 2)
+            #endif
+        }
+        if zuFilm("Matrix"), herunterladen("download") {
+            pruefe("geladen", warte(geladenMuster, 90) != nil, "der Download kommt an")
+        }
+        #if os(iOS)
+        if telefon { _ = bereich("ich", ichMuster) } else { _ = bereich("ich", "^Admin.*") }
+        #else
+        _ = bereich("ich", "^Admin.*")
+        #endif
+        for _ in 0..<3 { nachUnten() }
+        foto("adresse")
+        berichtAnhaengen()
+    }
+
     #if os(iOS)
     /// Mitten im Film ist der Server weg: Es muss dastehen, was los ist, und
     /// nach der Rückkehr muss es weitergehen.

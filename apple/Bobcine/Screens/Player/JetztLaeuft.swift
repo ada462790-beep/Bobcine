@@ -114,7 +114,7 @@ final class JetztLaeuft {
     func bildLaden(_ adresse: URL?) async {
         let fuer = titel
         guard let adresse,
-              let antwort = try? await Vertrauen.sitzung.data(from: adresse),
+              let antwort = try? await Leitung.daten(von: adresse),
               let geladen = SystemBild(data: antwort.0),
               // Inzwischen läuft schon die nächste Folge: deren Bild kommt selbst.
               titel == fuer else { return }

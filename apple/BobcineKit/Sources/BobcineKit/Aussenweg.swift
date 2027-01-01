@@ -384,10 +384,9 @@ public enum Aussenweg {
     /// könnte jemand dazwischen den Beweis einfach weiterreichen.
     static func ausweisen(_ client: APIClient, _ aussen: URL, _ eintrag: ServerEintrag,
                           token: String) async throws -> (Hello, String?) {
-        let auge = ZertifikatAuge()
-        let leitung = await client.schauLeitung(auge)
+        let blick = try await client.schauen(aussen, frist: aussenFrist)
+        let h = blick.hello, auge = blick.auge, leitung = blick.ueber
         defer { leitung.finishTasksAndInvalidate() }
-        let h = try await client.hello(unter: aussen, ueber: leitung, frist: aussenFrist)
         guard let k = h.kennung, !k.isEmpty, k == eintrag.kennung else { throw BobcineError.andererServer }
         let gesehen = auge.gesehen
         let adresse = beweisAdresse(aussen), schluessel = beweisSchluessel(token), geraet = beweisGeraet(schluessel)
@@ -395,8 +394,8 @@ public enum Aussenweg {
         let antwort: String
         do {
             antwort = gesehen == nil
-                ? try await client.beweis1(unter: aussen, ueber: leitung, adresse: adresse, nonce: nonce, geraet: geraet)
-                : try await client.beweis2(unter: aussen, ueber: leitung, adresse: adresse, nonce: nonce, geraet: geraet)
+                ? try await client.beweis1(unter: blick.basis, ueber: leitung, adresse: adresse, nonce: nonce, geraet: geraet)
+                : try await client.beweis2(unter: blick.basis, ueber: leitung, adresse: adresse, nonce: nonce, geraet: geraet)
         } catch let e as BobcineError {
             switch e {
             case .server(_, 404), .server(_, 400): throw BobcineError.serverZuAlt
@@ -593,13 +592,11 @@ enum Adresssuche {
             defer { gruppe.cancelAll() }
             func fragen(_ nr: Int, _ url: URL) {
                 gruppe.addTask {
-                    let auge = ZertifikatAuge()
-                    let leitung = await client.schauLeitung(auge)
-                    defer { leitung.finishTasksAndInvalidate() }
                     do {
-                        let h = try await client.hello(unter: url, ueber: leitung, frist: Aussenweg.aussenFrist)
+                        let blick = try await client.schauen(url, frist: Aussenweg.aussenFrist), h = blick.hello
+                        blick.ueber.finishTasksAndInvalidate()
                         guard erlaubt(url, h) else { throw BobcineError.nurVerschluesselt(nil, meldung: BobcineError.unverschluesselt) }
-                        return (nr, .success(Fund(adresse: url, hello: h, zertifikat: auge.gesehen)))
+                        return (nr, .success(Fund(adresse: url, hello: h, zertifikat: blick.auge.gesehen)))
                     } catch {
                         return (nr, .failure(error))
                     }

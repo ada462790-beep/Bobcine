@@ -298,7 +298,7 @@ public struct MedienBild: View {
 /// festgenageltem Zertifikat erreicht wird: `AsyncImage` lädt über
 /// `URLSession.shared`, und die lehnt dessen selbst ausgestelltes
 /// Zertifikat ab — die Poster blieben leer. Für eine solche Gegenstelle
-/// lädt das Bild über `Vertrauen.sitzung`, die genau dieses Zertifikat
+/// lädt das Bild über `Leitung.daten`, die genau dieses Zertifikat
 /// zulässt; sonst bleibt es bei `AsyncImage`.
 struct ServerBild<Inhalt: View>: View {
     let url: URL
@@ -327,7 +327,7 @@ private struct GepinntesBild<Inhalt: View>: View {
     private func laden() async {
         phase = .empty
         do {
-            let (daten, antwort) = try await Vertrauen.sitzung.data(from: url)
+            let (daten, antwort) = try await Leitung.daten(von: url)
             if let http = antwort as? HTTPURLResponse, !(200...299).contains(http.statusCode) {
                 throw URLError(.badServerResponse)
             }

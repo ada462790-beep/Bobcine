@@ -484,8 +484,7 @@ public final class Downloads {
             url = await client.artworkURL(for: e.item, breite: Bildbreite.stufe(180))
         }
         guard let url else { return }
-        let sitzung = Vertrauen.festgenagelt(url) ? Vertrauen.sitzung : URLSession.shared
-        guard let (daten, antwort) = try? await sitzung.data(from: url),
+        guard let (daten, antwort) = try? await Leitung.daten(von: url),
               (antwort as? HTTPURLResponse)?.statusCode == 200, !daten.isEmpty,
               // Inzwischen gelöscht: kein Bild zurücklassen.
               katalog[e.fileId] != nil else { return }
@@ -657,6 +656,13 @@ public final class Downloads {
 
     private func holen(_ fileId: String, _ anfrage: URLRequest) {
         anfragen[fileId] = anfrage
+        if let url = anfrage.url, Leitung.noetig(url), Vertrauen.festgenagelt(url) {
+            // Durch die `Leitung` geht es nur, solange die App läuft: Der
+            // Dienst des Systems fände den Port nicht mehr, sobald iOS sie
+            // schlafen legt. Bricht es darum ab, setzt `fortsetzen` fort.
+            Task { _ = await nochmalImVordergrund(fileId) }
+            return
+        }
         let auftrag = sitzungHolen().downloadTask(with: anfrage)
         auftrag.taskDescription = fileId
         auftrag.resume()
@@ -666,13 +672,45 @@ public final class Downloads {
     /// versuchen: Der Dienst des Systems, der im Hintergrund lädt, ist nicht
     /// immer zu haben (NSURLErrorBackgroundSession… und „unknown"), während
     /// der Server ganz normal antwortet. Läuft auch das nicht, gilt der Fehler.
-    fileprivate func nochmalImVordergrund(_ fileId: String) -> Bool {
-        guard katalog[fileId] != nil, let anfrage = anfragen.removeValue(forKey: fileId) else { return false }
-        let ueber = vordergrund ?? URLSession(configuration: .default, delegate: empfaenger, delegateQueue: nil)
-        vordergrund = ueber
-        let auftrag = ueber.downloadTask(with: anfrage)
+    fileprivate func nochmalImVordergrund(_ fileId: String) async -> Bool {
+        guard katalog[fileId] != nil, let roh = anfragen.removeValue(forKey: fileId) else { return false }
+        let anfrage = await Leitung.anfrage(roh)
+        // Unterdessen gelöscht?
+        guard katalog[fileId] != nil else { return true }
+        let auftrag = vordergrundHolen().downloadTask(with: anfrage)
         auftrag.taskDescription = fileId
         auftrag.resume()
+        return true
+    }
+
+    private func vordergrundHolen() -> URLSession {
+        if let vordergrund { return vordergrund }
+        let neu = URLSession(configuration: .default, delegate: empfaenger, delegateQueue: nil)
+        vordergrund = neu
+        return neu
+    }
+
+    /// Wie weit jeder Download beim letzten Abriss war, und wie oft es seither
+    /// nicht weiterging.
+    @ObservationIgnored private var abrisse: [String: (geladen: Int64, vergeblich: Int)] = [:]
+    static let abrisseHoechstens = 4
+
+    /// Im Vordergrund mittendrin abgerissen (die App schlief, das Netz
+    /// wechselte): dort weitermachen, wo es aufhörte — solange es dabei
+    /// vorangeht. false: der Fehler gilt.
+    fileprivate func fortsetzen(_ fileId: String, _ rest: Data) -> Bool {
+        guard let e = katalog[fileId] else { return true }
+        let alt = abrisse[fileId]
+        let vergeblich = (alt.map { e.geladen > $0.geladen } ?? true) ? 0 : (alt?.vergeblich ?? 0) + 1
+        guard vergeblich < Self.abrisseHoechstens else { abrisse[fileId] = nil; return false }
+        abrisse[fileId] = (e.geladen, vergeblich)
+        Task {
+            try? await Task.sleep(for: .seconds(1 + 3 * vergeblich))
+            guard katalog[fileId] != nil else { return }
+            let auftrag = vordergrundHolen().downloadTask(withResumeData: rest)
+            auftrag.taskDescription = fileId
+            auftrag.resume()
+        }
         return true
     }
 
@@ -811,6 +849,7 @@ public final class Downloads {
         }
         try? FileManager.default.removeItem(at: Self.posterDatei(fileId))
         anfragen[fileId] = nil
+        abrisse[fileId] = nil
         for s in [sitzung, vordergrund] {
             s?.getAllTasks { auftraege in
                 for a in auftraege where a.taskDescription == fileId { a.cancel() }
@@ -876,6 +915,7 @@ public final class Downloads {
             return
         }
         anfragen[fileId] = nil
+        abrisse[fileId] = nil
         katalog.fertig(fileId, lokalerName: lokalerName, groesse: groesse)
         speichern()
     }
@@ -982,10 +1022,22 @@ final class DownloadEmpfaenger: NSObject, URLSessionDownloadDelegate, @unchecked
         // des Systems nicht, woran es lag.
         if let nr = (error as? URLError)?.errorCode { text += " (\(nr))" }
         let warHintergrund = session.configuration.identifier != nil
+        let rest = warHintergrund ? nil : Self.rest(error)
         Task { @MainActor [ziel = downloads, text] in
-            if warHintergrund, ziel?.nochmalImVordergrund(fileId) == true { return }
+            if warHintergrund, await ziel?.nochmalImVordergrund(fileId) == true { return }
+            if let rest, ziel?.fortsetzen(fileId, rest) == true { return }
             ziel?.gescheitert(fileId, fehler: text)
         }
+    }
+
+    /// Womit das System einen abgerissenen Download fortsetzt, wenn der
+    /// Server es kann.
+    private static func rest(_ error: any Error) -> Data? {
+        #if canImport(Darwin)
+        return (error as NSError).userInfo[NSURLSessionDownloadTaskResumeData] as? Data
+        #else
+        return nil
+        #endif
     }
 
     static func vomSystemAbgebrochen(_ error: any Error) -> Bool {

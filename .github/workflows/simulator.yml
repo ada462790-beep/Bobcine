@@ -343,6 +343,9 @@ jobs:
           nohup "$RUNNER_TEMP/bobcine-mac" --addr 127.0.0.1:8097 --data "$SIM/daten" >> "$SIM/server.log" 2>&1 &
           echo \$! > "$SIM/server.pid"
           EOF
+          # Ein öffentlicher Name, der hierher führt: App Transport Security
+          # prüft Namen strenger als IP-Adressen (testRegieUnterwegs).
+          echo "127.0.0.1 bobcine.example.org" | sudo tee -a /etc/hosts > /dev/null
           bash "$SIM/server-start.sh"
           for _ in $(seq 60); do curl -fsS http://127.0.0.1:8097/api/v1/hello && break; sleep 1; done
           # Die Regie: eine Leitung, die sich stören lässt, und der zweite

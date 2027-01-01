@@ -41,6 +41,8 @@ public final class Durchreiche: @unchecked Sendable {
     private let warteschlange = DispatchQueue(label: "org.bobcine.durchreiche")
     private var lauscher: [String: NWListener] = [:]
     private var ports: [String: UInt16] = [:]
+    /// Wohin die Anfragen wirklich gehen (`Leitung`), je Server.
+    private var ziele: [String: String] = [:]
     private var wartende: [String: [(UInt16?) -> Void]] = [:]
     private var auftraege: [Int: Auftrag] = [:]
     private lazy var sitzung: URLSession = {
@@ -68,6 +70,10 @@ public final class Durchreiche: @unchecked Sendable {
         let port: UInt16? = await withCheckedContinuation { fertig in
             warteschlange.async { self.port(fuer: ursprung) { fertig.resume(returning: $0) } }
         }
+        // Unter einem öffentlichen Namen geht es durch die Leitung; sie muss
+        // stehen, bevor die erste Anfrage kommt.
+        let ziel = await Leitung.adresse(url)
+        warteschlange.async { self.ziele[ursprung] = Self.ursprung(ziel) }
         guard let port, var teile = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return nil }
         teile.scheme = "http"
         teile.host = "127.0.0.1"
@@ -186,7 +192,7 @@ public final class Durchreiche: @unchecked Sendable {
             .map { $0.dropFirst(5).trimmingCharacters(in: .whitespaces) }
         guard teile.count >= 2, ["GET", "HEAD"].contains(String(teile[0])),
               Self.weiterreichbar(ziel: String(teile[1]), host: host, port: ports[ursprung]),
-              let ziel = URL(string: ursprung + teile[1])
+              let ziel = URL(string: (ziele[ursprung] ?? ursprung) + teile[1])
         else {
             return antwortOhneInhalt(verbindung, "400 Bad Request")  // sprache: fest (HTTP)
         }

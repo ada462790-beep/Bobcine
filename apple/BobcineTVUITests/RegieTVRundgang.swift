@@ -63,6 +63,19 @@ extension BobcineTVRundgang {
         berichtAnhaengen()
     }
 
+    /// Von unterwegs über den öffentlichen Namen und das eigene Zertifikat.
+    func testRegieUnterwegs() throws {
+        try regieNoetig()
+        geraet = "appletv-unterwegs"
+        guard unterwegsStarten(erwartet: "^(Weiterschauen|Continue Watching)$") else { berichtAnhaengen(); return }
+        if filmAnsehen("Interstellar", "film") {
+            foto("spielt")
+            Thread.sleep(forTimeInterval: 5)
+            foto("spielt-weiter")
+        }
+        berichtAnhaengen()
+    }
+
     /// Kaltstart ohne Server; nach der Rückkehr ist man noch angemeldet.
     func testRegieOhneServer() throws {
         try regieNoetig()

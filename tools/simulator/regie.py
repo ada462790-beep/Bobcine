@@ -23,6 +23,8 @@ Zwei Türen, beide nur auf diesem Rechner:
         einer gemeinsamen Sitzung bei und drückt dort auf Pause.
 
         GET /leitung?art=normal|langsam|abriss|weg|verworfen|stumm|fehler[&kb=200][&nach=400][&nur=/files/]
+        GET /aussen?name=bobcine.example.org:8097 | name=
+                                     → diese Adresse von unterwegs nennen, oder keine
         GET /einladung               → {"code": …}
         GET /kind?minuten=&download= → richtet „Kim" ein (Altersgrenze 6)
         GET /sprache?name=Nina&id=en-GB
@@ -245,6 +247,13 @@ def einladung(_: dict) -> dict:
     return {"code": rufe("POST", "/admin/invites", {"days": 7, "libraries": libs, "limits": {}}, chef())["code"]}
 
 
+def aussen(q: dict) -> dict:
+    """„Von unterwegs schauen" unter diesem Namen einschalten — ohne: aus."""
+    name = q.get("name", "")
+    rufe("PUT", "/admin/remote/direkt", {"an": bool(name), "name": name}, chef(), {"X-Lumen-Bestaetigung": PASSWORT})
+    return {"adressen": rufe("GET", "/hello").get("adressenAussen")}
+
+
 def kind(q: dict) -> dict:
     """„Kim": Kinderprofil ohne PIN. Ohne `minuten` und `fenster` gilt keine
     Bildschirmzeit; `fenster=zu` ist ein Zeitfenster, das heute schon vorbei ist."""
@@ -402,7 +411,7 @@ class Befehl(BaseHTTPRequestHandler):
     def do_GET(self):  # noqa: N802 — so heisst es in der Standardbibliothek
         u = urlparse(self.path)
         q = {k: v[0] for k, v in parse_qs(u.query).items()}
-        wege = {"/leitung": leitung, "/einladung": einladung, "/kind": kind, "/sprache": sprache, "/geraete": geraete}
+        wege = {"/leitung": leitung, "/einladung": einladung, "/kind": kind, "/sprache": sprache, "/geraete": geraete, "/aussen": aussen}
         try:
             if u.path.startswith("/zusammen/"):
                 antwort = zusammen(u.path.rsplit("/", 1)[1], q)
