@@ -63,7 +63,8 @@ struct TVPlayerView: View {
                                    aktionen: aktionen(playback))
                     .ignoresSafeArea()
                 einblendungen(playback)
-            } else if folge?.naechster == nil {
+            } else if folge?.naechster == nil, (folge?.hinweis ?? folge?.playback.error) == nil {
+                // Nicht hinter einer Meldung: Das Laderad drehte sonst weiter.
                 ProgressView()
             }
             if let error = folge?.hinweis ?? folge?.playback.error {
@@ -280,7 +281,7 @@ struct TVPlayerView: View {
             let aktionen: [UIMenuElement] = folgen.map { f in
                 let aktuell = f.id == laufend
                 var zusatz = aktuell ? String(localized: "läuft", bundle: .bobcine, locale: .bobcine) : (f.runtimeMs.map { Item.duration(ms: $0) } ?? "")
-                if !aktuell, !f.isSeen, f.percent > 1 { zusatz += (zusatz.isEmpty ? "" : " · ") + "\(Int(f.percent)) %" }
+                if !aktuell, !f.isSeen, f.percent > 1 { zusatz += (zusatz.isEmpty ? "" : " · ") + "\(Int(min(100, f.percent))) %" }
                 return UIAction(title: f.folgenListenName,
                                 subtitle: zusatz.isEmpty ? nil : zusatz,
                                 image: f.isSeen ? UIImage(systemName: "checkmark.circle") : nil,
@@ -404,9 +405,12 @@ struct TVPlayerView: View {
 
     private func close() {
         Task {
-            await folge?.stop()
-            // Sprachen und Markierungen können sich geändert haben.
-            await session.refreshMe()
+            // Ohne Server nicht auf ihn warten: Der Player soll zugehen.
+            await warteHoechstens(.seconds(2)) {
+                await folge?.stop()
+                // Sprachen und Markierungen können sich geändert haben.
+                await session.refreshMe()
+            }
             dismiss()
         }
     }

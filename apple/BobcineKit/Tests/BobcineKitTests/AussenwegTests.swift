@@ -55,10 +55,16 @@ final class Weiche: URLProtocol {
     }
 
     static func client(basis: String = "http://nas:8097", token: String? = "GEHEIM") -> APIClient {
+        APIClient(baseURL: URL(string: basis)!, token: token, session: netz)
+    }
+
+    /// Eine Leitung, auf der nur die Weiche antwortet — auch in den eigenen
+    /// Leitungen, die der Client für /hello und den Beweis daraus ableitet.
+    static let netz: URLSession = {
         let aufbau = URLSessionConfiguration.ephemeral
         aufbau.protocolClasses = [Weiche.self]
-        return APIClient(baseURL: URL(string: basis)!, token: token, session: URLSession(configuration: aufbau))
-    }
+        return URLSession(configuration: aufbau)
+    }()
 
     override class func canInit(with request: URLRequest) -> Bool { true }
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
@@ -541,7 +547,6 @@ final class AussenwegTests: XCTestCase {
 final class AussenwegSitzungTests: XCTestCase {
 
     override func tearDown() {
-        URLProtocol.unregisterClass(Weiche.self)
         super.tearDown()
     }
 
@@ -550,16 +555,13 @@ final class AussenwegSitzungTests: XCTestCase {
     /// und die gemerkte Kennung bleibt.
     func testAndererServerZuHauseBekommtKeinToken() async throws {
         Weiche.setzen(.init(heimDa: true, heimKennung: "k-fremd", aussenKennung: "k-fremd"))
-        // Die Sitzung lädt über URLSession.shared — dort hört die Weiche
-        // nur, wenn sie angemeldet ist.
-        URLProtocol.registerClass(Weiche.self)
         let defaults = try XCTUnwrap(UserDefaults(suiteName: "bobcine.test.\(UUID().uuidString)"))
         let store = TokenStore(fach: SpeicherGeheimfach(), defaults: defaults)
         let eintrag = ServerEintrag(id: "s1", name: "NAS", adresse: URL(string: "http://nas:8097")!,
                                     adresseAussen: URL(string: "https://kino.example.ch")!, kennung: "k-echt")
         store.speichern(eintrag)
         store.setzeToken("GEHEIM", fuer: "s1")
-        let session = Session(store: store)
+        let session = Session(store: store, netz: Weiche.netz)
 
         await session.serverWaehlen(eintrag)
 
@@ -588,20 +590,18 @@ final class HeimBeweisSitzungTests: XCTestCase {
     }
 
     override func tearDown() {
-        URLProtocol.unregisterClass(Weiche.self)
         _ = Sprache.setzen(spracheVorher, merken: false)
         super.tearDown()
     }
 
     private func sitzung(heimBeweis: Bool = false) throws -> (Session, TokenStore, ServerEintrag) {
-        URLProtocol.registerClass(Weiche.self)
         let defaults = try XCTUnwrap(UserDefaults(suiteName: "bobcine.test.\(UUID().uuidString)"))
         let store = TokenStore(fach: SpeicherGeheimfach(), defaults: defaults)
         let eintrag = ServerEintrag(id: "s1", name: "NAS", adresse: URL(string: "http://nas:8097")!,
                                     kennung: "k-echt", heimBeweis: heimBeweis)
         store.speichern(eintrag)
         store.setzeToken("GEHEIM", fuer: "s1")
-        return (Session(store: store), store, eintrag)
+        return (Session(store: store, netz: Weiche.netz), store, eintrag)
     }
 
     private var mitToken: [URLRequest] {
@@ -650,7 +650,7 @@ final class HeimBeweisSitzungTests: XCTestCase {
         XCTAssertEqual(store.server.first?.heimBeweis, true, "die Markierung bleibt")
 
         // Neu wählen, die Adresse neu eintippen, entfernen: nie ein Token.
-        let neu = Session(store: store)
+        let neu = Session(store: store, netz: Weiche.netz)
         await neu.serverWaehlen(try XCTUnwrap(store.server.first))
         if case .signedIn = neu.stage { XCTFail("neu gewählt: angemeldet") }
         await neu.useServer(address: "http://nas:8097")

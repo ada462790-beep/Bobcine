@@ -14,11 +14,13 @@ import Foundation
 /// Anmelden als „adresseAussen". Wie `Aussenweg` in bobcine-core (Android).
 ///
 /// Die Reihenfolge: zuerst die Adresse zu Hause, mit kurzer Frist
-/// (`halloFrist`). Antwortet sie nicht, die von aussen. Dabei gilt:
+/// (`vorsprung`) und gleichzeitig die von aussen. Dabei gilt:
 ///
 ///  - Der festgenagelte Fingerabdruck gehört zur Adresse zu Hause. Unter
-///    der Adresse von aussen gilt die gewöhnliche Prüfung des Systems
-///    (Let's Encrypt über die Synology) — nie der des Vermittlers.
+///    einer Adresse von aussen gilt die gewöhnliche Prüfung des Systems.
+///    Erkennt es das Zertifikat nicht an (der Server stellt es selbst
+///    aus), muss der Beweis dieses Zertifikat einschliessen (v2); danach
+///    gilt genau dieses (`ausweisen`).
 ///  - Das Token geht erst dorthin, wenn /hello dort dieselbe Kennung nennt
 ///    wie zu Hause UND der Server dort bewiesen hat, dass er das Token
 ///    kennt (`beweisen`, POST /hello/beweis). Die Kennung allein ist
@@ -30,8 +32,9 @@ import Foundation
 ///    sonst ungeprüft dorthin.
 ///  - Ein Server ohne den Beweis (404, zu alt) bekommt kein Token von
 ///    aussen (`BobcineError.serverZuAlt`), auch wenn die Kennung stimmt.
-///  - Eine http://-Adresse nimmt die App nur, weil der Server sie genannt
-///    hat — die Verwaltung warnt den Besitzer davor deutlich.
+///  - Eine http://-Adresse nimmt die App aus der Liste nur, wo sie nicht
+///    durchs Internet führt (`privat`); ein älterer Server konnte noch eine
+///    nennen — die Verwaltung warnte den Besitzer davor deutlich.
 ///  - Ohne Adresse von aussen (ältere Server, nichts eingetragen) bleibt
 ///    alles wie bisher.
 ///  - Zu Hause unter http genügt die Kennung ebenso wenig: In einem fremden
@@ -42,7 +45,53 @@ import Foundation
 ///    Server), bleibt es wie bisher — niemand wird ausgesperrt.
 public enum Aussenweg {
     /// So lange wartet die App aufs Heimnetz, bevor sie es von aussen versucht.
-    public static let halloFrist: TimeInterval = 2.5
+    public static let halloFrist: TimeInterval = 4
+    /// Dasselbe, wenn es keine andere Adresse gibt, und von aussen. Länger,
+    /// weil ein NAS erst aufwachen muss — aber nicht die 60 s, die das System
+    /// sonst wartet. Die Seite „nicht erreichbar" steht schon vorher da
+    /// (`Wacht.geduld`); so lange läuft nur der Versuch im Hintergrund.
+    static let alleinFrist: TimeInterval = 10
+    /// /hello und der Beweis unter einer Adresse von aussen.
+    static let aussenFrist: TimeInterval = 4
+    static let beweisFrist: TimeInterval = 4
+    /// So lange hat das Heimnetz den Vortritt, bevor auch von aussen
+    /// gefragt wird — zu Hause geht so meist gar nichts hinaus.
+    static let vorsprung: Duration = .milliseconds(300)
+    /// Von aussen ist schon jemand da: So lange wartet die Wahl noch auf zu Hause.
+    static let nachsicht: Duration = .milliseconds(600)
+
+    /// Die Adressen aus `adressenAussen` in Normalform, höchstens sechs.
+    /// `http` nur, wo die Leitung schon verschlüsselt ist (VPN) oder die
+    /// Adresse gar nicht ins Internet führt.
+    public static func sauberListe(_ roh: [String]) -> [URL] {
+        var gut: [URL] = []
+        for text in roh.prefix(6) {
+            guard let url = saubern(text), url.scheme == "https" || privat(url.host ?? ""), !gut.contains(url) else { continue }
+            gut.append(url)
+        }
+        return gut
+    }
+
+    /// Ein Host, zu dem http erlaubt ist: private Adressen, Tailscale/CGNAT
+    /// (100.64/10) und `*.ts.net`.
+    static func privat(_ host: String) -> Bool {
+        let h = host.lowercased().trimmingCharacters(in: CharacterSet(charactersIn: "[]"))
+        if h.hasSuffix(".ts.net") { return true }
+        if h.hasPrefix("fd"), h.contains(":") { return true }
+        let t = h.split(separator: ".", omittingEmptySubsequences: false).map { UInt8($0) }
+        guard t.count == 4, let a = t[0], let b = t[1], t[2] != nil, t[3] != nil else { return false }
+        return a == 10 || (a == 172 && (16...31).contains(b)) || (a == 192 && b == 168) || (a == 100 && (64...127).contains(b))
+    }
+
+    /// Alle Wege von aussen, die die App benutzen darf — der zuletzt gute
+    /// zuerst. Ein älterer Server nennt nur einen (`fuer`).
+    public static func aussenwege(_ eintrag: ServerEintrag) -> [URL] {
+        guard let liste = eintrag.adressenAussen else { return [fuer(eintrag)].compactMap { $0 } }
+        guard !(eintrag.kennung ?? "").isEmpty else { return [] }
+        var wege = liste.filter { $0 != eintrag.adresse }
+        if let z = eintrag.zuletztAussen, let i = wege.firstIndex(of: z) { wege.insert(wege.remove(at: i), at: 0) }
+        return wege
+    }
 
     /// Was der Server als „adresseAussen" nennt, in Normalform — oder nil.
     /// Nur http und https, ein Name, kein Benutzer, kein Pfad.
@@ -84,7 +133,7 @@ public enum Aussenweg {
     /// unter derselben Adresse in einem fremden Netz). Ein Abbruch nicht.
     static func ausweichen(_ error: any Error) -> Bool {
         switch error as? BobcineError {
-        case .unreachable?, .mismatch?, .server?: true
+        case .unreachable?, .mismatch?, .server?, .heimNichtBewiesen?, .nurVerschluesselt?: true
         default: false
         }
     }
@@ -153,20 +202,63 @@ public enum Aussenweg {
         return await heimBeweisen(client, eintrag, hello: h, token: token) == nil
     }
 
-    /// Den Weg wählen und den Client darauf einstellen. Zurück kommen die
-    /// Antwort auf /hello, ob sie von aussen kam, und ob der Server zu Hause
-    /// eben den Beweis erbracht hat (dann merkt sich die Liste das,
-    /// `TokenStore.heimBewiesen`). Mit `aussenZuerst` (es ging in dieser
-    /// Sitzung zuletzt von aussen, und das Netz hat seither nicht
-    /// gewechselt) kommt die Adresse von aussen zuerst dran.
+    /// Was die Wahl des Wegs ergab.
+    public struct Weg: Sendable {
+        public let hello: Hello
+        public let aussen: Bool
+        /// Der Server hat zu Hause eben den Beweis erbracht (dann merkt sich
+        /// die Liste das, `TokenStore.heimBewiesen`).
+        public let heimBewiesen: Bool
+        public let adresse: URL
+        /// Von aussen: das Zertifikat, mit dem er sich auswies — nil, wenn
+        /// das System es anerkennt.
+        public let zertifikat: String?
+    }
+
+    /// Was ein einzelner Weg ergab.
+    private enum Fund: Sendable {
+        case heim(Hello, bewiesen: Bool)
+        case heimFremd(Hello)
+        case heimNein(any Error)
+        case aussen(URL, Hello, String?)
+        case aussenNein(URL, any Error)
+        case nachsichtUm
+    }
+
+    /// Der Weg zu Hause, mit seinen eigenen Regeln.
+    private static func heimFragen(_ client: APIClient, _ eintrag: ServerEintrag, token: String, allein: Bool) async -> Fund {
+        do {
+            let h = try await client.hello(unter: eintrag.adresse, abdruck: eintrag.fingerabdruck,
+                                           frist: allein ? alleinFrist : halloFrist)
+            if !token.isEmpty, fremd(eintrag, h) { return .heimFremd(h) }
+            guard !token.isEmpty, heimPruefbar(eintrag) else { return .heim(h, bewiesen: false) }
+            guard let grund = await heimBeweisen(client, eintrag, hello: h, token: token) else {
+                return .heim(h, bewiesen: true)
+            }
+            // Noch nie bewiesen (hinter einer Docker-Bridge, ein
+            // älterer Server): wie bisher. Schon einmal, jetzt nicht:
+            // Was hier antwortet, ist nicht dieser Server.
+            return eintrag.heimBeweis ? .heimNein(grund) : .heim(h, bewiesen: false)
+        } catch {
+            return .heimNein(error)
+        }
+    }
+
+    /// Den Weg wählen und den Client darauf einstellen.
     ///
-    /// Gefragt wird mit `APIClient.hello(unter:)`, ohne den Client
-    /// umzustellen; erst das Ergebnis stellt ihn — einmal, am Ende, und
-    /// unter der Adresse von aussen erst nach passender Kennung. Was
-    /// gleichzeitig lädt, geht so nie mit dem Token an eine ungeprüfte
-    /// Adresse. Zeigt der Client unterdessen auf einen anderen Server (die
-    /// Person hat gewechselt), bleibt er dort, und es kommt
-    /// `CancellationError`.
+    /// Zu Hause und alle Adressen von aussen laufen gleichzeitig, das
+    /// Heimnetz mit `vorsprung`. Zu Hause gewinnt, wenn es antwortet und
+    /// seine Regeln erfüllt; sonst die erste Adresse von aussen, unter der
+    /// sich der Server ausweist (`ausweisen`). Ist die von aussen zuerst
+    /// fertig, bekommt das Heimnetz noch `nachsicht`. Mit `aussenZuerst` (es
+    /// ging in dieser Sitzung zuletzt von aussen, und das Netz hat seither
+    /// nicht gewechselt) entfällt der Vorsprung.
+    ///
+    /// Gefragt wird, ohne den Client umzustellen; erst das Ergebnis stellt
+    /// ihn — einmal, am Ende. Was gleichzeitig lädt, geht so nie mit dem
+    /// Token an eine ungeprüfte Adresse. Zeigt der Client unterdessen auf
+    /// einen anderen Server (die Person hat gewechselt), bleibt er dort, und
+    /// es kommt `CancellationError`.
     ///
     /// Zu Hause unter http (`heimPruefbar`) verlangt die App mit Token auch
     /// dort den Beweis. Hat der Server ihn dort schon einmal erbracht
@@ -176,121 +268,147 @@ public enum Aussenweg {
     /// Antwort zurück, und die Sitzung schickt das Token nicht hin.
     ///
     /// Antwortet keine, steht der Client auf der Adresse zu Hause, und der
-    /// Fehler von dort kommt zurück — ausser unter der Adresse von aussen
+    /// Fehler von dort kommt zurück — ausser unter einer Adresse von aussen
     /// antwortet ein anderer Server (`BobcineError.andererServer`) oder
     /// einer ohne Beweis (`BobcineError.serverZuAlt`).
     ///
     /// `token`: das Token, das danach mitgeht (Vorgabe: das des Clients) —
     /// für den Beweis. Ohne Token nur der Weg zu Hause, ohne Beweis.
+    ///
+    /// `gescheitert` erfährt von jedem Weg, der nicht trug, und warum — für
+    /// die Seite „nicht erreichbar".
     public static func waehlen(_ client: APIClient, _ eintrag: ServerEintrag,
                                aussenZuerst: Bool = false,
-                               token: String? = nil) async throws -> (hello: Hello, aussen: Bool, heimBewiesen: Bool) {
+                               token: String? = nil,
+                               gescheitert: ((_ adresse: URL, _ aussen: Bool, _ grund: any Error) -> Void)? = nil)
+        async throws -> Weg {
         let mitToken: String?
         if let token { mitToken = token } else { mitToken = await client.token }
-        let heimPruefen = !(mitToken ?? "").isEmpty && heimPruefbar(eintrag)
-        let aussen = (mitToken ?? "").isEmpty ? nil : fuer(eintrag)
-        guard let token = mitToken, !token.isEmpty, aussen != nil || heimPruefen else {
-            // Nur ein Weg: wie bisher, aber auch hier nur für diesen Server.
-            guard await client.wegStellen(eintrag.adresse, abdruck: eintrag.fingerabdruck,
-                                          falls: [eintrag.adresse] + [eintrag.adresseAussen].compactMap { $0 })
-            else { throw CancellationError() }
-            return (try await client.hello(), false, false)
-        }
-        let wege = [eintrag.adresse] + [aussen].compactMap { $0 }
+        let schluessel = mitToken ?? ""
+        let wege = schluessel.isEmpty ? [] : aussenwege(eintrag)
+        let erlaubt = [eintrag.adresse] + wege + [eintrag.adresseAussen].compactMap { $0 } + (eintrag.adressenAussen ?? [])
         /// Den Client stellen — nur, solange er noch zu diesem Server gehört.
-        func stellen(_ vonAussen: Bool) async throws {
+        func stellen(_ url: URL, _ abdruck: String?) async throws {
             try Task.checkCancellation()
-            guard await client.wegStellen(vonAussen ? (aussen ?? eintrag.adresse) : eintrag.adresse,
-                                          abdruck: vonAussen ? nil : eintrag.fingerabdruck,
-                                          falls: wege + [eintrag.adresseAussen].compactMap { $0 })
-            else { throw CancellationError() }
+            guard await client.wegStellen(url, abdruck: abdruck, falls: erlaubt) else { throw CancellationError() }
         }
-        if aussenZuerst, let aussen {
-            do {
-                let h = try await vonAussen(client, eintrag, aussen, token)
-                try await stellen(true)
-                return (h, true, false)
-            } catch let e as BobcineError where e.aussenAbgelehnt {
-                try await stellen(false)
-                throw e
-            } catch is CancellationError {
-                throw CancellationError()
-            } catch {
-                // Dann eben zu Hause — das Netz kann gewechselt haben.
-            }
-        }
-        var daheim: any Error = BobcineError.heimNichtBewiesen
-        do {
-            let h = try await client.hello(unter: eintrag.adresse, abdruck: eintrag.fingerabdruck,
-                                           frist: aussen != nil ? halloFrist : nil)
-            if fremd(eintrag, h) {
-                // Antwortet zu Hause ein anderer Server (ein fremdes WLAN mit
-                // derselben Adresse), lieber von aussen, wenn es dort klappt.
-                // Sonst gilt die Antwort zu Hause — auch für einen neu
-                // aufgesetzten Server; das Token geht dort nicht hin.
-                if !aussenZuerst, let aussen, let a = try? await vonAussen(client, eintrag, aussen, token) {
-                    try await stellen(true)
-                    return (a, true, false)
+
+        let gefunden: Fund = try await withThrowingTaskGroup(of: Fund.self) { gruppe in
+            defer { gruppe.cancelAll() }
+            gruppe.addTask { await heimFragen(client, eintrag, token: schluessel, allein: wege.isEmpty) }
+            for url in wege {
+                gruppe.addTask {
+                    if !(aussenZuerst && (url == eintrag.zuletztAussen || wege.count == 1)) {
+                        try await Task.sleep(for: vorsprung)
+                    }
+                    do {
+                        let (h, z) = try await ausweisen(client, url, eintrag, token: schluessel)
+                        return .aussen(url, h, z)
+                    } catch is CancellationError {
+                        throw CancellationError()
+                    } catch {
+                        return .aussenNein(url, error)
+                    }
                 }
-                try await stellen(false)
-                return (h, false, false)
             }
-            guard heimPruefen else {
-                try await stellen(false)
-                return (h, false, false)
+            var daheim: (any Error)?, fremdesHallo: Hello?
+            var heimOffen = true, offen = wege.count, bester: Fund?
+            var abgelehnt: (any Error)?
+            while let f = try await gruppe.next() {
+                switch f {
+                case .heim:
+                    return f
+                case .heimFremd(let h):
+                    fremdesHallo = h
+                    heimOffen = false
+                case .heimNein(let e):
+                    try Task.checkCancellation()
+                    if e is CancellationError { throw e }
+                    gescheitert?(eintrag.adresse, false, e)
+                    guard ausweichen(e) else { return f }
+                    daheim = e
+                    heimOffen = false
+                case .aussen:
+                    offen -= 1
+                    guard bester == nil else { break }
+                    bester = f
+                    gruppe.addTask {
+                        try await Task.sleep(for: nachsicht)
+                        return .nachsichtUm
+                    }
+                case .aussenNein(let url, let e):
+                    offen -= 1
+                    gescheitert?(url, true, e)
+                    if (e as? BobcineError)?.aussenAbgelehnt == true, abgelehnt == nil { abgelehnt = e }
+                case .nachsichtUm:
+                    heimOffen = false
+                }
+                if !heimOffen, let bester { return bester }
+                if !heimOffen, offen == 0 { break }
             }
-            let grund = await heimBeweisen(client, eintrag, hello: h, token: token)
-            if grund is CancellationError { throw CancellationError() }
-            // Bewiesen — oder noch nie (hinter einer Docker-Bridge, ein
-            // älterer Server): wie bisher.
-            guard let grund, eintrag.heimBeweis else {
-                try await stellen(false)
-                return (h, false, grund == nil)
+            if let fremdesHallo { return .heimFremd(fremdesHallo) }
+            if let abgelehnt {
+                // „Zu Hause antwortet etwas Falsches" ist das Wichtigere.
+                if case .heimNichtBewiesen? = daheim as? BobcineError { return .heimNein(BobcineError.heimNichtBewiesen) }
+                return .aussenNein(eintrag.adresse, abgelehnt)
             }
-            // Schon einmal bewiesen, jetzt nicht: Was hier antwortet, ist
-            // nicht dieser Server — das Token geht nicht hin.
-            daheim = grund
-        } catch is CancellationError {
-            throw CancellationError()
-        } catch {
-            guard ausweichen(error) else {
-                try await stellen(false)
-                throw error
-            }
-            daheim = error
+            return .heimNein(daheim ?? BobcineError.heimNichtBewiesen)
         }
-        guard !aussenZuerst, let aussen else {
-            try await stellen(false)
-            throw daheim
-        }
-        do {
-            let h = try await vonAussen(client, eintrag, aussen, token)
-            try await stellen(true)
-            return (h, true, false)
-        } catch let e as BobcineError where e.aussenAbgelehnt {
-            try await stellen(false)
-            if case .heimNichtBewiesen? = daheim as? BobcineError { throw daheim }
+
+        switch gefunden {
+        case .heim(let h, let bewiesen):
+            try await stellen(eintrag.adresse, eintrag.fingerabdruck)
+            return Weg(hello: h, aussen: false, heimBewiesen: bewiesen, adresse: eintrag.adresse, zertifikat: nil)
+        case .heimFremd(let h):
+            try await stellen(eintrag.adresse, eintrag.fingerabdruck)
+            return Weg(hello: h, aussen: false, heimBewiesen: false, adresse: eintrag.adresse, zertifikat: nil)
+        case .aussen(let url, let h, let zertifikat):
+            try await stellen(url, zertifikat)
+            return Weg(hello: h, aussen: true, heimBewiesen: false, adresse: url, zertifikat: zertifikat)
+        case .heimNein(let e), .aussenNein(_, let e):
+            try await stellen(eintrag.adresse, eintrag.fingerabdruck)
             throw e
-        } catch is CancellationError {
+        case .nachsichtUm:
             throw CancellationError()
-        } catch {
-            try await stellen(false)
-            throw daheim
         }
     }
 
-    /// /hello unter der Adresse von aussen: ohne Fingerabdruck und ohne
-    /// Token, und ohne den Client umzustellen. Nur wenn die Kennung stimmt
-    /// und der Server den Beweis erbringt, darf der Weg dorthin
-    /// (`BobcineError.andererServer` oder `.serverZuAlt` sonst).
-    private static func vonAussen(_ client: APIClient, _ eintrag: ServerEintrag, _ aussen: URL,
-                                  _ token: String) async throws -> Hello {
-        let h = try await client.hello(unter: aussen, abdruck: nil)
-        guard let k = h.kennung, !k.isEmpty, k == eintrag.kennung else {
-            throw BobcineError.andererServer
+    /// Weist sich unter dieser Adresse von aussen der richtige Server aus?
+    /// Zurück kommen /hello und das Zertifikat, auf das danach alles
+    /// festgenagelt wird (nil: das System erkennt es an).
+    ///
+    /// Erkennt das System das Zertifikat an, genügt der gewöhnliche Beweis.
+    /// Sonst — der Server stellt es selbst aus — wird die Verbindung nur für
+    /// /hello und den Beweis zugelassen, ohne Token, und der Beweis muss das
+    /// Zertifikat einschliessen, das hier zu sehen war (v2). Ohne das
+    /// könnte jemand dazwischen den Beweis einfach weiterreichen.
+    static func ausweisen(_ client: APIClient, _ aussen: URL, _ eintrag: ServerEintrag,
+                          token: String) async throws -> (Hello, String?) {
+        let auge = ZertifikatAuge()
+        let leitung = await client.schauLeitung(auge)
+        defer { leitung.finishTasksAndInvalidate() }
+        let h = try await client.hello(unter: aussen, ueber: leitung, frist: aussenFrist)
+        guard let k = h.kennung, !k.isEmpty, k == eintrag.kennung else { throw BobcineError.andererServer }
+        let gesehen = auge.gesehen
+        let adresse = beweisAdresse(aussen), schluessel = beweisSchluessel(token), geraet = beweisGeraet(schluessel)
+        let nonce = SymmetricKey(size: .bits256).withUnsafeBytes { base64url(Data($0)) }
+        let antwort: String
+        do {
+            antwort = gesehen == nil
+                ? try await client.beweis1(unter: aussen, ueber: leitung, adresse: adresse, nonce: nonce, geraet: geraet)
+                : try await client.beweis2(unter: aussen, ueber: leitung, adresse: adresse, nonce: nonce, geraet: geraet)
+        } catch let e as BobcineError {
+            switch e {
+            case .server(_, 404), .server(_, 400): throw BobcineError.serverZuAlt
+            case .mismatch: throw BobcineError.andererServer
+            default: throw e
+            }
         }
-        try await beweisen(client, aussen, token: token, kennung: k)
-        return h
+        // Dieselbe Leitung, dasselbe Zertifikat (ZertifikatAuge achtet darauf).
+        guard auge.gesehen == gesehen,
+              gleich(beweisRechnen(schluessel, nonce: nonce, kennung: k, adresse: adresse, gesehen: gesehen), antwort)
+        else { throw BobcineError.andererServer }
+        return (h, gesehen)
     }
 
     // MARK: - Beweis
@@ -317,8 +435,14 @@ public enum Aussenweg {
     }
 
     /// Der Beweis, wie der Server ihn rechnet (server/internal/api/hallo_beweis.go).
-    public static func beweisRechnen(_ schluessel: Data, nonce: String, kennung: String, adresse: String) -> String {
-        let mac = HMAC<SHA256>.authenticationCode(for: Data((beweisPraefix + nonce + "|" + kennung + "|" + adresse).utf8),
+    ///
+    /// Mit `gesehen` (v2) gehört das Zertifikat dazu, das auf dieser
+    /// Verbindung zu sehen war.
+    public static func beweisRechnen(_ schluessel: Data, nonce: String, kennung: String, adresse: String,
+                                     gesehen: String? = nil) -> String {
+        let text = gesehen.map { "bobcine-beweis-v2|" + nonce + "|" + kennung + "|" + adresse + "|" + $0 }
+            ?? beweisPraefix + nonce + "|" + kennung + "|" + adresse
+        let mac = HMAC<SHA256>.authenticationCode(for: Data(text.utf8),
                                                   using: SymmetricKey(data: schluessel))
         return base64url(Data(mac))
     }
@@ -359,6 +483,150 @@ public enum Aussenweg {
         }
         guard gleich(beweisRechnen(schluessel, nonce: nonce, kennung: kennung, adresse: adresse), antwort) else {
             throw BobcineError.andererServer
+        }
+    }
+}
+
+// MARK: - Der Link „Neues Gerät"
+
+/// `bobcine://verbinden?adresse=…&zertifikat=…&kennung=…` aus der Verwaltung:
+/// Ein neues Gerät verbindet sich damit von überall, ohne dass jemand etwas
+/// abtippt. Ein Link kann von jedem kommen — die App fragt darum erst, und
+/// es gilt nur, was genau so aussieht.
+public struct Verbindungslink: Equatable, Sendable {
+    public let adresse: URL
+    /// nil: ein Zertifikat, das das System anerkennt.
+    public let zertifikat: String?
+    public let kennung: String?
+
+    public init?(_ url: URL) {
+        guard url.scheme?.lowercased() == "bobcine", url.host?.lowercased() == "verbinden",
+              url.absoluteString.count <= 900,
+              let teile = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems else { return nil }
+        func wert(_ name: String) -> String? { teile.first { $0.name == name }?.value }
+        guard let adresse = Aussenweg.saubern(wert("adresse")), adresse.scheme == "https" else { return nil }
+        self.adresse = adresse
+        if let z = wert("zertifikat"), !z.isEmpty {
+            guard let sauber = Pinnen.saubern(z) else { return nil }
+            zertifikat = sauber
+        } else {
+            zertifikat = nil
+        }
+        if let k = wert("kennung"), !k.isEmpty {
+            guard k.count <= 64, k.allSatisfy(\.isHexDigit) else { return nil }
+            kennung = k.lowercased()
+        } else {
+            kennung = nil
+        }
+    }
+
+    public var adresseKurz: String { ServerEintrag.kurz(adresse).replacingOccurrences(of: "https://", with: "") }
+}
+
+// MARK: - Eine eingetippte Adresse
+
+/// Wo ein Server stecken kann, wenn jemand nur einen Namen eintippt — und wer
+/// dort antwortet. Ohne Token: Es gibt noch nichts, womit sich der Server
+/// ausweisen könnte.
+enum Adresssuche {
+    /// Ein Host im eigenen Netz: eine private Adresse, ein Name ohne Punkt,
+    /// oder eine der Endungen, die nur zu Hause etwas bedeuten.
+    static func heimisch(_ host: String) -> Bool {
+        let h = host.lowercased()
+        if Aussenweg.privat(h) && !h.hasSuffix(".ts.net") { return true }
+        if !h.contains(".") { return true }
+        return h == "127.0.0.1" || [".local", ".lan", ".home", ".internal", ".home.arpa", ".localdomain", ".fritz.box", ".intranet", ".private"]
+            .contains { h.hasSuffix($0) }
+    }
+
+    /// Die Adressen, die zu dem Getippten passen, die beste zuerst.
+    static func kandidaten(_ eingabe: String) -> [URL] {
+        let roh = eingabe.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !roh.isEmpty, roh.count <= 300 else { return [] }
+        let mitSchema = roh.contains("://")
+        guard let teile = URLComponents(string: mitSchema ? roh : "http://" + roh),
+              let host = teile.host, !host.isEmpty, teile.user == nil, teile.password == nil,
+              let schema = teile.scheme?.lowercased(), schema == "http" || schema == "https" else { return [] }
+        func url(_ s: String, _ port: Int?) -> URL? {
+            var c = URLComponents()
+            c.scheme = s
+            c.host = host.lowercased()
+            c.port = s == "https" && port == 443 ? nil : port
+            return c.url
+        }
+        let http = url("http", teile.port ?? 8097), https = url("https", teile.port)
+        let liste: [URL?]
+        if mitSchema {
+            liste = schema == "https" ? [https] + (teile.port == nil ? [url("https", 8097)] : []) + [http] : [http, url("https", teile.port ?? 8097)]
+        } else if heimisch(host) {
+            liste = [http, url("https", teile.port ?? 8097)]
+        } else {
+            // Auch http: zu Hause mit eigenem Namen — ob es sicher ist,
+            // entscheidet die Antwort (`erlaubt`).
+            liste = (teile.port == nil ? [url("https", 8097), https] : [https]) + [http]
+        }
+        var gut: [URL] = []
+        for u in liste.compactMap({ $0 }) where !gut.contains(u) { gut.append(u) }
+        return gut
+    }
+
+    /// Ein Server, der unter einer der Adressen antwortet.
+    struct Fund: Sendable {
+        let adresse: URL
+        let hello: Hello
+        /// Der Fingerabdruck eines Zertifikats, das das System nicht anerkennt.
+        let zertifikat: String?
+    }
+
+    /// Darf man sich hier anmelden? Über http nur, wenn der Server uns als
+    /// „zu Hause" sieht oder die Leitung nicht durchs Internet führt: PIN und
+    /// Passwort gingen sonst im Klartext hinaus.
+    static func erlaubt(_ url: URL, _ hello: Hello) -> Bool {
+        guard url.scheme == "http" else { return true }
+        let host = url.host ?? ""
+        return heimisch(host) || Aussenweg.privat(host) || hello.unterwegs != true
+    }
+
+    /// Alle gleichzeitig fragen; es gewinnt die beste, die antwortet.
+    static func suchen(_ client: APIClient, _ liste: [URL]) async throws -> Fund {
+        try await withThrowingTaskGroup(of: (Int, Result<Fund, any Error>).self) { gruppe in
+            defer { gruppe.cancelAll() }
+            func fragen(_ nr: Int, _ url: URL) {
+                gruppe.addTask {
+                    let auge = ZertifikatAuge()
+                    let leitung = await client.schauLeitung(auge)
+                    defer { leitung.finishTasksAndInvalidate() }
+                    do {
+                        let h = try await client.hello(unter: url, ueber: leitung, frist: Aussenweg.aussenFrist)
+                        guard erlaubt(url, h) else { throw BobcineError.nurVerschluesselt(nil, meldung: BobcineError.unverschluesselt) }
+                        return (nr, .success(Fund(adresse: url, hello: h, zertifikat: auge.gesehen)))
+                    } catch {
+                        return (nr, .failure(error))
+                    }
+                }
+            }
+            var gefragt = liste
+            for (nr, url) in liste.enumerated() { fragen(nr, url) }
+            var antworten: [Int: Result<Fund, any Error>] = [:]
+            while let (nr, a) = try await gruppe.next() {
+                try Task.checkCancellation()
+                antworten[nr] = a
+                // Der Server nennt selbst die verschlüsselte Adresse.
+                if case .failure(let e) = a, case .nurVerschluesselt(let neu?, _)? = e as? BobcineError, !gefragt.contains(neu) {
+                    gefragt.append(neu)
+                    fragen(gefragt.count - 1, neu)
+                }
+                // Die beste steht fest, sobald alle vor ihr gescheitert sind.
+                for i in gefragt.indices {
+                    guard let b = antworten[i] else { break }
+                    if case .success(let f) = b { return f }
+                }
+            }
+            // Das Aussagekräftigste: eine Antwort vor „keine Antwort".
+            let fehler = gefragt.indices.compactMap { i -> (any Error)? in
+                if case .failure(let e)? = antworten[i] { return e } else { return nil }
+            }
+            throw fehler.first { !Session.unerreichbar($0) } ?? fehler.first ?? BobcineError.unreachable(URLError(.cannotFindHost))
         }
     }
 }

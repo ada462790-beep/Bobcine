@@ -313,7 +313,9 @@ public struct Trickplay: Codable, Sendable, Equatable {
 
     /// Ob sich damit etwas zeigen lässt.
     public var brauchbar: Bool {
-        intervallSekunden > 0 && breite > 0 && hoehe > 0 && spalten > 0 && zeilen > 0 && bilder > 0
+        // Auch nach oben begrenzt: Damit wird gerechnet, und ein unsinniger
+        // Wert liesse die Rechnung überlaufen (die App stürzte ab).
+        intervallSekunden > 0 && [breite, hoehe, spalten, zeilen].allSatisfy { (1...20_000).contains($0) } && bilder > 0
     }
 
     /// Der Abstand in Sekunden. Der Vertrag nennt keine Einheit; Werte ab
@@ -335,7 +337,7 @@ public struct Trickplay: Codable, Sendable, Equatable {
 
     public func kachel(bei sekunden: Double) -> Kachel? {
         guard brauchbar, sekunden.isFinite else { return nil }
-        let nr = min(bilder - 1, max(0, Int(sekunden / intervallSekunden)))
+        let nr = min(bilder - 1, Int(min(max(0, sekunden / intervallSekunden), 1e9)))
         let jeBlatt = spalten * zeilen
         let blatt = nr / jeBlatt
         let imBlatt = nr % jeBlatt

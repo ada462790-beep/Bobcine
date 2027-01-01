@@ -116,6 +116,43 @@ public final class TokenStore: @unchecked Sendable {
         return true
     }
 
+    /// Die Liste der Adressen von aussen übernehmen. `leeren`: eine leere
+    /// Liste heisst „Fernzugriff aus" und löscht die gemerkten — das gilt nur
+    /// für Antworten von zu Hause.
+    @discardableResult
+    public func aussenListeVomServer(id: String, adressen: [String], leeren: Bool) -> Bool {
+        let neu = Aussenweg.sauberListe(adressen)
+        guard !neu.isEmpty || leeren else { return false }
+        lock.lock(); defer { lock.unlock() }
+        var alle = liste()
+        guard let i = alle.firstIndex(where: { $0.id == id }) else { return false }
+        let vorher = alle[i]
+        alle[i].adressenAussen = neu
+        if neu.isEmpty {
+            alle[i].adresseAussen = nil
+            alle[i].zertifikat = nil
+        }
+        if let z = alle[i].zuletztAussen, !neu.contains(z) { alle[i].zuletztAussen = nil }
+        guard alle[i] != vorher else { return false }
+        schreiben(alle)
+        return true
+    }
+
+    /// Der Server hat sich unter dieser Adresse von aussen ausgewiesen —
+    /// mit diesem Zertifikat (nil: das System erkannte es an).
+    @discardableResult
+    public func aussenBewiesen(id: String, adresse: URL, zertifikat: String?) -> Bool {
+        lock.lock(); defer { lock.unlock() }
+        var alle = liste()
+        guard let i = alle.firstIndex(where: { $0.id == id }) else { return false }
+        let vorher = alle[i]
+        alle[i].zuletztAussen = adresse
+        alle[i].zertifikat = Pinnen.saubern(zertifikat)
+        guard alle[i] != vorher else { return false }
+        schreiben(alle)
+        return true
+    }
+
     /// Die Kennung aus /hello merken — nur von der Adresse zu Hause. Leer
     /// ändert nichts. Eine andere Kennung ist ein anderer Server: Was der
     /// frühere bewiesen hat (`ServerEintrag.heimBeweis`), gilt für ihn
@@ -275,6 +312,15 @@ public struct ServerEintrag: Codable, Identifiable, Hashable, Sendable {
     /// Server sie nennt — siehe `Aussenweg`. nil bei älteren Servern und
     /// solange keine eingetragen ist: dann bleibt alles wie bisher.
     public var adresseAussen: URL?
+    /// Alle Adressen von aussen, die beste zuerst (Server ab 0.1.72). nil:
+    /// ein älterer Server, dann gilt `adresseAussen`. Leer: Fernzugriff aus.
+    public var adressenAussen: [URL]? = nil
+    /// Der Fingerabdruck, unter dem der Server von aussen zuletzt BEWIES,
+    /// dass er es ist (Beweis v2). nil, wenn das System sein Zertifikat
+    /// dort anerkannte — dann gilt dessen Prüfung.
+    public var zertifikat: String? = nil
+    /// Die Adresse von aussen, die zuletzt trug: kommt als Erste dran.
+    public var zuletztAussen: URL? = nil
     /// Die Kennung aus /hello, zu Hause gelesen — unter `adresseAussen`
     /// muss dieselbe kommen, bevor das Token dorthin geht.
     public var kennung: String?
@@ -304,6 +350,7 @@ public struct ServerEintrag: Codable, Identifiable, Hashable, Sendable {
 
     private enum CodingKeys: String, CodingKey {
         case id, name, adresse, fingerabdruck, selbstBenannt, adresseAussen, kennung, heimBeweis
+        case adressenAussen, zertifikat, zuletztAussen
     }
 
     /// Eigens geschrieben, damit Listen ohne `selbstBenannt` lesbar bleiben.
@@ -316,6 +363,11 @@ public struct ServerEintrag: Codable, Identifiable, Hashable, Sendable {
         selbstBenannt = try c.decodeIfPresent(Bool.self, forKey: .selbstBenannt) ?? false
         // Ältere Listen kennen beides nicht; Unbrauchbares gilt als keine.
         adresseAussen = Aussenweg.saubern((try? c.decodeIfPresent(URL.self, forKey: .adresseAussen))?.absoluteString)
+        if let roh = try? c.decodeIfPresent([String].self, forKey: .adressenAussen) {
+            adressenAussen = Aussenweg.sauberListe(roh)
+        }
+        zertifikat = Pinnen.saubern(try? c.decodeIfPresent(String.self, forKey: .zertifikat))
+        zuletztAussen = Aussenweg.saubern((try? c.decodeIfPresent(URL.self, forKey: .zuletztAussen))?.absoluteString)
         kennung = try? c.decodeIfPresent(String.self, forKey: .kennung)
         heimBeweis = (try? c.decodeIfPresent(Bool.self, forKey: .heimBeweis)) ?? false
     }

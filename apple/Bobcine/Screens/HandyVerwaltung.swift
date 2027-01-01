@@ -39,6 +39,8 @@ struct HandyVerwaltungView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .navigationTitle(String(localized: "Verwaltung", bundle: .bobcine, locale: .bobcine))
+        .sichtschutz()
+        .onChange(of: session.verwaltungZu) { sperren() }
         .task { await laden() }
         // Solange geprüft wird, alle zwei Sekunden nachsehen — nur, solange
         // die Seite offen ist (der Task endet mit ihr).
@@ -178,6 +180,16 @@ struct HandyVerwaltungView: View {
     }
 
     // MARK: - Laden
+
+    /// Die Verwaltung ging von selbst zu: nichts davon stehen lassen.
+    private func sperren() {
+        guard zustand == .da else { return }
+        zustand = .gesperrt
+        uebersicht = nil
+        bibliotheken = []
+        offeneWuensche = nil
+        pruefungFehler = nil
+    }
 
     private func laden() async {
         do {
@@ -457,6 +469,7 @@ extension HandyUpdateAbschnitt {
 /// Die neuesten Einträge, die jüngsten zuerst, zum Filtern und Teilen.
 private struct HandyProtokollView: View {
     @Environment(Session.self) private var session
+    @Environment(\.dismiss) private var zurueck
     @State private var stufe = "all"
     @State private var zeilen: [LogLine] = []
     @State private var laedt = true
@@ -497,6 +510,8 @@ private struct HandyProtokollView: View {
                 }
             }
         }
+        .sichtschutz()
+        .onChange(of: session.verwaltungZu) { zurueck() }
         .task(id: stufe) { await laden() }
         .refreshable { await laden() }
         .onDisappear { if let datei { try? FileManager.default.removeItem(at: datei) } }
@@ -536,7 +551,9 @@ private struct HandyProtokollView: View {
             zeilen = neu
             fehler = nil
             let ziel = FileManager.default.temporaryDirectory.appendingPathComponent("Bobcine-Protokoll.txt")
-            try? KleineVerwaltung.protokollText(neu).write(to: ziel, atomically: true, encoding: .utf8)
+            // Bei gesperrtem Gerät nicht lesbar; die App räumt sie beim
+            // Verlassen der Seite wieder weg.
+            try? Data(KleineVerwaltung.protokollText(neu).utf8).write(to: ziel, options: [.atomic, .completeFileProtection])
             datei = ziel
         } catch {
             if !APIClient.istAbbruch(error) { fehler = Session.text(error) }
@@ -550,6 +567,7 @@ private struct HandyProtokollView: View {
 /// gilt für alle Wünsche zu diesem Titel. Entfernen geht nur am Computer.
 private struct HandyWuenscheView: View {
     @Environment(Session.self) private var session
+    @Environment(\.dismiss) private var zurueck
     @State private var gruppen: [WunschGruppe] = []
     @State private var stand = "open"
     @State private var laedt = true
@@ -591,6 +609,8 @@ private struct HandyWuenscheView: View {
         .navigationTitle(String(localized: "Wünsche der Familie", bundle: .bobcine, locale: .bobcine))
         .navigationBarTitleDisplayMode(.inline)
         .problemAlert($problem)
+        .sichtschutz()
+        .onChange(of: session.verwaltungZu) { zurueck() }
         .task { await laden() }
         .refreshable { await laden() }
     }

@@ -87,7 +87,49 @@ final class Zertifikatspruefer: NSObject, URLSessionDelegate, Sendable {
     }
 }
 
+/// Merkt sich, welches Zertifikat eine Gegenstelle zeigt, wenn das System es
+/// nicht anerkennt — nur für die zwei Fragen /hello und /hello/beweis, mit
+/// denen ein Server von aussen sich ausweist. Darüber geht nie ein Token,
+/// keine PIN und nichts anderes Geheimes (`Aussenweg.ausweisen`).
+///
+/// Die zweite Verbindung muss dasselbe Zertifikat zeigen wie die erste:
+/// Sonst könnte jemand /hello beantworten und den Beweis woanders holen.
+final class ZertifikatAuge: NSObject, URLSessionDelegate, @unchecked Sendable {
+    private let schloss = NSLock()
+    private var wert: String?
+
+    /// Der Fingerabdruck — nil: Das System hat das Zertifikat anerkannt
+    /// (oder es gab keines).
+    var gesehen: String? { schloss.withLock { wert } }
+
+    func urlSession(
+        _ session: URLSession,
+        didReceive challenge: URLAuthenticationChallenge,
+        completionHandler: @escaping @Sendable (URLSession.AuthChallengeDisposition, URLCredential?) -> Void
+    ) {
+        guard challenge.protectionSpace.authenticationMethod == NSURLAuthenticationMethodServerTrust,
+              let trust = challenge.protectionSpace.serverTrust else {
+            return completionHandler(.performDefaultHandling, nil)
+        }
+        let vorher = gesehen
+        if vorher == nil, SecTrustEvaluateWithError(trust, nil) {
+            return completionHandler(.performDefaultHandling, nil)
+        }
+        guard let abdruck = Pinnen.abdruck(trust), vorher == nil || Pinnen.gleichLang(vorher ?? "", abdruck) else {
+            return completionHandler(.cancelAuthenticationChallenge, nil)
+        }
+        schloss.withLock { wert = abdruck }
+        completionHandler(.useCredential, URLCredential(trust: trust))
+    }
+}
+
 extension Pinnen {
+    /// Der Fingerabdruck des Zertifikats, das der Server zeigt (das erste der Kette).
+    static func abdruck(_ trust: SecTrust) -> String? {
+        guard let kette = SecTrustCopyCertificateChain(trust) as? [SecCertificate], let erstes = kette.first else { return nil }
+        return fingerabdruck(SecCertificateCopyData(erstes) as Data)
+    }
+
     /// Die Antwort auf eine Rückfrage beim Verbindungsaufbau. Ohne
     /// erwarteten Fingerabdruck prüft das System wie üblich; mit einem gilt
     /// genau dieses Zertifikat und kein anderes.
@@ -166,9 +208,10 @@ public enum Vertrauen {
         let bekannt = liste.abdruecke[k]
         liste.lock.unlock()
         if let bekannt { return bekannt.isEmpty ? nil : bekannt }
-        return TokenStore.shared.server.first {
-            $0.fingerabdruck != nil && schluessel($0.adresse) == k
-        }?.fingerabdruck
+        let alle = TokenStore.shared.server
+        if let e = alle.first(where: { $0.fingerabdruck != nil && schluessel($0.adresse) == k }) { return e.fingerabdruck }
+        // Von aussen: das Zertifikat, mit dem der Server sich zuletzt auswies.
+        return alle.first { $0.zertifikat != nil && $0.zuletztAussen.flatMap(schluessel) == k }?.zertifikat
     }
 
     /// Ob für die Gegenstelle dieser Adresse ein Fingerabdruck gilt.

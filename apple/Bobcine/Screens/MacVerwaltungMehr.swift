@@ -132,6 +132,7 @@ struct ServerOrdnerWaehler: View {
             liste = try await session.verwaltet { try await session.client.adminBrowse(pfad: pfad) }
             fehler = nil
         } catch {
+            if APIClient.istAbbruch(error) { return }
             fehler = Session.text(error)
         }
     }
@@ -720,6 +721,7 @@ struct InMkvUmwandelnView: View {
                 scheibe = try? await session.verwaltet { try await session.client.adminScheibeStand() }
             }
         } catch {
+            if APIClient.istAbbruch(error) { return }
             self.error = Session.text(error)
         }
         loading = false

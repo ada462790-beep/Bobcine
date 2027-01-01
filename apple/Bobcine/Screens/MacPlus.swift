@@ -126,7 +126,7 @@ struct PlusVerwaltungView: View {
                         Text("Abgerechnet wird pro Server. Ultimate ist Pro als Einmalkauf, ohne Ablauf.")
                     }
                 }
-            } else {
+            } else if fehler == nil {
                 ProgressView()
             }
         }
@@ -176,6 +176,7 @@ struct PlusVerwaltungView: View {
             stand = try await session.verwaltet { try await session.client.adminLizenz() }
             fehler = nil
         } catch {
+            if APIClient.istAbbruch(error) { return }
             fehler = error.localizedDescription
         }
     }

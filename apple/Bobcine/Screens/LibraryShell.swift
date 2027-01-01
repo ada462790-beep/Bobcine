@@ -33,7 +33,13 @@ struct LibraryShell: View {
     @State private var hintergrundSeit: Date?
     /// Danach ist die Verwaltung wieder zu — wer das Handy später in die Hand
     /// bekommt, braucht den Code.
-    private static let verwaltungZuNach: TimeInterval = 3 * 60
+    private static var verwaltungZuNach: TimeInterval {
+        #if DEBUG
+        // Nur im Rundgang des Simulators: nicht drei Minuten warten.
+        if let s = ProcessInfo.processInfo.environment["BOBCINE_TEST_SPERRE"].flatMap(Double.init) { return s }
+        #endif
+        return 3 * 60
+    }
     #endif
 
     enum Tab: Hashable, CaseIterable {
@@ -95,6 +101,14 @@ struct LibraryShell: View {
                                           .collections, .playlists, .news, .wishes, .downloads]
     }
 
+    /// Über den Reitern des iPhones, sonst über dem unteren Rand.
+    private var balkenRand: CGFloat {
+        #if os(iOS)
+        if UIDevice.current.userInterfaceIdiom == .phone { return 64 }
+        #endif
+        return 20
+    }
+
     var body: some View {
         Group {
             #if os(iOS)
@@ -131,6 +145,10 @@ struct LibraryShell: View {
                 BestaetigenView().environment(session)
             }
         }
+        .overlay(alignment: .bottom) {
+            OhneServerBalken().padding(.bottom, balkenRand)
+        }
+        .animation(.easeOut(duration: 0.25), value: session.ohneServer)
         // Abspielen aus dem Kontextmenü einer Karte, von überall her.
         .environment(\.abspielen, { start in abspielstart = start })
         .playerZeigen(item: $abspielstart) { start in
@@ -162,7 +180,7 @@ struct LibraryShell: View {
                 hintergrundSeit = Date()
             } else if neu == .active {
                 if let seit = hintergrundSeit, Date().timeIntervalSince(seit) > Self.verwaltungZuNach {
-                    Task { await session.adminVergessen() }
+                    session.adminVergessen()
                 }
                 hintergrundSeit = nil
             }
@@ -176,6 +194,7 @@ struct LibraryShell: View {
         guard let me = session.me, let server = session.aktiverServer else { return }
         await Downloads.shared.nachreichen(client: session.client, serverId: server.id,
                                            accountId: me.account.id)
+        await session.downloadsPruefen()
         #endif
     }
 
@@ -234,6 +253,7 @@ struct LibraryShell: View {
                 }
             }
             #if os(macOS)
+            .id(session.sprache)
             .navigationTitle(String(localized: "Bobcine", bundle: .bobcine, locale: .bobcine))
             .listStyle(.sidebar)
             // Breit genug für „Neuigkeiten" samt Zähler — vorher „Neuigke…".
@@ -262,6 +282,7 @@ struct LibraryShell: View {
             NavigationStack { screen(for: tab) }
                 .id(tab)
                 #if os(macOS)
+                .id(session.sprache)
                 // Listen (Neuigkeiten, Wünsche, Verwaltung …) auf demselben
                 // Grund wie Startseite und Raster — in „Hell" waren sie weiss.
                 .scrollContentBackground(.hidden)
@@ -1006,7 +1027,7 @@ struct WatchlistView: View {
                         description: Text("Auf einer Titelseite legst du etwas hierher. Nur du siehst diese Liste."))
                 }
             } else if loading {
-                ProgressView().controlSize(.large)
+                LadeRad()
             }
         }
         // Derselbe Grund wie Startseite und „Ich" — in „Hell" war diese Seite
@@ -1075,7 +1096,7 @@ struct FavoritenView: View {
             if let error, items.isEmpty {
                 Loading(loading: false, error: error, retry: load)
             } else if loading && items.isEmpty {
-                ProgressView().controlSize(.large)
+                LadeRad()
             } else if items.isEmpty {
                 ContentUnavailableView(art == "movie" ? "Noch keine Filme mit Herz" : "Noch keine Serien mit Herz",
                     systemImage: "heart",
@@ -1153,8 +1174,9 @@ struct Loading: View {
                         .buttonStyle(QuietButtonStyle())
                 }
             }
+            .wennWiederDa { await retry?() }
         } else if loading {
-            ProgressView().controlSize(.large)
+            LadeRad()
         } else if empty {
             ContentUnavailableView("Hier ist noch nichts", systemImage: "film.stack")
         }

@@ -774,6 +774,7 @@ struct DetailView: View {
         } catch where APIClient.istAbbruch(error) {
             // Die Seite ist weg (zurück, Profil gewechselt): nichts zu melden.
         } catch {
+            if APIClient.istAbbruch(error) { return }
             // Steht die Seite schon da (Neuladen nach dem Player, einem
             // Wunsch …), bleibt sie stehen; der Fehler kommt als Hinweis.
             // Vorher lag „Das hat nicht geklappt" mitten über dem Inhalt.

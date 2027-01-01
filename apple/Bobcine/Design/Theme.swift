@@ -271,6 +271,13 @@ public struct MedienBild: View {
                 EmptyView()
             }
         }
+        // Der Server war weg und ist zurück: von vorn. Was noch an der alten
+        // Verbindung hing, gibt damit auch die Leitung frei.
+        .id(session?.wiederDa ?? 0)
+        .onChange(of: session?.wiederDa) {
+            adresse = nil
+            versucht = false
+        }
         .onChange(of: url) {
             adresse = nil
             versucht = false

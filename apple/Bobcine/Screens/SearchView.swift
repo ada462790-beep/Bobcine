@@ -108,13 +108,9 @@ struct SuchErgebnisse: View {
                     nichtsGefunden
                 }
             } else if let error {
-                ContentUnavailableView {
-                    Label("Das hat nicht geklappt", systemImage: "exclamationmark.triangle")
-                } description: {
-                    Text(error)
-                }
+                Loading(loading: false, error: error, retry: load)
             } else {
-                ProgressView().controlSize(.large)
+                LadeRad()
                     .frame(maxWidth: .infinity)
                     .padding(.top, 60)
             }
@@ -195,6 +191,7 @@ struct SuchErgebnisse: View {
             ergebnis = neu
             geladenFuer = eingabe
         } catch {
+            if APIClient.istAbbruch(error) { return }
             if Task.isCancelled { return }
             self.error = Session.text(error)
         }

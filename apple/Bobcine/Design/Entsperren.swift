@@ -86,6 +86,10 @@ struct AdminUnlockView: View {
                 .nebenknopf()
         }
         .modifier(DialogFlaeche())
+        #if os(iOS)
+        .sichtschutz()
+        .onChange(of: session.verwaltungZu) { code = "" }
+        #endif
     }
 
     /// Das Eingabefeld, passend zur Sperre.
@@ -233,6 +237,10 @@ struct BestaetigenView: View {
         .frame(minWidth: 420)
         #endif
         .background(Theme.background)
+        #if os(iOS)
+        .sichtschutz()
+        .onChange(of: session.verwaltungZu) { code = "" }
+        #endif
         // Ein abgelehnter Versuch: das Feld leer, damit niemand im alten
         // Code weitertippt.
         .onChange(of: session.bestaetigungVersuch) { _, _ in code = "" }
@@ -342,6 +350,35 @@ struct DatenBild: View {
         #endif
     }
 }
+
+#if os(iOS)
+// MARK: - Sichtschutz
+
+extension View {
+    /// Für Seiten der kleinen Verwaltung und die Abfrage des Codes: Verlässt
+    /// man die App, macht iOS ein Bild für den App-Umschalter — und das zeigt
+    /// jeder Person, die das Handy in der Hand hat, was zuletzt offen war.
+    /// Eine Decke darüber, solange die App nicht vorne ist.
+    func sichtschutz() -> some View { modifier(Sichtschutz()) }
+}
+
+private struct Sichtschutz: ViewModifier {
+    @Environment(\.scenePhase) private var phase
+
+    func body(content: Content) -> some View {
+        content.overlay {
+            if phase != .active {
+                ZStack {
+                    Theme.background
+                    Image(systemName: "lock.shield").font(.largeTitle).foregroundStyle(Theme.label2)
+                }
+                .ignoresSafeArea()
+                .accessibilityHidden(true)
+            }
+        }
+    }
+}
+#endif
 
 // MARK: - Wo es die Verwaltung gibt
 

@@ -8,7 +8,12 @@
   CODE_SIGN_ENTITLEMENTS[sdk=macosx*]). App Sandbox wie im Mac App Store
   verlangt, dazu nur, was Bobcine braucht:
     - network.client: Verbindungen zum eigenen Server (und zum Vermittler
-      für den Fernzugriff). Bobcine lauscht selbst auf keinem Port.
+      für den Fernzugriff).
+    - network.server: nur für 127.0.0.1. Von unterwegs holt AVPlayer den
+      Film über eine Durchreiche in der App (BobcineKit, Durchreiche.swift),
+      weil er das selbst ausgestellte Zertifikat des Servers nicht annimmt.
+      Ohne die Berechtigung durfte sie nicht lauschen, und am Mac spielte
+      von unterwegs kein Film. Aus dem Netz ist sie nicht zu erreichen.
     - files.user-selected.read-only: In der Verwaltung ein Poster oder
       Sammlungsbild über den Öffnen-Dialog wählen.
   Downloads liegen im eigenen Container (Application Support), nicht im
@@ -19,6 +24,8 @@
 	<key>com.apple.security.app-sandbox</key>
 	<true/>
 	<key>com.apple.security.network.client</key>
+	<true/>
+	<key>com.apple.security.network.server</key>
 	<true/>
 	<key>com.apple.security.files.user-selected.read-only</key>
 	<true/>

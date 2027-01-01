@@ -78,8 +78,15 @@ struct ServerListeView: View {
             }
             Button("Abbrechen", role: .cancel) {}
         } message: { eintrag in
-            Text("„\(eintrag.name)“ verschwindet von diesem Gerät, und das Gerät meldet sich dort ab. Ist der Server gerade nicht erreichbar, steht es dort weiter unter „Geräte“.")
+            Text(verbatim: entfernenText(eintrag))
         }
+    }
+
+    /// Geladenes von diesem Server geht mit — das soll man vorher wissen.
+    private func entfernenText(_ eintrag: ServerEintrag) -> String {
+        let text = String(localized: "„\(eintrag.name)“ verschwindet von diesem Gerät, und das Gerät meldet sich dort ab. Ist der Server gerade nicht erreichbar, steht es dort weiter unter „Geräte“.", bundle: .bobcine, locale: .bobcine)
+        guard Downloads.shared.katalog.eintraege.contains(where: { $0.serverId == eintrag.id }) else { return text }
+        return text + "\n" + String(localized: "Heruntergeladenes von diesem Server wird gelöscht.", bundle: .bobcine, locale: .bobcine)
     }
 
     private func zeile(_ eintrag: ServerEintrag) -> some View {

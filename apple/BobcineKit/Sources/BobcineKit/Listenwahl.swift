@@ -45,7 +45,7 @@ public final class Listenwahl {
     public func load() async {
         error = nil
         do { listen = try await client.playlists(itemId: itemId).filter(\.darfAendern) }
-        catch { self.error = Session.text(error) }
+        catch { if APIClient.istAbbruch(error) { return }; self.error = Session.text(error) }
         loading = false
     }
 

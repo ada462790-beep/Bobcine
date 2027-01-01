@@ -47,9 +47,9 @@ public enum KleineVerwaltung {
     /// solange der Server noch keine Zahl hat.
     public static func anteil(_ bibliotheken: [Library]) -> Double? {
         let laufend = bibliotheken.compactMap(\.stand).filter { $0.laeuft && $0.gesamt > 0 }
-        let gesamt = laufend.reduce(0) { $0 + $1.gesamt }
+        let gesamt = laufend.reduce(0) { $0 + Double($1.gesamt) }
         guard gesamt > 0 else { return nil }
-        return min(1, Double(laufend.reduce(0) { $0 + $1.fertig }) / Double(gesamt))
+        return min(1, max(0, laufend.reduce(0) { $0 + Double($1.fertig) } / gesamt))
     }
 
     /// Das Protokoll als Text, die neueste Zeile zuerst — zum Teilen und

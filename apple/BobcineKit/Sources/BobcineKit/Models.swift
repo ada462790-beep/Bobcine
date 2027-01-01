@@ -139,6 +139,12 @@ extension Me {
     }
 }
 
+/// GET /me/verbindung.
+struct VerbindungsAngaben: Decodable, Sendable {
+    let kennung: String?
+    let adressenAussen: [String]?
+}
+
 public struct Hello: Codable, Sendable {
     /// „Lumen" bei allen Servern — auch nach den Umbenennungen, weil alte Apps
     /// genau diesen Wert erwarten könnten. Neue Server schicken zusätzlich
@@ -170,6 +176,9 @@ public struct Hello: Codable, Sendable {
     /// Hause; ein älterer Server und jede Anfrage von unterwegs schicken
     /// sie nicht. Roh; `Aussenweg.saubern` prüft.
     public var adresseAussen: String? = nil
+    /// Alle Adressen von aussen, die beste zuerst (ab 0.1.72). nil: ein
+    /// älterer Server; leer: der Fernzugriff ist aus.
+    public var adressenAussen: [String]? = nil
     /// Eine feste Zufallskennung des Servers. Unter der Adresse von aussen
     /// muss dieselbe kommen, bevor die App dort ihr Token schickt.
     public var kennung: String? = nil
@@ -191,6 +200,9 @@ public struct SignIn: Codable, Sendable {
     public let account: Account
     /// Die Adresse von aussen, die der Server beim Anmelden nennt — nil ohne.
     public var adresseAussen: String? = nil
+    /// Alle Adressen von aussen, die beste zuerst (ab 0.1.72). nil: ein
+    /// älterer Server; leer: der Fernzugriff ist aus.
+    public var adressenAussen: [String]? = nil
 }
 
 /// Der Medienschlüssel für Bild-, Video- und Untertiteladressen
@@ -623,7 +635,7 @@ public struct SharedRating: Codable, Hashable, Sendable {
         if let r = rating {
             return r
         }
-        return stars * 2
+        return min(5, max(0, stars)) * 2
     }
 }
 
@@ -634,7 +646,7 @@ extension Item {
         if let r = myRating10 {
             return r
         }
-        return (myRating ?? 0) * 2
+        return min(5, max(0, myRating ?? 0)) * 2
     }
 
     /// Setzt die eigene Bewertung (1–10, 0 löscht) samt den Sternen für
@@ -892,7 +904,7 @@ public struct Neuigkeit: Codable, Identifiable, Hashable, Sendable {
     public var klappbar: Bool { (itemId ?? "").isEmpty && !(titelListe ?? []).isEmpty }
 
     /// Wie viele neue Titel nicht in der Liste stehen („und 4 weitere …").
-    public var weitere: Int { max(0, (anzahl ?? 0) - (titelListe ?? []).count) }
+    public var weitere: Int { max(0, max(0, anzahl ?? 0) - (titelListe ?? []).count) }
 
     /// Ist sie jünger als das letzte Öffnen der Liste?
     public func istNeu(gelesenBis: Date?) -> Bool {
@@ -2261,7 +2273,7 @@ public struct DownloadWarteschlange: Codable, Sendable {
     public let moeglich: Bool
 
     /// Was noch wartet oder gerade vorbereitet wird.
-    public var offen: Int { wartenDringend + wartenHatZeit + laufend }
+    public var offen: Int { wartenDringend &+ wartenHatZeit &+ laufend }
 }
 
 // MARK: - Updates (nur der Besitzer)

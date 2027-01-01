@@ -49,7 +49,7 @@ struct TVNeuigkeitenView: View {
                         .frame(maxWidth: 1300, alignment: .leading)
                     }
                 } else {
-                    ProgressView().frame(maxWidth: .infinity).padding(.top, 80)
+                    LadeRad().frame(maxWidth: .infinity).padding(.top, 80)
                 }
             }
             .padding(.horizontal, 60)
@@ -132,6 +132,7 @@ struct TVNeuigkeitenView: View {
             daten = neu
             if neu.ungelesen > 0 { await session.neuigkeitenGelesen() }
         } catch {
+            if APIClient.istAbbruch(error) { return }
             self.error = Session.text(error)
         }
     }
@@ -328,6 +329,7 @@ struct TVWuenscheView: View {
             meine = teile.meine
             andere = teile.andere
         } catch {
+            if APIClient.istAbbruch(error) { return }
             fehler = Session.text(error)
         }
         geladen = true

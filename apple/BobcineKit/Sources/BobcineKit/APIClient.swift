@@ -62,6 +62,40 @@ public actor APIClient {
     /// Wiedergabe wird ohnehin neu geholt.
     public static let schluesselVorlauf: TimeInterval = 3600
 
+    /// Die laufende Frage, ob der Server da ist (`istDa`) — eine für alle.
+    var pruefung: Task<Bool, Never>?
+    private var probenLeitung: URLSession?
+
+    /// Ob die letzte Anfrage eine Antwort bekam. Meldet nur den Wechsel.
+    private var antwortete: Bool?
+    private var beiErreichbarkeit: (@Sendable (Bool) -> Void)?
+
+    /// Erfährt, wenn der Server aufhört zu antworten (false) und wenn er es
+    /// wieder tut (true).
+    public func setErreichbarkeit(_ handler: (@Sendable (Bool) -> Void)?) {
+        beiErreichbarkeit = handler
+    }
+
+    func erreichbarkeitMelden(_ da: Bool) {
+        guard antwortete != da else { return }
+        antwortete = da
+        beiErreichbarkeit?(da)
+    }
+
+    /// Eine eigene Sitzung für `istDa`, mit derselben Prüfung des
+    /// Zertifikats wie die gewöhnliche.
+    func probenSitzung() -> URLSession {
+        if let probenLeitung { return probenLeitung }
+        // Die gewöhnliche Sitzung ist `.shared`, oder in Tests eine mit
+        // Attrappe — deren Aufbau gilt auch hier.
+        let aufbau = session.configuration
+        aufbau.urlCache = nil
+        aufbau.waitsForConnectivity = false
+        let neu = URLSession(configuration: aufbau, delegate: session.delegate, delegateQueue: nil)
+        probenLeitung = neu
+        return neu
+    }
+
     private var session: URLSession
     /// Die Sitzung ohne festgenageltes Zertifikat — die gewöhnliche Prüfung
     /// des Systems (in Tests eine mit Attrappe).
@@ -162,6 +196,9 @@ public actor APIClient {
         // Bilder, Film und Downloads laden nicht über diesen Client; sie
         // fragen bei `Vertrauen` nach, welches Zertifikat hier gilt.
         Vertrauen.setzen(fingerabdruck, fuer: baseURL)
+        // Die Sitzung der Proben hat ihren Prüfer vom Fingerabdruck von vorher.
+        probenLeitung?.finishTasksAndInvalidate()
+        probenLeitung = nil
         guard let sauber = Pinnen.saubern(fingerabdruck) else {
             session = grundSession
             return
@@ -353,7 +390,7 @@ public actor APIClient {
 
     // MARK: - Grundlage
 
-    private func url(_ path: String, _ query: [String: String] = [:], basis: URL? = nil) -> URL {
+    func url(_ path: String, _ query: [String: String] = [:], basis: URL? = nil) -> URL {
         var comps = URLComponents(
             url: (basis ?? baseURL).appendingPathComponent("api/v1"), resolvingAgainstBaseURL: false)!
         // Ein Pfad mit „%" ist schon kodiert (`pfadTeil`) — etwa ein Name
@@ -423,14 +460,25 @@ public actor APIClient {
         let data: Data
         let response: URLResponse
         do {
-            (data, response) = try await (probe?.ueber ?? session).data(for: req)
+            // Mit eigener Frist, beim Hochladen und bei /hello selbst ohne Wacht.
+            if probe == nil, frist == nil, roh == nil, path != "/hello" {
+                (data, response) = try await bewacht(req, ueber: session)
+            } else {
+                (data, response) = try await Self.begrenzt(req, ueber: probe?.ueber ?? session, frist: frist)
+            }
         } catch {
             // Eine abgebrochene Anfrage (die Ansicht ist weg, die Aufgabe
             // beendet) ist kein Netzproblem — „nicht erreichbar" wäre falsch
             // und schickte die Sitzung zur Adresseingabe.
-            if Self.istAbbruch(error) { throw CancellationError() }
+            if Self.istAbbruch(error) || Task.isCancelled { throw CancellationError() }
+            if probe == nil { erreichbarkeitMelden(false) }
             throw BobcineError.unreachable(error)
         }
+        if let status = (response as? HTTPURLResponse)?.statusCode, Self.nurDavor(status, data) {
+            if probe == nil { erreichbarkeitMelden(false) }
+            throw BobcineError.unreachable(URLError(.cannotConnectToHost))
+        }
+        if probe == nil { erreichbarkeitMelden(true) }
         guard let http = response as? HTTPURLResponse else {
             throw BobcineError.server(String(localized: "Unerwartete Antwort.", bundle: .bobcineKit, locale: .bobcine), 0)
         }
@@ -472,6 +520,10 @@ public actor APIClient {
             // Gewünscht wurde, was schon in der Bibliothek steht: die App
             // zeigt „Schon da" und öffnet auf Wunsch den Titel.
             throw BobcineError.schonDa(itemId: Self.itemId(from: data) ?? "", meldung: Self.message(from: data))
+        case 403 where Self.code(from: data) == "nur_verschluesselt":
+            // Unverschlüsselt aus dem Internet: Der Server nennt die
+            // verschlüsselte Adresse. Das Token geht nie über http dorthin.
+            throw BobcineError.nurVerschluesselt(Self.adresse(from: data), meldung: Self.message(from: data))
         case 403 where Self.code(from: data) == "unterwegs":
             // Von unterwegs gibt es keine Profilauswahl. Die App zeigt dann
             // die Anmeldung mit Profilname und PIN.
@@ -544,6 +596,13 @@ public actor APIClient {
         return (try? JSONDecoder().decode(Body.self, from: data))?.art == "password" ? "password" : "pin"
     }
 
+    /// Bei „nur_verschluesselt" die Adresse, unter der es verschlüsselt geht.
+    private static func adresse(from data: Data) -> URL? {
+        struct Body: Decodable { let adresse: String? }
+        let url = Aussenweg.saubern((try? JSONDecoder().decode(Body.self, from: data))?.adresse)
+        return url?.scheme == "https" ? url : nil
+    }
+
     /// Bei „schon_da" steht im Rumpf, welcher Titel es ist: `{"itemId": "…"}`.
     private static func itemId(from data: Data) -> String? {
         struct Body: Decodable { let itemId: String? }
@@ -594,19 +653,8 @@ public actor APIClient {
     /// Anfrage, die gleichzeitig läuft (Bilder, Listen), mit dem Token bei
     /// einer Adresse, deren Kennung noch niemand geprüft hat.
     public func hello(unter basis: URL, abdruck: String?, frist: TimeInterval? = nil) async throws -> Hello {
-        let ueber: URLSession
-        if let sauber = Pinnen.saubern(abdruck) {
-            let aufbau = grundSession.configuration
-            aufbau.waitsForConnectivity = false
-            aufbau.urlCache = nil
-            aufbau.requestCachePolicy = .reloadIgnoringLocalCacheData
-            ueber = URLSession(configuration: aufbau, delegate: Zertifikatspruefer(erwartet: sauber),
-                               delegateQueue: nil)
-        } else {
-            ueber = grundSession
-        }
-        // Eine eigene Sitzung hält ihren Prüfer, bis sie aufgelöst ist.
-        defer { if ueber !== grundSession { ueber.finishTasksAndInvalidate() } }
+        let ueber = eigeneLeitung(abdruck)
+        defer { ueber.finishTasksAndInvalidate() }
         let data = try await request("GET", "/hello", frist: frist, ohneToken: true,
                                      probe: (basis: basis, ueber: ueber))
         return try decode(Hello.self, from: data, path: "/hello")
@@ -616,13 +664,70 @@ public actor APIClient {
     /// umzustellen: ohne Token, mit der gewöhnlichen Prüfung des Systems
     /// (`Aussenweg.beweisen`). Zurück kommt der Beweis des Servers, wie er kam.
     public func beweis(unter basis: URL, adresse: String, nonce: String, geraet: String) async throws -> String {
+        let ueber = eigeneLeitung(nil)
+        defer { ueber.finishTasksAndInvalidate() }
         struct Body: Encodable { let nonce: String, geraet: String, adresse: String }
         struct Antwort: Decodable { let beweis: String }
         let data = try await request("POST", "/hello/beweis",
                                      body: Body(nonce: nonce, geraet: geraet, adresse: adresse),
-                                     ohneToken: true, probe: (basis: basis, ueber: grundSession))
+                                     frist: Aussenweg.beweisFrist, ohneToken: true, probe: (basis: basis, ueber: ueber))
         return try decode(Antwort.self, from: data, path: "/hello/beweis").beweis
     }
+
+    /// Dasselbe über eine Leitung, deren Zertifikat das System nicht
+    /// anerkennt: Der Server rechnet mit ein, welches Zertifikat er auf
+    /// dieser Verbindung zeigte (v2) — niemand dazwischen kann den Beweis
+    /// weiterreichen. `ueber`: genau die Leitung, auf der /hello lief.
+    func beweis2(unter basis: URL, ueber: URLSession, adresse: String, nonce: String, geraet: String) async throws -> String {
+        struct Body: Encodable { let nonce: String, geraet: String, adresse: String, v = 2 }
+        struct Antwort: Decodable { let beweis: String }
+        let data = try await request("POST", "/hello/beweis",
+                                     body: Body(nonce: nonce, geraet: geraet, adresse: adresse),
+                                     frist: Aussenweg.beweisFrist, ohneToken: true, probe: (basis: basis, ueber: ueber))
+        return try decode(Antwort.self, from: data, path: "/hello/beweis").beweis
+    }
+
+    func beweis1(unter basis: URL, ueber: URLSession, adresse: String, nonce: String, geraet: String) async throws -> String {
+        struct Body: Encodable { let nonce: String, geraet: String, adresse: String }
+        struct Antwort: Decodable { let beweis: String }
+        let data = try await request("POST", "/hello/beweis",
+                                     body: Body(nonce: nonce, geraet: geraet, adresse: adresse),
+                                     frist: Aussenweg.beweisFrist, ohneToken: true, probe: (basis: basis, ueber: ueber))
+        return try decode(Antwort.self, from: data, path: "/hello/beweis").beweis
+    }
+
+    /// /hello über eine eigene Leitung, die sich merkt, welches Zertifikat
+    /// sie sah.
+    func hello(unter basis: URL, ueber: URLSession, frist: TimeInterval) async throws -> Hello {
+        let data = try await request("GET", "/hello", frist: frist, ohneToken: true, probe: (basis: basis, ueber: ueber))
+        return try decode(Hello.self, from: data, path: "/hello")
+    }
+
+    /// Eine eigene Leitung, nur für eine Frage: Hinter Bildern und Listen,
+    /// die an einem verschwundenen Server hängen, stünde sie sonst selbst an —
+    /// das System lässt je Gegenstelle nur wenige Verbindungen zu.
+    private func eigeneLeitung(_ abdruck: String?) -> URLSession {
+        let aufbau = grundSession.configuration
+        aufbau.waitsForConnectivity = false
+        aufbau.urlCache = nil
+        aufbau.requestCachePolicy = .reloadIgnoringLocalCacheData
+        return URLSession(configuration: aufbau, delegate: Zertifikatspruefer(erwartet: abdruck), delegateQueue: nil)
+    }
+
+    /// Eine eigene Leitung für die Prüfung einer Adresse von aussen.
+    func schauLeitung(_ auge: ZertifikatAuge) -> URLSession {
+        let aufbau = grundSession.configuration
+        aufbau.waitsForConnectivity = false
+        aufbau.urlCache = nil
+        aufbau.httpCookieStorage = nil
+        aufbau.urlCredentialStorage = nil
+        aufbau.requestCachePolicy = .reloadIgnoringLocalCacheData
+        return URLSession(configuration: aufbau, delegate: auge, delegateQueue: nil)
+    }
+
+    /// Die Adressen von aussen, wie der Server sie jetzt nennt (ab 0.1.72).
+    /// Mit Token, von überall: So kommt eine geänderte auch unterwegs an.
+    func verbindung() async throws -> VerbindungsAngaben { try await get("/me/verbindung") }
 
     /// Auf eine Adresse umstellen, samt Fingerabdruck (nil: die gewöhnliche
     /// Prüfung) — aber nur, wenn der Client noch auf eine von `falls`
@@ -642,6 +747,8 @@ public actor APIClient {
     /// entsperren, Einladung, Code vom Fernseher) — roh, nil ohne. Die
     /// Sitzung merkt sie sich zum Server.
     public private(set) var adresseAussenGemeldet: String?
+    /// Dasselbe als Liste (ab 0.1.72); nil bei älteren Servern.
+    public private(set) var adressenAussenGemeldet: [String]?
 
     public func profiles() async throws -> [ProfileCard] { try await get("/profiles") }
 
@@ -674,6 +781,7 @@ public actor APIClient {
             neu: neu, neuArt: neu == nil ? nil : neuArt))
         setToken(result.token)
         adresseAussenGemeldet = result.adresseAussen
+        adressenAussenGemeldet = result.adressenAussen
         return result
     }
 
@@ -695,18 +803,25 @@ public actor APIClient {
             neu: neu, neuArt: neu == nil ? nil : neuArt))
         setToken(result.token)
         adresseAussenGemeldet = result.adresseAussen
+        adressenAussenGemeldet = result.adressenAussen
         return result
     }
 
     public func redeemInvite(code: String, name: String,
                              lockKind: String, secret: String) async throws -> SignIn {
+        // Name und Art des Geräts wie beim Entsperren: Ohne sie galt das
+        // iPhone beim Server als Browser — in der Geräteliste und bei der
+        // Frage, was die Verwaltung von hier aus darf.
         struct Body: Encodable {
             let code: String, name: String, lockKind: String, secret: String
+            let deviceName: String, deviceKind: String
         }
         let result: SignIn = try await send("POST", "/invite/redeem", body: Body(
-            code: code, name: name, lockKind: lockKind, secret: secret))
+            code: code, name: name, lockKind: lockKind, secret: secret,
+            deviceName: DeviceProfile.current.name, deviceKind: DeviceProfile.current.kind))
         setToken(result.token)
         adresseAussenGemeldet = result.adresseAussen
+        adressenAussenGemeldet = result.adressenAussen
         return result
     }
 
@@ -730,7 +845,10 @@ public actor APIClient {
     /// die es auch für den richtigen Server speichert.
     public func codeAbfragen(geheim: String) async throws -> CodeStand {
         let stand: CodeStand = try await get("/code/\(geheim)")
-        if stand.token != nil { adresseAussenGemeldet = stand.adresseAussen }
+        if stand.token != nil {
+            adresseAussenGemeldet = stand.adresseAussen
+            adressenAussenGemeldet = stand.adressenAussen
+        }
         return stand
     }
 
@@ -845,7 +963,9 @@ public actor APIClient {
     /// Genau dieses Gerät beim Server abmelden: sein Token gilt danach
     /// nicht mehr.
     public func diesesGeraetAbmelden() async throws {
-        _ = try await request("DELETE", "/me/device")
+        // Kurz: Das Abmelden hier wartet darauf, und ohne Server wäre das
+        // eine Minute lang ein Knopf, der nichts tut.
+        _ = try await request("DELETE", "/me/device", frist: 6)
     }
 
     public func signOutEverywhere() async throws {
@@ -1130,10 +1250,19 @@ public actor APIClient {
 
     // MARK: - Mein Stand
 
-    public func saveProgress(itemId: String, position: Double, duration: Double) async throws {
+    public func saveProgress(itemId: String, position: Double, duration: Double,
+                             frist: TimeInterval? = nil) async throws {
         struct Body: Encodable { let positionMs: Int64, durationMs: Int64 }
         _ = try await request("POST", "/items/\(itemId)/progress", body: Body(
-            positionMs: Int64(position * 1000), durationMs: Int64(duration * 1000)))
+            positionMs: Self.millisekunden(position), durationMs: Self.millisekunden(duration)),
+            frist: frist)
+    }
+
+    /// Sekunden als Millisekunden. Ein Player ohne bekannte Länge meldet
+    /// „keine Zahl" oder unendlich — die Umrechnung brächte die App zum Absturz.
+    static func millisekunden(_ sekunden: Double) -> Int64 {
+        guard sekunden.isFinite else { return 0 }
+        return Int64(max(0, min(sekunden, 1e9)) * 1000)
     }
 
     public func markFinished(_ id: String) async throws {
@@ -1319,7 +1448,7 @@ public actor APIClient {
 
     public func seekPoint(fileId: String, seconds: Double, profil: DeviceProfile = .current) async throws -> SeekPoint {
         var q = profil.query()
-        q["t"] = String(Int(seconds))
+        q["t"] = String(Self.millisekunden(seconds) / 1000)
         return try await get("/stream/\(fileId)/seek", q)
     }
 
@@ -1336,14 +1465,16 @@ public actor APIClient {
     /// soll. Die direkte Datei kennt den Parameter nicht — der Ton steckt
     /// im Strom —, darum geht es dann über HLS, das den Ton neu zusammen-
     /// setzt und nebenbei die Text-Untertitel als Spurgruppe mitbringt.
+    /// `ohneDirekt`: Die Datei selbst liess sich nicht öffnen — über HLS
+    /// packt der Server sie neu, und so geht sie meist doch.
     public func streamURL(for file: MediaFile, plan: PlaybackPlan,
                           startingAt seconds: Double = 0, spur: Int? = nil,
-                          profil: DeviceProfile = .current) -> URL {
+                          profil: DeviceProfile = .current, ohneDirekt: Bool = false) -> URL {
         var q = profil.query()
         if let mit = mitSchluessel(q) { q = mit }
         if let spur, spur >= 0 { q["spur"] = String(spur) }
 
-        if spur == nil, plan.direct, DeviceProfile.playsDirectly(container: file.container) {
+        if !ohneDirekt, spur == nil, plan.direct, DeviceProfile.playsDirectly(container: file.container) {
             return url("/stream/\(file.id)", q)
         }
         // Sonst HLS — das kann jedes Apple-Gerät von Haus aus, samt Springen.
@@ -1825,6 +1956,13 @@ public enum BobcineError: Error, LocalizedError, Sendable {
     /// Von unterwegs gibt es keine Profilauswahl (HTTP 403 mit `code`
     /// „unterwegs"). Dabei steht die Meldung des Servers.
     case unterwegs(String)
+    /// Unverschlüsselt aus dem Internet (HTTP 403 mit `code`
+    /// „nur_verschluesselt"): Der Server nennt die Adresse, unter der es geht.
+    case nurVerschluesselt(URL?, meldung: String)
+    /// Von aussen mit einem Zertifikat, das dieses Gerät nicht kennt, und
+    /// ohne etwas, womit der Server sich ausweisen könnte (noch nie
+    /// angemeldet): Es geht nichts Geheimes dorthin.
+    case unbekanntesGeraet
     /// Rechte ändern verlangt PIN, Passwort oder Code noch einmal (HTTP
     /// 428 mit `code` „bestaetigen"); `falsch`: der mitgeschickte stimmte
     /// nicht (HTTP 403).
@@ -1897,6 +2035,11 @@ public enum BobcineError: Error, LocalizedError, Sendable {
         return s == 404 || s == 405 || s == 501
     }
 
+    /// Über http käme alles im Klartext durchs Internet.
+    static var unverschluesselt: String {
+        String(localized: "Unter dieser Adresse geht es nur unverschlüsselt. Bobcine schickt deine Anmeldung nicht so durchs Internet.", bundle: .bobcineKit, locale: .bobcine)
+    }
+
     public var errorDescription: String? {
         switch self {
         case .unreachable:
@@ -1913,8 +2056,10 @@ public enum BobcineError: Error, LocalizedError, Sendable {
             String(localized: "Die Verwaltung ist gesperrt.", bundle: .bobcineKit, locale: .bobcine)
         case .unterwegs(let message):
             message
-        case .neuerSchutzNoetig(_, let meldung), .schonDa(_, let meldung):
+        case .neuerSchutzNoetig(_, let meldung), .schonDa(_, let meldung), .nurVerschluesselt(_, let meldung):
             meldung
+        case .unbekanntesGeraet:
+            String(localized: "Dieses Gerät kennt deinen Server noch nicht. Melde dich einmal zu Hause im WLAN an – danach geht es auch unterwegs. Oder öffne den Link „Neues Gerät“ aus der Verwaltung.", bundle: .bobcineKit, locale: .bobcine)
         case .andererServer:
             String(localized: "Unter deiner Adresse für unterwegs antwortet ein anderer Server. Bobcine schickt deine Anmeldung nicht dorthin — prüf die eigene Adresse unter „Von aussen erreichbar“.",
                    bundle: .bobcineKit, locale: .bobcine)

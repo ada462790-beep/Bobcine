@@ -11,7 +11,7 @@ import XCTest
 final class BobcineRundgang: Rundgang {
 
     /// Am iPhone die Reiter unten, an iPad und Mac die Seitenleiste.
-    private var telefon: Bool {
+    var telefon: Bool {
         #if os(iOS)
         return UIDevice.current.userInterfaceIdiom == .phone
         #else
@@ -24,7 +24,7 @@ final class BobcineRundgang: Rundgang {
     /// einer halben Minute — die App zeigte da schon „Der Server ist nicht
     /// erreichbar", und der ganze Rundgang lief ins Leere. Dann die App
     /// einmal neu starten; sie meldet sich wieder selbst an.
-    private func aufStartseiteWarten() -> XCUIElement? {
+    func aufStartseiteWarten() -> XCUIElement? {
         let muster = "^(Startseite|Home|Weiterschauen|Continue Watching)$"
         for _ in 0..<2 {
             if let da = warte(muster, 45) { return da }
@@ -36,7 +36,7 @@ final class BobcineRundgang: Rundgang {
         return warte(muster, 45)
     }
 
-    private func bereich(_ name: String, _ muster: String) -> Bool {
+    func bereich(_ name: String, _ muster: String) -> Bool {
         #if os(iOS)
         if telefon {
             let p = NSPredicate(format: "label MATCHES[c] %@", muster)
@@ -51,7 +51,7 @@ final class BobcineRundgang: Rundgang {
         #elseif os(macOS)
         // Die Zeile der Seitenleiste, nicht eine gleichnamige Überschrift
         // auf der Seite („Filmreihen").
-        let leiste = app.windows.firstMatch.outlines.firstMatch
+        let leiste = fenster.outlines.firstMatch
         if leiste.waitForExistence(timeout: 5), let zeile = zeilentext(muster, in: leiste) {
             druecken(zeile)
             Thread.sleep(forTimeInterval: 3)
@@ -92,7 +92,7 @@ final class BobcineRundgang: Rundgang {
         druecken(admin)
         Thread.sleep(forTimeInterval: 2)
         foto("passwort")
-        let feld = app.secureTextFields.firstMatch
+        let feld = flaeche.secureTextFields.firstMatch
         if feld.waitForExistence(timeout: 5) {
             druecken(feld)
             feld.typeText(testPasswort + "\n")
@@ -240,7 +240,7 @@ final class BobcineRundgang: Rundgang {
 
         // Suche
         if bereich("suche", "^(Suchen|Suche|Search)$") {
-            let feld = app.searchFields.firstMatch.exists ? app.searchFields.firstMatch : app.textFields.firstMatch
+            let feld = flaeche.searchFields.firstMatch.exists ? flaeche.searchFields.firstMatch : flaeche.textFields.firstMatch
             if feld.waitForExistence(timeout: 5) {
                 druecken(feld)
                 feld.typeText("Dark")
@@ -344,7 +344,7 @@ final class BobcineRundgang: Rundgang {
     // MARK: - Mac: Verwaltung und „Hell"
 
     /// Die Unterseiten der Verwaltung, wie sie in der Liste stehen.
-    private let verwaltungsSeiten: [(String, String)] = [
+    let verwaltungsSeiten: [(String, String)] = [
         ("bibliotheken", "^(Bibliotheken|Libraries)$"),
         ("wuensche", "^(Wünsche|Requests)$"),
         ("aufraeumen", "^(Aufräumen|Clean ?Up)$"),
@@ -365,8 +365,7 @@ final class BobcineRundgang: Rundgang {
 
     /// Das Element am weitesten rechts im Fenster — die Zeile im Inhalt,
     /// nicht der gleichnamige Eintrag der Seitenleiste („Wünsche").
-    private func rechts(_ muster: String) -> XCUIElement? {
-        let fenster = app.windows.firstMatch
+    func rechts(_ muster: String) -> XCUIElement? {
         let p = NSPredicate(format: "value MATCHES[c] %@", muster)
         let l = NSPredicate(format: "label MATCHES[c] %@", muster.replacingOccurrences(of: "$", with: "(,.*)?$"))
         // Mehrmals: Gleich nach dem Zurück ist die Liste noch nicht da.
@@ -374,7 +373,9 @@ final class BobcineRundgang: Rundgang {
             let da = (fenster.staticTexts.matching(p).allElementsBoundByIndex
                       + fenster.buttons.matching(l).allElementsBoundByIndex)
                 .filter { $0.exists && !$0.frame.isEmpty && $0.frame.minX > fenster.frame.minX + 215 }
-                .max { $0.frame.minX < $1.frame.minX }
+                // „Sicherung" steht oben auch beim Zustand des Servers: Von
+                // zwei etwa gleich weit rechts zählt die untere, die Zeile.
+                .max { abs($0.frame.minX - $1.frame.minX) > 40 ? $0.frame.minX < $1.frame.minX : $0.frame.minY < $1.frame.minY }
             if let da { return da }
             Thread.sleep(forTimeInterval: 1.5)
         }
@@ -383,10 +384,10 @@ final class BobcineRundgang: Rundgang {
 
     /// In die Verwaltung und durch ihre Unterseiten: je ein Bild oben und
     /// eins weiter unten.
-    private func verwaltungAnsehen(_ seiten: [(String, String)]) {
+    func verwaltungAnsehen(_ seiten: [(String, String)]) {
         guard bereich("verwaltung", "^(Verwaltung|Admin)$") else { return }
         // Mit einer Verwaltungssperre fragt der Mac zuerst nach dem Code.
-        let feld = app.secureTextFields.firstMatch
+        let feld = flaeche.secureTextFields.firstMatch
         if feld.waitForExistence(timeout: 3) {
             feld.click()
             feld.typeText(testPasswort + "\n")
@@ -397,6 +398,8 @@ final class BobcineRundgang: Rundgang {
         foto("verwaltung-unten")
         nachOben(2)
         for (name, muster) in seiten {
+            // Weit unten in der Liste gibt es die Zeile erst nach dem Scrollen.
+            if ["sicherung", "sperre"].contains(name) { nachUnten(2) }
             guard let zeile = rechts(muster) else {
                 foto("verwaltung-" + name, "nicht gefunden: \(muster)", ok: false)
                 continue
@@ -413,7 +416,7 @@ final class BobcineRundgang: Rundgang {
 
     /// Eine Serie mit mehreren Folgen: aufklappen, die Rückfrage vor dem
     /// Löschen (und abbrechen), eine einzelne Folge erfüllen, den Rest in Arbeit.
-    private func wuenscheAufklappen() {
+    func wuenscheAufklappen() {
         guard let serie = warte("^.*, S1: \\d+–.*", 6) else {
             foto("verwaltung-wuensche-einzeln", "keine gebündelte Serie", ok: false)
             return
@@ -460,8 +463,8 @@ final class BobcineRundgang: Rundgang {
         berichtAnhaengen()
     }
 
-    private func suchfeldMac(_ text: String) {
-        let feld = app.searchFields.firstMatch
+    func suchfeldMac(_ text: String) {
+        let feld = flaeche.searchFields.firstMatch
         guard feld.waitForExistence(timeout: 5) else { return }
         feld.click()
         app.typeKey("a", modifierFlags: .command)
@@ -469,7 +472,7 @@ final class BobcineRundgang: Rundgang {
         Thread.sleep(forTimeInterval: 3)
     }
 
-    private func sucheMac() {
+    func sucheMac() {
         guard bereich("suche-leer", "^(Suchen|Suche|Search)$") else { return }
         suchfeldMac("Dark")
         foto("suche-treffer")
@@ -480,9 +483,9 @@ final class BobcineRundgang: Rundgang {
         foto("suche-verlauf")
     }
 
-    private func wunschMac() {
+    func wunschMac() {
         guard bereich("wuensche", "^(Wünsche|Requests)$") else { return }
-        let feld = app.windows.firstMatch.textFields.firstMatch
+        let feld = fenster.textFields.firstMatch
         guard feld.waitForExistence(timeout: 5) else { foto("wuensche-feld", "kein Feld", ok: false); return }
         feld.click()
         feld.typeText("Dune")
@@ -499,7 +502,7 @@ final class BobcineRundgang: Rundgang {
             foto("wuensche-loeschen-frage")
             // Die Rückfrage ist am Mac ein eigenes Blatt; die Eingabetaste wählt
             // dort nicht „Löschen" — darum über den Knopf.
-            let ja = app.windows.firstMatch.sheets.firstMatch.buttons
+            let ja = fenster.sheets.firstMatch.buttons
                 .matching(NSPredicate(format: "label MATCHES %@ OR title MATCHES %@", "^(Löschen|Delete)$", "^(Löschen|Delete)$")).firstMatch
             if ja.waitForExistence(timeout: 3) { ja.click() } else { app.typeKey(.escape, modifierFlags: []) }
             Thread.sleep(forTimeInterval: 2)
@@ -508,14 +511,14 @@ final class BobcineRundgang: Rundgang {
     }
 
     /// Ein Knopf in einem Blatt des Fensters.
-    private func blattKnopf(_ muster: String) {
+    func blattKnopf(_ muster: String) {
         let p = NSPredicate(format: "label MATCHES %@ OR title MATCHES %@", muster, muster)
-        let e = app.windows.firstMatch.sheets.firstMatch.buttons.matching(p).firstMatch
+        let e = fenster.sheets.firstMatch.buttons.matching(p).firstMatch
         if e.waitForExistence(timeout: 4) { e.click() }
         Thread.sleep(forTimeInterval: 1.5)
     }
 
-    private func downloadsMac() {
+    func downloadsMac() {
         guard bereich("filme", "^(Filme|Movies)$") else { return }
         for _ in 0..<5 where warte("^Matrix, .*", 2) == nil { nachUnten() }
         if schritt("film-matrix", "^Matrix, .*"), let knopf = warte("^(Herunterladen|Download)$", 6) {
@@ -546,10 +549,9 @@ final class BobcineRundgang: Rundgang {
         _ = bereich("downloads", "^Downloads$")
     }
 
-    private func playerMac() {
+    func playerMac() {
         guard bereich("startseite-player", "^(Startseite|Home)$"),
               schritt("player", weiterKarte, warten: 8) else { return }
-        let fenster = app.windows.firstMatch
         fenster.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.3)).hover()
         fenster.coordinate(withNormalizedOffset: CGVector(dx: 0.45, dy: 0.35)).hover()
         foto("player-steuerung")
@@ -666,22 +668,22 @@ final class BobcineRundgang: Rundgang {
     #if os(iOS)
     // MARK: - Startseite, Suche, Ich, Wünsche, Downloads, Verwaltung
 
-    private let ichMuster = "^(Ich|Me)$"
+    let ichMuster = "^(Ich|Me)$"
 
-    private func drehen(_ lage: UIDeviceOrientation) {
+    func drehen(_ lage: UIDeviceOrientation) {
         XCUIDevice.shared.orientation = lage
         Thread.sleep(forTimeInterval: 3)
     }
 
     /// Den Inhalt mit dem Finger ziehen, in Anteilen der Höhe — ohne Schwung,
     /// und nicht vom Rand aus wie `swipeUp`, das quer die Leiste unten traf.
-    private func ziehen(von: CGFloat, nach: CGFloat) {
+    func ziehen(von: CGFloat, nach: CGFloat) {
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: von))
             .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: nach)))
         Thread.sleep(forTimeInterval: 1.5)
     }
 
-    private func anfang() {
+    func anfang() {
         let start = aufStartseiteWarten()
         Thread.sleep(forTimeInterval: 5)
         foto("startseite", start == nil ? "keine Startseite nach der Anmeldung" : "", ok: start != nil)
@@ -689,8 +691,8 @@ final class BobcineRundgang: Rundgang {
     }
 
     /// Text ins Suchfeld; mit „\n" wird gesucht.
-    private func eintippen(_ text: String) {
-        let feld = app.searchFields.firstMatch
+    func eintippen(_ text: String) {
+        let feld = flaeche.searchFields.firstMatch
         guard feld.waitForExistence(timeout: 5) else { XCTFail("kein Suchfeld"); return }
         feld.tap()
         feld.typeText(text)
@@ -701,7 +703,7 @@ final class BobcineRundgang: Rundgang {
     /// Ziehen im Inhalt (die Seite schliesst sie beim Scrollen). In iOS 26
     /// lag sie über den Treffern, und der Tipp auf einen Treffer dahinter
     /// ging ins Leere — das Bild „geöffnet" zeigte dann weiter die Suche.
-    private func tastaturWeg() {
+    func tastaturWeg() {
         let tasten = app.keyboards.firstMatch
         guard tasten.exists else { return }
         let oben = max(0.2, min(0.45, tasten.frame.minY / max(1, app.frame.height) - 0.1))
@@ -710,8 +712,8 @@ final class BobcineRundgang: Rundgang {
         Thread.sleep(forTimeInterval: 1.2)
     }
 
-    private func suchfeldLeeren() {
-        let leeren = app.searchFields.firstMatch.buttons.firstMatch
+    func suchfeldLeeren() {
+        let leeren = flaeche.searchFields.firstMatch.buttons.firstMatch
         if leeren.exists { leeren.tap() }
         Thread.sleep(forTimeInterval: 1)
     }
@@ -763,7 +765,7 @@ final class BobcineRundgang: Rundgang {
         berichtAnhaengen()
     }
 
-    private func suchgang() {
+    func suchgang() {
         guard bereich("suche-leer", "^(Suchen|Suche|Search)$") else { return }
         // Ein geöffneter Treffer zählt …
         eintippen("Dark")
@@ -797,9 +799,9 @@ final class BobcineRundgang: Rundgang {
     /// Ein Wunsch von Anfang bis Ende: tippen, Vorschlag, wünschen, unter
     /// „Meine Wünsche" finden, löschen. Getippt wird mitten auf die Zeile —
     /// dort, wo früher nichts geschah.
-    private func wunschgang() {
+    func wunschgang() {
         guard seite("wuensche", "^(Wünsche|Requests)(,.*)?$", ziel: "^(Wünsche|Requests)$") else { return }
-        let feld = app.textFields.firstMatch
+        let feld = flaeche.textFields.firstMatch
         guard feld.waitForExistence(timeout: 5) else { XCTFail("kein Eingabefeld"); return }
         feld.tap()
         feld.typeText("Dune")
@@ -833,7 +835,7 @@ final class BobcineRundgang: Rundgang {
 
     /// Der Knopf rechts oben im Blatt („Herunterladen").
     @discardableResult
-    private func blattLos() -> Bool {
+    func blattLos() -> Bool {
         let los = app.navigationBars.buttons.matching(NSPredicate(format: "label MATCHES[c] %@", "^(Herunterladen|Download)$")).firstMatch
         guard los.waitForExistence(timeout: 4) else { return false }
         los.tap()
@@ -842,7 +844,7 @@ final class BobcineRundgang: Rundgang {
 
     /// Matrix liegt in 1080p mit hoher Bitrate da: Der Server bietet kleinere
     /// Stufen an. Nur ansehen, dann abbrechen.
-    private func qualitaetsgang() {
+    func qualitaetsgang() {
         guard suchen("Matrix"), seite("film-qualitaeten", "^Matrix, .*", ziel: "^Matrix$"),
               let knopf = warte("^(Herunterladen|Download)$", 6) else { return }
         druecken(knopf)
@@ -865,7 +867,7 @@ final class BobcineRundgang: Rundgang {
 
     /// Herunterladen: Knopf auf der Titelseite, Fortschritt, die Liste,
     /// abspielen vom Gerät, löschen. Und die Frage bei einer ganzen Staffel.
-    private func downloadgang() {
+    func downloadgang() {
         qualitaetsgang()
         guard bereich("filme-downloads", "^(Filme|Movies)$") else { return }
         // Das Raster lädt seine Zeilen erst beim Scrollen.
@@ -954,7 +956,7 @@ final class BobcineRundgang: Rundgang {
     /// Was unter „Ich" (iPhone) bzw. in der Seitenleiste (iPad) noch steht
     /// und sonst kein Rundgang ansieht: Merkliste, Favoriten, Filmreihen,
     /// Listen, Neuigkeiten, Downloads, am iPad die Einstellungen.
-    private func uebrigeSeiten() {
+    func uebrigeSeiten() {
         if telefon {
             _ = bereich("ich-uebrige", ichMuster)
             for (name, muster, ziel) in [
@@ -990,7 +992,7 @@ final class BobcineRundgang: Rundgang {
     /// Die kleine Verwaltung: Code, Zustand, prüfen, Protokoll, Wünsche.
     /// `kurz`: nur ansehen — ohne Update, ohne Prüfung, ohne einen Wunsch zu
     /// ändern.
-    private func verwaltungsgang(kurz: Bool = false) {
+    func verwaltungsgang(kurz: Bool = false) {
         guard bereich("ich-verwaltung", ichMuster) else { return }
         guard let zeile = warte("^(Verwaltung|Admin)(,.*)?$", 6) else {
             foto("verwaltung", "keine Zeile „Verwaltung“", ok: false)
@@ -998,7 +1000,7 @@ final class BobcineRundgang: Rundgang {
             return
         }
         druecken(zeile)
-        let feld = app.secureTextFields.firstMatch
+        let feld = flaeche.secureTextFields.firstMatch
         XCTAssertTrue(feld.waitForExistence(timeout: 10), "am Handy muss die Verwaltung nach dem Code fragen")
         foto("verwaltung-code", feld.exists ? "" : "keine Frage nach dem Code", ok: feld.exists)
         if feld.exists {
@@ -1044,7 +1046,7 @@ final class BobcineRundgang: Rundgang {
     /// Ein Update vom Handy aus. Die Attrappe (tools/simulator/tmdb_attrappe.py)
     /// meldet eine neuere Fassung ohne Dateien: Es geht also bis zur Meldung
     /// des Servers, dass es nicht klappte — der Testserver bleibt, wie er ist.
-    private func updategang() {
+    func updategang() {
         guard let suchen = warte("^(Nach Updates suchen|Check for Updates)$", 5) else { return }
         druecken(suchen)
         guard erwarte("verwaltung-update-da", "^(Jetzt aktualisieren|Update Now)$", 30),
@@ -1108,7 +1110,7 @@ final class BobcineRundgang: Rundgang {
         berichtAnhaengen()
     }
 
-    private func mkvLaden() {
+    func mkvLaden() {
         anfang()
         guard suchen("Interstellar"), seite("film", "^Interstellar.*", ziel: "^Interstellar$"),
               let knopf = warte("^(Herunterladen|Download)$", 6) else { XCTFail("kein Download-Knopf"); return }
@@ -1155,7 +1157,7 @@ final class BobcineRundgang: Rundgang {
 
     /// Die Wahl der Qualität: Es muss ein „Original" geben, obwohl die Datei
     /// eine MKV ist — und es ist schon gewählt.
-    private func originalNehmen(_ name: String) {
+    func originalNehmen(_ name: String) {
         erwarte(name, "^Original.*", 10)
         let los = app.navigationBars.buttons.matching(NSPredicate(format: "label MATCHES[c] %@", "^(Herunterladen|Download)$")).firstMatch
         XCTAssertTrue(los.exists, "\(name): kein Knopf zum Herunterladen")
@@ -1163,7 +1165,7 @@ final class BobcineRundgang: Rundgang {
         Thread.sleep(forTimeInterval: 1)
     }
 
-    private func mkvSpielen() {
+    func mkvSpielen() {
         guard erwarte("start", "^(Downloads ansehen|View Downloads)$", 90),
               seite("downloads", "^(Downloads ansehen|View Downloads)$", ziel: "^Downloads$") else { return }
         for titel in ["Interstellar", "Sieben Dreissig Sieben", "Grilled"] {
@@ -1195,7 +1197,7 @@ final class BobcineRundgang: Rundgang {
     }
 
     /// Wo der Player steht, wie die Zeitleiste es vorliest („0:11").
-    private func stelle() -> String? {
+    func stelle() -> String? {
         // Beim ersten Titel kommt die Zeitleiste erst, wenn die Länge bekannt
         // ist — auf einem ausgelasteten Rechner nach Sekunden.
         for _ in 0..<3 {
@@ -1209,7 +1211,7 @@ final class BobcineRundgang: Rundgang {
     /// Wie `steuerungZeigen`, aber mit mehr Geduld: Auf einem ausgelasteten
     /// Rechner erscheint die Steuerung erst nach Sekunden, und ein zweiter
     /// Tipp blendete sie gleich wieder aus.
-    private func steuerungAbwarten() -> Bool {
+    func steuerungAbwarten() -> Bool {
         for _ in 0..<3 {
             if steuerungDa { return true }
             app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3)).tap()
@@ -1324,15 +1326,15 @@ final class BobcineRundgang: Rundgang {
     }
     #endif
 
-    private let einstellungenMuster = "^(Einstellungen|Settings)$"
+    let einstellungenMuster = "^(Einstellungen|Settings)$"
 
     /// Eine Karte aus „Weiterschauen" — sie heisst „Titel, … ansehen" und
     /// spielt beim Tipp gleich ab. Eine gewöhnliche Posterkarte heisst nur
     /// nach Titel, Jahr und Wertung.
-    private let weiterKarte = "^(.+, .+ ansehen|Watch .+, .+)$"
-    private let weiterInterstellar = "^(Interstellar, .+ ansehen|Watch Interstellar, .+)$"
+    let weiterKarte = "^(.+, .+ ansehen|Watch .+, .+)$"
+    let weiterInterstellar = "^(Interstellar, .+ ansehen|Watch Interstellar, .+)$"
 
-    private let abspielenMuster = "^(Weiterschauen|Fortsetzen|Weiter bei.*|Weiter mit.*|Abspielen|Ansehen.*|Nochmal ansehen|Play|Resume.*|Continue.*)$"
+    let abspielenMuster = "^(Weiterschauen|Fortsetzen|Weiter bei.*|Weiter mit.*|Abspielen|Ansehen.*|Nochmal ansehen|Play|Resume.*|Continue.*)$"
 
     #if os(iOS)
     // MARK: - Player (eigene Steuerung, PlayerSteuerung.swift)
@@ -1340,17 +1342,17 @@ final class BobcineRundgang: Rundgang {
     /// Ein Element der Player-Steuerung über seine Kennung
     /// (accessibilityIdentifier in PlayerSteuerung.swift) — nicht über
     /// Koordinaten: am iPad quer trafen die daneben.
-    private func kennung(_ k: String) -> XCUIElement {
+    func kennung(_ k: String) -> XCUIElement {
         app.descendants(matching: .any).matching(identifier: k).firstMatch
     }
 
     /// Ob die eigene Steuerung gerade zu sehen ist. Ausgeblendet ist sie
     /// ganz weg — dann fehlt der Schliessen-Knopf.
-    private var steuerungDa: Bool { kennung("player-schliessen").exists }
+    var steuerungDa: Bool { kennung("player-schliessen").exists }
 
     /// Ein Tipp ins Bild, falls die Steuerung ausgeblendet ist (oben in der
     /// Mitte: dort liegt kein Knopf) — notfalls ein zweites Mal.
-    private func steuerungZeigen() {
+    func steuerungZeigen() {
         for _ in 0..<3 {
             // Erst kurz warten: Auf einem langsamen Rechner erschien die
             // Steuerung nach dem ersten Tipp so spät, dass der zweite sie
@@ -1362,13 +1364,13 @@ final class BobcineRundgang: Rundgang {
     }
 
     /// Ein offenes Feld schliessen: ein Tipp links ins Bild, neben das Feld.
-    private func feldSchliessen() {
+    func feldSchliessen() {
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.12, dy: 0.45)).tap()
         Thread.sleep(forTimeInterval: 0.8)
     }
 
     /// Ein Knopf der Steuerung über seine Kennung, danach ein Foto.
-    private func knopf(_ name: String, kennung k: String) -> Bool {
+    func knopf(_ name: String, kennung k: String) -> Bool {
         steuerungZeigen()
         let e = kennung(k)
         guard e.waitForExistence(timeout: 3) else {
@@ -1386,7 +1388,7 @@ final class BobcineRundgang: Rundgang {
     }
 
     /// Ob der Knopf in der Mitte gerade „Abspielen" heisst, also angehalten ist.
-    private var angehalten: Bool {
+    var angehalten: Bool {
         // Nur über die Abfrage, nie über ein Element, das es nicht mehr
         // gibt — das wäre ein Testfehler mit Anhang, dessen Name den
         // Artefakt-Upload bricht.
@@ -1397,7 +1399,7 @@ final class BobcineRundgang: Rundgang {
     /// Abspielen (true) oder anhalten (false) über den Knopf in der Mitte;
     /// gibt zurück, ob der Zustand danach stimmt.
     @discardableResult
-    private func abspielen(_ soll: Bool) -> Bool {
+    func abspielen(_ soll: Bool) -> Bool {
         steuerungZeigen()
         let k = kennung("player-abspielen")
         guard k.waitForExistence(timeout: 3) else { return false }
@@ -1408,7 +1410,7 @@ final class BobcineRundgang: Rundgang {
     }
 
     /// Auf der Zeitleiste an eine Stelle tippen (Anteil 0…1).
-    private func springeAuf(_ anteil: CGFloat) {
+    func springeAuf(_ anteil: CGFloat) {
         steuerungZeigen()
         let leiste = kennung("zeitleiste")
         guard leiste.waitForExistence(timeout: 3), leiste.exists else { return }
@@ -1416,7 +1418,7 @@ final class BobcineRundgang: Rundgang {
         Thread.sleep(forTimeInterval: 1.5)
     }
 
-    private func playerSchliessen() {
+    func playerSchliessen() {
         steuerungZeigen()
         let zu = kennung("player-schliessen")
         if zu.waitForExistence(timeout: 3), zu.exists { zu.tap() }
@@ -1424,10 +1426,10 @@ final class BobcineRundgang: Rundgang {
     }
 
     /// Über die Suche zu einem Titel: Suchfeld leeren, Namen eingeben.
-    private func suchen(_ name: String) -> Bool {
+    func suchen(_ name: String) -> Bool {
         guard bereich("suche-" + name.lowercased().replacingOccurrences(of: " ", with: "-"),
                       "^(Suchen|Suche|Search)$") else { return false }
-        let feld = app.searchFields.firstMatch.exists ? app.searchFields.firstMatch : app.textFields.firstMatch
+        let feld = flaeche.searchFields.firstMatch.exists ? flaeche.searchFields.firstMatch : flaeche.textFields.firstMatch
         guard feld.waitForExistence(timeout: 5) else { return false }
         druecken(feld)
         let loeschen = String(repeating: XCUIKeyboardKey.delete.rawValue, count: 24)
@@ -1436,7 +1438,7 @@ final class BobcineRundgang: Rundgang {
         return true
     }
 
-    private func playerRundgang() {
+    func playerRundgang() {
         // Erst anhalten und an den Anfang: Der Stand kommt vom Server, und
         // nach dem Lauf am iPhone lag er kurz vor dem Ende — am iPad lief der
         // Film dann mitten im Rundgang aus, und der Player ging regulär zu
@@ -1495,7 +1497,7 @@ final class BobcineRundgang: Rundgang {
 
     /// Die Zeitleiste ziehen und mitten im Ziehen fotografieren: Die Geste
     /// hält den Test fest, das Bild entsteht darum nebenher.
-    private func spulen() {
+    func spulen() {
         steuerungZeigen()
         let leiste = app.descendants(matching: .any).matching(identifier: "zeitleiste").firstMatch
         guard leiste.waitForExistence(timeout: 4) else {
@@ -1518,7 +1520,7 @@ final class BobcineRundgang: Rundgang {
         foto("wiedergabe-nach-spulen")
     }
 
-    private func spurenRundgang() {
+    func spurenRundgang() {
         // Angehalten bei 0:08 — dort steht die zweite Zeile der deutschen
         // Untertitel (tools/simulator/bibliothek.sh). Sie muss gleich nach
         // der Wahl erscheinen, nicht erst beim Weiterspielen.
@@ -1538,7 +1540,7 @@ final class BobcineRundgang: Rundgang {
         foto("spuren-zu")
     }
 
-    private func folgeRundgang() {
+    func folgeRundgang() {
         let pause = abspielen(false)
         foto("folge-steuerung", pause ? "" : "Pause wirkt nicht", ok: pause && steuerungDa)
         if knopf("folge-folgen", kennung: "player-folgen") {
@@ -1555,8 +1557,8 @@ final class BobcineRundgang: Rundgang {
 #if os(iOS)
 /// Ein Bild, das ein anderer Thread ablegt.
 private final class FotoAblage: @unchecked Sendable {
-    private let schloss = NSLock()
-    private var gespeichert: XCUIScreenshot?
+    let schloss = NSLock()
+    var gespeichert: XCUIScreenshot?
 
     func setzen(_ bild: XCUIScreenshot) {
         schloss.lock()

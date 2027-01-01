@@ -26,6 +26,23 @@ class Rundgang: XCTestCase {
     /// Präfix für die Dateinamen, etwa „iphone" oder „ipad".
     var geraet = "geraet"
 
+    #if os(macOS)
+    /// Das vorderste Fenster, als Kind der App gesucht: Eine Abfrage über den
+    /// ganzen Baum (`app.buttons`, `app.windows`) läuft durch die Menüleiste,
+    /// und auf macOS 26 blieb sie dort in den Menüs hängen („Timed out while
+    /// evaluating UI query") — kein Rundgang kam über das erste Bild hinaus.
+    var fenster: XCUIElement { app.children(matching: .window).firstMatch }
+    #endif
+
+    /// Worin gesucht wird: am Mac das vorderste Fenster, sonst die App.
+    var flaeche: XCUIElement {
+        #if os(macOS)
+        return fenster
+        #else
+        return app
+        #endif
+    }
+
     override func setUp() {
         super.setUp()
         continueAfterFailure = true
@@ -41,10 +58,13 @@ class Rundgang: XCTestCase {
     ///
     /// `wieSonst`: ohne Test-Anmeldung, so wie die App beim zweiten Öffnen
     /// startet — sie nimmt den Server, den sie schon kennt.
-    func starten(erststart: Bool = false, wieSonst: Bool = false) {
+    func starten(erststart: Bool = false, wieSonst: Bool = false, sprache: String = "de-CH") {
         let umgebung = ProcessInfo.processInfo.environment
         for schluessel in ["BOBCINE_TEST_SERVER", "BOBCINE_TEST_NAME", "BOBCINE_TEST_PASSWORT"] {
-            if let wert = umgebung[schluessel] { app.launchEnvironment[schluessel] = wert }
+            // Was ein Test schon gesetzt hat (die Leitung der Regie), bleibt.
+            if let wert = umgebung[schluessel], app.launchEnvironment[schluessel] == nil {
+                app.launchEnvironment[schluessel] = wert
+            }
         }
         if erststart {
             app.launchEnvironment["BOBCINE_TEST_ERSTSTART"] = "1"
@@ -59,7 +79,7 @@ class Rundgang: XCTestCase {
         // Das Gerät spricht Schweizer Hochdeutsch, wie bei den meisten, die
         // Bobcine nutzen — sonst stünden die Teile, die das System selbst
         // beschriftet (Suchfeld: „Cancel", „Clear text"), auf Englisch da.
-        app.launchArguments += ["-AppleLanguages", "(de-CH)", "-AppleLocale", "de_CH"]
+        app.launchArguments += ["-AppleLanguages", "(\(sprache))", "-AppleLocale", sprache.replacingOccurrences(of: "-", with: "_")]
         #if os(macOS)
         // Keine Fenster vom letzten Mal: Der wieder geöffnete Player lag sonst
         // vor der Mediathek, und der Rundgang fand nichts.
@@ -94,7 +114,7 @@ class Rundgang: XCTestCase {
         }
         #endif
         #if os(macOS)
-        let bild = app.windows.firstMatch.exists ? app.windows.firstMatch.screenshot() : XCUIScreen.main.screenshot()
+        let bild = fenster.exists ? fenster.screenshot() : XCUIScreen.main.screenshot()
         let png = bild.pngRepresentation
         let anhang = XCTAttachment(screenshot: bild)
         #elseif os(iOS)
@@ -109,7 +129,13 @@ class Rundgang: XCTestCase {
         anhang.name = datei
         anhang.lifetime = .keepAlways
         add(anhang)
+        #if os(macOS)
+        // Nur das Fenster: Für den Baum der ganzen App klappt XCTest auch die
+        // Menüs der Menüleiste auf — auf macOS 26 hing der Rundgang dort.
+        let baum = fenster.exists ? fenster.debugDescription : "(kein Fenster)"
+        #else
         let baum = app.debugDescription
+        #endif
         let text = XCTAttachment(string: baum)
         text.name = datei + ".txt"
         text.lifetime = .keepAlways
@@ -174,7 +200,7 @@ class Rundgang: XCTestCase {
         // Nur im Fenster: Die Menüleiste hat Einträge mit denselben Namen
         // („Filme"), die sich so nicht anklicken lassen — der ganze
         // Rundgang blieb darum auf der Startseite stehen.
-        let start = wurzel ?? app.windows.firstMatch
+        let start = wurzel ?? fenster
         #else
         let start = wurzel ?? app
         #endif
@@ -186,7 +212,7 @@ class Rundgang: XCTestCase {
     /// und auf dem Intel-Mac kostet das Sekunden.
     func element(_ muster: String, in wurzel: XCUIElement? = nil) -> XCUIElement? {
         let p = NSPredicate(format: "label MATCHES[c] %@ OR identifier MATCHES[c] %@", muster, muster)
-        let knopf = (wurzel ?? app).buttons.matching(p).firstMatch
+        let knopf = (wurzel ?? flaeche).buttons.matching(p).firstMatch
         if knopf.exists { return knopf }
         let e = alle(muster, in: wurzel).firstMatch
         #if os(macOS)
@@ -204,7 +230,7 @@ class Rundgang: XCTestCase {
     func zeilentext(_ muster: String, in wurzel: XCUIElement? = nil) -> XCUIElement? {
         let kurz = muster.replacingOccurrences(of: ", .*", with: "").replacingOccurrences(of: "(,.*)?$", with: "$")
         let p = NSPredicate(format: "value MATCHES[c] %@", kurz)
-        let e = (wurzel ?? app.windows.firstMatch).staticTexts.matching(p).firstMatch
+        let e = (wurzel ?? fenster).staticTexts.matching(p).firstMatch
         return e.exists ? e : nil
     }
     #endif
@@ -226,7 +252,6 @@ class Rundgang: XCTestCase {
         // Nicht `click()` auf ein Element ausserhalb des Fensters: das
         // bricht den ganzen Rundgang ab („Unable to find hit point").
         // Erst hinscrollen, dann über Koordinaten klicken.
-        let fenster = app.windows.firstMatch
         var n = 0
         while scrollen && e.exists && !imFenster(e) && n < 6 {
             fensterScrollen(e.frame.midY > fenster.frame.midY ? -300 : 300)
@@ -298,13 +323,17 @@ class Rundgang: XCTestCase {
     /// Der Titel der Seite, auf der man gerade ist, soweit eine
     /// Navigationsleiste ihn nennt.
     func seitenTitel() -> String {
-        app.navigationBars.firstMatch.exists ? app.navigationBars.firstMatch.identifier : ""
+        #if os(macOS)
+        return fenster.exists ? fenster.title : ""
+        #else
+        return app.navigationBars.firstMatch.exists ? app.navigationBars.firstMatch.identifier : ""
+        #endif
     }
 
     /// Ob die Seite mit diesem Titel offen ist (regulärer Ausdruck).
     func seiteOffen(_ titel: String, _ sekunden: TimeInterval = 8) -> Bool {
         #if os(macOS)
-        let da = app.windows.matching(NSPredicate(format: "title MATCHES[c] %@", titel)).firstMatch
+        let da = app.children(matching: .window).matching(NSPredicate(format: "title MATCHES[c] %@", titel)).firstMatch
         #else
         let da = app.navigationBars.matching(NSPredicate(format: "identifier MATCHES[c] %@", titel)).firstMatch
         #endif
@@ -351,7 +380,7 @@ class Rundgang: XCTestCase {
     #if os(macOS)
     /// Ob die Mitte des Elements im Fenster liegt (unter der Titelleiste).
     func imFenster(_ e: XCUIElement) -> Bool {
-        let f = app.windows.firstMatch.frame.insetBy(dx: 0, dy: 30)
+        let f = fenster.frame.insetBy(dx: 0, dy: 30)
         let r = e.frame
         return !r.isEmpty && f.contains(CGPoint(x: r.midX, y: r.midY))
     }
@@ -360,7 +389,6 @@ class Rundgang: XCTestCase {
     /// über eine Koordinate, nicht über ein Element: `scroll` an Fenster
     /// oder ScrollView sucht einen Trefferpunkt und brach den Rundgang ab.
     func fensterScrollen(_ delta: CGFloat) {
-        let fenster = app.windows.firstMatch
         guard fenster.exists else { return }
         fenster.coordinate(withNormalizedOffset: CGVector(dx: 0.62, dy: 0.55))
             .scroll(byDeltaX: 0, deltaY: delta)
@@ -432,7 +460,7 @@ class Rundgang: XCTestCase {
         XCUIRemote.shared.press(.menu)
         #elseif os(macOS)
         // Der Zurück-Knopf der Titelleiste; ⌘[ kennt die App nicht.
-        let knopf = app.windows.firstMatch.buttons.matching(identifier: "chevron.backward").firstMatch
+        let knopf = fenster.buttons.matching(identifier: "chevron.backward").firstMatch
         if knopf.exists { druecken(knopf, scrollen: false) }
         #else
         // Der Zurück-Knopf — am iPad ist der erste Knopf der Leiste der für

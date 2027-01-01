@@ -220,6 +220,7 @@ struct UntertitelSucheView: View {
             if !r.datei.isEmpty { datei = r.datei }
             suche = r
         } catch {
+            if APIClient.istAbbruch(error) { return }
             suche = nil
             fehler = Session.text(error)
         }
@@ -244,6 +245,7 @@ struct UntertitelSucheView: View {
             meldung = text
             nachher?(r)
         } catch {
+            if APIClient.istAbbruch(error) { return }
             fehler = Session.text(error)
         }
     }

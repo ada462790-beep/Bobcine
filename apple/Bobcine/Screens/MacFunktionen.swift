@@ -258,6 +258,7 @@ struct UmwandlungView: View {
         do {
             uebernehmen(try await session.verwaltet { try await session.client.adminUmwandlung() })
         } catch {
+            if APIClient.istAbbruch(error) { return }
             if stand == nil { self.error = Session.text(error) } else { meldung = Session.text(error) }
         }
         loading = false
@@ -432,6 +433,7 @@ struct UntertitelEinstellungenView: View {
         do {
             uebernehmen(try await session.verwaltet { try await session.client.adminUntertitel() })
         } catch {
+            if APIClient.istAbbruch(error) { return }
             self.error = Session.text(error)
         }
         loading = false
@@ -926,6 +928,7 @@ struct MetadatenBearbeitenView: View {
         do {
             uebernehmen(try await session.verwaltet { try await session.client.adminBearbeitung(id) })
         } catch {
+            if APIClient.istAbbruch(error) { return }
             self.error = Session.text(error)
         }
         loading = false
@@ -1052,7 +1055,7 @@ struct AdminSammlungenView: View {
     private func load() async {
         error = nil
         do { zeilen = try await session.verwaltet { try await session.client.adminSammlungen() } }
-        catch { self.error = Session.text(error) }
+        catch { if APIClient.istAbbruch(error) { return }; self.error = Session.text(error) }
         loading = false
     }
 }
@@ -1229,7 +1232,7 @@ struct SammlungBearbeitenView: View {
         guard let id = sammlungId else { loading = false; return }
         error = nil
         do { uebernehmen(try await session.client.sammlung(id)) }
-        catch { self.error = Session.text(error) }
+        catch { if APIClient.istAbbruch(error) { return }; self.error = Session.text(error) }
         loading = false
     }
 
@@ -1401,6 +1404,7 @@ struct ZuSammlungView: View {
             zeilen = try await session.verwaltet { try await session.client.adminSammlungen(item: id) }
             error = nil
         } catch {
+            if APIClient.istAbbruch(error) { return }
             self.error = Session.text(error)
         }
         loading = false

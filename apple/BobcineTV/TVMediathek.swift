@@ -96,7 +96,7 @@ struct TVRasterView: View {
                     } else if raster.geladen, raster.items.isEmpty {
                         Text("Hier ist noch nichts.").font(.title3).foregroundStyle(Theme.label2)
                     } else if !raster.geladen {
-                        ProgressView().frame(maxWidth: .infinity).padding(.top, 80)
+                        LadeRad().frame(maxWidth: .infinity).padding(.top, 80)
                     }
 
                     TVPosterGrid(items: raster.items,
@@ -191,7 +191,7 @@ struct TVMerklisteView: View {
                          : "Noch nichts gemerkt. Auf der Seite eines Titels legst du etwas hierher.")
                         .font(.title3).foregroundStyle(Theme.label2)
                 } else if !geladen {
-                    ProgressView().frame(maxWidth: .infinity).padding(.top, 80)
+                    LadeRad().frame(maxWidth: .infinity).padding(.top, 80)
                 }
                 TVPosterGrid(items: items, ohneNeu: true, abspielen: { playing = $0 })
             }
@@ -274,7 +274,7 @@ struct TVFavoritenView: View {
                          : "Noch keine Serien mit Herz. Auf der Seite eines Titels setzt du eins.")
                         .font(.title3).foregroundStyle(Theme.label2)
                 } else if !geladen {
-                    ProgressView().frame(maxWidth: .infinity).padding(.top, 80)
+                    LadeRad().frame(maxWidth: .infinity).padding(.top, 80)
                 }
                 TVPosterGrid(items: items, ohneNeu: true, abspielen: { playing = $0 })
             }
@@ -353,7 +353,7 @@ struct TVPersonView: View {
                 } else if geladen && items.isEmpty {
                     Text("Nichts dabei, was du sehen darfst.").font(.title3).foregroundStyle(Theme.label2)
                 } else if !geladen {
-                    ProgressView().frame(maxWidth: .infinity).padding(.top, 80)
+                    LadeRad().frame(maxWidth: .infinity).padding(.top, 80)
                 }
                 TVPosterGrid(items: items, abspielen: { playing = $0 })
             }
@@ -445,7 +445,7 @@ struct TVFilmreihenView: View {
                         .font(.title3).foregroundStyle(Theme.label2)
                         .frame(maxWidth: 1100, alignment: .leading)
                 } else if !geladen {
-                    ProgressView().frame(maxWidth: .infinity).padding(.top, 80)
+                    LadeRad().frame(maxWidth: .infinity).padding(.top, 80)
                 }
                 LazyVGrid(columns: spalten, alignment: .leading, spacing: 50) {
                     ForEach(reihen) { reihe in

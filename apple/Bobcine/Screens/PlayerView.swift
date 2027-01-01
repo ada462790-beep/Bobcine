@@ -452,9 +452,12 @@ struct PlayerView: View {
         }
         #endif
         Task {
-            await folge?.stop()
-            // Sprachen und Markierungen können sich geändert haben.
-            await session.refreshMe()
+            // Ohne Server nicht auf ihn warten: Der Player soll zugehen.
+            await warteHoechstens(.seconds(2)) {
+                await folge?.stop()
+                // Sprachen und Markierungen können sich geändert haben.
+                await session.refreshMe()
+            }
             dismiss()
         }
     }
@@ -494,7 +497,7 @@ extension PlayerView {
         // Die Adresse, über die gerade gesprochen wird — zu Hause oder von
         // aussen; der Fingerabdruck gilt nur für die zu Hause.
         let adresse = await session.client.baseURL
-        let unterwegs = eintrag.vonUnterwegs && !session.ueberAussen
+        let unterwegs = (eintrag.vonUnterwegs && !session.ueberAussen) || Vertrauen.festgenagelt(adresse)
         castBasis = await Task.detached {
             CastAdresse.fuer(server: adresse, vonUnterwegs: unterwegs, aufloesen: CastNetz.ipv4)
         }.value

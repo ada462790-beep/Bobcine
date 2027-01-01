@@ -10,9 +10,9 @@ import XCTest
 /// (Simulator-Ablauf, .github/workflows/simulator.yml).
 final class BobcineTVRundgang: Rundgang {
 
-    private let fernbedienung = XCUIRemote.shared
+    let fernbedienung = XCUIRemote.shared
 
-    private func taste(_ knopf: XCUIRemote.Button, _ mal: Int = 1) {
+    func taste(_ knopf: XCUIRemote.Button, _ mal: Int = 1) {
         for _ in 0..<mal {
             fernbedienung.press(knopf)
             Thread.sleep(forTimeInterval: 0.6)
@@ -20,12 +20,12 @@ final class BobcineTVRundgang: Rundgang {
     }
 
     /// Ob der Fokus schon in der Leiste oben steht.
-    private func inLeiste() -> Bool {
+    func inLeiste() -> Bool {
         app.tabBars.buttons.matching(NSPredicate(format: "hasFocus == true")).firstMatch.exists
     }
 
     /// Was gerade den Fokus hat — für die Notiz am Foto.
-    private func fokusName() -> String {
+    func fokusName() -> String {
         fokus()?.label ?? "keiner"
     }
 
@@ -33,7 +33,7 @@ final class BobcineTVRundgang: Rundgang {
     /// des Elements: Eine Liste meldet für Zeilen ausserhalb des Bilds alte
     /// Rahmen — so landete der Druck einmal auf „Profil wechseln".
     @discardableResult
-    private func oeffne(_ name: String, _ muster: String, runter: Int = 34, warten: TimeInterval = 3) -> Bool {
+    func oeffne(_ name: String, _ muster: String, runter: Int = 34, warten: TimeInterval = 3) -> Bool {
         for _ in 0..<runter {
             if fokusName().range(of: muster, options: [.regularExpression, .caseInsensitive]) != nil {
                 taste(.select)
@@ -49,7 +49,7 @@ final class BobcineTVRundgang: Rundgang {
 
     /// Zu einem Reiter oben: erst hinauf zur Leiste, dann hin.
     @discardableResult
-    private func reiter(_ name: String, _ muster: String) -> Bool {
+    func reiter(_ name: String, _ muster: String) -> Bool {
         // „Menü" nur, wenn der Fokus nicht schon oben steht: Dort verlässt
         // die Taste die App — der Rundgang fotografierte danach die
         // Einstellungen von tvOS.
@@ -151,7 +151,7 @@ final class BobcineTVRundgang: Rundgang {
 
     /// Ein Profil mit PIN (tools/simulator/einrichten.py): die Abfrage, die
     /// Zifferntastatur, eine falsche PIN — und zurück zur Profilwahl.
-    private func profilMitPin() {
+    func profilMitPin() {
         guard let leo = warte("^Leo$", 3) else {
             foto("profil-pin", "Profil mit PIN nicht da", ok: false)
             return
@@ -178,7 +178,7 @@ final class BobcineTVRundgang: Rundgang {
 
     /// Nur tippen, wenn ein Textfeld die Tastatur hat: Sonst bricht
     /// `typeText` den ganzen Test ab, und alles danach fehlt.
-    private func tippen(_ text: String) -> Bool {
+    func tippen(_ text: String) -> Bool {
         let hat = app.descendants(matching: .any).matching(NSPredicate(format: "hasKeyboardFocus == true")).firstMatch
         guard hat.waitForExistence(timeout: 3) else { return false }
         app.typeText(text)
@@ -452,7 +452,7 @@ final class BobcineTVRundgang: Rundgang {
 
     /// Die Knöpfe rechts über der Zeitleiste, einer nach dem anderen: Jeder
     /// öffnet sein Menü, „Menü" schliesst es wieder. Der Film steht dabei.
-    private func spielerMenues(_ wovon: String) {
+    func spielerMenues(_ wovon: String) {
         if fokusName() == "keiner" { taste(.up) }
         foto("\(wovon)-knoepfe", "Fokus: \(fokusName())")
         for n in 1...7 {
@@ -479,7 +479,7 @@ final class BobcineTVRundgang: Rundgang {
 
     /// In das Feld, tippen, „Fertig". „\n" schickt ab (onSubmit), die
     /// Tastatur bleibt aber offen — erst „Fertig" zeigt die Seite wieder.
-    private func wunschTippen(_ text: String) -> Bool {
+    func wunschTippen(_ text: String) -> Bool {
         let feld = app.textFields.firstMatch
         guard feld.waitForExistence(timeout: 5) else {
             foto("wuensche-feld", "kein Eingabefeld", ok: false)
@@ -505,7 +505,7 @@ final class BobcineTVRundgang: Rundgang {
     /// (tools/simulator/tmdb_attrappe.py) kennt vier Titel dazu, einer davon
     /// wird gewünscht. Danach „Inception": Das steht in der Bibliothek, der
     /// Server antwortet mit 409 „schon_da", und die Seite zeigt „Ansehen".
-    private func wuensche() {
+    func wuensche() {
         guard oeffne("wuensche", "^(Wünsche|Wishes|Requests)$") else { return }
         guard wunschTippen("Dune") else { zurueck(); return }
         let da = warte(".*Dune: Part Two.*", 6) != nil

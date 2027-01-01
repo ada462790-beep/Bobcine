@@ -35,8 +35,13 @@ struct BobcineApp: App {
                 // was ausserhalb der Ansichten zu Text wurde („3 neue
                 // Folgen"), entsteht beim Neuaufbau in der neuen Sprache.
                 // Die `.task` darunter hängt nicht an dieser Kennung und
-                // läuft darum nicht noch einmal.
+                // läuft darum nicht noch einmal. Am Mac baut sich nur der
+                // Inhalt neu auf (RootView, LibraryShell): Mit dem ganzen
+                // Fenster verlor die Titelleiste ihre Einteilung, und der
+                // Seitentitel stand danach über der Seitenleiste.
+                #if !os(macOS)
                 .id(session.sprache)
+                #endif
                 .environment(\.locale, session.locale)
                 .environment(session)
                 .preferredColorScheme((Darstellung(rawValue: darstellung) ?? .dunkel).schema)
@@ -62,7 +67,9 @@ struct BobcineApp: App {
                 }
                 // Ein Einladungslink öffnet die App und füllt den Code aus.
                 .onOpenURL { url in
-                    if let code = Self.inviteCode(in: url) {
+                    if let link = Verbindungslink(url) {
+                        session.verbindungslink = link
+                    } else if let code = Self.inviteCode(in: url) {
                         session.pendingInvite = code
                     }
                 }
@@ -182,6 +189,7 @@ enum Darstellung: String, CaseIterable, Identifiable {
 /// wählen, oder die Mediathek.
 struct RootView: View {
     @Environment(Session.self) private var session
+    @Environment(\.scenePhase) private var phase
 
     var body: some View {
         ZStack {
@@ -191,29 +199,47 @@ struct RootView: View {
             case .startingUp:
                 ProgressView().controlSize(.large)
 
+            case .unerreichbar(let stand):
+                UnerreichbarView(stand: stand)
+
             case .needsServer(let message):
-                ServerAddressView(message: message)
+                ServerAddressView(message: message).id(session.sprache)
 
             case .choosingServer:
-                ServerListeView()
+                ServerListeView().id(session.sprache)
 
             case .needsSetup:
-                FirstRunView()
+                FirstRunView().id(session.sprache)
 
             case .choosingProfile(let profiles):
-                ProfilesView(profiles: profiles)
+                ProfilesView(profiles: profiles).id(session.sprache)
 
             case .unlocking(let profile):
-                UnlockView(profile: profile)
+                UnlockView(profile: profile).id(session.sprache)
 
             case .unterwegs:
-                UnterwegsAnmeldenView()
+                UnterwegsAnmeldenView().id(session.sprache)
 
             case .signedIn:
                 LibraryShell()
             }
         }
         .animation(.easeInOut(duration: 0.25), value: session.stage)
+        .einladungen()
+        // Der Link „Neues Gerät" aus der Verwaltung. Immer mit Rückfrage: Wer
+        // ihm folgt, tippt gleich danach PIN oder Passwort ein.
+        .alert("Mit diesem Server verbinden?", isPresented: Binding(
+            get: { session.verbindungslink != nil },
+            set: { if !$0 { session.verbindungslink = nil } }), presenting: session.verbindungslink) { link in
+            Button("Verbinden") { Task { await session.linkVerbinden(link) } }
+            Button("Abbrechen", role: .cancel) {}
+        } message: { link in
+            Text("\(link.adresseKurz)\nNur, wenn der Link von dir oder dem Besitzer des Servers kommt.")
+        }
+        // Wieder vorn: Der Server kann inzwischen fehlen — oder wieder da sein.
+        .onChange(of: phase) { _, neu in
+            if neu == .active { session.wiederVorn() }
+        }
         #if os(macOS)
         // Bobcine hiess früher Bobine: deren Daten übernehmen (einmal
         // angeboten, sonst über das Menü).

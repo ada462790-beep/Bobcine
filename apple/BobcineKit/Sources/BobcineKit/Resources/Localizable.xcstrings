@@ -9222,6 +9222,342 @@
           }
         }
       }
+    },
+    "Der Download wurde unterbrochen, weil die App beendet wurde." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Download wurde unterbrochen, weil die App beendet wurde."
+          }
+        },
+        "de-AT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Download wurde unterbrochen, weil die App beendet wurde."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The download was interrupted because the app was closed."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The download was interrupted because the app was closed."
+          }
+        }
+      }
+    },
+    "Für dein Profil gilt eine Bildschirmzeit. Downloads spielen darum nur, wenn der Server erreichbar ist." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Für dein Profil gilt eine Bildschirmzeit. Downloads spielen darum nur, wenn der Server erreichbar ist."
+          }
+        },
+        "de-AT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Für dein Profil gilt eine Bildschirmzeit. Downloads spielen darum nur, wenn der Server erreichbar ist."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your profile has a screen time limit, so downloads only play while the server can be reached."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your profile has a screen time limit, so downloads only play while the server can be reached."
+          }
+        }
+      }
+    },
+    "Dieser Titel ist für dein Profil nicht mehr freigegeben." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieser Titel ist für dein Profil nicht mehr freigegeben."
+          }
+        },
+        "de-AT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieser Titel ist für dein Profil nicht mehr freigegeben."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This title is no longer available to your profile."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This title is no longer available to your profile."
+          }
+        }
+      }
+    },
+    "Dieses Gerät kann die Datei nicht abspielen." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieses Gerät kann die Datei nicht abspielen."
+          }
+        },
+        "de-AT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieses Gerät kann die Datei nicht abspielen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This device can't play the file."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This device can't play the file."
+          }
+        }
+      }
+    },
+    "Die Wiedergabe ist abgebrochen. Versuch es noch einmal." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Wiedergabe ist abgebrochen. Versuch es noch einmal."
+          }
+        },
+        "de-AT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Wiedergabe ist abgebrochen. Versuch es noch einmal."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Playback stopped. Please try again."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Playback stopped. Please try again."
+          }
+        }
+      }
+    },
+    "Name nicht gefunden" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Name nicht gefunden"
+          }
+        },
+        "de-AT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Name nicht gefunden"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "name not found"
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "name not found"
+          }
+        }
+      }
+    },
+    "kein Netz" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "kein Netz"
+          }
+        },
+        "de-AT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "kein Netz"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "no network"
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "no network"
+          }
+        }
+      }
+    },
+    "keine Verbindung" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "keine Verbindung"
+          }
+        },
+        "de-AT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "keine Verbindung"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "no connection"
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "no connection"
+          }
+        }
+      }
+    },
+    "keine sichere Verbindung" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "keine sichere Verbindung"
+          }
+        },
+        "de-AT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "keine sichere Verbindung"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "no secure connection"
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "no secure connection"
+          }
+        }
+      }
+    },
+    "keine Antwort" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "keine Antwort"
+          }
+        },
+        "de-AT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "keine Antwort"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "no answer"
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "no answer"
+          }
+        }
+      }
+    },
+    "Dieses Gerät kennt deinen Server noch nicht. Melde dich einmal zu Hause im WLAN an – danach geht es auch unterwegs. Oder öffne den Link „Neues Gerät“ aus der Verwaltung." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieses Gerät kennt deinen Server noch nicht. Melde dich einmal zu Hause im WLAN an – danach geht es auch unterwegs. Oder öffne den Link „Neues Gerät“ aus der Verwaltung."
+          }
+        },
+        "de-AT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieses Gerät kennt deinen Server noch nicht. Melde dich einmal zu Hause im WLAN an – danach geht es auch unterwegs. Oder öffne den Link „Neues Gerät“ aus der Verwaltung."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This device doesn’t know your server yet. Sign in once at home on your Wi-Fi – after that it works away from home too. Or open the “New Device” link from the admin page."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This device doesn’t know your server yet. Sign in once at home on your Wi-Fi – after that it works away from home too. Or open the “New Device” link from the admin page."
+          }
+        }
+      }
+    },
+    "Unter dieser Adresse geht es nur unverschlüsselt. Bobcine schickt deine Anmeldung nicht so durchs Internet." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unter dieser Adresse geht es nur unverschlüsselt. Bobcine schickt deine Anmeldung nicht so durchs Internet."
+          }
+        },
+        "de-AT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unter dieser Adresse geht es nur unverschlüsselt. Bobcine schickt deine Anmeldung nicht so durchs Internet."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This address only works unencrypted. Bobcine won’t send your sign-in across the internet like that."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This address only works unencrypted. Bobcine won’t send your sign-in across the internet like that."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

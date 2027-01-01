@@ -398,7 +398,7 @@ public enum StaffelLuecken {
         var i = 0
         while i < n.count {
             var j = i
-            while j + 1 < n.count, n[j + 1] == n[j] + 1 { j += 1 }
+            while j + 1 < n.count, n[j + 1] == n[j] &+ 1 { j += 1 }
             if j > i + 1 { teile.append("\(n[i])–\(n[j])") }
             else if j == i + 1 { teile.append("\(n[i]), \(n[j])") }
             else { teile.append(String(n[i])) }

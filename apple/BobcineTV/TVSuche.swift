@@ -46,7 +46,7 @@ struct TVSucheView: View {
                 } else if let ergebnis, geladenFuer == sauber || !ergebnis.leer {
                     treffer(ergebnis)
                 } else {
-                    ProgressView().frame(maxWidth: .infinity).padding(.top, 60)
+                    LadeRad().frame(maxWidth: .infinity).padding(.top, 60)
                 }
             }
             // Über die ganze Breite: Sonst stand der Hinweis als 1200 breiter
@@ -191,6 +191,7 @@ struct TVSucheView: View {
             ergebnis = neu
             geladenFuer = text
         } catch {
+            if APIClient.istAbbruch(error) { return }
             if Task.isCancelled { return }
             self.error = Session.text(error)
         }

@@ -61,6 +61,10 @@ public struct DownloadEintrag: Codable, Identifiable, Hashable, Sendable {
     public var dringend: Bool?
     /// Wie weit der Server mit dem Umwandeln ist (0–100); nil = wartet noch.
     public var vorbereitet: Int?
+    /// Der Server zeigt diesem Kinderprofil den Titel nicht mehr (die
+    /// Altersgrenze ist strenger, die Bibliothek weg): Dann spielt ihn auch
+    /// das Gerät nicht mehr. nil: nie danach gefragt.
+    public var gesperrt: Bool?
 
     public var id: String { fileId }
 
@@ -229,6 +233,20 @@ public struct DownloadKatalog: Codable, Sendable, Equatable {
         }
     }
 
+    /// Was laut Katalog lädt, woran aber niemand mehr arbeitet: Die App wurde
+    /// beendet (dann bricht das System auch die Hintergrund-Downloads ab)
+    /// oder lud gerade im Vordergrund. `laufend`: die Dateien, an denen noch
+    /// ein Auftrag des Systems hängt.
+    public func unterbrochene(laufend: Set<String>) -> [DownloadEintrag] {
+        eintraege.filter { ($0.zustand == .laeuft || $0.zustand == .wartet) && !laufend.contains($0.fileId) }
+    }
+
+    /// Downloads von Servern, die es auf diesem Gerät nicht mehr gibt — sie
+    /// gehören niemandem mehr und liessen sich nie wieder abspielen.
+    public func verwaiste(server: Set<String>) -> [DownloadEintrag] {
+        eintraege.filter { !server.contains($0.serverId) }
+    }
+
     /// Offline gespielt: der Stand bleibt hier, bis der Server erreichbar ist.
     public mutating func standOffline(_ itemId: String, position: Double, dauer: Double) {
         for i in eintraege.indices where eintraege[i].item.id == itemId {
@@ -236,6 +254,11 @@ public struct DownloadKatalog: Codable, Sendable, Equatable {
             if dauer > 0 { eintraege[i].dauer = dauer }
             eintraege[i].standOffen = true
         }
+    }
+
+    /// Was der Server zuletzt dazu sagte, ob dieses Profil den Titel sehen darf.
+    public mutating func sperre(_ fileId: String, _ gesperrt: Bool) {
+        aendern(fileId) { $0.gesperrt = gesperrt }
     }
 
     /// Der Stand ist beim Server angekommen.
@@ -409,7 +432,8 @@ public final class Downloads {
 
     @ObservationIgnored private var sitzung: URLSession?
     @ObservationIgnored private let empfaenger = DownloadEmpfaenger()
-    @ObservationIgnored private var geladen = false
+    @ObservationIgnored private var gelesen = false
+    @ObservationIgnored private var bereit = false
     /// Der Ersatz, wenn der Übertragungsdienst des Systems nicht mitspielt —
     /// siehe `nochmalImVordergrund`.
     @ObservationIgnored private var vordergrund: URLSession?
@@ -465,7 +489,7 @@ public final class Downloads {
               (antwort as? HTTPURLResponse)?.statusCode == 200, !daten.isEmpty,
               // Inzwischen gelöscht: kein Bild zurücklassen.
               katalog[e.fileId] != nil else { return }
-        try? FileManager.default.createDirectory(at: Self.ordner, withIntermediateDirectories: true)
+        Self.ordnerAnlegen()
         try? daten.write(to: ziel, options: .atomic)
     }
 
@@ -485,22 +509,74 @@ public final class Downloads {
 
     // MARK: Start
 
-    /// Katalog lesen und die Hintergrund-Sitzung wieder aufnehmen. Das
-    /// System liefert danach ab, was fertig wurde, während die App ruhte.
-    public func vorbereiten() {
-        guard !geladen else { return }
-        geladen = true
+    private func katalogLesen() {
+        guard !gelesen else { return }
+        gelesen = true
         if let daten = try? Data(contentsOf: Self.katalogDatei),
            let k = try? JSONDecoder().decode(DownloadKatalog.self, from: daten) {
             katalog = k
         }
+    }
+
+    /// Katalog lesen und die Hintergrund-Sitzung wieder aufnehmen. Das
+    /// System liefert danach ab, was fertig wurde, während die App ruhte.
+    public func vorbereiten() {
+        guard !bereit else { return }
+        bereit = true
+        katalogLesen()
         // Was als fertig gilt, aber fehlt (von Hand gelöscht, Speicher
         // aufgeräumt), ist nicht mehr fertig.
         for e in katalog.eintraege where e.zustand == .fertig && lokaleDatei(e) == nil {
             katalog.gescheitert(e.fileId, fehler: String(localized: "Die Datei fehlt auf diesem Gerät.", bundle: .bobcineKit, locale: .bobcine))
         }
         empfaenger.downloads = self
-        _ = sitzungHolen()
+        Self.ordnerAnlegen()
+        // Downloads eines Servers, den dieses Gerät nicht mehr kennt. Nur mit
+        // einer lesbaren Serverliste: Ist sie leer, weiss man es nicht.
+        let server = Set(TokenStore.shared.server.map(\.id))
+        if !server.isEmpty { for e in katalog.verwaiste(server: server) { loeschen(e.fileId) } }
+        // Was lädt, muss einen Auftrag beim System haben. Fehlt er, stünde
+        // der Eintrag für immer bei seinen Prozenten.
+        let offen = katalog.unterbrochene(laufend: []).map(\.fileId)
+        let jetzt = sitzungHolen()
+        guard !offen.isEmpty else { return }
+        jetzt.getAllTasks { [weak self] auftraege in
+            let laufend = Set(auftraege.compactMap(\.taskDescription))
+            Task { @MainActor in self?.unterbrocheneMelden(offen, laufend: laufend) }
+        }
+    }
+
+    /// Nur, was schon beim Start offen war: Ein Download, der seither neu
+    /// begann, steht nicht in der Liste der Aufträge von vorhin. Kommt die
+    /// fertige Datei erst nach dieser Meldung an, gilt trotzdem sie.
+    private func unterbrocheneMelden(_ offen: [String], laufend: Set<String>) {
+        let weg = katalog.unterbrochene(laufend: laufend).filter { offen.contains($0.fileId) && anfragen[$0.fileId] == nil }
+        guard !weg.isEmpty else { return }
+        for e in weg { katalog.gescheitert(e.fileId, fehler: Self.unterbrochen) }
+        speichern()
+    }
+
+    nonisolated static var unterbrochen: String {
+        String(localized: "Der Download wurde unterbrochen, weil die App beendet wurde.", bundle: .bobcineKit, locale: .bobcine)
+    }
+
+    /// Den Ordner anlegen und aus der Sicherung des Geräts nehmen — samt
+    /// Liste und Postern, nicht nur die Filme: Aus einer Sicherung kämen sie
+    /// auf einem anderen Gerät ohne die Dateien an.
+    @discardableResult
+    nonisolated static func ordnerAnlegen(_ ziel: URL = Downloads.ordner) -> Bool {
+        do {
+            try FileManager.default.createDirectory(at: ziel, withIntermediateDirectories: true)
+            #if canImport(Darwin)
+            var ordner = ziel
+            var werte = URLResourceValues()
+            werte.isExcludedFromBackup = true
+            try ordner.setResourceValues(werte)
+            #endif
+            return true
+        } catch {
+            return false
+        }
     }
 
     private func sitzungHolen() -> URLSession {
@@ -719,6 +795,14 @@ public final class Downloads {
         for e in weg { loeschen(e.fileId) }
     }
 
+    /// Alles von einem Server, der von diesem Gerät entfernt wird. Wer ihn
+    /// wieder hinzufügt, bekommt einen neuen Eintrag — zu den alten Dateien
+    /// führte kein Weg mehr, sie belegten nur Platz.
+    public func serverEntfernen(serverId: String) {
+        katalogLesen()
+        for e in katalog.eintraege where e.serverId == serverId { loeschen(e.fileId) }
+    }
+
     /// Abbrechen oder löschen — die Datei ist danach weg.
     public func loeschen(_ fileId: String) {
         vorbereiten()
@@ -770,6 +854,13 @@ public final class Downloads {
         speichern()
     }
 
+    /// Ob das Profil den Titel noch sehen darf — für die Zeit ohne Server.
+    func sperren(_ fileId: String, _ gesperrt: Bool) {
+        guard let da = katalog[fileId], (da.gesperrt ?? false) != gesperrt else { return }
+        katalog.sperre(fileId, gesperrt)
+        speichern()
+    }
+
     // MARK: Vom Empfänger
 
     fileprivate func fortschritt(_ fileId: String, geladen: Int64) {
@@ -795,17 +886,26 @@ public final class Downloads {
         speichern()
     }
 
+    /// Der Reihe nach, abseits des Hauptfadens: Zwei lose Aufgaben überholten
+    /// sich, und der ältere Stand gewann — Gelöschtes kam nach dem nächsten
+    /// Start wieder, Fertiges galt als unfertig.
+    private nonisolated static let schreiber = DispatchQueue(label: "org.bobcine.downloads.katalog", qos: .utility)
+
     private func speichern() {
-        let k = katalog
-        let ziel = Self.katalogDatei
-        let ordner = Self.ordner
-        Task.detached(priority: .utility) {
-            try? FileManager.default.createDirectory(at: ordner, withIntermediateDirectories: true)
+        Self.schreiben(katalog, nach: Self.katalogDatei)
+    }
+
+    nonisolated static func schreiben(_ k: DownloadKatalog, nach ziel: URL) {
+        schreiber.async {
+            ordnerAnlegen(ziel.deletingLastPathComponent())
             if let daten = try? JSONEncoder().encode(k) {
                 try? daten.write(to: ziel, options: .atomic)
             }
         }
     }
+
+    /// Warten, bis alles Geschriebene auf der Platte ist (für die Tests).
+    nonisolated static func schreibenAbwarten() { schreiber.sync {} }
 
     /// „7.9 GB" — wie überall in Bobcine, in der Schreibweise der Sprache.
     public nonisolated static func groesseText(_ bytes: Int64) -> String {
@@ -834,7 +934,7 @@ final class DownloadEmpfaenger: NSObject, URLSessionDownloadDelegate, @unchecked
             dateiname: downloadTask.response?.suggestedFilename ?? downloadTask.originalRequest?.url?.lastPathComponent ?? "")
         let ziel = Downloads.ordner.appendingPathComponent(name)
         do {
-            try FileManager.default.createDirectory(at: Downloads.ordner, withIntermediateDirectories: true)
+            Downloads.ordnerAnlegen()
             try? FileManager.default.removeItem(at: ziel)
             try FileManager.default.moveItem(at: location, to: ziel)
             #if canImport(Darwin)
@@ -869,8 +969,14 @@ final class DownloadEmpfaenger: NSObject, URLSessionDownloadDelegate, @unchecked
 
     func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: (any Error)?) {
         guard let error, let fileId = task.taskDescription else { return }
-        // Abgebrochen heisst: gelöscht — dann gibt es nichts zu melden.
-        if APIClient.istAbbruch(error) { return }
+        if APIClient.istAbbruch(error) {
+            // Abgebrochen heisst meist: gelöscht — dann gibt es nichts zu
+            // melden. Bricht das System ab (App von Hand beendet,
+            // Hintergrund-Aktualisierung aus), nennt es einen Grund.
+            guard Self.vomSystemAbgebrochen(error) else { return }
+            Task { @MainActor [ziel = downloads] in ziel?.gescheitert(fileId, fehler: Downloads.unterbrochen) }
+            return
+        }
         var text = BobcineError.unreachable(error).errorDescription ?? error.localizedDescription
         // Die Kennung dazu: „nicht erreichbar" allein sagt bei einem Dienst
         // des Systems nicht, woran es lag.
@@ -880,6 +986,14 @@ final class DownloadEmpfaenger: NSObject, URLSessionDownloadDelegate, @unchecked
             if warHintergrund, ziel?.nochmalImVordergrund(fileId) == true { return }
             ziel?.gescheitert(fileId, fehler: text)
         }
+    }
+
+    static func vomSystemAbgebrochen(_ error: any Error) -> Bool {
+        #if canImport(Darwin)
+        return (error as NSError).userInfo[NSURLErrorBackgroundTaskCancelledReasonKey] != nil
+        #else
+        return false
+        #endif
     }
 
     /// Was der Server statt der Datei schickte: seine Meldung, übersetzt

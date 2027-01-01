@@ -247,7 +247,7 @@ public final class ZusammenSitzung {
         self.stand = antwort.stand
         self.code = antwort.code
         self.bisMs = antwort.bisMs ?? 0
-        self.versatzMs = antwort.jetztMs - ZusammenSitzung.jetztMs()
+        self.versatzMs = ZusammenSitzung.begrenzt(antwort.jetztMs) - ZusammenSitzung.jetztMs()
         let ticket = antwort.ticket
         lauf = Task { [weak self] in await self?.laufen(ticket: ticket) }
         // Alle 25 Sekunden ein Lebenszeichen — der Server legt nach 75
@@ -397,7 +397,7 @@ public final class ZusammenSitzung {
     /// Eine Nachricht des Servers. true: die Sitzung ist zu Ende.
     private func verarbeiten(_ text: String) -> Bool {
         guard let n = try? JSONDecoder().decode(ZusammenNachricht.self, from: Data(text.utf8)) else { return false }
-        if let j = n.jetztMs { versatzMs = j - ZusammenSitzung.jetztMs() }
+        if let j = n.jetztMs { versatzMs = ZusammenSitzung.begrenzt(j) - ZusammenSitzung.jetztMs() }
         switch n.art {
         case "stand":
             // Ein Stand des vorigen Titels gilt nicht mehr.
@@ -545,12 +545,16 @@ public final class ZusammenSitzung {
     nonisolated static func jetztMs() -> Int64 { Int64((Date().timeIntervalSince1970 * 1000).rounded()) }
 
     nonisolated static func ms(_ sekunden: Double) -> Int64 {
-        sekunden.isFinite ? Int64((sekunden * 1000).rounded()) : 0
+        sekunden.isFinite ? Int64((max(-1e9, min(sekunden, 1e9)) * 1000).rounded()) : 0
     }
+
+    /// Eine Zeit aus einer Nachricht, so begrenzt, dass das Rechnen damit nie
+    /// überläuft (das brächte die App zum Absturz). Echte Werte berührt es nicht.
+    nonisolated static func begrenzt(_ ms: Int64) -> Int64 { max(-1 << 52, min(ms, 1 << 52)) }
 
     /// Wo der Film laut Server zu `jetztMs` (eigene Uhr) steht.
     public nonisolated static func sollMs(_ st: ZusammenStand, versatzMs: Int64, jetztMs: Int64) -> Int64 {
-        st.positionMs + (st.pausiert ? 0 : max(0, jetztMs + versatzMs - st.zeitMs))
+        begrenzt(st.positionMs) + (st.pausiert ? 0 : max(0, jetztMs + begrenzt(versatzMs) - begrenzt(st.zeitMs)))
     }
 
     /// Der reine Abgleich, ohne Zustand — so lässt er sich prüfen. Pause und

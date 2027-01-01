@@ -40,6 +40,7 @@ struct TVFehler: View {
             Button("Nochmal versuchen") { Task { await nochmal() } }
         }
         .padding(.vertical, 20)
+        .wennWiederDa(nochmal)
     }
 }
 

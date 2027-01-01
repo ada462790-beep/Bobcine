@@ -19,6 +19,9 @@ public final class Session {
     public enum Stage: Equatable {
         case startingUp
         case needsServer(String?)       // noch kein Server, ggf. mit Fehlermeldung
+        /// Der gespeicherte Server antwortet nicht. Die App versucht es von
+        /// selbst weiter und geht hinein, sobald er es tut.
+        case unerreichbar(Unerreichbar)
         case choosingServer             // mehrere gespeichert: welcher?
         case needsSetup                 // Server läuft, aber niemand hat ihn eingerichtet
         case choosingProfile([ProfileCard])
@@ -59,6 +62,14 @@ public final class Session {
     /// Ein Einladungscode, der über einen Link hereinkam, bis die Ansicht
     /// ihn abholt.
     public var pendingInvite: String?
+    /// Ein Link „Neues Gerät", der noch bestätigt werden muss.
+    public var verbindungslink: Verbindungslink?
+
+    /// Mit dem Server aus dem Link verbinden — nach der Rückfrage.
+    public func linkVerbinden(_ link: Verbindungslink) async {
+        verbindungslink = nil
+        await useServer(address: link.adresse.absoluteString, fingerabdruck: link.zertifikat, kennung: link.kennung)
+    }
 
     public private(set) var client: APIClient
     private let store: TokenStore
@@ -81,7 +92,7 @@ public final class Session {
     /// Die Adresse, über die gerade gesprochen wird — ohne http://.
     public var aktiveAdresseKurz: String? {
         guard let s = aktiverServer else { return nil }
-        return ueberAussen ? (s.adresseAussenKurz ?? s.adresseKurz) : s.adresseKurz
+        return ueberAussen ? (s.zuletztAussen.map(ServerEintrag.kurz) ?? s.adresseAussenKurz ?? s.adresseKurz) : s.adresseKurz
     }
     /// Für welche Server dieses Gerät ein Token hat — die Liste zeigt dort
     /// „angemeldet". Wer damit angemeldet ist, steht hier nicht.
@@ -90,7 +101,8 @@ public final class Session {
     /// „nicht erreichbar" nicht heisst, alles neu zu tippen.
     public private(set) var adressVorschlag: String?
 
-    public init(store: TokenStore = .shared) {
+    /// `netz`: in Tests eine Sitzung mit Attrappe.
+    public init(store: TokenStore = .shared, netz: URLSession = .shared) {
         self.store = store
         let liste = store.server
         let letzter = store.zuletztBenutzt.flatMap { id in liste.first { $0.id == id } }
@@ -98,7 +110,7 @@ public final class Session {
         // Ohne Token: das liest `start` → `verbinden` aus dem Schlüsselbund,
         // abseits des Hauptfadens. Ein gesperrter Schlüsselbund soll den
         // ersten Bildschirm nicht aufhalten.
-        let client = APIClient(baseURL: url)
+        let client = APIClient(baseURL: url, session: netz)
         self.client = client
         self.server = liste
         self.aktiverServer = letzter
@@ -106,7 +118,172 @@ public final class Session {
             await client.setAbmeldeHandler { [weak self] in
                 Task { @MainActor in await self?.anmeldungAbgelaufen() }
             }
+            await client.setErreichbarkeit { [weak self] da in
+                Task { @MainActor in self?.erreichbarkeitGemeldet(da) }
+            }
         }
+    }
+
+    // MARK: - Der Server antwortet nicht
+
+    /// Angemeldet, aber der Server antwortet gerade nicht. Die Apps sagen es
+    /// oben auf der Seite; die Sitzung versucht es von selbst weiter.
+    public private(set) var ohneServer = false
+    /// Zählt jede Rückkehr des Servers — Seiten, die nicht laden konnten,
+    /// laden daran neu.
+    public private(set) var wiederDa = 0
+    /// Sucht den Server, bis er wieder antwortet.
+    @ObservationIgnored private var suche: Task<Void, Never>?
+    /// Zeigt nach `Wacht.geduld` die Seite statt des Rads.
+    @ObservationIgnored private var geduld: Task<Void, Never>?
+    /// Was die Wege zum Server beim letzten Versuch ergaben.
+    @ObservationIgnored private var gescheitert: [Unerreichbar.Versuch] = []
+    @ObservationIgnored private var lokalGesperrt = false
+
+    /// Der Client hat gemerkt, dass der Server nicht mehr antwortet — oder
+    /// wieder.
+    private func erreichbarkeitGemeldet(_ da: Bool) {
+        guard case .signedIn = stage else { return }
+        if da {
+            if ohneServer, suche == nil { zurueckgekehrt() }
+        } else if !ohneServer {
+            ohneServer = true
+            suchen()
+        }
+    }
+
+    private func zurueckgekehrt() {
+        ohneServer = false
+        wiederDa &+= 1
+    }
+
+    /// In Abständen wieder versuchen, bis der Server antwortet. `gleich`:
+    /// der erste Versuch ohne Pause (jemand hat getippt, das Netz ist neu).
+    private func suchen(gleich: Bool = false) {
+        suche?.cancel()
+        suche = Task { [weak self] in
+            var versuch = 0
+            while !Task.isCancelled {
+                if !(gleich && versuch == 0) {
+                    try? await Task.sleep(for: .seconds(Wacht.pause(versuch)))
+                }
+                versuch += 1
+                guard !Task.isCancelled, let self else { return }
+                switch self.stage {
+                case .signedIn:
+                    guard self.ohneServer else { return self.suche = nil }
+                    guard await self.wegNeuWaehlen() else { continue }
+                    guard !Task.isCancelled else { return }
+                    self.suche = nil
+                    self.zurueckgekehrt()
+                    await self.refreshMe()
+                    return
+                case .unerreichbar(var u):
+                    u.sucht = true
+                    self.stage = .unerreichbar(u)
+                    await self.connect(still: true)
+                    guard !Task.isCancelled else { return }
+                    if case .unerreichbar = self.stage { continue }
+                    self.suche = nil
+                    return
+                default:
+                    self.suche = nil
+                    return
+                }
+            }
+        }
+    }
+
+    /// „Erneut versuchen" — oder die App kommt nach vorn: nicht auf die
+    /// nächste Runde warten.
+    public func erneutVerbinden() {
+        switch stage {
+        case .unerreichbar(var u):
+            u.sucht = true
+            stage = .unerreichbar(u)
+            suchen(gleich: true)
+        case .signedIn:
+            if ohneServer { suchen(gleich: true) }
+        default: break
+        }
+    }
+
+    /// Die App ist wieder vorn. War sie länger weg, steht womöglich eine
+    /// Seite da, deren Server inzwischen fehlt.
+    public func wiederVorn() {
+        erneutVerbinden()
+        guard case .signedIn = stage, !ohneServer else { return }
+        Task { [client] in
+            let da = await client.istDa()
+            await client.erreichbarkeitMelden(da)
+        }
+    }
+
+    private func suchenAufhoeren() {
+        suche?.cancel()
+        suche = nil
+        geduld?.cancel()
+        geduld = nil
+        ohneServer = false
+    }
+
+    /// Dreht sich das Rad beim Verbinden zu lange, kommt die Seite — der
+    /// Versuch läuft weiter und führt noch hinein, wenn er gelingt.
+    private func geduldBeginnen() {
+        geduld?.cancel()
+        geduld = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(Wacht.geduld))
+            guard !Task.isCancelled, let self, case .startingUp = self.stage, self.aktiverServer != nil else { return }
+            self.stage = .unerreichbar(self.standDerSuche(sucht: true))
+        }
+    }
+
+    private func standDerSuche(sucht: Bool) -> Unerreichbar {
+        let e = aktiverServer
+        var versuche: [Unerreichbar.Versuch] = []
+        if let e {
+            let wege: [(URL, Bool)] = [(e.adresse, false)]
+                // Ohne Anmeldung geht es nie nach aussen (Aussenweg.waehlen).
+                + (angemeldeteServer.contains(e.id) ? Aussenweg.aussenwege(e).map { ($0, true) } : [])
+            for (url, aussen) in wege {
+                let adresse = ServerEintrag.kurz(url)
+                versuche.append(gescheitert.last { $0.aussen == aussen && $0.adresse == adresse }
+                    ?? .init(adresse: adresse, aussen: aussen, grund: nil))
+            }
+        }
+        let ohneNetz = netzWaechter.map { $0.currentPath.status == .unsatisfied } ?? false
+        var stand = Unerreichbar(name: e?.name ?? "", versuche: versuche, ohneNetz: ohneNetz, sucht: sucht)
+        stand.lokalGesperrt = lokalGesperrt
+        return stand
+    }
+
+    /// Fehler, bei denen es lohnt, es von selbst wieder zu versuchen: keine
+    /// Antwort, oder der Server ist gerade überlastet.
+    nonisolated static func vorbeigehend(_ error: any Error) -> Bool {
+        switch error as? BobcineError {
+        case .unreachable?: return true
+        case .server(_, let status)?: return status == 429 || status >= 500
+        default: return false
+        }
+    }
+
+    /// Ein Versuch ist gescheitert: die Seite dazu, und weiter suchen.
+    private func nichtErreichbar(_ error: any Error) {
+        geduld?.cancel()
+        geduld = nil
+        adressVorschlag = aktiverServer?.adresseKurz
+        guard aktiverServer != nil, Self.vorbeigehend(error) else {
+            suche = nil
+            stage = .needsServer(Self.text(error))
+            return
+        }
+        if gescheitert.isEmpty, let e = aktiverServer {
+            // /hello kam an, erst danach riss es ab.
+            gescheitert = [.init(adresse: ueberAussen ? ServerEintrag.kurz(e.zuletztAussen ?? e.adresseAussen ?? e.adresse) : e.adresseKurz,
+                                 aussen: ueberAussen, grund: Unerreichbar.grund(error))]
+        }
+        stage = .unerreichbar(standDerSuche(sucht: false))
+        if suche == nil { suchen() }
     }
 
     public var me: Me? {
@@ -264,9 +441,18 @@ public final class Session {
         await client.setAdminToken(nil)
     }
 
+    /// Zählt, wie oft die Verwaltung von selbst zuging. Offene Seiten der
+    /// Verwaltung leeren sich daran: Ohne Token kämen zwar keine neuen
+    /// Daten, die alten (Protokoll, Wünsche) blieben aber stehen.
+    public private(set) var verwaltungZu = 0
+
     /// Die App war länger im Hintergrund: die Verwaltung zu, ohne den Server
     /// zu fragen — das Token gibt es nur im Speicher.
-    public func adminVergessen() async { await client.setAdminToken(nil) }
+    public func adminVergessen() {
+        verwaltungZu &+= 1
+        let client = self.client
+        Task { await client.setAdminToken(nil) }
+    }
 
     private func wecke(entsperrt: Bool) {
         let warter = entsperrWarter
@@ -310,24 +496,52 @@ public final class Session {
     ///
     /// Ist die Adresse schon gespeichert, gilt dieser Eintrag — samt
     /// Fingerabdruck und Token. Sonst kommt ein neuer in die Liste.
-    public func useServer(address: String, fingerabdruck: String? = nil) async {
-        guard let url = Self.normalize(address) else {
+    ///
+    /// `kennung`: aus dem Link „Neues Gerät" — dann muss genau dieser Server
+    /// antworten.
+    public func useServer(address: String, fingerabdruck: String? = nil, kennung: String? = nil) async {
+        let kandidaten = Adresssuche.kandidaten(address)
+        guard let erste = kandidaten.first else {
             adressVorschlag = address
             stage = .needsServer(String(localized: "Das sieht nicht nach einer Adresse aus.", bundle: .bobcineKit, locale: .bobcine))
             return
         }
-        let vorhanden = server.first { $0.adresse == url }
-        let abdruck = Pinnen.saubern(fingerabdruck) ?? vorhanden?.fingerabdruck
-        stage = .startingUp
+        suchenAufhoeren()
+        // Aus dem Adressfeld heraus bleibt es stehen: Dort dreht sich das
+        // Rad im Knopf, und wer sich vertippt hat, sieht es gleich.
+        if case .needsServer = stage {} else { stage = .startingUp }
         netzArbeit?.cancel()
         netzArbeit = nil
         // Das Token des bisherigen Servers geht keinen anderen etwas an.
         await client.setToken(nil)
         client.zurueckhalten(nil)
-        await client.setBaseURL(url)
-        await client.pinnen(abdruck)
         do {
-            let hello = try await mitGeduldImHeimnetz(url) { [client] in try await client.hello() }
+            let fund = try await mitGeduldImHeimnetz(erste) { [client] in try await Adresssuche.suchen(client, kandidaten) }
+            let url = fund.adresse, hello = fund.hello
+            if let kennung, hello.kennung != kennung { throw BobcineError.andererServer }
+            // Dieses Gerät kennt den Server schon, nur unter einer anderen
+            // Adresse: Dort liegt das Token, mit dem er sich ausweist.
+            if let k = hello.kennung, !k.isEmpty,
+               let bekannt = server.first(where: { $0.kennung == k && $0.adresse != url }), await tokenLesen(bekannt.id) != nil {
+                if url.scheme == "https", !Aussenweg.aussenwege(bekannt).contains(url) {
+                    store.aussenListeVomServer(id: bekannt.id,
+                                               adressen: [url.absoluteString] + Aussenweg.aussenwege(bekannt).map(\.absoluteString),
+                                               leeren: false)
+                    listeAuffrischen()
+                }
+                stage = .startingUp
+                await verbinden(server.first { $0.id == bekannt.id } ?? bekannt)
+                return
+            }
+            let vorhanden = server.first { $0.adresse == url }
+            let abdruck = Pinnen.saubern(fingerabdruck) ?? vorhanden?.fingerabdruck
+            if let gesehen = fund.zertifikat {
+                // Selbst ausgestellt: Nur mit dem passenden Fingerabdruck ist
+                // es der richtige — sonst geht nichts Geheimes dorthin.
+                guard let abdruck, Pinnen.gleichLang(abdruck, gesehen) else { throw BobcineError.unbekanntesGeraet }
+            }
+            await client.setBaseURL(url)
+            await client.pinnen(abdruck)
             var eintrag = vorhanden ?? ServerEintrag(
                 name: ServerEintrag.vorschlag(fuer: url, name: hello.name), adresse: url)
             eintrag.fingerabdruck = abdruck
@@ -367,8 +581,8 @@ public final class Session {
             adressVorschlag = address
             var text = Self.text(error)
             #if os(iOS) || os(macOS)
-            if case .unreachable? = error as? BobcineError, Self.imHeimnetz(url) {
-                text += "\n" + String(localized: "Hat das Gerät gefragt, ob Bobcine im lokalen Netzwerk suchen darf? Dann braucht es „Erlauben“ — nachträglich in den Einstellungen unter Datenschutz & Sicherheit › Lokales Netzwerk.", bundle: .bobcineKit, locale: .bobcine)
+            if case .unreachable? = error as? BobcineError, Self.imHeimnetz(erste) {
+                text += "\n" + Unerreichbar.lokalHinweis
             }
             #endif
             stage = .needsServer(text)
@@ -416,6 +630,7 @@ public final class Session {
     /// dieses Gerät dort schon angemeldet ist.
     public func serverWaehlen(_ eintrag: ServerEintrag) async {
         lastError = nil
+        suchenAufhoeren()
         stage = .startingUp
         await verbinden(eintrag)
     }
@@ -427,11 +642,13 @@ public final class Session {
         if bestaetigungOffen || !bestaetigungWarter.isEmpty { bestaetigenAbbrechen() }
         listeAuffrischen()
         lastError = nil
+        suchenAufhoeren()
         stage = server.isEmpty ? .needsServer(nil) : .choosingServer
     }
 
     /// Die Adress-Eingabe für einen weiteren Server.
     public func serverHinzufuegen() {
+        suchenAufhoeren()
         lastError = nil
         adressVorschlag = nil
         stage = .needsServer(nil)
@@ -475,6 +692,9 @@ public final class Session {
         }
         store.entfernen(id: eintrag.id)
         kontoVergessen(eintrag.id)
+        #if !os(tvOS)
+        Downloads.shared.serverEntfernen(serverId: eintrag.id)
+        #endif
         if aktiverServer?.id == eintrag.id {
             aktiverServer = nil
             await client.setToken(nil)
@@ -488,6 +708,8 @@ public final class Session {
     }
 
     private func verbinden(_ eintrag: ServerEintrag) async {
+        gescheitert = []
+        geduldBeginnen()
         // Erst das alte Token weg, dann die Adresse wechseln: keine
         // Anfrage soll mit dem Token des einen Servers beim anderen landen.
         await client.setToken(nil)
@@ -514,9 +736,16 @@ public final class Session {
             ueberAussen = false
             return try await client.hello()
         }
-        let weg: (hello: Hello, aussen: Bool, heimBewiesen: Bool)
+        let weg: Aussenweg.Weg
         do {
-            weg = try await Aussenweg.waehlen(client, eintrag, aussenZuerst: zuletztAussen == eintrag.id)
+            gescheitert = []
+            weg = try await Aussenweg.waehlen(client, eintrag, aussenZuerst: zuletztAussen == eintrag.id) {
+                [weak self] url, aussen, grund in
+                let netzDa = self?.netzWaechter.map { $0.currentPath.status == .satisfied } ?? false
+                if !aussen { self?.lokalGesperrt = Unerreichbar.nichtErlaubt(grund, url, netzDa: netzDa) }
+                self?.gescheitert.append(.init(adresse: ServerEintrag.kurz(url), aussen: aussen,
+                                               grund: Unerreichbar.grund(grund)))
+            }
         } catch is CancellationError {
             // Unterdessen ein anderer Server (oder abgebrochen): dessen
             // Stand gilt, nicht der dieser Wahl.
@@ -529,6 +758,10 @@ public final class Session {
         guard aktiverServer?.id == eintrag.id else { throw CancellationError() }
         ueberAussen = weg.aussen
         zuletztAussen = weg.aussen ? eintrag.id : nil
+        if weg.aussen {
+            if store.aussenBewiesen(id: eintrag.id, adresse: weg.adresse, zertifikat: weg.zertifikat) { listeAuffrischen() }
+            verbindungAuffrischen(eintrag.id)
+        }
         if !weg.aussen {
             let neu = weg.hello.kennung ?? ""
             if let alt = eintrag.kennung, !alt.isEmpty, !neu.isEmpty, neu != alt {
@@ -552,6 +785,17 @@ public final class Session {
         return weg.hello
     }
 
+    /// Von unterwegs verbunden: einmal nachfragen, unter welchen Adressen der
+    /// Server jetzt zu finden ist — eine geänderte kommt so auch an, bevor
+    /// dieses Gerät wieder zu Hause war. Ein älterer Server kennt das nicht.
+    private func verbindungAuffrischen(_ id: String) {
+        Task { [weak self, client] in
+            guard let v = try? await client.verbindung(), let adressen = v.adressenAussen,
+                  let self, self.aktiverServer?.id == id else { return }
+            if self.store.aussenListeVomServer(id: id, adressen: adressen, leeren: false) { self.listeAuffrischen() }
+        }
+    }
+
     /// Die Kennung eines Servers, der zu Hause anders hiess als gemerkt —
     /// sie gilt erst, wenn sich jemand dort angemeldet hat.
     @ObservationIgnored private var kennungNachAnmeldung: (id: String, kennung: String)?
@@ -563,6 +807,9 @@ public final class Session {
         var geaendert = store.kennungVomServer(id: id, kennung: hello.kennung)
         if hello.unterwegs != true || hello.adresseAussen != nil {
             geaendert = store.aussenVomServer(id: id, adresse: hello.adresseAussen) || geaendert
+            if let liste = hello.adressenAussen {
+                geaendert = store.aussenListeVomServer(id: id, adressen: liste, leeren: true) || geaendert
+            }
         }
         if geaendert { listeAuffrischen() }
     }
@@ -581,6 +828,9 @@ public final class Session {
         // Das neue Token stammt von dem, der hier eben geantwortet hat.
         if !ueberAussen { client.zurueckhalten(nil) }
         if store.aussenVomServer(id: id, adresse: await client.adresseAussenGemeldet) { geaendert = true }
+        if let liste = await client.adressenAussenGemeldet {
+            if store.aussenListeVomServer(id: id, adressen: liste, leeren: !ueberAussen) { geaendert = true }
+        }
         if geaendert { listeAuffrischen() }
     }
 
@@ -614,8 +864,25 @@ public final class Session {
         netzArbeit = Task { [weak self] in
             // Das neue Netz braucht einen Moment, bis es wirklich trägt.
             try? await Task.sleep(for: .seconds(1.5))
-            guard !Task.isCancelled else { return }
-            await self?.wegNeuWaehlen()
+            guard !Task.isCancelled, let self else { return }
+            switch self.stage {
+            case .signedIn:
+                // War der Server gerade in diesem Moment nicht zu erreichen,
+                // blieb es früher dabei bis zum nächsten Netzwechsel.
+                if await self.wegNeuWaehlen() {
+                    guard !Task.isCancelled else { return }
+                    if self.ohneServer {
+                        self.suche?.cancel()
+                        self.suche = nil
+                        self.zurueckgekehrt()
+                    }
+                } else if !Task.isCancelled, case .signedIn = self.stage {
+                    self.ohneServer = true
+                    self.suchen()
+                }
+            case .unerreichbar: self.erneutVerbinden()
+            default: break
+            }
         }
     }
 
@@ -635,9 +902,13 @@ public final class Session {
 
     /// Den Weg neu wählen, angemeldet und mit Adresse von aussen — oder
     /// unter http zu Hause, wo der Beweis gelernt oder verlangt wird.
-    func wegNeuWaehlen() async {
-        guard case .signedIn = stage, let eintrag = aktiverServer,
-              Aussenweg.fuer(eintrag) != nil || Aussenweg.heimPruefbar(eintrag) else { return }
+    ///
+    /// true, wenn der Server jetzt antwortet.
+    @discardableResult
+    func wegNeuWaehlen() async -> Bool {
+        guard case .signedIn = stage, let eintrag = aktiverServer else { return false }
+        guard !Aussenweg.aussenwege(eintrag).isEmpty || Aussenweg.heimPruefbar(eintrag) else { return await client.istDa() }
+        var da = false
         let vorher = await client.baseURL
         let gehalten = client.zurueckgehalten != nil
         // Muss der Beweis zu Hause her, ein paar Versuche: Das neue Netz
@@ -647,26 +918,28 @@ public final class Session {
         for versuch in 1...versuche {
             do {
                 _ = try await hallo()
+                da = true
                 break
             } catch BobcineError.heimNichtBewiesen {
                 // Unter der Adresse zu Hause antwortet etwas, das sich nicht
                 // als dieser Server ausweist: die Meldung statt der Ansicht;
                 // das Token bleibt gespeichert und geht nicht hin.
-                guard !Task.isCancelled, aktiverServer?.id == eintrag.id else { return }
+                guard !Task.isCancelled, aktiverServer?.id == eintrag.id else { return false }
                 adressVorschlag = eintrag.adresseKurz
+                suchenAufhoeren()
                 stage = .needsServer(Self.text(BobcineError.heimNichtBewiesen))
-                return
+                return false
             } catch {
-                guard !Task.isCancelled else { return }
+                guard !Task.isCancelled else { return false }
                 if versuch < versuche { try? await Task.sleep(for: .seconds(1.5)) }
             }
         }
-        guard !Task.isCancelled else { return }
+        guard !Task.isCancelled else { return false }
         // Zu Hause meldete sich ein anderer Server: dessen Profilwahl statt
         // einer Ansicht, deren Anfragen nun ohne Anmeldung laufen.
         if await client.token == nil, case .signedIn = stage {
             await profilwahlZeigen()
-            return
+            return false
         }
         // Eine neue Adresse: der Medienschlüssel galt für die alte nicht
         // weiter (APIClient vergisst ihn) — gleich einen holen.
@@ -678,6 +951,7 @@ public final class Session {
             // Beim Zurückhalten vergessen: gleich wieder einen holen.
             try? await client.medienSchluesselHolen(erzwingen: true)
         }
+        return da
     }
 
     private func aktivieren(_ eintrag: ServerEintrag) {
@@ -749,17 +1023,21 @@ public final class Session {
         return url
     }
 
-    private func connect() async {
+    /// `still`: aus der Suche — dann gilt ein Abbruch nicht als Fehler, die
+    /// nächste Suche läuft schon.
+    private func connect(still: Bool = false) async {
         let id = aktiverServer?.id
         do {
             let hello = try await hallo()
             await nachHallo(hello)
-        } catch is CancellationError where aktiverServer?.id != id {
+            if case .unerreichbar = stage {} else { geduld?.cancel(); geduld = nil }
+        } catch is CancellationError where still || aktiverServer?.id != id {
             // Unterdessen ein anderer Server: dessen Verbinden zeigt den Stand.
             return
         } catch {
-            adressVorschlag = aktiverServer?.adresseKurz
-            stage = .needsServer(Self.text(error))
+            // Ein zweiter Versuch („Erneut versuchen") war schneller drin.
+            guard aktiverServer?.id == id, me == nil else { return }
+            nichtErreichbar(error)
         }
     }
 
@@ -795,8 +1073,8 @@ public final class Session {
                 // die diese App nicht lesen kann — sagt nichts über die
                 // Anmeldung. Das Token bleibt; „Nochmal versuchen" auf dem
                 // Adress-Bildschirm kommt mit ihm wieder hinein.
-                adressVorschlag = aktiverServer?.adresseKurz
-                stage = .needsServer(Self.text(error))
+                if APIClient.istAbbruch(error) || me != nil { return }
+                nichtErreichbar(error)
                 return
             }
         }
@@ -811,7 +1089,8 @@ public final class Session {
         } catch BobcineError.unterwegs {
             stage = .unterwegs
         } catch {
-            stage = .needsServer(Self.text(error))
+            if APIClient.istAbbruch(error) { return }
+            nichtErreichbar(error)
         }
     }
 
@@ -824,6 +1103,7 @@ public final class Session {
         let me = try await client.me()
         try? await client.medienSchluesselHolen(erzwingen: true)
         angemeldet(me)
+        await zeitregelMerken(me)
     }
 
     // MARK: - Anmelden
@@ -983,6 +1263,7 @@ public final class Session {
     }
 
     private func signOutLocally() async {
+        suchenAufhoeren()
         neuerSchutz = nil
         if let id = aktiverServer?.id { kontoVergessen(id) }
         speichereToken(nil)
@@ -1002,6 +1283,7 @@ public final class Session {
     /// wonach gesucht wurde.
     private func kontoVergessen(_ serverId: String) {
         UserDefaults.standard.removeObject(forKey: Self.kontoSchluessel(serverId))
+        UserDefaults.standard.removeObject(forKey: Self.zeitSchluessel(serverId))
         SuchverlaufSpeicher.vergessen(serverId: serverId)
     }
 
@@ -1011,10 +1293,104 @@ public final class Session {
     public var downloadKonto: (serverId: String, accountId: String)? {
         guard let server = aktiverServer?.id else { return nil }
         if let me { return (server, me.account.id) }
-        guard case .needsServer = stage,
-              let konto = UserDefaults.standard.string(forKey: Self.kontoSchluessel(server)) else { return nil }
+        switch stage {
+        case .needsServer, .unerreichbar: break
+        default: return nil
+        }
+        guard let konto = UserDefaults.standard.string(forKey: Self.kontoSchluessel(server)) else { return nil }
         return (server, konto)
     }
+
+    // MARK: - Downloads eines Kinderprofils
+
+    /// Ob für das angemeldete Profil eine Bildschirmzeit gilt — gemerkt für
+    /// die Zeit ohne Server.
+    private static func zeitSchluessel(_ serverId: String) -> String { "bobcine.bildschirmzeit." + serverId }
+
+    /// Nach dem Anmelden und mit jedem frischen Stand. Nur Kinderprofile
+    /// haben eine Bildschirmzeit; bis der Server geantwortet hat, gilt sie
+    /// für sie als eingeschaltet.
+    private func zeitregelMerken(_ me: Me) async {
+        guard let id = aktiverServer?.id else { return }
+        let k = Self.zeitSchluessel(id), ablage = UserDefaults.standard
+        guard me.account.isKid else { ablage.removeObject(forKey: k); return }
+        if ablage.object(forKey: k) == nil { ablage.set(true, forKey: k) }
+        do {
+            let zeit = try await client.bildschirmzeit()
+            guard self.me?.account.id == me.account.id, aktiverServer?.id == id else { return }
+            ablage.set(zeit.aktiv, forKey: k)
+        } catch where BobcineError.fehltAufServer(error) {
+            ablage.set(false, forKey: k)
+        } catch {
+            // Nicht zu erfahren: Es bleibt beim letzten Stand.
+        }
+    }
+
+    /// Wie ein Download gespielt wird.
+    public enum DownloadWeg: Equatable, Sendable {
+        case vomGeraet
+        /// Über den Server, obwohl die Datei hier liegt: Nur er zählt die
+        /// Bildschirmzeit und hält an, wenn sie um ist.
+        case vomServer
+        case gesperrt(String)
+    }
+
+    public nonisolated static var ohneServerGesperrt: String {
+        String(localized: "Für dein Profil gilt eine Bildschirmzeit. Downloads spielen darum nur, wenn der Server erreichbar ist.", bundle: .bobcineKit, locale: .bobcine)
+    }
+
+    public nonisolated static var titelGesperrt: String {
+        String(localized: "Dieser Titel ist für dein Profil nicht mehr freigegeben.", bundle: .bobcineKit, locale: .bobcine)
+    }
+
+    /// Die Entscheidung ohne Netz: `angemeldet`, ob der Server gerade
+    /// antwortet; `gesperrt`, was er zuletzt zu diesem Titel sagte.
+    public nonisolated static func downloadWeg(zeitregel: Bool, angemeldet: Bool, gesperrt: Bool) -> DownloadWeg {
+        if gesperrt { return .gesperrt(titelGesperrt) }
+        guard zeitregel else { return .vomGeraet }
+        return angemeldet ? .vomServer : .gesperrt(ohneServerGesperrt)
+    }
+
+    #if !os(tvOS)
+    /// Darf dieser Download jetzt laufen, und woher? Die Regeln des Servers
+    /// gelten auch für das, was schon auf dem Gerät liegt.
+    public func downloadWeg(_ e: DownloadEintrag) async -> DownloadWeg {
+        // Frisch fragen: Die Bildschirmzeit kann eben erst eingeschaltet
+        // worden sein, während die App offen war.
+        if let me, me.account.isKid { await zeitregelMerken(me) }
+        let zeitregel = UserDefaults.standard.bool(forKey: Self.zeitSchluessel(e.serverId))
+        var gesperrt = e.gesperrt == true
+        if let me, me.account.isKid, let frisch = await istGesperrt(e.item.id) {
+            gesperrt = frisch
+            Downloads.shared.sperren(e.fileId, frisch)
+        }
+        return Self.downloadWeg(zeitregel: zeitregel, angemeldet: me != nil && !ohneServer, gesperrt: gesperrt)
+    }
+
+    /// Beim Hineinkommen für jeden Download eines Kinderprofils nachsehen,
+    /// ob es den Titel noch sehen darf — damit es auch ohne Server gilt.
+    public func downloadsPruefen() async {
+        guard let me, me.account.isKid, let server = aktiverServer?.id else { return }
+        let da = Downloads.shared.katalog.eigene(serverId: server, accountId: me.account.id).filter { $0.zustand == .fertig }
+        for e in da {
+            guard !Task.isCancelled, self.me?.account.id == me.account.id else { return }
+            if let gesperrt = await istGesperrt(e.item.id) { Downloads.shared.sperren(e.fileId, gesperrt) }
+        }
+    }
+
+    /// nil: nicht zu erfahren (kein Netz, Server beschäftigt).
+    private func istGesperrt(_ id: String) async -> Bool? {
+        do {
+            _ = try await client.request("GET", "/items/\(id)", frist: 5)
+            return false
+        } catch {
+            switch (error as? BobcineError)?.status {
+            case 403?, 404?: return true
+            default: return nil
+            }
+        }
+    }
+    #endif
 
     /// Angemeldet, mit frischem Stand des Profils — und dessen Sprache.
     private func angemeldet(_ me: Me) {
@@ -1094,7 +1470,10 @@ public final class Session {
     /// Nach einer Änderung an den eigenen Einstellungen neu laden.
     public func refreshMe() async {
         guard case .signedIn = stage else { return }
-        if let fresh = try? await client.me() { angemeldet(fresh) }
+        if let fresh = try? await client.me() {
+            angemeldet(fresh)
+            await zeitregelMerken(fresh)
+        }
         // Nebenbei: Läuft der Medienschlüssel bald ab (App lange offen,
         // Fernseher über Nacht an), gibt es hier einen neuen.
         try? await client.medienSchluesselHolen()

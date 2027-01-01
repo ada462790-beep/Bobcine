@@ -538,6 +538,7 @@ struct AufraeumenView: View {
             daten = try await session.verwaltet { try await session.client.adminCleanup() }
             reihen = (try? await session.verwaltet { try await session.client.adminCollections() }) ?? []
         } catch {
+            if APIClient.istAbbruch(error) { return }
             self.error = Session.text(error)
         }
         loading = false
@@ -649,7 +650,7 @@ struct KontenView: View {
     private func load() async {
         error = nil
         do { konten = try await session.verwaltet { try await session.client.adminAccounts() } }
-        catch { self.error = Session.text(error) }
+        catch { if APIClient.istAbbruch(error) { return }; self.error = Session.text(error) }
         loading = false
     }
 
@@ -761,7 +762,7 @@ struct SicherungView: View {
     private func load() async {
         error = nil
         do { daten = try await session.verwaltet { try await session.client.adminBackups() } }
-        catch { self.error = Session.text(error) }
+        catch { if APIClient.istAbbruch(error) { return }; self.error = Session.text(error) }
         loading = false
     }
 
@@ -1281,6 +1282,7 @@ struct GruppenView: View {
             bibliotheken = try await session.verwaltet { try await session.client.adminLibraries() }
             konten = try await session.verwaltet { try await session.client.adminAccounts() }
         } catch {
+            if APIClient.istAbbruch(error) { return }
             self.error = Session.text(error)
         }
         loading = false
@@ -1615,6 +1617,7 @@ struct UpdatesView: View {
                 Task { await aufNeueFassungWarten(von: u.installiert) }
             }
         } catch {
+            if APIClient.istAbbruch(error) { return }
             // Steht schon ein Stand da, bleibt er — etwa während Bobcine nach
             // dem Aktualisieren neu startet.
             if stand == nil { self.error = Session.text(error) } else { meldung = Session.text(error) }
@@ -1837,6 +1840,7 @@ struct TitelZuweisenPanel: View {
         do {
             treffer = try await session.verwaltet { try await session.client.adminItemSearch(id, query: q, year: j) }
         } catch {
+            if APIClient.istAbbruch(error) { return }
             fehler = Session.text(error)
         }
         sucht = false

@@ -279,10 +279,11 @@ private struct ZusammenBeitreten: View {
                 .textContentType(.oneTimeCode)
                 .keyboardType(.numberPad)
                 #endif
+                // Ohne Lücke in der Mitte: Sie nachträglich einzusetzen
+                // verschluckte beim schnellen Tippen die Ziffern danach.
                 .onChange(of: code) { _, neu in
                     let z = String(neu.filter(\.isNumber).prefix(6))
-                    let schoen = z.count > 3 ? String(z.prefix(3)) + " " + String(z.dropFirst(3)) : z
-                    if schoen != neu { code = schoen }
+                    if z != neu { code = z }
                 }
                 .onSubmit { Task { await beitreten() } }
             Text("Den Code zeigt das Gerät, auf dem der Film läuft, unter „Gemeinsam schauen“.")
@@ -335,6 +336,9 @@ struct ZusammenVerwaltungAbschnitt: View {
                     get: { stand.an },
                     set: { neu in Task { await setzen(neu) } }))
                 if let meldung { Text(verbatim: meldung).font(.caption).foregroundStyle(Theme.bad) }
+            } else if let meldung {
+                Text(verbatim: meldung).font(.caption).foregroundStyle(Theme.bad)
+                Button("Nochmal versuchen") { Task { await holen() } }
             } else {
                 ProgressView()
             }
@@ -343,8 +347,17 @@ struct ZusammenVerwaltungAbschnitt: View {
         } footer: {
             Text("Mit einem Code schauen mehrere Profile denselben Titel gleichzeitig. Bobcine merkt sich danach nichts davon. Ausschalten beendet laufende Sitzungen.")
         }
-        .task {
-            stand = try? await session.verwaltet { try await session.client.adminZusammen() }
+        .task { await holen() }
+        .wennWiederDa { if stand == nil { await holen() } }
+    }
+
+    private func holen() async {
+        do {
+            stand = try await session.verwaltet { try await session.client.adminZusammen() }
+            meldung = nil
+        } catch {
+            if APIClient.istAbbruch(error) { return }
+            meldung = Session.text(error)
         }
     }
 

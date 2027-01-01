@@ -660,3 +660,36 @@ public struct AktualisiererStand: Codable, Sendable, Equatable {
         }
     }
 }
+
+// MARK: - Warten mit Frist
+
+/// Auf eine Arbeit warten, aber höchstens so lange. Danach geht es hier
+/// weiter; die Arbeit läuft im Hintergrund zu Ende.
+///
+/// Für das Schliessen des Players: Der Stand soll beim Server sein, bevor die
+/// Titelseite neu lädt — ist der Server aber weg (das Haus verlassen, das
+/// Gerät aus), wartete „Schliessen" sonst Minuten auf seine Antwort.
+@MainActor
+public func warteHoechstens(_ dauer: Duration, auf arbeit: @escaping @MainActor () async -> Void) async {
+    await withCheckedContinuation { (weiter: CheckedContinuation<Void, Never>) in
+        let einmal = Einmal(weiter)
+        Task { @MainActor in
+            await arbeit()
+            einmal.los()
+        }
+        Task { @MainActor in
+            try? await Task.sleep(for: dauer)
+            einmal.los()
+        }
+    }
+}
+
+@MainActor
+private final class Einmal {
+    private var weiter: CheckedContinuation<Void, Never>?
+    init(_ weiter: CheckedContinuation<Void, Never>) { self.weiter = weiter }
+    func los() {
+        weiter?.resume()
+        weiter = nil
+    }
+}

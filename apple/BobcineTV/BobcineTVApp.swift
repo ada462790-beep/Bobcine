@@ -50,6 +50,7 @@ struct BobcineTVApp: App {
 
 struct TVRootView: View {
     @Environment(Session.self) private var session
+    @Environment(\.scenePhase) private var phase
 
     var body: some View {
         ZStack {
@@ -58,6 +59,8 @@ struct TVRootView: View {
             switch session.stage {
             case .startingUp:
                 ProgressView()
+            case .unerreichbar(let stand):
+                TVUnerreichbarView(stand: stand)
             case .needsServer(let message):
                 TVServerView(message: message)
             case .choosingServer:
@@ -82,6 +85,9 @@ struct TVRootView: View {
                 // eigenen Stapel. Die Menü-Taste der Fernbedienung führt
                 // von selbst zurück.
                 TVShell()
+                    .overlay(alignment: .topTrailing) {
+                        OhneServerBalken().focusable(false).allowsHitTesting(false).padding(60)
+                    }
                     // Die Verwaltungssperre: meldet der Server
                     // „gesperrt", erscheint hier der Entsperr-Dialog. Die
                     // Sperre selbst richtet man im Browser oder am iPhone
@@ -93,6 +99,43 @@ struct TVRootView: View {
                     }
             }
         }
+        // Aus dem Ruhezustand: Der Server kann inzwischen fehlen — oder
+        // wieder da sein.
+        .onChange(of: phase) { _, neu in
+            if neu == .active { session.wiederVorn() }
+        }
+    }
+}
+
+// MARK: - Server antwortet nicht
+
+/// Der gespeicherte Server antwortet nicht — wie am iPhone, ohne Downloads:
+/// Die gibt es am Fernseher nicht.
+struct TVUnerreichbarView: View {
+    @Environment(Session.self) private var session
+    let stand: Unerreichbar
+
+    var body: some View {
+        VStack(spacing: 44) {
+            VStack(spacing: 14) {
+                Text("Dein Server ist nicht erreichbar").font(.title2.weight(.bold))
+                if !stand.name.isEmpty {
+                    Text(verbatim: stand.name).font(.title3).foregroundStyle(Theme.label2)
+                }
+            }
+            VersuchteWege(stand: stand)
+                .font(.callout)
+                .padding(36)
+                .frame(width: 1000)
+                .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(Theme.surface))
+            Text("Ist er eingeschaltet? Sobald er antwortet, geht es hier von selbst weiter.")
+                .font(.callout).foregroundStyle(Theme.label2)
+            HStack(spacing: 40) {
+                Button { session.erneutVerbinden() } label: { Text("Erneut versuchen") }
+                Button("Anderer Server") { session.serverWechseln() }
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
 
@@ -376,7 +419,7 @@ struct TVHomeView: View {
                         TVFehler(text: fehler) { await laden() }
                             .padding(.top, 80)
                     } else if !geladen {
-                        ProgressView().frame(maxWidth: .infinity).padding(.top, 160)
+                        LadeRad().frame(maxWidth: .infinity).padding(.top, 160)
                     } else if rows.isEmpty, reihen.isEmpty {
                         VStack(alignment: .leading, spacing: 16) {
                             Text("Noch nichts da").font(.title2.weight(.semibold))

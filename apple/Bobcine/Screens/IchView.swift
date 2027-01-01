@@ -53,6 +53,7 @@ struct IchView: View {
         .navigationTitle(String(localized: "Ich", bundle: .bobcine, locale: .bobcine))
         .grosserTitel()
         .task { await laden() }
+        .wennWiederDa { await laden() }
         .refreshable { await laden() }
         .onChange(of: session.standAenderung) { Task { await laden() } }
     }
@@ -390,6 +391,7 @@ struct WeiterschauenSeite: View {
         .navigationTitle(String(localized: "Weiterschauen", bundle: .bobcine, locale: .bobcine))
         .grosserTitel()
         .task { await laden() }
+        .wennWiederDa { await laden() }
         .refreshable { await laden() }
         .onChange(of: session.standAenderung) { Task { await laden() } }
     }

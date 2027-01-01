@@ -694,6 +694,7 @@ struct TVPlaylistView: View {
             liste = fresh
             items = fresh.items ?? []
         } catch {
+            if APIClient.istAbbruch(error) { return }
             self.error = Session.text(error)
         }
         loading = false

@@ -459,7 +459,7 @@ private struct WannWahl: View {
 /// das auf diesem Gerät angemeldet blieb.
 struct DownloadsView: View {
     @Environment(Session.self) private var session
-    @State private var abspielen: DownloadEintrag?
+    @State private var abspielen: PlayerAuftrag?
     @State private var problem: String?
 
     private var downloads: Downloads { Downloads.shared }
@@ -495,9 +495,7 @@ struct DownloadsView: View {
                 try? await Task.sleep(for: .seconds(5))
             }
         }
-        .playerZeigen(item: $abspielen) { e in
-            PlayerAuftrag(item: e.item, offlineDatei: e.fileId)
-        }
+        .playerZeigen(item: $abspielen) { $0 }
         .problemAlert($problem)
     }
 
@@ -560,7 +558,15 @@ struct DownloadsView: View {
     private func tippen(_ e: DownloadEintrag) {
         switch e.zustand {
         case .fertig:
-            abspielen = e
+            // Auch hier gelten die Regeln des Servers (Bildschirmzeit,
+            // Altersgrenze eines Kinderprofils).
+            Task {
+                switch await session.downloadWeg(e) {
+                case .vomGeraet: abspielen = PlayerAuftrag(item: e.item, offlineDatei: e.fileId)
+                case .vomServer: abspielen = PlayerAuftrag(item: e.item)
+                case .gesperrt(let grund): problem = grund
+                }
+            }
         case .fehler:
             Task {
                 if await !downloads.erneut(e, client: session.client) {

@@ -136,6 +136,8 @@ public final class Playback {
     @ObservationIgnored private var endObserver: NSObjectProtocol?
     @ObservationIgnored private var selectionObserver: NSObjectProtocol?
     @ObservationIgnored private var failObserver: NSObjectProtocol?
+    /// Meldet, wenn AVPlayer den Titel gar nicht erst öffnen kann.
+    @ObservationIgnored private var statusObserver: NSKeyValueObservation?
     @ObservationIgnored private var logObserver: NSObjectProtocol?
     /// Meldet, wenn die Sitzung den Weg zum Server gewechselt hat (zu Hause ↔ von aussen).
     @ObservationIgnored private var wegObserver: NSObjectProtocol?
@@ -163,6 +165,11 @@ public final class Playback {
     /// Medienschlüssel neu geöffnet wurde. Einmal je Titel reicht — scheitert
     /// es dann noch, liegt es nicht am Schlüssel.
     private var neuVersucht = false
+    /// Die Datei selbst ging nicht auf (etwa HEVC mit einer Kennung, die
+    /// AVPlayer nicht nimmt): Dann kommt sie über HLS, vom Server neu gepackt.
+    @ObservationIgnored private var ohneDirekt = false
+    /// Fragt nach, wenn der Player lange auf Daten wartet.
+    @ObservationIgnored private var stauWacht: Task<Void, Never>?
 
     /// Wird gerufen, wenn ein Titel bis zum Ende gelaufen ist — erst
     /// nachdem er als gesehen gilt. `Abspielfolge` hängt sich hier ein, um
@@ -176,6 +183,10 @@ public final class Playback {
 
     private let client: APIClient
     private var lastSaved: Double = 0
+    /// Die letzte bekannte Stelle im laufenden Teil. Ein Player, der schon
+    /// beim Öffnen scheitert, nennt 0 — ein zweiter Anlauf begänne sonst von
+    /// vorn und schriebe diese 0 als Stand.
+    @ObservationIgnored private var letzteStelle: Double = 0
     private var reportedFinished = false
     @ObservationIgnored private var cues: [Untertitel] = []
     @ObservationIgnored private var cuesFuer: Int?
@@ -221,6 +232,7 @@ public final class Playback {
         error = nil
         reportedFinished = false
         neuVersucht = false
+        ohneDirekt = false
         offline = nil
         self.item = item
 
@@ -288,7 +300,7 @@ public final class Playback {
 
             try await schluessel
             guard gilt(meiner) else { return await verwerfen(meiner) }
-            let url = await client.streamURL(for: file, plan: planResponse.plan, spur: tonspur, profil: profil)
+            let url = await stromAdresse(file, planResponse.plan)
             guard gilt(meiner) else { return await verwerfen(meiner) }
             laeuftUeberHLS = APIClient.istHLS(url)
             try await play(url: url, from: start, lauf: meiner)
@@ -324,6 +336,9 @@ public final class Playback {
         var start = ab
         if duration > 0, start > duration - 5 { start = 0 }
         do {
+            // „hev1" auf „hvc1": sonst Ton ohne Bild (HevcKennung).
+            await Task.detached { HevcKennung.richten(datei) }.value
+            guard gilt(meiner) else { return await verwerfen(meiner) }
             try await play(url: datei, from: start, lauf: meiner)
         } catch {
             guard gilt(meiner) else { return await verwerfen(meiner) }
@@ -341,6 +356,32 @@ public final class Playback {
             self.trickplay = info ?? nil
         }
     }
+
+    /// Die Adresse des Stroms: die Datei selbst, wenn das Gerät sie kann,
+    /// sonst HLS. HEVC in einer MP4 mit der Kennung „hev1" öffnet AVPlayer
+    /// zwar und spielt den Ton — das Bild bleibt schwarz, und einen Fehler
+    /// meldet er nicht. Dann über HLS: Dort setzt der Server „hvc1".
+    private func stromAdresse(_ file: MediaFile, _ plan: PlaybackPlan) async -> URL {
+        let url = await client.streamURL(for: file, plan: plan, spur: tonspur, profil: profil, ohneDirekt: ohneDirekt)
+        #if canImport(AVFoundation)
+        if !APIClient.istHLS(url), ["hevc", "h265"].contains((file.videoCodec ?? "").lowercased()), await bildFehlte(url) {
+            ohneDirekt = true
+            return await client.streamURL(for: file, plan: plan, spur: tonspur, profil: profil, ohneDirekt: true)
+        }
+        #endif
+        return url
+    }
+
+    #if canImport(AVFoundation)
+    /// Ob die Datei ihr Bild als „hev1" ausweist. Liest nur den Kopf.
+    private func bildFehlte(_ url: URL) async -> Bool {
+        var quelle = url
+        if Vertrauen.festgenagelt(url) { quelle = await Durchreiche.shared.adresse(fuer: url) ?? url }
+        guard let spur = try? await AVURLAsset(url: quelle).loadTracks(withMediaType: .video).first,
+              let arten = try? await spur.load(.formatDescriptions) else { return false }
+        return arten.contains { CMFormatDescriptionGetMediaSubType($0) == HevcKennung.hev1 }
+    }
+    #endif
 
     /// Gilt dieser Start noch? Nein, wenn inzwischen ein anderer begonnen
     /// hat, `stop` kam oder die Aufgabe abgebrochen wurde (die Ansicht ist
@@ -368,6 +409,7 @@ public final class Playback {
         if Vertrauen.festgenagelt(url) {
             quelle = await Durchreiche.shared.adresse(fuer: url) ?? url
         }
+        letzteStelle = start
         let asset = AVURLAsset(url: quelle)
         let playerItem = AVPlayerItem(asset: asset)
         let player = AVPlayer(playerItem: playerItem)
@@ -438,9 +480,18 @@ public final class Playback {
         // Schlüssel an derselben Stelle neu öffnen.
         failObserver = NotificationCenter.default.addObserver(
             forName: .AVPlayerItemFailedToPlayToEndTime, object: playerItem, queue: .main
-        ) { [weak self] _ in
-            Task { @MainActor in await self?.nachAbbruch() }
+        ) { [weak self, weak playerItem] _ in
+            Task { @MainActor in await self?.nachAbbruch(playerItem) }
         }
+        // Dasselbe, wenn der Titel gar nicht erst aufgeht (Server weg,
+        // Format unlesbar): Dann kommt keine Meldung vom Ende, und der
+        // Player bliebe ohne ein Wort schwarz.
+        statusObserver = playerItem.observe(\.status, options: [.initial, .new]) { [weak self] eintrag, _ in
+            guard eintrag.status == .failed else { return }
+            Task { @MainActor [weak eintrag] in await self?.nachAbbruch(eintrag) }
+        }
+
+        if offline == nil { stauBewachen(player) }
 
         // Die Sitzung spricht jetzt über die andere Adresse (das Heimnetz
         // ist weg oder wieder da): Die bisherige Adresse des Stroms trägt
@@ -510,6 +561,7 @@ public final class Playback {
 
     private func tick(at seconds: Double) {
         guard seconds.isFinite, seconds >= 0 else { return }
+        if seconds > 0 { letzteStelle = seconds }
         if duration > 0, letzterTeil, !reportedFinished,
            (vorher + seconds) / gesamtDauer >= Self.finishedAt {
             reportedFinished = true
@@ -628,8 +680,38 @@ public final class Playback {
         endObserver = nil
         selectionObserver = nil
         failObserver = nil
+        stauWacht?.cancel()
+        stauWacht = nil
+        statusObserver?.invalidate()
+        statusObserver = nil
         logObserver = nil
         wegObserver = nil
+    }
+
+    /// Wartet der Player lange auf Daten, fragen, ob der Server noch da ist.
+    /// AVPlayer selbst wartet sonst eine Minute und mehr, bevor er einen
+    /// Fehler meldet — so lange drehte sich das Rad über dem Bild.
+    private func stauBewachen(_ player: AVPlayer) {
+        stauWacht?.cancel()
+        stauWacht = Task { [weak self, weak player] in
+            var wartet = 0
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(1.5))
+                guard !Task.isCancelled, let self, let player, self.player === player else { return }
+                let steht = player.timeControlStatus == .waitingToPlayAtSpecifiedRate
+                    || player.currentItem?.status == .unknown
+                wartet = steht ? wartet + 1 : 0
+                // Nach drei Sekunden, danach alle drei. Ist er da und rechnet
+                // noch (Umwandeln braucht einen Moment), wird weiter gewartet.
+                guard wartet > 0, wartet % 2 == 0, await !self.client.istDa() else { continue }
+                // Der Server kam gerade zurück oder das Bild läuft wieder?
+                guard !Task.isCancelled, self.player === player,
+                      player.timeControlStatus != .playing else { continue }
+                // Losgelöst: `aufgeben` räumt auch diese Aufgabe ab.
+                Task { await self.aufgeben(serverWeg: true) }
+                return
+            }
+        }
     }
 
     private func nachWegwechsel() async {
@@ -637,18 +719,64 @@ public final class Playback {
         await neuOeffnen()
     }
 
-    private func nachAbbruch() async {
-        guard !neuVersucht, player != nil else { return }
+    /// Dieser Eintrag spielt nicht weiter oder ging gar nicht auf. Einmal
+    /// neu öffnen; hilft das nicht, sagen, woran es liegt. Meldungen eines
+    /// schon abgelösten Players zählen nicht.
+    private func nachAbbruch(_ eintrag: AVPlayerItem?) async {
+        guard let eintrag, let player, player.currentItem === eintrag else { return }
+        if neuVersucht { return await aufgeben() }
         neuVersucht = true
+        if eintrag.status == .failed, !laeuftUeberHLS { ohneDirekt = true }
         await neuOeffnen()
+    }
+
+    /// Es geht nicht weiter: Player weg und ein Satz statt des schwarzen
+    /// Bilds. Antwortet der Server, sagt er selbst, warum (Bildschirmzeit
+    /// um, Datei weg); sonst ist er nicht erreichbar.
+    private func aufgeben(serverWeg: Bool = false) async {
+        let meiner = lauf
+        let fileId = file?.id
+        let ohneServer = offline != nil
+        // Nebenher: Ohne Server dauerte das Warten darauf nur, und solange
+        // stünde das Rad da.
+        if letzteStelle > 0 { Task { await save(position: letzteStelle, frist: 4) } }
+        wiedergabeAbbauen()
+        guard !ohneServer, let fileId else {
+            error = Self.unlesbar
+            return
+        }
+        guard !serverWeg else {
+            error = Session.text(BobcineError.unreachable(URLError(.timedOut)))
+            return
+        }
+        do {
+            _ = try await client.request("GET", "/stream/\(fileId)/plan", query: profil.query(), frist: 6)
+            guard gilt(meiner) else { return }
+            error = Self.abgebrochen
+        } catch {
+            guard gilt(meiner), !APIClient.istAbbruch(error) else { return }
+            self.error = Session.text(error)
+        }
+    }
+
+    static var unlesbar: String {
+        String(localized: "Dieses Gerät kann die Datei nicht abspielen.", bundle: .bobcineKit, locale: .bobcine)
+    }
+
+    static var abgebrochen: String {
+        String(localized: "Die Wiedergabe ist abgebrochen. Versuch es noch einmal.", bundle: .bobcineKit, locale: .bobcine)
     }
 
     /// Denselben Titel an derselben Stelle neu öffnen — nach einem Wechsel
     /// der Tonspur, die im Strom steckt.
-    private func neuOeffnen() async {
+    /// `pauseBehalten`: Wer bei angehaltenem Bild Ton oder Qualität wählt,
+    /// findet es danach auch angehalten.
+    private func neuOeffnen(pauseBehalten: Bool = false) async {
         guard offline == nil, let file, let plan, let player else { return }
         let meiner = lauf
-        let stelle = player.currentTime().seconds
+        let jetzt = player.currentTime().seconds
+        let stelle = jetzt.isFinite && jetzt > 0 ? jetzt : letzteStelle
+        let angehalten = pauseBehalten && player.timeControlStatus == .paused
         wiedergabeAbbauen()
         do {
             // Erst fragen, ob es überhaupt noch geht: Ist die Bildschirmzeit
@@ -671,10 +799,11 @@ public final class Playback {
             self.plan = aktuell
             try await schluesselFrisch()
             guard gilt(meiner) else { return }
-            let url = await client.streamURL(for: file, plan: aktuell, spur: tonspur, profil: profil)
+            let url = await stromAdresse(file, aktuell)
             guard gilt(meiner) else { return }
             laeuftUeberHLS = APIClient.istHLS(url)
-            try await play(url: url, from: stelle.isFinite ? stelle : 0, lauf: meiner)
+            try await play(url: url, from: stelle, lauf: meiner)
+            if angehalten, gilt(meiner) { self.player?.pause() }
         } catch {
             guard gilt(meiner) else { return }
             self.error = Session.text(error)
@@ -722,7 +851,7 @@ public final class Playback {
         offline = nil; trickplay = nil
         spurenZuruecksetzen()
     }
-    private func neuOeffnen() async {}
+    private func neuOeffnen(pauseBehalten: Bool = false) async {}
     #endif
 
     private func spurenZuruecksetzen() {
@@ -770,7 +899,7 @@ public final class Playback {
         stufe = id
         Qualitaet.merken(id)
         guard profil.query() != bisher else { return }
-        await neuOeffnen()
+        await neuOeffnen(pauseBehalten: true)
     }
 
     /// Eine andere Fassung (Datei) desselben Titels: an derselben Stelle
@@ -809,7 +938,7 @@ public final class Playback {
         if let t = tonspuren.first(where: { $0.index == index }) {
             merken(Spuren.tonMerken(prefs: prefs, seriesId: serienSchluesselId, spur: t))
         }
-        await neuOeffnen()
+        await neuOeffnen(pauseBehalten: true)
     }
 
     /// Untertitel ein (Index) oder aus (nil). Gemerkt wird die Sprache,
@@ -980,13 +1109,13 @@ public final class Playback {
 
     // MARK: - Stand sichern
 
-    private func save(position: Double) async {
+    private func save(position: Double, frist: TimeInterval? = nil) async {
         guard let item, duration > 0 else { return }
         if let offline {
             offline.stand(item.id, vorher + position, gesamtDauer)
             return
         }
-        try? await client.saveProgress(itemId: item.id, position: vorher + position, duration: gesamtDauer)
+        try? await client.saveProgress(itemId: item.id, position: vorher + position, duration: gesamtDauer, frist: frist)
     }
 
     private func markFinished() async {

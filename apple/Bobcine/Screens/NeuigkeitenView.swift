@@ -34,12 +34,10 @@ struct NeuigkeitenView: View {
             }.fussnote() }
         }
         .overlay {
-            if let error {
-                ContentUnavailableView {
-                    Label("Das hat nicht geklappt", systemImage: "exclamationmark.triangle")
-                } description: { Text(error) }
+            if let error, daten == nil {
+                Loading(loading: false, error: error, retry: load)
             } else if loading {
-                ProgressView().controlSize(.large)
+                LadeRad()
             } else if (daten?.eintraege ?? []).isEmpty {
                 ContentUnavailableView("Nichts Neues", systemImage: "bell",
                     description: Text("Bobcine meldet sich, sobald eine Serie, die du schaust, neue Folgen bekommt."))
@@ -126,6 +124,7 @@ struct NeuigkeitenView: View {
             loading = false
             if neu.ungelesen > 0 { await session.neuigkeitenGelesen() }
         } catch {
+            if APIClient.istAbbruch(error) { return }
             self.error = Session.text(error)
         }
         loading = false

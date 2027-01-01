@@ -139,6 +139,81 @@ struct ServerAddressView: View {
     }
 }
 
+/// Der gespeicherte Server antwortet nicht: was versucht wurde, und wie es
+/// weitergeht. Bobcine versucht es unterdessen von selbst weiter.
+struct UnerreichbarView: View {
+    @Environment(Session.self) private var session
+    let stand: Unerreichbar
+    @State private var downloads = false
+
+    var body: some View {
+        VStack(spacing: 26) {
+            Image(systemName: "wifi.exclamationmark")
+                .font(.system(size: 44, weight: .regular))
+                .foregroundStyle(Theme.label2)
+                .accessibilityHidden(true)
+            VStack(spacing: 8) {
+                Text("Dein Server ist nicht erreichbar").font(.title2.weight(.bold))
+                if !stand.name.isEmpty {
+                    Text(verbatim: stand.name).font(.callout).foregroundStyle(Theme.label2)
+                }
+            }
+            .multilineTextAlignment(.center)
+
+            VersuchteWege(stand: stand)
+                .font(.subheadline)
+                .padding(16)
+                .frame(maxWidth: 420)
+                .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Theme.fill))
+
+            Text("Ist er eingeschaltet? Sobald er antwortet, geht es hier von selbst weiter.")
+                .font(.footnote).foregroundStyle(Theme.label2)
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: 380)
+                .fixedSize(horizontal: false, vertical: true)
+
+            VStack(spacing: 12) {
+                Button { session.erneutVerbinden() } label: {
+                    HStack(spacing: 8) {
+                        if stand.sucht { ProgressView().controlSize(.small) }
+                        Text("Erneut versuchen")
+                    }
+                }
+                .buttonStyle(PrimaryButtonStyle())
+                .accessibilityIdentifier("erneut-versuchen")
+                Button { downloads = true } label: {
+                    Label("Zu den Downloads", systemImage: "arrow.down.circle")
+                }
+                .buttonStyle(QuietButtonStyle())
+                Button("Anderer Server") { session.serverWechseln() }
+                    .buttonStyle(QuietButtonStyle())
+            }
+        }
+        .padding(32)
+        .mittigScrollbar()
+        .sheet(isPresented: $downloads) { OfflineDownloads(offen: $downloads).environment(session) }
+    }
+}
+
+/// Die Downloads als Blatt, wenn keine Mediathek dahinter liegt.
+private struct OfflineDownloads: View {
+    @Binding var offen: Bool
+
+    var body: some View {
+        NavigationStack {
+            DownloadsView()
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("Schliessen") { offen = false }
+                    }
+                }
+        }
+        #if os(macOS)
+        .frame(minWidth: 520, minHeight: 480)
+        #endif
+    }
+}
+
 /// Der Weg zu den Downloads, wenn der Server nicht antwortet — im Zug, im
 /// Flugzeug. Nur, wenn das Profil, das hier angemeldet blieb, welche hat.
 private struct OhneServerDownloads: View {
@@ -161,20 +236,7 @@ private struct OhneServerDownloads: View {
                 }
                 .buttonStyle(QuietButtonStyle())
             }
-            .sheet(isPresented: $offen) {
-                NavigationStack {
-                    DownloadsView()
-                        .toolbar {
-                            ToolbarItem(placement: .cancellationAction) {
-                                Button("Schliessen") { offen = false }
-                            }
-                        }
-                }
-                #if os(macOS)
-                .frame(minWidth: 520, minHeight: 480)
-                #endif
-                .environment(session)
-            }
+            .sheet(isPresented: $offen) { OfflineDownloads(offen: $offen).environment(session) }
         }
     }
 }
@@ -242,6 +304,13 @@ struct InviteView: View {
     @State private var code = ""
     @State private var name = ""
     @State private var pin = ""
+    @State private var arbeitet = false
+
+    private var bereit: Bool {
+        !code.trimmingCharacters(in: .whitespaces).isEmpty
+            && !name.trimmingCharacters(in: .whitespaces).isEmpty
+            && (pin.isEmpty || (pin.count >= 4 && pin.allSatisfy(\.isNumber)))
+    }
 
     var body: some View {
         VStack(spacing: 22) {
@@ -249,31 +318,98 @@ struct InviteView: View {
             VStack(spacing: 14) {
                 Labeled(String(localized: "Code aus dem Link", bundle: .bobcine, locale: .bobcine)) {
                     TextField("", text: $code).textFieldStyle(.plain)
+                        .autocorrectionDisabled()
+                        .accessibilityIdentifier("einladung-code")
                 }
                 Labeled(String(localized: "Dein Name", bundle: .bobcine, locale: .bobcine)) {
                     TextField("", text: $name).textFieldStyle(.plain)
+                        .accessibilityIdentifier("einladung-name")
                 }
                 Labeled("PIN", hint: String(localized: "Vier Ziffern, damit niemand sonst dein Profil öffnet. Kann leer bleiben.", bundle: .bobcine, locale: .bobcine)) {
                     SecureField("", text: $pin).textFieldStyle(.plain)
+                        #if os(iOS)
+                        .keyboardType(.numberPad)
+                        #endif
                 }
                 if let error = session.lastError {
                     Text(error).font(.footnote).foregroundStyle(Theme.bad)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
             }
-            Button("Loslegen") {
-                Task {
-                    await session.redeemInvite(code: code, name: name, pin: pin)
-                    if session.me != nil { dismiss() }
+            .frame(maxWidth: 420)
+            HStack(spacing: 12) {
+                Button("Abbrechen") { dismiss() }.buttonStyle(QuietButtonStyle())
+                Button { Task { await einloesen() } } label: {
+                    if arbeitet { ProgressView().controlSize(.small) } else { Text("Loslegen") }
                 }
+                .buttonStyle(PrimaryButtonStyle())
+                .disabled(!bereit || arbeitet)
             }
-            .buttonStyle(PrimaryButtonStyle())
-            .disabled(code.isEmpty || name.isEmpty)
         }
         .padding(34)
-        .frame(minWidth: 380)
+        .mittigScrollbar()
+        #if os(macOS)
+        .frame(minWidth: 420, minHeight: 440)
+        #endif
         .background(Theme.background)
-        .onAppear {
-            if let pending = session.pendingInvite { code = pending; session.pendingInvite = nil }
+        // Auch, wenn der Link kommt, während das Blatt schon offen ist.
+        .onChange(of: session.pendingInvite, initial: true) { _, neu in
+            guard let neu else { return }
+            if !neu.isEmpty { code = neu }
+            session.pendingInvite = nil
+        }
+    }
+
+    private func einloesen() async {
+        arbeitet = true
+        defer { arbeitet = false }
+        await session.redeemInvite(code: code.trimmingCharacters(in: .whitespaces),
+                                   name: name.trimmingCharacters(in: .whitespaces), pin: pin)
+        if session.me != nil { dismiss() }
+    }
+}
+
+extension View {
+    /// Eine Einladung aus einem Link oder von Hand (`Session.pendingInvite`;
+    /// leer heisst: Formular offen, der Code fehlt noch). Hängt an der
+    /// Wurzel: Das Formular stand früher nur auf der Seite für einen noch
+    /// nicht eingerichteten Server — dort gibt es aber keine Einladungen, und
+    /// an der Profilwahl tat der Link nichts.
+    func einladungen() -> some View { modifier(EinladungenModifier()) }
+}
+
+private struct EinladungenModifier: ViewModifier {
+    @Environment(Session.self) private var session
+    @State private var formular = false
+    @State private var frage = false
+
+    func body(content: Content) -> some View {
+        content
+            .onChange(of: session.pendingInvite, initial: true) { pruefen() }
+            .onChange(of: session.stage) { pruefen() }
+            .sheet(isPresented: $formular, onDismiss: { session.lastError = nil }) {
+                InviteView().environment(session)
+            }
+            // Angemeldet: Eine Einladung legt ein neues Profil an, das geht
+            // nur von der Profilwahl aus — wie auf Android.
+            .alert("Einladung erhalten", isPresented: $frage) {
+                Button("Abmelden und einlösen") { Task { await session.signOut() } }
+                Button("Abbrechen", role: .cancel) { session.pendingInvite = nil }
+            } message: {
+                Text("Mit einer Einladung legst du ein neues Profil an. Dafür meldest du dich hier ab — dein bisheriges Profil bleibt, wie es ist.")
+            }
+    }
+
+    private func pruefen() {
+        guard session.pendingInvite != nil, !formular else { return }
+        switch session.stage {
+        case .choosingProfile, .unlocking, .unterwegs:
+            session.lastError = nil
+            formular = true
+        case .signedIn:
+            frage = true
+        case .startingUp, .needsServer, .unerreichbar, .choosingServer, .needsSetup:
+            break
         }
     }
 }
@@ -342,6 +478,13 @@ struct ProfilesView: View {
             mitCode = true
         } label: {
             Label("Mit Code von einem anderen Gerät", systemImage: "number")
+        }
+        .buttonStyle(QuietButtonStyle())
+
+        Button {
+            session.pendingInvite = ""
+        } label: {
+            Label("Einladung einlösen", systemImage: "envelope.open")
         }
         .buttonStyle(QuietButtonStyle())
 
@@ -518,6 +661,13 @@ struct UnterwegsAnmeldenView: View {
             mitCode = true
         } label: {
             Label("Mit Code von einem anderen Gerät", systemImage: "number")
+        }
+        .buttonStyle(QuietButtonStyle())
+
+        Button {
+            session.pendingInvite = ""
+        } label: {
+            Label("Einladung einlösen", systemImage: "envelope.open")
         }
         .buttonStyle(QuietButtonStyle())
 
