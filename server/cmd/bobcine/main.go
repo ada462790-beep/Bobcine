@@ -140,11 +140,24 @@ func main() {
 	// bevor sie läuft, kommt die vorige zurück — sonst stünde man
 	// unterwegs, nach einem Tipp am Handy, ohne Server da.
 	nachUpdate := update.NachUpdate()
+	datenbank := filepath.Join(o.DataDir, "bobcine.db")
+	stand := 0
+	if nachUpdate != "" {
+		stand = store.SchemaStandVon(datenbank)
+	}
 	bereit := false
 	if err := run(o, log, func() { bereit = true }); err != nil {
 		if !bereit {
 			log.Error("Bobcine konnte nicht starten", "fehler", err)
-			if nachUpdate != "" {
+			if nachUpdate != "" && portBelegt(err) {
+				// Daran ist nicht die neue Fassung schuld, und die vorige käme
+				// genauso wenig an den Port.
+				log.Error("Der Port ist belegt — es bleibt bei der neuen Fassung", "fassung", version)
+			} else if nachUpdate != "" {
+				if err := store.UmbauZuruecknehmen(datenbank, stand); err != nil {
+					log.Error("Die vorige Fassung könnte die Datenbank nicht mehr öffnen — es bleibt bei der neuen", "fehler", err)
+					os.Exit(1)
+				}
 				log.Error("Zurück zur vorigen Fassung", "von", version, "auf", nachUpdate)
 				zurueck := update.ZurueckNachFehlstart(version, err)
 				log.Error("Die vorige Fassung lässt sich nicht starten", "fehler", zurueck)
@@ -454,6 +467,12 @@ func hoeren(addr string) (net.Listener, error) {
 		l, err = net.Listen("tcp", addr)
 	}
 	return l, err
+}
+
+// portBelegt: Ein anderes Programm hört schon auf dem Port. 10048 ist
+// WSAEADDRINUSE; unter Windows kennt Go dafür keinen gemeinsamen Namen.
+func portBelegt(err error) bool {
+	return errors.Is(err, syscall.EADDRINUSE) || runtime.GOOS == "windows" && errors.Is(err, syscall.Errno(10048))
 }
 
 // zeitzoneMelden sagt beim Start, in welcher Zeitzone feste Uhrzeiten
