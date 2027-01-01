@@ -131,6 +131,8 @@ services:
       - com.centurylinklabs.watchtower.enable=true
     stop_grace_period: 30s
     init: true
+    security_opt:
+      - no-new-privileges:true
     # Im Netz des NAS: nur so sieht Bobcine, wer zu Hause ist.
     network_mode: host
     volumes:
@@ -223,8 +225,8 @@ def inhalt():
         "<i>Systemsteuerung › Info-Center</i>.",
         "Deine Filme und Serien in einem freigegebenen Ordner, zum Beispiel <b>video</b> "
         "(<font face='%s'>/volume1/video</font>)." % MONO,
-        "Einen Browser im Heimnetz. Für die Verwaltung braucht es einen Computer; "
-        "auf Handy und Tablet ist Bobcine zum Schauen da.")
+        "Einen Browser im Heimnetz, zum Einrichten und Verwalten an einem Computer. "
+        "Zustand, Update, Protokoll und Wünsche gehen auch in der Handy-App.")
     s += [hinweis("Tipp zur Ordnung: Filme in einen Ordner (etwa <b>_filme</b>), Serien in einen "
                   "anderen (<b>_serien</b>), jede Serie in einem eigenen Ordner mit Unterordnern "
                   "<b>Staffel 1</b>, <b>Staffel 2</b>. Bobcine erkennt auch andere Schemata, aber so "
@@ -411,8 +413,8 @@ grep -qs BOBCINE_AKTUALISIERER_TOKEN /volume1/docker/bobcine/.env || \\
         "selbst fest. Dabei wird ihr Verlauf gelöscht.",
         "<b>Eigene Besitzer-PIN vergessen:</b> geht absichtlich nur auf dem NAS selbst – ohne SSH "
         "mit einer Aufgabe im Aufgabenplaner (Benutzer root):")
-    s += [code("printf '2580\\n2580\\n' | /usr/local/bin/docker exec -i bobcine bobcine zuruecksetzen "
-               "--konto DEIN_NAME --verwaltung \\\n  > /volume1/docker/bobcine/zuruecksetzen.txt 2>&1"),
+    s += [code("printf '2580\\n2580\\n' | /usr/local/bin/docker exec -i bobcine \\\n"
+               "  bobcine zuruecksetzen --konto DEIN_NAME --verwaltung \\\n  > /volume1/docker/bobcine/zuruecksetzen.txt 2>&1"),
           P("Die neue PIN steht zweimal im Skript. Einmal ausführen, "
             "<font face='%s'>zuruecksetzen.txt</font> prüfen (dort steht „Erledigt“), dann Aufgabe "
             "und Datei löschen und in Bobcine gleich eine eigene PIN wählen." % MONO, "klein")]

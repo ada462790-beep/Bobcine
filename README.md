@@ -536,7 +536,16 @@ tar xzf bobcine-linux-amd64.tar.gz
 cd bobcine-linux-amd64 && ./bobcine
 ```
 
-Das ist alles. Eine Datei, keine Installation, keine Laufzeitumgebung. Nur
+Dann **von einem anderen Gerät im Heimnetz** `http://<adresse-des-rechners>:8097`
+öffnen und dich als Besitzer anlegen. Vom Rechner selbst aus (`localhost`)
+lehnt Bobcine das Einrichten ab, weil dort auch ein Reverse-Proxy sitzen
+könnte, der Anfragen aus dem Internet weiterreicht. Wer trotzdem am selben
+Rechner einrichten und schauen will, startet mit
+`BOBCINE_HEIMNETZ=192.168.1.0/24,127.0.0.1,::1` (das eigene Heimnetz einsetzen).
+
+Mehr braucht es nicht: eine Datei, keine Installation. Unter Linux läuft
+sie ab glibc 2.34 (Debian 12, Ubuntu 22.04 oder neuer); auf älteren
+Systemen nimmt man den Container. Nur
 **FFmpeg** muss auf dem Rechner sein — ohne läuft Bobcine auch, kann dann aber
 nur Dateien ausliefern, die das Gerät ohnehin abspielen kann. Pakete gibt
 es für Linux (amd64, arm64, arm), macOS (Apple Silicon, Intel) und Windows.
@@ -549,7 +558,10 @@ nach, ob es eine neue Fassung gibt, und setzt sie auf Knopfdruck oder von
 selbst in einem Zeitfenster (etwa 03:00–05:00) ein — aber nie, während
 jemand schaut. Eingesetzt wird nur, was mit dem Schlüssel der
 Veröffentlichung unterschrieben ist: `pruefsummen.txt` samt der Fassung,
-für die sie gilt. Die alte Datei bleibt als `bobcine.alt` liegen. Gefragt
+für die sie gilt. Vorher startet Bobcine die neue Datei einmal zur Probe;
+läuft sie auf diesem Rechner nicht, bleibt es bei der alten. Gibt die neue
+Fassung beim ersten Start auf, legt sie die vorige (`bobcine.alt`) wieder
+hin und startet diese; der Grund steht dann unter „Updates". Gefragt
 werden die [Veröffentlichungen](https://github.com/ada462790-beep/Bobcine/releases) dieses Repositorys
 (ein anderes stellt `BOBCINE_UPDATE_REPO` ein; ist das öffentliche
 Release-Repository `ada462790-beep/bobcine-releases` eingerichtet, kommt es
@@ -1444,8 +1456,12 @@ schaut; wer den Vermittler betreibt, erst recht nicht.
 Auf dem Mietserver:
 
 ```bash
-BOBCINE_RELAY_SECRET="$(head -c 32 /dev/urandom | base64)" ./bobcine-relay
+head -c 32 /dev/urandom | base64 > geheimnis.txt && cat geheimnis.txt
+BOBCINE_RELAY_SECRET="$(cat geheimnis.txt)" ./bobcine-relay
 ```
+
+Die Datei behalten: Nach jedem Neustart braucht der Vermittler dasselbe
+Geheimnis wieder.
 
 Er gibt beim Start einen **Fingerabdruck** aus. Den und das Geheimnis trägst
 du zu Hause ein:
@@ -1875,13 +1891,13 @@ die Unterschrift so, wie ein Server es beim Update tut — gegen den
 nicht zusammen, scheitert die Veröffentlichung dort und nicht später auf
 jedem Server.
 
-Für die Übergangszeit nach den Umbenennungen hängt die Veröffentlichung
-zusätzlich die Server-Pakete `bobine-<system>` und `lumen-<system>` (Datei
-`bobine` bzw. `lumen` darin) und das Windows-Setup als
-`Bobine-Setup-<fassung>-windows-x64.exe` und
-`Lumen-Setup-<fassung>-windows-x64.exe` an — genau danach suchen bestehende
-Bobine- und Lumen-Installationen. Wenn keine mehr im Umlauf sind,
-können diese Schritte in `release.yml` weg.
+Die Pakete erscheinen seit v0.1.67 nur noch unter dem Namen Bobcine, nicht
+mehr zusätzlich als `bobine-…` und `lumen-…`.
+
+**TestFlight erst nach dem Tag.** Die App bekommt in TestFlight die Nummer
+des neusten Tags. Hat sich die App seit diesem Tag geändert, bricht der
+Ablauf „TestFlight" darum gleich zu Beginn ab, statt sie unter der alten
+Nummer hochzuladen. Vorher nachsehen: `.github/testflight-fassung.sh`.
 
 Die Docker-Abbilder haben einen eigenen Ablauf (**Abbilder**). Er startet
 bei jedem geschobenen Versions-Tag, lässt zuerst die Tests laufen und

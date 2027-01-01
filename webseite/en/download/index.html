@@ -69,6 +69,8 @@
     restart: unless-stopped
     stop_grace_period: 30s
     init: true
+    security_opt:
+      - no-new-privileges:true
     # On the NAS network: the only way Bobcine sees who is at home.
     # Bobcine listens on port 8097 directly – no “ports:” block needed.
     network_mode: host

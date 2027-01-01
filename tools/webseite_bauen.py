@@ -585,6 +585,8 @@ def compose(sprache):
     restart: unless-stopped
     stop_grace_period: 30s
     init: true
+    security_opt:
+      - no-new-privileges:true
     {k[0]}
     {k[1]}
     network_mode: host
@@ -950,6 +952,8 @@ COMPOSE_ANLEITUNG = f"""services:
       - com.centurylinklabs.watchtower.enable=true
     stop_grace_period: 30s
     init: true
+    security_opt:
+      - no-new-privileges:true
     # Im Netz des NAS: nur so sieht Bobcine, wer zu Hause ist.
     network_mode: host
     volumes:
@@ -1219,7 +1223,7 @@ def anleitungsseite(sprache):
 <ul>
 <li>Ein Synology-NAS mit Intel/AMD-Prozessor (die meisten „+“-Modelle) oder 64-Bit-ARM, auf dem der <strong>Container Manager</strong> läuft (Paket-Zentrum). Welcher Prozessor drin ist: <em>Systemsteuerung › Info-Center</em>.</li>
 <li>Deine Filme und Serien in einem freigegebenen Ordner, zum Beispiel <strong>video</strong> (<code>/volume1/video</code>).</li>
-<li>Einen Browser im Heimnetz. Für die Verwaltung braucht es einen Computer; auf Handy und Tablet ist Bobcine zum Schauen da.</li>
+<li>Einen Browser im Heimnetz, zum Einrichten und Verwalten an einem Computer. Zustand, Update, Protokoll und Wünsche gehen auch in der Handy-App.</li>
 </ul>
 <div class="hinweis"><p><strong>Tipp zur Ordnung:</strong> Filme in einen Ordner (etwa <strong>_filme</strong>), Serien in einen anderen (<strong>_serien</strong>), jede Serie in einem eigenen Ordner mit Unterordnern <strong>Staffel 1</strong>, <strong>Staffel 2</strong>. Bobcine erkennt auch andere Schemata, aber so klappt es am zuverlässigsten.</p></div>
 <div class="hinweis"><p><strong>Schon Bobine oder Lumen installiert?</strong> Bobcine hiess früher Bobine, davor Lumen. Eine bestehende Installation läuft weiter und bekommt Updates wie bisher – nichts neu einrichten. Wer umstellen will, trägt in der bestehenden docker-compose.yml bei „image:“ <code>ghcr.io/ada462790-beep/bobcine:latest</code> ein und erstellt das Projekt neu; Ordner, Daten und Einstellungen bleiben.</p></div>
@@ -1243,7 +1247,7 @@ def anleitungsseite(sprache):
 <ul>
 <li>A Synology NAS with an Intel/AMD processor (most “+” models) or 64-bit ARM that runs <strong>Container Manager</strong> (Package Center). Which processor it has: <em>Control Panel › Info Center</em>.</li>
 <li>Your movies and shows in a shared folder, for example <strong>video</strong> (<code>/volume1/video</code>).</li>
-<li>A browser on your home network. The admin pages need a computer; on phones and tablets Bobcine is for watching.</li>
+<li>A browser on your home network, on a computer for setup and admin. Status, updates, log and wishes also work in the phone app.</li>
 </ul>
 <div class="hinweis"><p><strong>Tip:</strong> movies in one folder (say <strong>_movies</strong>), shows in another (<strong>_shows</strong>), each show in its own folder with subfolders <strong>Season 1</strong>, <strong>Season 2</strong>. Bobcine understands other layouts too, but this is the most reliable.</p></div>
 <div class="hinweis"><p><strong>Already running Bobine or Lumen?</strong> Bobcine used to be called Bobine, and Lumen before that. An existing installation keeps running and keeps getting updates – nothing to set up again. To switch, put <code>ghcr.io/ada462790-beep/bobcine:latest</code> after “image:” in your existing docker-compose.yml and build the project again; folders, data and settings stay.</p></div>

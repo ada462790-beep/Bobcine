@@ -302,7 +302,14 @@ copy the new template over an existing one — it uses different folders.
 
 Without Docker: download the package for your platform from the
 [releases](https://github.com/ada462790-beep/Bobcine/releases), unpack
-it and run `./bobcine` (FFmpeg should be installed). The admin pages check
+it and run `./bobcine` (FFmpeg should be installed; Linux needs glibc 2.34 or
+newer, e.g. Debian 12 or Ubuntu 22.04). Then open
+`http://<address-of-that-machine>:8097` **from another device on your home
+network** and create the owner. Setup from the machine itself (`localhost`)
+is refused, because a reverse proxy could be sitting there; to allow it,
+start with `BOBCINE_HEIMNETZ=192.168.1.0/24,127.0.0.1,::1` (your own network).
+The new version is test-started before an update is installed, and if it
+gives up on its first start, the previous one comes back. The admin pages check
 for new versions and install signed updates — no GitHub token required.
 Updates come from the releases of this repository
 (`BOBCINE_UPDATE_REPO` selects another one).
@@ -324,8 +331,9 @@ script task as **root** in *Control Panel › Task Scheduler* with
 (the new PIN twice), run it once, check the text file, then delete the
 task and the file — the script contains the new PIN.
 
-The admin pages are **desktop only** by design (browser or Mac app); on
-phones and tablets Bobcine is for watching. Open invitations can be listed
+The full admin pages are **desktop only** by design (browser or Mac app).
+The phone apps have a small admin page (status, update, library check, log,
+wishes), always behind the admin code; tablets and TVs are for watching. Open invitations can be listed
 and revoked under *Admin › Accounts*. Arrow keys and a TV remote's D-pad
 move focus between cards and buttons, Backspace/Back goes back, F6 jumps
 between content and navigation; text follows the browser/system text size.
