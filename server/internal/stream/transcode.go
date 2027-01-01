@@ -786,6 +786,14 @@ func (t *Transcoder) args(j Job, grenzen []float64, von, bis int, dir string, st
 
 	a = append(a, "-f", "segment")
 	if j.FMP4() {
+		// Bei kopiertem HEVC mit B-Bildern schiebt der MP4-Muxer das Bild um
+		// den Abstand zwischen Anzeige- und Decodierzeit des ersten Bilds
+		// nach hinten (use_editlist=1 ohne Schnittliste im leeren moov) —
+		// meist gut 80 ms, um die der Ton dann zu früh kam. Vorher um
+		// genau so viel nach vorn geschoben, liegt beides wieder gleich.
+		// Fehlt die Decodierzeit, bleibt alles, wie es ist.
+		const um = `if(isnan(STARTPTS-STARTDTS)\,0\,STARTPTS-STARTDTS)`
+		a = append(a, "-bsf:v", "setts=pts=PTS-"+um+":dts=DTS-"+um)
 		a = append(a, "-segment_format", "mp4",
 			// frag_discont + Schnittliste: die Zeitstempel in den
 			// Fragmenten bleiben die der Datei (wie bei TS durch -copyts).

@@ -85,6 +85,60 @@ func TestSprungKopierterTonBeginntMitDemBild(t *testing.T) {
 	}
 }
 
+// Kopiertes HEVC mit B-Bildern (iPhone, iPad, Mac, Apple TV): Der Ton kam
+// gut 80 ms vor dem Bild, in jedem Segment.
+func TestKopiertesHEVCLiegtBeimTon(t *testing.T) {
+	for name, args := range map[string][]string{
+		"b.mkv":    {"-x265-params", "log-level=none:keyint=48:min-keyint=48:scenecut=0:bframes=4", "-c:a", "aac"},
+		"b.mp4":    {"-x265-params", "log-level=none:keyint=48:min-keyint=48:scenecut=0:bframes=4", "-c:a", "aac"},
+		"ohne.mkv": {"-x265-params", "log-level=none:keyint=48:min-keyint=48:scenecut=0:bframes=0", "-c:a", "ac3"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			ff, quelle := sprungQuelle(t, name, append([]string{"-c:v", "libx265", "-preset", "ultrafast", "-pix_fmt", "yuv420p", "-tag:v", "hvc1"}, args...)...)
+			tr, err := NewTranscoder(ff, t.TempDir())
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer tr.StopAll()
+			d, err := ff.Feinmessung(t.Context(), quelle)
+			if err != nil {
+				t.Fatal(err)
+			}
+			j := Job{SessionID: "s", SourcePath: quelle, DurationMS: 20_000, Plan: Plan{VideoCodec: "copy", Height: 180},
+				AudioIndex: -1, QuellCodec: "hevc", Details: d, Grenzen: []float64{0, 4, 8, 12, 16}}
+			for _, i := range []int{2, 0} {
+				pfad, err := tr.Segment(t.Context(), j, i)
+				if err != nil {
+					t.Fatal(err)
+				}
+				kopf, err := os.ReadFile(filepath.Join(filepath.Dir(pfad), "init.mp4"))
+				if err != nil {
+					t.Fatal(err)
+				}
+				rest, err := os.ReadFile(pfad)
+				if err != nil {
+					t.Fatal(err)
+				}
+				ganz := filepath.Join(t.TempDir(), "ganz.mp4")
+				if err := os.WriteFile(ganz, append(kopf, rest...), 0o600); err != nil {
+					t.Fatal(err)
+				}
+				// Das erste Paket ist das Schlüsselbild; Bilder, die davor
+				// gezeigt werden, kommen danach.
+				aus, err := exec.Command("ffprobe", "-v", "error", "-select_streams", "v:0", "-read_intervals", "%+#1",
+					"-show_entries", "packet=pts_time", "-of", "csv=p=0", ganz).Output()
+				if err != nil {
+					t.Fatal(err)
+				}
+				bild, err := strconv.ParseFloat(strings.Trim(strings.TrimSpace(string(aus)), ","), 64)
+				if soll := j.Grenzen[i]; err != nil || math.Abs(bild-tsVersatz-soll) > 0.005 {
+					t.Errorf("Segment %d: Schlüsselbild bei %.3f s, soll %.3f (%v)", i, bild-tsVersatz, soll, err)
+				}
+			}
+		})
+	}
+}
+
 // Beginnt eine Datei nicht bei null (MPG, WMV, TS), deckte das erste
 // Segment acht Sekunden ab statt vier, und jedes weitere lag vier daneben.
 func TestSegmenteLiegenBeiVerspaetetemAnfang(t *testing.T) {
