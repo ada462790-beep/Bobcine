@@ -104,13 +104,13 @@ final class LeitungTests: XCTestCase {
 
     func testFremdeBekommenNichts() async throws {
         let w = try await weg("https://eins.example:8097/")
-        let name = Array(w.url.host!.utf8), ziel: [UInt8] = [5, 1, 0, 3, UInt8(name.count)] + name + [0x1F, 0xA1]
+        let eigenes = Self.auftrag(w.url.host!, 8097)
         // Ohne Anmeldung: abgelehnt, und das Ziel wird gar nicht gelesen.
-        let ohne = try await anklopfen([5, 1, 0] + ziel)
+        let ohne = try await anklopfen(Self.zusammen([[5, 1, 0], eigenes]))
         XCTAssertEqual(ohne, [5, 0xFF])
         // Falsches Geheimnis, in der richtigen Länge.
         let falsch = [UInt8](repeating: 0x61, count: 64)
-        let geraten = try await anklopfen([5, 1, 2, 1, 7] + Array("bobcine".utf8) + [64] + falsch + ziel)
+        let geraten = try await anklopfen(Self.zusammen([Self.ausweis(falsch), eigenes]))
         XCTAssertEqual(geraten, [5, 2, 1, 1])
         // Ein Browser oder ein anderes Programm mit HTTP: aufgelegt.
         for text in ["GET / HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n", "CONNECT eins.example:8097 HTTP/1.1\r\n\r\n"] {
@@ -118,11 +118,21 @@ final class LeitungTests: XCTestCase {
             XCTAssertEqual(http, [], text)
         }
         // Mit dem Geheimnis, aber zu einem Ziel, das die App nie nannte.
-        let fremd = Array("example.org".utf8)
-        let richtig = Vermittler.shared.geheimFuerTests
-        let anderswo = try await anklopfen([5, 1, 2, 1, 7] + Array("bobcine".utf8) + [UInt8(richtig.count)] + richtig
-                                           + [5, 1, 0, 3, UInt8(fremd.count)] + fremd + [0x01, 0xBB])
-        XCTAssertEqual(anderswo.prefix(6), [5, 2, 1, 0, 5, 2])
+        let ausweis = Self.ausweis(Vermittler.shared.geheimFuerTests)
+        let anderswo = try await anklopfen(Self.zusammen([ausweis, Self.auftrag("example.org", 443)]))
+        XCTAssertEqual(Array(anderswo.prefix(6)), [5, 2, 1, 0, 5, 2])
+    }
+
+    private static func zusammen(_ teile: [[UInt8]]) -> [UInt8] { Array(teile.joined()) }
+
+    /// Gruss und Anmeldung nach RFC 1928/1929.
+    private static func ausweis(_ geheim: [UInt8]) -> [UInt8] {
+        zusammen([[5, 1, 2, 1, 7], Array("bobcine".utf8), [UInt8(geheim.count)], geheim])
+    }
+
+    private static func auftrag(_ host: String, _ port: Int) -> [UInt8] {
+        let name = Array(host.utf8)
+        return zusammen([[5, 1, 0, 3, UInt8(name.count)], name, [UInt8(port >> 8), UInt8(port & 0xFF)]])
     }
 
     /// Die Tür des Players: ohne Medienschlüssel, mit einem falschen oder aus
