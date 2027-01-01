@@ -37,7 +37,6 @@ package store
 
 import (
 	"context"
-	"os"
 	"time"
 )
 
@@ -63,18 +62,18 @@ func (s *Store) haltDateien() []string {
 // dateiVorladen liest eine Datei am Stück, damit sie im Datei-Speicher
 // liegt. Grössere als vorladenBis bleiben, wie sie sind.
 func dateiVorladen(ctx context.Context, pfad string) {
-	f, err := os.Open(pfad)
+	f, zu, err := nebenherOeffnen(pfad)
 	if err != nil {
 		return
 	}
-	defer f.Close()
+	defer zu()
 	info, err := f.Stat()
 	if err != nil || !info.Mode().IsRegular() || info.Size() > vorladenBis {
 		return
 	}
 	puffer := make([]byte, 1<<20)
-	for ctx.Err() == nil {
-		if _, err := f.Read(puffer); err != nil {
+	for ab := int64(0); ctx.Err() == nil; ab += int64(len(puffer)) {
+		if _, err := f.ReadAt(puffer, ab); err != nil {
 			return // io.EOF: fertig
 		}
 	}
