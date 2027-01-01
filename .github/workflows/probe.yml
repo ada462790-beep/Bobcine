@@ -1,0 +1,34 @@
+name: Probe
+permissions:
+  contents: read
+  actions: read
+on:
+  push:
+    branches: [arbeit/r3-apple-probe]
+jobs:
+  mac:
+    strategy:
+      fail-fast: false
+      matrix: { os: [macos-15, macos-latest] }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with: { go-version: '1.27', check-latest: true }
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: sim-bibliothek, run-id: 53151607974, github-token: '${{ github.token }}' }
+      - name: Bauen
+        run: |
+          tar -C /tmp -xzf bibliothek.tgz
+          which ffmpeg || HOMEBREW_NO_AUTO_UPDATE=1 brew install --force-bottle ffmpeg > /dev/null 2>&1; (ffmpeg -version || true) | head -1
+          (cd server && CGO_ENABLED=1 go build -mod=vendor -o "$RUNNER_TEMP/srv" ./cmd/bobcine)
+          (cd apple/BobcineKit && swift build --build-tests 2>&1 | grep -E "error|Compiling|Build" | tail -20)
+      - name: Labor
+        working-directory: apple/BobcineKit
+        run: |
+          set -o pipefail; sw_vers
+          labor="$GITHUB_WORKSPACE/tools/simulator/fern_labor.py"; export LABOR_NAME=bobcine-labor.example.org
+          echo "$(python3 "$labor" --ip) $LABOR_NAME" | sudo tee -a /etc/hosts
+          LABOR_PROTOKOLL=1 python3 "$labor" "$RUNNER_TEMP/srv" /tmp/bobcine-sim/daten -- \
+            swift test --skip-build --filter 'EchterServerTests|LeitungTests|Durchreiche' 2>&1 | tail -150
