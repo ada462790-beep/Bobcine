@@ -15,12 +15,8 @@ import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.OffsetMapping
-import androidx.compose.ui.text.input.TransformedText
-import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.media3.common.Player
@@ -304,23 +300,6 @@ fun ZusammenBeitretenKnopf(model: BobcineViewModel, modifier: Modifier = Modifie
     if (offen) ZusammenBeitreten(model) { offen = false }
 }
 
-/**
- * „123 456" — der Abstand ist nur gezeichnet. Stünde er im Text selbst,
- * bliebe die Schreibmarke nach der vierten Ziffer davor stehen, und die
- * fünfte landete an der falschen Stelle.
- */
-private object CodeMitLuecke : VisualTransformation {
-    override fun filter(text: AnnotatedString): TransformedText {
-        if (text.length <= 3) return TransformedText(text, OffsetMapping.Identity)
-        return TransformedText(
-            AnnotatedString(text.text.substring(0, 3) + " " + text.text.substring(3)),
-            object : OffsetMapping {
-                override fun originalToTransformed(offset: Int) = if (offset <= 3) offset else offset + 1
-                override fun transformedToOriginal(offset: Int) = if (offset <= 3) offset else offset - 1
-            })
-    }
-}
-
 @Composable
 private fun ZusammenBeitreten(model: BobcineViewModel, onClose: () -> Unit) {
     var code by remember { mutableStateOf("") }
@@ -353,8 +332,10 @@ private fun ZusammenBeitreten(model: BobcineViewModel, onClose: () -> Unit) {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedTextField(
                     value = code,
-                    onValueChange = { neu -> code = neu.filter { it.isDigit() }.take(6) },
-                    visualTransformation = CodeMitLuecke,
+                    onValueChange = { neu ->
+                        val z = neu.filter { it.isDigit() }.take(6)
+                        code = if (z.length > 3) z.substring(0, 3) + " " + z.substring(3) else z
+                    },
                     label = { Text(tx(TR.string.zusammen_code)) },
                     singleLine = true,
                     textStyle = LocalTextStyle.current.copy(fontSize = 26.sp, letterSpacing = 3.sp),
