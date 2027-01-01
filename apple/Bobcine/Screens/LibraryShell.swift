@@ -837,7 +837,7 @@ struct BrowseView: View {
         ScrollView {
             if let raster {
                 VStack(alignment: .leading, spacing: 14) {
-                    if raster.geladen {
+                    if raster.geladen, raster.error == nil || !raster.items.isEmpty {
                         Text(raster.zeile)
                             .font(.subheadline).foregroundStyle(Theme.label2)
                             .padding(.horizontal, Theme.seitenRand)
