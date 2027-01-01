@@ -51,6 +51,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 
@@ -422,6 +423,14 @@ func (s *Server) kodierFertig(ctx context.Context, a *store.KodierAuftrag, helfe
 		s.st.Log(ctx, "error", "umwandlung", "Neu kodieren gescheitert: "+stream.Bereinigt(fehlerTextVon(err)))
 		return err
 	}
+	// Bis die Datei unter ihrem vorläufigen Namen liegt, hängt niemand mehr
+	// etwas an: Ein Stück, das gerade noch ankommt, wird erst zu Ende
+	// geschrieben und dann mitgeprüft. Sonst schriebe es nach der Prüfsumme
+	// (und nach der Prüfung) weiter in dieselbe Datei.
+	sperre := s.hochladeSperre(a.ID)
+	sperre.Lock()
+	entsperren := sync.OnceFunc(sperre.Unlock)
+	defer entsperren()
 	// Übertragung kaputt: noch einmal versuchen (zählt als Versuch).
 	summe, groesse, err := sha256Von(eingang)
 	if err != nil || groesse != in.Bytes || !strings.EqualFold(summe, strings.TrimSpace(in.SHA256)) {
@@ -456,6 +465,7 @@ func (s *Server) kodierFertig(ctx context.Context, a *store.KodierAuftrag, helfe
 		return scheitern(err)
 	}
 	s.kodierEingangWeg(a.ID)
+	entsperren()
 	eigen, err := os.Lstat(tmp)
 	if err != nil {
 		return scheitern(err)

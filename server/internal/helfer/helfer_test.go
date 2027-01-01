@@ -1253,3 +1253,153 @@ func TestPulsNetzfehler(t *testing.T) {
 		}
 	})
 }
+
+// Eine wacklige Verbindung: Jede Übertragung der Quelle reisst nach einem
+// Stück ab. Solange es vorangeht, macht der Helfer weiter — auch nach mehr
+// als acht Abrissen. Kommt nie etwas Neues dazu, gibt er auf.
+func TestQuelleTrotzVielerAbrisse(t *testing.T) {
+	soll := bytes.Repeat([]byte("0123456789abcdef"), 20000)
+	const stueck = 16000 // zwanzig Abrisse
+	for _, voran := range []bool{true, false} {
+		t.Run(fmt.Sprintf("voran=%v", voran), func(t *testing.T) {
+			var anfragen atomic.Int64
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				anfragen.Add(1)
+				ab := 0
+				if voran { // sonst: immer von vorn, ohne Range
+					_, _ = fmt.Sscanf(r.Header.Get("Range"), "bytes=%d-", &ab)
+				}
+				w.Header().Set("Content-Length", strconv.Itoa(len(soll)-ab))
+				if ab > 0 {
+					w.Header().Set("Content-Range", fmt.Sprintf("bytes %d-%d/%d", ab, len(soll)-1, len(soll)))
+					w.WriteHeader(http.StatusPartialContent)
+				}
+				_, _ = w.Write(soll[ab:min(ab+stueck, len(soll))])
+				_ = http.NewResponseController(w).Flush()
+				if ab+stueck < len(soll) {
+					panic(http.ErrAbortHandler)
+				}
+			}))
+			defer srv.Close()
+			srv.Config.ErrorLog = log.New(io.Discard, "", 0)
+			h := Neu(Optionen{KonfigPfad: filepath.Join(t.TempDir(), "helfer.json"), Log: log.New(io.Discard, "", 0)})
+			h.takt.netzMin, h.takt.netzMax = time.Millisecond, 2*time.Millisecond
+			h.client = NeuerClient(srv.URL, "h", "s")
+			ziel := filepath.Join(t.TempDir(), "quelle.avi")
+			l := &lauf{h: h, a: &helferapi.Auftrag{ID: "w1", QuelleBytes: int64(len(soll))}}
+			err := l.laden(context.Background(), ziel)
+			if !voran {
+				if err == nil || anfragen.Load() > 12 {
+					t.Fatalf("ohne Fortschritt nach %d Anfragen: %v", anfragen.Load(), err)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("aufgegeben bei %d von %d Bytes: %v", dateiGroesse(ziel), len(soll), err)
+			}
+			if ist, _ := os.ReadFile(ziel); !bytes.Equal(ist, soll) {
+				t.Error("die zusammengesetzte Datei weicht von der Quelle ab")
+			}
+		})
+	}
+}
+
+// Die Verbindung steht noch, liefert aber nichts mehr: Der Helfer wartet
+// nicht ewig, sondern setzt neu an — beim Laden wie beim Hochladen.
+func TestStilleVerbindungSetztNeuAn(t *testing.T) {
+	altL, altH := stilleLaden, stilleHochladen
+	stilleLaden, stilleHochladen = 200*time.Millisecond, 200*time.Millisecond
+	defer func() { stilleLaden, stilleHochladen = altL, altH }()
+	soll := bytes.Repeat([]byte("0123456789abcdef"), 4000)
+	ende := make(chan struct{})
+	var gets, puts atomic.Int64
+	var empfangen bytes.Buffer
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		haengen := func() {
+			select {
+			case <-ende:
+			case <-r.Context().Done():
+			}
+		}
+		switch r.Method {
+		case http.MethodGet:
+			if strings.HasSuffix(r.URL.Path, "ergebnis") {
+				antworten(w, 200, helferapi.ErgebnisStand{Empfangen: 0})
+				return
+			}
+			if gets.Add(1) == 1 {
+				w.Header().Set("Content-Length", strconv.Itoa(len(soll)))
+				_, _ = w.Write(soll[:1000])
+				_ = http.NewResponseController(w).Flush()
+				haengen()
+				return
+			}
+			http.ServeContent(w, r, "q", time.Unix(1, 0), bytes.NewReader(soll))
+		case http.MethodPut:
+			if puts.Add(1) == 1 {
+				haengen()
+				return
+			}
+			n, _ := io.Copy(&empfangen, r.Body)
+			antworten(w, 200, helferapi.ErgebnisStand{Empfangen: n})
+		}
+	}))
+	defer srv.Close()
+	defer close(ende)
+	h := Neu(Optionen{KonfigPfad: filepath.Join(t.TempDir(), "helfer.json"), Log: log.New(io.Discard, "", 0)})
+	h.takt.netzMin, h.takt.netzMax = time.Millisecond, 2*time.Millisecond
+	h.client = NeuerClient(srv.URL, "h", "s")
+	l := &lauf{h: h, a: &helferapi.Auftrag{ID: "st", QuelleBytes: int64(len(soll))}}
+	ctx, ab := context.WithTimeout(context.Background(), 10*time.Second)
+	defer ab()
+	ziel := filepath.Join(t.TempDir(), "quelle.avi")
+	if err := l.laden(ctx, ziel); err != nil {
+		t.Fatalf("Laden: %v", err)
+	}
+	if ist, _ := os.ReadFile(ziel); !bytes.Equal(ist, soll) {
+		t.Error("geladen ist nicht die Quelle")
+	}
+	if err := l.hochladen(ctx, ziel, int64(len(soll))); err != nil {
+		t.Fatalf("Hochladen: %v", err)
+	}
+	if !bytes.Equal(empfangen.Bytes(), soll) {
+		t.Error("angekommen ist nicht das Ergebnis")
+	}
+}
+
+// Auch beim Hochladen zählt nur, was nicht vorangeht: Reisst jedes Stück
+// nach ein paar Bytes ab, kommt das Ergebnis trotzdem an.
+func TestHochladenTrotzVielerAbrisse(t *testing.T) {
+	soll := bytes.Repeat([]byte("0123456789abcdef"), 20000)
+	const stueck = 16000 // zwanzig Abrisse
+	var mu sync.Mutex
+	var da []byte
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		defer mu.Unlock()
+		if r.Method == http.MethodPut {
+			b, _ := io.ReadAll(io.LimitReader(r.Body, stueck))
+			da = append(da, b...)
+			if len(da) < len(soll) {
+				panic(http.ErrAbortHandler)
+			}
+		}
+		antworten(w, 200, helferapi.ErgebnisStand{Empfangen: int64(len(da))})
+	}))
+	defer srv.Close()
+	srv.Config.ErrorLog = log.New(io.Discard, "", 0)
+	h := Neu(Optionen{KonfigPfad: filepath.Join(t.TempDir(), "helfer.json"), Log: log.New(io.Discard, "", 0)})
+	h.takt.netzMin, h.takt.netzMax = time.Millisecond, 2*time.Millisecond
+	h.client = NeuerClient(srv.URL, "h", "s")
+	ergebnis := filepath.Join(t.TempDir(), "ergebnis.mkv")
+	if err := os.WriteFile(ergebnis, soll, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	l := &lauf{h: h, a: &helferapi.Auftrag{ID: "ho", QuelleBytes: int64(len(soll))}}
+	if err := l.hochladen(context.Background(), ergebnis, int64(len(soll))); err != nil {
+		t.Fatalf("aufgegeben bei %d von %d Bytes: %v", len(da), len(soll), err)
+	}
+	if !bytes.Equal(da, soll) {
+		t.Error("angekommen ist nicht das Ergebnis")
+	}
+}

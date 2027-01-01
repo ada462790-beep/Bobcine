@@ -109,7 +109,10 @@ func echterDurchlauf(t *testing.T, medienBasis string, sekunden int) {
 	}()
 
 	var a store.KodierZeile
-	ende := time.Now().Add(2 * time.Minute)
+	// Grosszügig: Kodiert wird wirklich, und auf einem ausgelasteten Rechner
+	// (zwei Kerne, -race, andere Tests daneben) dauerten 300 Sekunden Film
+	// schon knapp zwei Minuten — ein Abbruch hier sagt dann nichts.
+	ende := time.Now().Add(6 * time.Minute)
 	for time.Now().Before(ende) {
 		l, err := h.st.KodierListe(ctx, 10)
 		if err != nil {

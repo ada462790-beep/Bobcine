@@ -587,6 +587,12 @@ func (l *lauf) laden(ctx context.Context, pfad string) error {
 		if c := statusVon(err); c != 0 && !voruebergehend(err) && c != http.StatusRequestedRangeNotSatisfiable {
 			return err // 401, 409, 404 …
 		}
+		if dateiGroesse(pfad) > hat {
+			// Es ging voran: Nur Versuche ohne Fortschritt zählen. Sonst gäbe
+			// der Helfer einen grossen Film an einem wackligen WLAN nach
+			// insgesamt acht Abrissen auf, egal wie viel schon da war.
+			versuch = 0
+		}
 		versuch++
 		if versuch > 8 {
 			if err == nil {
@@ -603,8 +609,10 @@ func (l *lauf) laden(ctx context.Context, pfad string) error {
 
 // ladenVersuch: ein GET ab Byte hat. fertig = der Server hat bis zum Ende
 // geliefert.
-func (l *lauf) ladenVersuch(ctx context.Context, pfad string, hat int64) (bool, error) {
+func (l *lauf) ladenVersuch(ctx context.Context, pfad string, hat int64) (fertig bool, err error) {
 	a := l.a
+	ctx, weiter, ende := beiStille(ctx, stilleLaden)
+	defer func() { err = ende(err) }()
 	resp, err := l.h.clientJetzt().Quelle(ctx, a.ID, hat)
 	if err != nil {
 		if statusVon(err) == http.StatusRequestedRangeNotSatisfiable {
@@ -644,6 +652,7 @@ func (l *lauf) ladenVersuch(ctx context.Context, pfad string, hat int64) (bool, 
 	for {
 		n, rerr := r.Read(puffer)
 		if n > 0 {
+			weiter()
 			if _, werr := f.Write(puffer[:n]); werr != nil {
 				f.Close()
 				return false, werr
@@ -751,6 +760,10 @@ func (l *lauf) hochladen(ctx context.Context, pfad string, gesamt int64) error {
 		case err2 == nil:
 			if st.Empfangen < 0 || st.Empfangen > gesamt {
 				st.Empfangen = 0
+			}
+			if st.Empfangen > ab {
+				// Auch ein abgerissenes Stück hat den Server weitergebracht.
+				fehlschlaege = 0
 			}
 			ab = st.Empfangen
 		case ctx.Err() != nil:

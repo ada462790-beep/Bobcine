@@ -14,6 +14,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"os"
 	"os/exec"
@@ -1026,5 +1027,54 @@ func TestHelferQuelleNieAusDemDatenordner(t *testing.T) {
 	resp, raw := h.helferDo("GET", "/api/v1/helfer/auftraege/"+a.ID+"/quelle", nil, anm, nil)
 	if resp.StatusCode == http.StatusOK || bytes.Contains(raw, []byte("GGGG")) {
 		t.Fatalf("Datei aus dem Datenordner ausgeliefert: %d", resp.StatusCode)
+	}
+}
+
+// Ein Stück, das noch unterwegs ist, während derselbe Helfer schon
+// „fertig" meldet, darf die geprüfte Datei nicht mehr verändern.
+func TestHelferHaengtNachDemPruefenNichtsAn(t *testing.T) {
+	h := kodierHarness(t)
+	_, f := kodierFilm(t, h, "Nachschub", "mpeg4")
+	anm := h.helferKoppeln("PC")
+	h.kodierEinreihen(`{"fileIds":["` + f.ID + `"]}`)
+	a, _ := h.holen(anm)
+	daten := ergebnisBauen(t, f.Path)
+	const mehr = 1000
+	gesamt := fmt.Sprint(len(daten) + mehr)
+	pfad := fmt.Sprintf(helferapi.PfadErgebnis, a.ID)
+	if resp, raw := h.helferDo("PUT", pfad+"?ab=0", daten, anm, map[string]string{helferapi.KopfGesamt: gesamt}); resp.StatusCode != 200 {
+		t.Fatalf("Hochladen: %d %s", resp.StatusCode, raw)
+	}
+	// Das zweite Stück beginnt und bleibt mittendrin stehen (von Hand
+	// geschickt: http.Client hielte ein so kleines Stück zurück).
+	leitung, err := net.Dial("tcp", h.srv.Listener.Addr().String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer leitung.Close()
+	fmt.Fprintf(leitung, "PUT %s?ab=%d HTTP/1.1\r\nHost: 127.0.0.1\r\n%s: %s %s\r\n%s: %s\r\nContent-Length: %d\r\n\r\n",
+		pfad, len(daten), helferapi.KopfAnmeldung, helferapi.AnmeldeArt, anm, helferapi.KopfGesamt, gesamt, mehr)
+	_, _ = leitung.Write(make([]byte, mehr/2))
+	time.Sleep(300 * time.Millisecond)
+	summe := sha256.Sum256(daten)
+	ergebnis := make(chan helferapi.FertigAntwort, 1)
+	go func() {
+		var out helferapi.FertigAntwort
+		_, raw := h.helferDo("POST", fmt.Sprintf(helferapi.PfadFertig, a.ID),
+			jsonVon(helferapi.FertigAnfrage{Bytes: int64(len(daten)) + mehr/2, SHA256: hex.EncodeToString(summe[:])}), anm, nil)
+		_ = json.Unmarshal(raw, &out)
+		ergebnis <- out
+	}()
+	select {
+	case out := <-ergebnis:
+		t.Fatalf("„fertig“ wartet nicht auf das Stück, das noch ankommt: %+v", out)
+	case <-time.After(500 * time.Millisecond):
+	}
+	_, _ = leitung.Write(make([]byte, mehr/2))
+	if out := <-ergebnis; out.Ergebnis != "fehler" {
+		t.Fatalf("angenommen, obwohl nach der gemeldeten Grösse noch etwas kam: %+v", out)
+	}
+	if !gibtEs(f.Path) {
+		t.Error("das Original ist weg")
 	}
 }

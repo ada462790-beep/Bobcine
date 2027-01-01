@@ -105,6 +105,48 @@ func voruebergehend(err error) bool {
 	return c == 0 || c >= 500 || c == http.StatusTooManyRequests
 }
 
+// Wie lange beim Übertragen nichts ankommen oder abgehen darf. Eine
+// Verbindung, die noch steht, aber nichts mehr liefert (NAS hängt, Router
+// hat sie vergessen), hielt sonst den ganzen Helfer fest: Der Puls lief
+// weiter und verlängerte die Lease, also bekam den Auftrag auch niemand
+// anderes. Beim Hochladen länger — nach dem letzten Byte schreibt der
+// Server das Stück noch auf die Platte.
+var (
+	stilleLaden     = 2 * time.Minute
+	stilleHochladen = 5 * time.Minute
+)
+
+var errStille = errors.New("die Verbindung liefert nichts mehr")
+
+// beiStille gibt einen Kontext, der endet, wenn weiter frist lang nicht
+// gerufen wurde. ende räumt auf und macht aus dem Abbruch errStille.
+func beiStille(ctx context.Context, frist time.Duration) (c context.Context, weiter func(), ende func(error) error) {
+	c, ab := context.WithCancelCause(ctx)
+	uhr := time.AfterFunc(frist, func() { ab(errStille) })
+	return c, func() { uhr.Reset(frist) }, func(err error) error {
+		uhr.Stop()
+		if err != nil && ctx.Err() == nil && errors.Is(context.Cause(c), errStille) {
+			err = errStille
+		}
+		ab(nil)
+		return err
+	}
+}
+
+// leserMitRuf ruft bei jedem gelesenen Stück weiter.
+type leserMitRuf struct {
+	io.Reader
+	weiter func()
+}
+
+func (l leserMitRuf) Read(p []byte) (int, error) {
+	n, err := l.Reader.Read(p)
+	if n > 0 {
+		l.weiter()
+	}
+	return n, err
+}
+
 func (c *Client) pfad(muster, id string) string {
 	return fmt.Sprintf(muster, url.PathEscape(id))
 }
@@ -223,13 +265,14 @@ func (c *Client) Quelle(ctx context.Context, id string, ab int64) (*http.Respons
 }
 
 // ErgebnisSenden lädt n Bytes ab Versatz ab hoch.
-func (c *Client) ErgebnisSenden(ctx context.Context, id string, r io.Reader, ab, n, gesamt int64) (helferapi.ErgebnisStand, error) {
-	var st helferapi.ErgebnisStand
+func (c *Client) ErgebnisSenden(ctx context.Context, id string, r io.Reader, ab, n, gesamt int64) (st helferapi.ErgebnisStand, err error) {
+	ctx, weiter, ende := beiStille(ctx, stilleHochladen)
+	defer func() { err = ende(err) }()
 	kopf := http.Header{}
 	kopf.Set("Content-Type", "application/octet-stream")
 	kopf.Set(helferapi.KopfGesamt, strconv.FormatInt(gesamt, 10))
 	pfad := c.pfad(helferapi.PfadErgebnis, id) + "?ab=" + strconv.FormatInt(ab, 10)
-	resp, err := c.anfrage(ctx, http.MethodPut, pfad, io.LimitReader(r, n), n, kopf)
+	resp, err := c.anfrage(ctx, http.MethodPut, pfad, io.LimitReader(leserMitRuf{r, weiter}, n), n, kopf)
 	if err != nil {
 		return st, err
 	}
