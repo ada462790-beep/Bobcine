@@ -39,6 +39,8 @@ var ErrNotFound = errors.New("nicht gefunden")
 
 type Store struct {
 	db *sql.DB
+	// angemeldet: pfad steht bei den offenen Datenbanken (datei_offen.go).
+	angemeldet bool
 	// stoerungen zählt Störungen beim Abspielen, statt sie einzeln ins
 	// Protokoll zu schreiben (stoerungen.go).
 	stoerungen stoerungsZaehler
@@ -167,7 +169,8 @@ func Open(path string) (*Store, error) {
 			_ = os.Remove(vorher + e)
 		}
 	}
-	return &Store{db: db, pfad: path}, nil
+	dbAnmelden(path)
+	return &Store{db: db, pfad: path, angemeldet: true}, nil
 }
 
 // SchemaStand zählt die Änderungen am Aufbau der Datenbank. Wer
@@ -991,7 +994,12 @@ func (s *Store) Close() error {
 	if tag, alt := s.stoerungen.alles(); alt != nil {
 		s.stoerungenSchreiben(context.Background(), tag, alt)
 	}
-	return s.db.Close()
+	err := s.db.Close()
+	if s.angemeldet {
+		s.angemeldet = false
+		dbAbmelden(s.pfad)
+	}
+	return err
 }
 
 // DB gibt die rohe Verbindung heraus. Nur für Wartungsaufgaben gedacht,
