@@ -565,7 +565,9 @@ class ApiClient(
         val antwort: Paar = try {
             c.requestMethod = methode
             c.connectTimeout = frist
-            c.readTimeout = if (path.startsWith("/hello")) HALLO_ANTWORTFRIST else ANTWORTFRIST
+            // Das Ticket holt eine Sitzung nach einem Netzwechsel: Hängt die
+            // Anfrage an einer toten Leitung, soll der nächste Versuch bald kommen.
+            c.readTimeout = if (path.startsWith("/hello") || path == "/zusammen/ticket") HALLO_ANTWORTFRIST else ANTWORTFRIST
             c.instanceFollowRedirects = true
             c.setRequestProperty("Accept", "application/json")
             // Damit Meldungen des Servers schon vor der Anmeldung in der

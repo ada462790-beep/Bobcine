@@ -141,7 +141,9 @@ fun ZusammenAbgleich(player: ExoPlayer?, item: Item, startMs: Long, vorherMs: ()
     // Den Stand des Servers übernehmen. Pause und Abspielen immer, die
     // Stelle, sobald der Player lädt oder spielt.
     fun anwenden(p: ExoPlayer, z: ZusammenSitzung) {
-        val bereit = p.playbackState == Player.STATE_READY || p.playbackState == Player.STATE_BUFFERING
+        // Hier ist der Film zu Ende, und jemand anders springt zurück: mit.
+        val bereit = p.playbackState == Player.STATE_READY || p.playbackState == Player.STATE_BUFFERING ||
+            p.playbackState == Player.STATE_ENDED && z.zurueckVomEnde(vorher() + p.currentPosition)
         val a = z.abgleich(vorher() + p.currentPosition, p.playWhenReady, bereit)
         a.springenMs?.let { p.seekTo(maxOf(0L, it - vorher())) }
         a.spielen?.let { p.playWhenReady = it }

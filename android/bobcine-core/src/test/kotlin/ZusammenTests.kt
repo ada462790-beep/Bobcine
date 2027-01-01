@@ -61,5 +61,84 @@ fun zusammenTests(): Pair<Int, List<String>> {
     pruefe("titel ohne Stand beginnt vorn",
         ZusammenSitzung.titelLesen(Json.parse("""{"art":"titel","itemId":"f3","jetztMs":9}""")) == ("f3" to ZusammenStand(0, false, 9, null)))
     pruefe("titel ohne Kennung zählt nicht", ZusammenSitzung.titelLesen(Json.parse("""{"art":"titel"}""")) == null)
+
+    // Die Uhr: Verspätete Nachrichten (volle Leitung) ändern nichts.
+    val u = Uhrversatz()
+    pruefe("Uhr: erster Wert", u.neu(500) == 500L)
+    pruefe("Uhr: zwei Sekunden verspätet", u.neu(-1_500) == 500L)
+    pruefe("Uhr: eine schnellere Nachricht gilt", u.neu(540) == 540L)
+    repeat(12) { u.neu(100) }
+    pruefe("Uhr: Altes verfällt", u.neu(90) == 100L)
+
+    netzwechsel(::pruefe)
     return n to f
+}
+
+/**
+ * Nach einem Netzwechsel ist die Verbindung tot, ohne dass es jemand sagt:
+ * Der Server schweigt. Die Sitzung merkt es an der ausbleibenden Antwort,
+ * übersteht Fehler unterwegs und kommt mit einem neuen Ticket zurück. Sagt
+ * der Server „404", ist sie vorbei.
+ */
+private fun netzwechsel(pruefe: (String, Boolean) -> Unit) {
+    val verbindungen = java.util.concurrent.LinkedBlockingQueue<String>()
+    val tickets = java.util.concurrent.atomic.AtomicInteger()
+    val vorbei = java.util.concurrent.atomic.AtomicBoolean()
+    val offen = java.util.Collections.synchronizedList(mutableListOf<java.net.Socket>())
+    val tuer = java.net.ServerSocket(0, 50, java.net.InetAddress.getLoopbackAddress())
+    fun bedienen(s: java.net.Socket) {
+        val ein = s.getInputStream().bufferedReader(Charsets.ISO_8859_1)
+        val raus = s.getOutputStream()
+        val erste = ein.readLine() ?: return
+        val koepfe = HashMap<String, String>()
+        while (true) { val l = ein.readLine() ?: return; if (l.isEmpty()) break; koepfe[l.substringBefore(':').lowercase()] = l.substringAfter(':').trim() }
+        if ("/zusammen/ticket" in erste) {
+            val nr = tickets.incrementAndGet()
+            val (status, text) = when {
+                vorbei.get() -> "404 Not Found" to """{"error":"vorbei","code":"zusammen_vorbei"}"""
+                nr == 1 -> "502 Bad Gateway" to """{"error":"Zu Hause antwortet gerade niemand."}"""
+                else -> "200 OK" to """{"ticket":"neu$nr","jetztMs":1}"""
+            }
+            raus.write("HTTP/1.1 $status\r\nContent-Type: application/json\r\nContent-Length: ${text.toByteArray().size}\r\nConnection: close\r\n\r\n$text".toByteArray())
+            s.close()
+            return
+        }
+        val zu = java.util.Base64.getEncoder().encodeToString(java.security.MessageDigest.getInstance("SHA-1")
+            .digest((koepfe["sec-websocket-key"] + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11").toByteArray()))
+        raus.write("HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: $zu\r\n\r\n".toByteArray())
+        // Ein Stand, und dann nie wieder etwas — die Leitung bleibt offen.
+        val stand = """{"art":"stand","itemId":"${if ("erst" in erste) "i1" else "i2"}","stand":{"positionMs":1000,"pausiert":false,"zeitMs":1},"jetztMs":1}""".toByteArray()
+        raus.write(byteArrayOf(0x81.toByte(), stand.size.toByte()) + stand)
+        raus.flush()
+        verbindungen.add(erste.substringAfter("ticket=").substringBefore(' '))
+    }
+    Thread { while (true) { val s = try { tuer.accept() } catch (e: java.io.IOException) { return@Thread }; offen.add(s); Thread { try { bedienen(s) } catch (e: java.io.IOException) {} }.apply { isDaemon = true }.start() } }
+        .apply { isDaemon = true }.start()
+    val sitzung = ZusammenSitzung(ApiClient("http://127.0.0.1:${tuer.localPort}", "tok"),
+        ZusammenAntwort("s1", "i1", "erst", null, 0, null, System.currentTimeMillis()), gastgeber = false) {}
+    try {
+        pruefe("Netzwechsel: verbunden", verbindungen.poll(5, java.util.concurrent.TimeUnit.SECONDS) == "erst")
+        while (sitzung.stand == null) Thread.sleep(20)
+        val t0 = System.nanoTime()
+        sitzung.verbindungPruefen() // wie SessionController.netzWechselBeginnt
+        val wieder = verbindungen.poll(40, java.util.concurrent.TimeUnit.SECONDS)
+        val sek = (System.nanoTime() - t0) / 1e9
+        pruefe("Netzwechsel: mit neuem Ticket zurück, trotz 502 ($wieder nach $sek s)", wieder == "neu2" && sek in 14.0..26.0 && !sitzung.beendet)
+        // Die anderen sind inzwischen bei der nächsten Folge.
+        while (sitzung.wechselZiel == null && !sitzung.beendet && System.nanoTime() - t0 < 60e9) Thread.sleep(20)
+        pruefe("Netzwechsel: die Folge, die inzwischen läuft, kommt mit", sitzung.wechselZiel == "i2" && sitzung.itemId == "i2")
+        // Auch eine Pause, auf die keine Antwort kommt, verrät die tote Leitung.
+        vorbei.set(true)
+        sitzung.lokalGespielt(false, 5_000)
+        pruefe("Netzwechsel: die eigene Pause gilt hier sofort", sitzung.stand?.pausiert == true)
+        pruefe("am Ende: zurück, wenn die anderen weiter vorn sind", sitzung.zurueckVomEnde(150_000))
+        pruefe("am Ende: sonst bleibt es dabei", !sitzung.zurueckVomEnde(5_500))
+        val bis = System.nanoTime() + 40_000_000_000
+        while (!sitzung.beendet && System.nanoTime() < bis) Thread.sleep(100)
+        pruefe("Netzwechsel: der Server sagt, dass sie vorbei ist", sitzung.endeGrund == "vorbei")
+    } finally {
+        sitzung.verlassen()
+        tuer.close()
+        offen.toList().forEach { it.close() }
+    }
 }

@@ -25,7 +25,9 @@ object Serversuche {
     private class Antwort(val hello: Hello, val gesehen: Pinnen.Gesehen)
 
     /** [gemerkt]: der Fingerabdruck, den die App zu einer Adresse schon kennt. Blockiert, höchstens ein paar Sekunden. */
-    fun finden(eingabe: String, fingerabdruck: String? = null, gemerkt: (String) -> String? = { null }): Fund {
+    fun finden(eingabe: String, fingerabdruck: String? = null,
+               imEigenenNetz: (String) -> Boolean = Adresse::loestPrivatAuf,
+               gemerkt: (String) -> String? = { null }): Fund {
         val getippt = Pinnen.saubern(fingerabdruck)
         var stellen = Adresse.kandidaten(eingabe)
         if (stellen.isEmpty()) throw BobcineException.Server(Texte.t(Tx.ADRESSE_UNGUELTIG), 0)
@@ -34,7 +36,7 @@ object Serversuche {
         if (!eigenesNetz) {
             // Ein Name, der ins eigene Netz zeigt (ein eigener Namensdienst
             // zu Hause), ist zu Hause — auch wenn er nach Internet aussieht.
-            val f = Frist.starten { Adresse.loestPrivatAuf(host) }
+            val f = Frist.starten { imEigenenNetz(host) }
             Frist.fertigBis(f, System.nanoTime() + NAME_MS * 1_000_000L)
             if (f.isDone && Frist.ergebnis(f)) {
                 eigenesNetz = true
@@ -48,8 +50,12 @@ object Serversuche {
         fun starten(a: String) { laeufe.getOrPut(a) { Frist.starten { client.helloAnsehen(a, Aussenweg.HALLO_FRIST).let { (h, g) -> Antwort(h, g) } } } }
         fun antwort(a: String): Antwort? = laeufe[a]?.takeIf { it.isDone }?.let { try { Frist.ergebnis(it) } catch (e: BobcineException) { null } }
         // Im Internet geht über http keine Anmeldung: Diese Stelle fragt die
-        // App nur, um zu erfahren, was der Server dazu sagt.
-        fun gilt(a: String) = a.startsWith("https://") || eigenesNetz || Adresse.privat(host)
+        // App nur, um zu erfahren, was der Server dazu sagt. Wer zu einem
+        // solchen Namen selbst https:// schrieb, bekommt nie http — auch
+        // nicht, wenn der Namensdienst eines fremden WLANs behauptet, er
+        // liege im eigenen Netz.
+        val nurHttps = eingabe.trim().startsWith("https://", ignoreCase = true) && !Adresse.zuHause(host)
+        fun gilt(a: String) = a.startsWith("https://") || !nurHttps && (eigenesNetz || Adresse.privat(host))
 
         starten(stellen.first())
         Frist.fertigBis(laeufe.getValue(stellen.first()), um(VORSPRUNG_MS))

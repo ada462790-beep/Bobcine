@@ -245,6 +245,9 @@ private fun Wiedergabe(
     // Der Strom ist abgerissen, und die App sucht bis zu 15 Sekunden lang
     // einen anderen Weg — das soll da stehen, nicht bloss ein stilles Bild.
     var suchtServer by remember { mutableStateOf(false) }
+    // Das Bild steht, und der Server nimmt keine Verbindung mehr an: Der
+    // Abspieler selbst merkt es erst nach gut zwanzig Sekunden.
+    var serverStumm by remember { mutableStateOf(false) }
     var zusammenTafel by remember { mutableStateOf(false) }
     var detail by remember { mutableStateOf<ItemDetail?>(null) }
     var datei by remember { mutableStateOf<MediaFile?>(null) }
@@ -850,12 +853,24 @@ private fun Wiedergabe(
         // Was zuletzt gesichert wurde — angehalten ändert sich nichts, und
         // dann geht auch nichts an den Server.
         var gesichert = -1.0
+        var stockt = 0
         while (true) {
             delay(500)
             tick++
             val pos = p.currentPosition
             positionMs = pos
             val dauerMs = (laenge * 1000).toLong()
+
+            if (p.playbackState == Player.STATE_BUFFERING && p.playWhenReady && fehler == null) {
+                stockt++
+                if (stockt % STOCKT_TAKTE == 0) scope.launch {
+                    val da = withContext(Dispatchers.IO) { model.client.nimmtAb() }
+                    serverStumm = !da && p.playbackState == Player.STATE_BUFFERING
+                }
+            } else {
+                stockt = 0
+                serverStumm = false
+            }
 
             if (Marken.imVorspann(intro, pos) && !introUebersprungen &&
                 model.me?.prefs?.get("skipIntro") == "1") {
@@ -1062,7 +1077,7 @@ private fun Wiedergabe(
             }
         }
 
-        if (suchtServer && fehler == null) {
+        if ((suchtServer || serverStumm) && fehler == null) {
             Column(Modifier.align(Alignment.Center).clip(RoundedCornerShape(16.dp)).background(Color(0xE612121A)).padding(horizontal = 24.dp, vertical = 18.dp),
                    horizontalAlignment = Alignment.CenterHorizontally) {
                 CircularProgressIndicator(color = Bobcine.label2)
@@ -1236,6 +1251,9 @@ internal fun medienSchluesselAbgewiesen(error: androidx.media3.common.PlaybackEx
     generateSequence<Throwable>(error) { it.cause }.any {
         it is androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException && it.responseCode == 401
     }
+
+/** So viele halbe Sekunden steht das Bild, bis die App nachsieht, ob der Server noch da ist. */
+private const val STOCKT_TAKTE = 8
 
 /**
  * Ob der Abspieler an einer 403 gescheitert ist — meist ist dann die

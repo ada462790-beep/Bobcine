@@ -139,8 +139,9 @@ class ZusammenSitzung(
     @Volatile var endeGrund: String? = null
         private set
 
+    private val uhr = Uhrversatz()
     /** Uhr des Servers minus eigene Uhr. */
-    @Volatile private var versatzMs: Long = antwort.jetztMs - System.currentTimeMillis()
+    @Volatile private var versatzMs: Long = uhr.neu(antwort.jetztMs - System.currentTimeMillis())
     /** Bis dahin gilt nach einem Sprung eine grössere Toleranz — sonst
      *  spränge ein Gerät, das zum Laden etwas braucht, im Kreis. */
     @Volatile private var ruhigBis: Long = 0
@@ -150,6 +151,13 @@ class ZusammenSitzung(
     @Volatile private var eigenerSprungBis: Long = 0
     @Volatile private var verbindung: ZusammenVerbindung? = null
     @Volatile private var aus = false
+    /** Seit wann eine Antwort des Servers aussteht (nanoTime in ms); 0: keine. */
+    @Volatile private var wartetSeit: Long = 0
+
+    /** Der eigene Wechsel zum nächsten Titel, solange der Server ihn nicht bestätigt hat. */
+    @Volatile private var titelNachricht: String? = null
+
+    init { laufende = this }
 
     private val faden = Thread({ laufen(antwort.ticket) }, "bobcine-zusammen").apply {
         isDaemon = true
@@ -184,6 +192,10 @@ class ZusammenSitzung(
         return a
     }
 
+    /** Hier ist der Film zu Ende ([istMs]), die Sitzung steht aber weiter vorn. */
+    fun zurueckVomEnde(istMs: Long, jetzt: Long = System.currentTimeMillis()): Boolean =
+        sollMs(jetzt)?.let { it < istMs - DRIFT_MS } ?: false
+
     /**
      * Der Player hat angefangen oder aufgehört zu spielen. Stimmt das mit dem
      * Stand überein, war es der Abgleich selbst (oder es ist ohnehin so) —
@@ -214,7 +226,9 @@ class ZusammenSitzung(
         itemId = neu
         wechselZiel = null
         stand = ZusammenStand(pos, pausiert, System.currentTimeMillis() + versatzMs, null)
-        verbindung?.sendenStill(JsonWriter.obj("art" to "titel", "itemId" to neu, "positionMs" to pos, "pausiert" to pausiert))
+        val text = JsonWriter.obj("art" to "titel", "itemId" to neu, "positionMs" to pos, "pausiert" to pausiert)
+        titelNachricht = text
+        verbindung?.sendenStill(text)
     }
 
     /** Die App hat den Titel aus [wechselZiel] geöffnet. */
@@ -231,8 +245,10 @@ class ZusammenSitzung(
     fun verlassen() {
         if (aus) return
         aus = true
+        if (laufende === this) laufende = null
         verbindung?.sendenStill(JsonWriter.obj("art" to "ende"))
         verbindung?.schliessen()
+        faden.interrupt() // wartet vielleicht gerade auf den nächsten Versuch
         if (endeGrund == null) endeGrund = "verlassen"
     }
 
@@ -242,17 +258,29 @@ class ZusammenSitzung(
         // hier — sonst holte der nächste Abgleich den alten Stand zurück.
         val pausiert = when (art) { "pause" -> true; "play" -> false; else -> stand?.pausiert ?: false }
         stand = ZusammenStand(pos, pausiert, System.currentTimeMillis() + versatzMs, null)
-        verbindung?.sendenStill(JsonWriter.obj("art" to art, "positionMs" to pos))
+        verbindung?.let { antwortErwarten(); it.sendenStill(JsonWriter.obj("art" to art, "positionMs" to pos)) }
+    }
+
+    private fun antwortErwarten() { if (wartetSeit == 0L) wartetSeit = uhrMs() }
+
+    /** Das Netz hat gewechselt: nachsehen, ob die Verbindung noch trägt. Das
+     *  Gerät merkt es sonst lange nicht, und der Film liefe allein weiter. */
+    fun verbindungPruefen() {
+        verbindung?.let { antwortErwarten(); it.sendenStill(JsonWriter.obj("art" to "ping")) }
     }
 
     private fun laufen(erstesTicket: String) {
         var ticket: String? = erstesTicket
         var versuche = 0
+        var wegSeit = 0L
         while (!aus && endeGrund == null) {
             val t = ticket ?: try {
                 client.zusammenTicket(sitzung)
             } catch (e: BobcineException.Server) {
-                beenden("vorbei"); return
+                // Nur der Server weiss, ob es die Sitzung noch gibt. Ein
+                // Vermittler ohne Gegenstelle (502) heisst nicht „vorbei".
+                if (e.status == 404 || e.status == 401) { beenden("vorbei"); return }
+                null
             } catch (e: Exception) {
                 null
             }
@@ -260,9 +288,11 @@ class ZusammenSitzung(
             if (t != null) {
                 try {
                     val v = client.zusammenZiel(t).let { (adresse, pruefer) -> ZusammenVerbindung.oeffnen(adresse, pruefer) }
+                    wartetSeit = 0
                     verbindung = v
                     if (aus) { v.schliessen(); return }
                     versuche = 0
+                    wegSeit = 0
                     lesen(v)
                 } catch (e: IOException) {
                     // weiter unten: neu versuchen
@@ -275,33 +305,55 @@ class ZusammenSitzung(
                 }
             }
             if (aus || endeGrund != null) return
-            // Kurz weg (Netzwechsel): Der Server wartet eine Minute.
-            if (++versuche > 6) { beenden("verbindung"); return }
-            try { Thread.sleep(1500L * versuche) } catch (e: InterruptedException) { return }
+            // Kurz weg (Netzwechsel): Auf den Gastgeber wartet der Server eine
+            // Minute; ein Gast findet die Sitzung auch später noch.
+            if (wegSeit == 0L) wegSeit = uhrMs()
+            if (uhrMs() - wegSeit > ZURUECK_MS) { beenden("verbindung"); return }
+            try { Thread.sleep(minOf(1000L * ++versuche, 5000L)) } catch (e: InterruptedException) { return }
         }
     }
 
     private fun lesen(v: ZusammenVerbindung) {
-        var still = 0
+        var zuletzt = uhrMs()
+        var frisch = true
         while (!aus) {
             val text = try {
                 v.lesen()
             } catch (e: SocketTimeoutException) {
-                // 25 Sekunden nichts: ein Ping hält die Leitung offen. Kommt
-                // auch darauf nichts, ist sie tot.
-                if (++still > 2) throw IOException("keine antwort") // sprache: fest
-                v.senden(JsonWriter.obj("art" to "ping"))
+                // Länger nichts: ein Ping hält die Leitung offen. Kommt
+                // darauf (oder auf eine Pause, einen Sprung) nichts, ist sie tot.
+                val offen = wartetSeit
+                if (offen != 0L && uhrMs() - offen > ANTWORT_MS) throw IOException("keine antwort") // sprache: fest
+                if (offen == 0L && uhrMs() - zuletzt >= PING_MS) {
+                    antwortErwarten()
+                    v.senden(JsonWriter.obj("art" to "ping"))
+                }
                 continue
             } ?: return
-            still = 0
+            zuletzt = uhrMs()
+            wartetSeit = 0
             val j = try { Json.parse(text) } catch (e: JsonException) { continue }
-            j["jetztMs"].long?.let { versatzMs = it - System.currentTimeMillis() }
+            j["jetztMs"].long?.let { versatzMs = uhr.neu(it - System.currentTimeMillis()) }
             when (j["art"].text) {
-                // Ein Stand des vorigen Titels gilt nicht mehr.
-                "stand" -> j["stand"]?.takeIf { j["itemId"].text.let { id -> id == null || id == itemId } }
-                    ?.let { stand = ZusammenStand.from(it) }
+                "stand" -> {
+                    val id = j["itemId"].text
+                    val erster = frisch
+                    frisch = false
+                    if (id == null || id == itemId) {
+                        titelNachricht = null
+                        j["stand"]?.let { stand = ZusammenStand.from(it) }
+                    } else if (erster) {
+                        // Nach einem Abriss: Unser Wechsel kam nicht an — oder
+                        // die Sitzung schaut inzwischen einen anderen Titel.
+                        val meiner = titelNachricht
+                        if (meiner != null) v.sendenStill(meiner)
+                        else titelLesen(j)?.let { (neu, st) -> stand = st; itemId = neu; wechselZiel = neu }
+                    }
+                    // Sonst ein Stand des vorigen Titels: gilt nicht mehr.
+                }
                 "titel" -> {
                     val (neu, st) = titelLesen(j) ?: continue
+                    titelNachricht = null
                     stand = st
                     if (neu != itemId) { itemId = neu; wechselZiel = neu }
                 }
@@ -316,11 +368,24 @@ class ZusammenSitzung(
 
     private fun beenden(grund: String) {
         if (endeGrund != null) return
+        if (laufende === this) laufende = null
         endeGrund = grund
         if (!aus) beiAenderung(this)
     }
 
     companion object {
+        /** Die Sitzung dieses Geräts, falls eine läuft (Netzwechsel). */
+        @Volatile internal var laufende: ZusammenSitzung? = null
+
+        /** So lange darf es still sein, bevor ein Ping geht. */
+        const val PING_MS = 25_000L
+        /** So lange darf der Server auf Ping, Pause oder Sprung schweigen. Auf
+         *  einer vollen Leitung kommt eine Antwort auch zehn Sekunden zu spät. */
+        const val ANTWORT_MS = 15_000L
+        /** So lange versucht ein Gerät, nach einem Abriss zurückzukommen. */
+        const val ZURUECK_MS = 300_000L
+        private fun uhrMs(): Long = System.nanoTime() / 1_000_000
+
         const val DRIFT_MS = 1000L
         /** Toleranz kurz nach einem Sprung (Hysterese). */
         const val DRIFT_NACH_SPRUNG_MS = 2500L
@@ -360,6 +425,25 @@ class ZusammenSitzung(
 }
 
 /**
+ * Der Unterschied der Uhren, geschätzt aus der Zeit in den Nachrichten des
+ * Servers. Jede kommt mit der Verzögerung der Leitung an, und die schwankt:
+ * Lädt der Film auf einer langsamen Leitung, sind es schnell ein, zwei
+ * Sekunden. Verspätung macht den Wert nur kleiner — also gilt der grösste
+ * der letzten paar. Sonst spränge der Film dort dauernd vor und zurück.
+ */
+class Uhrversatz {
+    private val letzte = ArrayDeque<Long>()
+
+    @Synchronized fun neu(ms: Long): Long {
+        letzte.addLast(ms)
+        if (letzte.size > ANZAHL) letzte.removeFirst()
+        return letzte.max()
+    }
+
+    private companion object { const val ANZAHL = 12 }
+}
+
+/**
  * Ein kleiner WebSocket-Client nach RFC 6455: Textnachrichten, Ping, Pong,
  * Schliessen. Mit demselben festgenagelten Zertifikat wie [ApiClient].
  */
@@ -378,27 +462,32 @@ class ZusammenVerbindung private constructor(
         while (true) {
             val b0 = ein.read()
             if (b0 < 0) return null
-            val b1 = lesenByte()
-            val fin = b0 and 0x80 != 0
-            val op = b0 and 0x0F
-            var laenge = (b1 and 0x7F).toLong()
-            if (laenge == 126L) laenge = ((lesenByte() shl 8) or lesenByte()).toLong()
-            else if (laenge == 127L) { laenge = 0; repeat(8) { laenge = (laenge shl 8) or lesenByte().toLong() } }
-            // 64-Bit-Länge mit gesetztem obersten Bit wird negativ.
-            if (laenge < 0 || laenge > GROESSTE) throw IOException("nachricht zu gross") // sprache: fest
-            val maske = if (b1 and 0x80 != 0) ByteArray(4).also { voll(it) } else null
-            val inhalt = ByteArray(laenge.toInt()).also { voll(it) }
-            if (maske != null) for (i in inhalt.indices) inhalt[i] = (inhalt[i].toInt() xor maske[i % 4].toInt()).toByte()
-            when (op) {
-                0x9 -> rahmen(0xA, inhalt)
-                0xA -> {}
-                0x8 -> { schliessen(); return null }
-                0x1, 0x0 -> {
-                    nachricht.write(inhalt)
-                    if (nachricht.size() > GROESSTE) throw IOException("nachricht zu gross") // sprache: fest
-                    if (fin) return nachricht.toString(Charsets.UTF_8.name())
+            try {
+                val b1 = lesenByte()
+                val fin = b0 and 0x80 != 0
+                val op = b0 and 0x0F
+                var laenge = (b1 and 0x7F).toLong()
+                if (laenge == 126L) laenge = ((lesenByte() shl 8) or lesenByte()).toLong()
+                else if (laenge == 127L) { laenge = 0; repeat(8) { laenge = (laenge shl 8) or lesenByte().toLong() } }
+                // 64-Bit-Länge mit gesetztem obersten Bit wird negativ.
+                if (laenge < 0 || laenge > GROESSTE) throw IOException("nachricht zu gross") // sprache: fest
+                val maske = if (b1 and 0x80 != 0) ByteArray(4).also { voll(it) } else null
+                val inhalt = ByteArray(laenge.toInt()).also { voll(it) }
+                if (maske != null) for (i in inhalt.indices) inhalt[i] = (inhalt[i].toInt() xor maske[i % 4].toInt()).toByte()
+                when (op) {
+                    0x9 -> rahmen(0xA, inhalt)
+                    0xA -> {}
+                    0x8 -> { schliessen(); return null }
+                    0x1, 0x0 -> {
+                        nachricht.write(inhalt)
+                        if (nachricht.size() > GROESSTE) throw IOException("nachricht zu gross") // sprache: fest
+                        if (fin) return nachricht.toString(Charsets.UTF_8.name())
+                    }
+                    else -> {}
                 }
-                else -> {}
+            } catch (e: SocketTimeoutException) {
+                // Mitten im Rahmen: Weiterlesen begänne an der falschen Stelle.
+                throw IOException("rahmen abgerissen", e) // sprache: fest
             }
         }
     }
@@ -472,8 +561,8 @@ class ZusammenVerbindung private constructor(
     companion object {
         private const val GROESSTE = 64 * 1024
         private const val GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
-        /** So lange darf es still sein, bevor ein Ping geht. */
-        const val LESEFRIST_MS = 25_000
+        /** So oft sieht die Leseschleife nach, ob etwas aussteht. */
+        const val LESEFRIST_MS = 3_000
 
         /** Verbinden und den Handschlag machen. [adresse]: http(s)://…/verbindung?ticket=… */
         fun oeffnen(adresse: String, pruefer: Pinnen.Pruefer?): ZusammenVerbindung {
@@ -484,7 +573,7 @@ class ZusammenVerbindung private constructor(
             val roh = Socket()
             roh.connect(InetSocketAddress(host, port), ApiClient.VERBINDUNGSFRIST)
             // Gilt schon für den TLS-Handschlag: Der wartete sonst ohne Ende.
-            roh.soTimeout = ApiClient.ANTWORTFRIST
+            roh.soTimeout = ApiClient.HALLO_ANTWORTFRIST
             val socket: Socket = if (tls) {
                 val fabrik = pruefer?.fabrik ?: SSLSocketFactory.getDefault() as SSLSocketFactory
                 val s = fabrik.createSocket(roh, host, port, true) as SSLSocket
@@ -497,7 +586,7 @@ class ZusammenVerbindung private constructor(
                 }
                 s
             } else roh
-            socket.soTimeout = ApiClient.ANTWORTFRIST
+            socket.soTimeout = ApiClient.HALLO_ANTWORTFRIST
             val ein = BufferedInputStream(socket.getInputStream())
             val raus = socket.getOutputStream()
             val schluessel = Base64.getEncoder().encodeToString(ByteArray(16).also { SecureRandom().nextBytes(it) })

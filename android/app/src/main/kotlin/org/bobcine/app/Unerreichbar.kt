@@ -108,7 +108,8 @@ fun Unerreichbar(
     Text(hinweis ?: tx(R.string.server_unerreichbar_text), color = Bobcine.label2, fontSize = 15.sp, textAlign = TextAlign.Center)
     if (versucht.isNotEmpty()) {
         Spacer(Modifier.height(16.dp))
-        versucht.forEach { v ->
+        // Dieselbe Stelle mit http und https ist hier eine Zeile.
+        versucht.distinctBy { Triple(it.aussen, it.adresse.substringAfter("://"), it.grund) }.forEach { v ->
             Text(tx(if (v.aussen) R.string.unterwegs_x else R.string.zu_hause_x, v.adresse.substringAfter("://")) + " – " + v.text,
                  color = Bobcine.label3, fontSize = 13.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(vertical = 2.dp))
         }

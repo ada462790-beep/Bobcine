@@ -30,6 +30,7 @@ import os
 import re
 import signal
 import socket
+import ssl
 import struct
 import subprocess
 import threading
@@ -44,7 +45,7 @@ from android_rundgang import (aufbau, finde, foto, pruefe, reiter, sh, tastatur_
 SIM = os.environ.get("SIM", "/tmp/bobcine-sim")
 TEIL = os.environ.get("TEIL", "0")
 DIREKT = "http://127.0.0.1:8097"
-HEIM, AUSSEN, FREMD, LEER = 8094, 8098, 8095, 8100
+HEIM, AUSSEN, FREMD, LEER, MITTE = 8094, 8098, 8095, 8100, 8101
 DATEN = f"/sdcard/Android/data/{r.PAKET}/files/downloads"
 
 
@@ -56,7 +57,9 @@ class Leitung:
     def __init__(self, port: int, quelle: str = "127.0.0.1"):
         self.quelle, self.ziel, self.port, self.fueller = quelle, 8097, port, []
         self.an, self.rate, self.verzug, self.stumm = True, 0, 0, False
+        self.nur_tls = False  # unverschlüsselt kommt niemand durch
         self.offen: set[socket.socket] = set()
+        self.tot: set[socket.socket] = set()
         self.horcher = socket.create_server(("127.0.0.1", port), reuse_port=False)
         threading.Thread(target=self._annehmen, daemon=True).start()
 
@@ -74,6 +77,8 @@ class Leitung:
 
     def _verbinden(self, s: socket.socket):
         try:
+            if self.nur_tls and s.recv(1, socket.MSG_PEEK) != b"\x16":
+                raise OSError("nicht verschlüsselt")
             z = socket.create_connection(("127.0.0.1", self.ziel), 10, source_address=(self.quelle, 0))
         except OSError:
             s.close()
@@ -89,7 +94,7 @@ class Leitung:
                 b = von.recv(16384)
                 if not b:
                     break
-                if self.stumm:
+                if self.stumm or von in self.tot:
                     continue
                 if bremsen and self.verzug:
                     time.sleep(self.verzug)
@@ -100,11 +105,17 @@ class Leitung:
             pass
         for x in (von, nach):
             self.offen.discard(x)
+            self.tot.discard(x)
             try:
                 x.shutdown(socket.SHUT_RDWR)
             except OSError:
                 pass
             x.close()
+
+    def einfrieren(self):
+        """Was offen ist, bleibt offen und schweigt — wie nach dem Wechsel vom
+        WLAN ins Mobilnetz. Neue Verbindungen gehen durch."""
+        self.tot |= self.offen
 
     def loch(self, an: bool):
         """Niemand nimmt ab, niemand weist ab: ein Anschluss mit voller
@@ -185,6 +196,56 @@ class Fremder(http.server.BaseHTTPRequestHandler):
 
     def log_message(self, *_):
         pass
+
+
+class Mittelsmann:
+    """Sitzt zwischen App und Server: zeigt ein eigenes Zertifikat, reicht
+    alles echt weiter — auch /hello und die Frage nach dem Beweis — und
+    schreibt mit, ob dabei etwas Geheimes durchkam."""
+
+    def __init__(self, port: int):
+        self.anfragen, self.geheim = 0, 0
+        pem = os.path.join(SIM, "mitte.pem")
+        subprocess.run(["openssl", "req", "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:prime256v1", "-nodes",
+                        "-days", "2", "-subj", "/CN=Bobcine", "-keyout", pem, "-out", pem + ".crt"], check=True, capture_output=True)
+        self.vorn = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        self.vorn.load_cert_chain(pem + ".crt", pem)
+        # Nach hinten prüft er nichts: Er ist der Angreifer.
+        self.hinten = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+        self.hinten.check_hostname, self.hinten.verify_mode = False, ssl.CERT_NONE
+        self.horcher = socket.create_server(("127.0.0.1", port))
+        threading.Thread(target=self._annehmen, daemon=True).start()
+
+    def _annehmen(self):
+        while True:
+            s, _ = self.horcher.accept()
+            threading.Thread(target=self._bedienen, args=(s,), daemon=True).start()
+
+    def _bedienen(self, roh):
+        try:
+            a = self.vorn.wrap_socket(roh, server_side=True)
+            b = self.hinten.wrap_socket(socket.create_connection(("127.0.0.1", 8097), 10, source_address=(eigene_adresse(), 0)))
+        except OSError:
+            roh.close()
+            return
+        threading.Thread(target=self._pumpen, args=(b, a, False), daemon=True).start()
+        self._pumpen(a, b, True)
+
+    def _pumpen(self, von, nach, zaehlen):
+        try:
+            while stueck := von.recv(65536):
+                if zaehlen:
+                    klein = stueck.lower()
+                    self.anfragen += klein.count(b" http/1.1\r\n")
+                    self.geheim += any(g in klein for g in (b"authorization:", b"key=", b'"secret"'))
+                nach.sendall(stueck)
+        except (OSError, ValueError):
+            pass
+        for x in (von, nach):
+            try:
+                x.shutdown(socket.SHUT_RDWR)
+            except OSError:
+                pass
 
 
 # ---------------------------------------------------------------- Server
@@ -442,6 +503,16 @@ class Mitschauer:
         s.settimeout(None)
         self.s = s
         threading.Thread(target=self._lesen, daemon=True).start()
+        threading.Thread(target=self._puls, daemon=True).start()
+
+    def _puls(self):
+        """Wie die Apps: Nach 75 Sekunden Stille legt der Server auf."""
+        try:
+            while not any(m.get("art") in ("ende", "getrennt") for m in self.nachrichten):
+                time.sleep(20)
+                self.sagen(art="ping")
+        except OSError:
+            pass
 
     def _genau(self, n: int) -> bytes:
         b = b""
@@ -523,6 +594,46 @@ def heim_weg():
     netz_wechselt()
 
 
+def eigenes_zertifikat():
+    """Von aussen nur verschlüsselt, mit dem Zertifikat, das sich der Server
+    selbst ausstellt: Die App kommt hinein und spielt. Sitzt jemand
+    dazwischen, bekommt er kein Geheimnis, und die App geht nicht hinein."""
+    aussen.nur_tls = True
+    heim.schalten(False)
+    neu_starten()
+    pruefe("zertifikat-start", zuhause(60), "von aussen nur über das eigene Zertifikat des Servers")
+    time.sleep(3)
+    foto("zertifikat-bilder")
+    # Am Fernseher steht oben jedes Mal ein anderer Film; „Weiterschauen" bleibt.
+    spielt = (tv_wiedergabe("Interstellar") or tv_wiedergabe("Dark") if r.TV else film_starten("Interstellar", von_vorn=False))
+    time.sleep(6)
+    z, ms = spielstand()
+    # Der Fernseher meldet keine MediaSession; dort zählt, dass der Player offen ist.
+    pruefe("zertifikat-wiedergabe", bool(spielt) and (r.TV or z == 3 and ms > 0), f"spielt (Zustand {z}, {ms} ms)")
+    # Und gemeinsam mit jemandem zu Hause — der WebSocket geht denselben Weg.
+    if r.TV:
+        taste("KEYCODE_BACK", "KEYCODE_BACK", "KEYCODE_BACK", pause=1.2)
+        r.sicherstellen()
+        tv_beitreten("zertifikat-zusammen")
+    else:
+        r.player_verlassen(); r.drehen(False)
+        gemeinsam_einladen("zertifikat-zusammen", netzwechsel=True)
+    sh(f"am force-stop {r.PAKET}")
+    if not r.TV:
+        r.drehen(False)
+    mitte = Mittelsmann(MITTE)
+    aussen.ziel = MITTE
+    neu_starten()
+    weg = warte(UNERREICHBAR, 30)
+    time.sleep(8)
+    foto("zertifikat-dazwischen")
+    pruefe("zertifikat-dazwischen-nichts", bool(weg) and mitte.anfragen >= 2 and not mitte.geheim,
+           f"{mitte.anfragen} Anfragen beim Mann dazwischen, {mitte.geheim} mit Geheimnis")
+    aussen.ziel, aussen.nur_tls = 8097, False
+    heim.schalten(True)
+    pruefe("zertifikat-wieder-da", zuhause(60), "danach von selbst wieder zu Hause")
+
+
 def fremdes_wlan():
     """Unter der Adresse zu Hause antwortet ein Fremder mit der richtigen,
     öffentlichen Kennung. Er darf weder Token noch Schlüssel sehen."""
@@ -563,44 +674,63 @@ def film_starten(name: str, von_vorn: bool = True) -> bool:
     return spielstand()[0] in (3, 6)
 
 
-def gemeinsam():
-    """„Gemeinsam schauen" am Telefon: Code erzeugen, Nina tritt bei, hält an,
-    springt, spielt weiter — und umgekehrt."""
+def gemeinsam_einladen(vorn: str, netzwechsel: bool = False):
+    """Am Telefon einen Code erzeugen; Nina tritt zu Hause bei, hält an,
+    springt, spielt weiter — und die Pause am Telefon kommt bei ihr an."""
     nina = anmelden_api("Nina")
-    pruefe("zusammen-film-laeuft", film_starten("Interstellar"), "der Film läuft")
+    pruefe(f"{vorn}-film-laeuft", film_starten("Interstellar"), "der Film läuft")
     # Oben rechts in der Steuerung (ohne Chromecast der einzige Knopf dort).
     knopf_im_player(38, oben_dp=36)
     if not warte(r"^(Code erzeugen|Create Code|Get Code)$", 10):
-        foto("zusammen-tafel", "keine Tafel „Gemeinsam schauen“", False)
+        foto(f"{vorn}-tafel", "keine Tafel „Gemeinsam schauen“", False)
         r.player_verlassen()
         return
-    foto("zusammen-tafel")
+    foto(f"{vorn}-tafel")
     waehle(r"^(Code erzeugen|Create Code|Get Code)$")
     k = warte(r"^\d{3} \d{3}$", 15)
-    pruefe("zusammen-code", bool(k), "der Code steht da, die App läuft weiter")
+    pruefe(f"{vorn}-code", bool(k), "der Code steht da, die App läuft weiter")
     if not k:
         r.player_verlassen()
         return
     a = api("POST", "/zusammen/beitreten", {"code": k.text.replace(" ", "")}, nina)
     n = Mitschauer(a)
-    pruefe("zusammen-nina-dabei", bool(warte(r"^Nina", 10)), "Nina steht unter „Dabei“")
+    pruefe(f"{vorn}-nina-dabei", bool(warte(r"^Nina", 10)), "Nina steht unter „Dabei“")
     waehle(r"^(Zurück|Back)$")
     taste("KEYCODE_MEDIA_PLAY", pause=3)
     n.sagen(art="pause", positionMs=60_000)
     time.sleep(4)
     z, ms = spielstand()
-    pruefe("zusammen-nina-haelt-an", z == 2 and abs(ms - 60_000) < 2_500, f"Zustand {z}, {ms} ms (soll: angehalten bei 60 000)")
+    pruefe(f"{vorn}-nina-haelt-an", z == 2 and abs(ms - 60_000) < 2_500, f"Zustand {z}, {ms} ms (soll: angehalten bei 60 000)")
     n.sagen(art="play", positionMs=100_000)
     time.sleep(6)
     z, ms = spielstand()
-    pruefe("zusammen-nina-springt", z == 3 and 99_000 < ms < 115_000, f"Zustand {z}, {ms} ms (soll: spielt ab 100 000)")
+    pruefe(f"{vorn}-nina-springt", z == 3 and 99_000 < ms < 115_000, f"Zustand {z}, {ms} ms (soll: spielt ab 100 000)")
+    if netzwechsel:
+        # Das Netz wechselt wirklich, und danach stirbt die Verbindung, ohne
+        # dass es jemand sagt. Beide Male gilt Ninas Pause bald wieder hier.
+        for name, tun in (("netzwechsel", netz_wechselt), ("leitung-tot", aussen.einfrieren)):
+            n.sagen(art="play", positionMs=40_000); time.sleep(4)
+            tun(); t0 = time.time()
+            n.sagen(art="pause", positionMs=50_000)
+            while time.time() - t0 < 60 and spielstand()[0] != 2:
+                time.sleep(1)
+            z, ms = spielstand()
+            pruefe(f"{vorn}-{name}", z == 2 and abs(ms - 50_000) < 2_500 and not any(m.get("art") == "ende" for m in n.nachrichten),
+                   f"nach {time.time() - t0:.0f} s Zustand {z}, {ms} ms (soll: angehalten bei 50 000)")
+        n.sagen(art="play", positionMs=60_000); time.sleep(6)
     taste("KEYCODE_MEDIA_PAUSE", pause=2)
     arten = [m.get("stand", {}) for m in n.nachrichten if m.get("art") == "stand"]
-    pruefe("zusammen-telefon-haelt-an", bool(arten) and arten[-1].get("pausiert") is True, "die Pause am Telefon kommt bei Nina an")
+    pruefe(f"{vorn}-telefon-haelt-an", bool(arten) and arten[-1].get("pausiert") is True, "die Pause am Telefon kommt bei Nina an")
     r.player_verlassen(); r.drehen(False)
     time.sleep(5)
-    pruefe("zusammen-ende", any(m.get("art") in ("ende", "getrennt") for m in n.nachrichten), "der Gastgeber geht: Nina erfährt es")
+    pruefe(f"{vorn}-ende", any(m.get("art") in ("ende", "getrennt") for m in n.nachrichten), "der Gastgeber geht: Nina erfährt es")
     zurueck()
+
+
+def gemeinsam():
+    """„Gemeinsam schauen" am Telefon: einladen und beitreten."""
+    gemeinsam_einladen("zusammen")
+    nina = anmelden_api("Nina")
     # Umgekehrt: Nina lädt ein, das Telefon tritt bei.
     a = api("POST", "/zusammen", {"itemId": titel("Interstellar"), "positionMs": 30_000, "pausiert": False}, nina)
     n = Mitschauer(a)
@@ -1157,26 +1287,7 @@ def tv_faelle():
     time.sleep(2)
     aufgeraeumt("tv-nach-player")
     r.sicherstellen()
-    # Einer Sitzung beitreten.
-    a = api("POST", "/zusammen", {"itemId": titel("Interstellar"), "positionMs": 20_000, "pausiert": False}, nina)
-    n = Mitschauer(a)
-    waehle(r"^(Suchen?|Search)$", bereich="oben"); time.sleep(2)
-    if waehle(r"^(Sitzung beitreten|Join.*)$"):
-        time.sleep(2)
-        f = textfelder()
-        if f:
-            r.fokussiere_feld(f[-1]); r.eingeben(a["code"]); tastatur_zu()
-        else:
-            r.eingeben(a["code"])
-        foto("tv-beitreten")
-        waehle(r"^(Beitreten|Join)$"); time.sleep(10)
-        foto("tv-beigetreten")
-        pruefe("tv-dabei", any(len(m.get("teilnehmer") or []) >= 2 for m in n.nachrichten), "Nina sieht den Fernseher in der Sitzung")
-        taste("KEYCODE_BACK", "KEYCODE_BACK", "KEYCODE_BACK", pause=1.2)
-    else:
-        foto("tv-beitreten", "kein Knopf „Sitzung beitreten“", False)
-    n.sagen(art="ende")
-    r.sicherstellen()
+    tv_beitreten("tv")
     # Heimnetz weg: von aussen weiter.
     heim.schalten(False); neu_starten()
     pruefe("tv-aussen", zuhause(60), "zu Hause antwortet niemand — von aussen hinein")
@@ -1193,6 +1304,40 @@ def tv_faelle():
     pruefe("tv-prozesstod", zuhause(40), "kommt angemeldet wieder")
     klar = sh(f"cat /data/data/{r.PAKET}/shared_prefs/*.xml | grep -iE 'serverliste|token|suchverlauf|10\\.0\\.2\\.2'")
     pruefe("tv-nichts-im-klartext", not klar.strip(), klar.strip()[:80] or "nichts")
+
+
+def tv_beitreten(vorn: str):
+    """Nina lädt zu Hause ein, der Fernseher tritt bei; ihre Pause hält ihn an."""
+    nina = anmelden_api("Nina")
+    a = api("POST", "/zusammen", {"itemId": titel("Interstellar"), "positionMs": 20_000, "pausiert": True}, nina)
+    n = Mitschauer(a)
+    waehle(r"^(Suchen?|Search)$", bereich="oben"); time.sleep(2)
+    if waehle(r"^(Sitzung beitreten|Join.*)$"):
+        time.sleep(2)
+        f = textfelder()
+        if f:
+            r.fokussiere_feld(f[-1]); r.eingeben(a["code"]); tastatur_zu()
+        else:
+            r.eingeben(a["code"])
+        foto(f"{vorn}-beitreten")
+        waehle(r"^(Beitreten|Join)$"); time.sleep(10)
+        foto(f"{vorn}-beigetreten")
+        pruefe(f"{vorn}-dabei", any(len(m.get("teilnehmer") or []) >= 2 for m in n.nachrichten), "Nina sieht den Fernseher in der Sitzung")
+        # Das Tippen dauert im Emulator länger als der Film: Erst jetzt los.
+        # Bis ans Ende, dann springt Nina zurück — der Fernseher geht mit.
+        n.sagen(art="play", positionMs=145_000); time.sleep(12)
+        n.sagen(art="pause", positionMs=40_000); time.sleep(5)
+        taste("KEYCODE_DPAD_DOWN", pause=1)
+        pruefe(f"{vorn}-zurueck-vom-ende", bool(finde(r"^0:(39|40|41)$")), "nach dem Ende zurück auf 0:40")
+        foto(f"{vorn}-pause-von-nina")
+        taste("KEYCODE_MEDIA_PLAY", pause=3)
+        st = [m["stand"] for m in n.nachrichten if m.get("art") == "stand"]
+        pruefe(f"{vorn}-spielt-weiter", bool(st) and st[-1].get("pausiert") is False, f"Abspielen am Fernseher kommt bei Nina an: {st[-1:]}")
+        taste("KEYCODE_BACK", "KEYCODE_BACK", "KEYCODE_BACK", pause=1.2)
+    else:
+        foto(f"{vorn}-beitreten", "kein Knopf „Sitzung beitreten“", False)
+    n.sagen(art="ende")
+    r.sicherstellen()
 
 
 def tv_wiedergabe(name: str) -> bool:
@@ -1234,6 +1379,22 @@ def dauer(muster: str, sek: float) -> float | None:
             return vor - t0
         time.sleep(0.3)
     return None
+
+
+def film_steht():
+    """Mitten im Film ist der Server weg. Was schon geladen ist, läuft noch zu
+    Ende; gezählt wird, wie lange danach das Bild ohne ein Wort steht."""
+    beginn, steht, t = time.time(), None, None
+    while t is None and time.time() - beginn < 120:
+        vor = time.time()
+        if finde(AUCH_ALT):
+            t = vor
+        elif steht is None and spielstand()[0] != 3:
+            steht = vor
+    nach = None if t is None else t - (steht or t)
+    ZEITEN.append(f"im Film, verworfen: {'nie' if nach is None else f'{nach:.1f} s'} nach dem Stillstand"
+                  + (f", {(steht or t) - beginn:.1f} s lief er noch aus dem Speicher" if t else ""))
+    foto("film-ohne-server", ZEITEN[-1], nach is not None and nach < 12)
 
 
 def ohne_server():
@@ -1324,11 +1485,14 @@ def ohne_server():
         sperre(True)
         for _ in range(8):
             taste("KEYCODE_MEDIA_FAST_FORWARD", pause=0.3)
-        t = dauer(AUCH_ALT, 90)
-        ZEITEN.append(f"im Film, verworfen: {'nie' if t is None else f'{t:.1f} s'}")
-        foto("film-ohne-server", ZEITEN[-1], t is not None and t < 25)
+        film_steht()
         alles_gut()
         r.player_verlassen(); r.drehen(False); zurueck()
+    elif tv_wiedergabe("Interstellar"):
+        heim.loch(True); aussen.loch(True)
+        for _ in range(8):
+            taste("KEYCODE_MEDIA_FAST_FORWARD", pause=0.3)
+        film_steht()
     alles_gut()
     print("\n".join(["", "ZEITEN"] + ZEITEN), flush=True)
     with open(os.path.join(r.AUS, "zeiten.txt"), "w", encoding="utf-8") as f:
@@ -1346,6 +1510,7 @@ def rundgang():
     if r.TV:
         r.anmelden()
         teil("tv", tv_faelle)
+        teil("zertifikat", eigenes_zertifikat)
         return
     if r.TABLET:
         r.anmelden()
@@ -1356,6 +1521,7 @@ def rundgang():
     if TEIL in ("0", "1"):
         teil("aufstieg", aufstieg)
         teil("aussen", heim_weg)
+        teil("zertifikat", eigenes_zertifikat)
         teil("fremd", fremdes_wlan)
         teil("gemeinsam", gemeinsam)
         teil("felder", felder_im_player)

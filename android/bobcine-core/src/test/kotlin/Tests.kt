@@ -4201,6 +4201,66 @@ private fun direktVonAussenTests() {
     gleich("Link: kaputtes Zertifikat nicht", null, Verbindungslink.aus("https://a.example", "zz", k24))
     gleich("Link: ohne Kennung nicht", null, Verbindungslink.aus("https://a.example", null, null))
 
+    // Aufstieg von 0.1.71: Die Ablage, wie jene Fassung sie schrieb. Nur über
+    // den Vermittler (der Server kennt keine eigene Adresse von aussen und
+    // nennt ab 0.1.72 eine leere Liste), und zu Hause mit Reverse-Proxy.
+    val vermittler = Fern(a)
+    val daheim = com.sun.net.httpserver.HttpServer.create(java.net.InetSocketAddress("127.0.0.1", 0), 0)
+    var heimHallo = """{"server":"Lumen","produkt":"Bobcine","version":"1","setUp":true,"ffmpeg":true,"kennung":"k-heim"}"""
+    daheim.createContext("/") { ex ->
+        when (ex.requestURI.path) {
+            "/api/v1/hello" -> fakeAntwort(ex, 200, heimHallo)
+            "/api/v1/me" -> fakeAntwort(ex, if (ex.requestHeaders.getFirst("Authorization") == "Bearer TOK2") 200 else 401, ME_JSON)
+            "/api/v1/me/media-key" -> fakeAntwort(ex, 200, """{"key":"MK","gueltigSek":21600}""")
+            "/api/v1/unlock" -> fakeAntwort(ex, 200, """{"token":"TOK2","account":{"id":"acc_1","name":"Alex"},"adressenAussen":[]}""")
+            else -> fakeAntwort(ex, 404, "{}")
+        }
+    }
+    daheim.start()
+    try {
+        val alt = MemorySchluesselablage(mapOf(
+            Serverliste.LISTE to """{"server":[
+                {"id":"s1","name":"Ferien","adresse":"${vermittler.adresse}","fingerabdruck":"${a.abdruck}","umbenannt":false,"zuletzt":5,
+                 "adresseAussen":null,"kennung":"k-echt","heimBeweis":false},
+                {"id":"s2","name":"Zu Hause","adresse":"http://127.0.0.1:${daheim.address.port}","fingerabdruck":null,"umbenannt":true,"zuletzt":4,
+                 "adresseAussen":"https://kino.example.ch","kennung":"k-heim","heimBeweis":false}]}""",
+            Serverliste.AKTIV to "s1", Serverliste.tokenSchluessel("s1") to "TOK", Serverliste.tokenSchluessel("s2") to "TOK2"))
+        val l = Serverliste(alt)
+        val c = SessionController(l)
+        c.start()
+        pruefe("Aufstieg: über den Vermittler noch angemeldet", c.stage is Stage.SignedIn && c.client.festgenagelt)
+        gleich("Aufstieg: Adresse des Vermittlers bleibt", vermittler.adresse to a.abdruck, l.finde("s1")?.let { it.adresse to it.fingerabdruck })
+        c.verbinden("s2")
+        pruefe("Aufstieg: zu Hause noch angemeldet", c.stage is Stage.SignedIn)
+        gleich("älterer Server ohne Liste: seine Angabe gilt", null, l.finde("s2")?.adresseAussen)
+        heimHallo = heimHallo.dropLast(1) + ""","adressenAussen":["https://kino.example.ch"],"adresseAussen":"https://kino.example.ch"}"""
+        c.verbinden("s2")
+        gleich("neuer Server: Adresse des Proxys bleibt", listOf("https://kino.example.ch"), l.finde("s2")?.let { Aussenweg.alle(it) })
+        // Eine leere Liste („Fernzugriff aus") vergisst die Adressen von
+        // aussen, nie den Server selbst.
+        heimHallo = heimHallo.replace("""["https://kino.example.ch"],"adresseAussen":"https://kino.example.ch"""", "[]")
+        c.verbinden("s2"); c.verbinden("s1")
+        gleich("leere Liste: beide Server bleiben", listOf(vermittler.adresse, "http://127.0.0.1:${daheim.address.port}"), l.server.map { it.adresse })
+        pruefe("leere Liste: über den Vermittler weiter angemeldet", c.stage is Stage.SignedIn && l.angemeldet("s1") && l.angemeldet("s2"))
+    } finally { vermittler.stop(); daheim.stop(0) }
+
+    // Im fremden WLAN behauptet der Namensdienst, der Name liege im eigenen
+    // Netz, und dort spricht jemand nur http. (0.0.0.0: gilt als Internet und
+    // führt trotzdem auf dieses Gerät — je nach Java über eine andere seiner
+    // Adressen, darum horcht er auf allen.)
+    val hotspot = com.sun.net.httpserver.HttpServer.create(java.net.InetSocketAddress(0), 0)
+    hotspot.createContext("/") { fakeAntwort(it, 200, """{"server":"Lumen","produkt":"Bobcine","version":"1","setUp":true,"ffmpeg":true,"kennung":"k-echt"}""") }
+    hotspot.start()
+    try {
+        fun finden(e: String) = Serversuche.finden(e, imEigenenNetz = { true })
+        val stelle = "0.0.0.0:${hotspot.address.port}"
+        gleich("getippt: https bleibt https", null, try { finden("https://$stelle") } catch (e: BobcineException) { null })
+        gleich("getippt: HTTPS gross bleibt https", null, try { finden(" HTTPS://$stelle/") } catch (e: BobcineException) { null })
+        gleich("getippt: eigener Name zu Hause, ohne Schema", "http://$stelle", finden(stelle).adresse)
+    } finally {
+        hotspot.stop(0)
+    }
+
     // Was jemand tippt, und was gemeint sein kann.
     gleich("getippt: Name im Internet", listOf("https://kino.example:8097", "https://kino.example", "http://kino.example:8097"), Adresse.kandidaten("kino.example"))
     gleich("getippt: mit Port", listOf("https://kino.example:9000", "http://kino.example:9000"), Adresse.kandidaten(" kino.example:9000/web "))

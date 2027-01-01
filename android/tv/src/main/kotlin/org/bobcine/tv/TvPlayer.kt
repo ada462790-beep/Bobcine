@@ -395,6 +395,9 @@ private fun TvWiedergabe(
     var fehler by remember { mutableStateOf<String?>(null) }
     // Der Strom ist abgerissen, die App sucht gerade einen anderen Weg.
     var suchtServer by remember { mutableStateOf(false) }
+    // Das Bild steht, und der Server nimmt keine Verbindung mehr an: Der
+    // Abspieler selbst merkt es erst nach gut zwanzig Sekunden.
+    var serverStumm by remember { mutableStateOf(false) }
     var detail by remember { mutableStateOf<ItemDetail?>(null) }
     var datei by remember { mutableStateOf<MediaFile?>(null) }
     var plan by remember { mutableStateOf<PlaybackPlan?>(null) }
@@ -883,12 +886,24 @@ private fun TvWiedergabe(
         // Was zuletzt gesichert wurde — angehalten ändert sich nichts, und
         // dann geht auch nichts an den Server.
         var gesichert = -1.0
+        var stockt = 0
         while (true) {
             delay(500)
             tick++
             val pos = p.currentPosition
             positionMs = pos
             val dauerMs = (laenge * 1000).toLong()
+
+            if (p.playbackState == Player.STATE_BUFFERING && p.playWhenReady && fehler == null) {
+                stockt++
+                if (stockt % STOCKT_TAKTE == 0) scope.launch {
+                    val da = withContext(Dispatchers.IO) { client.nimmtAb() }
+                    serverStumm = !da && p.playbackState == Player.STATE_BUFFERING
+                }
+            } else {
+                stockt = 0
+                serverStumm = false
+            }
 
             if (Marken.imVorspann(intro, pos) && !introUebersprungen && prefs["skipIntro"] == "1") {
                 vorspannUeberspringen()
@@ -1211,7 +1226,7 @@ private fun TvWiedergabe(
             Mitte { CircularProgressIndicator(color = Tv.label2) }
         }
 
-        if (suchtServer && fehler == null) {
+        if ((suchtServer || serverStumm) && fehler == null) {
             Column(Modifier.align(Alignment.Center).clip(RoundedCornerShape(16.dp)).background(Color(0xE612121A)).padding(horizontal = 24.dp, vertical = 18.dp),
                    horizontalAlignment = Alignment.CenterHorizontally) {
                 CircularProgressIndicator(color = Tv.label2)
@@ -1974,6 +1989,9 @@ private fun TvTrickplay(trickplay: Trickplay, blattUrl: (Int) -> String?, sekund
                  .padding(horizontal = 10.dp, vertical = 3.dp))
     }
 }
+
+/** So viele halbe Sekunden steht das Bild, bis die App nachsieht, ob der Server noch da ist. */
+private const val STOCKT_TAKTE = 8
 
 /**
  * Ob der Abspieler an einer 403 gescheitert ist — meist ist dann die

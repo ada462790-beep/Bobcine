@@ -1413,6 +1413,9 @@ private fun BrowseScreen(model: BobcineViewModel, kind: String,
     var buchstaben by remember(kind, genre) { mutableStateOf(Buchstaben(emptyMap())) }
     var laedt by remember(kind, wahl) { mutableStateOf(seite == null) }
     var mehrLaedt by remember(kind, wahl) { mutableStateOf(false) }
+    // Warum die nächste Seite nicht kam: Das steht dann unten statt eines
+    // Ladekreises, der nie fertig wird.
+    var mehrFehler by remember(kind, wahl) { mutableStateOf<String?>(null) }
     var fehler by remember(kind, wahl) { mutableStateOf<String?>(null) }
     var versuch by remember(kind, wahl) { mutableStateOf(0) }
     val scope = rememberCoroutineScope()
@@ -1459,8 +1462,11 @@ private fun BrowseScreen(model: BobcineViewModel, kind: String,
         val s = seite ?: return
         if (!s.weiter || mehrLaedt) return
         mehrLaedt = true
+        mehrFehler = null
         scope.launch {
-            val n = model.fetch { holen(it, offset = s.naechsterOffset, seed = s.seed) }
+            val antwort = model.abfragen { holen(it, offset = s.naechsterOffset, seed = s.seed) }
+            val n = antwort.wert
+            mehrFehler = antwort.fehler
             if (n != null && seite === s) {
                 val zusammen = s.mit(n)
                 seite = zusammen
@@ -1479,6 +1485,9 @@ private fun BrowseScreen(model: BobcineViewModel, kind: String,
         }
     }
     LaunchedEffect(amEnde, seite) { if (amEnde) mehr() }
+    // Der Server ist wieder da: gleich weiterladen.
+    val wiederDa = LocalVerbindung.current?.wiederDa
+    LaunchedEffect(wiederDa) { if (mehrFehler != null) mehr() }
 
     val items = seite?.items ?: emptyList()
     // Am Telefon quer eng gesetzt und mit kleineren Postern: Kopf und
@@ -1535,9 +1544,16 @@ private fun BrowseScreen(model: BobcineViewModel, kind: String,
             if (seite?.weiter == true) {
                 item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) },
                      key = "bobcine:mehr") {
-                    Box(Modifier.fillMaxWidth().padding(20.dp), Alignment.Center) {
-                        CircularProgressIndicator(color = Bobcine.label2, strokeWidth = 2.dp,
-                                                  modifier = Modifier.size(22.dp))
+                    Column(Modifier.fillMaxWidth().padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        val warum = mehrFehler
+                        if (warum == null) CircularProgressIndicator(color = Bobcine.label2, strokeWidth = 2.dp,
+                                                                     modifier = Modifier.size(22.dp))
+                        else {
+                            Text(warum, color = Bobcine.label2, fontSize = 14.sp,
+                                 textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                            Spacer(Modifier.height(10.dp))
+                            QuietButton(tx(R.string.nochmal_versuchen)) { mehr() }
+                        }
                     }
                 }
             }

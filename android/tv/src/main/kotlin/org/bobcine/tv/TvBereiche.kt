@@ -331,6 +331,9 @@ internal fun TvRaster(
     var buchstaben by remember(kind, genre) { mutableStateOf(Buchstaben(emptyMap())) }
     var fehler by remember(kind, wahl) { mutableStateOf<String?>(null) }
     var mehrLaedt by remember(kind, wahl) { mutableStateOf(false) }
+    // Warum die nächste Seite nicht kam: Das steht dann unten statt eines
+    // Ladekreises, der nie fertig wird.
+    var mehrFehler by remember(kind, wahl) { mutableStateOf<String?>(null) }
     val raster = rememberLazyGridState()
     val scope = rememberCoroutineScope()
     val buchstabe = wahl.buchstabe.takeIf { wahl.sortierung.mitLeiste && !fest }
@@ -363,6 +366,7 @@ internal fun TvRaster(
         val s = seite ?: return
         if (!s.weiter || mehrLaedt) return
         mehrLaedt = true
+        mehrFehler = null
         scope.launch {
             try {
                 val n = withContext(Dispatchers.IO) {
@@ -376,7 +380,7 @@ internal fun TvRaster(
                     zwischenspeicher?.put(cacheSchluessel, zusammen)
                 }
             } catch (e: BobcineException) {
-                fehler = e.message
+                mehrFehler = e.message
             }
             mehrLaedt = false
         }
@@ -462,7 +466,10 @@ internal fun TvRaster(
             items(s.items, key = { it.id }) { t ->
                 TvCard(client, client.mitEigenemStand(t), onFocus = {}, onClick = { onOpen(t) }, breite = null)
             }
-            if (s.weiter) item(span = { GridItemSpan(maxLineSpan) }, key = "bobcine:mehr") { TvLadeZeile() }
+            if (s.weiter) item(span = { GridItemSpan(maxLineSpan) }, key = "bobcine:mehr") {
+                // Kommt der Server wieder, lädt TvFehler von selbst weiter.
+                mehrFehler?.let { TvFehler(it) { mehr() } } ?: TvLadeZeile()
+            }
         }
     }
 }

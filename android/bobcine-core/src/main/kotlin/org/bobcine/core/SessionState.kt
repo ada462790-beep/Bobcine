@@ -392,6 +392,7 @@ class SessionController(
      * Listen. Blockiert nicht.
      */
     fun netzWechselBeginnt() {
+        ZusammenSitzung.laufende?.verbindungPruefen()
         val eintrag = aktiverServer ?: return
         if (stage !is Stage.SignedIn || !Aussenweg.heimPflicht(eintrag)) return
         client.zurueckhaltenFuer = eintrag.adresse
