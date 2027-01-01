@@ -8,6 +8,11 @@
 """Von unterwegs schauen, mit einem echten Server: das Labor für die Apps.
 
     fern_labor.py <bobcine> <datenordner> -- swift test --filter EchterServerTests
+    fern_labor.py --ip      nennt die eigene Adresse
+
+Mit LABOR_NAME (ein öffentlicher Name, der in /etc/hosts auf die eigene
+Adresse zeigt) nennt der Server diesen statt der Adresse: Für Namen gelten
+auf Apple-Geräten strengere Regeln (`Leitung` in BobcineKit).
 
 Startet einen zweiten Server mit einer Kopie des Datenordners. Zu Hause ist
 dort nur 127.0.0.1; wer ihn über die eigene Adresse des Rechners erreicht,
@@ -23,12 +28,15 @@ kommt „von unterwegs". Als Adressen nennt der Server drei:
 GET http://127.0.0.1:8196/ nennt dem Test, was er braucht:
   /bericht      was beim Lauscher ankam ({"anfragen": n, "geheim": n})
   /zertifikat   startet den Server mit einem neuen Zertifikat neu
+  Dazu „lauscher": der Fingerabdruck des Lauschers. Unter :8195 liefert er
+  so viele MB, wie im Pfad stehen — für die Messung der Geschwindigkeit.
 
 Nur Standardbibliothek und openssl. Am Ende ist alles wieder weg.
 """
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import shutil
@@ -44,10 +52,10 @@ import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-SERVER, LAUSCHER, BEFEHLE = 8197, 8198, 8196
+SERVER, LAUSCHER, BEFEHLE, MENGE = 8197, 8198, 8196, 8195
 GEHEIM = (b"authorization:", b"bobcine-token", b'"secret"', b'"password"', b"key=")
 ohne_proxy = urllib.request.build_opener(urllib.request.ProxyHandler({}))
-stand = {"anfragen": 0, "geheim": 0}
+stand: dict = {"anfragen": 0, "geheim": 0}
 
 
 def eigene_adresse() -> str:
@@ -60,13 +68,36 @@ def eigene_adresse() -> str:
         s.close()
 
 
+NAME = os.environ.get("LABOR_NAME", "")
+
+
+class Menge(BaseHTTPRequestHandler):
+    """Viele Bytes über TLS, sonst nichts."""
+    protocol_version = "HTTP/1.1"
+
+    def do_GET(self):  # noqa: N802 — so heisst es in der Standardbibliothek
+        mb = int(self.path.strip("/") or 0)
+        self.send_response(200)
+        self.send_header("Content-Length", str(mb << 20))
+        self.end_headers()
+        stueck = bytes(1 << 20)
+        try:
+            for _ in range(mb):
+                self.wfile.write(stueck)
+        except OSError:
+            pass
+
+    def log_message(self, *_):
+        pass
+
+
 class Server:
     def __init__(self, programm: str, daten: Path, ip: str):
         self.programm, self.daten, self.ip, self.p = programm, daten, ip, None
 
     def an(self):
         umgebung = dict(os.environ, BOBCINE_HEIMNETZ="127.0.0.1",
-                        BOBCINE_HOSTS=f"192.0.2.1:443,{self.ip}:{LAUSCHER},{self.ip}:{SERVER}")
+                        BOBCINE_HOSTS=f"192.0.2.1:443,{self.ip}:{LAUSCHER},{self.ip}:{SERVER}".replace(self.ip, NAME or self.ip))
         self.p = subprocess.Popen([self.programm, "--addr", f"0.0.0.0:{SERVER}", "--data", str(self.daten)],
                                   env=umgebung, stdout=open(self.daten / "labor.log", "ab"), stderr=subprocess.STDOUT)
         for _ in range(120):
@@ -96,6 +127,10 @@ def lauschen(ip: str, ordner: Path, bereit: threading.Event):
                     "-keyout", str(schl), "-out", str(zert)], check=True, capture_output=True)
     vorn = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
     vorn.load_cert_chain(zert, schl)
+    stand["lauscher"] = hashlib.sha256(ssl.PEM_cert_to_DER_cert(zert.read_text())).hexdigest()
+    menge = ThreadingHTTPServer((ip, MENGE), Menge)
+    menge.socket = vorn.wrap_socket(menge.socket, server_side=True)
+    threading.Thread(target=menge.serve_forever, daemon=True).start()
     # Nach hinten prüft der Lauscher nichts: Er ist der Angreifer, und der
     # echte Server hat ein selbst ausgestelltes Zertifikat.
     hinten = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
@@ -136,6 +171,9 @@ def lauschen(ip: str, ordner: Path, bereit: threading.Event):
 
 
 def main() -> int:
+    if sys.argv[1:] == ["--ip"]:
+        print(eigene_adresse())
+        return 0
     trenner = sys.argv.index("--")
     programm, quelle = os.path.abspath(sys.argv[1]), Path(sys.argv[2])
     befehl = sys.argv[trenner + 1:]
@@ -172,7 +210,7 @@ def main() -> int:
         print(f"[labor] Server {ip}:{SERVER}, Lauscher {ip}:{LAUSCHER}", flush=True)
         try:
             return subprocess.run(befehl, env=dict(
-                os.environ, BOBCINE_LABOR_HEIM=f"http://127.0.0.1:{SERVER}", BOBCINE_LABOR_IP=ip,
+                os.environ, BOBCINE_LABOR_HEIM=f"http://127.0.0.1:{SERVER}", BOBCINE_LABOR_IP=NAME or ip, BOBCINE_LABOR_DIREKT=ip,
                 BOBCINE_LABOR_BEFEHLE=f"http://127.0.0.1:{BEFEHLE}")).returncode
         finally:
             server.aus()

@@ -18,6 +18,10 @@ extension Rundgang {
     /// Ob dieser Lauf die Regie hat. Ohne sie überspringt sich der Test.
     func regieNoetig() throws {
         try XCTSkipIf(ProcessInfo.processInfo.environment["REGIE"] == nil, "nur im Regie-Schritt von simulator.yml")
+        #if os(iOS)
+        // Hochkant versteckt das iPad mit iOS 18 die Seitenleiste.
+        if UIDevice.current.userInterfaceIdiom == .pad { XCUIDevice.shared.orientation = .landscapeLeft }
+        #endif
     }
 
     /// Die App spricht über die Leitung (8095), nicht direkt mit dem Server.
@@ -82,6 +86,34 @@ extension Rundgang {
             Thread.sleep(forTimeInterval: takt)
         }
         return bedingung()
+    }
+
+    /// Von unterwegs, ohne etwas einzurichten: einmal zu Hause angemeldet,
+    /// dann verschwinden dort die Pakete, und es bleibt nur
+    /// `https://bobcine.example.org:8097` mit dem selbst ausgestellten
+    /// Zertifikat des Servers. Ein öffentlicher Name, keine IP-Adresse: Nur
+    /// dort greift App Transport Security (`Leitung` in BobcineKit). Der Name
+    /// steht in /etc/hosts des Mac-Rechners (simulator.yml).
+    @discardableResult
+    func unterwegsStarten(erwartet: String) -> Bool {
+        regie("/aussen?name=bobcine.example.org:8097")
+        addTeardownBlock { [weak self] in
+            self?.regie("/leitung?art=normal")
+            self?.regie("/aussen?name=")
+        }
+        ueberLeitung()
+        starten()
+        guard warte(erwartet, 90) != nil else { return pruefe("zu-hause", false, "keine Startseite") }
+        foto("zu-hause")
+        app.terminate()
+        regie("/leitung?art=verworfen")
+        app.launchEnvironment = ["BOBCINE_TEST_STEUERUNG": "1"]
+        app.launch()
+        let beginn = Date()
+        let drin = bis(25, alle: 0.3) { element(erwartet) != nil }
+        let dauer = Date().timeIntervalSince(beginn)
+        Thread.sleep(forTimeInterval: 4)
+        return pruefe("unterwegs", drin && dauer < 10, String(format: "%.1f s bis zur Startseite, ohne Tipp", dauer))
     }
 
     /// „Ohne erreichbaren Server lädt es die ganze Zeit": Kaltstart bei jeder

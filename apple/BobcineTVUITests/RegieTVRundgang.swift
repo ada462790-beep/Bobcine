@@ -63,15 +63,27 @@ extension BobcineTVRundgang {
         berichtAnhaengen()
     }
 
-    /// Kaltstart ohne Server. Ohne Signatur hält der Schlüsselbund am
-    /// Simulator kein Token: Nach der Rückkehr steht die Anmeldung da.
+    /// Von unterwegs über den öffentlichen Namen und das eigene Zertifikat.
+    func testRegieUnterwegs() throws {
+        try regieNoetig()
+        geraet = "appletv-unterwegs"
+        guard unterwegsStarten(erwartet: "^(Weiterschauen|Continue Watching)$") else { berichtAnhaengen(); return }
+        if filmAnsehen("Interstellar", "film") {
+            foto("spielt")
+            Thread.sleep(forTimeInterval: 5)
+            foto("spielt-weiter")
+        }
+        berichtAnhaengen()
+    }
+
+    /// Kaltstart ohne Server; nach der Rückkehr ist man noch angemeldet.
     func testRegieOhneServer() throws {
         try regieNoetig()
         geraet = "appletv-ohne-server"
         ueberLeitung()
         starten()
         guard start() else { return }
-        ohneServerDurchgehen(erwartet: "^(Startseite|Home|Mit Code anmelden|Sign In with Code|Wer schaut.|Who.s Watching.)$")
+        ohneServerDurchgehen(erwartet: "^(Startseite|Home)$")
         berichtAnhaengen()
     }
 

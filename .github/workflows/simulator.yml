@@ -343,6 +343,9 @@ jobs:
           nohup "$RUNNER_TEMP/bobcine-mac" --addr 127.0.0.1:8097 --data "$SIM/daten" >> "$SIM/server.log" 2>&1 &
           echo \$! > "$SIM/server.pid"
           EOF
+          # Ein öffentlicher Name, der hierher führt: App Transport Security
+          # prüft Namen strenger als IP-Adressen (testRegieUnterwegs).
+          echo "127.0.0.1 bobcine.example.org" | sudo tee -a /etc/hosts > /dev/null
           bash "$SIM/server-start.sh"
           for _ in $(seq 60); do curl -fsS http://127.0.0.1:8097/api/v1/hello && break; sleep 1; done
           # Die Regie: eine Leitung, die sich stören lässt, und der zweite
@@ -367,8 +370,11 @@ jobs:
         timeout-minutes: 10
         run: |
           set -o pipefail
-          python3 "$GITHUB_WORKSPACE/tools/simulator/fern_labor.py" "$RUNNER_TEMP/bobcine-mac" "$SIM/daten" -- \
-            swift test --skip-build --filter EchterServerTests 2>&1 | grep -E "error:|failed|passed|skipped|Executed|labor" | tail -60
+          labor="$GITHUB_WORKSPACE/tools/simulator/fern_labor.py"
+          export LABOR_NAME=bobcine-labor.example.org
+          echo "$(python3 "$labor" --ip) $LABOR_NAME" | sudo tee -a /etc/hosts
+          python3 "$labor" "$RUNNER_TEMP/bobcine-mac" "$SIM/daten" -- \
+            swift test --skip-build --filter 'EchterServerTests|LeitungTests' 2>&1 | grep -E "error:|failed|passed|skipped|Executed|labor" | tail -60
 
       - name: Projekt erzeugen
         working-directory: apple
@@ -416,7 +422,7 @@ jobs:
           set -o pipefail
           xcodebuild build-for-testing -project Bobcine.xcodeproj -scheme Bobcine \
             -destination "id=$IPHONE" -derivedDataPath "$RUNNER_TEMP/dd-ios" \
-            CODE_SIGNING_ALLOWED=NO -quiet 2>&1 | tail -50
+            CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= -quiet 2>&1 | tail -50
 
       - name: iPhone — Rundgang
         if: ${{ contains(fromJSON('["alle","ios","iphone"]'), inputs.geraete || 'alle') && !startsWith(inputs.test, 'testRegie') }}
@@ -562,7 +568,7 @@ jobs:
               -destination "id=$IPHONE" -derivedDataPath "$RUNNER_TEMP/dd-ios" \
               "-only-testing:BobcineUITests/BobcineRundgang/$t" \
               -resultBundlePath "$RUNNER_TEMP/iphone-regie-$t.xcresult" \
-              CODE_SIGNING_ALLOWED=NO 2>&1 | grep -v '^\s*$' | tail -25
+              CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= 2>&1 | grep -v '^\s*$' | tail -25
           done
 
       - name: iPad — mit Regie
@@ -582,7 +588,7 @@ jobs:
               -destination "id=$IPAD" -derivedDataPath "$RUNNER_TEMP/dd-ios" \
               "-only-testing:BobcineUITests/BobcineRundgang/$t" \
               -resultBundlePath "$RUNNER_TEMP/ipad-regie-$t.xcresult" \
-              CODE_SIGNING_ALLOWED=NO 2>&1 | grep -v '^\s*$' | tail -25
+              CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= 2>&1 | grep -v '^\s*$' | tail -25
           done
 
       - name: Apple TV — Rundgang
@@ -598,7 +604,7 @@ jobs:
             -destination "id=$APPLETV" -derivedDataPath "$RUNNER_TEMP/dd-tv" \
             ${NUR_TV_TEST:+"-only-testing:BobcineTVUITests/BobcineTVRundgang/$NUR_TV_TEST"} \
             -resultBundlePath "$RUNNER_TEMP/appletv.xcresult" \
-            CODE_SIGNING_ALLOWED=NO 2>&1 | grep -v '^\s*$' | tail -80
+            CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= 2>&1 | grep -v '^\s*$' | tail -80
 
       - name: Apple TV — mit Regie
         if: ${{ contains(fromJSON('["alle","tv"]'), inputs.geraete || 'alle') && (inputs.test == '' || startsWith(inputs.test, 'testRegie')) }}
@@ -617,7 +623,7 @@ jobs:
               -destination "id=$APPLETV" -derivedDataPath "$RUNNER_TEMP/dd-tv" \
               "-only-testing:BobcineTVUITests/BobcineTVRundgang/$t" \
               -resultBundlePath "$RUNNER_TEMP/appletv-regie-$t.xcresult" \
-              CODE_SIGNING_ALLOWED=NO 2>&1 | grep -v '^\s*$' | tail -25
+              CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= 2>&1 | grep -v '^\s*$' | tail -25
           done
 
       # UI-Tests am Mac brauchen den Automatisierungsmodus ohne Rückfrage

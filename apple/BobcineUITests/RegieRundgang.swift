@@ -71,6 +71,12 @@ extension BobcineRundgang {
     }
 
     private func zuFilm(_ titel: String) -> Bool {
+        let da = zuFilmGehen(titel)
+        if !da { XCTFail("kein Weg zu „\(titel)“") }
+        return da
+    }
+
+    private func zuFilmGehen(_ titel: String) -> Bool {
         #if os(macOS)
         guard bereich("filme", "^(Filme|Movies|Films)$") else { return false }
         let karte = "^\(titel)(, .*)?$"
@@ -225,6 +231,43 @@ extension BobcineRundgang {
         if let knopf = warte("^(Zu den Downloads|Go to Downloads)$", 15) { druecken(knopf) }
         erwarte("downloads-ohne-server", "^(Noch nichts geladen|Auf diesem Gerät|No Downloads.*|On This Device)$")
         regie("/leitung?art=normal")
+        berichtAnhaengen()
+    }
+
+    /// Von unterwegs über den öffentlichen Namen und das eigene Zertifikat:
+    /// Startseite, Listen, Bilder, ein Film und ein Download.
+    func testRegieUnterwegs() throws {
+        try regieNoetig()
+        geraet = geraetName + "-unterwegs"
+        guard unterwegsStarten(erwartet: "^(Weiterschauen|Continue Watching)$") else { berichtAnhaengen(); return }
+        if zuFilm("Interstellar"), let ansehen = warte(abspielenMuster, 8) {
+            druecken(ansehen)
+            Thread.sleep(forTimeInterval: 10)
+            #if os(iOS)
+            foto("spielt", ok: steuerungAbwarten())
+            let a = stelle()
+            Thread.sleep(forTimeInterval: 4)
+            let b = stelle()
+            pruefe("spielt-weiter", a != nil && b != nil && a != b, "\(a ?? "–") → \(b ?? "–")")
+            playerSchliessen()
+            #else
+            foto("spielt")
+            Thread.sleep(forTimeInterval: 4)
+            foto("spielt-weiter")
+            app.typeKey("w", modifierFlags: .command)
+            Thread.sleep(forTimeInterval: 2)
+            #endif
+        }
+        if zuFilm("Matrix"), herunterladen("download") {
+            pruefe("geladen", warte(geladenMuster, 90) != nil, "der Download kommt an")
+        }
+        #if os(iOS)
+        if telefon { _ = bereich("ich", ichMuster) } else { _ = bereich("ich", "^Admin.*") }
+        #else
+        _ = bereich("ich", "^Admin.*")
+        #endif
+        for _ in 0..<3 { nachUnten() }
+        foto("adresse")
         berichtAnhaengen()
     }
 
@@ -409,7 +452,7 @@ extension BobcineRundgang {
         Thread.sleep(forTimeInterval: 2)
         app.launchEnvironment = ["BOBCINE_TEST_STEUERUNG": "1"]
         app.launch()
-        if let ansehen = warte("^(Downloads ansehen|View Downloads)$", 90) {
+        if let ansehen = warte("^(Zu den Downloads|Go to Downloads)$", 90) {
             druecken(ansehen)
             Thread.sleep(forTimeInterval: 3)
             geladenesTippen("ohne-server")
@@ -501,12 +544,12 @@ extension BobcineRundgang {
         let feld = app.secureTextFields.firstMatch
         guard feld.waitForExistence(timeout: 8) else { pruefe("pin", false, "keine PIN-Abfrage"); return }
         feld.tap()
-        feld.typeText("1111")
+        feld.typeText("11111")
         foto("pin-tastatur")
         weiterMitPin()
-        pruefe("pin-falsch", app.secureTextFields.firstMatch.waitForExistence(timeout: 5), "falsche PIN: weiter bei der Abfrage")
+        pruefe("pin-falsch", feld.waitForExistence(timeout: 5) && feld.value as? String != "•••••", "falsche PIN: weiter bei der Abfrage, mit leerem Feld")
         feld.tap()
-        feld.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 6) + "2580")
+        feld.typeText("2580")
         weiterMitPin()
         _ = start("angemeldet")
         berichtAnhaengen()

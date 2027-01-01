@@ -1083,8 +1083,8 @@ final class BobcineRundgang: Rundgang {
             if let original = warte("^Original.*", 2) { druecken(original) }
             erwarte("geladen", "^(Heruntergeladen|Downloaded).*", 40)
         } else {
-            guard erwarte("start", "^(Downloads ansehen|View Downloads)$", 90),
-                  seite("downloads", "^(Downloads ansehen|View Downloads)$", ziel: "^Downloads$"),
+            guard erwarte("start", "^(Zu den Downloads|Go to Downloads|Downloads ansehen|View Downloads)$", 90),
+                  seite("downloads", "^(Zu den Downloads|Go to Downloads|Downloads ansehen|View Downloads)$", ziel: "^Downloads$"),
                   let film = warte("^Zurück in die Zukunft.*", 6) else { XCTFail("kein Weg zu den Downloads"); return }
             druecken(film)
             Thread.sleep(forTimeInterval: 8)
@@ -1166,8 +1166,8 @@ final class BobcineRundgang: Rundgang {
     }
 
     func mkvSpielen() {
-        guard erwarte("start", "^(Downloads ansehen|View Downloads)$", 90),
-              seite("downloads", "^(Downloads ansehen|View Downloads)$", ziel: "^Downloads$") else { return }
+        guard erwarte("start", "^(Zu den Downloads|Go to Downloads|Downloads ansehen|View Downloads)$", 90),
+              seite("downloads", "^(Zu den Downloads|Go to Downloads|Downloads ansehen|View Downloads)$", ziel: "^Downloads$") else { return }
         for titel in ["Interstellar", "Sieben Dreissig Sieben", "Grilled"] {
             let name = titel.lowercased().replacingOccurrences(of: " ", with: "-")
             guard let zeile = warte("^(?!.*(löschen|Delete)).*\(titel).*", 6) else {
@@ -1203,7 +1203,7 @@ final class BobcineRundgang: Rundgang {
         for _ in 0..<3 {
             guard steuerungAbwarten() else { return nil }
             let leiste = kennung("zeitleiste")
-            if leiste.waitForExistence(timeout: 3), leiste.exists, let wo = leiste.value as? String, !wo.isEmpty { return wo }
+            if leiste.waitForExistence(timeout: 3), let wo = (try? leiste.snapshot())?.value as? String, !wo.isEmpty { return wo }
         }
         return nil
     }
