@@ -129,6 +129,14 @@ final class EchterServerTests: XCTestCase {
             }
             XCTAssertEqual(posten.status, .readyToPlay, "\(f.title): \(String(describing: posten.error))")
             XCTAssertGreaterThan(posten.currentTime().seconds, 0.3, f.title)
+            // Springen: weit vor und wieder zurück, und jedes Mal läuft es weiter.
+            let dauer = try await posten.asset.load(.duration).seconds
+            for ziel in [dauer * 0.7, dauer * 0.2] where dauer.isFinite && dauer > 10 {
+                await player.seek(to: CMTime(seconds: ziel, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero)
+                player.play()
+                for _ in 0..<150 where posten.currentTime().seconds < ziel + 0.5 { try await Task.sleep(for: .milliseconds(100)) }
+                XCTAssertGreaterThan(posten.currentTime().seconds, ziel + 0.3, "\(f.title): nach dem Sprung auf \(Int(ziel)) s")
+            }
             player.pause()
             gespielt += 1
         }
@@ -151,6 +159,23 @@ final class EchterServerTests: XCTestCase {
         let a = try await messen(direkt), b = try await messen(ip)
         print("[labor] Durchsatz: direkt \(Int(a)) MB/s, durch die Leitung \(Int(b)) MB/s")
         XCTAssertGreaterThan(b, 40, "reicht für mehrere 4K-Filme zugleich")
+    }
+
+    /// Gemeinsam schauen: der WebSocket durch die Leitung, in beide Richtungen.
+    func testGemeinsamSchauen() async throws {
+        let store = speicher()
+        unterwegs(store, try await zuHauseAnmelden(store))
+        let (s, _) = await start(store)
+        drin(s)
+        let alle = try await s.client.items(kind: "movie", limit: 5), film = try XCTUnwrap(alle.first)
+        let antwort = try await s.client.zusammenAnlegen(itemId: film.id, positionMs: 1000, pausiert: true)
+        let sitzung = ZusammenSitzung(client: s.client, antwort: antwort, gastgeber: true)
+        for _ in 0..<80 where sitzung.teilnehmer.isEmpty { try await Task.sleep(for: .milliseconds(100)) }
+        XCTAssertEqual(sitzung.teilnehmer.count, 1, "die Liste kommt nur über den WebSocket")
+        sitzung.lokalGespielt(true, positionMs: 1000)
+        for _ in 0..<80 where sitzung.stand?.pausiert != false { try await Task.sleep(for: .milliseconds(100)) }
+        XCTAssertEqual(sitzung.stand?.pausiert, false, "was hier gedrückt wird, kommt an und zurück")
+        sitzung.verlassen()
     }
 
     /// iOS nimmt einer schlafenden App den Port: Danach geht es weiter, auch
