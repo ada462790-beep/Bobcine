@@ -472,17 +472,34 @@ func (s *Server) updateEinsetzen(ctx context.Context, rel *update.Release, auto 
 		s.updateProtokollieren(ctx, eintrag)
 		return
 	}
+	// Jetzt, nicht erst über defer: Der Neustart ersetzt diesen Prozess, und
+	// die ausgepackte Datei bliebe sonst nach jedem Update liegen.
+	_ = os.RemoveAll(dir)
 	eintrag.Ergebnis, eintrag.Notiz = "ok", "eingesetzt, Neustart"
 	s.updateProtokollieren(ctx, eintrag)
 	// Kurz warten, damit die Antwort an die Verwaltung noch rausgeht.
 	time.Sleep(time.Second)
-	if err := s.neustarten(); err != nil {
+	if err := s.neustarten(s.version); err != nil {
 		s.log.Error("update neustart", "err", err)
 		// Mit eigenem Zusammenhang: der des Hintergrunds ist beim Neustart
 		// schon beendet, der Eintrag ginge sonst verloren.
 		s.updateProtokollieren(context.Background(), updateEintrag{Von: s.version, Nach: rel.Version, Auto: auto,
 			Ergebnis: "fehler", Notiz: "Neustart klappte nicht — bitte Bobcine von Hand neu starten: " + err.Error()})
 	}
+}
+
+// UpdateZurueckgenommen: Die neue Fassung gab beim ersten Start auf, und
+// Bobcine läuft wieder mit der vorigen (update.ZurueckNachFehlstart). Das
+// steht dann im Verlauf anstelle von „eingesetzt", und die Fassung wird nachts nicht noch einmal versucht.
+func (s *Server) UpdateZurueckgenommen(ctx context.Context, fassung, grund string) {
+	s.log.Error("update zurückgenommen — die neue Fassung startete nicht", "fassung", fassung, "grund", grund)
+	_ = s.st.SetSetting(ctx, "update.gescheitert", fassung)
+	if liste := s.updateProtokoll(ctx); len(liste) > 0 && liste[0].Ergebnis == "ok" && liste[0].Nach == fassung {
+		raw, _ := json.Marshal(liste[1:])
+		_ = s.st.SetSetting(ctx, "update.protokoll", string(raw))
+	}
+	s.updateProtokollieren(ctx, updateEintrag{Von: s.version, Nach: fassung,
+		Ergebnis: "fehler", Notiz: "Die neue Fassung startete nicht (" + grund + ") — Bobcine läuft wieder mit " + s.version + "."})
 }
 
 // UpdateWaechter läuft im Hintergrund: täglich zur eingestellten Zeit
@@ -586,6 +603,11 @@ func (s *Server) fensterSchritt(ctx context.Context, jetzt time.Time, e updateEi
 			z.verschobenBis = jetzt.Add(20 * time.Hour)
 		}
 		return fensterContainer
+	}
+	// Von selbst nicht noch einmal eine Fassung, die hier schon beim Start
+	// aufgab — sonst ginge das jede Nacht so. Von Hand geht es weiter.
+	if s.st.Setting(ctx, "update.gescheitert", "") == rel.Version {
+		return fensterNichts
 	}
 	s.updateEinsetzen(ctx, rel, true)
 	return fensterEinsetzen

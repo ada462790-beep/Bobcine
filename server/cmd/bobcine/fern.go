@@ -62,9 +62,10 @@ func verschluesseltHoeren(o Optionen, h http.Handler, log *slog.Logger,
 		TLSConfig:         tlsConf,
 		ReadHeaderTimeout: 10 * time.Second,
 		IdleTimeout:       120 * time.Second,
+		MaxHeaderBytes:    maxKopf,
 	}
 
-	l, err := net.Listen("tcp", o.TLSAddr)
+	l, err := hoeren(o.TLSAddr)
 	if err != nil {
 		return nil, "", nil, fmt.Errorf("verschlüsselter eingang %s: %w", o.TLSAddr, err)
 	}
@@ -126,6 +127,7 @@ func fernzugriffStarten(ctx context.Context, o Optionen, srv *api.Server,
 		TLSConfig:         tlsConf,
 		ReadHeaderTimeout: 10 * time.Second,
 		IdleTimeout:       120 * time.Second,
+		MaxHeaderBytes:    maxKopf,
 	}
 	go func() {
 		<-ctx.Done()

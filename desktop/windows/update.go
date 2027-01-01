@@ -120,6 +120,19 @@ func (u *Aktualisierer) client() *http.Client {
 	return &http.Client{Timeout: 60 * time.Second, CheckRedirect: nurVerschluesseltWeiter}
 }
 
+// ladeClient holt den Installer. Ohne eigene Gesamtzeit: Timeout gilt bei
+// net/http auch für den Inhalt, und 118 MB in sechzig Sekunden schafft nur
+// ein Anschluss ab 16 Mbit/s — darunter scheiterte jedes Update. Wie lange
+// es dauern darf, bestimmt der Aufrufer über den Kontext (15 Minuten).
+func (u *Aktualisierer) ladeClient() *http.Client {
+	if u.HTTP != nil {
+		return u.HTTP
+	}
+	t := http.DefaultTransport.(*http.Transport).Clone()
+	t.ResponseHeaderTimeout = 60 * time.Second
+	return &http.Client{Transport: t, CheckRedirect: nurVerschluesseltWeiter}
+}
+
 // errUnverschluesselt: Eine Adresse für das Update war nicht https.
 var errUnverschluesselt = errors.New("das Update kommt nicht über https")
 
@@ -149,6 +162,10 @@ func nurVerschluesseltWeiter(req *http.Request, via []*http.Request) error {
 }
 
 func (u *Aktualisierer) holen(ctx context.Context, adresse, accept string) (*http.Response, error) {
+	return u.holenMit(ctx, u.client(), adresse, accept)
+}
+
+func (u *Aktualisierer) holenMit(ctx context.Context, c *http.Client, adresse, accept string) (*http.Response, error) {
 	if err := u.nurVerschluesselt(adresse); err != nil {
 		return nil, err
 	}
@@ -158,7 +175,7 @@ func (u *Aktualisierer) holen(ctx context.Context, adresse, accept string) (*htt
 	}
 	req.Header.Set("Accept", accept)
 	req.Header.Set("User-Agent", "BobcineDesktop/"+u.Version)
-	resp, err := u.client().Do(req)
+	resp, err := c.Do(req)
 	if err != nil {
 		return nil, err
 	}
@@ -260,7 +277,7 @@ func (u *Aktualisierer) InstallerLaden(ctx context.Context, v *Veroeffentlichung
 		return "", err
 	}
 	ziel := filepath.Join(ordner, name)
-	resp, err := u.holen(ctx, adresse, "application/octet-stream")
+	resp, err := u.holenMit(ctx, u.ladeClient(), adresse, "application/octet-stream")
 	if err != nil {
 		return "", err
 	}

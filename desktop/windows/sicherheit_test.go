@@ -157,3 +157,15 @@ func TestEchteVeroeffentlichung0167(t *testing.T) {
 		t.Error("Fassungsvergleich")
 	}
 }
+
+// Der Installer ist über 100 MB gross: Eine feste Gesamtzeit bräche ihn an
+// einem langsamen Anschluss immer ab. Die übrigen Abfragen behalten ihre.
+func TestInstallerOhneFesteGesamtzeit(t *testing.T) {
+	u := &Aktualisierer{}
+	if c := u.ladeClient(); c.Timeout != 0 || c.CheckRedirect == nil {
+		t.Errorf("Installer: Gesamtzeit %v, Weiterleitungen geprüft: %v", c.Timeout, c.CheckRedirect != nil)
+	}
+	if u.client().Timeout == 0 {
+		t.Error("kleine Abfragen ohne Gesamtzeit")
+	}
+}

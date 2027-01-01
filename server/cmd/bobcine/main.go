@@ -21,7 +21,9 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"runtime"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 
@@ -37,6 +39,7 @@ import (
 	"bobcine/internal/store"
 	"bobcine/internal/stream"
 	"bobcine/internal/umgebung"
+	"bobcine/internal/update"
 )
 
 // version setzt der Bau über -ldflags "-X main.version=…". Eine Konstante
@@ -131,13 +134,29 @@ func main() {
 		o.TLSAn = true
 	}
 
-	if err := run(o, log); err != nil {
-		log.Error("Bobcine konnte nicht starten", "fehler", err)
+	// Der erste Start nach einem Selbst-Update? Gibt die neue Fassung auf,
+	// bevor sie läuft, kommt die vorige zurück — sonst stünde man
+	// unterwegs, nach einem Tipp am Handy, ohne Server da.
+	nachUpdate := update.NachUpdate()
+	bereit := false
+	if err := run(o, log, func() { bereit = true }); err != nil {
+		if !bereit {
+			log.Error("Bobcine konnte nicht starten", "fehler", err)
+			if nachUpdate != "" {
+				log.Error("Zurück zur vorigen Fassung", "von", version, "auf", nachUpdate)
+				zurueck := update.ZurueckNachFehlstart(version, err)
+				log.Error("Die vorige Fassung lässt sich nicht starten", "fehler", zurueck)
+			}
+		} else {
+			log.Error("Bobcine ist mit einem Fehler stehen geblieben", "fehler", err)
+		}
 		os.Exit(1)
 	}
 }
 
-func run(o Optionen, log *slog.Logger) error {
+// run startet Bobcine und kehrt erst beim Beenden zurück. bereit wird
+// gerufen, sobald alle Eingänge offen sind.
+func run(o Optionen, log *slog.Logger, bereit func()) error {
 	addr, dataDir, webDir := o.Addr, o.DataDir, o.WebDir
 	ffmpegPath, ffprobePath := o.FFmpeg, o.FFprobe
 	zeitzoneMelden(log)
@@ -272,20 +291,22 @@ func run(o Optionen, log *slog.Logger) error {
 	mux := http.NewServeMux()
 	mux.Handle("/api/", srv.Handler())
 	webVerbindenAuch = srv.AussenUrsprung
-	mux.Handle("/", webApp(webDir))
+	mux.Handle("/", koerperMitFrist(webApp(webDir))) // /api/ hat seine eigene Frist (api/rumpf_frist.go)
 	if webDir != "" {
 		log.Info("Web-App aus einem Ordner", "ordner", webDir)
 	}
 
 	http.DefaultServeMux = nil // niemand soll versehentlich daran hängen
 
+	oben := logging(log, mux)
 	httpSrv := &http.Server{
 		Addr:    addr,
-		Handler: logging(log, mux),
+		Handler: oben,
 		// Grosszügig, weil Wiedergaben stundenlang laufen. Für das Lesen
 		// der Anfrage reicht eine knappe Frist.
 		ReadHeaderTimeout: 10 * time.Second,
 		IdleTimeout:       120 * time.Second,
+		MaxHeaderBytes:    maxKopf,
 	}
 
 	// Aufräumen im Hintergrund: altes Protokoll wegwerfen, verwaiste
@@ -294,11 +315,15 @@ func run(o Optionen, log *slog.Logger) error {
 	go housekeeping(st, stop)
 	go verwaisteAufraeumen(live, tr, st, stop)
 
-	errCh := make(chan error, 1)
+	errCh := make(chan error, 2)
+	eingang, err := hoeren(addr)
+	if err != nil {
+		return err
+	}
 	go func() {
 		log.Info("Bobcine läuft", "version", version, "adresse", addr,
 			"daten", dataDir, "erreichbar", guessURL(addr))
-		if err := httpSrv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+		if err := httpSrv.Serve(eingang); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			errCh <- err
 		}
 	}()
@@ -307,26 +332,27 @@ func run(o Optionen, log *slog.Logger) error {
 	if o.TLSName != "" {
 		srv.SetzeErlaubteHosts(o.TLSName)
 	}
-	tlsSrv, eigenerFingerabdruck, tlsConf, err := verschluesseltHoeren(o, logging(log, mux), log, errCh)
+	tlsSrv, eigenerFingerabdruck, tlsConf, err := verschluesseltHoeren(o, oben, log, errCh)
 	if err != nil {
 		return err
 	}
 	if tlsSrv != nil {
-		defer func() {
-			zu, ab := context.WithTimeout(context.Background(), 5*time.Second)
-			defer ab()
-			_ = tlsSrv.Shutdown(zu)
-		}()
+		defer func() { _ = tlsSrv.Close() }()
 	}
 
 	fernCtx, fernAus := context.WithCancel(context.Background())
 	defer fernAus()
 	if o.Vermittler != "" {
-		h, err := fernzugriffStarten(fernCtx, o, srv, eigenerFingerabdruck, tlsConf, logging(log, mux), log)
+		h, err := fernzugriffStarten(fernCtx, o, srv, eigenerFingerabdruck, tlsConf, oben, log)
 		if err != nil {
 			return err
 		}
 		_ = h
+	}
+
+	bereit()
+	if fassung, grund := update.Zurueckgenommen(); fassung != "" {
+		srv.UpdateZurueckgenommen(context.Background(), fassung, grund)
 	}
 
 	sig := make(chan os.Signal, 1)
@@ -346,13 +372,50 @@ func run(o Optionen, log *slog.Logger) error {
 	allesBeenden()
 	abgewartet := make(chan bool, 1)
 	go func() { abgewartet <- srv.ArbeitAbwarten(15 * time.Second) }()
-	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
-	defer cancel()
-	err = httpSrv.Shutdown(ctx)
+	auslaufen(20*time.Second, log, httpSrv, tlsSrv)
 	if !<-abgewartet {
 		log.Warn("Arbeit im Hintergrund hörte nicht rechtzeitig auf — die Datenbank wird trotzdem geschlossen")
 	}
-	return err
+	return nil
+}
+
+// auslaufen nimmt an allen Eingängen nichts Neues mehr an und gibt
+// laufenden Wiedergaben gemeinsam frist, danach werden sie getrennt. Alle
+// Eingänge zugleich, nicht nacheinander: Docker und Synology beenden
+// Bobcine nach 30 Sekunden hart, und dann bliebe keine Zeit, die Datenbank
+// zu schliessen. Eine Wiedergabe, die länger läuft als die Frist, ist der
+// Normalfall und kein Fehler.
+func auslaufen(frist time.Duration, log *slog.Logger, server ...*http.Server) {
+	ctx, cancel := context.WithTimeout(context.Background(), frist)
+	defer cancel()
+	var wg sync.WaitGroup
+	for _, s := range server {
+		if s == nil {
+			continue
+		}
+		wg.Go(func() {
+			err := s.Shutdown(ctx)
+			if errors.Is(err, context.DeadlineExceeded) {
+				log.Info("Eine Wiedergabe lief noch — getrennt", "eingang", s.Addr)
+			} else if err != nil {
+				log.Warn("Eingang schliessen", "eingang", s.Addr, "fehler", err)
+			}
+			_ = s.Close()
+		})
+	}
+	wg.Wait()
+}
+
+// hoeren öffnet einen Eingang. Unter Windows startet nach einem
+// Selbst-Update die neue Fassung, während die alte noch endet: Dann ist
+// der Port für einen Augenblick belegt, und ein paar Versuche genügen.
+func hoeren(addr string) (net.Listener, error) {
+	l, err := net.Listen("tcp", addr)
+	for i := 0; err != nil && runtime.GOOS == "windows" && i < 20; i++ {
+		time.Sleep(250 * time.Millisecond)
+		l, err = net.Listen("tcp", addr)
+	}
+	return l, err
 }
 
 // zeitzoneMelden sagt beim Start, in welcher Zeitzone feste Uhrzeiten

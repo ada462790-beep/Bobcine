@@ -93,10 +93,41 @@ func (p *Pruefer) client() *http.Client {
 	if p.HTTP != nil {
 		return p.HTTP
 	}
-	return &http.Client{Timeout: 30 * time.Second}
+	return &http.Client{Timeout: 30 * time.Second, CheckRedirect: weiterleitungPruefen}
+}
+
+// ladeClient holt das Paket. Ohne feste Gesamtzeit: Timeout gilt bei
+// net/http auch für den Inhalt, und dreissig Sekunden reichen für ein paar
+// Dutzend MB an einem langsamen Anschluss nicht. Dafür bricht laden ab,
+// sobald eine Weile gar nichts mehr kommt.
+func (p *Pruefer) ladeClient() *http.Client {
+	if p.HTTP != nil {
+		return p.HTTP
+	}
+	t := http.DefaultTransport.(*http.Transport).Clone()
+	t.ResponseHeaderTimeout = 30 * time.Second
+	return &http.Client{Transport: t, CheckRedirect: weiterleitungPruefen}
+}
+
+// weiterleitungPruefen: GitHub leitet Downloads auf einen anderen Rechner
+// weiter — aber nie von https auf http. Was ankommt, schützt zwar die
+// Unterschrift; unverschlüsselt sähe trotzdem jeder unterwegs mit, welche
+// Fassung hier läuft, und könnte den Abruf beliebig stören.
+func weiterleitungPruefen(req *http.Request, via []*http.Request) error {
+	if len(via) >= 10 {
+		return errors.New("zu viele Weiterleitungen")
+	}
+	if req.URL.Scheme != "https" && via[len(via)-1].URL.Scheme == "https" {
+		return errors.New("GitHub leitet auf eine unverschlüsselte Adresse weiter — abgebrochen")
+	}
+	return nil
 }
 
 func (p *Pruefer) anfrage(ctx context.Context, url, accept string) (*http.Response, error) {
+	return p.anfrageMit(ctx, p.client(), url, accept)
+}
+
+func (p *Pruefer) anfrageMit(ctx context.Context, c *http.Client, url, accept string) (*http.Response, error) {
 	req, err := http.NewRequestWithContext(ctx, "GET", url, nil)
 	if err != nil {
 		return nil, err
@@ -106,7 +137,7 @@ func (p *Pruefer) anfrage(ctx context.Context, url, accept string) (*http.Respon
 	if p.Token != "" {
 		req.Header.Set("Authorization", "Bearer "+p.Token)
 	}
-	resp, err := p.client().Do(req)
+	resp, err := c.Do(req)
 	if err != nil {
 		return nil, err
 	}
@@ -215,7 +246,9 @@ func (p *Pruefer) neuesteVon(ctx context.Context) (*Release, error) {
 			Size int64  `json:"size"`
 		} `json:"assets"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&d); err != nil {
+	// Notizen und Dateiliste sind ein paar hundert KB; mehr als 8 MB ist keine
+	// Antwort von GitHub.
+	if err := json.NewDecoder(io.LimitReader(resp.Body, 8<<20)).Decode(&d); err != nil {
 		return nil, err
 	}
 	r := &Release{Version: strings.TrimPrefix(d.TagName, "v"), Tag: d.TagName, URL: d.HTMLURL,
@@ -373,8 +406,16 @@ func (p *Pruefer) laden(ctx context.Context, a asset, ziel string) error {
 	if p.Token != "" && a.apiURL != "" {
 		url = a.apiURL
 	}
-	resp, err := p.anfrage(ctx, url, accept)
+	// Kommt ladeStille lang kein Byte mehr, endet der Versuch.
+	ctx, abbrechen := context.WithCancelCause(ctx)
+	defer abbrechen(nil)
+	stille := time.AfterFunc(ladeStille, func() { abbrechen(errLadenSteht) })
+	defer stille.Stop()
+	resp, err := p.anfrageMit(ctx, p.ladeClient(), url, accept)
 	if err != nil {
+		if errors.Is(context.Cause(ctx), errLadenSteht) {
+			return errLadenSteht
+		}
 		return err
 	}
 	defer resp.Body.Close()
@@ -387,19 +428,48 @@ func (p *Pruefer) laden(ctx context.Context, a asset, ziel string) error {
 	}
 	// Ein Bobcine-Paket ist ein paar Dutzend MB gross; mehr als 300 MB ist
 	// kein Paket, sondern ein Versuch, die Platte zu füllen.
-	n, err := io.Copy(f, io.LimitReader(resp.Body, maxPaket+1))
+	n, err := io.Copy(f, io.LimitReader(leserMitTakt{resp.Body, stille}, maxPaket+1))
 	if err == nil && n > maxPaket {
 		err = errors.New("das paket ist unerwartet gross")
 	}
-	if err != nil {
-		f.Close()
-		_ = os.Remove(ziel)
-		return err
+	if err != nil && errors.Is(context.Cause(ctx), errLadenSteht) {
+		err = errLadenSteht
 	}
-	return f.Close()
+	if errors.Is(err, io.ErrUnexpectedEOF) {
+		err = errors.New("der Download brach mittendrin ab — bitte noch einmal versuchen")
+	}
+	if err == nil {
+		err = f.Close()
+	} else {
+		f.Close()
+	}
+	if err != nil {
+		_ = os.Remove(ziel)
+	}
+	return err
 }
 
 const maxPaket = 300 << 20
+
+// ladeStille: so lange darf beim Laden des Pakets nichts ankommen
+// (Variable nur für die Tests).
+var ladeStille = time.Minute
+
+var errLadenSteht = errors.New("das Laden des Pakets steht — die Verbindung liefert nichts mehr")
+
+// leserMitTakt schiebt die Frist mit jedem Stück hinaus.
+type leserMitTakt struct {
+	r     io.Reader
+	frist *time.Timer
+}
+
+func (l leserMitTakt) Read(p []byte) (int, error) {
+	n, err := l.r.Read(p)
+	if n > 0 {
+		l.frist.Reset(ladeStille)
+	}
+	return n, err
+}
 
 // ladenKlein holt eine kleine Datei (Prüfsummen, Unterschrift) in den
 // Speicher, ohne Umweg über eine Datei mit vorhersagbarem Namen.
@@ -603,9 +673,10 @@ func auspacken(paket, gesucht, ziel string) error {
 // Neustart darüber würde die alte Fassung starten.
 var eigenerPfad, _ = os.Executable()
 
-// Einsetzen ersetzt die laufende Binärdatei durch die neue. Die alte
-// bleibt als bobcine.alt (bzw. <name>.alt) liegen — für den Fall, dass die neue nicht
-// startet.
+// Einsetzen ersetzt die laufende Binärdatei durch die neue. Vorher muss die
+// neue zeigen, dass sie auf diesem Rechner überhaupt startet (startprobe).
+// Die alte bleibt als bobcine.alt (bzw. <name>.alt) liegen: Scheitert die
+// neue beim Start, geht es mit ihr weiter (ZurueckNachFehlstart).
 func Einsetzen(neu string) (alt string, err error) {
 	self := eigenerPfad
 	if self == "" {
@@ -616,11 +687,29 @@ func Einsetzen(neu string) (alt string, err error) {
 	}
 	// Muss auf derselben Platte liegen, sonst geht das Umbenennen nicht.
 	nebenan := self + ".neu"
+	_ = os.Remove(nebenan)
 	if err := kopieren(neu, nebenan); err != nil {
+		// Volle Platte: kein halbes Bobcine liegen lassen.
+		_ = os.Remove(nebenan)
 		return "", err
+	}
+	if err := startprobe(nebenan); err != nil {
+		_ = os.Remove(nebenan)
+		return "", fmt.Errorf("die neue Fassung startet auf diesem Rechner nicht — es bleibt bei der alten: %w", err)
 	}
 	alt = self + ".alt"
 	_ = os.Remove(alt)
+	_ = os.Remove(self + ".fehlgeschlagen") // von einem früheren Versuch
+	// Am liebsten ohne Lücke: die alte Datei bekommt einen zweiten Namen,
+	// dann ersetzt die neue sie in einem Schritt. Fällt der Strom dazwischen
+	// aus, liegt unter dem eigenen Namen immer ein ganzes Bobcine.
+	if os.Link(self, alt) == nil {
+		if err := os.Rename(nebenan, self); err == nil {
+			return alt, nil
+		}
+		// Windows ersetzt keine laufende Datei: dann in zwei Schritten.
+		_ = os.Remove(alt)
+	}
 	if err := os.Rename(self, alt); err != nil {
 		_ = os.Remove(nebenan)
 		return "", fmt.Errorf("die laufende Datei lässt sich nicht beiseitelegen: %w", err)
@@ -628,9 +717,97 @@ func Einsetzen(neu string) (alt string, err error) {
 	if err := os.Rename(nebenan, self); err != nil {
 		// Zurück, wie es war.
 		_ = os.Rename(alt, self)
+		_ = os.Remove(nebenan)
 		return "", fmt.Errorf("die neue Datei lässt sich nicht einsetzen: %w", err)
 	}
 	return alt, nil
+}
+
+// startprobe startet die neue Binärdatei einmal mit „-h": Sie druckt ihre
+// Hilfe und endet, ohne Daten oder Ports anzufassen. Das zeigt, was keine
+// Prüfsumme sieht — dass sie für diesen Rechner gebaut ist und ihre
+// Bibliotheken findet (eine ältere glibc etwa liesse sie gar nicht erst
+// anlaufen). Eine Variable nur für die Tests.
+var startprobe = func(pfad string) error {
+	ctx, ab := context.WithTimeout(context.Background(), 30*time.Second)
+	defer ab()
+	cmd := exec.CommandContext(ctx, pfad, "-h")
+	cmd.WaitDelay = 2 * time.Second
+	aus, err := cmd.CombinedOutput()
+	if err == nil {
+		return nil
+	}
+	zeile, _, _ := strings.Cut(strings.TrimSpace(string(aus)), "\n")
+	if r := []rune(zeile); len(r) > 200 {
+		zeile = string(r[:200]) + "…"
+	}
+	if zeile != "" {
+		return fmt.Errorf("%w (%s)", err, zeile)
+	}
+	return err
+}
+
+// Umgebungsvariablen zwischen zwei Fassungen: Neustart sagt der neuen, von
+// welcher sie kommt; geht sie wieder zurück, sagt sie der alten, warum.
+const (
+	umgebungNach    = "BOBCINE_NACH_UPDATE_VON"
+	umgebungZurueck = "BOBCINE_UPDATE_ZURUECK"
+)
+
+// NachUpdate: Startet dieser Prozess gerade nach einem Selbst-Update? von
+// ist die Fassung davor. Gilt nur für diesen einen Start.
+func NachUpdate() (von string) {
+	von = os.Getenv(umgebungNach)
+	_ = os.Unsetenv(umgebungNach)
+	return von
+}
+
+// Zurueckgenommen: Hat eine neue Fassung beim Start aufgegeben und wieder
+// diese hier gestartet? Leer, wenn nicht.
+func Zurueckgenommen() (fassung, grund string) {
+	fassung, grund, _ = strings.Cut(os.Getenv(umgebungZurueck), "|")
+	_ = os.Unsetenv(umgebungZurueck)
+	return fassung, grund
+}
+
+// ZurueckNachFehlstart legt nach einem gescheiterten ersten Start die
+// vorige Fassung wieder hin und startet sie. Kehrt nur zurück, wenn auch
+// das nicht geht. Die gescheiterte bleibt als <name>.fehlgeschlagen liegen.
+func ZurueckNachFehlstart(fassung string, grund error) error {
+	self, err := filepath.EvalSymlinks(eigenerPfad)
+	if err != nil {
+		return err
+	}
+	if err := zuruecktauschen(self); err != nil {
+		return err
+	}
+	text := strings.Map(func(r rune) rune {
+		if r < ' ' {
+			return ' '
+		}
+		return r
+	}, grund.Error())
+	if r := []rune(text); len(r) > 500 {
+		text = string(r[:500]) + "…"
+	}
+	return starten(self, umgebungZurueck+"="+fassung+"|"+text)
+}
+
+// zuruecktauschen: <name>.alt wieder an den Platz von <name>.
+func zuruecktauschen(self string) error {
+	alt, weg := self+".alt", self+".fehlgeschlagen"
+	if info, err := os.Lstat(alt); err != nil || !info.Mode().IsRegular() {
+		return errors.New("die vorige Fassung liegt nicht mehr da")
+	}
+	_ = os.Remove(weg)
+	if err := os.Rename(self, weg); err != nil {
+		return err
+	}
+	if err := os.Rename(alt, self); err != nil {
+		_ = os.Rename(weg, self)
+		return err
+	}
+	return nil
 }
 
 func kopieren(von, nach string) error {
@@ -647,19 +824,37 @@ func kopieren(von, nach string) error {
 		out.Close()
 		return err
 	}
+	// Auf der Platte, bevor umbenannt wird — sonst liegt nach einem
+	// Stromausfall eine leere Datei unter dem eigenen Namen.
+	if err := out.Sync(); err != nil {
+		out.Close()
+		return err
+	}
 	return out.Close()
 }
 
 // Neustart startet Bobcine neu — mit denselben Argumenten. Auf Unix wird
 // der laufende Prozess ersetzt; auf Windows startet ein neuer, und dieser
-// hier geht.
-func Neustart() error {
-	self := eigenerPfad
-	if self == "" {
+// hier geht. von: nach einem Selbst-Update die Fassung, die bisher lief
+// (NachUpdate), sonst leer.
+func Neustart(von string) error {
+	if eigenerPfad == "" {
 		return errors.New("der eigene Pfad ist unbekannt")
 	}
+	if von == "" {
+		return starten(eigenerPfad, "")
+	}
+	return starten(eigenerPfad, umgebungNach+"="+von)
+}
+
+func starten(pfad, zusatz string) error {
+	env := os.Environ()
+	if zusatz != "" {
+		env = append(env, zusatz)
+	}
 	if runtime.GOOS == "windows" {
-		cmd := exec.Command(self, os.Args[1:]...)
+		cmd := exec.Command(pfad, os.Args[1:]...)
+		cmd.Env = env
 		cmd.Stdout, cmd.Stderr, cmd.Stdin = os.Stdout, os.Stderr, os.Stdin
 		if err := cmd.Start(); err != nil {
 			return err
@@ -667,5 +862,5 @@ func Neustart() error {
 		os.Exit(0)
 		return nil
 	}
-	return neuAusfuehren(self, os.Args, os.Environ())
+	return neuAusfuehren(pfad, os.Args, env)
 }

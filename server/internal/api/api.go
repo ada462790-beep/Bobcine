@@ -129,7 +129,7 @@ func (s *Server) SetzeBeenden(f func()) { s.grundBeenden = f }
 // neustarten startet Bobcine neu — aber erst, nachdem Umwandlungen und Arbeit
 // im Hintergrund beendet sind. Vorher liefen FFmpeg-Prozesse über den
 // Neustart hinaus weiter und blieben im Container als Zombies liegen.
-func (s *Server) neustarten() error {
+func (s *Server) neustarten(nachUpdateVon string) error {
 	if s.grundBeenden != nil {
 		s.grundBeenden()
 	}
@@ -139,7 +139,7 @@ func (s *Server) neustarten() error {
 	if !s.ArbeitAbwarten(10 * time.Second) {
 		s.log.Warn("Arbeit im Hintergrund hörte vor dem Neustart nicht rechtzeitig auf")
 	}
-	err := update.Neustart()
+	err := update.Neustart(nachUpdateVon)
 	if err != nil {
 		// Die Arbeit im Hintergrund ist schon beendet. Im Container startet
 		// Docker Bobcine neu, wenn es endet — das ist besser als ein Bobcine,

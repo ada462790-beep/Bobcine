@@ -95,7 +95,7 @@ func (s *Server) adminWiederherstellen(w http.ResponseWriter, r *http.Request) {
 	ok(w, map[string]string{"status": tr(w, "Bobcine startet neu und nimmt die Sicherung.")})
 	go func() {
 		time.Sleep(time.Second)
-		if err := s.neustarten(); err != nil {
+		if err := s.neustarten(""); err != nil {
 			s.log.Error("neustart nach wiederherstellen", "err", err)
 		}
 	}()
