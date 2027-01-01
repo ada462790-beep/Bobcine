@@ -86,7 +86,13 @@ struct TVPlayerView: View {
             }
         }
         .overlay(alignment: .top) {
-            if let hinweis {
+            if playback?.suchtServer == true {
+                Label("Server nicht erreichbar – Bobcine verbindet sich von selbst", systemImage: "wifi.slash")
+                    .font(.title3.weight(.medium))
+                    .padding(.horizontal, 24).padding(.vertical, 12)
+                    .background(Capsule().fill(.black.opacity(0.75)))
+                    .padding(.top, 40)
+            } else if let hinweis {
                 Text(hinweis)
                     .font(.title3.weight(.medium))
                     .padding(.horizontal, 24).padding(.vertical, 12)

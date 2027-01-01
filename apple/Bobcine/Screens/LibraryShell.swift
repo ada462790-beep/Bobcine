@@ -866,7 +866,19 @@ struct BrowseView: View {
                     .padding(.horizontal, Theme.seitenRand)
                     .padding(.top, 6)
                     if raster.weiter {
-                        ProgressView().frame(maxWidth: .infinity).padding(.vertical, 24)
+                        if let fehler = raster.mehrFehler {
+                            VStack(spacing: 12) {
+                                Text(fehler).font(.footnote).foregroundStyle(Theme.label2)
+                                    .multilineTextAlignment(.center)
+                                Button("Nochmal versuchen") { Task { await raster.mehr() } }
+                                    .buttonStyle(QuietButtonStyle())
+                            }
+                            .frame(maxWidth: .infinity)
+                            .padding(.horizontal, Theme.seitenRand).padding(.vertical, 24)
+                            .wennWiederDa { await raster.mehr() }
+                        } else {
+                            ProgressView().frame(maxWidth: .infinity).padding(.vertical, 24)
+                        }
                     }
                 }
                 .padding(.bottom, 40)

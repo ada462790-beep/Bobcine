@@ -210,6 +210,86 @@ final class EchterServerTests: XCTestCase {
         }
     }
 
+    /// Gemeinsam schauen, und unterwegs wechselt das Netz: Die Verbindung ist
+    /// tot, ohne dass es jemand sagt. Inzwischen geht zu Hause die nächste
+    /// Folge los. Die Sitzung merkt es, kommt zurück und geht mit.
+    func testGemeinsamNachNetzwechsel() async throws {
+        try await labor("/ueber-leitung")
+        do { try await nachNetzwechsel() } catch { XCTFail("\(error)") }
+        try await labor("/ohne-leitung")
+    }
+
+    private func nachNetzwechsel() async throws {
+        let store = speicher()
+        unterwegs(store, try await zuHauseAnmelden(store), nur: ["https://\(ip):8194"])
+        let (s, _) = await start(store)
+        drin(s)
+        let alle = try await s.client.items(kind: "movie", limit: 5), film = try XCTUnwrap(alle.first)
+        let antwort = try await s.client.zusammenAnlegen(itemId: film.id, positionMs: 1000, pausiert: true)
+        let sitzung = ZusammenSitzung(client: s.client, antwort: antwort, gastgeber: true)
+        let daheim = Session(store: speicher())
+        await daheim.useServer(address: heim)
+        guard case .choosingProfile(let karten) = daheim.stage, let chef = karten.first(where: { $0.name == "Admin" }) else {
+            return XCTFail("\(daheim.stage)")
+        }
+        await daheim.unlock(chef, secret: "lumen-sim-2026")
+        let dort = try await daheim.client.zusammenBeitreten(code: try XCTUnwrap(antwort.code))
+        let zweite = ZusammenSitzung(client: daheim.client, antwort: dort, gastgeber: false)
+        for _ in 0..<80 where sitzung.teilnehmer.count < 2 { try await Task.sleep(for: .milliseconds(100)) }
+        XCTAssertEqual(sitzung.teilnehmer.count, 2)
+
+        try await labor("/einfrieren")
+        let naechster = try XCTUnwrap(alle.last), beginn = Date()
+        zweite.titelWechseln(itemId: naechster.id, positionMs: 0, pausiert: true)
+        sitzung.verbindungPruefen()  // wie Session.netzGewechselt
+        for _ in 0..<450 where sitzung.itemId != naechster.id { try await Task.sleep(for: .milliseconds(100)) }
+        let dauer = Date().timeIntervalSince(beginn)
+        print("[labor] nach dem Netzwechsel wieder dabei: \(String(format: "%.1f", dauer)) s")
+        XCTAssertLessThan(dauer, 30)
+        XCTAssertEqual(sitzung.wechselZiel, naechster.id, "die Folge, die inzwischen läuft")
+        XCTAssertNil(sitzung.endeGrund)
+        XCTAssertNil(zweite.endeGrund, "die Sitzung blieb für alle bestehen")
+        zweite.verlassen()
+        sitzung.verlassen()
+    }
+
+    /// Ein grosser Download von unterwegs, dessen Leitung zweimal mittendrin
+    /// abreisst (das Gerät schlief, das Netz wechselte): Er macht dort
+    /// weiter, wo er war, und am Ende stimmt jedes Byte.
+    func testAbgerissenerDownloadGehtWeiter() async throws {
+        struct Stand: Decodable { let lauscher: String; let abrufe: [[Zahl]]? }
+        enum Zahl: Decodable {
+            case ab(Int), ausweis(Bool)
+            init(from d: Decoder) throws {
+                let c = try d.singleValueContainer()
+                if let b = try? c.decode(Bool.self) { self = .ausweis(b) } else { self = .ab(try c.decode(Int.self)) }
+            }
+        }
+        func stand() async throws -> Stand {
+            try JSONDecoder().decode(Stand.self, from: try await URLSession.shared.data(from: URL(string: befehle + "/bericht")!).0)
+        }
+        let client = APIClient(baseURL: URL(string: "https://\(ip):8195")!, token: "labor")
+        await client.pinnen(try await labor().lauscher)
+        let id = "labor-\(UUID().uuidString.prefix(8))", gross = Int64(40 << 20)
+        let titel = try JSONDecoder.bobcine.decode(Item.self, from: Data(#"{"id":"\#(id)","libraryId":"l","kind":"movie","title":"Labor","matchState":"matched","addedAt":"2027-01-01T00:00:00Z"}"#.utf8))
+        let datei = DownloadDatei(fileId: id, dateiname: "labor.mp4", groesse: gross, hoehe: 1080)
+        let laden = Downloads.shared
+        let begonnen = await laden.laden(item: titel, datei: datei, client: client, serverId: "labor", accountId: "labor")
+        XCTAssertTrue(begonnen, laden.meldung ?? "")
+        for _ in 0..<600 where [.laeuft, .wartet].contains(laden.katalog[id]?.zustand) { try await Task.sleep(for: .milliseconds(100)) }
+        let eintrag = try XCTUnwrap(laden.katalog[id])
+        defer { laden.loeschen(id) }
+        XCTAssertEqual(eintrag.zustand, .fertig, eintrag.fehler ?? "")
+        let daten = try Data(contentsOf: try XCTUnwrap(laden.lokaleDatei(eintrag)))
+        XCTAssertEqual(daten.count, Int(gross))
+        for i in stride(from: 0, to: daten.count / 32, by: 4001) {
+            XCTAssertEqual(Pinnen.fingerabdruck(Data(String(i).utf8)), daten[(i * 32)..<(i * 32 + 32)].map { String(format: "%02x", $0) }.joined())
+        }
+        let abrufe = try await stand().abrufe ?? []
+        print("[labor] Abrufe: \(abrufe)")
+        XCTAssertEqual(abrufe.count, 3, "zweimal abgerissen, zweimal fortgesetzt")
+    }
+
     /// Nur noch der Lauscher antwortet: dann lieber gar nicht hinein.
     func testNurDerLauscher() async throws {
         let store = speicher()

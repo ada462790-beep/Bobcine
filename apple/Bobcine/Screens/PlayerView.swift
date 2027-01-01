@@ -205,6 +205,7 @@ struct PlayerView: View {
         .overlay(alignment: .topLeading) { closeButton }
         .zusammenAbgleich(playback) { await folge?.springe(zu: $0) }
         .overlay(alignment: .top) { hinweisZeile }
+        .overlay(alignment: .top) { if playback?.suchtServer == true { ohneServerZeile } }
         // VoiceOver: das Wischen mit zwei Fingern (Z) schliesst, auch wenn
         // der Knopf gerade ausgeblendet ist.
         .accessibilityAction(.escape) { close() }
@@ -371,6 +372,17 @@ struct PlayerView: View {
                 .padding(.top, 24)
                 .transition(.opacity)
         }
+    }
+
+    /// Mitten im Film fehlt der Server: Das Rad allein sagte nicht, warum.
+    private var ohneServerZeile: some View {
+        Label("Server nicht erreichbar – Bobcine verbindet sich von selbst", systemImage: "wifi.slash")
+            .font(.callout.weight(.medium))
+            .foregroundStyle(.white)
+            .padding(.horizontal, 16).padding(.vertical, 10)
+            .background(Capsule().fill(.black.opacity(0.75)))
+            .padding(.top, 72).padding(.horizontal, 16)
+            .accessibilityIdentifier("ohne-server")
     }
 
     // MARK: - Ablauf

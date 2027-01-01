@@ -156,5 +156,22 @@ final class LeitungTests: XCTestCase {
         XCTAssertEqual([ohne, falsch, seite], [400, 400, 400])
         XCTAssertEqual(richtig, 502, "kommt durch — nur gibt es den Server nicht")
     }
+
+    /// Die App schlief, und iOS nahm ihr den Port weg: Der nächste Film
+    /// bekommt eine Tür, hinter der wieder jemand steht.
+    func testTuerDesPlayersNachDemAufwachen() async throws {
+        let film = URL(string: "https://drei.example:8097/api/v1/stream/f1?key=k")!
+        Vertrauen.setzen(String(repeating: "b", count: 64), fuer: film)
+        let erste = await Durchreiche.shared.adresse(fuer: film)
+        let nochmal = await Durchreiche.shared.adresse(fuer: film)
+        XCTAssertNotNil(erste)
+        XCTAssertEqual(erste, nochmal, "solange sie offen ist, bleibt es dieselbe")
+        Durchreiche.shared.zuschlagen()
+        try await Task.sleep(for: .milliseconds(300))
+        let danach = await Durchreiche.shared.adresse(fuer: film)
+        let tuer = try XCTUnwrap(danach)
+        let status = ((try await URLSession.shared.data(from: tuer)).1 as? HTTPURLResponse)?.statusCode
+        XCTAssertEqual(status, 502, "es nimmt wieder jemand ab — nur gibt es den Server nicht")
+    }
     #endif
 }

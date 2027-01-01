@@ -233,6 +233,54 @@ final class FernzugriffTests: XCTestCase {
         XCTAssertTrue(Aussenweg.aussenwege(e).isEmpty)
         XCTAssertNil(e.zertifikat)
     }
+
+    /// Der Server hat zu Hause eine neue Adresse bekommen, und jemand tippt
+    /// sie ein: Die App geht dorthin — und nicht zum Eintrag mit der alten,
+    /// unter der niemand mehr antwortet. Das Token bekommt die neue erst
+    /// nach einer Anmeldung: Eine Kennung kann jeder nennen.
+    @MainActor func testNeueAdresseZuHause() async throws {
+        let neu = try MiniServer(.gesund), alt = try MiniServer.freierPort()
+        defer { neu.aufhoeren() }
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: "neue-adresse-\(UUID().uuidString)"))
+        let fach = SpeicherGeheimfach()
+        let store = TokenStore(fach: fach, defaults: defaults)
+        store.speichern(ServerEintrag(id: "alt", name: "Zuhause", adresse: URL(string: "http://127.0.0.1:\(alt)")!, kennung: "k-1"))
+        fach.schreiben("TOK", konto: TokenStore.konto("alt"))
+        let s = Session(store: store)
+        await s.useServer(address: "http://127.0.0.1:\(neu.port)")
+        guard case .choosingProfile = s.stage else { return XCTFail("\(s.stage)") }
+        let (wo, token) = (await s.client.baseURL, await s.client.token)
+        XCTAssertEqual(wo.port, Int(neu.port))
+        XCTAssertNil(token)
+    }
+
+    /// Aufstieg von 0.1.71: die Ablage, wie jene Fassung sie schrieb. Wer nur
+    /// über den Vermittler kommt, bekommt vom neuen Server eine leere Liste —
+    /// Server, Zertifikat und Anmeldung bleiben trotzdem.
+    func testAufstiegVon0171() throws {
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: "aufstieg-\(UUID().uuidString)"))
+        let z = String(repeating: "c", count: 64)
+        defaults.set(Data(#"""
+        [{"id":"v","name":"Ferien","adresse":"https:\/\/vermittler.example:8443","fingerabdruck":"\#(z)","selbstBenannt":false,"kennung":"k1","heimBeweis":false},
+         {"id":"h","name":"Zuhause","adresse":"http:\/\/nas:8097","selbstBenannt":true,"adresseAussen":"https:\/\/kino.example.ch","kennung":"k2","heimBeweis":true}]
+        """#.utf8), forKey: TokenStore.schluesselListe)
+        let fach = SpeicherGeheimfach()
+        fach.schreiben("TOK", konto: TokenStore.konto("v"))
+        let store = TokenStore(fach: fach, defaults: defaults)
+        XCTAssertEqual(store.server.map(\.id), ["v", "h"])
+        XCTAssertEqual(Aussenweg.aussenwege(store.server[1]).map(\.absoluteString), ["https://kino.example.ch"], "bis der Server etwas Neues sagt")
+        // Der neue Server beim Anmelden über den Vermittler, dann zu Hause.
+        store.aussenVomServer(id: "v", adresse: nil)
+        store.aussenListeVomServer(id: "v", adressen: [], leeren: true)
+        store.aussenListeVomServer(id: "h", adressen: ["https://kino.example.ch"], leeren: true)
+        let danach = TokenStore(fach: fach, defaults: defaults)
+        let v = try XCTUnwrap(danach.server.first)
+        XCTAssertEqual([v.adresse.absoluteString, v.fingerabdruck, danach.token(fuer: "v")], ["https://vermittler.example:8443", z, "TOK"])
+        XCTAssertTrue(Aussenweg.aussenwege(v).isEmpty)
+        let h = danach.server[1]
+        XCTAssertEqual(Aussenweg.aussenwege(h).map(\.absoluteString), ["https://kino.example.ch"], "der Reverse-Proxy bleibt")
+        XCTAssertTrue(h.heimBeweis && h.selbstBenannt)
+    }
 }
 
 /// Eine eingetippte Adresse und der Link „Neues Gerät".

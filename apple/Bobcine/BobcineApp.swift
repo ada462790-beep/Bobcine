@@ -190,6 +190,9 @@ enum Darstellung: String, CaseIterable, Identifiable {
 struct RootView: View {
     @Environment(Session.self) private var session
     @Environment(\.scenePhase) private var phase
+    /// Die Downloads, geöffnet ohne Server. Sie bleiben offen — und ein Film
+    /// daraus läuft weiter —, wenn der Server unterdessen zurückkommt.
+    @State private var downloads = false
 
     var body: some View {
         ZStack {
@@ -200,7 +203,7 @@ struct RootView: View {
                 ProgressView().controlSize(.large)
 
             case .unerreichbar(let stand):
-                UnerreichbarView(stand: stand)
+                UnerreichbarView(stand: stand, downloads: $downloads)
 
             case .needsServer(let message):
                 ServerAddressView(message: message).id(session.sprache)
@@ -225,6 +228,7 @@ struct RootView: View {
             }
         }
         .animation(.easeInOut(duration: 0.25), value: session.stage)
+        .sheet(isPresented: $downloads) { OfflineDownloads(offen: $downloads).environment(session) }
         .einladungen()
         // Der Link „Neues Gerät" aus der Verwaltung. Immer mit Rückfrage: Wer
         // ihm folgt, tippt gleich danach PIN oder Passwort ein.

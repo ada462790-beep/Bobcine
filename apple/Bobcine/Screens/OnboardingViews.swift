@@ -144,7 +144,9 @@ struct ServerAddressView: View {
 struct UnerreichbarView: View {
     @Environment(Session.self) private var session
     let stand: Unerreichbar
-    @State private var downloads = false
+    /// Öffnet die Downloads — das Blatt hängt an der Wurzel (`RootView`):
+    /// Hier verschwände es samt laufendem Film, sobald der Server zurück ist.
+    @Binding var downloads: Bool
 
     var body: some View {
         VStack(spacing: 26) {
@@ -191,12 +193,11 @@ struct UnerreichbarView: View {
         }
         .padding(32)
         .mittigScrollbar()
-        .sheet(isPresented: $downloads) { OfflineDownloads(offen: $downloads).environment(session) }
     }
 }
 
 /// Die Downloads als Blatt, wenn keine Mediathek dahinter liegt.
-private struct OfflineDownloads: View {
+struct OfflineDownloads: View {
     @Binding var offen: Bool
 
     var body: some View {

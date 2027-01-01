@@ -17,9 +17,9 @@
 #   4. legt alle Fotos, Elementbäume und Protokolle als Artefakt ab und
 #      schreibt eine Übersicht in die Zusammenfassung.
 #
-# Der Ablauf prüft nichts im Sinn von grün/rot: Er zeigt, wie die Apps
-# aussehen. Ein Schritt, der sein Ziel nicht findet, steht als ⚠️ in der
-# Übersicht. Rot wird der Lauf nur, wenn etwas gar nicht anlief.
+# Der Ablauf zeigt vor allem, wie die Apps aussehen. Ein Schritt, der sein
+# Ziel nicht findet, steht als ⚠️ in der Übersicht. Rot wird der Lauf, wenn
+# etwas gar nicht anlief — und bei Apple auch, wenn ein Rundgang durchfiel.
 #
 # Die Anmeldedaten unten gelten nur für den Wegwerf-Server dieses Laufs.
 
@@ -47,7 +47,7 @@ on:
         options: [alle, ios, iphone, ipad, mac, tv]
         default: alle
       test:
-        description: 'Apple: nur dieser Rundgang, etwa testDesign (leer: alle; testRegie: die mit Regie, auch mehrere)'
+        description: 'Apple: nur diese Rundgänge, etwa „testDesign testPlayer“ (leer: alle; testRegie: die mit Regie)'
         type: string
         default: ''
       android:
@@ -188,14 +188,14 @@ jobs:
           fi
           cp "$MODUL/build/outputs/apk/$FASSUNG/"*.apk ../bobcine.apk
 
-      # Für den Aufstieg: dieselbe App, wie sie vor zwei Fassungen war — mit
+      # Für den Aufstieg: dieselbe App, wie sie zuletzt ausgeliefert wurde — mit
       # demselben Schlüssel signiert, sonst nähme das Gerät die neue nicht.
       - name: Frühere Fassung bauen
         if: ${{ inputs.rundgang == 'faelle' && matrix.art == 'handy' && matrix.teil == 1 }}
         continue-on-error: true
         run: |
-          git fetch -q --depth 1 origin tag v0.1.70
-          git worktree add -q ../alt v0.1.70
+          git fetch -q --depth 1 origin tag v0.1.71
+          git worktree add -q ../alt v0.1.71
           cp android/local.properties ../alt/android/
           cd ../alt/android
           if [ "$FASSUNG" = release ]; then
@@ -276,7 +276,7 @@ jobs:
     # Beim Hochschieben der Intel-Mac: die arm64-Macs sind bei GitHub oft so
     # ausgelastet, dass der Job ohne Rechner abbricht. Von Hand wählbar.
     runs-on: ${{ inputs.mac || 'macos-15-intel' }}
-    timeout-minutes: 240
+    timeout-minutes: 350
     env:
       # xcodebuild reicht TEST_RUNNER_… ohne den Vorsatz an die UI-Tests
       # weiter; die geben es der App beim Start mit (TestAnmeldung.swift).
@@ -284,6 +284,7 @@ jobs:
       TEST_RUNNER_BOBCINE_TEST_NAME: Admin
       TEST_RUNNER_BOBCINE_TEST_PASSWORT: lumen-sim-2026
       NUR_TEST: ${{ inputs.test }}
+      GERAETE: ${{ inputs.geraete }}
       # Mit „geraete: tv" gilt der Name für die Rundgänge am Apple TV.
       NUR_TV_TEST: ${{ inputs.geraete == 'tv' && inputs.test || '' }}
       # Mit „geraete: mac" gilt der Name für die Rundgänge am Mac (sonst
@@ -427,7 +428,7 @@ jobs:
       - name: iPhone — Rundgang
         if: ${{ contains(fromJSON('["alle","ios","iphone"]'), inputs.geraete || 'alle') && !startsWith(inputs.test, 'testRegie') }}
         working-directory: apple
-        timeout-minutes: 45
+        timeout-minutes: 75
         continue-on-error: true
         run: |
           mkdir -p "$GITHUB_WORKSPACE/fotos/iphone"
@@ -446,13 +447,13 @@ jobs:
           TEST_RUNNER_SIM_FOTOS="$GITHUB_WORKSPACE/fotos/iphone" \
           xcodebuild test-without-building -project Bobcine.xcodeproj -scheme Bobcine \
             -destination "id=$IPHONE" -derivedDataPath "$RUNNER_TEMP/dd-ios" \
-            ${NUR_TEST:+"-only-testing:BobcineUITests/BobcineRundgang/$NUR_TEST"} \
+            $(printf -- '-only-testing:BobcineUITests/BobcineRundgang/%s ' $NUR_TEST | sed 's/Rundgang\/ $/Rundgang/') \
             -resultBundlePath "$RUNNER_TEMP/iphone.xcresult" 2>&1 | tail -60
           kill $waechter 2>/dev/null || true
 
       # Ein kleines iPhone: nur der Gang durch die Seiten, bei denen es eng wird.
       - name: Kleines iPhone — Startseite, Suche, Ich, Wünsche, Downloads
-        if: ${{ contains(fromJSON('["alle","ios","iphone"]'), inputs.geraete || 'alle') && !startsWith(inputs.test, 'testRegie') }}
+        if: ${{ contains(fromJSON('["alle","ios","iphone"]'), inputs.geraete || 'alle') && (inputs.test == '' || contains(inputs.test, 'testDesign')) }}
         working-directory: apple
         timeout-minutes: 35
         continue-on-error: true
@@ -462,26 +463,28 @@ jobs:
           TEST_RUNNER_SIM_FOTOS="$GITHUB_WORKSPACE/fotos/iphone-klein" \
           xcodebuild test-without-building -project Bobcine.xcodeproj -scheme Bobcine \
             -destination "id=$IPHONE_KLEIN" -derivedDataPath "$RUNNER_TEMP/dd-ios" \
-            "-only-testing:BobcineUITests/BobcineRundgang/${NUR_TEST:-testDesign}" \
+            -only-testing:BobcineUITests/BobcineRundgang/testDesign \
             -resultBundlePath "$RUNNER_TEMP/iphone-klein.xcresult" 2>&1 | tail -60
 
       # Im Zug: einen Film laden, den Server anhalten, die App neu öffnen —
       # der Weg zu den Downloads muss da sein und der Film spielen.
+      # (Mit „geraete: ipad" und diesem Test dasselbe auf dem iPad.)
       - name: Kleines iPhone — Downloads ohne Server
-        if: ${{ contains(fromJSON('["alle","ios","iphone"]'), inputs.geraete || 'alle') && (inputs.test == '' || inputs.test == 'testOhneServer') }}
+        if: ${{ contains(fromJSON('["alle","ios","iphone"]'), inputs.geraete || 'alle') && inputs.test == '' || inputs.test == 'testOhneServer' }}
         working-directory: apple
         timeout-minutes: 20
         continue-on-error: true
         run: |
-          [ -n "$IPHONE_KLEIN" ] || { echo "kein kleines iPhone da"; exit 0; }
-          mkdir -p "$GITHUB_WORKSPACE/fotos/iphone-klein"
+          if [ "$GERAETE" = ipad ]; then GERAET=$IPAD ORDNER=ipad; else GERAET=$IPHONE_KLEIN ORDNER=iphone-klein; fi
+          [ -n "$GERAET" ] || { echo "kein solches Gerät da"; exit 0; }
+          mkdir -p "$GITHUB_WORKSPACE/fotos/$ORDNER"
           for teil in laden ohne; do
             [ "$teil" = ohne ] && kill "$(cat "$SIM/server.pid")" && sleep 2
-            TEST_RUNNER_OHNE_SERVER=$teil TEST_RUNNER_SIM_FOTOS="$GITHUB_WORKSPACE/fotos/iphone-klein" \
+            TEST_RUNNER_OHNE_SERVER=$teil TEST_RUNNER_SIM_FOTOS="$GITHUB_WORKSPACE/fotos/$ORDNER" \
             xcodebuild test-without-building -project Bobcine.xcodeproj -scheme Bobcine \
-              -destination "id=$IPHONE_KLEIN" -derivedDataPath "$RUNNER_TEMP/dd-ios" \
+              -destination "id=$GERAET" -derivedDataPath "$RUNNER_TEMP/dd-ios" \
               -only-testing:BobcineUITests/BobcineRundgang/testOhneServer \
-              -resultBundlePath "$RUNNER_TEMP/iphone-klein-$teil.xcresult" 2>&1 | tail -30
+              -resultBundlePath "$RUNNER_TEMP/$ORDNER-$teil.xcresult" 2>&1 | tail -30
           done
           bash "$SIM/server-start.sh"
           for _ in $(seq 60); do curl -fsS http://127.0.0.1:8097/api/v1/hello && break; sleep 1; done
@@ -489,43 +492,44 @@ jobs:
       # Dasselbe mit MKV-Dateien: Der Server packt sie um, dann müssen sie
       # ohne ihn spielen — ein Film, eine Folge, der Rest der Staffel.
       - name: Kleines iPhone — MKV herunterladen und ohne Server spielen
-        if: ${{ contains(fromJSON('["alle","ios","iphone"]'), inputs.geraete || 'alle') && (inputs.test == '' || inputs.test == 'testMKVOhneServer') }}
+        if: ${{ contains(fromJSON('["alle","ios","iphone"]'), inputs.geraete || 'alle') && inputs.test == '' || inputs.test == 'testMKVOhneServer' }}
         working-directory: apple
         timeout-minutes: 30
         continue-on-error: true
         run: |
-          [ -n "$IPHONE_KLEIN" ] || { echo "kein kleines iPhone da"; exit 0; }
+          if [ "$GERAETE" = ipad ]; then GERAET=$IPAD ORDNER=ipad; else GERAET=$IPHONE_KLEIN ORDNER=iphone-klein; fi
+          [ -n "$GERAET" ] || { echo "kein solches Gerät da"; exit 0; }
           which ffmpeg || echo "(ohne ffmpeg kann der Server nichts umpacken — dieser Rundgang scheitert dann)"
-          mkdir -p "$GITHUB_WORKSPACE/fotos/iphone-klein"
+          mkdir -p "$GITHUB_WORKSPACE/fotos/$ORDNER"
           for teil in laden ohne; do
             [ "$teil" = ohne ] && kill "$(cat "$SIM/server.pid")" && sleep 2
-            TEST_RUNNER_OHNE_SERVER=$teil TEST_RUNNER_SIM_FOTOS="$GITHUB_WORKSPACE/fotos/iphone-klein" \
+            TEST_RUNNER_OHNE_SERVER=$teil TEST_RUNNER_SIM_FOTOS="$GITHUB_WORKSPACE/fotos/$ORDNER" \
             xcodebuild test-without-building -project Bobcine.xcodeproj -scheme Bobcine \
-              -destination "id=$IPHONE_KLEIN" -derivedDataPath "$RUNNER_TEMP/dd-ios" \
+              -destination "id=$GERAET" -derivedDataPath "$RUNNER_TEMP/dd-ios" \
               -only-testing:BobcineUITests/BobcineRundgang/testMKVOhneServer \
-              -resultBundlePath "$RUNNER_TEMP/iphone-klein-mkv-$teil.xcresult" 2>&1 | tail -30
+              -resultBundlePath "$RUNNER_TEMP/$ORDNER-mkv-$teil.xcresult" 2>&1 | tail -30
           done
           # Was der Server vorbereitet hat, muss nach dem Laden weg sein.
-          mkdir -p "$GITHUB_WORKSPACE/fotos/iphone-klein"
-          find "$SIM/daten/downloads-vorbereitet" -type f | tee "$GITHUB_WORKSPACE/fotos/iphone-klein/server-vorbereitet.txt"
+          mkdir -p "$GITHUB_WORKSPACE/fotos/$ORDNER"
+          find "$SIM/daten/downloads-vorbereitet" -type f | tee "$GITHUB_WORKSPACE/fotos/$ORDNER/server-vorbereitet.txt"
           # Und was auf dem Gerät liegt: Bild kopiert (HEVC bleibt HEVC), Ton,
           # Sprachen — an den Dateien selbst nachgemessen.
           # Nach dem Test ist das Gerät aus; so gibt es seinen Ordner nicht her.
-          xcrun simctl bootstatus "$IPHONE_KLEIN" -b > /dev/null || true
-          geraet=$(xcrun simctl get_app_container "$IPHONE_KLEIN" org.bobcine.app data) || true
+          xcrun simctl bootstatus "$GERAET" -b > /dev/null || true
+          geraet=$(xcrun simctl get_app_container "$GERAET" org.bobcine.app data) || true
           find "$geraet/Library/Application Support/Bobine/Downloads" -name '*.mp4' -print0 2>/dev/null \
             | while IFS= read -r -d '' f; do
                 echo "== $(basename "$f")"
                 ffprobe -v error -show_entries stream=codec_name,codec_tag_string,pix_fmt,height,channels:stream_tags=language \
                   -of compact "$f" < /dev/null
-              done | tee "$GITHUB_WORKSPACE/fotos/iphone-klein/geladen.txt"
+              done | tee "$GITHUB_WORKSPACE/fotos/$ORDNER/geladen.txt"
           bash "$SIM/server-start.sh"
           for _ in $(seq 60); do curl -fsS http://127.0.0.1:8097/api/v1/hello && break; sleep 1; done
 
       - name: iPad — Rundgang
-        if: ${{ contains(fromJSON('["alle","ios","ipad"]'), inputs.geraete || 'alle') && !startsWith(inputs.test, 'testRegie') }}
+        if: ${{ contains(fromJSON('["alle","ios","ipad"]'), inputs.geraete || 'alle') && !startsWith(inputs.test, 'testRegie') && !endsWith(inputs.test, 'OhneServer') }}
         working-directory: apple
-        timeout-minutes: 45
+        timeout-minutes: 75
         continue-on-error: true
         run: |
           mkdir -p "$GITHUB_WORKSPACE/fotos/ipad"
@@ -544,7 +548,7 @@ jobs:
           TEST_RUNNER_SIM_FOTOS="$GITHUB_WORKSPACE/fotos/ipad" \
           xcodebuild test-without-building -project Bobcine.xcodeproj -scheme Bobcine \
             -destination "id=$IPAD" -derivedDataPath "$RUNNER_TEMP/dd-ios" \
-            ${NUR_TEST:+"-only-testing:BobcineUITests/BobcineRundgang/$NUR_TEST"} \
+            $(printf -- '-only-testing:BobcineUITests/BobcineRundgang/%s ' $NUR_TEST | sed 's/Rundgang\/ $/Rundgang/') \
             -resultBundlePath "$RUNNER_TEMP/ipad.xcresult" 2>&1 | tail -60
           kill $waechter 2>/dev/null || true
 
@@ -554,7 +558,7 @@ jobs:
       - name: iPhone — mit Regie
         if: ${{ contains(fromJSON('["alle","ios","iphone"]'), inputs.geraete || 'alle') && (inputs.test == '' || startsWith(inputs.test, 'testRegie')) }}
         working-directory: apple
-        timeout-minutes: 75
+        timeout-minutes: 120
         continue-on-error: true
         run: |
           mkdir -p "$GITHUB_WORKSPACE/fotos/iphone-regie"
@@ -574,7 +578,7 @@ jobs:
       - name: iPad — mit Regie
         if: ${{ contains(fromJSON('["alle","ios","ipad"]'), inputs.geraete || 'alle') && (inputs.test == '' || startsWith(inputs.test, 'testRegie')) }}
         working-directory: apple
-        timeout-minutes: 75
+        timeout-minutes: 120
         continue-on-error: true
         run: |
           mkdir -p "$GITHUB_WORKSPACE/fotos/ipad-regie"
@@ -684,7 +688,7 @@ jobs:
       - name: Fotos aus den Testergebnissen
         if: always()
         run: |
-          for g in iphone iphone-klein iphone-klein-laden iphone-klein-ohne iphone-klein-mkv-laden iphone-klein-mkv-ohne ipad appletv mac \
+          for g in iphone iphone-klein iphone-klein-laden iphone-klein-ohne iphone-klein-mkv-laden iphone-klein-mkv-ohne ipad-laden ipad-ohne ipad-mkv-laden ipad-mkv-ohne ipad appletv mac \
                    $(find "$RUNNER_TEMP" -maxdepth 1 -name '*-regie-*.xcresult' -exec basename {} .xcresult \;); do
             r="$RUNNER_TEMP/$g.xcresult"
             [ -d "$r" ] || continue
@@ -753,3 +757,23 @@ jobs:
           name: sim-fotos-apple
           path: fotos
           retention-days: 7
+
+      # Die Gänge dürfen scheitern, damit die übrigen laufen und es Bilder
+      # gibt. Grün wird der Lauf trotzdem nur, wenn alle bestanden haben.
+      - name: Alle Rundgänge bestanden?
+        if: always()
+        run: |
+          python3 - <<'PY'
+          import glob, json, sys
+          schlecht = []
+          for f in sorted(glob.glob("fotos/*/ergebnis.json")):
+              try:
+                  d = json.load(open(f))
+              except ValueError:
+                  d = {}
+              if d.get("result") != "Passed":
+                  gruende = [t.get("testName", "") + ": " + t.get("failureText", "")[:200] for t in d.get("testFailures") or []]
+                  schlecht.append(f.split("/")[1] + " — " + ("; ".join(gruende) or "kein Ergebnis (nicht gebaut oder abgebrochen)"))
+          print("\n".join(schlecht) or "alle bestanden")
+          sys.exit(bool(schlecht))
+          PY

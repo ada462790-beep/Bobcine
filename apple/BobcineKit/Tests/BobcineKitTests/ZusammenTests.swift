@@ -24,6 +24,16 @@ final class ZusammenTests: XCTestCase {
         XCTAssertEqual(ZusammenSitzung.codeAnzeige("482913"), "482 913")
     }
 
+    /// Verspätete Nachrichten (volle Leitung) stellen die Uhr nicht zurück.
+    func testUhrversatz() {
+        var u = Uhrversatz()
+        XCTAssertEqual(u.neu(500), 500)
+        XCTAssertEqual(u.neu(-1_500), 500)
+        XCTAssertEqual(u.neu(540), 540)
+        for _ in 0..<12 { _ = u.neu(100) }
+        XCTAssertEqual(u.neu(90), 100, "Altes verfällt")
+    }
+
     func testAbgleich() {
         let t0: Int64 = 1_000_000
         let laeuft = ZusammenStand(positionMs: 60_000, pausiert: false, zeitMs: t0)

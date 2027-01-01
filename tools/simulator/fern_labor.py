@@ -29,7 +29,8 @@ GET http://127.0.0.1:8196/ nennt dem Test, was er braucht:
   /bericht      was beim Lauscher ankam ({"anfragen": n, "geheim": n})
   /zertifikat   startet den Server mit einem neuen Zertifikat neu
   Dazu „lauscher": der Fingerabdruck des Lauschers. Unter :8195 liefert er
-  so viele MB, wie im Pfad stehen — für die Messung der Geschwindigkeit.
+  so viele MB, wie im Pfad stehen — für die Messung der Geschwindigkeit —
+  und unter …/download eine Datei, deren Leitung zweimal abreisst.
 
 Nur Standardbibliothek und openssl. Am Ende ist alles wieder weg.
 """
@@ -41,6 +42,7 @@ import json
 import os
 import shutil
 import socket
+import socketserver
 import sqlite3
 import ssl
 import subprocess
@@ -52,7 +54,7 @@ import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-SERVER, LAUSCHER, BEFEHLE, MENGE = 8197, 8198, 8196, 8195
+SERVER, LAUSCHER, BEFEHLE, MENGE, LEITUNG = 8197, 8198, 8196, 8195, 8194
 GEHEIM = (b"authorization:", b"bobcine-token", b'"secret"', b'"password"', b"key=")
 ohne_proxy = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 stand: dict = {"anfragen": 0, "geheim": 0}
@@ -71,11 +73,86 @@ def eigene_adresse() -> str:
 NAME = os.environ.get("LABOR_NAME", "")
 
 
+GROSS = b"".join(hashlib.sha256(str(i).encode()).digest() for i in range(40 << 15))  # 40 MB, überall anders
+
+
+class Tuer(ThreadingHTTPServer):
+    """Ohne die Namensauflösung beim Öffnen: HTTPServer fragt dort nach dem
+    vollen Rechnernamen, und auf manchen Macs dauert das über eine halbe Minute."""
+
+    def server_bind(self):
+        socketserver.TCPServer.server_bind(self)
+        self.server_name, self.server_port = self.server_address[:2]
+
+
+class Leitung:
+    """Der Weg zum echten Server, den man einfrieren kann: Offene
+    Verbindungen bleiben stehen, ohne dass es jemand sagt — so sieht ein
+    Wechsel vom WLAN ins Mobilnetz aus. Neue gehen durch."""
+
+    def __init__(self, ip: str):
+        self.ip, self.zeit = ip, 0.0
+        self.tuer = socket.create_server((ip, LEITUNG))
+        threading.Thread(target=self.annehmen, daemon=True).start()
+
+    def annehmen(self):
+        while True:
+            a, _ = self.tuer.accept()
+            try:
+                b = socket.create_connection((self.ip, SERVER), timeout=10)
+            except OSError:
+                a.close()
+                continue
+            b.settimeout(None)
+            seit = time.monotonic()
+            for von, nach in ((a, b), (b, a)):
+                threading.Thread(target=self.pumpen, args=(von, nach, seit), daemon=True).start()
+
+    def pumpen(self, von, nach, seit):
+        try:
+            while stueck := von.recv(65536):
+                while seit < self.zeit:  # eingefroren, für immer
+                    time.sleep(60)
+                nach.sendall(stueck)
+        except OSError:
+            pass
+        if seit >= self.zeit:
+            for s in (von, nach):
+                try:
+                    s.shutdown(socket.SHUT_RDWR)
+                except OSError:
+                    pass
+
+
 class Menge(BaseHTTPRequestHandler):
-    """Viele Bytes über TLS, sonst nichts."""
+    """Viele Bytes über TLS — oder ein Download (GROSS, gemächlich), der
+    zweimal mittendrin abreisst und sich fortsetzen lässt."""
     protocol_version = "HTTP/1.1"
 
+    def download(self):
+        ab = int((self.headers.get("Range") or "bytes=0-").split("=")[1].split("-")[0])
+        stand.setdefault("abrufe", []).append([ab, "authorization" in self.headers])
+        self.send_response(206 if ab else 200)
+        if ab:
+            self.send_header("Content-Range", f"bytes {ab}-{len(GROSS) - 1}/{len(GROSS)}")
+        for k, v in (("Content-Length", len(GROSS) - ab), ("Accept-Ranges", "bytes"), ("ETag", '"gross"'),
+                     ("Last-Modified", "Fri, 01 Jan 2027 00:00:00 GMT"), ("Content-Type", "video/mp4")):
+            self.send_header(k, str(v))
+        self.end_headers()
+        bis = ab + (12 << 20) if len(stand["abrufe"]) <= 2 else len(GROSS)
+        try:
+            for i in range(ab, min(bis, len(GROSS)), 1 << 19):
+                self.wfile.write(GROSS[i:i + (1 << 19)])
+                time.sleep(0.02)
+        except OSError:
+            pass
+        if bis < len(GROSS):
+            self.close_connection = True
+            self.connection.close()
+
     def do_GET(self):  # noqa: N802 — so heisst es in der Standardbibliothek
+        if "/download" in self.path:
+            return self.download()
         mb = int(self.path.strip("/") or 0)
         self.send_response(200)
         self.send_header("Content-Length", str(mb << 20))
@@ -94,10 +171,11 @@ class Menge(BaseHTTPRequestHandler):
 class Server:
     def __init__(self, programm: str, daten: Path, ip: str):
         self.programm, self.daten, self.ip, self.p = programm, daten, ip, None
+        self.wege = f"192.0.2.1:443,{ip}:{LAUSCHER},{ip}:{SERVER}"
 
     def an(self):
         umgebung = dict(os.environ, BOBCINE_HEIMNETZ="127.0.0.1",
-                        BOBCINE_HOSTS=f"192.0.2.1:443,{self.ip}:{LAUSCHER},{self.ip}:{SERVER}".replace(self.ip, NAME or self.ip))
+                        BOBCINE_HOSTS=self.wege.replace(self.ip, NAME or self.ip))
         self.p = subprocess.Popen([self.programm, "--addr", f"0.0.0.0:{SERVER}", "--data", str(self.daten)],
                                   env=umgebung, stdout=open(self.daten / "labor.log", "ab"), stderr=subprocess.STDOUT)
         for _ in range(120):
@@ -112,6 +190,12 @@ class Server:
         if self.p:
             self.p.terminate()
             self.p.wait(timeout=30)
+
+    def ueber_leitung(self, ja: bool):
+        """Der Server weist sich nur unter Adressen aus, die er kennt."""
+        self.wege = f"{self.ip}:{LEITUNG}" if ja else f"192.0.2.1:443,{self.ip}:{LAUSCHER},{self.ip}:{SERVER}"
+        self.aus()
+        self.an()
 
     def neues_zertifikat(self):
         self.aus()
@@ -128,7 +212,7 @@ def lauschen(ip: str, ordner: Path, bereit: threading.Event):
     vorn = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
     vorn.load_cert_chain(zert, schl)
     stand["lauscher"] = hashlib.sha256(ssl.PEM_cert_to_DER_cert(zert.read_text())).hexdigest()
-    menge = ThreadingHTTPServer((ip, MENGE), Menge)
+    menge = Tuer((ip, MENGE), Menge)
     menge.socket = vorn.wrap_socket(menge.socket, server_side=True)
     threading.Thread(target=menge.serve_forever, daemon=True).start()
     # Nach hinten prüft der Lauscher nichts: Er ist der Angreifer, und der
@@ -192,10 +276,16 @@ def main() -> int:
         if not bereit.wait(30):
             raise SystemExit("der Lauscher im Labor kam nicht hoch")
 
+        strecke = Leitung(ip)
+
         class Befehle(BaseHTTPRequestHandler):
             def do_GET(self):  # noqa: N802 — so heisst es in der Standardbibliothek
                 if self.path == "/zertifikat":
                     server.neues_zertifikat()
+                elif self.path in ("/ueber-leitung", "/ohne-leitung"):
+                    server.ueber_leitung(self.path == "/ueber-leitung")
+                elif self.path == "/einfrieren":
+                    strecke.zeit = time.monotonic()
                 roh = json.dumps(stand).encode()
                 self.send_response(200)
                 self.send_header("Content-Length", str(len(roh)))
@@ -205,7 +295,7 @@ def main() -> int:
             def log_message(self, *_):
                 pass
 
-        tuer = ThreadingHTTPServer(("127.0.0.1", BEFEHLE), Befehle)
+        tuer = Tuer(("127.0.0.1", BEFEHLE), Befehle)
         threading.Thread(target=tuer.serve_forever, daemon=True).start()
         print(f"[labor] Server {ip}:{SERVER}, Lauscher {ip}:{LAUSCHER}", flush=True)
         try:

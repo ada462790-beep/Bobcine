@@ -82,6 +82,17 @@ public actor APIClient {
         beiErreichbarkeit?(da)
     }
 
+    /// Die nächsten Anfragen gehen über neue Verbindungen. Nach einem
+    /// Netzwechsel hingen sie sonst nacheinander an jeder der offenen, die
+    /// inzwischen tot sind, bis zu ihrer Frist.
+    func neueVerbindungen() async {
+        #if canImport(Darwin)
+        let gewoehnliche = session
+        await withCheckedContinuation { fertig in gewoehnliche.flush { fertig.resume() } }
+        await Leitung.neueVerbindungen()
+        #endif
+    }
+
     /// Eine eigene Sitzung für `istDa`, mit derselben Prüfung des
     /// Zertifikats wie die gewöhnliche.
     func probenSitzung() -> URLSession {

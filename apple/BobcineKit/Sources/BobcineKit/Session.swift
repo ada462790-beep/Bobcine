@@ -520,10 +520,14 @@ public final class Session {
             let url = fund.adresse, hello = fund.hello
             if let kennung, hello.kennung != kennung { throw BobcineError.andererServer }
             // Dieses Gerät kennt den Server schon, nur unter einer anderen
-            // Adresse: Dort liegt das Token, mit dem er sich ausweist.
-            if let k = hello.kennung, !k.isEmpty,
+            // Adresse: Dort liegt das Token, mit dem er sich ausweist. Nur
+            // für eine Adresse von unterwegs — sie kommt als Weg dazu. Eine
+            // neue zu Hause (die Box bekam eine andere IP) ist die, die
+            // jetzt gilt: Führte sie zum alten Eintrag, suchte die App den
+            // Server weiter dort, wo er nicht mehr ist.
+            if url.scheme == "https", let k = hello.kennung, !k.isEmpty,
                let bekannt = server.first(where: { $0.kennung == k && $0.adresse != url }), await tokenLesen(bekannt.id) != nil {
-                if url.scheme == "https", !Aussenweg.aussenwege(bekannt).contains(url) {
+                if !Aussenweg.aussenwege(bekannt).contains(url) {
                     store.aussenListeVomServer(id: bekannt.id,
                                                adressen: [url.absoluteString] + Aussenweg.aussenwege(bekannt).map(\.absoluteString),
                                                leeren: false)
@@ -859,12 +863,14 @@ public final class Session {
     /// meldet sich dann wie bisher.
     public func netzGewechselt() {
         netzWechselBeginnt()
+        ZusammenHier.geteilt.sitzung?.verbindungPruefen()
         zuletztAussen = nil
         netzArbeit?.cancel()
         netzArbeit = Task { [weak self] in
             // Das neue Netz braucht einen Moment, bis es wirklich trägt.
             try? await Task.sleep(for: .seconds(1.5))
             guard !Task.isCancelled, let self else { return }
+            await self.client.neueVerbindungen()
             switch self.stage {
             case .signedIn:
                 // War der Server gerade in diesem Moment nicht zu erreichen,

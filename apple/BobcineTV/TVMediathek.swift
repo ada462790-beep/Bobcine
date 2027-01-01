@@ -104,7 +104,11 @@ struct TVRasterView: View {
                                  abspielen: { playing = $0 })
 
                     if raster.weiter {
-                        ProgressView().frame(maxWidth: .infinity).padding(.vertical, 30)
+                        if let fehler = raster.mehrFehler {
+                            TVFehler(text: fehler) { await raster.mehr() }
+                        } else {
+                            ProgressView().frame(maxWidth: .infinity).padding(.vertical, 30)
+                        }
                     }
                 }
             }
