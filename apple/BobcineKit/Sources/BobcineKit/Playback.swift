@@ -346,12 +346,29 @@ public final class Playback {
             // „hev1" auf „hvc1": sonst Ton ohne Bild (HevcKennung).
             await Task.detached { HevcKennung.richten(datei) }.value
             guard gilt(meiner) else { return await verwerfen(meiner) }
+            // Wie lang der Film wirklich ist, steht in der Datei. Die Laufzeit
+            // aus den Metadaten kann Minuten daneben liegen: Dann stimmt die
+            // Restzeit nicht, und „gesehen" kommt zu früh oder nie.
+            if let echt = await dauerDerDatei(datei) {
+                duration = echt
+                start = ab > echt - 5 ? 0 : ab
+            }
+            guard gilt(meiner) else { return await verwerfen(meiner) }
             try await play(url: datei, from: start, lauf: meiner)
         } catch {
             guard gilt(meiner) else { return await verwerfen(meiner) }
             self.error = Session.text(error)
         }
         isPreparing = false
+    }
+
+    private func dauerDerDatei(_ datei: URL) async -> Double? {
+        #if canImport(AVFoundation)
+        guard let d = try? await AVURLAsset(url: datei).load(.duration).seconds, d.isFinite, d > 1 else { return nil }
+        return d
+        #else
+        return nil
+        #endif
     }
 
     /// Die Vorschaubilder fürs Spulen nebenbei holen. Fehlen sie, oder

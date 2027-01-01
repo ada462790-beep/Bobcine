@@ -1187,6 +1187,9 @@ final class BobcineRundgang: Rundgang {
             let vorher = da ? stelle() : nil
             foto(name + "-spielt", da ? "" : "kein Player mit \(titel) offen", ok: da)
             XCTAssertTrue(da, "\(titel): kein Player offen")
+            // Die Filme dauern höchstens 2:30, in den Metadaten stehen zwei
+            // Stunden: Die Restzeit muss aus der Datei kommen.
+            XCTAssertNil(element("^−\\d+:\\d\\d:\\d\\d$"), "\(titel): Restzeit aus den Metadaten")
             // Läuft er wirklich? Die Zeitleiste muss weiterrücken.
             let nachher = steuerungAbwarten() ? stelle() : nil
             let laeuft = vorher != nil && nachher != nil && vorher != nachher

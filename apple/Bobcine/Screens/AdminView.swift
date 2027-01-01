@@ -435,11 +435,15 @@ struct LibrariesView: View {
                 Task { await taktSpeichern(library) }
             })
         return HStack(spacing: 10) {
+            // Die eigene Beschriftung des Menüs bricht am Mac um und wird
+            // dann abgeschnitten.
+            Text("Von selbst nachsehen").fixedSize().accessibilityHidden(true)
             Picker("Von selbst nachsehen", selection: wahl) {
                 ForEach(Self.taktWerte, id: \.self) { wert in
                     Text(Self.taktName(wert)).tag(wert)
                 }
             }
+            .labelsHidden()
             .fixedSize()
             if wahl.wrappedValue == "zeit" {
                 DatePicker("Uhrzeit", selection: zeit, displayedComponents: .hourAndMinute)

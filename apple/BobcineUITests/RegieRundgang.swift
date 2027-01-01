@@ -898,15 +898,18 @@ extension BobcineRundgang {
             druecken(zeile)
             Thread.sleep(forTimeInterval: 10)
             foto("mkv-spielt-ohne-server", "\(app.children(matching: .window).count) Fenster")
+            // In den Metadaten stehen zwei Stunden, der Film dauert 2:30.
+            pruefe("mkv-restzeit", element("^−\\d+:\\d\\d:\\d\\d$") == nil, "die Restzeit kommt aus der Datei")
             Thread.sleep(forTimeInterval: 3)
             foto("mkv-spielt-weiter")
             app.typeKey("w", modifierFlags: .command)
             Thread.sleep(forTimeInterval: 2)
         }
         regie("/leitung?art=normal")
-        if bereich("startseite", "^(Startseite|Home)$"), schritt("player", weiterKarte, warten: 10) {
+        if bereich("startseite", "^(Startseite|Home)$"), schritt("player", weiterInterstellar, warten: 10) {
+            pruefe("player-offen", app.children(matching: .window).count > 1, "das Fenster des Players ist offen")
             regie("/leitung?art=weg")
-            for _ in 0..<9 { app.typeKey(.rightArrow, modifierFlags: []) }
+            for _ in 0..<3 { app.typeKey(.rightArrow, modifierFlags: []) }
             Thread.sleep(forTimeInterval: 45)
             foto("server-weg")
             regie("/leitung?art=normal")
