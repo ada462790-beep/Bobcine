@@ -419,10 +419,14 @@ struct InviteView: View {
     @Environment(Session.self) private var session
     @Environment(\.dismiss) private var dismiss
 
-    @State private var code = ""
+    @State private var code: String
     @State private var name = ""
     @State private var pin = ""
     @State private var arbeitet = false
+
+    /// Mit dem Code aus dem Link: Er steht vom ersten Bild an da.
+    init(code: String = "") { _code = State(initialValue: code) }
+
     /// Gleich das erste leere Feld: Die Tastatur gehörte sonst noch der
     /// Seite dahinter, und das Getippte landete dort.
     @FocusState private var feld: Feld?
@@ -493,12 +497,13 @@ struct InviteView: View {
         #endif
         .background(Theme.background)
         // Auch, wenn der Link kommt, während das Blatt schon offen ist.
-        .onChange(of: session.pendingInvite, initial: true) { _, neu in
+        .onChange(of: session.pendingInvite) { _, neu in
             guard let neu else { return }
             if !neu.isEmpty { code = neu }
             session.pendingInvite = nil
             feld = code.isEmpty ? .code : .name
         }
+        .onAppear { feld = code.isEmpty ? .code : .name }
     }
 
     private func einloesen() async {
@@ -523,15 +528,22 @@ extension View {
 
 private struct EinladungenModifier: ViewModifier {
     @Environment(Session.self) private var session
-    @State private var formular = false
+    /// Das offene Formular. Der Code wohnt hier und nicht nur im Blatt: Baut
+    /// sich das neu auf, stünde er sonst nicht mehr da.
+    @State private var formular: Offen?
     @State private var frage = false
+
+    private struct Offen: Identifiable {
+        let id = UUID()
+        let code: String
+    }
 
     func body(content: Content) -> some View {
         content
             .onChange(of: session.pendingInvite, initial: true) { pruefen() }
             .onChange(of: session.stage) { pruefen() }
-            .sheet(isPresented: $formular, onDismiss: { session.lastError = nil }) {
-                InviteView().environment(session)
+            .sheet(item: $formular, onDismiss: { session.lastError = nil }) { offen in
+                InviteView(code: offen.code).environment(session)
             }
             // Angemeldet: Eine Einladung legt ein neues Profil an, das geht
             // nur von der Profilwahl aus — wie auf Android.
@@ -544,11 +556,13 @@ private struct EinladungenModifier: ViewModifier {
     }
 
     private func pruefen() {
-        guard session.pendingInvite != nil, !formular else { return }
+        // Steht das Formular schon da, nimmt es den neuen Code selbst.
+        guard let code = session.pendingInvite, formular == nil else { return }
         switch session.stage {
         case .choosingProfile, .unlocking, .unterwegs:
             session.lastError = nil
-            formular = true
+            session.pendingInvite = nil
+            formular = Offen(code: code)
         case .signedIn:
             frage = true
         case .startingUp, .needsServer, .unerreichbar, .choosingServer, .needsSetup:

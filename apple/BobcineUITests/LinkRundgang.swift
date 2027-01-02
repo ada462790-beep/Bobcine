@@ -178,6 +178,8 @@ extension BobcineRundgang {
     private func formular(_ vorn: String, name: String, code: String) -> Bool {
         let feld = app.textFields["einladung-code"].firstMatch
         let da = feld.waitForExistence(timeout: 40)
+        let ende = Date().addingTimeInterval(4)
+        while da, (feld.value as? String) != code, Date() < ende { Thread.sleep(forTimeInterval: 0.3) }
         let steht = da && (feld.value as? String) == code
         let pflicht = warte("^(Mindestens vier Ziffern\\. Du bist nicht im Heimnetz|At least four digits\\. You.re not on).*", 3) != nil
         guard pruefe(vorn + "-formular", steht && pflicht, "der Code steht schon da: \(steht), die PIN-Pflicht auch: \(pflicht)") else { return false }
