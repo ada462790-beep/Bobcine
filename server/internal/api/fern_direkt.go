@@ -26,6 +26,7 @@ package api
 import (
 	"context"
 	"crypto/rand"
+	"crypto/sha256"
 	"crypto/tls"
 	"encoding/base64"
 	"encoding/hex"
@@ -169,6 +170,12 @@ func (s *Server) selbstPruefen(ctx context.Context, adresse string) selbstErgebn
 	}
 	_ = json.NewDecoder(io.LimitReader(resp.Body, 64<<10)).Decode(&h)
 	if h.Kennung != "" && h.Kennung == s.serverKennung(ctx) {
+		if t := resp.TLS; t != nil && len(t.PeerCertificates) > 0 {
+			sum := sha256.Sum256(t.PeerCertificates[0].Raw)
+			if hex.EncodeToString(sum[:]) == s.eigenesZertifikat() {
+				s.fernDirektMerken(a.Text())
+			}
+		}
 		return selbstOffen
 	}
 	return selbstAnderer

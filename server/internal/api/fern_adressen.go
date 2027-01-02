@@ -79,6 +79,9 @@ type fernStelle struct {
 	nachschlagen sync.WaitGroup
 	schlaegtNach bool
 	unklar       time.Time // zuletzt ein angemeldetes Gerät, zu Hause oder nicht
+	// direkt: Unter diesen Adressen zeigt Bobcine selbst sein Zertifikat,
+	// kein Reverse-Proxy davor (fern_einladung.go).
+	direkt map[string]bool
 }
 
 // fernBeweis: eine Adresse, unter der Bobcine von unterwegs erreicht wurde.

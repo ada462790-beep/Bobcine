@@ -48,7 +48,23 @@ func (s *Server) linkAdresse() (adresse string, eigen bool) {
 			return adresse, !b.Proxy
 		}
 	}
-	return adresse, s.istFreigabePort(a.Port)
+	s.fern.mu.Lock()
+	direkt := s.fern.direkt[adresse]
+	s.fern.mu.Unlock()
+	return adresse, direkt || s.istFreigabePort(a.Port)
+}
+
+// fernDirektMerken: Unter adresse war das eigene Zertifikat zu sehen.
+func (s *Server) fernDirektMerken(adresse string) {
+	s.fern.mu.Lock()
+	defer s.fern.mu.Unlock()
+	if s.fern.direkt[adresse] || len(s.fern.direkt) >= fernBewiesenMax {
+		return
+	}
+	if s.fern.direkt == nil {
+		s.fern.direkt = map[string]bool{}
+	}
+	s.fern.direkt[adresse] = true
 }
 
 // linkBauen: der Link zum Verbinden, mit einladung auch zum Einlösen. Leer,

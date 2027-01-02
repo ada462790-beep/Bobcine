@@ -95,6 +95,18 @@ func TestEinladungFuerAussen(t *testing.T) {
 			t.Errorf("%+v", e)
 		}
 	})
+	t.Run("im Router ein anderer Port", func(t *testing.T) {
+		h := fernHarness(t, "kino.example:9443")
+		if e, _ := einladen(t, h); strings.Contains(e.LinkApp, "zertifikat") {
+			t.Errorf("noch nie gesehen: %s", e.LinkApp)
+		}
+		// Ein Gerät im WLAN, über den Router: kein Beweis für unterwegs, wohl
+		// aber dafür, welches Zertifikat dort liegt.
+		h.von(fernFrage{von: "192.168.1.1", host: "kino.example:9443", pfad: "/api/v1/me", tok: h.tok, tls: true})
+		if e, _ := einladen(t, h); !strings.Contains(e.LinkApp, "zertifikat="+abdruckTest) || !strings.Contains(e.LinkApp, "%3A9443") || e.AdresseAussen != "" {
+			t.Errorf("%+v", e)
+		}
+	})
 	t.Run("mit anerkanntem Zertifikat", func(t *testing.T) {
 		h := fernHarness(t, "kino.example:8097")
 		h.api.SetzeEingang(":8097", func() (string, bool) { return abdruckTest, false })

@@ -127,6 +127,11 @@ func fernAbsender(r *http.Request, proxy bool) net.IP {
 	return ip
 }
 
+// weitergereicht: Ein Reverse-Proxy steht davor.
+func weitergereicht(r *http.Request) bool {
+	return slices.ContainsFunc(weitergereichtKoepfe, func(k string) bool { return r.Header.Get(k) != "" })
+}
+
 // appImMobilnetz: Die App sagt, dass sie gerade am Mobilnetz hängt und nicht
 // am WLAN.
 func appImMobilnetz(r *http.Request) bool {
@@ -148,6 +153,12 @@ func (s *Server) fernAnmeldungGesehen(r *http.Request, acc *store.Account) {
 	name, port := hostUndPort(r.Host)
 	if !s.fernNameBekannt(name) {
 		return
+	}
+	if zertifikatDerVerbindung(r) != "" && !weitergereicht(r) {
+		// Auch zu Hause über den Router: Bis hierher ging die Verschlüsselung.
+		if a, err := aussenAdresseLesen("https://" + net.JoinHostPort(name, orElse(port, "443"))); err == nil {
+			s.fernDirektMerken(a.Text())
+		}
 	}
 	proxy := false
 	weg := s.internetWegVon(r)
