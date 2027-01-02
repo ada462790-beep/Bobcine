@@ -46,10 +46,26 @@ extension BobcineRundgang {
         #if os(iOS)
         let federbrett = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         let oeffnen = federbrett.buttons.matching(NSPredicate(format: "label MATCHES[c] %@", "^(Öffnen|Open)$")).firstMatch
-        if oeffnen.waitForExistence(timeout: 10) { oeffnen.tap() }
+        let gefragt = oeffnen.waitForExistence(timeout: 12)
+        print("[link] das System fragt: \(gefragt)")
+        if gefragt { oeffnen.tap() }
         #endif
         Thread.sleep(forTimeInterval: 2)
     }
+
+    #if os(iOS)
+    /// Kalt: Die App läuft nicht und wird allein vom Link geöffnet — der Test
+    /// startet sie nicht selbst, sonst bewiese er nichts.
+    private func linkKalt(_ name: String) -> Bool {
+        linkTippen()
+        let offen = app.wait(for: .runningForeground, timeout: 40)
+        let bild = XCUIScreen.main.screenshot()
+        foto(name + "-geoeffnet", "allein vom Link geöffnet: \(offen)", ok: offen, vorab: bild)
+        XCTAssertTrue(offen, "der Link öffnet die App nicht")
+        if !offen { app.activate() }
+        return offen
+    }
+    #endif
 
     /// Ein Eingabefeld füllen — auch, wenn noch etwas darin steht.
     private func fuellen(_ feld: XCUIElement, _ text: String) {
@@ -111,9 +127,7 @@ extension BobcineRundgang {
         pruefeLink(regie("/labor/geraet"))
         #if os(iOS)
         // Kalt: Die App wurde noch nie geöffnet.
-        linkTippen()
-        Thread.sleep(forTimeInterval: 6)
-        app.activate()
+        _ = linkKalt("kalt")
         pruefe("kalt-frage", warte(frage, 20) != nil, "App noch nie geöffnet: Der Link fragt nach")
         if let nein = warte("^(Abbrechen|Cancel)$", 3) { druecken(nein) }
         app.terminate()
@@ -185,9 +199,7 @@ extension BobcineRundgang {
         _ = warte(ersterBildschirm, 40)
         linkTippen()
         #else
-        linkTippen()
-        Thread.sleep(forTimeInterval: 6)
-        app.activate()
+        _ = linkKalt("kalt")
         #endif
         guard bestaetigen("frage") else { berichtAnhaengen(); return }
         guard formular("link", name: "Lina " + linkName, code: e["code"] as? String ?? "") else { berichtAnhaengen(); return }
