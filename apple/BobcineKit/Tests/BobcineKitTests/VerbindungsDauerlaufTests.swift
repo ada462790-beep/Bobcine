@@ -114,6 +114,37 @@ final class VerbindungsDauerlaufTests: XCTestCase {
         XCTAssertEqual(schlecht, 0, "der Server lief die ganze Zeit")
     }
 
+    /// Nach dem ersten Blick geht alles Weitere über eine andere Sitzung
+    /// (`Leitung.sitzung`). Dort blieb im Rundgang das Einlösen hängen.
+    func test3GleichDanachFragen() async throws {
+        struct Hallo: Decodable { let zertifikat: String? }
+        let (roh, _) = try await URLSession.shared.data(from: URL(string: heim + "/api/v1/hello")!)
+        let zert = try JSONDecoder().decode(Hallo.self, from: roh).zertifikat
+        for (name, pause) in [("gleich danach", 0.0), ("nach 21 s Pause", 21.0)] {
+            var alle: [Ergebnis] = []
+            for i in 0..<(pause > 0 ? 12 : anzahl) {
+                _ = Spur.abholen()
+                let client = APIClient(baseURL: ziel)
+                _ = await fragen(ziel)
+                await client.pinnen(zert)
+                await client.neueVerbindungen()
+                if pause > 0 { try await Task.sleep(for: .seconds(pause)) }
+                let beginn = Date()
+                var fehler: String?
+                do { _ = try await client.hello(frist: 60) } catch { fehler = APIClient.spurText(error) }
+                let e = Ergebnis(dauer: Date().timeIntervalSince(beginn), fehler: fehler, spur: [])
+                let spur = Spur.abholen()
+                if fehler != nil || e.dauer > 2 || i == 0 {
+                    print("[dauer] \(name) Nr. \(i): \(String(format: "%.2f", e.dauer)) s \(fehler ?? "ok")")
+                    for z in spur { print("[dauer]     \(z)") }
+                }
+                alle.append(e)
+            }
+            bericht(name, alle)
+            XCTAssertEqual(alle.filter { $0.fehler != nil || $0.dauer > 9 }.count, 0, name)
+        }
+    }
+
     func test2Dauer() async throws {
         var alle = await reihe("kalte Leitung", kalt: true, anzahl)
         alle += await reihe("warme Leitung", kalt: false, anzahl)

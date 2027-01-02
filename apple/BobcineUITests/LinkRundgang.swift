@@ -122,7 +122,10 @@ extension BobcineRundgang {
         app.terminate()
         Thread.sleep(forTimeInterval: 2)
         appOeffnen()
-        pruefe(name, warte(startseite, 40) != nil, "nach dem Neustart noch angemeldet")
+        // Steht die Zertifikatsprüfung des Simulators (simulator.yml), kommt die
+        // App erst danach von selbst hinein. Wie lange es dauerte, steht dabei.
+        let beginn = Date(), da = warte(startseite, 120) != nil
+        pruefe(name, da, "nach dem Neustart noch angemeldet (\(Int(Date().timeIntervalSince(beginn))) s)")
     }
 
     /// „Neues Handy von unterwegs anmelden": der Link, den es seit v0.1.72
@@ -147,7 +150,7 @@ extension BobcineRundgang {
                      "verbunden, der Server fragt nach Name und PIN") else { berichtAnhaengen(); return }
         fuellen(flaeche.textFields.firstMatch, "Admin")
         fuellen(flaeche.secureTextFields.firstMatch, testPasswortFest + "\n")
-        pruefe("startseite", warte(startseite, 45) != nil, "angemeldet")
+        pruefe("startseite", warte(startseite, 120) != nil, "angemeldet")
         filmSpielt("film")
         neuStarten("neustart")
         berichtAnhaengen()
@@ -156,6 +159,10 @@ extension BobcineRundgang {
     // MARK: - Die Einladung: ein Link für alles
 
     private var linkName: String { telefon ? "iphone" : linkGeraet == "mac" ? "mac" : "ipad" }
+
+    /// Jeder Name nur einmal: Derselbe Gang läuft auch mehrmals gegen
+    /// denselben Server.
+    private func kuerzel(_ e: [String: Any]) -> String { String((e["code"] as? String ?? "").suffix(4)) }
 
     /// Gefragt wird immer, und mit der Adresse.
     private func bestaetigen(_ name: String, mehr: String? = nil) -> Bool {
@@ -210,12 +217,12 @@ extension BobcineRundgang {
         _ = linkKalt("kalt")
         #endif
         guard bestaetigen("frage") else { berichtAnhaengen(); return }
-        guard formular("link", name: "Lina " + linkName, code: e["code"] as? String ?? "") else { berichtAnhaengen(); return }
-        pruefe("startseite", warte(startseite, 45) != nil, "neues Profil, gleich angemeldet")
+        guard formular("link", name: "Lina \(linkName) \(kuerzel(e))", code: e["code"] as? String ?? "") else { berichtAnhaengen(); return }
+        pruefe("startseite", warte(startseite, 120) != nil, "neues Profil, gleich angemeldet")
         filmSpielt("film")
         neuStarten("neustart")
         let profile = regie("/labor/profile")["profile"] as? [String] ?? []
-        pruefe("profil", profile.contains("Lina " + linkName), "beim Server gibt es das Profil")
+        pruefe("profil", profile.contains("Lina \(linkName) \(kuerzel(e))"), "beim Server gibt es das Profil")
         berichtAnhaengen()
     }
 
@@ -229,9 +236,8 @@ extension BobcineRundgang {
         foto("erster-bildschirm")
         // Erst etwas anderes in der Ablage: Ein Feld geht auf, und der Inhalt
         // steht nicht darin.
-        regie("/labor/ablage?geraet=\(linkGeraet)&text=Kommst du heute")
-        druecken(knopf)
-        einsetzenErlauben()
+        kopieren("text=Kommst du heute")
+        einfuegenTippen(knopf)
         #if os(macOS)
         let feld = fenster.sheets.firstMatch.textViews.firstMatch
         #else
@@ -250,12 +256,11 @@ extension BobcineRundgang {
         if let ab = warte("^(Abbrechen|Cancel)$", 3) { druecken(ab) }
         #endif
         Thread.sleep(forTimeInterval: 1)
-        regie("/labor/ablage?geraet=\(linkGeraet)&was=nachricht")
-        if let knopf = warte("^einladung-einfuegen$", 10) { druecken(knopf) }
-        einsetzenErlauben()
+        kopieren("was=nachricht")
+        if let knopf = warte("^einladung-einfuegen$", 10) { einfuegenTippen(knopf) }
         guard bestaetigen("frage") else { berichtAnhaengen(); return }
-        guard formular("nachricht", name: "Milo " + linkName, code: e["code"] as? String ?? "") else { berichtAnhaengen(); return }
-        pruefe("startseite", warte(startseite, 45) != nil, "aus der Nachricht hinein")
+        guard formular("nachricht", name: "Milo \(linkName) \(kuerzel(e))", code: e["code"] as? String ?? "") else { berichtAnhaengen(); return }
+        pruefe("startseite", warte(startseite, 120) != nil, "aus der Nachricht hinein")
         neuStarten("neustart")
         berichtAnhaengen()
     }
@@ -269,8 +274,8 @@ extension BobcineRundgang {
         guard vonHandAnmelden("127.0.0.1:8097") else { berichtAnhaengen(); return }
         linkTippen()
         guard bestaetigen("frage", mehr: "bleibt.") else { berichtAnhaengen(); return }
-        guard formular("anderer", name: "Nora " + linkName, code: e["code"] as? String ?? "") else { berichtAnhaengen(); return }
-        pruefe("startseite", warte(startseite, 45) != nil, "beim neuen Server angemeldet")
+        guard formular("anderer", name: "Nora \(linkName) \(kuerzel(e))", code: e["code"] as? String ?? "") else { berichtAnhaengen(); return }
+        pruefe("startseite", warte(startseite, 120) != nil, "beim neuen Server angemeldet")
         berichtAnhaengen()
     }
 
@@ -340,15 +345,42 @@ extension BobcineRundgang {
         berichtAnhaengen()
     }
 
+    /// Etwas in die Ablage des Geräts legen. Auf einem ausgelasteten Rechner
+    /// scheitert das manchmal — dann läge nichts darin, und der Gang bewiese
+    /// etwas anderes.
+    private func kopieren(_ was: String) {
+        for _ in 0..<4 {
+            if regie("/labor/ablage?geraet=\(linkGeraet)&\(was)")["status"] as? Int == 0 { return }
+            Thread.sleep(forTimeInterval: 3)
+        }
+        XCTFail("die Ablage liess sich nicht füllen")
+    }
+
+    /// Tippen und erlauben. Im Simulator geht ein Tipp manchmal verloren (das
+    /// Protokoll der App kennt ihn dann nicht): noch einmal, wie ein Mensch.
+    private func einfuegenTippen(_ knopf: XCUIElement) {
+        druecken(knopf)
+        #if os(iOS)
+        if einsetzenErlauben() || app.textViews.firstMatch.exists || app.alerts.firstMatch.waitForExistence(timeout: 5) { return }
+        print("[link] der Tipp auf „Einladung einfügen“ kam nicht an")
+        if knopf.exists { druecken(knopf) }
+        einsetzenErlauben()
+        #endif
+    }
+
     /// „Bobcine möchte einsetzen": erlauben, wie ein Mensch.
-    private func einsetzenErlauben() {
+    @discardableResult
+    private func einsetzenErlauben() -> Bool {
+        var gefragt = false
+        defer { Thread.sleep(forTimeInterval: 1) }
         #if os(iOS)
         let federbrett = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         let p = NSPredicate(format: "label MATCHES[c] %@", "^(Einsetzen erlauben|Einfügen erlauben|Allow Paste)$")
         let ja = federbrett.buttons.matching(p).firstMatch
-        if ja.waitForExistence(timeout: 6) { ja.tap() }
+        gefragt = ja.waitForExistence(timeout: 8)
+        if gefragt { ja.tap() }
         #endif
-        Thread.sleep(forTimeInterval: 1)
+        return gefragt
     }
 
     // MARK: - Gemeinsames
@@ -378,6 +410,6 @@ extension BobcineRundgang {
         guard let ich = warte("^Admin$", 40) else { return pruefe("profilwahl", false, "keine Profilwahl") }
         druecken(ich)
         fuellen(flaeche.secureTextFields.firstMatch, testPasswortFest + "\n")
-        return pruefe("zu-hause", warte(startseite, 45) != nil, "zu Hause angemeldet")
+        return pruefe("zu-hause", warte(startseite, 120) != nil, "zu Hause angemeldet")
     }
 }

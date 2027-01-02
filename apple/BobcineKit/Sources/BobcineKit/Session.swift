@@ -329,7 +329,9 @@ public final class Session {
         geduld?.cancel()
         geduld = nil
         adressVorschlag = aktiverServer?.adresseKurz
-        guard aktiverServer != nil, Self.vorbeigehend(error) else {
+        // Auch ein abgebrochener Versuch sagt nichts gegen den Server: weiter
+        // suchen, statt vor dem Adressfeld zu enden.
+        guard aktiverServer != nil, Self.vorbeigehend(error) || APIClient.istAbbruch(error) else {
             suche = nil
             stage = .needsServer(Self.text(error))
             return
@@ -819,7 +821,7 @@ public final class Session {
     /// antwortet, über die Adresse von aussen (`Aussenweg.waehlen`). Was der
     /// Server dabei über sich sagt (Adresse von aussen, Kennung), kommt in
     /// die Liste.
-    private func hallo() async throws -> Hello {
+    private func hallo(geduldig: Bool = false) async throws -> Hello {
         guard let eintrag = aktiverServer else {
             ueberAussen = false
             return try await client.hello()
@@ -827,7 +829,7 @@ public final class Session {
         let weg: Aussenweg.Weg
         do {
             gescheitert = []
-            weg = try await Aussenweg.waehlen(client, eintrag, aussenZuerst: zuletztAussen == eintrag.id) {
+            weg = try await Aussenweg.waehlen(client, eintrag, aussenZuerst: zuletztAussen == eintrag.id, geduldig: geduldig) {
                 [weak self] url, aussen, grund in
                 let netzDa = self?.netzWaechter.map { $0.currentPath.status == .satisfied } ?? false
                 if !aussen { self?.lokalGesperrt = Unerreichbar.nichtErlaubt(grund, url, netzDa: netzDa) }
@@ -868,6 +870,10 @@ public final class Session {
                     client.zurueckhalten(nil)
                 }
                 vonZuHause(eintrag.id, weg.hello)
+                // In Docker sieht der Server oft nicht, dass dieses Gerät zu
+                // Hause ist, und nennt in /hello keine Adresse von aussen.
+                // Angemeldet sagt er sie.
+                if weg.hello.unterwegs == true { verbindungAuffrischen(eintrag.id) }
             }
         }
         return weg.hello
@@ -883,12 +889,14 @@ public final class Session {
         #endif
     }
 
-    /// Von unterwegs verbunden: einmal nachfragen, unter welchen Adressen der
+    /// Von unterwegs verbunden, oder der Server hält uns dafür: einmal
+    /// nachfragen, unter welchen Adressen der
     /// Server jetzt zu finden ist — eine geänderte kommt so auch an, bevor
     /// dieses Gerät wieder zu Hause war. Ein älterer Server kennt das nicht.
     private func verbindungAuffrischen(_ id: String) {
         Task { [weak self, client] in
             let mobil = self?.amMobilnetz ?? false
+            guard await client.token != nil else { return }
             guard let v = try? await client.verbindung(mobil: mobil), let adressen = v.adressenAussen,
                   let self, self.aktiverServer?.id == id else { return }
             if self.store.aussenListeVomServer(id: id, adressen: adressen, leeren: false) { self.listeAuffrischen() }
@@ -1018,7 +1026,7 @@ public final class Session {
         let versuche = Aussenweg.heimPflicht(eintrag) ? 3 : 1
         for versuch in 1...versuche {
             do {
-                _ = try await hallo()
+                _ = try await hallo(geduldig: ohneServer)
                 da = true
                 break
             } catch BobcineError.heimNichtBewiesen {
@@ -1129,7 +1137,7 @@ public final class Session {
     private func connect(still: Bool = false) async {
         let id = aktiverServer?.id
         do {
-            let hello = try await hallo()
+            let hello = try await hallo(geduldig: still)
             await nachHallo(hello)
             if case .unerreichbar = stage {} else { geduld?.cancel(); geduld = nil }
         } catch is CancellationError where still || aktiverServer?.id != id {

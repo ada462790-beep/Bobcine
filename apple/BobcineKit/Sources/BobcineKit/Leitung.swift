@@ -525,6 +525,7 @@ final class Vermittler: @unchecked Sendable {
                 if paar.istApp(von) { von.queue?.asyncAfter(deadline: .now() + 10) { paar.ende() } }
             }
             guard let daten, !daten.isEmpty else { return ende ? schluss() : pumpen(von, nach, paar) }
+            paar.zaehlen(daten.count, vonApp: paar.istApp(von))
             nach.send(content: daten, completion: .contentProcessed { fehler in
                 if fehler != nil { return paar.ende() }
                 if ende { schluss() } else { pumpen(von, nach, paar) }
@@ -554,6 +555,18 @@ final class Vermittler: @unchecked Sendable {
             hier.send(content: Data(b), contentContext: .finalMessage, isComplete: true, completion: .contentProcessed { _ in self.ende() })
         }
 
+        /// Für die `Spur`: Kam etwas an, und in welcher Richtung?
+        func zaehlen(_ n: Int, vonApp: Bool) {
+            #if DEBUG
+            if vonApp { hinaus += n } else { herein += n }
+            if (vonApp ? hinaus : herein) == n { Spur.sagen("Leitung \(nr): erste \(n) Bytes \(vonApp ? "hinaus" : "herein") nach \(Spur.ms(beginn)) ms") }
+            #endif
+        }
+        #if DEBUG
+        private var hinaus = 0, herein = 0
+        private let beginn = Date(), nr = Int.random(in: 100...999)
+        #endif
+
         /// Eine Richtung ist fertig; die andere darf noch reden.
         func halb() {
             fertigeSeiten += 1
@@ -563,6 +576,9 @@ final class Vermittler: @unchecked Sendable {
         func ende() {
             guard !zu else { return }
             zu = true
+            #if DEBUG
+            Spur.sagen("Leitung \(nr): zu nach \(Spur.ms(beginn)) ms, \(hinaus) hinaus, \(herein) herein")
+            #endif
             hier.cancel()
             dort?.cancel()
             weg()

@@ -275,6 +275,7 @@ public enum Vertrauen {
                                                     URLCredential?) -> Void
         ) {
             let (art, ausweis) = Vertrauen.antwort(auf: challenge)
+            Spur.sagen("Sitzung: Zertifikat gefragt, Antwort \(art.rawValue)")
             completionHandler(art, ausweis)
         }
     }

@@ -439,6 +439,52 @@ final class EchterServerTests: XCTestCase {
         try await labor("/zaeh/0/0")
     }
 
+    /// Warten, bis die App von selbst drin ist — so lange, wie ein Mensch
+    /// vor der Seite „nicht erreichbar" sitzen bliebe.
+    private func vonSelbst(_ s: Session, _ hoechstens: Double) async throws -> Double {
+        let beginn = Date()
+        while s.me == nil, Date().timeIntervalSince(beginn) < hoechstens { try await Task.sleep(for: .milliseconds(100)) }
+        return Date().timeIntervalSince(beginn)
+    }
+
+    /// Angemeldet, unterwegs, und der kleine Server zu Hause braucht für jede
+    /// Antwort sechs Sekunden: Die App kommt hinein, und was sie danach
+    /// fragt, bricht sie nicht ab.
+    func testTraegerServerUnterwegs() async throws {
+        let store = speicher(), e = try await zuHauseAnmelden(store)
+        try await labor("/ueber-zaeh")
+        try await labor("/zaeh/0/0/6")
+        addTeardownBlock { @MainActor in
+            _ = try? await self.labor("/zaeh/0/0")
+            _ = try? await self.labor("/ohne-leitung")
+        }
+        unterwegs(store, e, nur: ["https://\(ip):8193"])
+        let s = Session(store: store)
+        Task { await s.start() }
+        let dauer = try await vonSelbst(s, 90)
+        print("[labor] sechs Sekunden je Antwort: drin \(s.me != nil) nach \(String(format: "%.0f", dauer)) s")
+        guard case .signedIn = s.stage else { return XCTFail("\(s.stage)") }
+        XCTAssertTrue(s.ueberAussen)
+        let titel = try await s.client.items()
+        XCTAssertFalse(titel.isEmpty)
+    }
+
+    /// Ein Mobilnetz ohne IPv4: Der Name führt dort nur zu einer IPv6-Adresse
+    /// (das Netz übersetzt). Die Leitung verbindet nach dem Namen.
+    func testNurIPv6() async throws {
+        guard let sechs = ProcessInfo.processInfo.environment["BOBCINE_LABOR_SECHS"], !sechs.isEmpty else { throw XCTSkip("ohne LABOR_SECHS") }
+        let store = speicher(), e = try await zuHauseAnmelden(store)
+        try await labor("/ueber-sechs")
+        addTeardownBlock { @MainActor in _ = try? await self.labor("/ohne-leitung") }
+        unterwegs(store, e, nur: ["https://\(sechs):8193"])
+        let s = Session(store: store)
+        Task { await s.start() }
+        let dauer = try await vonSelbst(s, 30)
+        print("[labor] nur IPv6: drin \(s.me != nil) nach \(String(format: "%.1f", dauer)) s")
+        XCTAssertNotNil(s.me)
+        XCTAssertTrue(s.ueberAussen)
+    }
+
     /// Ein fremdes Gerät tippt nur die Adresse: Ohne Beweis geht weder PIN
     /// noch Passwort hin.
     func testGetipptOhneBeweis() async throws {

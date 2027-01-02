@@ -400,6 +400,10 @@ jobs:
           labor="$GITHUB_WORKSPACE/tools/simulator/fern_labor.py"
           export LABOR_NAME=bobcine-labor.example.org
           echo "$(python3 "$labor" --ip) $LABOR_NAME" | sudo tee -a /etc/hosts
+          # Ein Name, der nur zu IPv6 führt, wie in einem Mobilnetz ohne IPv4.
+          sudo ifconfig lo0 inet6 2001:db8::10 prefixlen 128 alias
+          echo "2001:db8::10 bobcine-sechs.example.org" | sudo tee -a /etc/hosts
+          export LABOR_SECHS=bobcine-sechs.example.org=2001:db8::10
           python3 "$labor" "$RUNNER_TEMP/bobcine-mac" "$SIM/daten" -- \
             swift test --skip-build --filter 'EchterServerTests|LeitungTests' 2>&1 | grep -E "error:|failed|passed|skipped|Executed|labor" | tail -60
 
@@ -648,10 +652,15 @@ jobs:
               -destination "id=$IPHONE" -derivedDataPath "$RUNNER_TEMP/dd-ios" \
               "-only-testing:BobcineUITests/BobcineRundgang/$t" \
               -resultBundlePath "$RUNNER_TEMP/iphone-regie-$t$mal.xcresult" \
-              CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= 2>&1 | grep -v '^\s*$' | tail -25
+              CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= 2>&1 | grep -v '^\s*$' \
+              | tee "$GITHUB_WORKSPACE/fotos/iphone-regie$mal/protokoll-$t.txt" | tail -25
             # Nur im Testbau: wie lange das Verbinden dauerte (Spur in BobcineKit).
             xcrun simctl spawn "$IPHONE" log show --last 20m --style compact --predicate 'subsystem == "org.bobcine.app"' \
               > "$GITHUB_WORKSPACE/fotos/iphone-regie$mal/spur-$t.txt" 2>/dev/null || true
+            # Die Zertifikatsprüfung des Systems: In einem eben gelöschten Simulator
+            # steht sie manchmal eine Minute lang, und mit ihr jede Verbindung.
+            xcrun simctl spawn "$IPHONE" log show --last 20m --style compact --info --predicate 'process == "trustd"' 2>/dev/null \
+              | tail -1500 > "$GITHUB_WORKSPACE/fotos/iphone-regie$mal/trustd-$t.txt" || true
           done
 
       - name: iPad — mit Regie
@@ -684,10 +693,15 @@ jobs:
               -destination "id=$IPAD" -derivedDataPath "$RUNNER_TEMP/dd-ios" \
               "-only-testing:BobcineUITests/BobcineRundgang/$t" \
               -resultBundlePath "$RUNNER_TEMP/ipad-regie-$t$mal.xcresult" \
-              CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= 2>&1 | grep -v '^\s*$' | tail -25
+              CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= 2>&1 | grep -v '^\s*$' \
+              | tee "$GITHUB_WORKSPACE/fotos/ipad-regie$mal/protokoll-$t.txt" | tail -25
             # Nur im Testbau: wie lange das Verbinden dauerte (Spur in BobcineKit).
             xcrun simctl spawn "$IPAD" log show --last 20m --style compact --predicate 'subsystem == "org.bobcine.app"' \
               > "$GITHUB_WORKSPACE/fotos/ipad-regie$mal/spur-$t.txt" 2>/dev/null || true
+            # Die Zertifikatsprüfung des Systems: In einem eben gelöschten Simulator
+            # steht sie manchmal eine Minute lang, und mit ihr jede Verbindung.
+            xcrun simctl spawn "$IPAD" log show --last 20m --style compact --info --predicate 'process == "trustd"' 2>/dev/null \
+              | tail -1500 > "$GITHUB_WORKSPACE/fotos/ipad-regie$mal/trustd-$t.txt" || true
           done
 
       - name: Apple TV — Rundgang
