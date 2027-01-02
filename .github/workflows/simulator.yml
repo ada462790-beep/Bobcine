@@ -47,7 +47,7 @@ on:
         options: [alle, ios, iphone, ipad, mac, tv]
         default: alle
       test:
-        description: 'Apple: nur diese Rundgänge, etwa „testDesign testPlayer“ (leer: alle; testRegie: die mit Regie)'
+        description: 'Apple: nur diese Rundgänge, etwa „testDesign testPlayer“ (leer: alle; testRegie: die mit Regie). Mit nur=android: Teile, mit Komma'
         type: string
         default: ''
       android:
@@ -56,7 +56,7 @@ on:
         options: [alle, handy, tablet, tv]
         default: alle
       fassung:
-        description: 'Android: debug (mit StrictMode) oder release (geschrumpft, wie ausgeliefert)'
+        description: 'debug (Android mit StrictMode) oder release (wie ausgeliefert; Apple nur für testRegieLink…)'
         type: choice
         options: [debug, release]
         default: debug
@@ -65,9 +65,9 @@ on:
         type: string
         default: '34'
       rundgang:
-        description: 'Android: der ganze Rundgang, die Sonderfälle (Drehen, Kinderprofil …) oder alles ohne erreichbaren Server'
+        description: 'Android: der ganze Rundgang, die Sonderfälle (Drehen, Kinderprofil …), alles ohne erreichbaren Server, oder mit einem Link von aussen hinein'
         type: choice
-        options: [voll, faelle, ohneserver]
+        options: [voll, faelle, ohneserver, einladung]
         default: voll
   # Beim Hochschieben auf den Arbeitszweig; „[nur android]" oder
   # „[nur apple]" in der Commit-Nachricht lässt den anderen Teil aus.
@@ -152,6 +152,7 @@ jobs:
       MODUL: ${{ matrix.art == 'tv' && 'tv' || 'app' }}
       FASSUNG: ${{ inputs.fassung || 'debug' }}
       RUNDGANG: ${{ inputs.rundgang || 'voll' }}
+      TEILE: ${{ inputs.nur == 'android' && inputs.test || '' }}
       TEIL: ${{ matrix.teil }}
       NAME_AUS: android-${{ matrix.art }}${{ matrix.teil > 0 && format('-{0}', matrix.teil) || '' }}
     steps:
@@ -224,6 +225,15 @@ jobs:
           BOBCINE_HEIMNETZ=127.0.0.1,::1 nohup "$SIM/bobcine-linux" --addr 127.0.0.1:8097 --data "$SIM/daten" \
             > "$SIM/server.log" 2>&1 &
           for _ in $(seq 60); do curl -fsS http://127.0.0.1:8097/api/v1/hello && break; sleep 1; done
+          # Für „noch nie zu Hause gewesen": ein öffentlich aussehender Name.
+          # Der Emulator fragt den Namensdienst dieses Rechners, und der liest
+          # /etc/hosts (tools/simulator/einladung_labor.py).
+          if [ "$RUNDGANG" = einladung ]; then
+            sudo ip addr add 203.0.113.10/32 dev lo
+            echo "203.0.113.10 bobcine.example.org" | sudo tee -a /etc/hosts
+            sudo resolvectl flush-caches || true
+            getent hosts bobcine.example.org; grep -v '^#' /etc/resolv.conf
+          fi
 
       # Wie in der Anleitung von android-emulator-runner: KVM für alle.
       - name: KVM freischalten
@@ -257,6 +267,7 @@ jobs:
         run: |
           mkdir -p "fotos/$NAME_AUS"
           cp "$SIM/server.log" "fotos/$NAME_AUS/server.log" 2>/dev/null || true
+          cp "$SIM/einladung.log" "fotos/$NAME_AUS/einladung-server.log" 2>/dev/null || true
           python3 tools/simulator/uebersicht.py "Android — ${{ matrix.art }}" "fotos/$NAME_AUS" \
             >> "$GITHUB_STEP_SUMMARY"
 
@@ -285,6 +296,9 @@ jobs:
       TEST_RUNNER_BOBCINE_TEST_PASSWORT: lumen-sim-2026
       NUR_TEST: ${{ inputs.test }}
       GERAETE: ${{ inputs.geraete }}
+      # Im Release-Bau gibt es die Test-Anmeldung nicht: nur für Gänge, die
+      # sich wie ein Mensch anmelden.
+      APPLE_BAU: ${{ inputs.fassung == 'release' && startsWith(inputs.test, 'testRegieLink') && 'Release' || 'Debug' }}
       # Mit „geraete: tv" gilt der Name für die Rundgänge am Apple TV.
       NUR_TV_TEST: ${{ inputs.geraete == 'tv' && inputs.test || '' }}
       # Mit „geraete: mac" gilt der Name für die Rundgänge am Mac (sonst
@@ -347,11 +361,17 @@ jobs:
           # Ein öffentlicher Name, der hierher führt: App Transport Security
           # prüft Namen strenger als IP-Adressen (testRegieUnterwegs).
           echo "127.0.0.1 bobcine.example.org" | sudo tee -a /etc/hosts > /dev/null
+          # Für „noch nie zu Hause gewesen" (testRegieLink…) führt er stattdessen
+          # auf eine öffentlich aussehende Adresse (einladung_labor.py).
+          case "$NUR_TEST" in *testRegieLink*)
+            sudo ifconfig lo0 alias 203.0.113.10
+            sudo sed -i '' 's/^127.0.0.1 bobcine.example.org$/203.0.113.10 bobcine.example.org/' /etc/hosts;;
+          esac
           bash "$SIM/server-start.sh"
           for _ in $(seq 60); do curl -fsS http://127.0.0.1:8097/api/v1/hello && break; sleep 1; done
           # Die Regie: eine Leitung, die sich stören lässt, und der zweite
           # Mensch im Haushalt (nur für die Rundgänge „testRegie…").
-          nohup python3 tools/simulator/regie.py http://127.0.0.1:8097 > "$SIM/regie.log" 2>&1 &
+          REGIE_PROGRAMM="$RUNNER_TEMP/bobcine-mac" nohup python3 tools/simulator/regie.py http://127.0.0.1:8097 > "$SIM/regie.log" 2>&1 &
 
       # Die Tests von BobcineKit (Modelle, Schnittstelle, Logik ohne
       # Oberfläche) — schnell, und rot, wenn etwas nicht stimmt.
@@ -360,7 +380,7 @@ jobs:
       - name: BobcineKit prüfen
         id: kit
         continue-on-error: true
-        if: ${{ inputs.geraete != 'tv' }}
+        if: ${{ inputs.geraete != 'tv' && !startsWith(inputs.test, 'testRegieLink') }}
         working-directory: apple/BobcineKit
         timeout-minutes: 20
         run: |
@@ -372,7 +392,7 @@ jobs:
       - name: BobcineKit von unterwegs
         id: unterwegs
         continue-on-error: true
-        if: ${{ !cancelled() && inputs.geraete != 'tv' }}
+        if: ${{ !cancelled() && inputs.geraete != 'tv' && !startsWith(inputs.test, 'testRegieLink') }}
         working-directory: apple/BobcineKit
         timeout-minutes: 10
         run: |
@@ -428,6 +448,7 @@ jobs:
         run: |
           set -o pipefail
           xcodebuild build-for-testing -project Bobcine.xcodeproj -scheme Bobcine \
+            -configuration "$APPLE_BAU" \
             -destination "id=$IPHONE" -derivedDataPath "$RUNNER_TEMP/dd-ios" \
             CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= -quiet 2>&1 | tail -50
 
@@ -580,8 +601,16 @@ jobs:
           [ "$NUR_TEST" = testRegie ] && NUR_TEST=
           for t in ${NUR_TEST:-$alle}; do
             curl -fsS "http://127.0.0.1:8098/leitung?art=normal" > /dev/null || true
+            # Ein Gerät, das Bobcine noch nie gesehen hat.
+            case "$t" in testRegieLink*)
+              xcrun simctl shutdown "$IPHONE" || true
+              xcrun simctl erase "$IPHONE" || true
+              xcrun simctl bootstatus "$IPHONE" -b > /dev/null || true
+              xcrun simctl install "$IPHONE" "$RUNNER_TEMP/dd-ios/Build/Products/$APPLE_BAU-iphonesimulator/Bobcine.app";;
+            esac
             TEST_RUNNER_REGIE=1 TEST_RUNNER_SIM_FOTOS="$GITHUB_WORKSPACE/fotos/iphone-regie" \
             xcodebuild test-without-building -project Bobcine.xcodeproj -scheme Bobcine \
+              -configuration "$APPLE_BAU" \
               -destination "id=$IPHONE" -derivedDataPath "$RUNNER_TEMP/dd-ios" \
               "-only-testing:BobcineUITests/BobcineRundgang/$t" \
               -resultBundlePath "$RUNNER_TEMP/iphone-regie-$t.xcresult" \
@@ -601,8 +630,16 @@ jobs:
           [ "$NUR_TEST" = testRegie ] && NUR_TEST=
           for t in ${NUR_TEST:-$alle}; do
             curl -fsS "http://127.0.0.1:8098/leitung?art=normal" > /dev/null || true
+            # Ein Gerät, das Bobcine noch nie gesehen hat.
+            case "$t" in testRegieLink*)
+              xcrun simctl shutdown "$IPAD" || true
+              xcrun simctl erase "$IPAD" || true
+              xcrun simctl bootstatus "$IPAD" -b > /dev/null || true
+              xcrun simctl install "$IPAD" "$RUNNER_TEMP/dd-ios/Build/Products/$APPLE_BAU-iphonesimulator/Bobcine.app";;
+            esac
             TEST_RUNNER_REGIE=1 TEST_RUNNER_SIM_FOTOS="$GITHUB_WORKSPACE/fotos/ipad-regie" \
             xcodebuild test-without-building -project Bobcine.xcodeproj -scheme Bobcine \
+              -configuration "$APPLE_BAU" \
               -destination "id=$IPAD" -derivedDataPath "$RUNNER_TEMP/dd-ios" \
               "-only-testing:BobcineUITests/BobcineRundgang/$t" \
               -resultBundlePath "$RUNNER_TEMP/ipad-regie-$t.xcresult" \
@@ -671,12 +708,20 @@ jobs:
           sudo automationmodetool enable-automationmode-without-authentication || true
           # Die übrigen gibt es nur am iPhone und iPad.
           alle="testRegieDownload testRegieEinstellungenMac testRegieEnglisch testRegieMkvMac testRegieOhneServer"
+          # Jeder Gang mit dem Link beginnt mit einer App ohne jeden Server.
+          frisch() {
+            pkill -x Bobcine || true
+            rm -rf ~/Library/Containers/org.bobcine.app
+            defaults delete org.bobcine.app 2>/dev/null || true
+          }
           # „testRegie" allein heisst: alle. Mehrere gehen mit Leerzeichen.
           [ "$NUR_TEST" = testRegie ] && NUR_TEST=
           for t in ${NUR_TEST:-$alle}; do
             curl -fsS "http://127.0.0.1:8098/leitung?art=normal" > /dev/null || true
+            case "$t" in testRegieLink*) frisch;; esac
             TEST_RUNNER_REGIE=1 TEST_RUNNER_SIM_FOTOS="$GITHUB_WORKSPACE/fotos/mac-regie" \
             xcodebuild test -project Bobcine.xcodeproj -scheme Bobcine \
+              -configuration "$APPLE_BAU" \
               -destination "platform=macOS" -derivedDataPath "$RUNNER_TEMP/dd-mac" \
               "-only-testing:BobcineUITests/BobcineRundgang/$t" \
               -resultBundlePath "$RUNNER_TEMP/mac-regie-$t.xcresult" \
@@ -748,6 +793,7 @@ jobs:
           done
           cp "$SIM/server.log" fotos/server-mac.log 2>/dev/null || true
           cp "$SIM/regie.log" fotos/regie.log 2>/dev/null || true
+          cp "$SIM/einladung.log" fotos/einladung-server.log 2>/dev/null || true
           # Absturzberichte — von der Mac-App und aus den Simulatoren.
           mkdir -p fotos/abstuerze
           find ~/Library/Logs/DiagnosticReports -iname '*Bobcine*' -newer bibliothek.tgz \

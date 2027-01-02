@@ -2198,7 +2198,11 @@ def main():
         app_starten()
     dialoge_weg()
     try:
-        if RUNDGANG in ("faelle", "ohneserver"):
+        if RUNDGANG == "einladung":
+            sys.modules["android_rundgang"] = sys.modules["__main__"]
+            import android_einladung
+            android_einladung.rundgang()
+        elif RUNDGANG in ("faelle", "ohneserver"):
             # Dieses Skript läuft als __main__; die Fälle sollen dasselbe
             # Modul benutzen, nicht eine zweite Kopie mit eigenem Bericht.
             sys.modules["android_rundgang"] = sys.modules["__main__"]
