@@ -100,6 +100,7 @@ func NeueApp(host Host, ordner, lokal string) (*App, error) {
 		// geschrieben.
 		log.Printf("Serverliste unlesbar, beginne leer: %v", err)
 	}
+	liste.linkZertifikateLaden()
 	a := &App{
 		host:   host,
 		liste:  liste,
@@ -382,7 +383,7 @@ func (a *App) Nachricht(quelle, roh string) {
 			antworte(nil, codeFehler{fehlerNichtErlaub})
 			return
 		}
-		if a.downloadIntern(n.Art, n.Daten, antworte) {
+		if a.downloadIntern(n.Art, n.Daten, antworte) || a.einladungIntern(n.Art, n.Daten, antworte) {
 			return
 		}
 		a.intern(n.Art, d.Adresse, d.ID, d.An, antworte)

@@ -23,6 +23,15 @@ const T = DE ? {
   untertitelListe: 'Wähle einen Server.',
   listeTitel: 'Deine Server',
   neu: 'Server hinzufügen',
+  einl: {
+    titel: 'Einladung einfügen',
+    hinweis: 'Hast du eine Nachricht mit einer Einladung bekommen? Kopiere sie ganz und setze sie hier ein.',
+    weiter: 'Weiter', verbinden: 'Verbinden', abbrechen: 'Abbrechen', laeuft: 'Verbindet …',
+    frage: 'Mit {adresse} verbinden?',
+    frageEinladung: 'Danach wählst du einen Namen und eine PIN oder ein Passwort. Verbinde dich nur, wenn du die Einladung von jemandem hast, den du kennst.',
+    frageLink: 'Verbinde dich nur, wenn der Link von dir oder dem Besitzer des Servers kommt.',
+    frageSchon: 'Dieser PC ist bei {name} schon angemeldet. Bobcine merkt sich die Adresse für unterwegs.',
+  },
   formTitel: 'Server hinzufügen',
   adresse: 'Adresse',
   hinweis: 'Die Adresse, unter der Bobcine im Browser läuft – etwa 192.168.1.10:8097 oder bobcine.example.org. Ohne Anschluss versucht Bobcine 8097.',
@@ -105,6 +114,11 @@ const T = DE ? {
     nicht_erreichbar: 'Unter dieser Adresse antwortet nichts. Läuft der Server, und ist dieser Rechner im selben Netz?',
     kein_bobcine: 'Dort antwortet etwas, aber kein Bobcine-Server.',
     zertifikat: 'Dieser PC kennt deinen Server noch nicht. Verbinde ihn einmal zu Hause und melde dich dort an – danach geht es auch unterwegs.',
+    link_keiner: 'Darin ist keine Einladung von Bobcine. Kopiere die ganze Nachricht und versuch es noch einmal.',
+    link_unvollstaendig: 'Der Link ist nicht vollständig. Kopiere die ganze Nachricht noch einmal, vom Anfang bis zum Ende.',
+    link_nicht_erreichbar: 'Der Server antwortet gerade nicht. Ist er eingeschaltet, und hat dieser PC Internet? Im selben Netz wie der Server geht es manchmal nur über seine Adresse zu Hause.',
+    link_zertifikat: 'Verbunden wurde nichts: Der Server weist sich anders aus, als es im Link steht. Vielleicht wurde er neu eingerichtet – lass dir einen neuen Link schicken.',
+    link_anderer_server: 'Verbunden wurde nichts: Unter dieser Adresse antwortet ein anderer Server als der im Link. Lass dir einen neuen Link schicken.',
     unbekannt: 'Das hat nicht geklappt. Versuche es noch einmal.',
   },
   ladenFehler: {
@@ -120,6 +134,15 @@ const T = DE ? {
   untertitelListe: 'Choose a server.',
   listeTitel: 'Your Servers',
   neu: 'Add Server',
+  einl: {
+    titel: 'Paste Invitation',
+    hinweis: 'Got a message with an invitation? Copy all of it and paste it here.',
+    weiter: 'Continue', verbinden: 'Connect', abbrechen: 'Cancel', laeuft: 'Connecting …',
+    frage: 'Connect to {adresse}?',
+    frageEinladung: 'Next you’ll choose a name and a PIN or password. Only connect if the invitation came from someone you know.',
+    frageLink: 'Only connect if the link comes from you or the owner of the server.',
+    frageSchon: 'This PC is already signed in to {name}. Bobcine will remember the address for use away from home.',
+  },
   formTitel: 'Add Server',
   adresse: 'Address',
   hinweis: 'The address you use for Bobcine in the browser – for example 192.168.1.10:8097 or bobcine.example.org. Without a port, Bobcine tries 8097.',
@@ -202,6 +225,11 @@ const T = DE ? {
     nicht_erreichbar: 'Nothing answers at this address. Is the server running, and is this computer on the same network?',
     kein_bobcine: 'Something answers there, but it isn’t a Bobcine server.',
     zertifikat: 'This PC doesn’t know your server yet. Connect it once at home and sign in there – after that it works away from home too.',
+    link_keiner: 'There’s no Bobcine invitation in this. Copy the whole message and try again.',
+    link_unvollstaendig: 'The link isn’t complete. Copy the whole message again, from start to finish.',
+    link_nicht_erreichbar: 'The server isn’t responding right now. Is it switched on, and does this PC have internet? On the same network as the server, it sometimes only works with its home address.',
+    link_zertifikat: 'Nothing was connected: the server identifies itself differently than the link says. It may have been set up again – ask for a new link.',
+    link_anderer_server: 'Nothing was connected: a different server than the one in the link answers at this address. Ask for a new link.',
     unbekannt: 'That didn’t work. Please try again.',
   },
   ladenFehler: {
@@ -236,6 +264,7 @@ function zeichnen() {
   $('untertitel').textContent = mitListe && S.modus === 'liste' ? T.untertitelListe : T.untertitelNeu;
   $('liste-block').hidden = S.modus !== 'liste';
   $('form-block').hidden = S.modus !== 'form';
+  $('einl-block').hidden = S.modus !== 'form';
   $('abbrechen').hidden = !mitListe;
   $('fuss').textContent = fuellen(T.fuss, { v: S.version || '' });
   // Selbst gebaute Fassungen (dev) fragen nie nach Updates — dort gibt es
@@ -324,8 +353,8 @@ function meldung(text, mitErneut) {
   $('erneut').hidden = !mitErneut;
 }
 
-function status(text, art) {
-  const st = $('status');
+function status(text, art, wo = 'status') {
+  const st = $(wo);
   st.className = 'status' + (art ? ' status--' + art : '');
   st.replaceChildren();
   if (!text) return;
@@ -393,6 +422,8 @@ async function verbinden(ev) {
   const adresse = feld.value.trim();
   feld.removeAttribute('aria-invalid');
   if (!adresse) { feld.focus(); return; }
+  // Landet die Nachricht hier, ist sie auch recht.
+  if (/bobcine:\/\//i.test(adresse)) { feld.value = ''; $('einl-text').value = adresse; $('einl').requestSubmit(); return; }
   $('verbinden').disabled = true;
   status(T.suche, 'suche');
   try {
@@ -408,7 +439,43 @@ async function verbinden(ev) {
   }
 }
 
+/* „Einladung einfügen": erst lesen (die App prüft den Link), dann die
+ * Rückfrage, dann verbinden. Die App lädt danach selbst die Web-App. */
+const einlSetzen = frageText => {
+  $('einl-eingabe').hidden = !!frageText;
+  $('einl-frage').hidden = !frageText;
+  $('einl-frage').textContent = frageText || '';
+  $('einl-ab').hidden = !frageText;
+  $('einl-weiter').textContent = frageText ? T.einl.verbinden : T.einl.weiter;
+  $('einl-weiter').disabled = false;
+};
+async function einladung(ev) {
+  ev.preventDefault();
+  const text = $('einl-text').value;
+  const fragt = !$('einl-frage').hidden;
+  if (!fragt && !text.trim()) { $('einl-text').focus(); return; }
+  $('einl-weiter').disabled = true;
+  status(fragt ? T.einl.laeuft : '', 'suche', 'einl-status');
+  try {
+    if (fragt) { await frage('einladungVerbinden', { text }); return; }
+    const l = await frage('einladungLesen', { text });
+    const satz = l.angemeldet ? fuellen(T.einl.frageSchon, { name: l.angemeldet }) : l.einladung ? T.einl.frageEinladung : T.einl.frageLink;
+    einlSetzen(fuellen(T.einl.frage, { adresse: l.adresse }) + '\n\n' + satz);
+    $('einl-frage').focus();
+  } catch (e) {
+    einlSetzen('');
+    status(T.fehler[e.code] || T.fehler.unbekannt, 'fehler', 'einl-status');
+    $('einl-text').focus();
+  }
+}
+
 function start() {
+  $('einl-titel').textContent = T.einl.titel;
+  $('einl-hinweis').textContent = T.einl.hinweis;
+  $('einl-ab').textContent = T.einl.abbrechen;
+  einlSetzen('');
+  $('einl').addEventListener('submit', einladung);
+  $('einl-ab').addEventListener('click', () => { einlSetzen(''); status('', '', 'einl-status'); $('einl-text').focus(); });
   $('liste-titel').textContent = T.listeTitel;
   $('neu').textContent = T.neu;
   $('form-titel').textContent = T.formTitel;

@@ -424,6 +424,7 @@ func (t *selbsttest) ablauf() {
 
 	// 9. Ein Server mit selbst ausgestelltem Zertifikat (vertrauen.go).
 	t.eigenesZertifikat()
+	t.einladungEinfuegen()
 
 	// 10. Strg+Umschalt+S: die Auswahl mit dem gemerkten Server.
 	t.ui(t.f.app.ServerWechseln)

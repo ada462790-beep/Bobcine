@@ -44,6 +44,24 @@
     <button type="button" class="btn btn-pill btn-pill--fill neu" id="neu"></button>
   </section>
 
+  <!-- „Einladung einfügen": die Nachricht, die jemand bekommen hat
+       (einladung.go). Erst einsetzen, dann die Rückfrage. -->
+  <section class="block" id="einl-block" hidden aria-labelledby="einl-titel">
+    <form id="einl" class="panel" novalidate autocomplete="off">
+      <h2 class="t-title3" id="einl-titel"></h2>
+      <div class="field" id="einl-eingabe">
+        <label for="einl-text" id="einl-hinweis"></label>
+        <textarea id="einl-text" rows="5" spellcheck="false" aria-describedby="einl-status"></textarea>
+      </div>
+      <p class="t-body einl-frage" id="einl-frage" tabindex="-1" hidden></p>
+      <div class="status" id="einl-status" aria-live="polite"></div>
+      <div class="knoepfe">
+        <button type="button" class="btn btn-pill btn-pill--fill" id="einl-ab" hidden></button>
+        <button type="submit" class="btn btn-primary" id="einl-weiter"></button>
+      </div>
+    </form>
+  </section>
+
   <section class="block" id="form-block" hidden>
     <form id="form" class="panel" novalidate autocomplete="off">
       <h2 class="t-title3" id="form-titel"></h2>

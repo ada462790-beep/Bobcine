@@ -44,6 +44,9 @@ type Server struct {
 	// gewöhnlichen, das Windows kennt (vertrauen.go).
 	WegeAussen string `json:"wegeAussen,omitempty"`
 	Zertifikat string `json:"zertifikat,omitempty"`
+	// LinkZertifikat: der Fingerabdruck für Adresse selbst, aus dem Link,
+	// mit dem dieser Server hinzukam (einladung.go).
+	LinkZertifikat string `json:"linkZertifikat,omitempty"`
 	// HeimBeweis: Der Server hat unter Adresse schon einmal bewiesen, dass
 	// er das Token der Web-App kennt (aussenweg.go, heimPruefbar). Ab dann
 	// lädt das Fenster die Web-App dort in jedem neuen Netz erst nach dem
@@ -127,6 +130,9 @@ func (l *Serverliste) Merken(s Server) (Server, error) {
 			if s.Kennung == "" {
 				s.Kennung = alt.Kennung
 			}
+			if s.LinkZertifikat == "" {
+				s.LinkZertifikat = alt.LinkZertifikat
+			}
 			if s.AdresseAussen != alt.AdresseAussen || s.WegeAussen != alt.WegeAussen || s.Kennung != alt.Kennung {
 				delete(l.geprueft, s.ID)
 			}
@@ -174,6 +180,9 @@ func (l *Serverliste) Entfernen(id string) (bool, error) {
 			delete(l.BeweisAussen, id)
 			if l.Aktiv == id {
 				l.Aktiv = ""
+			}
+			if s.LinkZertifikat != "" {
+				vertrauen(s.Adresse, "")
 			}
 			return true, l.speichern()
 		}
