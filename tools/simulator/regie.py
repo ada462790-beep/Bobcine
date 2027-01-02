@@ -99,7 +99,17 @@ def pumpen(von: socket.socket, nach: socket.socket, zurueck: bool):
                     nach.close()
                     von.sendall(b"HTTP/1.1 500 Internal Server Error\r\nContent-Type: application/json\r\n"
                                 b"Connection: close\r\nContent-Length: %d\r\n\r\n" % len(text) + text)
-                    time.sleep(0.2)
+                    # Ausreden lassen: Ein hartes Ende (RST) verwirft auf einem
+                    # langsamen Rechner die noch ungelesene Antwort. Dann sieht
+                    # die App einen Abriss statt des Fehlers, und das System
+                    # versucht es im Hintergrund von selbst weiter.
+                    try:
+                        von.shutdown(socket.SHUT_WR)
+                        von.settimeout(10)
+                        while von.recv(16 * 1024):
+                            pass
+                    except OSError:
+                        pass
                     zu(von, nach)
                     return
             if zurueck:

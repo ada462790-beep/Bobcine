@@ -138,10 +138,18 @@ extension Rundgang {
             let beginn = Date()
             // Extrem langsam, aber da: Dann ist auch „drin" eine gute Antwort.
             let langsam = art.hasPrefix("langsam")
-            let da = bis(25, alle: 0.3) { element(seite) != nil || (langsam && element(erwartet) != nil) }
+            // Wie oft nachgesehen, und wie lange die langsamste Abfrage
+            // brauchte: Hängt der Simulator, steht es dabei.
+            var abfragen = 0, laengste = 0.0
+            let da = bis(25, alle: 0.3) {
+                let vorher = Date()
+                defer { abfragen += 1; laengste = max(laengste, Date().timeIntervalSince(vorher)) }
+                return element(seite) != nil || (langsam && element(erwartet) != nil)
+            }
             let dauer = Date().timeIntervalSince(beginn)
             // Die Messung enthält den Takt des Tests; fünf Sekunden sind das Ziel.
-            pruefe("kalt-" + name, da && dauer < 9, String(format: "%.1f s bis zur Seite", dauer))
+            pruefe("kalt-" + name, da && dauer < 9,
+                   String(format: "%.1f s bis zur Seite (%d Abfragen, längste %.1f s)", dauer, abfragen, laengste))
             Thread.sleep(forTimeInterval: 3)
             foto("kalt-" + name + "-spaeter")
             regie("/leitung?art=normal")
