@@ -166,13 +166,14 @@ class Zaeh:
         self.pumpen(a, b, geredet, True)
 
     def pumpen(self, von, nach, geredet, fragen):
-        """`denken`: So lange braucht jede Frage — alles, was das Gerät sagt,
-        nachdem der Server zuletzt geredet hat."""
+        """`denken`: So lange braucht jede Frage — was das Gerät sagt, nachdem
+        der Server zuletzt geredet hat. Kurzes geht gleich durch: Der Schluss
+        des Handschlags (80 Bytes) ist noch keine Frage."""
         try:
             while stueck := von.recv(65536):
                 if not fragen:
                     geredet.set()
-                elif geredet.is_set():
+                elif geredet.is_set() and len(stueck) >= 120:
                     geredet.clear()
                     time.sleep(self.denken)
                 nach.sendall(stueck)

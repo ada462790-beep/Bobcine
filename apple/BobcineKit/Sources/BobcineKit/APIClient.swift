@@ -701,12 +701,13 @@ public actor APIClient {
     /// anerkennt: Der Server rechnet mit ein, welches Zertifikat er auf
     /// dieser Verbindung zeigte (v2) — niemand dazwischen kann den Beweis
     /// weiterreichen. `ueber`: genau die Leitung, auf der /hello lief.
-    func beweis2(unter basis: URL, ueber: URLSession, adresse: String, nonce: String, geraet: String) async throws -> String {
+    func beweis2(unter basis: URL, ueber: URLSession, adresse: String, nonce: String, geraet: String,
+                 frist: TimeInterval = Aussenweg.beweisFrist) async throws -> String {
         struct Body: Encodable { let nonce: String, geraet: String, adresse: String, v = 2 }
         struct Antwort: Decodable { let beweis: String }
         let data = try await request("POST", "/hello/beweis",
                                      body: Body(nonce: nonce, geraet: geraet, adresse: adresse),
-                                     frist: Aussenweg.beweisFrist, ohneToken: true, probe: (basis: basis, ueber: ueber))
+                                     frist: frist, ohneToken: true, probe: (basis: basis, ueber: ueber))
         return try decode(Antwort.self, from: data, path: "/hello/beweis").beweis
     }
 

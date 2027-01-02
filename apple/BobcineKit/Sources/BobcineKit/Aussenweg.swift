@@ -58,6 +58,9 @@ public enum Aussenweg {
     /// da, und die erste gute Antwort gewinnt sofort.
     static let aussenFrist: TimeInterval = 10
     static let beweisFrist: TimeInterval = 10
+    /// Dasselbe im Hintergrund, während die Seite schon dasteht: Ein Server,
+    /// der nur sehr langsam antwortet, soll irgendwann doch drankommen.
+    static let langeFrist: TimeInterval = 20
     /// /hello unter einer getippten Adresse, wo mehrere Stellen in Frage kommen.
     static let suchFrist: TimeInterval = 4
     /// Dasselbe für einen Link: Hier gibt es nur diese eine Adresse, und es
@@ -322,7 +325,7 @@ public enum Aussenweg {
                         try await Task.sleep(for: vorsprung)
                     }
                     do {
-                        let (h, z) = try await ausweisen(client, url, eintrag, token: schluessel)
+                        let (h, z) = try await ausweisen(client, url, eintrag, token: schluessel, geduldig: geduldig)
                         return .aussen(url, h, z)
                     } catch is CancellationError {
                         throw CancellationError()
@@ -403,8 +406,8 @@ public enum Aussenweg {
     /// Zertifikat einschliessen, das hier zu sehen war (v2). Ohne das
     /// könnte jemand dazwischen den Beweis einfach weiterreichen.
     static func ausweisen(_ client: APIClient, _ aussen: URL, _ eintrag: ServerEintrag,
-                          token: String) async throws -> (Hello, String?) {
-        let blick = try await client.schauen(aussen, frist: aussenFrist)
+                          token: String, geduldig: Bool = false) async throws -> (Hello, String?) {
+        let blick = try await client.schauen(aussen, frist: geduldig ? langeFrist : aussenFrist)
         let h = blick.hello, auge = blick.auge, leitung = blick.ueber
         defer { leitung.finishTasksAndInvalidate() }
         guard let k = h.kennung, !k.isEmpty, k == eintrag.kennung else { throw BobcineError.andererServer }
@@ -415,7 +418,8 @@ public enum Aussenweg {
         do {
             antwort = gesehen == nil
                 ? try await client.beweis1(unter: blick.basis, ueber: leitung, adresse: adresse, nonce: nonce, geraet: geraet)
-                : try await client.beweis2(unter: blick.basis, ueber: leitung, adresse: adresse, nonce: nonce, geraet: geraet)
+                : try await client.beweis2(unter: blick.basis, ueber: leitung, adresse: adresse, nonce: nonce, geraet: geraet,
+                                           frist: geduldig ? langeFrist : beweisFrist)
         } catch let e as BobcineError {
             switch e {
             case .server(_, 404), .server(_, 400): throw BobcineError.serverZuAlt
