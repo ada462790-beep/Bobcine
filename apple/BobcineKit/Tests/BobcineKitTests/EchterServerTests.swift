@@ -384,7 +384,13 @@ final class EchterServerTests: XCTestCase {
         XCTAssertNotNil(s.lastError)
         await s.redeemInvite(code: einladung.code, name: "Gast Link", pin: "4711")
         guard case .signedIn = s.stage else { return XCTFail("\(s.stage) \(s.lastError ?? "")") }
-        drin(await start(store).0)
+        // Nach dem Neustart noch drin. Die Adresse aus dem Link ist hier die
+        // einzige, nicht ein zweiter Weg (`ueberAussen`) — mit genau dem
+        // Zertifikat, das im Link stand.
+        let neu = await start(store).0
+        guard case .signedIn = neu.stage else { return XCTFail("nach dem Neustart: \(neu.stage)") }
+        XCTAssertEqual(neu.aktiverServer?.adresse.absoluteString, echt)
+        XCTAssertEqual(neu.aktiverServer?.fingerabdruck, hallo.zertifikat)
 
         // Noch einmal derselbe Server, schon angemeldet: Das wird gesagt.
         await s.linkVerbinden(try link(echt, code: nil))
