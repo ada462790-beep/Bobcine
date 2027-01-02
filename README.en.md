@@ -194,13 +194,27 @@ tells you in one sentence where things stand:
 - **Green, “Works”:** someone has already come in this way. Done.
 - **Yellow, “Not seen from outside yet”:** turn off Wi-Fi on your phone and
   scan the code on the screen. Once the phone says “It works!”, the light
-  turns green by itself.
+  turns green by itself. In Docker, Bobcine often can't see where a request
+  comes from; the page on the phone then asks whether Wi-Fi is really off. A
+  device on your own Wi-Fi never turns the light green, even if it uses the
+  outside name.
 - **Red:** the one thing that is still missing is written below it.
 
 After that there is nothing to set up: **every device that was signed in at
 home once finds the server by itself when you're away.** Server and apps
-must be 0.1.72 or later. For a phone that was never at your home, Admin
-shows a separate code under *Sign in a new phone away from home*.
+must be 0.1.72 or later.
+
+**To invite someone who was never at your home:** *Admin › Accounts and
+Permissions › Create Invitation Link* gives you a ready-made message, for the
+family chat, say. The person installs the Bobcine app (0.1.73 or later),
+copies the whole message and taps *Paste Invitation* in the app. Then a name
+and a PIN, done. The link works once and expires after seven days. For a new
+phone of someone who already has a profile, Admin shows a separate code under
+*Sign in a new phone away from home*.
+
+Both links start with `bobcine://` and belong in the app. In a browser your
+outside address shows a warning because your server issues its own
+certificate; the app checks for exactly that certificate instead.
 
 | What it says | What to do |
 |---|---|
@@ -251,8 +265,9 @@ What it does:
   home network this often fails because the router doesn't loop requests
   to its own public address back (no hairpin NAT) — check from your phone
   with Wi-Fi off.
-- **Invitations and apps know it.** A new invitation offers the link via
-  your address (plus the home-network link). `/hello` reports it to
+- **Invitations and apps know it.** A new invitation comes with a message
+  containing a link for the app and, behind a reverse proxy or with a
+  recognized certificate, one for the browser. `/hello` reports it to
   devices at home as `adresseAussen`, and so does every response that
   hands out a token (sign-in, invitation, TV code).
 - **The apps switch by themselves.** If the home address doesn't answer

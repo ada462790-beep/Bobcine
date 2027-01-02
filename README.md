@@ -1427,15 +1427,30 @@ Weiterleitung und sagt in einem Satz, wie es steht:
 - **Grün, «Funktioniert»:** So war schon jemand von unterwegs da. Fertig.
 - **Gelb, «Noch nicht von aussen gesehen»:** Am Handy das WLAN ausschalten
   und den Code auf dem Bildschirm scannen. Erscheint auf dem Handy «Es
-  funktioniert!», wird die Ampel von selbst grün.
+  funktioniert!», wird die Ampel von selbst grün. Läuft Bobcine in Docker,
+  sieht es oft nicht, woher eine Anfrage kommt; dann fragt die Seite auf dem
+  Handy nach, ob das WLAN wirklich aus ist. Ein Gerät im eigenen WLAN macht
+  die Ampel nie grün, auch wenn es den Namen von aussen benutzt.
 - **Rot:** Darunter steht das eine, was noch fehlt.
 
 Danach gibt es nichts mehr einzurichten: **Jedes Gerät, das einmal zu Hause
 angemeldet war, findet den Server unterwegs von selbst.** Dafür braucht es
 Server und Apps ab 0.1.72.
 
-Für ein Handy, das nie bei dir zu Hause war, zeigt die Verwaltung bei Grün
-unter *Neues Handy von unterwegs anmelden* einen eigenen Code.
+**Jemanden einladen, der nie bei dir zu Hause war:** *Verwaltung › Konten und
+Rechte › Einladungslink erzeugen*. Dort steht eine fertige Nachricht, zum
+Beispiel für den Familienchat. Wer sie bekommt, installiert die Bobcine-App
+(ab 0.1.73), kopiert die ganze Nachricht und tippt in der App auf *Einladung
+einfügen*. Dann noch Name und PIN, fertig. Der Link darin gilt nur einmal und
+läuft nach sieben Tagen ab.
+
+Für ein neues Handy von jemandem, der schon ein Profil hat, zeigt die
+Verwaltung unter *Neues Handy von unterwegs anmelden* einen eigenen Code (App
+ab 0.1.72).
+
+Beide Links beginnen mit `bobcine://` und gehören in die App. Im Browser
+warnt es unter deiner Adresse von aussen, weil dein Server sein Zertifikat
+selbst ausstellt. Die App prüft stattdessen genau dieses Zertifikat.
 
 ### Wenn es nicht grün wird
 
@@ -1641,8 +1656,9 @@ Was die Adresse bewirkt:
   Im Heimnetz scheitert das oft, weil der Router Anfragen an die eigene
   öffentliche Adresse nicht zurückleitet (kein Hairpin-NAT) — dann vom
   Handy ohne WLAN prüfen.
-- **Einladungen und Apps kennen sie.** Eine neue Einladung bietet den Link
-  über die eigene Adresse an (darunter der Link fürs Heimnetz). `/hello`
+- **Einladungen und Apps kennen sie.** Eine neue Einladung bringt eine
+  Nachricht mit einem Link für die App, und hinter einem Reverse-Proxy oder
+  mit anerkanntem Zertifikat auch einen für den Browser. `/hello`
   nennt sie Geräten im Heimnetz als `adresseAussen`, ebenso jede Antwort,
   die ein Token ausgibt (Anmelden, Einladung, Code vom Fernseher).
 - **Die Apps wechseln von selbst.** Antwortet die Adresse im Heimnetz
