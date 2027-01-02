@@ -329,7 +329,9 @@ public final class Session {
         geduld?.cancel()
         geduld = nil
         adressVorschlag = aktiverServer?.adresseKurz
-        guard aktiverServer != nil, Self.vorbeigehend(error) else {
+        // Auch ein abgebrochener Versuch sagt nichts gegen den Server: weiter
+        // suchen, statt vor dem Adressfeld zu enden.
+        guard aktiverServer != nil, Self.vorbeigehend(error) || APIClient.istAbbruch(error) else {
             suche = nil
             stage = .needsServer(Self.text(error))
             return

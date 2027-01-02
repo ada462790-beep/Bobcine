@@ -136,6 +136,20 @@ final class ErreichbarkeitTests: XCTestCase {
         try await bis(12, "angemeldet, ohne noch einmal zu tippen") { s.me != nil }
     }
 
+    /// Wird der erste Versuch abgebrochen (die Ansicht baut sich neu auf),
+    /// geht es trotzdem von selbst weiter — nicht vors Adressfeld.
+    func testAbgebrochenerStartSuchtWeiter() async throws {
+        let m = try mini(.stumm)
+        let s = sitzung("http://127.0.0.1:\(m.port)")
+        let start = Task { await s.start() }
+        try await Task.sleep(for: .seconds(1))
+        start.cancel()
+        try await Task.sleep(for: .milliseconds(300))
+        guard case .unerreichbar = s.stage else { return XCTFail("\(s.stage)") }
+        m.art = .gesund
+        try await bis(12, "angemeldet") { s.me != nil }
+    }
+
     /// Ist der Server wieder da, geht es ohne einen Tipp hinein.
     func testVonSelbstWieder() async throws {
         let m = try mini(.stumm)
