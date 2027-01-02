@@ -178,9 +178,9 @@ extension BobcineRundgang {
         fuellen(app.textFields["einladung-name"].firstMatch, name)
         let los = NSPredicate(format: "label MATCHES[c] %@ OR title MATCHES[c] %@", "^(Loslegen|Get Started|Start)$", "^(Loslegen|Get Started|Start)$")
         XCTAssertFalse(app.buttons.matching(los).firstMatch.isEnabled, "ohne PIN geht es nicht weiter")
-        fuellen(app.secureTextFields.firstMatch, "4711")
+        fuellen(app.secureTextFields["einladung-pin"].firstMatch, "4711")
         foto(vorn + "-ausgefuellt")
-        app.secureTextFields.firstMatch.typeText("\n")
+        app.secureTextFields["einladung-pin"].firstMatch.typeText("\n")
         Thread.sleep(forTimeInterval: 1)
         // Die Eingabetaste der Zifferntastatur gibt es nicht überall.
         let k = app.buttons.matching(los).firstMatch

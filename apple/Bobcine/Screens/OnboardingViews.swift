@@ -423,6 +423,10 @@ struct InviteView: View {
     @State private var name = ""
     @State private var pin = ""
     @State private var arbeitet = false
+    /// Gleich das erste leere Feld: Die Tastatur gehörte sonst noch der
+    /// Seite dahinter, und das Getippte landete dort.
+    @FocusState private var feld: Feld?
+    private enum Feld { case code, name, pin }
 
     private var bereit: Bool {
         !code.trimmingCharacters(in: .whitespaces).isEmpty
@@ -442,6 +446,7 @@ struct InviteView: View {
                     TextField("", text: $code).textFieldStyle(.plain)
                         .autocorrectionDisabled()
                         .accessibilityIdentifier("einladung-code")
+                        .focused($feld, equals: .code)
                         // Setzt jemand hier die ganze Nachricht ein, bleibt der
                         // Code daraus.
                         .onChange(of: code) { _, neu in
@@ -451,11 +456,14 @@ struct InviteView: View {
                 Labeled(String(localized: "Dein Name", bundle: .bobcine, locale: .bobcine)) {
                     TextField("", text: $name).textFieldStyle(.plain)
                         .accessibilityIdentifier("einladung-name")
+                        .focused($feld, equals: .name)
                 }
                 Labeled("PIN", hint: pinPflicht
                         ? String(localized: "Mindestens vier Ziffern. Du bist nicht im Heimnetz des Servers, darum braucht dein Profil eine PIN.", bundle: .bobcine, locale: .bobcine)
                         : String(localized: "Vier Ziffern, damit niemand sonst dein Profil öffnet. Kann leer bleiben.", bundle: .bobcine, locale: .bobcine)) {
                     SecureField("", text: $pin).textFieldStyle(.plain)
+                        .accessibilityIdentifier("einladung-pin")
+                        .focused($feld, equals: .pin)
                         #if os(iOS)
                         .keyboardType(.numberPad)
                         #endif
@@ -489,6 +497,7 @@ struct InviteView: View {
             guard let neu else { return }
             if !neu.isEmpty { code = neu }
             session.pendingInvite = nil
+            feld = code.isEmpty ? .code : .name
         }
     }
 
