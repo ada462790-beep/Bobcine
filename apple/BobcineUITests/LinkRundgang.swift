@@ -122,7 +122,10 @@ extension BobcineRundgang {
         app.terminate()
         Thread.sleep(forTimeInterval: 2)
         appOeffnen()
-        pruefe(name, warte(startseite, 40) != nil, "nach dem Neustart noch angemeldet")
+        // Steht die Zertifikatsprüfung des Simulators (simulator.yml), kommt die
+        // App erst danach von selbst hinein. Wie lange es dauerte, steht dabei.
+        let beginn = Date(), da = warte(startseite, 120) != nil
+        pruefe(name, da, "nach dem Neustart noch angemeldet (\(Int(Date().timeIntervalSince(beginn))) s)")
     }
 
     /// „Neues Handy von unterwegs anmelden": der Link, den es seit v0.1.72
