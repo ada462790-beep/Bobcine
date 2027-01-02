@@ -98,7 +98,7 @@ const HelloServerKennung = "Lumen"
 
 func (s *Server) hello(w http.ResponseWriter, r *http.Request) {
 	h := herkunftVon(r)
-	name := s.st.Setting(r.Context(), "server.name", "")
+	name, eingerichtet := s.halloAusDatenbank(r.Context())
 	if s.vielleichtFremd(r) {
 		// Wer den offenen Port im Internet findet, muss nicht wissen, wie
 		// der Haushalt seinen Server nennt („Familie …").
@@ -119,7 +119,7 @@ func (s *Server) hello(w http.ResponseWriter, r *http.Request) {
 	ok(w, helloBody{
 		Server: HelloServerKennung, Produkt: Produktname, Version: s.version,
 		Name:     name,
-		SetUp:    s.st.HasOwner(r.Context()),
+		SetUp:    eingerichtet,
 		FFmpeg:   s.ff != nil && s.ff.Available(),
 		UptimeMS: time.Since(s.started).Milliseconds(),
 

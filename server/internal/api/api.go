@@ -40,6 +40,7 @@ type Server struct {
 	vorwaermWeg atomic.Value // http.Handler
 
 	st      *store.Store
+	hallo   halloWerte
 	scanner *scan.Scanner
 	ff      *stream.FFmpeg
 	tr      *stream.Transcoder
