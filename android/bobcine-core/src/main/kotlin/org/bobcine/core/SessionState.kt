@@ -298,13 +298,16 @@ class SessionController(
         heimBeweisLernen()
     }
 
+    /** Hängt das Gerät am Mobilnetz und nicht am WLAN? Das weiss nur die App. */
+    @Volatile var amMobilnetz: () -> Boolean = { false }
+
     /** Von unterwegs verbunden: Hat der Server inzwischen andere Adressen
      *  von aussen, erfährt die App es so, bevor die bisherige ausfällt. */
     private fun verbindungAuffrischen() {
         if (!ueberAussen) return
         val id = aktiverServer?.id ?: return
         try {
-            client.verbindung()?.takeIf { it.aussen.isNotEmpty() }?.let { serverliste?.verbindungVomServer(id, it) }
+            client.verbindung(amMobilnetz())?.takeIf { it.aussen.isNotEmpty() }?.let { serverliste?.verbindungVomServer(id, it) }
         } catch (e: BobcineException) {
             // Beim nächsten Mal.
         }
@@ -504,7 +507,7 @@ class SessionController(
      * Heimnetz bleibt er leer.
      */
     @JvmOverloads
-    fun useServer(address: String, fingerabdruck: String? = null) {
+    fun useServer(address: String, fingerabdruck: String? = null, link: Verbindungslink? = null) {
         if (ApiClient.normalizeAddress(address) == null) {
             stage = Stage.NeedsServer(Texte.t(Tx.ADRESSE_UNGUELTIG))
             return
@@ -514,7 +517,7 @@ class SessionController(
         // auch nicht in einer Anfrage, die gerade noch losgeht.
         synchronized(wegSperre) { client.token = null; client.wege = emptyList() }
         val fund = try {
-            Serversuche.finden(address, fingerabdruck) { url -> (liste?.findeAdresse(url)?.fingerabdruck ?: store.fingerabdruck.takeIf { liste == null }) }
+            Serversuche.finden(address, fingerabdruck, genau = link != null) { url -> (liste?.findeAdresse(url)?.fingerabdruck ?: store.fingerabdruck.takeIf { liste == null }) }
         } catch (e: Serversuche.NurMitAnmeldung) {
             // Steht dort ein Server, bei dem dieses Gerät schon angemeldet
             // ist, beweist er sich wie jeder Weg von aussen.
@@ -522,10 +525,14 @@ class SessionController(
             if (schon != null && liste != null) {
                 liste.verbindungVomServer(schon.id, Verbindungsangaben(e.kennung, (Aussenweg.alle(schon) + e.adresse).distinct()))
                 verbinden(schon.id)
-            } else stage = Stage.NeedsServer(e.message)
+            } else stage = Stage.NeedsServer(if (link != null) Texte.t(Tx.LINK_ZERTIFIKAT) else e.message)
             return
         } catch (e: BobcineException) {
-            stage = Stage.NeedsServer(e.message)
+            stage = Stage.NeedsServer(when {
+                link != null && e is BobcineException.Unreachable -> Texte.t(Tx.LINK_NICHT_ERREICHBAR, link.name)
+                link != null && e is BobcineException.Zertifikat -> Texte.t(Tx.LINK_ZERTIFIKAT)
+                else -> e.message
+            })
             return
         }
         // Mit einer Serverliste gehört der Fingerabdruck zu *diesem* Server:
@@ -546,6 +553,8 @@ class SessionController(
                 kennungNachAnmeldung = null
                 client.weg(url, pin)
                 val h = client.hello()
+                if (link != null && link.kennung.isNotEmpty() && h.kennung != link.kennung)
+                    throw BobcineException.Server(Texte.t(Tx.LINK_ANDERER_SERVER), 0)
                 if (liste != null) {
                     val eintrag = liste.merken(url, pin, Serverliste.standardName(url, h))
                     ueberAussen = false
@@ -590,25 +599,33 @@ class SessionController(
         }
     }
 
+    /** Wie ein Link ausging ([linkOeffnen]). */
+    enum class LinkErgebnis { VERBUNDEN, SCHON_ANGEMELDET, GESCHEITERT }
+
     /**
-     * Der Link „Neues Gerät" — nachdem jemand zugestimmt hat. Kennt die App
-     * den Server schon und ist dort angemeldet, kommt nur die Adresse dazu,
-     * und der Server beweist sich wie jeder Weg von aussen. Sonst wie eine
-     * getippte Adresse mit Fingerabdruck; ein alter Eintrag ohne Anmeldung
-     * für denselben Server geht dabei weg.
+     * Der Link „Neues Gerät" oder eine Einladung — nachdem jemand zugestimmt
+     * hat. Kennt die App den Server schon und ist dort angemeldet, kommt nur
+     * die Adresse dazu, und der Server beweist sich wie jeder Weg von aussen.
+     * Sonst wie eine getippte Adresse mit Fingerabdruck; ein alter Eintrag ohne
+     * Anmeldung für denselben Server geht dabei weg.
      */
-    fun linkOeffnen(l: Verbindungslink) {
+    fun linkOeffnen(l: Verbindungslink): LinkErgebnis {
         lastError = null
         val liste = serverliste
-        val schon = server.filter { it.kennung == l.kennung }
+        val schon = if (l.kennung.isEmpty()) emptyList() else server.filter { it.kennung == l.kennung }
         val drin = schon.firstOrNull { liste?.angemeldet(it.id) == true }
         if (drin != null && liste != null) {
             liste.verbindungVomServer(drin.id, Verbindungsangaben(l.kennung, (listOf(l.adresse) + Aussenweg.alle(drin)).distinct()))
             verbinden(drin.id)
-            return
+        } else {
+            useServer(l.adresse, l.zertifikat, l)
+            if (stage !is Stage.NeedsServer) schon.filter { it.id != aktiverServer?.id }.forEach { liste?.entfernen(it.id) }
         }
-        useServer(l.adresse, l.zertifikat)
-        if (stage !is Stage.NeedsServer) schon.filter { it.id != aktiverServer?.id }.forEach { liste?.entfernen(it.id) }
+        return when (stage) {
+            is Stage.SignedIn -> LinkErgebnis.SCHON_ANGEMELDET
+            is Stage.NeedsServer, is Stage.ChoosingServer -> LinkErgebnis.GESCHEITERT
+            else -> LinkErgebnis.VERBUNDEN
+        }
     }
 
     /**

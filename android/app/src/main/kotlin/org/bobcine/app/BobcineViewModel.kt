@@ -36,6 +36,9 @@ class BobcineViewModel(private val store: Serverliste) : ViewModel() {
     private val controller = SessionController(store)
     val client: ApiClient get() = controller.client
 
+    /** Ob das Gerät gerade am Mobilnetz hängt — die Activity weiss es. */
+    var amMobilnetz: () -> Boolean by controller::amMobilnetz
+
     private val _stage = MutableStateFlow<Stage>(Stage.StartingUp)
     val stage: StateFlow<Stage> = _stage.asStateFlow()
 
@@ -59,7 +62,25 @@ class BobcineViewModel(private val store: Serverliste) : ViewModel() {
 
     /** Ein Link „Neues Gerät" aus der Verwaltung, bis jemand zugestimmt hat. */
     var verbindungslink: org.bobcine.core.Verbindungslink? by mutableStateOf(null)
-    fun linkOeffnen(l: org.bobcine.core.Verbindungslink) = run { controller.linkOeffnen(l) }
+
+    /** Ein Link zu einem Server, bei dem dieses Gerät schon angemeldet ist: Das sagt die App, statt still nichts zu tun. */
+    var schonAngemeldet: Boolean by mutableStateOf(false)
+
+    /**
+     * Nach der Rückfrage: verbinden. Trägt der Link eine Einladung, geht danach
+     * ihr Formular auf — aber nur beim Server aus dem Link. Scheitert das
+     * Verbinden, ist der Code vergessen; er gehört keinem anderen Server.
+     */
+    fun linkOeffnen(l: org.bobcine.core.Verbindungslink) {
+        pendingInvite = null
+        var ergebnis = SessionController.LinkErgebnis.GESCHEITERT
+        run(danach = {
+            if (ergebnis != SessionController.LinkErgebnis.GESCHEITERT) {
+                if (l.einladung != null) pendingInvite = l.einladung
+                else schonAngemeldet = ergebnis == SessionController.LinkErgebnis.SCHON_ANGEMELDET
+            }
+        }) { ergebnis = controller.linkOeffnen(l) }
+    }
 
     // ---------------------------------------------------------- Was offen ist
 
@@ -389,7 +410,7 @@ class BobcineViewModel(private val store: Serverliste) : ViewModel() {
         geraet to controller.lastError
     }
 
-    private fun run(block: () -> Unit) {
+    private fun run(danach: () -> Unit = {}, block: () -> Unit) {
         viewModelScope.launch {
             _busy.value = true
             withContext(Dispatchers.IO) { block() }
@@ -398,6 +419,7 @@ class BobcineViewModel(private val store: Serverliste) : ViewModel() {
             _error.value = controller.lastError
             _neuerSchutz.value = controller.neuerSchutz
             _busy.value = false
+            danach()
         }
     }
 

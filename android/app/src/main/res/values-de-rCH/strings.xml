@@ -112,7 +112,6 @@
     <string name="gesehen">Gesehen</string>
     <string name="gespeichert_ab_jetzt_gilt_der">Gespeichert. Ab jetzt gilt der neue Schutz.</string>
     <string name="geteilt_sehen_die_anderen_im">Geteilt sehen die anderen im Haushalt nur diese Liste — nicht, was du schaust.</string>
-    <string name="gib_die_adresse_deines_servers">Gib die Adresse deines Servers ein. Die steht in der Zeile, die Bobcine beim Starten ausgibt — oft etwas wie 192.168.1.20.</string>
     <string name="gilt_im_browser_und_in">Gilt im Browser und in den Apps.</string>
     <string name="groesse">Grösse</string>
     <string name="heruntergeladen">✓ Heruntergeladen</string>
@@ -479,4 +478,16 @@
     <string name="mit_server_verbinden">Mit diesem Server verbinden?</string>
     <string name="link_nur_von_besitzer">%1$s\n\nVerbinde dich nur, wenn du den Link von der Person hast, der dieser Server gehört.</string>
     <string name="server_schon_bekannt">%1$s\n\nDieses Gerät kennt den Server schon. Bobcine merkt sich die neue Adresse.</string>
+    <string name="einladung_einfuegen">Einladung einfügen</string>
+    <string name="einladung_einfuegen_hinweis">Hast du eine Nachricht mit einer Einladung bekommen? Kopiere sie ganz und tippe hier.</string>
+    <string name="oder_adresse_eingeben">Oder gib die Adresse deines Servers ein, oft etwas wie 192.168.1.20.</string>
+    <string name="nachricht_hier_einsetzen">Nachricht oder Link hier einsetzen</string>
+    <string name="darin_keine_einladung">Darin ist keine Einladung von Bobcine. Kopiere die ganze Nachricht und versuch es noch einmal.</string>
+    <string name="link_nicht_ganz">Der Link ist nicht vollständig. Kopiere die ganze Nachricht noch einmal, vom Anfang bis zum Ende.</string>
+    <string name="weiter_zur_verbindung">Weiter</string>
+    <string name="link_einladung_von_besitzer">%1$s\n\nDanach wählst du einen Namen und eine PIN oder ein Passwort. Verbinde dich nur, wenn du die Einladung von jemandem hast, den du kennst.</string>
+    <string name="bisheriger_server_bleibt">Deine Anmeldung bei „%1$s“ bleibt. Zurück kommst du unter Ich › Server.</string>
+    <string name="link_schon_angemeldet_titel">Dieses Gerät ist schon angemeldet</string>
+    <string name="link_schon_angemeldet">Bobcine kennt jetzt auch die Adresse für unterwegs. Du musst nichts weiter tun.</string>
+    <string name="unterwegs_pin_pflicht">Du bist nicht im Heimnetz des Servers. Darum braucht dein Profil eine PIN oder ein Passwort.</string>
 </resources>
