@@ -657,6 +657,10 @@ jobs:
             # Nur im Testbau: wie lange das Verbinden dauerte (Spur in BobcineKit).
             xcrun simctl spawn "$IPHONE" log show --last 20m --style compact --predicate 'subsystem == "org.bobcine.app"' \
               > "$GITHUB_WORKSPACE/fotos/iphone-regie$mal/spur-$t.txt" 2>/dev/null || true
+            # Die Zertifikatsprüfung des Systems: In einem eben gelöschten Simulator
+            # steht sie manchmal eine Minute lang, und mit ihr jede Verbindung.
+            xcrun simctl spawn "$IPHONE" log show --last 20m --style compact --info --predicate 'process == "trustd"' 2>/dev/null \
+              | tail -1500 > "$GITHUB_WORKSPACE/fotos/iphone-regie$mal/trustd-$t.txt" || true
           done
 
       - name: iPad — mit Regie
@@ -694,6 +698,10 @@ jobs:
             # Nur im Testbau: wie lange das Verbinden dauerte (Spur in BobcineKit).
             xcrun simctl spawn "$IPAD" log show --last 20m --style compact --predicate 'subsystem == "org.bobcine.app"' \
               > "$GITHUB_WORKSPACE/fotos/ipad-regie$mal/spur-$t.txt" 2>/dev/null || true
+            # Die Zertifikatsprüfung des Systems: In einem eben gelöschten Simulator
+            # steht sie manchmal eine Minute lang, und mit ihr jede Verbindung.
+            xcrun simctl spawn "$IPAD" log show --last 20m --style compact --info --predicate 'process == "trustd"' 2>/dev/null \
+              | tail -1500 > "$GITHUB_WORKSPACE/fotos/ipad-regie$mal/trustd-$t.txt" || true
           done
 
       - name: Apple TV — Rundgang
