@@ -51,9 +51,15 @@ public enum Aussenweg {
     /// sonst wartet. Die Seite „nicht erreichbar" steht schon vorher da
     /// (`Wacht.geduld`); so lange läuft nur der Versuch im Hintergrund.
     static let alleinFrist: TimeInterval = 10
-    /// /hello und der Beweis unter einer Adresse von aussen.
-    static let aussenFrist: TimeInterval = 4
-    static let beweisFrist: TimeInterval = 4
+    /// /hello und der Beweis unter einer gespeicherten Adresse von aussen. Ein
+    /// kleines NAS braucht manchmal Sekunden für eine Antwort; mit vier kam
+    /// die App dort nie hinein, auch nicht beim zehnten Versuch. Es kostet
+    /// nichts: Die Seite „nicht erreichbar" steht trotzdem nach `Wacht.geduld`
+    /// da, und die erste gute Antwort gewinnt sofort.
+    static let aussenFrist: TimeInterval = 10
+    static let beweisFrist: TimeInterval = 10
+    /// /hello unter einer getippten Adresse, wo mehrere Stellen in Frage kommen.
+    static let suchFrist: TimeInterval = 4
     /// Dasselbe für einen Link: Hier gibt es nur diese eine Adresse, und es
     /// ist das erste Mal. Name, Verbindung und Zertifikat sind noch nirgends
     /// gemerkt, das Mobilnetz wacht erst auf, das NAS vielleicht auch.
@@ -236,10 +242,10 @@ public enum Aussenweg {
     }
 
     /// Der Weg zu Hause, mit seinen eigenen Regeln.
-    private static func heimFragen(_ client: APIClient, _ eintrag: ServerEintrag, token: String, allein: Bool) async -> Fund {
+    private static func heimFragen(_ client: APIClient, _ eintrag: ServerEintrag, token: String, lange: Bool) async -> Fund {
         do {
             let h = try await client.hello(unter: eintrag.adresse, abdruck: eintrag.fingerabdruck,
-                                           frist: allein ? alleinFrist : halloFrist)
+                                           frist: lange ? alleinFrist : halloFrist)
             if !token.isEmpty, fremd(eintrag, h) { return .heimFremd(h) }
             guard !token.isEmpty, heimPruefbar(eintrag) else { return .heim(h, bewiesen: false) }
             guard let grund = await heimBeweisen(client, eintrag, hello: h, token: token) else {
@@ -285,10 +291,14 @@ public enum Aussenweg {
     /// `token`: das Token, das danach mitgeht (Vorgabe: das des Clients) —
     /// für den Beweis. Ohne Token nur der Weg zu Hause, ohne Beweis.
     ///
+    /// `geduldig`: im Hintergrund, während die Seite schon dasteht — dann hat
+    /// auch das Heimnetz länger Zeit.
+    ///
     /// `gescheitert` erfährt von jedem Weg, der nicht trug, und warum — für
     /// die Seite „nicht erreichbar".
     public static func waehlen(_ client: APIClient, _ eintrag: ServerEintrag,
                                aussenZuerst: Bool = false,
+                               geduldig: Bool = false,
                                token: String? = nil,
                                gescheitert: ((_ adresse: URL, _ aussen: Bool, _ grund: any Error) -> Void)? = nil)
         async throws -> Weg {
@@ -305,7 +315,7 @@ public enum Aussenweg {
 
         let gefunden: Fund = try await withThrowingTaskGroup(of: Fund.self) { gruppe in
             defer { gruppe.cancelAll() }
-            gruppe.addTask { await heimFragen(client, eintrag, token: schluessel, allein: wege.isEmpty) }
+            gruppe.addTask { await heimFragen(client, eintrag, token: schluessel, lange: wege.isEmpty || geduldig) }
             for url in wege {
                 gruppe.addTask {
                     if !(aussenZuerst && (url == eintrag.zuletztAussen || wege.count == 1)) {
@@ -663,7 +673,7 @@ enum Adresssuche {
     }
 
     /// Alle gleichzeitig fragen; es gewinnt die beste, die antwortet.
-    static func suchen(_ client: APIClient, _ liste: [URL], frist: TimeInterval = Aussenweg.aussenFrist) async throws -> Fund {
+    static func suchen(_ client: APIClient, _ liste: [URL], frist: TimeInterval = Aussenweg.suchFrist) async throws -> Fund {
         try await withThrowingTaskGroup(of: (Int, Result<Fund, any Error>).self) { gruppe in
             defer { gruppe.cancelAll() }
             func fragen(_ nr: Int, _ url: URL) {

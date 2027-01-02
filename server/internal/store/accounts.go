@@ -309,6 +309,14 @@ func (s *Store) HasOwner(ctx context.Context) bool {
 	return n > 0
 }
 
+// HalloWerte: der Name des Servers und ob es schon einen Besitzer gibt, in
+// einer einzigen Abfrage (für /hello).
+func (s *Store) HalloWerte(ctx context.Context) (name string, besitzer bool, err error) {
+	err = s.db.QueryRowContext(ctx, `SELECT COALESCE((SELECT value FROM setting WHERE key = 'server.name'), ''),
+		EXISTS (SELECT 1 FROM account WHERE is_owner = 1)`).Scan(&name, &besitzer)
+	return name, besitzer, err
+}
+
 func (s *Store) Limits(ctx context.Context, id string) (Limits, error) {
 	// Wer den Server verwaltet, bekommt keine Grenzen: Er könnte sie sich
 	// ohnehin selbst aufheben, und „höchstens 2 gleichzeitig" für den

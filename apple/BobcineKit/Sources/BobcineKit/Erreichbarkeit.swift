@@ -26,6 +26,11 @@ enum Wacht {
     static let ersteFrage: TimeInterval = 2
     /// So lange hat /hello Zeit.
     static let halloFrist: TimeInterval = 2.5
+    /// Dasselbe unter einer Adresse im Internet: Eine neue Verbindung über ein
+    /// Mobilnetz zu einem kleinen NAS braucht manchmal so lange, und wer hier
+    /// zu früh aufgibt, bricht eine Anfrage ab, die der Server gerade
+    /// beantwortet.
+    static let halloFristAussen: TimeInterval = 8
     /// Der Server ist da, aber langsam: so oft wird wieder gefragt.
     static let weitereFrage: TimeInterval = 8
     /// So lange dreht sich beim Verbinden nur das Rad.
@@ -163,15 +168,16 @@ extension APIClient {
     /// stünde die Frage sonst selbst an.
     public func istDa() async -> Bool {
         if let pruefung { return await pruefung.value }
+        let frist = Leitung.noetig(baseURL) ? Wacht.halloFristAussen : Wacht.halloFrist
         let anfrage: URLRequest = {
             var a = URLRequest(url: url("/hello"))
-            a.timeoutInterval = Wacht.halloFrist
+            a.timeoutInterval = frist
             a.cachePolicy = .reloadIgnoringLocalCacheData
             return a
         }()
         let sitzung = probenSitzung()
         let neu = Task<Bool, Never> {
-            guard let (daten, antwort) = try? await Self.begrenzt(anfrage, ueber: sitzung, frist: Wacht.halloFrist - 1, art: .probe),
+            guard let (daten, antwort) = try? await Self.begrenzt(anfrage, ueber: sitzung, frist: frist - 1, art: .probe),
                   let status = (antwort as? HTTPURLResponse)?.statusCode else { return false }
             return !Self.nurDavor(status, daten)
         }

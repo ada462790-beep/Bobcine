@@ -29,7 +29,8 @@ GET http://127.0.0.1:8196/ nennt dem Test, was er braucht:
   /bericht      was beim Lauscher ankam ({"anfragen": n, "geheim": n})
   /zertifikat   startet den Server mit einem neuen Zertifikat neu
   /zaeh/<Sekunden>/<Anzahl>   unter :8193 lässt der Weg zum Server so viele
-                Verbindungen fallen und jede andere so lange stehen
+                Verbindungen fallen und jede andere so lange stehen;
+                mit /<Sekunden> am Ende braucht jede Frage so lange
   Dazu „lauscher": der Fingerabdruck des Lauschers. Unter :8195 liefert er
   so viele MB, wie im Pfad stehen — für die Messung der Geschwindigkeit —
   und unter …/download eine Datei, deren Leitung zweimal abreisst.
@@ -73,6 +74,10 @@ def eigene_adresse() -> str:
 
 
 NAME = os.environ.get("LABOR_NAME", "")
+# Ein Name, der nur zu einer IPv6-Adresse führt („name=2001:db8::10"): So sieht
+# ein Mobilnetz ohne IPv4 jeden Namen, auch wenn der Server nur IPv4 hat (das
+# Netz übersetzt, NAT64/DNS64). Die Adresse braucht es auf diesem Rechner.
+SECHS = os.environ.get("LABOR_SECHS", "")
 
 
 GROSS = b"".join(hashlib.sha256(str(i).encode()).digest() for i in range(40 << 15))  # 40 MB, überall anders
@@ -132,13 +137,16 @@ class Zaeh:
     stehen — ein Mobilnetz, das gerade erst aufwacht."""
 
     def __init__(self, ip: str):
-        self.ip, self.warten, self.fallen = ip, 0.0, 0
-        self.tuer = socket.create_server((ip, ZAEH))
-        threading.Thread(target=self.annehmen, daemon=True).start()
+        self.ip, self.warten, self.fallen, self.denken = ip, 0.0, 0, 0.0
+        tueren = [socket.create_server((ip, ZAEH))]
+        if SECHS:
+            tueren.append(socket.create_server((SECHS.split("=")[1], ZAEH), family=socket.AF_INET6))
+        for t in tueren:
+            threading.Thread(target=self.annehmen, args=(t,), daemon=True).start()
 
-    def annehmen(self):
+    def annehmen(self, tuer):
         while True:
-            a, _ = self.tuer.accept()
+            a, *_ = tuer.accept()
             if self.fallen > 0:
                 self.fallen -= 1
                 a.close()
@@ -154,12 +162,17 @@ class Zaeh:
             return
         b.settimeout(None)
         threading.Thread(target=self.pumpen, args=(b, a), daemon=True).start()
-        self.pumpen(a, b)
+        self.pumpen(a, b, True)
 
-    @staticmethod
-    def pumpen(von, nach):
+    def pumpen(self, von, nach, fragen=False):
+        """`denken`: Jede Frage braucht so lange, bis sie beim Server ist. Der
+        erste Gruss der Verschlüsselung geht gleich durch."""
+        zuletzt, erstes = 0.0, True
         try:
             while stueck := von.recv(65536):
+                if fragen and not erstes and self.denken and time.monotonic() - zuletzt > 0.5:
+                    time.sleep(self.denken)
+                erstes, zuletzt = False, time.monotonic()
                 nach.sendall(stueck)
         except OSError:
             pass
@@ -237,9 +250,9 @@ class Server:
             self.p.terminate()
             self.p.wait(timeout=30)
 
-    def ueber_leitung(self, ja: bool):
+    def ueber_leitung(self, tuer: int = 0, name: str = ""):
         """Der Server weist sich nur unter Adressen aus, die er kennt."""
-        self.wege = f"{self.ip}:{LEITUNG}" if ja else f"192.0.2.1:443,{self.ip}:{LAUSCHER},{self.ip}:{SERVER}"
+        self.wege = f"{name or self.ip}:{tuer}" if tuer else f"192.0.2.1:443,{self.ip}:{LAUSCHER},{self.ip}:{SERVER}"
         self.aus()
         self.an()
 
@@ -328,10 +341,12 @@ def main() -> int:
             def do_GET(self):  # noqa: N802 — so heisst es in der Standardbibliothek
                 if self.path == "/zertifikat":
                     server.neues_zertifikat()
-                elif self.path in ("/ueber-leitung", "/ohne-leitung"):
-                    server.ueber_leitung(self.path == "/ueber-leitung")
+                elif self.path in ("/ueber-leitung", "/ueber-zaeh", "/ueber-sechs", "/ohne-leitung"):
+                    server.ueber_leitung({"/ueber-leitung": LEITUNG, "/ohne-leitung": 0}.get(self.path, ZAEH),
+                                         SECHS.split("=")[0] if self.path == "/ueber-sechs" else "")
                 elif self.path.startswith("/zaeh/"):
-                    zaeh.warten, zaeh.fallen = float(self.path.split("/")[2]), int(self.path.split("/")[3])
+                    teile = self.path.split("/")[2:] + ["0"]
+                    zaeh.warten, zaeh.fallen, zaeh.denken = float(teile[0]), int(teile[1]), float(teile[2])
                 elif self.path == "/einfrieren":
                     strecke.zeit = time.monotonic()
                 roh = json.dumps(stand).encode()
@@ -349,6 +364,7 @@ def main() -> int:
         try:
             return subprocess.run(befehl, env=dict(
                 os.environ, BOBCINE_LABOR_HEIM=f"http://127.0.0.1:{SERVER}", BOBCINE_LABOR_IP=NAME or ip, BOBCINE_LABOR_DIREKT=ip,
+                BOBCINE_LABOR_SECHS=SECHS.split("=")[0],
                 BOBCINE_LABOR_BEFEHLE=f"http://127.0.0.1:{BEFEHLE}")).returncode
         finally:
             server.aus()

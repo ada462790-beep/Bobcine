@@ -239,6 +239,7 @@ class SessionController(
                 throw e
             }
             ueberAussen = weg.aussen
+            fuerUnterwegsGehalten = weg.hello.unterwegs
             erreicht = true
             zuletztAussen = weg.adresse?.let { eintrag.id to it }
             if (!weg.aussen) {
@@ -301,10 +302,15 @@ class SessionController(
     /** Hängt das Gerät am Mobilnetz und nicht am WLAN? Das weiss nur die App. */
     @Volatile var amMobilnetz: () -> Boolean = { false }
 
+    /** Hielt der Server die letzte Frage nach /hello für eine von unterwegs? */
+    @Volatile private var fuerUnterwegsGehalten = false
+
     /** Von unterwegs verbunden: Hat der Server inzwischen andere Adressen
-     *  von aussen, erfährt die App es so, bevor die bisherige ausfällt. */
+     *  von aussen, erfährt die App es so, bevor die bisherige ausfällt. In
+     *  Docker sieht er oft nicht, dass das Gerät zu Hause ist, und nennt dann in
+     *  /hello keine — angemeldet sagt er sie. */
     private fun verbindungAuffrischen() {
-        if (!ueberAussen) return
+        if (!ueberAussen && !fuerUnterwegsGehalten) return
         val id = aktiverServer?.id ?: return
         try {
             client.verbindung(amMobilnetz())?.takeIf { it.aussen.isNotEmpty() }?.let { serverliste?.verbindungVomServer(id, it) }

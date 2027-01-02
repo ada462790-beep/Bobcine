@@ -400,6 +400,10 @@ jobs:
           labor="$GITHUB_WORKSPACE/tools/simulator/fern_labor.py"
           export LABOR_NAME=bobcine-labor.example.org
           echo "$(python3 "$labor" --ip) $LABOR_NAME" | sudo tee -a /etc/hosts
+          # Ein Name, der nur zu IPv6 führt, wie in einem Mobilnetz ohne IPv4.
+          sudo ifconfig lo0 inet6 2001:db8::10 prefixlen 128 alias
+          echo "2001:db8::10 bobcine-sechs.example.org" | sudo tee -a /etc/hosts
+          export LABOR_SECHS=bobcine-sechs.example.org=2001:db8::10
           python3 "$labor" "$RUNNER_TEMP/bobcine-mac" "$SIM/daten" -- \
             swift test --skip-build --filter 'EchterServerTests|LeitungTests' 2>&1 | grep -E "error:|failed|passed|skipped|Executed|labor" | tail -60
 
