@@ -809,13 +809,11 @@ class ApiClient(
     /**
      * GET /me/verbindung: die Adressen von aussen, wie sie jetzt gelten — so
      * kommt eine neue auch an, solange man unterwegs ist. Null: der Server
-     * kennt das noch nicht. [mobil]: Das Gerät hängt am Mobilnetz und nicht am
-     * WLAN. Der Server sieht das in Docker nicht, und seine Ampel „Von unterwegs
-     * schauen" will es genau wissen.
+     * kennt das noch nicht.
      */
-    fun verbindung(mobil: Boolean = false): Verbindungsangaben? =
+    fun verbindung(): Verbindungsangaben? =
         try {
-            Verbindungsangaben.aus(getJson("/me/verbindung" + if (mobil) "?netz=mobil" else ""))
+            Verbindungsangaben.aus(getJson("/me/verbindung"))
         } catch (e: BobcineException.Server) {
             if (e.status == 404) null else throw e
         }

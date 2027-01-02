@@ -24,17 +24,12 @@ object Serversuche {
 
     private class Antwort(val hello: Hello, val gesehen: Pinnen.Gesehen)
 
-    /**
-     * [gemerkt]: der Fingerabdruck, den die App zu einer Adresse schon kennt.
-     * [genau]: nur diese eine https-Adresse, aus einem Link — nichts daneben,
-     * und kein http. Blockiert, höchstens ein paar Sekunden.
-     */
-    fun finden(eingabe: String, fingerabdruck: String? = null, genau: Boolean = false,
+    /** [gemerkt]: der Fingerabdruck, den die App zu einer Adresse schon kennt. Blockiert, höchstens ein paar Sekunden. */
+    fun finden(eingabe: String, fingerabdruck: String? = null,
                imEigenenNetz: (String) -> Boolean = Adresse::loestPrivatAuf,
                gemerkt: (String) -> String? = { null }): Fund {
         val getippt = Pinnen.saubern(fingerabdruck)
         var stellen = Adresse.kandidaten(eingabe)
-        if (genau) stellen = listOfNotNull(Aussenweg.saubern(eingabe)?.takeIf { it.startsWith("https://") })
         if (stellen.isEmpty()) throw BobcineException.Server(Texte.t(Tx.ADRESSE_UNGUELTIG), 0)
         val host = Adresse.host(stellen.first())
         var eigenesNetz = Adresse.zuHause(host)
@@ -59,7 +54,7 @@ object Serversuche {
         // solchen Namen selbst https:// schrieb, bekommt nie http — auch
         // nicht, wenn der Namensdienst eines fremden WLANs behauptet, er
         // liege im eigenen Netz.
-        val nurHttps = genau || eingabe.trim().startsWith("https://", ignoreCase = true) && !Adresse.zuHause(host)
+        val nurHttps = eingabe.trim().startsWith("https://", ignoreCase = true) && !Adresse.zuHause(host)
         fun gilt(a: String) = a.startsWith("https://") || !nurHttps && (eigenesNetz || Adresse.privat(host))
 
         starten(stellen.first())
@@ -106,79 +101,22 @@ object Serversuche {
 }
 
 /**
- * Der Link aus der Verwaltung, „Neues Gerät" oder eine Einladung:
- * `bobcine://verbinden?adresse=https…&zertifikat=…&kennung=…&einladung=…`. Ein
- * Link kann von jeder App kommen — angenommen wird nur, was streng passt, und
- * gefragt wird immer.
- *
- * [einladung] ist der Code, mit dem danach das Profil entsteht. [kennung] ist
- * leer bei einer Einladung für den Browser (`https://…/?einladung=…`): Dort
- * bürgt das anerkannte Zertifikat.
+ * Der Link „Neues Gerät" aus der Verwaltung:
+ * `bobcine://verbinden?adresse=https…&zertifikat=…&kennung=…`. Ein Link kann
+ * von jeder App kommen — angenommen wird nur, was streng passt, und gefragt
+ * wird immer.
  */
-data class Verbindungslink(val adresse: String, val zertifikat: String?, val kennung: String, val einladung: String? = null) {
+data class Verbindungslink(val adresse: String, val zertifikat: String?, val kennung: String) {
     val name: String get() = adresse.substringAfter("://")
 
     companion object {
-        fun aus(adresse: String?, zertifikat: String?, kennung: String?, einladung: String? = null): Verbindungslink? {
+        fun aus(adresse: String?, zertifikat: String?, kennung: String?): Verbindungslink? {
             if ((adresse?.length ?: 0) > 300 || (zertifikat?.length ?: 0) > 128) return null
             val a = Aussenweg.saubern(adresse)?.takeIf { it.startsWith("https://") } ?: return null
             val k = kennung?.trim()?.lowercase()?.takeIf { it.length in 8..64 && it.all { c -> c in "0123456789abcdef" } } ?: return null
             // Ein unbrauchbarer Fingerabdruck ist kein fehlender.
             val z = if (zertifikat.isNullOrBlank()) null else Pinnen.saubern(zertifikat) ?: return null
-            val e = if (einladung.isNullOrBlank()) null else Einladung.codeAusLink(einladung) ?: return null
-            return Verbindungslink(a, z, k, e)
+            return Verbindungslink(a, z, k)
         }
-
-        /** Ein ganzer Link, wie ihn das System oder jemand aus einer Nachricht bringt. */
-        fun ausLink(link: String?): Verbindungslink? {
-            if (link == null || link.length > 900) return null
-            val felder = felder(link, "bobcine://verbinden") ?: return null
-            return aus(felder["adresse"], felder["zertifikat"], felder["kennung"], felder["einladung"])
-        }
-
-        /**
-         * Der Link in einer ganzen Nachricht, samt dem, was Messenger darum
-         * herum setzen (Datum, Name, Sternchen). Stehen mehrere darin, gilt der
-         * letzte: Das ist die neuste Einladung. Null: keiner, der passt.
-         */
-        fun ausText(text: String?): Verbindungslink? {
-            if (text == null || text.length > TEXT_HOECHSTENS) return null
-            STELLE.findAll(text).toList().asReversed().forEach { m ->
-                val roh = m.value.trimEnd(*SATZZEICHEN)
-                (if (roh.startsWith("https", true)) ausBrowserlink(roh) else ausLink(roh))?.let { return it }
-            }
-            return null
-        }
-
-        /** Da steht ein Link von Bobcine, nur ist er nicht ganz. */
-        fun angefangen(text: String): Boolean = text.contains("bobcine://", ignoreCase = true)
-
-        /** `https://name/?einladung=CODE`: nur mit einem Zertifikat, das das Gerät anerkennt. */
-        private fun ausBrowserlink(link: String): Verbindungslink? {
-            if (link.length > 900) return null
-            val anfang = link.substringBefore('?')
-            val a = Aussenweg.saubern(anfang)?.takeIf { it.startsWith("https://") } ?: return null
-            val code = Einladung.codeAusLink(felder(link, anfang)?.get("einladung")) ?: return null
-            return Verbindungslink(a, null, "", code)
-        }
-
-        /** Die Felder hinter dem Fragezeichen. Null: falscher Anfang, unlesbar, oder eines steht zweimal da. */
-        private fun felder(link: String, anfang: String): Map<String, String>? {
-            val kopf = link.substringBefore('?').trimEnd('/')
-            if (!kopf.equals(anfang.trimEnd('/'), ignoreCase = true) || '?' !in link) return null
-            val aus = HashMap<String, String>()
-            for (teil in link.substringAfter('?').substringBefore('#').split('&')) {
-                if (teil.isEmpty()) continue
-                val wert = try {
-                    java.net.URLDecoder.decode(teil.substringAfter('=', "").replace("+", "%2B"), "UTF-8")
-                } catch (e: IllegalArgumentException) { return null }
-                if (aus.put(teil.substringBefore('='), wert) != null) return null
-            }
-            return aus
-        }
-
-        private const val TEXT_HOECHSTENS = 20_000
-        private val STELLE = Regex("(?:bobcine://verbinden/?\\?|https://[^\\s<>\"]+[?&]einladung=)[^\\s<>\"„“”«»]+", RegexOption.IGNORE_CASE)
-        private val SATZZEICHEN = charArrayOf('.', ',', ';', ':', '!', '?', ')', ']', '}', '*', '_', '~', '\'', '’')
     }
 }

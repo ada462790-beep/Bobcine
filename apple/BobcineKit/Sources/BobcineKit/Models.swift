@@ -2112,10 +2112,6 @@ public struct Einladung: Codable, Hashable, Sendable {
     public let code: String
     public let expiresAt: Date
     public let used: Bool
-    /// Ein Link für jemanden ausserhalb, und die fertige Nachricht mit ihm
-    /// darin. nil: kein Weg von aussen, oder ein Server vor 0.1.73.
-    public let linkApp: String?
-    public let nachricht: String?
 }
 
 /// Eine offene Einladung (GET /admin/invites) — ohne Code, nur das Ende

@@ -43,9 +43,6 @@
     <string name="kern_antwort_unlesbar">Die Antwort von %1$s war nicht lesbar. Vermutlich passen App und Server nicht zusammen.</string>
     <string name="kern_zertifikat_unbekannt">Dieser Server weist sich mit einem Zertifikat aus, das dieses Gerät nicht kennt — normal, wenn er es selbst ausgestellt hat. Trag den Fingerabdruck ein, den der Server unter „Von außen erreichbar“ anzeigt.</string>
     <string name="kern_zertifikat_fehlt">Der Server hat kein Zertifikat geschickt.</string>
-    <string name="kern_link_nicht_erreichbar">Der Server %1$s antwortet gerade nicht. Ist er eingeschaltet, und hat dein Gerät Internet? Bist du im selben WLAN wie er, schalte das WLAN kurz aus und versuch es noch einmal.</string>
-    <string name="kern_link_zertifikat">Verbunden wurde nichts: Der Server weist sich anders aus, als es im Link steht. Vielleicht wurde er neu eingerichtet – lass dir einen neuen Link schicken.</string>
-    <string name="kern_link_anderer_server">Verbunden wurde nichts: Unter dieser Adresse antwortet ein anderer Server als der im Link. Lass dir einen neuen Link schicken.</string>
     <string name="kern_zertifikat_anders">Dieser Server meldet sich mit einem anderen Zertifikat als dem gespeicherten. Entweder hat sich der Server geändert — oder es ist nicht deiner.</string>
     <string name="kern_adresse_ungueltig">Das sieht nicht nach einer Adresse aus.</string>
     <string name="kern_aussen_anderer_server">Unter deiner Adresse für unterwegs antwortet ein anderer Server. Bobcine schickt deine Anmeldung nicht dorthin — prüf die eigene Adresse unter „Von außen erreichbar“.</string>

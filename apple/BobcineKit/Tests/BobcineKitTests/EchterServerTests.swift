@@ -342,63 +342,6 @@ final class EchterServerTests: XCTestCase {
         XCTAssertFalse(grund.isEmpty)
     }
 
-    /// Noch nie zu Hause gewesen: Der Link trägt auch die Einladung. Verbinden,
-    /// Profil anlegen, neu starten — und was geschieht, wenn es nicht geht.
-    func testLinkMitEinladung() async throws {
-        let chef = Session(store: speicher())
-        await chef.useServer(address: heim)
-        guard case .choosingProfile(let karten) = chef.stage, let admin = karten.first(where: { $0.name == "Admin" }) else { return XCTFail("\(chef.stage)") }
-        await chef.unlock(admin, secret: "lumen-sim-2026")
-        let einladung = try await chef.client.adminCreateInvite(libraries: [])
-        struct Hallo: Decodable { let zertifikat: String?, kennung: String? }
-        let (roh, _) = try await URLSession.shared.data(from: URL(string: heim + "/api/v1/hello")!)
-        let hallo = try JSONDecoder().decode(Hallo.self, from: roh)
-        func link(_ adresse: String, zertifikat: String? = hallo.zertifikat, kennung: String? = hallo.kennung, code: String? = einladung.code) throws -> Verbindungslink {
-            var t = URLComponents(string: "bobcine://verbinden")!
-            t.queryItems = [URLQueryItem(name: "adresse", value: adresse), .init(name: "zertifikat", value: zertifikat),
-                            .init(name: "kennung", value: kennung), .init(name: "einladung", value: code)]
-            return try XCTUnwrap(Verbindungslink(t.url!))
-        }
-        let echt = "https://\(ip):8197"
-
-        // Was nicht passt, verbindet nicht und vergisst den Code.
-        for (name, l) in [("falsches Zertifikat", try link(echt, zertifikat: String(repeating: "a", count: 64))),
-                          ("anderer Server", try link(echt, kennung: String(repeating: "b", count: 24))),
-                          ("niemand da", try link("https://\(ip):1"))] {
-            let s = Session(store: speicher())
-            await s.linkVerbinden(l)
-            guard case .needsServer(let grund?) = s.stage else { XCTFail("\(name): \(s.stage)"); continue }
-            print("[labor] \(name): \(grund)")
-            XCTAssertNil(s.pendingInvite, name)
-            XCTAssertTrue(s.server.isEmpty, name)
-            XCTAssertNotEqual(grund, Session.text(BobcineError.unbekanntesGeraet), name)
-        }
-
-        let store = speicher()
-        let s = Session(store: store)
-        await s.linkVerbinden(try link(echt))
-        XCTAssertEqual(s.stage, .unterwegs)
-        XCTAssertEqual(s.pendingInvite, einladung.code)
-        // Ohne PIN lässt der Server von unterwegs niemanden ein Profil anlegen.
-        await s.redeemInvite(code: einladung.code, name: "Gast Link", pin: "")
-        XCTAssertNotNil(s.lastError)
-        await s.redeemInvite(code: einladung.code, name: "Gast Link", pin: "4711")
-        guard case .signedIn = s.stage else { return XCTFail("\(s.stage) \(s.lastError ?? "")") }
-        drin(await start(store).0)
-
-        // Noch einmal derselbe Server, schon angemeldet: Das wird gesagt.
-        await s.linkVerbinden(try link(echt, code: nil))
-        guard case .signedIn = s.stage else { return XCTFail("\(s.stage)") }
-        XCTAssertTrue(s.linkSchonAngemeldet)
-        XCTAssertEqual(s.server.count, 1)
-
-        // Im eigenen WLAN angemeldet, wo der Name von aussen nirgendwohin
-        // führt: Man bleibt drin.
-        await chef.linkVerbinden(try link("https://192.0.2.1", code: nil))
-        guard case .signedIn = chef.stage else { return XCTFail("aus der Anmeldung geworfen: \(chef.stage)") }
-        XCTAssertTrue(chef.linkSchonAngemeldet)
-    }
-
     /// Ein fremdes Gerät tippt nur die Adresse: Ohne Beweis geht weder PIN
     /// noch Passwort hin.
     func testGetipptOhneBeweis() async throws {

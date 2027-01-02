@@ -240,8 +240,6 @@ struct EinladenAbschnitt: View {
     @State private var alter = 12
     @State private var link: String?
     @State private var code: String?
-    /// Zum Weiterschicken an jemanden ausserhalb, wie im Browser.
-    @State private var nachricht: String?
     @State private var laeuft = false
     @State private var fehler: String?
     @State private var offen: [OffeneEinladung] = []
@@ -276,23 +274,8 @@ struct EinladenAbschnitt: View {
             }
             Button(laeuft ? "Einen Moment …" : "Einladungslink erzeugen") { Task { await einladen() } }
                 .disabled(laeuft)
-            if let nachricht {
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("Diese Nachricht weiterschicken")
-                    Text(verbatim: nachricht).font(.callout).textSelection(.enabled)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(12)
-                        .background(RoundedRectangle(cornerRadius: 10).fill(Theme.fill))
-                    HStack {
-                        ShareLink(item: nachricht) { Text("Teilen") }
-                        Button("Nachricht kopieren") { kopieren(nachricht) }
-                    }
-                    Text("Geht von überall, auch wenn jemand noch nie bei dir zu Hause war. Schick sie nur der Person, die du meinst.")
-                        .font(.caption).foregroundStyle(Theme.label2)
-                }
-            }
             if let link {
-                LabeledContent(nachricht == nil ? "Link" : "Link für den Browser, nur im Heimnetz") {
+                LabeledContent("Link") {
                     HStack {
                         Text(verbatim: link).font(.system(.caption, design: .monospaced)).textSelection(.enabled)
                         Button("Kopieren") { kopieren(link) }
@@ -393,7 +376,6 @@ struct EinladenAbschnitt: View {
                 try await session.client.adminCreateInvite(libraries: libs, kinderprofil: istKind, altersgrenze: grenze)
             }
             code = inv.code
-            nachricht = inv.nachricht
             let basis = await session.client.baseURL
             var teile = URLComponents(url: basis, resolvingAgainstBaseURL: false)
             teile?.path = "/"

@@ -111,6 +111,7 @@
     <string name="gesehen">Watched</string>
     <string name="gespeichert_ab_jetzt_gilt_der">Saved. The new protection applies from now on.</string>
     <string name="geteilt_sehen_die_anderen_im">When shared, others in your household only see this playlist — not what you watch.</string>
+    <string name="gib_die_adresse_deines_servers">Enter your server’s address. It’s in the line Bobcine prints when it starts — often something like 192.168.1.20.</string>
     <string name="gilt_im_browser_und_in">Applies in the browser and in the apps.</string>
     <string name="groesse">Size</string>
     <string name="heruntergeladen">✓ Downloaded</string>
@@ -477,16 +478,4 @@
     <string name="mit_server_verbinden">Connect to this server?</string>
     <string name="link_nur_von_besitzer">%1$s\n\nOnly connect if you got this link from the person who owns this server.</string>
     <string name="server_schon_bekannt">%1$s\n\nThis device already knows the server. Bobcine will remember the new address.</string>
-    <string name="einladung_einfuegen">Paste Invitation</string>
-    <string name="einladung_einfuegen_hinweis">Got a message with an invitation? Copy all of it, then tap here.</string>
-    <string name="oder_adresse_eingeben">Or enter your server’s address, often something like 192.168.1.20.</string>
-    <string name="nachricht_hier_einsetzen">Paste the message or link here</string>
-    <string name="darin_keine_einladung">There’s no Bobcine invitation in this. Copy the whole message and try again.</string>
-    <string name="link_nicht_ganz">The link isn’t complete. Copy the whole message again, from start to finish.</string>
-    <string name="weiter_zur_verbindung">Continue</string>
-    <string name="link_einladung_von_besitzer">%1$s\n\nNext you’ll choose a name and a PIN or password. Only connect if the invitation came from someone you know.</string>
-    <string name="bisheriger_server_bleibt">You stay signed in to “%1$s.” You can go back under Me › Server.</string>
-    <string name="link_schon_angemeldet_titel">This Device Is Already Signed In</string>
-    <string name="link_schon_angemeldet">Bobcine now knows the address for use away from home too. There’s nothing else to do.</string>
-    <string name="unterwegs_pin_pflicht">You’re not on the server’s home network, so your profile needs a PIN or a password.</string>
 </resources>

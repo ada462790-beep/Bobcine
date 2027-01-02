@@ -1655,34 +1655,6 @@
         }
       }
     },
-    "Der Server %@ antwortet gerade nicht. Ist er eingeschaltet, und hat dein Gerät Internet? Bist du im selben WLAN wie er, schalte das WLAN kurz aus und versuch es noch einmal." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Der Server %@ antwortet gerade nicht. Ist er eingeschaltet, und hat dein Gerät Internet? Bist du im selben WLAN wie er, schalte das WLAN kurz aus und versuch es noch einmal."
-          }
-        },
-        "de-AT" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Der Server %@ antwortet gerade nicht. Ist er eingeschaltet, und hat dein Gerät Internet? Bist du im selben WLAN wie er, schalte das WLAN kurz aus und versuch es noch einmal."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The server %@ isn’t responding right now. Is it switched on, and does your device have internet? If you’re on the same Wi-Fi as the server, turn Wi-Fi off for a moment and try again."
-          }
-        },
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The server %@ isn’t responding right now. Is it switched on, and does your device have internet? If you’re on the same Wi-Fi as the server, turn Wi-Fi off for a moment and try again."
-          }
-        }
-      }
-    },
     "Der Server ist nicht erreichbar. Läuft er, und ist dieses Gerät im gleichen Netz?" : {
       "localizations" : {
         "de" : {
@@ -3309,62 +3281,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Subtitles %@"
-          }
-        }
-      }
-    },
-    "Verbunden wurde nichts: Der Server weist sich anders aus, als es im Link steht. Vielleicht wurde er neu eingerichtet – lass dir einen neuen Link schicken." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Verbunden wurde nichts: Der Server weist sich anders aus, als es im Link steht. Vielleicht wurde er neu eingerichtet – lass dir einen neuen Link schicken."
-          }
-        },
-        "de-AT" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Verbunden wurde nichts: Der Server weist sich anders aus, als es im Link steht. Vielleicht wurde er neu eingerichtet – lass dir einen neuen Link schicken."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nothing was connected: the server identifies itself differently than the link says. It may have been set up again – ask for a new link."
-          }
-        },
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nothing was connected: the server identifies itself differently than the link says. It may have been set up again – ask for a new link."
-          }
-        }
-      }
-    },
-    "Verbunden wurde nichts: Unter dieser Adresse antwortet ein anderer Server als der im Link. Lass dir einen neuen Link schicken." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Verbunden wurde nichts: Unter dieser Adresse antwortet ein anderer Server als der im Link. Lass dir einen neuen Link schicken."
-          }
-        },
-        "de-AT" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Verbunden wurde nichts: Unter dieser Adresse antwortet ein anderer Server als der im Link. Lass dir einen neuen Link schicken."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nothing was connected: a different server than the one in the link answers at this address. Ask for a new link."
-          }
-        },
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nothing was connected: a different server than the one in the link answers at this address. Ask for a new link."
           }
         }
       }

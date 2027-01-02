@@ -43,9 +43,6 @@
     <string name="kern_antwort_unlesbar">Couldn’t read the response from %1$s. The app and server probably don’t match.</string>
     <string name="kern_zertifikat_unbekannt">This server identifies itself with a certificate this device doesn’t know — normal if the server issued it itself. Enter the fingerprint the server shows under “Remote Access”.</string>
     <string name="kern_zertifikat_fehlt">The server didn’t send a certificate.</string>
-    <string name="kern_link_nicht_erreichbar">The server %1$s isn’t responding right now. Is it switched on, and does your device have internet? If you’re on the same Wi-Fi as the server, turn Wi-Fi off for a moment and try again.</string>
-    <string name="kern_link_zertifikat">Nothing was connected: the server identifies itself differently than the link says. It may have been set up again – ask for a new link.</string>
-    <string name="kern_link_anderer_server">Nothing was connected: a different server than the one in the link answers at this address. Ask for a new link.</string>
     <string name="kern_zertifikat_anders">This server identifies itself with a different certificate than the saved one. Either the server has changed — or it isn’t yours.</string>
     <string name="kern_adresse_ungueltig">That doesn’t look like an address.</string>
     <string name="kern_aussen_anderer_server">A different server answers at your away-from-home address. Bobcine won’t send your sign-in there — check your own address under “Remote Access”.</string>

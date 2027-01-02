@@ -349,34 +349,4 @@ final class AdresssucheTests: XCTestCase {
             XCTAssertNil(Verbindungslink(URL(string: schlecht)!), schlecht)
         }
     }
-
-    /// Der Link mit Einladung, und die ganze Nachricht, in der er steckt.
-    func testEinladungAusEinerNachricht() throws {
-        let z = String(repeating: "ab", count: 32), code = "AB12CD34EF56GH78"
-        let roh = "bobcine://verbinden?adresse=https%3A%2F%2Fname.example%3A8097&einladung=\(code)&kennung=0123456789abcdef01234567&zertifikat=\(z)"
-        let gut = try XCTUnwrap(Verbindungslink(URL(string: roh)!))
-        XCTAssertEqual(gut.einladung, code)
-        XCTAssertEqual(gut.zertifikat, z)
-        for (name, text) in [
-            ("ganze Nachricht", "Du bist zu Bobcine eingeladen.\n\n1. Installiere …\n2. … „Einladung einfügen“.\n\n\(roh)\n\nDie Einladung gilt 7 Tage und nur einmal."),
-            ("Kopf des Messengers", "[02.01.27, 14:05] Alex: \(roh)"), ("Zeilen zu Leerzeichen", "eingeladen. \(roh) Die Einladung gilt"),
-            ("Satzzeichen danach", "Hier: \(roh)."), ("in Anführungszeichen", "„\(roh)“"), ("in Klammern", "<\(roh)>"), ("fett", "*\(roh)*"),
-            ("gross geschrieben", roh.replacingOccurrences(of: "bobcine://verbinden", with: "Bobcine://Verbinden")),
-            ("zwei Einladungen: die neuere", roh.replacingOccurrences(of: "AB12", with: "ALT1") + "\n" + roh),
-            ("eine kaputte danach", roh + "\nbobcine://verbinden?adresse=http%3A%2F%2Fb.example"),
-        ] { XCTAssertEqual(Verbindungslink(nachricht: text), gut, name) }
-        for (name, text) in [
-            ("leer", ""), ("kein Link", "Kommst du heute?"), ("abgeschnitten", String(roh.dropLast(7))),
-            ("http", roh.replacingOccurrences(of: "https%3A", with: "http%3A")), ("mit Benutzer", roh.replacingOccurrences(of: "name.example", with: "x%40name.example")),
-            ("mit Pfad", roh.replacingOccurrences(of: "%3A8097", with: "%3A8097%2Fx")), ("doppeltes Feld", roh + "&adresse=https%3A%2F%2Fboese.example"),
-            ("Code mit Zeichen", roh.replacingOccurrences(of: "AB12CD34", with: "AB%2F..%2F")), ("zu lang", String(repeating: "x", count: 20_001) + roh),
-            ("Browserlink ohne Verschlüsselung", "http://name.example/?einladung=\(code)"),
-        ] { XCTAssertNil(Verbindungslink(nachricht: text), name) }
-        let browser = try XCTUnwrap(Verbindungslink(nachricht: "Schau: https://name.example/?einladung=\(code) bis bald"))
-        XCTAssertEqual(browser.adresse.absoluteString, "https://name.example")
-        XCTAssertEqual(browser.einladung, code)
-        XCTAssertNil(browser.zertifikat)
-        XCTAssertTrue(Verbindungslink.angefangen(String(roh.dropLast(7))))
-        XCTAssertFalse(Verbindungslink.angefangen("hallo"))
-    }
 }
