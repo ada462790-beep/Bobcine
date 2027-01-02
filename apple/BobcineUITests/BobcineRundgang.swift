@@ -1456,15 +1456,17 @@ final class BobcineRundgang: Rundgang {
     }
 
     func playerRundgang() {
-        // Erst anhalten und an den Anfang: Der Stand kommt vom Server, und
+        // An den Anfang und anhalten: Der Stand kommt vom Server, und
         // nach dem Lauf am iPhone lag er kurz vor dem Ende — am iPad lief der
         // Film dann mitten im Rundgang aus, und der Player ging regulär zu
         // (Ende des Titels, kein Tipp).
         // Solange er noch lädt, steht dort ein Rad statt des Knopfs.
         for _ in 0..<20 where !kennung("player-abspielen").exists { Thread.sleep(forTimeInterval: 1) }
         Thread.sleep(forTimeInterval: 2)
-        let pause = abspielen(false)
+        // Erst zurück an den Anfang: Auf einem langsamen Rechner liefe der
+        // kurze Film sonst aus, bevor er angehalten ist.
         springeAuf(0.06)
+        let pause = abspielen(false)
         foto("wiedergabe-steuerung", pause ? "" : "Pause wirkt nicht", ok: pause && steuerungDa)
 
         // Weiter, und nach mehr als vier Sekunden ohne Berührung: ausgeblendet.
