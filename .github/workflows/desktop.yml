@@ -461,12 +461,30 @@ jobs:
           if (-not (Test-Path "$env:LOCALAPPDATA\Bobcine\EBWebView\Default\Cookies")) { Write-Error "Bobine: WebView2-Profil nicht übernommen"; exit 1 }
           if (-not (Test-Path "$desktop\Bobcine.lnk")) { Write-Error "Bobine hatte ein Desktop-Symbol, Bobcine bekam keines"; exit 1 }
           "Bobine übernommen: Serverliste, WebView2-Profil, Desktop-Symbol; alte Installationen (Bobine, Lumen) entfernt."
+          # Ein Update, während ffmpeg.exe noch läuft (der Helfer hört auf,
+          # sein ffmpeg braucht einen Moment länger): Der Installer blieb mit
+          # „Fehler beim Überschreiben" stehen. Ein angehängtes Byte zeigt,
+          # ob die Datei wirklich ersetzt wurde.
+          if (Test-Path "$ziel\ffmpeg.exe") {
+            $soll = (Get-FileHash "$ziel\ffmpeg.exe").Hash
+            $strom = [IO.File]::Open("$ziel\ffmpeg.exe", 'Append'); $strom.WriteByte(0); $strom.Close()
+            $laeuft = Start-Process -FilePath "$ziel\ffmpeg.exe" -ArgumentList '-hide_banner -re -f lavfi -i anullsrc -t 600 -f null -' -PassThru -WindowStyle Hidden
+            Start-Sleep -Seconds 2
+            if ($laeuft.HasExited) { Write-Error "ffmpeg lief nicht an ($($laeuft.ExitCode))"; exit 1 }
+            $p = Start-Process -FilePath "dist\$env:DATEI" -ArgumentList '/S' -PassThru -Wait
+            $noch = -not $laeuft.HasExited
+            $ist = (Get-FileHash "$ziel\ffmpeg.exe" -ErrorAction SilentlyContinue).Hash
+            if ($noch) { $laeuft.Kill(); $laeuft.WaitForExit() }
+            if ($p.ExitCode -ne 0) { Write-Error "Update bei laufendem ffmpeg: $($p.ExitCode)"; exit 1 }
+            if ($ist -ne $soll) { Write-Error "Update bei laufendem ffmpeg: ffmpeg.exe wurde nicht ersetzt"; exit 1 }
+            "Update bei laufendem ffmpeg in Ordnung."
+          }
           # Der Deinstaller kopiert sich nach %TEMP% und kehrt sofort zurück.
           Start-Process -FilePath "$ziel\Deinstallieren.exe" -ArgumentList '/S' -Wait
           for ($i = 0; $i -lt 30 -and (Test-Path "$ziel\Bobcine.exe"); $i++) { Start-Sleep -Milliseconds 500 }
           if (Test-Path "$ziel\Bobcine.exe") { Write-Error "Deinstallation liess Bobcine.exe zurück"; exit 1 }
           if (Test-Path "$ziel\libmpv-2.dll") { Write-Error "Deinstallation liess libmpv-2.dll zurück"; exit 1 }
-          foreach ($d in 'bobcine-helfer.exe', 'ffmpeg.exe', 'ffprobe.exe') {
+          foreach ($d in 'bobcine-helfer.exe', 'ffmpeg.exe', 'ffprobe.exe', 'ffmpeg.exe.alt') {
             if (Test-Path "$ziel\$d") { Write-Error "Deinstallation liess $d zurück"; exit 1 }
           }
           if (Test-Path "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Bobcine.lnk") { Write-Error "Startmenü-Eintrag blieb"; exit 1 }
