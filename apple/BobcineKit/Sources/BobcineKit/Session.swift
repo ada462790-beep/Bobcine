@@ -599,6 +599,10 @@ public final class Session {
                 // Selbst ausgestellt: Nur mit dem passenden Fingerabdruck ist
                 // es der richtige — sonst geht nichts Geheimes dorthin.
                 guard let abdruck, Pinnen.gleichLang(abdruck, gesehen) else { throw BobcineError.unbekanntesGeraet }
+            } else if link?.zertifikat != nil {
+                // Der Link verlangt genau ein Zertifikat; hier liegt ein anderes,
+                // wenn auch ein anerkanntes (der Besitzer hat es gewechselt).
+                throw BobcineError.unbekanntesGeraet
             }
             await client.setBaseURL(url)
             await client.pinnen(abdruck)
