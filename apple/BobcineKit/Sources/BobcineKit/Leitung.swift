@@ -7,6 +7,7 @@
 import Foundation
 #if canImport(Darwin)
 import Network
+import os
 import Security
 #endif
 
@@ -186,6 +187,38 @@ public enum Leitung {
     }
 }
 
+/// Was beim Verbinden geschieht, mit Zeiten — nur im Testbau, und ohne
+/// Adresse. Im ausgelieferten Bau bleibt davon nichts übrig.
+enum Spur {
+    #if DEBUG && canImport(Darwin)
+    private final class Heft: @unchecked Sendable {
+        let schloss = NSLock()
+        var zeilen: [String] = []
+    }
+    private static let heft = Heft()
+    private static let protokoll = Logger(subsystem: "org.bobcine.app", category: "verbindung")
+
+    /// Was seit dem letzten Mal geschah (für den Dauerlauf).
+    static func abholen() -> [String] {
+        heft.schloss.withLock {
+            defer { heft.zeilen = [] }
+            return heft.zeilen
+        }
+    }
+    #endif
+
+    static func sagen(_ text: @autoclosure () -> String) {
+        #if DEBUG && canImport(Darwin)
+        let t = text()
+        protokoll.notice("\(t, privacy: .public)")
+        heft.schloss.withLock { if heft.zeilen.count < 5000 { heft.zeilen.append(t) } }
+        #endif
+    }
+
+    /// Millisekunden seit `beginn`.
+    static func ms(_ beginn: Date) -> Int { Int(Date().timeIntervalSince(beginn) * 1000) }
+}
+
 #if canImport(Darwin)
 /// Der Vermittler in der App (SOCKS 5): eine Tür auf 127.0.0.1, nur für die
 /// App selbst.
@@ -253,14 +286,18 @@ final class Vermittler: @unchecked Sendable {
     /// ohne es immer zu sagen — nach einer Pause darum kurz selbst anklopfen.
     private func bereit() async -> Bool {
         let (p, frisch) = schloss.withLock { (port, Date().timeIntervalSince(zuletzt) < 20) }
-        if let p, frisch { return true }
+        if p != nil, frisch { return true }
+        let beginn = Date()
         if let p, await Self.anklopfen(p, auf: warteschlange) {
             schloss.withLock { zuletzt = Date() }
+            Spur.sagen("Tür: klopft an, offen (\(Spur.ms(beginn)) ms)")
             return true
         }
-        return await withCheckedContinuation { fertig in
+        let da = await withCheckedContinuation { fertig in
             warteschlange.async { self.oeffnen(statt: p) { fertig.resume(returning: $0) } }
         }
+        Spur.sagen("Tür: neu geöffnet \(da) (\(Spur.ms(beginn)) ms)")
+        return da
     }
 
     /// Nimmt auf diesem Port des Geräts noch jemand ab?
@@ -432,7 +469,9 @@ final class Vermittler: @unchecked Sendable {
         tcp.connectionTimeout = 10
         let dort = NWConnection(host: host, port: port, using: NWParameters(tls: nil, tcp: tcp))
         paar.dort = dort
+        let beginn = Date()
         func scheitern(_ e: NWError) {
+            Spur.sagen("Leitung: scheitert nach \(Spur.ms(beginn)) ms: \(e)")
             merken(name, Self.code(e))
             paar.absagen(Self.antwort(4))
         }
@@ -442,6 +481,7 @@ final class Vermittler: @unchecked Sendable {
             case .ready:
                 guard !steht else { return }
                 steht = true
+                Spur.sagen("Leitung: steht nach \(Spur.ms(beginn)) ms")
                 self.merken(name, nil)
                 paar.senden(Self.antwort(0))
                 Self.pumpen(hier, dort, paar)

@@ -259,6 +259,23 @@ struct RootView: View {
         } message: { link in
             Text(verbatim: frageText(link))
         }
+        // Der erste Weg zu einem Server kann unterwegs dauern.
+        .overlay {
+            if let name = session.linkVerbindet {
+                VStack(spacing: 16) {
+                    ProgressView().controlSize(.large)
+                    Text("Verbinde mit \(name) …").font(.headline).multilineTextAlignment(.center)
+                    Text("Das kann einen Moment dauern.").font(.footnote).foregroundStyle(Theme.label2)
+                }
+                .padding(40)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(Theme.background)
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("link-verbindet")
+                .transition(.opacity)
+            }
+        }
+        .animation(.easeInOut(duration: 0.25), value: session.linkVerbindet)
         // Sonst sähe es aus, als hätte der Link nichts getan.
         .alert("Dieses Gerät ist schon angemeldet", isPresented: Binding(
             get: { session.linkSchonAngemeldet }, set: { session.linkSchonAngemeldet = $0 })) {

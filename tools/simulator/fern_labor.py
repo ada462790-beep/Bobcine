@@ -28,6 +28,8 @@ kommt „von unterwegs". Als Adressen nennt der Server drei:
 GET http://127.0.0.1:8196/ nennt dem Test, was er braucht:
   /bericht      was beim Lauscher ankam ({"anfragen": n, "geheim": n})
   /zertifikat   startet den Server mit einem neuen Zertifikat neu
+  /zaeh/<Sekunden>/<Anzahl>   unter :8193 lässt der Weg zum Server so viele
+                Verbindungen fallen und jede andere so lange stehen
   Dazu „lauscher": der Fingerabdruck des Lauschers. Unter :8195 liefert er
   so viele MB, wie im Pfad stehen — für die Messung der Geschwindigkeit —
   und unter …/download eine Datei, deren Leitung zweimal abreisst.
@@ -54,7 +56,7 @@ import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-SERVER, LAUSCHER, BEFEHLE, MENGE, LEITUNG = 8197, 8198, 8196, 8195, 8194
+SERVER, LAUSCHER, BEFEHLE, MENGE, LEITUNG, ZAEH = 8197, 8198, 8196, 8195, 8194, 8193
 GEHEIM = (b"authorization:", b"bobcine-token", b'"secret"', b'"password"', b"key=")
 ohne_proxy = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 stand: dict = {"anfragen": 0, "geheim": 0}
@@ -122,6 +124,50 @@ class Leitung:
                     s.shutdown(socket.SHUT_RDWR)
                 except OSError:
                     pass
+
+
+class Zaeh:
+    """Ein schlechter Weg zum echten Server: lässt die nächsten `fallen`
+    Verbindungen gleich wieder fallen und jede andere erst `warten` Sekunden
+    stehen — ein Mobilnetz, das gerade erst aufwacht."""
+
+    def __init__(self, ip: str):
+        self.ip, self.warten, self.fallen = ip, 0.0, 0
+        self.tuer = socket.create_server((ip, ZAEH))
+        threading.Thread(target=self.annehmen, daemon=True).start()
+
+    def annehmen(self):
+        while True:
+            a, _ = self.tuer.accept()
+            if self.fallen > 0:
+                self.fallen -= 1
+                a.close()
+                continue
+            threading.Thread(target=self.bedienen, args=(a, self.warten), daemon=True).start()
+
+    def bedienen(self, a, warten):
+        time.sleep(warten)
+        try:
+            b = socket.create_connection((self.ip, SERVER), timeout=10)
+        except OSError:
+            a.close()
+            return
+        b.settimeout(None)
+        threading.Thread(target=self.pumpen, args=(b, a), daemon=True).start()
+        self.pumpen(a, b)
+
+    @staticmethod
+    def pumpen(von, nach):
+        try:
+            while stueck := von.recv(65536):
+                nach.sendall(stueck)
+        except OSError:
+            pass
+        for s in (von, nach):
+            try:
+                s.shutdown(socket.SHUT_RDWR)
+            except OSError:
+                pass
 
 
 class Menge(BaseHTTPRequestHandler):
@@ -276,7 +322,7 @@ def main() -> int:
         if not bereit.wait(30):
             raise SystemExit("der Lauscher im Labor kam nicht hoch")
 
-        strecke = Leitung(ip)
+        strecke, zaeh = Leitung(ip), Zaeh(ip)
 
         class Befehle(BaseHTTPRequestHandler):
             def do_GET(self):  # noqa: N802 — so heisst es in der Standardbibliothek
@@ -284,6 +330,8 @@ def main() -> int:
                     server.neues_zertifikat()
                 elif self.path in ("/ueber-leitung", "/ohne-leitung"):
                     server.ueber_leitung(self.path == "/ueber-leitung")
+                elif self.path.startswith("/zaeh/"):
+                    zaeh.warten, zaeh.fallen = float(self.path.split("/")[2]), int(self.path.split("/")[3])
                 elif self.path == "/einfrieren":
                     strecke.zeit = time.monotonic()
                 roh = json.dumps(stand).encode()

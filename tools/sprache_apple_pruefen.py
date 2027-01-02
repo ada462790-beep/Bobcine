@@ -581,7 +581,7 @@ ABSICHTLICH = {
 
 # Zusammenhänge, in denen ein Literal nie sichtbar ist.
 TECHNIK_ZEILE = re.compile(
-    r"(print\(|Logger|log\.|os_log|fatalError\(|assert|precondition|"
+    r"(print\(|Spur\.sagen\(|Logger|log\.|os_log|fatalError\(|assert|precondition|"
     r"debugDescription|forKey:|forHTTPHeaderField|systemName:|systemImage:|"
     r"Image\(\"|UserDefaults|@AppStorage|\.appendingPathComponent|URL\(string:|"
     r"NSPredicate|CodingKeys|case \w+ = \"|accessibilityIdentifier|"

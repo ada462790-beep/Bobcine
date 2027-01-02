@@ -405,6 +405,40 @@ final class EchterServerTests: XCTestCase {
         XCTAssertTrue(chef.linkSchonAngemeldet)
     }
 
+    /// Das erste Mal auf einem schlechten Weg: Jede Verbindung steht erst
+    /// sieben Sekunden, oder die ersten fallen gleich wieder. Der Server ist
+    /// da, also kommt man hinein — auch durchs Formular, und die Einladung ist
+    /// nicht verbraucht, ohne dass jemand drin wäre.
+    func testLinkAufZaehemWeg() async throws {
+        let chef = Session(store: speicher())
+        await chef.useServer(address: heim)
+        guard case .choosingProfile(let karten) = chef.stage, let admin = karten.first(where: { $0.name == "Admin" }) else { return XCTFail("\(chef.stage)") }
+        await chef.unlock(admin, secret: "lumen-sim-2026")
+        struct Hallo: Decodable { let zertifikat: String?, kennung: String? }
+        let (roh, _) = try await URLSession.shared.data(from: URL(string: heim + "/api/v1/hello")!)
+        let hallo = try JSONDecoder().decode(Hallo.self, from: roh)
+        for (name, weg) in [("zäh", "/zaeh/7/0"), ("fällt dreimal", "/zaeh/0/3")] {
+            try await labor(weg)
+            let einladung = try await chef.client.adminCreateInvite(libraries: [])
+            var t = URLComponents(string: "bobcine://verbinden")!
+            t.queryItems = [URLQueryItem(name: "adresse", value: "https://\(ip):8193"), .init(name: "zertifikat", value: hallo.zertifikat),
+                            .init(name: "kennung", value: hallo.kennung), .init(name: "einladung", value: einladung.code)]
+            let link = try XCTUnwrap(Verbindungslink(t.url!))
+            let s = Session(store: speicher()), beginn = Date()
+            let arbeit = Task { await s.linkVerbinden(link) }
+            try await Task.sleep(for: .milliseconds(300))
+            XCTAssertEqual(s.linkVerbindet, link.adresseKurz, "man sieht, dass etwas geschieht")
+            await arbeit.value
+            print("[labor] Link, \(name): \(s.stage) nach \(String(format: "%.1f", Date().timeIntervalSince(beginn))) s")
+            XCTAssertNil(s.linkVerbindet)
+            XCTAssertEqual(s.stage, .unterwegs, name)
+            XCTAssertEqual(s.pendingInvite, einladung.code, name)
+            await s.redeemInvite(code: einladung.code, name: "Gast \(name)", pin: "4711")
+            XCTAssertNil(s.lastError, name)
+        }
+        try await labor("/zaeh/0/0")
+    }
+
     /// Ein fremdes Gerät tippt nur die Adresse: Ohne Beweis geht weder PIN
     /// noch Passwort hin.
     func testGetipptOhneBeweis() async throws {

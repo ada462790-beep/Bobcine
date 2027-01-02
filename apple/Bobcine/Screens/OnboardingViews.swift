@@ -511,9 +511,8 @@ struct InviteView: View {
         defer { arbeitet = false }
         await session.redeemInvite(code: code.trimmingCharacters(in: .whitespaces),
                                    name: name.trimmingCharacters(in: .whitespaces), pin: pin)
-        if session.me != nil { dismiss() }
         // Der Grund steht unter den Feldern: nicht hinter der Tastatur.
-        else { feld = nil }
+        if session.lastError != nil { feld = nil } else { dismiss() }
     }
 }
 

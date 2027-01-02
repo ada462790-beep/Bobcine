@@ -441,6 +441,36 @@ jobs:
           PY
           cat "$GITHUB_ENV"
 
+      # Immer wieder zum ersten Mal verbinden, mit Zeiten: auf dem Mac und im
+      # eben erst angelegten iPhone-Simulator (VerbindungsDauerlaufTests).
+      - name: Dauerlauf — verbinden
+        id: dauerlauf
+        if: ${{ inputs.test == 'testDauerlauf' }}
+        continue-on-error: true
+        working-directory: apple/BobcineKit
+        timeout-minutes: 60
+        run: |
+          set -o pipefail
+          labor="$GITHUB_WORKSPACE/tools/simulator/fern_labor.py"
+          export LABOR_NAME=bobcine-labor.example.org
+          mkdir -p "$GITHUB_WORKSPACE/fotos/dauerlauf"
+          aus="$GITHUB_WORKSPACE/fotos/dauerlauf"
+          schlecht=0
+          BOBCINE_DAUERLAUF=200 python3 "$labor" "$RUNNER_TEMP/bobcine-mac" "$SIM/daten" -- \
+            swift test --filter VerbindungsDauerlaufTests > "$aus/mac.log" 2>&1 || schlecht=1
+          grep -E "error:|Executed|\[dauer\]" "$aus/mac.log" | tail -400
+          xcrun simctl shutdown "$IPHONE" 2>/dev/null || true
+          xcrun simctl erase "$IPHONE"
+          cat > "$RUNNER_TEMP/dauerlauf.sh" <<'SH'
+          export TEST_RUNNER_BOBCINE_LABOR_HEIM="$BOBCINE_LABOR_HEIM" TEST_RUNNER_BOBCINE_LABOR_IP="$BOBCINE_LABOR_IP"
+          export TEST_RUNNER_BOBCINE_LABOR_BEFEHLE="$BOBCINE_LABOR_BEFEHLE" TEST_RUNNER_BOBCINE_DAUERLAUF=200
+          exec xcodebuild test -scheme BobcineKit -destination "id=$IPHONE" -derivedDataPath "$RUNNER_TEMP/dd-kit" \
+            -only-testing:BobcineKitTests/VerbindungsDauerlaufTests CODE_SIGNING_ALLOWED=NO
+          SH
+          python3 "$labor" "$RUNNER_TEMP/bobcine-mac" "$SIM/daten" -- bash "$RUNNER_TEMP/dauerlauf.sh" > "$aus/iphone.log" 2>&1 || schlecht=1
+          grep -E "error:|Executed|\[dauer\]" "$aus/iphone.log" | tail -400
+          exit $schlecht
+
       - name: iPhone und iPad — bauen
         if: ${{ inputs.geraete != 'mac' && inputs.geraete != 'tv' }}
         working-directory: apple
@@ -601,6 +631,10 @@ jobs:
           [ "$NUR_TEST" = testRegie ] && NUR_TEST=
           for t in ${NUR_TEST:-$alle}; do
             curl -fsS "http://127.0.0.1:8098/leitung?art=normal" > /dev/null || true
+            # Zweimal derselbe Gang: Bilder und Ergebnis daneben, nicht darüber.
+            nr=$((${nr:-0} + 1)) mal=
+            [ -d "$RUNNER_TEMP/iphone-regie-$t.xcresult" ] && mal="-$nr"
+            mkdir -p "$GITHUB_WORKSPACE/fotos/iphone-regie$mal"
             # Ein Gerät, das Bobcine noch nie gesehen hat.
             case "$t" in testRegieLink*)
               xcrun simctl shutdown "$IPHONE" || true
@@ -608,13 +642,16 @@ jobs:
               xcrun simctl bootstatus "$IPHONE" -b > /dev/null || true
               xcrun simctl install "$IPHONE" "$RUNNER_TEMP/dd-ios/Build/Products/$APPLE_BAU-iphonesimulator/Bobcine.app";;
             esac
-            TEST_RUNNER_REGIE=1 TEST_RUNNER_SIM_FOTOS="$GITHUB_WORKSPACE/fotos/iphone-regie" \
+            TEST_RUNNER_REGIE=1 TEST_RUNNER_SIM_FOTOS="$GITHUB_WORKSPACE/fotos/iphone-regie$mal" \
             xcodebuild test-without-building -project Bobcine.xcodeproj -scheme Bobcine \
               -configuration "$APPLE_BAU" \
               -destination "id=$IPHONE" -derivedDataPath "$RUNNER_TEMP/dd-ios" \
               "-only-testing:BobcineUITests/BobcineRundgang/$t" \
-              -resultBundlePath "$RUNNER_TEMP/iphone-regie-$t.xcresult" \
+              -resultBundlePath "$RUNNER_TEMP/iphone-regie-$t$mal.xcresult" \
               CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= 2>&1 | grep -v '^\s*$' | tail -25
+            # Nur im Testbau: wie lange das Verbinden dauerte (Spur in BobcineKit).
+            xcrun simctl spawn "$IPHONE" log show --last 20m --style compact --predicate 'subsystem == "org.bobcine.app"' \
+              > "$GITHUB_WORKSPACE/fotos/iphone-regie$mal/spur-$t.txt" 2>/dev/null || true
           done
 
       - name: iPad — mit Regie
@@ -630,6 +667,10 @@ jobs:
           [ "$NUR_TEST" = testRegie ] && NUR_TEST=
           for t in ${NUR_TEST:-$alle}; do
             curl -fsS "http://127.0.0.1:8098/leitung?art=normal" > /dev/null || true
+            # Zweimal derselbe Gang: Bilder und Ergebnis daneben, nicht darüber.
+            nr=$((${nr:-0} + 1)) mal=
+            [ -d "$RUNNER_TEMP/ipad-regie-$t.xcresult" ] && mal="-$nr"
+            mkdir -p "$GITHUB_WORKSPACE/fotos/ipad-regie$mal"
             # Ein Gerät, das Bobcine noch nie gesehen hat.
             case "$t" in testRegieLink*)
               xcrun simctl shutdown "$IPAD" || true
@@ -637,13 +678,16 @@ jobs:
               xcrun simctl bootstatus "$IPAD" -b > /dev/null || true
               xcrun simctl install "$IPAD" "$RUNNER_TEMP/dd-ios/Build/Products/$APPLE_BAU-iphonesimulator/Bobcine.app";;
             esac
-            TEST_RUNNER_REGIE=1 TEST_RUNNER_SIM_FOTOS="$GITHUB_WORKSPACE/fotos/ipad-regie" \
+            TEST_RUNNER_REGIE=1 TEST_RUNNER_SIM_FOTOS="$GITHUB_WORKSPACE/fotos/ipad-regie$mal" \
             xcodebuild test-without-building -project Bobcine.xcodeproj -scheme Bobcine \
               -configuration "$APPLE_BAU" \
               -destination "id=$IPAD" -derivedDataPath "$RUNNER_TEMP/dd-ios" \
               "-only-testing:BobcineUITests/BobcineRundgang/$t" \
-              -resultBundlePath "$RUNNER_TEMP/ipad-regie-$t.xcresult" \
+              -resultBundlePath "$RUNNER_TEMP/ipad-regie-$t$mal.xcresult" \
               CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= 2>&1 | grep -v '^\s*$' | tail -25
+            # Nur im Testbau: wie lange das Verbinden dauerte (Spur in BobcineKit).
+            xcrun simctl spawn "$IPAD" log show --last 20m --style compact --predicate 'subsystem == "org.bobcine.app"' \
+              > "$GITHUB_WORKSPACE/fotos/ipad-regie$mal/spur-$t.txt" 2>/dev/null || true
           done
 
       - name: Apple TV — Rundgang
@@ -684,7 +728,7 @@ jobs:
       # UI-Tests am Mac brauchen den Automatisierungsmodus ohne Rückfrage
       # und eine Signatur — „zum lokalen Ausführen" genügt.
       - name: Mac — Rundgang
-        if: ${{ contains(fromJSON('["alle","mac"]'), inputs.geraete || 'alle') && !startsWith(inputs.test, 'testRegie') }}
+        if: ${{ contains(fromJSON('["alle","mac"]'), inputs.geraete || 'alle') && !startsWith(inputs.test, 'testRegie') && inputs.test != 'testDauerlauf' }}
         working-directory: apple
         timeout-minutes: 45
         continue-on-error: true
@@ -825,10 +869,11 @@ jobs:
         env:
           KIT: ${{ steps.kit.outcome }}
           UNTERWEGS: ${{ steps.unterwegs.outcome }}
+          DAUERLAUF: ${{ steps.dauerlauf.outcome }}
         run: |
           python3 - <<'PY'
           import glob, json, os, sys
-          schlecht = [n + " — durchgefallen" for n in ("KIT", "UNTERWEGS") if os.environ[n] == "failure"]
+          schlecht = [n + " — durchgefallen" for n in ("KIT", "UNTERWEGS", "DAUERLAUF") if os.environ[n] == "failure"]
           for f in sorted(glob.glob("fotos/*/ergebnis.json")):
               try:
                   d = json.load(open(f))

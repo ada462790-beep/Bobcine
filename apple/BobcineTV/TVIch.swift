@@ -191,6 +191,6 @@ struct TVEinladungView: View {
         defer { arbeitet = false }
         await session.redeemInvite(code: code.trimmingCharacters(in: .whitespaces),
                                    name: name.trimmingCharacters(in: .whitespaces), pin: pin)
-        if session.me != nil { dismiss() }
+        if session.lastError == nil { dismiss() }
     }
 }

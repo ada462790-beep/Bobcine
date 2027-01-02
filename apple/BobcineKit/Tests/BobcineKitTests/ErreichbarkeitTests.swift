@@ -106,6 +106,36 @@ final class ErreichbarkeitTests: XCTestCase {
         klareSeite("antwortet nur auf /hello", s, await kaltstart(s))
     }
 
+    /// Eine Einladung gilt einmal: Bricht die App das Einlösen ab, während der
+    /// Server noch rechnet, ist sie verbraucht, und die Person steht draussen.
+    /// Auf einer zähen Leitung wartet sie darum, statt nach vier Sekunden
+    /// „nicht erreichbar" zu sagen. Das gilt auch fürs Anmelden von unterwegs.
+    func testEinloesenBrichtNichtAb() async throws {
+        let m = try mini(.zaeh(6))
+        let client = APIClient(baseURL: URL(string: "http://127.0.0.1:\(m.port)")!)
+        async let ein = client.redeemInvite(code: "CODE", name: "Mara", lockKind: "pin", secret: "4711")
+        let zweiter = APIClient(baseURL: URL(string: "http://127.0.0.1:\(m.port)")!)
+        async let an = zweiter.unlock(name: "Mara", secret: "4711", deviceName: "Test")
+        let (a, b) = try await (ein, an)
+        XCTAssertEqual(a.token, "T")
+        XCTAssertEqual(b.token, "T")
+    }
+
+    /// Eingelöst, und gleich danach reisst die Leitung ab: Das Profil gibt es,
+    /// die Anmeldung auch. Ein Fehler im Formular liesse die Person noch einmal
+    /// tippen — und dann heisst es „schon benutzt".
+    func testEingeloestUndDannAbgerissen() async throws {
+        let m = try mini(.ohneMe)
+        let s = sitzung("http://127.0.0.1:\(try MiniServer.freierPort())")
+        await s.useServer(address: "http://127.0.0.1:\(m.port)")
+        guard case .choosingProfile = s.stage else { return XCTFail("\(s.stage)") }
+        await s.redeemInvite(code: "CODE", name: "Mara", pin: "4711")
+        XCTAssertNil(s.lastError, "das Formular hat seine Arbeit getan")
+        guard case .unerreichbar = s.stage else { return XCTFail("\(s.stage)") }
+        m.art = .gesund
+        try await bis(12, "angemeldet, ohne noch einmal zu tippen") { s.me != nil }
+    }
+
     /// Ist der Server wieder da, geht es ohne einen Tipp hinein.
     func testVonSelbstWieder() async throws {
         let m = try mini(.stumm)

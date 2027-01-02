@@ -115,10 +115,11 @@ final class ZertifikatAuge: NSObject, URLSessionDelegate, @unchecked Sendable {
               let trust = challenge.protectionSpace.serverTrust else {
             return completionHandler(.performDefaultHandling, nil)
         }
-        let vorher = gesehen
+        let vorher = gesehen, beginn = Date()
         if vorher == nil, SecTrustEvaluateWithError(trust, nil) {
             return completionHandler(.performDefaultHandling, nil)
         }
+        Spur.sagen("Zertifikat: geprüft in \(Spur.ms(beginn)) ms")
         guard let abdruck = Pinnen.abdruck(trust), vorher == nil || Pinnen.gleichLang(vorher ?? "", abdruck) else {
             return completionHandler(.cancelAuthenticationChallenge, nil)
         }
@@ -126,6 +127,19 @@ final class ZertifikatAuge: NSObject, URLSessionDelegate, @unchecked Sendable {
         completionHandler(.useCredential, URLCredential(trust: trust))
     }
 }
+
+#if DEBUG && canImport(Darwin)
+/// Im Testbau: wie lange Name, Verbindung, Verschlüsselung und Antwort brauchten.
+extension ZertifikatAuge: URLSessionTaskDelegate {
+    func urlSession(_ session: URLSession, task: URLSessionTask, didFinishCollecting metrics: URLSessionTaskMetrics) {
+        for t in metrics.transactionMetrics {
+            func ms(_ d: Date?) -> String { d.map { String(Int($0.timeIntervalSince(metrics.taskInterval.start) * 1000)) } ?? "–" }
+            Spur.sagen("Zeiten: Name \(ms(t.domainLookupStartDate))–\(ms(t.domainLookupEndDate)), Verbindung \(ms(t.connectStartDate))–\(ms(t.connectEndDate))")
+            Spur.sagen("  TLS \(ms(t.secureConnectionStartDate))–\(ms(t.secureConnectionEndDate)), gefragt \(ms(t.requestEndDate)), Antwort \(ms(t.responseStartDate))")
+        }
+    }
+}
+#endif
 
 extension Pinnen {
     /// Der Fingerabdruck des Zertifikats, das der Server zeigt (das erste der Kette).
