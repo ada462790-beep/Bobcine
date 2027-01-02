@@ -196,6 +196,42 @@ FunctionEnd
   ${EndIf}
 !macroend
 
+; Eine Programmdatei freimachen, bevor die neue kommt: Auch ohne Bobcine und
+; Helfer hält Windows sie manchmal noch fest — ffmpeg hört einen Moment
+; später auf, oder ein Virenscanner liest gerade mit. Sonst fragte NSIS
+; „Fehler beim Überschreiben". Bis zu 10 Sekunden versuchen, dann zur Seite
+; legen: Eine laufende .exe lässt sich umbenennen, nur nicht überschreiben.
+; Nicht nach dem Namen beenden — ffmpeg.exe gehört vielleicht einem anderen
+; Programm. Den Rest (.alt) räumt das nächste Update weg.
+!macro DateiFreimachen NAME
+  Delete "$INSTDIR\${NAME}.alt"
+  ${If} ${FileExists} "$INSTDIR\${NAME}"
+    StrCpy $1 0
+    ${Do}
+      ClearErrors
+      Delete "$INSTDIR\${NAME}"
+      ${IfNot} ${Errors}
+        ${Break}
+      ${EndIf}
+      IntOp $1 $1 + 1
+      ${If} $1 > 20
+        ClearErrors
+        Rename "$INSTDIR\${NAME}" "$INSTDIR\${NAME}.alt"
+        ${Break}
+      ${EndIf}
+      Sleep 500
+    ${Loop}
+    ClearErrors
+  ${EndIf}
+!macroend
+
+!macro ProgrammeFreimachen
+  !insertmacro DateiFreimachen "ffmpeg.exe"
+  !insertmacro DateiFreimachen "ffprobe.exe"
+  !insertmacro DateiFreimachen "libmpv-2.dll"
+  !insertmacro DateiFreimachen "Bobcine.exe"
+!macroend
+
 ; Bobcine hiess früher Bobine, davor Lumen. Liegt noch eine Installation
 ; unter einem dieser Namen da (Eintrag unter „Apps" oder Software\Bobine bzw.
 ; Software\Lumen), wird sie übernommen und entfernt — erst Bobine, dann
@@ -274,7 +310,8 @@ Section "Bobcine" SecBobcine
   !insertmacro AltUebernehmen "Lumen" "LumenDesktopFenster"
 
   SetOutPath "$INSTDIR"
-  ; Ist die Datei noch gesperrt, bietet NSIS selbst „Wiederholen" an.
+  !insertmacro ProgrammeFreimachen
+  ; Ist eine Datei trotzdem gesperrt, bietet NSIS selbst „Wiederholen" an.
   File "/oname=Bobcine.exe" "${EXE}"
 !ifdef LIBMPV
   File "/oname=libmpv-2.dll" "${LIBMPV}"
@@ -362,11 +399,8 @@ FunctionEnd
 
 Section "Uninstall"
   !insertmacro BobcineSchliessen
-  Delete "$INSTDIR\Bobcine.exe"
-  Delete "$INSTDIR\libmpv-2.dll"
+  !insertmacro ProgrammeFreimachen
   Delete "$INSTDIR\bobcine-helfer.exe"
-  Delete "$INSTDIR\ffmpeg.exe"
-  Delete "$INSTDIR\ffprobe.exe"
   Delete "$INSTDIR\LICENSE.txt"
   Delete "$INSTDIR\LICENSE-EXCEPTIONS.txt"
   Delete "$INSTDIR\THIRD_PARTY.md"
