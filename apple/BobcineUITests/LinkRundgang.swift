@@ -399,7 +399,14 @@ extension BobcineRundgang {
         if k.waitForExistence(timeout: 3) { k.click() } else { XCTFail("kein Knopf \(muster)") }
         #else
         let k = app.alerts.firstMatch.buttons.matching(p).firstMatch
-        if k.waitForExistence(timeout: 5) { k.tap() } else { XCTFail("kein Knopf \(muster)") }
+        guard k.waitForExistence(timeout: 5) else { return XCTFail("kein Knopf \(muster)") }
+        k.tap()
+        // Steht dieselbe Frage noch da, ging der Tipp im Simulator verloren; ob
+        // er ankam, sagt das Protokoll der App (spur-….txt).
+        if !k.waitForNonExistence(timeout: 8) {
+            print("[link] „\(k.label)“ steht noch da — noch einmal")
+            if k.exists { k.tap() }
+        }
         #endif
     }
 

@@ -85,7 +85,11 @@ public final class Session {
         pendingInvite = nil
         linkSchonAngemeldet = false
         linkVerbindet = link.adresseKurz
-        defer { linkVerbindet = nil }
+        Spur.sagen("Link: bestätigt, mit Einladung \(link.einladung != nil)")
+        defer {
+            linkVerbindet = nil
+            Spur.sagen("Link: fertig, Einladung wartet \(pendingInvite != nil), schon angemeldet \(linkSchonAngemeldet)")
+        }
         // Hier schon angemeldet: Die Adresse kommt dazu, und der Server beweist
         // sich wie jeder Weg von aussen. Nicht erst dort anklopfen — im eigenen
         // WLAN führt der Name von aussen oft nirgendwohin, und die App stünde
