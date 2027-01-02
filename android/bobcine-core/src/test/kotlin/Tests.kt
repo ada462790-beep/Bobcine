@@ -47,6 +47,12 @@ private fun wirftFehler(was: String, block: () -> Unit) {
 }
 
 fun main(args: Array<String>) {
+    if (args.firstOrNull() == "--labor") {
+        laborTests()
+        fehler.forEach { println("✗ $it") }
+        println("$geprueft Behauptungen im Labor, ${fehler.size} nicht erfüllt.")
+        kotlin.system.exitProcess(if (fehler.isEmpty()) 0 else 1)
+    }
     jsonTests()
     modellTests()
     reihenListenTests()
@@ -4841,4 +4847,65 @@ private fun kleineVerwaltungTests() {
     gleich("Hindernis: nicht erlaubt", KleineVerwaltung.Hindernis.NICHT_ERLAUBT, h(404, null))
     gleich("Protokoll als Text", "1970-01-01T00:00:00Z  WARN  scan  Ordner fehlt",
         KleineVerwaltung.alsText(listOf(Protokollzeile(0, "warn", "scan", "Ordner fehlt"))))
+}
+
+// ------------------------------------------------------------------ Labor
+
+/**
+ * Von unterwegs, gegen einen echten Server mit selbst ausgestelltem Zertifikat:
+ * `tools/simulator/fern_labor.py <bobcine> <daten> -- java … TestsKt --labor`.
+ * Wie EchterServerTests auf Apple.
+ */
+private fun laborTests() {
+    val u = System.getenv()
+    val heim = u.getValue("BOBCINE_LABOR_HEIM")
+    fun labor(weg: String) = java.net.URI(u.getValue("BOBCINE_LABOR_BEFEHLE") + weg).toURL().readText()
+
+    // Zu Hause anmelden, dann ist die Adresse dort nicht mehr da.
+    fun unterwegs(aussen: String): Pair<SessionController, Serverliste> {
+        val ablage = MemorySchluesselablage()
+        val l = Serverliste(ablage)
+        val s = SessionController(l)
+        s.useServer(heim)
+        val karte = (s.stage as Stage.ChoosingProfile).profiles.first { it.name == "Admin" }
+        s.unlock(karte, "lumen-sim-2026")
+        pruefe("Labor: zu Hause angemeldet", s.stage is Stage.SignedIn)
+        val id = l.aktiv!!.id
+        l.verbindungVomServer(id, Verbindungsangaben(l.aktiv!!.kennung, listOf(aussen)))
+        ablage.schreiben(Serverliste.LISTE, ablage.lesen(Serverliste.LISTE)!!.replace(heim, "http://192.0.2.7:8097"))
+        val fort = Serverliste(ablage)
+        gleich("Labor: unterwegs", listOf("http://192.0.2.7:8097", aussen), listOf(fort.aktiv!!.adresse) + Aussenweg.alle(fort.aktiv!!))
+        return SessionController(fort) to fort
+    }
+
+    // Wie die App: ein Versuch, und danach geduldig weiter, während die Seite steht.
+    fun hinein(s: SessionController, l: Serverliste, runden: Int): Long {
+        val beginn = System.nanoTime()
+        s.start()
+        println("  nach dem ersten Versuch: ${s.stage::class.simpleName} (${(System.nanoTime() - beginn) / 1_000_000} ms)")
+        repeat(runden) { if (s.stage !is Stage.SignedIn) { Thread.sleep(2_000); s.verbinden(l.aktiv!!.id, geduldig = true); println("  noch einmal: ${s.stage}".take(600)) } }
+        return (System.nanoTime() - beginn) / 1_000_000
+    }
+
+    val name = u.getValue("BOBCINE_LABOR_IP")
+    val sechs = u["BOBCINE_LABOR_SECHS"].orEmpty()
+    if (sechs.isNotEmpty()) {
+        labor("/ueber-sechs")
+        val (s, l) = unterwegs("https://$sechs:8193")
+        val ms = hinein(s, l, 1)
+        println("[labor] nur IPv6: ${s.stage::class.simpleName} nach $ms ms")
+        pruefe("Labor: hinein über einen Namen, der nur zu IPv6 führt", s.stage is Stage.SignedIn)
+    }
+    labor("/ueber-zaeh")
+    unterwegs("https://$name:8193").let { (s, l) ->
+        println("[labor] flink: ${s.also { hinein(it, l, 0) }.stage::class.simpleName}")
+        pruefe("Labor: hinein, wenn er flink ist", s.stage is Stage.SignedIn)
+    }
+    val (s, l) = unterwegs("https://$name:8193")
+    labor("/zaeh/0/0/6")
+    val ms = hinein(s, l, 4)
+    println("[labor] sechs Sekunden je Antwort: ${s.stage::class.simpleName} nach $ms ms")
+    pruefe("Labor: hinein, auch wenn jede Antwort sechs Sekunden braucht", s.stage is Stage.SignedIn)
+    labor("/zaeh/0/0")
+    labor("/ohne-leitung")
 }
