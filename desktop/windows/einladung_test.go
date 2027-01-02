@@ -8,10 +8,12 @@ package main
 
 import (
 	"context"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -67,6 +69,7 @@ func TestLinkAusText(t *testing.T) {
 // Ein PC, der den Server noch nie sah: einsetzen, gefragt werden, verbinden —
 // mit genau dem Zertifikat aus dem Link, auch nach einem Neustart.
 func TestEinladungEinfuegen(t *testing.T) {
+	schnellerAufgeben(t)
 	srv, tokens := eigenerServer(t, linkKennung)
 	z := abdruckVon(srv.Certificate().Raw)
 	ordner := t.TempDir()
@@ -195,5 +198,59 @@ func TestLinkZuBekanntemServer(t *testing.T) {
 	liste, aktiv := a.liste.Kopie()
 	if len(liste) != 1 || aktiv != s.ID || liste[0].Adresse != "http://127.0.0.1:1" || liste[0].WegeAussen != srv.URL {
 		t.Errorf("%+v", liste)
+	}
+}
+
+// schnellerAufgeben: im Test nicht 15 Sekunden auf einen Server warten, den es
+// nicht gibt.
+func schnellerAufgeben(t *testing.T) {
+	g, p := linkGeduld, linkPause
+	linkGeduld, linkPause = 300*time.Millisecond, 20*time.Millisecond
+	t.Cleanup(func() { linkGeduld, linkPause = g, p })
+}
+
+// wackelig lässt die ersten Verbindungen fallen, wie ein Mobilnetz, das gerade
+// erst aufwacht.
+type wackelig struct {
+	net.Listener
+	noch atomic.Int32
+}
+
+func (w *wackelig) Accept() (net.Conn, error) {
+	for {
+		c, err := w.Listener.Accept()
+		if err != nil || w.noch.Add(-1) < 0 {
+			return c, err
+		}
+		_ = c.Close()
+	}
+}
+
+// Beim ersten Aussetzer aufzugeben hiesse: Wer zum ersten Mal kommt, glaubt,
+// die Einladung sei kaputt.
+func TestLinkGibtNichtGleichAuf(t *testing.T) {
+	linkPauseAlt := linkPause
+	linkPause = 20 * time.Millisecond
+	defer func() { linkPause = linkPauseAlt }()
+	srv := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(`{"server":"Lumen","produkt":"Bobcine","setUp":true,"kennung":"` + linkKennung + `"}`))
+	}))
+	tuer := &wackelig{Listener: srv.Listener}
+	tuer.noch.Store(3)
+	srv.Listener = tuer
+	srv.StartTLS()
+	defer srv.Close()
+	t.Cleanup(func() { vertrauen(srv.URL, "") })
+	a, err := NeueApp(&attrappe{}, t.TempDir(), t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	l, _ := linkAusText(linkRoh(srv.URL, abdruckVon(srv.Certificate().Raw), linkKennung, linkProbe))
+	ziel, err := a.linkVerbinden(t.Context(), l)
+	if err != nil || ziel != srv.URL+"/?einladung="+linkProbe {
+		t.Errorf("%q %v", ziel, err)
+	}
+	if n := tuer.noch.Load(); n >= 0 {
+		t.Errorf("gar nicht wackelig gewesen (%d)", n)
 	}
 }

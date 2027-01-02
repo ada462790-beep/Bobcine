@@ -21,7 +21,9 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"log"
+	"net/http"
 	"net/url"
 	"regexp"
 	"slices"
@@ -146,7 +148,7 @@ func (a *App) einladungIntern(art string, daten json.RawMessage, antworte func(a
 		return true
 	}
 	go func() {
-		ctx, ab := context.WithTimeout(context.Background(), 12*time.Second)
+		ctx, ab := context.WithTimeout(context.Background(), 30*time.Second)
 		defer ab()
 		ziel, err := a.linkVerbinden(ctx, l)
 		antworte(nil, err)
@@ -196,7 +198,7 @@ func (a *App) linkVerbinden(ctx context.Context, l Verbindungslink) (string, err
 	}
 	p := neueProbe()
 	defer p.CloseIdleConnections()
-	g, err := halloMitFrist(ctx, p.Client, l.Adresse, 8*time.Second)
+	g, err := linkHallo(ctx, p.Client, l.Adresse)
 	if err != nil {
 		return "", codeFehler{fehlerLinkErreichbar}
 	}
@@ -214,6 +216,26 @@ func (a *App) linkVerbinden(ctx context.Context, l Verbindungslink) (string, err
 		log.Printf("Serverliste nicht gespeichert: %v", err)
 	}
 	return l.Adresse + "/" + linkSuche(l), nil
+}
+
+// Ein Link gilt genau einer Adresse, und es ist das erste Mal: Antwortet dort
+// niemand, kommt noch ein Anlauf, statt beim ersten Aussetzer aufzugeben. So
+// lange beginnt ein neuer.
+var linkGeduld, linkPause = 15 * time.Second, 1500 * time.Millisecond
+
+func linkHallo(ctx context.Context, client *http.Client, adresse string) (Gefunden, error) {
+	beginn := time.Now()
+	for {
+		g, err := halloMitFrist(ctx, client, adresse, 10*time.Second)
+		if err == nil || !errors.Is(err, codeFehler{fehlerErreichbar}) || time.Since(beginn) > linkGeduld {
+			return g, err
+		}
+		select {
+		case <-ctx.Done():
+			return g, err
+		case <-time.After(linkPause):
+		}
+	}
 }
 
 // linkSuche: damit öffnet die Web-App gleich das Einladungsformular.
