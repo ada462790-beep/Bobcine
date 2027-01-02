@@ -56,7 +56,9 @@ class Labor:
                         ignore=shutil.ignore_patterns("bobcine.db*", "*.pem", "*.crt", "*.key"))
         von, nach = sqlite3.connect(f"{SIM}/daten/bobcine.db"), sqlite3.connect(f"{self.daten}/bobcine.db")
         von.backup(nach)
-        nach.execute("DELETE FROM setting WHERE key = 'server.kennung' OR key LIKE 'fern.%'")
+        # Auch ohne die eingetragene Adresse der Testbibliothek: Der Name kommt
+        # wie beim Besitzer aus der Umgebung (BOBCINE_HOSTS).
+        nach.execute("DELETE FROM setting WHERE key IN ('server.kennung', 'aussen.adresse') OR key LIKE 'fern.%'")
         nach.commit()
         von.close()
         nach.close()
