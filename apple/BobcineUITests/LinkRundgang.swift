@@ -46,9 +46,15 @@ extension BobcineRundgang {
         #if os(iOS)
         let federbrett = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         let oeffnen = federbrett.buttons.matching(NSPredicate(format: "label MATCHES[c] %@", "^(Öffnen|Open)$")).firstMatch
-        let gefragt = oeffnen.waitForExistence(timeout: 12)
+        // Ein ausgelasteter Simulator fragt erst nach einer halben Minute, und
+        // ein Tipp, während die Frage noch hereinfährt, geht verloren.
+        let gefragt = oeffnen.waitForExistence(timeout: 45)
         print("[link] das System fragt: \(gefragt)")
-        if gefragt { oeffnen.tap() }
+        for _ in 0..<4 where oeffnen.exists {
+            Thread.sleep(forTimeInterval: 1)
+            if oeffnen.exists { oeffnen.tap() }
+            _ = oeffnen.waitForNonExistence(timeout: 6)
+        }
         #endif
         Thread.sleep(forTimeInterval: 2)
     }
