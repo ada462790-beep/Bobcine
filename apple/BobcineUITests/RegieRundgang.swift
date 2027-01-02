@@ -131,7 +131,11 @@ extension BobcineRundgang {
         // „Nochmal" muss danach gehen.
         regie("/leitung?art=fehler&nur=/stream/")
         if herunterladen("fehler") {
-            pruefe("gescheitert", warte(nochmalMuster, 30) != nil, "nach einem Fehler steht „Nochmal“ da")
+            // Der Dienst des Systems, der im Hintergrund lädt, fängt am Mac nach
+            // einem Abbruch manchmal erst nach einer halben Minute an.
+            let los = Date()
+            let da = warte(nochmalMuster, 90) != nil
+            pruefe("gescheitert", da, String(format: "nach einem Fehler steht „Nochmal“ da, %.0f s", Date().timeIntervalSince(los)))
             zuDownloads("gescheitert-liste")
             pruefe("gescheitert-grund", warte("^(Hat nicht geklappt|Didn.t Work|Failed.*)$", 5) != nil, "die Liste nennt, was nicht klappte")
             regie("/leitung?art=normal")

@@ -96,6 +96,7 @@ def pumpen(von: socket.socket, nach: socket.socket, zurueck: bool):
                 erste = daten.split(b"\r\n", 1)[0]
                 if b" HTTP/1." in erste and Stand.nur.encode() in erste:
                     text = json.dumps({"error": "Testfehler der Regie"}).encode()
+                    print(time.strftime("%H:%M:%S"), "Testfehler auf", erste.decode("latin-1")[:80], flush=True)
                     nach.close()
                     von.sendall(b"HTTP/1.1 500 Internal Server Error\r\nContent-Type: application/json\r\n"
                                 b"Connection: close\r\nContent-Length: %d\r\n\r\n" % len(text) + text)
