@@ -28,6 +28,7 @@ import (
 	"math/big"
 	"net"
 	"net/http"
+	"net/url"
 	"strings"
 	"sync/atomic"
 	"time"
@@ -165,6 +166,58 @@ func (t *selbsttest) eigenesZertifikat() {
 
 	for _, id := range []string{s.ID, s2.ID} {
 		_, _ = t.f.app.liste.Entfernen(id)
+	}
+	_, _, _ = t.f.app.liste.Waehlen(vorher)
+}
+
+// einladungEinfuegen: Jemand, der den Server noch nie sah, setzt die Nachricht
+// auf der eingebauten Seite ein (einladung.go) — mit den Knöpfen, die auch ein
+// Mensch nimmt.
+func (t *selbsttest) einladungEinfuegen() {
+	var filme, seiten atomic.Int64
+	const kennung, code = "0123456789abcdef01234567", "AB12CD34EF56GH78"
+	gut, abdruck, zu, err := t.zertServer(kennung, &filme, &seiten)
+	if err != nil {
+		t.notiz(false, "Server für die Einladung: %v", err)
+		return
+	}
+	defer zu()
+	_, vorher := t.f.app.liste.Kopie()
+	link := func(z string) string {
+		return "bobcine://verbinden?" + url.Values{"adresse": {gut}, "kennung": {kennung}, "zertifikat": {z}, "einladung": {code}}.Encode()
+	}
+	einsetzen := func(text string) {
+		t.skript(fmt.Sprintf(`(()=>{document.getElementById('einl-text').value=%q;document.getElementById('einl').requestSubmit();})()`, text))
+		time.Sleep(900 * time.Millisecond)
+	}
+	t.ui(t.f.app.ServerWechseln)
+	if !t.notiz(t.warteGeladen(seitenAdresse+"?wechseln=1"), "Auswahl offen") {
+		return
+	}
+	time.Sleep(700 * time.Millisecond)
+	t.klick("#neu")
+	einsetzen("Kommst du heute?")
+	t.notiz(t.frage(`document.getElementById('einl-status').classList.contains('status--fehler')`) == "true", "ohne Einladung im Text: eine Meldung")
+	t.bildWarte("10-einladung-keine.png")
+	einsetzen("Du bist eingeladen.\n\n" + link(strings.Repeat("0", 64)) + "\n\nBis bald")
+	t.notiz(t.frage(`document.getElementById('einl-frage').hidden`) == "false" && seiten.Load() == 0, "gefragt wird, bevor etwas verbunden ist")
+	t.bildWarte("11-einladung-frage.png")
+	t.klick("#einl-weiter")
+	time.Sleep(2 * time.Second)
+	t.notiz(t.frage(`document.getElementById('einl-status').classList.contains('status--fehler')`) == "true" && seiten.Load() == 0,
+		"falsches Zertifikat: nichts verbunden")
+	t.bildWarte("12-einladung-zertifikat.png")
+	einsetzen("Du bist eingeladen.\n\n" + link(abdruck) + "\n\nBis bald")
+	t.klick("#einl-weiter")
+	t.notiz(t.warteGeladen(gut+"/?einladung="+code), "die Web-App lädt mit dem Code der Einladung")
+	titel := t.titel()
+	for i := 0; i < 20 && titel != "ZERT_OK_WS"; i++ {
+		time.Sleep(250 * time.Millisecond)
+		titel = t.titel()
+	}
+	t.notiz(titel == "ZERT_OK_WS", "über das Zertifikat aus dem Link, samt WebSocket (Titel %q)", titel)
+	if s, ok := t.f.app.liste.AktiverServer(); ok && s.Adresse == gut {
+		_, _ = t.f.app.liste.Entfernen(s.ID)
 	}
 	_, _, _ = t.f.app.liste.Waehlen(vorher)
 }

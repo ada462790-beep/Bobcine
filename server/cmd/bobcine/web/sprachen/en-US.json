@@ -2453,6 +2453,7 @@
   "Teilen geht hier nicht – bitte kopieren.": "Sharing doesn’t work here – please copy instead.",
   "Handys, die schon einmal zu Hause angemeldet waren, brauchen das nicht. Für jemanden ohne Profil nimm eine Einladung.": "Phones that were signed in at home before don’t need this. For someone without a profile, use an invitation.",
   "Auf dem neuen Handy die Bobcine-App installieren (ab Version 0.1.72) und diesen Code scannen. Im Browser geht es nicht: Er warnt vor dem Zertifikat deines Servers.": "On the new phone, install the Bobcine app (version 0.1.72 or later) and scan this code. It doesn’t work in a browser: the browser warns about your server’s certificate.",
+  "Du bist nicht im Heimnetz des Servers, darum braucht dein Profil eine PIN oder ein Passwort.": "You’re not on the server’s home network, so your profile needs a PIN or a password.",
   "Neues Handy von unterwegs anmelden": "Sign in a new phone away from home",
   "Nochmal prüfen": "Check again",
   "Von unterwegs schauen": "Watch away from home",

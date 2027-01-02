@@ -1470,7 +1470,7 @@ function viewRedeem() {
           minlength="${art === 'pin' ? 4 : 8}" required
           value="${esc(f.secret || '')}">
         <span class="hint">${art === 'pin'
-          ? tr('Mindestens vier Ziffern.') : tr('Mindestens acht Zeichen.')}</span></div>`;
+          ? tr('Mindestens vier Ziffern.') : tr('Mindestens acht Zeichen.')}${S.hello?.unterwegs ? ' ' + tr('Du bist nicht im Heimnetz des Servers, darum braucht dein Profil eine PIN oder ein Passwort.') : ''}</span></div>`;
 
   return `<div class="center"><div class="panel">
     <div style="text-align:center;margin-bottom:8px">
