@@ -3304,6 +3304,230 @@
         }
       }
     },
+    "Bobcine kennt jetzt auch die Adresse für unterwegs. Du musst nichts weiter tun." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bobcine kennt jetzt auch die Adresse für unterwegs. Du musst nichts weiter tun."
+          }
+        },
+        "de-AT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bobcine kennt jetzt auch die Adresse für unterwegs. Du musst nichts weiter tun."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bobcine now knows the address for use away from home too. There’s nothing else to do."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bobcine now knows the address for use away from home too. There’s nothing else to do."
+          }
+        }
+      }
+    },
+    "Danach wählst du einen Namen und eine PIN. Verbinde dich nur, wenn du die Einladung von jemandem hast, den du kennst." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Danach wählst du einen Namen und eine PIN. Verbinde dich nur, wenn du die Einladung von jemandem hast, den du kennst."
+          }
+        },
+        "de-AT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Danach wählst du einen Namen und eine PIN. Verbinde dich nur, wenn du die Einladung von jemandem hast, den du kennst."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Next you’ll choose a name and a PIN. Only connect if the invitation came from someone you know."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Next you’ll choose a name and a PIN. Only connect if the invitation came from someone you know."
+          }
+        }
+      }
+    },
+    "Darin ist keine Einladung von Bobcine. Kopiere die ganze Nachricht und versuch es noch einmal." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Darin ist keine Einladung von Bobcine. Kopiere die ganze Nachricht und versuch es noch einmal."
+          }
+        },
+        "de-AT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Darin ist keine Einladung von Bobcine. Kopiere die ganze Nachricht und versuch es noch einmal."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "There’s no Bobcine invitation in this. Copy the whole message and try again."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "There’s no Bobcine invitation in this. Copy the whole message and try again."
+          }
+        }
+      }
+    },
+    "Deine Anmeldung bei „%@“ bleibt." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Anmeldung bei „%@“ bleibt."
+          }
+        },
+        "de-AT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Anmeldung bei „%@“ bleibt."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You stay signed in to “%@.”"
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You stay signed in to “%@.”"
+          }
+        }
+      }
+    },
+    "Der Link ist nicht vollständig. Kopiere die ganze Nachricht noch einmal, vom Anfang bis zum Ende." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Link ist nicht vollständig. Kopiere die ganze Nachricht noch einmal, vom Anfang bis zum Ende."
+          }
+        },
+        "de-AT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Link ist nicht vollständig. Kopiere die ganze Nachricht noch einmal, vom Anfang bis zum Ende."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The link isn’t complete. Copy the whole message again, from start to finish."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The link isn’t complete. Copy the whole message again, from start to finish."
+          }
+        }
+      }
+    },
+    "Diese Nachricht weiterschicken" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Nachricht weiterschicken"
+          }
+        },
+        "de-AT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Nachricht weiterschicken"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Forward This Message"
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Forward This Message"
+          }
+        }
+      }
+    },
+    "Dieses Gerät ist schon angemeldet" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieses Gerät ist schon angemeldet"
+          }
+        },
+        "de-AT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieses Gerät ist schon angemeldet"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This Device Is Already Signed In"
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This Device Is Already Signed In"
+          }
+        }
+      }
+    },
+    "Dieses Gerät kennt den Server schon. Bobcine merkt sich die neue Adresse." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieses Gerät kennt den Server schon. Bobcine merkt sich die neue Adresse."
+          }
+        },
+        "de-AT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieses Gerät kennt den Server schon. Bobcine merkt sich die neue Adresse."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This device already knows the server. Bobcine will remember the new address."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This device already knows the server. Bobcine will remember the new address."
+          }
+        }
+      }
+    },
     "Ein" : {
       "localizations" : {
         "de" : {
@@ -5600,6 +5824,34 @@
         }
       }
     },
+    "Einladung einfügen" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Einladung einfügen"
+          }
+        },
+        "de-AT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Einladung einfügen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paste Invitation"
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paste Invitation"
+          }
+        }
+      }
+    },
     "Erneut versuchen" : {
       "localizations" : {
         "de" : {
@@ -5684,6 +5936,62 @@
         }
       }
     },
+    "Geht von überall, auch wenn jemand noch nie bei dir zu Hause war. Schick sie nur der Person, die du meinst." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geht von überall, auch wenn jemand noch nie bei dir zu Hause war. Schick sie nur der Person, die du meinst."
+          }
+        },
+        "de-AT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geht von überall, auch wenn jemand noch nie bei dir zu Hause war. Schick sie nur der Person, die du meinst."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Works from anywhere, even for someone who has never been at your home. Send it only to the person you mean."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Works from anywhere, even for someone who has never been at your home. Send it only to the person you mean."
+          }
+        }
+      }
+    },
+    "Hast du eine Nachricht mit einer Einladung bekommen? Kopiere sie ganz und tippe hier." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hast du eine Nachricht mit einer Einladung bekommen? Kopiere sie ganz und tippe hier."
+          }
+        },
+        "de-AT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hast du eine Nachricht mit einer Einladung bekommen? Kopiere sie ganz und tippe hier."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Got a message with an invitation? Copy all of it, then tap here."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Got a message with an invitation? Copy all of it, then tap here."
+          }
+        }
+      }
+    },
     "Lautstärke" : {
       "localizations" : {
         "de" : {
@@ -5708,6 +6016,34 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Volume"
+          }
+        }
+      }
+    },
+    "Link für den Browser, nur im Heimnetz" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Link für den Browser, nur im Heimnetz"
+          }
+        },
+        "de-AT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Link für den Browser, nur im Heimnetz"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Link for the browser, home network only"
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Link for the browser, home network only"
           }
         }
       }
@@ -5792,6 +6128,34 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "More Info"
+          }
+        }
+      }
+    },
+    "Mindestens vier Ziffern. Du bist nicht im Heimnetz des Servers, darum braucht dein Profil eine PIN." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mindestens vier Ziffern. Du bist nicht im Heimnetz des Servers, darum braucht dein Profil eine PIN."
+          }
+        },
+        "de-AT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mindestens vier Ziffern. Du bist nicht im Heimnetz des Servers, darum braucht dein Profil eine PIN."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "At least four digits. You’re not on the server’s home network, so your profile needs a PIN."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "At least four digits. You’re not on the server’s home network, so your profile needs a PIN."
           }
         }
       }
@@ -5890,6 +6254,62 @@
         }
       }
     },
+    "Nachricht kopieren" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nachricht kopieren"
+          }
+        },
+        "de-AT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nachricht kopieren"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copy Message"
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copy Message"
+          }
+        }
+      }
+    },
+    "Nachricht oder Link hier einsetzen" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nachricht oder Link hier einsetzen"
+          }
+        },
+        "de-AT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nachricht oder Link hier einsetzen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paste the message or link here"
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paste the message or link here"
+          }
+        }
+      }
+    },
     "Nicht lesbar für die Erkennung" : {
       "localizations" : {
         "de" : {
@@ -5942,6 +6362,62 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Normal"
+          }
+        }
+      }
+    },
+    "Nur, wenn der Link von dir oder dem Besitzer des Servers kommt." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nur, wenn der Link von dir oder dem Besitzer des Servers kommt."
+          }
+        },
+        "de-AT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nur, wenn der Link von dir oder dem Besitzer des Servers kommt."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Only if the link comes from you or the owner of the server."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Only if the link comes from you or the owner of the server."
+          }
+        }
+      }
+    },
+    "Oder gib die Adresse deines Servers ein, oft etwas wie 192.168.1.20." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Oder gib die Adresse deines Servers ein, oft etwas wie 192.168.1.20."
+          }
+        },
+        "de-AT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Oder gib die Adresse deines Servers ein, oft etwas wie 192.168.1.20."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Or enter your server’s address, often something like 192.168.1.20."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Or enter your server’s address, often something like 192.168.1.20."
           }
         }
       }
@@ -8518,34 +8994,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Enter your server’s address."
-          }
-        }
-      }
-    },
-    "Gib die Adresse deines Servers ein. Die steht in der Zeile, die Bobcine beim Starten ausgibt — oft etwas wie 192.168.1.20." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Gib die Adresse deines Servers ein. Die steht in der Zeile, die Bobcine beim Starten ausgibt — oft etwas wie 192.168.1.20."
-          }
-        },
-        "de-AT" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Gib die Adresse deines Servers ein. Die steht in der Zeile, die Bobcine beim Starten ausgibt — oft etwas wie 192.168.1.20."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Enter your server’s address. It’s in the line Bobcine prints when it starts — often something like 192.168.1.20."
-          }
-        },
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Enter your server’s address. It’s in the line Bobcine prints when it starts — often something like 192.168.1.20."
           }
         }
       }
@@ -38171,34 +38619,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Connect to This Server?"
-          }
-        }
-      }
-    },
-    "%@\nNur, wenn der Link von dir oder dem Besitzer des Servers kommt." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@\nNur, wenn der Link von dir oder dem Besitzer des Servers kommt."
-          }
-        },
-        "de-AT" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@\nNur, wenn der Link von dir oder dem Besitzer des Servers kommt."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@\nOnly if the link comes from you or the server’s owner."
-          }
-        },
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@\nOnly if the link comes from you or the server’s owner."
           }
         }
       }

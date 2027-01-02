@@ -486,37 +486,103 @@ public enum Aussenweg {
     }
 }
 
-// MARK: - Der Link „Neues Gerät"
+// MARK: - Der Link aus der Verwaltung
 
-/// `bobcine://verbinden?adresse=…&zertifikat=…&kennung=…` aus der Verwaltung:
-/// Ein neues Gerät verbindet sich damit von überall, ohne dass jemand etwas
-/// abtippt. Ein Link kann von jedem kommen — die App fragt darum erst, und
-/// es gilt nur, was genau so aussieht.
+/// `bobcine://verbinden?adresse=…&zertifikat=…&kennung=…&einladung=…` aus der
+/// Verwaltung: Ein neues Gerät verbindet sich damit von überall, ohne dass
+/// jemand etwas abtippt, und mit `einladung` entsteht danach gleich das
+/// Profil. Ein Link kann von jedem kommen — die App fragt darum erst, und es
+/// gilt nur, was genau so aussieht.
 public struct Verbindungslink: Equatable, Sendable {
     public let adresse: URL
     /// nil: ein Zertifikat, das das System anerkennt.
     public let zertifikat: String?
     public let kennung: String?
+    /// Der Code, mit dem nach dem Verbinden das Profil entsteht.
+    public let einladung: String?
 
     public init?(_ url: URL) {
         guard url.scheme?.lowercased() == "bobcine", url.host?.lowercased() == "verbinden",
-              url.absoluteString.count <= 900,
-              let teile = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems else { return nil }
-        func wert(_ name: String) -> String? { teile.first { $0.name == name }?.value }
-        guard let adresse = Aussenweg.saubern(wert("adresse")), adresse.scheme == "https" else { return nil }
+              let felder = Self.felder(url) else { return nil }
+        guard let adresse = Aussenweg.saubern(felder["adresse"]), adresse.scheme == "https" else { return nil }
         self.adresse = adresse
-        if let z = wert("zertifikat"), !z.isEmpty {
+        if let z = felder["zertifikat"], !z.isEmpty {
             guard let sauber = Pinnen.saubern(z) else { return nil }
             zertifikat = sauber
         } else {
             zertifikat = nil
         }
-        if let k = wert("kennung"), !k.isEmpty {
+        if let k = felder["kennung"], !k.isEmpty {
             guard k.count <= 64, k.allSatisfy(\.isHexDigit) else { return nil }
             kennung = k.lowercased()
         } else {
             kennung = nil
         }
+        if let e = felder["einladung"], !e.isEmpty {
+            guard let code = Self.code(e) else { return nil }
+            einladung = code
+        } else {
+            einladung = nil
+        }
+    }
+
+    /// `https://name/?einladung=CODE`: die Einladung für den Browser. Sie nennt
+    /// kein Zertifikat, also muss das System es anerkennen.
+    private init?(browser url: URL) {
+        guard url.scheme?.lowercased() == "https", let code = Self.code(Self.felder(url)?["einladung"]),
+              var teile = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return nil }
+        teile.query = nil
+        guard let adresse = Aussenweg.saubern(teile.string) else { return nil }
+        self.adresse = adresse
+        zertifikat = nil
+        kennung = nil
+        einladung = code
+    }
+
+    /// Der Link in einer ganzen Nachricht, samt dem, was Messenger darum herum
+    /// setzen (Datum, Name, Sternchen). Stehen mehrere darin, gilt der letzte:
+    /// Das ist die neuste Einladung.
+    public init?(nachricht: String) {
+        guard nachricht.count <= 20_000 else { return nil }
+        let ganz = NSRange(nachricht.startIndex..., in: nachricht)
+        for fund in Self.stelle.matches(in: nachricht, range: ganz).reversed() {
+            guard let bereich = Range(fund.range, in: nachricht) else { continue }
+            var roh = nachricht[bereich]
+            while let z = roh.last, ".,;:!?)]}*_~'’".contains(z) { roh.removeLast() }
+            guard let url = URL(string: String(roh)), let link = Self(url) ?? Self(browser: url) else { continue }
+            self = link
+            return
+        }
+        return nil
+    }
+
+    /// Da steht ein Link von Bobcine, nur ist er nicht ganz.
+    public static func angefangen(_ text: String) -> Bool {
+        text.range(of: "bobcine://", options: .caseInsensitive) != nil
+    }
+
+    private static let stelle = try! NSRegularExpression(
+        pattern: "(?:bobcine://verbinden/?\\?|https://[^\\s<>\"]+[?&]einladung=)[^\\s<>\"„“”«»]+", options: .caseInsensitive)
+
+    /// Die Felder hinter dem Fragezeichen. nil: zu lang, oder eines steht
+    /// zweimal da.
+    private static func felder(_ url: URL) -> [String: String]? {
+        guard url.absoluteString.count <= 900,
+              let alle = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems else { return nil }
+        var aus: [String: String] = [:]
+        for f in alle {
+            guard aus.updateValue(f.value ?? "", forKey: f.name) == nil else { return nil }
+        }
+        return aus
+    }
+
+    /// Was wie ein Einladungscode aussieht: Buchstaben, Ziffern, Bindestriche,
+    /// höchstens 64 Zeichen. Auch das füllt nur das Feld aus.
+    public static func code(_ roh: String?) -> String? {
+        guard let c = roh?.trimmingCharacters(in: .whitespaces), !c.isEmpty, c.count <= 64,
+              c.unicodeScalars.allSatisfy({ ("a"..."z").contains($0) || ("A"..."Z").contains($0) || ("0"..."9").contains($0) || $0 == "-" })
+        else { return nil }
+        return c
     }
 
     public var adresseKurz: String { ServerEintrag.kurz(adresse).replacingOccurrences(of: "https://", with: "") }

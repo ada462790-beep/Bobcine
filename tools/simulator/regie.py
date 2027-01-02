@@ -37,7 +37,8 @@ Zwei Türen, beide nur auf diesem Rechner:
                                      sich den Link daraus
         GET /labor/oeffnen?geraet=<UDID>|mac  → diesen Link öffnen, wie ein Tipp
                                      darauf (simctl openurl, am Mac open)
-        GET /labor/ablage?geraet=&was=nachricht|link → in die Zwischenablage
+        GET /labor/ablage?geraet=[&text=] → die Nachricht (oder text) in die Zwischenablage
+        GET /labor/falsch            → derselbe Link mit falschem Zertifikat
         GET /labor/an|aus|profile
 
 Nur Standardbibliothek. Die Anmeldedaten gelten für den Wegwerf-Server.
@@ -48,6 +49,7 @@ from __future__ import annotations
 import base64
 import json
 import os
+import re
 import socket
 import struct
 import subprocess
@@ -446,6 +448,9 @@ def labor(was: str, q: dict) -> dict:
         Draussen.letzte = a = getattr(l, was)()
         a["link"] = a.get("link") or a.get("linkApp") or "bobcine://einladung/" + a.get("code", "")
         return a
+    if was == "falsch":
+        Draussen.letzte["link"] = re.sub("zertifikat=[0-9a-f]{64}", "zertifikat=" + "ab" * 32, Draussen.letzte["link"])
+        return {"ok": True}
     if was == "oeffnen":
         link = Draussen.letzte["link"]
         if q.get("geraet") == "mac":
@@ -454,7 +459,7 @@ def labor(was: str, q: dict) -> dict:
             r = subprocess.run(["xcrun", "simctl", "openurl", q["geraet"], link], capture_output=True, text=True)
         return {"status": r.returncode, "ausgabe": (r.stdout + r.stderr)[-300:]}
     if was == "ablage":
-        text = Draussen.letzte["link"] if q.get("was") == "link" else Draussen.letzte.get("nachricht") or Draussen.letzte["link"]
+        text = q.get("text") or Draussen.letzte.get("nachricht") or Draussen.letzte["link"]
         ziel = ["pbcopy"] if q.get("geraet") == "mac" else ["xcrun", "simctl", "pbcopy", q["geraet"]]
         r = subprocess.run(ziel, input=text.encode(), capture_output=True, env=dict(os.environ, LC_ALL="en_US.UTF-8"))
         return {"status": r.returncode, "text": text}

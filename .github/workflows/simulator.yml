@@ -602,7 +602,12 @@ jobs:
           for t in ${NUR_TEST:-$alle}; do
             curl -fsS "http://127.0.0.1:8098/leitung?art=normal" > /dev/null || true
             # Ein Gerät, das Bobcine noch nie gesehen hat.
-            case "$t" in testRegieLink*) xcrun simctl shutdown "$IPHONE" || true; xcrun simctl erase "$IPHONE" || true;; esac
+            case "$t" in testRegieLink*)
+              xcrun simctl shutdown "$IPHONE" || true
+              xcrun simctl erase "$IPHONE" || true
+              xcrun simctl bootstatus "$IPHONE" -b > /dev/null || true
+              xcrun simctl install "$IPHONE" "$RUNNER_TEMP/dd-ios/Build/Products/$APPLE_BAU-iphonesimulator/Bobcine.app";;
+            esac
             TEST_RUNNER_REGIE=1 TEST_RUNNER_SIM_FOTOS="$GITHUB_WORKSPACE/fotos/iphone-regie" \
             xcodebuild test-without-building -project Bobcine.xcodeproj -scheme Bobcine \
               -configuration "$APPLE_BAU" \
@@ -626,7 +631,12 @@ jobs:
           for t in ${NUR_TEST:-$alle}; do
             curl -fsS "http://127.0.0.1:8098/leitung?art=normal" > /dev/null || true
             # Ein Gerät, das Bobcine noch nie gesehen hat.
-            case "$t" in testRegieLink*) xcrun simctl shutdown "$IPAD" || true; xcrun simctl erase "$IPAD" || true;; esac
+            case "$t" in testRegieLink*)
+              xcrun simctl shutdown "$IPAD" || true
+              xcrun simctl erase "$IPAD" || true
+              xcrun simctl bootstatus "$IPAD" -b > /dev/null || true
+              xcrun simctl install "$IPAD" "$RUNNER_TEMP/dd-ios/Build/Products/$APPLE_BAU-iphonesimulator/Bobcine.app";;
+            esac
             TEST_RUNNER_REGIE=1 TEST_RUNNER_SIM_FOTOS="$GITHUB_WORKSPACE/fotos/ipad-regie" \
             xcodebuild test-without-building -project Bobcine.xcodeproj -scheme Bobcine \
               -configuration "$APPLE_BAU" \
@@ -698,10 +708,17 @@ jobs:
           sudo automationmodetool enable-automationmode-without-authentication || true
           # Die übrigen gibt es nur am iPhone und iPad.
           alle="testRegieDownload testRegieEinstellungenMac testRegieEnglisch testRegieMkvMac testRegieOhneServer"
+          # Jeder Gang mit dem Link beginnt mit einer App ohne jeden Server.
+          frisch() {
+            pkill -x Bobcine || true
+            rm -rf ~/Library/Containers/org.bobcine.app
+            defaults delete org.bobcine.app 2>/dev/null || true
+          }
           # „testRegie" allein heisst: alle. Mehrere gehen mit Leerzeichen.
           [ "$NUR_TEST" = testRegie ] && NUR_TEST=
           for t in ${NUR_TEST:-$alle}; do
             curl -fsS "http://127.0.0.1:8098/leitung?art=normal" > /dev/null || true
+            case "$t" in testRegieLink*) frisch;; esac
             TEST_RUNNER_REGIE=1 TEST_RUNNER_SIM_FOTOS="$GITHUB_WORKSPACE/fotos/mac-regie" \
             xcodebuild test -project Bobcine.xcodeproj -scheme Bobcine \
               -configuration "$APPLE_BAU" \

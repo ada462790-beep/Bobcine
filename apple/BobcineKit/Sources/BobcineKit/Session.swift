@@ -62,13 +62,65 @@ public final class Session {
     /// Ein Einladungscode, der über einen Link hereinkam, bis die Ansicht
     /// ihn abholt.
     public var pendingInvite: String?
-    /// Ein Link „Neues Gerät", der noch bestätigt werden muss.
+    /// Ein Link „Neues Gerät" oder eine Einladung, die noch bestätigt werden
+    /// muss.
     public var verbindungslink: Verbindungslink?
+    /// Ein Link zu einem Server, bei dem dieses Gerät schon angemeldet ist:
+    /// Das sagt die App, statt still nichts zu tun.
+    public var linkSchonAngemeldet = false
 
-    /// Mit dem Server aus dem Link verbinden — nach der Rückfrage.
+    /// Kennt die App den Server aus dem Link schon?
+    public func bekannt(_ link: Verbindungslink) -> Bool {
+        link.kennung.map { k in server.contains { $0.kennung == k } } ?? false
+    }
+
+    /// Mit dem Server aus dem Link verbinden — nach der Rückfrage. Trägt der
+    /// Link eine Einladung, geht danach ihr Formular auf, aber nur bei diesem
+    /// Server: Scheitert das Verbinden, ist der Code vergessen.
     public func linkVerbinden(_ link: Verbindungslink) async {
         verbindungslink = nil
-        await useServer(address: link.adresse.absoluteString, fingerabdruck: link.zertifikat, kennung: link.kennung)
+        pendingInvite = nil
+        linkSchonAngemeldet = false
+        // Hier schon angemeldet: Die Adresse kommt dazu, und der Server beweist
+        // sich wie jeder Weg von aussen. Nicht erst dort anklopfen — im eigenen
+        // WLAN führt der Name von aussen oft nirgendwohin, und die App stünde
+        // danach ohne Anmeldung vor dem Adressfeld.
+        if let k = link.kennung, let drin = await angemeldetBei(kennung: k) {
+            let wege = [link.adresse] + Aussenweg.aussenwege(drin).filter { $0 != link.adresse }
+            store.aussenListeVomServer(id: drin.id, adressen: wege.map(\.absoluteString), leeren: false)
+            listeAuffrischen()
+            await serverWaehlen(server.first { $0.id == drin.id } ?? drin)
+        } else {
+            await useServer(address: link.adresse.absoluteString, fingerabdruck: link.zertifikat, kennung: link.kennung, link: link)
+        }
+        switch stage {
+        case .signedIn:
+            if let code = link.einladung { pendingInvite = code } else { linkSchonAngemeldet = true }
+        case .choosingProfile, .unlocking, .unterwegs:
+            pendingInvite = link.einladung
+        case .startingUp, .needsServer, .unerreichbar, .choosingServer, .needsSetup:
+            break
+        }
+    }
+
+    private func angemeldetBei(kennung: String) async -> ServerEintrag? {
+        for s in server where s.kennung == kennung {
+            if await tokenLesen(s.id) != nil { return s }
+        }
+        return nil
+    }
+
+    /// Was zu einem Link zu sagen ist, mit dem das Verbinden nicht ging.
+    nonisolated static func linkText(_ error: any Error, _ link: Verbindungslink) -> String {
+        switch error as? BobcineError {
+        case .unreachable?:
+            String(localized: "Der Server \(link.adresseKurz) antwortet gerade nicht. Ist er eingeschaltet, und hat dein Gerät Internet? Bist du im selben WLAN wie er, schalte das WLAN kurz aus und versuch es noch einmal.", bundle: .bobcineKit, locale: .bobcine)
+        case .unbekanntesGeraet?:
+            String(localized: "Verbunden wurde nichts: Der Server weist sich anders aus, als es im Link steht. Vielleicht wurde er neu eingerichtet – lass dir einen neuen Link schicken.", bundle: .bobcineKit, locale: .bobcine)
+        case .andererServer?:
+            String(localized: "Verbunden wurde nichts: Unter dieser Adresse antwortet ein anderer Server als der im Link. Lass dir einen neuen Link schicken.", bundle: .bobcineKit, locale: .bobcine)
+        default: text(error)
+        }
     }
 
     public private(set) var client: APIClient
@@ -499,8 +551,12 @@ public final class Session {
     ///
     /// `kennung`: aus dem Link „Neues Gerät" — dann muss genau dieser Server
     /// antworten.
-    public func useServer(address: String, fingerabdruck: String? = nil, kennung: String? = nil) async {
-        let kandidaten = Adresssuche.kandidaten(address)
+    ///
+    /// `link`: Die Adresse stammt aus einem Link. Dann gilt genau diese, und
+    /// nie http.
+    public func useServer(address: String, fingerabdruck: String? = nil, kennung: String? = nil,
+                          link: Verbindungslink? = nil) async {
+        let kandidaten = link.map { [$0.adresse] } ?? Adresssuche.kandidaten(address)
         guard let erste = kandidaten.first else {
             adressVorschlag = address
             stage = .needsServer(String(localized: "Das sieht nicht nach einer Adresse aus.", bundle: .bobcineKit, locale: .bobcine))
@@ -582,8 +638,8 @@ public final class Session {
             await nachHallo(hello)
         } catch {
             // Das Getippte bleibt im Feld stehen.
-            adressVorschlag = address
-            var text = Self.text(error)
+            adressVorschlag = link == nil ? address : nil
+            var text = link.map { Self.linkText(error, $0) } ?? Self.text(error)
             #if os(iOS) || os(macOS)
             if case .unreachable? = error as? BobcineError, Self.imHeimnetz(erste) {
                 text += "\n" + Unerreichbar.lokalHinweis
@@ -789,12 +845,23 @@ public final class Session {
         return weg.hello
     }
 
+    /// Hängt das Gerät am Mobilnetz und nicht am WLAN?
+    private var amMobilnetz: Bool {
+        #if os(iOS)
+        guard let weg = netzWaechter?.currentPath else { return false }
+        return weg.usesInterfaceType(.cellular) && !weg.usesInterfaceType(.wifi) && !weg.usesInterfaceType(.other)
+        #else
+        return false
+        #endif
+    }
+
     /// Von unterwegs verbunden: einmal nachfragen, unter welchen Adressen der
     /// Server jetzt zu finden ist — eine geänderte kommt so auch an, bevor
     /// dieses Gerät wieder zu Hause war. Ein älterer Server kennt das nicht.
     private func verbindungAuffrischen(_ id: String) {
         Task { [weak self, client] in
-            guard let v = try? await client.verbindung(), let adressen = v.adressenAussen,
+            let mobil = self?.amMobilnetz ?? false
+            guard let v = try? await client.verbindung(mobil: mobil), let adressen = v.adressenAussen,
                   let self, self.aktiverServer?.id == id else { return }
             if self.store.aussenListeVomServer(id: id, adressen: adressen, leeren: false) { self.listeAuffrischen() }
         }

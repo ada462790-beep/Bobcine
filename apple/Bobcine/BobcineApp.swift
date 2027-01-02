@@ -6,6 +6,9 @@
 
 import SwiftUI
 import BobcineKit
+#if os(iOS)
+import UIKit
+#endif
 
 @main
 struct BobcineApp: App {
@@ -68,7 +71,14 @@ struct BobcineApp: App {
                 // Ein Einladungslink öffnet die App und füllt den Code aus.
                 .onOpenURL { url in
                     if let link = Verbindungslink(url) {
-                        session.verbindungslink = link
+                        Task {
+                            #if os(iOS)
+                            // Liegt gerade ein Blatt oder ein Film darüber,
+                            // käme die Rückfrage gar nicht zum Vorschein.
+                            await Self.blaetterSchliessen()
+                            #endif
+                            session.verbindungslink = link
+                        }
                     } else if let code = Self.inviteCode(in: url) {
                         session.pendingInvite = code
                     }
@@ -131,11 +141,19 @@ struct BobcineApp: App {
             roh = URLComponents(url: url, resolvingAgainstBaseURL: false)?
                 .queryItems?.first { $0.name == "einladung" }?.value
         }
-        guard let code = roh?.trimmingCharacters(in: .whitespaces), !code.isEmpty, code.count <= 64,
-              code.unicodeScalars.allSatisfy({ ($0.isASCII && CharacterSet.alphanumerics.contains($0)) || $0 == "-" })
-        else { return nil }
-        return code
+        return Verbindungslink.code(roh)
     }
+
+    #if os(iOS)
+    /// Schliesst, was über dem Hauptfenster liegt.
+    @MainActor
+    private static func blaetterSchliessen() async {
+        let szenen = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+        for wurzel in szenen.compactMap({ $0.keyWindow?.rootViewController }) where wurzel.presentedViewController != nil {
+            await withCheckedContinuation { fertig in wurzel.dismiss(animated: false) { fertig.resume() } }
+        }
+    }
+    #endif
 }
 
 #if os(macOS)
@@ -230,15 +248,23 @@ struct RootView: View {
         .animation(.easeInOut(duration: 0.25), value: session.stage)
         .sheet(isPresented: $downloads) { OfflineDownloads(offen: $downloads).environment(session) }
         .einladungen()
-        // Der Link „Neues Gerät" aus der Verwaltung. Immer mit Rückfrage: Wer
-        // ihm folgt, tippt gleich danach PIN oder Passwort ein.
+        // Ein Link aus der Verwaltung, „Neues Gerät" oder eine Einladung.
+        // Immer mit Rückfrage: Wer ihm folgt, tippt gleich danach PIN oder
+        // Passwort ein.
         .alert("Mit diesem Server verbinden?", isPresented: Binding(
             get: { session.verbindungslink != nil },
             set: { if !$0 { session.verbindungslink = nil } }), presenting: session.verbindungslink) { link in
             Button("Verbinden") { Task { await session.linkVerbinden(link) } }
             Button("Abbrechen", role: .cancel) {}
         } message: { link in
-            Text("\(link.adresseKurz)\nNur, wenn der Link von dir oder dem Besitzer des Servers kommt.")
+            Text(verbatim: frageText(link))
+        }
+        // Sonst sähe es aus, als hätte der Link nichts getan.
+        .alert("Dieses Gerät ist schon angemeldet", isPresented: Binding(
+            get: { session.linkSchonAngemeldet }, set: { session.linkSchonAngemeldet = $0 })) {
+            Button("Verstanden") {}
+        } message: {
+            Text("Bobcine kennt jetzt auch die Adresse für unterwegs. Du musst nichts weiter tun.")
         }
         // Wieder vorn: Der Server kann inzwischen fehlen — oder wieder da sein.
         .onChange(of: phase) { _, neu in
@@ -260,5 +286,21 @@ struct RootView: View {
             Text("Bobcine läuft jetzt in der App Sandbox von macOS. Einstellungen, Serverliste und Downloads sind übernommen, die gespeicherte Anmeldung aber nicht. Bitte melde dich einmal neu an.")
         }
         #endif
+    }
+
+    /// Wohin es geht, was danach kommt und was bleibt.
+    private func frageText(_ link: Verbindungslink) -> String {
+        var teile = [link.adresseKurz]
+        if link.einladung != nil {
+            teile.append(String(localized: "Danach wählst du einen Namen und eine PIN. Verbinde dich nur, wenn du die Einladung von jemandem hast, den du kennst.", bundle: .bobcine, locale: .bobcine))
+        } else if session.bekannt(link) {
+            teile.append(String(localized: "Dieses Gerät kennt den Server schon. Bobcine merkt sich die neue Adresse.", bundle: .bobcine, locale: .bobcine))
+        } else {
+            teile.append(String(localized: "Nur, wenn der Link von dir oder dem Besitzer des Servers kommt.", bundle: .bobcine, locale: .bobcine))
+        }
+        if session.me != nil, !session.bekannt(link), let bisher = session.aktiverServer?.name {
+            teile.append(String(localized: "Deine Anmeldung bei „\(bisher)“ bleibt.", bundle: .bobcine, locale: .bobcine))
+        }
+        return teile.joined(separator: "\n\n")
     }
 }

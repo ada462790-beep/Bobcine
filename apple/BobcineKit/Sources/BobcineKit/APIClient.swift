@@ -782,7 +782,12 @@ public actor APIClient {
 
     /// Die Adressen von aussen, wie der Server sie jetzt nennt (ab 0.1.72).
     /// Mit Token, von überall: So kommt eine geänderte auch unterwegs an.
-    func verbindung() async throws -> VerbindungsAngaben { try await get("/me/verbindung") }
+    /// `mobil`: Das Gerät hängt am Mobilnetz und nicht am WLAN. Der Server
+    /// sieht das in Docker nicht, und seine Ampel „Von unterwegs schauen" will
+    /// es genau wissen.
+    func verbindung(mobil: Bool = false) async throws -> VerbindungsAngaben {
+        try await get("/me/verbindung", mobil ? ["netz": "mobil"] : [:])
+    }
 
     /// Auf eine Adresse umstellen, samt Fingerabdruck (nil: die gewöhnliche
     /// Prüfung) — aber nur, wenn der Client noch auf eine von `falls`

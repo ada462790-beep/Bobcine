@@ -11,7 +11,9 @@ import XCTest
 // Zertifikat unter einem öffentlichen Namen (tools/simulator/
 // einladung_labor.py), und der Link geht wirklich durch das System
 // (`simctl openurl`, am Mac `open`). Ohne Test-Anmeldung, darum auch im
-// Release-Bau. simulator.yml löscht das Gerät vor jedem dieser Gänge.
+// Release-Bau. simulator.yml löscht das Gerät vor jedem dieser Gänge und führt
+// den Namen auf eine öffentlich aussehende Adresse — darum laufen sie nur, wenn
+// „test" mit testRegieLink beginnt, nicht im ganzen Rundgang.
 
 extension BobcineRundgang {
 
@@ -67,7 +69,10 @@ extension BobcineRundgang {
     /// Ein Film spielt: Die Zeit läuft.
     private func filmSpielt(_ name: String) {
         #if os(iOS)
-        guard suchen("Interstellar"), let karte = warte("^Interstellar.*", 15) else { _ = pruefe(name, false, "kein Weg zum Film"); return }
+        // Gleich nach dem Anmelden geht auf einem ausgelasteten Simulator ein
+        // Tipp auf den Reiter verloren.
+        Thread.sleep(forTimeInterval: 4)
+        guard suchen("Interstellar") || suchen("Interstellar"), let karte = warte("^Interstellar.*", 15) else { _ = pruefe(name, false, "kein Weg zum Film"); return }
         druecken(karte)
         guard let ansehen = warte(abspielenMuster, 15) else { _ = pruefe(name, false, "kein Knopf zum Ansehen"); return }
         druecken(ansehen)
@@ -128,21 +133,202 @@ extension BobcineRundgang {
         berichtAnhaengen()
     }
 
+    // MARK: - Die Einladung: ein Link für alles
+
+    private var linkName: String { telefon ? "iphone" : linkGeraet == "mac" ? "mac" : "ipad" }
+
+    /// Gefragt wird immer, und mit der Adresse.
+    private func bestaetigen(_ name: String, mehr: String? = nil) -> Bool {
+        let gefragt = warte(frage, 20) != nil
+        func steht(_ t: String) -> Bool {
+            #if os(macOS)
+            let p = NSPredicate(format: "value CONTAINS %@ OR label CONTAINS %@", t, t)
+            return fenster.descendants(matching: .staticText).matching(p).firstMatch.exists || app.dialogs.staticTexts.matching(p).firstMatch.exists
+            #else
+            return app.alerts.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", t)).firstMatch.exists
+            #endif
+        }
+        let da = gefragt && steht("bobcine.example.org:8397") && (mehr.map(steht) ?? true)
+        guard pruefe(name, da, "gefragt wird, bevor etwas verbunden ist" + (mehr.map { " („\($0)“)" } ?? "")) else { return false }
+        alertKnopf("^(Verbinden|Connect)$")
+        return true
+    }
+
+    /// Name und PIN. Der Code steht schon da, und dass es eine PIN braucht, auch.
+    private func formular(_ vorn: String, name: String, code: String) -> Bool {
+        let feld = app.textFields["einladung-code"].firstMatch
+        let da = feld.waitForExistence(timeout: 40)
+        let steht = da && (feld.value as? String) == code
+        let pflicht = warte("^(Mindestens vier Ziffern\\. Du bist nicht im Heimnetz|At least four digits\\. You.re not on).*", 3) != nil
+        guard pruefe(vorn + "-formular", steht && pflicht, "der Code steht schon da: \(steht), die PIN-Pflicht auch: \(pflicht)") else { return false }
+        fuellen(app.textFields["einladung-name"].firstMatch, name)
+        let los = NSPredicate(format: "label MATCHES[c] %@ OR title MATCHES[c] %@", "^(Loslegen|Get Started|Start)$", "^(Loslegen|Get Started|Start)$")
+        XCTAssertFalse(app.buttons.matching(los).firstMatch.isEnabled, "ohne PIN geht es nicht weiter")
+        fuellen(app.secureTextFields.firstMatch, "4711")
+        foto(vorn + "-ausgefuellt")
+        app.secureTextFields.firstMatch.typeText("\n")
+        Thread.sleep(forTimeInterval: 1)
+        // Die Eingabetaste der Zifferntastatur gibt es nicht überall.
+        let k = app.buttons.matching(los).firstMatch
+        if k.exists, k.isEnabled { druecken(k) }
+        return true
+    }
+
+    /// (a) Der Link, angetippt, in einer App ohne jeden Server — bis zum Film.
+    func testRegieLinkEinladung() throws {
+        try regieNoetig()
+        geraet = linkName + "-link-einladung"
+        let e = regie("/labor/einladung")
+        pruefeLink(e)
+        #if os(macOS)
+        appOeffnen()
+        _ = warte(ersterBildschirm, 40)
+        linkTippen()
+        #else
+        linkTippen()
+        Thread.sleep(forTimeInterval: 6)
+        app.activate()
+        #endif
+        guard bestaetigen("frage") else { berichtAnhaengen(); return }
+        guard formular("link", name: "Lina " + linkName, code: e["code"] as? String ?? "") else { berichtAnhaengen(); return }
+        pruefe("startseite", warte(startseite, 45) != nil, "neues Profil, gleich angemeldet")
+        filmSpielt("film")
+        neuStarten("neustart")
+        let profile = regie("/labor/profile")["profile"] as? [String] ?? []
+        pruefe("profil", profile.contains("Lina " + linkName), "beim Server gibt es das Profil")
+        berichtAnhaengen()
+    }
+
+    /// (b) Die ganze Nachricht kopiert, „Einladung einfügen", fertig.
+    func testRegieLinkNachricht() throws {
+        try regieNoetig()
+        geraet = linkName + "-link-nachricht"
+        let e = regie("/labor/einladung")
+        appOeffnen()
+        guard let knopf = warte("^einladung-einfuegen$", 40) else { _ = pruefe("erster-bildschirm", false, "kein Knopf „Einladung einfügen“"); return }
+        foto("erster-bildschirm")
+        // Erst etwas anderes in der Ablage: Ein Feld geht auf, und der Inhalt
+        // steht nicht darin.
+        regie("/labor/ablage?geraet=\(linkGeraet)&text=Kommst du heute")
+        druecken(knopf)
+        einsetzenErlauben()
+        #if os(macOS)
+        let feld = fenster.sheets.firstMatch.textViews.firstMatch
+        #else
+        let feld = app.textViews.firstMatch
+        #endif
+        pruefe("leeres-feld", feld.waitForExistence(timeout: 10) && ((feld.value as? String) ?? "").isEmpty, "nichts Brauchbares kopiert: ein leeres Feld zum Einsetzen")
+        fuellen(feld, "Kommst du heute?")
+        if let weiter = warte("^(Weiter|Continue)$", 3) { druecken(weiter) }
+        pruefe("keine-einladung", warte("^(Darin ist keine Einladung|There.s no Bobcine invitation).*", 5) != nil, "es steht da, was fehlt")
+        #if os(iOS)
+        // Ein Link, während noch ein Blatt offen ist: Die Frage kommt trotzdem.
+        linkTippen()
+        pruefe("frage-trotz-blatt", warte(frage, 15) != nil, "der Link fragt auch, wenn ein Blatt offen war")
+        alertKnopf("^(Abbrechen|Cancel)$")
+        #else
+        if let ab = warte("^(Abbrechen|Cancel)$", 3) { druecken(ab) }
+        #endif
+        Thread.sleep(forTimeInterval: 1)
+        regie("/labor/ablage?geraet=\(linkGeraet)&was=nachricht")
+        if let knopf = warte("^einladung-einfuegen$", 10) { druecken(knopf) }
+        einsetzenErlauben()
+        guard bestaetigen("frage") else { berichtAnhaengen(); return }
+        guard formular("nachricht", name: "Milo " + linkName, code: e["code"] as? String ?? "") else { berichtAnhaengen(); return }
+        pruefe("startseite", warte(startseite, 45) != nil, "aus der Nachricht hinein")
+        neuStarten("neustart")
+        berichtAnhaengen()
+    }
+
+    /// Schon bei einem anderen Server angemeldet: Die Anmeldung dort bleibt.
+    func testRegieLinkAndererServer() throws {
+        try regieNoetig()
+        geraet = linkName + "-link-anderer"
+        let e = regie("/labor/einladung")
+        appOeffnen()
+        guard vonHandAnmelden("127.0.0.1:8097") else { berichtAnhaengen(); return }
+        linkTippen()
+        guard bestaetigen("frage", mehr: "bleibt.") else { berichtAnhaengen(); return }
+        guard formular("anderer", name: "Nora " + linkName, code: e["code"] as? String ?? "") else { berichtAnhaengen(); return }
+        pruefe("startseite", warte(startseite, 45) != nil, "beim neuen Server angemeldet")
+        berichtAnhaengen()
+    }
+
     /// Schon bei diesem Server angemeldet, mit der Adresse zu Hause — und
     /// dann der Link. So hat es der Besitzer wohl zuerst probiert.
     func testRegieLinkSchonZuHause() throws {
         try regieNoetig()
-        geraet = (telefon ? "iphone" : linkGeraet == "mac" ? "mac" : "ipad") + "-link-zu-hause"
+        geraet = linkName + "-link-zu-hause"
         pruefeLink(regie("/labor/geraet"))
         appOeffnen()
         guard vonHandAnmelden("127.0.0.1:8397") else { berichtAnhaengen(); return }
         linkTippen()
-        guard pruefe("frage", warte(frage, 15) != nil, "angemeldet: Der Link fragt nach") else { berichtAnhaengen(); return }
-        alertKnopf("^(Verbinden|Connect)$")
-        Thread.sleep(forTimeInterval: 1)
-        foto("gleich-danach")
-        pruefe("danach", warte(startseite, 40) != nil, "weiter angemeldet")
+        guard bestaetigen("frage") else { berichtAnhaengen(); return }
+        pruefe("gesagt", warte("^(Dieses Gerät ist schon angemeldet|This Device Is Already Signed In)$", 30) != nil, "es steht da, was los ist")
+        alertKnopf("^(Verstanden|Got It|OK)$")
+        pruefe("danach", warte(startseite, 20) != nil, "weiter angemeldet")
+        // Und mit einer Einladung: ein neues Profil nur nach dem Abmelden.
+        let e = regie("/labor/einladung")
+        linkTippen()
+        guard bestaetigen("einladung-frage") else { berichtAnhaengen(); return }
+        pruefe("abmelden-frage", warte("^(Einladung erhalten|Invitation Received)$", 30) != nil, "erst fragen, dann abmelden")
+        alertKnopf("^(Abmelden und einlösen|Sign Out and Redeem)$")
+        let feld = app.textFields["einladung-code"].firstMatch
+        pruefe("danach-formular", feld.waitForExistence(timeout: 30) && feld.value as? String == e["code"] as? String, "danach das Formular mit dem Code")
         berichtAnhaengen()
+    }
+
+    /// Was schiefgehen kann, steht verständlich da.
+    func testRegieLinkFehler() throws {
+        try regieNoetig()
+        geraet = linkName + "-link-fehler"
+        appOeffnen()
+        _ = warte(ersterBildschirm, 40)
+        let e = regie("/labor/verbraucht")
+        linkTippen()
+        if bestaetigen("benutzt-frage"), formular("benutzt", name: "Otto", code: e["code"] as? String ?? "") {
+            pruefe("benutzt", warte("^(Diese Einladung wurde schon benutzt|This invitation has already been used).*", 20) != nil, "die Einladung ist schon benutzt")
+        }
+        if let ab = warte("^(Abbrechen|Cancel)$", 3) { druecken(ab) }
+        regie("/labor/falsch")
+        linkTippen()
+        if bestaetigen("zertifikat-frage") {
+            pruefe("zertifikat", warte("^(Verbunden wurde nichts|Nothing was connected).*", 25) != nil, "falsches Zertifikat: nichts verbunden")
+        }
+        regie("/labor/einladung")
+        regie("/labor/aus")
+        addTeardownBlock { [weak self] in self?.regie("/labor/an") }
+        linkTippen()
+        if bestaetigen("weg-frage") {
+            pruefe("weg", warte(".*(antwortet gerade nicht|responding right now).*", 30) != nil, "der Server ist aus")
+        }
+        berichtAnhaengen()
+    }
+
+    /// Der neue Link in einer App, die „einladung" darin noch nicht kennt: Sie
+    /// verbindet wenigstens. Nur für den Bau einer früheren Fassung.
+    func testRegieLinkAlteApp() throws {
+        try regieNoetig()
+        geraet = linkName + "-link-alte-app"
+        pruefeLink(regie("/labor/einladung"))
+        appOeffnen()
+        _ = warte(ersterBildschirm, 40)
+        linkTippen()
+        guard pruefe("frage", warte(frage, 15) != nil, "fragt nach") else { berichtAnhaengen(); return }
+        alertKnopf("^(Verbinden|Connect)$")
+        pruefe("verbunden", warte("^(Von unterwegs anmelden|Sign In Away from Home)$", 30) != nil, "verbunden, der Code lässt sich von Hand eintippen")
+        berichtAnhaengen()
+    }
+
+    /// „Bobcine möchte einsetzen": erlauben, wie ein Mensch.
+    private func einsetzenErlauben() {
+        #if os(iOS)
+        let federbrett = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        let p = NSPredicate(format: "label MATCHES[c] %@", "^(Einsetzen erlauben|Einfügen erlauben|Allow Paste)$")
+        let ja = federbrett.buttons.matching(p).firstMatch
+        if ja.waitForExistence(timeout: 6) { ja.tap() }
+        #endif
+        Thread.sleep(forTimeInterval: 1)
     }
 
     // MARK: - Gemeinsames
