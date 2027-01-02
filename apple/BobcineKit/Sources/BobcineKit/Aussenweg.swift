@@ -56,11 +56,11 @@ public enum Aussenweg {
     /// die App dort nie hinein, auch nicht beim zehnten Versuch. Es kostet
     /// nichts: Die Seite „nicht erreichbar" steht trotzdem nach `Wacht.geduld`
     /// da, und die erste gute Antwort gewinnt sofort.
-    static let aussenFrist: TimeInterval = 10
-    static let beweisFrist: TimeInterval = 10
+    static let aussenFrist: TimeInterval = 4
+    static let beweisFrist: TimeInterval = 4
     /// Dasselbe im Hintergrund, während die Seite schon dasteht: Ein Server,
     /// der nur sehr langsam antwortet, soll irgendwann doch drankommen.
-    static let langeFrist: TimeInterval = 20
+    static let langeFrist: TimeInterval = 4
     /// /hello unter einer getippten Adresse, wo mehrere Stellen in Frage kommen.
     static let suchFrist: TimeInterval = 4
     /// Dasselbe für einen Link: Hier gibt es nur diese eine Adresse, und es

@@ -30,7 +30,7 @@ enum Wacht {
     /// Mobilnetz zu einem kleinen NAS braucht manchmal so lange, und wer hier
     /// zu früh aufgibt, bricht eine Anfrage ab, die der Server gerade
     /// beantwortet.
-    static let halloFristAussen: TimeInterval = 8
+    static let halloFristAussen: TimeInterval = 2.5
     /// Der Server ist da, aber langsam: so oft wird wieder gefragt.
     static let weitereFrage: TimeInterval = 8
     /// So lange dreht sich beim Verbinden nur das Rad.
