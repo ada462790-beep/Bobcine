@@ -4069,6 +4069,7 @@ private fun direktVonAussenTests() {
                     "/api/v1/me/media-key" -> fakeAntwort(ex, 200, """{"key":"MK","gueltigSek":21600}""")
                     "/api/v1/me/verbindung" -> if (neueAdressen == null) fakeAntwort(ex, 404, "{}")
                         else fakeAntwort(ex, 200, """{"kennung":"$kennung","adressenAussen":$neueAdressen}""")
+                    "/api/v1/profiles" -> fakeAntwort(ex, 403, """{"error":"Von unterwegs keine Profile","code":"unterwegs"}""")
                     else -> fakeAntwort(ex, 404, """{"error":"nicht gefunden"}""")
                 }
             }
@@ -4200,6 +4201,72 @@ private fun direktVonAussenTests() {
     gleich("Link: mit Benutzer nicht", null, Verbindungslink.aus("https://x@a.example", null, k24))
     gleich("Link: kaputtes Zertifikat nicht", null, Verbindungslink.aus("https://a.example", "zz", k24))
     gleich("Link: ohne Kennung nicht", null, Verbindungslink.aus("https://a.example", null, null))
+
+    // Der Link mit Einladung, und die ganze Nachricht, in der er steckt.
+    val z64 = "a".repeat(64)
+    val roh = "bobcine://verbinden?adresse=https%3A%2F%2Fa.example%3A8097&einladung=AB12CD34EF56GH78&kennung=$k24&zertifikat=$z64"
+    val gut = Verbindungslink("https://a.example:8097", z64, k24, "AB12CD34EF56GH78")
+    gleich("Link: mit Einladung", gut, Verbindungslink.ausLink(roh))
+    gleich("Link: ohne Einladung wie bisher", gut.copy(einladung = null), Verbindungslink.ausLink(roh.replace("einladung=AB12CD34EF56GH78&", "")))
+    for ((name, nachricht) in listOf(
+        "ganze Nachricht" to "Du bist zu Bobcine eingeladen.\n\n1. Installiere …\n2. … „Einladung einfügen“.\n\n$roh\n\nDie Einladung gilt 7 Tage und nur einmal.",
+        "Kopf des Messengers" to "[02.01.27, 14:05] Alex: $roh",
+        "Zeilen zu Leerzeichen" to "eingeladen. $roh Die Einladung gilt",
+        "Satzzeichen danach" to "Hier: $roh.", "in Anführungszeichen" to "„$roh“", "in Klammern" to "<$roh>", "fett" to "*$roh*",
+        "gross geschrieben" to roh.replace("bobcine://verbinden", "Bobcine://Verbinden"),
+        "zwei Einladungen: die neuere" to roh.replace("AB12", "ALT1") + "\n" + roh,
+        "eine kaputte danach" to roh + "\nbobcine://verbinden?adresse=https%3A%2F%2Fb.example")) gleich("Nachricht: $name", gut, Verbindungslink.ausText(nachricht))
+    for ((name, nachricht) in listOf(
+        "leer" to "", "kein Link" to "Kommst du heute?", "abgeschnitten" to roh.dropLast(7), "umgebrochen" to roh.replace("&kennung", "\n&kennung"),
+        "http" to roh.replace("https%3A", "http%3A"), "mit Benutzer" to roh.replace("a.example", "x%40a.example"), "mit Pfad" to roh.replace("%3A8097", "%3A8097%2Fx"),
+        "doppeltes Feld" to "$roh&adresse=https%3A%2F%2Fboese.example", "Code mit Zeichen" to roh.replace("AB12CD34", "AB%2F..%2F"),
+        "anderes Schema" to roh.replace("bobcine:", "xbobcine:").replace("xbobcine", "evil"), "zu lang" to "x".repeat(20_001) + roh,
+        "Browserlink ohne Verschlüsselung" to "http://a.example/?einladung=AB12CD34EF56GH78")) gleich("Nachricht nicht: $name", null, Verbindungslink.ausText(nachricht))
+    gleich("Browserlink: Adresse und Code, das Zertifikat muss anerkannt sein",
+           Verbindungslink("https://a.example", null, "", "AB12CD34EF56GH78"), Verbindungslink.ausText("Schau: https://a.example/?einladung=AB12CD34EF56GH78 bis bald"))
+    pruefe("angefangener Link", Verbindungslink.angefangen(roh.dropLast(7)) && !Verbindungslink.angefangen("hallo"))
+
+    // Mit dem Link zu einem Server, den dieses Gerät noch nie sah.
+    val neuer = Fern(a)
+    try {
+        fun link(zertifikat: String? = a.abdruck, kennung: String = "aaaaaaaaaaaaaaaaaaaaaaaa", adresse: String = neuer.adresse) =
+            Verbindungslink(adresse, zertifikat, kennung, "AB12CD34EF56GH78")
+        fun versuch(l: Verbindungslink, liste: Serverliste = Serverliste(MemorySchluesselablage())): Pair<SessionController, SessionController.LinkErgebnis> {
+            val c = SessionController(liste); return c to c.linkOeffnen(l)
+        }
+        fun meldung(c: SessionController) = (c.stage as? Stage.NeedsServer)?.message
+        val kennung = neuer.kennung
+        versuch(link(kennung = kennung)).let { (c, e) ->
+            pruefe("Link: verbunden, mit genau diesem Zertifikat", e == SessionController.LinkErgebnis.VERBUNDEN && c.aktiverServer?.fingerabdruck == a.abdruck && c.client.festgenagelt)
+        }
+        versuch(link(kennung = "bbbbbbbbbbbbbbbbbbbbbbbb")).let { (c, e) ->
+            pruefe("Link: anderer Server unter der Adresse", e == SessionController.LinkErgebnis.GESCHEITERT && meldung(c) == Texte.t(Tx.LINK_ANDERER_SERVER) && c.server.isEmpty())
+        }
+        versuch(link(b.abdruck, kennung)).let { (c, e) ->
+            pruefe("Link: Zertifikat passt nicht", e == SessionController.LinkErgebnis.GESCHEITERT && meldung(c) == Texte.t(Tx.LINK_ZERTIFIKAT) && c.server.isEmpty())
+        }
+        versuch(link(null, kennung)).let { (c, e) ->
+            pruefe("Link: ohne Fingerabdruck nur mit anerkanntem Zertifikat", e == SessionController.LinkErgebnis.GESCHEITERT && meldung(c) == Texte.t(Tx.LINK_ZERTIFIKAT))
+        }
+        versuch(link(kennung = kennung, adresse = "https://127.0.0.1:1")).let { (c, e) ->
+            pruefe("Link: niemand da", e == SessionController.LinkErgebnis.GESCHEITERT && meldung(c) == Texte.t(Tx.LINK_NICHT_ERREICHBAR, "127.0.0.1:1"))
+        }
+        // Nie auf http ausweichen, auch wenn dort ein Bobcine antwortet.
+        val klar = com.sun.net.httpserver.HttpServer.create(java.net.InetSocketAddress("127.0.0.1", 0), 0)
+        val anKlar = java.util.concurrent.atomic.AtomicInteger()
+        klar.createContext("/") { ex -> anKlar.incrementAndGet(); fakeAntwort(ex, 200, """{"server":"Lumen","produkt":"Bobcine","version":"1","setUp":true,"ffmpeg":true,"kennung":"$kennung"}""") }
+        klar.start()
+        try {
+            val e = versuch(link(kennung = kennung, adresse = "https://127.0.0.1:${klar.address.port}")).second
+            pruefe("Link: kein Ausweichen auf http", e == SessionController.LinkErgebnis.GESCHEITERT && anKlar.get() == 0)
+        } finally { klar.stop(0) }
+        // Schon angemeldet, bei einem anderen Server: Die Anmeldung dort bleibt.
+        val ablage = Serverliste(MemorySchluesselablage())
+        val alt = ablage.merken("http://127.0.0.1:1"); ablage.kennungVomServer(alt.id, "cccccccccccccccccccccccc"); ablage.token = "ALT"
+        versuch(link(kennung = kennung), ablage).let { (c, e) ->
+            pruefe("Link: zweiter Server dazu", e == SessionController.LinkErgebnis.VERBUNDEN && c.server.size == 2 && ablage.angemeldet(alt.id) && c.client.token == null)
+        }
+    } finally { neuer.stop() }
 
     // Aufstieg von 0.1.71: Die Ablage, wie jene Fassung sie schrieb. Nur über
     // den Vermittler (der Server kennt keine eigene Adresse von aussen und

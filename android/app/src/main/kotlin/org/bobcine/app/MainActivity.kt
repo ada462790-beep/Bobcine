@@ -18,6 +18,8 @@ import androidx.activity.viewModels
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.lazy.LazyColumn
@@ -79,6 +81,14 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge(
             statusBarStyle = androidx.activity.SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
             navigationBarStyle = androidx.activity.SystemBarStyle.dark(android.graphics.Color.TRANSPARENT))
+        // Ohne die Activity: Das ViewModel lebt länger als sie.
+        val netze = applicationContext.getSystemService(android.net.ConnectivityManager::class.java)
+        model.amMobilnetz = {
+            val k = try { netze?.getNetworkCapabilities(netze.activeNetwork) } catch (e: RuntimeException) { null }
+            k != null && k.hasTransport(android.net.NetworkCapabilities.TRANSPORT_CELLULAR) &&
+                !k.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI) &&
+                !k.hasTransport(android.net.NetworkCapabilities.TRANSPORT_VPN)
+        }
         // Nur beim ersten Start: nach einer Wiederherstellung ist der Link
         // schon verarbeitet worden.
         if (savedInstanceState == null) {
@@ -218,14 +228,8 @@ class MainActivity : ComponentActivity() {
         verbindungslink(intent)?.let { model.verbindungslink = it }
     }
 
-    /** `bobcine://verbinden?adresse=…&zertifikat=…&kennung=…` — nur, was streng passt. */
-    private fun verbindungslink(intent: Intent?): Verbindungslink? {
-        val d = intent?.data ?: return null
-        if (d.scheme != "bobcine" || d.host != "verbinden") return null
-        return runCatching {
-            Verbindungslink.aus(d.getQueryParameter("adresse"), d.getQueryParameter("zertifikat"), d.getQueryParameter("kennung"))
-        }.getOrNull()
-    }
+    /** `bobcine://verbinden?adresse=…&zertifikat=…&kennung=…&einladung=…` — nur, was streng passt. */
+    private fun verbindungslink(intent: Intent?): Verbindungslink? = Verbindungslink.ausLink(intent?.dataString)
 
     /**
      * `bobcine://einladung/ABC` oder ein Link mit `?einladung=ABC`. Die alten
@@ -233,6 +237,8 @@ class MainActivity : ComponentActivity() {
      */
     private fun inviteCode(intent: Intent?): String? {
         val data = intent?.data ?: return null
+        // Mit der Adresse des Servers dabei: erst verbinden (verbindungslink).
+        if (data.host == "verbinden") return null
         // Nur, was wie ein Code aussieht (Einladung.codeAusLink) — ein Link
         // kann von jeder App kommen.
         val roh = if ((data.scheme == "bobcine" || data.scheme in ALTE_SCHEMATA) && data.host == "einladung")
@@ -285,11 +291,19 @@ private fun Root(model: BobcineViewModel) {
     }
     // „Neues Gerät": Ein Link kann von überall kommen — gefragt wird immer.
     model.verbindungslink?.takeIf { stage !is Stage.StartingUp }?.let { link ->
-        val bekannt = model.server.any { it.kennung == link.kennung }
+        val bekannt = link.kennung.isNotEmpty() && model.server.any { it.kennung == link.kennung }
+        val bisher = model.aktiverServer?.name?.takeIf { stage is Stage.SignedIn && !bekannt }
         AlertDialog(
             onDismissRequest = { model.verbindungslink = null },
             title = { Text(tx(R.string.mit_server_verbinden)) },
-            text = { Text(tx(if (bekannt) R.string.server_schon_bekannt else R.string.link_nur_von_besitzer, link.name)) },
+            text = {
+                Text(tx(when {
+                    link.einladung != null -> R.string.link_einladung_von_besitzer
+                    bekannt -> R.string.server_schon_bekannt
+                    else -> R.string.link_nur_von_besitzer
+                }, link.name) + (bisher?.let { "\n\n" + tx(R.string.bisheriger_server_bleibt, it) } ?: ""),
+                     Modifier.verticalScroll(rememberScrollState()))
+            },
             confirmButton = {
                 TextButton(onClick = { model.verbindungslink = null; model.linkOeffnen(link) }) { Text(tx(R.string.verbinden)) }
             },
@@ -298,6 +312,12 @@ private fun Root(model: BobcineViewModel) {
             },
         )
     }
+    if (model.schonAngemeldet) AlertDialog(
+        onDismissRequest = { model.schonAngemeldet = false },
+        title = { Text(tx(R.string.link_schon_angemeldet_titel)) },
+        text = { Text(tx(R.string.link_schon_angemeldet)) },
+        confirmButton = { TextButton(onClick = { model.schonAngemeldet = false }) { Text(tx(R.string.verstanden)) } },
+    )
     // Vor der Anmeldung: weg von Statusleiste, Navigation und Tastatur —
     // sonst verdeckte die Tastatur beim ersten Start „Verbinden". Nach der
     // Anmeldung kümmern sich Gerüst und Seiten selbst darum.
@@ -380,18 +400,37 @@ private fun ServerScreen(model: BobcineViewModel, message: String?) {
     var fingerabdruck by remember { mutableStateOf("") }
     var vonAussen by remember { mutableStateOf(false) }
     val busy by model.busy.collectAsStateWithLifecycle()
+    fun verbinden() {
+        val link = Verbindungslink.ausText(address)
+        if (link != null) model.verbindungslink = link
+        else model.useServer(address, Pinnen.saubern(fingerabdruck))
+    }
 
     MittigeSeite {
         Text("Bobcine", fontSize = 34.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(10.dp))
+        // Wer eingeladen wurde, hat nur eine Nachricht — und die zuerst.
         Text(
-            tx(R.string.gib_die_adresse_deines_servers),
+            tx(R.string.einladung_einfuegen_hinweis),
             color = Bobcine.label2,
             textAlign = androidx.compose.ui.text.style.TextAlign.Center,
         )
-        Spacer(Modifier.height(24.dp))
-        Field(tx(R.string.adresse), address, { address = it }, hint = "bobcine.local:8097", adresse = true,
-              onFertig = { if (address.isNotBlank() && !busy) model.useServer(address, Pinnen.saubern(fingerabdruck)) })
+        Spacer(Modifier.height(16.dp))
+        EinladungEinfuegen(model, !busy)
+        Spacer(Modifier.height(28.dp))
+        Text(
+            tx(R.string.oder_adresse_eingeben),
+            color = Bobcine.label2,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+        )
+        Spacer(Modifier.height(14.dp))
+        // Landet die Nachricht hier, ist sie auch recht. Erst bei einem ganzen
+        // Stück Text: Wer tippt, soll nicht mitten im Wort gefragt werden.
+        Field(tx(R.string.adresse), address, {
+                  val link = if (it.length - address.length > 10) Verbindungslink.ausText(it) else null
+                  if (link != null) { address = ""; model.verbindungslink = link } else address = it
+              }, hint = "bobcine.local:8097", adresse = true,
+              onFertig = { if (address.isNotBlank() && !busy) verbinden() })
         // http nach draussen: nur ein Hinweis, verbinden geht trotzdem.
         if (Adresswarnung.unverschluesseltAusserhalb(address)) {
             Text(tx(R.string.http_ausserhalb_heimnetz),
@@ -431,9 +470,7 @@ private fun ServerScreen(model: BobcineViewModel, message: String?) {
         }
         Spacer(Modifier.height(22.dp))
         if (busy) CircularProgressIndicator(color = Bobcine.label2)
-        else PrimaryButton(tx(R.string.verbinden), address.isNotBlank()) {
-            model.useServer(address, Pinnen.saubern(fingerabdruck))
-        }
+        else PrimaryButton(tx(R.string.verbinden), address.isNotBlank()) { verbinden() }
         // Wer schon Server gespeichert hat, kommt hier zurück zur Liste.
         if (model.server.isNotEmpty()) {
             BackHandler(enabled = !busy) { model.serverWahl() }
@@ -442,6 +479,57 @@ private fun ServerScreen(model: BobcineViewModel, message: String?) {
                 Text(tx(R.string.zurueck_zu_den_servern), color = Bobcine.label2)
             }
         }
+    }
+}
+
+/**
+ * „Einladung einfügen": nimmt, was in der Zwischenablage liegt — die ganze
+ * Nachricht oder nur den Link. Liegt dort nichts Brauchbares, geht ein Feld
+ * zum Einsetzen auf und sagt, was fehlt. Verbunden wird erst nach der Rückfrage.
+ */
+@Composable
+private fun EinladungEinfuegen(model: BobcineViewModel, aktiv: Boolean) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var text by remember { mutableStateOf<String?>(null) }
+    var gescheitert by remember { mutableStateOf(false) }
+    PrimaryButton(tx(R.string.einladung_einfuegen), aktiv) {
+        val ablage = try {
+            context.getSystemService(android.content.ClipboardManager::class.java)?.primaryClip
+                ?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(context)?.toString().orEmpty()
+        } catch (e: RuntimeException) {
+            "" // ein fremder Anbieter verweigert den Inhalt
+        }
+        val link = Verbindungslink.ausText(ablage)
+        if (link != null) model.verbindungslink = link
+        // Nur zeigen, was nach einer Einladung aussieht — in der Ablage liegt
+        // sonst womöglich ein Passwort.
+        else { text = if (Verbindungslink.angefangen(ablage)) ablage else ""; gescheitert = text != "" }
+    }
+    text?.let { t ->
+        val zu = { text = null; gescheitert = false }
+        AlertDialog(
+            onDismissRequest = zu,
+            title = { Text(tx(R.string.einladung_einfuegen)) },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    OutlinedTextField(
+                        value = t, onValueChange = { text = it; gescheitert = false },
+                        label = { Text(tx(R.string.nachricht_hier_einsetzen)) },
+                        minLines = 4, maxLines = 8, modifier = Modifier.fillMaxWidth(),
+                        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(autoCorrectEnabled = false))
+                    if (gescheitert) Text(
+                        tx(if (Verbindungslink.angefangen(t)) R.string.link_nicht_ganz else R.string.darin_keine_einladung),
+                        color = Bobcine.bad, fontSize = 14.sp, modifier = Modifier.padding(top = 10.dp))
+                }
+            },
+            confirmButton = {
+                TextButton(enabled = t.isNotBlank(), onClick = {
+                    val link = Verbindungslink.ausText(t)
+                    if (link != null) { zu(); model.verbindungslink = link } else gescheitert = true
+                }) { Text(tx(R.string.weiter_zur_verbindung)) }
+            },
+            dismissButton = { TextButton(onClick = zu) { Text(tx(R.string.abbrechen)) } },
+        )
     }
 }
 
@@ -612,7 +700,11 @@ private fun UnterwegsScreen(model: BobcineViewModel,
 private fun EinladungScreen(model: BobcineViewModel, vorgabe: String, onBack: () -> Unit) {
     var code by remember { mutableStateOf(vorgabe) }
     var name by remember { mutableStateOf("") }
-    var art by remember { mutableStateOf("password") }
+    // Von unterwegs öffnet der Server kein Profil ohne PIN oder Passwort —
+    // das sagt schon das Formular, nicht erst die Absage danach.
+    val stand by model.stage.collectAsStateWithLifecycle()
+    val unterwegs = (stand as? Stage.ChoosingProfile)?.unterwegs == true
+    var art by remember { mutableStateOf(if (unterwegs) "pin" else "password") }
     var geheim by remember { mutableStateOf("") }
     val error by model.error.collectAsStateWithLifecycle()
     val busy by model.busy.collectAsStateWithLifecycle()
@@ -627,11 +719,12 @@ private fun EinladungScreen(model: BobcineViewModel, vorgabe: String, onBack: ()
         )
         Spacer(Modifier.height(24.dp))
         Column(Modifier.widthIn(max = 420.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            Field(tx(R.string.einladungscode), code, { code = it }, adresse = true)
+            // Setzt jemand hier die ganze Nachricht ein, bleibt der Code daraus.
+            Field(tx(R.string.einladungscode), code, { code = Verbindungslink.ausText(it)?.einladung ?: it }, adresse = true)
             Field(tx(R.string.dein_name), name, { name = it })
             Text(tx(R.string.anmelden_mit), color = Bobcine.label2, fontSize = 13.sp)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Einladung.ARTEN.forEach { (wert, text) ->
+                Einladung.ARTEN.filter { !unterwegs || it.first != "none" }.forEach { (wert, text) ->
                     FilterChip(
                         selected = art == wert,
                         onClick = { art = wert; geheim = "" },
@@ -648,7 +741,9 @@ private fun EinladungScreen(model: BobcineViewModel, vorgabe: String, onBack: ()
                 Text(Einladung.hinweis(art), color = Bobcine.label3, fontSize = 13.sp)
             } else {
                 Field(if (art == "pin") tx(R.string.pin) else tx(R.string.passwort), geheim, { geheim = it },
-                      secret = true, hint = Einladung.hinweis(art))
+                      secret = true, pin = art == "pin", hint = Einladung.hinweis(art),
+                      onFertig = { if (code.isNotBlank() && name.isNotBlank() && !busy) model.redeemInvite(code, name, art, geheim) })
+                if (unterwegs) Text(tx(R.string.unterwegs_pin_pflicht), color = Bobcine.label3, fontSize = 13.sp)
             }
         }
         if (error != null) {

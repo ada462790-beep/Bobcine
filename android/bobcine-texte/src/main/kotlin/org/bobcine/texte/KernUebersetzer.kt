@@ -69,6 +69,9 @@ internal object KernUebersetzer : Uebersetzer {
         Tx.VERSUCH_FEHLER -> R.string.kern_versuch_fehler
         Tx.SERVER_NOCH_UNBEKANNT -> R.string.kern_server_noch_unbekannt
         Tx.NUR_VERSCHLUESSELT -> R.string.kern_nur_verschluesselt
+        Tx.LINK_NICHT_ERREICHBAR -> R.string.kern_link_nicht_erreichbar
+        Tx.LINK_ZERTIFIKAT -> R.string.kern_link_zertifikat
+        Tx.LINK_ANDERER_SERVER -> R.string.kern_link_anderer_server
         Tx.SERVER_NICHT_ERREICHBAR -> R.string.kern_server_nicht_erreichbar
         Tx.ANMELDUNG_UNGUELTIG -> R.string.kern_anmeldung_ungueltig
         Tx.ANTWORT_UNLESBAR -> R.string.kern_antwort_unlesbar

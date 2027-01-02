@@ -47,7 +47,7 @@ on:
         options: [alle, ios, iphone, ipad, mac, tv]
         default: alle
       test:
-        description: 'Apple: nur diese Rundgänge, etwa „testDesign testPlayer“ (leer: alle; testRegie: die mit Regie)'
+        description: 'Apple: nur diese Rundgänge, etwa „testDesign testPlayer“ (leer: alle; testRegie: die mit Regie). Mit nur=android: Teile, mit Komma'
         type: string
         default: ''
       android:
@@ -152,6 +152,7 @@ jobs:
       MODUL: ${{ matrix.art == 'tv' && 'tv' || 'app' }}
       FASSUNG: ${{ inputs.fassung || 'debug' }}
       RUNDGANG: ${{ inputs.rundgang || 'voll' }}
+      TEILE: ${{ inputs.nur == 'android' && inputs.test || '' }}
       TEIL: ${{ matrix.teil }}
       NAME_AUS: android-${{ matrix.art }}${{ matrix.teil > 0 && format('-{0}', matrix.teil) || '' }}
     steps:

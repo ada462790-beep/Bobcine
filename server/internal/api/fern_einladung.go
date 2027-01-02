@@ -32,43 +32,34 @@ import (
 const verbindenLink = "bobcine://verbinden"
 
 // linkAdresse: unter welcher Adresse jemand von aussen hereinkommen soll, und
-// ob dort das eigene Zertifikat liegt. „vielleicht", wenn es beides sein kann:
-// Am Port 443 steht oft ein Reverse-Proxy mit einem anerkannten.
-func (s *Server) linkAdresse() (adresse string, eigen, vielleicht bool) {
+// ob dort das eigene Zertifikat liegt. Ist am Port 443 noch nie jemand
+// vorbeigekommen, steht dort wohl ein Reverse-Proxy mit einem anerkannten.
+func (s *Server) linkAdresse() (adresse string, eigen bool) {
 	adresse = s.fernTestAdresse(s.fernAdressen())
-	if adresse == "" {
-		return "", false, false
+	a, err := aussenAdresseLesen(adresse)
+	if err != nil {
+		return "", false
 	}
 	if s.eigenesZertifikat() == "" {
-		return adresse, false, false
+		return adresse, false
 	}
 	for _, b := range s.fernBewiesenListe() {
 		if b.Adresse == adresse {
-			return adresse, !b.Proxy, false
+			return adresse, !b.Proxy
 		}
 	}
-	a, err := aussenAdresseLesen(adresse)
-	if err != nil {
-		return "", false, false
-	}
-	if s.istFreigabePort(a.Port) {
-		return adresse, true, false
-	}
-	if sp := s.aussenSpurVon(a.Host); !sp.proxy.IsZero() {
-		return adresse, false, false
-	}
-	return adresse, false, true
+	return adresse, s.istFreigabePort(a.Port)
 }
 
 // linkBauen: der Link zum Verbinden, mit einladung auch zum Einlösen. Leer,
 // wenn es von aussen keinen Weg gibt.
 func (s *Server) linkBauen(r *http.Request, einladung string) string {
-	adresse, eigen, vielleicht := s.linkAdresse()
+	adresse, eigen := s.linkAdresse()
 	if adresse == "" {
 		return ""
 	}
 	q := url.Values{"adresse": {adresse}, "kennung": {s.serverKennung(r.Context())}}
-	if eigen || vielleicht {
+	if eigen {
 		q.Set("zertifikat", s.eigenesZertifikat())
 	}
 	if einladung != "" {
@@ -99,7 +90,7 @@ type einladungAussen struct {
 }
 
 func (s *Server) einladungFuerAussen(w http.ResponseWriter, r *http.Request, code string, tage int) einladungAussen {
-	adresse, eigen, _ := s.linkAdresse()
+	adresse, eigen := s.linkAdresse()
 	if adresse == "" {
 		return einladungAussen{AdresseAussen: s.adresseAussenFuer()}
 	}

@@ -129,17 +129,161 @@ def zu_hause_anmelden(vorn: str, adresse: str) -> bool:
     return da
 
 
-def schon_zu_hause():
-    """Schon bei diesem Server angemeldet, mit der Adresse zu Hause."""
-    a = labor.geraet()
-    if not zu_hause_anmelden("dort", f"10.0.2.2:{PORT}"):
+# ------------------------------------------------------------ die Einladung
+
+EINFUEGEN = r"^(Einladung einfügen|Paste Invitation)$"
+FORMULAR = r"^(Du bist eingeladen|You.re Invited|You.ve Been Invited|You.re invited.*)$"
+
+
+def verbinden_bestaetigen(name: str, mehr: str = "") -> bool:
+    k = warte(FRAGE, 20)
+    da = bool(k) and bool(finde(re.escape(NAME))) and (not mehr or bool(finde(mehr)))
+    pruefe(name, da, "gefragt wird, bevor etwas verbunden ist" + (f" („{mehr}“)" if mehr else ""))
+    return da and waehle(ERSTER)
+
+
+def formular_ausfuellen(vorn: str, name: str, code: str) -> bool:
+    """Name und PIN. Der Code steht schon da, und „Ohne" gibt es von unterwegs nicht."""
+    warte(r"^PIN$", 30)
+    f = textfelder()
+    steht = len(f) >= 3 and code.replace("-", "") in f[0].text.replace("-", "")
+    ohne = finde(r"^(Ohne|None|Without)$")
+    pflicht = finde(r"braucht dein Profil eine PIN|needs a PIN")
+    pruefe(f"{vorn}-formular", steht and not ohne and bool(pflicht),
+           f"der Code steht schon da: {steht}, „Ohne“ angeboten: {bool(ohne)}, sagt die Pflicht vorher: {bool(pflicht)}")
+    if len(f) < 3:
+        return False
+    waehle(r"^PIN$")
+    fuellen(1, name)
+    fuellen(2, "4711")
+    foto(f"{vorn}-ausgefuellt")
+    return waehle(r"^(Profil anlegen|Create Profile)$")
+
+
+def einladung_link():
+    """(a) Der Link, angetippt, in einer App ohne jeden Server — bis zum Film."""
+    e = labor.einladung()
+    frisch()
+    link_tippen(e["linkApp"])
+    if not verbinden_bestaetigen("link-frage"):
         return
-    link_tippen(a["link"])
-    pruefe("dort-frage", bool(warte(FRAGE, 15)), "angemeldet: Der Link fragt nach")
-    waehle(ERSTER)
+    formular_ausfuellen("link", "Lina", e["code"])
+    pruefe("link-startseite", start(), "neues Profil, gleich angemeldet")
+    film_spielt("link-film")
+    neustart("link-neustart")
+    pruefe("link-profil", "Lina" in labor.anfragen(), "beim Server gibt es das Profil")
+
+
+def einladung_nachricht():
+    """(b) Die ganze Nachricht: kopieren, „Einladung einfügen", fertig."""
+    e = labor.einladung()
+    frisch()
+    oeffnen()
+    pruefe("nachricht-erster-bildschirm", bool(warte(EINFUEGEN, 30)), "der Knopf steht gleich auf dem ersten Bildschirm")
+    waehle(EINFUEGEN)
+    time.sleep(2)
+    f = textfelder()
+    pruefe("nachricht-leere-ablage", bool(f), "nichts kopiert: ein Feld zum Einsetzen")
+    if not f:
+        return
+    # Die Zwischenablage füllt ein Mensch in einer anderen App. Hier: die
+    # Nachricht Zeile für Zeile in das Feld tippen, alles markieren, kopieren.
+    feld = f[-1]
+    tippen_bei(*feld.mitte)
     time.sleep(1)
-    foto("dort-gleich-danach")
-    pruefe("dort-danach", start(), "weiter angemeldet")
+    for zeile in e["nachricht"].split("\n"):
+        ascii_zeile = zeile.replace("„", "").replace("“", "").replace("ü", "ue").replace("ä", "ae").replace("ö", "oe").replace("’", "")
+        for i in range(0, len(ascii_zeile), 60):
+            r.eingeben(ascii_zeile[i:i + 60])
+        taste("KEYCODE_ENTER", pause=0.2)
+    foto("nachricht-eingesetzt")
+    sh("input keycombination 113 29"); time.sleep(0.5)   # Strg+A
+    sh("input keycombination 113 31"); time.sleep(1)     # Strg+C
+    tastatur_zu()
+    waehle(r"^(Abbrechen|Cancel)$")
+    time.sleep(1)
+    waehle(EINFUEGEN)
+    time.sleep(2)
+    if not verbinden_bestaetigen("nachricht-frage"):
+        return
+    formular_ausfuellen("nachricht", "Milo", e["code"])
+    pruefe("nachricht-startseite", start(), "aus der Nachricht hinein")
+    neustart("nachricht-neustart")
+
+
+def anderer_server():
+    """Schon bei einem anderen Server angemeldet: Die Anmeldung dort bleibt."""
+    if not zu_hause_anmelden("anderer", "10.0.2.2:8097"):
+        return
+    e = labor.einladung()
+    link_tippen(e["linkApp"])
+    if not verbinden_bestaetigen("anderer-frage", r"Deine Anmeldung bei|You stay signed in"):
+        return
+    formular_ausfuellen("anderer", "Nora", e["code"])
+    pruefe("anderer-startseite", start(), "beim neuen Server angemeldet")
+    r.reiter(r.ICH)
+    time.sleep(2)
+    r.suche_nach_unten(r"^Server$", 8)
+    waehle(r"^Server$")
+    time.sleep(3)
+    k = [x.beschriftung for x in r.aufbau()]
+    pruefe("anderer-beide", any("8397" in t or NAME in t for t in k) and any("8097" in t for t in k), "beide Server in der Liste")
+
+
+def gleicher_server():
+    """Schon bei genau diesem Server angemeldet."""
+    if not zu_hause_anmelden("gleicher", f"10.0.2.2:{PORT}"):
+        return
+    link_tippen(labor.geraet()["link"])
+    verbinden_bestaetigen("gleicher-frage")
+    pruefe("gleicher-gesagt", bool(warte(r"^(Dieses Gerät ist schon angemeldet|This Device Is Already Signed In)$", 20)), "es steht da, was los ist")
+    waehle(r"^(Verstanden|Got It)$")
+    e = labor.einladung()
+    link_tippen(e["linkApp"])
+    verbinden_bestaetigen("gleicher-einladung")
+    pruefe("gleicher-einladung-frage", bool(warte(r"^(Abmelden und einlösen|Sign Out and Redeem|Sign out.*)$", 20)), "ein neues Profil gibt es nur nach dem Abmelden")
+    waehle(r"^(Abmelden und einlösen|Sign Out and Redeem|Sign out.*)$")
+    time.sleep(4)
+    f = textfelder()
+    pruefe("gleicher-formular", bool(f) and e["code"] in f[0].text, "danach das Formular mit dem Code")
+
+
+def fehlerfaelle():
+    """Was schiefgehen kann, steht verständlich da — und es geht nichts hinaus."""
+    frisch()
+    e = labor.verbraucht()
+    link_tippen(e["linkApp"])
+    verbinden_bestaetigen("benutzt-frage")
+    formular_ausfuellen("benutzt", "Otto", e["code"])
+    pruefe("benutzt", bool(warte(r"schon benutzt|already been used", 20)), "die Einladung ist schon benutzt")
+    frisch()
+    e = labor.einladung()
+    falsch = re.sub(r"zertifikat=[0-9a-f]{64}", "zertifikat=" + "ab" * 32, e["linkApp"])
+    link_tippen(falsch)
+    verbinden_bestaetigen("zertifikat-frage")
+    pruefe("zertifikat", bool(warte(r"weist sich anders aus|identifies itself differently", 20)) and not finde(UNTERWEGS), "falsches Zertifikat: nichts verbunden")
+    frisch()
+    labor.aus()
+    link_tippen(e["linkApp"])
+    verbinden_bestaetigen("weg-frage")
+    pruefe("weg", bool(warte(r"antwortet gerade nicht|responding right now", 25)), "der Server ist aus")
+    labor.an()
+    # Kaputtes und Fremdes tut nichts.
+    for u in ("bobcine://verbinden?adresse=http%3A%2F%2Fboese.example&kennung=" + "a" * 24, "bobcine://verbinden", e["linkApp"][:-9],
+              "bobcine://verbinden?adresse=https%3A%2F%2Fa%40boese.example&kennung=" + "a" * 24 + "&einladung=" + "A" * 3000):
+        link_tippen(u, 1.5)
+    pruefe("unsinn", not finde(FRAGE) and r.im_vordergrund(), "kaputte Links fragen nicht einmal")
+
+
+def alte_app():
+    """Der neue Link in einer App, die „einladung" darin noch nicht kennt:
+    Sie verbindet wenigstens."""
+    e = labor.einladung()
+    frisch()
+    link_tippen(e["linkApp"])
+    pruefe("alt-frage", bool(warte(FRAGE, 20)), "fragt nach")
+    waehle(ERSTER)
+    pruefe("alt-verbunden", bool(warte(UNTERWEGS + "|" + FORMULAR, 30)), "verbunden")
 
 
 def rundgang():
@@ -147,5 +291,8 @@ def rundgang():
     labor.an()
     # Der Name muss auch im Emulator zur öffentlich aussehenden Adresse führen.
     print("   Name im Emulator:", sh(f"ping -c 1 -W 1 {NAME} | head -1").strip(), flush=True)
-    teil("neues-geraet", neues_geraet)
-    teil("schon-zu-hause", schon_zu_hause)
+    for name, f in (("neues-geraet", neues_geraet), ("link", einladung_link), ("nachricht", einladung_nachricht), ("anderer", anderer_server),
+                    ("gleicher", gleicher_server), ("fehler", fehlerfaelle)):
+        teil(name, f)
+    if "alte-app" in os.environ.get("TEILE", ""):
+        teil("alte-app", alte_app)
