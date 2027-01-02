@@ -486,6 +486,8 @@
     <string name="weiter_zur_verbindung">Continue</string>
     <string name="link_einladung_von_besitzer">%1$s\n\nNext you’ll choose a name and a PIN or password. Only connect if the invitation came from someone you know.</string>
     <string name="bisheriger_server_bleibt">You stay signed in to “%1$s.” You can go back under Me › Server.</string>
+    <string name="link_verbindet">Connecting to %1$s…</string>
+    <string name="link_dauert">This may take a moment.</string>
     <string name="link_schon_angemeldet_titel">This Device Is Already Signed In</string>
     <string name="link_schon_angemeldet">Bobcine now knows the address for use away from home too. There’s nothing else to do.</string>
     <string name="unterwegs_pin_pflicht">You’re not on the server’s home network, so your profile needs a PIN or a password.</string>

@@ -4195,6 +4195,20 @@ private fun direktVonAussenTests() {
     } finally { unbekannt.stop() }
 
     val k24 = "0123456789abcdef01234567"
+    // Der erste Aussetzer ist noch kein Nein, ein falscher Server schon.
+    var anlauf = 0
+    gleich("Link: gibt nicht gleich auf", "da", Serversuche.beharrlich(2_000, 5) {
+        if (++anlauf < 3) throw BobcineException.Unreachable(java.io.IOException("weg")) else "da"
+    })
+    gleich("Link: beim dritten Anlauf", 3, anlauf)
+    anlauf = 0
+    gleich("Link: ein Nein bleibt ein Nein", "Zertifikat", try {
+        Serversuche.beharrlich(2_000, 5) { anlauf++; throw BobcineException.Zertifikat("x") }
+    } catch (e: BobcineException.Zertifikat) { "Zertifikat" })
+    gleich("Link: dabei nur einmal gefragt", 1, anlauf)
+    gleich("Link: irgendwann ist Schluss", "weg", try {
+        Serversuche.beharrlich(30, 5) { throw BobcineException.Unreachable(java.io.IOException("weg")) }
+    } catch (e: BobcineException.Unreachable) { "weg" })
     gleich("Link: gut", Verbindungslink("https://a.example:8097", "a".repeat(64), k24), Verbindungslink.aus("https://a.example:8097/", "A".repeat(64), k24))
     gleich("Link: ohne Zertifikat", null, Verbindungslink.aus("https://a.example", null, k24)?.zertifikat)
     gleich("Link: http nicht", null, Verbindungslink.aus("http://a.example", null, k24))

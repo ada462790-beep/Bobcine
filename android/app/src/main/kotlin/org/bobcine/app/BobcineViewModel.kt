@@ -63,6 +63,10 @@ class BobcineViewModel(private val store: Serverliste) : ViewModel() {
     /** Ein Link „Neues Gerät" aus der Verwaltung, bis jemand zugestimmt hat. */
     var verbindungslink: org.bobcine.core.Verbindungslink? by mutableStateOf(null)
 
+    /** Mit welchem Server sich die App nach einem Link gerade verbindet: Das darf unterwegs dauern, und man soll es sehen. */
+    var linkVerbindet: String? by mutableStateOf(null)
+        private set
+
     /** Ein Link zu einem Server, bei dem dieses Gerät schon angemeldet ist: Das sagt die App, statt still nichts zu tun. */
     var schonAngemeldet: Boolean by mutableStateOf(false)
 
@@ -73,8 +77,10 @@ class BobcineViewModel(private val store: Serverliste) : ViewModel() {
      */
     fun linkOeffnen(l: org.bobcine.core.Verbindungslink) {
         pendingInvite = null
+        linkVerbindet = l.name
         var ergebnis = SessionController.LinkErgebnis.GESCHEITERT
         run(danach = {
+            linkVerbindet = null
             if (ergebnis != SessionController.LinkErgebnis.GESCHEITERT) {
                 if (l.einladung != null) pendingInvite = l.einladung
                 else schonAngemeldet = ergebnis == SessionController.LinkErgebnis.SCHON_ANGEMELDET
