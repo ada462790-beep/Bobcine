@@ -32,6 +32,13 @@ Zwei Türen, beide nur auf diesem Rechner:
         GET /zusammen/start?titel=   → {"code": …}
         GET /zusammen/dazu?code=
         GET /zusammen/pause|play|seek?ms=|stand|ende
+        GET /labor/geraet|einladung|verbraucht → der Server für „noch nie zu
+                                     Hause gewesen" (einladung_labor.py); merkt
+                                     sich den Link daraus
+        GET /labor/oeffnen?geraet=<UDID>|mac  → diesen Link öffnen, wie ein Tipp
+                                     darauf (simctl openurl, am Mac open)
+        GET /labor/ablage?geraet=&was=nachricht|link → in die Zwischenablage
+        GET /labor/an|aus|profile
 
 Nur Standardbibliothek. Die Anmeldedaten gelten für den Wegwerf-Server.
 """
@@ -43,6 +50,7 @@ import json
 import os
 import socket
 import struct
+import subprocess
 import sys
 import threading
 import time
@@ -51,6 +59,8 @@ import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from socketserver import TCPServer
 from urllib.parse import parse_qs, urlparse
+
+from einladung_labor import Labor
 
 BASIS = (sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:8097").rstrip("/")
 ZIEL = (urlparse(BASIS).hostname or "127.0.0.1", urlparse(BASIS).port or 80)
@@ -421,6 +431,39 @@ def zusammen(was: str, q: dict) -> dict:
     return m.bild()
 
 
+# ---------------------------------------------------------------- noch nie zu Hause gewesen
+
+class Draussen:
+    labor: "Labor | None" = None
+    letzte: dict = {}
+
+
+def labor(was: str, q: dict) -> dict:
+    if not Draussen.labor:
+        Draussen.labor = Labor(os.environ["REGIE_PROGRAMM"])
+    l = Draussen.labor
+    if was in ("geraet", "einladung", "verbraucht"):
+        Draussen.letzte = a = getattr(l, was)()
+        a["link"] = a.get("link") or a.get("linkApp") or "bobcine://einladung/" + a.get("code", "")
+        return a
+    if was == "oeffnen":
+        link = Draussen.letzte["link"]
+        if q.get("geraet") == "mac":
+            r = subprocess.run(["open", "-b", "org.bobcine.app", link], capture_output=True, text=True)
+        else:
+            r = subprocess.run(["xcrun", "simctl", "openurl", q["geraet"], link], capture_output=True, text=True)
+        return {"status": r.returncode, "ausgabe": (r.stdout + r.stderr)[-300:]}
+    if was == "ablage":
+        text = Draussen.letzte["link"] if q.get("was") == "link" else Draussen.letzte.get("nachricht") or Draussen.letzte["link"]
+        ziel = ["pbcopy"] if q.get("geraet") == "mac" else ["xcrun", "simctl", "pbcopy", q["geraet"]]
+        r = subprocess.run(ziel, input=text.encode(), capture_output=True, env=dict(os.environ, LC_ALL="en_US.UTF-8"))
+        return {"status": r.returncode, "text": text}
+    if was == "profile":
+        return {"profile": l.anfragen()}
+    {"an": l.an, "aus": l.aus}[was]()
+    return {"ok": True}
+
+
 # ---------------------------------------------------------------- Befehle
 
 class Befehl(BaseHTTPRequestHandler):
@@ -431,6 +474,8 @@ class Befehl(BaseHTTPRequestHandler):
         try:
             if u.path.startswith("/zusammen/"):
                 antwort = zusammen(u.path.rsplit("/", 1)[1], q)
+            elif u.path.startswith("/labor/"):
+                antwort = labor(u.path.rsplit("/", 1)[1], q)
             else:
                 antwort = wege[u.path](q)
             code = 200
