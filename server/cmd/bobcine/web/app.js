@@ -8350,6 +8350,11 @@ app.addEventListener('click', async e => {
       return render();
     } catch (err) { if (!err.abgebrochen) toast(err.message); return; }
   }
+  if ((n = hit('data-teilen'))) {
+    // Das Teilen-Feld des Geräts. Abbrechen ist kein Fehler.
+    navigator.share({ text: n.dataset.teilen }).catch(err => { if (err?.name !== 'AbortError') toast(tr('Teilen geht hier nicht – bitte kopieren.')); });
+    return;
+  }
   if ((n = hit('data-kopieren'))) {
     const text = n.dataset.kopieren;
     try {
@@ -9250,12 +9255,8 @@ async function formularAbschicken(e) {
       const inv = await api.adminInvite(fd.getAll('lib'), {}, 7,
         kind ? { kinderprofil: true, altersgrenze: Number(fd.get('alter')) } : {});
       const url = `${location.origin}/?einladung=${encodeURIComponent(inv.code)}`;
-      // Ist eine eigene Adresse von aussen eingetragen, nennt der Server sie
-      // mit (und nur, wenn die Seite nicht schon darüber offen ist).
-      const aussen = inv.adresseAussen && inv.adresseAussen !== location.origin
-        ? `${inv.adresseAussen}/?einladung=${encodeURIComponent(inv.code)}` : '';
       const box = document.getElementById('invitebox');
-      if (box) box.innerHTML = einladungsBox(url, inv.code, aussen);
+      if (box) box.innerHTML = einladungsBox(url, inv);
       // Die Liste der offenen Einladungen nachführen, ohne das Formular neu zu zeichnen.
       api.adminInvites().then(liste => {
         if (S.view !== 'accounts' || !S.data) return;

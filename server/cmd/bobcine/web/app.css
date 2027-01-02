@@ -1167,6 +1167,16 @@ svg.wertung-rt { margin-left:6px; color:#c58a4b }
 .uw-mehr > summary, .uw-andere > summary { display:flex; align-items:center; gap:8px; min-height:44px; cursor:pointer; list-style:none; color:var(--text-blau); font-size:.9375rem; width:fit-content }
 .uw-mehr > summary::-webkit-details-marker, .uw-andere > summary::-webkit-details-marker { display:none }
 .uw-mehr > summary:focus-visible, .uw-andere > summary:focus-visible { outline:3px solid var(--fokus); outline-offset:2px; border-radius:8px }
+/* Die neue Einladung: Nachricht und Code nebeneinander. */
+.einl { display:flex; flex-wrap:wrap; gap:18px 24px; margin-top:18px }
+.einl > .field { flex:1 1 320px; min-width:0 }
+.einl textarea { width:100%; min-height:13em; resize:vertical; border:0; border-radius:12px; background:var(--fill); color:var(--label); font:inherit; font-size:.9375rem; line-height:1.45; padding:12px 14px; overflow-wrap:anywhere }
+.einl textarea:focus-visible { outline:0; box-shadow:0 0 0 2px var(--accent) inset }
+.einl-knoepfe { display:flex; flex-wrap:wrap; gap:10px; margin-top:4px }
+.einl-qr { flex:0 1 232px; margin:22px 0 0 }
+.einl-qr .uw-qr { width:232px; height:232px }
+.einl-qr figcaption { margin-top:10px; color:var(--label-2); font-size:.8125rem; line-height:1.4 }
+.einl-heim { margin-top:10px }
 .uw-chev { display:inline-flex; transition:transform .2s var(--ease) }
 details[open] > summary > .uw-chev { transform:rotate(90deg) }
 .uw-andere > summary { margin:4px 16px 0 }

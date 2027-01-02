@@ -2542,13 +2542,12 @@ func (s *Server) adminCreateInvite(w http.ResponseWriter, r *http.Request) {
 		failErr(w, err)
 		return
 	}
-	// Mit der Adresse von aussen, falls eine eingetragen ist: Die
-	// Verwaltung bietet dann den Link für unterwegs an — wer die Einladung
-	// im Familienchat bekommt, sitzt selten im selben WLAN.
+	// Mit dem Link für jemanden ausserhalb (fern_einladung.go): Wer die
+	// Einladung im Familienchat bekommt, sitzt selten im selben WLAN.
 	ok(w, struct {
 		*store.Invite
-		AdresseAussen string `json:"adresseAussen,omitempty"`
-	}{inv, s.adresseAussenFuer()})
+		einladungAussen
+	}{inv, s.einladungFuerAussen(w, r, inv.Code, in.Days)})
 }
 
 // adminInvites: die offenen Einladungen. Besitzer und Vollzugriff sehen

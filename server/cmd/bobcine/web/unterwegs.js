@@ -54,7 +54,8 @@ function ampel(d, besitzer) {
       ${d.notfalls ? `<div><b>${tr('Lädt die Seite auf dem Handy nicht?')}</b><p>${escH(d.notfalls)}</p></div>` : ''}</div>` : '';
   const geraet = d.geraet ? `<details class="uw-mehr" data-uw-geraet${geraetOffen ? ' open' : ''}>
       <summary>${CHEV}${tr('Neues Handy von unterwegs anmelden')}</summary>
-      <p>${tr('Handys, die schon einmal zu Hause angemeldet waren, brauchen das nicht. Auf einem neuen: Bobcine-App installieren, dann diesen Code scannen oder den Link dort öffnen.')}</p>
+      <p>${tr('Handys, die schon einmal zu Hause angemeldet waren, brauchen das nicht. Für jemanden ohne Profil nimm eine Einladung.')}</p>
+      <p>${tr('Auf dem neuen Handy die Bobcine-App installieren (ab Version 0.1.72) und diesen Code scannen. Im Browser geht es nicht: Er warnt vor dem Zertifikat deines Servers.')}</p>
       ${qr(d.geraet, tr('Code für ein neues Handy'))}
       <button type="button" class="btn btn-pill btn-pill--fill" data-kopieren="${escH(d.geraet.link)}" data-kopiert="${escH(tr('Link kopiert'))}">${tr('Link kopieren')}</button></details>` : '';
   return `<div class="row uw-stand" data-ampel="${escH(d.ampel)}"><span class="uw-zeichen">${svg(ZEICHEN[d.ampel] || ZEICHEN.gelb, 26)}</span>

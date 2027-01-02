@@ -66,6 +66,10 @@ type internetWeg struct {
 	// verdeckt: Als Absender steht der Router da. Fast immer ein Gerät zu
 	// Hause (Hairpin-NAT) — kein Beweis, dass es von unterwegs geht.
 	verdeckt bool
+	// unklar: Docker setzt sein Gateway als Absender ein, für das Handy im
+	// Wohnzimmer wie für eines in den Ferien. Gilt für alle Regeln als aus
+	// dem Internet, als Beweis dafür aber nicht (fern_ampel.go).
+	unklar bool
 	// proxy: klartext, aber beim Reverse-Proxy — umleiten hilft dort nicht.
 	proxy bool
 }
@@ -106,7 +110,7 @@ func (s *Server) internetWegVon(r *http.Request) internetWeg {
 		name, port := hostUndPort(r.Host)
 		if s.istFreigabePort(port) && oeffentlicherName(name) {
 			_, _, _, sicht := netze.aktuell()
-			return internetWeg{direkt: true, verdeckt: !sicht.bruecke, klartext: sicht.bruecke && r.TLS == nil}
+			return internetWeg{direkt: true, verdeckt: !sicht.bruecke, unklar: sicht.bruecke, klartext: sicht.bruecke && r.TLS == nil}
 		}
 	}
 	return internetWeg{}
