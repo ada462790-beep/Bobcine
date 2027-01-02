@@ -36,7 +36,6 @@ import (
 	"sync"
 	"time"
 
-	"bobcine/internal/store"
 	"bobcine/internal/umgebung"
 )
 
@@ -74,6 +73,15 @@ type fernStelle struct {
 	selbst   map[string]selbstErgebnis
 	pruefung bool // ein Durchgang läuft
 	router   fernRouter
+
+	// Woran „von aussen gesehen" hängt (fern_ampel.go).
+	anschluss    fernAnschluss
+	nachschlagen sync.WaitGroup
+	schlaegtNach bool
+	unklar       time.Time // zuletzt ein angemeldetes Gerät, zu Hause oder nicht
+	// direkt: Unter diesen Adressen zeigt Bobcine selbst sein Zertifikat,
+	// kein Reverse-Proxy davor (fern_einladung.go).
+	direkt map[string]bool
 }
 
 // fernBeweis: eine Adresse, unter der Bobcine von unterwegs erreicht wurde.
@@ -82,6 +90,9 @@ type fernBeweis struct {
 	Tag     string `json:"t"` // zuletzt, 2006-01-02 (UTC); leer: zählt nicht mehr als frisch
 	// Proxy: über einen Reverse-Proxy, nicht über eine Portfreigabe.
 	Proxy bool `json:"p,omitempty"`
+	// Gesehen: wirklich von aussen (fern_ampel.go). Fehlt in dem, was
+	// v0.1.72 gespeichert hat: Dort zählte auch ein Gerät im WLAN.
+	Gesehen bool `json:"g,omitempty"`
 }
 
 // SetzeEingang nennt den eigenen Port (aus BOBCINE_ADDR) und das Zertifikat
@@ -347,13 +358,13 @@ func (s *Server) fernBewiesenListe() []fernBeweis {
 // fernBeweisFrisch: Ging diese Adresse in den letzten Tagen?
 func (b fernBeweis) frisch(jetzt time.Time) bool {
 	t, err := time.Parse(time.DateOnly, b.Tag)
-	return err == nil && jetzt.Sub(t) < fernFrisch
+	return err == nil && b.Gesehen && jetzt.Sub(t) < fernFrisch
 }
 
 // fernBewiesen merkt sich: Unter adresse ist Bobcine von unterwegs
 // erreichbar. Die jüngste steht vorn.
 func (s *Server) fernBewiesen(ctx context.Context, adresse string, proxy bool) {
-	neu := fernBeweis{Adresse: adresse, Tag: time.Now().UTC().Format(time.DateOnly), Proxy: proxy}
+	neu := fernBeweis{Adresse: adresse, Tag: heuteUTC(), Proxy: proxy, Gesehen: true}
 	s.fern.mu.Lock()
 	s.fernLaden()
 	if i := slices.Index(s.fern.bewiesen, neu); i == 0 || i > 0 && s.fern.bewiesen[0].Tag == neu.Tag {
@@ -395,47 +406,6 @@ func (s *Server) fernBeweiseVerjaehren(ctx context.Context) {
 	if roh, err := json.Marshal(liste); geaendert && err == nil && s.st != nil {
 		_ = s.st.SetSetting(ctx, keyFernBewiesen, string(roh))
 	}
-}
-
-// fernAnmeldungGesehen: Ein angemeldetes Gerät fragt — kommt es von
-// unterwegs und verschlüsselt, ist seine Adresse bewiesen. Läuft bei jeder
-// angemeldeten Anfrage, darum zuerst die billigen Fragen.
-//
-// Der Port in der Anfrage kommt vom Gerät. Einen, den Bobcine nicht ohnehin
-// für möglich hält, glaubt es nur dem Besitzer: Ein Gast könnte sonst eine
-// Adresse nach vorn schieben, unter der niemand antwortet.
-func (s *Server) fernAnmeldungGesehen(r *http.Request, acc *store.Account) {
-	if v, _ := r.Context().Value(ctxVonAussen).(bool); v {
-		return
-	}
-	name, port := hostUndPort(r.Host)
-	if !s.fernNameBekannt(name) {
-		return
-	}
-	proxy := false
-	if weg := s.internetWegVon(r); weg.direkt {
-		if r.TLS == nil || weg.verdeckt {
-			return
-		}
-	} else if weitergereichtProto(r) == "https" && !herkunftVon(r).ZuHause {
-		proxy = true
-	} else {
-		return
-	}
-	a, err := aussenAdresseLesen("https://" + net.JoinHostPort(name, orElse(port, "443")))
-	if err != nil {
-		return
-	}
-	heute := time.Now().UTC().Format(time.DateOnly)
-	for _, b := range s.fernBewiesenListe() {
-		if b.Adresse == a.Text() && b.Tag == heute {
-			return
-		}
-	}
-	if !acc.Besitzerrechte() && !slices.Contains(s.fernMoeglich(), a.Text()) {
-		return
-	}
-	s.fernBewiesen(r.Context(), a.Text(), proxy)
 }
 
 // meineVerbindung: GET /me/verbindung — die Wege von unterwegs für ein

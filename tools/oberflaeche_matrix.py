@@ -766,6 +766,27 @@ def _(pg, srv):
     pg.click("#grpform button[type=submit]"); ja(pg, "Speichern"); code(pg); meldung(pg, "Gespeichert"); expect(z).to_contain_text("0 Bibliotheken")
     z.locator("[data-grpdel]").click(); ja(pg, "Auflösen"); code(pg); meldung(pg, "Gruppe aufgelöst"); expect(z).to_have_count(0)
 
+@fall("Verwaltung: Einladung für jemanden ausserhalb – eine Nachricht, kein Link vor die Zertifikatswarnung")
+def _(pg, srv):
+    rein(pg, srv); name = "kino.example.org:%d" % urllib.parse.urlparse(srv.url).port
+    try:
+        srv.anfrage("PUT", "/admin/remote/direkt", {"an": True, "name": name}, bestaetigt=True)
+        zu(pg, "verwaltung/konten", "Konten und Rechte"); pg.click("#inviteform button[type=submit]"); expect(pg.locator("#einladungstext")).to_be_visible()
+        text = pg.input_value("#einladungstext"); link = re.search(r"^bobcine://verbinden\?\S+$", text, re.M)
+        assert link and "Einladung einfügen" in text, text
+        q = urllib.parse.parse_qs(link.group(0).split("?", 1)[1]); code = q["einladung"][0]
+        assert q["adresse"] == ["https://" + name] and len(q["zertifikat"][0]) == 64 and len(q["kennung"][0]) == 24, q
+        expect(pg.locator(".einl-qr img")).to_be_visible(); assert name + "/?einladung" not in pg.content(), "der Browser landete vor der Warnung"
+        # Teilen, wo das Gerät es kann, sonst kopieren.
+        pg.evaluate("""() => { window.__geteilt = ''; navigator.share = async d => { window.__geteilt = d.text; };
+            Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async t => { window.__kopiert = t; } } }); }""")
+        pg.click("#inviteform button[type=submit]"); pg.locator("[data-teilen]").click(); assert "bobcine://verbinden?" in pg.evaluate("() => window.__geteilt")
+        pg.locator(".einl [data-kopieren]").click(); meldung(pg, "Nachricht kopiert"); assert pg.evaluate("() => window.__kopiert === window.__geteilt"); breite_ok(pg, "Einladung für aussen")
+        pg.locator(".einl-heim summary").click(); expect(pg.locator("#einladungslink")).to_be_visible(); assert pg.input_value("#einladungslink").startswith(srv.url + "?einladung=")
+        assert code not in json.dumps(srv.anfrage("GET", "/admin/invites")), "der Code gehört nicht in die Liste"
+    finally:
+        srv.anfrage("PUT", "/admin/remote/direkt", {"an": False, "name": ""}, bestaetigt=True)
+
 @fall("Verwaltung: Einladung Kind, Grenzen, Bildschirmzeit, Rolle, PIN zurücksetzen, Profil entfernen")
 def _(pg, srv):
     pg.meldungen.erlaubt = ("status of 4",)

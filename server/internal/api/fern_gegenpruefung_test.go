@@ -71,7 +71,7 @@ func TestHairpinIstKeinInternet(t *testing.T) {
 		t.Errorf("https, daheim über den Router: %d %s", w.Code, w.Body)
 	}
 	code, _ := h.api.testCode()
-	if w := h.von(fernFrage{von: "192.168.1.1", host: "kino.example:8097", pfad: testPfad + code}); !strings.Contains(w.Body.String(), "noch zu Hause") {
+	if w := h.von(fernFrage{von: "192.168.1.1", host: "kino.example:8097", pfad: testPfad + code}); !strings.Contains(w.Body.String(), "WLAN an diesem Handy aus?") {
 		t.Errorf("Testseite im eigenen WLAN: %s", w.Body)
 	}
 	if b := h.api.fernBewiesenListe(); len(b) != 0 {

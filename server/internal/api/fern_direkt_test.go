@@ -36,8 +36,15 @@ func fernHarness(t *testing.T, hosts string) *harness {
 	mitGateways(t, "", "192.168.1.1")
 	mitSicht(t, netzSicht{hostNetz: true, eigene: map[string]bool{"192.168.1.20": true}})
 	h.api.SetzeEingang(":8097", func() (string, bool) { return abdruckTest, true })
-	alteF, alteO, alteS, alteN := routerFinden, routerOeffnen, routerSchliessen, nameAufloesen
-	t.Cleanup(func() { routerFinden, routerOeffnen, routerSchliessen, nameAufloesen = alteF, alteO, alteS, alteN })
+	alteF, alteO, alteS, alteN, alteE := routerFinden, routerOeffnen, routerSchliessen, nameAufloesen, eigeneAdressen
+	t.Cleanup(func() {
+		h.api.fern.nachschlagen.Wait()
+		routerFinden, routerOeffnen, routerSchliessen, nameAufloesen, eigeneAdressen = alteF, alteO, alteS, alteN, alteE
+	})
+	// Der eigene Anschluss; draussen ist ein anderer.
+	eigeneAdressen = func(context.Context, string) ([]netip.Addr, error) {
+		return []netip.Addr{netip.MustParseAddr("203.0.113.1")}, nil
+	}
 	routerFinden = func() (portfreigabe.Router, bool) {
 		return portfreigabe.Router{Gateway: netip.MustParseAddr("192.168.1.1"), Eigene: netip.MustParseAddr("192.168.1.20")}, true
 	}
@@ -76,6 +83,7 @@ func (h *harness) von(f fernFrage) *httptest.ResponseRecorder {
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) { _, _ = w.Write([]byte("WEBAPP")) })
 	w := httptest.NewRecorder()
 	MitZertifikat(func() string { return abdruckTest }, h.api.NurVerschluesselt(mux)).ServeHTTP(w, r)
+	h.api.fern.nachschlagen.Wait()
 	return w
 }
 

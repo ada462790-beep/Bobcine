@@ -156,6 +156,9 @@ var fehlerCodes = map[string]string{
 	"diese wiedergabe läuft nicht mehr":     "wiedergabe_beendet",
 	"datenbank antwortet nicht":             "datenbank",
 	"die Verwaltung ist gesperrt":           "verwaltung_gesperrt",
+	"einladung unbekannt":                   "einladung_unbekannt",
+	"einladung wurde schon benutzt":         "einladung_benutzt",
+	"einladung ist abgelaufen":              "einladung_abgelaufen",
 }
 
 // einrichtungsSprache: bei der Einrichtung gewählt. Setzt die Sprache

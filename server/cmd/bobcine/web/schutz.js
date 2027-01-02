@@ -288,28 +288,51 @@ export function einladungsFormular(bibliotheken, kind) {
 // ohne Bindestriche.
 const codeGruppen = code => String(code).match(/.{1,4}/g)?.join('-') || code;
 
-export function einladungsBox(url, code, aussenUrl = '') {
-  // Mit einer eigenen Adresse von aussen zuerst der Link für unterwegs —
-  // wer die Einladung im Chat bekommt, sitzt selten im selben WLAN.
+/* Nach dem Anlegen. inv: die Antwort des Servers, url: der Link im Heimnetz.
+ * Mit einem Weg von aussen (inv.linkApp) steht zuoberst eine Nachricht zum
+ * Weiterschicken: Sie trägt Server, Zertifikat und Code in einem, und die App
+ * findet den Link darin selbst. Der Link für den Browser ist nur dabei, wo
+ * der das Zertifikat kennt — sonst endete er vor einer Warnung. */
+export function einladungsBox(url, inv) {
   const linkFeld = (id, titel, u, hinweis = '') => `
     <div class="field" style="margin-top:14px">
       <label for="${id}">${titel}</label>
       <div style="display:flex;gap:8px;align-items:center">
         <input id="${id}" class="mono" readonly style="flex:1;min-width:0" value="${esc(u)}" data-auswahl>
-        <button class="btn btn-pill btn-pill--fill" style="flex:none" data-kopieren="${esc(u)}">${tr('Kopieren')}</button>
+        <button type="button" class="btn btn-pill btn-pill--fill" style="flex:none" data-kopieren="${esc(u)}">${tr('Kopieren')}</button>
       </div>${hinweis ? `
       <span class="hint">${hinweis}</span>` : ''}
     </div>`;
-  return (aussenUrl
-    ? linkFeld('einladungslink', tr('Diesen Link weitergeben'), aussenUrl, tr('Funktioniert auch unterwegs.')) +
-      linkFeld('einladungslink-heim', tr('Nur im Heimnetz'), url)
-    : linkFeld('einladungslink', tr('Diesen Link weitergeben'), url)) + `
+  const nurCode = `
     <div class="field" style="margin-top:10px">
       <label>${tr('Oder nur der Code')}</label>
       <div style="display:flex;gap:8px;align-items:center">
-        <span class="mono t-title3" style="flex:1;letter-spacing:.08em">${esc(codeGruppen(code))}</span>
-        <button class="btn btn-pill btn-pill--fill" style="flex:none" data-kopieren="${esc(code)}">${tr('Kopieren')}</button>
+        <span class="mono t-title3" style="flex:1;letter-spacing:.08em">${esc(codeGruppen(inv.code))}</span>
+        <button type="button" class="btn btn-pill btn-pill--fill" style="flex:none" data-kopieren="${esc(inv.code)}">${tr('Kopieren')}</button>
       </div>
       <span class="hint">${tr('In der App auf dem Fernseher ist der Code einfacher als der Link.')}</span>
     </div>`;
+  const aussen = inv.adresseAussen && inv.adresseAussen !== location.origin
+    ? `${inv.adresseAussen}/?einladung=${encodeURIComponent(inv.code)}` : '';
+  if (inv.linkApp && inv.nachricht) {
+    const teilen = typeof navigator.share === 'function';
+    return `<div class="einl">
+      <div class="field"><label for="einladungstext">${tr('Diese Nachricht weiterschicken')}</label>
+        <textarea id="einladungstext" readonly rows="9" spellcheck="false" data-auswahl>${esc(inv.nachricht)}</textarea>
+        <div class="einl-knoepfe">${teilen ? `<button type="button" class="btn btn-primary" data-teilen="${esc(inv.nachricht)}">${tr('Teilen')}</button>` : ''}
+          <button type="button" class="btn ${teilen ? 'btn-pill btn-pill--fill' : 'btn-primary'}" data-kopieren="${esc(inv.nachricht)}" data-kopiert="${esc(tr('Nachricht kopiert'))}">${tr('Nachricht kopieren')}</button></div>
+        <span class="hint">${tr('Geht von überall, auch wenn jemand noch nie bei dir zu Hause war. Schick sie nur der Person, die du meinst.')}</span></div>
+      <figure class="einl-qr"><img class="uw-qr" src="${esc(inv.qrApp)}" alt="${esc(tr('Einladung als Code'))}" width="232" height="232">
+        <figcaption>${tr('Steht die Person neben dir? Bobcine-App installieren, dann diesen Code mit der Kamera scannen.')}</figcaption></figure>
+    </div>
+    <details class="uw-mehr einl-heim"><summary><span class="uw-chev"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></span>${tr('Bei dir zu Hause oder am Fernseher')}</summary>
+      ${linkFeld('einladungslink', tr('Link für den Browser, nur im Heimnetz'), url)}${nurCode}</details>${aussen
+        ? linkFeld('einladungslink-aussen', tr('Ohne App, im Browser'), aussen, tr('Funktioniert auch unterwegs.')) : ''}`;
+  }
+  // Mit einer eigenen Adresse von aussen zuerst der Link für unterwegs —
+  // wer die Einladung im Chat bekommt, sitzt selten im selben WLAN.
+  return (aussen
+    ? linkFeld('einladungslink', tr('Diesen Link weitergeben'), aussen, tr('Funktioniert auch unterwegs.')) +
+      linkFeld('einladungslink-heim', tr('Nur im Heimnetz'), url)
+    : linkFeld('einladungslink', tr('Diesen Link weitergeben'), url)) + nurCode;
 }

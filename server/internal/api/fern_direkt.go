@@ -26,6 +26,7 @@ package api
 import (
 	"context"
 	"crypto/rand"
+	"crypto/sha256"
 	"crypto/tls"
 	"encoding/base64"
 	"encoding/hex"
@@ -35,7 +36,6 @@ import (
 	"net"
 	"net/http"
 	"net/netip"
-	"net/url"
 	"strconv"
 	"strings"
 	"sync"
@@ -55,17 +55,16 @@ const keyFernRouter = "fern.router"
 type selbstErgebnis string
 
 const (
-	selbstOffen     selbstErgebnis = "offen"    // dieser Server antwortet
-	selbstZu        selbstErgebnis = "zu"       // niemand — oder der Router kann kein Hairpin-NAT
-	selbstAnderer   selbstErgebnis = "anderer"  // dort antwortet etwas anderes
-	selbstOhneName  selbstErgebnis = "ohneName" // den Namen gibt es nicht
-	selbstHeimisch  selbstErgebnis = "heimisch" // der Name führt hier ins Heimnetz, das sagt nichts
-	selbstWoanders  selbstErgebnis = "woanders" // der Name zeigt auf einen anderen Anschluss
-	selbstNichtsDa  selbstErgebnis = ""         // nicht geprüft
-	selbstFrist                    = 4 * time.Second
-	fernPruefFrist                 = 25 * time.Second
-	kopfSelbsttest                 = "X-Bobcine-Selbsttest"
-	neuesGeraetLink                = "bobcine://verbinden"
+	selbstOffen    selbstErgebnis = "offen"    // dieser Server antwortet
+	selbstZu       selbstErgebnis = "zu"       // niemand — oder der Router kann kein Hairpin-NAT
+	selbstAnderer  selbstErgebnis = "anderer"  // dort antwortet etwas anderes
+	selbstOhneName selbstErgebnis = "ohneName" // den Namen gibt es nicht
+	selbstHeimisch selbstErgebnis = "heimisch" // der Name führt hier ins Heimnetz, das sagt nichts
+	selbstWoanders selbstErgebnis = "woanders" // der Name zeigt auf einen anderen Anschluss
+	selbstNichtsDa selbstErgebnis = ""         // nicht geprüft
+	selbstFrist                   = 4 * time.Second
+	fernPruefFrist                = 25 * time.Second
+	kopfSelbsttest                = "X-Bobcine-Selbsttest"
 )
 
 // fernRouter: was über den Router bekannt ist (unter fernStelle.mu).
@@ -171,6 +170,12 @@ func (s *Server) selbstPruefen(ctx context.Context, adresse string) selbstErgebn
 	}
 	_ = json.NewDecoder(io.LimitReader(resp.Body, 64<<10)).Decode(&h)
 	if h.Kennung != "" && h.Kennung == s.serverKennung(ctx) {
+		if t := resp.TLS; t != nil && len(t.PeerCertificates) > 0 {
+			sum := sha256.Sum256(t.PeerCertificates[0].Raw)
+			if hex.EncodeToString(sum[:]) == s.eigenesZertifikat() {
+				s.fernDirektMerken(a.Text())
+			}
+		}
 		return selbstOffen
 	}
 	return selbstAnderer
@@ -404,16 +409,24 @@ func qrBild(text string) string {
 	if b, da := qrVorrat.bild[text]; da {
 		return b
 	}
-	png, err := totp.QR(text)
-	if err != nil {
+	b := qrZeichnen(text)
+	if b == "" {
 		return ""
 	}
 	if len(qrVorrat.bild) >= 8 || qrVorrat.bild == nil {
 		qrVorrat.bild = map[string]string{}
 	}
-	b := "data:image/png;base64," + base64.StdEncoding.EncodeToString(png)
 	qrVorrat.bild[text] = b
 	return b
+}
+
+// qrZeichnen: dasselbe, ohne dass der Text im Speicher bleibt.
+func qrZeichnen(text string) string {
+	png, err := totp.QR(text)
+	if err != nil {
+		return ""
+	}
+	return "data:image/png;base64," + base64.StdEncoding.EncodeToString(png)
 }
 
 var qrVorrat struct {
@@ -467,7 +480,7 @@ func (s *Server) fernStandBauen(w http.ResponseWriter, r *http.Request) fernStan
 	st.Fingerabdruck = s.eigenesZertifikat()
 	s.fern.mu.Lock()
 	router, laeuft := s.fern.router, s.fern.pruefung
-	zuHause := s.fern.test.zuHause
+	zuHause, unklar := s.fern.test.zuHause, s.fern.unklar
 	s.fern.mu.Unlock()
 	st.Router, st.Laeuft = router.freigabe != nil, laeuft
 	if !st.An {
@@ -489,7 +502,7 @@ func (s *Server) fernStandBauen(w http.ResponseWriter, r *http.Request) fernStan
 		st.Text = tr(w, "Deine Apps finden den Server auch unterwegs, von selbst und verschlüsselt.")
 		st.Zuletzt = b.Tag
 		if besitzer {
-			st.Geraet = s.neuesGeraet(r, b)
+			st.Geraet = s.neuesGeraet(r)
 		}
 		return st
 	}
@@ -533,8 +546,16 @@ func (s *Server) fernStandBauen(w http.ResponseWriter, r *http.Request) fernStan
 	if s.istFreigabePort(a.Port) && selbst != selbstOffen && router.freigabe == nil {
 		st.Notfalls = freigeben
 	}
+	if jetzt.Sub(unklar) < time.Hour {
+		st.Text = tr(w, "Deine Geräte kommen unter diesem Namen herein. Ob auch von unterwegs, kann Bobcine hier nicht erkennen. Schalte am Handy das WLAN aus und scanne diesen Code.")
+	}
 	if jetzt.Sub(zuHause) < 2*time.Minute {
 		st.Text = tr(w, "Das Handy war noch im WLAN. Schalte es dort aus und lade die Seite auf dem Handy neu.")
+	}
+	if besitzer {
+		// Auch gelb: Ob der Weg von aussen geht, zeigt sich am schnellsten,
+		// wenn ihn jemand nimmt.
+		st.Geraet = s.neuesGeraet(r)
 	}
 	if besitzer && test != "" {
 		if code, _ := s.testCode(); code != "" {
@@ -571,17 +592,6 @@ func (s *Server) fernZiel(w http.ResponseWriter, r *http.Request) string {
 		}
 	}
 	return tr(w, "die Adresse deines NAS, Port {port}", "port", eigener)
-}
-
-// neuesGeraet: der Link, mit dem ein Handy, das noch nie zu Hause war, den
-// Server samt Zertifikat kennenlernt.
-func (s *Server) neuesGeraet(r *http.Request, b fernBeweis) *fernCode {
-	q := url.Values{"adresse": {b.Adresse}, "kennung": {s.serverKennung(r.Context())}}
-	if z := s.eigenesZertifikat(); z != "" && !b.Proxy {
-		q.Set("zertifikat", z)
-	}
-	link := neuesGeraetLink + "?" + strings.ReplaceAll(q.Encode(), "+", "%20")
-	return &fernCode{Link: link, QR: qrBild(link)}
 }
 
 // ---------------------------------------------------------------- Verwaltung
