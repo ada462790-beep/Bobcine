@@ -161,18 +161,20 @@ class Zaeh:
             a.close()
             return
         b.settimeout(None)
-        threading.Thread(target=self.pumpen, args=(b, a), daemon=True).start()
-        self.pumpen(a, b, True)
+        geredet = threading.Event()
+        threading.Thread(target=self.pumpen, args=(b, a, geredet, False), daemon=True).start()
+        self.pumpen(a, b, geredet, True)
 
-    def pumpen(self, von, nach, fragen=False):
-        """`denken`: Jede Frage braucht so lange, bis sie beim Server ist. Der
-        erste Gruss der Verschlüsselung geht gleich durch."""
-        zuletzt, erstes = 0.0, True
+    def pumpen(self, von, nach, geredet, fragen):
+        """`denken`: So lange braucht jede Frage — alles, was das Gerät sagt,
+        nachdem der Server zuletzt geredet hat."""
         try:
             while stueck := von.recv(65536):
-                if fragen and not erstes and self.denken and time.monotonic() - zuletzt > 0.5:
+                if not fragen:
+                    geredet.set()
+                elif geredet.is_set():
+                    geredet.clear()
                     time.sleep(self.denken)
-                erstes, zuletzt = False, time.monotonic()
                 nach.sendall(stueck)
         except OSError:
             pass

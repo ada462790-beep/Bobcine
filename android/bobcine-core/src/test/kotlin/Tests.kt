@@ -47,6 +47,12 @@ private fun wirftFehler(was: String, block: () -> Unit) {
 }
 
 fun main(args: Array<String>) {
+    if (args.firstOrNull() == "--labor") {
+        laborTests()
+        fehler.forEach { println("✗ $it") }
+        println("$geprueft Behauptungen im Labor, ${fehler.size} nicht erfüllt.")
+        kotlin.system.exitProcess(if (fehler.isEmpty()) 0 else 1)
+    }
     jsonTests()
     modellTests()
     reihenListenTests()
@@ -118,8 +124,6 @@ fun main(args: Array<String>) {
         val adresse = args.getOrNull(1) ?: error("--code braucht eine Adresse")
         println("Anmelden mit Code gegen: $adresse")
         codeServerTests(adresse, args.getOrNull(2))
-    } else if (server == "--labor") {
-        laborTests()
     } else if (server != null) {
         println("Gegen den laufenden Server: $server")
         serverTests(server)
@@ -129,7 +133,7 @@ fun main(args: Array<String>) {
 
     // Zweites und drittes Argument: die verschluesselte Adresse und der
     // Fingerabdruck, den der Server beim Start ausgibt.
-    if (server != null && !server.startsWith("--") && args.size >= 3) pinServerTests(args[1], args[2])
+    if (server != "--code" && args.size >= 3) pinServerTests(args[1], args[2])
 
     println()
     if (fehler.isEmpty()) {
@@ -4879,7 +4883,7 @@ private fun laborTests() {
         val beginn = System.nanoTime()
         s.start()
         println("  nach dem ersten Versuch: ${s.stage::class.simpleName} (${(System.nanoTime() - beginn) / 1_000_000} ms)")
-        repeat(runden) { if (s.stage !is Stage.SignedIn) { Thread.sleep(2_000); s.verbinden(l.aktiv!!.id, geduldig = true) } }
+        repeat(runden) { if (s.stage !is Stage.SignedIn) { Thread.sleep(2_000); s.verbinden(l.aktiv!!.id, geduldig = true); println("  noch einmal: ${s.stage}".take(600)) } }
         return (System.nanoTime() - beginn) / 1_000_000
     }
 
@@ -4893,6 +4897,10 @@ private fun laborTests() {
         pruefe("Labor: hinein über einen Namen, der nur zu IPv6 führt", s.stage is Stage.SignedIn)
     }
     labor("/ueber-zaeh")
+    unterwegs("https://$name:8193").let { (s, l) ->
+        println("[labor] flink: ${s.also { hinein(it, l, 0) }.stage::class.simpleName}")
+        pruefe("Labor: hinein, wenn er flink ist", s.stage is Stage.SignedIn)
+    }
     val (s, l) = unterwegs("https://$name:8193")
     labor("/zaeh/0/0/6")
     val ms = hinein(s, l, 4)
