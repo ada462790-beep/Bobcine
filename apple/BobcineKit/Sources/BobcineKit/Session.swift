@@ -68,6 +68,9 @@ public final class Session {
     /// Ein Link zu einem Server, bei dem dieses Gerät schon angemeldet ist:
     /// Das sagt die App, statt still nichts zu tun.
     public var linkSchonAngemeldet = false
+    /// Mit welchem Server sich die App nach einem Link gerade verbindet —
+    /// das darf unterwegs ein paar Sekunden dauern, und man soll es sehen.
+    public private(set) var linkVerbindet: String?
 
     /// Kennt die App den Server aus dem Link schon?
     public func bekannt(_ link: Verbindungslink) -> Bool {
@@ -81,6 +84,8 @@ public final class Session {
         verbindungslink = nil
         pendingInvite = nil
         linkSchonAngemeldet = false
+        linkVerbindet = link.adresseKurz
+        defer { linkVerbindet = nil }
         // Hier schon angemeldet: Die Adresse kommt dazu, und der Server beweist
         // sich wie jeder Weg von aussen. Nicht erst dort anklopfen — im eigenen
         // WLAN führt der Name von aussen oft nirgendwohin, und die App stünde
@@ -572,7 +577,9 @@ public final class Session {
         await client.setToken(nil)
         client.zurueckhalten(nil)
         do {
-            let fund = try await mitGeduldImHeimnetz(erste) { [client] in try await Adresssuche.suchen(client, kandidaten) }
+            let fund = link == nil
+                ? try await mitGeduldImHeimnetz(erste) { [client] in try await Adresssuche.suchen(client, kandidaten) }
+                : try await mitGeduldBeimLink { [client] in try await Adresssuche.suchen(client, kandidaten, frist: Aussenweg.linkFrist) }
             let url = fund.adresse, hello = fund.hello
             if let kennung, hello.kennung != kennung { throw BobcineError.andererServer }
             // Dieses Gerät kennt den Server schon, nur unter einer anderen
@@ -639,7 +646,7 @@ public final class Session {
             listeAuffrischen()
             adressVorschlag = nil
             await client.setToken(token)
-            await nachHallo(hello)
+            await nachHallo(hello, link: link != nil)
         } catch {
             // Das Getippte bleibt im Feld stehen.
             adressVorschlag = link == nil ? address : nil
@@ -678,6 +685,23 @@ public final class Session {
         #else
         return try await versuch()
         #endif
+    }
+
+    /// Ein Link gilt genau einer Adresse: Antwortet dort niemand, versucht es
+    /// die App noch einmal, statt beim ersten Aussetzer aufzugeben. Nur dann:
+    /// Ein falsches Zertifikat oder ein anderer Server bleibt ein Nein.
+    private func mitGeduldBeimLink<T>(_ versuch: () async throws -> T) async throws -> T {
+        let beginn = Date()
+        while true {
+            do {
+                return try await versuch()
+            } catch {
+                guard case .unreachable? = error as? BobcineError, !Task.isCancelled,
+                      Date().timeIntervalSince(beginn) < Aussenweg.linkGeduld else { throw error }
+                Spur.sagen("Link: noch ein Anlauf nach \(Spur.ms(beginn)) ms")
+                try await Task.sleep(for: .seconds(1.5))
+            }
+        }
     }
 
     /// Eine Adresse im Heimnetz: private IPv4, „….local" oder ein Name ohne Punkt.
@@ -1119,7 +1143,8 @@ public final class Session {
     }
 
     /// Der Server hat geantwortet: einrichten, Profil wählen oder gleich hinein.
-    private func nachHallo(_ hello: Hello) async {
+    /// `link`: Die Adresse kam aus einem Link.
+    private func nachHallo(_ hello: Hello, link: Bool = false) async {
         serverVersion = hello.version
         serverSprache = Sprache.bekannt(hello.sprache)
         if let angebot = hello.sprachen?.filter({ Sprache.bekannt($0.id) != nil }), !angebot.isEmpty {
@@ -1155,7 +1180,10 @@ public final class Session {
                 return
             }
         }
-        await profilwahlZeigen()
+        // Von unterwegs gibt es keine Profilauswahl, das sagt schon /hello. Noch
+        // einmal danach zu fragen hiesse, auf einer zähen Leitung noch einmal
+        // scheitern zu können, mit der Einladung in der Hand.
+        if link, hello.unterwegs == true { stage = .unterwegs } else { await profilwahlZeigen() }
     }
 
     /// Die Profilauswahl — oder, von unterwegs, wo der Server keine Liste

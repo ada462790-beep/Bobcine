@@ -17,6 +17,9 @@ final class MiniServer: @unchecked Sendable {
         case gesund
         /// Jede Antwort ausser auf /hello braucht so viele Sekunden.
         case langsam(Double)
+        /// Jede Antwort braucht so viele Sekunden, auch die auf /hello: eine
+        /// zähe Leitung, oder ein kleiner Server, der gerade rechnet.
+        case zaeh(Double)
         /// Nimmt an und antwortet nie.
         case stumm
         /// /hello geht, alles andere bleibt stumm.
@@ -143,6 +146,7 @@ final class MiniServer: @unchecked Sendable {
             case .stumm, .verwirft: continue
             case .nurHallo where pfad != "/hello": continue
             case .langsam(let sek) where pfad != "/hello": Thread.sleep(forTimeInterval: sek)
+            case .zaeh(let sek): Thread.sleep(forTimeInterval: sek)
             default: break
             }
             let (status, text) = Self.antwort(pfad)
@@ -170,6 +174,8 @@ final class MiniServer: @unchecked Sendable {
             return (200, #"{"server":"Lumen","version":"1","setUp":true,"ffmpeg":true,"uptimeMs":1,"kennung":"k-1"}"#)
         case "/me":
             return (200, #"{"account":{"id":"a1","name":"Mara","avatar":"av-a","isOwner":false,"isKid":false,"lockKind":"pin","disabled":false,"createdAt":"2026-10-23T13:35:52+02:00"},"limits":{"maxAge":0,"allowUnrated":true,"maxStreams":2,"allowTranscode":true,"allowDownload":false,"maxDownloads":0,"remoteQuality":"1080p"},"prefs":{},"libraries":[]}"#)
+        case "/invite/redeem", "/unlock":
+            return (200, #"{"token":"T","account":{"id":"a1","name":"Mara","avatar":"av-a","isOwner":false,"isKid":false,"lockKind":"pin","disabled":false,"createdAt":"2026-10-23T13:35:52+02:00"}}"#)
         case "/items":
             return (200, "[]")
         case "/profiles":

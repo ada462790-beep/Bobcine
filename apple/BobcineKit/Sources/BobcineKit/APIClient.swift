@@ -642,8 +642,9 @@ public actor APIClient {
 
     func send<T: Decodable>(_ method: String, _ path: String,
                                     query: [String: String] = [:],
-                                    body: (any Encodable)? = nil) async throws -> T {
-        let data = try await request(method, path, query: query, body: body)
+                                    body: (any Encodable)? = nil,
+                                    frist: TimeInterval? = nil) async throws -> T {
+        let data = try await request(method, path, query: query, body: body, frist: frist)
         return try decode(T.self, from: data, path: path)
     }
 
@@ -874,7 +875,7 @@ public actor APIClient {
             name: name.trimmingCharacters(in: .whitespacesAndNewlines),
             secret: secret, deviceName: deviceName,
             deviceKind: DeviceProfile.current.kind,
-            neu: neu, neuArt: neu == nil ? nil : neuArt))
+            neu: neu, neuArt: neu == nil ? nil : neuArt), frist: Aussenweg.einmalFrist)
         setToken(result.token)
         adresseAussenGemeldet = result.adresseAussen
         adressenAussenGemeldet = result.adressenAussen
@@ -892,7 +893,7 @@ public actor APIClient {
         }
         let result: SignIn = try await send("POST", "/invite/redeem", body: Body(
             code: code, name: name, lockKind: lockKind, secret: secret,
-            deviceName: DeviceProfile.current.name, deviceKind: DeviceProfile.current.kind))
+            deviceName: DeviceProfile.current.name, deviceKind: DeviceProfile.current.kind), frist: Aussenweg.einmalFrist)
         setToken(result.token)
         adresseAussenGemeldet = result.adresseAussen
         adressenAussenGemeldet = result.adressenAussen

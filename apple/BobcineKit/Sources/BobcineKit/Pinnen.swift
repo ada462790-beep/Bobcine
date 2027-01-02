@@ -134,9 +134,8 @@ extension ZertifikatAuge: URLSessionTaskDelegate {
     func urlSession(_ session: URLSession, task: URLSessionTask, didFinishCollecting metrics: URLSessionTaskMetrics) {
         for t in metrics.transactionMetrics {
             func ms(_ d: Date?) -> String { d.map { String(Int($0.timeIntervalSince(metrics.taskInterval.start) * 1000)) } ?? "–" }
-            Spur.sagen("Zeiten: Beginn \(ms(t.fetchStartDate)), Name \(ms(t.domainLookupStartDate))–\(ms(t.domainLookupEndDate)), "
-                + "verbunden \(ms(t.connectStartDate))–\(ms(t.connectEndDate)), TLS \(ms(t.secureConnectionStartDate))–\(ms(t.secureConnectionEndDate)), "
-                + "gefragt \(ms(t.requestEndDate)), Antwort \(ms(t.responseStartDate)), Vermittler \(t.isProxyConnection)")
+            Spur.sagen("Zeiten: Name \(ms(t.domainLookupStartDate))–\(ms(t.domainLookupEndDate)), Verbindung \(ms(t.connectStartDate))–\(ms(t.connectEndDate))")
+            Spur.sagen("  TLS \(ms(t.secureConnectionStartDate))–\(ms(t.secureConnectionEndDate)), gefragt \(ms(t.requestEndDate)), Antwort \(ms(t.responseStartDate))")
         }
     }
 }

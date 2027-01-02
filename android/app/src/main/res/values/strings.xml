@@ -488,6 +488,8 @@
     <string name="weiter_zur_verbindung">Weiter</string>
     <string name="link_einladung_von_besitzer">%1$s\n\nDanach wählst du einen Namen und eine PIN oder ein Passwort. Verbinde dich nur, wenn du die Einladung von jemandem hast, den du kennst.</string>
     <string name="bisheriger_server_bleibt">Deine Anmeldung bei „%1$s“ bleibt. Zurück kommst du unter Ich › Server.</string>
+    <string name="link_verbindet">Verbinde mit %1$s …</string>
+    <string name="link_dauert">Das kann einen Moment dauern.</string>
     <string name="link_schon_angemeldet_titel">Dieses Gerät ist schon angemeldet</string>
     <string name="link_schon_angemeldet">Bobcine kennt jetzt auch die Adresse für unterwegs. Du musst nichts weiter tun.</string>
     <string name="unterwegs_pin_pflicht">Du bist nicht im Heimnetz des Servers. Darum braucht dein Profil eine PIN oder ein Passwort.</string>

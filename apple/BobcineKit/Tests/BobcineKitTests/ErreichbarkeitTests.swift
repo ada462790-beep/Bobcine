@@ -106,6 +106,21 @@ final class ErreichbarkeitTests: XCTestCase {
         klareSeite("antwortet nur auf /hello", s, await kaltstart(s))
     }
 
+    /// Eine Einladung gilt einmal: Bricht die App das Einlösen ab, während der
+    /// Server noch rechnet, ist sie verbraucht, und die Person steht draussen.
+    /// Auf einer zähen Leitung wartet sie darum, statt nach vier Sekunden
+    /// „nicht erreichbar" zu sagen. Das gilt auch fürs Anmelden von unterwegs.
+    func testEinloesenBrichtNichtAb() async throws {
+        let m = try mini(.zaeh(6))
+        let client = APIClient(baseURL: URL(string: "http://127.0.0.1:\(m.port)")!)
+        async let ein = client.redeemInvite(code: "CODE", name: "Mara", lockKind: "pin", secret: "4711")
+        let zweiter = APIClient(baseURL: URL(string: "http://127.0.0.1:\(m.port)")!)
+        async let an = zweiter.unlock(name: "Mara", secret: "4711", deviceName: "Test")
+        let (a, b) = try await (ein, an)
+        XCTAssertEqual(a.token, "T")
+        XCTAssertEqual(b.token, "T")
+    }
+
     /// Ist der Server wieder da, geht es ohne einen Tipp hinein.
     func testVonSelbstWieder() async throws {
         let m = try mini(.stumm)

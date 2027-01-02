@@ -54,6 +54,16 @@ public enum Aussenweg {
     /// /hello und der Beweis unter einer Adresse von aussen.
     static let aussenFrist: TimeInterval = 4
     static let beweisFrist: TimeInterval = 4
+    /// Dasselbe für einen Link: Hier gibt es nur diese eine Adresse, und es
+    /// ist das erste Mal. Name, Verbindung und Zertifikat sind noch nirgends
+    /// gemerkt, das Mobilnetz wacht erst auf, das NAS vielleicht auch.
+    static let linkFrist: TimeInterval = 10
+    /// So lange beginnt die App bei einem Link noch einen neuen Anlauf.
+    static let linkGeduld: TimeInterval = 15
+    /// Einlösen und Anmelden von unterwegs: nicht abbrechen, während der
+    /// Server noch rechnet — die Einladung wäre dann verbraucht, und niemand
+    /// wäre drin.
+    static let einmalFrist: TimeInterval = 30
     /// So lange hat das Heimnetz den Vortritt, bevor auch von aussen
     /// gefragt wird — zu Hause geht so meist gar nichts hinaus.
     static let vorsprung: Duration = .milliseconds(300)
@@ -653,13 +663,13 @@ enum Adresssuche {
     }
 
     /// Alle gleichzeitig fragen; es gewinnt die beste, die antwortet.
-    static func suchen(_ client: APIClient, _ liste: [URL]) async throws -> Fund {
+    static func suchen(_ client: APIClient, _ liste: [URL], frist: TimeInterval = Aussenweg.aussenFrist) async throws -> Fund {
         try await withThrowingTaskGroup(of: (Int, Result<Fund, any Error>).self) { gruppe in
             defer { gruppe.cancelAll() }
             func fragen(_ nr: Int, _ url: URL) {
                 gruppe.addTask {
                     do {
-                        let blick = try await client.schauen(url, frist: Aussenweg.aussenFrist), h = blick.hello
+                        let blick = try await client.schauen(url, frist: frist), h = blick.hello
                         blick.ueber.finishTasksAndInvalidate()
                         guard erlaubt(url, h) else { throw BobcineError.nurVerschluesselt(nil, meldung: BobcineError.unverschluesselt) }
                         return (nr, .success(Fund(adresse: url, hello: h, zertifikat: blick.auge.gesehen)))

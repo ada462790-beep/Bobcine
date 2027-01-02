@@ -517,7 +517,8 @@ class SessionController(
         // auch nicht in einer Anfrage, die gerade noch losgeht.
         synchronized(wegSperre) { client.token = null; client.wege = emptyList() }
         val fund = try {
-            Serversuche.finden(address, fingerabdruck, genau = link != null) { url -> (liste?.findeAdresse(url)?.fingerabdruck ?: store.fingerabdruck.takeIf { liste == null }) }
+            fun suchen() = Serversuche.finden(address, fingerabdruck, genau = link != null) { url -> (liste?.findeAdresse(url)?.fingerabdruck ?: store.fingerabdruck.takeIf { liste == null }) }
+            if (link == null) suchen() else Serversuche.beharrlich { suchen() }
         } catch (e: Serversuche.NurMitAnmeldung) {
             // Steht dort ein Server, bei dem dieses Gerät schon angemeldet
             // ist, beweist er sich wie jeder Weg von aussen.
@@ -552,7 +553,7 @@ class SessionController(
                 client.zurueckhaltenFuer = null
                 kennungNachAnmeldung = null
                 client.weg(url, pin)
-                val h = client.hello()
+                val h = if (link == null) client.hello() else Serversuche.beharrlich { client.hello(Serversuche.LINK_FRIST) }
                 if (link != null && link.kennung.isNotEmpty() && h.kennung != link.kennung)
                     throw BobcineException.Server(Texte.t(Tx.LINK_ANDERER_SERVER), 0)
                 if (liste != null) {
@@ -593,9 +594,10 @@ class SessionController(
             if (liste != null && client.isSignedIn) {
                 if (mitGespeichertemToken()) return
             }
-            stage = profilwahl()
+            // Von unterwegs gibt es keine Profilauswahl, das sagt schon /hello.
+            stage = if (link != null && hello.unterwegs) Stage.ChoosingProfile(emptyList(), unterwegs = true) else profilwahl()
         } catch (e: BobcineException) {
-            stage = Stage.NeedsServer(e.message)
+            stage = Stage.NeedsServer(if (link != null && e is BobcineException.Unreachable) Texte.t(Tx.LINK_NICHT_ERREICHBAR, link.name) else e.message)
         }
     }
 

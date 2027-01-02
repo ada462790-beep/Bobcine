@@ -314,6 +314,15 @@ private fun Root(model: BobcineViewModel) {
             },
         )
     }
+    model.linkVerbindet?.let { name ->
+        AlertDialog(
+            onDismissRequest = {},
+            icon = { CircularProgressIndicator(color = Bobcine.label2) },
+            title = { Text(tx(R.string.link_verbindet, name)) },
+            text = { Text(tx(R.string.link_dauert)) },
+            confirmButton = {},
+        )
+    }
     if (model.schonAngemeldet) AlertDialog(
         onDismissRequest = { model.schonAngemeldet = false },
         title = { Text(tx(R.string.link_schon_angemeldet_titel)) },

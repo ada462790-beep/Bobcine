@@ -51,8 +51,9 @@ object Serversuche {
         val client = ApiClient("")
         val beginn = System.nanoTime()
         fun um(ms: Int) = beginn + ms * 1_000_000L
+        val gesamt = if (genau) LINK_FRIST + 1_000 else GESAMT_MS
         val laeufe = LinkedHashMap<String, java.util.concurrent.Future<Antwort>>()
-        fun starten(a: String) { laeufe.getOrPut(a) { Frist.starten { client.helloAnsehen(a, Aussenweg.HALLO_FRIST).let { (h, g) -> Antwort(h, g) } } } }
+        fun starten(a: String) { laeufe.getOrPut(a) { Frist.starten { client.helloAnsehen(a, if (genau) LINK_FRIST else Aussenweg.HALLO_FRIST).let { (h, g) -> Antwort(h, g) } } } }
         fun antwort(a: String): Antwort? = laeufe[a]?.takeIf { it.isDone }?.let { try { Frist.ergebnis(it) } catch (e: BobcineException) { null } }
         // Im Internet geht über http keine Anmeldung: Diese Stelle fragt die
         // App nur, um zu erfahren, was der Server dazu sagt. Wer zu einem
@@ -68,7 +69,7 @@ object Serversuche {
         if (beste == null) {
             stellen.forEach { starten(it) }
             var da = 0L
-            while (System.nanoTime() < um(GESAMT_MS)) {
+            while (System.nanoTime() < um(gesamt)) {
                 val jetzt = stellen.firstOrNull { gilt(it) && antwort(it) != null }
                 if (jetzt != null && da == 0L) da = System.nanoTime()
                 beste = jetzt
@@ -76,7 +77,7 @@ object Serversuche {
                 val besserOffen = jetzt != null && stellen.takeWhile { it != jetzt }.any { laeufe.getValue(it).isDone.not() }
                 if (jetzt != null && (!besserOffen || System.nanoTime() - da > GEDULD_MS * 1_000_000L)) break
                 val offen = laeufe.values.firstOrNull { !it.isDone } ?: break
-                Frist.fertigBis(offen, minOf(um(GESAMT_MS), System.nanoTime() + 25_000_000L))
+                Frist.fertigBis(offen, minOf(um(gesamt), System.nanoTime() + 25_000_000L))
             }
         }
         if (beste == null) {
@@ -99,6 +100,31 @@ object Serversuche {
         }
     }
 
+    /**
+     * Ein Link gilt genau einer Adresse: Antwortet dort niemand, kommt noch ein
+     * Anlauf, statt beim ersten Aussetzer aufzugeben. Nur dann — ein falsches
+     * Zertifikat oder ein anderer Server bleibt ein Nein.
+     */
+    fun <T> beharrlich(geduldMs: Long = LINK_GEDULD, pauseMs: Long = 1_500, versuch: () -> T): T {
+        val beginn = System.nanoTime()
+        while (true) {
+            try {
+                return versuch()
+            } catch (e: BobcineException.Unreachable) {
+                if (System.nanoTime() - beginn > geduldMs * 1_000_000L) throw e
+                Thread.sleep(pauseMs)
+            }
+        }
+    }
+
+    /**
+     * Die Frist für die eine Adresse aus einem Link. Es ist das erste Mal:
+     * Name und Zertifikat sind noch nirgends gemerkt, das Mobilnetz wacht erst
+     * auf, das NAS vielleicht auch.
+     */
+    const val LINK_FRIST = 10_000
+    /** So lange beginnt bei einem Link noch ein neuer Anlauf. */
+    const val LINK_GEDULD = 15_000L
     private const val NAME_MS = 2_000
     private const val VORSPRUNG_MS = 300
     private const val GEDULD_MS = 600
