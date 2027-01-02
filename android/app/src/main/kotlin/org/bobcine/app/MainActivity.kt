@@ -711,6 +711,11 @@ private fun EinladungScreen(model: BobcineViewModel, vorgabe: String, onBack: ()
     val error by model.error.collectAsStateWithLifecycle()
     val busy by model.busy.collectAsStateWithLifecycle()
 
+    // Geht es nicht, steht der Grund unter den Feldern — dort lag sonst die
+    // Tastatur darüber, und es sah aus, als geschähe nichts.
+    val fokus = androidx.compose.ui.platform.LocalFocusManager.current
+    LaunchedEffect(error) { if (error != null) fokus.clearFocus() }
+
     MittigeSeite {
         Text(tx(R.string.du_bist_eingeladen), fontSize = 28.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(10.dp))
