@@ -157,6 +157,10 @@ extension BobcineRundgang {
 
     private var linkName: String { telefon ? "iphone" : linkGeraet == "mac" ? "mac" : "ipad" }
 
+    /// Jeder Name nur einmal: Derselbe Gang läuft auch mehrmals gegen
+    /// denselben Server.
+    private func kuerzel(_ e: [String: Any]) -> String { String((e["code"] as? String ?? "").suffix(4)) }
+
     /// Gefragt wird immer, und mit der Adresse.
     private func bestaetigen(_ name: String, mehr: String? = nil) -> Bool {
         let gefragt = warte(frage, 20) != nil
@@ -210,12 +214,12 @@ extension BobcineRundgang {
         _ = linkKalt("kalt")
         #endif
         guard bestaetigen("frage") else { berichtAnhaengen(); return }
-        guard formular("link", name: "Lina " + linkName, code: e["code"] as? String ?? "") else { berichtAnhaengen(); return }
+        guard formular("link", name: "Lina \(linkName) \(kuerzel(e))", code: e["code"] as? String ?? "") else { berichtAnhaengen(); return }
         pruefe("startseite", warte(startseite, 45) != nil, "neues Profil, gleich angemeldet")
         filmSpielt("film")
         neuStarten("neustart")
         let profile = regie("/labor/profile")["profile"] as? [String] ?? []
-        pruefe("profil", profile.contains("Lina " + linkName), "beim Server gibt es das Profil")
+        pruefe("profil", profile.contains("Lina \(linkName) \(kuerzel(e))"), "beim Server gibt es das Profil")
         berichtAnhaengen()
     }
 
@@ -254,7 +258,7 @@ extension BobcineRundgang {
         if let knopf = warte("^einladung-einfuegen$", 10) { druecken(knopf) }
         einsetzenErlauben()
         guard bestaetigen("frage") else { berichtAnhaengen(); return }
-        guard formular("nachricht", name: "Milo " + linkName, code: e["code"] as? String ?? "") else { berichtAnhaengen(); return }
+        guard formular("nachricht", name: "Milo \(linkName) \(kuerzel(e))", code: e["code"] as? String ?? "") else { berichtAnhaengen(); return }
         pruefe("startseite", warte(startseite, 45) != nil, "aus der Nachricht hinein")
         neuStarten("neustart")
         berichtAnhaengen()
@@ -269,7 +273,7 @@ extension BobcineRundgang {
         guard vonHandAnmelden("127.0.0.1:8097") else { berichtAnhaengen(); return }
         linkTippen()
         guard bestaetigen("frage", mehr: "bleibt.") else { berichtAnhaengen(); return }
-        guard formular("anderer", name: "Nora " + linkName, code: e["code"] as? String ?? "") else { berichtAnhaengen(); return }
+        guard formular("anderer", name: "Nora \(linkName) \(kuerzel(e))", code: e["code"] as? String ?? "") else { berichtAnhaengen(); return }
         pruefe("startseite", warte(startseite, 45) != nil, "beim neuen Server angemeldet")
         berichtAnhaengen()
     }

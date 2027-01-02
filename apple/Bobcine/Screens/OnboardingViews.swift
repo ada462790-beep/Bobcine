@@ -4,6 +4,7 @@
 // Proprietär – siehe LICENSE.
 // SPDX-License-Identifier: LicenseRef-Bobcine-Proprietary
 
+import os
 import SwiftUI
 import BobcineKit
 
@@ -230,6 +231,12 @@ struct EinladungEinfuegen: View {
     }
 
     private func einfuegen() {
+        #if DEBUG
+        // Für den Rundgang: Kam der Tipp an? Der Inhalt bleibt draussen.
+        let protokoll = Logger(subsystem: "org.bobcine.app", category: "verbindung"), beginn = Date()
+        protokoll.notice("einfuegen")
+        defer { protokoll.notice("einfuegen: blatt \(offen), ms \(Int(Date().timeIntervalSince(beginn) * 1000))") }  // sprache: fest (Testbau)
+        #endif
         #if os(macOS)
         let ablage = NSPasteboard.general.string(forType: .string) ?? ""
         #else
