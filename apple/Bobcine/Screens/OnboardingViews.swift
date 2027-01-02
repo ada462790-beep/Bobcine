@@ -27,12 +27,23 @@ struct ServerAddressView: View {
             VStack(spacing: 10) {
                 Text("Bobcine")
                     .font(.largeTitle.weight(.bold))
-                Text("Gib die Adresse deines Servers ein. Die steht in der Zeile, die Bobcine beim Starten ausgibt — oft etwas wie 192.168.1.20.")
+                // Wer eingeladen wurde, hat nur eine Nachricht — und die zuerst.
+                Text("Hast du eine Nachricht mit einer Einladung bekommen? Kopiere sie ganz und tippe hier.")
                     .font(.callout)
                     .foregroundStyle(Theme.label2)
                     .multilineTextAlignment(.center)
                     .frame(maxWidth: 420)
+                    .fixedSize(horizontal: false, vertical: true)
             }
+
+            EinladungEinfuegen().disabled(working)
+
+            Text("Oder gib die Adresse deines Servers ein, oft etwas wie 192.168.1.20.")
+                .font(.callout)
+                .foregroundStyle(Theme.label2)
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: 420)
+                .fixedSize(horizontal: false, vertical: true)
 
             VStack(alignment: .leading, spacing: 10) {
                 TextField("bobcine.local:8097", text: $address)
@@ -47,6 +58,14 @@ struct ServerAddressView: View {
                     .keyboardType(.URL)
                     #endif
                     .onSubmit(connect)
+                    // Landet die Nachricht hier, ist sie auch recht. Erst bei
+                    // einem ganzen Stück Text: Wer tippt, soll nicht mitten im
+                    // Wort gefragt werden.
+                    .onChange(of: address) { alt, neu in
+                        guard neu.count - alt.count > 10, let link = Verbindungslink(nachricht: neu) else { return }
+                        address = ""
+                        session.verbindungslink = link
+                    }
 
                 // Von unterwegs läuft die Verbindung verschlüsselt, und ein
                 // Heimserver stellt sein Zertifikat meist selbst aus. Dann
@@ -122,20 +141,118 @@ struct ServerAddressView: View {
         }
         .onAppear {
             if address.isEmpty, let vorschlag = session.adressVorschlag { address = vorschlag }
-            // Steht die Adresse schon da, antwortete der Server nicht: Die
-            // Tastatur läge dann über „Verbinden" und „Downloads ansehen".
+            // Keine Tastatur von selbst: Sie läge über „Einladung einfügen" oder,
+            // nach einem Fehler, über „Verbinden" und „Downloads ansehen".
+            #if os(macOS)
             focused = address.isEmpty
+            #endif
         }
     }
 
     private func connect() {
         guard !working else { return }
+        if let link = Verbindungslink(nachricht: address) {
+            session.verbindungslink = link
+            return
+        }
         working = true
         Task {
             await session.useServer(address: address,
                                     fingerabdruck: Pinnen.saubern(fingerabdruck))
             working = false
         }
+    }
+}
+
+/// „Einladung einfügen": nimmt, was in der Zwischenablage liegt — die ganze
+/// Nachricht oder nur den Link. Liegt dort nichts Brauchbares (oder die Person
+/// erlaubt den Blick hinein nicht), geht ein Feld zum Einsetzen auf und sagt,
+/// was fehlt. Verbunden wird erst nach der Rückfrage (`RootView`).
+struct EinladungEinfuegen: View {
+    @Environment(Session.self) private var session
+    @State private var offen = false
+    @State private var text = ""
+    @State private var gescheitert = false
+    /// Der Link aus dem Feld — gefragt wird, wenn das Blatt zu ist.
+    @State private var gefunden: Verbindungslink?
+    @FocusState private var imFeld: Bool
+
+    var body: some View {
+        Button(action: einfuegen) {
+            Label("Einladung einfügen", systemImage: "envelope.open")
+        }
+        .buttonStyle(PrimaryButtonStyle())
+        .accessibilityIdentifier("einladung-einfuegen")
+        .sheet(isPresented: $offen, onDismiss: {
+            session.verbindungslink = gefunden
+            gefunden = nil
+        }) { blatt }
+    }
+
+    private var blatt: some View {
+        VStack(spacing: 20) {
+            Text("Einladung einfügen").font(.title2.weight(.semibold))
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Nachricht oder Link hier einsetzen").font(.footnote).foregroundStyle(Theme.label2)
+                TextEditor(text: $text)
+                    .font(.callout)
+                    .scrollContentBackground(.hidden)
+                    .frame(height: 130)
+                    .padding(10)
+                    .background(RoundedRectangle(cornerRadius: 12).fill(Theme.fill))
+                    .focused($imFeld)
+                    .autocorrectionDisabled()
+                    .accessibilityIdentifier("einladung-nachricht")
+                    .onChange(of: text) { gescheitert = false }
+                if gescheitert {
+                    Text(Verbindungslink.angefangen(text)
+                         ? "Der Link ist nicht vollständig. Kopiere die ganze Nachricht noch einmal, vom Anfang bis zum Ende."
+                         : "Darin ist keine Einladung von Bobcine. Kopiere die ganze Nachricht und versuch es noch einmal.")
+                        .font(.footnote).foregroundStyle(Theme.bad)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .frame(maxWidth: 420)
+            HStack(spacing: 12) {
+                Button("Abbrechen") { offen = false }.buttonStyle(QuietButtonStyle())
+                Button("Weiter", action: weiter)
+                    .buttonStyle(PrimaryButtonStyle())
+                    .disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            }
+        }
+        .padding(34)
+        .mittigScrollbar()
+        #if os(macOS)
+        .frame(minWidth: 440, minHeight: 360)
+        #endif
+        .background(Theme.background)
+        .onAppear { imFeld = text.isEmpty }
+    }
+
+    private func einfuegen() {
+        #if os(macOS)
+        let ablage = NSPasteboard.general.string(forType: .string) ?? ""
+        #else
+        let ablage = UIPasteboard.general.string ?? ""
+        #endif
+        if let link = Verbindungslink(nachricht: ablage) {
+            session.verbindungslink = link
+            return
+        }
+        // Nur zeigen, was nach einer Einladung aussieht — in der Ablage liegt
+        // sonst womöglich ein Passwort.
+        text = Verbindungslink.angefangen(ablage) ? ablage : ""
+        gescheitert = !text.isEmpty
+        offen = true
+    }
+
+    private func weiter() {
+        guard let link = Verbindungslink(nachricht: text) else {
+            gescheitert = true
+            return
+        }
+        gefunden = link
+        offen = false
     }
 }
 
@@ -302,16 +419,28 @@ struct InviteView: View {
     @Environment(Session.self) private var session
     @Environment(\.dismiss) private var dismiss
 
-    @State private var code = ""
+    @State private var code: String
     @State private var name = ""
     @State private var pin = ""
     @State private var arbeitet = false
 
+    /// Mit dem Code aus dem Link: Er steht vom ersten Bild an da.
+    init(code: String = "") { _code = State(initialValue: code) }
+
+    /// Gleich das erste leere Feld: Die Tastatur gehörte sonst noch der
+    /// Seite dahinter, und das Getippte landete dort.
+    @FocusState private var feld: Feld?
+    private enum Feld { case code, name, pin }
+
     private var bereit: Bool {
         !code.trimmingCharacters(in: .whitespaces).isEmpty
             && !name.trimmingCharacters(in: .whitespaces).isEmpty
-            && (pin.isEmpty || (pin.count >= 4 && pin.allSatisfy(\.isNumber)))
+            && (pin.isEmpty && !pinPflicht || (pin.count >= 4 && pin.allSatisfy(\.isNumber)))
     }
+
+    /// Von unterwegs öffnet der Server kein Profil ohne PIN — das sagt schon
+    /// das Formular, nicht erst die Absage danach.
+    private var pinPflicht: Bool { session.stage == .unterwegs }
 
     var body: some View {
         VStack(spacing: 22) {
@@ -321,13 +450,24 @@ struct InviteView: View {
                     TextField("", text: $code).textFieldStyle(.plain)
                         .autocorrectionDisabled()
                         .accessibilityIdentifier("einladung-code")
+                        .focused($feld, equals: .code)
+                        // Setzt jemand hier die ganze Nachricht ein, bleibt der
+                        // Code daraus.
+                        .onChange(of: code) { _, neu in
+                            if let nur = Verbindungslink(nachricht: neu)?.einladung { code = nur }
+                        }
                 }
                 Labeled(String(localized: "Dein Name", bundle: .bobcine, locale: .bobcine)) {
                     TextField("", text: $name).textFieldStyle(.plain)
                         .accessibilityIdentifier("einladung-name")
+                        .focused($feld, equals: .name)
                 }
-                Labeled("PIN", hint: String(localized: "Vier Ziffern, damit niemand sonst dein Profil öffnet. Kann leer bleiben.", bundle: .bobcine, locale: .bobcine)) {
+                Labeled("PIN", hint: pinPflicht
+                        ? String(localized: "Mindestens vier Ziffern. Du bist nicht im Heimnetz des Servers, darum braucht dein Profil eine PIN.", bundle: .bobcine, locale: .bobcine)
+                        : String(localized: "Vier Ziffern, damit niemand sonst dein Profil öffnet. Kann leer bleiben.", bundle: .bobcine, locale: .bobcine)) {
                     SecureField("", text: $pin).textFieldStyle(.plain)
+                        .accessibilityIdentifier("einladung-pin")
+                        .focused($feld, equals: .pin)
                         #if os(iOS)
                         .keyboardType(.numberPad)
                         #endif
@@ -357,11 +497,13 @@ struct InviteView: View {
         #endif
         .background(Theme.background)
         // Auch, wenn der Link kommt, während das Blatt schon offen ist.
-        .onChange(of: session.pendingInvite, initial: true) { _, neu in
+        .onChange(of: session.pendingInvite) { _, neu in
             guard let neu else { return }
             if !neu.isEmpty { code = neu }
             session.pendingInvite = nil
+            feld = code.isEmpty ? .code : .name
         }
+        .onAppear { feld = code.isEmpty ? .code : .name }
     }
 
     private func einloesen() async {
@@ -370,6 +512,8 @@ struct InviteView: View {
         await session.redeemInvite(code: code.trimmingCharacters(in: .whitespaces),
                                    name: name.trimmingCharacters(in: .whitespaces), pin: pin)
         if session.me != nil { dismiss() }
+        // Der Grund steht unter den Feldern: nicht hinter der Tastatur.
+        else { feld = nil }
     }
 }
 
@@ -384,15 +528,22 @@ extension View {
 
 private struct EinladungenModifier: ViewModifier {
     @Environment(Session.self) private var session
-    @State private var formular = false
+    /// Das offene Formular. Der Code wohnt hier und nicht nur im Blatt: Baut
+    /// sich das neu auf, stünde er sonst nicht mehr da.
+    @State private var formular: Offen?
     @State private var frage = false
+
+    private struct Offen: Identifiable {
+        let id = UUID()
+        let code: String
+    }
 
     func body(content: Content) -> some View {
         content
             .onChange(of: session.pendingInvite, initial: true) { pruefen() }
             .onChange(of: session.stage) { pruefen() }
-            .sheet(isPresented: $formular, onDismiss: { session.lastError = nil }) {
-                InviteView().environment(session)
+            .sheet(item: $formular, onDismiss: { session.lastError = nil }) { offen in
+                InviteView(code: offen.code).environment(session)
             }
             // Angemeldet: Eine Einladung legt ein neues Profil an, das geht
             // nur von der Profilwahl aus — wie auf Android.
@@ -405,11 +556,13 @@ private struct EinladungenModifier: ViewModifier {
     }
 
     private func pruefen() {
-        guard session.pendingInvite != nil, !formular else { return }
+        // Steht das Formular schon da, nimmt es den neuen Code selbst.
+        guard let code = session.pendingInvite, formular == nil else { return }
         switch session.stage {
         case .choosingProfile, .unlocking, .unterwegs:
             session.lastError = nil
-            formular = true
+            session.pendingInvite = nil
+            formular = Offen(code: code)
         case .signedIn:
             frage = true
         case .startingUp, .needsServer, .unerreichbar, .choosingServer, .needsSetup:

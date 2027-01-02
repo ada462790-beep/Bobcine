@@ -314,7 +314,7 @@ PAARE = {
     "Aufraeumen": None,
     "ReiheZeile": "zeile",
     "KontoEintrag": ["Account", "entry"],
-    "Einladung": "Invite",
+    "Einladung": ["Invite", "einladungAussen"],
     # Dieselbe Besetzung in Kotlin; Name und Rolle wie store.Person.
     "Besetzung": ["Person", "person"],
     # Eine Seite des Rasters (GET /items?seite=1) ist im Server eine map —
