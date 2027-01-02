@@ -350,8 +350,10 @@ final class EchterServerTests: XCTestCase {
         guard case .choosingProfile(let karten) = chef.stage, let admin = karten.first(where: { $0.name == "Admin" }) else { return XCTFail("\(chef.stage)") }
         await chef.unlock(admin, secret: "lumen-sim-2026")
         let einladung = try await chef.client.adminCreateInvite(libraries: [])
-        let roh = try await chef.client.hello()
-        func link(_ adresse: String, zertifikat: String? = roh.zertifikat, kennung: String? = roh.kennung, code: String? = einladung.code) throws -> Verbindungslink {
+        struct Hallo: Decodable { let zertifikat: String?, kennung: String? }
+        let (roh, _) = try await URLSession.shared.data(from: URL(string: heim + "/api/v1/hello")!)
+        let hallo = try JSONDecoder().decode(Hallo.self, from: roh)
+        func link(_ adresse: String, zertifikat: String? = hallo.zertifikat, kennung: String? = hallo.kennung, code: String? = einladung.code) throws -> Verbindungslink {
             var t = URLComponents(string: "bobcine://verbinden")!
             t.queryItems = [URLQueryItem(name: "adresse", value: adresse), .init(name: "zertifikat", value: zertifikat),
                             .init(name: "kennung", value: kennung), .init(name: "einladung", value: code)]
