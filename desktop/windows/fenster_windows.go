@@ -62,6 +62,7 @@ type fenster struct {
 	// zertAbgelehnt: die Adresse, deren Zertifikat gerade abgelehnt wurde
 	// (zertifikatUnbekannt), bis das Laden darum scheitert. Fenster-Thread.
 	zertAbgelehnt string
+	laedt         string // die Adresse, die zuletzt zu laden begann
 	app           *App
 	bereit        bool
 	debug         bool
@@ -706,6 +707,7 @@ func (f *fenster) navigationBeginnt(_, args com) {
 		// der neuen Seite weiter. (Ansichten der Web-App wechseln nur den
 		// Anker — dafür kommt dieses Ereignis nicht.)
 		f.spieler.stoppen()
+		f.laedt = adresse
 		return
 	case WegExtern:
 		comBoolSetzen(args, navStartPutCancel, true)
@@ -720,6 +722,11 @@ func (f *fenster) navigationBeginnt(_, args com) {
 // antwortet, erscheint die Auswahl mit Hinweis statt einer Fehlerseite.
 func (f *fenster) navigationFertig(sender, args com) {
 	adresse, _ := comText(sender, wvGetSource)
+	if adresse == "" {
+		// Gleich nach einer gescheiterten Seite nennt WebView2 hier manchmal
+		// keine Adresse. Dann ist es die, die eben zu laden begann.
+		adresse = f.laedt
+	}
 	if comBool(args, navEndeIsSuccess) {
 		f.zertAbgelehnt = ""
 		f.app.Geladen(adresse)

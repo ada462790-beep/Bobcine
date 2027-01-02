@@ -260,7 +260,9 @@ private fun Root(model: BobcineViewModel) {
     // Eine Einladung: aus einem Link (bobcine://einladung/…) oder von Hand
     // eingetippt. Null heisst: keine offen. Ein leerer Code heisst: das
     // Formular ist offen, der Code fehlt noch.
-    var einladung by remember { mutableStateOf<String?>(null) }
+    // Übersteht, dass die App sich neu aufbaut: Nach dem ersten Verbinden
+    // wechselt sie in die Sprache des Servers, und das Formular war sonst weg.
+    var einladung by rememberSaveable { mutableStateOf<String?>(null) }
     // Mit einem Code von einem anderen Gerät anmelden — aus der Profilwahl.
     var mitCode by remember { mutableStateOf(false) }
     val wartendeEinladung = model.pendingInvite
@@ -698,8 +700,8 @@ private fun UnterwegsScreen(model: BobcineViewModel,
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun EinladungScreen(model: BobcineViewModel, vorgabe: String, onBack: () -> Unit) {
-    var code by remember { mutableStateOf(vorgabe) }
-    var name by remember { mutableStateOf("") }
+    var code by rememberSaveable { mutableStateOf(vorgabe) }
+    var name by rememberSaveable { mutableStateOf("") }
     // Von unterwegs öffnet der Server kein Profil ohne PIN oder Passwort —
     // das sagt schon das Formular, nicht erst die Absage danach.
     val stand by model.stage.collectAsStateWithLifecycle()

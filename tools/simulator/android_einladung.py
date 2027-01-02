@@ -155,9 +155,17 @@ def formular_ausfuellen(vorn: str, name: str, code: str) -> bool:
         return False
     waehle(r"^PIN$")
     fuellen(1, name)
-    fuellen(2, "4711")
+    f = textfelder()
+    tippen_bei(*f[2].mitte)
+    time.sleep(1)
+    r.eingeben("4711")
     foto(f"{vorn}-ausgefuellt")
-    return waehle(r"^(Profil anlegen|Create Profile)$")
+    # „Fertig" auf der Tastatur, sonst der Knopf.
+    taste("KEYCODE_ENTER", pause=3)
+    if finde(FORMULAR):
+        tastatur_zu()
+        waehle(r"^(Profil anlegen|Create Profile)$", warten=3)
+    return True
 
 
 def einladung_link():
@@ -194,7 +202,10 @@ def einladung_nachricht():
     for zeile in e["nachricht"].split("\n"):
         ascii_zeile = zeile.replace("„", "").replace("“", "").replace("ü", "ue").replace("ä", "ae").replace("ö", "oe").replace("’", "")
         for i in range(0, len(ascii_zeile), 60):
-            r.eingeben(ascii_zeile[i:i + 60])
+            # Nicht r.eingeben: Das setzt vor „&" und Klammern einen Schrägstrich,
+            # der hier stehen bliebe.
+            sh("input text '" + ascii_zeile[i:i + 60].replace(" ", "%s") + "'")
+            time.sleep(0.4)
         taste("KEYCODE_ENTER", pause=0.2)
     foto("nachricht-eingesetzt")
     sh("input keycombination 113 29"); time.sleep(0.5)   # Strg+A
