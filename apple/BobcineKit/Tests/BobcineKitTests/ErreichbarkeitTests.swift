@@ -121,6 +121,21 @@ final class ErreichbarkeitTests: XCTestCase {
         XCTAssertEqual(b.token, "T")
     }
 
+    /// Eingelöst, und gleich danach reisst die Leitung ab: Das Profil gibt es,
+    /// die Anmeldung auch. Ein Fehler im Formular liesse die Person noch einmal
+    /// tippen — und dann heisst es „schon benutzt".
+    func testEingeloestUndDannAbgerissen() async throws {
+        let m = try mini(.ohneMe)
+        let s = sitzung("http://127.0.0.1:\(try MiniServer.freierPort())")
+        await s.useServer(address: "http://127.0.0.1:\(m.port)")
+        guard case .choosingProfile = s.stage else { return XCTFail("\(s.stage)") }
+        await s.redeemInvite(code: "CODE", name: "Mara", pin: "4711")
+        XCTAssertNil(s.lastError, "das Formular hat seine Arbeit getan")
+        guard case .unerreichbar = s.stage else { return XCTFail("\(s.stage)") }
+        m.art = .gesund
+        try await bis(12, "angemeldet, ohne noch einmal zu tippen") { s.me != nil }
+    }
+
     /// Ist der Server wieder da, geht es ohne einen Tipp hinein.
     func testVonSelbstWieder() async throws {
         let m = try mini(.stumm)

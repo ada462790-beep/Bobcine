@@ -1325,12 +1325,20 @@ public final class Session {
             _ = try await client.redeemInvite(
                 code: code, name: name,
                 lockKind: pin.isEmpty ? "none" : "pin", secret: pin)
-            let neu = await client.token
-            speichereToken(neu)
-            await aussenNachAnmeldung()
-            try await hinein()
         } catch {
             lastError = Self.text(error)
+            return
+        }
+        // Ab hier ist die Einladung eingelöst und dieses Gerät angemeldet. Reisst
+        // es jetzt ab, geht es später von selbst weiter: Ein Fehler im Formular
+        // hiesse noch einmal tippen, und dann „schon benutzt".
+        let neu = await client.token
+        speichereToken(neu)
+        await aussenNachAnmeldung()
+        do {
+            try await hinein()
+        } catch {
+            if !APIClient.istAbbruch(error) { nichtErreichbar(error) }
         }
     }
 

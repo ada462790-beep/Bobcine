@@ -871,11 +871,19 @@ class SessionController(
         try {
             client.redeemInvite(Einladung.codeSaubern(code), name.trim(), lockKind,
                                 if (lockKind == "none") "" else secret)
-            store.token = client.token
-            aussenNachAnmeldung()
-            angemeldet(client.me())
         } catch (e: BobcineException) {
             lastError = e.message
+            return
+        }
+        // Ab hier ist die Einladung eingelöst und dieses Gerät angemeldet.
+        // Reisst es jetzt ab, hilft noch ein Anlauf — ein Fehler im Formular
+        // hiesse noch einmal tippen, und dann „schon benutzt".
+        store.token = client.token
+        aussenNachAnmeldung()
+        try {
+            angemeldet(Serversuche.beharrlich { client.me() })
+        } catch (e: BobcineException) {
+            if (!mitGespeichertemToken()) zurProfilwahl()
         }
     }
 

@@ -24,6 +24,8 @@ final class MiniServer: @unchecked Sendable {
         case stumm
         /// /hello geht, alles andere bleibt stumm.
         case nurHallo
+        /// Nur /me bleibt stumm: Die Leitung reisst gleich nach dem Anmelden.
+        case ohneMe
         /// Ein Byte je Sekunde.
         case troepfelt
         /// Nimmt keine Verbindung an: Pakete verschwinden.
@@ -145,6 +147,7 @@ final class MiniServer: @unchecked Sendable {
             switch art {
             case .stumm, .verwirft: continue
             case .nurHallo where pfad != "/hello": continue
+            case .ohneMe where pfad == "/me": continue
             case .langsam(let sek) where pfad != "/hello": Thread.sleep(forTimeInterval: sek)
             case .zaeh(let sek): Thread.sleep(forTimeInterval: sek)
             default: break
