@@ -176,6 +176,8 @@ struct EinladungEinfuegen: View {
     @State private var gescheitert = false
     /// Der Link aus dem Feld — gefragt wird, wenn das Blatt zu ist.
     @State private var gefunden: Verbindungslink?
+    /// Die Ablage wird gerade gelesen (iOS fragt womöglich erst).
+    @State private var liest = false
     @FocusState private var imFeld: Bool
 
     var body: some View {
@@ -214,6 +216,19 @@ struct EinladungEinfuegen: View {
                 }
             }
             .frame(maxWidth: 420)
+            #if os(iOS)
+            // Der Knopf des Systems braucht keine Erlaubnis: für alle, die
+            // „Nicht erlauben" getippt haben.
+            if text.isEmpty {
+                PasteButton(payloadType: String.self) { stuecke in
+                    Task { @MainActor in
+                        text = stuecke.joined(separator: "\n")
+                        weiter()
+                    }
+                }
+                .buttonBorderShape(.capsule)
+            }
+            #endif
             HStack(spacing: 12) {
                 Button("Abbrechen") { offen = false }.buttonStyle(QuietButtonStyle())
                 Button("Weiter", action: weiter)
@@ -233,15 +248,37 @@ struct EinladungEinfuegen: View {
     private func einfuegen() {
         #if DEBUG
         // Für den Rundgang: Kam der Tipp an? Der Inhalt bleibt draussen.
-        let protokoll = Logger(subsystem: "org.bobcine.app", category: "verbindung"), beginn = Date()
+        let protokoll = Logger(subsystem: "org.bobcine.app", category: "verbindung")
         protokoll.notice("einfuegen")
-        defer { protokoll.notice("einfuegen: blatt \(offen), ms \(Int(Date().timeIntervalSince(beginn) * 1000))") }  // sprache: fest (Testbau)
         #endif
         #if os(macOS)
-        let ablage = NSPasteboard.general.string(forType: .string) ?? ""
+        auswerten(NSPasteboard.general.string(forType: .string) ?? "")
         #else
-        let ablage = UIPasteboard.general.string ?? ""
+        // Nicht `UIPasteboard.general.string`: iOS fragt dabei „Einsetzen
+        // erlauben?", und bis zur Antwort stünde die ganze App still.
+        guard !liest else { return }
+        let ablage = UIPasteboard.general.itemProviders
+        func fertig(_ text: String) {
+            Task { @MainActor in
+                liest = false
+                auswerten(text)
+                #if DEBUG
+                protokoll.notice("einfuegen: \(text.count) Zeichen, blatt \(offen)")  // sprache: fest (Testbau)
+                #endif
+            }
+        }
+        liest = true
+        if let text = ablage.first(where: { $0.canLoadObject(ofClass: NSString.self) }) {
+            _ = text.loadObject(ofClass: NSString.self) { t, _ in fertig(t as? String ?? "") }
+        } else if let link = ablage.first(where: { $0.canLoadObject(ofClass: NSURL.self) }) {
+            _ = link.loadObject(ofClass: NSURL.self) { u, _ in fertig((u as? URL)?.absoluteString ?? "") }
+        } else {
+            fertig("")
+        }
         #endif
+    }
+
+    private func auswerten(_ ablage: String) {
         if let link = Verbindungslink(nachricht: ablage) {
             session.verbindungslink = link
             return

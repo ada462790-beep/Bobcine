@@ -233,7 +233,7 @@ extension BobcineRundgang {
         foto("erster-bildschirm")
         // Erst etwas anderes in der Ablage: Ein Feld geht auf, und der Inhalt
         // steht nicht darin.
-        regie("/labor/ablage?geraet=\(linkGeraet)&text=Kommst du heute")
+        kopieren("text=Kommst du heute")
         druecken(knopf)
         einsetzenErlauben()
         #if os(macOS)
@@ -254,7 +254,7 @@ extension BobcineRundgang {
         if let ab = warte("^(Abbrechen|Cancel)$", 3) { druecken(ab) }
         #endif
         Thread.sleep(forTimeInterval: 1)
-        regie("/labor/ablage?geraet=\(linkGeraet)&was=nachricht")
+        kopieren("was=nachricht")
         if let knopf = warte("^einladung-einfuegen$", 10) { druecken(knopf) }
         einsetzenErlauben()
         guard bestaetigen("frage") else { berichtAnhaengen(); return }
@@ -342,6 +342,17 @@ extension BobcineRundgang {
         alertKnopf("^(Verbinden|Connect)$")
         pruefe("verbunden", warte("^(Von unterwegs anmelden|Sign In Away from Home)$", 30) != nil, "verbunden, der Code lässt sich von Hand eintippen")
         berichtAnhaengen()
+    }
+
+    /// Etwas in die Ablage des Geräts legen. Auf einem ausgelasteten Rechner
+    /// scheitert das manchmal — dann läge nichts darin, und der Gang bewiese
+    /// etwas anderes.
+    private func kopieren(_ was: String) {
+        for _ in 0..<4 {
+            if regie("/labor/ablage?geraet=\(linkGeraet)&\(was)")["status"] as? Int == 0 { return }
+            Thread.sleep(forTimeInterval: 3)
+        }
+        XCTFail("die Ablage liess sich nicht füllen")
     }
 
     /// „Bobcine möchte einsetzen": erlauben, wie ein Mensch.
